@@ -8,6 +8,8 @@
 #[cfg(feature = "patterns")]
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
+#[cfg(feature = "document-view")]
+use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::OnceLock;
 
@@ -15,6 +17,7 @@ mod orphans;
 
 #[cfg(feature = "patterns")]
 use super::unseen::code;
+use super::unseen::is_unseen;
 use orphans::{Orphans, RARE};
 
 /// The most work of one text, and of all that is in view together, in steps of about one nanosecond.
@@ -36,7 +39,7 @@ const MARKS: usize = 10;
 #[cfg(feature = "data-grid")]
 const SHORT: usize = 200;
 
-/// The most marks and rare signs in a cell that is too much with the others in view.
+/// The most marks and rare signs in a narrow cell that is too much with the others in view.
 #[cfg(feature = "data-grid")]
 const CELL_MARKS: usize = 4;
 
@@ -67,11 +70,12 @@ fn mark(c: char) -> bool {
     !c.is_ascii() && kind(c) & MARK != 0
 }
 
-/// What is known about a character: `MARK`, `ABOVE` and those of `orphans`.
+/// What is known about a character: `MARK`, `ABOVE`, `FLAT` and those of `orphans`.
 type Kinds = [u8; 256];
 
 const MARK: u8 = 1;
 const ABOVE: u8 = 16;
+const FLAT: u8 = 32;
 
 /// The kinds of the characters, a page of 256 at a time, because finding them takes long for a
 /// document of some million letters.
@@ -80,7 +84,9 @@ static KINDS: [OnceLock<Kinds>; 0x200] = [const { OnceLock::new() }; 0x200];
 fn kind(c: char) -> u8 {
     let find = |c: char| {
         let above = u8::from(finds_above(c)) * ABOVE;
-        (u8::from(finds_mark(c)) * MARK) | above | orphans::kind(c)
+        let joined = matches!(c, '\u{1160}'..='\u{11ff}' | '\u{d7b0}'..='\u{d7ff}');
+        let flat = u8::from(joined || is_unseen(c)) * FLAT;
+        (u8::from(finds_mark(c)) * MARK) | above | flat | orphans::kind(c)
     };
     let code = u32::from(c);
     let [_, plane, page, at] = code.to_be_bytes();
@@ -188,34 +194,112 @@ impl Rare {
 /// they stand. Over a longer text no script has more than one for every two letters, except for Burmese
 /// with two for every three, and for the vowels of Hebrew and Arabic with one for each.
 #[derive(Clone, Copy, Default)]
-struct Piled(usize);
+struct Piled {
+    /// The marks over that, in units of a quarter.
+    over: usize,
+    after_space: bool,
+    /// The letters of the word so far.
+    word: usize,
+}
 
-/// The most marks over that, four for each.
-const PILED: usize = 2_000;
+/// The letters of a word that have a place in a line. The rest of a longer one stands beside the view.
+const WORD: usize = 100;
+
+/// The most marks over that.
+const PILED: usize = 500 * 4;
+
+/// The most marks of texts that do not break into lines and are laid out together. There letters without
+/// marks make no room, because they can stand beside the view.
+#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+const PILED_BESIDE: usize = 2_000 * 4;
+
+/// How many letters without marks have a place in a line of unknown width: in a table and its headers,
+/// and in the title of a task or a row.
+#[cfg(feature = "data-grid")]
+const PLACES: usize = 25;
+#[cfg(feature = "embeds")]
+const TITLE_PLACES: usize = 60;
 
 impl Piled {
-    /// Adds a text that is in view with the others. Whether it is too much.
+    /// Adds a text that breaks into lines and is in view with the others. Whether it is too much.
     fn add(&mut self, text: &str) -> bool {
-        // Without such marks the letters only make room for others.
-        if text.is_ascii() {
-            self.0 = self.0.saturating_sub(2 * text.len());
-            return false;
-        }
+        (self.word, self.after_space) = (0, false);
         text.chars().any(|c| self.add_letter(c))
     }
 
     fn add_letter(&mut self, c: char) -> bool {
-        if is_above(c) {
-            self.0 += match c {
-                '\u{590}'..='\u{6ff}' => 2,
-                '\u{1000}'..='\u{109f}' => 3,
-                _ => 4,
-            };
-        } else {
-            self.0 = self.0.saturating_sub(2);
+        self.over += mark_units(c);
+        // Several spaces do not break into lines, and neither do several signs between Tibetan syllables.
+        let space = matches!(c, ' ' | '\u{f0b}');
+        self.word = if starts_word(c) { 0 } else { self.word + 1 };
+        if takes_room(c) && !(space && self.after_space) && self.word <= WORD {
+            self.over = self.over.saturating_sub(ROOM);
         }
-        self.0 > PILED
+        self.after_space = space;
+        self.over > PILED
     }
+
+    /// Adds a text on one line, of which this many letters have a place. Whether it is too much.
+    #[cfg(any(feature = "embeds", feature = "data-grid"))]
+    fn add_line(&mut self, text: &str, places: usize) -> bool {
+        let marks = text.chars().map(mark_units).sum::<usize>();
+        let room = text.chars().filter(|&c| takes_room(c)).take(places).count();
+        self.over = (self.over + marks).saturating_sub(ROOM * room);
+        self.over > PILED
+    }
+}
+
+/// Whether the lines of a text, which break where they are too long, hold too many marks. Of each line
+/// this many bytes are drawn.
+#[cfg(feature = "patterns")]
+pub(crate) fn too_many_marks(text: &str, line_bytes: usize) -> bool {
+    let mut piled = Piled::default();
+    let drawn = |line: &str| line.floor_char_boundary(line_bytes);
+    !text.is_ascii()
+        && text
+            .lines()
+            .any(|line| piled.add(line.split_at(drawn(line)).0))
+}
+
+/// Whether a line can break beside this character for certain: at a space, after a syllable of Tibetan, and at the
+/// letters of Chinese, Japanese, Korean, Thai, Burmese and Khmer, but not at their signs.
+fn starts_word(c: char) -> bool {
+    match c {
+        '\u{a0}' | '\u{2007}' | '\u{202f}' => false,
+        '\u{f0b}' => true,
+        // The small letters stay with the one before them.
+        'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'っ' | 'ゃ' | 'ゅ' | 'ょ' | 'ゎ' | 'ゕ' | 'ゖ' => {
+            false
+        }
+        'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ッ' | 'ャ' | 'ュ' | 'ョ' | 'ヮ' | 'ヵ' | 'ヶ' => {
+            false
+        }
+        '\u{e01}'..='\u{e2e}' | '\u{1000}'..='\u{102a}' | '\u{1780}'..='\u{17a2}' => true,
+        'あ'..='ゖ' | 'ア'..='ヺ' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}' => true,
+        _ => c.is_whitespace(),
+    }
+}
+
+/// The part of a mark for which one letter without a mark makes room.
+const ROOM: usize = 2;
+
+/// A mark over or under a letter in quarters, less for the scripts that have more of them.
+fn mark_units(c: char) -> usize {
+    match c {
+        _ if !is_above(c) => 0,
+        '\u{590}'..='\u{6ff}' => 2,
+        '\u{1000}'..='\u{109f}' => 3,
+        _ => 4,
+    }
+}
+
+/// Whether a character takes room beside the others: no mark, no invisible one, and no part of a Korean
+/// letter that joins the one before it.
+fn takes_room(c: char) -> bool {
+    if c.is_ascii() {
+        return !c.is_ascii_control();
+    }
+    kind(c) & (ABOVE | FLAT) == 0
 }
 
 /// Whether a character stands over or under a letter and takes no room of its own.
@@ -297,6 +381,10 @@ fn layout_work(text: &str) -> usize {
     measure(text).work()
 }
 
+/// The lines of code that are drawn together at most.
+#[cfg(feature = "document-view")]
+const LINES: usize = 64;
+
 /// The letters of a word that is much longer than a line.
 #[cfg(feature = "document-view")]
 const LONG_WORD: usize = 1_000;
@@ -331,10 +419,75 @@ fn code_work(line: &str) -> usize {
     line.len().saturating_mul(count).saturating_mul(MARK_COST)
 }
 
+/// The rows of a table that are in view together, with their marks. A wide table is scrolled to the side,
+/// so other columns make no room for the marks of one.
+#[cfg(feature = "document-view")]
+#[derive(Default)]
+pub(crate) struct Rows {
+    /// The lines and the marks of each of the last rows.
+    last: VecDeque<(usize, usize)>,
+    lines: usize,
+    marks: usize,
+}
+
+#[cfg(feature = "document-view")]
+impl Rows {
+    /// The lines that are in view together.
+    const LINES: usize = 40;
+    /// The most marks in them, more than everyday text has in a very wide table.
+    const MOST: usize = 4_000 * 4;
+
+    /// Adds a row. Whether its marks and those of the rows before it are too much.
+    pub(crate) fn add<'a>(&mut self, cells: impl Iterator<Item = &'a str>) -> bool {
+        let (mut longest, mut columns, mut marks) = (0, 0, 0);
+        for cell in cells {
+            columns += 1;
+            longest = longest.max(broken_letters(cell));
+            marks += cell.chars().map(mark_units).sum::<usize>();
+        }
+        // Several columns share the width; more than six are scrolled.
+        let lines = (longest * columns.min(6) / 130).max(1);
+        self.last.push_back((lines, marks));
+        self.lines += lines;
+        self.marks += marks;
+        while self.lines > Self::LINES && self.last.len() > 1 {
+            let (lines, marks) = self.last.pop_front().unwrap_or_default();
+            self.lines -= lines;
+            self.marks -= marks;
+        }
+        // Of a row that is higher than the view only a part is in it.
+        self.marks > Self::MOST * self.lines.div_ceil(Self::LINES)
+    }
+}
+
+/// The letters of a text without those that stand beside the view because their word is too long.
+#[cfg(feature = "document-view")]
+fn broken_letters(text: &str) -> usize {
+    let mut word = 0;
+    let fits = |&c: &char| {
+        if !takes_room(c) {
+            return false;
+        }
+        word = if starts_word(c) { 0 } else { word + 1 };
+        word <= WORD
+    };
+    text.chars().filter(fits).count()
+}
+
 /// Adds up the work of texts that are read or drawn together.
 #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
 #[derive(Default)]
-pub(crate) struct Sum(usize, Rare, Piled);
+pub(crate) struct Sum {
+    work: usize,
+    rare: Rare,
+    #[cfg(feature = "document-view")]
+    piled: Piled,
+    /// The marks of the texts that do not break into lines.
+    beside: usize,
+    /// The marks of the last lines of code.
+    #[cfg(feature = "document-view")]
+    lines: VecDeque<usize>,
+}
 
 #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
 impl Sum {
@@ -342,36 +495,37 @@ impl Sum {
     /// each writes some of its texts more than once.
     #[cfg(feature = "embeds")]
     pub(crate) fn block_text(&mut self, text: &str) -> bool {
-        self.0 = self.0.saturating_add(layout_work(text));
+        self.work = self.work.saturating_add(layout_work(text));
         // Marks of rare scripts are laid out once, however often their text is written.
-        let rare = self.1.work(text) / 10;
-        self.0 = self.0.saturating_add(rare);
-        self.2.add(text) || self.0 > MOST / 10
+        let rare = self.rare.work(text) / 10;
+        self.work = self.work.saturating_add(rare);
+        self.piled.add_line(text, TITLE_PLACES) || self.work > MOST / 10
     }
 
     /// Adds a text that is in view with all the others, such as a label of a diagram. Whether it is
     /// too much.
     pub(crate) fn text(&mut self, text: &str) -> bool {
-        let work = layout_work(text).saturating_add(self.1.work(text));
-        self.0 = self.0.saturating_add(work);
-        self.2.add(text) || self.0 > MOST
+        let work = layout_work(text).saturating_add(self.rare.work(text));
+        self.work = self.work.saturating_add(work);
+        self.beside += text.chars().map(mark_units).sum::<usize>();
+        self.beside > PILED_BESIDE || self.work > MOST
     }
 
     /// Adds the search for the web addresses of a text, which is done for the whole document at
     /// once. Whether it is too much.
     #[cfg(feature = "document-view")]
     pub(crate) fn links(&mut self, text: &str) -> bool {
-        self.0 = self.0.saturating_add(link_work(text));
-        self.0 > MOST
+        self.work = self.work.saturating_add(link_work(text));
+        self.work > MOST
     }
 
     /// Adds a text that is laid out whole with all the others, however far it is from the view. Here
     /// the letters count too. Whether it is too much.
     #[cfg(feature = "document-view")]
     pub(crate) fn whole(&mut self, text: &str) -> bool {
-        let work = letters_work(text).saturating_add(self.1.work(text));
-        self.0 = self.0.saturating_add(work);
-        self.0 > MOST
+        let work = letters_work(text).saturating_add(self.rare.work(text));
+        self.work = self.work.saturating_add(work);
+        self.work > MOST
     }
 
     /// Adds a line of code that is laid out with those near it. Whether they are too much.
@@ -379,9 +533,9 @@ impl Sum {
     pub(crate) fn code(&mut self, line: &str) -> bool {
         if !line.is_ascii() {
             let letters = line.chars().filter(|c| !c.is_ascii()).count();
-            self.0 = self.0.saturating_add(letters.saturating_mul(4_000));
+            self.work = self.work.saturating_add(letters.saturating_mul(4_000));
         }
-        self.0 > MOST
+        self.work > MOST
     }
 
     /// Adds a paragraph of a document with this number of styles. Whether it is too much. Rune draws
@@ -392,7 +546,7 @@ impl Sum {
         let measure = measure(text);
         let work = measure.work();
         if measure.alone > 0 {
-            self.0 = self.0.saturating_add(work);
+            self.work = self.work.saturating_add(work);
         }
         // Nor where a word is too long for a line.
         if text.len() > LONG_WORD && !text.is_ascii() {
@@ -402,21 +556,37 @@ impl Sum {
             {
                 let marks = word.chars().filter(|&c| is_rare(c)).count();
                 let marks = marks.saturating_mul(RARE_WORK + RARE_NEW);
-                self.0 = self
-                    .0
+                self.work = self
+                    .work
                     .saturating_add(letters_work(word))
                     .saturating_add(marks);
             }
         }
         // Rune may look through all styles for each letter, and does so again whenever it draws.
         let styled = text.len().saturating_mul(styles) > MOST / 30;
-        self.2.add(text) || self.0 > MOST || work > MOST || styled
+        self.piled.add(text) || self.work > MOST || work > MOST || styled
+    }
+
+    /// Adds the words for a picture. They are shown only if the picture is missing, so they make no room for
+    /// the marks of other texts.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn picture(&mut self, words: &str) -> bool {
+        let before = self.piled;
+        let slow = self.paragraph(words, 0);
+        self.piled.over = self.piled.over.max(before.over);
+        slow
     }
 
     /// Adds a line of code that stands between the paragraphs. Whether it is too much.
     #[cfg(feature = "document-view")]
     pub(crate) fn code_line(&mut self, line: &str) -> bool {
-        self.2.add(line) || code_work(line) > MOST
+        let marks = line.chars().map(mark_units).sum();
+        self.beside += marks;
+        self.lines.push_back(marks);
+        if self.lines.len() > LINES {
+            self.beside -= self.lines.pop_front().unwrap_or(0);
+        }
+        self.beside > PILED_BESIDE || code_work(line) > MOST
     }
 }
 
@@ -483,12 +653,23 @@ impl Room {
 
     /// Whether a text still fits, which takes its room.
     fn takes(&self, text: &str) -> bool {
+        self.holds(|piled| piled.add(text)) && self.lays_out(text)
+    }
+
+    /// The same for a text on one line, of which this many letters have a place.
+    #[cfg(feature = "data-grid")]
+    fn takes_line(&self, text: &str, places: usize) -> bool {
+        self.holds(|piled| piled.add_line(text, places)) && self.lays_out(text)
+    }
+
+    /// Whether the marks of a text still fit, which takes their room.
+    fn holds(&self, add: impl Fn(&mut Piled) -> bool) -> bool {
         let mut piled = self.2.get();
-        if piled.add(text) {
-            return false;
+        let slow = add(&mut piled);
+        if !slow {
+            self.2.set(piled);
         }
-        self.2.set(piled);
-        self.lays_out(text)
+        !slow
     }
 
     /// The same without the marks over and under the letters.
@@ -518,7 +699,11 @@ impl Room {
         if text.chars().nth(SHOWN).is_some() {
             begin(&mut text, SHOWN);
         }
-        self.text(text)
+        if self.takes_line(&text, PLACES) {
+            text
+        } else {
+            brief(text)
+        }
     }
 
     /// The text of a cell that is `width` points wide and one line high. Of a long or slow text only
@@ -530,7 +715,10 @@ impl Room {
         let (drawn, hidden) = text.split_at_checked(seen).unwrap_or((&text, ""));
         let short = text.len() <= SHORT && self.1.borrow_mut().work(hidden) == 0;
         let drawn = if short { text.as_str() } else { drawn };
-        let quick = self.takes(drawn);
+        let places = letters_in(width);
+        let quick = self.takes_line(drawn, places);
+        // No script has more marks than that in the letters that are seen.
+        let most = CELL_MARKS.max(places / 3);
         if quick && drawn.len() == text.len() {
             return CellText::Whole(text);
         }
@@ -538,7 +726,7 @@ impl Room {
         let shown = drawn.chars().take(SHOWN).take_while(|&c| {
             let sign = mark(c) && !c.is_alphanumeric();
             marks += usize::from(sign || is_above(c) || is_rare(c));
-            quick || marks <= CELL_MARKS
+            quick || marks <= most
         });
         let letters: Vec<char> = shown.chain(['…']).collect();
         let size = if quick { letters.len() } else { PIECE };
@@ -555,6 +743,15 @@ impl Room {
         }
         CellText::Part { text, hint, pieces }
     }
+}
+
+/// The everyday letters that have a place in this width.
+#[cfg(feature = "data-grid")]
+fn letters_in(width: f32) -> usize {
+    (1..=SHOWN)
+        .take_while(|&letters| letters as f32 * 6.0 <= width)
+        .last()
+        .unwrap_or(0)
 }
 
 /// Where the letters end that have a place in this width, as a number of bytes.
@@ -619,9 +816,7 @@ impl Room {
     /// is lost, and it is quick to draw.
     pub(crate) fn coded(&self, text: String) -> String {
         let mut piled = self.2.get();
-        if !piled.clone().add(&text) {
-            piled.add(&text);
-            self.2.set(piled);
+        if self.holds(|piled| piled.add(&text)) {
             return text;
         }
         let mut out = String::with_capacity(text.len());
@@ -898,10 +1093,23 @@ mod tests {
         }
         for part in PILES {
             assert!(Piled::default().add(&part.repeat(1_200)), "{part}");
+            // Short texts after each other are no long word.
+            let mut piled = Piled::default();
+            let cells = [part, "Yes", "42", "Yes", "Monday"];
+            assert!((0..3_000).all(|_| cells.iter().all(|cell| !piled.add(cell))));
             // A few of them are fine, and so are many with other text between them.
             assert!(!Piled::default().add(&part.repeat(100)), "{part}");
             let apart = format!("{part}{}", "word ".repeat(4));
             assert!(!Piled::default().add(&apart.repeat(3_000)), "{part}");
+            // What takes no room makes none for the marks.
+            for flat in ["\u{fe0f}", "\u{200b}", "\u{200d}", "\u{11a8}", "\n"] {
+                let hidden = format!("{part}{}", flat.repeat(20));
+                assert!(Piled::default().add(&hidden.repeat(1_200)), "{flat:?}");
+            }
+            let word = format!("{} {} ", part.repeat(200), "a".repeat(1_000));
+            assert!(Piled::default().add(&word.repeat(1_200)), "{part}");
+            let spaces = format!("{part}{part}{part}{}", " ".repeat(20));
+            assert!(Piled::default().add(&spaces.repeat(1_200)), "{part}");
         }
     }
 
@@ -925,6 +1133,60 @@ mod tests {
                 };
             }
             assert!(shown < 1_000 * (CELL_MARKS + 2), "{part}: {shown}");
+        }
+    }
+
+    /// Letters at the end of a line that does not break stand beside the view, not between the marks.
+    #[test]
+    fn letters_beside_the_view_make_no_room_for_marks() {
+        for part in PILES {
+            let line = format!("{}{}", part.repeat(50), "a".repeat(2_000));
+            #[cfg(feature = "document-view")]
+            {
+                let many = |sum: &mut Sum| (0..60).any(|_| sum.code_line(&line));
+                assert!(many(&mut Sum::default()), "{part}");
+                // Far apart they do not add up.
+                let mut sum = Sum::default();
+                assert!((0..10_000).all(|at| !sum.code_line(if at % 20 == 0 {
+                    &line
+                } else {
+                    ""
+                })));
+                let mut sum = Sum::default();
+                assert!((0..200).any(|_| sum.paragraph(&part.repeat(20), 0) || sum.picture(&line)));
+            }
+            #[cfg(feature = "diagrams")]
+            {
+                let mut sum = Sum::default();
+                assert!((0..100).any(|_| sum.text(&line)), "{part}");
+            }
+            #[cfg(feature = "data-grid")]
+            {
+                let room = Room::new();
+                let shown = (0..300).map(|_| room.line(part.repeat(20) + &"a".repeat(900)));
+                let marks = |text: String| text.chars().filter(|&c| is_above(c)).count();
+                assert!(
+                    shown.map(marks).sum::<usize>() < 300 * (MARKS + 4),
+                    "{part}"
+                );
+            }
+        }
+        #[cfg(feature = "document-view")]
+        {
+            let row = ["漢\u{302a}\u{302b}\u{302c}".repeat(40), "a".repeat(9_000)];
+            let mut rows = Rows::default();
+            assert!((0..40).any(|_| rows.add(row.iter().map(String::as_str))));
+            for (cell, columns) in [
+                ("ภาษาไทยเป็นที่", 20),
+                (&*"ภาษาไทยเป็นที่ ".repeat(20), 4),
+                (&*"ภาษาไทยเป็นที่ ".repeat(100), 6),
+            ] {
+                let mut rows = Rows::default();
+                assert!((0..1_000).all(|_| !rows.add([cell].into_iter().cycle().take(columns))));
+            }
+            let mut sum = Sum::default();
+            let line = "// ภาษาไทย เป็นภาษาที่มีระดับเสียงของคำแน่นอน";
+            assert!((0..10_000).all(|_| !sum.code_line(line)));
         }
     }
 

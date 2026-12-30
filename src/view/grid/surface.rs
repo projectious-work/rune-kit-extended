@@ -412,7 +412,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                     let messages = self.kit.ext::<Messages>();
                     let label = match value {
                         CellValue::Missing => messages.grid_missing.clone(),
-                        value => self.room.text(self.text(state, by, value).into_text()),
+                        value => self.room.line(self.text(state, by, value).into_text()),
                     };
                     let count = count.to_string();
                     let name = fill(

@@ -7,7 +7,7 @@ use rune_kit::{Button, Kit, SegmentedControl};
 use super::super::loadable;
 use super::fields;
 use super::restore;
-use super::state::{Alike, Restoring, Shown, VersionHistoryState};
+use super::state::{Alike, LINE_BYTES, Restoring, Shown, VersionHistoryState};
 use super::view::Link;
 use crate::model::base::Loadable;
 use crate::model::base::effort::Room;
@@ -279,8 +279,8 @@ fn line_label(messages: &Messages, label: DiffLabel<'_>) -> String {
                 LineKind::Removed => &messages.history_only_earlier,
                 LineKind::Context => &messages.history_same_line,
             };
-            let text = if text.len() > LINE_NAME {
-                &text[..text.floor_char_boundary(LINE_NAME)]
+            let text = if text.len() > LINE_BYTES {
+                &text[..text.floor_char_boundary(LINE_BYTES)]
             } else {
                 text
             };
@@ -306,9 +306,6 @@ fn line_label(messages: &Messages, label: DiffLabel<'_>) -> String {
         _ => messages.history_text.clone(),
     }
 }
-
-/// The most bytes of a line in its name, as many as Rune draws.
-const LINE_NAME: usize = 4096;
 
 /// What the two colors and the two columns of line numbers mean.
 fn legend(kit: &Kit, messages: &Messages) -> El {

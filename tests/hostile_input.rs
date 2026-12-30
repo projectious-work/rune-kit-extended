@@ -17,6 +17,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::document::{DocumentLimits, DocumentState, DocumentView};
 use rune_kit_extended::view::embed::{embed_kinds, embed_views};
 use rune_kit_extended::view::grid::{DataGrid, DataGridState, FilterBar, PivotState, PivotView};
+use rune_kit_extended::view::patterns::{VersionComparison, VersionLimits};
 
 /// A word that must never leave a refused text.
 const SECRET: &str = "hunter2";
@@ -332,10 +333,42 @@ fn sec006_scrolling_over_marks_does_not_take_long() {
         let took = begun.elapsed().as_secs();
         assert!(took < 20, "{part:?} took {took} s");
 
-        // Each paragraph is fine, but not those that are in view together.
-        let source = format!("{}\n\n", part.repeat(150)).repeat(100);
-        let error = DocumentState::new("d").set_source(source, &DocumentLimits::default());
-        assert!(error.unwrap_err().to_string().contains("paragraph_effort"));
+        // Each paragraph is fine, but not those that are in view together, whatever stands beside the view
+        // or takes no room.
+        let lines = format!("{}{}\n", part.repeat(50), "a".repeat(1_000)).repeat(60);
+        let hidden = format!("{part}\u{fe0f}\u{200b}&#8203;&#8203;").repeat(150);
+        for source in [
+            format!("{}\n\n", part.repeat(150)).repeat(100),
+            format!("{hidden}\n\n").repeat(100),
+            format!("```\n{lines}```"),
+            format!("```diff\n{lines}```"),
+        ] {
+            let error = DocumentState::new("d").set_source(source, &DocumentLimits::default());
+            assert!(error.unwrap_err().to_string().contains("paragraph_effort"));
+        }
+    }
+}
+
+/// The comparison of two versions draws all lines in view whole.
+#[test]
+fn sec006_a_version_with_too_many_marks_is_not_compared() {
+    let limits = VersionLimits::default();
+    let versions = |line: String| {
+        let all = |start: &str| (0..300).map(|n| format!("{start}{n} {line}\n")).collect();
+        let (earlier, present): (String, String) = (all("a"), all("b"));
+        VersionComparison::of_text(&earlier, &present, &limits)
+    };
+    for line in [
+        "\u{f40}\u{f71}\u{f41}\u{f72} ".repeat(50),
+        // Rune draws 4,096 bytes of a line, so the letters after them make no room.
+        "漢\u{302a}\u{302b}\u{302c}".repeat(340) + &"a".repeat(5_000),
+    ] {
+        let error = versions(line).unwrap_err().to_string();
+        assert!(error.contains("paragraph_effort"), "{error}");
+    }
+    for line in ["ภาษาไทย เป็นภาษา ", "తెలుగు భాష ", "The office is open. "]
+    {
+        assert!(versions(line.repeat(20)).is_ok(), "{line}");
     }
 }
 

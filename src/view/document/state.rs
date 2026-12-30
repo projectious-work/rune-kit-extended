@@ -11,7 +11,7 @@ use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
 use crate::model::base::ModelError;
-use crate::model::base::effort::Sum;
+use crate::model::base::effort::{Rows, Sum};
 
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(super) fn dialect() -> Dialect {
@@ -120,10 +120,15 @@ fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
     let is_slow = |inline: &Inline, sum: &mut Sum| sum.paragraph(&inline.text, inline.spans.len());
     blocks.iter().any(|block| match block {
         Block::Para(inline) | Block::Heading(_, inline) => is_slow(inline, sum),
-        Block::Image { alt, .. } => sum.paragraph(alt, 0),
+        Block::Image { alt, .. } => sum.picture(alt),
         Block::List { items, .. } => items.iter().any(|item| slow(item, sum)),
         Block::Quote(inner) => slow(inner, sum),
-        Block::Table(table) => cells(table).any(|cell| is_slow(cell, sum)),
+        Block::Table(table) => {
+            let mut near = Rows::default();
+            let mut rows = table.rows.iter();
+            rows.any(|row| near.add(row.iter().map(|cell| cell.text.as_str())))
+                || cells(table).any(|cell| is_slow(cell, sum))
+        }
         // The labels of a diagram are laid out like paragraphs, all at once, and each ends with its
         // line.
         Block::Mermaid(text) => {

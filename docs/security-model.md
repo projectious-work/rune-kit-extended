@@ -62,7 +62,7 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 | Pasted text | T: one paste changes many cells | A paste is one proposal, which the application applies or not and which undo takes back as a whole | met: `dgr033_*`, `dgr034_*`, `gra030_*` |
 | Pasted text | D: a huge paste | `paste_bytes` and `paste_cells` | met: `tests/hostile_input.rs` |
 | Values in tables and pivot tables, and the texts of their filters and totals | D: text that is slow to lay out, or many such texts at once | A cell draws only the letters that have a place in it. The slow texts of a view share one budget; above it only the beginning of a text is shown | met: tests of `model::base::effort`, `sec006_many_slow_texts_*`, `sec006_scrolling_*`, `dgr043_*` |
-| Versions of a record in the version history (from v0.2.0) | D: the same | The same budget for the list, the fields and the comparison. `document_bytes` limits a compared document | met: tests of `model::base::effort`, `tests/version_history.rs` |
+| Versions of a record in the version history (from v0.2.0) | D: the same | The same budget for the list, the fields and the comparison. `document_bytes` limits a compared document, and one with too many marks over and under its letters is not compared | met: tests of `model::base::effort`, `tests/version_history.rs` |
 | Values that an agent proposes (from v0.2.0) | S: a text hides characters or its end, so that the user approves something else | Hidden characters are shown by their code and every value is shown whole; the approved values are the checked ones. Eleven rare characters without a visible sign are not marked yet | partly met: `tests/action_approval.rs` |
 | Values that an agent proposes (from v0.2.0) | D: a huge or slow proposal | Limits for actions and bytes, checked before anything else. Text that is slow to lay out is drawn in pieces, and marks that stand too close are written as codes | met: `tests/action_approval.rs`, tests of `model::base::effort` |
 | Other texts of the application, such as titles, tasks and options | D: the same | None. The application limits their length | out of scope |
@@ -92,7 +92,8 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 2. **Rune.** Text layout, Markdown and image decoding are Rune's. The limits above keep known slow inputs away from it,
    but the library cannot check its code. Update Rune with the releases of this library.
 3. **Measured limits.** `paragraph_effort` is a measure for the fonts and the Rune revision that this library is tested
-   with. Scripts for which a computer has no font take the longest; the limits count on that. An application that shows text from others in elements of its own has to limit it itself.
+   with. Scripts for which a computer has no font take the longest; the limits count on that. Where only a very
+   large font has a script, everyday text in it can take more than half a second for each page that is scrolled. An application that shows text from others in elements of its own has to limit it itself.
 
 ## What an application has to do
 

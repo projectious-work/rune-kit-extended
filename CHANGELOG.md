@@ -108,7 +108,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and fewer joined signs. In scripts that few fonts can draw, about 10,000 letters count as much. It also refuses more than
   500,000 lines, 400,000 signs of Markdown (`|` counts three times), 100,000 paragraphs and other elements, or 40,000
   elements in one list or quote. So it does with a longer passage in which more marks stand over and under the letters than
-  in the text of any language.
+  in the text of any language. `VersionComparison::of_text` refuses such a text with the same limit.
 - Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
   tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all;
   from a passage with far more marks over and under the letters than any language has, it writes them as codes.

@@ -5,8 +5,12 @@ use std::sync::Arc;
 
 use rune_kit::diff::{DiffMode, DiffState, FileDiff};
 
+use crate::model::base::effort::too_many_marks;
 use crate::model::base::{Applied, Id, Loadable, ModelError, RequestId};
 use crate::model::form::{ComparedField, RecordField, compare_records};
+
+/// The most bytes of a line that Rune draws.
+pub(super) const LINE_BYTES: usize = 4096;
 
 /// The largest text that is compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,7 +58,8 @@ impl fmt::Debug for VersionComparison {
 impl VersionComparison {
     /// Compares two texts line by line, and changed lines word by word.
     ///
-    /// Above a limit nothing is compared. Large texts take a moment, so a host may do this away
+    /// Above a limit nothing is compared, and neither is a text with far more marks over and under its
+    /// letters than any language has (`paragraph_effort`). Large texts take a moment, so a host may do this away
     /// from the thread that draws.
     pub fn of_text(
         earlier: &str,
@@ -64,6 +69,14 @@ impl VersionComparison {
         if earlier.len().max(present.len()) > limits.document_bytes {
             return Err(ModelError::LimitExceeded {
                 limit: "document_bytes",
+            });
+        }
+        if [earlier, present]
+            .iter()
+            .any(|t| too_many_marks(t, LINE_BYTES))
+        {
+            return Err(ModelError::LimitExceeded {
+                limit: "paragraph_effort",
             });
         }
         // Rune takes a text with this character for a binary file and shows nothing of it.

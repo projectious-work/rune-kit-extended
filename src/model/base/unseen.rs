@@ -1,6 +1,7 @@
 //! Characters that a user cannot see.
 
 /// The visible sign for a character, such as `‹U+202E›`.
+#[cfg(feature = "patterns")]
 pub(crate) fn code(c: char) -> String {
     format!("‹U+{:04X}›", u32::from(c))
 }
