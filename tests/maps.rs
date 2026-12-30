@@ -462,6 +462,55 @@ fn moving_the_world_costs_little() {
     assert!(frame.as_millis() < 400, "{frame:?}");
 }
 
+/// How many shapes a frame has, and how often their boxes cover the map. A renderer looks at every
+/// point of each box, so both together say what a frame costs, on any computer.
+fn work(rt: &Runtime<App>) -> (usize, f32) {
+    let [width, height] = [SIZE.0 as f32, SIZE.1 as f32];
+    let seen = |at: f32, long: f32, most: f32| (at + long).min(most) - at.max(0.0);
+    let boxes = rt.instances.iter().map(|shape| {
+        let [x, y, wide, high] = shape.rect;
+        seen(x, wide, width).max(0.0) * seen(y, high, height).max(0.0)
+    });
+    (rt.instances.len(), boxes.sum::<f32>() / (width * height))
+}
+
+#[test]
+fn map042_a_frame_of_the_world_has_few_shapes_that_cover_little() {
+    let mut rt = run(world());
+    // Before MAP-042 there were up to 44,600 shapes, which covered the map up to 37 times.
+    for zoom in [1.0, 2.0, 4.0, 16.0] {
+        let view = MapViewport {
+            center: [10.0, 45.0],
+            zoom,
+        };
+        rt.state.map.set_viewport(view);
+        settle(&mut rt);
+        let (shapes, covered) = work(&rt);
+        println!("zoom {zoom}: {shapes} shapes cover the map {covered:.1} times");
+        assert!(shapes <= 20_000, "{zoom}: {shapes}");
+        assert!(covered <= 8.0, "{zoom}: {covered}");
+    }
+    let still = work(&rt).0;
+    rt.state.map.set_viewport(MapViewport {
+        center: [10.0, 45.0],
+        zoom: 2.0,
+    });
+    settle(&mut rt);
+    let (rested, _) = work(&rt);
+    assert!(rested > still);
+    // While it is dragged it is drawn with fewer points, and with all of them again after that.
+    rt.pointer_move(400.0, 300.0);
+    rt.pointer_down(400.0, 300.0);
+    rt.pointer_move(430.0, 310.0);
+    settle(&mut rt);
+    let (dragged, _) = work(&rt);
+    println!("rested {rested}, dragged {dragged}");
+    assert!(dragged < rested * 3 / 4, "{dragged} {rested}");
+    rt.pointer_up(430.0, 310.0);
+    settle(&mut rt);
+    assert!(work(&rt).0 > dragged * 5 / 4);
+}
+
 fn picture(rt: &mut Runtime<App>, size: (u32, u32)) -> Vec<u8> {
     let mut painter = CpuPainter::new(2);
     let _ = painter.fill_masks(&mut rt.text.atlas);

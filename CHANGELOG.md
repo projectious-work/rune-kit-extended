@@ -27,6 +27,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
+  They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
   that open and close, systems with groups and states, and an editor for graphs with ports and undo.
 - Editors (feature `editors`): `MarkdownEditor` with a toolbar and a live preview, and `BlockEditor` with tables,

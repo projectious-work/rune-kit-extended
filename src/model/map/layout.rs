@@ -2,6 +2,7 @@
 //! from one to the next.
 
 use super::MapError;
+use super::detail::Borders;
 use super::effort::{MOST_PAIRS, can_be_filled};
 use super::extent::MapExtent;
 use super::frame::{Frame, Rect};
@@ -36,8 +37,9 @@ pub(crate) enum Toward {
 pub(crate) struct RegionShape {
     /// Outer rings and holes: a place inside an odd number of them is in the region.
     pub(crate) rings: Vec<Vec<[f32; 2]>>,
-    /// The border as lines, without the edge at the date line, where the source cuts regions.
-    pub(crate) lines: Vec<Vec<[f32; 2]>>,
+    /// For each point of the rings, whether the way to it follows the edge at the date line, where the
+    /// source cuts regions: that is no border.
+    pub(crate) hidden: Vec<Vec<bool>>,
     /// `[left, top, right, bottom]` of all rings, and of the largest polygon.
     pub(crate) bounds: [f32; 4],
     pub(crate) main: [f32; 4],
@@ -67,6 +69,7 @@ pub(crate) struct Layout {
     unit: f64,
     /// By the position of the region; `None` for one that is on the other side of the earth.
     pub(crate) regions: Vec<Option<RegionShape>>,
+    pub(crate) borders: Borders,
     /// The meridians and parallels.
     pub(crate) grid: Vec<Vec<[f32; 2]>>,
     /// The edge of the whole earth; `None` where the sea fills the view.
@@ -94,7 +97,7 @@ fn pieces(from: [f64; 2], to: [f64; 2], most: f64) -> impl Iterator<Item = [f64;
     })
 }
 
-fn bounds<'a>(points: impl Iterator<Item = &'a [f32; 2]>) -> [f32; 4] {
+pub(super) fn bounds<'a>(points: impl Iterator<Item = &'a [f32; 2]>) -> [f32; 4] {
     points.fold(
         [
             f32::INFINITY,
@@ -180,6 +183,7 @@ impl Layout {
             projection,
             unit,
             regions: Vec::new(),
+            borders: Borders::default(),
             grid: Vec::new(),
             edge: None,
             home,
@@ -205,6 +209,7 @@ impl Layout {
                 return Err(over("map_crossings"));
             }
         }
+        layout.borders = Borders::of(&layout.regions);
         layout.grid = layout.lines(south_west, wide, north, whole);
         Ok(layout)
     }
@@ -272,12 +277,12 @@ impl Layout {
 
     fn region(&self, region: &MapRegion, most: f64, spare: &mut usize) -> Option<RegionShape> {
         let mut rings = Vec::new();
-        let mut lines: Vec<Vec<[f32; 2]>> = Vec::new();
+        let mut hidden = Vec::new();
         let mut main: Option<([f32; 4], usize, usize)> = None;
         for polygon in &region.polygons {
             let from = rings.len();
             for ring in polygon {
-                let Some((flat, cut)) = self.ring(ring, most, spare) else {
+                let Some((flat, edge)) = self.ring(ring, most, spare) else {
                     // An outer ring too far away takes its holes with it.
                     if rings.len() == from {
                         break;
@@ -285,7 +290,7 @@ impl Layout {
                     continue;
                 };
                 rings.push(flat);
-                lines.extend(cut);
+                hidden.push(edge);
             }
             if let Some(outer) = rings.get(from) {
                 let bounds = bounds(outer.iter());
@@ -300,51 +305,43 @@ impl Layout {
             middle: spot(&rings[from..to], main),
             main,
             rings,
-            lines,
+            hidden,
         })
     }
 
-    /// A ring on the map and the lines of its border; `None` where a part is too far away.
-    #[allow(clippy::type_complexity)] // The two belong together only here.
+    /// A ring on the map and which ways are hidden; `None` where a part is too far away.
     fn ring(
         &self,
         ring: &[[f64; 2]],
         most: f64,
         spare: &mut usize,
-    ) -> Option<(Vec<[f32; 2]>, Vec<Vec<[f32; 2]>>)> {
+    ) -> Option<(Vec<[f32; 2]>, Vec<bool>)> {
         let mut flat: Vec<[f32; 2]> = Vec::with_capacity(ring.len() + 1);
-        let mut lines = Vec::new();
-        let mut line: Vec<[f32; 2]> = Vec::new();
+        let mut edge = Vec::with_capacity(ring.len() + 1);
         let mut own = MOST_RING_PIECES;
         let mut from = *ring.last()?;
-        let mut last = self.place(from)?;
         for &to in ring {
             let at_edge = |p: [f64; 2]| p[0].abs() >= 180.0 || p[1].abs() >= 90.0;
             let hidden = at_edge(from) && at_edge(to);
-            if hidden && !line.is_empty() {
-                lines.push(std::mem::take(&mut line));
-            }
             let bends = own > 0 && *spare > 0;
             let most = if bends { most } else { f64::INFINITY };
             for (i, piece) in pieces(from, to, most).enumerate() {
                 let next = self.place(piece)?;
                 let added = usize::from(i > 0);
                 (own, *spare) = (own.saturating_sub(added), spare.saturating_sub(added));
-                if !hidden {
-                    if line.is_empty() {
-                        line.push(last);
-                    }
-                    line.push(next);
+                // Two points of the earth can be one on the map.
+                if flat.last() != Some(&next) {
+                    flat.push(next);
+                    edge.push(hidden);
                 }
-                flat.push(next);
-                last = next;
             }
             from = to;
         }
-        if !line.is_empty() {
-            lines.push(line);
+        if flat.len() > 1 && flat.first() == flat.last() {
+            flat.pop();
+            edge.pop();
         }
-        Some((flat, lines))
+        Some((flat, edge))
     }
 
     /// The meridians and parallels in and around the extent.
