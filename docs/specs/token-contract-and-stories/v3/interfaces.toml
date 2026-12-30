@@ -85,7 +85,7 @@ type = "ChartTokens"
 feature = "charts-core"
 fields = [
   { field = "background", type = "Color", role = "surface", derive = "c.bg_base", purpose = "plot area" },
-  { field = "axis", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "axis lines" },
+  { field = "axis", type = "Color", role = "mark", derive = "c.text_muted", purpose = "axis lines" },
   { field = "grid_line", type = "Color", role = "decoration", derive = "c.border_muted at half its alpha", purpose = "grid lines" },
   { field = "label", type = "Color", role = "text", derive = "c.text_muted", purpose = "axis and legend text" },
   { field = "series", type = "[Color; 5]", role = "mark", derive = "c.text_accent, then the four colors of series_colors for the appearance Kit::dark", purpose = "series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040)" },
@@ -100,8 +100,13 @@ fields = [
   { field = "crosshair", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "crosshair" },
   { field = "selection", type = "Color", role = "mark", derive = "c.border_focus", purpose = "selected or hovered item" },
   { field = "annotation", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "notes and reference lines" },
-  { field = "line_width", type = "f32", role = "size", derive = "1.5", purpose = "width of a series line, in points" },
-  { field = "marker_size", type = "f32", role = "size", derive = "6.0", purpose = "width of a marker, in points" },
+  { field = "guide_width", type = "f32", role = "size", derive = "1.0", purpose = "width of a grid line or another guide, quiet by its color, in points" },
+  { field = "axis_width", type = "f32", role = "size", derive = "1.25", purpose = "width of an axis, its ticks, an arrow and a connection, in points" },
+  { field = "outline_width", type = "f32", role = "size", derive = "1.5", purpose = "width of the outline of a pale area, in points" },
+  { field = "line_width", type = "f32", role = "size", derive = "2.25", purpose = "width of a series line, in points" },
+  { field = "strong_width", type = "f32", role = "size", derive = "3.0", purpose = "width of a line that stands out from the others, in points" },
+  { field = "marker_size", type = "f32", role = "size", derive = "7.0", purpose = "width of a marker, in points" },
+  { field = "area_share", type = "f32", role = "size", derive = "0.2", purpose = "how much of its color the area below a line or inside an outline has" },
 ]
 
 [[token_group]]
