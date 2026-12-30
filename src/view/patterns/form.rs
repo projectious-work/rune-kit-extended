@@ -17,7 +17,8 @@ use rune_kit::{
 use group::Act;
 use kinds::Said;
 
-use crate::model::base::Id;
+use super::people::{self, with_presence};
+use crate::model::base::{Id, Presence, Spot};
 use crate::model::form::{
     ChoiceOption, FieldError, FieldKind, FieldState, FieldValue, FormEvent, FormState, Shown,
 };
@@ -35,7 +36,10 @@ pub struct FormEdits {
     lists: BTreeMap<Id, SelectState>,
     /// The text that each date field has reported.
     told: BTreeMap<Id, String>,
+    presence: Presence,
 }
+
+with_presence!(FormEdits);
 
 impl fmt::Debug for FormEdits {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -47,6 +51,23 @@ impl fmt::Debug for FormEdits {
 }
 
 impl FormEdits {
+    /// Where the user is, for the others: the field that they type in, or whose list or calendar is
+    /// open.
+    pub fn spot(&self) -> Option<Spot> {
+        let text = self.texts.iter().find(|(_, edit)| edit.focused);
+        let text = text.map(|(id, _)| id);
+        let date = || {
+            let open = |(_, date): &(&Id, &DateFieldState)| date.is_picker_open();
+            self.dates.iter().find(open).map(|(id, _)| id)
+        };
+        let list = || {
+            let mut lists = self.lists.iter();
+            lists.find(|(_, list)| list.is_open()).map(|(id, _)| id)
+        };
+        let field = text.or_else(date).or_else(list)?;
+        Some(Spot::at(field.clone()).writing(true))
+    }
+
     /// Edits that show the values of the form.
     pub fn new(form: &FormState) -> FormEdits {
         let mut edits = FormEdits::default();
@@ -392,7 +413,7 @@ impl<'a> Form<'a> {
                 .color(kit.c.text_muted);
             out = out.child(note);
         }
-        out
+        out.children(people::around(kit, self.edits.presence.at(&spec.id)))
     }
 
     fn input(

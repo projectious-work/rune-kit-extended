@@ -38,6 +38,8 @@ mod legible;
 mod map;
 #[cfg(feature = "patterns")]
 mod patterns;
+#[cfg(feature = "patterns")]
+mod people;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -99,13 +101,15 @@ pub use grid::GridTokens;
 pub use grid_formats::GridFormatTokens;
 #[cfg(feature = "charts-statistical")]
 pub(in crate::view) use legible::under_words;
-#[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
-#[allow(unused_imports, reason = "not every feature uses both")]
+#[cfg(feature = "patterns")]
+#[allow(unused_imports, reason = "not every feature uses all")]
 pub(in crate::view) use legible::{edged, edged_as, ink_on};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
+#[cfg(feature = "patterns")]
+pub use people::PeopleTokens;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",

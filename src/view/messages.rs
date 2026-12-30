@@ -104,6 +104,8 @@ mod schedule;
 pub use schedule::ScheduleMessages;
 #[cfg(feature = "patterns")]
 mod board;
+#[cfg(feature = "patterns")]
+mod people;
 #[cfg(feature = "planning")]
 mod planning;
 #[cfg(feature = "planning")]
@@ -112,6 +114,8 @@ mod portfolio;
 mod texts;
 #[cfg(feature = "patterns")]
 pub use board::SwimlaneMessages;
+#[cfg(feature = "patterns")]
+pub use people::PeopleMessages;
 #[cfg(feature = "planning")]
 pub use planning::GanttDetailMessages;
 #[cfg(feature = "planning")]

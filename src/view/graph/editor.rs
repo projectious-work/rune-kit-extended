@@ -17,9 +17,10 @@ use super::inspector;
 use super::listing::quiet;
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use super::parts::{self, CardSizes};
-use crate::model::base::{Id, Loadable};
+use crate::model::base::{Id, Loadable, Presence, Spot};
 use crate::model::graph::{Flow, FlowChange, FlowHistory, PortRef};
 use crate::view::messages::{GraphMessages, fill};
+use crate::view::patterns::people::{self, with_presence};
 use crate::view::patterns::{Act, Fold, FoldedLine, StatePanel, ToolChoice, ToolItem, loadable};
 use crate::view::tokens::{GraphTokens, measures};
 
@@ -79,7 +80,10 @@ pub struct NodeEditorState {
     viewport: [f32; 2],
     /// The line of buttons above the pane.
     tools: Fold,
+    presence: Presence,
 }
+
+with_presence!(NodeEditorState);
 
 impl NodeEditorState {
     /// A state without nodes; `key` is unique in the window.
@@ -99,6 +103,7 @@ impl NodeEditorState {
             first: None,
             viewport: [0.0; 2],
             tools: Fold::default(),
+            presence: Presence::default(),
         }
     }
 
@@ -114,6 +119,18 @@ impl NodeEditorState {
     /// The graph that shows.
     pub fn flow(&self) -> &Flow {
         &self.flow
+    }
+
+    /// Where the user is, for the others: the first selected node. A selected link counts as its
+    /// first node, with the link as the part of the spot.
+    pub fn spot(&self) -> Option<Spot> {
+        let graph = self.graph.borrow();
+        if let Some(node) = graph.selected_nodes().iter().next() {
+            return Some(Spot::at(Id::new(node.as_str())));
+        }
+        let link = Id::new(graph.selected_edges().iter().next()?.as_str());
+        let node = self.flow.link(&link)?.from().node.clone();
+        Some(Spot::at(node).in_part(link))
     }
 
     /// The selected nodes and links.
@@ -671,6 +688,7 @@ impl<S: 'static> NodeEditorView<S> {
             layout.size.row
         };
         let padding = layout.space.section;
+        let presence = state.presence.clone();
         // A link carries the meaning of the graph; the grid does not.
         let tokens = kit.ext::<GraphTokens>();
         let (edge, line) = (tokens.edge, 1.5 * tokens.edge_width);
@@ -698,7 +716,12 @@ impl<S: 'static> NodeEditorView<S> {
             .arrow_keys(ArrowKeys::Focus)
             .focusable_edges(true)
             .read_only(!edits)
-            .node_view(|node, ctx, kit| parts::card(node, ctx.selected || ctx.dragging, kit))
+            .node_view(move |node, ctx, kit| {
+                let card = parts::card(node, ctx.selected || ctx.dragging, kit);
+                let id = Id::new(node.id.as_str());
+                let radius = measures(kit).shape.control;
+                card.children(people::over(kit, presence.at(&id), radius))
+            })
             .connection_validator(move |s, request| {
                 let [a, b] = [&request.from, &request.to].map(parts::port_ref);
                 get(s).fits(&a, &b)
@@ -708,6 +731,17 @@ impl<S: 'static> NodeEditorView<S> {
                 opens.report(s, NodeEditorEvent::Activated(Id::new(id.as_str())), tx);
             })
             .build(&state.graph.borrow(), viewport, kit);
+        // Rune names the cards itself, so the pane says who is at which.
+        let others = state.flow.nodes().filter_map(|node| {
+            let said = people::said(kit, state.presence.at(node.id()))?;
+            Some(format!("{}: {said}", node.name()))
+        });
+        let others: Vec<String> = others.collect();
+        let graph = if others.is_empty() {
+            graph
+        } else {
+            graph.description(others.join("; "))
+        };
         let looks = Rc::clone(&self.get_mut);
         let least = pane::least(viewport, kit);
         let graph = graph

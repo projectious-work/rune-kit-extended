@@ -274,6 +274,16 @@ impl Board {
         &self.columns
     }
 
+    /// The cards in the order of the host.
+    pub fn cards(&self) -> &[BoardCard] {
+        &self.cards
+    }
+
+    /// The same columns and lanes with other cards.
+    pub(super) fn with_cards(&self, cards: Vec<BoardCard>) -> Result<Board, ModelError> {
+        Board::with_lanes(self.columns.clone(), self.lanes.clone(), cards)
+    }
+
     /// The number of cards of the board.
     pub fn len(&self) -> usize {
         self.cards.len()

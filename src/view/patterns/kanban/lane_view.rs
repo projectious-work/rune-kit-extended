@@ -12,6 +12,7 @@ use super::model::BoardLane;
 use super::parts::{self, Marks, Stand};
 use super::state::BoardState;
 use crate::view::messages::fill;
+use crate::view::patterns::people;
 use crate::view::tokens::{caption, measures};
 
 impl<S: 'static> Link<S> {
@@ -223,13 +224,17 @@ impl<S: 'static> Link<S> {
         };
         let target = state.proposal_of(&card.id);
         let target = target.and_then(|p| board.cell_of(&p.change.to)).map(named);
+        let others = people::said(kit, state.presence.at(&card.id));
         let marks = Marks {
+            others: others.as_deref(),
             selected: state.selected.as_ref() == Some(&card.id),
             held: held.is_some_and(|h| h.card == card.id),
             locked: self.locked.contains(&card.id),
             waiting: target.as_deref(),
         };
+        let there = state.presence.at(&card.id);
         let face = parts::card(kit, &self.messages, card, marks)
+            .children(people::over(kit, there, measures(kit).shape.control))
             .key(self.card_key(state, &card.id))
             // No list of a column names it here, so the card itself says where it is.
             .label(format!("{}, {}", card.title, named(cell)))

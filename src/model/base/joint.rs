@@ -1,0 +1,524 @@
+//! Changes that several people make at the same time in the same thing, brought together so that
+//! everyone ends up with the same.
+//!
+//! The host has one task: every change reaches everyone, the sender too, and all in the same order.
+//! A database, a queue or one room of a server that passes messages on does that; it does not have
+//! to understand them. Each [`Shared`] then moves a change that others overtook to where it belongs
+//! now.
+
+use std::collections::{BTreeMap, VecDeque};
+
+use super::Id;
+
+/// The most steps of others that a change may be behind. Everyone keeps so many.
+const BEHIND: usize = 1_000;
+/// The most steps of the user that can be taken back.
+const STEPS: usize = 1_000;
+
+/// Something that several people can change at the same time.
+///
+/// Whatever it does, it must depend on nothing but its arguments: then everyone gets the same.
+pub trait Joint: Clone {
+    /// One change.
+    type Change: Clone;
+
+    /// Makes a change. `false`, and nothing is different, if it does not fit: it comes from others
+    /// and may be wrong or too late.
+    fn apply(&mut self, change: &Self::Change) -> bool;
+
+    /// The change that takes `change` back, asked before it is made. `None` if nothing does.
+    fn inverse(&self, change: &Self::Change) -> Option<Self::Change>;
+
+    /// `change` as it is after `other`, where both were made for the same state. `later` says that
+    /// `change` comes behind `other` in the common order, which decides where both want the same
+    /// place. `None` if nothing is left of it. A change that names what it changes, such as a card,
+    /// stays as it is.
+    fn after(change: &Self::Change, other: &Self::Change, later: bool) -> Option<Self::Change> {
+        let _ = (other, later);
+        Some(change.clone())
+    }
+
+    /// Whether two changes set the same value, such as the column of one card. The user cannot take
+    /// back what they set once someone else has set it anew: that would undo the work of the other.
+    fn same(change: &Self::Change, other: &Self::Change) -> bool {
+        let _ = (change, other);
+        false
+    }
+}
+
+/// A change of something that holds records of the host, such as the cards of a board: what its
+/// view proposes, and what the host does with whole records.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Edit<C, R> {
+    /// What the view proposed.
+    Change(C),
+    /// A new record, or new contents of one that is there. Give each new one an identity of its own
+    /// that no other window could give, such as the name of the window with a number.
+    Put {
+        /// The record.
+        record: R,
+        /// For a new one, the record that it stands before; at the end without one.
+        before: Option<Id>,
+    },
+    /// A record goes.
+    Take(Id),
+}
+
+/// Changes on their way to the others.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sent<C> {
+    /// Which window they come from.
+    pub site: Id,
+    /// The number of the message among those of the window.
+    pub number: u64,
+    /// How many steps the window knew when it made them.
+    pub base: u64,
+    /// The changes, each for the state that the one before it leaves.
+    pub changes: Vec<C>,
+}
+
+/// What became of a message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Received<C> {
+    /// Others changed this. The changes fit what the user sees, with their own newer changes in it.
+    Others(Vec<C>),
+    /// The user's own changes have a place in the common order now.
+    Own,
+    /// It was there before; nothing happened.
+    Known,
+    /// It was made too long ago. Nobody takes it; its sender sends it again.
+    Late,
+    /// A message before this one never came. The host opens the thing anew.
+    Gap,
+}
+
+/// The state that someone who joins begins with.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Snapshot<T: Joint> {
+    /// The thing itself.
+    pub data: T,
+    /// How many steps led to it.
+    pub version: u64,
+    /// The last of these steps, which changes that are still on their way may not know.
+    pub recent: Vec<Vec<T::Change>>,
+    /// The number of the last message of each window.
+    pub numbers: BTreeMap<Id, u64>,
+}
+
+/// The message on its way: its number, its base, its changes as they were sent, and as they fit what
+/// everyone has now.
+type OnItsWay<C> = (u64, u64, Vec<C>, Vec<C>);
+
+/// Something that several people change, as one of them sees it.
+///
+/// Their own changes show at once. [`Shared::outgoing`] gives what the host sends, and
+/// [`Shared::receive`] takes what comes, the own messages too.
+///
+/// ```
+/// # use rune_kit_extended::model::base::{Id, Joint, Received, Shared};
+/// /// The votes for a dish.
+/// #[derive(Clone, Debug, PartialEq)]
+/// struct Votes(i64);
+/// impl Joint for Votes {
+///     type Change = i64;
+///     fn apply(&mut self, change: &i64) -> bool {
+///         self.0 += change;
+///         true
+///     }
+///     fn inverse(&self, change: &i64) -> Option<i64> {
+///         Some(-change)
+///     }
+/// }
+/// let mut ann = Shared::new(Id::new("ann"), Votes(0));
+/// let mut ben = Shared::new(Id::new("ben"), Votes(0));
+/// ann.change(2, false);
+/// ben.change(5, false);
+/// // The server decides that Ben's message comes first, and gives both to both.
+/// let order = [ben.outgoing().unwrap(), ann.outgoing().unwrap()];
+/// for message in order {
+///     ann.receive(message.clone());
+///     ben.receive(message);
+/// }
+/// assert_eq!((ann.data(), ben.data()), (&Votes(7), &Votes(7)));
+/// // Undo takes back only what Ann did.
+/// ann.undo();
+/// assert_eq!(ann.data(), &Votes(5));
+/// ```
+#[derive(Clone, Debug)]
+pub struct Shared<T: Joint> {
+    site: Id,
+    /// What everyone has.
+    common: T,
+    /// The same with the user's changes that nobody else has.
+    now: T,
+    version: u64,
+    recent: VecDeque<Vec<T::Change>>,
+    numbers: BTreeMap<Id, u64>,
+    sent: Option<OnItsWay<T::Change>>,
+    waiting: Vec<T::Change>,
+    /// What takes the user's steps back, the last one first.
+    undo: VecDeque<Vec<T::Change>>,
+    redo: VecDeque<Vec<T::Change>>,
+}
+
+/// Moves two rows of changes for the same state past each other: `later` as it is after `earlier`,
+/// and the other way round.
+fn cross<T: Joint>(
+    later: Vec<T::Change>,
+    earlier: Vec<T::Change>,
+) -> (Vec<T::Change>, Vec<T::Change>) {
+    let mut earlier = earlier;
+    let mut out = Vec::with_capacity(later.len());
+    for change in later {
+        let mut change = Some(change);
+        let mut rest = Vec::with_capacity(earlier.len());
+        for other in earlier {
+            let Some(own) = change else {
+                rest.push(other);
+                continue;
+            };
+            change = T::after(&own, &other, true);
+            rest.extend(T::after(&other, &own, false));
+        }
+        out.extend(change);
+        earlier = rest;
+    }
+    (out, earlier)
+}
+
+impl<T: Joint> Shared<T> {
+    /// Something that everyone begins with alike. `site` names this window among all that are open;
+    /// the same person in two windows has two.
+    pub fn new(site: Id, data: T) -> Shared<T> {
+        let start = Snapshot {
+            data,
+            version: 0,
+            recent: Vec::new(),
+            numbers: BTreeMap::new(),
+        };
+        Shared::join(site, start)
+    }
+
+    /// Joins others at the state that one of them, or the server, has. The host then gives every
+    /// message that came after it to [`Shared::receive`].
+    pub fn join(site: Id, start: Snapshot<T>) -> Shared<T> {
+        Shared {
+            site,
+            now: start.data.clone(),
+            common: start.data,
+            version: start.version,
+            recent: start.recent.into(),
+            numbers: start.numbers,
+            sent: None,
+            waiting: Vec::new(),
+            undo: VecDeque::new(),
+            redo: VecDeque::new(),
+        }
+    }
+
+    /// What everyone has, for someone who joins and to store it.
+    pub fn snapshot(&self) -> Snapshot<T> {
+        Snapshot {
+            data: self.common.clone(),
+            version: self.version,
+            recent: self.recent.iter().cloned().collect(),
+            numbers: self.numbers.clone(),
+        }
+    }
+
+    /// The window that this is.
+    pub fn site(&self) -> &Id {
+        &self.site
+    }
+
+    /// The thing as the user sees it, with their own changes that are still on their way.
+    pub fn data(&self) -> &T {
+        &self.now
+    }
+
+    /// Whether everyone has all changes of the user.
+    pub fn is_settled(&self) -> bool {
+        self.sent.is_none() && self.waiting.is_empty()
+    }
+
+    /// The user changes something. `joined` makes it one step of undo with the change before, such
+    /// as for the next letter of a word. `false` if it does not fit; then nothing changes.
+    pub fn change(&mut self, change: T::Change, joined: bool) -> bool {
+        let inverse = self.now.inverse(&change);
+        if !self.now.apply(&change) {
+            return false;
+        }
+        self.waiting.push(change);
+        self.redo.clear();
+        if let Some(inverse) = inverse {
+            match self.undo.front_mut().filter(|_| joined) {
+                Some(step) => step.insert(0, inverse),
+                None => self.undo.push_front(vec![inverse]),
+            }
+            self.undo.truncate(STEPS);
+        }
+        true
+    }
+
+    /// Takes the user's last step back, and nothing of the others. Gives the changes that it made.
+    pub fn undo(&mut self) -> Vec<T::Change> {
+        self.step(true)
+    }
+
+    /// Does the user's step again.
+    pub fn redo(&mut self) -> Vec<T::Change> {
+        self.step(false)
+    }
+
+    /// Whether there are steps to take back and to do again.
+    pub fn steps(&self) -> (bool, bool) {
+        (!self.undo.is_empty(), !self.redo.is_empty())
+    }
+
+    fn step(&mut self, back: bool) -> Vec<T::Change> {
+        // A step of which others left nothing would seem to do nothing.
+        loop {
+            let from = if back { &mut self.undo } else { &mut self.redo };
+            let Some(step) = from.pop_front() else {
+                return Vec::new();
+            };
+            let mut made = Vec::with_capacity(step.len());
+            let mut other = Vec::with_capacity(step.len());
+            for change in step {
+                let inverse = self.now.inverse(&change);
+                if self.now.apply(&change) {
+                    other.splice(0..0, inverse);
+                    made.push(change);
+                }
+            }
+            if made.is_empty() {
+                continue;
+            }
+            let to = if back { &mut self.redo } else { &mut self.undo };
+            if !other.is_empty() {
+                to.push_front(other);
+            }
+            self.waiting.extend(made.iter().cloned());
+            return made;
+        }
+    }
+
+    /// The message that the host sends now. `None` while the last one is on its way, so that there
+    /// is only one at a time, and if there is nothing to tell.
+    pub fn outgoing(&mut self) -> Option<Sent<T::Change>> {
+        if self.sent.is_some() || self.waiting.is_empty() {
+            return None;
+        }
+        let number = self.numbers.get(&self.site).copied().unwrap_or(0) + 1;
+        let changes = std::mem::take(&mut self.waiting);
+        self.sent = Some((number, self.version, changes.clone(), changes));
+        self.again()
+    }
+
+    /// The message that is on its way, to send it once more after the network was gone. One that
+    /// comes twice counts once.
+    pub fn again(&self) -> Option<Sent<T::Change>> {
+        let (number, base, original, _) = self.sent.as_ref()?;
+        Some(Sent {
+            site: self.site.clone(),
+            number: *number,
+            base: *base,
+            changes: original.clone(),
+        })
+    }
+
+    /// Takes a message in the common order, the own ones too.
+    pub fn receive(&mut self, message: Sent<T::Change>) -> Received<T::Change> {
+        let known = self.numbers.get(&message.site).copied().unwrap_or(0);
+        if message.number <= known {
+            return Received::Known;
+        }
+        if message.base > self.version || message.number > known + 1 {
+            return Received::Gap;
+        }
+        let own = message.site == self.site;
+        let behind = usize::try_from(self.version - message.base).unwrap_or(usize::MAX);
+        if behind > self.recent.len() {
+            if own && let Some((_, _, _, changes)) = self.sent.take() {
+                self.waiting.splice(0..0, changes);
+            }
+            return Received::Late;
+        }
+        let mut changes = message.changes;
+        for step in self.recent.iter().skip(self.recent.len() - behind) {
+            changes = cross::<T>(changes, step.clone()).0;
+        }
+        changes.retain(|change| self.common.apply(change));
+        self.version += 1;
+        self.numbers.insert(message.site, message.number);
+        self.recent.push_back(changes.clone());
+        if self.recent.len() > BEHIND {
+            self.recent.pop_front();
+        }
+        if own {
+            self.sent = None;
+            self.replay();
+            return Received::Own;
+        }
+        if let Some((_, _, _, sent)) = &mut self.sent {
+            (*sent, changes) = cross::<T>(std::mem::take(sent), changes);
+        }
+        (self.waiting, changes) = cross::<T>(std::mem::take(&mut self.waiting), changes);
+        for steps in [&mut self.undo, &mut self.redo] {
+            let mut others = changes.clone();
+            for step in steps.iter_mut() {
+                step.retain(|change| !others.iter().any(|other| T::same(change, other)));
+                (*step, others) = cross::<T>(std::mem::take(step), others);
+            }
+            steps.retain(|step| !step.is_empty());
+        }
+        self.replay();
+        Received::Others(changes)
+    }
+
+    /// The user's changes that nobody has, on what everyone has.
+    fn replay(&mut self) {
+        self.now = self.common.clone();
+        let sent = self.sent.iter().flat_map(|(_, _, _, changes)| changes);
+        for change in sent.chain(&self.waiting) {
+            self.now.apply(change);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A place for one word, for which the last one counts.
+    #[derive(Clone, Debug, Default, PartialEq)]
+    struct Label(BTreeMap<u8, String>);
+
+    impl Joint for Label {
+        type Change = (u8, String);
+
+        fn apply(&mut self, change: &Self::Change) -> bool {
+            change.1 != "bad" && {
+                self.0.insert(change.0, change.1.clone());
+                true
+            }
+        }
+
+        fn inverse(&self, change: &Self::Change) -> Option<Self::Change> {
+            let before = self.0.get(&change.0).cloned().unwrap_or_default();
+            Some((change.0, before))
+        }
+
+        fn same(change: &Self::Change, other: &Self::Change) -> bool {
+            change.0 == other.0
+        }
+    }
+
+    fn two() -> [Shared<Label>; 2] {
+        ["a", "b"].map(|site| Shared::new(Id::new(site), Label::default()))
+    }
+
+    fn set(at: u8, word: &str) -> (u8, String) {
+        (at, word.to_owned())
+    }
+
+    #[test]
+    fn coe010_the_last_change_in_the_common_order_counts_for_everyone() {
+        let [mut a, mut b] = two();
+        assert!(a.change(set(0, "from a"), false) && b.change(set(0, "from b"), false));
+        let (first, second) = (b.outgoing().unwrap(), a.outgoing().unwrap());
+        assert!(a.outgoing().is_none());
+        // Until the own message comes back, each sees their own change on top.
+        assert_eq!(
+            a.receive(first.clone()),
+            Received::Others(first.changes.clone())
+        );
+        assert_eq!(a.data().0[&0], "from a");
+        assert_eq!(b.receive(first.clone()), Received::Own);
+        for side in [&mut a, &mut b] {
+            side.receive(second.clone());
+            assert_eq!(side.data().0[&0], "from a");
+            assert!(side.is_settled());
+            assert_eq!(side.receive(first.clone()), Received::Known);
+        }
+    }
+
+    #[test]
+    fn coe011_undo_takes_back_only_the_own_steps() {
+        let [mut a, mut b] = two();
+        a.change(set(0, "x"), false);
+        a.change(set(1, "y"), true);
+        b.change(set(2, "z"), false);
+        for message in [a.outgoing().unwrap(), b.outgoing().unwrap()] {
+            a.receive(message.clone());
+            b.receive(message);
+        }
+        assert_eq!(a.undo().len(), 2);
+        assert_eq!(a.steps(), (false, true));
+        assert_eq!((&*a.data().0[&0], &*a.data().0[&2]), ("", "z"));
+        assert_eq!(a.redo().len(), 2);
+        assert_eq!(a.data().0[&1], "y");
+        // What the other one has set anew stays as they set it.
+        b.change(set(0, "theirs"), false);
+        for message in [a.outgoing().unwrap(), b.outgoing().unwrap()] {
+            a.receive(message.clone());
+            b.receive(message);
+        }
+        assert_eq!(a.undo(), [set(1, "")]);
+        assert_eq!(a.data().0[&0], "theirs");
+    }
+
+    #[test]
+    fn coe012_who_joins_and_what_goes_wrong() {
+        let [mut a, mut b] = two();
+        b.change(set(3, "slow"), false);
+        let slow = b.outgoing().unwrap();
+        for n in 0..3 {
+            a.change(set(0, &n.to_string()), false);
+            let message = a.outgoing().unwrap();
+            // The network lost it and the host sends it again: once is enough.
+            assert_eq!(a.again().as_ref(), Some(&message));
+            assert_eq!(a.receive(message), Received::Own);
+        }
+        // Who joins knows what a message that is under way did not know.
+        let mut c = Shared::join(Id::new("c"), a.snapshot());
+        assert!(matches!(c.receive(slow.clone()), Received::Others(_)));
+        a.receive(slow);
+        assert_eq!(a.data(), c.data());
+        // A message before it is missing.
+        let odd = |number, base| Sent {
+            site: Id::new("d"),
+            number,
+            base,
+            changes: vec![set(0, "odd")],
+        };
+        assert_eq!(a.receive(odd(2, 0)), Received::Gap);
+        assert_eq!(a.receive(odd(1, 99)), Received::Gap);
+        // What does not fit is left out by everyone.
+        assert!(!a.change(set(0, "bad"), false) && a.is_settled());
+        let bad = Sent {
+            changes: vec![set(0, "bad")],
+            ..odd(1, 0)
+        };
+        assert_eq!(a.receive(bad), Received::Others(Vec::new()));
+    }
+
+    #[test]
+    fn coe013_a_message_from_long_ago_is_sent_again() {
+        let [mut a, mut b] = two();
+        b.change(set(1, "late"), false);
+        let late = b.outgoing().unwrap();
+        for n in 0..=BEHIND {
+            a.change(set(0, &n.to_string()), false);
+            let message = a.outgoing().unwrap();
+            a.receive(message.clone());
+            b.receive(message);
+        }
+        assert_eq!(a.receive(late.clone()), Received::Late);
+        assert_eq!(b.receive(late), Received::Late);
+        let again = b.outgoing().unwrap();
+        a.receive(again.clone());
+        assert_eq!(b.receive(again), Received::Own);
+        assert_eq!((a.data(), &*a.data().0[&1]), (b.data(), "late"));
+    }
+}

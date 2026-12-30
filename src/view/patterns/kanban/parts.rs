@@ -229,6 +229,8 @@ pub(super) struct Marks<'a> {
     pub(super) locked: bool,
     /// The title of the column that an open proposal goes to.
     pub(super) waiting: Option<&'a str>,
+    /// What is said about the others who are at it.
+    pub(super) others: Option<&'a str>,
 }
 
 /// The assignee and the due text.
@@ -288,6 +290,7 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         Some(facts.clone()),
         Some(labels.clone()),
         state.as_ref().map(|s| s.0.clone()),
+        marks.others.map(str::to_owned),
     ];
     let said: Vec<_> = said
         .into_iter()

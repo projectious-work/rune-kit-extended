@@ -36,8 +36,9 @@ use rune_kit_extended::view::messages::{
     ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages,
     ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
-    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    OperationsMessages, PeopleMessages, PortfolioMessages, PrintMessages, ScheduleMessages,
+    SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german,
+    german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -90,6 +91,7 @@ fn tables() -> Vec<Table> {
         AssistantMessages
         BiologyMessages
         SwimlaneMessages
+        PeopleMessages
         MobileMessages
         ChartMessages
         ChessMessages

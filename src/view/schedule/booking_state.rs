@@ -7,10 +7,11 @@ use std::rc::Rc;
 use super::desk::{Desk, Part, STEP_MS, ScheduleProposal};
 use super::link::{Act, Planner};
 use super::words::MINUTE_MS;
-use crate::model::base::{Applied, Id};
+use crate::model::base::{Applied, Id, Spot};
 use crate::model::plan::week_start;
 use crate::model::schedule::{Bookable, Found, Occurrence, OccurrenceId, Schedule, When};
 use crate::model::time::{DAY_MS, Date, Zone};
+use crate::view::patterns::people::with_presence;
 
 const HOUR_MS: i64 = 3_600_000;
 /// The first hour shown where nothing states its hours.
@@ -97,7 +98,15 @@ pub(super) struct Rows {
     pub(super) of: Vec<Vec<usize>>,
 }
 
+with_presence!(BookingState, desk);
+
 impl BookingState {
+    /// Where the user is, for the others: the appointment that they move, or the chosen one. One
+    /// time of an appointment that repeats has its date as the part of the spot.
+    pub fn spot(&self) -> Option<Spot> {
+        self.desk.spot()
+    }
+
     /// The state of the view with this key: the day of the first booking in the time zone `zone`.
     /// The resources keep their order. The key names the state; use another one for each view.
     pub fn new(

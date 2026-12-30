@@ -4,8 +4,9 @@ use std::fmt;
 
 use rune::TextEdit;
 
-use crate::model::base::{Applied, Id, Loadable, ModelError, RequestId};
+use crate::model::base::{Applied, Id, Loadable, ModelError, Presence, RequestId, Spot};
 use crate::model::viewers::{FileEntry, FileList, FileNameFault, FileOrder};
+use crate::view::patterns::people::with_presence;
 use crate::view::patterns::{Crumb, Fold};
 
 /// What the user wants from the host. The host answers an event with a request by
@@ -124,7 +125,10 @@ pub struct FileManagerState {
     pub(super) over: Option<Id>,
     /// The line of buttons.
     pub(super) tools: Fold,
+    presence: Presence,
 }
+
+with_presence!(FileManagerState);
 
 impl fmt::Debug for FileManagerState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -181,7 +185,22 @@ impl FileManagerState {
             whole_path: false,
             over: None,
             tools: Fold::default(),
+            presence: Presence::default(),
         })
+    }
+
+    /// Where the user is, for the others: the entry that they rename, or the one of the cursor.
+    pub fn spot(&self) -> Option<Spot> {
+        if let Asking::Name {
+            entry: Some(entry), ..
+        } = &self.asking
+        {
+            return Some(Spot::at(entry.clone()).writing(true));
+        }
+        let list = self.list().filter(|_| self.focused)?;
+        list.entries()
+            .get(list.cursor())
+            .map(|entry| Spot::at(entry.id.clone()))
     }
 
     /// The folders from the root to the one that shows.

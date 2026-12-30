@@ -6,6 +6,7 @@
 
 mod blocks;
 mod change;
+mod delta;
 mod inline;
 mod lines;
 mod links;
@@ -22,6 +23,7 @@ pub use blocks::{
     CellAlign, DEEPEST, DocumentBlock, MENTION,
 };
 pub use change::TextChange;
+pub use delta::{JointText, TextDelta, TextPart};
 pub use markdown::{
     ActiveFormats, MarkdownFormat, active_formats, apply_format, continue_line, indent_lines,
     insert_block, insert_image, insert_link, insert_table,
