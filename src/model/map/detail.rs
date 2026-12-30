@@ -71,7 +71,9 @@ impl Borders {
                         hidden: hidden[i],
                         meets: false,
                     });
-                    let same = neighbors.iter().all(|n| found.neighbors.contains(n));
+                    // As a pair: a ring that goes there and back has one neighbor twice.
+                    let [one, other] = neighbors;
+                    let same = [[one, other], [other, one]].contains(&found.neighbors);
                     let even = [hidden[i], hidden[(i + 1) % count]] == [found.hidden; 2];
                     found.meets |= !same || !even;
                 }
@@ -281,6 +283,26 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn map042_a_spike_to_the_border_of_a_neighbor_keeps_both_areas() {
+        let area = |ring: &[Point]| -> f32 {
+            let next = ring.iter().cycle().skip(1);
+            let twice = ring.iter().zip(next);
+            twice.map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum::<f32>() / 2.0
+        };
+        let (corner, tip) = ([0.0, 10.0], [5.0, 12.0]);
+        let plain = vec![[6.0, 0.0], corner, tip, [10.0, 10.0], [10.0, 0.0]];
+        let spiked = vec![corner, tip, corner, [-5.0, 20.0], [-9.0, 10.0]];
+        for rings in [[&plain, &spiked], [&spiked, &plain]] {
+            let borders = Borders::of(&rings.map(|ring| region(vec![ring.clone()])));
+            let coarse = borders.coarse(0.0);
+            for (at, ring) in rings.into_iter().enumerate() {
+                let got = area(&borders.rings(&coarse, at)[0]);
+                assert!((got - area(ring)).abs() < 0.01, "{got} {ring:?}");
+            }
+        }
     }
 
     #[test]
