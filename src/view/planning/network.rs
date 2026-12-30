@@ -22,8 +22,6 @@ use crate::view::render::{arrows, clip, plan_input};
 use crate::view::tokens::measures;
 
 pub(super) type Ties<S> = Link<S, NetworkState, NetworkEvent>;
-/// What a button of the toolbar does.
-
 /// The tasks of a plan in layers from left to right, joined by the arrows of their dependencies.
 ///
 /// Give it room to grow into: it takes the size its parent gives it.

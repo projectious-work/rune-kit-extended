@@ -739,19 +739,7 @@ fn tools<S: 'static>(
         )
         .children(place),
     ];
-    let modes = [&messages.page_layout_pages, &messages.page_layout_text];
-    let turns = link.clone();
-    let modes = SegmentedControl::new(&modes, Some(usize::from(state.text_only)))
-        .key(format!("{}/layout", link.key))
-        .segment_key(0, format!("{}/layout/pages", link.key))
-        .segment_key(1, format!("{}/layout/text", link.key))
-        .label(messages.page_layout.clone())
-        .fit()
-        .on_pick(move |s: &mut S, at, tx| {
-            turns.lay_out(s, at == 1, tx);
-        })
-        .build(&segments(kit));
-    groups.push(modes);
+    groups.push(modes(link, state, kit, messages));
     if !state.text_only {
         groups.push(sizes(link, state, kit, messages, &sign, &group, &quiet));
     }
@@ -765,6 +753,27 @@ fn tools<S: 'static>(
         .items_center()
         .gap(layout.space.group)
         .children(groups)
+}
+
+/// The choice between the pages and their text.
+fn modes<S: 'static>(
+    link: &Link<S>,
+    state: &PageViewState,
+    kit: &Kit,
+    messages: &ViewerMessages,
+) -> El {
+    let modes = [&messages.page_layout_pages, &messages.page_layout_text];
+    let turns = link.clone();
+    SegmentedControl::new(&modes, Some(usize::from(state.text_only)))
+        .key(format!("{}/layout", link.key))
+        .segment_key(0, format!("{}/layout/pages", link.key))
+        .segment_key(1, format!("{}/layout/text", link.key))
+        .label(messages.page_layout.clone())
+        .fit()
+        .on_pick(move |s: &mut S, at, tx| {
+            turns.lay_out(s, at == 1, tx);
+        })
+        .build(&segments(kit))
 }
 
 /// Whether a view of this width has the controls of a phone.
