@@ -604,9 +604,14 @@ impl Table {
         let mut out = CellRange::one(at);
         if texts.len() == 1 && wide == 1 {
             out = new.owner(at);
-            new.cells[out.from[0]][out.from[1]].text.clone_from(&texts[0][0]);
+            new.cells[out.from[0]][out.from[1]]
+                .text
+                .clone_from(&texts[0][0]);
         } else {
-            let needs = [at[0].saturating_add(texts.len()), at[1].saturating_add(wide)];
+            let needs = [
+                at[0].saturating_add(texts.len()),
+                at[1].saturating_add(wide),
+            ];
             for (axis, need) in [TableAxis::Rows, TableAxis::Columns].into_iter().zip(needs) {
                 let now = new.count(axis);
                 if need > now && !new.insert(axis, now, need - now) {

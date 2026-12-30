@@ -42,7 +42,7 @@ impl Object {
         match self {
             Object::Note(_) => Note::USUAL,
             Object::Card(_) => Card::USUAL,
-            Object::Table(_) => Table::USUAL,
+            Object::Table(table) => table.extent(),
             Object::Records(_) => Records::USUAL,
             Object::Mind(_) => Mind::USUAL,
             Object::Slot(_) => [480.0, 320.0],

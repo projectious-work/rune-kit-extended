@@ -2,9 +2,7 @@
 
 use super::{Table, TableAxis, TableCell};
 use crate::model::base::Id;
-use crate::model::canvas::{
-    CanvasColor, Canvas, Element, Form, Hue, Note, Object, around, bounds,
-};
+use crate::model::canvas::{Canvas, CanvasColor, Element, Form, Hue, Note, Object, around, bounds};
 
 /// The room between notes that come from a table, in points of the drawing.
 const GAP: f32 = 20.0;
@@ -78,7 +76,10 @@ pub fn notes_to_table(canvas: &mut Canvas, ids: &[Id]) -> Option<Id> {
         [x, y, w, h],
     );
     element.frame.clone_from(&first.frame);
-    let gone: Vec<Id> = notes.iter().map(|(element, _)| element.id.clone()).collect();
+    let gone: Vec<Id> = notes
+        .iter()
+        .map(|(element, _)| element.id.clone())
+        .collect();
     let mut new = canvas.clone();
     new.remove(&gone);
     new.add(element).ok()?;

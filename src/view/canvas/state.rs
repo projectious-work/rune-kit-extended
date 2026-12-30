@@ -397,6 +397,34 @@ impl CanvasState {
         self.camera = Some(Camera::around(area, self.view.get(), AROUND));
     }
 
+    /// Moves the drawing just so far that a box of the object shows that the user is in.
+    pub(super) fn show_inside(&mut self, [x, y, w, h]: [f32; 4]) {
+        let own = self.live.as_ref().and_then(|id| self.canvas.get(id));
+        let Some(own) = own.filter(|own| own.angle == 0.0) else {
+            return;
+        };
+        let from = [own.area[0] + x, own.area[1] + y];
+        let camera = self.look_at();
+        let room = AROUND / camera.scale;
+        let [left, top, wide, high] = camera.shown(self.view.get());
+        let by = [(from[0], w, left, wide), (from[1], h, top, high)].map(
+            |(from, size, start, shown)| {
+                let before = from - room - start;
+                let after = from + size + room - start - shown;
+                // What is larger than the view shows where it begins.
+                if before < 0.0 {
+                    before
+                } else {
+                    after.clamp(0.0, before)
+                }
+            },
+        );
+        if by != [0.0; 2] {
+            let camera = self.camera_mut();
+            camera.at = [camera.at[0] + by[0], camera.at[1] + by[1]];
+        }
+    }
+
     /// Moves the drawing so that an element shows.
     pub(super) fn reveal(&mut self, id: &Id) {
         let Some(area) = self.canvas.get(id).map(bounds) else {

@@ -203,6 +203,12 @@ impl<S: 'static> Link<S> {
         // What is written and what is inside an object has its own keys.
         let state = (self.get)(s);
         if state.writing.is_some() || state.live.is_some() {
+            let step = command_of(event)
+                .filter(|c| matches!(c, CanvasCommand::Undo | CanvasCommand::Redo))
+                .filter(|_| state.writing.is_none());
+            if let Some(step) = step {
+                return self.step_inside(s, step, tx);
+            }
             return event.key == rune::Key::Escape && self.run(s, CanvasCommand::Stop, tx);
         }
         if space(event) {
@@ -227,6 +233,22 @@ impl<S: 'static> Link<S> {
             Some(command) => self.run(s, command, tx),
             None => false,
         }
+    }
+
+    /// Takes a step back or again without leaving the object that the user is in.
+    fn step_inside(&self, s: &mut S, step: CanvasCommand, tx: &mut Tx) -> bool {
+        let live = (self.get)(s).live.clone();
+        self.act(s, tx, |state| {
+            let done = state.run(step);
+            if let Some(id) = &live {
+                state.enter(id);
+            }
+            done
+        });
+        if (self.get)(s).live.is_none() {
+            tx.focus(self.stage(), true);
+        }
+        true
     }
 
     /// Asks the host for a picture in the middle of the view.
@@ -287,6 +309,7 @@ impl<S: 'static> Link<S> {
                 }
             }),
             state_mut: Rc::new(move |s| &mut (state.get_mut)(s).inner),
+            show: Rc::new(move |s, area| (state.get_mut)(s).show_inside(area)),
             leave: Rc::new(move |s, tx| {
                 leave.act(s, tx, CanvasState::leave);
                 tx.focus(leave.stage(), true);

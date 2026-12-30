@@ -22,7 +22,11 @@ pub use operations::OperationsMessages;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
+mod canvas_table;
+#[cfg(feature = "canvas")]
 pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+pub use canvas_table::CanvasTableMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

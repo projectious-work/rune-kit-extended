@@ -84,7 +84,10 @@ fn cnv222_merged_cells_keep_their_texts_and_grow_and_shrink() {
     assert!(t.remove(Rows, 1, 1));
     assert_eq!(t.merged(), [CellRange::new([1, 0], [2, 1])]);
     assert_eq!(t.cell([1, 0]).unwrap().text, "10\n11\n20\n21");
-    assert!(t.write([2, 1], "all"), "a covered cell writes the merged one");
+    assert!(
+        t.write([2, 1], "all"),
+        "a covered cell writes the merged one"
+    );
     assert_eq!(t.cell([1, 0]).unwrap().text, "all");
     assert!(t.split(CellRange::one([2, 1])) && t.merged().is_empty());
     sound(&t);
@@ -173,8 +176,16 @@ fn cnv227_notes_become_a_table_and_a_table_becomes_notes() {
     let mut canvas = Canvas::new();
     let mut ids = Vec::new();
     // Two rows, set down by hand and not in order.
-    for (text, x, y) in [("d", 228.0, 231.0), ("a", 4.0, 0.0), ("b", 215.0, 12.0), ("c", 0.0, 218.0)] {
-        let note = Note { text: text.into(), ..Note::default() };
+    for (text, x, y) in [
+        ("d", 228.0, 231.0),
+        ("a", 4.0, 0.0),
+        ("b", 215.0, 12.0),
+        ("c", 0.0, 218.0),
+    ] {
+        let note = Note {
+            text: text.into(),
+            ..Note::default()
+        };
         let id = Id::new(text);
         let form = Form::Object(Box::new(Object::Note(note)));
         let mut element = Element::new(id.clone(), form, [x, y, 200.0, 200.0]);
