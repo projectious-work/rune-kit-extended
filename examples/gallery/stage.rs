@@ -468,5 +468,12 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
             .scroll(ScrollSpec::default())
             .child(column.child(head).child(body))
     };
+    // Without a graphics card, Rune fills what stands in a scrolling area pixel by pixel, and a page with
+    // large cards takes three to eight times as long. An area that is snapped as a whole is spared that.
+    let region = if cx.renderer_kind().is_cpu() {
+        region.paint_contained_self()
+    } else {
+        region
+    };
     region.focus_ring(2.0, -2.0, k.c.border_focus)
 }
