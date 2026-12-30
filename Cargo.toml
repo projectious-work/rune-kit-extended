@@ -48,6 +48,7 @@ charts-special = ["charts-statistical"]
 special-inputs = ["patterns", "dep:jiff"]
 mobile = ["patterns", "rune-kit/extra-widgets", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
 node-editor = ["diagrams", "dep:jiff"]
+drawings = ["node-editor"]
 maps = ["charts-core", "dep:serde_json"]
 chess = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
@@ -127,6 +128,7 @@ required-features = [
     "special-inputs",
     "mobile",
     "node-editor",
+    "drawings",
     "maps",
     "chess",
     "exchange",

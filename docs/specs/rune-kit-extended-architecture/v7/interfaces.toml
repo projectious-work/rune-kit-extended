@@ -177,7 +177,7 @@ optional_depends_on = ["model.time", "model.math"]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export", "model.math"]
+optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math"]
 
 [[module]]
 id = "view.patterns"
@@ -212,7 +212,7 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
-optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "view.render"]
+optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render"]
 
 [[module]]
 id = "view.export"
@@ -245,6 +245,11 @@ depends_on = ["model.base", "model.plot"]
 id = "model.chess"
 provides = ["positions and the rules of chess", "games with side lines", "readers and writers of FEN and PGN"]
 depends_on = []
+
+[[module]]
+id = "model.drawing"
+provides = ["the pen that all drawings share", "automata, Petri nets and further kinds of drawings"]
+depends_on = ["model.base", "model.graph"]
 
 [[module]]
 id = "model.map"
@@ -472,6 +477,13 @@ enables = ["diagrams"]
 modules = ["model.graph", "model.time", "model.plot"]
 rune_kit_features = []
 effect = "automatic layouts, node editor, topology view and tree diagram in view.graph"
+
+[[feature]]
+name = "drawings"
+enables = ["node-editor"]
+modules = ["model.drawing"]
+rune_kit_features = []
+effect = "drawings in the style of textbooks in view.graph, from one pen in model.drawing"
 
 [[feature]]
 name = "maps"
