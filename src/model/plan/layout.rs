@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Critical, DependencyKind, Kind, Plan, Scheduled};
+use super::{Critical, DependencyKind, Kind, Plan, Scheduled, baseline_marks};
 use crate::model::base::Id;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Span, StrokePattern};
 use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, ticks, ticks_from};
@@ -99,9 +99,12 @@ pub struct Look<'a> {
     pub latest: &'a [Option<i64>],
     /// The pauses of each task, by its position, as [`Plan::pauses`] gives them. Empty for none.
     pub pauses: &'a [Vec<Span>],
+    /// The planned time of each task, by its position, as [`Baseline::schedule`](super::Baseline::schedule)
+    /// gives it. Empty for none.
+    pub planned: &'a [Option<Scheduled>],
 }
 
-/// The shapes of the shown part, in their order: ground, today, dependency lines, tasks.
+/// The shapes of the shown part, in their order: ground, today, planned dates, dependency lines, tasks.
 /// `rows` holds the position of the task of each row, and `row_of` the row of each task.
 pub fn draw(
     plan: &Plan,
@@ -128,6 +131,7 @@ pub fn draw(
             ));
         }
     }
+    out.extend(baseline_marks(rows, look.planned, frame));
     dependencies(plan, schedule, row_of, &shown, frame, look, &mut out);
     for row in shown {
         let Some(&at) = rows.get(row) else { continue };
