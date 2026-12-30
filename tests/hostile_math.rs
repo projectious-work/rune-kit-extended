@@ -2,6 +2,8 @@
 //! read or refused in a moment, with a small stack as a browser has it.
 #![cfg(feature = "math")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+// The rule against clocks protects the library; a test may measure.
+#![allow(clippy::disallowed_methods)]
 
 use std::time::{Duration, Instant};
 

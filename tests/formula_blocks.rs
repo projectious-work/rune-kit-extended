@@ -21,7 +21,7 @@ fn set(text: &RichText) -> Vec<&str> {
 }
 
 #[test]
-fn ble030_formulas_of_a_line_stand_in_the_text_as_they_are_written() {
+fn ble080_formulas_of_a_line_stand_in_the_text_as_they_are_written() {
     for (markdown, formulas) in [
         ("Let $a_1$ and $b_1$ be *so*", vec!["$a_1$", "$b_1$"]),
         (r"\(x_1\) and \(y_1\)", vec![r"\(x_1\)", r"\(y_1\)"]),
@@ -50,7 +50,7 @@ fn ble030_formulas_of_a_line_stand_in_the_text_as_they_are_written() {
 }
 
 #[test]
-fn ble031_formulas_of_their_own_are_blocks() {
+fn ble081_formulas_of_their_own_are_blocks() {
     let tex = "a + b\n= c";
     for markdown in [
         "$$\na + b\n= c\n$$",
@@ -83,7 +83,7 @@ fn ble031_formulas_of_their_own_are_blocks() {
 }
 
 #[test]
-fn ble031_a_formula_is_written_so_that_it_is_read_again() {
+fn ble081_a_formula_is_written_so_that_it_is_read_again() {
     for tex in [
         "x",
         "",
@@ -117,7 +117,7 @@ fn ble031_a_formula_is_written_so_that_it_is_read_again() {
 }
 
 #[test]
-fn ble030_what_only_looks_like_a_formula_stays_words() {
+fn ble080_what_only_looks_like_a_formula_stays_words() {
     // Two signs of the document that Markdown would read together get a sign before them.
     for text in ["US$5-$x", "$x$y", "$\nx\n$", r"\$a$b\$", "$5/$x$"] {
         let text = RichText::new(text);
@@ -133,7 +133,7 @@ fn ble030_what_only_looks_like_a_formula_stays_words() {
 }
 
 #[test]
-fn ble030_a_line_in_a_formula_does_not_end_a_cell() {
+fn ble080_a_line_in_a_formula_does_not_end_a_cell() {
     let table = BlockTable::new(vec![
         vec!["a".into(), "b".into()],
         vec!["$|x|$".into(), r"$\|y\|$".into()],
@@ -202,7 +202,7 @@ fn tex(document: &BlockDocument) -> Vec<String> {
 }
 
 #[test]
-fn ble030_random_texts_keep_their_formulas() {
+fn ble080_random_texts_keep_their_formulas() {
     let mut dice = Dice(0x0dd5_eed1_2345_6789);
     let mut formulas = 0;
     for round in 0..20_000 {

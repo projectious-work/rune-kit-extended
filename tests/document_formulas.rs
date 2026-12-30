@@ -1,4 +1,4 @@
-//! Formulas in documents (`document-viewer@v3`) without a window.
+//! Formulas in documents (`document-viewer@v4`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

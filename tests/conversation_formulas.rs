@@ -56,7 +56,7 @@ const ANSWER: [&str; 4] = [
 ];
 
 #[test]
-fn aic030_formulas_are_set_as_soon_as_they_are_whole() {
+fn aic080_formulas_are_set_as_soon_as_they_are_whole() {
     let mut rt = run(false);
     let mut found = Vec::new();
     for part in ANSWER {

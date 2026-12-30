@@ -55,7 +55,12 @@ fn report(formulas: bool) -> PrintDocument {
             r"$\nosuch$ stays as it is".into(),
         ]))
         .formula(r"\frac{1")
-        .formula((0..60).map(|i| format!("x_{{{i}}}")).collect::<Vec<_>>().join(" + "))
+        .formula(
+            (0..60)
+                .map(|i| format!("x_{{{i}}}"))
+                .collect::<Vec<_>>()
+                .join(" + "),
+        )
 }
 
 #[test]
