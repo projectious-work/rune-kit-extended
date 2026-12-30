@@ -45,6 +45,8 @@ are written. Not in scope: fewer tools, and a legend that the user can move.
 - **A free place, not a surface.** In v1 the label of a line stood on a surface of its own and could hide the top of a bar. A
   surface cannot make up for data that nobody sees.
 - **The table stays in sight on a phone**, because fingers and wheel replace the zoom buttons but nothing replaces the table.
+- **The other tools unfold in a line, not in a menu** as in the folded toolbar of other views, because people press a zoom
+  button several times and a menu closes after each press.
 
 ## Decisions and alternatives
 

@@ -120,27 +120,30 @@ fn note(state: &SankeyState, messages: &Texts<Messages>) -> String {
     let amounts = || graph.links().iter().map(|l| l.amount);
     let count = |f: fn(Amount) -> bool| amounts().filter(|&a| f(a)).count();
     let nodes = graph.nodes();
-    counted(&[
-        (&messages.net_count_missing, count(|a| a == Amount::Missing)),
-        (
-            &messages.net_count_negative,
-            count(|a| matches!(a, Amount::Negative(_))),
-        ),
-        (
-            &messages.net_count_not_finite,
-            count(|a| a == Amount::NotFinite),
-        ),
-        (&messages.net_count_zero, count(|a| a == Amount::Value(0.0))),
-        (&messages.net_count_widened, state.layout().widened),
-        (
-            &messages.net_count_unbalanced,
-            nodes.iter().filter(|n| n.difference().is_some()).count(),
-        ),
-        (
-            &messages.net_count_alone,
-            nodes.iter().filter(|n| !n.linked).count(),
-        ),
-    ])
+    counted(
+        &[
+            (&messages.net_count_missing, count(|a| a == Amount::Missing)),
+            (
+                &messages.net_count_negative,
+                count(|a| matches!(a, Amount::Negative(_))),
+            ),
+            (
+                &messages.net_count_not_finite,
+                count(|a| a == Amount::NotFinite),
+            ),
+            (&messages.net_count_zero, count(|a| a == Amount::Value(0.0))),
+            (&messages.net_count_widened, state.layout().widened),
+            (
+                &messages.net_count_unbalanced,
+                nodes.iter().filter(|n| n.difference().is_some()).count(),
+            ),
+            (
+                &messages.net_count_alone,
+                nodes.iter().filter(|n| !n.linked).count(),
+            ),
+        ],
+        &messages.numbers,
+    )
 }
 
 fn summary(state: &SankeyState, messages: &Texts<Messages>) -> String {
@@ -155,9 +158,9 @@ fn summary(state: &SankeyState, messages: &Texts<Messages>) -> String {
         fill(
             &messages.net_flow_summary,
             &[
-                ("nodes", &nodes.to_string()),
-                ("links", &links.to_string()),
-                ("layers", &layers.to_string()),
+                ("nodes", &messages.numbers.count(nodes)),
+                ("links", &messages.numbers.count(links)),
+                ("layers", &messages.numbers.count(layers)),
             ],
         )
     };

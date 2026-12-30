@@ -162,7 +162,10 @@ impl Words<'_> {
             0 => shown,
             more => fill(
                 &self.messages.stat_more,
-                &[("shown", &shown), ("count", &more.to_string())],
+                &[
+                    ("shown", &shown),
+                    ("count", &self.formats.numbers.count(more)),
+                ],
             ),
         }
     }
@@ -180,11 +183,11 @@ impl Words<'_> {
                 all
             },
         );
-        let mut cells = vec![group.title.clone(), group.count.to_string()];
+        let mut cells = vec![group.title.clone(), self.formats.numbers.count(group.count)];
         cells.extend(spread);
         cells.push(self.outliers(group));
-        cells.push(group.missing.to_string());
-        cells.push(group.not_finite.to_string());
+        cells.push(self.formats.numbers.count(group.missing));
+        cells.push(self.formats.numbers.count(group.not_finite));
         cells
     }
 
@@ -301,8 +304,8 @@ impl Words<'_> {
         fill(
             template,
             &[
-                ("missing", &missing.to_string()),
-                ("not_finite", &not_finite.to_string()),
+                ("missing", &self.formats.numbers.count(missing)),
+                ("not_finite", &self.formats.numbers.count(not_finite)),
             ],
         )
     }
@@ -347,7 +350,7 @@ impl Words<'_> {
                 &m.stat_histogram_summary,
                 &[
                     ("count", &self.formats.numbers.count(count)),
-                    ("bins", &h.counts.len().to_string()),
+                    ("bins", &self.formats.numbers.count(h.counts.len())),
                     ("rule", &self.rule(binning, &h.edges)),
                 ],
             ));
@@ -372,8 +375,8 @@ impl Words<'_> {
         out.push(fill(
             &m.stat_outside,
             &[
-                ("below", &h.below.to_string()),
-                ("above", &h.above.to_string()),
+                ("below", &self.formats.numbers.count(h.below)),
+                ("above", &self.formats.numbers.count(h.above)),
             ],
         ));
         out
@@ -389,15 +392,15 @@ impl Words<'_> {
             &m.stat_box_group,
             &[
                 ("group", &g.title),
-                ("count", &g.count.to_string()),
+                ("count", &self.formats.numbers.count(g.count)),
                 ("median", &self.computed(s.median)),
                 ("q1", &self.computed(s.q1)),
                 ("q3", &self.computed(s.q3)),
                 ("low", &self.value(s.low)),
                 ("high", &self.value(s.high)),
-                ("outliers", &g.outliers.len().to_string()),
-                ("missing", &g.missing.to_string()),
-                ("not_finite", &g.not_finite.to_string()),
+                ("outliers", &self.formats.numbers.count(g.outliers.len())),
+                ("missing", &self.formats.numbers.count(g.missing)),
+                ("not_finite", &self.formats.numbers.count(g.not_finite)),
             ],
         )
     }
@@ -406,12 +409,12 @@ impl Words<'_> {
         let more = count.checked_sub(LISTED).filter(|&n| n > 0)?;
         Some(fill(
             &self.messages.stat_unlisted,
-            &[("count", &more.to_string())],
+            &[("count", &self.formats.numbers.count(more))],
         ))
     }
 
     fn boxes(&self, groups: &[BoxFigures]) -> Vec<String> {
-        let count = groups.len().to_string();
+        let count = self.formats.numbers.count(groups.len());
         let mut out = vec![fill(&self.messages.stat_box_summary, &[("count", &count)])];
         out.extend(groups.iter().take(LISTED).map(|g| self.box_group(g)));
         out.extend(self.unlisted(groups.len()));
@@ -431,8 +434,8 @@ impl Words<'_> {
         let mut out = vec![fill(
             &text,
             &[
-                ("columns", &h.columns.to_string()),
-                ("rows", &h.rows.to_string()),
+                ("columns", &self.formats.numbers.count(h.columns)),
+                ("rows", &self.formats.numbers.count(h.rows)),
             ],
         )];
         let StatData::Heatmap(map) = state.spec().data() else {
@@ -465,7 +468,10 @@ impl Words<'_> {
         }
         if counted(state.spec()) {
             let text = self.left_out(h.points_missing, h.points_not_finite, &m.stat_heat_points);
-            out.push(fill(&text, &[("outside", &h.outside.to_string())]));
+            out.push(fill(
+                &text,
+                &[("outside", &self.formats.numbers.count(h.outside))],
+            ));
         }
         out
     }
@@ -477,9 +483,9 @@ impl Words<'_> {
             &[
                 ("start", &self.computed(w.start)),
                 ("end", &self.computed(w.end)),
-                ("rises", &w.rises.to_string()),
+                ("rises", &self.formats.numbers.count(w.rises)),
                 ("risen", &self.computed(w.risen)),
-                ("falls", &w.falls.to_string()),
+                ("falls", &self.formats.numbers.count(w.falls)),
                 ("fallen", &self.computed(w.fallen)),
             ],
         )];
@@ -503,7 +509,7 @@ impl Words<'_> {
         let mut out = vec![fill(
             &m.stat_pareto_summary,
             &[
-                ("count", &p.bars.len().to_string()),
+                ("count", &self.formats.numbers.count(p.bars.len())),
                 ("total", &self.computed(p.total)),
             ],
         )];

@@ -109,7 +109,7 @@ impl Formats {
             &[
                 ("from", &at(mark.first)),
                 ("to", &at(mark.last)),
-                ("count", &(mark.last - mark.first + 1).to_string()),
+                ("count", &self.numbers.count(mark.last - mark.first + 1)),
             ],
         )
     }
@@ -136,7 +136,7 @@ impl Formats {
             Self::named(messages, &messages.financial_volume, &volume),
         ];
         if mark.volume.is_some() && mark.without_volume > 0 {
-            let count = mark.without_volume.to_string();
+            let count = self.numbers.count(mark.without_volume);
             lines.push(fill(
                 &messages.financial_without_volume,
                 &[("count", &count)],
@@ -176,7 +176,7 @@ impl Formats {
         let mut sentences = vec![fill(
             &messages.financial_summary,
             &[
-                ("count", &facts.periods.to_string()),
+                ("count", &self.numbers.count(facts.periods)),
                 ("from", &time(first)),
                 ("to", &time(last)),
                 ("open", &self.price(first.open)),
@@ -185,16 +185,16 @@ impl Formats {
                 ("high_time", &time(highest)),
                 ("low", &self.price(lowest.low)),
                 ("low_time", &time(lowest)),
-                ("rising", &facts.rising.to_string()),
-                ("falling", &facts.falling.to_string()),
-                ("unchanged", &facts.unchanged.to_string()),
+                ("rising", &self.numbers.count(facts.rising)),
+                ("falling", &self.numbers.count(facts.falling)),
+                ("unchanged", &self.numbers.count(facts.unchanged)),
             ],
         )];
         sentences.push(fill(
             &messages.financial_summary_volume,
             &[
                 ("total", &self.summed_volume(messages, facts.volume)),
-                ("missing", &facts.without_volume.to_string()),
+                ("missing", &self.numbers.count(facts.without_volume)),
             ],
         ));
         sentences.extend(facts.overlays.iter().map(|o| {
@@ -207,7 +207,7 @@ impl Formats {
                 &[
                     ("title", &o.title),
                     ("value", &value),
-                    ("without", &o.without.to_string()),
+                    ("without", &self.numbers.count(o.without)),
                 ],
             )
         }));

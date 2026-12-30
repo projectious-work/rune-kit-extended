@@ -142,7 +142,7 @@ impl Formats {
     }
 
     /// What a chart says of its series together.
-    fn arrangement(more: &ChartMessages, spec: &ChartSpec) -> Option<String> {
+    fn arrangement(&self, more: &ChartMessages, spec: &ChartSpec) -> Option<String> {
         match spec.stacking() {
             Stacking::Values => return Some(more.stacked.clone()),
             Stacking::Shares => return Some(more.shares.clone()),
@@ -157,7 +157,7 @@ impl Formats {
             above += usize::from(a > b);
             below += usize::from(a < b);
         }
-        let values = [above, below, count].map(|n| n.to_string());
+        let values = [above, below, count].map(|n| self.numbers.count(n));
         Some(fill(
             &more.difference_summary,
             &[
@@ -194,7 +194,7 @@ impl Formats {
     fn band_facts(&self, more: &ChartMessages, series: &Series) -> String {
         let ranges = || (0..series.samples.len()).filter_map(|i| series.range(i));
         let count = ranges().count();
-        let missing = (series.samples.len() - count).to_string();
+        let missing = self.numbers.count(series.samples.len() - count);
         let lowest = ranges().map(|r| r.0).reduce(f64::min);
         let highest = ranges().map(|r| r.1).reduce(f64::max);
         let Some((lowest, highest)) = lowest.zip(highest) else {
@@ -203,7 +203,7 @@ impl Formats {
         fill(
             &more.band_facts,
             &[
-                ("count", &count.to_string()),
+                ("count", &self.numbers.count(count)),
                 ("missing", &missing),
                 ("lowest", &self.of(series, lowest)),
                 ("highest", &self.of(series, highest)),
@@ -218,7 +218,7 @@ impl Formats {
         spec: &ChartSpec,
         facts: &SeriesSummary,
     ) -> String {
-        let missing = facts.missing.to_string();
+        let missing = self.numbers.count(facts.missing);
         if facts.count == 0 {
             return fill(&messages.chart_no_values, &[("missing", &missing)]);
         }
@@ -269,7 +269,7 @@ impl Formats {
         });
         range
             .into_iter()
-            .chain(Formats::arrangement(more, spec))
+            .chain(self.arrangement(more, spec))
             .chain(series)
             .chain(self.references(more, spec))
             .collect::<Vec<_>>()

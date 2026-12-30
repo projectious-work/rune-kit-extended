@@ -389,7 +389,7 @@ impl Whole for CalendarHeatmapState {
                 .map_or_else(String::new, |d| numbers.day(d))
         };
         let ends = [day(Some(0)), day(self.days.len().checked_sub(1))];
-        let count = (self.days.len() - self.days.missing()).to_string();
+        let count = numbers.count(self.days.len() - self.days.missing());
         let Some((low, high)) = figures.range else {
             let of = [("from", &*ends[0]), ("to", &*ends[1])];
             return fill(&more.days_empty, &of);

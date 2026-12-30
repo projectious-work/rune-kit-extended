@@ -354,7 +354,7 @@ impl Whole for DonutState {
         fill(
             &more.donut_summary,
             &[
-                ("count", &self.parts.len().to_string()),
+                ("count", &Numbers::of(kit).count(self.parts.len())),
                 ("total", &Numbers::of(kit).computed(self.total)),
                 ("largest", &self.name(largest, &more)),
                 ("share", &self.values(largest.value, kit)[1]),

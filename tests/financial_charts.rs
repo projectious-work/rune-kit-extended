@@ -515,7 +515,7 @@ fn fin004_fin005_fin013_many_periods_keep_their_extremes() {
     assert!(y.end() > 9_000.0 && y.start() < 1.0);
     let spoken = of_role(&rt, "application")[0]["description"].to_string();
     assert!(
-        spoken.contains("Highest 9000") && spoken.contains("lowest 1 "),
+        spoken.contains("Highest 9,000") && spoken.contains("lowest 1 "),
         "{spoken}"
     );
     // Panning keeps the grouping, and so the marks.

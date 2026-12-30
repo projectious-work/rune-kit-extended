@@ -366,7 +366,7 @@ fn j3_the_flow_is_read_by_keyboard_and_as_a_table() {
     press(&mut rt, text("t"));
     assert_eq!(rt.state.flows, [SankeyEvent::TableToggled(true)]);
     let table = tree(&mut rt);
-    for said in ["Income to Tools", "95.5", "negative: -5", "1010", "805.75"] {
+    for said in ["Income to Tools", "95.5", "negative: -5", "1,010", "805.75"] {
         assert!(table.contains(said), "{said}\n{table}");
     }
 }

@@ -4,6 +4,7 @@ use super::hierarchy_state::{Counts, HierarchyState};
 use crate::model::chart::{Amount, HierarchyNode, Part};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
+use crate::view::render::Numbers;
 
 /// The text of a given value: in full, or what it is (`HRC-050`).
 pub(super) fn amount_text(amount: Amount, messages: &Texts<Messages>) -> String {
@@ -59,7 +60,10 @@ pub(super) fn part_name(state: &HierarchyState, part: Part, messages: &Texts<Mes
     match part {
         Part::Node(at) => title(at),
         Part::Rest(_) => messages.net_rest.clone(),
-        Part::Other { count, .. } => fill(&messages.net_other, &[("count", &count.to_string())]),
+        Part::Other { count, .. } => fill(
+            &messages.net_other,
+            &[("count", &messages.numbers.count(count))],
+        ),
     }
 }
 
@@ -134,10 +138,10 @@ pub(super) fn lines(
 }
 
 /// One sentence for each count that is not zero.
-pub(super) fn counted(counts: &[(&String, usize)]) -> String {
+pub(super) fn counted(counts: &[(&String, usize)], numbers: &Numbers) -> String {
     let said = counts.iter().filter(|c| c.1 > 0);
     let said: Vec<String> = said
-        .map(|(template, count)| fill(template, &[("count", &count.to_string())]))
+        .map(|(template, count)| fill(template, &[("count", &numbers.count(*count))]))
         .collect();
     said.join(" ")
 }
@@ -159,14 +163,17 @@ pub(super) fn note(state: &HierarchyState, messages: &Texts<Messages>) -> String
             _ => None,
         })
         .sum();
-    counted(&[
-        (&messages.net_count_missing, missing),
-        (&messages.net_count_negative, negative),
-        (&messages.net_count_not_finite, not_finite),
-        (&messages.net_count_zero, zero),
-        (&messages.net_count_differs, differs),
-        (&messages.net_count_other, other),
-    ])
+    counted(
+        &[
+            (&messages.net_count_missing, missing),
+            (&messages.net_count_negative, negative),
+            (&messages.net_count_not_finite, not_finite),
+            (&messages.net_count_zero, zero),
+            (&messages.net_count_differs, differs),
+            (&messages.net_count_other, other),
+        ],
+        &messages.numbers,
+    )
 }
 
 /// The description of a treemap or sunburst.
@@ -186,7 +193,7 @@ pub(super) fn summary(state: &HierarchyState, messages: &Texts<Messages>) -> Str
         &messages.net_summary,
         &[
             ("name", &name),
-            ("count", &parts.len().to_string()),
+            ("count", &messages.numbers.count(parts.len())),
             (
                 "total",
                 &messages.numbers.computed(data.total(state.focus())),
