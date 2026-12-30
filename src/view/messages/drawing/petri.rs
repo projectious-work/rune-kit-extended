@@ -3,8 +3,8 @@
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[
     (
-        "{places} places, {transitions} transitions, {tokens} tokens",
-        "{places} Stellen, {transitions} Transitionen, {tokens} Marken",
+        "Places: {places}, transitions: {transitions}, tokens: {tokens}",
+        "Stellen: {places}, Transitionen: {transitions}, Marken: {tokens}",
     ),
     ("no token", "keine Marke"),
     ("one token", "eine Marke"),

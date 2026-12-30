@@ -76,6 +76,12 @@ impl DrawingMessages {
         &self.language
     }
 
+    /// The English texts that have another one here, each with it.
+    pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
+        let texts = self.texts.iter();
+        texts.map(|(english, text)| (english.as_str(), text.as_str()))
+    }
+
     /// The text for an English one.
     pub fn say<'a>(&'a self, english: &'a str) -> &'a str {
         self.texts.get(english).map_or(english, String::as_str)

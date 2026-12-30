@@ -380,8 +380,14 @@ impl Picture for PetriNet {
                 let words = self.now[at].to_string();
                 pen.text(node.at, Anchor::Middle, &words, Type::Label, Tone::Ink);
             }
-            let below = [x, y + radius];
-            pen.text(below, Anchor::Below, &place.name, Type::Small, Tone::Ink);
+            let (side, way) = ways.side(at);
+            pen.text(
+                node.form.point(node.at, way),
+                side,
+                &place.name,
+                Type::Small,
+                Tone::Ink,
+            );
             let detail = self.place_detail(at, pen);
             pen.part(
                 &place.id,
@@ -401,9 +407,15 @@ impl Picture for PetriNet {
                 Paint::node(Tone::Quiet)
             };
             pen.rect(rect, 2.0, paint);
-            let below = [node.at[0], node.at[1] + side];
+            let (beside, way) = ways.side(count + at);
             let tone = if can { Tone::Ink } else { Tone::Quiet };
-            pen.text(below, Anchor::Below, &gate.name, Type::Small, tone);
+            pen.text(
+                node.form.point(node.at, way),
+                beside,
+                &gate.name,
+                Type::Small,
+                tone,
+            );
             let detail = self.gate_detail(at, can, pen);
             pen.part(&gate.id, gate.name.clone(), detail, area);
         }
@@ -416,7 +428,7 @@ impl Picture for PetriNet {
         let values = values
             .each_ref()
             .map(|(name, value)| (*name, value.as_str()));
-        let said = "{places} places, {transitions} transitions, {tokens} tokens";
+        let said = "Places: {places}, transitions: {transitions}, tokens: {tokens}";
         pen.summarize(pen.words(said, &values));
     }
 }

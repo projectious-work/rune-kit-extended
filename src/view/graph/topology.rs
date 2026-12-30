@@ -376,7 +376,11 @@ impl TopologyState {
             Some([x, y, w, h]) => [x + w / 2.0, y + h / 2.0],
             None => [0.0, first[1] + first[3] / 2.0],
         };
-        let start = Start { least, toward };
+        let start = Start {
+            least,
+            toward,
+            grows: false,
+        };
         self.board
             .measure(boxes.size(), viewport, padding, Some(start));
     }

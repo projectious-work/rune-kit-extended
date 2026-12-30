@@ -1,4 +1,4 @@
-//! The page `syntax-diagrams`: grammars as railroads and flow charts.
+//! The page `syntax-diagrams`: grammars as railroads.
 
 use super::{Shelf, Soon};
 
