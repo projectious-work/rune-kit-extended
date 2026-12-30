@@ -1897,7 +1897,8 @@ fn pvt_the_pivot_takes_another_layout_and_names_the_orders_behind_a_value() {
     let mut rt = run_at(false, (1200, 1000));
     visit(&mut rt, "pivot");
     assert!(tree(&rt).contains("Hamburg"));
-    click(&mut rt, "pivot/fields/field/customer/across");
+    click(&mut rt, "pivot/fields/field/customer/more");
+    click(&mut rt, "pivot/fields/field/customer/more/across");
     assert_eq!(
         shown_text(&rt, "pivot/said"),
         "Fields on rows: 1, on columns: 2, values: 2"

@@ -277,7 +277,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
         let room = [measures(kit).size.content, measures(kit).size.reading];
         let levels = state.pivot().fields(PivotAxis::Columns).len();
         let (across, step) = side_room(state, sizes);
-        let head = [across, sizes.line * (levels + 1) as f32];
+        let head = [across, sizes.line * levels as f32 + sizes.title];
         let draw = Draw {
             state,
             kit,
@@ -521,19 +521,16 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             let (_, at) = state.column_at(column)?;
             let (source, aggregate) = draw.measure(at)?;
             let words = cells::measure_title(&draw.messages, draw.title(source), aggregate);
-            let look = Look {
-                header: true,
-                end: true,
-                ..Look::default()
-            };
             let place = [
                 draw.head[0] + draw.sizes.value * column as f32,
                 draw.sizes.line * levels as f32,
                 draw.sizes.value,
-                draw.sizes.line,
+                draw.sizes.title,
             ];
-            let title = boxed(draw.kit, &draw.room, words.clone(), look, place, None)
-                .key(format!("{}/measure/{column}", state.key))
+            let function = cells::capital(cells::summary(&draw.messages, aggregate));
+            let key = format!("{}/measure/{column}", state.key);
+            let parts = (draw.title(source).to_owned(), function);
+            let title = cells::measure_box(draw.kit, &draw.room, &key, parts, place)
                 .role("columnheader")
                 .label(words);
             Some(title)
@@ -623,7 +620,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 0.0,
                 draw.sizes.line * columns.len() as f32,
                 draw.head[0],
-                draw.sizes.line,
+                draw.sizes.title,
             ];
             let all = boxed(draw.kit, &draw.room, words.clone(), look, place, None)
                 .key(format!("{}/field/row/0", state.key))
@@ -636,7 +633,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 draw.sizes.side * side as f32,
                 draw.sizes.line * columns.len() as f32,
                 draw.sizes.side,
-                draw.sizes.line,
+                draw.sizes.title,
             ];
             title(id, format!("{}/field/row/{side}", state.key), at)
         });
@@ -783,7 +780,7 @@ fn reveal(state: &mut PivotState, sizes: Sizes, tx: &mut Tx) {
     let levels = state.pivot().fields(PivotAxis::Columns).len();
     let room = [
         state.viewport[0] - beside,
-        state.viewport[1] - sizes.line * (levels + 1) as f32,
+        state.viewport[1] - sizes.line * levels as f32 + sizes.title,
     ];
     let into = |offset: f32, start: f32, size: f32, room: f32| {
         offset.min(start).max(start + size - room.max(size))
