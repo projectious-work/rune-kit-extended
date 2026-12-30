@@ -237,6 +237,35 @@ fn cnv140_places_and_points_come_back_exactly() {
 }
 
 #[test]
+fn cnv152_the_slides_keep_their_order_and_their_notes() {
+    let frames = ["one", "two", "three"].map(|name| boxed(name, Form::Frame(name.into())));
+    let mut canvas = Canvas::new();
+    canvas.add_all(frames).unwrap();
+    canvas.add_all([boxed("shape", Form::Rectangle)]).unwrap();
+    let order = ["three", "one", "two"].map(id).to_vec();
+    canvas.deck.set_order(order).unwrap();
+    canvas
+        .deck
+        .set_notes(id("two"), "Say \"hello\"\nand wait")
+        .unwrap();
+    canvas.deck.leave_out(id("three"), true);
+    same(&canvas);
+
+    let mut file: Value = serde_json::from_str(&write_excalidraw(&canvas)).unwrap();
+    let long = "x".repeat(20_001);
+    for value in file["elements"].as_array_mut().unwrap() {
+        let slide = json!({ "place": 1, "notes": long, "leftOut": "yes" });
+        value["customData"][OWN]["slide"] = slide;
+    }
+    let read = read_excalidraw(&file.to_string()).unwrap();
+    assert_eq!(read.canvas.deck.order().len(), 3, "a shape is no slide");
+    assert_eq!(read.canvas.deck.all_notes().count(), 0);
+    assert_eq!(read.canvas.deck.left_out().count(), 0);
+    let notes = read.losses.iter().find(|loss| loss.what == "notes");
+    assert_eq!(notes.unwrap().count, 3);
+}
+
+#[test]
 fn cnv141_the_clipboard_holds_the_same_without_a_ground() {
     let mut canvas = all();
     let text = write_clipboard(&canvas);

@@ -12,6 +12,7 @@ mod export;
 mod frame;
 mod gesture;
 mod grip;
+mod library_panel;
 mod look_panel;
 mod menu;
 mod object;
@@ -31,6 +32,7 @@ mod writing;
 
 pub use command::{CanvasCommand, Reorder};
 pub use create_panel::{CreateItem, CreateKind, CreatePanel, CreateState};
+pub use library_panel::{LibraryEvent, LibraryPanel, LibraryState};
 pub use look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 pub use overview::{ContentsList, OverviewMap, OverviewState, say_stop};
 pub use panel::CanvasPanel;

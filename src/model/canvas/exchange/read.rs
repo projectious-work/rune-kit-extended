@@ -84,10 +84,42 @@ pub(super) fn drawing(root: &Value) -> Result<Opened, ModelError> {
     }
     canvas.add_all(elements)?;
     canvas.ground = ground(root, &mut losses);
+    slides(values, &mut canvas, &mut losses);
     Ok(Opened {
         canvas,
         losses: losses.list(),
     })
+}
+
+/// What the deck knew of the frames.
+fn slides(values: &[Value], canvas: &mut Canvas, losses: &mut Losses) {
+    let mut order = Vec::new();
+    for value in values.iter().filter_map(Value::as_object) {
+        let slide = own(value).and_then(|own| own.get("slide")?.as_object());
+        let (Some(slide), Some(id)) = (slide, name(text(value, "id"))) else {
+            continue;
+        };
+        let element = canvas.get(&id);
+        if !element.is_some_and(|e| matches!(e.form, Form::Frame(_))) {
+            continue;
+        }
+        if let Some(place) = slide.get("place").and_then(Value::as_u64) {
+            order.push((place, id.clone()));
+        }
+        if let Some(notes) = text(slide, "notes")
+            && canvas.deck.set_notes(id.clone(), notes).is_err()
+        {
+            losses.add("notes");
+        }
+        if is(slide, "leftOut") {
+            canvas.deck.leave_out(id, true);
+        }
+    }
+    order.sort_by_key(|(place, _)| *place);
+    let order = order.into_iter().map(|(_, id)| id).collect();
+    if canvas.deck.set_order(order).is_err() {
+        losses.add("slides");
+    }
 }
 
 fn ground(root: &Value, losses: &mut Losses) -> Option<CanvasColor> {

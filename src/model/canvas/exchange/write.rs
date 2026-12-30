@@ -33,11 +33,13 @@ fn double(v: f64) -> Value {
 }
 
 pub(super) fn drawing(canvas: &Canvas) -> String {
+    let mut elements = elements(canvas.elements());
+    slides(canvas, &mut elements);
     let mut root = json!({
         "type": "excalidraw",
         "version": 2,
         "source": SOURCE,
-        "elements": elements(canvas.elements()),
+        "elements": elements,
         "appState": {
             "viewBackgroundColor": "#ffffff",
             "gridSize": 20,
@@ -54,6 +56,33 @@ pub(super) fn drawing(canvas: &Canvas) -> String {
         root["appState"]["viewBackgroundColor"] = Value::String(shown);
     }
     root.to_string()
+}
+
+/// Writes what the deck knows of each frame with the frame, where Excalidraw keeps it.
+fn slides(canvas: &Canvas, values: &mut [Value]) {
+    let deck = &canvas.deck;
+    let mut all: HashMap<&str, Map<String, Value>> = HashMap::new();
+    for (place, id) in deck.order().iter().enumerate() {
+        let known = all.entry(id.as_str()).or_default();
+        known.insert("place".into(), place.into());
+    }
+    for (id, notes) in deck.all_notes() {
+        let known = all.entry(id.as_str()).or_default();
+        known.insert("notes".into(), notes.into());
+    }
+    for id in deck.left_out() {
+        let known = all.entry(id.as_str()).or_default();
+        known.insert("leftOut".into(), true.into());
+    }
+    if all.is_empty() {
+        return;
+    }
+    for value in values {
+        let known = value["id"].as_str().and_then(|id| all.remove(id));
+        if let Some(known) = known {
+            value["customData"][OWN]["slide"] = Value::Object(known);
+        }
+    }
 }
 
 pub(super) fn clipboard(canvas: &Canvas) -> String {
