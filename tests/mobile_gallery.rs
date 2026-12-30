@@ -101,6 +101,7 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Topology => &["topology/pane"],
         Page::NodeEditor => &["editor/pane"],
         Page::Machines => &["machine-words/pane"],
+        Page::Canvas => &["canvas/stage"],
         Page::Proofs => &["proof-pullback/pane"],
         Page::Syntax => &["syntax-diagrams/pane"],
         Page::MindMaps => &["mind-maps/pane"],
