@@ -188,6 +188,7 @@ fn ger003_no_text_was_left_in_english() {
         "Debug",
         "Trace",
         "Alignment",
+        "Generation",
         "Helix",
         "Logo",
         "Polar",
