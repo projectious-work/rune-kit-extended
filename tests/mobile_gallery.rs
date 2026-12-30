@@ -308,6 +308,8 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Distributions
         | Page::Scientific
         | Page::Ranges
+        | Page::Spreadsheet
+        | Page::Pies
         | Page::Functions
         | Page::Directions
         | Page::Maps

@@ -83,7 +83,7 @@ fn a_line_over_numbers_is_sorted_and_joins_equal_places() {
 #[test]
 fn every_kind_is_built_from_a_fitted_recipe() {
     for chart in ChartChoice::ALL {
-        if chart == ChartChoice::Calendar {
+        if [ChartChoice::Calendar, ChartChoice::Stock].contains(&chart) {
             // The table has no times.
             let gap = Recipe::new(chart).fitted(&table()).build("", &table());
             assert_eq!(gap.unwrap_err(), RecipeGap::Needs(Role::X));
@@ -101,6 +101,12 @@ fn every_kind_is_built_from_a_fitted_recipe() {
             };
             assert_eq!(refused, few);
             fitted.chart = ChartChoice::Funnel;
+        }
+        if [ChartChoice::PieOfPie, ChartChoice::BarOfPie].contains(&chart) {
+            // Two parts are too few for a second picture.
+            let refused = fitted.build("", &table()).unwrap_err();
+            assert!(matches!(refused, RecipeGap::TooFew { least: 3, .. }));
+            continue;
         }
         let built = fitted.build("Title", &table());
         assert!(built.is_ok(), "{chart:?}: {built:?}");
@@ -208,6 +214,11 @@ fn a_recipe_is_stored_and_read_back() {
         assert_eq!(serde_json::from_str::<Recipe>(&text).unwrap(), recipe);
         recipe.size = Some(Id::new("cost"));
         recipe.first_end = Some("2025".into());
+        recipe.second = Some(Id::new("cost"));
+        recipe.toward = BarsToward::Left;
+        recipe.look = LineLook::SmoothMarked;
+        recipe.marks = [CombinedMark::StackedAreas, CombinedMark::Bars];
+        recipe.second_axis = false;
         let text = serde_json::to_string(&recipe).unwrap();
         assert_eq!(serde_json::from_str::<Recipe>(&text).unwrap(), recipe);
     }
@@ -420,4 +431,72 @@ fn parts_of_a_whole_are_sums_or_counts() {
     let refused = mean.build("", &table).unwrap_err();
     assert_eq!(refused, RecipeGap::Refused(ModelError::InvalidDomain));
     assert_eq!(mean.fitted(&table).total, Total::Sum);
+}
+
+#[test]
+fn prices_are_found_by_their_titles_and_joined_by_time() {
+    let column = |id: &str, title: &str, v: [f64; 3]| {
+        BuilderColumn::numbers(id, title, v.map(Some).to_vec())
+    };
+    let table = BuilderTable::new(vec![
+        BuilderColumn::times("t", "Tag", vec![Some(5.0), Some(5.0), Some(1.0)]),
+        column("a", "Umsatz", [1.0, 1.0, 1.0]),
+        column("b", "Tief", [8.0, 7.0, 6.0]),
+        column("c", "Schlusskurs", [9.0, 10.0, 7.0]),
+        column("d", "Höchstkurs", [11.0, 12.0, 9.0]),
+        column("e", "Volumen", [3.0, 4.0, 5.0]),
+    ])
+    .unwrap();
+    let recipe = Recipe::new(ChartChoice::Stock).fitted(&table);
+    let id = |role| recipe.column(role).map(Id::as_str);
+    assert_eq!((id(Role::Y), id(Role::High)), (Some("c"), Some("d")));
+    assert_eq!((id(Role::Low), id(Role::Volume)), (Some("b"), Some("e")));
+    assert_eq!(id(Role::Open), None);
+    let BuiltChart::Prices(spec) = recipe.build("", &table).unwrap().chart else {
+        panic!()
+    };
+    assert!(!spec.shows_openings() && spec.shows_volumes());
+    let last = spec.periods()[1];
+    assert_eq!(
+        [last.candle.high, last.candle.low, last.candle.close],
+        [12.0, 7.0, 10.0]
+    );
+    assert_eq!(last.volume, Some(7.0));
+}
+
+#[test]
+fn a_second_picture_of_a_circle_has_the_smallest_parts() {
+    let names = ["a", "b", "c", "d", "e"].map(String::from).to_vec();
+    let values = [1.0, 5.0, 2.0, 4.0, 3.0].map(Some).to_vec();
+    let table = BuilderTable::new(vec![
+        BuilderColumn::names("n", "N", names),
+        BuilderColumn::numbers("v", "V", values),
+    ]);
+    let built = recipe(ChartChoice::BarOfPie, "n", "v", "").build("", &table.unwrap());
+    let BuiltChart::Special(spec) = built.unwrap().chart else {
+        panic!()
+    };
+    let SpecialData::Pie(pie) = spec.data() else {
+        panic!()
+    };
+    let titles: Vec<_> = pie.slices().iter().map(|s| &*s.title).collect();
+    assert_eq!(titles, ["b", "d", "e", "c", "a"]);
+}
+
+#[test]
+fn a_map_keeps_the_names_of_the_table() {
+    let built = recipe(ChartChoice::Map, "region", "sales", "").build("Sales", &table());
+    let BuiltChart::Map { values, .. } = built.unwrap().chart else {
+        panic!()
+    };
+    assert_eq!(values, [("N".to_owned(), 13.0), ("S".to_owned(), 2.0)]);
+}
+
+#[test]
+fn rises_and_falls_start_with_the_first_value() {
+    let built = recipe(ChartChoice::Waterfall, "region", "sales", "").build("", &table());
+    let BuiltChart::Statistical(spec) = built.unwrap().chart else {
+        panic!()
+    };
+    assert!(spec.figures().is_ok());
 }

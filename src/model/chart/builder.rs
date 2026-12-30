@@ -1,6 +1,7 @@
 //! Charts that the user puts together from the columns of a table, without Rune (`chart-builder`):
 //! the table, the recipe of a chart and the chart that follows from both.
 
+mod kind;
 mod make;
 #[cfg(feature = "serde")]
 mod stored;
@@ -10,9 +11,11 @@ mod tests;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+pub(crate) use kind::Family;
+pub use kind::{BarsToward, ChartChoice, CombinedMark, LineLook, Role};
 pub use make::{Built, BuiltChange, BuiltChart};
 
-use super::{ChartSpec, SpecialSpec, StatSpec};
+use super::{ChartSpec, FinancialSpec, SpecialSpec, StatSpec};
 use crate::model::base::{Id, ModelError};
 
 /// The most columns and the most values of a table.
@@ -166,189 +169,6 @@ impl BuilderTable {
     }
 }
 
-/// The kinds of charts that a user can build.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum ChartChoice {
-    /// A line for each group.
-    Line,
-    /// A line for each group with the area below it.
-    Area,
-    /// The areas of the groups on top of each other.
-    StackedAreas,
-    /// A bar for each group.
-    Bars,
-    /// The bars of the groups on top of each other.
-    StackedBars,
-    /// The same as shares of the whole at each place.
-    ShareBars,
-    /// Bars from left to right, for long names.
-    HorizontalBars,
-    /// A sign for each row; with a column for the size, bubbles.
-    Points,
-    /// A sign for each group, those at one name connected.
-    ConnectedPoints,
-    /// Lines from the first of two groups to the second.
-    Slope,
-    /// The parts of a whole as a ring.
-    Donut,
-    /// How often values occur.
-    Histogram,
-    /// A value for each day.
-    Calendar,
-    /// Boxes with whiskers.
-    Boxes,
-    /// Densities by group.
-    Violins,
-    /// Stages.
-    Funnel,
-    /// Profiles over several axes.
-    Radar,
-    /// Shares in two directions.
-    Marimekko,
-    /// Points counted in hexagons.
-    Hexagons,
-}
-
-/// What a column is for in a chart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Role {
-    /// The horizontal axis, the stages, the axes of a profile or the boxes.
-    X,
-    /// The values.
-    Y,
-    /// What parts the values into series.
-    Group,
-    /// The size of each sign.
-    Size,
-}
-
-impl Role {
-    /// All of them.
-    pub(crate) const ALL: [Role; 4] = [Role::X, Role::Y, Role::Group, Role::Size];
-}
-
-/// Which columns a role takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Want {
-    names: bool,
-    numbers: bool,
-    times: bool,
-    pub(crate) needed: bool,
-}
-
-impl Want {
-    fn takes(self, values: &BuilderValues) -> bool {
-        match values {
-            BuilderValues::Names(_) => self.names,
-            BuilderValues::Numbers(_) => self.numbers,
-            BuilderValues::Times(_) => self.times,
-        }
-    }
-}
-
-impl ChartChoice {
-    /// All kinds, in the order in which they are offered.
-    pub const ALL: [ChartChoice; 19] = [
-        ChartChoice::Line,
-        ChartChoice::Area,
-        ChartChoice::StackedAreas,
-        ChartChoice::Bars,
-        ChartChoice::StackedBars,
-        ChartChoice::ShareBars,
-        ChartChoice::HorizontalBars,
-        ChartChoice::Points,
-        ChartChoice::ConnectedPoints,
-        ChartChoice::Slope,
-        ChartChoice::Donut,
-        ChartChoice::Histogram,
-        ChartChoice::Calendar,
-        ChartChoice::Boxes,
-        ChartChoice::Violins,
-        ChartChoice::Funnel,
-        ChartChoice::Radar,
-        ChartChoice::Marimekko,
-        ChartChoice::Hexagons,
-    ];
-
-    /// What the kind takes for a role; `None` where it has no such role.
-    pub(crate) fn want(self, role: Role) -> Option<Want> {
-        use ChartChoice as C;
-        let want = |names, numbers, needed| {
-            Some(Want {
-                names,
-                numbers,
-                // A time is a place along an axis; its sum or mean says nothing.
-                times: numbers && role == Role::X,
-                needed,
-            })
-        };
-        match (self, role) {
-            (C::Points, Role::Size) => want(false, true, false),
-            (_, Role::Size) | (C::Histogram, Role::X | Role::Group) => None,
-            (_, Role::Y) => want(false, true, true),
-            (
-                C::Line | C::Area | C::StackedAreas | C::Bars | C::StackedBars | C::ShareBars,
-                Role::X,
-            ) => want(true, true, true),
-            (C::Calendar, Role::X) => Some(Want {
-                names: false,
-                numbers: false,
-                times: true,
-                needed: true,
-            }),
-            (C::Points | C::Hexagons, Role::X) => want(false, true, true),
-            (C::Boxes | C::Violins, Role::X) => want(true, false, false),
-            (_, Role::X) => want(true, false, true),
-            (
-                C::Boxes | C::Violins | C::Funnel | C::Hexagons | C::Donut | C::Calendar,
-                Role::Group,
-            ) => None,
-            (
-                C::Marimekko
-                | C::StackedAreas
-                | C::StackedBars
-                | C::ShareBars
-                | C::ConnectedPoints
-                | C::Slope,
-                Role::Group,
-            ) => want(true, false, true),
-            (_, Role::Group) => want(true, false, false),
-        }
-    }
-
-    /// Whether the kind has a role.
-    pub fn has(self, role: Role) -> bool {
-        self.want(role).is_some()
-    }
-
-    /// Whether the kind needs a column for a role.
-    pub fn needs(self, role: Role) -> bool {
-        self.want(role).is_some_and(|w| w.needed)
-    }
-
-    /// Whether several rows at one place become one value.
-    pub fn has_total(self) -> bool {
-        use ChartChoice as C;
-        !matches!(
-            self,
-            C::Points | C::Histogram | C::Boxes | C::Violins | C::Hexagons
-        )
-    }
-
-    /// How several rows can become one value. Parts of a whole are sums or counts: means, smallest and
-    /// largest values add up to nothing.
-    pub fn totals(self) -> &'static [Total] {
-        match self {
-            _ if !self.has_total() => &[],
-            ChartChoice::Donut | ChartChoice::Marimekko | ChartChoice::ShareBars => {
-                &[Total::Sum, Total::Count]
-            }
-            _ => &Total::ALL,
-        }
-    }
-}
-
 /// How several rows at one place become one value.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -395,6 +215,26 @@ pub struct Recipe {
     pub first_end: Option<String>,
     /// How several rows become one value.
     pub total: Total,
+    /// The column of the second values of a combination.
+    pub second: Option<Id>,
+    /// The column of the values at places in two directions.
+    pub height: Option<Id>,
+    /// The column of the highest prices.
+    pub high: Option<Id>,
+    /// The column of the lowest prices.
+    pub low: Option<Id>,
+    /// The column of the opening prices.
+    pub open: Option<Id>,
+    /// The column of the traded volumes.
+    pub volume: Option<Id>,
+    /// Which way bars grow. Only bars at names can lie.
+    pub toward: BarsToward,
+    /// How lines are drawn.
+    pub look: LineLook,
+    /// How the values of a combination are drawn, and then the second ones.
+    pub marks: [CombinedMark; 2],
+    /// Whether the second values of a combination have an axis of their own.
+    pub second_axis: bool,
 }
 
 impl Recipe {
@@ -408,6 +248,16 @@ impl Recipe {
             size: None,
             first_end: None,
             total: Total::default(),
+            second: None,
+            height: None,
+            high: None,
+            low: None,
+            open: None,
+            volume: None,
+            toward: BarsToward::default(),
+            look: LineLook::default(),
+            marks: [CombinedMark::Bars, CombinedMark::Lines],
+            second_axis: true,
         }
     }
 
@@ -418,6 +268,12 @@ impl Recipe {
             Role::Y => self.y.as_ref(),
             Role::Group => self.group.as_ref(),
             Role::Size => self.size.as_ref(),
+            Role::Second => self.second.as_ref(),
+            Role::Height => self.height.as_ref(),
+            Role::High => self.high.as_ref(),
+            Role::Low => self.low.as_ref(),
+            Role::Open => self.open.as_ref(),
+            Role::Volume => self.volume.as_ref(),
         }
     }
 
@@ -428,6 +284,12 @@ impl Recipe {
             Role::Y => self.y = column,
             Role::Group => self.group = column,
             Role::Size => self.size = column,
+            Role::Second => self.second = column,
+            Role::Height => self.height = column,
+            Role::High => self.high = column,
+            Role::Low => self.low = column,
+            Role::Open => self.open = column,
+            Role::Volume => self.volume = column,
         }
     }
 
@@ -435,7 +297,13 @@ impl Recipe {
     /// that it can, and a column that it needs is chosen.
     #[must_use]
     pub fn fitted(mut self, table: &BuilderTable) -> Recipe {
-        for role in [Role::Y, Role::X, Role::Group, Role::Size] {
+        self.find_prices(table);
+        let mut order = Role::ALL;
+        // A table of values has them before their places, one of places the first direction first.
+        if !matches!(self.chart, ChartChoice::Curves | ChartChoice::Contours) {
+            order.swap(0, 1);
+        }
+        for role in order {
             let mut fitting = table.fitting(self.chart, role);
             if self.chart == ChartChoice::Slope && role == Role::Group {
                 // The two ends need exactly two names, if there is such a column.
@@ -461,6 +329,23 @@ impl Recipe {
             self.total = Total::Sum;
         }
         self
+    }
+
+    /// Takes the columns of prices by their titles, since each of them is a number like the others.
+    fn find_prices(&mut self, table: &BuilderTable) {
+        if self.chart != ChartChoice::Stock {
+            return;
+        }
+        for role in [Role::Y, Role::High, Role::Low, Role::Open, Role::Volume] {
+            let named = |c: &&BuilderColumn| {
+                let title = c.title.to_lowercase();
+                role.words().iter().any(|word| title.starts_with(word))
+            };
+            let found = table.fitting(self.chart, role).into_iter().find(named);
+            if let Some(column) = found {
+                self.set_column(role, Some(column.id.clone()));
+            }
+        }
     }
 
     /// The first chart for a table: bars by the first names, a line over time, else points.
@@ -558,4 +443,9 @@ macro_rules! built {
     )+};
 }
 
-built!(Core(ChartSpec), Statistical(StatSpec), Special(SpecialSpec));
+built!(
+    Core(ChartSpec),
+    Statistical(StatSpec),
+    Special(SpecialSpec),
+    Prices(FinancialSpec)
+);

@@ -89,6 +89,14 @@ pub struct Series {
     pub(crate) sizes: Option<Arc<[f64]>>,
     /// The series whose color it has.
     alike: Option<Id>,
+    /// Whether each value of a line has a marker.
+    pub(crate) marked: bool,
+    /// Whether its values are read at the second value axis.
+    pub(crate) second: bool,
+    /// Whether a line bends at its values instead of having corners there.
+    pub(crate) smooth: bool,
+    /// The course of a computed line between its values.
+    pub(crate) course: Option<Samples>,
 }
 
 impl Series {
@@ -109,7 +117,49 @@ impl Series {
             ranges: None,
             sizes: None,
             alike: None,
+            marked: false,
+            second: false,
+            smooth: false,
+            course: None,
         }
+    }
+
+    /// The same line with a marker at each value (`SPR-003`). The markers stand only where they
+    /// have room beside each other. Only for lines.
+    #[must_use]
+    pub fn marked(mut self) -> Series {
+        self.marked = true;
+        self
+    }
+
+    /// The same line without corners (`SPR-004`): it bends at its values and never goes higher or
+    /// lower between two of them than they are. Only for lines that do not stand on each other.
+    #[must_use]
+    pub fn smoothed(mut self) -> Series {
+        self.smooth = true;
+        self
+    }
+
+    /// Whether the line has no corners.
+    pub fn is_smoothed(&self) -> bool {
+        self.smooth
+    }
+
+    /// The same series, read at the second value axis of its chart (`SPR-010`).
+    #[must_use]
+    pub fn on_second_axis(mut self) -> Series {
+        self.second = true;
+        self
+    }
+
+    /// Whether each value has a marker on its line.
+    pub fn is_marked(&self) -> bool {
+        self.marked
+    }
+
+    /// Whether the series is read at the second value axis.
+    pub fn is_on_second_axis(&self) -> bool {
+        self.second
     }
 
     /// The same series in the color of another one, because it belongs to that one: a band
@@ -164,6 +214,9 @@ impl Series {
         if (self.mark == Mark::Band && self.ranges.is_none())
             || (self.mark == Mark::Bubbles) != self.sizes.is_some()
         {
+            return Err(ModelError::InvalidDomain);
+        }
+        if (self.marked || self.smooth) && self.mark != Mark::Line {
             return Err(ModelError::InvalidDomain);
         }
         if let Some(sizes) = &self.sizes {
@@ -292,6 +345,20 @@ pub struct ChartSpec {
     connected: bool,
     difference: Option<Difference>,
     size_title: String,
+    /// Which marks stand on each other where the chart is stacked.
+    stacks: [bool; 3],
+    leftward: bool,
+    second_y: Option<AxisSpec>,
+}
+
+/// The place of a mark among those that can be stacked.
+pub(crate) fn stack_of(mark: Mark) -> Option<usize> {
+    match mark {
+        Mark::Bars => Some(0),
+        Mark::Area => Some(1),
+        Mark::Line => Some(2),
+        _ => None,
+    }
 }
 
 impl ChartSpec {
@@ -308,6 +375,9 @@ impl ChartSpec {
             connected: false,
             difference: None,
             size_title: String::new(),
+            stacks: [true, true, false],
+            leftward: false,
+            second_y: None,
         }
     }
 
@@ -316,6 +386,51 @@ impl ChartSpec {
     pub fn stacked(mut self, stacking: Stacking) -> ChartSpec {
         self.stacking = stacking;
         self
+    }
+
+    /// The marks that stand on each other in a stacked chart, instead of all bars and all areas
+    /// (`SPR-001`): lines too, or only the areas behind bars that stand side by side. Only bars,
+    /// areas and lines can be stacked; other marks are not.
+    #[must_use]
+    pub fn stacked_marks(mut self, marks: &[Mark]) -> ChartSpec {
+        self.stacks = [false; 3];
+        for place in marks.iter().filter_map(|&m| stack_of(m)) {
+            self.stacks[place] = true;
+        }
+        self
+    }
+
+    /// Whether series of this mark stand on each other.
+    pub fn stacks(&self, mark: Mark) -> bool {
+        self.stacking != Stacking::None && stack_of(mark).is_some_and(|place| self.stacks[place])
+    }
+
+    /// A second value axis at the right, with a scale of its own for the series that are read
+    /// there (`SPR-010`). Its labels stand at the grid lines of the first one. Both axes are of
+    /// plain numbers, and reference marks belong to the first.
+    #[must_use]
+    pub fn second_y(mut self, axis: AxisSpec) -> ChartSpec {
+        self.second_y = Some(axis);
+        self
+    }
+
+    /// The second value axis, if the chart has one.
+    pub fn second_axis(&self) -> Option<&AxisSpec> {
+        self.second_y.as_ref()
+    }
+
+    /// As [`ChartSpec::horizontal`], with the values from right to left: the bars begin at the
+    /// right edge, where the names stand (`SPR-005`). Only for an axis of plain numbers.
+    #[must_use]
+    pub fn leftward(mut self) -> ChartSpec {
+        self.horizontal = true;
+        self.leftward = true;
+        self
+    }
+
+    /// Whether the values run from right to left.
+    pub fn is_leftward(&self) -> bool {
+        self.horizontal && self.leftward
     }
 
     /// Draws the categories from top to bottom and the values from left to right (`STK-010`),
@@ -386,11 +501,14 @@ impl ChartSpec {
 
     /// Whether the chart shows only what appended samples can be added to (`LIV-001`).
     pub(crate) fn is_plain(&self) -> bool {
-        let plain = |s: &Series| s.ranges.is_none() && s.sizes.is_none();
+        let plain = |s: &Series| {
+            s.ranges.is_none() && s.sizes.is_none() && !s.marked && !s.smooth && s.course.is_none()
+        };
         self.stacking == Stacking::None
             && !self.horizontal
             && !self.connected
             && self.difference.is_none()
+            && self.second_y.is_none()
             && self.series.iter().all(plain)
     }
 
@@ -429,7 +547,10 @@ impl ChartSpec {
         for id in [&difference.of, &difference.to] {
             let line = self.series.iter().find(|s| &s.id == id);
             let line = line.ok_or_else(|| ModelError::UnknownId { id: id.clone() })?;
-            if line.mark != Mark::Line || line.bridged {
+            // Between its values a curved line has more places than the other one.
+            let curved = line.smooth || line.course.is_some();
+            let apart = line.bridged || line.second || self.stacks(Mark::Line);
+            if line.mark != Mark::Line || curved || apart {
                 return Err(ModelError::InvalidDomain);
             }
         }
@@ -445,6 +566,26 @@ impl ChartSpec {
         let points =
             self.categories().is_some() && self.series.iter().all(|s| s.mark == Mark::Points);
         ((ok || !self.horizontal) && (points || !self.connected))
+            .then_some(())
+            .ok_or(ModelError::InvalidDomain)
+    }
+
+    /// The rules of the direction and of the second axis (`errors` of `spreadsheet-charts`).
+    fn check_values(&self) -> Result<(), ModelError> {
+        let plain = self.y.kind == AxisKind::Linear;
+        let second = match &self.second_y {
+            Some(axis) => {
+                let shares = |s: &Series| {
+                    s.second && self.stacking == Stacking::Shares && self.stacks(s.mark)
+                };
+                axis.kind == AxisKind::Linear
+                    && plain
+                    && !self.horizontal
+                    && !self.series.iter().any(shares)
+            }
+            None => self.series.iter().all(|s| !s.second),
+        };
+        (second && (plain || !self.leftward))
             .then_some(())
             .ok_or(ModelError::InvalidDomain)
     }
@@ -538,6 +679,7 @@ impl ChartSpec {
             Layer::reference(r.id.clone(), r.along, r.from, r.to)?;
         }
         self.check_horizontal()?;
+        self.check_values()?;
         self.check_difference()?;
         self.check_colors()?;
         stack::check(self)

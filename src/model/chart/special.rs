@@ -18,6 +18,7 @@ mod hexbin;
 mod horizon;
 mod lens;
 mod marimekko;
+mod pie;
 mod polar;
 mod radar;
 mod records;
@@ -45,6 +46,7 @@ pub use hexbin::{HexCell, Hexbin};
 pub use horizon::Horizon;
 pub use lens::Detail;
 pub use marimekko::{Marimekko, MarimekkoCell};
+pub use pie::{Pie, PieRest, PieSlice};
 pub use polar::{Polar, PolarMark, PolarSeries, PolarZero};
 pub use radar::{Radar, RadarAxis};
 pub use records::{Record, Records, Variable};
@@ -131,6 +133,8 @@ pub enum SpecialData {
     Flow(Flow),
     /// Counted things as the segments of a ring.
     Tally(Tally),
+    /// Shares of a whole as slices of a circle or of rings.
+    Pie(Pie),
 }
 
 macro_rules! data {
@@ -161,7 +165,8 @@ data!(
     Events,
     Xy,
     Flow,
-    Tally
+    Tally,
+    Pie
 );
 
 /// What a special chart shows: its data under a title.
@@ -173,6 +178,7 @@ pub struct SpecialSpec {
     unit: String,
     data: SpecialData,
     detail: Option<Detail>,
+    shape: usize,
 }
 
 impl SpecialSpec {
@@ -185,7 +191,21 @@ impl SpecialSpec {
             unit: String::new(),
             data: data.into(),
             detail: None,
+            shape: 0,
         }
+    }
+
+    /// Which of its pictures the chart shows at first, by their order, such as the lines of a
+    /// [`Radar`] without their areas. The user can choose another one.
+    #[must_use]
+    pub fn shown_as(mut self, shape: usize) -> SpecialSpec {
+        self.shape = shape;
+        self
+    }
+
+    /// Which picture is shown at first.
+    pub fn first_shape(&self) -> usize {
+        self.shape
     }
 
     /// The titles of the horizontal and the vertical axis, where the chart has them.

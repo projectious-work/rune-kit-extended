@@ -74,6 +74,7 @@ mod shell;
 mod signs;
 mod space;
 mod special;
+mod spreadsheet;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
@@ -220,6 +221,7 @@ pub struct Gallery {
     chemistry: Option<Box<chemistry::Chemistry>>,
     chords: Option<chords::Chords>,
     compare: Option<Box<compare::Compare>>,
+    spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
@@ -327,6 +329,7 @@ impl Gallery {
             chemistry: chemistry::Chemistry::new().map(Box::new),
             chords: chords::Chords::new(),
             compare: compare::Compare::new().map(Box::new),
+            spreadsheet: spreadsheet::Spreadsheet::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),

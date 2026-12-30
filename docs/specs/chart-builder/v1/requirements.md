@@ -22,8 +22,19 @@ Normative, *EARS* style. IDs `CBU-NNN` are unique in this slug and never reused.
   take times only, each on its day in UTC. In a slope chart the five lines that change the most SHALL stand out.
 - **CBU-007** The ends of a slope chart SHALL stand in the order of their numbers where both names are numbers, such
   as years, and else as the rows have them. The user SHALL be able to choose which name stands first.
-- **CBU-008** A donut, bars of shares and a Marimekko chart show parts of a whole. They SHALL offer only sum and
-  count.
+- **CBU-008** Kinds that show parts of a whole, such as pies, shares, treemaps and a Pareto chart, SHALL offer only sum
+  and count.
+- **CBU-030** The kinds SHALL be those of the comparison of `spreadsheet-charts@v1`, in groups with a name each.
+- **CBU-031** Bars at names SHALL grow the way that the user chooses: up, to the right or to the left. Lines SHALL have the
+  look that the user chooses, as far as the kind allows it.
+- **CBU-032** A combination SHALL take a second column of values. The user SHALL choose how each of the two is drawn and
+  whether the second one has an axis of its own.
+- **CBU-033** Prices SHALL need a time, the highest, the lowest and the closing price; the opening and the volume MAY be left
+  out. When the kind is chosen, the columns SHALL be found by their titles in English and German. Rows of one time SHALL be
+  one period.
+- **CBU-034** A pie with a second picture SHALL show the smallest third of its parts there, at least two.
+- **CBU-035** A map SHALL be offered only by a host that draws it. The host SHALL get the names of the table with their
+  values, and `MapSpec::named_values` SHALL say which names are no region.
 
 ## Component
 

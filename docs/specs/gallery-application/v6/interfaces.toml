@@ -372,6 +372,16 @@ title = "Trends and forecasts"
 group = "charts"
 shows = ["F-80", "F-90", "F-99", "F-101", "F-103"]
 [[page]]
+id = "spreadsheet"
+title = "Bars and lines"
+group = "charts"
+shows = ["F-149"]
+[[page]]
+id = "pies"
+title = "Pies and rings"
+group = "charts"
+shows = ["F-149"]
+[[page]]
 id = "state-machines"
 title = "State machines"
 group = "drawings"
@@ -745,6 +755,12 @@ sentence = "Stacked and horizontal bars, connected points, bubbles, a donut, a s
 [[adds]]
 page = "trends"
 sentence = "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart."
+[[adds]]
+page = "spreadsheet"
+sentence = "Every kind of bar and line that a spreadsheet can draw: to the right and to the left, two marks with two axes, lines on each other or without corners, and five kinds of trends."
+[[adds]]
+page = "pies"
+sentence = "The circles of spreadsheets, also with small parts beside them, and profiles and contours as lines alone. Three-dimensional kinds are left out, because their depth hides values."
 [[adds]]
 page = "state-machines"
 sentence = "Automata and Petri nets that arrange themselves and run step by step."
@@ -1790,6 +1806,90 @@ id = "index-chart"
 title = "Index chart"
 shows = "three regions as change in percent since a day"
 does = "choose the day of the start"
+[[sample]]
+page = "spreadsheet"
+id = "visitors"
+title = "Bars in three directions"
+shows = "the visitors of four halls, adults and children"
+does = "let the bars grow up, to the right or to the left, show groups, stacks or shares"
+[[sample]]
+page = "spreadsheet"
+id = "climate"
+title = "Bars and a line with two axes"
+shows = "rain and temperature of eight months"
+does = "read both, hide a series"
+[[sample]]
+page = "spreadsheet"
+id = "stock"
+title = "Stacked areas and bars"
+shows = "pallets in two halls and what was sent"
+does = "read a value"
+[[sample]]
+page = "spreadsheet"
+id = "energy"
+title = "Stacked lines"
+shows = "energy of three sources"
+does = "show values or shares, hide a source"
+[[sample]]
+page = "spreadsheet"
+id = "river"
+title = "Smooth line"
+shows = "the level of a river in two years, one without corners"
+does = "read a value"
+[[sample]]
+page = "spreadsheet"
+id = "curves"
+title = "Trends of five kinds"
+shows = "the growth of a plant with a curve through it"
+does = "choose the kind of the curve"
+[[sample]]
+page = "spreadsheet"
+id = "closing-prices"
+title = "High, low and close"
+shows = "prices of 60 days without an opening, with volumes"
+does = "move, zoom, show the table"
+[[sample]]
+page = "pies"
+id = "garden"
+title = "Pie"
+shows = "the use of a garden as a full circle"
+does = "read a part, show the table"
+[[sample]]
+page = "pies"
+id = "pulled"
+title = "A part pulled out"
+shows = "a budget of five parts"
+does = "read a part"
+[[sample]]
+page = "pies"
+id = "rings"
+title = "Several rings"
+shows = "the ways to work in three years"
+does = "read a part of each ring"
+[[sample]]
+page = "pies"
+id = "small-parts"
+title = "Small parts beside"
+shows = "books by seven languages, the four small ones beside the circle"
+does = "show them as a circle or a bar"
+[[sample]]
+page = "pies"
+id = "profiles"
+title = "Radar with lines"
+shows = "two bicycles over six properties"
+does = "show areas, lines with points or lines"
+[[sample]]
+page = "pies"
+id = "contour-lines"
+title = "Contour lines"
+shows = "the height of two hills"
+does = "show contours, cells or contour lines"
+[[sample]]
+page = "pies"
+id = "throws"
+title = "Smooth curves through points"
+shows = "two throws of a ball"
+does = "move, zoom, read a point"
 
 [command_palette]
 keys = "Ctrl+K or Cmd+K on the pages of the group Forms and patterns; the button Commands on commands"

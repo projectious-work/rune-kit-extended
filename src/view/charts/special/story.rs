@@ -7,9 +7,9 @@ use super::chart::picture;
 use super::state::SpecialState;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
-    BoxGroup, Detail, Distribution, Dumbbell, Dumbbells, Gauge, Goal, GoalBand, Polar, PolarMark,
-    PolarSeries, Quality, Record, Records, Shade, SpecialSpec, Tally, TallyGroup, TallyTone,
-    Variable, Xy, XySeries,
+    BoxGroup, Detail, Distribution, Dumbbell, Dumbbells, Gauge, Goal, GoalBand, Pie, PieRest,
+    PieSlice, Polar, PolarMark, PolarSeries, Quality, Record, Records, Shade, SpecialSpec, Tally,
+    TallyGroup, TallyTone, Variable, Xy, XySeries,
 };
 
 /// The size of a story, and of its drawing within.
@@ -68,6 +68,15 @@ fn polar() -> Result<SpecialSpec, ModelError> {
     Ok(SpecialSpec::new("Hours of wind", Polar::new(vec![wind])?).unit("h"))
 }
 
+/// A circle with its small parts beside it.
+fn rent() -> Result<SpecialSpec, ModelError> {
+    let titles = ["Rent", "Food", "Travel", "Books", "Gifts"];
+    let slices = titles.map(|t| PieSlice::new(t, t)).to_vec();
+    let values = [900.0, 500.0, 260.0, 60.0, 40.0].map(Some).to_vec();
+    let pie = Pie::new(slices, values)?.rest(3, PieRest::Bar)?;
+    Ok(SpecialSpec::new("Budget", pie).unit("€"))
+}
+
 /// A chart of each group, for the stories: `gauge`, `violin`, `matrix` or `polar`.
 fn ranges() -> Result<SpecialSpec, ModelError> {
     let rows = vec![
@@ -113,6 +122,7 @@ pub(in crate::view) fn story_special(which: &str, kit: &Kit) -> El {
         "functions" => function(),
         "tally" => vote(),
         "lens" => fading(),
+        "pie" => rent(),
         _ => polar(),
     };
     spec.map_or_else(

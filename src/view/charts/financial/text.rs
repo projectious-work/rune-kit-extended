@@ -119,7 +119,12 @@ impl Formats {
     }
 
     /// The values of a mark, without its time: prices, direction and volume.
-    pub(super) fn values(&self, messages: &Messages, mark: &PeriodMark) -> Vec<String> {
+    pub(super) fn values(
+        &self,
+        messages: &Messages,
+        spec: &FinancialSpec,
+        mark: &PeriodMark,
+    ) -> Vec<String> {
         let price = |name: &str, value: f64| Self::named(messages, name, &self.price(value));
         // The volume of one period is the host's; that of several is their sum.
         let volume = if mark.first == mark.last {
@@ -127,14 +132,19 @@ impl Formats {
         } else {
             self.summed_volume(messages, mark.volume)
         };
-        let mut lines = vec![
-            price(&messages.financial_open, mark.open),
+        let openings = spec.shows_openings();
+        let mut lines = Vec::new();
+        lines.extend(openings.then(|| price(&messages.financial_open, mark.open)));
+        lines.extend([
             price(&messages.financial_high, mark.high),
             price(&messages.financial_low, mark.low),
             price(&messages.financial_close, mark.close),
-            Self::direction(messages, mark.open, mark.close),
-            Self::named(messages, &messages.financial_volume, &volume),
-        ];
+        ]);
+        lines.extend(openings.then(|| Self::direction(messages, mark.open, mark.close)));
+        if !spec.shows_volumes() {
+            return lines;
+        }
+        lines.push(Self::named(messages, &messages.financial_volume, &volume));
         if mark.volume.is_some() && mark.without_volume > 0 {
             let count = self.numbers.count(mark.without_volume);
             lines.push(fill(
@@ -164,6 +174,7 @@ impl Formats {
     pub(super) fn summary(
         &self,
         messages: &Messages,
+        spec: &FinancialSpec,
         facts: &FinancialSummary,
         places: usize,
     ) -> String {
@@ -173,12 +184,17 @@ impl Formats {
             return messages.financial_no_periods.clone();
         };
         let time = |c: Candle| self.time(c.t_ms);
+        let words = match spec.shows_openings() {
+            true => &messages.financial_summary,
+            false => &messages.financial_summary_closes,
+        };
         let mut sentences = vec![fill(
-            &messages.financial_summary,
+            words,
             &[
                 ("count", &self.numbers.count(facts.periods)),
                 ("from", &time(first)),
                 ("to", &time(last)),
+                ("first", &self.price(first.close)),
                 ("open", &self.price(first.open)),
                 ("close", &self.price(last.close)),
                 ("high", &self.price(highest.high)),
@@ -190,13 +206,15 @@ impl Formats {
                 ("unchanged", &self.numbers.count(facts.unchanged)),
             ],
         )];
-        sentences.push(fill(
-            &messages.financial_summary_volume,
-            &[
-                ("total", &self.summed_volume(messages, facts.volume)),
-                ("missing", &self.numbers.count(facts.without_volume)),
-            ],
-        ));
+        if spec.shows_volumes() {
+            sentences.push(fill(
+                &messages.financial_summary_volume,
+                &[
+                    ("total", &self.summed_volume(messages, facts.volume)),
+                    ("missing", &self.numbers.count(facts.without_volume)),
+                ],
+            ));
+        }
         sentences.extend(facts.overlays.iter().map(|o| {
             let value = o.last.map_or_else(
                 || messages.chart_missing.clone(),

@@ -998,6 +998,8 @@ messages! {
     financial_rising_bar: "Rising: close tick higher",
     /// How the legend explains falling OHLC bars.
     financial_falling_bar: "Falling: close tick lower",
+    /// The legend of a line from high to low without the opening.
+    financial_close_bar: "Highest to lowest, tick at the close",
     /// Several periods in one mark; knows `{from}`, `{to}` and `{count}`.
     financial_span: "{from} to {to} ({count} periods)",
     /// That marks stand for several periods; knows `{count}`.
@@ -1009,6 +1011,9 @@ messages! {
     /// The summary of prices; knows `{count}`, `{from}`, `{to}`, `{open}`, `{close}`, `{high}`,
     /// `{high_time}`, `{low}`, `{low_time}`, `{rising}`, `{falling}` and `{unchanged}`.
     financial_summary: "{count} periods from {from} to {to}. First open {open}, last close {close}. Highest {high} ({high_time}), lowest {low} ({low_time}). {rising} rising, {falling} falling, {unchanged} unchanged.",
+    /// The summary of prices without openings; knows the same but `{open}`, `{rising}`,
+    /// `{falling}` and `{unchanged}`, and `{first}`, the first close.
+    financial_summary_closes: "{count} periods from {from} to {to}. First close {first}, last close {close}. Highest {high} ({high_time}), lowest {low} ({low_time}).",
     /// The volumes of a summary; knows `{total}` and `{missing}`.
     financial_summary_volume: "Total volume {total}. Periods without volume: {missing}.",
     /// An overlay of a summary; knows `{title}`, `{value}` and `{without}`.

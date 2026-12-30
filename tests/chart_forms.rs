@@ -498,6 +498,13 @@ fn bnd010_the_difference_of_two_lines_is_filled_by_its_side() {
     );
     let same = against().difference(id("plan"), id("plan"));
     assert!(same.check().is_err());
+    let line = |name| series(name, Mark::Line, days(5, |i| Some(f64::from(i))));
+    let days = axis("Day", AxisKind::Time);
+    let curved = ChartSpec::new("Curved", days, axis("Euros", AxisKind::Linear))
+        .series(line("actual").smoothed())
+        .series(line("plan").smoothed())
+        .difference(id("actual"), id("plan"));
+    assert_eq!(curved.check(), Err(ModelError::InvalidDomain));
     let unknown = against().difference(id("plan"), id("x"));
     assert_eq!(unknown.check(), Err(ModelError::UnknownId { id: id("x") }));
 }

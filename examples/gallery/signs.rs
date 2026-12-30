@@ -189,6 +189,12 @@ signs! {
     /// A folded map.
     MAP "map"
         "M2 4L6 2.5L10 4L14 2.5V12L10 13.5L6 12L2 13.5ZM6 2.5V12M10 4V13.5"
+    /// Bars from a line in the middle to both sides.
+    BARS_TWO_WAYS "bars-two-ways"
+        "M8 2V14M8 4H13.5M8 8H11.5M8 4H4.5M8 12H2.5M8 12H10M8 8H5.5"
+    /// A circle with a part pulled out.
+    PIE "pie"
+        "M7 3.2A5.4 5.4 0 1 0 12.8 9H7ZM9.4 1.8A5.2 5.2 0 0 1 14.2 6.6H9.4Z"
     /// Bars from left to right.
     BARS "bars"
         "M2 2V14M2 3.2H10V5.7H2M2 6.8H14V9.3H2M2 10.4H7V12.9H2"

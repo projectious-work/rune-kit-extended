@@ -9,7 +9,7 @@ use super::head::head;
 use super::link::{Get, GetMut, Handler, Link, Press};
 use super::notes::{NoteMode, panel, signs};
 use super::overview::overview;
-use super::parts::{legend, marks, notes, titled, told, toolbar, tooltip};
+use super::parts::{legend, marks, notes, titled_both, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
 use super::table::table;
 use super::text::{Formats, percent_text};
@@ -18,7 +18,7 @@ use crate::model::chart::{AxisKind, ChartSpec, Stacking};
 use crate::model::plot::Axis;
 use crate::view::messages::{ChartMessages, Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{Numbers, PlotSurface, clipped, shortened};
+use crate::view::render::{Numbers, PlotSurface, clipped, right_room, shortened};
 use crate::view::tokens::{Density, measures, text_roles};
 
 /// The part of the width that the names of categories beside a chart take at most.
@@ -239,21 +239,22 @@ impl<S: 'static> ChartView<S> {
         } else {
             values
         };
-        let (beside, below) = if spec.is_horizontal() {
-            (&spec.x().title, values)
-        } else {
-            (values, &spec.x().title)
+        let category = spec.x().title.as_str();
+        let names = match spec.second_axis() {
+            _ if !named => [""; 3],
+            // The names stand at the right edge, where the bars begin.
+            _ if spec.is_leftward() => ["", category, values],
+            _ if spec.is_horizontal() => [category, "", values],
+            Some(second) => [values, second.title.as_str(), category],
+            None => [values, "", category],
         };
-        let names = if named {
-            [beside.as_str(), below.as_str()]
-        } else {
-            ["", ""]
-        };
-        let plot = self.plot_box(state, kit, live);
-        children.push(titled(kit, names, plot, state.plot().scene().size().0));
+        let right = self.right(state, kit);
+        let plot = self.plot_box(state, kit, live, right);
+        let wide = state.plot().scene().size().0;
+        children.push(titled_both(kit, names, plot, wide, right));
         if room(LEGEND) {
             if !state.shows_table() {
-                children.extend(overview(&self.link, state, kit, live));
+                children.extend(overview(&self.link, state, kit, live, right));
             }
             let edits = self.link.notes == NoteMode::Edit;
             children.extend(panel(&self.link, state, kit, [live, edits]));
@@ -261,8 +262,18 @@ impl<S: 'static> ChartView<S> {
         root.children(children)
     }
 
+    /// The room right of the plot: more than usual where labels stand there.
+    fn right(&self, state: &ChartState, kit: &Kit) -> f32 {
+        let spec = state.spec();
+        if spec.is_leftward() || spec.second_axis().is_some() {
+            self.plotted(state, kit).right(kit)
+        } else {
+            right_room(kit)
+        }
+    }
+
     /// The one tab stop of the chart: the plot with what lies on it, or the table.
-    fn plot_box(&self, state: &ChartState, kit: &Kit, live: bool) -> El {
+    fn plot_box(&self, state: &ChartState, kit: &Kit, live: bool, right: f32) -> El {
         let messages = kit.ext::<Messages>();
         let more = kit.ext::<ChartMessages>();
         let spec = state.spec();
@@ -300,14 +311,25 @@ impl<S: 'static> ChartView<S> {
             return place.child(table(&self.link, state, kit));
         }
         let mut children = vec![self.surface(state, kit, live)];
-        children.extend(notes(state, kit));
-        children.extend(signs(state, kit));
+        children.extend(notes(state, kit, right));
+        children.extend(signs(state, kit, right));
         let told = told(state).filter(|_| self.tooltip);
-        children.extend(told.map(|told| tooltip(&self.link, state, kit, told)));
+        children.extend(told.map(|told| tooltip(&self.link, state, kit, right, told)));
         clipped(place, 0.0).children(children)
     }
 
     fn surface(&self, state: &ChartState, kit: &Kit, live: bool) -> El {
+        let mut surface = self.plotted(state, kit).marks(marks(state));
+        if live {
+            let link = self.link.clone();
+            surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, input, tx));
+        }
+        // The box around it is the chart for assistive technology.
+        surface.build(kit).a11y_hidden()
+    }
+
+    /// The surface with the labels of its axes.
+    fn plotted<'a>(&self, state: &'a ChartState, kit: &Kit) -> PlotSurface<'a> {
         let spec = state.spec();
         let across = spec.is_horizontal();
         // No element has the second key, so the wheel scrolls the page around the chart.
@@ -318,12 +340,8 @@ impl<S: 'static> ChartView<S> {
             state.plot(),
         )
         .wheel_within(format!("{}{within}", state.key))
-        .y_room(self.y_room)
-        .marks(marks(state));
-        if live {
-            let link = self.link.clone();
-            surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, input, tx));
-        }
+        .y_room(self.y_room);
+        let placing = state.places().placing();
         let shares = self.percent || spec.stacking() == Stacking::Shares;
         let percent = kit.ext::<ChartMessages>().into_owned();
         let numbers = self.link.formats.numbers.clone();
@@ -336,14 +354,25 @@ impl<S: 'static> ChartView<S> {
                 .tick_format(move |value, _, _| {
                     shortened(&of, &formats.x(&axes, value.floor()), room)
                 })
-                .x_tick_format(move |value, step, axis, before| {
+                .x_tick_format(move |drawn, step, axis, before| {
+                    let value = placing.value(false, drawn);
                     if shares {
                         percent_text(&numbers, &percent, value)
                     } else {
                         numbers.axis(value, step, axis, before)
                     }
                 });
-            return surface.build(kit).a11y_hidden();
+            if spec.is_leftward() {
+                surface = surface.y_at_right();
+            }
+            return surface;
+        }
+        if spec.second_axis().is_some() {
+            let numbers = numbers.clone();
+            surface = surface.second_y(move |drawn, step| {
+                let value = placing.value(true, drawn);
+                numbers.axis(value, placing.second_step(step), Axis::Linear, None)
+            });
         }
         // The host's format for both axes would hide the plain one of an x axis of numbers or times.
         let categories = matches!(spec.x().kind, AxisKind::Categories(_));
@@ -367,8 +396,7 @@ impl<S: 'static> ChartView<S> {
                 formats.x(&axes, if categories { value.floor() } else { value })
             });
         }
-        // The box around it is the chart for assistive technology.
-        surface.build(kit).a11y_hidden()
+        surface
     }
 }
 

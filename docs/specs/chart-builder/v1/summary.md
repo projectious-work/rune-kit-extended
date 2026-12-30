@@ -9,7 +9,8 @@ are needed, and the application can store the choice.
 
 | Topic | Before | After |
 |---|---|---|
-| Choosing a chart | The developer decides | The user chooses kind and columns |
+| Choosing a chart | The developer decides | The user chooses among 36 kinds in eight groups, and the columns |
+| Direction of bars and look of lines | The developer decides | The user chooses |
 
 ## What it looks like
 
