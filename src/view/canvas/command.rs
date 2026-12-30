@@ -9,7 +9,7 @@ use crate::model::base::Id;
 use crate::model::canvas::{
     Arrangement, Canvas, ClusterBy, Edge, Form, Kind, Object, Order, Side, Stop, align,
     cluster_out, convert, copy_out, distribute, duplicate, flip, frame_around, group, grow, joined,
-    lay_out, notes_to_table, paste_in, table_to_notes, ungroup,
+    lay_out, notes_to_table, paste_in, table_to_notes, ungroup, with_framed,
 };
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
@@ -528,8 +528,7 @@ impl CanvasState {
             NUDGE[usize::from(far)]
         };
         let before = self.canvas.clone();
-        let mut ids = self.chosen.clone();
-        self.with_framed(&mut ids);
+        let ids = with_framed(&self.canvas, &self.chosen);
         self.shift_by(&ids, [x * step, y * step]);
         self.commit(before);
         let id = self.chosen[0].clone();

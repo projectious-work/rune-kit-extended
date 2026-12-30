@@ -202,6 +202,15 @@ impl<S: 'static> Painter<'_, S> {
         self.state.seen(shown).map(|e| self.element(e)).collect()
     }
 
+    /// What assistive technology says of an element.
+    fn told(&self, element: &Element) -> String {
+        let mut words = vec![named(element, self.messages)];
+        if let Form::Object(object) = &element.form {
+            words.extend(object::told(object, self.kit));
+        }
+        words.join(", ")
+    }
+
     fn element(&self, element: &Rc<Element>) -> El {
         let [x, y, w, h] = bounds(element);
         let [left, top] = self.camera.place([x, y]);
@@ -209,7 +218,7 @@ impl<S: 'static> Painter<'_, S> {
         let said = el()
             .key(format!("{}/element/{}", self.key, element.id.key_part()))
             .role("img")
-            .label(named(element, self.messages))
+            .label(self.told(element))
             .absolute(left, top)
             .size(w * self.camera.scale, h * self.camera.scale);
         let mut parts = vec![said];

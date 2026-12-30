@@ -7,6 +7,7 @@ use rune::{El, Tx};
 use rune_kit::Kit;
 
 use crate::model::canvas::{Look, Object};
+use crate::view::messages::CanvasNoteMessages;
 
 mod card;
 mod mind;
@@ -136,6 +137,16 @@ impl<S> Clone for ObjectLink<S> {
             show: Rc::clone(&self.show),
             leave: Rc::clone(&self.leave),
         }
+    }
+}
+
+/// What an object says beside its name, for those who do not see it.
+pub(super) fn told(object: &Object, kit: &Kit) -> Vec<String> {
+    let messages = kit.ext::<CanvasNoteMessages>();
+    match object {
+        Object::Note(note) => note::told(note, &messages),
+        Object::Card(card) => card::told(card, &messages, kit),
+        _ => Vec::new(),
     }
 }
 

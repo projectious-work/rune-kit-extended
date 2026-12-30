@@ -26,6 +26,8 @@ pub const REMARK_NOTES: usize = 200;
 pub const REMARK_TEXT: usize = 10_000;
 /// The most bytes of a name or an identity.
 const NAME: usize = 200;
+/// How many times as many may have been taken away as may be there.
+const GONE: usize = 10;
 /// The most changes that wait for what they belong to.
 const EARLY: usize = 5_000;
 /// The greatest stamp, which a number in a file can still hold.
@@ -259,7 +261,8 @@ impl RemarkThread {
         if known {
             return Ok(false);
         }
-        if self.notes.len() >= REMARK_NOTES {
+        // What was taken away still counts for a while, so that it cannot grow without end.
+        if self.notes.len() >= REMARK_NOTES || self.gone.len() >= GONE * REMARK_NOTES {
             return Err(ModelError::LimitExceeded { limit: "remarks" });
         }
         let key = |r: &Remark| (r.since, r.author.clone(), r.note.id.clone());
@@ -404,7 +407,7 @@ impl Remarks {
             if self.get(id).is_some() {
                 return Ok(Came::Old);
             }
-            if self.threads.len() >= REMARKS {
+            if self.threads.len() >= REMARKS || self.gone.len() >= GONE * REMARKS {
                 return Err(ModelError::LimitExceeded { limit: "remarks" });
             }
             let thread = RemarkThread {

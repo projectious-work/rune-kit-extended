@@ -19,7 +19,7 @@ use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
 use crate::model::canvas::{
     Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
-    fill_frame, refit, turned,
+    fill_frame, refit, turned, whole,
 };
 use crate::model::time::Instant;
 use crate::view::patterns::Fold;
@@ -651,17 +651,7 @@ impl CanvasState {
     /// All that is chosen together with an element: its group as a whole, or a part of the group that
     /// the user went into.
     pub(super) fn together(&self, element: &Element) -> Vec<Id> {
-        let depth = match &self.inside {
-            Some(inside) => element.groups.iter().position(|g| g == inside),
-            None => Some(element.groups.len()),
-        };
-        let depth = depth.unwrap_or(element.groups.len());
-        let Some(group) = depth.checked_sub(1).and_then(|at| element.groups.get(at)) else {
-            return vec![element.id.clone()];
-        };
-        let members = self.canvas.elements();
-        let members = members.filter(|e| e.groups.contains(group));
-        members.map(|e| e.id.clone()).collect()
+        whole(&self.canvas, &element.id, self.inside.as_ref())
     }
 
     /// The shared elements that a view of this part of the drawing needs.
