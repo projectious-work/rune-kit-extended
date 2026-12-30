@@ -570,27 +570,3 @@ fn cnv147_spoiled_files_give_a_drawing_or_an_error_and_never_a_panic() {
         assert!(read_excalidraw(&text[..end]).is_err());
     }
 }
-
-/// Writes files for a look with Excalidraw itself: `CANVAS_FILES=<folder> cargo test ... -- --ignored`.
-#[test]
-#[ignore = "writes files for a check by hand"]
-// The rule against file access protects the library; a test may write its files.
-#[allow(clippy::disallowed_methods)]
-fn files_for_excalidraw() {
-    let folder = std::path::PathBuf::from(std::env::var("CANVAS_FILES").unwrap());
-    let mut canvas = all();
-    let mut y = 200.0;
-    for (at, object) in objects().into_iter().enumerate() {
-        let [w, h] = object.usual_size();
-        let name = format!("object-{at}");
-        let mut element = Element::new(id(&name), Form::Object(Box::new(object)), [0.0, y, w, h]);
-        element.look.fill = Some(CanvasColor::Named(Hue::Yellow));
-        y += h + 40.0;
-        canvas.add(element).unwrap();
-    }
-    std::fs::write(folder.join("own.excalidraw"), write_excalidraw(&canvas)).unwrap();
-    std::fs::write(folder.join("own.clipboard"), write_clipboard(&canvas)).unwrap();
-    let library = crate::model::canvas::Library::starter();
-    let library = crate::model::canvas::write_library(&library);
-    std::fs::write(folder.join("own.excalidrawlib"), library).unwrap();
-}
