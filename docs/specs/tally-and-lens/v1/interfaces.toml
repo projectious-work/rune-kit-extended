@@ -1,0 +1,40 @@
+# Interface catalog of tally-and-lens (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The key is the name in the error `limit_exceeded`.
+"special.parts" = 100
+
+[model]
+module = "model.chart"
+tally = [
+  "Tally::new(Vec<TallyGroup>) -> Result<Tally, ModelError>; of(noun); groups(), noun(), total() -> u64, share(group) -> Option<f64>",
+  "TallyGroup::new(id, title, count: u32); tone(TallyTone)",
+  "TallyTone::{Plain, Best, Good, Neutral, Bad, Worst, Open}",
+]
+detail = [
+  "Detail::new(x: [f64; 2], y: [f64; 2]) -> Result<Detail, ModelError>; title(text); name(), ends()",
+  "SpecialSpec::detail(Detail) -> Result<SpecialSpec, ModelError>, detail_shown() -> Option<&Detail>",
+]
+shade = [
+  "Shade::height(), values(title, unit, Vec<Option<f64>>), rule(title, unit, Fn([f64; 2]) -> f64); title(), unit(), is_height(), at(point, place) -> Option<f64>",
+  "XySeries::shaded(Shade), shade() -> Option<&Shade>; Xy::scale() -> Option<[f64; 2]>",
+]
+spec = ["SpecialData::Tally"]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain"]
+
+[view]
+module = "view.charts"
+chart = ["SpecialState::magnifies() -> bool, set_magnifier(bool) -> bool"]
+events = ["MagnifierToggled(bool)"]
+messages = "SpecialMessages: tally_summary; ChartMessages: magnifier"
+
+[stories]
+ids = ["charts.special.tally", "charts.special.lens"]
+
+[keys]
+chart = "The keys of xy-charts@v1, and L magnifier"

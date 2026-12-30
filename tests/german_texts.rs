@@ -11,6 +11,7 @@
     feature = "editors",
     feature = "exchange",
     feature = "maps",
+    feature = "math",
     feature = "mobile",
     feature = "node-editor",
     feature = "notices",
@@ -28,7 +29,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, BiologyMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages,
     ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
-    InputMessages, Locale, MapMessages, Messages, MobileMessages, NoticeMessages,
+    InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
     OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
     SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
@@ -90,6 +91,7 @@ fn tables() -> Vec<Table> {
         ExportMessages
         GridTexts
         MapMessages
+        MathMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -315,6 +317,7 @@ fn ger010_each_component_shows_the_german_texts() {
     let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
+        ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
         ("editor.blocks.document", &["Part"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),

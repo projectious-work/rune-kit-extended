@@ -1475,8 +1475,8 @@ fn model_without_rune_follows_catalog_may_use() {
     let line = append_line(&copy.join("src/model/base.rs"), "use thiserror::Error;");
     replace_once(
         &copy.join(CATALOG),
-        r#"may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json", "thiserror"]"#,
-        r#"may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json"]"#,
+        r#"may_use = ["jiff", "miniz_oxide", "ratex-layout", "ratex-parser", "ratex-types", "roxmltree", "serde", "serde_json", "thiserror"]"#,
+        r#"may_use = ["jiff", "miniz_oxide", "ratex-layout", "ratex-parser", "ratex-types", "roxmltree", "serde", "serde_json"]"#,
     );
     let run = fitness_in(&copy, &["model-without-rune"]);
     assert_fails_at(&run, "model-without-rune", "src/model/base.rs", Some(line));

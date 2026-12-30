@@ -53,7 +53,10 @@ pub(super) fn values(
 ) -> Vec<String> {
     let (kind, words) = (state.kind(), state.look(texts).words);
     let pairs = kind.headers(&words).into_iter().zip(kind.cells(at, &words));
-    let rest = pairs.skip(kind.named());
+    // What says nothing about this item has no text.
+    let rest = pairs
+        .skip(kind.named())
+        .filter(|(_, value)| !value.is_empty());
     rest.map(|(name, value)| words.pair(&name, &value))
         .collect()
 }
@@ -95,6 +98,14 @@ impl<S: 'static> Link<S> {
         let on = !state.shows_table();
         state.set_table(on);
         self.send(s, SpecialEvent::TableToggled(on), tx);
+    }
+
+    pub(super) fn toggle_magnifier(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let on = !state.magnifies();
+        if state.set_magnifier(on) {
+            self.send(s, SpecialEvent::MagnifierToggled(on), tx);
+        }
     }
 
     pub(super) fn show_shape(&self, s: &mut S, shape: usize, tx: &mut Tx) {
@@ -161,7 +172,15 @@ impl<S: 'static> Link<S> {
         if state.kind().home().is_none() {
             return false;
         }
+        // Only the first picture moves; the part beside it is the host's.
+        let part = |at| {
+            state
+                .drawn()
+                .and_then(|p| p.part)
+                .is_some_and(|p| p.holds(at))
+        };
         match input {
+            PlotInput::Wheel { at, .. } | PlotInput::Zoom { at, .. } if part(at) => {}
             PlotInput::Wheel { at, dx, dy } => {
                 let moved = dx != 0.0 && state.shift([dx, 0.0]);
                 let zoomed = dy != 0.0 && state.zoom(Some(at), 2_f64.powf(f64::from(dy) / 100.0));
@@ -175,10 +194,15 @@ impl<S: 'static> Link<S> {
                 self.zoom(s, Some(at), f64::from(factor), tx);
             }
             PlotInput::Press { at } => {
+                let part = part(at);
                 tx.focus(format!("{}/plot", state.key), false);
-                state.pointer = None;
-                state.grab(at);
+                // The magnifier goes with the finger, and the plane stays.
+                state.pointer = state.magnifies().then_some(at);
+                if !state.magnifies() && !part {
+                    state.grab(at);
+                }
             }
+            PlotInput::Drag { at } if state.magnifies() => state.pointer = Some(at),
             PlotInput::Drag { at } => state.drag_to(at, MOVED),
             PlotInput::Release { at } => {
                 if state.let_go(true) {
@@ -348,6 +372,7 @@ impl<S: 'static> Link<S> {
                 "+" | "=" => self.zoom(s, None, ZOOM, tx),
                 "-" => self.zoom(s, None, 1.0 / ZOOM, tx),
                 "0" => self.show_all(s, tx),
+                "l" | "L" => self.toggle_magnifier(s, tx),
                 _ => return false,
             }
             return true;
