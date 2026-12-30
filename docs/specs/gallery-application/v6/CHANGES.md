@@ -17,5 +17,9 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 
 **Retired requirements:** none.
 
-**Files that differ from v5:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, and the titles of `journeys.md`, `overview.md` and
-`requirements.md`. `FREEZE.sha256` of v5 is not copied.
+**Files that differ from v5:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `overview.md`, `summary.md`, the titles
+of `journeys.md` and `requirements.md`, the new pictures `design/docking.png`, `design/compare.png` and
+`design/phone.png`, and the pictures that are gone: `design/approvals.png`, `design/board.png`, `design/capacity.png`,
+`design/data-grid-before.png`, `design/data-grid.png`, `design/delivery.png`, `design/diagrams.png`,
+`design/inputs.png`, `design/network.png`, `design/pivot.png`, `design/plot.png`, `design/shares.png`,
+`design/theme-choice.png`, `design/versions.png`. `FREEZE.sha256` of v5 is not copied.

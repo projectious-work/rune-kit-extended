@@ -1,0 +1,28 @@
+slug = "upstream-inventory"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "upstream-inventory@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-01", "E6", "E7"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "No module and no connection between modules changes."
+module = "The library itself gets no new part."
+network = "The checks open no connection of their own."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "What passed before still passes."
+costs = false
+
+[[view]]
+kind = "screen"
+none = "It is a command for developers and has no screen."
