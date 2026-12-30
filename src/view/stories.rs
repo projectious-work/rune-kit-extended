@@ -114,7 +114,6 @@ const ORDER: &[&str] = &[
     "notices",
     "assistant",
     "operations",
-    "math",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
