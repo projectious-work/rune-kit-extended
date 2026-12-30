@@ -1,4 +1,4 @@
-//! `process-chain@v1`: the checks and the courses.
+//! `relations-and-chains@v1`: the checks and the courses.
 
 use super::places::{Heading, Placed, Places};
 use super::{Branch, Chain, Course, MOST_BRANCHES, MOST_STEPS, Step, StepShape, StepState};
@@ -49,7 +49,7 @@ fn apart(places: &Places) {
 }
 
 #[test]
-fn chn_010_wrong_data_is_refused_with_its_reason() {
+fn rch_050_wrong_data_is_refused_with_its_reason() {
     let line = Course::default();
     let new = |course, branch| Chain::new(course, steps("a", 3), vec![branch]);
     let id = Id::new("x");
@@ -74,7 +74,7 @@ fn chn_010_wrong_data_is_refused_with_its_reason() {
 }
 
 #[test]
-fn chn_011_a_line_has_all_steps_on_one_height_in_every_shape() {
+fn rch_051_a_line_has_all_steps_on_one_height_in_every_shape() {
     for direction in [Direction::Right, Direction::Down] {
         for a in SHAPES {
             for b in SHAPES {
@@ -94,7 +94,7 @@ fn chn_011_a_line_has_all_steps_on_one_height_in_every_shape() {
 }
 
 #[test]
-fn chn_012_bands_and_wide_arrows_need_no_arrows_between_them() {
+fn rch_052_bands_and_wide_arrows_need_no_arrows_between_them() {
     let bands = steps("a", 5)
         .into_iter()
         .map(|s| s.shape(StepShape::Signal));
@@ -114,7 +114,7 @@ fn chn_012_bands_and_wide_arrows_need_no_arrows_between_them() {
 }
 
 #[test]
-fn chn_020_branches_stand_beside_the_chain_and_come_back() {
+fn rch_053_branches_stand_beside_the_chain_and_come_back() {
     for direction in [Direction::Right, Direction::Down] {
         let branches = vec![
             Branch::new("a0", steps("b", 3)).into("a3"),
@@ -141,7 +141,7 @@ fn chn_020_branches_stand_beside_the_chain_and_come_back() {
 }
 
 #[test]
-fn chn_021_rows_turn_at_their_ends() {
+fn rch_054_rows_turn_at_their_ends() {
     let places = places(Course::Rows(3), steps("a", 8), Vec::new());
     apart(&places);
     let left = |at: usize| places.steps[at].rect[0];
@@ -156,7 +156,7 @@ fn chn_021_rows_turn_at_their_ends() {
 }
 
 #[test]
-fn chn_022_a_circle_leads_back_to_its_first_step() {
+fn rch_055_a_circle_leads_back_to_its_first_step() {
     for count in 1..25 {
         let places = places(Course::Circle, steps("a", count), Vec::new());
         apart(&places);
@@ -174,7 +174,7 @@ fn chn_022_a_circle_leads_back_to_its_first_step() {
 }
 
 #[test]
-fn chn_030_every_step_can_be_selected_and_read() {
+fn rch_056_every_step_can_be_selected_and_read() {
     let mut all = steps("a", 3);
     all[1] = all[1].clone().detail("Sales").state(StepState::Done);
     let chain = Chain::new(
@@ -187,7 +187,9 @@ fn chn_030_every_step_can_be_selected_and_read() {
     let drawing = pen.finish();
     let read: Vec<_> = drawing.parts().iter().map(|p| p.name.as_str()).collect();
     assert_eq!(read, ["Step 0", "Step 1", "Step 2", "Step 0"]);
-    assert_eq!(drawing.parts()[1].detail, "Sales");
+    assert_eq!(drawing.parts()[1].detail, "Sales; done; then Step 2");
+    assert_eq!(drawing.parts()[0].detail, "then Step 1, Step 0");
+    assert_eq!(drawing.summary(), "4 steps");
     let arrows = drawing
         .marks()
         .iter()
@@ -196,7 +198,7 @@ fn chn_030_every_step_can_be_selected_and_read() {
 }
 
 #[test]
-fn chn_031_long_names_break_and_the_longest_chain_is_drawn() {
+fn rch_057_long_names_break_and_the_longest_chain_is_drawn() {
     let long = "word ".repeat(2_000) + &"W".repeat(2_000);
     let all = (0..MOST_STEPS).map(|n| {
         let step = Step::new(n.to_string(), long.as_str()).detail(long.as_str());

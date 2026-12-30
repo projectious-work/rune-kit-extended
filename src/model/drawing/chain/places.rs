@@ -74,6 +74,11 @@ pub(super) struct Places {
     pub(super) leads: Vec<Lead>,
 }
 
+/// How much room the design leaves, compared to its neutral distances.
+fn loose(pen: &Sketch<'_>) -> f32 {
+    pen.spacing().group / 16.0
+}
+
 /// Breaks a name at its spaces.
 fn broken(name: &str) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
@@ -171,7 +176,10 @@ fn between(a: StepShape, b: &Step, shape: StepShape, down: bool, pen: &Sketch<'_
                 .as_ref()
                 .map(|via| pen.measure(&short(via, 24), Type::Small));
             let text = text.map_or(0.0, |size| if down { size[1] } else { size[0] });
-            (GAP.max(text + if text > 0.0 { AROUND } else { 0.0 }), true)
+            (
+                (GAP * loose(pen)).max(text + if text > 0.0 { AROUND } else { 0.0 }),
+                true,
+            )
         }
     }
 }
@@ -297,14 +305,14 @@ fn line(chain: &Chain, down: bool, pen: &Sketch<'_>) -> Places {
                     let text = text.map_or(0.0, |s| line.turned(s)[0] + AROUND);
                     // Not before the end of the step that it leaves.
                     let dock = line.dock(chain, at, side.before, false)[0];
-                    (dock + GAP.max(text)).max(line.end(at))
+                    (dock + (GAP * loose(pen)).max(text)).max(line.end(at))
                 } else {
                     after(&line, step - 1, step)
                 };
             }
         }
     }
-    lanes(chain, &mut line);
+    lanes(chain, &mut line, LANE * loose(pen));
     let mut leads = Vec::new();
     let mut follow = |line: &Line, before: usize, at: usize| {
         let step = &chain.steps[at];
@@ -368,7 +376,7 @@ fn even(chain: &Chain, sizes: &mut [[f32; 2]], axis: usize) {
 
 /// Puts each branch on the nearest free lane of its side, the short ones first, so that a long one
 /// runs around them.
-fn lanes(chain: &Chain, line: &mut Line) {
+fn lanes(chain: &Chain, line: &mut Line, gap: f32) {
     let reach = |line: &Line, side: &Side| {
         let last = line.end(side.steps.end - 1);
         let end = side.into.map_or(last, |into| line.middle(into).max(last));
@@ -409,8 +417,8 @@ fn lanes(chain: &Chain, line: &mut Line) {
         }
         let sign = if before { -1.0 } else { 1.0 };
         for (side, lane) in sides.iter().zip(lane_of) {
-            let inner: f32 = used[..lane].iter().map(|l| l.1 + LANE).sum();
-            let at = trunk + LANE + inner + used[lane].1 / 2.0;
+            let inner: f32 = used[..lane].iter().map(|l| l.1 + gap).sum();
+            let at = trunk + gap + inner + used[lane].1 / 2.0;
             for step in side.steps.clone() {
                 line.lanes[step] = sign * at;
             }
@@ -445,7 +453,7 @@ fn rows(chain: &Chain, count: usize, pen: &Sketch<'_>) -> Places {
         let [w, h] = sizes[at];
         [
             column as f32 * (cell[0] + room) + (cell[0] - w) / 2.0,
-            row(at) as f32 * (cell[1] + LANE + 8.0) + (cell[1] - h) / 2.0,
+            row(at) as f32 * (cell[1] + GAP * loose(pen)) + (cell[1] - h) / 2.0,
             w,
             h,
         ]

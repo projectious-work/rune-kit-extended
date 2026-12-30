@@ -16,10 +16,38 @@ impl Places {
         for lead in &self.leads {
             lead.paint(chain, pen);
         }
-        for (step, placed) in chain.steps.iter().zip(&self.steps) {
-            placed.paint(step, pen);
+        for (at, placed) in self.steps.iter().enumerate() {
+            let detail = detail(chain, at, pen);
+            placed.paint(&chain.steps[at], detail, pen);
         }
     }
+}
+
+/// What is read out for a step after its name: its detail, how far it is and what comes next.
+fn detail(chain: &Chain, at: usize, pen: &Sketch<'_>) -> String {
+    let step = &chain.steps[at];
+    let mut said: Vec<String> = step.detail.iter().cloned().collect();
+    if let Some(state) = step.state {
+        let words = match state {
+            StepState::Done => "done",
+            StepState::Current => "in progress",
+            StepState::Ahead => "not started",
+        };
+        said.push(pen.words(words, &[]));
+    }
+    let after = chain.after(at);
+    if !after.is_empty() {
+        let names = after.into_iter().map(|next| {
+            let next = &chain.steps[next];
+            match &next.via {
+                Some(via) => format!("{} ({via})", next.name),
+                None => next.name.clone(),
+            }
+        });
+        let names = names.collect::<Vec<_>>().join(", ");
+        said.push(pen.words("then {names}", &[("names", &names)]));
+    }
+    said.join("; ")
 }
 
 impl Lead {
@@ -143,7 +171,7 @@ impl Placed {
         })
     }
 
-    fn paint(&self, step: &Step, pen: &mut Sketch<'_>) {
+    fn paint(&self, step: &Step, detail: String, pen: &mut Sketch<'_>) {
         let [x, y, w, h] = self.rect;
         let paint = paint_of(step);
         let area = match self.outline() {
@@ -162,7 +190,6 @@ impl Placed {
             pen.line(lid, paint.outline.unwrap_or_default());
         }
         self.write(step, pen);
-        let detail = step.detail.clone().unwrap_or_default();
         pen.part(&step.id, &step.name, detail, area);
     }
 

@@ -1,4 +1,4 @@
-//! Entities, their attributes and the relations between them (`entity-diagram`), as Chen draws them
+//! Entities, their attributes and the relations between them (`relations-and-chains`), as Chen draws them
 //! and as tables with crow's feet.
 
 mod chen;
@@ -58,6 +58,16 @@ impl Cardinality {
     /// Whether there can be none.
     pub fn none(self) -> bool {
         matches!(self, Cardinality::ZeroOrOne | Cardinality::ZeroOrMore)
+    }
+
+    /// The same in English words, as they are read out.
+    fn words(self) -> &'static str {
+        match self {
+            Cardinality::One => "exactly one",
+            Cardinality::ZeroOrOne => "none or one",
+            Cardinality::OneOrMore => "one or more",
+            Cardinality::ZeroOrMore => "any number",
+        }
     }
 
     /// The least and the greatest number in the usual short form, such as "0..1" and "1..*".
@@ -433,24 +443,6 @@ impl EntityDiagram {
     pub fn relations(&self) -> &[Relation] {
         &self.relations
     }
-
-    /// What a relation says in signs that need no translation, such as "Customer 1 – 0..* Order".
-    fn statement(&self, at: usize) -> String {
-        let ends = self.relations[at].ends.iter().zip(&self.ends[at]);
-        let ends = ends.enumerate().map(|(i, (end, &entity))| {
-            let (name, count) = (&self.entities[entity].name, end.count.range());
-            let name = match &end.role {
-                Some(role) => format!("{name} ({role})"),
-                None => name.clone(),
-            };
-            if i == 0 {
-                format!("{name} {count}")
-            } else {
-                format!("{count} {name}")
-            }
-        });
-        ends.collect::<Vec<_>>().join(" – ")
-    }
 }
 
 fn limit(count: usize, most: usize, limit: &'static str) -> Result<(), ModelError> {
@@ -463,6 +455,11 @@ fn limit(count: usize, most: usize, limit: &'static str) -> Result<(), ModelErro
 /// The most letters of a text in the drawing; the whole one is read out.
 const MOST_LETTERS: usize = 40;
 
+/// How much room the design leaves, compared to its neutral distances.
+fn loose(pen: &Sketch<'_>) -> f32 {
+    pen.spacing().group / 16.0
+}
+
 /// A text that is cut off where it is far too long.
 fn short(text: &str) -> String {
     match text.char_indices().nth(MOST_LETTERS) {
@@ -473,6 +470,9 @@ fn short(text: &str) -> String {
 
 impl Picture for EntityDiagram {
     fn sketch(&self, pen: &mut Sketch<'_>) {
+        let counts = [self.entities.len(), self.relations.len()].map(|n| n.to_string());
+        let values = [("entities", &*counts[0]), ("relations", &*counts[1])];
+        pen.summarize(pen.words("{entities} entities, {relations} relations", &values));
         match self.notation {
             EntityNotation::Chen => chen::Chen::of(self, pen).paint(self, pen),
             EntityNotation::CrowsFoot => feet::Feet::of(self, pen).paint(self, pen),

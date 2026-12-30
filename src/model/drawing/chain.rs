@@ -1,4 +1,4 @@
-//! Chains of steps, such as the course of a process (`process-chain`).
+//! Chains of steps, such as the course of a process (`relations-and-chains`).
 
 mod paint;
 mod places;
@@ -279,6 +279,26 @@ impl Chain {
         &self.steps
     }
 
+    /// The steps that come right after one, in the chain first and then in its branches.
+    fn after(&self, at: usize) -> Vec<usize> {
+        let mut after = Vec::new();
+        if at + 1 < self.trunk {
+            after.push(at + 1);
+        } else if at + 1 == self.trunk && at > 0 && self.course == Course::Circle {
+            after.push(0);
+        }
+        for side in &self.sides {
+            if side.from == at {
+                after.push(side.steps.start);
+            }
+            if side.steps.contains(&at) {
+                let next = Some(at + 1).filter(|next| side.steps.contains(next));
+                after.extend(next.or(side.into));
+            }
+        }
+        after
+    }
+
     /// How they follow each other.
     pub fn course(&self) -> Course {
         self.course
@@ -287,6 +307,11 @@ impl Chain {
 
 impl Picture for Chain {
     fn sketch(&self, pen: &mut Sketch<'_>) {
+        let count = self.steps.len().to_string();
+        pen.summarize(match self.steps.len() {
+            1 => pen.words("one step", &[]),
+            _ => pen.words("{count} steps", &[("count", &count)]),
+        });
         places::Places::of(self, pen).paint(self, pen);
     }
 }

@@ -1,4 +1,4 @@
-//! `entity-diagram@v1`: the checks and both notations.
+//! `relations-and-chains@v1`: the checks and both notations.
 
 use super::chen::{Chen, Owner};
 use super::feet::{FOOT, Feet};
@@ -67,7 +67,7 @@ fn both(a: Cardinality, b: Cardinality) -> Relation {
 }
 
 #[test]
-fn erd_010_wrong_data_is_refused_with_its_reason() {
+fn rch_010_wrong_data_is_refused_with_its_reason() {
     let unknown = Relation::new("r", "has")
         .end("a", Cardinality::One)
         .end("c", Cardinality::One);
@@ -94,7 +94,7 @@ fn erd_010_wrong_data_is_refused_with_its_reason() {
 }
 
 #[test]
-fn erd_011_every_limit_holds() {
+fn rch_011_every_limit_holds() {
     let limit = |limit| Err(ModelError::LimitExceeded { limit });
     let many = (0..=MOST_ENTITIES).map(|n| Entity::new(n.to_string(), ""));
     assert_eq!(
@@ -132,7 +132,7 @@ fn boxes(chen: &Chen) -> Vec<Bounds> {
 }
 
 #[test]
-fn erd_020_nothing_covers_anything_else_in_chens_notation() {
+fn rch_020_nothing_covers_anything_else_in_chens_notation() {
     let mut seed = 7;
     for round in 0..60 {
         let direction = [Direction::Right, Direction::Down][round % 2];
@@ -154,7 +154,7 @@ fn erd_020_nothing_covers_anything_else_in_chens_notation() {
 }
 
 #[test]
-fn erd_021_lines_pass_beside_what_they_do_not_belong_to() {
+fn rch_021_lines_pass_beside_what_they_do_not_belong_to() {
     let mut seed = 11;
     for round in 0..60 {
         let direction = [Direction::Right, Direction::Down][round % 2];
@@ -177,7 +177,7 @@ fn erd_021_lines_pass_beside_what_they_do_not_belong_to() {
 }
 
 #[test]
-fn erd_022_numbers_and_double_lines_say_who_takes_part() {
+fn rch_022_numbers_and_double_lines_say_who_takes_part() {
     let relation = both(Cardinality::One, Cardinality::ZeroOrMore);
     let diagram = EntityDiagram::new(pair(), vec![relation]).expect("a diagram");
     let chen = Chen::of(&diagram, &pen());
@@ -192,7 +192,7 @@ fn erd_022_numbers_and_double_lines_say_who_takes_part() {
 }
 
 #[test]
-fn erd_030_tables_and_lines_keep_apart_from_each_other() {
+fn rch_030_tables_and_lines_keep_apart_from_each_other() {
     let mut seed = 3;
     for round in 0..80 {
         let direction = [Direction::Right, Direction::Down][round % 2];
@@ -217,7 +217,7 @@ fn erd_030_tables_and_lines_keep_apart_from_each_other() {
 }
 
 #[test]
-fn erd_031_every_foot_has_its_room_at_the_edge_of_a_table() {
+fn rch_031_every_foot_has_its_room_at_the_edge_of_a_table() {
     let mut seed = 21;
     for round in 0..80 {
         let direction = [Direction::Right, Direction::Down][round % 2];
@@ -248,7 +248,7 @@ fn erd_031_every_foot_has_its_room_at_the_edge_of_a_table() {
 }
 
 #[test]
-fn erd_032_a_relation_with_attributes_or_more_ends_gets_a_table() {
+fn rch_032_a_relation_with_attributes_or_more_ends_gets_a_table() {
     let count = |relation: Relation| {
         let diagram = EntityDiagram::new(pair(), vec![relation]).expect("a diagram");
         let feet = Feet::of(&diagram, &pen());
@@ -266,7 +266,7 @@ fn erd_032_a_relation_with_attributes_or_more_ends_gets_a_table() {
 }
 
 #[test]
-fn erd_033_texts_at_lines_find_room() {
+fn rch_033_texts_at_lines_find_room() {
     let relations = (0..3).map(|n| {
         Relation::new(format!("r{n}"), format!("relation {n}"))
             .end("a", Cardinality::One)
@@ -290,7 +290,7 @@ fn erd_033_texts_at_lines_find_room() {
 }
 
 #[test]
-fn erd_040_every_entity_and_relation_can_be_selected_and_read() {
+fn rch_040_every_entity_and_relation_can_be_selected_and_read() {
     let mut seed = 17;
     for notation in [EntityNotation::Chen, EntityNotation::CrowsFoot] {
         let diagram = any(&mut seed, 6, 9).notation(notation);
@@ -312,12 +312,12 @@ fn erd_040_every_entity_and_relation_can_be_selected_and_read() {
     let mut pen = pen();
     diagram.sketch(&mut pen);
     let parts = pen.finish().parts().to_vec();
-    assert_eq!(parts[0].detail, "id: int (PK)");
-    assert_eq!(parts[2].detail, "A 1 – 0..* B (part)");
+    assert_eq!(parts[0].detail, "id (int, key)");
+    assert_eq!(parts[2].detail, "A: exactly one; B (part): any number");
 }
 
 #[test]
-fn erd_041_long_texts_and_the_largest_diagram_are_drawn() {
+fn rch_041_long_texts_and_the_largest_diagram_are_drawn() {
     let long = "W".repeat(5_000);
     let entities = (0..MOST_ENTITIES).map(|n| {
         let entity = Entity::new(n.to_string(), long.as_str());

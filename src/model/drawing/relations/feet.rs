@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ways::{BESIDE, Bounds, Room, around, beside, turned, turned_area};
-use super::{Attribute, Cardinality, EntityDiagram, Sketch, Type, short};
+use super::{Attribute, Cardinality, EntityDiagram, Sketch, Type, loose, short};
 use crate::model::graph::{Arranged, Arrangement, Direction, arrange};
 
 /// The least width of a table, the height of its title and of a row, and the room beside its text.
@@ -502,7 +502,7 @@ impl Feet {
         }
         let texts = names.iter().chain(roles.iter().flatten());
         let widest = texts.map(|size| size[0]).fold(0.0, f32::max).min(240.0);
-        let mut gap = [wide(2).max(widest + wide(1) + BESIDE), GAP[1]];
+        let mut gap = [wide(2).max(widest + wide(1) + BESIDE), GAP[1] * loose(pen)];
         let ways = plan.arrange(gap);
         // Now it is known how many lines each side and each room takes.
         let mut ways = plan.ways(&ways);

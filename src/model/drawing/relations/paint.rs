@@ -3,7 +3,7 @@
 use super::chen::{Body, Chen, Link, Owner};
 use super::feet::{Feet, HALF, Of, PAD, ROW, Table, Wire};
 use super::ways::Bounds;
-use super::{Attribute, Cardinality, EntityDiagram};
+use super::{Attribute, Cardinality, Entity, EntityDiagram};
 use crate::model::drawing::lines::{arc, corners};
 use crate::model::drawing::sketch::{
     Anchor, Area, Dash, Paint, Sketch, Stroke, Tone, Type, Weight,
@@ -72,41 +72,64 @@ fn shifted(points: &[[f32; 2]], by: f32) -> Vec<[f32; 2]> {
     moved.collect()
 }
 
-/// Names of attributes with their marks, for reading out.
-fn list(attributes: &[Attribute]) -> String {
-    let words = attributes.iter().map(|a| {
-        let marks = [(a.key, "PK"), (a.foreign, "FK"), (a.many, "*")];
-        let mut words: String = if a.derived { "/".into() } else { String::new() };
-        words.push_str(&a.name);
-        if let Some(kind) = &a.kind {
-            words.push_str(": ");
-            words.push_str(kind);
+/// Attributes with what is special about them, for reading out.
+fn list(attributes: &[Attribute], pen: &Sketch<'_>) -> Vec<String> {
+    let said = attributes.iter().map(|a| {
+        let marks = [
+            (a.key, "key"),
+            (a.foreign, "foreign key"),
+            (a.many, "several values"),
+            (a.derived, "calculated"),
+        ];
+        let marks = marks.iter().filter(|m| m.0).map(|m| pen.words(m.1, &[]));
+        let marks: Vec<_> = a.kind.clone().into_iter().chain(marks).collect();
+        if marks.is_empty() {
+            a.name.clone()
+        } else {
+            format!("{} ({})", a.name, marks.join(", "))
         }
-        let marks: Vec<_> = marks.iter().filter(|m| m.0).map(|m| m.1).collect();
-        if !marks.is_empty() {
-            words.push_str(&format!(" ({})", marks.join(", ")));
-        }
-        words
     });
-    words.collect::<Vec<_>>().join(", ")
+    said.collect()
+}
+
+fn entity_detail(entity: &Entity, pen: &Sketch<'_>) -> String {
+    let mut said = Vec::new();
+    if entity.weak {
+        said.push(pen.words("weak entity", &[]));
+    }
+    said.extend(list(&entity.attributes, pen));
+    said.join(", ")
+}
+
+/// How many of each entity belong to a relation.
+fn ends(diagram: &EntityDiagram, at: usize, pen: &Sketch<'_>) -> String {
+    let ends = diagram.relations[at].ends.iter().zip(&diagram.ends[at]);
+    let said = ends.map(|(end, &entity)| {
+        let name = &diagram.entities[entity].name;
+        let count = pen.words(end.count.words(), &[]);
+        match &end.role {
+            Some(role) => format!("{name} ({role}): {count}"),
+            None => format!("{name}: {count}"),
+        }
+    });
+    said.collect::<Vec<_>>().join("; ")
 }
 
 /// What is read out for a relation: its ends and its attributes.
-fn relation_detail(diagram: &EntityDiagram, at: usize) -> String {
-    let attributes = list(&diagram.relations[at].attributes);
-    let ends = diagram.statement(at);
-    if attributes.is_empty() {
-        ends
-    } else {
-        format!("{ends}; {attributes}")
+fn relation_detail(diagram: &EntityDiagram, at: usize, pen: &Sketch<'_>) -> String {
+    let mut said = vec![ends(diagram, at, pen)];
+    let attributes = list(&diagram.relations[at].attributes, pen);
+    if !attributes.is_empty() {
+        said.push(attributes.join(", "));
     }
+    said.join("; ")
 }
 
 /// The name of a relation, or its ends where it has none.
-fn relation_name(diagram: &EntityDiagram, at: usize) -> String {
+fn relation_name(diagram: &EntityDiagram, at: usize, pen: &Sketch<'_>) -> String {
     let name = diagram.relations[at].name.trim();
     if name.is_empty() {
-        diagram.statement(at)
+        ends(diagram, at, pen)
     } else {
         name.to_owned()
     }
@@ -175,7 +198,8 @@ impl Body {
                 }
                 pen.text(at, Anchor::Middle, &self.text, Type::Strong, Tone::Ink);
                 let area = Area::Rect(rect(self.area));
-                pen.part(&entity.id, &entity.name, list(&entity.attributes), area);
+                let detail = entity_detail(entity, pen);
+                pen.part(&entity.id, &entity.name, detail, area);
             }
             Owner::Relation(n) => {
                 let relation = &diagram.relations[n];
@@ -195,7 +219,10 @@ impl Body {
                     pen.shape(diamond(inner), outline);
                 }
                 pen.text(at, Anchor::Middle, &self.text, Type::Label, Tone::Ink);
-                let (name, detail) = (relation_name(diagram, n), relation_detail(diagram, n));
+                let (name, detail) = (
+                    relation_name(diagram, n, pen),
+                    relation_detail(diagram, n, pen),
+                );
                 pen.part(&relation.id, name, detail, Area::Region(vec![shape]));
             }
         }
@@ -214,7 +241,10 @@ impl Feet {
             // One with a table of its own is selected there.
             let wires: Vec<_> = self.wires.iter().filter(|w| w.relation == at).collect();
             if let [wire] = wires[..] {
-                let (name, detail) = (relation_name(diagram, at), relation_detail(diagram, at));
+                let (name, detail) = (
+                    relation_name(diagram, at, pen),
+                    relation_detail(diagram, at, pen),
+                );
                 pen.part(&relation.id, name, detail, Area::Along(wire.points.clone()));
             }
         }
@@ -333,10 +363,14 @@ impl Table {
         match self.of {
             Of::Entity(at) => {
                 let entity = &diagram.entities[at];
-                pen.part(&entity.id, &entity.name, list(&entity.attributes), area);
+                let detail = entity_detail(entity, pen);
+                pen.part(&entity.id, &entity.name, detail, area);
             }
             Of::Relation(at) => {
-                let (name, detail) = (relation_name(diagram, at), relation_detail(diagram, at));
+                let (name, detail) = (
+                    relation_name(diagram, at, pen),
+                    relation_detail(diagram, at, pen),
+                );
                 pen.part(&diagram.relations[at].id, name, detail, area);
             }
         }

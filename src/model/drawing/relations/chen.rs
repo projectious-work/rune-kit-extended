@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::ways::{BESIDE, Bounds, Room, around, beside, meets, turned, turned_area};
-use super::{Attribute, Cardinality, EntityDiagram, Sketch, Type, short};
+use super::{Attribute, Cardinality, EntityDiagram, Sketch, Type, loose, short};
 use crate::model::graph::{Arrangement, Direction, arrange};
 
 /// The least size of a rectangle, and the room between its name and its edge on both sides.
@@ -206,7 +206,8 @@ impl Chen {
         let roles = diagram.relations.iter().flat_map(|r| &r.ends);
         let roles = roles.filter_map(|end| Some(pen.measure(&short(end.role()?), Type::Small)));
         let wide = roles.map(|size| turned(size, down)[0]).fold(0.0, f32::max);
-        let gap = [GAP[0] + wide, GAP[1]];
+        let loose = loose(pen);
+        let gap = [GAP[0] * loose + wide, GAP[1] * loose];
         let cells: Vec<_> = shapes
             .iter()
             .map(|s| s.cell.map(|v| v.min(9_999.0)))
