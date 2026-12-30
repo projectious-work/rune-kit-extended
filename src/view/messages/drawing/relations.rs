@@ -3,8 +3,8 @@
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[
     (
-        "{entities} entities, {relations} relations",
-        "{entities} Entitäten, {relations} Beziehungen",
+        "Entities: {entities}, relations: {relations}",
+        "Entitäten: {entities}, Beziehungen: {relations}",
     ),
     ("weak entity", "schwache Entität"),
     ("key", "Schlüssel"),

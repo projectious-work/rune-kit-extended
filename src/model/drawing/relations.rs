@@ -472,7 +472,7 @@ impl Picture for EntityDiagram {
     fn sketch(&self, pen: &mut Sketch<'_>) {
         let counts = [self.entities.len(), self.relations.len()].map(|n| n.to_string());
         let values = [("entities", &*counts[0]), ("relations", &*counts[1])];
-        pen.summarize(pen.words("{entities} entities, {relations} relations", &values));
+        pen.summarize(pen.words("Entities: {entities}, relations: {relations}", &values));
         match self.notation {
             EntityNotation::Chen => chen::Chen::of(self, pen).paint(self, pen),
             EntityNotation::CrowsFoot => feet::Feet::of(self, pen).paint(self, pen),

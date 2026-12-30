@@ -198,3 +198,9 @@ pub(crate) fn drawing(key: String, all: Vec<Drawn>, scale: f32) -> El {
         .h_full()
         .a11y_hidden()
 }
+
+/// The width and height of a piece of text in one line.
+pub(crate) fn text_size(text: &str, style: rune::TextStyle) -> [f32; 2] {
+    let (width, height) = rune::text::measure(text, &[], style, None);
+    [width.ceil(), height]
+}

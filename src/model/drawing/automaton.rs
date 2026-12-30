@@ -329,6 +329,6 @@ impl Picture for Automaton {
         let values = values
             .each_ref()
             .map(|(name, value)| (*name, value.as_str()));
-        pen.summarize(pen.words("{states} states, {transitions} transitions", &values));
+        pen.summarize(pen.words("States: {states}, transitions: {transitions}", &values));
     }
 }

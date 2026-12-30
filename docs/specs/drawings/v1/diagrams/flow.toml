@@ -1,0 +1,45 @@
+[[node]]
+id = "host"
+name = "Application gives states and transitions"
+column = 0
+row = 0
+
+[[node]]
+id = "kind"
+name = "The kind places them with the pen"
+column = 1
+row = 0
+new = true
+source = "DRW-010"
+
+[[node]]
+id = "view"
+name = "The view draws them in the colors of the theme"
+column = 2
+row = 0
+new = true
+source = "DRW-020"
+
+[[node]]
+id = "user"
+name = "User selects a part"
+column = 3
+row = 0
+role = "person"
+type = "person"
+source = "DRW-022"
+
+[[link]]
+from = "host"
+to = "kind"
+text = "data"
+
+[[link]]
+from = "kind"
+to = "view"
+text = "lines, shapes, texts"
+
+[[link]]
+from = "view"
+to = "user"
+text = "shows"

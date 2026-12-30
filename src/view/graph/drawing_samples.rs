@@ -48,7 +48,7 @@ pub(in crate::view) fn petri(kit: &Kit) -> El {
     let places = vec![
         NetPlace::new("in", "Orders").tokens(3).at(0.0, 0.0),
         NetPlace::new("work", "At work").room(1).at(1.0, 0.0),
-        NetPlace::new("out", "Done").at(1.0, 1.0),
+        NetPlace::new("out", "Packed").at(1.0, 1.0),
     ];
     let gates = vec![
         NetTransition::new("start", "Start").at(0.5, 0.0),
@@ -98,8 +98,8 @@ pub(in crate::view) fn chain(kit: &Kit) -> El {
             .via("yes")
             .state(StepState::Ahead),
     ];
-    let change = ChainStep::new("change", "Change").via("no");
-    let branches = vec![ChainBranch::new("check", vec![change])];
+    let revise = ChainStep::new("revise", "Revise").via("no");
+    let branches = vec![ChainBranch::new("check", vec![revise])];
     match Chain::new(Course::Line(Direction::Down), steps, branches) {
         Ok(chain) => page(kit, &DrawingState::new("story-chain", chain)),
         Err(_) => col(),

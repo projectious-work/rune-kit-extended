@@ -72,7 +72,7 @@ fn an_automaton_takes_every_way_for_a_symbol() {
 #[test]
 fn an_automaton_says_its_states_and_joins_symbols() {
     let drawing = sketched(&guess());
-    assert_eq!(drawing.summary(), "3 states, 3 transitions");
+    assert_eq!(drawing.summary(), "States: 3, transitions: 3");
     assert_eq!(detail(&drawing, "0>0"), "a, b");
     assert_eq!(
         detail(&drawing, "0"),
@@ -129,7 +129,7 @@ fn a_transition_fires_only_with_tokens_and_room() {
 #[test]
 fn a_net_says_its_tokens_and_what_can_fire() {
     let drawing = sketched(&machine());
-    assert_eq!(drawing.summary(), "3 places, 1 transitions, 5 tokens");
+    assert_eq!(drawing.summary(), "Places: 3, transitions: 1, tokens: 5");
     assert_eq!(detail(&drawing, "out"), "no token; room for 2");
     assert_eq!(
         detail(&drawing, "work"),
@@ -190,7 +190,7 @@ fn entities_and_relations_say_what_the_picture_shows() {
     let diagram = EntityDiagram::new(entities, relations).unwrap();
     for notation in [EntityNotation::Chen, EntityNotation::CrowsFoot] {
         let drawing = sketched(&diagram.clone().notation(notation));
-        assert_eq!(drawing.summary(), "2 entities, 2 relations");
+        assert_eq!(drawing.summary(), "Entities: 2, relations: 2");
         assert_eq!(detail(&drawing, "a"), "number (key), age (calculated)");
         let room = "weak entity, house (int, key, foreign key), use (several values)";
         assert_eq!(detail(&drawing, "b"), room);
