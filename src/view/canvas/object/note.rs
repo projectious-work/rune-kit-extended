@@ -471,7 +471,6 @@ pub(super) fn tag_field<'a, S>(
 }
 
 /// What a note says beside its text, for those who do not see it.
-#[allow(dead_code, reason = "the canvas names its elements itself")]
 pub(in crate::view::canvas) fn told(note: &Note, messages: &CanvasNoteMessages) -> Vec<String> {
     let author = note.author.as_ref();
     let author = author.map(|name| fill(&messages.author, &[("name", name)]));

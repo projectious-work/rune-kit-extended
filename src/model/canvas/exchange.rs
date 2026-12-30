@@ -74,7 +74,7 @@ impl Losses {
 }
 
 /// Reads a JSON text of others within the limits. An error never repeats a part of it.
-fn parse(text: &str) -> Result<Value, ModelError> {
+pub(super) fn parse(text: &str) -> Result<Value, ModelError> {
     if text.len() > BYTES {
         return Err(ModelError::LimitExceeded {
             limit: "canvas_file",

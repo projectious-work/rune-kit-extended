@@ -742,3 +742,16 @@ fn cnv147_spoiled_files_give_a_drawing_or_an_error_and_never_a_panic() {
         assert!(read_excalidraw(&text[..end]).is_err());
     }
 }
+
+#[test]
+fn cnv147_a_flood_of_empty_pictures_is_refused_at_once() {
+    let files: Vec<String> = (0..2_001)
+        .map(|at| format!("\"{at}\":{{\"dataURL\":\"data:image/png;base64,\"}}"))
+        .collect();
+    let files = files.join(",");
+    let text = format!("{{\"type\":\"excalidraw\",\"elements\":[],\"files\":{{{files}}}}}");
+    let refused = crate::model::base::ModelError::LimitExceeded {
+        limit: "canvas_images",
+    };
+    assert_eq!(read_excalidraw(&text).unwrap_err(), refused);
+}

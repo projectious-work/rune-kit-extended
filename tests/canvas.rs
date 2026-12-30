@@ -18,7 +18,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::view::canvas::{CanvasCommand, CanvasPanel};
 use rune_kit_extended::view::tokens::Design;
 
-const PAGES: [&str; 1] = ["canvas"];
+const PAGES: [&str; 2] = ["canvas", "whiteboard"];
 
 fn settle(rt: &mut Runtime<Gallery>) {
     for dt in [1.0 / 60.0, 1.0 / 60.0, 1.0, 1.0, 1.0 / 60.0] {
@@ -106,7 +106,7 @@ fn the_pages_fit_light_dark_and_narrow() {
             let close = spacing::too_close(&rt, space, |a, b| {
                 // Elements of a drawing stand where the user puts them.
                 let of = |part: &str| a.contains(part) && b.contains(part);
-                a.contains("canvas/element") || b.contains("canvas/element") || of("size/")
+                a.contains("/element") || b.contains("/element") || of("size/")
             });
             // The list of the pages, which scrolls below the search, and the bar at the bottom of a
             // phone are not of these pages.
@@ -257,4 +257,60 @@ fn cnv240_a_board_from_the_panel_begins_with_tasks() {
     run(&mut rt, CanvasCommand::Stop);
     click(&mut rt, "canvas/create/kind/2");
     save(&mut rt, size, "panel-templates");
+}
+
+/// Opens the menu of the canvas at the middle of an element.
+fn menu(rt: &mut Runtime<Gallery>, id: &str) {
+    let at = rt.find(id).unwrap();
+    rt.secondary_down(at.0, at.1);
+    rt.secondary_up(at.0, at.1);
+    settle(rt);
+}
+
+#[test]
+fn cnv064_the_menu_turns_a_shape_into_a_note_and_sorts() {
+    let size = (1200.0, 900.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    menu(&mut rt, "canvas/element/send");
+    click(&mut rt, "canvas/menu/turn");
+    save(&mut rt, size, "menu-turn");
+    click(&mut rt, "canvas/menu/turn/note");
+    assert!(tree(&rt).contains("Sticky note: Send it"), "{}", tree(&rt));
+    run(&mut rt, CanvasCommand::ChooseAll);
+    menu(&mut rt, "canvas/element/send");
+    click(&mut rt, "canvas/menu/arrange");
+    click(&mut rt, "canvas/menu/arrange/color");
+    save(&mut rt, size, "sorted");
+}
+
+#[test]
+fn cnv066_a_text_is_found_from_the_keyboard() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    click(&mut rt, "canvas/element/check");
+    rt.key(KeyEvent {
+        key: Key::Command('f'),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    });
+    settle(&mut rt);
+    for letter in "supplier".chars() {
+        key(&mut rt, Key::Text(letter.to_string()));
+    }
+    settle(&mut rt);
+    save(&mut rt, size, "find");
+    assert!(tree(&rt).contains("Found: 1"));
+    key(&mut rt, Key::Enter);
+    let chosen = rt.state.canvas_mut().chosen()[0].to_string();
+    assert_eq!(chosen, "buy");
+}
+
+#[test]
+fn cnv067_the_library_stands_beside_the_canvas() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    run(&mut rt, CanvasCommand::Panel(CanvasPanel::Library));
+    save(&mut rt, size, "library");
 }

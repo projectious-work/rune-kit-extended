@@ -929,6 +929,8 @@ fn render_boundary_rejects_grouped_and_used_names() {
         "use rune::{El, Shape};",
         "fn f() { Shape::new(); }",
         "fn f() { rune::canvas(s); }",
+        "use rune::canvas_with;",
+        "fn f() { canvas_with(s); }",
     ] {
         let copy = fresh_copy("render_boundary_rejects_grouped_and_used_names");
         let line = append_line(&copy.join("src/view/grid.rs"), code);

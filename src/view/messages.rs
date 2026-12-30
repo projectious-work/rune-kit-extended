@@ -33,6 +33,10 @@ mod chess;
 #[cfg(feature = "chess")]
 pub use chess::ChessMessages;
 #[cfg(feature = "canvas")]
+mod canvas_remarks;
+#[cfg(feature = "canvas")]
+pub use canvas_remarks::CanvasRemarkMessages;
+#[cfg(feature = "canvas")]
 mod canvas_mind;
 #[cfg(feature = "canvas")]
 pub use canvas_mind::CanvasMindMessages;
@@ -52,6 +56,10 @@ pub use canvas_notes::CanvasNoteMessages;
 mod canvas_table;
 #[cfg(feature = "canvas")]
 pub use canvas_table::CanvasTableMessages;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
+pub use canvas_poker::CanvasPokerMessages;
 #[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]
@@ -76,11 +84,11 @@ pub use map::MapMessages;
 mod math;
 #[cfg(feature = "math")]
 pub use math::{MathMessages, SignNames};
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 pub use comments::CommentMessages;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;

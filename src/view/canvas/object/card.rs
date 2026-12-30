@@ -803,7 +803,6 @@ fn take_step(card: &mut Card, at: usize) {
 }
 
 /// What a card says beside its title, for those who do not see it.
-#[allow(dead_code, reason = "the canvas names its elements itself")]
 pub(in crate::view::canvas) fn told(
     card: &Card,
     messages: &CanvasNoteMessages,

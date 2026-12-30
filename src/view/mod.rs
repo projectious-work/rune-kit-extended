@@ -11,7 +11,7 @@ pub mod canvas;
 pub mod charts;
 #[cfg(feature = "chess")]
 pub mod chess;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 pub mod comments;
 #[cfg(feature = "document-view")]
 pub mod document;

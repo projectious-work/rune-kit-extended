@@ -9,7 +9,7 @@ use super::colors::{self, Said, Use};
 use super::lines::{head, read_end};
 use super::{Losses, OWN, Opened, base64, objects};
 use crate::model::base::{Id, ModelError};
-use crate::model::canvas::drawing::{Canvas, CanvasImage, IMAGES};
+use crate::model::canvas::drawing::{Canvas, CanvasImage, IMAGES, PICTURES};
 use crate::model::canvas::element::{
     CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch, Head, Look, PenLine,
     TextAlign, Words,
@@ -93,27 +93,30 @@ pub(super) fn drawing(root: &Value) -> Result<Opened, ModelError> {
 
 /// What the deck knew of the frames.
 fn slides(values: &[Value], canvas: &mut Canvas, losses: &mut Losses) {
-    let mut order = Vec::new();
+    let frames = canvas.elements();
+    let frames = frames.filter(|e| matches!(e.form, Form::Frame(_)));
+    let frames: HashSet<Id> = frames.map(|e| e.id.clone()).collect();
+    let (mut order, mut all) = (Vec::new(), Vec::new());
     for value in values.iter().filter_map(Value::as_object) {
         let slide = own(value).and_then(|own| own.get("slide")?.as_object());
         let (Some(slide), Some(id)) = (slide, name(text(value, "id"))) else {
             continue;
         };
-        let element = canvas.get(&id);
-        if !element.is_some_and(|e| matches!(e.form, Form::Frame(_))) {
+        if !frames.contains(&id) {
             continue;
         }
         if let Some(place) = slide.get("place").and_then(Value::as_u64) {
             order.push((place, id.clone()));
         }
-        if let Some(notes) = text(slide, "notes")
-            && canvas.deck.set_notes(id.clone(), notes).is_err()
-        {
-            losses.add("notes");
+        if let Some(notes) = text(slide, "notes") {
+            all.push((id.clone(), notes));
         }
         if is(slide, "leftOut") {
             canvas.deck.leave_out(id, true);
         }
+    }
+    for _ in 0..canvas.deck.add_notes(all) {
+        losses.add("notes");
     }
     order.sort_by_key(|(place, _)| *place);
     let order = order.into_iter().map(|(_, id)| id).collect();
@@ -145,7 +148,7 @@ fn pictures(files: &Fields, canvas: &mut Canvas, losses: &mut Losses) -> Result<
     let data = |file: &Value| Some(file.get("dataURL")?.as_str()?.len());
     let all: usize = files.values().filter_map(data).sum();
     // Before anything is made of them.
-    if all / 4 * 3 > IMAGES + files.len() * NAME {
+    if files.len() > PICTURES || all / 4 * 3 > IMAGES + files.len() * NAME {
         return Err(ModelError::LimitExceeded {
             limit: "canvas_images",
         });

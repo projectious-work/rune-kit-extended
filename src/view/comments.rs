@@ -6,13 +6,13 @@
 mod badge;
 mod card;
 mod state;
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "editors", feature = "stories"))]
 mod story;
 mod view;
 
 pub(in crate::view) use badge::COMMENT;
 pub use badge::CommentBadge;
 pub use state::{Comment, CommentFilter, CommentLimits, CommentThread, CommentsState};
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "editors", feature = "stories"))]
 pub(in crate::view) use story::story_comments;
 pub use view::{CommentEvent, Comments};

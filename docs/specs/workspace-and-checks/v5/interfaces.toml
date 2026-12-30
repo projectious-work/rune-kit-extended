@@ -152,7 +152,7 @@ rule = "WSC-005 and WSC-006: every catalog module has its file and attribute; no
 example_violation = "module-layout: src/model/mod.rs:4: model.time needs #[cfg(any(feature = \"charts-core\", feature = \"data-grid\", feature = \"planning\"))]"
 [[fitness]]
 id = "render-boundary"
-rule = "outside src/view/render.rs and src/view/render/, no path rune::canvas or rune::Shape, no call canvas(..) and no path that begins with Shape::, no identifier clip_rounded, on_wheel or wheel_event, no identifier that begins with on_pointer, and no path text::measure"
+rule = "outside src/view/render.rs and src/view/render/, no path rune::canvas, rune::canvas_with or rune::Shape, no call canvas(..) or canvas_with(..) and no path that begins with Shape::, no identifier clip_rounded, on_wheel or wheel_event, no identifier that begins with on_pointer, and no path text::measure"
 [[fitness]]
 id = "feature-matrix"
 method = "cargo check --locked --message-format=json; a compiler message of level warning or error from rune-kit-extended fails the cell, also when Cargo replays it from the cache; RUSTFLAGS stays unchanged so Rune is not rebuilt"

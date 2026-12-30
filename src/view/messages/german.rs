@@ -22,7 +22,11 @@ use super::CanvasMindMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasNoteMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasPokerMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasRecordsMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasRemarkMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasSlidesMessages;
 #[cfg(feature = "canvas")]
@@ -31,6 +35,10 @@ use super::CanvasTableMessages;
 use super::ChartMessages;
 #[cfg(feature = "chess")]
 use super::ChessMessages;
+#[cfg(any(feature = "canvas", feature = "editors"))]
+use super::CommentMessages;
+#[cfg(feature = "editors")]
+use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -58,8 +66,6 @@ use super::SpecialMessages;
 use super::SwimlaneMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
-#[cfg(feature = "editors")]
-use super::{CommentMessages, EditorMessages};
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
@@ -104,7 +110,11 @@ mod canvas_mind;
 #[cfg(feature = "canvas")]
 mod canvas_notes;
 #[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
 mod canvas_records;
+#[cfg(feature = "canvas")]
+mod canvas_remarks;
 #[cfg(feature = "canvas")]
 mod canvas_slides;
 #[cfg(feature = "canvas")]
@@ -113,7 +123,7 @@ mod canvas_table;
 mod charts;
 #[cfg(feature = "chess")]
 mod chess;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
@@ -199,9 +209,12 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CanvasMessages::german())
         .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
         .with_ext(CanvasRecordsMessages::german())
         .with_ext(CanvasSlidesMessages::german())
         .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
         .with_ext(CanvasNoteMessages::german())
         .with_ext(CanvasCreateMessages::german())
         .with_ext(CanvasLibraryMessages::german())

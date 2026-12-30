@@ -153,9 +153,6 @@ fn records_texts<'a>(records: &'a Records, out: &mut Vec<&'a str>) {
         for field in records.fields() {
             match record.values.get(&field.id) {
                 Some(RecordValue::Text(text) | RecordValue::Person(text)) => out.push(text),
-                Some(RecordValue::Tasks(tasks)) => {
-                    out.extend(tasks.iter().map(|task| task.text.as_str()));
-                }
                 Some(RecordValue::Choice(id)) => {
                     out.extend(field.choice(id).map(|choice| choice.name.as_str()));
                 }
@@ -262,16 +259,13 @@ mod tests {
             text: "deep".into(),
             ..Topic::default()
         };
-        for _ in 0..30 {
+        for _ in 1..crate::model::canvas::LEVELS {
             root = Topic {
                 topics: vec![root],
                 ..Topic::default()
             };
         }
-        let mind = Object::Mind(Mind {
-            root,
-            ..Mind::default()
-        });
+        let mind = Object::Mind(Mind::new(root));
         let board = drawing(vec![("m", Form::Object(Box::new(mind)), None)]);
         assert_eq!(find(&board, "DEEP").len(), 1);
     }

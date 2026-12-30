@@ -8,6 +8,7 @@ use rune_kit::Kit;
 
 use crate::model::base::Id;
 use crate::model::canvas::{Look, Object};
+use crate::view::messages::CanvasNoteMessages;
 
 mod card;
 mod mind;
@@ -16,7 +17,7 @@ mod records;
 mod table;
 
 pub(super) use records::{
-    Landed, Sizes as ListSizes, Thing, choose, floating, is_open, land, told,
+    Landed, Sizes as ListSizes, Thing, choose, floating, is_open, land, told as landed,
 };
 pub(super) use table::roomy as table_roomy;
 
@@ -167,6 +168,16 @@ impl<S> Clone for ObjectLink<S> {
             leave: Rc::clone(&self.leave),
             carry: Rc::clone(&self.carry),
         }
+    }
+}
+
+/// What an object says beside its name, for those who do not see it.
+pub(super) fn told(object: &Object, kit: &Kit) -> Vec<String> {
+    let messages = kit.ext::<CanvasNoteMessages>();
+    match object {
+        Object::Note(note) => note::told(note, &messages),
+        Object::Card(card) => card::told(card, &messages, kit),
+        _ => Vec::new(),
     }
 }
 

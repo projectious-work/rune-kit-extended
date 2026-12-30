@@ -88,8 +88,8 @@ type Handler<S> = Rc<dyn Fn(&mut S, CommentEvent, &mut Tx)>;
 
 /// The functions through which the handlers reach the host.
 pub(super) struct Link<S> {
-    pub(super) state: fn(&S) -> &CommentsState,
-    pub(super) state_mut: fn(&mut S) -> &mut CommentsState,
+    pub(super) state: Rc<dyn Fn(&S) -> &CommentsState>,
+    pub(super) state_mut: Rc<dyn Fn(&mut S) -> &mut CommentsState>,
     pub(super) emit: Option<Handler<S>>,
     /// A picture for a story: it shows every control, and none does anything.
     pub(super) still: bool,
@@ -98,8 +98,8 @@ pub(super) struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Link<S> {
         Link {
-            state: self.state,
-            state_mut: self.state_mut,
+            state: Rc::clone(&self.state),
+            state_mut: Rc::clone(&self.state_mut),
             emit: self.emit.clone(),
             still: self.still,
         }
@@ -229,28 +229,36 @@ impl<S: 'static> Link<S> {
 #[must_use = "build gives the element"]
 pub struct Comments<S> {
     link: Link<S>,
+    titled: bool,
 }
 
 impl<S: 'static> Comments<S> {
     /// The conversations in the state that the host keeps.
     pub fn new(
-        state: fn(&S) -> &CommentsState,
-        state_mut: fn(&mut S) -> &mut CommentsState,
+        state: impl Fn(&S) -> &CommentsState + 'static,
+        state_mut: impl Fn(&mut S) -> &mut CommentsState + 'static,
     ) -> Comments<S> {
         Comments {
             link: Link {
-                state,
-                state_mut,
+                state: Rc::new(state),
+                state_mut: Rc::new(state_mut),
                 emit: None,
                 still: false,
             },
+            titled: true,
         }
     }
 
     /// The conversations as a picture.
-    #[cfg(feature = "stories")]
+    #[cfg(all(feature = "editors", feature = "stories"))]
     pub(super) fn still(mut self) -> Comments<S> {
         self.link.still = true;
+        self
+    }
+
+    /// Leaves out the title, for a panel that has one.
+    pub fn untitled(mut self) -> Comments<S> {
+        self.titled = false;
         self
     }
 
@@ -299,6 +307,7 @@ impl<S: 'static> Comments<S> {
                 CommentFilter::All => &messages.none,
             };
             text(words.clone())
+                .key(format!("{}/empty", state.key))
                 .role("status")
                 .label(words.clone())
                 .font(caption(kit))
@@ -350,7 +359,7 @@ impl<S: 'static> Comments<S> {
         ];
         let names = filters.map(|(_, name)| name);
         let at = filters.iter().position(|(f, _)| *f == state.filter);
-        let state_mut = self.link.state_mut;
+        let state_mut = Rc::clone(&self.link.state_mut);
         let mut choice = SegmentedControl::new(&names, at)
             .key(format!("{}/filter", state.key))
             .label(messages.filter.clone())
@@ -363,17 +372,20 @@ impl<S: 'static> Comments<S> {
                 }
             });
         }
+        // The panel of the title already has room above.
+        let above = if self.titled { layout.space.group } else { 0.0 };
         col()
             .self_stretch()
             .padding(layout.space.group)
+            .pt(above)
             .gap(layout.space.related)
-            .child(
+            .children(self.titled.then(|| {
                 text(messages.title.clone())
                     .role("heading")
                     .label(messages.title.clone())
                     .font(roles.style(roles.h3))
-                    .color(kit.c.text_base),
-            )
+                    .color(kit.c.text_base)
+            }))
             .child(choice.build(&segments(kit)))
     }
 
@@ -386,11 +398,13 @@ impl<S: 'static> Comments<S> {
                 .gap(gap)
                 .children(shown.into_iter().map(|at| cards.card(state, at)));
         }
-        let (of, keys) = (self.link.state, self.link.state);
+        let of = Rc::clone(&self.link.state);
+        let keys = Rc::clone(&of);
         let count = shown.len();
         let shown = Rc::new(shown);
         let places = Rc::clone(&shown);
         col()
+            .key(format!("{}/list", state.key))
             .w_full()
             .gap(gap)
             .growth(GrowthSpec::default())

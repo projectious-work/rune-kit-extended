@@ -7,14 +7,17 @@ use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use crate::model::base::Id;
 use crate::model::canvas::{
-    Canvas, Edge, Order, Side, Stop, align, copy_out, distribute, duplicate, flip, group, grow,
-    joined, paste_in, ungroup,
+    Arrangement, Canvas, ClusterBy, Edge, Form, Kind, Object, Order, Side, Stop, align,
+    cluster_out, convert, copy_out, distribute, duplicate, flip, frame_around, group, grow, joined,
+    lay_out, notes_to_table, paste_in, table_to_notes, ungroup, with_framed,
 };
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
 const NUDGE: [f32; 2] = [1.0, 5.0];
 /// How far an arrow key moves the view, in points.
 const PAN: f32 = 60.0;
+/// The room between elements that are put in order, in points of the drawing.
+const BETWEEN: f32 = 20.0;
 /// One step of the scale.
 const ZOOM: f32 = 1.2;
 /// How far a copy stands beside the original, in points of the drawing.
@@ -56,6 +59,18 @@ pub enum CanvasCommand {
     FlipAcross,
     /// Mirrors what is chosen, top to bottom.
     FlipDown,
+    /// Makes what is chosen another kind, with its text and its color.
+    Turn(Kind),
+    /// Makes one table of the chosen notes.
+    ToTable,
+    /// Makes notes of the chosen table.
+    ToNotes,
+    /// Puts what is chosen in order.
+    Arrange(Arrangement),
+    /// Sorts what is chosen into piles by what they have in common.
+    Sort(ClusterBy),
+    /// Puts a frame around what is chosen.
+    FrameAround,
     /// Locks what is chosen, or unlocks it.
     Lock,
     /// Unlocks all.
@@ -84,12 +99,18 @@ pub enum CanvasCommand {
     Snap,
     /// Takes a tool.
     Take(CanvasTool),
+    /// Asks for a comment about what is chosen, or takes the tool that puts one on the drawing.
+    Comment,
+    /// Shows the marks of the comments on the drawing, or hides them.
+    ShowComments,
     /// Keeps the tool after it was used, or not.
     KeepTool,
     /// Goes along an arrow to the element at this side.
     Follow(Side),
     /// Opens a panel, or closes it.
     Panel(CanvasPanel),
+    /// Looks for a text on the canvas, in the panel with its contents.
+    Find,
     /// Shows the small map of the whole drawing, or hides it.
     Map,
     /// Shows the list of keys, or hides it.
@@ -173,6 +194,7 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('z', true, true, _) | ('y', true, ..) => C::Redo,
         ('a', true, false, _) => C::ChooseAll,
         ('d', true, ..) => C::Duplicate,
+        ('f', true, false, _) => C::Find,
         ('g', true, false, _) => C::Group,
         ('g', true, true, _) => C::Ungroup,
         ('l', true, true, _) => C::Lock,
@@ -193,6 +215,8 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('+', false, ..) => C::Panel(CanvasPanel::Create),
         ('s', false, false, false) => C::Panel(CanvasPanel::Look),
         ('m', false, false, false) => C::Map,
+        ('c', false, false, false) => C::Comment,
+        ('c', false, true, false) => C::ShowComments,
         ('q', false, false, false) => C::KeepTool,
         (letter, false, false, false) => C::Take(CanvasTool::of_key(letter)?),
         _ => return None,
@@ -212,11 +236,19 @@ impl CanvasCommand {
                 | CanvasCommand::Nudge(..)
                 | CanvasCommand::Help
                 | CanvasCommand::Map
+                | CanvasCommand::Find
                 | CanvasCommand::Next
                 | CanvasCommand::Previous
                 | CanvasCommand::Follow(_)
-                | CanvasCommand::Panel(CanvasPanel::Contents | CanvasPanel::Slides)
-                | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser)
+                | CanvasCommand::Panel(
+                    CanvasPanel::Contents
+                        | CanvasPanel::Slides
+                        | CanvasPanel::Remarks
+                        | CanvasPanel::Poker
+                )
+                | CanvasCommand::Comment
+                | CanvasCommand::ShowComments
+                | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser | CanvasTool::Comment)
         )
     }
 }
@@ -233,10 +265,22 @@ impl CanvasState {
         match command {
             C::Undo => self.can_undo(),
             C::Redo => self.can_redo(),
+            C::Comment | C::Take(CanvasTool::Comment) => self.talks(),
+            C::ShowComments | C::Panel(CanvasPanel::Remarks) => self.hears(),
             C::Remove | C::Order(_) | C::FlipAcross | C::FlipDown => count > 0 && free,
             C::Duplicate | C::ShowChosen | C::Lock => count > 0,
             C::Group | C::Align(_) => count > 1 && free,
             C::SpreadAcross | C::SpreadDown => count > 2 && free,
+            C::Turn(to) => {
+                let other = |kind: Option<Kind>| kind.is_some_and(|kind| kind != to);
+                free && self.picked().iter().any(|e| other(Kind::of(e)))
+            }
+            C::Arrange(_) | C::Sort(_) => count > 1 && free,
+            C::FrameAround => count > 0 && self.frames_around(),
+            C::ToTable => free && self.holds(|object| matches!(object, Object::Note(_))),
+            C::ToNotes => {
+                count == 1 && free && self.holds(|object| matches!(object, Object::Table(_)))
+            }
             C::Ungroup => free && self.picked().iter().any(|e| !e.groups.is_empty()),
             C::Write | C::Grow(_) => count == 1 && free,
             C::Follow(_) => count == 1,
@@ -261,6 +305,9 @@ impl CanvasState {
         }
         self.stop();
         match command {
+            C::Comment => return self.remark_chosen(),
+            C::ShowComments | C::Take(CanvasTool::Comment) if !self.can(command) => return false,
+            C::ShowComments => self.talk.hidden = !self.talk.hidden,
             C::ChooseAll => {
                 let free = self.canvas.elements().filter(|e| !e.locked);
                 self.chosen = free.map(|e| e.id.clone()).collect();
@@ -295,6 +342,7 @@ impl CanvasState {
             C::Take(tool) => self.set_tool(tool),
             C::KeepTool => self.keeps = !self.keeps,
             C::Help => self.help = !self.help,
+            C::Find => self.set_panel(CanvasPanel::Contents, true),
             C::Map => self.panels.map = !self.panels.map,
             C::Panel(panel) => self.set_panel(panel, !self.panel_is_open(panel)),
             C::Follow(side) => return self.follow(side),
@@ -332,6 +380,34 @@ impl CanvasState {
             C::SpreadDown => distribute(canvas, &ids, true),
             C::FlipAcross => flip(canvas, &ids, false),
             C::FlipDown => flip(canvas, &ids, true),
+            C::Turn(to) => {
+                if convert(canvas, &ids, to).is_empty() {
+                    return false;
+                }
+                self.fresh = true;
+            }
+            C::ToTable => match notes_to_table(canvas, &ids) {
+                Some(id) => {
+                    self.chosen = vec![id];
+                    self.fresh = true;
+                }
+                None => return false,
+            },
+            C::ToNotes => {
+                let notes = table_to_notes(canvas, &ids[0]);
+                if notes.is_empty() {
+                    return false;
+                }
+                self.chosen = notes;
+            }
+            C::Arrange(arrangement) => lay_out(canvas, &ids, arrangement, BETWEEN),
+            C::Sort(by) => {
+                cluster_out(canvas, &ids, by, Arrangement::Grid, BETWEEN);
+            }
+            C::FrameAround => match frame_around(canvas, &ids, "") {
+                Some(id) => self.chosen = vec![id],
+                None => return false,
+            },
             C::Lock => {
                 let lock = !self.picked().iter().all(|e| e.locked);
                 self.canvas.change(&ids, |element| element.locked = lock);
@@ -355,6 +431,21 @@ impl CanvasState {
         let ids = self.chosen.clone();
         crate::model::canvas::settle(&mut self.canvas, &ids);
         self.commit(before)
+    }
+
+    /// Whether the chosen elements are objects of this kind, all of them.
+    fn holds(&self, kind: fn(&Object) -> bool) -> bool {
+        let picked = self.picked();
+        !picked.is_empty()
+            && picked
+                .iter()
+                .all(|e| matches!(&e.form, Form::Object(object) if kind(object)))
+    }
+
+    /// Whether something else than frames is chosen.
+    fn frames_around(&self) -> bool {
+        let picked = self.picked();
+        picked.iter().any(|e| !matches!(e.form, Form::Frame(_)))
     }
 
     /// One step out of what the user is in: a menu, a gesture, a text, a group, the choice, a tool.
@@ -445,8 +536,7 @@ impl CanvasState {
             NUDGE[usize::from(far)]
         };
         let before = self.canvas.clone();
-        let mut ids = self.chosen.clone();
-        self.with_framed(&mut ids);
+        let ids = with_framed(&self.canvas, &self.chosen);
         self.shift_by(&ids, [x * step, y * step]);
         self.commit(before);
         let id = self.chosen[0].clone();
@@ -488,7 +578,7 @@ impl CanvasState {
                     .change(&[id], |element| element.set_points(&[from, to]));
                 self.end_line(false);
             }
-            CanvasTool::Text => {
+            CanvasTool::Text | CanvasTool::Comment => {
                 self.press(pointer, [0.0; 2]);
             }
             _ => return false,

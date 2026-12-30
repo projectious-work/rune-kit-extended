@@ -113,34 +113,10 @@ pub(super) fn read(value: &Map<String, Value>) -> Option<Table> {
     }
     table.font = named(&FONTS, value.get("font")?)?;
     table.letters = value.get("letters")?.as_f64()? as f32;
-    // Merging moves texts together, and there are none yet.
     let count = AXES.map(|axis| table.count(axis));
-    for range in value
-        .get("merged")?
-        .as_array()?
-        .iter()
-        .take(rows.len() * wide)
-    {
-        table.merge(read_range(range, count)?);
-    }
-    let mut all = Vec::new();
-    for (row, cells) in rows.iter().enumerate() {
-        let cells = cells.as_array().filter(|cells| cells.len() == wide)?;
-        for (column, cell) in cells.iter().enumerate() {
-            let (at, cell) = ([row, column], read_cell(cell)?);
-            // Merged cells hold one text, that of the first one.
-            if table.owner(at).from == at {
-                all.push(cell);
-            }
-        }
-    }
-    // One change goes through the cells in the same order.
-    let mut all = all.into_iter();
-    table.change(table.all(), |own| {
-        if let Some(cell) = all.next() {
-            *own = cell;
-        }
-    });
-    table.check().ok()?;
-    Some(table)
+    let merged = value.get("merged")?.as_array()?.iter();
+    let merged: Option<Vec<CellRange>> = merged.map(|range| read_range(range, count)).collect();
+    let row = |cells: &Value| cells.as_array()?.iter().map(read_cell).collect();
+    let cells: Option<Vec<Vec<TableCell>>> = rows.iter().map(row).collect();
+    table.filled(cells?, merged?)
 }
