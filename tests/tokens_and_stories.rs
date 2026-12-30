@@ -25,6 +25,8 @@ use rune_kit_extended::view::tokens::{
 use serde_json::Value;
 
 const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v2/interfaces.toml");
+/// The catalog of the grid, which changes how one token is derived.
+const GRID: &str = include_str!("../docs/specs/data-grid/v3/interfaces.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 /// Group, field and value of every token; the items of an array one after the other.
@@ -76,6 +78,9 @@ fn values(kit: &Kit) -> Values {
         .collect()
 }
 
+/// `(field, derivation)` of the fields that `data-grid@v3` derives in another way.
+const CHANGED: [(&str, &str); 1] = [("total_bg", "c.layer_01")];
+
 /// `(group, field, role, derivation)` of every field of the catalog.
 fn catalog() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
     let quoted = |line: &'static str, key: &str| {
@@ -88,12 +93,10 @@ fn catalog() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
         if line.starts_with("type = \"") && line.contains("Tokens") {
             group = quoted(line, "type");
         } else if line.starts_with("  { field = ") {
-            out.push((
-                group,
-                quoted(line, "field"),
-                quoted(line, "role"),
-                quoted(line, "derive"),
-            ));
+            let field = quoted(line, "field");
+            let own = CHANGED.iter().find(|(name, _)| *name == field);
+            let derive = own.map_or_else(|| quoted(line, "derive"), |(_, own)| own);
+            out.push((group, field, quoted(line, "role"), derive));
         }
     }
     out
@@ -324,6 +327,10 @@ fn tcs007_derived_fields_follow_the_kit_and_no_other_changes() {
         a: 1.0,
     };
     let mut covered = BTreeSet::new();
+    for (field, own) in CHANGED {
+        let line = format!("\"GridTokens.{field}\" = \"{own}\"");
+        assert!(GRID.contains(&line), "{line} stands in the catalog");
+    }
     for (source, set) in changes {
         let mut kit = Kit::neutral(false);
         set(&mut kit, other);

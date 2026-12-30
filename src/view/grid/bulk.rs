@@ -8,6 +8,7 @@ use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::base::effort::bounded;
 use crate::model::grid::{BulkPlan, CellValue, RowSource};
@@ -74,7 +75,7 @@ impl DataGridState {
         self.bulk = None;
     }
 
-    fn preview(&mut self, source: &impl RowSource, plan: BulkPlan, missing: &str) {
+    fn preview(&mut self, source: &impl RowSource, plan: BulkPlan, missing: &str, way: &Words) {
         let removed = plan.removed.iter().take(SHOWN);
         let changes = plan.changes.iter().take(SHOWN - removed.len());
         let named = plan.changes.iter().take(changes.len()).map(|c| &c.row);
@@ -89,7 +90,7 @@ impl DataGridState {
         let name = |id: &Id| name(id).map_or_else(|| id.to_string(), Clone::clone);
         let value = |value: &CellValue| match value {
             CellValue::Missing => missing.to_owned(),
-            value => bounded(value.to_string()),
+            value => way.value(value),
         };
         let removed = removed.map(|id| Change::Removed(name(id)));
         let changes = changes.map(|c| {
@@ -205,15 +206,17 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
     }
 
     /// Makes the plan and opens its preview.
-    fn ask(&self) -> impl Fn(&mut S, &Id, &str, &mut Tx) + 'static {
-        let (link, plan) = (self.link.clone(), Rc::clone(&self.plan));
+    fn ask(&self, kit: &Kit) -> impl Fn(&mut S, &Id, &str, &mut Tx) + 'static {
+        let (link, plan, way) = (self.link.clone(), Rc::clone(&self.plan), Words::of(kit));
         move |s, action, missing, tx| {
             let rows = (link.get)(s).selection();
             let mut plan = plan(s, action, &rows);
             // The preview speaks about these rows and this action, whatever the host wrote.
             plan.action = action.clone();
             plan.rows = rows;
-            link.with(s, |state, source| state.preview(source, plan, missing));
+            link.with(s, |state, source| {
+                state.preview(source, plan, missing, &way)
+            });
             // The answer that does no harm has the focus.
             let key = format!("{}/bulk/cancel", (link.get)(s).key);
             tx.focus_when_shown(key, true);
@@ -228,7 +231,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         here: bool,
         none: bool,
     ) -> El {
-        let (ask, id) = (self.ask(), action.id.clone());
+        let (ask, id) = (self.ask(kit), action.id.clone());
         let missing = kit.ext::<Messages>().grid_missing.clone();
         let button = Button::new(action.label.clone())
             .variant(if action.danger {
@@ -337,7 +340,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let count = preview.plan.touched().to_string();
         let label = action.map_or("", |a| a.label.as_str());
         let go = if preview.outdated {
-            let ask = self.ask();
+            let ask = self.ask(kit);
             let missing = kit.ext::<Messages>().grid_missing.clone();
             Button::new(texts.bulk_again.clone())
                 .on_press(move |s: &mut S, tx: &mut Tx| ask(s, &id, &missing, tx))

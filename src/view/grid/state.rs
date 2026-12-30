@@ -195,6 +195,8 @@ pub struct DataGridState {
     pub(super) narrow: bool,
     /// Whether the choices of the order stand above the cards.
     pub(super) sorting: bool,
+    /// The card whose values are large enough to change them by finger.
+    pub(super) card: Option<Id>,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
     /// The text of the search field.
@@ -257,6 +259,7 @@ impl DataGridState {
             rows_at: 0.0,
             narrow: false,
             sorting: false,
+            card: None,
             editing: None,
             notice: None,
             search: TextEdit::new(""),

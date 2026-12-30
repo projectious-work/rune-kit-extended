@@ -8,6 +8,7 @@ use rune::TextEdit;
 use rune_kit::SelectState;
 
 use super::state::DataGridState;
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::base::effort::bounded;
 use crate::model::grid::{
@@ -524,36 +525,36 @@ impl DataGridState {
     }
 
     /// The condition of the arrangement in words, or nothing without one.
-    pub(super) fn condition_words(&self, texts: &GridTexts) -> Option<String> {
+    pub(super) fn condition_words(&self, texts: &GridTexts, way: &Words) -> Option<String> {
         let condition = &self.config().condition;
-        (!condition.is_empty()).then(|| bounded(self.group_words(condition, texts)))
+        (!condition.is_empty()).then(|| bounded(self.group_words(condition, texts, way)))
     }
 
-    fn group_words(&self, group: &ConditionGroup, texts: &GridTexts) -> String {
+    fn group_words(&self, group: &ConditionGroup, texts: &GridTexts, way: &Words) -> String {
         let word = match group.join {
             Join::All => &texts.word_and,
             Join::Any => &texts.word_or,
         };
         let parts = group.parts.iter().filter_map(|part| match part {
-            Condition::Test(test) => Some(self.test_words(test, texts)),
+            Condition::Test(test) => Some(self.test_words(test, texts, way)),
             Condition::Group(inner) if inner.is_empty() => None,
             // A single condition needs no brackets.
             Condition::Group(inner) if inner.parts.len() == 1 || group.parts.len() == 1 => {
-                Some(self.group_words(inner, texts))
+                Some(self.group_words(inner, texts, way))
             }
-            Condition::Group(inner) => Some(format!("({})", self.group_words(inner, texts))),
+            Condition::Group(inner) => Some(format!("({})", self.group_words(inner, texts, way))),
         });
         parts.collect::<Vec<_>>().join(word)
     }
 
-    pub(super) fn test_words(&self, test: &FilterSpec, texts: &GridTexts) -> String {
+    pub(super) fn test_words(&self, test: &FilterSpec, texts: &GridTexts, way: &Words) -> String {
         let title = self.title_of(&test.column);
         let one = |op: Op, value: &CellValue| {
             let words = op.words(kind_of(value), texts);
-            format!("{title} {words} {}", bounded(value.to_string()))
+            format!("{title} {words} {}", way.value(value))
         };
         let list = |op: Op, all: &[CellValue]| {
-            let all: Vec<String> = all.iter().map(ToString::to_string).collect();
+            let all: Vec<String> = all.iter().map(|v| way.value(v)).collect();
             let words = op.words(None, texts);
             format!("{title} {words} {}", bounded(all.join(", ")))
         };
@@ -691,17 +692,18 @@ mod tests {
             ConditionGroup::all([test("amount", ten), Condition::Group(place.clone())]);
         state.set_config(config.clone()).unwrap();
         let texts = GridTexts::default();
+        let way = Words::of(&rune_kit::Kit::neutral(false));
         assert_eq!(
-            state.condition_words(&texts).unwrap(),
-            "AMOUNT is at most 10 and (NAME contains on or DAY is on or after 2026-01-05)"
+            state.condition_words(&texts, &way).unwrap(),
+            "AMOUNT is at most 10 and (NAME contains on or DAY is on or after 5 Jan 2026)"
         );
         config.condition = ConditionGroup::all([Condition::Group(place)]);
         state.set_config(config.clone()).unwrap();
-        let words = state.condition_words(&texts).unwrap();
+        let words = state.condition_words(&texts, &way).unwrap();
         assert!(words.starts_with("NAME contains"), "no brackets: {words}");
         config.condition = ConditionGroup::default();
         state.set_config(config).unwrap();
-        assert_eq!(state.condition_words(&texts), None);
+        assert_eq!(state.condition_words(&texts, &way), None);
     }
 
     /// `DGR-044`: numbers stand at the end without an editor too, other values do not.

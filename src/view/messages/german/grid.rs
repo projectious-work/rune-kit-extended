@@ -4,6 +4,12 @@ use crate::view::messages::GridTexts;
 
 german_texts! {
     GridTexts {
+        yes: "Ja",
+        no: "Nein",
+        card_edit: "{label} bearbeiten",
+        card_edit_short: "Bearbeiten",
+        card_done: "{label} fertig bearbeitet",
+        card_done_short: "Fertig",
         details: "Einzelheiten zu {label}",
         tick_row: "{label} auswählen",
         tick_all: "Alle gezeigten Zeilen auswählen",

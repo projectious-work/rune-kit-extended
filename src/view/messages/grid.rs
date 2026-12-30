@@ -23,6 +23,19 @@ macro_rules! texts {
 }
 
 texts! {
+    /// The word for a value that is true.
+    yes: "Yes",
+    /// The word for a value that is false.
+    no: "No",
+    /// The button that makes the values of a card large enough to change them by finger; `{label}`
+    /// is the card. The button shows [`card_edit_short`](GridTexts::card_edit_short).
+    card_edit: "Edit {label}",
+    /// What that button shows.
+    card_edit_short: "Edit",
+    /// The same button of the card whose values can be changed.
+    card_done: "Done with {label}",
+    /// What it shows then.
+    card_done_short: "Done",
     /// The details below a row; `{label}` is the row.
     details: "Details of {label}",
     /// The box that ticks a row; `{label}` is the row.

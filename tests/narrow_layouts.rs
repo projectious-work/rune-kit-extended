@@ -216,6 +216,61 @@ fn nar003_a_tap_selects_two_edit_and_the_table_keeps_the_selection() {
 }
 
 #[test]
+fn nar003_a_card_stays_dense_until_its_button_opens_the_values() {
+    let mut rt = run(app(12), PHONE, true);
+    let high = |rt: &Runtime<App>| card(rt, "r0")[3];
+    let button = "grid/edit/r0";
+    let dense = high(&rt);
+    assert!(
+        dense < PHONE.1 / 2.0,
+        "two cards fit on the screen: {dense}"
+    );
+    assert!(rect(&rt, button)[3] >= 44.0 && rect(&rt, button)[2] >= 44.0);
+    assert!(rt.find("grid/edit/r0/city").is_none());
+    assert!(names(&rt, "button").contains(&"Edit Alpine Tools 1".to_owned()));
+
+    let place = rect(&rt, button);
+    tap(&mut rt, place, 0.0);
+    assert!(high(&rt) > dense);
+    assert_eq!(events(&mut rt), [], "nothing is selected by it");
+    assert!(names(&rt, "button").contains(&"Done with Alpine Tools 1".to_owned()));
+    save(&mut rt, PHONE, "narrow-layouts", "card-open");
+    let city = rect(&rt, "grid/edit/r0/city");
+    assert!(city[3] >= 44.0, "{city:?}");
+    let items = rect(&rt, "grid/edit/r0/items");
+    assert!(
+        city[1] + city[3] <= items[1] + 0.5,
+        "no target over another"
+    );
+    assert!(rt.find("grid/edit/r0/customer").is_some(), "the title too");
+    assert!(rt.find("grid/edit/r0/status").is_none(), "has no editor");
+
+    tap(&mut rt, city, 1.0);
+    assert_eq!(rt.state.grid.selection(), [Id::new("r0")]);
+    press(&mut rt, Key::End);
+    press(&mut rt, Key::Backspace);
+    press(&mut rt, Key::Enter);
+    let edited = events(&mut rt).into_iter().find_map(|event| match event {
+        DataGridEvent::Edited(changes) => Some(changes),
+        _ => None,
+    });
+    let edited = edited.expect("one tap opens the editor");
+    assert_eq!(edited[0].column, Id::new("city"));
+    assert_eq!(edited[0].after, CellValue::Text("Ber".into()));
+
+    let place = rect(&rt, button);
+    tap(&mut rt, place, 2.0);
+    assert_eq!(high(&rt), dense);
+
+    let desk = App {
+        width: Some(PHONE.0),
+        ..app(12)
+    };
+    let rt = run(desk, DESK, false);
+    assert!(rt.find(button).is_none(), "a pointer needs no button");
+}
+
+#[test]
 fn nar003_the_keys_go_from_value_to_value_and_edit() {
     let mut rt = run(app(12), PHONE, false);
     rt.state.grid.select_row(&Id::new("r1"));
@@ -247,7 +302,9 @@ fn nar003_the_keys_go_from_value_to_value_and_edit() {
 #[test]
 fn nar004_the_order_is_chosen_above_the_cards() {
     let mut rt = run(app(12), PHONE, true);
-    assert_eq!(names(&rt, "button"), ["Sort"]);
+    let mut buttons = names(&rt, "button");
+    buttons.retain(|name| !name.starts_with("Edit "));
+    assert_eq!(buttons, ["Sort"]);
     let at = rect(&rt, "grid/cards/sort");
     assert!(at[3] >= 44.0);
     tap(&mut rt, at, 0.0);

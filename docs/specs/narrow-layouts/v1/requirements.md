@@ -10,7 +10,9 @@ prevails for them. "Narrow" means that the component gets less width than the fi
 - **NAR-002** When the grid is wide again, or `cards` is off, it SHALL show the table. The change SHALL keep selection, order, filters,
   groups, an unfinished edit and the state of the host, and SHALL send no event.
 - **NAR-003** A card SHALL be selected, and its values edited, as a row and its cells are, with the same events: a tap selects, a second one
-  on a value edits it, and the keys go from value to value and from card to card.
+  on a value edits it, and the keys go from value to value and from card to card. With touch controls, a card whose values can be
+  changed SHALL have one button "Edit". Until it is pressed, the lines of the card SHALL stand as close as in a card without editors;
+  after that, each value that can be changed SHALL be a target of `size.touch` that opens its editor with one tap, until "Done".
 - **NAR-004** Above the cards there SHALL be a control for the order that names the first sorted column and offers each column that the user
   may sort. It SHALL change the same order as the head of the table.
 - **NAR-005** Groups SHALL show their title, number and sums above their cards and fold as in the table.

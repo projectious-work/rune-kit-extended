@@ -11,15 +11,14 @@ use super::looks;
 use super::state::{DataGridState, Editing};
 use super::surface::{align_of, within};
 use super::ticks::BOXES;
+use super::words::{Format, Words};
 use crate::model::base::Id;
-use crate::model::base::effort::bounded;
 use crate::model::grid::{CellValue, PlanRow, RowSource};
 use crate::view::messages::{GridTexts, Messages, fill};
 use crate::view::tokens::{GridTokens, caption, measures};
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
 pub(super) type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
-pub(super) type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
 /// Draws the details of a row.
 pub(super) type Details<S> = Rc<dyn Fn(&S, &Id, &Kit) -> El>;
 
@@ -30,6 +29,7 @@ pub(super) struct Painter<S, R> {
     pub(super) pending: BTreeSet<Id>,
     pub(super) render: Option<Render>,
     pub(super) format: Option<Format>,
+    pub(super) words: Rc<Words>,
     pub(super) details: Option<Details<S>>,
 }
 
@@ -41,6 +41,7 @@ impl<S, R> Clone for Painter<S, R> {
             pending: self.pending.clone(),
             render: self.render.clone(),
             format: self.format.clone(),
+            words: Rc::clone(&self.words),
             details: self.details.clone(),
         }
     }
@@ -48,10 +49,7 @@ impl<S, R> Clone for Painter<S, R> {
 
 impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     pub(super) fn text(&self, column: &Id, value: &CellValue) -> String {
-        bounded(match &self.format {
-            Some(format) => format(column, value),
-            None => value.to_string(),
-        })
+        self.words.of_column(self.format.as_ref(), column, value)
     }
 
     /// The cell of Rune's table.
@@ -97,7 +95,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         CellValue::Missing => messages.grid_missing.clone(),
                         value => self.text(by, value),
                     };
-                    let count = count.to_string();
+                    let count = self.words.count(*count);
                     let name = fill(
                         &messages.grid_group,
                         &[("label", &label), ("count", &count)],
@@ -158,33 +156,37 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     }
 
     /// The place of a row that a provider has not given; it asks for the row when it comes into view.
+    /// Only the `first` place of a row says what is the matter, so that a table of them stays calm and
+    /// is not read out once for each cell.
     pub(super) fn missing(
         &self,
         state: &DataGridState,
         at: usize,
-        failed: bool,
+        (failed, first): (bool, bool),
     ) -> (Option<El>, String) {
         let messages = self.kit.ext::<Messages>();
         // Words, not another color of the bar, tell a row that failed from one that is on its way.
-        let (place, name) = if failed {
+        let (place, name) = if failed && first {
             let words = text(messages.grid_row_failed.clone())
                 .font(caption(&self.kit))
                 .color(self.kit.c.text_muted)
                 .single_line();
-            (words, &messages.grid_row_failed)
+            (words, messages.grid_row_failed.clone())
         } else {
             let bar = el()
                 .w_full()
                 .h(measures(&self.kit).space.related)
                 .radius(self.kit.radius.xs)
-                .fill(self.kit.ext::<GridTokens>().stripe);
-            (bar, &messages.loading)
+                .fill(self.kit.ext::<GridTokens>().stripe)
+                .a11y_hidden();
+            let name = if first { &messages.loading } else { "" };
+            (bar, name.to_owned())
         };
         let link = self.link.clone();
         let place = place
             .key(format!("missing/{at}/{}", state.round))
             .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
-        (Some(place), name.clone())
+        (Some(place), name)
     }
 
     fn data(
@@ -200,7 +202,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             return (None, String::new());
         }
         if state.is_missing(source, at) {
-            return self.missing(state, at, source.is_failed(at));
+            let first = state.first_column() == Some(column);
+            return self.missing(state, at, (source.is_failed(at), first));
         }
         let id = source.id(at);
         let editing = state.editing.as_ref();

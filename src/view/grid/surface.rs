@@ -9,10 +9,11 @@ use rune_kit::{ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, Table
 
 use super::link::{CellEdit, Link};
 use super::looks::{self, over};
-use super::painter::{Details, Format, Painter, Render};
+use super::painter::{Details, Painter, Render};
 use super::state::{DataGridEvent, DataGridState, Notice};
 use super::ticks::{self, BOXES};
 use super::totals;
+use super::words::{Format, Words};
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{GridTexts, Messages};
@@ -293,6 +294,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             pending: self.pending,
             render: self.render,
             format: self.format,
+            words: Rc::new(Words::of(kit)),
             details: self.details,
         };
         let pinned = painter.clone();

@@ -8,8 +8,8 @@ use rune::{Drag, El, Key, KeyEvent, Phase, Tx, el, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::link::Link;
-use super::painter::Format;
 use super::state::{DataGridEvent, DataGridState, Notice};
+use super::words::{Format, Words};
 use crate::model::base::{Id, ModelError};
 use crate::model::grid::{
     BlockFacts, CellBlock, CellChange, CellValue, ColumnSpec, PlanRow, RowSource, Toward,
@@ -678,11 +678,12 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         if let Some(known) = state.facts(source) {
             let columns = state.block_cells(source).map(|(_, columns)| columns);
             let column = columns.and_then(|c| c.first().map(|c| c.id.clone()));
-            let written = |value: &CellValue| match (&column, format) {
-                (Some(id), Some(format)) => format(id, value),
-                _ => value.to_string(),
+            let way = Words::of(kit);
+            let written = |value: &CellValue| match &column {
+                Some(id) => way.of_column(format, id, value),
+                None => way.value(value),
             };
-            let count = known.filled.to_string();
+            let count = way.count(known.filled);
             facts.push(words(fill(&texts.block_filled, &[("count", &count)])));
             for (template, value) in [
                 (&texts.block_sum, &known.sum),
@@ -704,6 +705,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             .py(layout.space.control)
             .self_stretch()
             .fill(tokens.total_bg)
+            .border_sides([layout.shape.line, 0.0, 0.0, 0.0], tokens.line)
             .child(row().flex_wrap().gap(layout.space.group).children(facts))
             .child(
                 row()

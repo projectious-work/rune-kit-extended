@@ -9,6 +9,7 @@ use rune_kit::{
 
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::grid::{
     CellValue, ColumnView, ConditionGroup, Delimiter, Filter, FilterSpec, RowSource, SortSpec,
@@ -458,12 +459,13 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let spec = state.columns().iter().find(|c| c.id == *id)?;
         let all = state.values_of((self.link.source)(s), id, VALUES)?;
         let chosen = chosen(state.config(), id);
+        let words = Words::of(kit);
         let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
-                value => value.to_string(),
+                value => words.value(value),
             };
-            let count = facet.count.to_string();
+            let count = words.count(facet.count);
             let name = fill(
                 &messages.grid_filter_value,
                 &[("label", &label), ("count", &count)],

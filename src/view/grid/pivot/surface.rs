@@ -7,7 +7,8 @@ use std::rc::Rc;
 use rune::{El, KeyEvent, LiveRegion, ScrollPos, Tx, TxHandler, col, el, text};
 use rune_kit::Kit;
 
-use super::cells::{self, Format, Look, Sizes, boxed};
+use super::super::words::{Format, Words};
+use super::cells::{self, Look, Sizes, boxed};
 use super::keys::{self, Ask};
 use super::state::{PivotEvent, PivotState, Spot};
 use crate::model::base::Id;
@@ -137,6 +138,7 @@ struct Draw<'a> {
     /// How far each level of the row headers stands to the right of the one above it.
     step: f32,
     format: Option<Format>,
+    words: Words,
 }
 
 impl Draw<'_> {
@@ -152,7 +154,12 @@ impl Draw<'_> {
     }
 
     fn member(&self, column: &Id, value: &CellValue) -> String {
-        cells::member(&self.messages, self.format.as_ref(), column, value)
+        cells::member(
+            &self.messages,
+            (&self.words, self.format.as_ref()),
+            column,
+            value,
+        )
     }
 
     fn title(&self, column: &Id) -> &str {
@@ -277,6 +284,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             head,
             step,
             format: self.format.clone(),
+            words: Words::of(kit),
         };
         let size = [
             head[0] + sizes.value * state.value_columns() as f32,
@@ -419,7 +427,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
         let (source, aggregate) = draw.measure(at)?;
         let value = state.pivot().value(node, across, at);
         let words = value.map_or_else(String::new, |v| {
-            cells::amount(draw.format.as_ref(), source, aggregate, v)
+            cells::amount((&draw.words, draw.format.as_ref()), source, aggregate, v)
         });
         let said = match value {
             None => draw.messages.pivot_empty_cell.as_str(),
