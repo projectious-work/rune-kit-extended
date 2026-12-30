@@ -7,6 +7,47 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Workspaces: `Docking` holds panels in tabs that users split, float, close and move to windows of their own; `Ribbon`
+  shows the commands of an editor in tabs and groups that get smaller when room is short (`workbench`).
+- Notices (feature `notices`): a notification center with a bell, an activity history, guided tours and a quick start.
+- An AI conversation (`Conversation`, feature `assistant`): streamed answers with sources, steps, files and actions to
+  approve. The application talks to the service.
+- `LogView`, `ResourceCatalog` and `StatusCard` (feature `operations`): lines that arrive, to follow, filter and
+  search, and services with their state and use.
+- Data grid: trees, detail rows, column groups, pinned rows, colors and bars for values. Users join filters with and
+  and or, keep views under a name, change many rows after a preview, fill and paste blocks of cells, and draw a chart
+  from selected cells.
+- Forms take dates, lists, several lines and groups of fields that repeat. New inputs (`special-inputs`): a list with
+  columns, stars, texts of a fixed form, one-time codes, signatures, QR codes and barcodes.
+- All texts of the library in German with `german` and `german_label`.
+- Charts: stacked and horizontal bars and areas, bubbles, donut, slope chart, connected points, bands, differences,
+  error bars, trend lines, notes on values, an overview strip, one zoom for several charts, an index chart and a
+  calendar heatmap.
+- Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
+  Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
+  With `ChartBuilder` users put a chart together from the columns of a table.
+- Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
+- Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
+  that open and close, systems with groups and states, and an editor for graphs with ports and undo.
+- Editors (feature `editors`): `MarkdownEditor` with a toolbar and a live preview, and `BlockEditor` with tables,
+  pictures, mentions and a command menu.
+- Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
+  view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
+  draws pages.
+- Export to Excel, CSV and PNG for grids and charts (`export`), a print view with preview and PDF (`print`), and
+  Microsoft Project XML with deadlines, constraints and pauses (`exchange`).
+- Planning: the Gantt view shows the critical path, slack, outline numbers, deadlines, constraints, split tasks and
+  groups, and edits them. Boards can have lanes. Portfolio views compare projects, scenarios and shared capacity.
+- Calendars by the hour and views of bookings (feature `scheduling`), in any time zone, with appointments that repeat
+  by a rule with exceptions.
+- Phones: two fingers zoom charts, plans and maps, a held finger shows a value; tables become cards, dashboards a
+  stack, and toolbars fold. `MobileShell` (feature `mobile`) is the frame of an application for phones. The gallery
+  runs on them too, and as an app for iOS and Android.
+- `Motion` in `Design`: durations and curves for movements that show what changed, which respect the wish for less
+  motion.
+- Packages of their own in `crates/`: adapters that read a table from SQLite or an HTTP service, simulation in fixed
+  steps with physics, and 2D and 3D scenes. The library does not depend on them.
+- Gallery: a page for each of these, smaller groups in the navigation, and a sign for each page.
 - Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
 - Gallery: a list in the title bar changes the theme, with a search and samples of the colors. It offers the look of
   projectious.work and all color themes. All of Rune's own standard components are there too, 214 examples on 38 pages.
@@ -69,6 +110,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `ViewConfig` and `Query` have a new field `condition`; a stored arrangement now has version 2, and version 1 is
+  still read.
+- `PlotInput` has the new value `Zoom`, `PlanChange` has `Pauses`, `Deadline` and `Constraint`, `BoardEvent` has
+  `LaneFolded`, and `Place` and `BoardCard` have a field `lane`. A `match` over all values, or a value built field by
+  field, needs one more line.
 - The details below the resource and the calendar view name their title first, with a button beside it that closes them.
 - `Messages` and `DocumentLimits` have more fields. An application that writes out all fields of one of them no longer
   compiles; end the list with `..Messages::default()` or `..DocumentLimits::default()`.
