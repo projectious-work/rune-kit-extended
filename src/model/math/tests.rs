@@ -163,4 +163,11 @@ fn a_copy_is_the_same_formula() {
     assert_eq!(one, ok("x"));
     assert_ne!(one, ok("y"));
     assert_ne!(one, Formula::parse("x", MathStyle::Text).unwrap());
+    // A letter from another font can take more room.
+    let foreign = |width| {
+        let measure = move |_| Some([width, 0.7, 0.0]);
+        Formula::parse_among("x\u{416}y", MathStyle::Text, measure).unwrap()
+    };
+    assert_eq!(foreign(1.0), foreign(1.0));
+    assert_ne!(foreign(1.0), foreign(2.0));
 }

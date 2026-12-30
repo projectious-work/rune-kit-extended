@@ -10,6 +10,8 @@
 //! | RTR-046 | `rtr046_*` |
 //! | RTR-047 | `rtr047_*` |
 //!
+//! The patterns of lines are those of `plot-engine@v2`, which replaced them.
+//!
 //! The other requirements are in `acceptance_plot_model.rs`.
 
 #![cfg(any(feature = "charts-core", feature = "planning"))]
@@ -361,17 +363,23 @@ fn rtr042_dashed_and_dotted_lines_follow_the_patterns() {
     for offset in [2.0, 8.0, 12.0] {
         shot.assert(40.0 + offset, 45.0, solid, "solid");
     }
-    for on in [2.0, 12.0, 22.0] {
-        shot.assert(40.0 + on, 150.0, dashed, "dash");
+    // `[pattern]` of `plot-engine@v2`: two units of the axis, 80 points, lie between two anchors,
+    // the first inside the lines at 80. Five dashes of 16 points and twelve dots fit between them.
+    for on in [80.0, 83.0, 96.0, 112.0, 160.0] {
+        shot.assert(on, 150.0, dashed, "dash");
     }
-    for off in [7.5, 17.5] {
-        shot.assert(40.0 + off, 150.0, background, "gap between dashes");
+    for off in [88.0, 104.0, 120.0] {
+        shot.assert(off, 150.0, background, "gap between dashes");
     }
-    for on in [0.5, 5.0, 9.5] {
-        shot.assert(40.0 + on, 255.0, dotted, "dot");
-    }
-    for off in [2.5, 7.0] {
-        shot.assert(40.0 + off, 255.0, background, "gap between dots");
+    let dot = 80.0 / 12.0;
+    for n in [0.0, 1.0, 2.0, 12.0] {
+        shot.assert(80.0 + n * dot, 255.0, dotted, "dot");
+        shot.assert(
+            80.0 + (n + 0.5) * dot,
+            255.0,
+            background,
+            "gap between dots",
+        );
     }
 }
 

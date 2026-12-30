@@ -69,6 +69,32 @@ pub enum MathWord {
     Row,
     /// After a table.
     EndTable,
+    /// Before a binomial whose parts are more than one sign.
+    Binomial,
+    /// Between the parts of a binomial.
+    Choose,
+    /// After a binomial whose parts are more than one sign.
+    EndBinomial,
+    /// Before what a stroke through the next sign denies, if it has no name of its own.
+    Not,
+    /// Before the first part of a product of states in quantum physics, `⟨φ|`.
+    Bra,
+    /// After such a part of more than one sign.
+    EndBra,
+    /// Before a state in quantum physics, `|ψ⟩`.
+    Ket,
+    /// After such a state of more than one sign.
+    EndKet,
+    /// Before what has a line over it.
+    LineOver,
+    /// Before what has a line under it.
+    LineUnder,
+    /// After such a part of more than one sign.
+    EndLine,
+    /// Before what is crossed out.
+    CrossedOut,
+    /// After such a part of more than one sign.
+    EndCrossedOut,
     /// Before what stands over an arrow or a brace.
     Above,
     /// Before what stands under it.
@@ -103,16 +129,51 @@ fn accented(node: &ParseNode) -> Option<String> {
     Some(format!("{base}{mark}"))
 }
 
+/// The stroke of `\not`, which goes through the sign after it.
+const STROKE: &str = "\u{338}";
+/// Signs with the sign that the stroke makes of them.
+const DENIED: [(&str, &str); 24] = [
+    ("=", "\\neq"),
+    ("<", "\\nless"),
+    ("\\lt", "\\nless"),
+    (">", "\\ngtr"),
+    ("\\gt", "\\ngtr"),
+    ("\\in", "\\notin"),
+    ("\\leq", "\\nleq"),
+    ("\\le", "\\nleq"),
+    ("\\geq", "\\ngeq"),
+    ("\\ge", "\\ngeq"),
+    ("\\exists", "\\nexists"),
+    ("\\mid", "\\nmid"),
+    ("\\parallel", "\\nparallel"),
+    ("\\subseteq", "\\nsubseteq"),
+    ("\\supseteq", "\\nsupseteq"),
+    ("\\sim", "\\nsim"),
+    ("\\cong", "\\ncong"),
+    ("\\prec", "\\nprec"),
+    ("\\succ", "\\nsucc"),
+    ("\\vdash", "\\nvdash"),
+    ("\\vDash", "\\nvDash"),
+    ("\\rightarrow", "\\nrightarrow"),
+    ("\\leftarrow", "\\nleftarrow"),
+    ("\\Rightarrow", "\\nRightarrow"),
+];
+
 /// The most pieces that are said; what follows is left out.
 const MOST: usize = 2_000;
 
 struct Speaker {
     out: Vec<MathSaid>,
+    /// A stroke goes through what comes next.
+    denied: bool,
 }
 
 /// What is said for a formula.
 pub(super) fn said(nodes: &[ParseNode]) -> Vec<MathSaid> {
-    let mut speaker = Speaker { out: Vec::new() };
+    let mut speaker = Speaker {
+        out: Vec::new(),
+        denied: false,
+    };
     speaker.all(nodes);
     speaker.out.truncate(MOST);
     speaker.out
@@ -157,30 +218,77 @@ fn sign(node: &ParseNode) -> Option<&str> {
     }
 }
 
+/// A sign that may begin, part or end the states of quantum physics.
+#[derive(Clone, Copy, PartialEq)]
+enum Fence {
+    Open,
+    Bar,
+    Close,
+}
+
+fn fence(sign: &str) -> Option<Fence> {
+    match sign {
+        "\\langle" | "\u{27e8}" => Some(Fence::Open),
+        "|" | "\\vert" | "\\lvert" | "\\rvert" => Some(Fence::Bar),
+        "\\rangle" | "\u{27e9}" => Some(Fence::Close),
+        _ => None,
+    }
+}
+
+fn fence_of(node: &ParseNode) -> Option<Fence> {
+    match node {
+        ParseNode::Middle { delim, .. } | ParseNode::DelimSizing { delim, .. } => fence(delim),
+        _ => fence(sign(node)?),
+    }
+}
+
+/// The place of the next such sign, which has to be `wanted` and to have something before it.
+fn until(nodes: &[ParseNode], wanted: Fence) -> Option<usize> {
+    let (at, found) = (nodes.iter().enumerate()).find_map(|(at, n)| Some((at, fence_of(n)?)))?;
+    (found == wanted && at > 0).then_some(at)
+}
+
 impl Speaker {
+    fn push(&mut self, said: MathSaid) {
+        if std::mem::take(&mut self.denied) {
+            self.out.push(MathSaid::Word(MathWord::Not));
+        }
+        self.out.push(said);
+    }
+
     fn word(&mut self, word: MathWord) {
-        self.out.push(MathSaid::Word(word));
+        self.push(MathSaid::Word(word));
     }
 
     /// Letters and digits that stand together are one text.
     fn text(&mut self, text: &str) {
         match self.out.last_mut() {
             Some(MathSaid::Text(before))
-                if before.ends_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','))
+                if !self.denied
+                    && before.ends_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ','))
                     && text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | ',')) =>
             {
                 before.push_str(text);
             }
-            _ => self.out.push(MathSaid::Text(text.to_owned())),
+            _ => self.push(MathSaid::Text(text.to_owned())),
         }
     }
 
     fn sign(&mut self, text: &str) {
+        if text == STROKE {
+            self.denied = true;
+            return;
+        }
+        let whole = DENIED.iter().find(|(sign, _)| self.denied && *sign == text);
+        if let Some((_, whole)) = whole {
+            self.denied = false;
+            return self.sign(whole);
+        }
         let plain = text.chars().all(char::is_alphanumeric) || matches!(text, "." | ",");
         if plain {
             self.text(text);
         } else {
-            self.out.push(MathSaid::Sign(text.to_owned()));
+            self.push(MathSaid::Sign(text.to_owned()));
         }
     }
 
@@ -191,13 +299,69 @@ impl Speaker {
         }
     }
 
-    fn all(&mut self, nodes: &[ParseNode]) {
-        for node in nodes {
+    fn all(&mut self, mut nodes: &[ParseNode]) {
+        // The bar after a bra belongs to it, and may begin a ket as well.
+        let mut after_bra = false;
+        while let [first, rest @ ..] = nodes {
             if self.out.len() >= MOST {
                 return;
             }
-            self.node(node);
+            nodes = rest;
+            let bra = std::mem::take(&mut after_bra);
+            match fence_of(first) {
+                Some(Fence::Open) if let Some(end) = until(rest, Fence::Bar) => {
+                    self.state(MathWord::Bra, &rest[..end], MathWord::EndBra);
+                    nodes = &rest[end..];
+                    after_bra = true;
+                }
+                Some(Fence::Bar) if let Some(end) = until(rest, Fence::Close) => {
+                    self.state(MathWord::Ket, &rest[..end], MathWord::EndKet);
+                    nodes = &rest[end + 1..];
+                }
+                Some(Fence::Bar) if bra => {}
+                _ => self.node(first),
+            }
         }
+    }
+
+    /// A state of quantum physics.
+    fn state(&mut self, before: MathWord, nodes: &[ParseNode], after: MathWord) {
+        self.word(before);
+        self.all(nodes);
+        let short = match nodes {
+            [one] => single(one),
+            many => many.iter().all(digit),
+        };
+        if !short {
+            self.word(after);
+        }
+    }
+
+    /// Parts between brackets that grow with them. `false` if they are no states.
+    fn states(&mut self, left: &str, body: &[ParseNode], right: &str) -> bool {
+        let bars: Vec<usize> = (body.iter().enumerate())
+            .filter(|(_, node)| fence_of(node) == Some(Fence::Bar))
+            .map(|(at, _)| at)
+            .collect();
+        match (fence(left), bars.as_slice(), fence(right)) {
+            (Some(Fence::Bar), [], Some(Fence::Close)) => {
+                self.state(MathWord::Ket, body, MathWord::EndKet);
+            }
+            (Some(Fence::Open), [], Some(Fence::Bar)) => {
+                self.state(MathWord::Bra, body, MathWord::EndBra);
+            }
+            (Some(Fence::Open), &[first, .., last], Some(Fence::Close)) => {
+                self.state(MathWord::Bra, &body[..first], MathWord::EndBra);
+                self.all(&body[first + 1..last]);
+                self.state(MathWord::Ket, &body[last + 1..], MathWord::EndKet);
+            }
+            (Some(Fence::Open), &[bar], Some(Fence::Close)) => {
+                self.state(MathWord::Bra, &body[..bar], MathWord::EndBra);
+                self.state(MathWord::Ket, &body[bar + 1..], MathWord::EndKet);
+            }
+            _ => return false,
+        }
+        true
     }
 
     /// Words as they are written, as in `\text{…}`.
@@ -217,7 +381,7 @@ impl Speaker {
                 }
                 other => {
                     if !text.trim().is_empty() {
-                        self.out.push(MathSaid::Text(text.trim().to_owned()));
+                        self.push(MathSaid::Text(text.trim().to_owned()));
                     }
                     text.clear();
                     self.node(other);
@@ -225,7 +389,7 @@ impl Speaker {
             }
         }
         if !text.trim().is_empty() {
-            self.out.push(MathSaid::Text(text.trim().to_owned()));
+            self.push(MathSaid::Text(text.trim().to_owned()));
         }
     }
 
@@ -307,9 +471,31 @@ impl Speaker {
         }
     }
 
+    /// Two parts above each other without a line, which between parentheses are a binomial.
+    fn stack(&mut self, [upper, lower]: [&ParseNode; 2], fences: [&str; 2]) {
+        if fences != ["(", ")"] {
+            self.fence(fences[0]);
+            self.node(upper);
+            self.word(MathWord::Below);
+            self.node(lower);
+            self.fence(fences[1]);
+            return;
+        }
+        let short = single(upper) && single(lower);
+        if !short {
+            self.word(MathWord::Binomial);
+        }
+        self.node(upper);
+        self.word(MathWord::Choose);
+        self.node(lower);
+        if !short {
+            self.word(MathWord::EndBinomial);
+        }
+    }
+
     fn table(&mut self, body: &[Vec<ParseNode>]) {
         let columns = body.iter().map(Vec::len).max().unwrap_or(0);
-        self.out.push(MathSaid::Table {
+        self.push(MathSaid::Table {
             rows: body.len(),
             columns,
         });
@@ -339,6 +525,17 @@ impl Speaker {
             ParseNode::Url { url, .. } => self.text(url),
             ParseNode::SupSub { base, sup, sub, .. } => {
                 self.scripts(base.as_deref(), sup.as_deref(), sub.as_deref());
+            }
+            ParseNode::GenFrac {
+                numer,
+                denom,
+                has_bar_line: false,
+                left_delim,
+                right_delim,
+                ..
+            } => {
+                let fences = [left_delim, right_delim].map(|d| d.as_deref().unwrap_or("."));
+                self.stack([numer, denom], fences);
             }
             ParseNode::GenFrac {
                 numer,
@@ -380,9 +577,11 @@ impl Speaker {
             ParseNode::LeftRight {
                 body, left, right, ..
             } => {
-                self.fence(left);
-                self.all(body);
-                self.fence(right);
+                if !self.states(left, body, right) {
+                    self.fence(left);
+                    self.all(body);
+                    self.fence(right);
+                }
             }
             ParseNode::DelimSizing { delim, .. } | ParseNode::Middle { delim, .. } => {
                 self.fence(delim);
@@ -425,9 +624,18 @@ impl Speaker {
             // The second form is one sign where the first one draws it from several.
             ParseNode::HtmlMathMl { mathml, .. } => self.all(mathml),
             ParseNode::MathChoice { text, .. } => self.all(text),
+            ParseNode::Overline { body, .. } => {
+                self.part(MathWord::LineOver, body, MathWord::EndLine);
+            }
+            ParseNode::Underline { body, .. } => {
+                self.part(MathWord::LineUnder, body, MathWord::EndLine);
+            }
+            ParseNode::Enclose { label, body, .. }
+                if label.contains("cancel") || label == "\\sout" =>
+            {
+                self.part(MathWord::CrossedOut, body, MathWord::EndCrossedOut);
+            }
             ParseNode::Font { body, .. }
-            | ParseNode::Overline { body, .. }
-            | ParseNode::Underline { body, .. }
             | ParseNode::Smash { body, .. }
             | ParseNode::HorizBrace { base: body, .. }
             | ParseNode::Enclose { body, .. }

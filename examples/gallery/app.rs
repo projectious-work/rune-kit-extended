@@ -11,12 +11,14 @@ mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod biology;
 mod board;
 mod bookings;
 mod browser;
 mod budget;
 pub mod catalog;
 mod charts;
+mod chess;
 mod compare;
 mod conversation;
 mod data;
@@ -202,6 +204,7 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    chess: Option<chess::Chess>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -214,6 +217,7 @@ pub struct Gallery {
     editor: ribbon::Desk,
     planning: planning::Planning,
     formula_input: formula_input::FormulaInputs,
+    biology: Option<biology::Biology>,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -277,6 +281,7 @@ impl Gallery {
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
             formula_input: formula_input::FormulaInputs::new(),
+            biology: biology::Biology::new(),
             export: export::Exports::new(),
             exports: ExportState::new("exports"),
             printing: printing::Printing::new(),
@@ -299,6 +304,7 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            chess: chess::Chess::new(),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

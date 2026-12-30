@@ -18,7 +18,7 @@ use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{Numbers, PlotSurface, clipped, swatch};
-use crate::view::tokens::{Design, caption, measures};
+use crate::view::tokens::{ChartTokens, Design, caption, measures};
 
 /// The size of the sign of a band in the legend.
 const SIGN: [f32; 2] = [16.0, 10.0];
@@ -430,7 +430,7 @@ fn legend(state: &FlowState, kit: &Kit, messages: &Texts<Messages>) -> El {
                 },
                 Primitive::Polyline {
                     points: vec![[0.0, 1.0], [width, 1.0]],
-                    width: kit.ext::<Design>().shape.line_strong,
+                    width: kit.ext::<ChartTokens>().line_width,
                     pattern,
                     role: PaintRole::Series(band),
                 },

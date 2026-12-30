@@ -66,6 +66,32 @@ pub struct MathMessages {
     pub row: String,
     /// After a table.
     pub end_table: String,
+    /// Before a binomial whose parts are more than one sign.
+    pub binomial: String,
+    /// Between the parts of a binomial.
+    pub choose: String,
+    /// After a binomial.
+    pub end_binomial: String,
+    /// Before what a stroke denies.
+    pub not: String,
+    /// Before the first part of a product of states in quantum physics, `⟨φ|`.
+    pub bra: String,
+    /// After such a part of more than one sign.
+    pub end_bra: String,
+    /// Before a state in quantum physics, `|ψ⟩`.
+    pub ket: String,
+    /// After such a state of more than one sign.
+    pub end_ket: String,
+    /// Before what has a line over it.
+    pub line_over: String,
+    /// Before what has a line under it.
+    pub line_under: String,
+    /// After what has a line over or under it.
+    pub end_line: String,
+    /// Before what is crossed out.
+    pub crossed_out: String,
+    /// After what is crossed out.
+    pub end_crossed_out: String,
     /// Before what stands over an arrow or a brace.
     pub above: String,
     /// Before what stands under it.
@@ -146,6 +172,19 @@ impl MathMessages {
             column: ",".into(),
             row: "; nächste Zeile:".into(),
             end_table: "Ende Tabelle".into(),
+            binomial: "Binomial".into(),
+            choose: "über".into(),
+            end_binomial: "Ende Binomial".into(),
+            not: "nicht".into(),
+            bra: "Bra".into(),
+            end_bra: "Ende Bra".into(),
+            ket: "Ket".into(),
+            end_ket: "Ende Ket".into(),
+            line_over: "Strich über".into(),
+            line_under: "Strich unter".into(),
+            end_line: "Ende Strich".into(),
+            crossed_out: "durchgestrichen".into(),
+            end_crossed_out: "Ende durchgestrichen".into(),
             above: "darüber".into(),
             below: "darunter".into(),
             empty: "Hier steht noch keine Formel.".into(),
@@ -217,6 +256,19 @@ impl MathMessages {
             MathWord::Column => &self.column,
             MathWord::Row => &self.row,
             MathWord::EndTable => &self.end_table,
+            MathWord::Binomial => &self.binomial,
+            MathWord::Choose => &self.choose,
+            MathWord::EndBinomial => &self.end_binomial,
+            MathWord::Not => &self.not,
+            MathWord::Bra => &self.bra,
+            MathWord::EndBra => &self.end_bra,
+            MathWord::Ket => &self.ket,
+            MathWord::EndKet => &self.end_ket,
+            MathWord::LineOver => &self.line_over,
+            MathWord::LineUnder => &self.line_under,
+            MathWord::EndLine => &self.end_line,
+            MathWord::CrossedOut => &self.crossed_out,
+            MathWord::EndCrossedOut => &self.end_crossed_out,
             MathWord::Above => &self.above,
             MathWord::Below => &self.below,
         }
@@ -268,6 +320,19 @@ impl Default for MathMessages {
             column: ",".into(),
             row: "; next row:".into(),
             end_table: "end table".into(),
+            binomial: "binomial".into(),
+            choose: "choose".into(),
+            end_binomial: "end binomial".into(),
+            not: "not".into(),
+            bra: "bra".into(),
+            end_bra: "end bra".into(),
+            ket: "ket".into(),
+            end_ket: "end ket".into(),
+            line_over: "line over".into(),
+            line_under: "line under".into(),
+            end_line: "end line".into(),
+            crossed_out: "crossed out".into(),
+            end_crossed_out: "end crossed out".into(),
             above: "above it".into(),
             below: "below it".into(),
             empty: "There is no formula yet.".into(),

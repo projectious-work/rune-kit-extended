@@ -1,7 +1,8 @@
 //! Charts for special questions, each with readout, table, text summary and keyboard: gauges, bullet
 //! charts, funnels and radar charts (`gauge-charts`); violins, ridges, swarms, Marimekko and horizon
 //! charts (`distribution-charts`); scatter plot matrices, parallel axes, contours, spectrograms and
-//! hexagons (`scientific-charts`); polar, ternary and Smith charts (`polar-charts`).
+//! hexagons (`scientific-charts`); polar, ternary and Smith charts (`polar-charts`);
+//! rings of counted things, a part shown larger and a magnifier (`tally-and-lens`).
 //!
 //! The host keeps a [`SpecialState`] and draws it with [`SpecialChart`], which reports each completed
 //! action as one [`SpecialEvent`].
@@ -13,6 +14,7 @@ mod input;
 mod kind;
 mod kinds;
 mod legend;
+mod lens;
 mod sheet;
 mod state;
 #[cfg(feature = "stories")]

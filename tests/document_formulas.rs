@@ -194,3 +194,17 @@ fn doc034_a_document_full_of_formulas_does_not_stop_the_window() {
         assert!(took.as_secs() < 20, "{} {took:?}", &source[..12]);
     }
 }
+
+#[test]
+fn doc034_formulas_of_their_own_in_a_list_count_too() {
+    let list = |n: usize| "- $$\n  x\n  $$\n".repeat(n);
+    let shown = |source: &str| {
+        let mut rt = run(state(source), SIZE, false);
+        !set(&mut rt).is_empty()
+    };
+    assert!(shown(&list(100)));
+    assert!(!shown(&list(3_000)));
+    // Code is none.
+    let code = "- ```\n  let a = 1;\n  ```\n".repeat(2_500);
+    assert!(shown(&format!("$x$\n\n{code}")));
+}

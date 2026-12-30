@@ -147,6 +147,54 @@ fn mth030_a_formula_has_words_in_english_and_german() {
         ),
         (r"\ce{H2O}", "H sub 2 O", "H Index 2 O"),
         (r"12{,}5\,\%", "12,5 percent", "12,5 Prozent"),
+        (r"a \not= b", "a is not equal to b", "a ungleich b"),
+        (r"a \not\in M", "a is not in M", "a ist kein Element von M"),
+        (
+            r"a \not\approx b",
+            "a not approximately equals b",
+            "a nicht ungefähr gleich b",
+        ),
+        (r"\binom{n}{k}", "n choose k", "n über k"),
+        (
+            r"\binom{n+1}{k}",
+            "binomial n plus 1 choose k end binomial",
+            "Binomial n plus 1 über k Ende Binomial",
+        ),
+        (
+            r"\overline{ab}",
+            "line over a b end line",
+            "Strich über a b Ende Strich",
+        ),
+        (r"\underline{x}", "line under x", "Strich unter x"),
+        (r"|0\rangle", "ket 0", "Ket 0"),
+        (r"\langle\phi|", "bra phi", "Bra Phi"),
+        (
+            r"\langle\phi|\psi\rangle",
+            "bra phi ket psi",
+            "Bra Phi Ket Psi",
+        ),
+        (
+            r"\langle\phi|A|\psi\rangle",
+            "bra phi A ket psi",
+            "Bra Phi A Ket Psi",
+        ),
+        (
+            r"\left\langle\phi\middle|A\middle|\psi\right\rangle",
+            "bra phi A ket psi",
+            "Bra Phi A Ket Psi",
+        ),
+        (r"\ket{01}", "ket 01", "Ket 01"),
+        (
+            r"|\psi_1\rangle",
+            "ket psi sub 1 end ket",
+            "Ket Psi Index 1 Ende Ket",
+        ),
+        (
+            r"|x|",
+            "vertical bar x vertical bar",
+            "senkrechter Strich x senkrechter Strich",
+        ),
+        (r"\cancel{x}", "crossed out x", "durchgestrichen x"),
     ] {
         assert_eq!(spoken(tex), [english, german], "{tex}");
     }

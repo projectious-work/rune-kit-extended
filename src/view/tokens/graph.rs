@@ -22,6 +22,10 @@ pub struct GraphTokens {
     pub highlight: Color,
     /// Node or edge with an error.
     pub error: Color,
+    /// Width of a line between nodes, in points.
+    pub edge_width: f32,
+    /// Width of a selected line or one with an error, in points.
+    pub edge_strong: f32,
 }
 
 impl KitExt for GraphTokens {
@@ -36,6 +40,9 @@ impl KitExt for GraphTokens {
             group_bg: c.layer_02,
             highlight: c.border_focus,
             error: c.danger.icon,
+            // As the axes and the series of the charts.
+            edge_width: 1.25,
+            edge_strong: 2.25,
         }
     }
 }
