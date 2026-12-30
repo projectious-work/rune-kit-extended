@@ -57,6 +57,8 @@ pub const ZOOMS: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75];
 pub const ZOOM: f32 = 1.0;
 /// The width of the side column of a page (`layout::side`).
 pub const SIDE: f32 = 264.0;
+/// The widest form.
+pub const FORM: f32 = 420.0;
 /// The room at the side of that column, inside of what scrolls: the focus rings need it.
 pub fn ring(k: &Kit) -> f32 {
     let state = k.ext::<Design>().state;

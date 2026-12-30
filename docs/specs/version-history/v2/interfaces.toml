@@ -1,0 +1,75 @@
+# Interface catalog of version-history (feature v2). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+feature = "patterns"
+
+[model_form]
+version = "Version { id: Id, time: String, author: Option<String>, note: Option<String>, present: bool }, non_exhaustive; new(id, time), author(..), note(..), present()"
+field = "RecordField { id: Id, label: String, value: String }; new(id, label, value)"
+difference = "FieldDifference::{Same(String), Changed { earlier: String, present: String }, OnlyEarlier(String), OnlyPresent(String)}"
+compared = "ComparedField { id: Id, label: String, difference: FieldDifference }; is_same() -> bool"
+function = "compare_records(earlier: &[RecordField], present: &[RecordField]) -> Result<Vec<ComparedField>, ModelError>"
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded"]
+
+[limits]
+document_bytes = "VersionLimits { document_bytes: usize }, Default 8_388_608 for each of the two texts"
+
+[view_patterns]
+comparison = "VersionComparison, Send: of_text(&str, &str, &VersionLimits) -> Result<_, ModelError>, of_record(&[RecordField], &[RecordField]) -> Result<_, ModelError>, is_equal() -> bool"
+state = "VersionHistoryState::new(key): chosen() -> Option<&Id>, choose(Id) -> RequestId, clear(), show(RequestId, Loadable<VersionComparison>) -> Applied, two_columns() -> bool, set_two_columns(bool), unfolded() -> bool, set_unfolded(bool), restoring() -> bool, restored() -> Applied, restore_failed(reason) -> Applied"
+view = "VersionHistory::new(state: fn(&S) -> &VersionHistoryState, state_mut: fn(&mut S) -> &mut VersionHistoryState, versions: fn(&S) -> &Loadable<Vec<Version>>): on_event(..), stacked(bool), restorable(bool), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+event = "VersionHistoryEvent::{Chosen { request: RequestId, version: Id }, Cancelled(RequestId), Restore(Id)}, non_exhaustive"
+
+[element_keys]
+keys = "<key>/list, /version/<id>, /restore, /ask/confirm, /ask/cancel, /layout/one, /layout/two, /previous, /next, /unfold, /fields, /field/<id>, /text, /notice"
+
+[message_fields]
+fields = [
+  "history",
+  "history_list",
+  "history_present",
+  "history_choose",
+  "history_is_present",
+  "history_compared",
+  "history_equal",
+  "history_only_earlier",
+  "history_only_present",
+  "history_line_breaks",
+  "history_legend_earlier",
+  "history_legend_present",
+  "history_earlier_value",
+  "history_present_value",
+  "history_field",
+  "history_changed",
+  "history_same",
+  "history_no_value",
+  "history_changed_field",
+  "history_other_field",
+  "history_show_same",
+  "history_hide_same",
+  "history_show_lines",
+  "history_hide_lines",
+  "history_layout",
+  "history_one_column",
+  "history_two_columns",
+  "history_previous",
+  "history_next",
+  "history_text",
+  "history_line",
+  "history_same_line",
+  "history_no_line_break",
+  "history_hidden",
+  "history_show_hidden",
+  "history_show_above",
+  "history_show_below",
+  "history_restore",
+  "history_ask",
+  "history_ask_detail",
+  "history_confirm",
+  "history_cancel",
+  "history_restoring",
+  "history_restored",
+  "history_failed",
+]

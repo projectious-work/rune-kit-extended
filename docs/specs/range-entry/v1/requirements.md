@@ -40,7 +40,7 @@ Normative, *EARS* style. IDs `RGE-NNN` are unique in this slug and never reused.
 ## Security and data
 
 Pasted text may come from anyone. *Tampering:* it is read whole by the columns and checked by the host before anything
-is proposed (`RGE-003`, `RGE-015`). *Denial of service:* the limits of a paste of `data-grid@v3` apply before it is
+is proposed (`RGE-003`, `RGE-015`). *Denial of service:* the limits of a paste of `data-grid@v4` apply before it is
 repeated, and a block is not added up beyond `added`. *Information disclosure:* the reasons are the words of the host.
 *Spoofing*, *repudiation* and *elevation of privilege* do not apply: the host acts on events in its own process. **Data
 and class:** cell values of the host, in memory only; class set by the host. **Retention and deletion:** nothing is

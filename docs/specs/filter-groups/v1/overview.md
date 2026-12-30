@@ -21,7 +21,7 @@ Users build a filter from several conditions, joined by and and or, and see at o
 
 ## Assumptions and dependencies
 
-- `data-grid@v3` keeps the condition in the arrangement and stores it.
+- `data-grid@v4` keeps the condition in the arrangement and stores it.
 
 ## Decisions and alternatives
 
