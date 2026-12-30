@@ -1,7 +1,7 @@
 //! Points in any order, functions and courses over two axes of numbers.
 
 use crate::model::chart::{Shade, Xy, XyMark, trace};
-use crate::model::plot::{Axis, StrokePattern};
+use crate::model::plot::{Axis, MarkerShape, StrokePattern, broken, dot};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Probe, Runs, Sign, Step, looks};
 use crate::view::charts::special::sheet::{Area, Axes, Paint, Sheet, clipped_line};
 use crate::view::charts::special::state::SpecialItem;
@@ -10,6 +10,8 @@ use crate::view::messages::fill;
 
 /// From this many points on their signs are smaller.
 const MANY: usize = 1_000;
+/// How far outside the plot a broken line is laid out, in points.
+const NEAR: f32 = 1_000.0;
 /// How small they are then.
 const SMALL: f32 = 0.6;
 /// How far apart the places of a filled area are, in points.
@@ -71,15 +73,40 @@ impl Xy {
         )
     }
 
-    /// The lines in the plot, cut at its edges.
+    /// The lines in the plot, cut at its edges. A pattern is laid along the line before that, so that
+    /// it does not run along it while the plot moves.
     fn lines(
         line: &[[f32; 2]],
-        rect: [f32; 4],
+        axes: &Axes,
         (width, pattern, paint): Look2,
         sheet: &mut Sheet<'_>,
     ) {
-        for piece in clipped_line(line, rect) {
-            sheet.dashed(piece, width, pattern, paint);
+        if pattern == StrokePattern::Solid {
+            for piece in clipped_line(line, axes.rect) {
+                sheet.line(piece, width, paint);
+            }
+            return;
+        }
+        let [left, top, wide, high] = axes.rect;
+        let near = [
+            left - NEAR,
+            top - NEAR,
+            wide + 2.0 * NEAR,
+            high + 2.0 * NEAR,
+        ];
+        let anchors = axes.anchors();
+        for piece in clipped_line(line, near) {
+            for mark in broken(&piece, width, pattern, anchors) {
+                if let [at] = mark[..] {
+                    if inside(at, axes.rect) {
+                        sheet.sign(at, dot(width), MarkerShape::Circle, paint);
+                    }
+                    continue;
+                }
+                for dash in clipped_line(&mark, axes.rect) {
+                    sheet.line(dash, width, paint);
+                }
+            }
         }
     }
 
@@ -120,8 +147,10 @@ impl Xy {
         if let Some([from, to]) = series.area() {
             self.fill(s, [axes.x(from), axes.x(to)], axes, sheet);
         }
-        let ends = axes.ends();
-        let Some((rule, numbers)) = series.rule(ends[0]) else {
+        // A pattern goes on beyond the plot up to its next anchor.
+        let room = axes.anchors().map_or(0.0, |a| a.step);
+        let ends = [left - room, left + wide + room].map(|x| axes.value([x, top])[0]);
+        let Some((rule, numbers)) = series.rule(ends) else {
             return;
         };
         // Along a logarithmic axis even steps are steps of the logarithm.
@@ -148,7 +177,7 @@ impl Xy {
             if series.shade().is_some() {
                 self.heated(s, &line, axes, sheet);
             } else {
-                Xy::lines(&line, axes.rect, look, sheet);
+                Xy::lines(&line, axes, look, sheet);
             }
         }
     }
@@ -225,7 +254,7 @@ impl Xy {
                 let stem = [[at[0], base], at];
                 Xy::lines(
                     &stem,
-                    axes.rect,
+                    axes,
                     (gaps.strong, StrokePattern::Solid, paint),
                     sheet,
                 );
@@ -252,7 +281,7 @@ impl Xy {
                         let paint = self.paint(s, run[0].0, run[0].2);
                         sheet.sign(at, gaps.sign, shape, paint);
                     }
-                    _ => Xy::lines(&line, axes.rect, look, sheet),
+                    _ => Xy::lines(&line, axes, look, sheet),
                 }
             }
         }

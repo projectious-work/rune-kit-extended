@@ -8,7 +8,7 @@ use rune_kit::Kit;
 use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, Numbers, place};
 use super::paint::{Paints, shape};
-use crate::model::plot::{Axis, PaintRole, PlotInput, PlotState, Primitive};
+use crate::model::plot::{AXIS, Axis, PaintRole, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
 
@@ -77,7 +77,7 @@ fn tick_marks(
             Primitive::Segment {
                 from,
                 to,
-                width: 1.0,
+                width: AXIS,
                 role: PaintRole::Axis,
             }
         })
@@ -273,7 +273,7 @@ impl<'a> PlotSurface<'a> {
             root = root.child(layer(drawn, format!("{}/fills", self.key)));
         }
         if !self.marks.is_empty() {
-            let drawn = canvas(shape(&self.marks, &paints));
+            let drawn = canvas(shape(&self.marks, self.plot.scene().anchors(), &paints));
             root = root.child(layer(drawn, format!("{}/marks", self.key)));
         }
         match self.wire.take() {
@@ -324,7 +324,7 @@ impl<'a> PlotSurface<'a> {
         let paints = Paints::of(kit);
         let drawn = |marks: Vec<Primitive>, name: &str| {
             layer(
-                canvas(shape(&marks, &paints)),
+                canvas(shape(&marks, None, &paints)),
                 format!("{}/{name}", self.key),
             )
         };
@@ -395,13 +395,14 @@ impl<'a> PlotSurface<'a> {
         let scene = self.plot.scene();
         let version = (scene.fingerprint(), paints.bits());
         let primitives = scene.shared_primitives();
+        let anchors = scene.anchors();
         memo(key.clone(), version, move || {
-            layer(canvas(shape(&primitives, &paints)), key)
+            layer(canvas(shape(&primitives, anchors, &paints)), key)
         })
     }
 
     fn overlay(&self, paints: &Paints) -> El {
-        let drawn = canvas(shape(self.plot.overlay(), paints));
+        let drawn = canvas(shape(self.plot.overlay(), None, paints));
         layer(drawn, format!("{}/overlay", self.key))
     }
 

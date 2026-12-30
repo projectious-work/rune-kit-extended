@@ -77,7 +77,7 @@ Background = "background"
 Grid = "grid_line"
 Axis = "axis"
 Series = "series, repeated after the fifth"
-Area = "series, at a quarter of its opacity"
+Area = "series, at area_share of its opacity"
 Gain = "gain"
 Loss = "loss"
 Task = "PlanningTokens.task"
@@ -87,6 +87,22 @@ Selection = "selection, at a fifth of its opacity"
 Annotation = "annotation"
 Preview = "PlanningTokens.preview"
 labels = "label"
+
+# Takes the place of the widths in [scene] and of [strokes] patterns of rendering-trial@v2. The fields of ChartTokens hold the same numbers.
+[stroke]
+line = "2.25 points; a run of one sample is a circle of twice that"
+axis = "1.25 points inside the plot; also wicks and reference lines"
+grid = "1 point"
+marker = "7 points"
+outline = "1.5 points: the edge of a pale area, whiskers"
+
+[pattern]
+dashed = "4 times the width on, 2.5 times off"
+dotted = "circles of 1.25 times the width, 3 times the width from middle to middle"
+anchors = "places along x at multiples of a power of two in the unit of the axis, 60 to 120 points apart; between two of them lies a whole number of periods, so that both ends have the middle of a dash or dot"
+dense = "between two anchors where the line is more than 3 times as long as its extent in x and y together, the pattern is counted along x"
+ends = "at an end of the line a rest of a dash shorter than the width is left out"
+alone = "a line without anchors, such as a sign of the legend, begins and ends with a whole dash and has at least two"
 
 [surface]
 methods = ["PlotSurface::labels(self, place: LabelPlace) -> Self"]
