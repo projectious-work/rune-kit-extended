@@ -10,8 +10,9 @@ use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart, Course,
     DeviceKind, Drawing, Entity, EntityDiagram, EntityNotation, Figure, FigureMark, FigurePoint,
-    GateKind, Logic, LogicPart, NetArc, NetPlace, NetTransition, PartKind, PetriNet, Picture,
-    Relation, SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState, Transition, Type,
+    GateKind, Grammar, Logic, LogicPart, NetArc, NetPlace, NetTransition, PartKind, PetriNet,
+    Picture, Relation, SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState, SyntaxDiagram,
+    Transition, Type,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -165,6 +166,17 @@ fn the_largest_automaton_is_drawn() {
     let links: Vec<_> = links.collect();
     let automaton = Automaton::new(states.collect(), &links).unwrap();
     assert!(sketched(&automaton).marks().len() > 1_000);
+}
+
+#[test]
+fn rules_say_what_they_stand_for() {
+    let rules = r#"a = b, "x", ? any sign ?, 2 * c; b = "y" | "z";"#;
+    let drawing = sketched(&SyntaxDiagram::new(Grammar::parse(rules).unwrap()));
+    assert_eq!(drawing.summary(), "Rules: 2");
+    assert_eq!(detail(&drawing, "0.0"), r#"b = "y" | "z""#);
+    assert_eq!(detail(&drawing, "0.1"), "exactly these letters");
+    assert_eq!(detail(&drawing, "0.2"), "letters in words");
+    assert_eq!(detail(&drawing, "0.3"), "a rule that is not here");
 }
 
 /// A right triangle that says its angle and the length of a side.

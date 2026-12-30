@@ -7,8 +7,9 @@ use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
     Attribute, Automaton, BitFields, Cardinality, Chain, ChainBranch, ChainStep, Clock, Course,
-    Entity, EntityDiagram, Field, NetArc, NetPlace, NetTransition, PetriNet, Relation, State,
-    StepShape, StepState, TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
+    Entity, EntityDiagram, Field, Grammar, NetArc, NetPlace, NetTransition, PetriNet, Relation,
+    State, StepShape, StepState, SyntaxDiagram, TimingDiagram, TimingLink, TimingSignal, Tone,
+    Transition,
 };
 use crate::model::graph::Direction;
 use crate::view::tokens::measures;
@@ -62,6 +63,20 @@ pub(in crate::view) fn petri(kit: &Kit) -> El {
     ];
     match PetriNet::new(places, gates, &arcs) {
         Ok(net) => page(kit, &DrawingState::new("story-petri", net)),
+        Err(_) => col(),
+    }
+}
+
+pub(in crate::view) fn syntax(kit: &Kit) -> El {
+    let rules = r#"
+        sum = [ "-" ], term, { ( "+" | "-" ), term } ;
+        term = digit, { digit } | "(", sum, ")" | ? a name ? ;
+    "#;
+    match Grammar::parse(rules) {
+        Ok(rules) => {
+            let diagram = SyntaxDiagram::new(rules);
+            page(kit, &DrawingState::new("story-syntax", diagram))
+        }
         Err(_) => col(),
     }
 }

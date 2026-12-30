@@ -1,7 +1,9 @@
 //! The stories of the drawings in the style of textbooks. Each kind adds its own.
 
 use super::Story;
-use crate::view::graph::drawing_samples::{automaton, chain, fields, petri, tables, timing};
+use crate::view::graph::drawing_samples::{
+    automaton, chain, fields, petri, syntax, tables, timing,
+};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, variant, build| Story {
@@ -26,6 +28,11 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["transition can fire", "transition cannot fire"],
             expected: &[("list-box", "Places: 3, transitions: 2, tokens: 3")],
             ..story("graph.drawing.petri", "petri", petri)
+        },
+        Story {
+            states: &["track around", "track back", "further rows"],
+            expected: &[("list-box", "Rules: 2")],
+            ..story("graph.drawing.syntax", "syntax", syntax)
         },
         Story {
             states: &["entity selected"],
