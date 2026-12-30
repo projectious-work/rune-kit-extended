@@ -26,6 +26,8 @@ macro_rules! texts {
 }
 
 texts! {
+    /// The button that shows what is at the pointer larger.
+    magnifier: "Magnifier",
     /// A number of percent, at ticks and values.
     percent: "{value} %",
     /// A line at a value that the host marks, in the summary.
