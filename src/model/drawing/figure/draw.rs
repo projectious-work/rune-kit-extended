@@ -436,7 +436,8 @@ impl Drawer<'_, '_, '_> {
                 let [center, on] = self.drawn(ends);
                 let radius = apart(center, on);
                 let round = arc(center, radius, 0.0, TAU);
-                self.closed(round.clone(), line);
+                self.room.line(&round);
+                self.pen.circle(center, radius, Paint::outline(line));
                 if let Some(text) = mark.own_text() {
                     // At the upper left, or at another corner.
                     let places = [-3.0, -1.0, 3.0, 1.0].map(|n| {
@@ -548,7 +549,7 @@ impl Drawer<'_, '_, '_> {
         let middle = corner.middle();
         let size = self.pen.measure(&text, Type::Small);
         let half = reach(middle, size);
-        let clear = wedge_distance(corner.by / 2.0, middle, size, 2.0, corner.side * 0.9);
+        let clear = wedge_distance(corner.by / 2.0, middle, size, 3.0, corner.side * 0.9);
         let far = match clear {
             Some(far) if far.max(radius * 0.55) + half <= radius - 2.0 => far.max(radius * 0.55),
             Some(far) => far.max(radius + GAP + half),

@@ -79,7 +79,7 @@ impl Picture for Sets {
         let frame = self.frame(pen, &texts);
         for at in self.own_outlines() {
             let share = if marked { PALE } else { SOFT };
-            pen.region(vec![self.edge(at)], Paint::clear(Tone::Series(at), share));
+            self.shape(pen, at, Paint::clear(Tone::Series(at), share));
         }
         for (mask, region) in self.places() {
             if self.is_marked(mask) {
@@ -88,7 +88,7 @@ impl Picture for Sets {
         }
         for at in self.own_outlines() {
             let stroke = Stroke::new(Tone::Series(at), Weight::Outline);
-            pen.shape(self.edge(at), Paint::outline(stroke));
+            self.shape(pen, at, Paint::outline(stroke));
         }
         for text in &texts {
             if let Some(from) = text.from {
@@ -144,6 +144,15 @@ impl Sets {
         let outlines = self.outlines();
         let same = |n: &usize| outlines[*n].is_same(&outlines[at]);
         (0..at).find(same).unwrap_or(at)
+    }
+
+    fn shape(&self, pen: &mut Sketch<'_>, at: usize, paint: Paint) {
+        let outline = &self.outlines()[at];
+        if outline.radii[0] == outline.radii[1] {
+            pen.circle(place(outline.center), outline.radii[0] as f32, paint);
+        } else {
+            pen.shape(self.edge(at), paint);
+        }
     }
 
     fn edge(&self, at: usize) -> Vec<At> {

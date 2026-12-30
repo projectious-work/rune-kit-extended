@@ -49,6 +49,9 @@ pub(crate) fn wedge_distance(
 /// A box as left, top, right and bottom.
 type Rect = [f32; 4];
 
+/// How much wider and higher than itself the place of a text is.
+const CLEAR: f32 = 3.0;
+
 /// The most lines that texts keep clear of. More of them leave no room anyway.
 const MOST_LINES: usize = 1_000;
 
@@ -81,7 +84,7 @@ impl Room {
     pub(crate) fn find(&self, middles: &[[f32; 2]], size: [f32; 2]) -> [f32; 2] {
         let mut best = (usize::MAX, middles.first().copied().unwrap_or_default());
         for &middle in middles {
-            let covered = self.covered(around(middle, size));
+            let covered = self.covered(around(middle, size.map(|v| v + CLEAR)));
             if covered < best.0 {
                 best = (covered, middle);
             }
