@@ -947,11 +947,11 @@ title = "projectious.work Deep"
 kit = "view.theme_projectious: Light, and Deep Dark for dark"
 
 [color_theme_choice]
-source = "the families of color_themes() of color-themes@v1, below the entries of theme_choice, in the order of that function"
+source = "the families of color_themes() of color-themes@v2, below the entries of theme_choice, in the order of that function"
 entry = "one for each family, with its name, and one for each further theme that is not a default of its family (CTH-005), with the name of the theme; each with samples of background, text and accent. The key holds the identity of the theme or, for a family, of its default dark theme, or of the light one if it has no dark one"
 appearance = "a family is drawn with its default of the chosen appearance; if it has none, with its other default. A further theme is drawn in its own appearance. Where only one appearance can be drawn, the choice of the appearance is disabled and says: <title of the entry> has only a light appearance, or: only a dark appearance"
 search = "filters all entries, those of theme_choice too: every word of the query is in the title of the entry or in the name of its family; without a match the list shows: No theme found"
-kit = "ColorTheme::kit().increased_contrast(), then the design layer applied as in the entry light of appearance"
+kit = "ColorTheme::kit(), then as in the entry light of appearance"
 requirements = ["GAL-074"]
 
 [theme_control]
@@ -1620,11 +1620,11 @@ requirements = ["GAL-006", "GAL-026"]
 [[appearance]]
 id = "light"
 title = "Light"
-kit = "one function of the gallery (GAL-055): rune_kit::Kit::neutral(false).increased_contrast(), then the design layer applied with the stronger edge of its own and the layer's"
+kit = "one function of the gallery (GAL-055): rune_kit::Kit::neutral(false).increased_contrast() with the dividing lines of the plain Kit, then the design layer. The layer gets headings of 40, 32, 26, 22, 18 and 15 points from display to h5, 16 points inside panels, 24 points around pages, and as edge of controls the quietest one with 3 to 1 on cards and on the ground of the window; where the system asks for more contrast, all lines and edges stay as strong as increased_contrast makes them. The bars of the window have the color of a card, and a checked box is filled with the accent"
 [[appearance]]
 id = "dark"
 title = "Dark"
-kit = "as light, from rune_kit::Kit::neutral(true)"
+kit = "as light, from rune_kit::Kit::neutral(true), in which c.layer_01 and c.layer_02 are lighter than a card by 0.03 and 0.06 of OKLab lightness"
 
 [accessibility]
 role_names = "as passed to El::role; Runtime::accessibility_json prints radiogroup as radio-group"
