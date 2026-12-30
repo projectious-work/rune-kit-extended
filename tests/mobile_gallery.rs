@@ -239,6 +239,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Paged => Ok("offer/pages"),
         Page::ImageEditing => Ok("photo/stage"),
         Page::Canvas => Ok("canvas/stage"),
+        Page::Whiteboard => Ok("whiteboard/stage"),
         Page::FileManager => Ok("files/list"),
         Page::Print => Ok("print-view/preview/0"),
         Page::Networks => Ok("networks/pane"),

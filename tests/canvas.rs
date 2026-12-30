@@ -18,7 +18,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::view::canvas::{CanvasCommand, CanvasPanel};
 use rune_kit_extended::view::tokens::Design;
 
-const PAGES: [&str; 1] = ["canvas"];
+const PAGES: [&str; 2] = ["canvas", "whiteboard"];
 
 fn settle(rt: &mut Runtime<Gallery>) {
     for dt in [1.0 / 60.0, 1.0 / 60.0, 1.0, 1.0, 1.0 / 60.0] {
@@ -106,7 +106,7 @@ fn the_pages_fit_light_dark_and_narrow() {
             let close = spacing::too_close(&rt, space, |a, b| {
                 // Elements of a drawing stand where the user puts them.
                 let of = |part: &str| a.contains(part) && b.contains(part);
-                a.contains("canvas/element") || b.contains("canvas/element") || of("size/")
+                a.contains("/element") || b.contains("/element") || of("size/")
             });
             // The list of the pages, which scrolls below the search, and the bar at the bottom of a
             // phone are not of these pages.

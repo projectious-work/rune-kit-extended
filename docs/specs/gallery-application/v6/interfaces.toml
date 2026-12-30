@@ -239,6 +239,11 @@ title = "Canvas"
 group = "documents"
 shows = ["F-131"]
 [[page]]
+id = "whiteboard"
+title = "Whiteboard"
+group = "documents"
+shows = ["F-131"]
+[[page]]
 id = "file-manager"
 title = "File manager"
 group = "documents"
@@ -584,6 +589,9 @@ sentence = "Turning, cutting and marking a picture; what is covered is gone in t
 [[adds]]
 page = "canvas"
 sentence = "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application."
+[[adds]]
+page = "whiteboard"
+sentence = "What a team needs for a workshop, all of it on one canvas and with cards that snap into their column."
 [[adds]]
 page = "file-manager"
 sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
