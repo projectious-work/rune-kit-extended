@@ -9,6 +9,14 @@ use crate::model::canvas::Mind;
 #[derive(Debug, Default)]
 pub(in crate::view) struct MindState {}
 
+impl MindState {
+    /// What is written and not taken yet, when the user goes elsewhere: the changed object, with a new
+    /// size where it needs one.
+    pub(in crate::view) fn finish(&mut self, _: &Mind) -> Option<(Mind, Option<[f32; 2]>)> {
+        None
+    }
+}
+
 /// The object at its own size. Only what is `live` in the setting takes input.
 pub(in crate::view) fn view<S: 'static>(
     object: &Mind,

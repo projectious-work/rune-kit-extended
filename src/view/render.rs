@@ -69,7 +69,8 @@ mod words;
 #[cfg(feature = "diagrams")]
 mod zoom;
 
-#[cfg(all(test, feature = "charts-core"))]
+#[cfg(test)]
+#[cfg(feature = "charts-core")]
 mod tests;
 
 #[cfg(feature = "planning")]

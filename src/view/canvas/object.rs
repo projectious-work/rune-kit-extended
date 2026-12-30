@@ -43,6 +43,30 @@ pub(in crate::view) struct ObjectState {
     pub(in crate::view) mind: mind::MindState,
 }
 
+impl ObjectState {
+    /// What the user has written in the object and not finished, before the object is left.
+    pub(super) fn finish(&mut self, object: &Object) -> Option<(Object, Option<[f32; 2]>)> {
+        match object {
+            Object::Note(old) => {
+                (self.note.finish(old)).map(|(new, size)| (Object::Note(new), size))
+            }
+            Object::Card(old) => {
+                (self.card.finish(old)).map(|(new, size)| (Object::Card(new), size))
+            }
+            Object::Table(old) => {
+                (self.table.finish(old)).map(|(new, size)| (Object::Table(new), size))
+            }
+            Object::Records(old) => {
+                (self.records.finish(old)).map(|(new, size)| (Object::Records(new), size))
+            }
+            Object::Mind(old) => {
+                (self.mind.finish(old)).map(|(new, size)| (Object::Mind(new), size))
+            }
+            Object::Slot(_) => None,
+        }
+    }
+}
+
 type Change<S> = Rc<dyn Fn(&mut S, Object, Option<[f32; 2]>, &mut Tx)>;
 type Now<S> = Rc<dyn Fn(&S) -> Option<Object>>;
 type Leave<S> = Rc<dyn Fn(&mut S, &mut Tx)>;

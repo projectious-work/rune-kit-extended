@@ -8,8 +8,10 @@ use super::model::{BoardCard, BoardColumn, Geometry};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{Design, caption, measures};
 
-/// The width of a column, in points.
+/// The width of a column that has no room to follow, in points.
 pub(super) const COLUMN: f32 = 272.0;
+/// The narrowest and the widest column of a board that shows all its columns.
+pub(super) const COLUMNS: [f32; 2] = [216.0, 360.0];
 
 /// The sizes of a board in a kit.
 pub(super) fn geometry(kit: &Kit) -> Geometry {
@@ -163,7 +165,7 @@ pub(super) fn header(
 
 /// The box of a column around its header and list. Its ground alone sets it off; an edge says that
 /// it holds too many cards, that the held card would go there or that it cannot.
-pub(super) fn column_box(kit: &Kit, over: bool, stand: Stand) -> El {
+pub(super) fn column_box(kit: &Kit, wide: f32, over: bool, stand: Stand) -> El {
     let layout = measures(kit);
     let (width, edge) = match stand {
         Stand::Target => (layout.shape.line_strong, target_ink(kit)),
@@ -172,8 +174,8 @@ pub(super) fn column_box(kit: &Kit, over: bool, stand: Stand) -> El {
         _ => (layout.shape.line, kit.c.layer_01),
     };
     col()
-        .w(COLUMN)
-        .min_w(COLUMN)
+        .w(wide)
+        .min_w(wide)
         .self_stretch()
         .min_h(0.0)
         .padding(layout.space.panel)
@@ -329,8 +331,13 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
 
 /// The card that a pointer drags, above the board with its corner at `at`. The place that it came
 /// from still names it, so assistive technology does not meet it twice.
-pub(super) fn floating(kit: &Kit, messages: &Messages, of: &BoardCard, at: [f32; 2]) -> El {
-    let geometry = geometry(kit);
+pub(super) fn floating(
+    kit: &Kit,
+    geometry: Geometry,
+    messages: &Messages,
+    of: &BoardCard,
+    at: [f32; 2],
+) -> El {
     let edge = measures(kit).shape.line_strong;
     let shadow = &kit.ext::<Design>().level[2].shadow;
     let face = card(kit, messages, of, Marks::default()).border(edge, target_ink(kit));
@@ -365,7 +372,7 @@ pub(in crate::view) fn story_board(kit: &Kit, board: &super::model::Board) -> El
             .label(format!("{}, {said}", column.title))
             .children(cards.collect::<Vec<_>>());
         let empty = (count == 0).then(|| no_cards(kit, &messages));
-        column_box(kit, over, Stand::Idle)
+        column_box(kit, COLUMN, over, Stand::Idle)
             .child(header(kit, &messages, column, count, (false, None)))
             .child(list)
             .children(empty)

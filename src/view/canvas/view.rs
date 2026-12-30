@@ -276,20 +276,7 @@ impl<S: 'static> Link<S> {
         let get = self.get;
         ObjectLink {
             change: Rc::new(move |s, object, size, tx| {
-                change.act(s, tx, |state| {
-                    let Some(id) = state.live.clone() else {
-                        return;
-                    };
-                    let before = state.canvas.clone();
-                    state.canvas.change(&[id], |element| {
-                        element.form = Form::Object(Box::new(object.clone()));
-                        if let Some([w, h]) = size {
-                            element.area[2] = w;
-                            element.area[3] = h;
-                        }
-                    });
-                    state.commit(before);
-                });
+                change.act(s, tx, |state| state.change_live(object, size));
             }),
             object: Rc::new(move |s| {
                 let state = get(s);

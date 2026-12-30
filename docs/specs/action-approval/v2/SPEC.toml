@@ -1,0 +1,45 @@
+slug = "action-approval"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "action-approval@v1"
+basis = ["rune-kit-extended-architecture@v6"]
+roadmap = ["F-62"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The approval is one more component inside the library."
+module = "The check stands in the existing module for forms, the view in the one for patterns."
+network = "The library opens no connection and talks to no AI service."
+data = "Nothing is stored; a proposal stays in the memory of the application."
+process = true
+messages = "Only the application talks to the agent; the library sees what the application passes on."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Three actions to approve"
+caption = "The deletion has a warning and starts not selected; the data are invented."
+alt = "Three cards: Send an email, Delete a file and Fetch new orders, the first two with their values. The first and the last are selected. Delete a file has a warning and says: Not selected, this will not run. Below stand the buttons Approve 2 of 3 and Reject all."
+file = "design/three-actions.png"
+
+[[view]]
+kind = "screen"
+title = "A hidden sign made visible"
+caption = "The file name holds a sign that would turn its letters around; the list shows it."
+alt = "One card Delete a file with the value invoice, then the sign U+202E in angle marks, then fdp.exe. It is not selected, and the button Approve 0 of 1 is disabled."
+file = "design/hidden-sign.png"
+
+[[view]]
+kind = "flow"
+title = "From the proposal to the decision"
+caption = "What the application does not know never reaches the user."
+alt = "The agent proposes actions. The application checks them with its catalog. If one is unknown or wrong, the agent gets the reason. If all are known, the user reads the list and decides, and the application runs the approved values."
+file = "diagrams/approval.toml"

@@ -24,7 +24,7 @@ prevails for them. "Narrow" means that the component gets less width than the fi
 
 - **NAR-008** Where a pivot table has `shared_rows(true)` and is narrow, its row fields SHALL share one column whose title names them all, and each
   level SHALL stand further in than the one above it. Cursor, folding, order and events SHALL be those of the wide table. Everywhere else
-  each row field SHALL keep its own column (`pivot-tables@v1`, `PVT-020`).
+  each row field SHALL keep its own column (`pivot-tables@v2`, `PVT-020`).
 
 ## Dashboard
 
