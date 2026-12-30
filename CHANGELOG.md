@@ -148,6 +148,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Pivot tables: fields float with the pointer to a visible place, a menu takes the place of the arrows, every function
+  can be chosen by name and stands below the name of a value, and the list of fields can be folded away. Tabs of the
+  docking and files show their name while they are dragged.
 - The neutral look has larger headings and more room in panels and around pages; `Design::look` gives any `Kit` the whole
   look in one call. `docs/specs/design-layer/v5/CHANGES.md` says how to keep the old sizes.
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.

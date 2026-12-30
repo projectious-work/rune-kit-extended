@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use crate::model::base::{Id, ModelError};
 use crate::model::grid::{
-    CellValue, ColumnSpec, GroupPath, Pivot, PivotAxis, PivotLayout, PivotLimits, RowSource,
+    CellValue, ColumnSpec, GroupPath, Measure, Pivot, PivotAxis, PivotLayout, PivotLimits,
+    PivotPlace, RowSource,
 };
 
 /// A value, header or total of a pivot: its members on rows and on columns, the outermost first,
@@ -32,6 +33,8 @@ pub enum PivotEvent {
         /// The folded members of the columns.
         columns: Vec<GroupPath>,
     },
+    /// The lists of fields were folded away, or shown again.
+    FieldsShown(bool),
     /// The cursor moved to this value or header.
     CursorChanged(PivotTarget),
     /// The user asked for the rows behind a value or total.
@@ -41,6 +44,23 @@ pub enum PivotEvent {
         /// The identities of those rows, in the order of the source.
         rows: Vec<Id>,
     },
+}
+
+/// What the pointer carries: a field or a measure.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Held {
+    Field(Id),
+    Measure(Measure),
+}
+
+/// Where the carried field would go.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Aim {
+    /// The part of the lists below the pointer.
+    pub(super) by: String,
+    pub(super) to: PivotPlace,
+    /// Before this entry; at the end of the list where there is none.
+    pub(super) gap: Option<usize>,
 }
 
 /// Where the cursor is. Lines and columns count the shown ones.
@@ -131,6 +151,12 @@ pub struct PivotState {
     failure: Option<ModelError>,
     /// Why the last change of the field list was refused.
     pub(super) refused: Option<ModelError>,
+    /// Whether the lists of fields are folded away.
+    fields_folded: bool,
+    /// The key of the button whose menu is open.
+    pub(super) menu: Option<String>,
+    pub(super) held: Option<Held>,
+    pub(super) aim: Option<Aim>,
     folded_rows: BTreeSet<GroupPath>,
     folded_columns: BTreeSet<GroupPath>,
     pub(super) rows: Lines,
@@ -151,6 +177,10 @@ impl PivotState {
             pivot: Pivot::default(),
             failure: None,
             refused: None,
+            fields_folded: false,
+            menu: None,
+            held: None,
+            aim: None,
             folded_rows: BTreeSet::new(),
             folded_columns: BTreeSet::new(),
             rows: Lines::default(),
@@ -289,6 +319,18 @@ impl PivotState {
     /// Why there is no pivot, after [`PivotState::refresh`] failed.
     pub fn error(&self) -> Option<&ModelError> {
         self.failure.as_ref()
+    }
+
+    /// Whether the lists of fields are shown, or folded away
+    /// ([`PivotFields::foldable`](super::PivotFields::foldable)).
+    pub fn fields_shown(&self) -> bool {
+        !self.fields_folded
+    }
+
+    /// Shows the lists of fields, or folds them away.
+    pub fn show_fields(&mut self, shown: bool) {
+        self.fields_folded = !shown;
+        self.menu = None;
     }
 
     /// The folded members of the rows and of the columns.

@@ -1811,7 +1811,7 @@ requirements = ["GAL-062"]
 
 [pivot_page]
 data = "5,000 made-up orders by city and customer, paid and not paid, with the sums of amount and pieces"
-does = "move fields between the lists by dragging or with their buttons, fold, read the orders behind a number; the page says what changed"
+does = "move fields between the lists by dragging or with their menus, fold, read the orders behind a number; the page says what changed"
 requirements = ["GAL-061"]
 
 [documents_page]
