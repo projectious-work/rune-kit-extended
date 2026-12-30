@@ -1,14 +1,18 @@
 //! Tests of `german-texts@v1`: every text of the library exists in German, says the same, and
 //! reaches the components.
 #![cfg(all(
+    feature = "algorithms",
     feature = "stories",
     feature = "special-inputs",
     feature = "workbench",
     feature = "assistant",
+    feature = "bibliography",
     feature = "canvas",
     feature = "charts-special",
+    feature = "chemistry",
     feature = "data-grid",
     feature = "biology",
+    feature = "drawings",
     feature = "editors",
     feature = "exchange",
     feature = "chess",
@@ -29,10 +33,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, BiologyMessages, CanvasCreateMessages, CanvasLibraryMessages,
-    CanvasLookMessages, CanvasMessages, CanvasMindMessages, CanvasNoteMessages,
-    CanvasPokerMessages, CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages,
-    CanvasTableMessages, ChartMessages, ChessMessages, CommentMessages, DateStyle, EditorMessages,
+    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
+    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasRecordsMessages,
+    CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
+    ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages,
     ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
     OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
@@ -82,7 +87,7 @@ fn tables() -> Vec<Table> {
             ),)+]
         };
     }
-    of! {
+    let mut all = of! {
         Messages
         InputMessages
         WorkbenchMessages
@@ -109,6 +114,9 @@ fn tables() -> Vec<Table> {
         GridTexts
         MapMessages
         MathMessages
+        AlgorithmMessages
+        BibliographyMessages
+        ChemistryMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -120,7 +128,18 @@ fn tables() -> Vec<Table> {
         ViewerMessages
         PrintMessages
         GraphMessages
-    }
+    };
+    // These are known by their English form.
+    let texts = |all: &DrawingMessages| -> Texts {
+        let all = all.texts();
+        all.map(|(english, text)| (english.into(), text.into()))
+            .collect()
+    };
+    let german = texts(&DrawingMessages::german());
+    let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
+    let of_kit = texts(&kit.ext::<DrawingMessages>());
+    all.push(("DrawingMessages", english, german, of_kit));
+    all
 }
 
 /// The places of a text that are filled in, in alphabetical order.
@@ -169,6 +188,8 @@ fn ger003_no_text_was_left_in_english() {
         "in",
         "Ideal",
         "Median",
+        "Atom",
+        "Element",
         "Zoom",
         "x",
         "Q",
@@ -220,6 +241,9 @@ fn ger003_no_text_was_left_in_english() {
         "Helix",
         "Logo",
         "Polar",
+        "Diode",
+        "Motor",
+        "Generator",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -389,6 +413,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ),
         ("operations.catalog.mixed", &["Database"]),
         ("patterns.kanban.board", &["Export as CSV"]),
+        ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
         ("patterns.version-history.record", &["Date", "Title"]),

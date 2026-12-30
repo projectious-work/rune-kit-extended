@@ -6,6 +6,8 @@
 use rune::{Color, El, el, row};
 use rune_kit::Kit;
 
+#[cfg(feature = "charts-statistical")]
+use super::chart::ChartTokens;
 use super::design::{blend, contrast};
 
 /// The least contrast of a text (WCAG 2.2, 1.4.3).
@@ -33,6 +35,60 @@ pub(in crate::view) fn ink_on(kit: &Kit, ground: Color) -> Color {
         own
     } else {
         best([c.white, c.black])
+    }
+}
+
+/// The least contrast of the numbers in the cells of a heatmap. More than for other texts: on a
+/// color of middle brightness black and white both reach 4.5 and both are tiring to read.
+#[cfg(feature = "charts-statistical")]
+const ON_CELLS: f32 = 6.0;
+
+/// How much less contrast than the card a cell may have at least: with text that is readable on
+/// it, and in a theme whose text is hardly readable on the card.
+#[cfg(feature = "charts-statistical")]
+const APART: [f32; 2] = [1.5, 1.2];
+
+/// How far the beginning of a scale, or its middle if it has two sides, goes toward the ground.
+#[cfg(feature = "charts-statistical")]
+const NEAR: f32 = 0.6;
+
+/// The nearest color that a screen shows.
+#[cfg(feature = "charts-statistical")]
+fn within(color: Color) -> Color {
+    let [r, g, b] = [color.r, color.g, color.b].map(|c| c.clamp(0.0, 1.0));
+    Color { r, g, b, ..color }
+}
+
+/// The same scales of colors, lighter or in a dark appearance deeper, so that the color of text is
+/// easily read on all of them and all numbers have one ink.
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) fn under_words(kit: &Kit, tokens: &ChartTokens) -> ChartTokens {
+    let c = &kit.c;
+    let card = blend(c.bg_base, c.white);
+    let dark = c.text_base.luminance() < card.luminance();
+    let away = if dark { 1.0 } else { 0.0 };
+    // Where text is not much stronger than that on the card itself, the cells still need room to
+    // differ from the card.
+    let most = contrast(c.text_base, card);
+    let least = ON_CELLS.min((most / APART[0]).max(READABLE.min(most / APART[1])));
+    // Only the lightness changes: mixed with white, red and blue would both turn to gray.
+    let fit = |color: Color| {
+        let [light, a, b, _] = blend(color, card).to_oklab();
+        (0..=40u8)
+            .map(|step| light + (away - light) * f32::from(step) / 40.0)
+            .map(|light| within(Color::from_oklab([light, a, b, 1.0])))
+            .find(|&lit| contrast(c.text_base, lit) >= least)
+            .unwrap_or(card)
+    };
+    // Where a scale begins, it is nearer to the ground, so that its far ends stand out from there.
+    let near = |color: Color| fit(blend(color, card).mix(card, NEAR));
+    ChartTokens {
+        sequential_low: near(tokens.sequential_low),
+        sequential_high: fit(tokens.sequential_high),
+        diverging_low: fit(tokens.diverging_low),
+        diverging_middle: near(tokens.diverging_middle),
+        diverging_high: fit(tokens.diverging_high),
+        ..tokens.clone()
     }
 }
 
@@ -75,6 +131,43 @@ fn around(words: El, ground: Color, write: impl Fn(Color) -> El) -> El {
     row().min_w(0.0).children(edge.to_vec()).child(words)
 }
 
+/// What is wrong with the colors below the numbers of a heatmap in this `Kit`; each theme asks.
+#[cfg(all(test, feature = "charts-statistical"))]
+pub(in crate::view) fn cells_hard_to_read(kit: &Kit) -> Vec<String> {
+    let own = kit.ext::<ChartTokens>();
+    let t = under_words(kit, &own);
+    let card = blend(kit.c.bg_base, kit.c.white);
+    let least = ON_CELLS.min((contrast(kit.c.text_base, card) / APART[0]).max(READABLE));
+    // A theme of one color has no two for the sides; there the numbers have their signs.
+    let [low, high] = [own.diverging_low, own.diverging_high].map(|c| c.to_oklab());
+    let angle = (low[1] * high[1] + low[2] * high[2])
+        / (low[1].hypot(low[2]) * high[1].hypot(high[2])).max(0.001);
+    let sides = [
+        (t.sequential_low, t.sequential_high),
+        (t.diverging_low, t.diverging_middle),
+        (t.diverging_middle, t.diverging_high),
+        (t.diverging_low, t.diverging_high),
+    ];
+    let of = if angle < 0.9 && low[1].hypot(low[2]) > 0.05 {
+        4
+    } else {
+        3
+    };
+    let mut wrong = Vec::new();
+    for (side, (from, to)) in sides.into_iter().take(of).enumerate() {
+        let (a, b) = (from.to_oklab(), to.to_oklab());
+        let far = (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt();
+        let read = (0..=10_u8)
+            .map(|step| from.mix(to, f32::from(step) / 10.0))
+            .map(|cell| contrast(kit.c.text_base, cell))
+            .fold(f32::INFINITY, f32::min);
+        if read < least - 0.01 || far < 0.06 {
+            wrong.push(format!("{side}: {read:.2} of {least:.2}, {far:.3} apart"));
+        }
+    }
+    wrong
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,6 +188,14 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[cfg(feature = "charts-statistical")]
+    #[test]
+    fn sta033_the_ink_of_text_is_easily_read_on_every_cell() {
+        for kit in [Kit::neutral(false), Kit::neutral(true)] {
+            assert_eq!(cells_hard_to_read(&kit), Vec::<String>::new());
         }
     }
 }

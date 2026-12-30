@@ -1,0 +1,45 @@
+[[node]]
+id = "user"
+name = "User turns an input around"
+column = 0
+row = 0
+role = "person"
+type = "person"
+
+[[node]]
+id = "host"
+name = "Application passes it on"
+column = 1
+row = 0
+source = "CIR-012"
+
+[[node]]
+id = "values"
+name = "Library works out all values"
+column = 2
+row = 0
+new = true
+source = "CIR-010"
+
+[[node]]
+id = "wires"
+name = "Wires that are 1 stand out"
+column = 3
+row = 0
+new = true
+source = "CIR-023"
+
+[[link]]
+from = "user"
+to = "host"
+text = "press"
+
+[[link]]
+from = "host"
+to = "values"
+text = "new value"
+
+[[link]]
+from = "values"
+to = "wires"
+text = "0, 1 or not known"

@@ -66,6 +66,9 @@ signs! {
     /// Two sheets.
     PAGES "pages"
         "M5 2H13V11H5ZM3 4.5V13.5H11"
+    /// An open book.
+    BOOK "book"
+        "M8 4.2C6.5 3 4.3 2.8 2 3.2V12.4C4.3 12 6.5 12.2 8 13.4C9.5 12.2 11.7 12 14 12.4V3.2C11.7 2.8 9.5 3 8 4.2ZM8 4.2V13.4"
     /// A picture.
     PICTURE "picture"
         "M2 3H14V13H2ZM2 11L6 7.5L9 10L11 8.5L14 11M10.8 6H10.9"
@@ -96,6 +99,30 @@ signs! {
     /// Two boxes with a curve.
     NODES "nodes"
         "M1.5 3H6V7H1.5ZM10 9H14.5V13H10ZM6 5C9 5 7 11 10 11"
+    /// Two states and the way between them.
+    STATES "states"
+        "M4.5 10.5A2.7 2.7 0 1 0 4.5 5.1A2.7 2.7 0 1 0 4.5 10.5ZM11.8 10A2.2 2.2 0 1 0 11.8 5.6A2.2 2.2 0 1 0 11.8 10ZM4.5 5C5.5 2 10 1.8 11.6 4.8M11.8 2.8L11.6 4.8L9.7 4.2"
+    /// A rail with a way around.
+    RAILS "rails"
+        "M1.5 5H4.5M11.5 5H14.5M4.5 3H11.5V7H4.5ZM2.5 5C3.5 5 3 11.5 4.5 11.5H11.5C13 11.5 12.5 5 13.5 5"
+    /// A middle with branches.
+    MIND "mind"
+        "M8 10.2A2.2 2.2 0 1 0 8 5.8A2.2 2.2 0 1 0 8 10.2ZM5.9 7.3C4 7 4.5 4 2 4M5.9 8.8C4 9 4.5 12 2 12M10.1 7.3C12 7 11.5 4 14 4M10.1 8.8C12 9 11.5 12 14 12"
+    /// Two things and their relation.
+    ENTITIES "entities"
+        "M1.5 6H5V10H1.5ZM11 6H14.5V10H11ZM8 5.8L10 8L8 10.2L6 8ZM5 8H6M10 8H11"
+    /// A resistor in its circuit.
+    CIRCUIT "circuit"
+        "M4.5 5H2V12H14V5H11.5M4.5 3.2H11.5V6.8H4.5ZM7 10.3V13.7M9 11V13"
+    /// A triangle and a circle.
+    FIGURES "figures"
+        "M2 13H11.5L4.5 3.5ZM10.5 10A3.6 3.6 0 1 0 10.5 2.8A3.6 3.6 0 1 0 10.5 10Z"
+    /// A flask.
+    FLASK "flask"
+        "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"
+    /// A clock signal above a value.
+    TIMING "timing"
+        "M1.5 7H4V3H7.5V7H11V3H14.5M1.5 9.5H7L9 13H14.5M1.5 13H7L9 9.5H14.5"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"
@@ -138,9 +165,21 @@ signs! {
     /// A wave around two axes.
     CURVE "curve"
         "M2 8H14M8 2V14M2.5 11C4.5 14.5 6 12 8 8C10 4 11.5 1.5 13.5 5"
+    /// Two pairs of lines and a wave between them.
+    FEYNMAN "feynman"
+        "M2 3L5 8L2 13M14 3L11 8L14 13M5 8Q6 5.8 7 8T9 8T11 8"
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// Lines that step in and out beside their numbers.
+    PSEUDOCODE "pseudocode"
+        "M2 3H2.1M2 6.4H2.1M2 9.7H2.1M2 13H2.1M5 3H12M7.5 6.4H14M7.5 9.7H12.5M5 13H9"
+    /// Four corners and the arrows between them.
+    SQUARE "square"
+        "M4.5 3H11.5M9.8 1.5L11.5 3L9.8 4.5M4.5 13H11.5M9.8 11.5L11.5 13L9.8 14.5M3 5V11M13 5V11"
+    /// Two wires with a gate and a controlled NOT.
+    QUANTUM "quantum"
+        "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

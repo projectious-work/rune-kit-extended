@@ -194,6 +194,22 @@ fn mth030_a_formula_has_words_in_english_and_german() {
             "vertical bar x vertical bar",
             "senkrechter Strich x senkrechter Strich",
         ),
+        (
+            r"|0\rangle^{\otimes n}",
+            "ket 0 to the power of circled times n end power",
+            "Ket 0 hoch Mal im Kreis n Ende Exponent",
+        ),
+        (
+            r"\langle\phi|_A \psi",
+            "bra phi sub A psi",
+            "Bra Phi Index A Psi",
+        ),
+        (r"\braket{0|1}", "bra 0 ket 1", "Bra 0 Ket 1"),
+        (
+            r"|a|^2",
+            "vertical bar a vertical bar squared",
+            "senkrechter Strich a senkrechter Strich Quadrat",
+        ),
         (r"\cancel{x}", "crossed out x", "durchgestrichen x"),
     ] {
         assert_eq!(spoken(tex), [english, german], "{tex}");

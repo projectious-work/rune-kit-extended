@@ -35,6 +35,18 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   magnifier that moves with the pointer, and colors a line by a value (`Shade`).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
   (feature `math`).
+- Free canvas (feature `canvas`): draw shapes, arrows, texts and frames on a ground without edges, with tables, boards, time
+  lines, templates, presentations and Excalidraw files.
+- Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
+  computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
+  their values; entity diagrams in two notations, and process chains with branches; timing diagrams and the bit fields of
+  registers and packets, also from WaveJSON; syntax diagrams from EBNF text or from rules; commutative diagrams and proof
+  trees with formulas; Feynman diagrams; and quantum circuits with controls and measurements. Most of them arrange themselves.
+- Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
+  `algorithms`).
+- Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature
+  `bibliography`).
+- Chemistry (feature `chemistry`): formulas and reactions from mhchem, structures from SMILES or chemfig, and reaction schemes.
 - Chess (feature `chess`): diagrams, a board to play on, and games with comments and side lines, read and written as FEN and
   PGN.
 - Biology (feature `biology`): sequence alignments with consensus and logo, membrane proteins with helical wheels, trees of
@@ -131,11 +143,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The neutral look has larger headings and more room in panels and around pages; `Design::look` gives any `Kit` the whole
+  look in one call. `docs/specs/design-layer/v5/CHANGES.md` says how to keep the old sizes.
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
 - Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
   their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
-  flow draws straight lines from day to day.
+  flow draws straight lines from day to day. Connected points and slope charts have strong lines, and all numbers of a heatmap
+  have one readable color.
 - Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
   `ArrowTip` the size of an arrow head.
 - The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.

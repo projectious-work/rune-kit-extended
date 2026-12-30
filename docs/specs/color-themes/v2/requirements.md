@@ -28,9 +28,8 @@ are in `interfaces.toml`, which prevails for them. **Theme** means an entry of `
   and any two SHALL be at least `series.least_distance` apart.
 - **CTH-015** A theme SHALL set colors only: the sizes, spacing, corners, fonts, motion and density of its `Kit` SHALL be those
   of Rune's neutral `Kit` of the same appearance, and it SHALL attach no `Design`.
-- **CTH-016** The host SHALL be able to change the `Kit` further, such as with `Kit::increased_contrast`, `Design::apply` and
-  its own token groups.
-
+- **CTH-016** The host SHALL be able to change the `Kit` further, such as with `Kit::increased_contrast`, `Design::look`,
+  `Design::apply` and its own token groups.
 - **CTH-022** The ground of the window SHALL be darker than the background of the theme, on which cards, tables and fields stand,
   except in a theme whose background is black.
 
@@ -46,6 +45,11 @@ are in `interfaces.toml`, which prevails for them. **Theme** means an entry of `
 - **CTH-020** The file of `notice` SHALL hold what `notice.shows` and `notice.own` list, and `NOTICE` SHALL be its text, so that a
   host can show it.
 - **CTH-021** A test SHALL fail if a family has no entry in the notice.
+
+## Quality
+
+- **Interaction capability (accessibility):** in 75 of 75 themes, texts reach 4.5 to 1 and marks 3 to 1 on cards, and the texts and marks
+  of `contrast.ground` on the window (`CTH-011`, `CTH-022`).
 
 ## Security and data
 

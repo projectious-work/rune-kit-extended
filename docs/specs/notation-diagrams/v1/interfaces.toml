@@ -1,0 +1,34 @@
+# Interface catalog of notation-diagrams (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+formulas_need = "math"
+
+[model_drawing]
+diagram = "CommutativeDiagram::new(Vec<DiagramObject>, Vec<DiagramArrow>) -> Result<_, ModelError>; cells(Vec<DiagramCell>) -> Result<_, ModelError>, formulas(), objects(), arrows(), follow(&[Id]) -> bool, way()"
+object = "DiagramObject::new(id, name, column, row): pullback(), pushout(), id(), name()"
+arrow = "DiagramArrow::new(id, from, to): label(words), side(LabelSide), bend(degrees), mono(), inclusion(), maps_to(), epi(), iso(), dashed(), equal(), over(), id()"
+label_side = "LabelSide::{Auto, Left, Right, On}"
+cell = "DiagramCell::new(id, from_arrow, to_arrow): label(words), side(LabelSide)"
+proof = "Proof::new(Vec<ProofStep>) -> Result<_, ModelError>; formulas(), steps(), conclusion() -> Option<&ProofStep>"
+step = "ProofStep::new(id, words): from(premises), rule(name), line(ProofLine), id(), words()"
+line = "ProofLine::{Solid, Double, Dashed, None}"
+
+[view_math]
+reach = "math_line_reach(text, style) -> [width, above, below] of the baseline"
+words = "math_line_words(text, &Kit) -> String"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
+
+[limits]
+objects = "MOST_OBJECTS = 200"
+arrows = "MOST_ARROWS = 500, with those between arrows"
+columns_and_rows = "MOST_COLUMNS = 100, the last one, counted from 0"
+bend = "80 degrees to each side"
+steps = "MOST_STEPS = 2_000"
+depth = "MOST_DEPTH = 200"
+
+[gallery]
+page = "proofs"
+keys = "proofs/pick/<n>, proofs/do/<upper|lower|map|parts>, proofs/said"
