@@ -317,6 +317,8 @@ fn sec006_scrolling_over_marks_does_not_take_long() {
     for part in [
         "\u{f40}\u{f71}\u{f41}\u{f72} ",
         "漢\u{302a}\u{302b}\u{302c}",
+        "\u{d9a}\u{ddd}\u{ddd}\u{ddd} ",
+        "\u{1780}\u{17c5}\u{17c5}\u{17c5} ",
     ] {
         let rows = Same::new(500, part.repeat(20));
         let mut grid = DataGridState::new("g", columns(3));
@@ -337,9 +339,11 @@ fn sec006_scrolling_over_marks_does_not_take_long() {
         // or takes no room.
         let lines = format!("{}{}\n", part.repeat(50), "a".repeat(1_000)).repeat(60);
         let hidden = format!("{part}\u{fe0f}\u{200b}&#8203;&#8203;").repeat(150);
+        let odd = format!("{part}\u{fff3}\u{fffc}\u{378}").repeat(150);
         for source in [
             format!("{}\n\n", part.repeat(150)).repeat(100),
             format!("{hidden}\n\n").repeat(100),
+            format!("{odd}\n\n").repeat(100),
             format!("```\n{lines}```"),
             format!("```diff\n{lines}```"),
         ] {

@@ -113,7 +113,7 @@ fn leans(c: char) -> bool {
 
 /// A character that belongs to a letter, one that takes a circle without the letter after it, and one of
 /// a script that few fonts can draw.
-const STANDS: u8 = 2;
+pub(super) const STANDS: u8 = 2;
 const LEANS: u8 = 4;
 pub(super) const RARE: u8 = 8;
 

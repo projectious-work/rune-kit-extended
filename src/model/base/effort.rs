@@ -18,7 +18,7 @@ mod orphans;
 #[cfg(feature = "patterns")]
 use super::unseen::code;
 use super::unseen::is_unseen;
-use orphans::{Orphans, RARE};
+use orphans::{Orphans, RARE, STANDS};
 
 /// The most work of one text, and of all that is in view together, in steps of about one nanosecond.
 const MOST: usize = 300_000_000;
@@ -85,7 +85,10 @@ fn kind(c: char) -> u8 {
     let find = |c: char| {
         let above = u8::from(finds_above(c)) * ABOVE;
         let joined = matches!(c, '\u{1160}'..='\u{11ff}' | '\u{d7b0}'..='\u{d7ff}');
-        let flat = u8::from(joined || is_unseen(c)) * FLAT;
+        let known = c.is_alphanumeric()
+            || matches!(c, '\u{f0b}' | '\u{1f300}'..='\u{1faff}')
+            || is_common_sign(c);
+        let flat = u8::from(joined || !known || is_unseen(c)) * FLAT;
         (u8::from(finds_mark(c)) * MARK) | above | flat | orphans::kind(c)
     };
     let code = u32::from(c);
@@ -102,6 +105,12 @@ fn kind(c: char) -> u8 {
     page.get(usize::from(at)).copied().unwrap_or(0)
 }
 
+/// Punctuation and signs beyond ASCII that every system can draw.
+fn is_common_sign(c: char) -> bool {
+    matches!(c, '\u{a1}'..='\u{ac}' | '\u{ae}'..='\u{bf}' | '\u{2010}'..='\u{2027}' | '\u{3001}'..='\u{3011}'
+        | '\u{ff01}'..='\u{ff1f}')
+}
+
 fn finds_above(c: char) -> bool {
     // Neither letters nor marks: signs and spaces, private use, and those that choose a form.
     let other = matches!(c, '\0'..='\u{2ff}' | '\u{2000}'..='\u{20cf}' | '\u{e000}'..='\u{f8ff}'
@@ -116,12 +125,8 @@ fn finds_mark(c: char) -> bool {
     if c.is_ascii() || plain || c.is_whitespace() {
         return false;
     }
-    let common = |c: char| {
-        matches!(c, '\u{a1}'..='\u{ac}' | '\u{ae}'..='\u{bf}' | '\u{2010}'..='\u{2027}' | '\u{3001}'..='\u{3011}'
-            | '\u{ff01}'..='\u{ff1f}')
-    };
     // The debug form of the standard library writes most marks as a number.
-    (!c.is_alphanumeric() && !common(c))
+    (!c.is_alphanumeric() && !is_common_sign(c))
         || c.escape_debug().next() == Some('\\')
         || match u32::from(c) {
             // Vowel signs that take room of their own; they stand in the same places of each script.
@@ -187,16 +192,18 @@ impl Rare {
     }
 }
 
-/// How far the marks that stand over or under a letter outnumber what everyday text has of them.
+/// How far the marks of letters outnumber what everyday text has of them.
 ///
-/// Drawing such a mark takes long in the large fonts of some systems, and is done again on each step while
-/// a view scrolls. How many are in view does not follow from the length of a text, but from how close
-/// they stand. Over a longer text no script has more than one for every two letters, except for Burmese
-/// with two for every three, and for the vowels of Hebrew and Arabic with one for each.
+/// Drawing a mark takes long in the large fonts of some systems, and is done again on each step while a view
+/// scrolls. How many are in view does not follow from the length of a text, but from how close they stand.
+/// Those that stand over or under a letter can be piled up in one place, so they are counted twice: by
+/// themselves, and with those that take room of their own.
 #[derive(Clone, Copy, Default)]
 struct Piled {
-    /// The marks over that, in units of a quarter.
+    /// The marks over and under letters that no other character makes room for, in quarters.
     over: usize,
+    /// All marks that no letter makes room for, in parts of `MARK_UNITS`.
+    all: usize,
     after_space: bool,
     /// The letters of the word so far.
     word: usize,
@@ -205,13 +212,14 @@ struct Piled {
 /// The letters of a word that have a place in a line. The rest of a longer one stands beside the view.
 const WORD: usize = 100;
 
-/// The most marks over that.
+/// The most marks of each kind that no letter makes room for.
 const PILED: usize = 500 * 4;
+const PILED_ALL: usize = 500 * MARK_UNITS;
 
 /// The most marks of texts that do not break into lines and are laid out together. There letters without
 /// marks make no room, because they can stand beside the view.
 #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
-const PILED_BESIDE: usize = 2_000 * 4;
+const PILED_BESIDE: usize = 2_000 * MARK_UNITS;
 
 /// How many letters without marks have a place in a line of unknown width: in a table and its headers,
 /// and in the title of a task or a row.
@@ -228,24 +236,38 @@ impl Piled {
     }
 
     fn add_letter(&mut self, c: char) -> bool {
-        self.over += mark_units(c);
+        self.over += above_units(c);
+        self.all += mark_units(c);
         // Several spaces do not break into lines, and neither do several signs between Tibetan syllables.
         let space = matches!(c, ' ' | '\u{f0b}');
         self.word = if starts_word(c) { 0 } else { self.word + 1 };
-        if takes_room(c) && !(space && self.after_space) && self.word <= WORD {
-            self.over = self.over.saturating_sub(ROOM);
+        if self.word <= WORD && !(space && self.after_space) {
+            self.make_room(usize::from(takes_room(c)), usize::from(is_spacing(c)));
         }
         self.after_space = space;
-        self.over > PILED
+        self.is_too_much()
     }
 
     /// Adds a text on one line, of which this many letters have a place. Whether it is too much.
     #[cfg(any(feature = "embeds", feature = "data-grid"))]
     fn add_line(&mut self, text: &str, places: usize) -> bool {
-        let marks = text.chars().map(mark_units).sum::<usize>();
-        let room = text.chars().filter(|&c| takes_room(c)).take(places).count();
-        self.over = (self.over + marks).saturating_sub(ROOM * room);
-        self.over > PILED
+        self.over += text.chars().map(above_units).sum::<usize>();
+        self.all += text.chars().map(mark_units).sum::<usize>();
+        let letters = text.chars().filter(|&c| takes_room(c)).take(places).count();
+        let spacing = text.chars().filter(|&c| is_spacing(c));
+        let spacing = spacing.take(places - letters).count();
+        self.make_room(letters, spacing);
+        self.is_too_much()
+    }
+
+    /// Letters make room for all marks, and marks that take room do so for those over and under letters.
+    fn make_room(&mut self, letters: usize, spacing: usize) {
+        self.over = self.over.saturating_sub(ROOM * (letters + spacing));
+        self.all = self.all.saturating_sub(LETTER_UNITS * letters);
+    }
+
+    fn is_too_much(&self) -> bool {
+        self.over > PILED || self.all > PILED_ALL
     }
 }
 
@@ -280,11 +302,11 @@ fn starts_word(c: char) -> bool {
     }
 }
 
-/// The part of a mark for which one letter without a mark makes room.
+/// The quarters of a mark over or under a letter for which one character makes room.
 const ROOM: usize = 2;
 
 /// A mark over or under a letter in quarters, less for the scripts that have more of them.
-fn mark_units(c: char) -> usize {
+fn above_units(c: char) -> usize {
     match c {
         _ if !is_above(c) => 0,
         '\u{590}'..='\u{6ff}' => 2,
@@ -293,13 +315,37 @@ fn mark_units(c: char) -> usize {
     }
 }
 
-/// Whether a character takes room beside the others: no mark, no invisible one, and no part of a Korean
-/// letter that joins the one before it.
+/// What a mark of no single script counts, and for how much of it one letter makes room.
+const MARK_UNITS: usize = 12;
+const LETTER_UNITS: usize = 6;
+
+/// A mark of any kind. Everyday text of a script with vowel signs has up to three for each four letters,
+/// Burmese and written vowels of Hebrew and Arabic about one for each.
+fn mark_units(c: char) -> usize {
+    match c {
+        _ if !is_above(c) && !is_spacing(c) => 0,
+        '\u{590}'..='\u{6ff}' => 6,
+        '\u{1000}'..='\u{109f}' => 5,
+        // Sinhala vowel signs that are drawn as two or three parts.
+        '\u{dda}'..='\u{dde}' => MARK_UNITS,
+        '\u{700}'..='\u{1cff}' | '\u{a800}'..='\u{abff}' | '\u{11000}'..='\u{11fff}' => 8,
+        _ => MARK_UNITS,
+    }
+}
+
+/// Whether a character is a mark that takes room of its own.
+fn is_spacing(c: char) -> bool {
+    !c.is_ascii() && kind(c) & (STANDS | ABOVE) == STANDS
+        || matches!(c, '\u{302e}'..='\u{302f}' | '\u{1d165}'..='\u{1d166}' | '\u{1d16d}'..='\u{1d172}')
+}
+
+/// Whether a character takes room beside the others: a letter, a digit, or a sign that every system can
+/// draw. All others are taken for invisible.
 fn takes_room(c: char) -> bool {
     if c.is_ascii() {
         return !c.is_ascii_control();
     }
-    kind(c) & (ABOVE | FLAT) == 0
+    kind(c) & (ABOVE | STANDS | FLAT) == 0
 }
 
 /// Whether a character stands over or under a letter and takes no room of its own.
@@ -435,7 +481,7 @@ impl Rows {
     /// The lines that are in view together.
     const LINES: usize = 40;
     /// The most marks in them, more than everyday text has in a very wide table.
-    const MOST: usize = 4_000 * 4;
+    const MOST: usize = 4_000 * MARK_UNITS;
 
     /// Adds a row. Whether its marks and those of the rows before it are too much.
     pub(crate) fn add<'a>(&mut self, cells: impl Iterator<Item = &'a str>) -> bool {
@@ -574,6 +620,7 @@ impl Sum {
         let before = self.piled;
         let slow = self.paragraph(words, 0);
         self.piled.over = self.piled.over.max(before.over);
+        self.piled.all = self.piled.all.max(before.all);
         slow
     }
 
@@ -623,7 +670,7 @@ pub(crate) fn brief(mut text: String) -> String {
     let (mut measure, mut rare) = (Measure::new(), 0);
     let fits = text.chars().take(SHOWN).take_while(|&c| {
         measure.add(c);
-        rare += usize::from(is_rare(c) || is_above(c));
+        rare += usize::from(is_rare(c) || mark_units(c) > 0);
         let marks = measure.alone / RARE_WORK + rare;
         measure.work().saturating_sub(measure.alone) <= LITTLE && marks <= MARKS
     });
@@ -725,7 +772,7 @@ impl Room {
         let mut marks = 0;
         let shown = drawn.chars().take(SHOWN).take_while(|&c| {
             let sign = mark(c) && !c.is_alphanumeric();
-            marks += usize::from(sign || is_above(c) || is_rare(c));
+            marks += usize::from(sign || mark_units(c) > 0 || is_rare(c));
             quick || marks <= most
         });
         let letters: Vec<char> = shown.chain(['…']).collect();
@@ -886,8 +933,12 @@ mod tests {
             assert!(!slow_layout(&text), "{}", &text[..12]);
         }
         // 5,000 letters in one paragraph are fine in every script.
-        for part in ["မြန်မာစာ ", "हिन्दी में लिखा ", "ภาษาไทย", "שלום עולם "]
-        {
+        for part in [
+            "မြန်မာစာ ",
+            "हिन्दी भारत की एक प्रमुख भाषा है ",
+            "ภาษาไทย",
+            "שלום עולם ",
+        ] {
             let text: String = part.chars().cycle().take(5_000).collect();
             assert!(!slow_layout(&text), "{part}");
         }
@@ -1068,10 +1119,13 @@ mod tests {
     }
 
     /// Correct Tibetan with a mark on each letter, and marks on Chinese letters.
-    const PILES: [&str; 3] = [
+    const PILES: [&str; 5] = [
         "\u{f40}\u{f71}\u{f41}\u{f72}\u{f42}\u{f74} ",
         "漢\u{302a}",
         "漢\u{302a}\u{302b}\u{302c}\u{302d}",
+        // Marks that take room of their own.
+        "\u{d9a}\u{ddd}\u{ddd}\u{ddd} ",
+        "\u{1780}\u{17c5}\u{17c5}\u{17c5}",
     ];
 
     #[test]
@@ -1084,6 +1138,7 @@ mod tests {
             "လူတိုင်းသည် တူညီ လွတ်လပ်သော ဂုဏ်သိက္ခာဖြင့် ",
             "सभी मनुष्यों को गौरव और अधिकारों ",
             "มนุษย์ทั้งหลายเกิดมามีอิสระ",
+            "සියලු මනුෂ්‍යයෝ නිදහස්ව උපත ලබා ඇත ",
             "בְּרֵאשִׁית בָּרָא אֱלֹהִים ",
             "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ",
             "Ta\u{302}\u{301}t ca\u{309} mo\u{323}i ngu\u{31b}o\u{31b}\u{300}i ",
@@ -1102,7 +1157,10 @@ mod tests {
             let apart = format!("{part}{}", "word ".repeat(4));
             assert!(!Piled::default().add(&apart.repeat(3_000)), "{part}");
             // What takes no room makes none for the marks.
-            for flat in ["\u{fe0f}", "\u{200b}", "\u{200d}", "\u{11a8}", "\n"] {
+            for flat in [
+                "\u{fe0f}", "\u{200b}", "\u{200d}", "\u{11a8}", "\n", "\u{fff3}", "\u{fffc}",
+                "\u{378}",
+            ] {
                 let hidden = format!("{part}{}", flat.repeat(20));
                 assert!(Piled::default().add(&hidden.repeat(1_200)), "{flat:?}");
             }
@@ -1118,7 +1176,7 @@ mod tests {
     fn cells_with_too_many_marks_in_view_show_few_of_them() {
         for part in PILES {
             let room = Room::new();
-            let marks = |text: &str| text.chars().filter(|&c| is_above(c)).count();
+            let marks = |text: &str| text.chars().filter(|&c| mark_units(c) > 0).count();
             let mut shown = 0;
             for _ in 0..1_000 {
                 let text = part.repeat(20);
@@ -1164,7 +1222,7 @@ mod tests {
             {
                 let room = Room::new();
                 let shown = (0..300).map(|_| room.line(part.repeat(20) + &"a".repeat(900)));
-                let marks = |text: String| text.chars().filter(|&c| is_above(c)).count();
+                let marks = |text: String| text.chars().filter(|&c| mark_units(c) > 0).count();
                 assert!(
                     shown.map(marks).sum::<usize>() < 300 * (MARKS + 4),
                     "{part}"
@@ -1196,9 +1254,12 @@ mod tests {
         for part in PILES {
             let (room, text) = (Room::new(), part.repeat(3_000));
             let coded = room.coded(text.clone());
-            let marks = coded.chars().filter(|&c| is_above(c)).count();
-            assert!(4 * marks <= 2 * (coded.chars().count() - marks) + PILED);
-            let whole = text.chars().filter(|&c| is_above(c)).map(|c| (code(c), c));
+            let marks = coded.chars().filter(|&c| mark_units(c) > 0).count();
+            assert!(2 * marks <= coded.chars().count() - marks + 2 * 500);
+            let whole = text
+                .chars()
+                .filter(|&c| mark_units(c) > 0)
+                .map(|c| (code(c), c));
             let known: std::collections::HashMap<_, _> = whole.collect();
             let back = known
                 .iter()
@@ -1213,8 +1274,12 @@ mod tests {
     #[test]
     fn a_document_may_hold_any_number_of_everyday_paragraphs() {
         let mut sum = Sum::default();
-        for part in ["हिन्दी में लिखा ", "السلام عليكم ", "a -> (b), ", "မြန်မာစာ "]
-        {
+        for part in [
+            "हिन्दी भारत की एक प्रमुख भाषा है ",
+            "السلام عليكم ",
+            "a -> (b), ",
+            "မြန်မာစာ ",
+        ] {
             let text: String = part.chars().cycle().take(5_000).collect();
             assert!((0..50).all(|_| !sum.paragraph(&text, 20)), "{part}");
         }
