@@ -1,57 +1,69 @@
-# The table grows
+# Tables that stay quick with many prepared texts
 
 ## In short
 
-The table gets eight additions: rows below rows, details, conditions with “and” and “or”, saved views, actions on many rows, entry into
-blocks of cells, colors for values and charts from cells. Each is off until an application asks for it, and each has a contract of its own.
-This contract says what changes in the table itself.
+A table with prepared texts in many cells can no longer freeze the window, and a stored arrangement from a stranger can no longer hold
+thousands of filters. Before, only each cell was checked alone.
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
-| Filters of an arrangement | A list, all have to be true | Also conditions in groups |
-| Stored arrangements | Version 1 | Version 2; version 1 is still read |
-| Numbers in columns that nobody can edit | At the left | At the right, as all other numbers |
+| Long text in a cell | Laid out whole, although only its beginning is visible | Only the visible part is laid out; it looks the same |
+| Slow texts in many cells at once | Each cell checked alone; together they stopped the window | Counted together; the later ones show only their beginning |
+| Stored arrangement | Any number of filters and values | At most 256 filters, 256 sorted columns and 100,000 filter values |
+| Formula after a space, or with a full-width sign, in exported text | Exported as it is; some spreadsheets run it | Gets the apostrophe like other formulas |
 
 ## What it looks like
 
-![The grid with its new parts](design/task-list.png)
+An application sees the refusal as the error it already knows:
+
+```rust
+let refused = state.set_config(arrangement_with_257_filters);
+assert_eq!(refused, Err(ModelError::LimitExceeded { limit: "filters" }));
+```
 
 ## What you decide
 
 | Point | What it means |
 |---|---|
-| Applications have to adapt one place | Who builds an arrangement field by field adds the new field. |
-| An older version cannot read new arrangements | It refuses them and starts with the default arrangement. |
+| Applications cannot change the limits | They stand far above everyday tables. |
+| Everyday text can be shortened in a very large window | Hundreds of cells in view with text in Tibetan, Shan, Khmer or Burmese exceed the measure; the later ones then show only their beginning. |
+| The hint of a cell ends after 1,000 characters | Screen readers, copying and export still get the whole text. |
 
 ## Status
 
 | Step | State | Deviation |
 |---|---|---|
-| Table with all additions and tests | done | None |
-| Pages in the gallery | done | None |
-| Trial on the Mac, on a phone and in a browser | not started | None |
+| Limits and their tests | done | They are built before this contract, because the test found the gap late |
+| Entry in the changelog | done | None |
+| Security test of the release | done | Passed on 2026-12-30 on the code that is on `main` |
 
 ## What you or others have to do
 
 | Who | What to do |
 |---|---|
-| Applications that build arrangements or queries field by field | Add the field `condition`. |
-| Servers that filter for the table | Read the condition of the query. |
+| Applications that store arrangements above the limits | Reduce the filters; such an arrangement is refused. Going back means doing nothing. |
 | All others | Nothing |
 
 ## Promises
 
 | Promise | Kept by |
 |---|---|
-| A table without the additions works as before. | `DGR-045` |
-| Stored arrangements still work. | `DGR-009` |
+| Prepared texts cannot stop the window, not even in all cells at once, and the values stay complete. | `DGR-043`, `DGR-049`, `DGR-050` |
+| An arrangement above a limit is refused, and the old one stays. | `DGR-011` |
 
 ## The contract in prose
 
-The table shows, sorts, filters, edits and exports large tables. All of this stays as it was.
+The data grid shows, sorts, filters, edits and exports large tables. All of this stays as it was.
 
-The arrangement of a table, which an application can store, now also holds conditions that are joined by “and” and “or”. The table
-reports new steps of the user, such as opened details or a selected block, as new events. An application that does not know them ignores
-them.
+Some texts take far more work to draw than their length suggests. A cell shows only the first 1,000 characters of such a text and an
+ellipsis. Now the cells in view are also counted together, so many smaller texts of this kind are shortened too. The same holds for the
+line of totals and for the filters. Sorting, search, copying and export still use the whole value.
+
+Of every text a cell draws only the letters that have a place in it. It looks as before. The hint that appears for a text that is cut
+short shows its first 1,000 characters.
+
+An application can store how a user arranged a table and load it again. The version and the widths are already checked. Now the number
+of filters, of sorted columns and of filter values is checked too, and the texts to search for. If a limit is exceeded, loading gives an
+error with its name, and the table keeps its arrangement.

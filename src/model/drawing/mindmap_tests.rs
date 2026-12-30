@@ -244,7 +244,7 @@ fn mmp_017_every_concept_can_be_selected_and_is_read_branch_by_branch() {
         };
         assert_eq!(drawing.hit(middle, 0.0), Some(at));
     }
-    assert_eq!(map.summary(), "Trip");
+    assert_eq!(drawing.summary(), "Trip");
     assert!(!drawing.is_cut());
 }
 
@@ -258,20 +258,32 @@ fn mmp_018_the_largest_map_is_drawn_whole() {
 }
 
 #[test]
-fn mmp_019_only_bars_at_the_middle_fade_and_each_layer_is_shorter() {
-    let layers = |map: &Mindmap| -> Vec<f32> {
+fn mmp_019_only_bars_at_the_middle_change_their_color_step_by_step() {
+    // How much ink each step has, and the least and greatest place across of it.
+    let steps = |map: &Mindmap| -> Vec<(u8, [f32; 2])> {
         let drawing = drawn(map);
         let shapes = drawing.marks().iter().filter_map(|mark| match mark {
-            Mark::Shape { points, paint } if paint.fill.is_some_and(|ink| ink.clear) => {
-                let sides = points.iter().map(|p| p[0]);
-                Some(sides.fold(f32::MIN, f32::max))
-            }
+            Mark::Outline { points, paint } => match paint.fill?.tone {
+                Tone::Toward { series: 0, ink } => {
+                    let across = points.iter().map(|p| p[0]);
+                    let sides =
+                        across.fold([f32::MAX, f32::MIN], |s, x| [s[0].min(x), s[1].max(x)]);
+                    Some((ink, sides))
+                }
+                _ => None,
+            },
             _ => None,
         });
         shapes.collect()
     };
-    let one = layers(&map(&[0], |_| "A".into()));
-    assert!(one.len() > 5 && one.is_sorted_by(|a, b| a < b), "{one:?}");
-    // What hangs on a branch adds no layers.
-    assert_eq!(layers(&map(&[0, 1, 1], |_| "A".into())).len(), one.len());
+    let one = steps(&map(&[0], |_| "A".into()));
+    assert!(one.len() > 10 && one[0].0 < 10 && one[one.len() - 1].0 > 90);
+    for pair in one.windows(2) {
+        let ((ink, far), (more, near)) = (pair[0], pair[1]);
+        assert!(more > ink && near[0] < far[0], "{pair:?}");
+        // Each one reaches below the one before it.
+        assert!(near[1] > far[0], "{pair:?}");
+    }
+    // What hangs on a branch adds no steps.
+    assert_eq!(steps(&map(&[0, 1, 1], |_| "A".into())).len(), one.len());
 }

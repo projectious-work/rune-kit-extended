@@ -23,6 +23,13 @@ pub enum Tone {
     Ground,
     /// One of the colors of the series, counted from 0 and again from the start after the last.
     Series(usize),
+    /// A color between one of the series and [`Tone::Ink`], for a passage from one to the other.
+    Toward {
+        /// The color of the series, as in [`Tone::Series`].
+        series: usize,
+        /// How much of the ink, in percent; 100 at most.
+        ink: u8,
+    },
     /// Something good.
     Good,
     /// Something to look at.
@@ -281,6 +288,12 @@ impl Anchor {
         }
     }
 
+    /// The box `[left, top, width, height]` of a text of this size at a point, with a distance.
+    pub fn rect(self, at: [f32; 2], size: [f32; 2], gap: f32) -> [f32; 4] {
+        let [x, y] = self.corner(at, size, gap);
+        [x, y, size[0], size[1]]
+    }
+
     /// The upper left corner of a text of this size at a point.
     fn corner(self, at: [f32; 2], [w, h]: [f32; 2], gap: f32) -> [f32; 2] {
         // On a slant the corner of the text is near, so the distance counts in both directions less.
@@ -316,7 +329,7 @@ pub enum Mark {
         stroke: Stroke,
     },
     /// A closed shape.
-    Shape {
+    Outline {
         /// Its corners in order.
         points: Vec<[f32; 2]>,
         /// Its look.
@@ -487,6 +500,8 @@ impl Default for Spacing {
 
 /// How large a text is, in a style.
 type Measure<'a> = &'a dyn Fn(&str, Type) -> [f32; 2];
+/// How a text of the library is said in the language of the user, from its English form.
+type Say<'a> = &'a dyn Fn(&str) -> String;
 /// How a number is written, with at most so many decimals.
 type Number<'a> = &'a dyn Fn(f64, usize) -> String;
 
@@ -495,21 +510,17 @@ pub trait Picture {
     /// Puts the drawing on the sheet. The origin is free; the view finds the bounds. The same data
     /// give the same drawing.
     fn sketch(&self, pen: &mut Sketch<'_>);
-
-    /// What the drawing shows, in one sentence, such as the number of its nodes; the view shows it
-    /// where nothing is selected.
-    fn summary(&self) -> String {
-        String::new()
-    }
 }
 
 /// The pen for one drawing. What is drawn later lies above.
 pub struct Sketch<'a> {
     measure: Measure<'a>,
     number: Number<'a>,
+    say: Option<Say<'a>>,
     spacing: Spacing,
     marks: Vec<Mark>,
     parts: Vec<Part>,
+    summary: String,
     cut: bool,
 }
 
@@ -520,11 +531,52 @@ impl<'a> Sketch<'a> {
         Sketch {
             measure,
             number,
+            say: None,
             spacing,
             marks: Vec::new(),
             parts: Vec::new(),
+            summary: String::new(),
             cut: false,
         }
+    }
+
+    /// The same with a way to say the texts of the library in another language.
+    #[must_use]
+    pub fn say(mut self, say: Say<'a>) -> Sketch<'a> {
+        self.say = Some(say);
+        self
+    }
+
+    /// A text of the library in the language of the user. `english` is its English form, with places
+    /// such as `{name}` that are filled in; `DrawingMessages` has the others. A text of the host does
+    /// not go through this.
+    pub fn words(&self, english: &str, values: &[(&str, &str)]) -> String {
+        let said = self.say.map(|say| say(english));
+        let mut rest = said.as_deref().unwrap_or(english);
+        let mut out = String::with_capacity(rest.len());
+        while let Some(open) = rest.find('{') {
+            out.push_str(&rest[..open]);
+            rest = &rest[open..];
+            let known = values.iter().find_map(|(name, value)| {
+                let after = rest[1..].strip_prefix(name)?.strip_prefix('}')?;
+                Some((*value, after))
+            });
+            if let Some((value, after)) = known {
+                out.push_str(value);
+                rest = after;
+            } else {
+                out.push('{');
+                rest = &rest[1..];
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// Says what the drawing shows, in one sentence, such as the number of its nodes. The view shows
+    /// it where nothing is selected.
+    pub fn summarize(&mut self, words: impl Into<String>) {
+        self.summary = words.into();
     }
 
     /// The distances to use.
@@ -565,7 +617,7 @@ impl<'a> Sketch<'a> {
         let points = points.into();
         if points.len() > 2 {
             let places = points.clone();
-            self.put(Mark::Shape { points, paint }, &places);
+            self.put(Mark::Outline { points, paint }, &places);
         }
     }
 
@@ -649,7 +701,7 @@ impl<'a> Sketch<'a> {
         let mut bounds: Option<[f32; 4]> = None;
         for mark in &self.marks {
             let [x, y, w, h] = match mark {
-                Mark::Line { points, .. } | Mark::Shape { points, .. } => around(points),
+                Mark::Line { points, .. } | Mark::Outline { points, .. } => around(points),
                 Mark::Region { rings, .. } => around(rings.iter().flatten()),
                 Mark::Box { rect, .. } | Mark::Text { rect, .. } => *rect,
             };
@@ -668,7 +720,7 @@ impl<'a> Sketch<'a> {
         let slide = |r: &mut [f32; 4]| *r = [r[0] - x0, r[1] - y0, r[2], r[3]];
         for mark in &mut self.marks {
             match mark {
-                Mark::Line { points, .. } | Mark::Shape { points, .. } => {
+                Mark::Line { points, .. } | Mark::Outline { points, .. } => {
                     points.iter_mut().for_each(shift);
                 }
                 Mark::Region { rings, .. } => rings.iter_mut().flatten().for_each(shift),
@@ -686,6 +738,7 @@ impl<'a> Sketch<'a> {
         Drawing {
             marks: self.marks,
             parts: self.parts,
+            summary: self.summary,
             size: [x1 - x0, y1 - y0],
             cut: self.cut,
         }
@@ -697,6 +750,7 @@ impl<'a> Sketch<'a> {
 pub struct Drawing {
     marks: Vec<Mark>,
     parts: Vec<Part>,
+    summary: String,
     size: [f32; 2],
     cut: bool,
 }
@@ -710,6 +764,11 @@ impl Drawing {
     /// What can be selected, in the order in which it is read.
     pub fn parts(&self) -> &[Part] {
         &self.parts
+    }
+
+    /// What it shows, in one sentence.
+    pub fn summary(&self) -> &str {
+        &self.summary
     }
 
     /// Its width and height.

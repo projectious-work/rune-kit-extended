@@ -24,7 +24,7 @@ costs = false
 
 [[view]]
 kind = "screen"
-title = "What a course is about"
+title = "A year in the garden"
 caption = "Each branch has its own color; pale concepts are plans for later."
 alt = "A large circle in the middle with four branches in four colors. Smaller circles hang around each branch, joined by bars that grow out of the circles like the petals of a flower."
 file = "design/page.png"

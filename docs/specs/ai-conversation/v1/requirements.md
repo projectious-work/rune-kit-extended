@@ -53,7 +53,7 @@ prevails for them. **The running answer** is the newest one without an end. **Th
 - **AIC-040** An activated link of an answer SHALL be reported with the answer and its target, and nothing SHALL open. Links with other
   schemes than those of the document viewer SHALL be plain text.
 - **AIC-041** HTML in an answer SHALL be shown as text. A picture SHALL be shown by its description and SHALL NOT be loaded.
-- **AIC-042** Names, titles, places, reasons and passages SHALL show the characters of `unseen` in `action-approval@v1` by their code, as
+- **AIC-042** Names, titles, places, reasons and passages SHALL show the characters of `unseen` in `action-approval@v2` by their code, as
   `ACA-022` says, and SHALL be plain text.
 
 ## Actions
@@ -90,7 +90,7 @@ what others wrote to it (prompt injection).
 | *Repudiation* | The host logs what was asked and answered if it needs to |
 | *Information disclosure*: a picture or link sends data to a stranger | Nothing loads or opens by itself (`AIC-040`, `AIC-041`). The host SHALL show the whole address before it opens a link of an answer |
 | *Denial of service*: endless or hostile answers | `AIC-003`, `AIC-004`, `AIC-013`, `AIC-014` |
-| *Elevation of privilege* | A step only reports what was done. What still has to be allowed goes through `action-approval@v1` |
+| *Elevation of privilege* | A step only reports what was done. What still has to be allowed goes through `action-approval@v2` |
 
 **Remaining risks:** hidden signs in the Markdown text of an answer are drawn as the document viewer draws them, without their code.
 Letters that look alike are not marked. An answer can be wrong; the host SHALL say near the view that an AI answers.

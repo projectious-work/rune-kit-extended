@@ -2,6 +2,7 @@
 catalog_version = 1
 architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
 feature = "drawings"
+stories = ["graph.drawing.mindmap"]
 
 [model_drawing]
 map = "Mindmap::new(Vec<TreeItem>) -> Result<_, ModelError>; quiet(id), concepts() -> &Tree; implements Picture"

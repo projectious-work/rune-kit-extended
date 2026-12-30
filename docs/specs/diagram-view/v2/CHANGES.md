@@ -12,7 +12,7 @@ found this (finding 37).
 
 **Retired requirements:** none.
 
-**Sections:** the overview names the state of diagrams in documents, which `document-viewer@v2` settled. The summary describes only
+**Sections:** the overview names the state of diagrams in documents, which `document-viewer@v3` settled. The summary describes only
 what changes.
 
 **Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`, `summary.md`. New:

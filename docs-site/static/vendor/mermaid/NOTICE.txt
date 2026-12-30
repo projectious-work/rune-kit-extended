@@ -1,0 +1,7 @@
+mermaid.min.js contains Mermaid (MIT) and, inside it, other packages. Their notices are in the file.
+
+One of them is elkjs 0.12.2, unmodified. It is Copyright (c) Kiel University and others, and it is
+available under the Eclipse Public License 2.0; the text is in elkjs-LICENSE.txt beside this file.
+Its source code is available under the same license:
+https://github.com/kieler/elkjs/tree/0.12.2
+https://github.com/eclipse-elk/elk

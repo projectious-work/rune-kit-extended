@@ -48,10 +48,12 @@ mod viewers;
     feature = "special-inputs",
     feature = "viewers"
 ))]
-pub use chart::ChartTokens;
+pub use chart::{ArrowTip, ChartTokens};
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "maps")]
+#[cfg(feature = "drawings")]
+pub(in crate::view) use design::blend;
+#[cfg(any(feature = "drawings", feature = "maps"))]
 pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "charts-network",

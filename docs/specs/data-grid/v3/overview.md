@@ -1,14 +1,13 @@
 # data-grid: overview (feature, v3)
 
 Non-normative. Requirements (`DGR-NNN`) are in `requirements.md`; names, order and formats in `interfaces.toml`.
-Basis: `rune-kit-extended-architecture@v7`. Roadmap: F-08, F-42, F-71, F-72, F-73,
-F-82, F-83, F-93, F-94.
+Basis: `rune-kit-extended-architecture@v6`. Roadmap: F-08.
 
 ## Goal
 
 Users sort, filter, select, edit, arrange and export large tables. Selection follows the row, and exact numbers
-stay exact (`RKE-026` to `RKE-032`, `RKE-059`). Version 3 gives the grid the places where its eight
-additions join it, and conditions in the arrangement.
+stay exact (`RKE-026` to `RKE-032`, `RKE-059`). Version 3 closes two gaps that the final security test
+for v0.2.0 found: many slow cells together, and a stored arrangement without limits.
 
 ## Parts
 
@@ -20,11 +19,8 @@ additions join it, and conditions in the arrangement.
 
 | In scope | Non-goal |
 |---|---|
-| Conditions in the arrangement, and its stored version 2 | The controls and rules of each addition: they stand in the additions' own specifications |
-| Events and state of the additions | Formulas (idea 86) |
-
-The additions are `tree-table`, `detail-rows`, `filter-groups`, `saved-views`, `bulk-actions`, `range-entry`, `grid-formats` and
-`chart-from-cells`, each at version 1.
+| Spreadsheets that separate a file with commas at semicolons and line ends | Other separators, and an own file format with semicolons |
+| Text of a cell that the grid draws itself | Texts that a renderer of the host draws, and titles of columns |
 
 Aggregates of the host stay out: `Aggregate` is a closed set. The extension point `Aggregator` of the architecture (`RKA-067`,
 `RKE-061`) does not exist yet.
@@ -33,13 +29,14 @@ Aggregates of the host stay out: `Aggregate` is a closed set. The extension poin
 
 ## Success criteria
 
-- An arrangement that version 0.1.0 stored is read (journey J2, step 5).
-- The tests of version 2 pass; one of them names another unknown version, because 2 is known now (journey J5, step 5).
+- 300 cells with slow texts are drawn without a visible stop (journey J5, step 4).
+- An arrangement above a limit is refused, and the old one stays (journey J5, step 5).
+- The tests of version 2 pass unchanged.
 
 ## Assumptions and dependencies
 
 - Spreadsheets show a value that begins with an apostrophe as text.
-- `document-viewer@v2` defines the measure `paragraph_effort`.
+- `document-viewer@v3` defines the measure `paragraph_effort`.
 
 ## Design notes
 
@@ -56,7 +53,7 @@ Aggregates of the host stay out: `Aggregate` is a closed set. The extension poin
   the host to call `DataGrid::take_paste` from its root (`DGR-041`). Rune needs a paste handler for a focused
   element before the grid can do without.
 
-- **The apostrophe also inside a text** (since version 2)**.** Quotes do not help, because a program that separates at semicolons does not honor
+- **The apostrophe also inside a text.** Quotes do not help, because a program that separates at semicolons does not honor
   quotes in the middle of its field.
 
 ## Decisions and alternatives
@@ -65,27 +62,24 @@ Approving this version settles these questions as written:
 
 | Question | Decision |
 |---|---|
-| Conditions beside `filters` or instead of them? | Beside: the lists of values in the filter bar stay simple |
-| One large specification or one for each addition? | One each, so that each can change alone |
-| Texts of the additions in `Messages`? | No, in `GridTexts`, so that a host that lists every text still compiles |
 | Text order is by lower case and code point, so Ä comes after Z | Accepted; a language-aware order needs a large data package, and the host can sort its source itself |
 | Does an empty cell match `Contains("")`? | No; missing never matches a text |
 | Copied text that looks like a formula also gets a leading `'`, so a copy pasted back into the grid shows it | Kept: the safe choice for spreadsheets; the host can turn it off |
 | The grid has no story, against `RKA-052` | Accepted: a story is built from a `Kit` alone, and Rune's table builds its rows from the state of the app. The pictures of the acceptance tests and the workbench example (F-45) show the grid |
+| Can the host change the limits of an arrangement? | No. 256 filters are more than a table has columns in use |
 | A file with semicolons instead of the apostrophe inside a text? | Not now: then a spreadsheet set to commas has the same gap |
 
 ## Risks
 
 | Risk | Level | Response |
 |---|---|---|
-| A host builds `ViewConfig` or `Query` field by field and no longer compiles | medium | The changelog names the new field; `..ViewConfig::default()` avoids it |
-| An older version reads an arrangement of this one | low | It refuses it with `unsupported_version` |
+| A harmless line such as `- milk` inside a comment gets an apostrophe in the file | low | The host turns the protection off with `neutralize_formulas` |
+| A spreadsheet separates at another character | low | The security model names this limit |
 
 ## Open points
 
-None. The questions of version 1 are settled above.
+None. The questions of earlier versions are settled above.
 
 ## Release and rollback
 
-Hosts that build `ViewConfig` or `Query` field by field add `condition`, and a server passes it on. The change is taken back by a
-release with version 2; arrangements that were stored meanwhile are refused then, and the host starts with the default.
+Users have to do nothing. The change is taken back by a release with version 2; stored arrangements keep their form.

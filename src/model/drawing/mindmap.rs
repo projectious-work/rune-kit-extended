@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 
 use super::mindmap_label::{Fitted, fitted, whole};
 use super::mindmap_places::{places, thickness};
-use super::{Anchor, Area, Ink, Paint, Picture, Sketch, Tone, Type};
+use super::{Anchor, Area, Paint, Picture, Sketch, Tone, Type};
 use crate::model::base::{Id, ModelError};
 use crate::model::graph::{Tree, TreeItem};
 
@@ -15,9 +15,10 @@ pub const MOST_CONCEPTS: usize = 500;
 
 /// The least radius of a concept in the middle, beside it, and further out, in heights of its text.
 const RADII: [f64; 4] = [2.6, 2.2, 1.9, 1.7];
-/// How many times the color of the middle lies over a bar that leads away from it, each time a
-/// little shorter, and how much of it each time.
-const FADE: (usize, f32) = (12, 0.24);
+/// In how many steps the color of the middle runs out into a bar that leads away from it.
+const FADE: usize = 24;
+/// How far a step reaches below the one before it, so that no seam shows.
+const LAP: f32 = 1.0;
 
 /// One concept in the middle and everything that hangs on it.
 ///
@@ -143,8 +144,8 @@ impl Picture for Mindmap {
             let outline = bar(from, to, ends.map(|at| arranged.names[at].radius));
             let outline: Vec<[f32; 2]> = outline.iter().map(|p| p.map(|v| v as f32)).collect();
             pen.shape(outline.clone(), Paint::full(tone(branch)));
-            if tree.parent(parent).is_none() {
-                fade(pen, &outline);
+            if let (Some(series), None) = (branch, tree.parent(parent)) {
+                fade(pen, &outline, series);
             }
         }
         let paler = self.paler();
@@ -170,12 +171,10 @@ impl Picture for Mindmap {
             let area = Area::Disc(place, radius);
             pen.part(item.id(), whole(item.name()), detail.join(", "), area);
         }
-    }
-
-    /// The name of the concept in the middle.
-    fn summary(&self) -> String {
-        let first = self.concepts.roots().first();
-        first.map_or_else(String::new, |&at| whole(self.concepts.items()[at].name()))
+        // The one in the middle says what all of it is about.
+        if let Some(&(first, _)) = order.first() {
+            pen.summarize(whole(tree.items()[first].name()));
+        }
     }
 }
 
@@ -188,45 +187,49 @@ fn style(level: usize) -> Type {
     }
 }
 
-/// Lets the color of the middle run out into a bar that leads away from it. Every layer begins in
-/// the middle, so that no seams show between them.
-fn fade(pen: &mut Sketch<'_>, outline: &[[f32; 2]]) {
-    let sides = outline.len() / 2;
-    let along = |i: usize, part: f32| {
-        // The point of a side at this part of the way between its two ends.
-        let (from, to) = (outline[i], outline[outline.len() - 1 - i]);
-        [0, 1].map(|k| from[k] + (to[k] - from[k]) * part)
-    };
-    let way = |i: usize| along(i, 0.5);
-    let long = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
-    let Some(last) = sides.checked_sub(1) else {
+/// Lets the color of the middle run out into a bar that leads away from it. `outline` goes along one
+/// side of the bar and back along the other.
+fn fade(pen: &mut Sketch<'_>, outline: &[[f32; 2]], series: usize) {
+    let (there, back) = outline.split_at(outline.len() / 2);
+    let sides: Vec<[[f32; 2]; 2]> = there
+        .iter()
+        .copied()
+        .zip(back.iter().rev().copied())
+        .map(|(a, b)| [a, b])
+        .collect();
+    let (Some(&first), Some(&last)) = (sides.first(), sides.last()) else {
         return;
     };
-    let whole = long(way(0), way(last));
-    let paint = Paint {
-        fill: Some(Ink {
-            tone: Tone::Ink,
-            share: FADE.1,
-            clear: true,
-        }),
-        outline: None,
+    let middle = |[a, b]: [[f32; 2]; 2]| [f32::midpoint(a[0], b[0]), f32::midpoint(a[1], b[1])];
+    let far = |side: [[f32; 2]; 2]| {
+        let (from, to) = (middle(first), middle(side));
+        (to[0] - from[0]).hypot(to[1] - from[1])
     };
-    for layer in 1..=FADE.0 {
-        let end = whole * layer as f32 / (FADE.0 + 1) as f32;
-        // The last point before the end, and how far the end lies on the way to the next one.
-        let at = (0..last).rev().find(|&i| long(way(0), way(i)) <= end);
-        let at = at.unwrap_or_default();
-        let step = long(way(at), way(at + 1)).max(f32::EPSILON);
-        let part = ((end - long(way(0), way(at))) / step).clamp(0.0, 1.0);
-        let cut = |i: usize, next: usize| {
-            [0, 1].map(|k| outline[i][k] + (outline[next][k] - outline[i][k]) * part)
-        };
-        let back = outline.len() - 1 - at;
-        let mut shape = outline[..=at].to_vec();
-        shape.push(cut(at, at + 1));
-        shape.push(cut(back, back - 1));
-        shape.extend_from_slice(&outline[back..]);
-        pen.shape(shape, paint);
+    let whole = far(last);
+    // The two points of the bar at a distance from its begin.
+    let across = |way: f32| {
+        let pair = sides.windows(2).find(|pair| far(pair[1]) >= way);
+        pair.map_or(last, |pair| {
+            let (from, to) = (far(pair[0]), far(pair[1]));
+            let part = ((way - from) / (to - from).max(f32::EPSILON)).clamp(0.0, 1.0);
+            [0, 1].map(|side| {
+                [0, 1].map(|k| pair[0][side][k] + (pair[1][side][k] - pair[0][side][k]) * part)
+            })
+        })
+    };
+    // From the branch to the middle, so that each step covers where the one before it begins.
+    for step in (0..FADE).rev() {
+        let from = whole * step as f32 / FADE as f32;
+        let to = (whole * (step + 1) as f32 / FADE as f32 + LAP).min(whole);
+        let inside = |side: &&[[f32; 2]; 2]| far(**side) > from && far(**side) < to;
+        let mut cuts = vec![across(from)];
+        cuts.extend(sides.iter().filter(inside));
+        cuts.push(across(to));
+        let there = cuts.iter().map(|cut| cut[0]);
+        let shape: Vec<_> = there.chain(cuts.iter().rev().map(|cut| cut[1])).collect();
+        let ink = 100 - 100 * (step + 1) / (FADE + 1);
+        let ink = u8::try_from(ink).unwrap_or(100);
+        pen.shape(shape, Paint::full(Tone::Toward { series, ink }));
     }
 }
 

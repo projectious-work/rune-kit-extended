@@ -14,7 +14,7 @@ It suits outlines, collected ideas and overviews.
 
 ## What it looks like
 
-![What a course is about](design/page.png)
+![A year in the garden](design/page.png)
 
 ## What you decide
 
@@ -30,7 +30,7 @@ It suits outlines, collected ideas and overviews.
 - **Branch:** a concept beside the middle with everything that hangs on it.
 - **Quiet:** pale, because it matters less right now.
 
-Example: a teacher shows the course as a map; the topics that wait until next year are pale.
+Example: a gardener sees the four seasons and their work; the greenhouse, a plan for later, is pale.
 
 ## Status
 
