@@ -10,7 +10,7 @@ use rune_kit::{Kit, MarkdownStyle, glyphs};
 
 use super::look::{Look, begins};
 use super::pane::{self, Move};
-use crate::model::base::effort::slow_layout;
+use crate::model::base::effort::Sum;
 use crate::model::base::{Loadable, ModelError};
 use crate::view::messages::Messages;
 use crate::view::patterns::{Act, Fold, StatePanel, loadable};
@@ -85,7 +85,7 @@ pub struct DiagramState {
     before: Option<([f32; 2], Look)>,
     source: String,
     lines: Rc<[String]>,
-    title: Option<String>,
+    pub(super) title: Option<String>,
     description: Option<String>,
     // In a browser both are known only after the text was set.
     problem: Cell<Option<DiagramProblem>>,
@@ -163,8 +163,9 @@ impl DiagramState {
                 limit: "diagram_bytes",
             });
         }
-        // The labels are laid out like paragraphs, and each ends with its line.
-        if source.lines().any(slow_layout) {
+        // The labels are laid out like paragraphs, all at once, and each ends with its line.
+        let mut labels = Sum::default();
+        if source.lines().any(|line| labels.text(line)) {
             return Err(ModelError::LimitExceeded {
                 limit: "paragraph_effort",
             });

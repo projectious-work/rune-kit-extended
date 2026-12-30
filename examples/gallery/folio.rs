@@ -13,7 +13,7 @@ use rune_kit_extended::view::planning::{
 };
 
 use super::bench_project::{PEOPLE, day};
-use super::{Gallery, layout};
+use super::{Gallery, export, layout};
 
 /// The state of the page.
 pub struct Folio {
@@ -159,6 +159,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .on_event(|g: &mut Gallery, event, _: &mut Tx| own_mut(g).event(&event))
         .build(state, k);
     let said = layout::status(k, "portfolio/said", &folio.said);
+    let view = export::on(state, k, "portfolio", |g| &own(g).state, view);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
     layout::told(k, None, said, layout::panel(k, view), None)
 }

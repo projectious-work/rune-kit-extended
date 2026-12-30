@@ -8,7 +8,7 @@ use rune_kit_extended::model::graph::{
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{NodeEditorEvent, NodeEditorState, NodeEditorView};
 
-use super::super::{Gallery, layout};
+use super::super::{Gallery, export, layout};
 
 /// The state of the page.
 pub struct Report {
@@ -164,6 +164,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
             }
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = export::on(state, k, "node-editor", own, view);
     let said = layout::status(k, "editor/said", &report.said);
     Some(layout::told(k, None, said, layout::panel(k, view), None))
 }

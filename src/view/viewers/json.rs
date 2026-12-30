@@ -10,7 +10,7 @@ use rune::{
 use rune_kit::{Kit, TextInput, glyphs};
 
 use crate::model::base::Id;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::brief;
 use crate::model::viewers::{JsonDocument, JsonKind, JsonRow, JsonTree};
 use crate::view::messages::{ViewerMessages, fill};
 use crate::view::patterns::{Act, Fold, FoldedLine, ToolItem};
@@ -329,7 +329,7 @@ fn short(words: &str) -> String {
     if words.chars().nth(LETTERS).is_some() {
         out.push('…');
     }
-    bounded(out)
+    brief(out)
 }
 
 /// The name of a row and what it holds, in words.

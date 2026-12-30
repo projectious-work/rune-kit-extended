@@ -10,7 +10,7 @@
 
 **Catalog:** the meaning of `headless` and `inspected` for mobile systems; rule `R13`. Keys and `schema` stay.
 
-**Changed example:** `rune.packages` names `rune-markdown` too, which the feature `editors` uses.
+**Changed example:** `rune.packages` names `rune-markdown` too, which the feature `editors` uses, and `rune-font`, which the feature `export` uses.
 
 **Files that differ from v2:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`,
-`summary.md`, `fixtures/compatibility.toml` (an entry for Android, `rune-markdown`). `FREEZE.sha256` of v2 is not copied.
+`summary.md`, `fixtures/compatibility.toml` (an entry for Android, `rune-markdown` and `rune-font`). `FREEZE.sha256` of v2 is not copied.

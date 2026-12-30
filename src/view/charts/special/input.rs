@@ -6,6 +6,7 @@ use rune::{Key, KeyEvent, LiveRegion, Tx};
 
 use super::kind::Step;
 use super::state::{SpecialEvent, SpecialState};
+use super::zoom::ZOOM;
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
 use crate::view::charts::texts::Texts;
@@ -140,6 +141,66 @@ impl<S: 'static> Link<S> {
         self.send(s, SpecialEvent::RangesChanged, tx);
     }
 
+    /// Zooms around a place, or the middle.
+    pub(super) fn zoom(&self, s: &mut S, at: Option<[f32; 2]>, factor: f64, tx: &mut Tx) {
+        if (self.get_mut)(s).zoom(at, factor) {
+            self.send(s, SpecialEvent::ViewChanged, tx);
+        }
+    }
+
+    pub(super) fn show_all(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if state.view().is_some() && state.set_view(None) {
+            self.send(s, SpecialEvent::ViewChanged, tx);
+        }
+    }
+
+    /// The input of a chart whose plane moves. Whether it was one for the plane.
+    fn plane(&self, s: &mut S, input: PlotInput, tx: &mut Tx) -> bool {
+        let state = (self.get_mut)(s);
+        if state.kind().home().is_none() {
+            return false;
+        }
+        match input {
+            PlotInput::Wheel { at, dx, dy } => {
+                let moved = dx != 0.0 && state.shift([dx, 0.0]);
+                let zoomed = dy != 0.0 && state.zoom(Some(at), 2_f64.powf(f64::from(dy) / 100.0));
+                if moved || zoomed {
+                    state.grab_again(at);
+                    self.send(s, SpecialEvent::ViewChanged, tx);
+                }
+            }
+            PlotInput::Zoom { at, factor } => {
+                state.let_go(true);
+                self.zoom(s, Some(at), f64::from(factor), tx);
+            }
+            PlotInput::Press { at } => {
+                tx.focus(format!("{}/plot", state.key), false);
+                state.pointer = None;
+                state.grab(at);
+            }
+            PlotInput::Drag { at } => state.drag_to(at, MOVED),
+            PlotInput::Release { at } => {
+                if state.let_go(true) {
+                    self.send(s, SpecialEvent::ViewChanged, tx);
+                    return true;
+                }
+                state.current = state.item_under(at);
+                if state.current.is_some() {
+                    self.activate(s, tx);
+                } else {
+                    // What was read there stays after a finger is lifted.
+                    state.pointer = Some(at);
+                }
+            }
+            PlotInput::Cancel => {
+                state.let_go(false);
+            }
+            _ => return false,
+        }
+        true
+    }
+
     fn activate(&self, s: &mut S, tx: &mut Tx) {
         if let Some(item) = (self.get)(s).current() {
             self.send(s, SpecialEvent::Activated(item), tx);
@@ -153,6 +214,9 @@ impl<S: 'static> Link<S> {
         texts: &Texts<SpecialMessages>,
         tx: &mut Tx,
     ) {
+        if self.plane(s, input, tx) {
+            return;
+        }
         let state = (self.get_mut)(s);
         match input {
             PlotInput::Resize { width, height, .. } => state.resize([width, height]),
@@ -277,6 +341,17 @@ impl<S: 'static> Link<S> {
         if state.shows_table() {
             return table_key(&state.key, self.row, &event.key, tx);
         }
+        if state.kind().home().is_some()
+            && let Key::Text(c) = &event.key
+        {
+            match c.as_str() {
+                "+" | "=" => self.zoom(s, None, ZOOM, tx),
+                "-" => self.zoom(s, None, 1.0 / ZOOM, tx),
+                "0" => self.show_all(s, tx),
+                _ => return false,
+            }
+            return true;
+        }
         if state.ranged() && self.axis_key(s, &event.key, texts, tx) {
             return true;
         }
@@ -294,12 +369,18 @@ impl<S: 'static> Link<S> {
             Key::Escape => {
                 let state = (self.get_mut)(s);
                 let pulled = state.finish(false).is_some();
-                return state.current.take().is_some() || pulled;
+                let moved = state.let_go(false);
+                return state.current.take().is_some() || pulled || moved;
             }
             _ => return false,
         };
-        if (self.get_mut)(s).step(step) {
+        let state = (self.get_mut)(s);
+        if state.step(step) {
+            let moved = state.follow();
             self.say(s, texts, tx);
+            if moved {
+                self.send(s, SpecialEvent::ViewChanged, tx);
+            }
         }
         true
     }

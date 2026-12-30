@@ -586,3 +586,21 @@ fn the_conversation_is_drawn_light_dark_and_narrow() {
         }
     }
 }
+
+/// Each question alone is quick enough. Many of them in view must not hold the window either.
+#[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
+fn aic013_many_slow_questions_do_not_hold_the_window() {
+    let mut app = empty();
+    for at in 0..40 {
+        let text = format!("{at} {}", "<-".repeat(8_000));
+        let _ = app.chat.ask(format!("q{at}"), text, Vec::new());
+    }
+    let start = Instant::now();
+    run(app);
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
+}

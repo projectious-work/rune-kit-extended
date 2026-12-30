@@ -3,7 +3,8 @@
 ## In short
 
 On a phone the tools of a chart stand in the line of its title, so the chart gets more room. The legend has no gray boxes any more. A
-label at a line, such as "Target", covers no data. Numbers and days are written as people read them.
+label at a line, such as "Target", covers no data. Numbers and days are written as people read them. Lines and
+points no longer begin on the axis.
 
 ## What changes
 
@@ -13,6 +14,9 @@ label at a line, such as "Target", covers no data. Numbers and days are written 
 | Legend | Gray boxes | Sign and name; a hidden line is paler and struck through |
 | Label at a line | Could lie on a bar | At a free place, or in the description only |
 | Numbers and days | 300000, 2026-02-16 | 300,000 and 16 Feb 2026 |
+| Room beside the data | None | 5 % of the width; bars and areas still stand on zero |
+| Axis titles | 14 points from their labels | 4 points |
+| Left edge | Legend and axis title further right | Title, legend and axis title begin at one line |
 
 ## What it looks like
 
@@ -43,6 +47,8 @@ label at a line, such as "Target", covers no data. Numbers and days are written 
 | The legend is quieter than the data. | `CHT-026` |
 | No label of a line covers data. | `CHT-021` |
 | A value keeps all digits that identify it. | `CHT-008` |
+| No line begins on the axis. | `CHT-027` |
+| The head of a chart has one left edge. | `CHT-028` |
 
 ## The contract in prose
 

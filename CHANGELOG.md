@@ -23,9 +23,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Charts: stacked and horizontal bars and areas, bubbles, donut, slope chart, connected points, bands, differences,
   error bars, trend lines, notes on values, an overview strip, one zoom for several charts, an index chart and a
   calendar heatmap.
+- Charts have clearer axes: a mark at every label, the same distances on both axes, room beside the data and titles close
+  to their labels.
 - Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.
+- `Dumbbells` compares two values of each row on one line, such as the median and a percentile; `Events` shows when things
+  happened; `Xy` draws points, lines and functions on axes that move and zoom, `Formula` reads a typed function, and
+  `Flow` shows directions as arrows and streamlines (`charts-special`).
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
   They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
@@ -36,8 +41,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
   view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
   draws pages.
-- Export to Excel, CSV and PNG for grids and charts (`export`), a print view with preview and PDF (`print`), and
-  Microsoft Project XML with deadlines, constraints and pauses (`exchange`).
+- Export (`export`): one button saves a chart, map, network, tree, plan, calendar or board as CSV, Excel, PNG, SVG or PDF,
+  and a grid as Excel, CSV or PNG. A host turns it off for each view with `Exporter::enabled`.
+- A print view with preview and PDF (`print`), and Microsoft Project XML with deadlines, constraints and pauses
+  (`exchange`).
 - Planning: the Gantt view shows the critical path, slack, outline numbers, deadlines, constraints, split tasks and
   groups, and edits them. Boards can have lanes. Portfolio views compare projects, scenarios and shared capacity.
 - Calendars by the hour and views of bookings (feature `scheduling`), in any time zone, with appointments that repeat
@@ -165,10 +172,31 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- A document or data block from others can no longer stop the application with one enormous paragraph or word.
-  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`, and a grid cell shows its beginning only.
+- A document or data block from others can no longer stop the application with enormous paragraphs, words, tables or
+  lists. `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`. It
+  counts what is laid out together: about a million English letters or 150,000 of another script in one paragraph, list
+  or short document, and fewer joined signs. In the labels of a diagram, about 10,000 letters of a script that few fonts
+  can draw count as much. It also refuses more than 500,000 lines, 400,000 signs of Markdown (`|` counts three times),
+  100,000 paragraphs and other elements, or 40,000 elements in one list or quote. So it does with a longer passage with
+  more accents, vowel signs and other marks on its letters than nearly every language has. `VersionComparison::of_text`
+  refuses such a text with the same limit.
+- Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
+  tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all;
+  from a passage with far more marks on its letters than nearly every language has, it writes them as codes.
+- A table cell draws only the letters that have a place in it. It looks as before; its hint shows the first 1,000 letters,
+  and its name for screen readers, copying and export have the whole text. Pivot tables, filters and totals show at most
+  1,000 letters of a value.
+- `ViewConfig::check` and `PivotLayout::check` refuse a stored arrangement with more than 256 filters or sorted columns,
+  more than 100,000 filter values, or texts that would stop the application. Filters with many values are applied faster.
+- `LinkTarget::read` refuses more invisible characters in the target of a link.
 - CSV output also protects text from becoming a formula in a spreadsheet that is set to semicolons: an apostrophe goes in
   front of a formula after a semicolon or line end inside a text. `neutralize_formulas` turns it off as before.
+- CSV and TSV output puts the apostrophe also in front of text where a space, a quote or an invisible character stands before
+  the formula, and where the formula begins with a full-width sign such as `＝`.
+- `revealed` and `ActionApproval` show the code of more characters that draw nothing: U+FFF0 to U+FFF8, U+FFFC and U+1D159.
+  `LinkTarget::read` refuses them.
+- Documentation site and browser gallery: each page has a content security policy, and Mermaid is updated to 12.4.1, which
+  has no known weakness.
 
 ## [0.1.0] - 2026-12-25
 

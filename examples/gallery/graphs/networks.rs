@@ -6,7 +6,7 @@ use rune_kit_extended::model::graph::{Arrangement, Direction, Network, NetworkNo
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{NetworkMapEvent, NetworkMapState, NetworkMapView};
 
-use super::super::{Gallery, layout};
+use super::super::{Gallery, export, layout};
 use super::choice;
 
 const WAYS: [(&str, Arrangement); 5] = [
@@ -173,6 +173,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
             }
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = export::on(state, k, "networks", own, view);
     Some(layout::told(
         k,
         Some(layout::controls(k, controls)),

@@ -5,7 +5,7 @@
 use rune_kit::Kit;
 
 use crate::model::base::Id;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::brief;
 use crate::model::grid::{Aggregate, CellValue};
 use crate::view::messages::{GridTexts, Written};
 
@@ -44,8 +44,17 @@ impl Words {
                 self.written.day(i32::from(day.year()), month, date)
             }
             CellValue::Missing | CellValue::Text(_) | CellValue::Instant(_) => {
-                bounded(value.to_string())
+                brief(value.to_string())
             }
+        }
+    }
+
+    /// As [`Words::of_column`], but all of a text that is much work.
+    pub(super) fn whole(&self, host: Option<&Format>, column: &Id, value: &CellValue) -> String {
+        match (host, value) {
+            (Some(host), _) => host(column, value),
+            (None, CellValue::Text(_)) => value.to_string(),
+            (None, _) => self.value(value),
         }
     }
 
@@ -57,7 +66,7 @@ impl Words {
         value: &CellValue,
     ) -> String {
         match host {
-            Some(host) => bounded(host(column, value)),
+            Some(host) => brief(host(column, value)),
             None => self.value(value),
         }
     }

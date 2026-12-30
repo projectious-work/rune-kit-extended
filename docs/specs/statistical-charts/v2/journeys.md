@@ -32,5 +32,5 @@
 | `STA-001` to `STA-022` | test | J1 and J4 |
 | `STA-030` to `STA-034` | test | J2 |
 | `STA-040` to `STA-051` | test | J3 |
-| `STA-060` to `STA-067` | test | J3 and J4 |
+| `STA-060` to `STA-068` | test | J3 and J4 |
 | `STA-070` to `STA-081` | test | J1 and J4 |

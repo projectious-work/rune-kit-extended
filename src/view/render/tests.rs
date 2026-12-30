@@ -369,7 +369,11 @@ fn overlapping_and_empty_labels_are_left_out() {
     let text = |_: f64, _: Option<f64>| "label".to_string();
     let measure = |_: &str| (30.0, 10.0);
     let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
-    let bottom = Edge::Bottom { height: 100.0 };
+    let bottom = Edge::Bottom {
+        height: 100.0,
+        within: [-15.0, 70.0],
+        slack: 4.0,
+    };
     // 34 points apart leaves exactly 4 between the labels.
     let x = place(
         ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]),
@@ -379,7 +383,10 @@ fn overlapping_and_empty_labels_are_left_out() {
         4.0,
     );
     assert_eq!(x[0].at, [-15.0, 90.0]);
-    assert_eq!(kept(x), [0, 2, 4]);
+    assert_eq!(kept(x), [0, 2]);
+    // The last one ends 13 points too far; one that ends 3 points too far is moved by them.
+    let x = place(ticks(&[0.0, 58.0]), text, bottom, measure, 4.0);
+    assert_eq!(x[1].at, [40.0, 90.0]);
     // Falling positions, as on a y axis.
     let y = place(
         ticks(&[100.0, 90.0, 86.0, 0.0]),
@@ -416,7 +423,14 @@ fn skipping_keeps_the_same_labels() {
                     (Edge::Left { line: 11.0 }, |_| 11.0)
                 } else {
                     let width = |i: usize| (1 + i % 5) as f32 * 7.0;
-                    (Edge::Bottom { height: 0.0 }, width)
+                    (
+                        Edge::Bottom {
+                            height: 0.0,
+                            within: [f32::NEG_INFINITY, f32::INFINITY],
+                            slack: 0.0,
+                        },
+                        width,
+                    )
                 };
                 let ticks = positions.clone().zip((0..300).map(f64::from));
                 let kept = place(ticks, text, edge, width, 4.0);
@@ -479,7 +493,10 @@ fn cht008_reported_numbers_keep_their_digits() {
     let numbers = Numbers::of(&Kit::neutral(false));
     let text = |v| numbers.number(v);
     assert_eq!(text(1_234_567_890_123.0), "1,234,567,890,123");
-    assert_eq!(text(-9_007_199_254_740_992.0), "-9,007,199,254,740,992");
+    assert_eq!(
+        text(-9_007_199_254_740_992.0),
+        "\u{2212}9,007,199,254,740,992"
+    );
     assert_eq!(text(1_234_567.890_123_4), "1,234,567.8901234");
     assert_eq!(text(0.1), "0.1");
     assert_eq!(text(0.0), "0");

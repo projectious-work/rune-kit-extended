@@ -11,7 +11,7 @@ use rune_kit::{Kit, SegmentedControl, glyphs};
 
 use super::dialogs;
 use super::state::{Asking, FileManagerEvent, FileManagerState};
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::brief;
 use crate::model::base::{Id, Loadable};
 use crate::model::viewers::{FileEntry, FileList, FileOrder};
 use crate::view::messages::{FileManagerMessages, Locale, fill};
@@ -763,17 +763,16 @@ fn drawn(
     let size = entry
         .size
         .map(|size| size_text(messages, kit.ext::<Locale>().decimal, size));
-    let changed = entry
-        .changed
-        .as_ref()
-        .map(|(_, text)| bounded(text.clone()));
+    let changed = entry.changed.as_ref().map(|(_, text)| brief(text.clone()));
     let kind = entry.folder.then(|| messages.folder.clone());
     let locked = entry.read_only.then(|| messages.read_only.clone());
-    let said = [Some(bounded(entry.name.clone())), kind]
-        .into_iter()
-        .chain([size.clone(), changed.clone(), locked]);
+    let said = [Some(brief(entry.name.clone())), kind].into_iter().chain([
+        size.clone(),
+        changed.clone(),
+        locked,
+    ]);
     let said: Vec<String> = said.flatten().collect();
-    let name = text(bounded(entry.name.clone()))
+    let name = text(brief(entry.name.clone()))
         .font(kit.ty.body)
         .color(kit.c.text_base)
         .truncate()

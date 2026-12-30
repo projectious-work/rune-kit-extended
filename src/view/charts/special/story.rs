@@ -7,8 +7,8 @@ use super::chart::picture;
 use super::state::SpecialState;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
-    BoxGroup, Distribution, Gauge, Goal, GoalBand, Polar, PolarMark, PolarSeries, Quality, Record,
-    Records, SpecialSpec, Variable,
+    BoxGroup, Distribution, Dumbbell, Dumbbells, Gauge, Goal, GoalBand, Polar, PolarMark,
+    PolarSeries, Quality, Record, Records, SpecialSpec, Variable, Xy, XySeries,
 };
 
 /// The size of a story, and of its drawing within.
@@ -68,11 +68,29 @@ fn polar() -> Result<SpecialSpec, ModelError> {
 }
 
 /// A chart of each group, for the stories: `gauge`, `violin`, `matrix` or `polar`.
+fn ranges() -> Result<SpecialSpec, ModelError> {
+    let rows = vec![
+        Dumbbell::new("search", "Search", Some(200.0), Some(1_800.0)),
+        Dumbbell::new("prices", "Price list", Some(400.0), Some(600.0)),
+        Dumbbell::new("new", "New page", Some(300.0), None),
+    ];
+    let names = ["Half are faster", "95 of 100 are faster"].map(String::from);
+    Ok(SpecialSpec::new("Slow requests", Dumbbells::new(rows, names)?).unit("ms"))
+}
+
+fn function() -> Result<SpecialSpec, ModelError> {
+    let series = XySeries::function("pole", "1/x", |x| 1.0 / x);
+    let made = Xy::new(vec![series])?.through_zero();
+    Ok(SpecialSpec::new("Hyperbola", made).axes("x", "y"))
+}
+
 pub(in crate::view) fn story_special(which: &str, kit: &Kit) -> El {
     let spec = match which {
         "gauge" => gauge(),
         "violin" => violins(),
         "matrix" => matrix(),
+        "ranges" => ranges(),
+        "functions" => function(),
         _ => polar(),
     };
     spec.map_or_else(

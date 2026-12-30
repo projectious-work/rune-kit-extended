@@ -235,6 +235,23 @@ pub(crate) fn pointed<S: 'static>(
     wire(element, handler, Some(none), Fingers::STILL)
 }
 
+/// Makes `element` pass its input to `handler` as a plot that zooms both ways. The wheel stays with
+/// the page until the focus is inside `within` or a modifier key is held.
+#[cfg(feature = "charts-special")]
+pub(crate) fn plane<S: 'static>(
+    element: El,
+    handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    within: String,
+) -> El {
+    let fingers = Fingers {
+        zoom: true,
+        both_ways: false,
+        hold: true,
+        page: true,
+    };
+    wire(element, handler, Some(within), fingers)
+}
+
 /// Makes `element` pass the wheel over it to `handler` as an input of a plot beside it, whose
 /// position means nothing then. Where the wheel always belongs to the element, a finger scrolls it
 /// too, also one that starts on a control in it (`TCH-021`).

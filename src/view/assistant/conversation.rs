@@ -12,6 +12,7 @@ use super::message::AttachedFile;
 use super::parts::word_button;
 use super::state::ConversationState;
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::view::document::LinkTarget;
 use crate::view::messages::AssistantMessages;
 use crate::view::patterns::StatePanel;
@@ -267,12 +268,13 @@ fn list<S: 'static>(
     let near = layout.size.row * NEAR;
     let (keys, builds, scrolls) = (link.clone(), link.clone(), link.clone());
     let (texts, kit_of_rows) = (messages.clone(), kit.clone());
+    let room = Room::new();
     let one = move |s: &S, at: usize| {
         let state = (builds.get)(s);
         let Some(of) = state.messages().get(at) else {
             return col();
         };
-        message(&builds, of, &kit_of_rows, &texts).position_in_set(at + 1, count)
+        message(&builds, of, (&kit_of_rows, &room), &texts).position_in_set(at + 1, count)
     };
     let rows = col().w_full().gap(layout.space.section);
     let rows = if still {

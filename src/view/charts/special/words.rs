@@ -9,6 +9,8 @@ use crate::view::render::Numbers;
 pub(super) struct Words<'a> {
     pub(super) texts: &'a Texts<SpecialMessages>,
     pub(super) unit: &'a str,
+    /// The titles of the horizontal and the vertical axis; empty where there is none.
+    pub(super) axes: (&'a str, &'a str),
 }
 
 /// How many values cannot be drawn as they are, by the reason.

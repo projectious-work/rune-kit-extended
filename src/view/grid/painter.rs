@@ -13,6 +13,7 @@ use super::surface::{align_of, within};
 use super::ticks::BOXES;
 use super::words::{Format, Words};
 use crate::model::base::Id;
+use crate::model::base::effort::{CellText, Room};
 use crate::model::grid::{CellValue, PlanRow, RowSource};
 use crate::view::messages::{GridTexts, Messages, fill};
 use crate::view::tokens::{GridTokens, caption, measures};
@@ -31,6 +32,10 @@ pub(super) struct Painter<S, R> {
     pub(super) format: Option<Format>,
     pub(super) words: Rc<Words>,
     pub(super) details: Option<Details<S>>,
+    /// What the texts of all cells in view may cost.
+    pub(super) room: Rc<Room>,
+    /// Whether texts break into lines, as in cards.
+    pub(super) wraps: bool,
 }
 
 impl<S, R> Clone for Painter<S, R> {
@@ -43,6 +48,8 @@ impl<S, R> Clone for Painter<S, R> {
             format: self.format.clone(),
             words: Rc::clone(&self.words),
             details: self.details.clone(),
+            room: Rc::clone(&self.room),
+            wraps: self.wraps,
         }
     }
 }
@@ -61,6 +68,33 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let aggregate = state.column_spec(column).and_then(|spec| spec.aggregate);
         let host = self.format.as_ref();
         self.words.total(host, column, aggregate, value)
+    }
+
+    /// What is drawn of the text of a cell, and all of it for the name.
+    fn fitted(&self, state: &DataGridState, column: &Id, text: String) -> (Option<El>, String) {
+        if self.wraps {
+            return (None, self.room.text(text));
+        }
+        let view = state.arrangement().iter().find(|v| v.id == *column);
+        match self.room.cell(text, view.map_or(0.0, |v| v.width)) {
+            CellText::Whole(text) => (None, text),
+            CellText::Part { text, hint, pieces } => (Some(self.part(&hint, &pieces)), text),
+        }
+    }
+
+    /// The beginning of a text that is long or slow.
+    fn part(&self, hint: &str, pieces: &[String]) -> El {
+        match pieces {
+            // A text that is only long looks as Rune's own cell does, with all of it as a hint.
+            [piece] => text(piece.clone())
+                .font(TableStyle::from_kit(&self.kit).font)
+                .color(self.kit.c.text_base)
+                .truncate()
+                .shrink()
+                .min_w(0.0)
+                .help_when_truncated(hint),
+            _ => row().children(pieces.iter().map(|piece| self.label(piece.clone()))),
+        }
     }
 
     /// The cell of Rune's table.
@@ -105,7 +139,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                     let messages = self.kit.ext::<Messages>();
                     let label = match value {
                         CellValue::Missing => messages.grid_missing.clone(),
-                        value => self.text(by, value),
+                        value => self.room.line(self.text(by, value)),
                     };
                     let count = self.words.count(*count);
                     let name = fill(
@@ -115,8 +149,9 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                     return (Some(self.strong(name.clone())), name);
                 }
                 let total = aggregates.iter().find(|(id, _)| id == column);
-                let total = total.map(|(id, value)| self.total(state, id, value));
-                (None, total.unwrap_or_default())
+                total.map_or((None, String::new()), |(id, value)| {
+                    self.fitted(state, id, self.total(state, id, value))
+                })
             }
             None => (None, String::new()),
         }
@@ -230,7 +265,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let sum = sums.and_then(|sums| sums.iter().find(|(of, _)| of == column));
         let (custom, label) = match sum {
             Some((_, value)) => {
-                let label = self.total(state, column, value);
+                let label = self.room.line(self.total(state, column, value));
                 (Some(self.strong(label.clone())), label)
             }
             None => (custom, label),
@@ -279,9 +314,11 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     pub(super) fn value(&self, s: &S, at: usize, column: &Id) -> (Option<El>, String) {
         let state = (self.link.get)(s);
         let value = (self.link.source)(s).value(at, column);
-        let label = self.text(column, &value);
+        let text = self.words.whole(self.format.as_ref(), column, &value);
+        let (part, label) = self.fitted(state, column, text);
         let custom = self.render.as_ref();
         let custom = custom.and_then(|render| render(column, &value, &self.kit));
+        let custom = custom.or(part);
         let look = state.look(column, &value);
         let Some((mark, words)) = look.and_then(|look| look.mark) else {
             return (custom, label);

@@ -35,7 +35,7 @@ id = "rune-kit-extended"
 package = "rune-kit-extended"
 released = "Git tag"
 purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
-may_depend_on = ["rune", "rune-kit", "rune-markdown", "jiff", "miniz_oxide", "png", "roxmltree", "serde", "serde_json", "thiserror"]
+may_depend_on = ["rune", "rune-kit", "rune-font", "rune-markdown", "jiff", "miniz_oxide", "png", "roxmltree", "serde", "serde_json", "thiserror"]
 dev_dependencies = ["rune-headless", "serde_json", "procwatch (from the Rune repository, not on wasm32)", "web-sys (only on wasm32)"]
 
 # Packages for scenes and simulation (RKA-086 to RKA-090; ADR-0008). They do not exist before the roadmap
@@ -72,7 +72,7 @@ may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json", "thiserror
 id = "view"
 modules = "view.*"
 path = "src/view/"
-may_use = ["rune", "rune-kit", "rune-markdown", "jiff", "png", "serde", "thiserror"]
+may_use = ["rune", "rune-kit", "rune-font", "rune-markdown", "jiff", "png", "serde", "thiserror"]
 
 [[example]]
 name = "gallery"
@@ -128,7 +128,7 @@ depends_on = ["model.base", "model.time", "model.export"]
 
 [[module]]
 id = "model.export"
-provides = ["delimited text reader and writer (delimited_text)", "formula neutralization"]
+provides = ["delimited text reader and writer (delimited_text)", "formula neutralization", "Drawing with the SVG writer", "PdfWriter"]
 depends_on = ["model.base"]
 
 [[module]]
@@ -177,7 +177,7 @@ optional_depends_on = ["model.time"]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time"]
+optional_depends_on = ["model.time", "model.export"]
 
 [[module]]
 id = "view.patterns"
@@ -201,7 +201,7 @@ optional_depends_on = ["view.export", "model.export", "model.graph"]
 id = "view.planning"
 provides = ["GanttView", "RoadmapView", "CalendarView", "ResourceView", "their state and event types"]
 depends_on = ["model.base", "model.time", "model.plot", "model.plan", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["model.schedule"]
+optional_depends_on = ["model.export", "view.export", "model.schedule"]
 
 [[module]]
 id = "view.document"
@@ -212,12 +212,12 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
-optional_depends_on = ["model.time", "model.plot", "model.graph", "view.render"]
+optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "view.render"]
 
 [[module]]
 id = "view.export"
-provides = ["export actions: delimited text, PNG capture through Rune"]
-depends_on = ["model.base", "model.export", "view.messages", "view.tokens", "view.patterns"]
+provides = ["export actions: delimited text, PNG capture through Rune", "Exporter: a button for the files of any view", "Exportable"]
+depends_on = ["model.base", "model.time", "model.export", "view.messages", "view.render", "view.tokens", "view.patterns"]
 
 [[module]]
 id = "view.workbench"
@@ -280,13 +280,13 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
-optional_depends_on = ["view.export"]
+optional_depends_on = ["model.export", "view.export"]
 
 [[module]]
 id = "view.schedule"
 provides = ["day and week view by the hour", "agenda and year view", "resource scheduler"]
 depends_on = ["model.base", "model.time", "model.plot", "model.plan", "model.schedule", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["view.planning"]
+optional_depends_on = ["model.export", "view.export", "view.planning"]
 
 [[module]]
 id = "view.editor"
@@ -407,10 +407,10 @@ rune_kit_features = []
 [[feature]]
 name = "export"
 enables = ["patterns"]
-modules = ["model.export", "view.export"]
+modules = ["model.time", "model.plot", "model.export", "view.render", "view.export"]
 rune_kit_features = []
-dependencies = ["miniz_oxide"]
-effect = "file export actions (CSV, TSV, XLSX, PNG) in the grid and in charts, where those features are enabled; copy and paste in the grid work without it"
+dependencies = ["miniz_oxide", "rune-font"]
+effect = "file export actions (CSV, TSV, XLSX, PNG, SVG, PDF) in the grid and in charts, plans, calendars, maps, graphs and boards, where those features are enabled; copy and paste in the grid work without it"
 
 [[feature]]
 name = "charts-special"

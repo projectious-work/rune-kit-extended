@@ -6,7 +6,7 @@ use rune_kit::Kit;
 use super::log_state::LogState;
 use super::log_view::Link;
 use super::parts::{level_look, level_name, quiet, word_button};
-use crate::model::base::effort::pieces;
+use crate::model::base::effort::Room;
 use crate::model::log::LogLine;
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::tokens::{measures, text_roles};
@@ -49,7 +49,7 @@ pub(super) fn details<S: 'static>(
         .children([line.time(), line.source(), &number].map(|part| quiet(kit, part)));
     let roles = text_roles(kit);
     // One long paragraph could stop the window.
-    let parts = pieces(line.text()).into_iter().map(|piece| {
+    let parts = Room::new().whole(line.text()).into_iter().map(|piece| {
         text(piece.to_owned())
             .font(roles.style(roles.code))
             .color(kit.c.text_base)

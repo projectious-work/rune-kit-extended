@@ -106,6 +106,8 @@ fn neighbours(k: &Kit, page: Page) -> El {
     row()
         .key("neighbours")
         .w_full()
+        // Two long titles have no room beside each other on a phone.
+        .flex_wrap()
         .pt(space::of(k).related)
         .gap(space::of(k).related)
         .justify_between()

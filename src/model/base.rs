@@ -16,6 +16,14 @@ mod block;
 ))]
 pub(crate) mod effort;
 mod link;
+#[cfg(any(
+    feature = "data-grid",
+    feature = "diagrams",
+    feature = "document-view",
+    feature = "export",
+    feature = "patterns"
+))]
+pub(crate) mod unseen;
 
 pub use block::{BlockError, BlockFault};
 pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};

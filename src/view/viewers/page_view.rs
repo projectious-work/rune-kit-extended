@@ -8,7 +8,7 @@ use rune::{
 use rune_kit::{Button, ButtonVariant, IconButton, Kit, SegmentedControl, TextInput, glyphs};
 
 use super::page_state::{Found, PageContent, PageViewEvent, PageViewState};
-use crate::model::base::effort::{bounded, pieces};
+use crate::model::base::effort::{Room, brief};
 use crate::model::base::{Id, Loadable};
 use crate::model::viewers::PageZoom;
 use crate::view::messages::{ViewerMessages, fill};
@@ -557,7 +557,8 @@ fn words<S: 'static>(
         Some(Loadable::Ready(content)) if content.text.trim().is_empty() => {
             vec![quiet(&messages.page_no_text)]
         }
-        Some(Loadable::Ready(content)) => pieces(content.text.trim())
+        Some(Loadable::Ready(content)) => Room::new()
+            .whole(content.text.trim())
             .into_iter()
             .map(|piece| {
                 text(piece.to_owned())
@@ -618,7 +619,7 @@ fn sections<S: 'static>(
         } else {
             ButtonVariant::Ghost
         };
-        let button = Button::new(bounded(part.name.clone()))
+        let button = Button::new(brief(part.name.clone()))
             .variant(variant)
             .press_on_return(true)
             .on_press(move |s: &mut S, tx: &mut Tx| goes.go(s, first, tx))

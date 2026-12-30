@@ -303,6 +303,28 @@ texts! {
     gap_refused: "This chart cannot show these columns together.",
     /// How many rows the chart leaves out.
     builder_left_out: "Rows without a place or value, not shown: {count}.",
+    /// How much the second value is above the first.
+    difference: "Difference",
+    /// The summary of rows of two values.
+    dumbbells_summary: "{count} rows with two values.",
+    /// The summary of events.
+    events_summary: "{count} events in {rows} rows from {from} to {to}.",
+    /// The summary of points and functions; `x` and `y` name an axis with its ends.
+    xy_summary: "{count} series: {names}. {x}. {y}.",
+    /// The picture of single vectors.
+    arrows: "Arrows",
+    /// The picture of lines that follow the vectors.
+    streams: "Streamlines",
+    /// How strong a vector is.
+    strength: "Strength",
+    /// Where a vector points, from the right against the clock.
+    direction: "Direction",
+    /// What the longest arrow stands for.
+    longest_arrow: "Longest arrow: {value}",
+    /// What the widest line stands for.
+    widest_line: "Widest line: {value}",
+    /// The summary of vectors.
+    flow_summary: "{columns} by {rows} vectors, the strongest {strongest}.",
     /// The summary of a Smith chart.
     smith_summary: "{series} series with {count} impedances against {reference} Ω.",
 }

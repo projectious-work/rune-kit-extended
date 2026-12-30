@@ -150,7 +150,7 @@ impl<S: 'static> Rows<S> {
                 let id = block.id;
                 let name = format!("{}: {}", messages.task_done, block.text.text());
                 let mut boxed = Checkbox::new(done)
-                    .label(crate::model::base::effort::bounded(name))
+                    .label(crate::model::base::effort::brief(name))
                     .hide_label();
                 if self.link.emit.is_some() && !self.link.still {
                     let link = self.link.clone();
@@ -315,7 +315,7 @@ impl<S: 'static> Rows<S> {
                 .label(if block.text.is_empty() {
                     messages.image.clone()
                 } else {
-                    crate::model::base::effort::bounded(block.text.text().to_owned())
+                    crate::model::base::effort::brief(block.text.text().to_owned())
                 })
                 .w_full()
                 .max_w(width as f32)

@@ -6,7 +6,7 @@ use rune_kit_extended::model::graph::{Direction, Tree, TreeItem};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{TreeDiagramEvent, TreeDiagramState, TreeDiagramView};
 
-use super::super::{Gallery, layout};
+use super::super::{Gallery, export, layout};
 use super::choice;
 
 /// Identity, name, role and the person above.
@@ -113,6 +113,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
             }
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = export::on(state, k, "tree", own, view);
     let right = tree.state.direction() == Direction::Right;
     let names = ["Downwards", "To the right"];
     let controls = [choice(

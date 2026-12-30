@@ -18,6 +18,7 @@ mod state;
 #[cfg(feature = "stories")]
 mod story;
 mod words;
+mod zoom;
 
 pub use chart::SpecialChart;
 pub use state::{SpecialEvent, SpecialItem, SpecialState};

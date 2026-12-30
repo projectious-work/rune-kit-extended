@@ -499,19 +499,27 @@ impl<S: 'static> FoldedLine<S> {
             line.push(self.more(state, kit, &shown, layer));
         }
         let get_mut = Rc::clone(&self.get_mut);
-        let line = row()
+        let around = row()
             .key(self.key.clone())
             .role("toolbar")
             .label(self.name.clone())
             .self_stretch()
             .min_w(0.0)
             .items_center()
+            .gap(gap);
+        // The items have a row of their own, so that they fold beside a button that somebody else
+        // adds to the line, as the export does.
+        let line = row()
+            .key("tools")
+            .grow(1.0)
+            .min_w(0.0)
+            .items_center()
             .gap(gap)
             .children(line);
         if !self.live {
-            return line;
+            return around.child(line);
         }
-        line.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
+        around.child(line.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
             let state = get_mut(s);
             if state.width.is_some_and(|w| w.to_bits() == width.to_bits()) {
                 tx.live_only();
@@ -521,7 +529,7 @@ impl<S: 'static> FoldedLine<S> {
                 // with it.
                 state.open = None;
             }
-        })
+        }))
     }
 
     fn button(

@@ -1,12 +1,17 @@
 //! Charts for special questions, without Rune: goals, stages and profiles (`gauge-charts`),
 //! distributions and shares (`distribution-charts`), many variables and fields
-//! (`scientific-charts`), and the coordinates of engineers (`polar-charts`).
+//! (`scientific-charts`), the coordinates of engineers (`polar-charts`), two values or many events
+//! for each name (`range-charts`), and points and functions over two axes (`xy-charts`).
 //!
 //! Each kind of data is checked once, when it is made, and computes what the chart shows then.
 //! A value that cannot be drawn is kept and named, never left out silently.
 
 mod distribution;
+mod dumbbells;
+mod events;
 mod field;
+mod flow;
+mod formula;
 mod funnel;
 mod goals;
 mod hexbin;
@@ -20,12 +25,18 @@ mod spectrum;
 mod ternary;
 #[cfg(test)]
 mod tests;
+mod trace;
+mod xy;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 pub use distribution::{Curve, Distribution, DistributionGroup};
+pub use dumbbells::{Dumbbell, Dumbbells};
+pub use events::{EventRow, Events};
 pub use field::{Contour, Field, FieldBand};
+pub use flow::Flow;
+pub use formula::{Formula, FormulaError};
 pub use funnel::{Funnel, Stage, StageFigures};
 pub use goals::{Gauge, Goal, GoalBand, Goals, Quality};
 pub use hexbin::{HexCell, Hexbin};
@@ -37,6 +48,8 @@ pub use records::{Record, Records, Variable};
 pub use smith::{Smith, SmithPoint, SmithSeries};
 pub use spectrum::spectrogram;
 pub use ternary::{Ternary, TernaryPoint};
+pub(crate) use trace::trace;
+pub use xy::{Xy, XyAxis, XyMark, XySeries};
 
 use crate::model::base::{Id, ModelError};
 
@@ -104,6 +117,14 @@ pub enum SpecialData {
     Ternary(Ternary),
     /// Impedances.
     Smith(Smith),
+    /// Two values for each name on one scale.
+    Dumbbells(Dumbbells),
+    /// Single moments or places in rows.
+    Events(Events),
+    /// Points in any order and functions over two axes of numbers.
+    Xy(Xy),
+    /// Vectors on a grid: arrows or lines that follow them.
+    Flow(Flow),
 }
 
 macro_rules! data {
@@ -129,7 +150,11 @@ data!(
     Hexbin,
     Polar,
     Ternary,
-    Smith
+    Smith,
+    Dumbbells,
+    Events,
+    Xy,
+    Flow
 );
 
 /// What a special chart shows: its data under a title.

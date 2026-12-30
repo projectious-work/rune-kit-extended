@@ -104,6 +104,8 @@ pub struct ScheduleState {
     pub(super) settled: bool,
     /// Whether the view was built anew and still stands at its start, not where the user left it.
     pub(super) anew: bool,
+    /// Whether the view is built with all it holds, not only with what is in view, for a picture.
+    pub(super) whole: Cell<bool>,
     pub(super) look: Cell<Look>,
     found: RefCell<Option<([i64; 2], Rc<Found>)>>,
 }
@@ -129,6 +131,7 @@ impl ScheduleState {
             viewport: 0.0,
             settled: false,
             anew: false,
+            whole: Cell::new(false),
             look: Cell::new(Look {
                 hour: 56.0,
                 day: 0.0,

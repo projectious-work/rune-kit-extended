@@ -6,7 +6,7 @@ use rune_kit::{
 };
 
 use super::resource::{ResourceStatus, UsageLevel};
-use crate::model::base::effort::bounded;
+use crate::model::base::effort;
 use crate::model::log::{LETTERS, LogLevel};
 use crate::view::messages::OperationsMessages;
 use crate::view::tokens::{caption, measures};
@@ -76,7 +76,7 @@ pub(super) fn brief(mut words: String) -> String {
         words.truncate(end);
         words.push('…');
     }
-    bounded(words)
+    effort::brief(words)
 }
 
 /// Small quiet text.

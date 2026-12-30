@@ -12,6 +12,7 @@ in view have their value, or none has.
 | Values on bars and cells | Each one where it fits | All, or none |
 | Pareto chart | Low bars had no value | They have it above the bar |
 | Tools on a phone | A line of their own | Beside the title, as in all charts |
+| Histogram | First bar on the axis | Room on both sides |
 
 ## What it looks like
 

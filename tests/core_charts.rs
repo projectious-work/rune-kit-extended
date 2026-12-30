@@ -1158,7 +1158,8 @@ fn cht026_the_legend_is_quiet_and_its_entries_are_large_enough_for_a_finger() {
     let ground = |rt: &mut Runtime<App>| {
         let [x, y, _, height] = rect(rt, "chart/legend/south");
         let pixels = picture(rt);
-        let at = ((y + height / 2.0) as usize * SIZE.0 as usize + x as usize + 4) * 4;
+        // Above the sign, which begins at the very edge.
+        let at = ((y + height / 5.0) as usize * SIZE.0 as usize + x as usize + 4) * 4;
         pixels[at..at + 3].to_vec()
     };
     let shown = ground(&mut rt);
@@ -1225,7 +1226,7 @@ fn cht008_german_groups_and_month_names() {
         .filter_map(|e| Some(rt.element_details(&e.path)?.displayed_text()?.to_owned()))
         .collect();
     assert!(shown.iter().any(|t| t == "300.000"), "{shown:?}");
-    assert!(shown.iter().any(|t| t == "3. Mär"), "{shown:?}");
+    assert!(shown.iter().any(|t| t == "4. Mär"), "{shown:?}");
 }
 
 #[test]
@@ -1441,4 +1442,53 @@ fn cht033_a_step_that_moves_the_window_reports_it() {
         assert_eq!(heard.len(), 1, "{heard:?}");
     }
     panic!("the selection never left the window");
+}
+
+/// Whether a picture has a line at a point. A line of one point between two pixels colors both
+/// at half strength; the lines of the grid are lighter than that.
+fn dark_at(pixels: &[u8], at: [f32; 2]) -> bool {
+    let at = (at[1] as usize * SIZE.0 as usize + at[0] as usize) * 4;
+    pixels[at..at + 3].iter().all(|&c| c < 215)
+}
+
+#[test]
+fn ple046_ple047_cht027_the_layout_of_a_plot_follows_the_rules() {
+    let mut rt = run(app_of(mixed()));
+    rest(&mut rt);
+    let [title, legend, beside, below, area] = [
+        "chart/title",
+        "chart/legend/north",
+        "axis-title-beside",
+        "axis-title-below",
+        "chart/surface/area",
+    ]
+    .map(|key| rect(&rt, key));
+    // One left edge.
+    assert_eq!([legend[0], beside[0]], [title[0]; 2]);
+    let bottom = area[1] + area[3];
+    let ticks = |axis: &str| -> Vec<[f32; 4]> {
+        (0..40)
+            .map(|i| format!("chart/surface/{axis}-tick-{i}"))
+            .filter(|key| rt.find(key).is_some())
+            .map(|key| rect(&rt, &key))
+            .collect()
+    };
+    let (xs, ys) = (ticks("x"), ticks("y"));
+    assert!(xs.len() >= 3 && ys.len() >= 3, "{xs:?} {ys:?}");
+    let pixels = picture(&mut rt);
+    // The labels of both axes are as far from their axis, with a mark in the middle of each.
+    for [x, y, width, height] in xs {
+        assert_eq!(y - bottom, 8.0);
+        let middle = x + width / 2.0;
+        let marked = (-1..=1).any(|by| dark_at(&pixels, [middle + by as f32, bottom + 2.0]));
+        assert!(marked, "no mark at {middle}");
+        // The title is nearer to the labels than they are to the axis.
+        assert!(below[1] - (y + height) <= 5.0, "{below:?} {y} {height}");
+    }
+    for [x, y, width, height] in ys {
+        assert!((area[0] - (x + width) - 8.0).abs() < 0.01);
+        let middle = y + height / 2.0;
+        let marked = (-1..=1).any(|by| dark_at(&pixels, [area[0] - 2.0, middle + by as f32]));
+        assert!(marked, "no mark at {middle}");
+    }
 }

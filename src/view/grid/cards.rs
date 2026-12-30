@@ -20,6 +20,7 @@ use super::state::DataGridState;
 use super::surface::{DataGrid, table_style, touchable, within};
 use super::words::Words;
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PlanRow, RowSource};
 use crate::view::messages::{GridTexts, Messages, MobileMessages, fill};
 use crate::view::tokens::{GridTokens, caption, measures, text_roles};
@@ -78,6 +79,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             format: self.format,
             words: Rc::new(Words::of(kit)),
             details: self.details,
+            room: Rc::new(Room::new()),
+            wraps: true,
         };
         let (rows, row_kit, target) = (link.clone(), kit.clone(), measures(kit).target);
         let (selects, opens) = (link.clone(), link);
@@ -283,7 +286,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let space = measures(&self.kit).space;
         let label = match value {
             CellValue::Missing => messages.grid_missing.clone(),
-            value => self.text(by, value),
+            value => self.room.text(self.text(by, value)),
         };
         let count = self.words.count(count);
         let mut name = fill(

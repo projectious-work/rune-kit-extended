@@ -2,10 +2,11 @@
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
-    AxisKind, BoxGroup, Distribution, Field, Funnel, Gauge, Goal, GoalBand, Goals, Hexbin, Horizon,
-    Marimekko, Polar, PolarMark, PolarSeries, Quality, Radar, RadarAxis, Record, Records, Smith,
-    SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Ternary, TernaryPoint, Variable,
-    spectrogram,
+    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow, Formula,
+    Funnel, Gauge, Goal, GoalBand, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark,
+    PolarSeries, Quality, Radar, RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries,
+    SpecialSeries, SpecialSpec, Stage, Ternary, TernaryPoint, Variable, Xy, XyAxis, XyMark,
+    XySeries, spectrogram,
 };
 
 type Made = Result<SpecialSpec, ModelError>;
@@ -131,7 +132,7 @@ pub fn cycle_times() -> Made {
         group("d", "Line D", &mut |d, _| d.around(52.0, 4.0)),
     ];
     let spec = SpecialSpec::new("Time for a piece", Distribution::new(groups)?);
-    Ok(spec.axes("Seconds", "").unit("s"))
+    Ok(spec.unit("s"))
 }
 
 /// Sales by region and kind of product.
@@ -329,4 +330,168 @@ pub fn matching() -> Made {
     ];
     let smith = Smith::new(50.0, series)?;
     Ok(SpecialSpec::new("Input of an antenna", smith).unit("GHz"))
+}
+
+const HALF: &str = "Half are faster";
+const NEARLY_ALL: &str = "95 of 100 are faster";
+
+fn faster() -> [String; 2] {
+    [HALF, NEARLY_ALL].map(String::from)
+}
+
+/// How long the slowest requests of a server take.
+pub fn requests() -> Made {
+    let row = |id: &str, title: &str, half: f64, nearly: f64| {
+        Dumbbell::new(id, title, Some(half), Some(nearly))
+    };
+    let rows = vec![
+        row("report", "Monthly report", 1_600.0, 1_800.0),
+        row("search", "Search", 200.0, 1_800.0),
+        row("import", "Import of a file", 1_000.0, 1_900.0),
+        row("order", "Save an order", 400.0, 1_400.0),
+        row("prices", "Price list", 400.0, 600.0),
+        row("start", "Start page", 200.0, 300.0),
+    ];
+    let made = Dumbbells::new(rows, faster())?;
+    Ok(SpecialSpec::new("Slowest requests", made).unit("ms"))
+}
+
+/// One row without a scale, as it stands beside an explanation. All of them share one scale.
+pub fn reading(at: usize) -> Made {
+    let (title, [half, nearly]) = [
+        ("Quick, always", [200.0, 300.0]),
+        ("Slow, always", [1_600.0, 1_800.0]),
+        ("Mostly quick, now and then slow", [200.0, 1_800.0]),
+        ("Never the same", [1_000.0, 1_900.0]),
+    ][at.min(3)];
+    let row = Dumbbell::new("example", "", Some(half), Some(nearly));
+    let made = Dumbbells::new(vec![row], [String::new(), String::new()])?;
+    let made = made.scale(0.0, 2_000.0)?.axis(false);
+    Ok(SpecialSpec::new(title, made).unit("ms"))
+}
+
+/// When machines stopped during a day.
+pub fn stops() -> Made {
+    const HOUR: f64 = 3_600_000.0;
+    // 2 March 2026.
+    const DAY: f64 = 1_772_409_600_000.0;
+    let mut dice = Dice(41);
+    let mut row = |id: &str, title: &str, count: usize, from: f64, to: f64| {
+        let at = (0..count)
+            .map(|_| DAY + ((from + dice.even() * (to - from)) * 60.0).round() / 60.0 * HOUR);
+        EventRow::new(id, title, at.collect())
+    };
+    let rows = vec![
+        row("press", "Press", 24, 6.0, 22.0),
+        row("oven", "Oven", 7, 6.0, 22.0),
+        row("saw", "Saw", 46, 13.0, 17.0),
+        row("paint", "Paint shop", 15, 6.0, 14.0),
+        row("pack", "Packing", 31, 8.0, 22.0),
+    ];
+    let made = Events::new(rows, AxisKind::Time)?;
+    Ok(SpecialSpec::new("Stops of the machines", made).axes("Time (UTC)", ""))
+}
+
+/// Waves with their axes through zero, and the area below one of them.
+pub fn waves() -> Made {
+    let series = vec![
+        XySeries::function("sin", "sin x", f64::sin).filled(0.0, std::f64::consts::PI),
+        XySeries::function("cos", "cos x", f64::cos),
+        XySeries::function("fade", "sin x / x", |x| x.sin() / x),
+    ];
+    let x = XyAxis::default().ends(-7.0, 7.0).in_pi();
+    let made = Xy::new(series)?.axes(x, XyAxis::default().ends(-1.4, 1.4))?;
+    Ok(SpecialSpec::new("Three waves", made.through_zero()).axes("x", ""))
+}
+
+/// A formula that somebody wrote, or the first one if it cannot be read.
+pub fn plotted(formula: Formula) -> Made {
+    let made = Xy::new(vec![XySeries::formula("own", formula)])?;
+    Ok(SpecialSpec::new("Your function", made.through_zero()).axes("x", "y"))
+}
+
+/// How strongly a spring pulls, as measured and as computed.
+pub fn spring() -> Made {
+    let mut dice = Dice(8);
+    let point = |i: i32| {
+        let x = f64::from(i) * 2.0;
+        (x, Some(round(dice.around(0.42 * x + 1.5, 0.45), 2)))
+    };
+    let series = vec![
+        XySeries::new(
+            "measured",
+            "Measured",
+            (0..=25).map(point).collect::<Vec<_>>(),
+        ),
+        XySeries::function("law", "0.42 x + 1.5", |x| 0.42 * x + 1.5),
+    ];
+    let spec = SpecialSpec::new("Force of a spring", Xy::new(series)?);
+    Ok(spec.axes("Travel in millimeters", "Force in newtons"))
+}
+
+/// A circle, and a curve that crosses itself, on equal axes.
+pub fn courses() -> Made {
+    let turn = [0.0, std::f64::consts::TAU];
+    let series = vec![
+        XySeries::course("circle", "Circle", turn, |t| [t.cos(), t.sin()]),
+        XySeries::course("knot", "Lissajous figure", turn, |t| {
+            [(3.0 * t).sin(), (2.0 * t).sin()]
+        }),
+    ];
+    let made = Xy::new(series)?.equal()?;
+    Ok(SpecialSpec::new("Curves by angle", made).axes("x", "y"))
+}
+
+/// The answer of a filter on logarithmic axes.
+pub fn filter() -> Made {
+    let gain = |f: f64, limit: f64| 1.0 / (1.0 + (f / limit).powi(4)).sqrt();
+    let series = vec![
+        XySeries::function("low", "Limit 100 Hz", move |f| gain(f, 100.0)),
+        XySeries::function("high", "Limit 1 kHz", move |f| gain(f, 1_000.0)),
+    ];
+    let axis = XyAxis::default().log();
+    let made = Xy::new(series)?.axes(axis.ends(10.0, 10_000.0), axis.ends(0.001, 2.0))?;
+    Ok(SpecialSpec::new("Two low-pass filters", made).axes("Frequency in hertz", "Gain"))
+}
+
+/// How much of all orders was sent within so many days.
+pub fn sent() -> Made {
+    let mut dice = Dice(12);
+    let mut days = |middle: f64, spread: f64| -> Vec<Option<f64>> {
+        let at = |_| Some(round(dice.around(middle, spread).abs(), 1));
+        (0..60).map(at).collect()
+    };
+    let series = vec![
+        XySeries::cumulative("north", "North", &days(3.0, 0.8)),
+        XySeries::cumulative("south", "South", &days(5.0, 1.6)),
+    ];
+    let spec = SpecialSpec::new("Share of orders sent", Xy::new(series)?);
+    Ok(spec.axes("Days since the order", "Share"))
+}
+
+/// The answer of a system to a short push, one value after the other.
+pub fn push() -> Made {
+    let at = |i: i32| {
+        let t = f64::from(i);
+        (t, Some(round((-t / 9.0).exp() * (t * 0.6).cos(), 3)))
+    };
+    let series = XySeries::new("answer", "Answer", (0..=40).map(at).collect::<Vec<_>>());
+    let made = Xy::new(vec![series.mark(XyMark::Stems)])?;
+    Ok(SpecialSpec::new("Answer to a push", made).axes("Step", "Value"))
+}
+
+/// Water around two turning places.
+pub fn current() -> Made {
+    let around = |x: f64, y: f64, at: [f64; 2], turn: f64| {
+        let (dx, dy) = (x - at[0], y - at[1]);
+        let by = turn * (-(dx * dx + dy * dy) / 3.0).exp();
+        [-dy * by, dx * by]
+    };
+    let made = Flow::of([0.0, 10.0], [0.0, 6.0], [17, 11], |x, y| {
+        let a = around(x, y, [3.0, 3.0], 1.2);
+        let b = around(x, y, [7.0, 3.0], -1.2);
+        [a[0] + b[0] + 0.25, a[1] + b[1]]
+    })?;
+    let spec = SpecialSpec::new("Current in a basin", made).unit("m/s");
+    Ok(spec.axes("Meters along", "Meters across"))
 }

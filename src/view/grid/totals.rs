@@ -6,6 +6,7 @@ use rune_kit::Kit;
 use super::state::DataGridState;
 use super::words::{Format, Words};
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::grid::{Aggregate, CellValue};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::GridTokens;
@@ -31,12 +32,13 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         weight: 600.0,
         ..kit.ty.ui
     };
+    let room = Room::new();
     let entry = |id: &Id| {
         let (_, value) = state.plan().totals.iter().find(|(total, _)| total == id)?;
         let spec = state.column_spec(id)?;
         let value = match value {
             CellValue::Missing => messages.grid_missing.clone(),
-            value => words.total(format, id, spec.aggregate, value),
+            value => room.line(words.total(format, id, spec.aggregate, value)),
         };
         let all = fill(
             &messages.grid_total,

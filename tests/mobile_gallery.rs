@@ -279,6 +279,8 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Goals
         | Page::Distributions
         | Page::Scientific
+        | Page::Ranges
+        | Page::Functions
         | Page::Directions
         | Page::Maps
         | Page::Compare

@@ -47,7 +47,7 @@ violation line in the format of `output`.
 4. Change a module's `depends_on` in the catalog: the result of `module-dependencies` follows the
    catalog without a change to `xtask` (`WSC-017`).
 5. `cargo xtask fitness feature-matrix` type-checks each feature alone; with only `patterns`, neither
-   `jiff` nor `rune-markdown` is in the dependency tree (`WSC-018`).
+   `jiff` nor `rune-markdown` is in the dependency tree, and `rune-font` is no direct dependency (`WSC-018`).
 
 ## J4 Build with the bundled linker
 

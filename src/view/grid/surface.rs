@@ -14,6 +14,7 @@ use super::state::{DataGridEvent, DataGridState, Notice};
 use super::ticks::{self, BOXES};
 use super::totals;
 use super::words::{Format, Words};
+use crate::model::base::effort::Room;
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{GridTexts, Messages};
@@ -297,6 +298,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             format: self.format,
             words: Rc::new(Words::of(kit)),
             details: self.details,
+            room: Rc::new(Room::new()),
+            wraps: false,
         };
         let pinned = painter.clone();
         let rows = link.clone();

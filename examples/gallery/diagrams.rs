@@ -9,6 +9,7 @@ use rune_kit_extended::view::graph::{
 };
 
 use super::Gallery;
+use super::export;
 use super::patterns::{note, section};
 
 /// The height of a diagram, and of the graph with its list.
@@ -154,14 +155,10 @@ fn drawn(
     get: fn(&Gallery) -> &DiagramState,
     get_mut: fn(&mut Gallery) -> &mut DiagramState,
 ) -> El {
-    tall(
-        HEIGHT,
-        DiagramView::new(label, get, get_mut).build_in(
-            state,
-            k,
-            &mut state.standard.layers.borrow_mut(),
-        ),
-    )
+    let layers = &state.standard.layers;
+    let view = DiagramView::new(label, get, get_mut).build_in(state, k, &mut layers.borrow_mut());
+    let key = format!("diagrams/{label}");
+    tall(HEIGHT, export::on(state, k, &key, get, view))
 }
 
 /// The example `flow`.
@@ -206,6 +203,7 @@ pub(super) fn graph(state: &Gallery, k: &Kit) -> El {
     )
     .on_event(|g: &mut Gallery, event, _| g.diagrams.event(&event))
     .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = export::on(state, k, "diagrams/graph", |g| &g.diagrams.graph, view);
     section(
         k,
         vec![

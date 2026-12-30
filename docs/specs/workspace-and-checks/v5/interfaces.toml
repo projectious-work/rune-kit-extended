@@ -28,6 +28,8 @@ dependencies = [
   'rune-kit = { git = rune_git, rev = rune_rev, default-features = false }',
   # Rune's own reader of Markdown gives the places in the source (feature editors).
   'rune-markdown = { git = rune_git, rev = rune_rev, optional = true, default-features = false }',
+  # Rune's own reader of fonts gives the outlines of letters (feature export).
+  'rune-font = { git = rune_git, rev = rune_rev, optional = true, default-features = false }',
   'jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }',
   'serde = { version = "1", optional = true, features = ["derive"] }',
   # Reads the GeoJSON of the host (feature maps).
@@ -54,7 +56,7 @@ target_dev_dependencies = [
   '''[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies] procwatch = { git = rune_git, rev = rune_rev }''',
 ]
 # jiff is enabled by the features whose modules include model.time.
-jiff_features = ["data-grid", "charts-core", "planning", "special-inputs", "node-editor", "viewers", "notices", "print"]
+jiff_features = ["data-grid", "export", "charts-core", "planning", "special-inputs", "node-editor", "viewers", "notices", "print"]
 # serde is enabled by the feature of the same name only.
 serde_features = ["serde"]
 requirements = ["WSC-002", "WSC-004"]
@@ -149,7 +151,7 @@ rule = "outside src/view/render.rs and src/view/render/, no identifier canvas, S
 [[fitness]]
 id = "feature-matrix"
 method = "cargo check --locked --message-format=json; a compiler message of level warning or error from rune-kit-extended fails the cell, also when Cargo replays it from the cache; RUSTFLAGS stays unchanged so Rune is not rebuilt"
-rule = "cargo check --lib with no warning (method) succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, serde as a direct dependency only if its closure includes the feature serde, rune-theme-projectious only if its closure includes the feature theme-projectious, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
+rule = "cargo check --lib with no warning (method) succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, serde as a direct dependency only if its closure includes the feature serde, rune-theme-projectious only if its closure includes the feature theme-projectious, rune-font as a direct dependency only if its closure includes the feature export, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
 [[fitness]]
 id = "one-rune-revision"
 rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one; and every dependency in Cargo.toml and in the manifest of each companion package with that Git URL has a rev, of 40 hexadecimal digits, equal to rune_rev"

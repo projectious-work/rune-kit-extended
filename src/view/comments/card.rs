@@ -6,7 +6,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextArea};
 use super::state::{Comment, CommentThread, CommentsState, Work};
 use super::view::{CommentEvent, Link};
 use crate::model::base::Id;
-use crate::model::base::effort::{bounded, pieces};
+use crate::model::base::effort::{Room, brief};
 use crate::view::messages::{CommentMessages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 
@@ -20,6 +20,8 @@ const ROWS: (usize, usize) = (2, 8);
 pub(super) struct Cards<S> {
     pub(super) link: Link<S>,
     pub(super) kit: Kit,
+    /// What the texts of all comments in view may cost.
+    pub(super) room: std::rc::Rc<Room>,
 }
 
 /// A field with its buttons.
@@ -64,7 +66,7 @@ impl<S: 'static> Cards<S> {
                     .fill(self.kit.c.border_base),
             )
             .child(
-                text(bounded(words.to_owned()))
+                text(brief(words.to_owned()))
                     .font(caption(&self.kit))
                     .color(self.kit.c.text_muted)
                     .wrap()
@@ -84,7 +86,7 @@ impl<S: 'static> Cards<S> {
         self.about(&thread.about)
             .key(key)
             .role("button")
-            .label(bounded(thread.about.clone()))
+            .label(brief(thread.about.clone()))
             .min_h(layout.target)
             .items_center()
             .radius(layout.shape.small)
@@ -140,7 +142,7 @@ impl<S: 'static> Cards<S> {
         let key = state.thread_key(&thread.id);
         let first = thread.comments.first();
         let author = first.map(|c| c.author.clone()).unwrap_or_default();
-        let name = bounded(fill(&messages.conversation, &[("name", &author)]));
+        let name = brief(fill(&messages.conversation, &[("name", &author)]));
         let about = self.opener(thread, format!("{key}/open"));
         let lost = thread.lost.then(|| {
             text(messages.lost.clone())
@@ -218,7 +220,7 @@ impl<S: 'static> Cards<S> {
     fn trouble(&self, state: &CommentsState, work: &Work) -> Option<El> {
         let messages = self.kit.ext::<CommentMessages>();
         let reason = state.reason(work)?;
-        Some(self.alert(bounded(fill(&messages.failed, &[("reason", reason)]))))
+        Some(self.alert(brief(fill(&messages.failed, &[("reason", reason)]))))
     }
 
     fn alert(&self, words: String) -> El {
@@ -258,14 +260,14 @@ impl<S: 'static> Cards<S> {
             .items_center()
             .gap(layout.space.related)
             .child(
-                text(bounded(comment.author.clone()))
+                text(brief(comment.author.clone()))
                     .font(strong)
                     .color(kit.c.text_base)
                     .wrap()
                     .min_w(0.0),
             )
             .child(
-                text(bounded(when))
+                text(brief(when))
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()
@@ -288,7 +290,7 @@ impl<S: 'static> Cards<S> {
             };
             return out.children(self.form(state, form));
         }
-        let pieces_of = pieces(&comment.text).into_iter().map(|piece| {
+        let pieces_of = self.room.whole(&comment.text).into_iter().map(|piece| {
             text(piece.to_owned())
                 .font(roles.style(roles.body))
                 .color(kit.c.text_base)

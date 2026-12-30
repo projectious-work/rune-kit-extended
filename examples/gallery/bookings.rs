@@ -14,7 +14,7 @@ use rune_kit_extended::view::schedule::{
 
 use super::appointments::{at, office, time};
 use super::patterns::button;
-use super::{Gallery, layout};
+use super::{Gallery, export, layout};
 
 /// The state of the page.
 pub struct Rooms {
@@ -156,11 +156,18 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         }));
     }
     let said = layout::status(k, "rooms/said", &rooms.said);
+    let view = export::on(
+        state,
+        k,
+        "bookings",
+        |g| &g.rooms.state,
+        view.build(state, k),
+    );
     layout::told(
         k,
         Some(layout::controls(k, items)),
         said,
-        layout::panel(k, view.build(state, k)),
+        layout::panel(k, view),
         None,
     )
 }

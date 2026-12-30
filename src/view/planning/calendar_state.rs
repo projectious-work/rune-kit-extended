@@ -88,6 +88,12 @@ fn spans_of(days: &[Option<[i64; 2]>]) -> Spans {
 }
 
 impl CalendarState {
+    /// The time zone that the view shows times in.
+    #[cfg(feature = "export")]
+    pub(super) fn own_zone(&self) -> &Zone {
+        &self.zone
+    }
+
     /// The state of the view under the element key `key`, which shows `plan` in the time zone
     /// `zone`. It starts at the first day of the first task.
     pub fn new(key: impl Into<String>, plan: Plan, zone: Zone) -> CalendarState {

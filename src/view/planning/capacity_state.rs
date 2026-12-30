@@ -86,6 +86,12 @@ fn over_days(capacity: &Capacity) -> Vec<(i64, usize)> {
 }
 
 impl CapacityState {
+    /// The time zone that the view shows times in.
+    #[cfg(feature = "export")]
+    pub(super) fn own_zone(&self) -> &Zone {
+        &self.zone
+    }
+
     /// The state of the view under the element key `key`, which shows `plan` in the time zone
     /// `zone` under `rules`. It starts at the first day with work.
     ///

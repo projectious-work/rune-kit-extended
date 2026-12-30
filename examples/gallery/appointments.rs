@@ -13,7 +13,7 @@ use rune_kit_extended::view::schedule::{
 };
 
 use super::patterns::{button, words};
-use super::{Gallery, layout, space};
+use super::{Gallery, export, layout, space};
 
 /// Monday, 2 March 2026.
 const MONDAY: i64 = 20_514;
@@ -334,6 +334,12 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
     if let Some(now) = time(1, 10 * 60 + 40) {
         view = view.now(now);
     }
-    let view = layout::panel(k, view.build(state, k));
-    layout::told(k, Some(controls), said, view, side)
+    let view = export::on(
+        state,
+        k,
+        "appointments",
+        |g| &g.diary.state,
+        view.build(state, k),
+    );
+    layout::told(k, Some(controls), said, layout::panel(k, view), side)
 }

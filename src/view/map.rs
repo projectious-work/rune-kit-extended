@@ -6,6 +6,8 @@
 
 mod chart;
 mod draw;
+#[cfg(feature = "export")]
+mod export;
 mod labels;
 mod legend;
 mod link;

@@ -402,9 +402,8 @@ fn readout(state: &SankeyState, kit: &Kit, messages: &Texts<Messages>) -> Option
     };
     let (title, lines) = facts(state, spot, messages)?;
     let lines = lines.into_iter().map(|l| (None, l)).collect();
-    let width = state.area[0];
     Some(card(kit, &state.key, title, lines, |size| {
-        beside(state.plot_box, width, kit, point, size)
+        beside(state.plot_box, [measures(kit).ring(); 2], kit, point, size)
     }))
 }
 

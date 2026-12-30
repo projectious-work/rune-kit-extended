@@ -11,7 +11,7 @@ use crate::model::chart::{
     BoxFigures, Figures, HeatAxis, HeatFigures, Reading, StatData, WaterfallKind,
 };
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern};
-use crate::view::charts::parts::left_of_plot;
+use crate::view::charts::parts::start_of_plot;
 use crate::view::render::measure;
 use crate::view::tokens::{ChartTokens, caption, measures};
 
@@ -560,9 +560,9 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
         return Vec::new();
     }
     let layout = measures(kit);
-    let (space, ring) = (layout.space, layout.ring());
+    let space = layout.space;
     let line = measure(kit, "0").1.ceil();
-    let offset = left_of_plot(state.plot_box[0], p.width, ring);
+    let [offset, above] = start_of_plot(kit, state.plot_box[0], p.width);
     let mut notes = notes_of(state, &p, words, line);
     // Values stand on all bars and cells in view or on none, so that no missing one looks like
     // another fact. That a box plot has no values stands wherever it fits.
@@ -592,7 +592,7 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
                 .single_line();
             let mut holder = row()
                 .key(format!("{}/value/{i}", state.key))
-                .absolute(offset + x - whole / 2.0, ring + y - line / 2.0)
+                .absolute(offset + x - whole / 2.0, above + y - line / 2.0)
                 .px(pad)
                 .child(label)
                 .a11y_hidden();

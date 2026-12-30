@@ -44,10 +44,17 @@ impl Numbers {
 
     /// A number written with a point and without groups, as the language writes it.
     fn local(&self, plain: String) -> String {
-        match &self.written {
-            Some(written) if self.years => written.number(&plain),
-            Some(written) => written.amount(&plain),
-            None => plain,
+        let Some(written) = &self.written else {
+            return plain;
+        };
+        let said = match self.years {
+            true => written.number(&plain),
+            false => written.amount(&plain),
+        };
+        // A minus sign is as wide as a digit and easier to see than a hyphen.
+        match said.strip_prefix('-') {
+            Some(size) => format!("\u{2212}{size}"),
+            None => said,
         }
     }
 
@@ -236,8 +243,13 @@ pub(super) struct Label {
 /// Which edge the labels stand at.
 #[derive(Clone, Copy)]
 pub(super) enum Edge {
-    /// Along the bottom, centred on their tick.
-    Bottom { height: f32 },
+    /// Along the bottom, centred on their tick. One that reaches out of the room `within` is moved
+    /// by at most `slack`, too little to see, or left out.
+    Bottom {
+        height: f32,
+        within: [f32; 2],
+        slack: f32,
+    },
     /// Along the left, centred on their tick; every label there is one line of this height.
     Left { line: f32 },
 }
@@ -276,11 +288,25 @@ pub(super) fn place(
             continue;
         }
         let (width, height) = measure(&text);
-        let (length, at) = match edge {
-            Edge::Bottom { height: plot } => (width, [position - width / 2.0, plot - height]),
-            Edge::Left { line } => (line, [0.0, position - line / 2.0]),
+        let (start, length, at) = match edge {
+            Edge::Bottom {
+                height: plot,
+                within: [least, most],
+                slack,
+            } => {
+                let centred = position - width / 2.0;
+                let start = centred.min(most - width).max(least);
+                if (start - centred).abs() > slack {
+                    continue;
+                }
+                (start, width, [start, plot - height])
+            }
+            Edge::Left { line } => {
+                let start = position - line / 2.0;
+                (start, line, [0.0, start])
+            }
         };
-        let (start, end) = (position - length / 2.0, position + length / 2.0);
+        let end = start + length;
         // Positions fall along a linear y axis, so the gap may lie on either side.
         if last.is_some_and(|(from, to)| (start - to).max(from - end) < gap) {
             continue;

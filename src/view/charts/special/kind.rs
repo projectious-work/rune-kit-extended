@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use super::sheet::{Paint, Sheet};
+use super::sheet::{Axes, Paint, Sheet};
 use super::state::SpecialItem;
 use super::words::{Left, Words};
 use crate::model::base::Id;
 use crate::model::chart::{Quality, SpecialData};
-use crate::model::plot::{MarkerShape, PaintRole, StrokePattern, series_look};
+use crate::model::plot::{Axis, MarkerShape, PaintRole, StrokePattern, series_look};
 use crate::view::messages::SpecialMessages;
 
 /// Where the keyboard goes.
@@ -29,6 +29,8 @@ pub(super) struct Look<'a> {
     pub(super) hidden: &'a BTreeSet<usize>,
     /// The range of each variable.
     pub(super) ranges: &'a [Option<[f64; 2]>],
+    /// The ends of both axes that the user zoomed to.
+    pub(super) view: Option<[[f64; 2]; 2]>,
     pub(super) words: Words<'a>,
 }
 
@@ -43,6 +45,8 @@ impl Look<'_> {
 pub(super) enum Sign {
     /// A line of the series with its marker.
     Line(usize),
+    /// A line of the series alone.
+    Course(usize),
     /// The marker of the series alone.
     Marker(usize),
     /// An area.
@@ -77,6 +81,16 @@ impl Entry {
             series: Some((series, id)),
         }
     }
+}
+
+/// What a chart says about a place that is no item, such as the values of functions there.
+pub(super) struct Probe {
+    pub(super) title: String,
+    pub(super) lines: Vec<String>,
+    /// The places on the lines, each with its series.
+    pub(super) places: Vec<([f32; 2], usize)>,
+    /// Where the place is from left to right.
+    pub(super) across: f32,
 }
 
 /// One kind of chart. An item is what the readout, the keyboard and a row of the table are about.
@@ -131,6 +145,26 @@ pub(super) trait Kind {
     /// What it cannot show as given.
     fn left(&self) -> Left {
         Left::default()
+    }
+
+    /// The ends of both axes that show all data, for a chart that zooms.
+    fn home(&self) -> Option<[[f64; 2]; 2]> {
+        None
+    }
+
+    /// The kinds of both axes of a chart that zooms.
+    fn axes(&self) -> [Axis; 2] {
+        [Axis::Linear; 2]
+    }
+
+    /// Where an item is on the axes of a chart that zooms.
+    fn place(&self, _: usize) -> Option<[f64; 2]> {
+        None
+    }
+
+    /// What there is to say at a place of the plot that is not near an item.
+    fn probe(&self, _: &Look<'_>, _: &Axes, _: [f32; 2]) -> Option<Probe> {
+        None
     }
 }
 
@@ -238,5 +272,9 @@ pub(super) fn of(data: &SpecialData) -> &dyn Kind {
         SpecialData::Polar(d) => d,
         SpecialData::Ternary(d) => d,
         SpecialData::Smith(d) => d,
+        SpecialData::Dumbbells(d) => d,
+        SpecialData::Events(d) => d,
+        SpecialData::Xy(d) => d,
+        SpecialData::Flow(d) => d,
     }
 }

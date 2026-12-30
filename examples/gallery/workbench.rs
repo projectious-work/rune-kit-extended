@@ -23,7 +23,7 @@ use rune_kit_extended::view::workbench::{
     Dashboard, DashboardLayout, DashboardNode, DashboardState, PanelAxis,
 };
 
-use super::{Gallery, layout, phone, space};
+use super::{Gallery, export, layout, phone, space};
 
 /// How many customers the grid holds.
 const RECORDS: u64 = 200;
@@ -866,9 +866,10 @@ fn scrolled(key: &str, preset: El) -> El {
 fn history_panel(state: &Gallery, k: &Kit) -> El {
     let page = page_of(state);
     linked_panel(k, page, Part::History, |record| match page.history.data() {
-        Loadable::Ready(_) => ChartView::new(chart, chart_mut)
-            .title(false)
-            .build(state, k),
+        Loadable::Ready(_) => {
+            let view = ChartView::new(chart, chart_mut).title(false);
+            export::on(state, k, "workbench-chart", chart, view.build(state, k))
+        }
         Loadable::Failed(reason) => {
             scrolled("workbench/history/state", failed(k, Part::History, reason))
         }

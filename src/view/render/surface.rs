@@ -8,7 +8,7 @@ use rune_kit::Kit;
 use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, Numbers, place};
 use super::paint::{Paints, shape};
-use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
+use crate::model::plot::{Axis, PaintRole, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
 
@@ -43,24 +43,43 @@ pub enum LabelPlace {
 struct Ticked {
     x: Vec<Label>,
     y: Vec<Label>,
-    /// The width of each y label.
+    /// The width of the widest y label.
+    #[cfg(feature = "charts-core")]
     widest: f32,
+    /// The room left of the plot that the y labels take.
+    left: f32,
     line: f32,
 }
 
-/// Keeps beside-the-plot x labels inside the surface, and drops one that this moved too close to
-/// the label before.
-fn held(labels: Vec<Label>, least: f32, most: f32, width: impl Fn(&str) -> f32) -> Vec<Label> {
-    let mut end = f32::NEG_INFINITY;
-    labels
-        .into_iter()
-        .filter_map(|mut label| {
-            let wide = width(&label.text);
-            label.at[0] = label.at[0].min(most - wide).max(least);
-            (label.at[0] - end >= 4.0).then(|| {
-                end = label.at[0] + wide;
-                label
-            })
+/// The room right of a plot with labels beside it, for the half of the last x label that reaches
+/// beyond its tick.
+pub(crate) fn right_room(kit: &Kit) -> f32 {
+    measures(kit).space.group
+}
+
+/// The room above such a plot, for the upper half of a y label at its top.
+pub(crate) fn top_room(kit: &Kit) -> f32 {
+    (rune::text::measure("0", &[], caption(kit), None).1 / 2.0).ceil()
+}
+
+/// The marks at the ticks of these labels, from the axis outward.
+fn tick_marks(
+    labels: &[Label],
+    ticks: &[(f32, f64)],
+    length: f32,
+    ends: impl Fn(f32) -> [[f32; 2]; 2],
+) -> Vec<Primitive> {
+    let at = labels.iter().filter_map(|l| ticks.get(l.tick)).map(|t| t.0);
+    // The middle of a category that is cut can lie outside.
+    at.filter(|at| (0.0..=length).contains(at))
+        .map(|at| {
+            let [from, to] = ends(at);
+            Primitive::Segment {
+                from,
+                to,
+                width: 1.0,
+                role: PaintRole::Axis,
+            }
         })
         .collect()
 }
@@ -287,52 +306,66 @@ impl<'a> PlotSurface<'a> {
     /// their width alike, so that the x labels stand under their ticks.
     fn beside(&self, kit: &Kit, area: El, ticked: Ticked) -> Vec<El> {
         let (width, height) = self.plot.scene().size();
-        // Between a y label and the plot, and above and below an x label.
         let space = measures(kit).space;
-        let (beside, under) = (space.related, space.hairline);
+        // From an axis to its labels, alike on both; a mark takes the first part of it.
+        let (apart, mark) = (space.related, space.control);
         // A plot of the least size has given up its room for the labels, or nearly.
         let shown = width > LEAST_PLOT + 0.5 && height > LEAST_PLOT + 0.5;
-        let widest = ticked.widest.max(self.least_left);
-        let left = match ticked.y.is_empty() && self.least_left <= 0.0 {
-            true => 0.0,
-            false => ((widest + beside) / ROOM_STEP).ceil() * ROOM_STEP,
-        };
-        let bottom = ticked.line + 2.0 * under;
-        let room = || {
+        let left = ticked.left;
+        let bottom = ticked.line + apart;
+        let room = |most: f32| {
             el().flex_basis(0.0)
                 .grow(ROOM_FIRST)
                 .min_w(0.0)
-                .max_w(left)
+                .max_w(most)
                 .self_stretch()
+        };
+        let right = right_room(kit);
+        let paints = Paints::of(kit);
+        let drawn = |marks: Vec<Primitive>, name: &str| {
+            layer(
+                canvas(shape(&marks, &paints)),
+                format!("{}/{name}", self.key),
+            )
         };
         let mut y_labels = Vec::new();
         let mut x_labels = Vec::new();
         if shown {
+            let scene = self.plot.scene();
             let lowest = height + bottom - ticked.line;
+            let marks = tick_marks(&ticked.y, scene.y_ticks(), height, |y| {
+                [[left - mark, y], [left, y]]
+            });
             y_labels = ticked
                 .y
                 .into_iter()
                 .map(|l| {
-                    let top = l.at[1].min(lowest).max(0.0);
+                    let top = l.at[1].min(lowest).max(-top_room(kit));
                     self.text(kit, "y-tick", &l)
-                        .pin(None, Some(top), Some(beside), None)
+                        .pin(None, Some(top), Some(apart), None)
                 })
                 .collect();
-            let measure = |s: &str| rune::text::measure(s, &[], caption(kit), None).0;
-            // A label further left would run into the lowest y label.
-            let least = if left > 0.0 { -beside } else { 0.0 };
-            x_labels = held(ticked.x, least, width, measure)
-                .into_iter()
-                .map(|l| self.text(kit, "x-tick", &l).absolute(l.at[0], under))
+            if !marks.is_empty() {
+                y_labels.push(drawn(marks, "y-marks"));
+            }
+            let marks = tick_marks(&ticked.x, scene.x_ticks(), width, |x| [[x, 0.0], [x, mark]]);
+            x_labels = ticked
+                .x
+                .iter()
+                .map(|l| self.text(kit, "x-tick", l).absolute(l.at[0], apart))
                 .collect();
+            if !marks.is_empty() {
+                x_labels.push(drawn(marks, "x-marks"));
+            }
         }
         let upper = row()
             .grow(1.0)
             .flex_basis(LEAST_PLOT)
             .self_stretch()
             .min_h(0.0)
-            .child(room().children(y_labels))
-            .child(area.min_w_frac(LEAST_SHARE).clip_rounded(0.0));
+            .child(room(left).children(y_labels))
+            .child(area.min_w_frac(LEAST_SHARE).clip_rounded(0.0))
+            .child(room(right));
         let below = el()
             .grow(1.0)
             .flex_basis(LEAST_PLOT)
@@ -345,9 +378,15 @@ impl<'a> PlotSurface<'a> {
             .min_h(0.0)
             .max_h(bottom)
             .self_stretch()
-            .child(room())
-            .child(below);
-        vec![upper, lower]
+            .child(room(left))
+            .child(below)
+            .child(room(right));
+        let above = el()
+            .flex_basis(0.0)
+            .grow(ROOM_FIRST)
+            .min_h(0.0)
+            .max_h(top_room(kit));
+        vec![above, upper, lower]
     }
 
     /// The scene, drawn again only when its primitives or the colors differ.
@@ -382,7 +421,24 @@ impl<'a> PlotSurface<'a> {
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
         // One line of this style is as high whatever it says.
         let line = measure("0").1;
-        let gap = measures(kit).space.control;
+        let space = measures(kit).space;
+        let y = place(
+            scene.y_ticks().iter().copied(),
+            |value, before| format(value, y_step, y_axis, before),
+            Edge::Left { line },
+            measure,
+            space.control,
+        );
+        let widest = y.iter().map(|l| measure(&l.text).0).fold(0.0, f32::max);
+        let left = match y.is_empty() && self.least_left <= 0.0 {
+            true => 0.0,
+            false => ((widest.max(self.least_left) + space.related) / ROOM_STEP).ceil() * ROOM_STEP,
+        };
+        let within = match self.place {
+            // They stand below the y labels, so they may reach below those too.
+            LabelPlace::Beside => [-left, scene.size().0 + right_room(kit)],
+            LabelPlace::Inside => [f32::NEG_INFINITY, f32::INFINITY],
+        };
         let x = place(
             scene.x_ticks().iter().copied(),
             |value, before| match &self.x_format {
@@ -394,19 +450,20 @@ impl<'a> PlotSurface<'a> {
             },
             Edge::Bottom {
                 height: scene.size().1,
+                within,
+                slack: space.control,
             },
             measure,
-            gap,
+            space.control,
         );
-        let y = place(
-            scene.y_ticks().iter().copied(),
-            |value, before| format(value, y_step, y_axis, before),
-            Edge::Left { line },
-            measure,
-            gap,
-        );
-        let widest = y.iter().map(|l| measure(&l.text).0).fold(0.0, f32::max);
-        Ticked { x, y, widest, line }
+        Ticked {
+            x,
+            y,
+            #[cfg(feature = "charts-core")]
+            widest,
+            left,
+            line,
+        }
     }
 
     /// The text of a label, without a place.
@@ -433,28 +490,4 @@ fn layer(canvas: El, key: String) -> El {
         .w_full()
         .h_full()
         .a11y_hidden()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Label, held};
-
-    #[test]
-    fn ple041_labels_are_held_inside_and_dropped_when_they_then_collide() {
-        let label = |tick, x| Label {
-            tick,
-            text: "label".to_owned(),
-            at: [x, 0.0],
-        };
-        let labels = vec![
-            label(0, -30.0),
-            label(1, 40.0),
-            label(2, 60.0),
-            label(3, 90.0),
-        ];
-        let kept = held(labels, -8.0, 110.0, |_| 30.0);
-        let kept: Vec<(usize, f32)> = kept.iter().map(|l| (l.tick, l.at[0])).collect();
-        // The last one is moved to the edge and no longer overlaps the one dropped before it.
-        assert_eq!(kept, [(0, -8.0), (1, 40.0), (3, 80.0)]);
-    }
 }

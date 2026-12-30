@@ -3,7 +3,7 @@
 use rune::{El, Icon, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
-use crate::model::base::effort::{bounded, pieces};
+use crate::model::base::effort::{Room, brief};
 use crate::model::form::revealed;
 use crate::view::tokens::{caption, measures};
 
@@ -16,13 +16,13 @@ pub(super) fn quiet(kit: &Kit, words: impl Into<String>) -> El {
 
 /// One line of a stranger, with a sign for each character that a reader could miss.
 pub(super) fn shown(words: &str) -> String {
-    bounded(revealed(words.trim()).into_owned())
+    brief(revealed(words.trim()).into_owned())
 }
 
 /// All of a stranger's text. One long paragraph could stop the window, so it comes in pieces.
-pub(super) fn whole(kit: &Kit, words: &str) -> Vec<El> {
+pub(super) fn whole(kit: &Kit, room: &Room, words: &str) -> Vec<El> {
     let words = revealed(words.trim());
-    let pieces = pieces(&words).into_iter();
+    let pieces = room.whole(&words).into_iter();
     pieces
         .map(|piece| {
             text(piece.to_owned())

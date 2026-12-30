@@ -2,17 +2,20 @@
 //! not measured (`core-charts@v1`, `financial-charts@v1`).
 
 use super::statistics::{self, Statistics};
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
     Average, AxisKind, AxisSpec, ChartSpec, FinancialSpec, Mark, Overlay, Period, Reference, Series,
 };
+use rune_kit_extended::model::export::{Sheet, SheetCell, SheetColumn};
 use rune_kit_extended::model::plot::{Along, Candle, Sample};
+use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
     ChartState, ChartView, FinancialChart, FinancialState, Sparkline, SparklineData,
 };
+use rune_kit_extended::view::export::Exportable;
 
 /// 2025-01-01 UTC in milliseconds.
 const START_MS: f64 = 1_735_689_600_000.0;
@@ -239,22 +242,20 @@ fn get_mut<const N: usize>(g: &mut Gallery) -> &mut ChartState {
 
 /// The chart at `N` of the page.
 pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
-    col()
-        .h(CHART_HEIGHT)
-        .self_stretch()
-        .child(ChartView::new(get::<N>, get_mut::<N>).build(state, k))
+    let chart = ChartView::new(get::<N>, get_mut::<N>).build(state, k);
+    let chart = export::on(state, k, &format!("charts/{N}"), get::<N>, chart);
+    col().h(CHART_HEIGHT).self_stretch().child(chart)
 }
 
 /// The price chart.
 pub fn price_chart(state: &Gallery, k: &Kit) -> El {
-    let chart = FinancialChart::new(
-        |g: &Gallery| &g.charts.as_ref().unwrap_or_else(|| unreachable!()).prices,
-        |g: &mut Gallery| &mut g.charts.as_mut().unwrap_or_else(|| unreachable!()).prices,
-    );
-    col()
-        .h(PRICE_HEIGHT)
-        .self_stretch()
-        .child(chart.build(state, k))
+    let prices: fn(&Gallery) -> &FinancialState =
+        |g| &g.charts.as_ref().unwrap_or_else(|| unreachable!()).prices;
+    let chart = FinancialChart::new(prices, |g: &mut Gallery| {
+        &mut g.charts.as_mut().unwrap_or_else(|| unreachable!()).prices
+    });
+    let chart = export::on(state, k, "price", prices, chart.build(state, k));
+    col().h(PRICE_HEIGHT).self_stretch().child(chart)
 }
 
 /// The sparklines: name, mark and the middle of their values.
@@ -268,21 +269,49 @@ const SPARKLINES: [(&str, Mark, f64); 4] = [
 /// The samples of the sparklines. The gallery keeps them in its state, as a host does: what a
 /// sparkline reads from a [`SparklineData`] stays with it, so its samples are read once and not
 /// on every build.
-pub fn sparkline_data() -> [SparklineData; 4] {
-    SPARKLINES.map(|(_, _, base)| {
-        let samples: Vec<Sample> = (0..30)
-            .map(|i| Sample {
-                x: f64::from(i),
-                y: (i != 11).then(|| wave(i * 9, base, base / 2.0)),
-            })
-            .collect();
-        SparklineData::new(samples)
-    })
+pub fn sparkline_data() -> Sparklines {
+    Sparklines(SPARKLINES.map(|(_, _, base)| SparklineData::new(sparkline_samples(base))))
+}
+
+fn sparkline_samples(base: f64) -> Vec<Sample> {
+    let sample = |i: u32| Sample {
+        x: f64::from(i),
+        y: (i != 11).then(|| wave(i * 9, base, base / 2.0)),
+    };
+    (0..30).map(sample).collect()
+}
+
+/// The sparklines have no state of their own, so the page says what their files hold.
+pub struct Sparklines([SparklineData; 4]);
+
+impl Exportable for Sparklines {
+    fn export_name(&self, _: &Kit) -> String {
+        "The last 30 days".into()
+    }
+
+    fn export_sheet(&self, _: &Zone, _: &Kit) -> Option<Sheet> {
+        let column = |title: &str| SheetColumn {
+            title: title.into(),
+            width: 16.0,
+        };
+        let names = SPARKLINES.iter().map(|(name, ..)| column(name));
+        let lines = SPARKLINES.map(|(_, _, base)| sparkline_samples(base));
+        let value = |y: Option<f64>| y.map_or(SheetCell::Empty, SheetCell::Float);
+        let row = |at: usize| {
+            let values = lines.iter().map(move |line| value(line[at].y));
+            std::iter::once(SheetCell::Integer(at as i64 + 1)).chain(values)
+        };
+        Some(Sheet {
+            name: "Sparklines".into(),
+            columns: std::iter::once(column("Day")).chain(names).collect(),
+            rows: (0..30).map(|at| row(at).collect()).collect(),
+        })
+    }
 }
 
 /// The sparklines in a row.
 pub fn sparklines(state: &Gallery, k: &Kit) -> El {
-    let entries = SPARKLINES.iter().zip(&state.sparklines);
+    let entries = SPARKLINES.iter().zip(&state.sparklines.0);
     let entries = entries.map(|(&(name, mark, _), data)| {
         // A clone shares the samples and what was read from them.
         let line = Sparkline::new(name, data.clone())
@@ -295,8 +324,11 @@ pub fn sparklines(state: &Gallery, k: &Kit) -> El {
             .child(text(name).font(k.ty.small).color(k.c.text_muted))
             .child(col().h(40.0).self_stretch().child(line))
     });
-    row()
+    let lines = row()
         .flex_wrap()
+        .self_stretch()
         .gap(space::of(k).group)
-        .children(entries.collect::<Vec<_>>())
+        .children(entries.collect::<Vec<_>>());
+    let lines = col().self_stretch().child(lines);
+    export::on(state, k, "sparklines", |g| &g.sparklines, lines)
 }

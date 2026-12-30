@@ -3,7 +3,7 @@ kind = "feature"
 version = 1
 status = "draft"
 basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-70"]
+roadmap = ["F-70", "F-121"]
 
 [answers]
 figures = false
@@ -28,6 +28,13 @@ title = "A chart with a button for each file"
 caption = "CSV and Excel hold the data, PNG the picture."
 alt = "A line chart named Orders per week. Above it stand the word Export and the buttons CSV, Excel and PNG."
 file = "design/export.png"
+
+[[view]]
+kind = "screen"
+title = "The menu in the toolbar of a chart"
+caption = "One button in the toolbar offers all files."
+alt = "The toolbar of a line chart with an open menu: CSV, Excel, PNG, SVG and PDF."
+file = "design/menu.png"
 
 [[view]]
 kind = "flow"

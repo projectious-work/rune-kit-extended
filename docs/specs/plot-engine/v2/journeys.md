@@ -36,7 +36,10 @@
    `PLE-044`).
 2. No label lies on the plot area; a click at the left edge of the plot area arrives with x 0 (`PLE-041`, `PLE-042`).
    Pan by one tick between numbers of the same length: the plot area keeps its size (`PLE-043`).
-3. A very small surface draws the plot without labels and nothing panics (`PLE-041`, `PLE-051`).
+3. Every label of both axes has a mark outside the plot at its middle and the same distance to its axis; a category has its mark
+   under its middle and none at its border. A label that finds no room at the edge is missing, and the next one says the year
+   (`PLE-045` to `PLE-047`). -20 reads −20 on the axis (`PLE-008`).
+4. A very small surface draws the plot without labels and nothing panics (`PLE-041`, `PLE-051`).
 
 ## Verification
 

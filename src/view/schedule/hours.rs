@@ -386,7 +386,7 @@ fn slots<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> Vec<El> {
     let tokens = kit.ext::<PlanningTokens>();
     let layout = measures(kit);
     let high = f32::from(look.slot) / 60.0 * look.hour;
-    let shown = if state.viewport > 0.0 {
+    let shown = if state.viewport > 0.0 && !state.whole.get() {
         [
             state.offset - BEYOND,
             state.offset + state.viewport + BEYOND,

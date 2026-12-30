@@ -363,6 +363,17 @@ fn doc008_a_document_cannot_stop_the_application() {
         format!("1. > {signs}"),
         format!("|a|\n|-|\n|{signs}|"),
         format!("![{signs}](x)"),
+        // Each paragraph is quick, but Rune reads all of them at once.
+        format!("{}\n\n", "http://".repeat(5_700)).repeat(30),
+        // Marks without the letter that they belong to.
+        "\u{f76} ".repeat(2_000),
+        format!("- {}\n", "a\u{dd2}".repeat(300)).repeat(50),
+        // A list is built whole.
+        "- a\n".repeat(200_000),
+        "- - a\n".repeat(30_000),
+        "> a\n>\n".repeat(60_000),
+        "a\n\n".repeat(1_000_000),
+        "# a\n".repeat(150_000),
     ] {
         let start: String = source.chars().take(12).collect();
         let error = document.set_source(source, &DocumentLimits::default());
@@ -375,7 +386,8 @@ fn doc008_a_document_cannot_stop_the_application() {
     let steps = "  A[\"Read <-> write\"] -->|\"a -> b\"| B\n".repeat(5_000);
     let code = format!("{code}```mermaid\nflowchart LR\n{steps}```\n\n");
     let prose = "See https://example.com/a_(b) -> or (c); it is fine.\n".repeat(190);
-    let long = format!("{code}{}", format!("{prose}\n").repeat(500));
+    let list = "- An item with a [link](https://example.com) -> and **more**.\n".repeat(5_000);
+    let long = format!("{code}{list}\n{}", format!("{prose}\n").repeat(500));
     assert!(
         document
             .set_source(long, &DocumentLimits::default())

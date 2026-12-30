@@ -321,10 +321,20 @@ title = "Distributions"
 group = "charts"
 shows = ["F-103"]
 [[page]]
+id = "ranges"
+title = "Ranges and events"
+group = "charts"
+shows = ["F-122"]
+[[page]]
 id = "scientific"
 title = "Scientific charts"
 group = "charts"
 shows = ["F-29"]
+[[page]]
+id = "functions"
+title = "Curves and functions"
+group = "charts"
+shows = ["F-123"]
 [[page]]
 id = "directions"
 title = "Directions and mixtures"
@@ -538,7 +548,7 @@ page = "file-manager"
 sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
 [[adds]]
 page = "export"
-sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."
+sentence = "Files from tables and charts. The other charts, maps, plans and networks have a button for them too."
 [[adds]]
 page = "print"
 sentence = "Pages for reports, long tables and plans, with a preview and a PDF file."
@@ -588,8 +598,14 @@ sentence = "Gauge, bars against targets, funnel and radar."
 page = "distributions"
 sentence = "Violins, ridgelines, swarms, Marimekko and horizon charts."
 [[adds]]
+page = "ranges"
+sentence = "Two numbers of each row on one scale, and single moments below each other."
+[[adds]]
 page = "scientific"
 sentence = "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons."
+[[adds]]
+page = "functions"
+sentence = "An XY chart that zooms, a function plotter with formulas as text, and flow fields."
 [[adds]]
 page = "directions"
 sentence = "Polar, ternary and Smith charts that can be read by keyboard and as a table."
@@ -1218,6 +1234,24 @@ title = "Horizon"
 shows = "how far six machines are from their set temperature, some values missing"
 does = "read values, show the table"
 [[sample]]
+page = "ranges"
+id = "requests"
+title = "Range with two points"
+shows = "the usual and the high duration of six requests"
+does = "read values, show the table"
+[[sample]]
+page = "ranges"
+id = "reading"
+title = "How to read it"
+shows = "four rows alone, each with what it means"
+does = "read values"
+[[sample]]
+page = "ranges"
+id = "events"
+title = "Events"
+shows = "the stops of five machines during a day"
+does = "read values, show the table"
+[[sample]]
 page = "scientific"
 id = "matrix"
 title = "Scatter matrix"
@@ -1247,6 +1281,60 @@ id = "hexagons"
 title = "Hexagons"
 shows = "thousands of pairs of values"
 does = "read values, show the table"
+[[sample]]
+page = "functions"
+id = "plotter"
+title = "Function plotter"
+shows = "the function that the user writes"
+does = "write a formula, see where it is wrong, read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "waves"
+title = "Axes through zero"
+shows = "three waves over parts of π, with the area below one"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "spring"
+title = "Points and a law"
+shows = "measured points and the line that describes them"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "courses"
+title = "Curves by a parameter"
+shows = "a circle and a curve that crosses itself"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "filter"
+title = "Logarithmic axes"
+shows = "the gain of two filters by frequency"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "sent"
+title = "Cumulative share"
+shows = "which share of the orders is sent after how many days"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "push"
+title = "Stems"
+shows = "the answer of a system to a short push"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "arrows"
+title = "Arrows"
+shows = "the current in a basin"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "functions"
+id = "streamlines"
+title = "Streamlines"
+shows = "the same current as lines"
+does = "read values, change the picture, show the table"
 [[sample]]
 page = "directions"
 id = "wind"

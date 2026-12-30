@@ -43,6 +43,8 @@ mod delivery;
 mod donut;
 #[cfg(feature = "export")]
 mod export;
+#[cfg(feature = "export")]
+mod exportable;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod free;

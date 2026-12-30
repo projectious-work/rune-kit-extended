@@ -19,6 +19,8 @@ use crate::view::tokens::{PlanningTokens, caption, measures};
 const LANES: usize = 3;
 /// How far beyond the view the slots are built, in points.
 const BEYOND: f32 = 160.0;
+/// How high the rows in a picture may be together: no picture is higher.
+const MOST_HIGH: f32 = 10_000.0;
 /// The least width of a booking with a title, and with a second line.
 const TITLED: f32 = 36.0;
 const TIMED: f32 = 76.0;
@@ -43,7 +45,8 @@ struct Draw<'a> {
 pub(super) fn body<S: 'static>(link: &Ties<S>, state: &BookingState, kit: &Kit) -> El {
     let look = state.look.get();
     let days = state.range();
-    let shown = if state.viewport[0] > 0.0 {
+    let whole = state.whole.get();
+    let shown = if state.viewport[0] > 0.0 && !whole {
         let left = state.offset[0];
         [left - BEYOND, left + state.viewport[0] + BEYOND]
     } else {
@@ -68,6 +71,9 @@ pub(super) fn body<S: 'static>(link: &Ties<S>, state: &BookingState, kit: &Kit) 
     };
     let mut from = from.saturating_sub(1).min(count);
     let mut to = (from + high).min(count);
+    if whole {
+        (from, to) = (0, count.min((MOST_HIGH / look.row) as usize));
+    }
     // A booking that is dragged must not lose its element while the view scrolls.
     let held = state.desk.grab.as_ref().and_then(|g| g.row.as_ref());
     if let Some(held) = held.and_then(|row| state.row_of(row)) {

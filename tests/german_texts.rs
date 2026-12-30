@@ -175,6 +175,13 @@ fn ger003_no_text_was_left_in_english() {
         "Excel",
         "PNG",
         "PDF",
+        "SVG",
+        "ID",
+        "Region",
+        "Roadmap",
+        "Portfolio",
+        "Plan",
+        "Status",
         "Info",
         "Debug",
         "Trace",
@@ -352,7 +359,11 @@ fn ger010_each_component_shows_the_german_texts() {
         for text in shown {
             for (_, names, german, _) in &tables {
                 for (name, own) in names {
-                    if german[name] != *own
+                    // The names of files and of their columns stand in no view, and are common
+                    // words that data of a story may have too.
+                    let in_file = name.starts_with("file_") || name.starts_with("column_");
+                    if !in_file
+                        && german[name] != *own
                         && (*own == text || holds(&text, own))
                         && !filled(&text, &german[name])
                     {

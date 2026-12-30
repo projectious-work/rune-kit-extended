@@ -63,7 +63,8 @@ prevails for them.
 
 - **STA-066** Values SHALL stand on all bars in view or on none, and SHALL NOT cover the line of the cumulative sum: the value
   of a Pareto bar stands inside it, or above it where the bar is too low.
-- **STA-067** Title, toolbar and shown numbers SHALL follow `CHT-008` and `CHT-025` of `core-charts@v2`.
+- **STA-068** The axis of the bins of a histogram SHALL have the room of `CHT-027` on both sides. Cells of a heatmap SHALL fill the plot.
+- **STA-067** Title, axis titles, toolbar and shown numbers SHALL follow `CHT-008`, `CHT-023`, `CHT-025` and `CHT-028` of `core-charts@v2`.
 
 ## Assistive technology
 

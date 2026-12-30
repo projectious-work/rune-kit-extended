@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
-use super::scale::{MOST_TICKS, SHORT_LABEL, Ticks};
-use super::types::{Axis, Window};
+use super::scale::{SHORT_LABEL, Ticks};
+use super::types::Axis;
 
 /// How often each step of the engine has run (`RKA-031`). The fifth step, paint, is in the view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -57,17 +57,38 @@ impl Scene {
     }
 
     /// The primitives, shared, for a view that keeps them beyond the borrow of the plot.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn shared_primitives(&self) -> Arc<[Primitive]> {
         Arc::clone(&self.primitives)
     }
 
     /// The tick steps of the x and the y axis.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn steps(&self) -> (f64, f64) {
         (self.x_step, self.y_step)
     }
 
     /// A number that differs when the primitives do, so that a view can tell without keeping the
     /// old ones.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn fingerprint(&self) -> u64 {
         self.fingerprint
     }
@@ -88,8 +109,7 @@ impl Axes {
             return Axes::default();
         }
         let target = |length: f32, each: f32| ((length / each).floor() as u32).max(2);
-        let most = target(p.width, SHORT_LABEL);
-        let x: Ticks = p.x.readable_ticks(target(p.width, 80.0), most);
+        let x: Ticks = p.x.ticks(target(p.width, SHORT_LABEL));
         let y: Ticks = p.y.ticks(target(p.height, 40.0));
         Axes {
             x: x.values.iter().map(|&v| (p.px(v), v)).collect(),
@@ -109,21 +129,8 @@ fn segment(from: [f32; 2], to: [f32; 2], role: PaintRole) -> Primitive {
     }
 }
 
-/// The length of the tick between two categories.
-const TICK: f32 = 4.0;
-
-/// The borders between the categories of a band axis that lie inside its window.
-fn borders(window: Window) -> impl Iterator<Item = f64> {
-    // A band window spans at least one band; the bound keeps a huge one from making many ticks.
-    let first = window.start().floor() + 1.0;
-    (0..MOST_TICKS)
-        .map(move |i| first + f64::from(i))
-        .take_while(move |&v| v < window.end())
-}
-
 /// Builds the scene: ground and grid, then what `layers` appends, then the axis lines. A band
-/// axis has no grid line for each of its categories, only a tick between two of them, where no
-/// bar lies.
+/// axis has no grid line for its categories.
 pub(super) fn build(
     p: &Projection,
     axes: &Axes,
@@ -152,14 +159,6 @@ pub(super) fn build(
             .map(|&(y, _)| segment([0.0, y], [w, y], PaintRole::Grid)),
     );
     layers(&mut out);
-    if band_x {
-        let ticks = borders(p.view.x).map(|v| p.px(v));
-        out.extend(ticks.map(|x| segment([x, h - TICK], [x, h], PaintRole::Axis)));
-    }
-    if band_y {
-        let ticks = borders(p.view.y).map(|v| p.py(v));
-        out.extend(ticks.map(|y| segment([0.0, y], [TICK, y], PaintRole::Axis)));
-    }
     out.push(segment([0.0, 0.0], [0.0, h], PaintRole::Axis));
     out.push(segment([0.0, h], [w, h], PaintRole::Axis));
     Scene {

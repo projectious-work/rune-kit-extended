@@ -50,6 +50,8 @@ mod paint;
 mod plan;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "export")]
+mod still;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -82,6 +84,8 @@ pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
 pub(crate) use ink::{digit_width, modules, pen_lines};
 #[cfg(feature = "planning")]
 pub(crate) use input::PinchSteps;
+#[cfg(feature = "charts-special")]
+pub(crate) use input::plane;
 #[cfg(any(feature = "charts-network", feature = "charts-special"))]
 pub(crate) use input::pointed;
 #[cfg(feature = "charts-core")]
@@ -94,6 +98,8 @@ pub(crate) use network::{Patch, patches};
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 #[cfg(feature = "charts-special")]
 pub(crate) use special::{Figure, figures, kept_figures, width_of};
+#[cfg(feature = "export")]
+pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -102,6 +108,8 @@ pub(crate) use special::{Figure, figures, kept_figures, width_of};
     feature = "viewers"
 ))]
 pub use surface::{LabelPlace, PlotSurface};
+#[cfg(feature = "charts-core")]
+pub(crate) use surface::{right_room, top_room};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]

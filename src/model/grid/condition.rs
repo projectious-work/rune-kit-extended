@@ -1,5 +1,6 @@
 //! `ConditionGroup`: tests of columns joined by and and or (`filter-groups`).
 
+use super::config::Prepared;
 use super::{CellValue, FilterSpec};
 use crate::model::base::{Id, ModelError};
 
@@ -63,17 +64,19 @@ impl ConditionGroup {
 
     /// Whether a row passes whose values `value` gives. An empty inner group has no say.
     pub fn accepts(&self, value: &impl Fn(&Id) -> CellValue) -> bool {
-        let mut parts = self.parts.iter().filter_map(|part| match part {
-            Condition::Test(test) => Some(test.filter.accepts(&value(&test.column))),
+        self.prepared().accepts(value)
+    }
+
+    /// The condition for many rows, without its empty groups.
+    pub(super) fn prepared(&self) -> Ready<'_> {
+        let parts = self.parts.iter().filter_map(|part| match part {
+            Condition::Test(test) => Some(Part::Test(&test.column, Prepared::new(&test.filter))),
             Condition::Group(group) if group.is_empty() => None,
-            Condition::Group(group) => Some(group.accepts(value)),
+            Condition::Group(group) => Some(Part::Group(group.prepared())),
         });
-        match self.join {
-            Join::All => parts.all(|holds| holds),
-            Join::Any => {
-                let first = parts.next();
-                first.is_none_or(|holds| holds) || parts.any(|holds| holds)
-            }
+        Ready {
+            join: self.join,
+            parts: parts.collect(),
         }
     }
 
@@ -130,6 +133,31 @@ impl ConditionGroup {
         ConditionGroup {
             join: self.join,
             parts: parts.collect(),
+        }
+    }
+}
+
+/// A condition prepared for many rows, so that the work does not grow with rows times values.
+pub(super) struct Ready<'a> {
+    join: Join,
+    parts: Vec<Part<'a>>,
+}
+
+enum Part<'a> {
+    Test(&'a Id, Prepared<'a>),
+    Group(Ready<'a>),
+}
+
+impl Ready<'_> {
+    /// The same as [`ConditionGroup::accepts`].
+    pub(super) fn accepts(&self, value: &impl Fn(&Id) -> CellValue) -> bool {
+        let mut parts = self.parts.iter().map(|part| match part {
+            Part::Test(column, filter) => filter.accepts(&value(column)),
+            Part::Group(group) => group.accepts(value),
+        });
+        match self.join {
+            Join::All => parts.all(|holds| holds),
+            Join::Any => self.parts.is_empty() || parts.any(|holds| holds),
         }
     }
 }

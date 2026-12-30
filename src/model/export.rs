@@ -7,7 +7,10 @@
 use std::borrow::Cow;
 
 use crate::model::base::ModelError;
+use crate::model::base::unseen::is_unseen;
 
+#[cfg(feature = "export")]
+mod drawing;
 #[cfg(feature = "print")]
 mod paper;
 #[cfg(feature = "export")]
@@ -23,6 +26,10 @@ pub(in crate::model) mod xml;
 #[cfg(feature = "export")]
 mod zip;
 
+#[cfg(feature = "export")]
+pub use drawing::Drawing;
+#[cfg(feature = "export")]
+pub(crate) use drawing::{End, Ink, Item, Stroke, Way, rounded};
 #[cfg(feature = "print")]
 pub(crate) use paper::lines;
 #[cfg(feature = "print")]
@@ -148,7 +155,7 @@ fn write_field(
     alone: bool,
 ) {
     let (text, formula) = match field {
-        Field::Text(text) => (text, text.starts_with(['=', '+', '-', '@', '\t', '\r'])),
+        Field::Text(text) => (text, text.starts_with('\r') || starts_formula(text)),
         Field::Plain(text) => (text, false),
     };
     let special = |c: char| c == delimiter.char() || matches!(c, '"' | '\r' | '\n');
@@ -176,6 +183,14 @@ fn write_field(
     }
 }
 
+/// Whether a text begins like a formula. Quotes, spaces and invisible characters before it do not stop
+/// every program, and some read full-width signs like the usual ones.
+fn starts_formula(text: &str) -> bool {
+    let skipped = |c: char| c != '\t' && (c == '"' || c.is_whitespace() || is_unseen(c));
+    let start = text.trim_start_matches(skipped);
+    start.starts_with(['=', '+', '-', '@', '\t', '＝', '＋', '－', '＠'])
+}
+
 /// Neutralizes each formula inside a text. A spreadsheet set to semicolons, as in much of Europe,
 /// cuts a file with commas at the semicolons and line ends of a text, also between quotes.
 fn neutralize_parts(text: &str) -> Cow<'_, str> {
@@ -185,9 +200,7 @@ fn neutralize_parts(text: &str) -> Cow<'_, str> {
     }
     let mut out = String::with_capacity(text.len());
     for (i, part) in text.split_inclusive(cut).enumerate() {
-        // Quotes and spaces before a formula do not stop every program.
-        let start = part.trim_start_matches(['"', ' ']);
-        if i > 0 && start.starts_with(['=', '+', '-', '@', '\t']) {
+        if i > 0 && starts_formula(part) {
             out.push('\'');
         }
         out.push_str(part);
@@ -314,6 +327,34 @@ mod tests {
         // A table for the clipboard has tabs and stays as it is.
         let tsv = write(&[vec![t("a;=1")]], Delimiter::Tsv, WriteOptions::default());
         assert_eq!(tsv, "a;=1\r\n");
+    }
+
+    #[test]
+    fn dgr021_a_formula_after_a_space_or_with_full_width_signs_is_neutralized() {
+        for text in [
+            " =1+1",
+            "\u{a0}@x",
+            "\"=1\"",
+            "\u{200b}+1",
+            "\n=1",
+            "\"\tx",
+            "＝1+1",
+            " ＋1",
+            "－x",
+            "＠x",
+        ] {
+            for delimiter in [Delimiter::Csv, Delimiter::Tsv] {
+                let line = write(&[vec![t(text)]], delimiter, WriteOptions::default());
+                let line = line.trim_start_matches('"');
+                assert!(line.starts_with('\''), "{text:?}: {line:?}");
+            }
+        }
+        let same = |text: &str| write(&[vec![t(text)]], Delimiter::Tsv, WriteOptions::default());
+        assert_eq!(same("a =1"), "a =1\r\n");
+        assert_eq!(same("漢＝1"), "漢＝1\r\n");
+        assert_eq!(same("a;＝1"), "a;＝1\r\n");
+        let csv = write(&[vec![t("a;＝1")]], Delimiter::Csv, WriteOptions::default());
+        assert_eq!(csv, "a;'＝1\r\n");
     }
 
     #[test]

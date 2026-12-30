@@ -14,7 +14,7 @@ use rune_kit_extended::view::charts::{
 };
 
 use super::patterns::words;
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 
 const HEIGHT: f32 = 380.0;
 /// With the strip of the overview below the plot.
@@ -227,7 +227,10 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     } else {
         HEIGHT
     };
-    framed(k, lead, height, chart.build(state, k))
+    let chart = chart.build(state, k);
+    let key = format!("trends/{N}");
+    let chart = export::on(state, k, &key, |g| &own(g).charts[N], chart);
+    framed(k, lead, height, chart)
 }
 
 /// Two charts with one zoom.
@@ -237,10 +240,10 @@ pub fn linked_charts(state: &Gallery, k: &Kit) -> El {
     }
     let one = |at: usize| {
         let chart = ChartGroup::view(|g| &own(g).group, |g| &mut own_mut(g).group, at);
-        row()
-            .h(HALF)
-            .self_stretch()
-            .child(chart.legend(false).build(state, k))
+        let chart = chart.legend(false).build(state, k);
+        let key = format!("trends/linked/{at}");
+        let chart = export::on(state, k, &key, move |g| &own(g).group.charts()[at], chart);
+        row().h(HALF).self_stretch().child(chart)
     };
     col()
         .self_stretch()
@@ -260,5 +263,6 @@ pub fn index(state: &Gallery, k: &Kit) -> El {
     }
     let chart = IndexChart::new(|g| &own(g).index, |g| &mut own_mut(g).index).build(state, k);
     let lead = "Press on a day, and every line is compared with its own value on that day.";
+    let chart = export::on(state, k, "trends/index", |g| &own(g).index, chart);
     framed(k, lead, HEIGHT, chart)
 }

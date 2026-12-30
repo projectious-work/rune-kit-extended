@@ -111,6 +111,22 @@ const SCIENTIFIC: &[Example] = &[
     example("spectrogram", "Spectrogram", special::chart::<12>),
     example("hexagons", "Hexagons", special::chart::<13>),
 ];
+const RANGES: &[Example] = &[
+    example("requests", "Range with two points", special::chart::<18>),
+    example("reading", "How to read it", special::reading),
+    example("events", "Events", special::chart::<19>),
+];
+const FUNCTIONS: &[Example] = &[
+    example("plotter", "Function plotter", special::plotter),
+    example("waves", "Axes through zero", special::chart::<25>),
+    example("spring", "Points and a law", special::chart::<26>),
+    example("courses", "Curves by a parameter", special::chart::<27>),
+    example("filter", "Logarithmic axes", special::chart::<28>),
+    example("sent", "Cumulative share", special::chart::<29>),
+    example("push", "Stems", special::chart::<30>),
+    example("arrows", "Arrows", special::chart::<31>),
+    example("streamlines", "Streamlines", special::chart::<32>),
+];
 const DIRECTIONS: &[Example] = &[
     example("wind", "Wind", special::chart::<14>),
     example("antennas", "Antennas", special::chart::<15>),
@@ -212,6 +228,8 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Goals => GOALS,
         Page::Distributions => DISTRIBUTIONS,
         Page::Scientific => SCIENTIFIC,
+        Page::Ranges => RANGES,
+        Page::Functions => FUNCTIONS,
         Page::Directions => DIRECTIONS,
         Page::Maps => MAPS,
         Page::Compare => COMPARE,

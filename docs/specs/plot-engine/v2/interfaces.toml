@@ -20,7 +20,7 @@ short = "the steps of the trial up to 7 days, then 14 days; multiples of the ste
 months = "1, 2, 3 or 6 months, counted from January; the reported step is 30 days for each month"
 years = "1, 2 or 5 times a power of ten years, counted from the year 0; the reported step is 365 days for each year"
 choice = "the smallest step that is at least the window divided by the target; a month counts as 30.5 days there"
-target = "the rule of the trial for the length; on a time axis along x that would have fewer than 3 ticks, the next higher target that gives 3, up to one tick for each 56 points"
+target = "one tick for each 56 points along any x axis, two at least; along y the rule of the trial, one for each 40 points"
 
 [time_labels]
 below_a_minute = "13:05:20, and 2 Mar 13:05:20 where the day differs from that of the label before"
@@ -94,6 +94,13 @@ label_place = ["Beside (default)", "Inside"]
 
 [label_room]
 left = "the widest label of the y ticks and space.related of the design layer, rounded up to a multiple of 8 points"
-bottom = "the height of one label and twice space.hairline of the design layer"
+bottom = "space.related and the height of one label"
+right = "space.group, for the half of the last x label"
+top = "half the height of a label, for the y label at the upper end"
 most = "left at most a third of the width; without room for a plot of 40 by 40 points the labels are left out"
-ends = "an x label at an edge is moved inside the surface and left out if it then comes too close to another"
+ends = "an x label at the edge of the surface is moved by at most space.control, else left out"
+
+[tick_mark]
+length = "space.control of the design layer, from the axis outward"
+gap = "from the mark to its label the rest of space.related"
+look = "1 point wide, in the color of the axis"

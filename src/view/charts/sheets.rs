@@ -10,18 +10,6 @@ use crate::view::messages::{ChartMessages, Messages};
 pub(super) const WIDE: f32 = 24.0;
 pub(super) const NARROW: f32 = 14.0;
 
-fn sheet<const N: usize>(name: &str, columns: [(&str, f32); N]) -> Sheet {
-    let column = |(title, width): (&str, f32)| SheetColumn {
-        title: title.to_string(),
-        width,
-    };
-    Sheet {
-        name: name.to_string(),
-        columns: columns.into_iter().map(column).collect(),
-        rows: Vec::new(),
-    }
-}
-
 /// A number that a computation gave; nothing where it was too large for one.
 fn finite(value: f64) -> SheetCell {
     if value.is_finite() {
@@ -51,7 +39,7 @@ impl ChartState {
             "" => messages.chart_x.clone(),
             title => title.to_string(),
         };
-        let mut out = sheet(spec.title(), [(&title(&spec.x().title), WIDE)]);
+        let mut out = Sheet::titled(spec.title(), [(&title(&spec.x().title), WIDE)]);
         out.columns.extend(table.columns().iter().map(|id| {
             let series = spec.all_series().iter().find(|s| s.id == *id);
             SheetColumn {
@@ -90,7 +78,7 @@ impl DonutState {
             (&texts.donut_value, NARROW),
             (&texts.donut_share, NARROW),
         ];
-        let mut out = sheet(self.title(), columns);
+        let mut out = Sheet::titled(self.title(), columns);
         let total: f64 = self.parts().iter().map(|p| p.value).sum();
         let row = |part: &SharePart| {
             let share = if total > 0.0 { part.value / total } else { 0.0 };
@@ -116,7 +104,7 @@ impl SlopeState {
             (after, NARROW),
             (&texts.slope_change, NARROW),
         ];
-        let mut out = sheet(self.title(), columns);
+        let mut out = Sheet::titled(self.title(), columns);
         let row = |change: &Change| {
             vec![
                 SheetCell::Text(change.title.clone()),
@@ -134,7 +122,7 @@ impl CalendarHeatmapState {
     /// Every day with its value; a day without one leaves the cell empty.
     pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
         let columns = [(&*texts.days_day, NARROW), (&texts.days_value, NARROW)];
-        let mut out = sheet(self.title(), columns);
+        let mut out = Sheet::titled(self.title(), columns);
         let days = self.days();
         let row = |at: usize| {
             let value = days.value(at).map_or(SheetCell::Empty, SheetCell::Float);
@@ -153,7 +141,7 @@ impl super::FinancialState {
     pub fn sheet(&self, zone: &Zone, messages: &Messages) -> Sheet {
         let m = messages;
         let spec = self.spec();
-        let mut out = sheet(
+        let mut out = Sheet::titled(
             spec.title(),
             [
                 (&m.financial_period, WIDE),
@@ -189,7 +177,7 @@ impl super::FlowState {
     /// The number of items in each state on every day.
     pub fn sheet(&self, messages: &Messages) -> Sheet {
         let m = messages;
-        let mut out = sheet(
+        let mut out = Sheet::titled(
             &m.delivery_flow_title,
             [
                 (&m.delivery_date, NARROW),
@@ -211,7 +199,7 @@ impl super::FlowState {
 
 #[cfg(feature = "charts-statistical")]
 mod statistical {
-    use super::{NARROW, WIDE, sheet};
+    use super::{NARROW, WIDE};
     use crate::model::chart::{
         BoxFigures, Figures, HeatAxis, HeatFigures, Reading, StatData, WaterfallKind,
     };
@@ -240,7 +228,7 @@ mod statistical {
             let name = self.spec().title();
             match self.figures() {
                 Figures::Histogram(h) => {
-                    let mut out = sheet(
+                    let mut out = Sheet::titled(
                         name,
                         [
                             (&m.stat_low, NARROW),
@@ -269,7 +257,7 @@ mod statistical {
     }
 
     fn boxes(name: &str, groups: &[BoxFigures], m: &Messages) -> Sheet {
-        let mut out = sheet(
+        let mut out = Sheet::titled(
             name,
             [
                 (&m.stat_group, WIDE),
@@ -303,7 +291,7 @@ mod statistical {
             title => title.to_string(),
         };
         let (x, y) = state.spec().axis_titles();
-        let mut out = sheet(
+        let mut out = Sheet::titled(
             state.spec().title(),
             [
                 (&or(x, &m.stat_column), WIDE),
@@ -339,7 +327,7 @@ mod statistical {
     }
 
     fn waterfall(state: &StatisticalState, m: &Messages) -> Sheet {
-        let mut out = sheet(
+        let mut out = Sheet::titled(
             state.spec().title(),
             [
                 (&m.stat_step, WIDE),
@@ -374,7 +362,7 @@ mod statistical {
     }
 
     fn pareto(state: &StatisticalState, m: &Messages) -> Sheet {
-        let mut out = sheet(
+        let mut out = Sheet::titled(
             state.spec().title(),
             [
                 (&m.stat_category, WIDE),
@@ -405,7 +393,7 @@ mod statistical {
 
 #[cfg(feature = "charts-network")]
 mod network {
-    use super::{NARROW, WIDE, sheet};
+    use super::{NARROW, WIDE};
     use crate::model::chart::Amount;
     use crate::model::export::{Sheet, SheetCell};
     use crate::view::charts::{HierarchyState, SankeyState};
@@ -424,7 +412,7 @@ mod network {
         /// shows for it, whatever group is open. A missing value leaves its cell empty.
         pub fn sheet(&self, messages: &Messages) -> Sheet {
             let m = messages;
-            let mut out = sheet(
+            let mut out = Sheet::titled(
                 &self.title,
                 [
                     (&m.net_item, 2.0 * WIDE),
@@ -456,7 +444,7 @@ mod network {
         /// Every link with its value.
         pub fn sheet(&self, messages: &Messages, texts: &ExportMessages) -> Sheet {
             let m = messages;
-            let mut out = sheet(
+            let mut out = Sheet::titled(
                 &self.title,
                 [
                     (&texts.link_from, WIDE),

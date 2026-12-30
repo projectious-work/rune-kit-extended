@@ -6,6 +6,7 @@ use rune_kit::{Kit, glyphs};
 use super::conversation::Link;
 use super::message::{Message, Step, StepState};
 use super::parts::{quiet, shown, whole};
+use crate::model::base::effort::Room;
 use crate::view::messages::{AssistantMessages, fill};
 use crate::view::tokens::measures;
 
@@ -56,7 +57,7 @@ fn line(kit: &Kit, messages: &AssistantMessages, step: &Step) -> El {
         .gap(layout.space.hairline)
         .child(head);
     if !step.detail.is_empty() {
-        let detail = whole(kit, &step.detail).into_iter();
+        let detail = whole(kit, &Room::new(), &step.detail).into_iter();
         words = words.children(detail.map(|part| part.color(kit.c.text_muted)));
     }
     row()

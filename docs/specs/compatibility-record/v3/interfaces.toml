@@ -47,7 +47,7 @@ requirements = ["CRC-004"]
 [[record_key]]
 key = "rune.packages"
 type = "array of strings, sorted, without duplicates"
-value = "the names of the dependencies in [dependencies] of Cargo.toml that have a git key, except rune-theme-projectious, e.g. [\"rune\", \"rune-kit\", \"rune-markdown\"]; development dependencies are not listed"
+value = "the names of the dependencies in [dependencies] of Cargo.toml that have a git key, except rune-theme-projectious, e.g. [\"rune\", \"rune-font\", \"rune-kit\", \"rune-markdown\"]; development dependencies are not listed"
 source = "Cargo.toml [dependencies]"
 requirements = ["CRC-005"]
 [[record_key]]
