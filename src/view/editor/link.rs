@@ -117,7 +117,7 @@ impl<F, I, L> AddressBox<'_, F, I, L> {
             })
             .on_submit(self.insert.clone());
         let button = Button::new(messages.link_insert.clone())
-            .variant(ButtonVariant::Submit)
+            .variant(ButtonVariant::Contrast)
             .press_on_return(true)
             .disabled(self.address.text.trim().is_empty())
             .on_press(self.insert);

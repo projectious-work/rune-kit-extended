@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use rune::{DragPayload, El, PointerEvent, Tx, TxHandler, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune::{DragPayload, El, Icon, PointerEvent, Tx, TxHandler, col, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 
 use super::cells::{measure_title, summary};
 use super::state::{PivotEvent, PivotState};
@@ -15,7 +15,14 @@ use crate::model::grid::{
     RowSource,
 };
 use crate::view::messages::{Messages, fill};
+use crate::view::patterns::signs;
 use crate::view::tokens::{GridTokens, caption, measures};
+
+/// What a button shows.
+enum Face<'a> {
+    Sign(&'static Icon),
+    Words(&'a str),
+}
 
 /// What is dragged: a field or a measure of one pivot.
 #[derive(Clone, Debug)]
@@ -257,6 +264,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             .label(title.to_owned())
             .gap(layout.space.control)
             .padding(layout.space.related)
+            .fill(draw.kit.c.bg_base)
             .border(layout.shape.line, draw.kit.c.border_muted)
             .radius(layout.shape.control)
             .child(heading)
@@ -306,25 +314,41 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
     fn button(
         &self,
         draw: &Draw<'_>,
-        sign: &str,
+        face: Face<'_>,
         name: String,
         key: String,
         edit: Option<Edit>,
     ) -> El {
-        let button = Button::new(sign)
-            .variant(ButtonVariant::Ghost)
-            .control_size(ControlSize::Small)
-            .press_on_return(true);
-        let button = match edit {
-            Some(Edit { focus, apply }) => {
-                let link = self.link.clone();
-                button.on_press(TxHandler::new(move |s: &mut S, tx| {
-                    link.change(s, Some(focus.clone()), |l| apply(l), tx);
-                }))
+        let press = edit.map(|Edit { focus, apply }| {
+            let link = self.link.clone();
+            TxHandler::new(move |s: &mut S, tx| {
+                link.change(s, Some(focus.clone()), |l| apply(l), tx);
+            })
+        });
+        let button = match face {
+            Face::Sign(sign) => {
+                let button = IconButton::new(sign)
+                    .variant(IconButtonVariant::GhostMuted)
+                    .press_on_return(true);
+                match press {
+                    Some(press) => button.on_press(press),
+                    None => button.disabled(true),
+                }
+                .build(draw.kit)
             }
-            None => button.disabled(true),
+            Face::Words(words) => {
+                let button = Button::new(words)
+                    .variant(ButtonVariant::Ghost)
+                    .control_size(ControlSize::Small)
+                    .press_on_return(true);
+                match press {
+                    Some(press) => button.on_press(press),
+                    None => button.disabled(true),
+                }
+                .build(draw.kit)
+            }
         };
-        button.build(draw.kit).key(key).label(name)
+        button.key(key).label(name)
     }
 
     /// A line with the name of a field, which can be dragged, and its buttons.
@@ -344,8 +368,8 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             .px(layout.space.control)
             .grow(1.0)
             .min_w(0.0)
-            .fill(draw.kit.c.layer_02)
-            .radius(layout.shape.small)
+            .fill(draw.kit.c.layer_01)
+            .radius(layout.shape.control)
             .drag_preview_label(name)
             .on_drag_payload(move |_: &S| {
                 Some(DragPayload::new(Dragged {
@@ -357,17 +381,22 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
         row()
             .key(draw.key(key))
             .items_center()
-            .gap(layout.space.related)
+            .gap(layout.space.control)
             .child(handle)
-            .children(buttons)
+            .child(
+                row()
+                    .items_center()
+                    .gap(layout.space.related)
+                    .children(buttons),
+            )
     }
 
     fn axis(&self, draw: &Draw<'_>, axis: PivotAxis) -> Vec<El> {
         let fields = draw.state.layout().fields(axis);
         let measures = draw.state.layout().measures.len();
         let (place, other, sign) = match axis {
-            PivotAxis::Rows => (PivotPlace::Rows, PivotPlace::Columns, "→"),
-            PivotAxis::Columns => (PivotPlace::Columns, PivotPlace::Rows, "←"),
+            PivotAxis::Rows => (PivotPlace::Rows, PivotPlace::Columns, &signs::RIGHT),
+            PivotAxis::Columns => (PivotPlace::Columns, PivotPlace::Rows, &signs::LEFT),
         };
         let lines = fields.iter().enumerate().map(|(at, field)| {
             let column = field.column.clone();
@@ -404,27 +433,37 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             let remove = Edit::new(gone, move |l| {
                 l.place(&id, PivotPlace::Unused, None, PivotAggregate::Count)
             });
-            let way = if field.order.descending { "▼" } else { "▲" };
+            let way = if field.order.descending {
+                &signs::DESCENDING
+            } else {
+                &signs::ASCENDING
+            };
             let buttons = vec![
-                self.button(draw, way, order_name, key("order"), Some(sort)),
+                self.button(draw, Face::Sign(way), order_name, key("order"), Some(sort)),
                 self.button(
                     draw,
-                    "↑",
+                    Face::Sign(&signs::UP),
                     named(&draw.messages.grid_move_earlier),
                     key("earlier"),
                     step(at.checked_sub(1), "earlier"),
                 ),
                 self.button(
                     draw,
-                    "↓",
+                    Face::Sign(&signs::DOWN),
                     named(&draw.messages.grid_move_later),
                     key("later"),
                     step(Some(at + 1).filter(|&n| n < fields.len()), "later"),
                 ),
-                self.button(draw, sign, across_name, key("across"), Some(across)),
                 self.button(
                     draw,
-                    "×",
+                    Face::Sign(sign),
+                    across_name,
+                    key("across"),
+                    Some(across),
+                ),
+                self.button(
+                    draw,
+                    Face::Sign(&glyphs::CLOSE),
                     named(&draw.messages.pivot_remove),
                     key("remove"),
                     Some(remove),
@@ -472,24 +511,30 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             let gone = draw.key(&format!("field/{}/values", measure.column.key_part()));
             let remove = Edit::new(gone, move |l| l.take_measure(at, PivotPlace::Unused, None));
             let buttons = vec![
-                self.button(draw, "Σ", change_name, key("aggregate"), Some(change)),
                 self.button(
                     draw,
-                    "↑",
+                    Face::Sign(&signs::SUM),
+                    change_name,
+                    key("aggregate"),
+                    Some(change),
+                ),
+                self.button(
+                    draw,
+                    Face::Sign(&signs::UP),
                     named(&draw.messages.grid_move_earlier),
                     key("earlier"),
                     step(at.checked_sub(1), "earlier"),
                 ),
                 self.button(
                     draw,
-                    "↓",
+                    Face::Sign(&signs::DOWN),
                     named(&draw.messages.grid_move_later),
                     key("later"),
                     step(Some(at + 1).filter(|&n| n < all.len()), "later"),
                 ),
                 self.button(
                     draw,
-                    "×",
+                    Face::Sign(&glyphs::CLOSE),
                     named(&draw.messages.pivot_remove),
                     key("remove"),
                     Some(remove),
@@ -513,7 +558,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             let column = spec.id.clone();
             let usual = draw.usual(&column);
             let part = format!("field/{}", column.key_part());
-            let to = |place: PivotPlace, button: &str, sign: &str, template: &str| {
+            let to = |place: PivotPlace, button: &str, face: Face<'_>, template: &str| {
                 let key = draw.key(&format!("{part}/{button}"));
                 let focus = match place {
                     PivotPlace::Values => key.clone(),
@@ -522,25 +567,25 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
                 let id = column.clone();
                 let edit = Edit::new(focus, move |l| l.place(&id, place, None, usual));
                 let name = fill(template, &[("label", &spec.title)]);
-                self.button(draw, sign, name, key, Some(edit))
+                self.button(draw, face, name, key, Some(edit))
             };
             let buttons = vec![
                 to(
                     PivotPlace::Rows,
                     "rows",
-                    &draw.messages.pivot_rows,
+                    Face::Words(&draw.messages.pivot_rows),
                     &draw.messages.pivot_to_rows,
                 ),
                 to(
                     PivotPlace::Columns,
                     "columns",
-                    &draw.messages.pivot_columns,
+                    Face::Words(&draw.messages.pivot_columns),
                     &draw.messages.pivot_to_columns,
                 ),
                 to(
                     PivotPlace::Values,
                     "values",
-                    "Σ",
+                    Face::Sign(&signs::SUM),
                     &draw.messages.pivot_to_values,
                 ),
             ];
@@ -571,7 +616,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             let name = fill(&draw.messages.pivot_remove_filter, &[("label", &title)]);
             let button = self.button(
                 draw,
-                "×",
+                Face::Sign(&glyphs::CLOSE),
                 name,
                 draw.key(&format!("filter/{at}/remove")),
                 Some(remove),

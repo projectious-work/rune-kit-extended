@@ -1,7 +1,7 @@
 //! The totals that stay below the table.
 
 use rune::{El, TextStyle, row, text};
-use rune_kit::Kit;
+use rune_kit::{Kit, TableStyle};
 
 use super::state::DataGridState;
 use super::words::{Format, Words};
@@ -69,7 +69,8 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         .label(title.clone())
         .flex_wrap()
         .gap(layout.space.group)
-        .padding(layout.space.panel)
+        .px(TableStyle::from_kit(kit).cell_pad)
+        .py(layout.space.related)
         .self_stretch()
         .fill(tokens.total_bg)
         // A line, not a heavy color, parts the totals from the rows.
