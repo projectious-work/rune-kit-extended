@@ -171,7 +171,7 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time", "model.math"]
+optional_depends_on = ["model.time", "model.algorithm", "model.math"]
 
 [[module]]
 id = "view.render"
@@ -234,7 +234,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.biology", "view.chess"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess"]
 
 [[module]]
 id = "model.graph"
@@ -340,6 +340,17 @@ id = "view.operations"
 provides = ["log view", "catalog of resources"]
 depends_on = ["model.base", "model.log", "view.tokens", "view.messages", "view.patterns"]
 optional_depends_on = ["model.graph", "view.graph"]
+
+[[module]]
+id = "model.algorithm"
+provides = ["algorithms in pseudocode and the reader of their notation"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "view.algorithm"
+provides = ["algorithms with numbers, keywords and formulas"]
+depends_on = ["model.algorithm", "model.base", "model.math", "view.math", "view.tokens", "view.messages"]
+optional_depends_on = ["model.export", "model.time", "view.export"]
 
 [[module]]
 id = "view.print"
@@ -555,6 +566,12 @@ modules = ["model.math", "view.math", "view.render"]
 rune_kit_features = []
 dependencies = ["ratex-katex-fonts", "ratex-layout", "ratex-parser", "ratex-types", "rune-font"]
 effect = "formulas; the features of documents, charts and diagrams show them in their texts where a host turns that on"
+
+[[feature]]
+name = "algorithms"
+enables = ["math"]
+modules = ["model.algorithm", "view.algorithm"]
+rune_kit_features = []
 
 [[feature]]
 name = "biology"

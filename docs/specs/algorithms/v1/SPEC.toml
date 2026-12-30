@@ -1,0 +1,51 @@
+slug = "algorithms"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-141"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "Algorithms are one more component inside the library, on top of the formulas."
+module = "The architecture names two new modules, one for the lines and one for the view."
+network = "The library opens no connection and reads no file; the application passes the text on."
+data = "Nothing is stored; the algorithm stays in the memory of the application."
+process = true
+messages = "Only the application gives algorithms; the library sees what the application passes on."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An algorithm with a marked line"
+caption = "A binary search; the fourth line is the one that runs."
+alt = "The title Binary search stands between two lines. Below stand what goes in and out and fourteen numbered lines. Blocks are indented, with a fine line at their left. Keywords are bold, formulas are set as in a book, and remarks stand at the right. The fourth line has a frame."
+file = "design/algorithm-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same algorithm with German keywords"
+caption = "In the dark: the keywords come from the texts of the application, the rest from the author."
+alt = "The same algorithm on a dark ground. Its keywords are German, such as solange, falls and gib zurück."
+file = "design/algorithm-dark-german.png"
+
+[[view]]
+kind = "screen"
+title = "The same algorithm on a phone"
+caption = "360 points wide: long lines go on below their own start, and a long remark goes below its line."
+alt = "The same algorithm in a narrow window. A long input takes two lines, and the longest remark stands below its line."
+file = "design/algorithm-narrow.png"
+
+[[view]]
+kind = "flow"
+title = "From a text to the page"
+caption = "A text is either a whole algorithm or a mistake with its line."
+alt = "The author writes a text. The library reads it. If every block closes, the algorithm is shown with numbers. If not, the author is told what is wrong and on which line."
+file = "diagrams/text.toml"

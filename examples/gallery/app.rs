@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod algorithms;
 mod appointments;
 mod approval;
 mod bench_analytics;
@@ -204,6 +205,7 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    algorithms: algorithms::Algorithms,
     chess: Option<chess::Chess>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
@@ -303,6 +305,7 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            algorithms: algorithms::Algorithms::new(),
             chess: chess::Chess::new(),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),

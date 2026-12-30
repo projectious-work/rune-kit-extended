@@ -5,6 +5,8 @@
 
 use rune_kit::Kit;
 
+#[cfg(feature = "algorithms")]
+use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
 #[cfg(feature = "biology")]
@@ -173,6 +175,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GridTexts::german());
     #[cfg(feature = "maps")]
     let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "algorithms")]
+    let kit = kit.with_ext(AlgorithmMessages::german());
     #[cfg(feature = "math")]
     let kit = kit.with_ext(MathMessages::german());
     #[cfg(feature = "notices")]

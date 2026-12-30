@@ -153,6 +153,9 @@ signs! {
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// Lines that step in and out beside their numbers.
+    PSEUDOCODE "pseudocode"
+        "M2 3H2.1M2 6.4H2.1M2 9.7H2.1M2 13H2.1M5 3H12M7.5 6.4H14M7.5 9.7H12.5M5 13H9"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

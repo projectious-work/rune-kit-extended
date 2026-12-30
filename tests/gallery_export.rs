@@ -25,7 +25,7 @@ use phone::{settle, with_text};
 use rune::{Env, FileHandle, Runtime};
 
 /// The pages with a height that shows all of each, and the views on them.
-const PAGES: [(&str, f32, &[&str]); 45] = [
+const PAGES: [(&str, f32, &[&str]); 46] = [
     (
         "charts",
         2400.0,
@@ -142,6 +142,11 @@ const PAGES: [(&str, f32, &[&str]); 45] = [
         &["maps/world", "maps/europe", "maps/districts"],
     ),
     ("formulas", 2300.0, &["formulas/own-export"]),
+    (
+        "algorithms",
+        2000.0,
+        &["algorithm-walk", "algorithm-search", "own-algorithm"],
+    ),
     (
         "diagrams",
         2700.0,

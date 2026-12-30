@@ -1,6 +1,7 @@
 //! Tests of `german-texts@v1`: every text of the library exists in German, says the same, and
 //! reaches the components.
 #![cfg(all(
+    feature = "algorithms",
     feature = "stories",
     feature = "special-inputs",
     feature = "workbench",
@@ -29,12 +30,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, BiologyMessages, ChartMessages, ChessMessages, CommentMessages, DateStyle,
-    DrawingMessages, EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages,
-    GraphMessages, GridTexts, InputMessages, Locale, MapMessages, MathMessages, Messages,
-    MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
-    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    AlgorithmMessages, AssistantMessages, BiologyMessages, ChartMessages, ChessMessages,
+    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
+    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
+    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
+    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -96,6 +97,7 @@ fn tables() -> Vec<Table> {
         GridTexts
         MapMessages
         MathMessages
+        AlgorithmMessages
         NoticeMessages
         TourMessages
         OperationsMessages

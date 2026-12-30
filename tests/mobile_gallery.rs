@@ -300,6 +300,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Directions
         | Page::Maps
         | Page::Formulas
+        | Page::Algorithms
         | Page::Chess
         | Page::Compare
         | Page::Trends

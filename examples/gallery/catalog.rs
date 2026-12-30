@@ -5,9 +5,9 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, chess, compare, delivery, diagrams, entries, export,
-    formulas, inputs, inspector, live_demo, maps, motion, overview, patterns, shares, special,
-    statistics, trends, versions, video_view, viewers,
+    Gallery, access, algorithms, approval, charts, chess, compare, delivery, diagrams, entries,
+    export, formulas, inputs, inspector, live_demo, maps, motion, overview, patterns, shares,
+    special, statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -146,6 +146,15 @@ const FORMULAS: &[Example] = &[
     example("formulas-in-text", "Within a text", formulas::within),
     example("own-formula", "Your own", formulas::yours),
 ];
+const ALGORITHMS: &[Example] = &[
+    example("algorithm-walk", "Step by step", algorithms::walk),
+    example(
+        "algorithm-search",
+        "A search with remarks",
+        algorithms::search,
+    ),
+    example("own-algorithm", "Your own", algorithms::yours),
+];
 const CHESS: &[Example] = &[
     example("game", "A game with comments", chess::game),
     example("board", "Play on", chess::board),
@@ -246,6 +255,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Directions => DIRECTIONS,
         Page::Maps => MAPS,
         Page::Formulas => FORMULAS,
+        Page::Algorithms => ALGORITHMS,
         Page::Chess => CHESS,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,

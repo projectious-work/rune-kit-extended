@@ -1,6 +1,8 @@
 //! Rune components, design tokens and rendering. Only `view::render` uses Rune's drawing and input
 //! interfaces (`RKA-006`).
 
+#[cfg(feature = "algorithms")]
+pub mod algorithm;
 #[cfg(feature = "assistant")]
 pub mod assistant;
 #[cfg(feature = "biology")]

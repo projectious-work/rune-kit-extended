@@ -10,6 +10,10 @@ mod graph;
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "algorithms")]
+mod algorithm;
+#[cfg(feature = "algorithms")]
+pub use algorithm::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 mod assistant;
 #[cfg(feature = "biology")]
