@@ -9,43 +9,40 @@ use rune::{Area, Color, El, FillRule, Path, Shape, Tx, canvas, memo};
 use super::input::{Fingers, wire_moved};
 use crate::model::plot::PlotInput;
 
-/// Regions ready to be filled, by their position. Clones share them.
+/// A region ready to be filled, in units of the map. Clones share it.
 #[derive(Clone, Debug)]
-pub(crate) struct MapAreas(Rc<[Option<Area>]>);
+pub(crate) struct MapArea(Area);
 
-impl MapAreas {
-    /// The areas inside an odd number of the rings of each region.
-    pub(crate) fn of<'a>(regions: impl Iterator<Item = Option<&'a [Vec<[f32; 2]>]>>) -> MapAreas {
-        let area = |rings: &[Vec<[f32; 2]>]| {
-            let path = rings.iter().fold(Path::new(), |p, r| p.polygon(r.clone()));
-            Area::new(&path, FillRule::EvenOdd)
-        };
-        MapAreas(regions.map(|rings| rings.map(area)).collect())
+impl MapArea {
+    /// What is inside an odd number of these rings.
+    pub(crate) fn of(rings: Vec<Vec<[f32; 2]>>) -> MapArea {
+        let path = rings.into_iter().fold(Path::new(), Path::polygon);
+        MapArea(Area::new(&path, FillRule::EvenOdd))
     }
 }
 
-/// One thing to draw, in points of the view.
+/// One thing to draw, in points of the view but for regions.
 pub(crate) enum MapMark {
-    /// The region at this position.
-    Region(usize, Color),
-    /// A polygon without holes.
-    Fill(Vec<[f32; 2]>, Color),
+    /// A region, moved and scaled from the map to the view.
+    Region(MapArea, Color),
+    /// A rectangle: left, top, width and height.
+    Box([f32; 4], Color),
+    /// A polygon with hard edges, for a part of an area whose other parts lie against it.
+    Side([[f32; 2]; 4], Color),
     /// A line through points, of a width.
     Line(Vec<[f32; 2]>, f32, Color),
     /// A circle: its middle, its radius and its color.
     Circle([f32; 2], f32, Color),
 }
 
-fn shape(areas: &MapAreas, [scale, x, y]: [f32; 3], marks: Vec<MapMark>) -> Shape {
+fn shape([scale, x, y]: [f32; 3], marks: Vec<MapMark>) -> Shape {
     let drawn = Shape::with_capacity(marks.len());
     marks.into_iter().fold(drawn, |shape, mark| match mark {
-        MapMark::Region(at, color) => match areas.0.get(at) {
-            Some(Some(area)) => {
-                shape.fill_area(&area.transformed([scale, 0.0, 0.0, scale, x, y]), color)
-            }
-            _ => shape,
-        },
-        MapMark::Fill(points, color) => shape.fill(points, color),
+        MapMark::Region(MapArea(area), color) => {
+            shape.fill_area(&area.transformed([scale, 0.0, 0.0, scale, x, y]), color)
+        }
+        MapMark::Box(at, color) => shape.rect(at, color),
+        MapMark::Side(corners, color) => shape.fill_crisp(corners, color),
         MapMark::Line(points, width, color) => shape.stroke(points, width, color),
         MapMark::Circle([x, y], r, color) => {
             shape.rounded_rect([x - r, y - r, 2.0 * r, 2.0 * r], r, color)
@@ -58,12 +55,11 @@ fn shape(areas: &MapAreas, [scale, x, y]: [f32; 3], marks: Vec<MapMark>) -> Shap
 pub(crate) fn map_drawing(
     key: String,
     version: impl Hash,
-    areas: &MapAreas,
     place: [f32; 3],
     marks: impl FnOnce() -> Vec<MapMark>,
 ) -> El {
     memo(key.clone(), version, move || {
-        canvas(shape(areas, place, marks()))
+        canvas(shape(place, marks()))
             .key(key)
             .absolute(0.0, 0.0)
             .w_full()

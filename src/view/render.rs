@@ -87,7 +87,7 @@ pub(crate) use input::pointed;
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::Numbers;
 #[cfg(feature = "maps")]
-pub(crate) use map::{MapAreas, MapMark, map_drawing, map_input};
+pub(crate) use map::{MapArea, MapMark, map_drawing, map_input};
 #[cfg(feature = "charts-network")]
 pub(crate) use network::{Patch, patches};
 #[cfg(feature = "planning")]
