@@ -766,9 +766,11 @@ fn gnt031_gnt051_the_button_shows_and_hides_the_baseline() {
     settle(&mut rt);
     let with = picture(&mut rt);
     assert!(without != with, "the planned marks are drawn");
+    assert!(rt.find("gantt/legend").is_some(), "a legend names them");
     click(&mut rt, "gantt/toolbar/item/baseline");
     assert_eq!(events(&mut rt), [GanttEvent::BaselineShown(false)]);
     assert!(!rt.state.gantt.baseline_shown());
+    assert!(rt.find("gantt/legend").is_none());
     assert!(!row_label(&rt, "Interface").contains("First plan"));
     click(&mut rt, "gantt/toolbar/item/baseline");
     assert_eq!(events(&mut rt), [GanttEvent::BaselineShown(true)]);

@@ -22,6 +22,8 @@ const LOOPS: [f32; 8] = [90.0, 270.0, 0.0, 180.0, 45.0, 135.0, 315.0, 225.0];
 const LOOKS: usize = 400_000;
 /// Up to so many links each name looks for a free place.
 const MOST_NAMES: usize = 200;
+/// Where along its line a name may stand, the best place first.
+const ALONG: [f32; 7] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
 
 /// The outline of a node around its middle.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -305,22 +307,28 @@ pub(super) fn draw(links: &[Link], lines: &[Vec<[f32; 2]>], nodes: &[Node], pen:
             along[0] > 0.01 || (along[0].abs() <= 0.01 && along[1] < 0.0)
         };
         let size = pen.measure(&link.words, Type::Small);
-        let free = |rect: [f32; 4]| {
-            taken.iter().all(|other| !over(rect, *other))
-                && lines.iter().enumerate().all(|(at, line)| {
-                    at == own || !dense(line).any(|[x, y]| over(rect, [x, y, 0.1, 0.1]))
-                })
+        // Lying on a name or a node is worse than touching a line.
+        let trouble = |rect: [f32; 4]| {
+            let covers = taken.iter().filter(|other| over(rect, **other)).count();
+            let crosses = lines.iter().enumerate().filter(|(at, line)| {
+                *at != own && dense(line).any(|[x, y]| over(rect, [x, y, 0.1, 0.1]))
+            });
+            10 * covers + crosses.count()
         };
-        let tries = [0.5, 0.35, 0.65].into_iter();
-        let tries = tries.flat_map(|share| [left, !left].map(|left| (share, left)));
-        let mut places = tries.map(|(share, left)| {
-            let (at, along) = part_way(line, share);
-            (at, Anchor::beside(along, left))
-        });
-        let found = looks
-            .then(|| places.find(|(at, anchor)| free(anchor.rect(*at, size, gap))))
-            .flatten();
-        let (at, anchor) = found.unwrap_or((at, Anchor::beside(along, left)));
+        let mut best = (usize::MAX, at, Anchor::beside(along, left));
+        for share in ALONG.into_iter().take(if looks { ALONG.len() } else { 0 }) {
+            for left in [left, !left] {
+                let (at, along) = part_way(line, share);
+                let anchor = Anchor::beside(along, left);
+                if best.0 > 0 {
+                    let found = trouble(anchor.rect(at, size, gap));
+                    if found < best.0 {
+                        best = (found, at, anchor);
+                    }
+                }
+            }
+        }
+        let (_, at, anchor) = best;
         let rect = pen.text(at, anchor, &link.words, Type::Small, link.tone);
         taken.push(rect);
     }
