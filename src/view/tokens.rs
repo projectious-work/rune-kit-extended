@@ -5,6 +5,8 @@
 //! groups. `Design` holds what several components share and is always compiled. A theme sets other values with `Kit::with_ext`; `docs/token-contract.md` says what each
 //! field is for and how much contrast it needs.
 
+#[cfg(feature = "canvas")]
+mod canvas;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -41,6 +43,8 @@ mod planning;
 #[cfg(feature = "viewers")]
 mod viewers;
 
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasTokens;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",

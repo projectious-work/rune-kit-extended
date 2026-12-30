@@ -2,6 +2,8 @@
 //! window or theme.
 
 pub mod base;
+#[cfg(feature = "canvas")]
+pub mod canvas;
 #[cfg(feature = "charts-core")]
 pub mod chart;
 #[cfg(feature = "editors")]

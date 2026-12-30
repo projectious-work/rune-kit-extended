@@ -60,6 +60,7 @@ features = [
     "notices",
     "assistant",
     "operations",
+    "canvas",
     "stories",
     "theme-projectious",
     "themes",

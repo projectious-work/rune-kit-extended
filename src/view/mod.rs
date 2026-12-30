@@ -3,6 +3,8 @@
 
 #[cfg(feature = "assistant")]
 pub mod assistant;
+#[cfg(feature = "canvas")]
+pub mod canvas;
 #[cfg(feature = "charts-core")]
 pub mod charts;
 #[cfg(feature = "editors")]
@@ -37,6 +39,7 @@ pub mod planning;
 #[cfg(feature = "print")]
 pub mod print;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-core",
     feature = "diagrams",
     feature = "export",
