@@ -30,6 +30,7 @@ and in the crates named here. Some of these crates declare only MIT, so a tool t
 | Icons from Tabler Icons | MIT | feature `theme-projectious` | `rune-theme-projectious`, folder `brand` |
 | Syntax highlighter `@pierre/highlights` | Apache-2.0 | Rune Kit feature `syntax`, on by default in Rune Kit | `rune-highlights` |
 | KaTeX fonts, RaTeX, wasmi | OFL-1.1, MIT, MIT or Apache-2.0 | Rune Kit feature `math` | `rune-kit-core` |
+| RaTeX, a port of KaTeX, and the unmodified fonts of KaTeX 0.19 | MIT; OFL-1.1 | feature `math` of this library, which does not turn on the one of Rune Kit | `ratex-parser`, `ratex-layout`, `ratex-types`; `ratex-katex-fonts` |
 
 The time zone database in `jiff-tzdb` (features `data-grid`, `charts-core` and `planning`) is in the
 public domain. So are the borders and names of countries in the feature `maps`, made with
@@ -39,6 +40,9 @@ fonts and icons of its own; it names their licenses itself.
 
 The feature `themes` adds color themes that others made. [`THIRD_PARTY_THEMES.md`](THIRD_PARTY_THEMES.md) names
 their sources and licenses; the constant `view::themes::NOTICE` holds that text for your application.
+
+The feature `math` brings RaTeX and the fonts of KaTeX. The crates of RaTeX leave out the text of their license, so
+[`THIRD_PARTY_FORMULAS.md`](THIRD_PARTY_FORMULAS.md) has all texts; the constant `view::math::NOTICE` holds them for your application.
 
 Besides these, name the crates from your `Cargo.lock`.
 [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) collects their license texts. It reads what

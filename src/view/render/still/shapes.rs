@@ -1,6 +1,6 @@
 //! Rune's vector shapes and signs as items of a drawing.
 
-use rune::shape::Op;
+use rune::shape::{Op, PathCommand};
 use rune::{Color, El, FillRule, LineCap, Shape, StrokeStyle};
 
 use super::{Move, ink};
@@ -113,6 +113,22 @@ pub(super) fn draw(
                 let mut path = Vec::new();
                 area.for_each_contour(|contour| ring(contour, place, &mut path));
                 fill(path, even(area.rule()), *color);
+            }
+            Op::FillDiagram {
+                spec,
+                offset: [x, y],
+                color,
+                ..
+            } => {
+                let place = |[px, py]: [f32; 2]| place.point([px + x, py + y]);
+                let path = spec.commands().iter().map(|command| match *command {
+                    PathCommand::MoveTo(a) => Way::Move(place(a)),
+                    PathCommand::LineTo(a) => Way::Line(place(a)),
+                    PathCommand::QuadTo(a, b) => Way::Quad(place(a), place(b)),
+                    PathCommand::CubicTo(a, b, c) => Way::Cubic(place(a), place(b), place(c)),
+                    PathCommand::Close => Way::Close,
+                });
+                fill(path.collect(), even(spec.fill_rule()), *color);
             }
             Op::Tris(op) => match op.colors.as_slice() {
                 [color] => {

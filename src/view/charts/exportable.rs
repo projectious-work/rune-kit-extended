@@ -2,7 +2,7 @@
 
 use rune_kit::Kit;
 
-use super::{CalendarHeatmapState, ChartState, DonutState, IndexState, SlopeState};
+use super::{ChartState, DonutState, IndexState, SlopeState};
 use crate::model::export::Sheet;
 use crate::model::time::Zone;
 use crate::view::export::Exportable;
@@ -45,8 +45,9 @@ exportable!(
     |chart| chart.title().to_owned(),
     |_zone, kit| chart.sheet(&kit.ext::<ChartMessages>())
 );
+#[cfg(feature = "charts-statistical")]
 exportable!(
-    CalendarHeatmapState,
+    super::CalendarHeatmapState,
     |chart| chart.title().to_owned(),
     |_zone, kit| chart.sheet(&kit.ext::<ChartMessages>())
 );

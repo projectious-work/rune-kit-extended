@@ -531,6 +531,10 @@ impl GanttState {
         if let PlotInput::Resize { width, height, .. } = input {
             let (left, top) = (self.left(), self.top());
             let first = self.size[1] <= 0.0;
+            // Without room for a while, such as beside a panel that fills the window: the place stays.
+            if !first && height <= 0.0 {
+                return;
+            }
             self.plot.apply(input);
             self.size = [width, height];
             let left = if self.placed { left } else { self.first_left() };

@@ -325,6 +325,8 @@ texts! {
     widest_line: "Widest line: {value}",
     /// The summary of vectors.
     flow_summary: "{columns} by {rows} vectors, the strongest {strongest}.",
+    /// The summary of counted things.
+    tally_summary: "{total} in {count} groups.",
     /// The summary of a Smith chart.
     smith_summary: "{series} series with {count} impedances against {reference} Ω.",
 }
