@@ -260,7 +260,6 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start
-        | Page::Formulas
         | Page::FormulaInput
         | Page::Report
         | Page::Forms
@@ -296,7 +295,6 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Plot
         | Page::Video
         | Page::Standard(_)
-        | Page::Formulas
         | Page::Planned(_) => return None,
     })
 }
