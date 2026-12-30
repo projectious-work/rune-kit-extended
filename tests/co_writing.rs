@@ -371,3 +371,60 @@ fn pictures() {
         }
     }
 }
+
+/// Someone writes before a formula while another one changes it in the box, and carets stand at the
+/// words beside formulas that are set.
+#[cfg(feature = "math")]
+#[test]
+fn coe027_a_formula_in_the_box_replaces_the_one_that_it_was_opened_for() {
+    let formula = |me: &str, blocks: bool| {
+        let mut app = app(me, blocks);
+        let start = JointText::new("Then $a+b$ is large.\n", 10_000);
+        app.text.share(Shared::new(id(me), start)).unwrap();
+        let start = BlockDocument::new([
+            (BlockKind::Paragraph, 0, "Then $a+b$ is large.".into()),
+            (BlockKind::Paragraph, 0, "The end".into()),
+        ]);
+        let start = JointBlocks::new(start, BlockLimits::default());
+        app.document.share(Shared::new(id(me), start)).unwrap();
+        run(app)
+    };
+    for blocks in [false, true] {
+        let (mut ann, mut heron) = (formula("ann", blocks), formula("heron", blocks));
+        let (key, field) = if blocks {
+            (
+                "doc",
+                format!(
+                    "doc/text/{}",
+                    ann.state.document.document().blocks()[0].id.0
+                ),
+            )
+        } else {
+            ("text", "text/source".to_owned())
+        };
+        let field = field.as_str();
+        for rt in [&mut ann, &mut heron] {
+            click(rt, field);
+            press(rt, Key::Up);
+            press(rt, Key::Home);
+        }
+        for _ in 0.."Then $a".len() {
+            press(&mut ann, Key::Right);
+        }
+        click(&mut ann, &format!("{key}/tools/formula"));
+        press(&mut ann, Key::End);
+        type_text(&mut ann, "+c");
+        type_text(&mut heron, "And ");
+        exchange(&mut ann, &mut heron);
+        click(&mut ann, &format!("{key}/formula-box/insert"));
+        exchange(&mut ann, &mut heron);
+        for rt in [&ann, &heron] {
+            let text = if blocks {
+                rt.state.document.document().blocks()[0].text.text()
+            } else {
+                rt.state.text.text().trim_end()
+            };
+            assert_eq!(text, "And Then $a+b+c$ is large.", "blocks: {blocks}");
+        }
+    }
+}

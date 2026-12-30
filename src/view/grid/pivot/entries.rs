@@ -150,7 +150,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
         let state = draw.state;
         let (column, measure) = match held {
             Held::Field(id) => (id, false),
-            Held::Measure(at) => (&state.layout().measures.get(*at)?.column, true),
+            Held::Measure(measure) => (&measure.column, true),
         };
         let who = || state.others_at(column, measure);
         let (signs, _) = people::inline(&draw.kit, who())?;

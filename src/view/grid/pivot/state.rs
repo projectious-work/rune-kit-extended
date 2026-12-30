@@ -211,20 +211,21 @@ impl PivotState {
     /// has the part `values`, because its column may be a field of an axis too.
     pub fn spot(&self) -> Option<base::Spot> {
         let field = |id: &Id| base::Spot::at(id.clone()).writing(true);
-        let value = |at: usize| {
-            let measure = self.layout.measures.get(at)?;
-            Some(field(&measure.column).in_part(Id::new(VALUES)))
-        };
+        let value = |of: &Measure| field(&of.column).in_part(Id::new(VALUES));
         match &self.held {
             Some(Held::Field(id)) => return Some(field(id)),
-            Some(Held::Measure(at)) => return value(*at),
+            Some(Held::Measure(measure)) => return Some(value(measure)),
             None => {}
         }
         // `<key>/fields/field/<column>/more`, or `<key>/fields/value/<number>/more`.
         let (line, _) = self.menu.as_ref()?.rsplit_once('/')?;
         let (kind, part) = line.rsplit_once('/')?;
         if kind.ends_with("/value") {
-            return value(part.parse().ok()?);
+            return self
+                .layout
+                .measures
+                .get(part.parse::<usize>().ok()?)
+                .map(value);
         }
         let column = self.columns.iter().find(|c| c.id.key_part() == part)?;
         Some(field(&column.id))
