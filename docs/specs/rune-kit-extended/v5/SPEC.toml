@@ -4,7 +4,7 @@ version = 5
 status = "draft"
 supersedes = "rune-kit-extended@v4"
 basis = []
-roadmap = ["E7", "E8", "E9", "E10", "E11"]
+roadmap = ["E7", "E8", "E9", "E10", "E11", "E12"]
 
 [answers]
 figures = false
