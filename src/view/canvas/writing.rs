@@ -91,6 +91,14 @@ pub(super) fn text_box(element: &Element, fonts: &Fonts) -> Option<([f32; 4], bo
                 limit.is_some(),
             )
         }
+        // Such a shape says itself where its label has room.
+        Form::Shape(shape) => {
+            let [left, top, wide, room] = shape.room([w, h]);
+            let inner = (wide - 2.0 * PAD).max(words.size);
+            let [_, high] = fonts.size(words, Some(inner));
+            let left = x + left + (wide - inner) / 2.0;
+            ([left, y + top + (room - high) / 2.0, inner, high], true)
+        }
         form => {
             let inner = (w * share(form) - 2.0 * PAD).max(words.size);
             let [_, high] = fonts.size(words, Some(inner));

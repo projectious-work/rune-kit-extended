@@ -392,7 +392,7 @@ fn cnv236_a_table_takes_the_size_of_its_frame_as_far_as_its_texts_let_it() {
     assert!((sum - wide).abs() < 0.1, "{sum} {wide}");
 }
 
-/// Nothing of a large table may take long, as each frame draws it anew.
+/// Each frame draws a table anew, so that a large one must not be built as a whole.
 #[test]
 fn cnv237_of_a_large_table_only_the_cells_that_show_are_built() {
     let rows = (0..400).map(|r| (0..10).map(move |c| format!("Cell {r} {c}")));
@@ -416,21 +416,5 @@ fn cnv237_of_a_large_table_only_the_cells_that_show_are_built() {
     assert!(
         (0.0..SIZE.1).contains(&y),
         "the keys take the view along: {y}"
-    );
-    let begin = std::time::Instant::now();
-    for _ in 0..20 {
-        rt.invalidate();
-        rt.frame(1.0 / 60.0);
-    }
-    let large = begin.elapsed() / 20;
-    let mut rt = inside();
-    let begin = std::time::Instant::now();
-    for _ in 0..20 {
-        rt.invalidate();
-        rt.frame(1.0 / 60.0);
-    }
-    println!(
-        "{large:?} for a frame, {:?} with a small one",
-        begin.elapsed() / 20
     );
 }

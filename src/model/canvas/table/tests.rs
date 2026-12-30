@@ -150,7 +150,7 @@ fn cnv225_pasted_cells_make_the_table_larger() {
     t.paste([1, 1], &texts(&[&["x", "y"]])).unwrap();
     assert_eq!(shown(&t), "one  / x y/ c ");
     let before = t.clone();
-    assert!(t.paste([0, 0], &vec![vec![String::new(); 60]]).is_err());
+    assert!(t.paste([0, 0], &[vec![String::new(); 60]]).is_err());
     assert!(t.paste([0, 0], &[]).is_err());
     assert_eq!(t, before);
     sound(&t);

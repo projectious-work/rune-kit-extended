@@ -51,6 +51,8 @@ which prevails for them.
 - **CNV-054** The host SHALL be able to put any view of its own on the canvas. WHILE the user is in it, a drag SHALL be for that
   view and SHALL NOT move the element.
 
+- **CNV-055** WHEN the user undoes a step while they are in an object, they SHALL stay in it as long as it is there.
+
 ## Look and use
 
 - **CNV-052** Letters in each named color SHALL have a contrast of at least 4.5:1 on the ground and on the area of the same

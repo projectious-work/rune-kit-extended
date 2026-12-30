@@ -9,8 +9,8 @@ use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room};
 use crate::model::base::Id;
 use crate::model::canvas::{
-    Element, Form, Head, Look, POINTS, PenLine, Snapped, TextAlign, Words, around, attach, bounds,
-    end_of, fitted, hit, inside, outline, settle, snap, turned,
+    Course, Element, Form, Head, Look, POINTS, PenLine, Snapped, TextAlign, Words, around, attach,
+    bounds, end_of, fitted, hit, inside, move_part, outline, settle, snap, turned,
 };
 
 /// The least way of the pointer that is a drag and not a press, in points of the view.
@@ -84,6 +84,8 @@ pub(super) enum Doing {
     Pen { id: Id },
     /// A point of a line moves.
     Point { id: Id, index: usize },
+    /// A part of an elbow line moves.
+    Part { id: Id, part: usize },
     /// Elements are removed.
     Erase { gone: Vec<Id>, last: [f32; 2] },
     /// Something is shown.
@@ -445,6 +447,10 @@ impl CanvasState {
             }
             Grip::Between(before) => {
                 let id = self.chosen[0].clone();
+                if self.is_elbow(&id) {
+                    self.doing = Some(Doing::Part { id, part: before });
+                    return;
+                }
                 let index = before + 1;
                 self.canvas.change(std::slice::from_ref(&id), |element| {
                     let mut points = plain(element);
@@ -459,8 +465,19 @@ impl CanvasState {
         };
     }
 
+    fn is_elbow(&self, id: &Id) -> bool {
+        let form = self.canvas.get(id).map(|e| &e.form);
+        matches!(form, Some(Form::Line(line)) if line.course == Course::Elbow)
+    }
+
     fn press_line(&mut self, p: &Pointer) {
         if let Some(Doing::Line { id, .. }) = self.doing.clone() {
+            if self.is_elbow(&id) {
+                // It has two ends and finds the points between them itself.
+                self.pull_line(&id, p);
+                self.end_line(false);
+                return;
+            }
             // A further point of a line that is set down point by point.
             let points = self.canvas.get(&id).map(Element::points);
             let points = points.unwrap_or_default();
@@ -554,7 +571,7 @@ impl CanvasState {
         let Some(Doing::Line { id, .. }) = self.doing.take() else {
             return;
         };
-        if shorter {
+        if shorter && !self.is_elbow(&id) {
             self.shape_line(&id, |points| {
                 if points.len() > 2 {
                     points.pop();
@@ -659,6 +676,7 @@ impl CanvasState {
                 let (id, index) = (id.clone(), *index);
                 self.pull_point(&id, index, &p);
             }
+            Doing::Part { id, part } => self.pull_part(id, *part, p.at),
             Doing::Erase { .. } => {
                 self.doing = Some(doing);
                 self.erase(&p);
@@ -773,12 +791,22 @@ impl CanvasState {
         settle(&mut self.canvas, &ids);
     }
 
+    /// Moves a part of an elbow line. Each move begins from the way before the gesture, in which the part
+    /// has this number.
+    fn pull_part(&mut self, id: &Id, part: usize, to: [f32; 2]) {
+        self.renew();
+        move_part(&mut self.canvas, id, part, to);
+    }
+
     fn pull_point(&mut self, id: &Id, index: usize, p: &Pointer) {
         let Some(element) = self.canvas.get(id) else {
             return;
         };
         let points = plain(element);
         let last = points.len().saturating_sub(1);
+        // The way of an elbow line gets more or fewer points while its end moves.
+        let elbow = self.is_elbow(id);
+        let index = if elbow && index > 0 { last } else { index };
         let arrow = matches!(&element.form, Form::Line(line) if line.heads != [Head::None; 2]);
         let end = match index {
             0 => Some((0, 1)),
@@ -871,7 +899,8 @@ impl CanvasState {
                 self.finish(Some(id));
             }
             Doing::Line { id, moved, from } => {
-                let dragged = self.canvas.get(&id).map_or(0, |e| e.points().len()) == 2 && moved;
+                let two = self.canvas.get(&id).map_or(0, |e| e.points().len()) == 2;
+                let dragged = (two || self.is_elbow(&id)) && moved;
                 if dragged {
                     self.doing = Some(Doing::Line { id, moved, from });
                     self.end_line(false);
@@ -903,7 +932,9 @@ impl CanvasState {
                 self.finish(None);
             }
             Doing::Point { id, index } => {
-                self.drop_point(&id, index, p.reach);
+                if !self.is_elbow(&id) {
+                    self.drop_point(&id, index, p.reach);
+                }
                 self.keep();
             }
             Doing::Laser => {

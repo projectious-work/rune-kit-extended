@@ -35,6 +35,8 @@ pub(in crate::view) struct Setting<'a> {
     /// Whether the user went into it, with a double click or the Enter key. Only then its parts take
     /// input; until then a press chooses and moves the object as a whole.
     pub(in crate::view) live: bool,
+    /// The day of the host, in days since 1970-01-01, if it told one.
+    pub(in crate::view) today: Option<i64>,
     /// What the user does in it, if it is live.
     pub(in crate::view) state: &'a ObjectState,
 }

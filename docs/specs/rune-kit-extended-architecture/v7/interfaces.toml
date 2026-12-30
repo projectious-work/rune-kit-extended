@@ -171,13 +171,13 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time"]
+optional_depends_on = ["model.time", "model.canvas"]
 
 [[module]]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export"]
+optional_depends_on = ["model.time", "model.export", "model.canvas"]
 
 [[module]]
 id = "view.patterns"
@@ -512,7 +512,7 @@ rune_kit_features = []
 name = "canvas"
 enables = ["patterns"]
 modules = ["model.canvas", "view.canvas", "view.render"]
-rune_kit_features = ["zoom-pan"]
+rune_kit_features = ["extra-widgets", "zoom-pan"]
 dependencies = ["serde_json"]
 
 [[feature]]

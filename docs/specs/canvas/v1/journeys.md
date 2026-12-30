@@ -28,6 +28,6 @@
 | `CNV-003` to `CNV-005` | test | Unit tests of the model with drawings beyond each limit |
 | `CNV-012` to `CNV-021`, `CNV-031`, `CNV-032`, `CNV-040` to `CNV-053` | test | Unit tests with the number in their names, CJ3 |
 | `CNV-022` | test | Count of the elements that are built for a small part of a large drawing |
-| `CNV-054` | test | CJ4 |
+| `CNV-054`, `CNV-055` | test | CJ4, unit test of the steps |
 | `CNV-060` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |
 | `CNV-063` | test | Export of the page in the gallery in every format |

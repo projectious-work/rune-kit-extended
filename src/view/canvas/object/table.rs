@@ -17,8 +17,6 @@ use crate::view::tokens::{measures, text_roles};
 mod act;
 mod bar;
 mod lines;
-#[cfg(test)]
-mod tests;
 
 pub(in crate::view) use act::{TableState, roomy};
 

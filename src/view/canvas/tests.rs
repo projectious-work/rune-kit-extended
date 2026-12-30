@@ -10,7 +10,7 @@ use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::writing::Fonts;
 use crate::model::base::Id;
-use crate::model::canvas::{Canvas, Element, Form, Note, Object};
+use crate::model::canvas::{Canvas, Course, Element, Form, Note, Object, Side};
 
 const FONTS: Fonts = Fonts {
     hand: Family::Sans,
@@ -311,6 +311,63 @@ fn cnv053_the_space_bar_and_the_middle_button_move_the_drawing() {
 }
 
 #[test]
+fn cnv134_an_elbow_arrow_is_drawn_and_its_parts_move() {
+    let mut state = state();
+    let a = draw(&mut state, CanvasTool::Rectangle, [0.0, 0.0], [100.0, 60.0]);
+    let b = draw(
+        &mut state,
+        CanvasTool::Rectangle,
+        [300.0, 200.0],
+        [400.0, 260.0],
+    );
+    state.course = Course::Elbow;
+    let arrow = draw(&mut state, CanvasTool::Arrow, [98.0, 30.0], [302.0, 230.0]);
+    assert_eq!(state.chosen(), std::slice::from_ref(&arrow));
+    let line = |state: &CanvasState| {
+        let element = state.canvas().get(&arrow).unwrap();
+        let Form::Line(line) = &element.form else {
+            panic!("an arrow is a line");
+        };
+        let ends = line.ends.clone().map(|end| end.map(|end| end.to));
+        (element.points(), ends, line.pinned.clone())
+    };
+    let (way, ends, _) = line(&state);
+    assert_eq!(way.len(), 4, "{way:?}");
+    assert_eq!(ends, [Some(a), Some(b.clone())]);
+    // The middle of the upright part goes to the right, and stays when an element moves.
+    let steps = state.revision();
+    drag(&mut state, at(200.0, 130.0), at(240.0, 90.0));
+    let (way, _, pinned) = line(&state);
+    assert!((way[1][0] - 240.0).abs() < 0.1 && way.len() == 4, "{way:?}");
+    assert_eq!((pinned, state.revision()), (vec![1], steps + 1));
+    state.choose(vec![b]);
+    state.run(CanvasCommand::Nudge(Side::Bottom, true));
+    assert!((line(&state).0[1][0] - 240.0).abs() < 0.1);
+    // Its end can be dragged away.
+    state.choose(vec![arrow.clone()]);
+    let end = line(&state).0[3];
+    drag(&mut state, at(end[0], end[1]), at(500.0, 500.0));
+    let (way, ends, _) = line(&state);
+    assert_eq!(way.last(), Some(&[500.0, 500.0]));
+    assert!(ends[0].is_some() && ends[1].is_none());
+}
+
+#[test]
+fn cnv134_an_elbow_arrow_also_goes_from_press_to_press() {
+    let mut state = state();
+    state.course = Course::Elbow;
+    state.set_tool(CanvasTool::Arrow);
+    click(&mut state, at(0.0, 0.0));
+    state.hover(at(120.0, 90.0));
+    state.hover(at(200.0, 100.0));
+    click(&mut state, at(200.0, 100.0));
+    let line = state.canvas().elements().next().unwrap().points();
+    assert_eq!((line[0], line.len()), ([0.0, 0.0], 3));
+    assert_eq!(line[2], [200.0, 100.0]);
+    assert_eq!((state.tool(), state.revision()), (CanvasTool::Select, 1));
+}
+
+#[test]
 fn cnv022_only_what_shows_is_built() {
     let mut canvas = Canvas::new();
     let all = (0..2_000).map(|i| {
@@ -320,4 +377,32 @@ fn cnv022_only_what_shows_is_built() {
     canvas.add_all(all).unwrap();
     let state = CanvasState::new(canvas);
     assert_eq!(state.seen([0.0, 0.0, 240.0, 140.0]).count(), 6);
+}
+
+#[test]
+fn cnv055_a_step_is_undone_without_leaving_the_object() {
+    let mut state = CanvasState::new(Canvas::new());
+    let id = state
+        .put_object(Object::Note(Note::default()), None)
+        .unwrap();
+    let written = Note {
+        text: "Milk".into(),
+        ..Note::default()
+    };
+    state.change_live(Object::Note(written), None);
+    assert!(state.step_inside(CanvasCommand::Undo));
+    assert_eq!(state.live.as_ref(), Some(&id));
+    assert_eq!(named_text(&state, &id), "");
+    assert!(state.step_inside(CanvasCommand::Undo));
+    assert_eq!(state.live, None, "the note is gone");
+}
+
+fn named_text(state: &CanvasState, id: &Id) -> String {
+    match &state.canvas().get(id).unwrap().form {
+        Form::Object(object) => match &**object {
+            Object::Note(note) => note.text.clone(),
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
 }

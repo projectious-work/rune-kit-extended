@@ -18,7 +18,7 @@ use crate::model::canvas::{
 };
 use crate::view::messages::{CanvasMessages, fill};
 use crate::view::render::{Inks, Placing, stroked};
-use crate::view::tokens::{CanvasTokens, blend, caption, contrast, measures};
+use crate::view::tokens::{CanvasTokens, blend, caption, contrast, exact, measures};
 
 /// The least size of letters that are drawn, in points of the view.
 const LEGIBLE: f32 = 2.5;
@@ -95,8 +95,8 @@ impl Colors {
         match color {
             CanvasColor::Named(hue) => self.tokens.ink[Colors::of(hue)],
             // A color from elsewhere moves towards that of text until it can be seen on this ground.
-            CanvasColor::Rgb([r, g, b]) => {
-                let own = Color::srgb(u32::from_be_bytes([0, r, g, b]));
+            CanvasColor::Rgb(own) => {
+                let own = exact(own);
                 (0..=10u8)
                     .map(|step| own.mix(self.text, f32::from(step) / 10.0))
                     .find(|color| contrast(*color, self.ground) >= 2.0)
@@ -108,8 +108,8 @@ impl Colors {
     pub(super) fn area(&self, color: CanvasColor) -> Color {
         match color {
             CanvasColor::Named(hue) => self.tokens.area[Colors::of(hue)],
-            CanvasColor::Rgb([r, g, b]) => {
-                let own = Color::srgb(u32::from_be_bytes([0, r, g, b]));
+            CanvasColor::Rgb(own) => {
+                let own = exact(own);
                 if self.dark {
                     self.tokens.ground.mix(own, DIM)
                 } else {
@@ -186,6 +186,7 @@ pub(super) struct Painter<'a, S> {
     pub(super) slot: Option<&'a SlotView<S>>,
     pub(super) host: &'a S,
     pub(super) idle: ObjectState,
+    pub(super) today: Option<i64>,
 }
 
 impl<S: 'static> Painter<'_, S> {
@@ -355,6 +356,7 @@ impl<S: 'static> Painter<'_, S> {
                 [x - element.area[0], y - element.area[1], w, h]
             }),
             live,
+            today: self.today,
             state: if live { &self.state.inner } else { &self.idle },
         };
         let own = object::view(object, &setting, &self.link).or_else(|| match object {
