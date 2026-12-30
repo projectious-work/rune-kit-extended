@@ -16,7 +16,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
-const PAGES: [(&str, &str); 7] = [
+const PAGES: [(&str, &str); 8] = [
     ("state-machines", "machines"),
     ("syntax-diagrams", "syntax"),
     ("mind-maps", "mind-maps"),

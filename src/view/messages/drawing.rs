@@ -25,7 +25,7 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 13] = [
+const GERMAN: [Texts; 15] = [
     arrows_diagram::GERMAN,
     automaton::GERMAN,
     chain::GERMAN,
