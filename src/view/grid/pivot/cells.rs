@@ -1,6 +1,6 @@
 //! The words of a pivot and the boxes of its table.
 
-use rune::{El, TextStyle, el, icon, row, text};
+use rune::{El, TextStyle, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::super::words::{Format, Words};
@@ -8,7 +8,7 @@ use crate::model::base::Id;
 use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PivotAggregate, PivotWords};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{GridTokens, measures};
+use crate::view::tokens::{GridTokens, caption, measures};
 
 /// The name of an aggregate.
 pub(super) fn summary(messages: &Messages, aggregate: PivotAggregate) -> &str {
@@ -20,6 +20,13 @@ pub(super) fn summary(messages: &Messages, aggregate: PivotAggregate) -> &str {
         PivotAggregate::Mean => &messages.grid_mean,
         PivotAggregate::Distinct => &messages.pivot_distinct,
     }
+}
+
+/// The words with a large first letter, where they stand alone.
+pub(super) fn capital(words: &str) -> String {
+    let mut letters = words.chars();
+    let first = letters.next();
+    first.map_or_else(String::new, |c| c.to_uppercase().chain(letters).collect())
 }
 
 /// The title of a measure, such as "Amount, sum".
@@ -82,6 +89,8 @@ pub(super) fn words(messages: &Messages, measures: Vec<String>) -> PivotWords {
 pub(super) struct Sizes {
     /// Height of a line.
     pub(super) line: f32,
+    /// Height of the lowest line of headers, with the measures and their functions.
+    pub(super) title: f32,
     /// Width of a column of values.
     pub(super) value: f32,
     /// Width of a column of row headers.
@@ -98,6 +107,7 @@ pub(super) fn sizes(kit: &Kit) -> Sizes {
     let across = size.touch * 3.0;
     Sizes {
         line: kit.text_size(size.row),
+        title: kit.text_size(size.row * 1.5),
         value: kit.text_size(across),
         side: kit.text_size(across),
         indent: space.group,
@@ -179,4 +189,43 @@ pub(super) fn boxed(
         let line = layout.shape.line;
         cell.border_sides([0.0, line, line, 0.0], tokens.line)
     }
+}
+
+/// The header of a measure with the element key `key`: its name, and small below it the function.
+pub(super) fn measure_box(
+    kit: &Kit,
+    room: &Room,
+    key: &str,
+    (label, function): (String, String),
+    at: [f32; 4],
+) -> El {
+    let layout = measures(kit);
+    let tokens = kit.ext::<GridTokens>();
+    let name = TextStyle {
+        weight: 600.0,
+        ..kit.ty.ui
+    };
+    let line = |part: &str, words: String, font: TextStyle| {
+        text(room.line(words))
+            .key(format!("{key}/{part}"))
+            .font(font)
+            .color(tokens.header_text)
+            .single_line()
+            .truncate()
+            .a11y_hidden()
+    };
+    let edge = layout.shape.line;
+    col()
+        .key(key.to_owned())
+        .items_end()
+        .justify_center()
+        .px(layout.space.control)
+        .w(at[2])
+        .h(at[3])
+        .child(line("name", label, name))
+        .child(line("function", function, caption(kit)))
+        .focusable(false)
+        .fill(tokens.header_bg)
+        .absolute(at[0], at[1])
+        .border_sides([0.0, edge, edge, 0.0], tokens.line)
 }

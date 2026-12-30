@@ -416,12 +416,14 @@ name = "workbench"
 enables = ["patterns"]
 modules = ["view.workbench"]
 rune_kit_features = ["shell-layout"]
+rune_features = ["app-drag"]
 
 [[feature]]
 name = "data-grid"
 enables = ["patterns"]
 modules = ["model.time", "model.export", "model.grid", "view.grid"]
 rune_kit_features = ["table"]
+rune_features = ["app-drag"]
 
 [[feature]]
 name = "charts-core"
@@ -568,6 +570,7 @@ name = "viewers"
 enables = ["patterns"]
 modules = ["model.time", "model.plot", "view.render", "model.viewers", "view.files", "view.viewers"]
 rune_kit_features = ["media-viewer", "zoom-pan"]
+rune_features = ["app-drag"]
 
 [[feature]]
 name = "notices"
@@ -1069,5 +1072,5 @@ check = "the crate root contains #![forbid(unsafe_code)]"
 requirements = ["RKA-027"]
 [[fitness]]
 id = "build-settings"
-check = "Rune dependencies have default-features = false and only the listed features; jiff as in build.jiff; woff2 only through the feature theme-projectious; dependency debug information is off; .cargo/config.toml links Linux targets with lld"
+check = "Rune dependencies have default-features = false and only the listed features; jiff as in build.jiff; woff2 only through the feature theme-projectious, app-drag only through workbench, data-grid and viewers; dependency debug information is off; .cargo/config.toml links Linux targets with lld"
 requirements = ["RKA-076", "RKA-077", "RKA-078"]
