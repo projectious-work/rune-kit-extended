@@ -5,8 +5,8 @@ use rune_kit::Kit;
 
 use super::board::Board;
 use crate::model::graph::Network;
-use crate::view::render::{Mark, marks};
-use crate::view::tokens::{ChartTokens, GraphTokens, caption, measures};
+use crate::view::render::{Mark, before_tip, marks};
+use crate::view::tokens::{ArrowTip, ChartTokens, GraphTokens, caption, edged, measures};
 
 /// The most links in view that get arrow heads, and the scale from which they do: before that the
 /// heads would hide the dots.
@@ -227,13 +227,15 @@ impl Dots<'_> {
                 (false, false, _) => tokens.edge.alpha(QUIET),
             };
             let width = if touches {
-                layout.shape.line_strong
-            } else {
+                tokens.edge_strong
+            } else if many {
                 layout.shape.line
+            } else {
+                tokens.edge_width
             };
             let out = if touches { &mut above } else { &mut *out };
             if touches || (!many && self.board.scale() >= READABLE) {
-                self.head(out, &mut points, b, layout.space.related, color);
+                self.head(out, &mut points, b, ArrowTip::of(width), color);
             }
             match points.as_slice() {
                 [from, to] => out.push(Mark::Line([*from, *to], width, color)),
@@ -249,7 +251,7 @@ impl Dots<'_> {
         out: &mut Vec<Mark>,
         points: &mut [[f32; 2]],
         to: usize,
-        long: f32,
+        head: ArrowTip,
         color: Color,
     ) {
         let (Some((_, width)), [.., from, end]) = (self.node(to), points) else {
@@ -257,14 +259,15 @@ impl Dots<'_> {
         };
         let (dx, dy) = (end[0] - from[0], end[1] - from[1]);
         let length = dx.hypot(dy);
-        let long = long.min(width);
-        if length <= width / 2.0 + long {
+        // Not longer than the dot is wide.
+        let head = head.scaled((width / head.length).min(1.0));
+        if length <= width / 2.0 + head.length {
             return;
         }
         let back = |by: f32| [end[0] - dx / length * by, end[1] - dy / length * by];
         let tip = back(width / 2.0);
-        out.push(Mark::Head([*from, tip], long, color));
-        *end = back(width / 2.0 + long / 2.0);
+        out.push(Mark::Head([*from, tip], head, color));
+        *end = before_tip(*from, tip, head);
     }
 
     /// The elements of the drawing.
@@ -353,15 +356,10 @@ impl Dots<'_> {
                     .w(most)
                     .items_center()
                     .a11y_hidden()
-                    .child(
-                        text(name.to_owned())
-                            .font(font)
-                            .color(tokens.node_text)
-                            .fill(self.kit.c.bg_base.alpha(0.8))
-                            .radius(layout.shape.small)
-                            .truncate()
-                            .min_w(0.0),
-                    ),
+                    .child(edged(tokens.node_text, self.kit.c.bg_base, |ink| {
+                        let name = text(name.to_owned()).font(font);
+                        name.color(ink).truncate().min_w(0.0)
+                    })),
             );
         }
         out

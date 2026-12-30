@@ -9,7 +9,7 @@ use super::input::{Link, inside_text, name, values};
 use super::kind::Probe;
 use super::legend::legend;
 use super::lens::{magnifier, readout_place};
-use super::sheet::{Axes, Caption, Inks, Paint, Picture, Voice};
+use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice};
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
 use crate::model::base::Loadable;
@@ -22,7 +22,7 @@ use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::loadable;
 use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed};
-use crate::view::tokens::{ChartTokens, caption, measures, segments};
+use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, segments};
 
 /// The most that one text widens the columns.
 const WIDEST: f32 = 220.0;
@@ -472,11 +472,16 @@ fn label(key: String, caption: &Caption, inks: &Inks, kit: &Kit) -> El {
         Voice::Quiet => kit.c.text_muted,
         _ => kit.c.text_base,
     };
-    let words = text(caption.words.clone())
-        .font(caption.voice.font(kit))
-        .color(color)
-        .single_line();
-    let holder = row()
+    let write = |ink| {
+        let words = text(caption.words.clone()).font(caption.voice.font(kit));
+        words.color(ink).single_line()
+    };
+    let words = match caption.under {
+        Under::Page => write(color),
+        Under::Marks => edged(color, inks.color(Paint::Ground), write),
+        Under::Area(paint) => write(ink_on(kit, inks.color(paint))),
+    };
+    row()
         .key(key)
         .absolute(x, y)
         // Room for what rounding adds, so that no text is cut.
@@ -484,12 +489,7 @@ fn label(key: String, caption: &Caption, inks: &Inks, kit: &Kit) -> El {
         .h(high)
         .items_center()
         .justify_center()
-        .child(words);
-    if caption.plate {
-        holder.fill(inks.color(Paint::Ground))
-    } else {
-        holder
-    }
+        .child(words)
 }
 
 /// The marks around the item of the readout, on a ground that keeps them apart from what is below.

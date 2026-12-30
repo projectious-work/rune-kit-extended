@@ -1,10 +1,10 @@
-//! The bands of the cumulative flow, in points of the plot area. Each day is a column; where
-//! days are narrower than a point, one day stands for each point, so that a frame costs what is
-//! visible.
+//! The bands of the cumulative flow, in points of the plot area. Their edges run straight from day to
+//! day, as in every flow diagram; where days are narrower than a point, one day stands for each
+//! point, so that a frame costs what is visible.
 
 use super::state::FlowState;
 use crate::model::chart::FlowDay;
-use crate::model::plot::{Axis, PaintRole, Primitive, Scale, StrokePattern};
+use crate::model::plot::{Axis, LINE, PaintRole, Primitive, Scale, StrokePattern};
 use crate::view::tokens::Design;
 
 /// The bands from the bottom, each with its place among the series looks.
@@ -32,40 +32,47 @@ pub(super) fn drawn(state: &FlowState, design: &Design) -> Vec<Primitive> {
         Scale::new(Axis::Linear, view.y),
     );
     let columns = days.len().min(width.ceil() as usize).max(1);
-    let mut fills = Vec::with_capacity(columns * 3);
-    let mut edges: [Vec<[f32; 2]>; 3] = Default::default();
+    // Along the middles of the days, and level to the edges of the first and of the last one.
+    let mut across = Vec::with_capacity(columns + 2);
+    let mut heights: [Vec<f32>; 3] = Default::default();
+    let mut add = |at: f64, day: &FlowDay| {
+        across.push(x.position(at, width));
+        for (line, top) in heights.iter_mut().zip(tops(day)) {
+            line.push(height - y.position(top, height));
+        }
+    };
+    add(0.0, &days[0]);
     for column in 0..columns {
         let (first, end) = (
             column * days.len() / columns,
             (column + 1) * days.len() / columns,
         );
         // The last day that the column covers, so that the last column shows the last day.
-        let day = &days[end - 1];
-        let left = x.position(first as f64, width);
-        let right = x.position(end as f64, width);
-        let mut below = height;
-        for ((band, top), edge) in (0..).zip(tops(day)).zip(&mut edges) {
-            let at = height - y.position(top, height);
-            fills.push(Primitive::Rect {
-                rect: [left, at, right - left, below - at],
-                role: PaintRole::Area(band),
-            });
-            edge.extend([[left, at], [right, at]]);
-            below = at;
-        }
+        add(f64::midpoint(first as f64, end as f64), &days[end - 1]);
     }
-    let lines = edges
-        .into_iter()
-        .zip(BANDS)
-        // From the top, so that where a band has no height the edge below it stays on top.
-        .rev()
-        .map(|(points, (band, pattern))| Primitive::Polyline {
-            points,
-            width: design.shape.line_strong,
+    add(days.len() as f64, &days[days.len() - 1]);
+    let line = |heights: &[f32]| -> Vec<[f32; 2]> {
+        across.iter().zip(heights).map(|(&x, &y)| [x, y]).collect()
+    };
+    let mut fills = Vec::with_capacity(BANDS.len() * 2 + 1);
+    let mut below = line(&vec![height; across.len()]);
+    let mut edges = Vec::with_capacity(BANDS.len());
+    for ((band, pattern), heights) in BANDS.into_iter().zip(&heights) {
+        let edge = line(heights);
+        fills.push(Primitive::Ribbon {
+            upper: edge.clone(),
+            lower: std::mem::replace(&mut below, edge.clone()),
+            role: PaintRole::Area(band),
+        });
+        edges.push(Primitive::Polyline {
+            points: edge,
+            width: LINE,
             pattern,
             role: PaintRole::Series(band),
         });
-    fills.extend(lines);
+    }
+    // From the top, so that where a band has no height the edge below it stays on top.
+    fills.extend(edges.into_iter().rev());
     if let Some(at) = state.current {
         let middle = x.position(at as f64 + 0.5, width);
         fills.push(Primitive::Segment {
@@ -76,4 +83,49 @@ pub(super) fn drawn(state: &FlowState, design: &Design) -> Vec<Primitive> {
         });
     }
     fills
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::time::Date;
+    use rune_kit::Kit;
+
+    use super::*;
+
+    #[test]
+    fn the_edges_run_straight_from_day_to_day() {
+        let day = |i: i8| FlowDay {
+            date: Date::new(2026, 3, i + 1).unwrap(),
+            waiting: 4.0,
+            progress: 2.0,
+            done: f64::from(i),
+        };
+        let mut state = FlowState::new("flow", (0..10).map(day).collect()).unwrap();
+        state.resize(300.0, 200.0, 1.0);
+        let drawn = drawn(&state, &Kit::neutral(false).ext::<Design>());
+        let edges: Vec<_> = drawn
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::Polyline { points, .. } => Some(points),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(edges.len(), 3);
+        for edge in edges {
+            // Level only from the borders to the middles of the first and last day.
+            let level = edge.windows(2).filter(|p| p[0][1] == p[1][1]).count();
+            assert_eq!(level, 2);
+            assert!(edge.windows(2).all(|p| p[1][0] > p[0][0]), "no steps");
+        }
+        // The bands lie on each other without a gap.
+        let bands: Vec<_> = drawn
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::Ribbon { upper, lower, .. } => Some((upper, lower)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bands[0].0, bands[1].1);
+        assert_eq!(bands[1].0, bands[2].1);
+    }
 }

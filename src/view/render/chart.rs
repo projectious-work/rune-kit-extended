@@ -13,6 +13,12 @@ pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], caption(kit), None)
 }
 
+/// The same in a style.
+#[cfg(feature = "charts-statistical")]
+pub(crate) fn measure_in(text: &str, style: rune::TextStyle) -> (f32, f32) {
+    rune::text::measure(text, &[], style, None)
+}
+
 /// The same for a name, which stands out from the values beside it.
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) fn measure_name(kit: &Kit, text: &str) -> (f32, f32) {
@@ -41,7 +47,7 @@ pub(crate) fn shortened(kit: &Kit, text: &str, room: f32) -> String {
 
 /// A drawing of `primitives` of a fixed size, as the sign of a series.
 pub(crate) fn swatch(kit: &Kit, size: [f32; 2], primitives: &[Primitive]) -> El {
-    canvas(shape(primitives, &Paints::of(kit)))
+    canvas(shape(primitives, None, &Paints::of(kit)))
         .size(size[0], size[1])
         .a11y_hidden()
 }
@@ -53,7 +59,7 @@ pub(crate) fn sparkline_canvas(
     draw: impl Fn([f32; 2]) -> Vec<Primitive> + 'static,
 ) -> El {
     let paints = Paints::of(kit);
-    canvas_with(move |size, _| shape(&draw(size), &paints))
+    canvas_with(move |size, _| shape(&draw(size), None, &paints))
         .w_full()
         .h_full()
         .a11y_hidden()
