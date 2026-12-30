@@ -1,5 +1,11 @@
 //! `FoldedToolbar`: a line of buttons that puts what has no room into a menu (`narrow-layouts`).
 
+// Each view uses its part of the line; with these three features all parts are in use.
+#![cfg_attr(
+    not(all(feature = "diagrams", feature = "planning", feature = "viewers")),
+    allow(dead_code)
+)]
+
 use std::collections::BTreeMap;
 use std::rc::Rc;
 

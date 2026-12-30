@@ -90,11 +90,13 @@ pub(super) fn viewport(key: &str, kit: &Kit) -> [f32; 2] {
 }
 
 /// The width below which a pane is that of a phone.
+#[cfg(feature = "node-editor")]
 pub(super) fn phone(kit: &Kit) -> f32 {
     measures(kit).size.touch * 12.0
 }
 
 /// Whether the pane `key` is that of a phone.
+#[cfg(feature = "node-editor")]
 pub(super) fn narrow(key: &str, kit: &Kit) -> bool {
     viewport(key, kit)[0] < phone(kit)
 }
