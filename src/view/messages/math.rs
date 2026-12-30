@@ -18,6 +18,8 @@ use signs::SIGNS;
 pub struct MathMessages {
     /// The names of the signs.
     pub signs: SignNames,
+    /// The name of a formula, for a file of it.
+    pub formula: String,
     /// Before the upper part of a fraction.
     pub fraction: String,
     /// Between the parts of a fraction.
@@ -50,6 +52,10 @@ pub struct MathMessages {
     pub to: String,
     /// After the limits.
     pub of: String,
+    /// Before what stands under an operator with a name, such as a limit.
+    pub under: String,
+    /// Between that and what the operator is for.
+    pub under_of: String,
     /// A prime, as for a derivative.
     pub prime: String,
     /// The start of a table with `{rows}` and `{columns}`.
@@ -116,6 +122,7 @@ impl MathMessages {
     pub fn german() -> MathMessages {
         MathMessages {
             signs: SignNames::German,
+            formula: "Formel".into(),
             fraction: "Bruch".into(),
             over: "durch".into(),
             end_fraction: "Ende Bruch".into(),
@@ -132,6 +139,8 @@ impl MathMessages {
             from: "von".into(),
             to: "bis".into(),
             of: "über".into(),
+            under: "für".into(),
+            under_of: "von".into(),
             prime: "Strich".into(),
             table: "Tabelle, Zeilen: {rows}, Spalten: {columns}:".into(),
             column: ",".into(),
@@ -177,8 +186,11 @@ impl MathMessages {
 
     /// The name of a sign, or its command without the backslash where it has none.
     pub fn sign<'a>(&self, sign: &'a str) -> &'a str {
-        let own = || sign.strip_prefix('\\').unwrap_or(sign);
-        self.signs.name(sign).unwrap_or_else(own)
+        let own = || sign.trim_start_matches(['\\', '@']);
+        // The reader writes an own form of some commands with an `@`.
+        let plain = || self.signs.name(&sign.replacen('@', "", 1));
+        let name = self.signs.name(sign).or_else(plain);
+        name.unwrap_or_else(own)
     }
 
     fn word(&self, word: MathWord) -> &str {
@@ -199,6 +211,8 @@ impl MathMessages {
             MathWord::From => &self.from,
             MathWord::To => &self.to,
             MathWord::Of => &self.of,
+            MathWord::For => &self.under,
+            MathWord::ForOf => &self.under_of,
             MathWord::Prime => &self.prime,
             MathWord::Column => &self.column,
             MathWord::Row => &self.row,
@@ -230,6 +244,7 @@ impl Default for MathMessages {
     fn default() -> MathMessages {
         MathMessages {
             signs: SignNames::English,
+            formula: "Formula".into(),
             fraction: "fraction".into(),
             over: "over".into(),
             end_fraction: "end fraction".into(),
@@ -246,6 +261,8 @@ impl Default for MathMessages {
             from: "from".into(),
             to: "to".into(),
             of: "of".into(),
+            under: "for".into(),
+            under_of: "of".into(),
             prime: "prime".into(),
             table: "table, rows: {rows}, columns: {columns}:".into(),
             column: ",".into(),

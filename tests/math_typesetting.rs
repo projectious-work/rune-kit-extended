@@ -10,7 +10,7 @@ use rune_kit_extended::model::math::MathStyle;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, TextStyle, col};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::math::{MathView, math, math_line};
+use rune_kit_extended::view::math::{MathView, math, math_line, math_line_size, math_words};
 use rune_kit_extended::view::messages::german;
 
 const SHOWN: [&str; 12] = [
@@ -106,5 +106,108 @@ fn pictures() {
         ("narrow", false, (360, 1200)),
     ] {
         write(&mut run(dark, size), name, size);
+    }
+}
+
+fn spoken(tex: &str) -> [String; 2] {
+    let formula = math(tex, MathStyle::Display).unwrap();
+    [Kit::neutral(false), german(Kit::neutral(false))].map(|kit| math_words(&formula, &kit))
+}
+
+#[test]
+fn mth030_a_formula_has_words_in_english_and_german() {
+    for (tex, english, german) in [
+        (r"\frac{1}{2}", "fraction 1 over 2", "Bruch 1 durch 2"),
+        (
+            r"x_1^{n+1}",
+            "x sub 1 to the power of n plus 1 end power",
+            "x Index 1 hoch n plus 1 Ende Exponent",
+        ),
+        (
+            r"\sqrt[3]{x}",
+            "root with index 3 of x",
+            "Wurzel mit Exponent 3 aus x",
+        ),
+        (
+            r"\sum_{k=1}^{n} k^2",
+            "sum from k equals 1 to n of k squared",
+            "Summe von k gleich 1 bis n über k Quadrat",
+        ),
+        (
+            r"\lim_{x \to 0} f'",
+            "limit for x to 0 of f prime",
+            "Grenzwert für x nach 0 von f Strich",
+        ),
+        (
+            r"\text{für } \alpha \in \mathbb{R}",
+            "für alpha is in R",
+            "für Alpha ist Element von R",
+        ),
+        (r"\ce{H2O}", "H sub 2 O", "H Index 2 O"),
+        (r"12{,}5\,\%", "12,5 percent", "12,5 Prozent"),
+    ] {
+        assert_eq!(spoken(tex), [english, german], "{tex}");
+    }
+}
+
+#[test]
+fn mth031_a_voice_reads_a_formula_as_a_picture_and_a_text_as_one_sentence() {
+    let rt = run(false, (760, 1100));
+    let all = rt.elements();
+    let find = |key: &str| all.iter().find(|e| e.key.as_deref() == Some(key)).unwrap();
+    let formula = find("formula-1");
+    assert_eq!(formula.role, "img");
+    let name = formula.accessible_name.clone().unwrap();
+    assert!(name.starts_with("Integral von"), "{name}");
+    let line = find("line").accessible_name.clone().unwrap();
+    assert!(
+        line.starts_with("Für a ungleich 0 hat a x Quadrat plus b x"),
+        "{line}"
+    );
+    assert!(line.contains("kostet $5 bis $10, und Integral"), "{line}");
+}
+
+/// The size that a chart plans with is the one that the text takes.
+#[test]
+fn mth022_the_size_of_a_line_is_known_before() {
+    let style = TextStyle {
+        line_height: 20.0,
+        ..TextStyle::new(14.0, 400.0)
+    };
+    for text in [r"Energie $E = mc^2$ in J", "ohne Formel", r"$\frac{a}{b}$"] {
+        let [width, height] = math_line_size(text, style);
+        let view = |(text, style): &(&str, TextStyle), _: &mut Cx<(&str, TextStyle)>| {
+            let kit = Kit::neutral(false);
+            let line = math_line(text, *style, kit.c.text_strong, &kit);
+            col().items_start().child(line.key("line"))
+        };
+        let env = Env::new(false, 1.0);
+        let mut rt = Runtime::new((text, style), view, (600.0, 200.0), env);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let all = rt.elements();
+        let line = all
+            .iter()
+            .find(|e| e.key.as_deref() == Some("line"))
+            .unwrap();
+        let [_, _, w, h] = line.rect;
+        assert!(
+            (w - width).abs() <= 1.0 && (h - height).abs() <= 1.0,
+            "{text}: {width} {height}, {:?}",
+            line.rect
+        );
+    }
+}
+
+/// A formula that is wider than its room scrolls, and the page does not grow.
+#[test]
+fn mth023_a_wide_formula_stays_in_its_room() {
+    let rt = run(false, (360, 1200));
+    for element in rt.elements() {
+        let key = element.key.as_deref().unwrap_or_default();
+        if key.starts_with("formula-") {
+            let [x, _, w, _] = element.rect;
+            assert!(x + w <= 341.0, "{key}: {:?}", element.rect);
+        }
     }
 }
