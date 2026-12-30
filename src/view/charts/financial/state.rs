@@ -97,6 +97,8 @@ pub struct FinancialState {
     table_shown: bool,
     pub(super) pointer: Option<(Pane, [f32; 2])>,
     pub(super) size: [f32; 2],
+    /// Whether the tools that have no room beside the title are shown.
+    pub(super) tools: bool,
     pub(super) boxed: [f32; 2],
     /// Width, height and device scale of each plot.
     sizes: [[f32; 3]; 2],
@@ -221,6 +223,7 @@ impl FinancialState {
             table_shown: false,
             pointer: None,
             size: [0.0, 0.0],
+            tools: false,
             boxed: [0.0, 0.0],
             sizes: [[0.0; 3]; 2],
             dragging: None,

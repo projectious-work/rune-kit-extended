@@ -7,7 +7,7 @@ use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
 use crate::model::chart::Quality;
-use crate::model::plot::{Axis, MarkerShape, Scale, StrokePattern, Window};
+use crate::model::plot::{Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window};
 use crate::view::render::{Figure, measure, width_of};
 use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles};
 
@@ -412,13 +412,27 @@ impl Axes {
 }
 
 /// The ticks of a scale, about `room / each` of them.
-pub(super) fn ticks([from, to]: [f64; 2], axis: Axis, room: f32, each: f32) -> Vec<f64> {
+pub(super) fn ticks(ends: [f64; 2], axis: Axis, room: f32, each: f32) -> Vec<f64> {
+    ticks_of(ends, axis, room, each).values
+}
+
+/// The same with their step.
+fn ticks_of([from, to]: [f64; 2], axis: Axis, room: f32, each: f32) -> Ticks {
     let count = (room / each).floor().clamp(1.0, 40.0) as u32;
     Window::new(from, to).map_or_else(
-        |_| Vec::new(),
-        |window| Scale::new(axis, window).ticks(count).values,
+        |_| Ticks {
+            values: Vec::new(),
+            step: 1.0,
+        },
+        |window| {
+            let most = (room / SHORT_LABEL).floor().max(1.0) as u32;
+            Scale::new(axis, window).readable_ticks(count, most)
+        },
     )
 }
+
+/// Writes a tick from its value, the step and the value of the tick before.
+type TickWords<'a> = dyn Fn(f64, f64, Option<f64>) -> String + 'a;
 
 /// Collects a picture.
 pub(super) struct Sheet<'a> {
@@ -611,10 +625,11 @@ impl<'a> Sheet<'a> {
     }
 
     /// Draws the grid and the ticks of two axes and gives the plot between them. `x` and `y` are the
-    /// scales, each with the kind of its ticks and how they are written.
+    /// scales, each with the kind of its ticks and how they are written; the words of `x` also get
+    /// the step and the tick before.
     pub(super) fn axes(
         &mut self,
-        (x, x_axis, x_words): (Option<[f64; 2]>, Axis, &dyn Fn(f64) -> String),
+        (x, x_axis, x_words): (Option<[f64; 2]>, Axis, &TickWords<'_>),
         (y, y_words): (Option<[f64; 2]>, &dyn Fn(f64) -> String),
         left: f32,
     ) -> Axes {
@@ -645,11 +660,16 @@ impl<'a> Sheet<'a> {
             self.say(words, Voice::Quiet, [left - gaps.related, at], [1.0, 0.5]);
         }
         if let Some(x) = x {
-            for value in ticks(x, x_axis, wide, 6.0 * gaps.text) {
+            let ticks = ticks_of(x, x_axis, wide, 6.0 * gaps.text);
+            let mut before = None;
+            for value in ticks.values {
                 let at = axes.x(value);
                 self.line(vec![[at, above], [at, end]], gaps.line, Paint::Grid);
                 let place = [at, end + gaps.control];
-                self.say(&x_words(value), Voice::Quiet, place, [0.5, 0.0]);
+                let words = x_words(value, ticks.step, before);
+                if self.say(&words, Voice::Quiet, place, [0.5, 0.0]) {
+                    before = Some(value);
+                }
             }
             self.line(
                 vec![[left, end], [left + wide, end]],

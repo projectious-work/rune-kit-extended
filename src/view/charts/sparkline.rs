@@ -13,7 +13,7 @@ use crate::model::chart::{
 };
 use crate::model::plot::{PaintRole, Primitive, Sample};
 use crate::view::messages::Messages;
-use crate::view::render::sparkline_canvas;
+use crate::view::render::{Numbers, sparkline_canvas};
 
 #[cfg(test)]
 thread_local! {
@@ -96,7 +96,10 @@ impl Sparkline {
     /// The facts of the samples in words.
     fn description(&self, kit: &Kit) -> String {
         let messages = kit.ext::<Messages>();
-        let formats = Formats::default();
+        let formats = Formats {
+            numbers: Numbers::of(kit),
+            ..Formats::default()
+        };
         let facts = self
             .data
             .read

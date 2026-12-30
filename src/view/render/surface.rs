@@ -6,13 +6,15 @@ use rune::{El, Tx, canvas, col, el, memo, row, text};
 use rune_kit::Kit;
 
 use super::input::{Fingers, wire};
-use super::labels::{Edge, Label, default_text, place};
+use super::labels::{Edge, Label, Numbers, place};
 use super::paint::{Paints, shape};
 use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
 
 type Format = Rc<dyn Fn(f64, f64, Axis) -> String>;
+/// It also gets the value of the label before.
+type FormatX = Rc<dyn Fn(f64, f64, Axis, Option<f64>) -> String>;
 type Wire = Box<dyn FnOnce(El, Option<String>, Fingers) -> El>;
 
 /// The step to which the room of the y labels is rounded up, so that the plot does not shake while
@@ -102,7 +104,7 @@ pub struct PlotSurface<'a> {
     /// The element whose focus lets the wheel reach the plot; `None` for always.
     wheel_within: Option<String>,
     /// How the labels of the x axis are written, if not like those of both.
-    x_format: Option<Format>,
+    x_format: Option<FormatX>,
     /// Rectangles in colors of their own, drawn above the overlay and below the marks.
     #[cfg(feature = "charts-statistical")]
     fills: Vec<([f32; 4], rune::Color)>,
@@ -156,11 +158,11 @@ impl<'a> PlotSurface<'a> {
     }
 
     /// Writes the tick labels of the x axis with `f`, for an axis that needs other texts than
-    /// the y axis.
+    /// the y axis. It also gets the value of the label before, if there is one.
     #[cfg(feature = "charts-core")]
     pub(crate) fn x_tick_format(
         mut self,
-        f: impl Fn(f64, f64, Axis) -> String + 'static,
+        f: impl Fn(f64, f64, Axis, Option<f64>) -> String + 'static,
     ) -> PlotSurface<'a> {
         self.x_format = Some(Rc::new(f));
         self
@@ -371,9 +373,11 @@ impl<'a> PlotSurface<'a> {
         let style = caption(kit);
         let (x_axis, y_axis) = self.plot.axes();
         let (x_step, y_step) = scene.steps();
-        let format = |value, step, axis| match &self.format {
+        let numbers = Numbers::of(kit);
+        let places = numbers.places();
+        let format = |value, step, axis, before| match &self.format {
             Some(f) => f(value, step, axis),
-            None => default_text(value, step, axis),
+            None => numbers.axis(value, step, axis, before),
         };
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
         // One line of this style is as high whatever it says.
@@ -381,9 +385,12 @@ impl<'a> PlotSurface<'a> {
         let gap = measures(kit).space.control;
         let x = place(
             scene.x_ticks().iter().copied(),
-            |value| match &self.x_format {
-                Some(f) => f(value, x_step, x_axis),
-                None => format(value, x_step, x_axis),
+            |value, before| match &self.x_format {
+                Some(f) => f(value, x_step, x_axis, before),
+                None => match &self.format {
+                    Some(f) => f(value, x_step, x_axis),
+                    None => places.axis(value, x_step, x_axis, before),
+                },
             },
             Edge::Bottom {
                 height: scene.size().1,
@@ -393,7 +400,7 @@ impl<'a> PlotSurface<'a> {
         );
         let y = place(
             scene.y_ticks().iter().copied(),
-            |value| format(value, y_step, y_axis),
+            |value, before| format(value, y_step, y_axis, before),
             Edge::Left { line },
             measure,
             gap,

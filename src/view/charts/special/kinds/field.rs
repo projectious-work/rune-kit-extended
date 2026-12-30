@@ -7,7 +7,7 @@ use crate::view::charts::special::sheet::{Area, Axes, Paint, Sheet, Voice, share
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::{SpecialMessages, fill};
-use crate::view::render::{computed_text, tick_text};
+use crate::view::render::Numbers;
 
 const CELLS: usize = 1;
 
@@ -20,7 +20,7 @@ fn edges(places: &[f64]) -> Vec<f64> {
 }
 
 impl Field {
-    fn contour(&self, axes: &Axes, sheet: &mut Sheet<'_>) {
+    fn contour(&self, axes: &Axes, numbers: &Numbers, sheet: &mut Sheet<'_>) {
         for band in self.bands() {
             let tone = share(f64::midpoint(band.ends[0], band.ends[1]), self.scale());
             let corners = band.triangles.iter().flatten().map(|&p| axes.at(p));
@@ -42,7 +42,7 @@ impl Field {
         }
         for contour in self.contours() {
             // A few places are tried, so that the labels do not cover each other.
-            let words = tick_text(contour.level);
+            let words = numbers.tick(contour.level);
             let count = contour.pieces.len();
             for at in [count / 2, count / 4, 3 * count / 4, count / 8] {
                 let Some(&[a, b]) = contour.pieces.get(at) else {
@@ -75,16 +75,18 @@ impl Kind for Field {
             let first = places.first().copied().unwrap_or(0.0);
             Some([first, places.last().copied().unwrap_or(1.0)])
         };
-        let write = |v: f64| tick_text(v);
+        let numbers = &look.words.texts.numbers;
+        let places = numbers.places();
+        let write = |v: f64| numbers.tick(v);
         let axes = sheet.axes(
-            (ends(self.x()), Axis::Linear, &write),
+            (ends(self.x()), Axis::Linear, &|v, _, _| places.tick(v)),
             (ends(self.y()), &write),
             0.0,
         );
         let (across, along) = (edges(self.x()), edges(self.y()));
         let columns = self.x().len();
         if look.shape != CELLS {
-            self.contour(&axes, sheet);
+            self.contour(&axes, numbers, sheet);
         }
         let [left, top, wide, high] = axes.rect;
         if look.shape == CELLS {
@@ -124,8 +126,8 @@ impl Kind for Field {
         let columns = self.x().len();
         let (column, row) = (at % columns, at / columns);
         vec![
-            computed_text(self.x()[column]),
-            computed_text(self.y()[row]),
+            words.texts.numbers.places().computed(self.x()[column]),
+            words.texts.numbers.computed(self.y()[row]),
             match self.reading(column, row) {
                 Reading::Value(v) => words.computed(v),
                 Reading::Missing => words.reading(None),
@@ -155,8 +157,8 @@ impl Kind for Field {
         fill(
             &words.texts.field_summary,
             &[
-                ("columns", &self.x().len().to_string()),
-                ("rows", &self.y().len().to_string()),
+                ("columns", &words.texts.numbers.count(self.x().len())),
+                ("rows", &words.texts.numbers.count(self.y().len())),
                 ("from", &from),
                 ("to", &to),
             ],

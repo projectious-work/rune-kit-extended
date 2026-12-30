@@ -40,6 +40,8 @@ pub use reduce::reduce_line;
 #[cfg(feature = "charts-core")]
 pub(crate) use samples::Put;
 pub use samples::Samples;
+#[cfg(feature = "charts-special")]
+pub(crate) use scale::SHORT_LABEL;
 pub use scale::{Scale, Ticks};
 pub use scene::{EngineStats, Scene};
 #[cfg(feature = "charts-core")]

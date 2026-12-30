@@ -83,7 +83,7 @@ fn time_ticks() {
     assert_eq!(values[1], 1_800_000.0);
     assert_eq!(
         ticks(Axis::Time, 0.0, (200 * DAY) as f64, 5).0,
-        (50 * DAY) as f64
+        (60 * DAY) as f64
     );
     assert_eq!(ticks(Axis::Time, 0.0, 9_000.0, 9).0, 1000.0);
 }
@@ -108,4 +108,14 @@ fn absurd_windows_and_targets_stay_bounded() {
             }
         }
     }
+}
+
+#[test]
+fn a_span_of_time_has_three_ticks_where_they_fit() {
+    // 45 days from the eleventh of December 2026.
+    let from = 1_796_947_200_000.0;
+    let scale = Scale::new(Axis::Time, window(from, from + (45 * DAY) as f64));
+    assert!(scale.ticks(2).values.len() < 3);
+    assert!(scale.readable_ticks(2, 5).values.len() >= 3);
+    assert_eq!(scale.readable_ticks(2, 2), scale.ticks(2), "no room");
 }

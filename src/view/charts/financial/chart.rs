@@ -6,7 +6,7 @@ use rune::{El, Tx, col, el, text};
 use rune_kit::Kit;
 
 use super::input::{Handler, Link};
-use super::parts::{legend, over, readout, time_of, toolbar};
+use super::parts::{legend, over, readout, time_of, time_step, toolbar};
 use super::state::{FinancialEvent, FinancialState, Pane};
 use super::table::table;
 use super::text::Formats;
@@ -14,7 +14,7 @@ use crate::model::base::Loadable;
 use crate::view::charts::head::head;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
-use crate::view::render::{PlotSurface, clipped};
+use crate::view::render::{Numbers, PlotSurface, clipped};
 use crate::view::tokens::{Density, caption, measures};
 
 /// The least width and height at which the chart shows each part (`small`).
@@ -135,7 +135,8 @@ impl<S: 'static> FinancialChart<S> {
         self.element(state, kit, true)
     }
 
-    fn element(self, state: &FinancialState, kit: &Kit, live: bool) -> El {
+    fn element(mut self, state: &FinancialState, kit: &Kit, live: bool) -> El {
+        self.link.formats.numbers = Numbers::of(kit);
         let key = state.key.clone();
         let get_mut = self.link.get_mut;
         let mut root = col()
@@ -161,7 +162,7 @@ impl<S: 'static> FinancialChart<S> {
         let mut children = Vec::new();
         let title = (self.title && room(TITLE)).then(|| state.spec().title());
         let bar = (self.toolbar && room(TOOLBAR)).then(|| toolbar(&self.link, state, kit, live));
-        children.extend(head(kit, &key, title, bar));
+        children.extend(head(kit, &key, width, title, bar));
         if room(LEGEND) {
             children.push(legend(&self.link, state, kit, live));
         }
@@ -254,18 +255,20 @@ impl<S: 'static> FinancialChart<S> {
             surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, pane, input, tx));
         }
         match pane {
-            Pane::Price => surface.x_tick_format(|_, _, _| String::new()),
+            Pane::Price => surface.x_tick_format(|_, _, _, _| String::new()),
             Pane::Volume => {
                 let formats = self.link.formats.clone();
                 let gaps = state.spec().keeps_gaps();
                 let times = state.times();
-                surface.x_tick_format(move |value, _, _| {
-                    let time = if gaps {
-                        Some(value as i64)
-                    } else {
-                        time_of(&times, value)
+                surface.x_tick_format(move |value, step, _, before| {
+                    let time = |value: f64| match gaps {
+                        true => Some(value as i64),
+                        false => time_of(&times, value),
                     };
-                    time.map_or_else(String::new, |t| formats.time(t))
+                    // Without gaps the axis counts the periods.
+                    let step = if gaps { step } else { time_step(&times) };
+                    let before = before.and_then(time);
+                    time(value).map_or_else(String::new, |t| formats.tick(t, step, before))
                 })
             }
         }

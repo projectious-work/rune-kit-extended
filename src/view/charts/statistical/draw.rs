@@ -486,7 +486,12 @@ fn notes_of(
             .map(|i| {
                 let (a, b) = (p.x(h.edges[i]), p.x(h.edges[i + 1]));
                 let count = h.counts[i];
-                above((a + b) / 2.0, count as f64, b - a, count.to_string())
+                above(
+                    (a + b) / 2.0,
+                    count as f64,
+                    b - a,
+                    words.formats.numbers.count(count),
+                )
             })
             .collect(),
         Figures::Waterfall(w) => p
@@ -503,17 +508,18 @@ fn notes_of(
         Figures::Pareto(figures) => p
             .visible(figures.bars.len())
             .map(|i| {
-                let value = figures.bars[i].value;
+                let bar = &figures.bars[i];
                 let (x, room) = band(i);
-                // Inside the bar, away from the line above.
-                let middle = [x, p.y(value / 2.0)];
-                let note = Note {
-                    middle,
-                    text: words.value(value),
-                    chip: true,
-                };
-                let fits = p.y(0.0) - p.y(value) > line;
-                (note, if fits { room * BAR_SHARE as f32 } else { 0.0 })
+                let text = words.value(bar.value);
+                // Inside the bar, away from the line above it, or where that has no room above it.
+                if p.y(0.0) - p.y(bar.value) > line {
+                    let middle = [x, p.y(bar.value / 2.0)];
+                    let chip = true;
+                    let note = Note { middle, text, chip };
+                    return (note, room * BAR_SHARE as f32);
+                }
+                let free = p.y(bar.value) - p.y(bar.cumulative) > line + 4.0;
+                above(x, bar.value, if free { room } else { 0.0 }, text)
             })
             .collect(),
         Figures::Boxes(groups) => p
@@ -557,7 +563,18 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
     let (space, ring) = (layout.space, layout.ring());
     let line = measure(kit, "0").1.ceil();
     let offset = left_of_plot(state.plot_box[0], p.width, ring);
-    let notes = notes_of(state, &p, words, line);
+    let mut notes = notes_of(state, &p, words, line);
+    // Values stand on all bars and cells in view or on none, so that no missing one looks like
+    // another fact. That a box plot has no values stands wherever it fits.
+    let seen = |x: f32| (0.0..=p.width).contains(&x);
+    let fits = |(note, room): &(Note, f32)| {
+        let pad = if note.chip { space.hairline } else { 0.0 };
+        let wide = measure(kit, &note.text).0.ceil() + 2.0 * pad;
+        !seen(note.middle[0]) || wide <= room - 2.0
+    };
+    if !matches!(state.figures(), Figures::Boxes(_)) && !notes.iter().all(fits) {
+        notes.clear();
+    }
     let fitting = notes
         .into_iter()
         .enumerate()

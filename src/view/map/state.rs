@@ -97,6 +97,8 @@ pub struct MapState {
     table_shown: bool,
     /// The size of the map with its head and legend, and of the box around the drawing.
     pub(super) size: [f32; 2],
+    /// Whether the tools that have no room beside the title are shown.
+    pub(super) tools: bool,
     pub(super) plot_box: [f32; 2],
 }
 
@@ -215,6 +217,7 @@ impl MapState {
             drag: None,
             table_shown: false,
             size: [0.0, 0.0],
+            tools: false,
             plot_box: [0.0, 0.0],
         };
         state.read();

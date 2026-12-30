@@ -110,7 +110,7 @@ impl Kind for Funnel {
         fill(
             &words.texts.funnel_summary,
             &[
-                ("count", &self.stages().len().to_string()),
+                ("count", &words.texts.numbers.count(self.stages().len())),
                 ("first", &value(self.stages().first())),
                 ("last", &value(self.stages().last())),
             ],

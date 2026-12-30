@@ -147,7 +147,7 @@ mod days {
         let mut page = calendar(values("2026-01-01", "2026-12-31"), ColorScale::Sequential);
         page.focus("days/plot");
         page.press(Key::Home);
-        assert_eq!(page.said(), ["Thu 2026-01-01: 63"]);
+        assert_eq!(page.said(), ["Thu 1 Jan 2026: 63"]);
         page.press(Key::Right);
         assert_eq!(page.rt.state.chart.current(), Some(day("2026-01-08")));
         page.press(Key::Down);
@@ -175,12 +175,12 @@ mod days {
         }
         assert_eq!(
             page.said().last().map(String::as_str),
-            Some("Sun 2026-01-04: No value")
+            Some("Sun 4 Jan 2026: No value")
         );
         page.press(Key::Text("t".into()));
         page.settle();
         let table = page.texts("days/table");
-        assert!(table.contains(&"Sun 2026-01-04".to_owned()), "{table:?}");
+        assert!(table.contains(&"Sun 4 Jan 2026".to_owned()), "{table:?}");
         assert_eq!(page.events(), [CalendarHeatmapEvent::TableToggled(true)]);
     }
 

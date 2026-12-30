@@ -15,11 +15,11 @@ use crate::model::base::Loadable;
 use crate::model::chart::Figures;
 use crate::model::plot::Axis;
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
-use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{axis_title, beside, card};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{PlotSurface, clipped, tick_text};
+use crate::view::render::{Numbers, PlotSurface, clipped};
 use crate::view::tokens::{Density, measures};
 
 /// A histogram, box plot, heatmap, waterfall or Pareto chart of the host's
@@ -139,7 +139,8 @@ impl<S: 'static> StatisticalChart<S> {
         self.element(state, kit, true)
     }
 
-    fn element(self, state: &StatisticalState, kit: &Kit, live: bool) -> El {
+    fn element(mut self, state: &StatisticalState, kit: &Kit, live: bool) -> El {
+        self.link.formats.numbers = Numbers::of(kit);
         let key = state.key.clone();
         let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = col()
@@ -171,7 +172,7 @@ impl<S: 'static> StatisticalChart<S> {
         let mut children = Vec::new();
         let title = (self.title && room(TITLE)).then(|| spec.title());
         let bar = (self.toolbar && room(TOOLBAR)).then(|| self.toolbar_row(state, kit, live));
-        children.extend(head(kit, &key, title, bar));
+        children.extend(head(kit, &key, width, title, bar));
         if self.legend && room(LEGEND) {
             children.extend(legend(state, kit, &words));
         }
@@ -188,10 +189,10 @@ impl<S: 'static> StatisticalChart<S> {
     }
 
     /// Zoom, all data and the table.
-    fn toolbar_row(&self, state: &StatisticalState, kit: &Kit, live: bool) -> El {
+    fn toolbar_row(&self, state: &StatisticalState, kit: &Kit, live: bool) -> Bar {
         let (chart, table) = (state.key.as_str(), state.shows_table());
         let [zoom_in, zoom_out, all, show] = [(); 4].map(|()| self.link.clone());
-        let buttons = vec![
+        let mut buttons = vec![
             tool(
                 kit,
                 chart,
@@ -233,7 +234,12 @@ impl<S: 'static> StatisticalChart<S> {
                 },
             ),
         ];
-        bar(kit, chart, buttons)
+        let kept = buttons.split_off(3);
+        let get_mut = Rc::clone(&self.link.get_mut);
+        Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
+            let state = get_mut(s);
+            state.tools = !state.tools;
+        })
     }
 
     /// The one tab stop of the chart: the plot with what lies on it, or the table.
@@ -294,6 +300,7 @@ impl<S: 'static> StatisticalChart<S> {
 
     fn surface(&self, state: &StatisticalState, kit: &Kit, live: bool, words: &Words<'_>) -> El {
         let marks = drawn(state, kit);
+        let across = self.ticks(state, words, true);
         let mut surface = PlotSurface::new(
             format!("{}/surface", state.key),
             state.spec().title().to_string(),
@@ -302,7 +309,7 @@ impl<S: 'static> StatisticalChart<S> {
         .wheel_within(state.key.clone())
         .fills(marks.fills)
         .marks(marks.marks)
-        .x_tick_format(self.ticks(state, words, true))
+        .x_tick_format(move |value, step, axis, _| across(value, step, axis))
         .tick_format(self.ticks(state, words, false));
         if live {
             let link = self.link.clone();
@@ -343,7 +350,7 @@ impl<S: 'static> StatisticalChart<S> {
                 // There is no half a value.
                 let whole = value.fract() == 0.0;
                 return if whole {
-                    tick_text(value)
+                    formats.numbers.tick(value)
                 } else {
                     String::new()
                 };
@@ -351,10 +358,10 @@ impl<S: 'static> StatisticalChart<S> {
             let shown = formats
                 .value
                 .as_ref()
-                .map_or_else(|| tick_text(value), |f| f(value));
+                .map_or_else(|| formats.numbers.tick(value), |f| f(value));
             match total {
                 Some(total) if value >= 0.0 && value <= total => {
-                    let part = tick_text((value / total * 100.0).round());
+                    let part = formats.numbers.tick((value / total * 100.0).round());
                     let part = fill(&percent, &[("value", &part)]);
                     fill(&share, &[("value", &shown), ("share", &part)])
                 }

@@ -306,7 +306,7 @@ fn fin002_fin020_fin040_one_readout_gives_the_values_of_all_panes() {
     rt.pointer_move(left + 3.5 * slot, top + height / 2.0);
     settle(&mut rt);
     let lines = readout(&rt);
-    assert_eq!(lines[0], "2026-03-05");
+    assert_eq!(lines[0], "5 Mar 2026");
     assert!(lines.contains(&"Volume: missing".to_owned()), "{lines:?}");
     assert!(lines.contains(&"SMA 5: missing".to_owned()), "warming up");
     assert!(lines.iter().any(|l| l.starts_with("Close: ")));
@@ -314,7 +314,7 @@ fn fin002_fin020_fin040_one_readout_gives_the_values_of_all_panes() {
     rt.pointer_move(left + 4.5 * slot, top + height / 2.0);
     settle(&mut rt);
     let lines = readout(&rt);
-    assert_eq!(lines[0], "2026-03-06");
+    assert_eq!(lines[0], "6 Mar 2026");
     assert!(lines.contains(&"Volume: 0".to_owned()), "{lines:?}");
     rt.pointer_move(left + 30.5 * slot, area(&rt, "price")[1] + 40.0);
     settle(&mut rt);
@@ -406,9 +406,9 @@ fn fin022_fin023_fin031_every_action_has_a_key() {
     said(&mut rt);
     press(&mut rt, Key::Home);
     let spoken = said(&mut rt).join(" ");
-    assert!(spoken.starts_with("2026-03-02. Open: 100"), "{spoken}");
+    assert!(spoken.starts_with("2 Mar 2026. Open: 100"), "{spoken}");
     press(&mut rt, Key::Right);
-    assert_eq!(readout(&rt)[0], "2026-03-03");
+    assert_eq!(readout(&rt)[0], "3 Mar 2026");
     press(&mut rt, Key::End);
     press(&mut rt, Key::Left);
     press(&mut rt, Key::Enter);
@@ -515,7 +515,7 @@ fn fin004_fin005_fin013_many_periods_keep_their_extremes() {
     assert!(y.end() > 9_000.0 && y.start() < 1.0);
     let spoken = of_role(&rt, "application")[0]["description"].to_string();
     assert!(
-        spoken.contains("Highest 9000") && spoken.contains("lowest 1 "),
+        spoken.contains("Highest 9,000") && spoken.contains("lowest 1 "),
         "{spoken}"
     );
     // Panning keeps the grouping, and so the marks.
@@ -541,7 +541,7 @@ fn fin030_fin033_the_summary_states_facts() {
     assert_eq!(chart["name"], "Share price");
     let text = chart["description"].as_str().unwrap();
     for part in [
-        "20 periods from 2026-03-02 to 2026-03-27.",
+        "20 periods from 2 Mar 2026 to 27 Mar 2026.",
         "First open 100,",
         "Periods without volume: 1.",
         "SMA 5: last ",
@@ -705,4 +705,43 @@ fn fin041_the_work_of_a_frame_depends_on_what_is_in_view() {
     assert_eq!(large.0, 1);
     // The same periods in view cost the same, give or take a grid line.
     assert!(large.1 <= small.1 + 8, "{small:?} {large:?}");
+}
+
+/// The labels of the time axis, which stand below the plot.
+fn times(rt: &Runtime<App>) -> Vec<String> {
+    let all = rt.elements().into_iter();
+    let shown = all.filter_map(|e| {
+        let details = rt.element_details(&e.path)?;
+        details.displayed_text().map(str::to_owned)
+    });
+    shown
+        .filter(|text| text.contains(":0") || text.contains(" Mar") || text.contains(" Apr"))
+        .collect()
+}
+
+#[test]
+fn ple007_periods_of_hours_name_the_day_where_it_changes() {
+    const HOUR: i64 = 3_600_000;
+    let mut all = days(80);
+    for (i, period) in (0_i64..).zip(&mut all) {
+        let day = i / 8;
+        period.candle.t_ms = T0 + (day / 5 * 7 + day % 5) * DAY + (9 + i % 8) * HOUR;
+    }
+    let found = times(&run(app_of(spec_of(all))));
+    assert!(found[0].starts_with("2 Mar 09:00"), "{found:?}");
+    let named = found.iter().filter(|text| text.contains("Mar")).count();
+    assert!(named >= 3, "{found:?}");
+}
+
+#[test]
+fn ple007_days_from_local_midnight_stay_days_when_the_clock_changes() {
+    const HOUR: i64 = 3_600_000;
+    let mut all = days(60);
+    for (i, period) in (0_i64..).zip(&mut all) {
+        let ahead = if i < 28 { HOUR } else { 2 * HOUR };
+        period.candle.t_ms = T0 + i * DAY - ahead;
+    }
+    let found = times(&run(app_of(spec_of(all))));
+    assert!(found.len() >= 3, "{found:?}");
+    assert!(found.iter().all(|text| !text.contains(':')), "{found:?}");
 }

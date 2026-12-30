@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use crate::model::base::Id;
 use crate::model::chart::{
-    AxisKind, ChartSpec, ChartSummary, Mark, Places, Series, SeriesSummary, Stacking,
+    AxisKind, ChartSpec, ChartSummary, Mark, Places, Reference, Series, SeriesSummary, Stacking,
 };
-use crate::model::plot::Sample;
+use crate::model::plot::{Along, Sample};
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{computed_text, instant_text, number_text};
+use crate::view::render::Numbers;
 
 type FormatX = Rc<dyn Fn(f64) -> String>;
 type FormatValue = Rc<dyn Fn(&Id, f64) -> String>;
@@ -18,6 +18,8 @@ type FormatValue = Rc<dyn Fn(&Id, f64) -> String>;
 pub(super) struct Formats {
     pub(super) x: Option<FormatX>,
     pub(super) value: Option<FormatValue>,
+    /// How the library writes numbers and times.
+    pub(super) numbers: Numbers,
 }
 
 impl Formats {
@@ -32,15 +34,18 @@ impl Formats {
                 let name = (value >= 0.0).then(|| names.get(value as usize)).flatten();
                 name.cloned().unwrap_or_default()
             }
-            AxisKind::Time => instant_text(value).unwrap_or_else(|| number_text(value)),
-            AxisKind::Linear | AxisKind::Log => number_text(value),
+            AxisKind::Time => self
+                .numbers
+                .instant(value)
+                .unwrap_or_else(|| self.numbers.number(value)),
+            AxisKind::Linear | AxisKind::Log => self.numbers.places().number(value),
         }
     }
 
     pub(super) fn value(&self, series: &Id, value: f64) -> String {
         match &self.value {
             Some(format) => format(series, value),
-            None => number_text(value),
+            None => self.numbers.number(value),
         }
     }
 
@@ -55,7 +60,7 @@ impl Formats {
     /// The value of a series of the chart; one that the library computed is written shorter.
     fn of(&self, series: &Series, value: f64) -> String {
         if series.computed && self.value.is_none() {
-            return short_text(value);
+            return short_text(&self.numbers, value);
         }
         self.value(&series.id, value)
     }
@@ -99,7 +104,11 @@ impl Formats {
         if spec.stacking() == Stacking::Shares
             && let Some(total) = places.total(series.mark, sample.x)
         {
-            let share = percent_text(more, crate::model::chart::share(value, Some(total)));
+            let share = percent_text(
+                &self.numbers,
+                more,
+                crate::model::chart::share(value, Some(total)),
+            );
             return fill(&more.with_share, &[("value", &written), ("share", &share)]);
         }
         written
@@ -118,14 +127,14 @@ impl Formats {
         if spec.stacking() != Stacking::None {
             let marks = [Mark::Bars, Mark::Area];
             let totals = marks.into_iter().filter_map(|m| places.total(m, x));
-            out.extend(totals.map(|t| fill(&more.total, &[("value", &computed_text(t))])));
+            out.extend(totals.map(|t| fill(&more.total, &[("value", &self.numbers.computed(t))])));
         }
         if let Some((of, to)) = spec.compared_lines() {
             let at = of.samples.partition_point(|s| s.x < x);
             let value = |s: &Series| s.samples.get(at).filter(|s| s.x == x).and_then(|s| s.y);
             if let Some((a, b)) = value(of).zip(value(to)) {
                 let by = a - b;
-                let value = signed_text(by);
+                let value = signed_text(&self.numbers, by);
                 out.push(fill(&more.difference, &[("value", &value)]));
             }
         }
@@ -133,7 +142,7 @@ impl Formats {
     }
 
     /// What a chart says of its series together.
-    fn arrangement(more: &ChartMessages, spec: &ChartSpec) -> Option<String> {
+    fn arrangement(&self, more: &ChartMessages, spec: &ChartSpec) -> Option<String> {
         match spec.stacking() {
             Stacking::Values => return Some(more.stacked.clone()),
             Stacking::Shares => return Some(more.shares.clone()),
@@ -148,7 +157,7 @@ impl Formats {
             above += usize::from(a > b);
             below += usize::from(a < b);
         }
-        let values = [above, below, count].map(|n| n.to_string());
+        let values = [above, below, count].map(|n| self.numbers.count(n));
         Some(fill(
             &more.difference_summary,
             &[
@@ -161,11 +170,31 @@ impl Formats {
         ))
     }
 
+    /// The lines and ranges that the host marks.
+    fn references(&self, more: &ChartMessages, spec: &ChartSpec) -> Vec<String> {
+        let write = |along, value| match along {
+            Along::X => self.x(spec, value),
+            Along::Y => self.numbers.number(value),
+        };
+        let one = |r: &Reference| {
+            let [from, to] = [r.from, r.to].map(|v| write(r.along, v));
+            let label = ("label", &*r.label);
+            if r.from == r.to {
+                return fill(&more.reference, &[label, ("value", &from)]);
+            }
+            fill(
+                &more.reference_range,
+                &[label, ("from", &from), ("to", &to)],
+            )
+        };
+        spec.references().iter().map(one).collect()
+    }
+
     /// The facts of a band: how far its ranges reach.
     fn band_facts(&self, more: &ChartMessages, series: &Series) -> String {
         let ranges = || (0..series.samples.len()).filter_map(|i| series.range(i));
         let count = ranges().count();
-        let missing = (series.samples.len() - count).to_string();
+        let missing = self.numbers.count(series.samples.len() - count);
         let lowest = ranges().map(|r| r.0).reduce(f64::min);
         let highest = ranges().map(|r| r.1).reduce(f64::max);
         let Some((lowest, highest)) = lowest.zip(highest) else {
@@ -174,7 +203,7 @@ impl Formats {
         fill(
             &more.band_facts,
             &[
-                ("count", &count.to_string()),
+                ("count", &self.numbers.count(count)),
                 ("missing", &missing),
                 ("lowest", &self.of(series, lowest)),
                 ("highest", &self.of(series, highest)),
@@ -189,7 +218,7 @@ impl Formats {
         spec: &ChartSpec,
         facts: &SeriesSummary,
     ) -> String {
-        let missing = facts.missing.to_string();
+        let missing = self.numbers.count(facts.missing);
         if facts.count == 0 {
             return fill(&messages.chart_no_values, &[("missing", &missing)]);
         }
@@ -205,7 +234,7 @@ impl Formats {
         fill(
             &messages.chart_facts,
             &[
-                ("count", &facts.count.to_string()),
+                ("count", &self.numbers.count(facts.count)),
                 ("missing", &missing),
                 ("smallest", &at(facts.smallest)),
                 ("largest", &at(facts.largest)),
@@ -240,34 +269,35 @@ impl Formats {
         });
         range
             .into_iter()
-            .chain(Formats::arrangement(more, spec))
+            .chain(self.arrangement(more, spec))
             .chain(series)
+            .chain(self.references(more, spec))
             .collect::<Vec<_>>()
             .join(" ")
     }
 }
 
 /// A computed value with at most as many decimals as six digits leave.
-fn short_text(value: f64) -> String {
+fn short_text(numbers: &Numbers, value: f64) -> String {
     let whole = value.abs().max(1.0).log10().floor().min(6.0) as i32 + 1;
     let step = 10f64.powi((6 - whole).max(0));
     let rounded = (value * step).round() / step;
     // Around zero the digits before the first other one do not count.
     if rounded.is_finite() && rounded.abs() >= 1.0 {
-        number_text(rounded)
+        numbers.number(rounded)
     } else {
-        computed_text(value)
+        numbers.computed(value)
     }
 }
 
 /// A computed difference with its sign.
-pub(super) fn signed_text(value: f64) -> String {
+pub(super) fn signed_text(numbers: &Numbers, value: f64) -> String {
     let sign = if value > 0.0 { "+" } else { "" };
-    format!("{sign}{}", computed_text(value))
+    format!("{sign}{}", numbers.computed(value))
 }
 
 /// A number of percent with at most one decimal.
-pub(super) fn percent_text(more: &ChartMessages, value: f64) -> String {
+pub(super) fn percent_text(numbers: &Numbers, more: &ChartMessages, value: f64) -> String {
     let rounded = (value * 10.0).round() / 10.0;
-    fill(&more.percent, &[("value", &number_text(rounded))])
+    fill(&more.percent, &[("value", &numbers.number(rounded))])
 }

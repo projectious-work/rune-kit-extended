@@ -12,6 +12,7 @@ use crate::model::base::ModelError;
 use crate::model::chart::{ChartSpec, indexed};
 use crate::model::plot::Window;
 use crate::view::messages::ChartMessages;
+use crate::view::render::Numbers;
 
 /// The state of an index chart: the host's own values, and the start that all of them are
 /// compared with.
@@ -161,6 +162,7 @@ impl<S: 'static> IndexChart<S> {
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let (get, get_mut, emit) = (self.get, self.get_mut, self.emit);
         let words = kit.ext::<ChartMessages>().into_owned();
+        let numbers = Numbers::of(kit);
         let refused = words.index_refused.clone();
         let mut chart = ChartView::found(
             Rc::new(move |s| &get(s).chart),
@@ -171,7 +173,7 @@ impl<S: 'static> IndexChart<S> {
         .percent_axis()
         .format_value(move |_, value| {
             let sign = if value > 0.0 { "+" } else { "" };
-            format!("{sign}{}", percent_text(&words, value))
+            format!("{sign}{}", percent_text(&numbers, &words, value))
         })
         .on_event(move |s: &mut S, event, tx| {
             let event = match event {

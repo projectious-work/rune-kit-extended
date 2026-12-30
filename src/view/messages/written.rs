@@ -11,7 +11,7 @@ const GROUPED: usize = 5;
 
 /// The conventions of a `Kit`, to keep in the closures of a view.
 // Not every set of features writes numbers and days.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 #[allow(dead_code)]
 pub(crate) struct Written {
     decimal: char,
@@ -103,6 +103,12 @@ impl Written {
         self.fill(&self.month, year, month, 1)
     }
 
+    /// `Mar`, where the year is clear.
+    pub(crate) fn month_short(&self, month: u8) -> String {
+        let at = usize::from(month).saturating_sub(1);
+        self.months.get(at).cloned().unwrap_or_default()
+    }
+
     fn fill(&self, template: &str, year: i32, month: u8, day: u8) -> String {
         let at = usize::from(month).saturating_sub(1);
         let name = self.months.get(at).map_or("", String::as_str);
@@ -152,6 +158,7 @@ mod tests {
         assert_eq!(en.day(2026, 3, 2), "2 Mar 2026");
         assert_eq!(en.day_short(2026, 12, 31), "31 Dec");
         assert_eq!(en.month(2026, 1), "Jan 2026");
+        assert_eq!(en.month_short(12), "Dec");
         let de = Written::of(&german(Kit::neutral(false)));
         assert_eq!(de.day(2026, 3, 2), "2. Mär 2026");
     }

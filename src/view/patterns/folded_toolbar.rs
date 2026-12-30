@@ -17,7 +17,7 @@ use crate::view::messages::MobileMessages;
 use crate::view::tokens::{caption, measures};
 
 /// Three points, for the button that opens what has no room.
-static MORE: Icon = Icon {
+pub(in crate::view) static MORE: Icon = Icon {
     name: "toolbar-more",
     view: 16.0,
     body: r#"<path d="M3.5 8H3.51M8 8H8.01M12.5 8H12.51" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>"#,

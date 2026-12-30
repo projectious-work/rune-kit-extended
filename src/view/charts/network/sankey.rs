@@ -12,12 +12,13 @@ use super::words::counted;
 use crate::model::base::Loadable;
 use crate::model::chart::{Amount, FlowSizes, NodeBox};
 use crate::model::plot::PlotInput;
-use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card};
 use crate::view::charts::table::{data_row, frame as table_frame, header_row};
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{Patch, clipped, computed_text, patches, pointed};
+use crate::view::render::{Numbers, Patch, clipped, patches, pointed};
 use crate::view::tokens::{ChartTokens, measures};
 
 /// How much of its color a link keeps, so that names stay readable on it, and the current one.
@@ -52,17 +53,17 @@ fn node_name(state: &SankeyState, node: usize) -> String {
     state.graph().nodes()[node].node.title.clone()
 }
 
-fn link_name(state: &SankeyState, link: usize, messages: &Messages) -> String {
+fn link_name(state: &SankeyState, link: usize, messages: &Texts<Messages>) -> String {
     let facts = state.graph().links()[link];
     let (from, to) = (node_name(state, facts.from), node_name(state, facts.to));
     fill(&messages.net_link, &[("from", &from), ("to", &to)])
 }
 
-fn link_value(state: &SankeyState, link: usize, messages: &Messages) -> String {
+fn link_value(state: &SankeyState, link: usize, messages: &Texts<Messages>) -> String {
     super::words::amount_text(state.graph().links()[link].amount, messages)
 }
 
-fn line(messages: &Messages, name: &str, value: &str) -> String {
+fn line(messages: &Texts<Messages>, name: &str, value: &str) -> String {
     fill(&messages.chart_value, &[("series", name), ("value", value)])
 }
 
@@ -75,7 +76,11 @@ fn widened(state: &SankeyState, link: usize) -> bool {
 }
 
 /// The name of a spot and the lines about it (`HRC-050`).
-fn facts(state: &SankeyState, spot: Spot, messages: &Messages) -> Option<(String, Vec<String>)> {
+fn facts(
+    state: &SankeyState,
+    spot: Spot,
+    messages: &Texts<Messages>,
+) -> Option<(String, Vec<String>)> {
     Some(match state.item(spot)? {
         FlowItem::Link(link) => {
             let value = link_value(state, link, messages);
@@ -89,11 +94,19 @@ fn facts(state: &SankeyState, spot: Spot, messages: &Messages) -> Option<(String
             let at = state.graph().find(&id)?;
             let node = &state.graph().nodes()[at];
             let mut lines = vec![
-                line(messages, &messages.net_in, &computed_text(node.inflow)),
-                line(messages, &messages.net_out, &computed_text(node.outflow)),
+                line(
+                    messages,
+                    &messages.net_in,
+                    &messages.numbers.computed(node.inflow),
+                ),
+                line(
+                    messages,
+                    &messages.net_out,
+                    &messages.numbers.computed(node.outflow),
+                ),
             ];
             if let Some(difference) = node.difference() {
-                let value = computed_text(difference);
+                let value = messages.numbers.computed(difference);
                 lines.push(fill(&messages.net_unbalanced, &[("value", &value)]));
             }
             (node.node.title.clone(), lines)
@@ -102,35 +115,38 @@ fn facts(state: &SankeyState, spot: Spot, messages: &Messages) -> Option<(String
 }
 
 /// What the diagram does not show as given.
-fn note(state: &SankeyState, messages: &Messages) -> String {
+fn note(state: &SankeyState, messages: &Texts<Messages>) -> String {
     let graph = state.graph();
     let amounts = || graph.links().iter().map(|l| l.amount);
     let count = |f: fn(Amount) -> bool| amounts().filter(|&a| f(a)).count();
     let nodes = graph.nodes();
-    counted(&[
-        (&messages.net_count_missing, count(|a| a == Amount::Missing)),
-        (
-            &messages.net_count_negative,
-            count(|a| matches!(a, Amount::Negative(_))),
-        ),
-        (
-            &messages.net_count_not_finite,
-            count(|a| a == Amount::NotFinite),
-        ),
-        (&messages.net_count_zero, count(|a| a == Amount::Value(0.0))),
-        (&messages.net_count_widened, state.layout().widened),
-        (
-            &messages.net_count_unbalanced,
-            nodes.iter().filter(|n| n.difference().is_some()).count(),
-        ),
-        (
-            &messages.net_count_alone,
-            nodes.iter().filter(|n| !n.linked).count(),
-        ),
-    ])
+    counted(
+        &[
+            (&messages.net_count_missing, count(|a| a == Amount::Missing)),
+            (
+                &messages.net_count_negative,
+                count(|a| matches!(a, Amount::Negative(_))),
+            ),
+            (
+                &messages.net_count_not_finite,
+                count(|a| a == Amount::NotFinite),
+            ),
+            (&messages.net_count_zero, count(|a| a == Amount::Value(0.0))),
+            (&messages.net_count_widened, state.layout().widened),
+            (
+                &messages.net_count_unbalanced,
+                nodes.iter().filter(|n| n.difference().is_some()).count(),
+            ),
+            (
+                &messages.net_count_alone,
+                nodes.iter().filter(|n| !n.linked).count(),
+            ),
+        ],
+        &messages.numbers,
+    )
 }
 
-fn summary(state: &SankeyState, messages: &Messages) -> String {
+fn summary(state: &SankeyState, messages: &Texts<Messages>) -> String {
     let graph = state.graph();
     let linked = graph.nodes().iter().filter(|n| n.linked);
     let layers = linked.map(|n| n.layer + 1).max().unwrap_or(0);
@@ -142,9 +158,9 @@ fn summary(state: &SankeyState, messages: &Messages) -> String {
         fill(
             &messages.net_flow_summary,
             &[
-                ("nodes", &nodes.to_string()),
-                ("links", &links.to_string()),
-                ("layers", &layers.to_string()),
+                ("nodes", &messages.numbers.count(nodes)),
+                ("links", &messages.numbers.count(links)),
+                ("layers", &messages.numbers.count(layers)),
             ],
         )
     };
@@ -160,7 +176,7 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    fn say(&self, s: &S, messages: &Messages, tx: &mut Tx) {
+    fn say(&self, s: &S, messages: &Texts<Messages>, tx: &mut Tx) {
         let state = (self.get)(s);
         let spot = state.current_spot();
         if let Some((name, lines)) = spot.and_then(|sp| facts(state, sp, messages)) {
@@ -208,7 +224,7 @@ impl<S: 'static> Link<S> {
     }
 
     /// The keys of the diagram. `true` keeps the key from what is around it.
-    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Messages, tx: &mut Tx) -> bool {
+    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Texts<Messages>, tx: &mut Tx) -> bool {
         let mods = event.mods;
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
@@ -324,6 +340,7 @@ fn marks(state: &SankeyState, kit: &Kit) -> Vec<Patch> {
 
 /// The names and values beside the nodes, where they fit (`HRC-014`).
 fn labels(state: &SankeyState, kit: &Kit) -> Vec<El> {
+    let numbers = Numbers::of(kit);
     let pad = measures(kit).space.related;
     let line = Label::line(kit);
     let graph = state.graph();
@@ -339,7 +356,7 @@ fn labels(state: &SankeyState, kit: &Kit) -> Vec<El> {
         let shared = facts.layer == last || facts.layer + 1 == last;
         let room = if shared && last > 1 { room / 2.0 } else { room };
         let name = facts.node.title.clone();
-        let value = Some(computed_text(facts.size()));
+        let value = Some(numbers.computed(facts.size()));
         let choices = [
             Label::new(name.clone(), value.clone(), false),
             Label::new(name.clone(), value, true),
@@ -363,7 +380,7 @@ fn labels(state: &SankeyState, kit: &Kit) -> Vec<El> {
 }
 
 /// What is at the pointer, or else at the current item.
-fn readout(state: &SankeyState, kit: &Kit, messages: &Messages) -> Option<El> {
+fn readout(state: &SankeyState, kit: &Kit, messages: &Texts<Messages>) -> Option<El> {
     let (spot, point) = match state.pointer {
         Some(point) => (state.spot_under(point)?, point),
         None => {
@@ -392,17 +409,20 @@ fn readout(state: &SankeyState, kit: &Kit, messages: &Messages) -> Option<El> {
 }
 
 /// The cells of one row: the nodes first, then the links.
-fn row_cells(state: &SankeyState, at: usize, messages: &Messages) -> Vec<(String, String)> {
+fn row_cells(state: &SankeyState, at: usize, messages: &Texts<Messages>) -> Vec<(String, String)> {
     let nodes = state.graph().nodes();
     let cells = if let Some(node) = nodes.get(at) {
         let note = node.difference().map_or_else(String::new, |d| {
-            fill(&messages.net_unbalanced, &[("value", &computed_text(d))])
+            fill(
+                &messages.net_unbalanced,
+                &[("value", &messages.numbers.computed(d))],
+            )
         });
         [
             node.node.title.clone(),
-            computed_text(node.size()),
-            computed_text(node.inflow),
-            computed_text(node.outflow),
+            messages.numbers.computed(node.size()),
+            messages.numbers.computed(node.inflow),
+            messages.numbers.computed(node.outflow),
             note,
         ]
     } else {
@@ -506,7 +526,7 @@ impl<S: 'static> SankeyChart<S> {
             let preset = loadable(format!("{key}/state"), &self.data, kit, |()| el());
             return root.child(preset.grow(1.0).self_stretch());
         }
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let show = self.link.clone();
         let toggle = tool(
             kit,
@@ -516,11 +536,9 @@ impl<S: 'static> SankeyChart<S> {
             Some(state.shows_table()),
             move |s: &mut S, tx| show.toggle_table(s, tx),
         );
-        let bar = bar(kit, &key, vec![toggle]);
-        let mut children = vec![
-            head(kit, &key, Some(&state.title), Some(bar)).unwrap_or_else(el),
-            self.plot_box(state, kit, live),
-        ];
+        let bar = Bar::new(vec![toggle]);
+        let mut children = head(kit, &key, state.size[0], Some(&state.title), Some(bar));
+        children.push(self.plot_box(state, kit, live));
         let note = note(state, &messages);
         if !note.is_empty() && !state.shows_table() {
             children.push(frame::note(&key, note, kit));
@@ -529,12 +547,12 @@ impl<S: 'static> SankeyChart<S> {
     }
 
     fn plot_box(&self, state: &SankeyState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let table = state.shows_table();
         let summary = summary(state, &messages);
         let mut place = frame::plot_box(&state.key, kit, table, &state.title, summary);
         if live {
-            let (keys, words) = (self.link.clone(), messages.clone().into_owned());
+            let (keys, words) = (self.link.clone(), messages.clone());
             let get_mut = self.link.get_mut;
             place = place
                 .on_key(move |s: &mut S, event, tx| keys.key(s, event, &words, tx))
@@ -577,7 +595,7 @@ impl<S: 'static> SankeyChart<S> {
     }
 
     fn table(&self, state: &SankeyState, kit: &Kit) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let columns = [
             &messages.net_item,
             &messages.net_value,
@@ -591,7 +609,7 @@ impl<S: 'static> SankeyChart<S> {
         let name = state.title.clone();
         table_frame(&state.key, name, header, count, row, move |s: &S, at| {
             let state = get(s);
-            let messages = of.ext::<Messages>();
+            let messages = Texts::<Messages>::of(&of);
             data_row(&of, &state.key, at, row, row_cells(state, at, &messages))
         })
     }

@@ -9,7 +9,6 @@ use crate::view::charts::special::sheet::{
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::{computed_text, number_text};
 
 /// How much of the angle between two points their sectors take.
 const FILLED: f32 = 0.9;
@@ -60,7 +59,10 @@ impl Polar {
             let turn = self.turn(angle) as f32;
             let end = polar(center, radius, turn);
             sheet.line(vec![center, end], gaps.line, Paint::Grid);
-            let said = fill(&words.texts.degrees, &[("value", &number_text(angle))]);
+            let said = fill(
+                &words.texts.degrees,
+                &[("value", &words.texts.numbers.number(angle))],
+            );
             let place = polar(center, radius + gaps.control, turn);
             sheet.say(&said, Voice::Quiet, place, outward(turn));
             angle += step;
@@ -179,7 +181,10 @@ impl Kind for Polar {
         let [series, point] = self.runs().find(at);
         let series = &self.series()[series];
         let (angle, value) = series.points[point];
-        let angle = fill(&words.texts.degrees, &[("value", &computed_text(angle))]);
+        let angle = fill(
+            &words.texts.degrees,
+            &[("value", &words.texts.numbers.computed(angle))],
+        );
         vec![series.title.clone(), angle, words.reading(value)]
     }
 
@@ -213,8 +218,8 @@ impl Kind for Polar {
         fill(
             &words.texts.polar_summary,
             &[
-                ("series", &self.series().len().to_string()),
-                ("count", &self.count().to_string()),
+                ("series", &words.texts.numbers.count(self.series().len())),
+                ("count", &words.texts.numbers.count(self.count())),
                 ("from", &from),
                 ("to", &to),
             ],

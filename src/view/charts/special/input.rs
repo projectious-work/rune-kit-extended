@@ -8,8 +8,8 @@ use super::kind::Step;
 use super::state::{SpecialEvent, SpecialState};
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
-use crate::view::render::computed_text;
 
 /// How far a press moves before it draws a range.
 const MOVED: f32 = 4.0;
@@ -37,7 +37,7 @@ impl<S> Clone for Link<S> {
 }
 
 /// The name of an item: the cells that name it.
-pub(super) fn name(state: &SpecialState, at: usize, texts: &SpecialMessages) -> String {
+pub(super) fn name(state: &SpecialState, at: usize, texts: &Texts<SpecialMessages>) -> String {
     let words = state.look(texts).words;
     let cells = state.kind().cells(at, &words);
     let named = cells.into_iter().take(state.kind().named());
@@ -45,7 +45,11 @@ pub(super) fn name(state: &SpecialState, at: usize, texts: &SpecialMessages) -> 
 }
 
 /// The other cells of an item, each with its header.
-pub(super) fn values(state: &SpecialState, at: usize, texts: &SpecialMessages) -> Vec<String> {
+pub(super) fn values(
+    state: &SpecialState,
+    at: usize,
+    texts: &Texts<SpecialMessages>,
+) -> Vec<String> {
     let (kind, words) = (state.kind(), state.look(texts).words);
     let pairs = kind.headers(&words).into_iter().zip(kind.cells(at, &words));
     let rest = pairs.skip(kind.named());
@@ -54,7 +58,7 @@ pub(super) fn values(state: &SpecialState, at: usize, texts: &SpecialMessages) -
 }
 
 /// The range of an axis in words.
-fn range_text(state: &SpecialState, axis: usize, texts: &SpecialMessages) -> String {
+fn range_text(state: &SpecialState, axis: usize, texts: &Texts<SpecialMessages>) -> String {
     let Some(variable) = state.records().and_then(|r| r.variables().get(axis)) else {
         return String::new();
     };
@@ -62,7 +66,8 @@ fn range_text(state: &SpecialState, axis: usize, texts: &SpecialMessages) -> Str
     let Some([from, to]) = state.ranges().get(axis).copied().flatten() else {
         return fill(&texts.no_range, &[("name", &variable.title)]);
     };
-    let [from, to] = [from, to].map(|v| words.with(computed_text(v), &variable.unit));
+    let [from, to] =
+        [from, to].map(|v| words.with(texts.numbers.places().computed(v), &variable.unit));
     let ends = [
         ("name", variable.title.as_str()),
         ("from", &from),
@@ -72,8 +77,8 @@ fn range_text(state: &SpecialState, axis: usize, texts: &SpecialMessages) -> Str
 }
 
 /// How many records are inside the ranges.
-pub(super) fn inside_text(state: &SpecialState, texts: &SpecialMessages) -> String {
-    let [count, all] = state.inside().map(|n| n.to_string());
+pub(super) fn inside_text(state: &SpecialState, texts: &Texts<SpecialMessages>) -> String {
+    let [count, all] = state.inside().map(|n| texts.numbers.count(n));
     fill(&texts.inside, &[("count", &count), ("all", &all)])
 }
 
@@ -106,7 +111,7 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    pub(super) fn clear_ranges(&self, s: &mut S, texts: &SpecialMessages, tx: &mut Tx) {
+    pub(super) fn clear_ranges(&self, s: &mut S, texts: &Texts<SpecialMessages>, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         for axis in 0..state.ranges().len() {
             state.set_range(axis, None);
@@ -115,7 +120,7 @@ impl<S: 'static> Link<S> {
         self.send(s, SpecialEvent::RangesChanged, tx);
     }
 
-    fn say(&self, s: &S, texts: &SpecialMessages, tx: &mut Tx) {
+    fn say(&self, s: &S, texts: &Texts<SpecialMessages>, tx: &mut Tx) {
         let state = (self.get)(s);
         let said = match state.current {
             Some(at) => {
@@ -127,7 +132,7 @@ impl<S: 'static> Link<S> {
         tx.announce(said, LiveRegion::Polite);
     }
 
-    fn ranged(&self, s: &mut S, axis: usize, texts: &SpecialMessages, tx: &mut Tx) {
+    fn ranged(&self, s: &mut S, axis: usize, texts: &Texts<SpecialMessages>, tx: &mut Tx) {
         let state = (self.get)(s);
         let words = state.look(texts).words;
         let said = words.both(&range_text(state, axis, texts), &inside_text(state, texts));
@@ -141,7 +146,13 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    pub(super) fn input(&self, s: &mut S, input: PlotInput, texts: &SpecialMessages, tx: &mut Tx) {
+    pub(super) fn input(
+        &self,
+        s: &mut S,
+        input: PlotInput,
+        texts: &Texts<SpecialMessages>,
+        tx: &mut Tx,
+    ) {
         let state = (self.get_mut)(s);
         match input {
             PlotInput::Resize { width, height, .. } => state.resize([width, height]),
@@ -196,7 +207,7 @@ impl<S: 'static> Link<S> {
     }
 
     /// The keys of parallel axes. Whether the key was one of them.
-    fn axis_key(&self, s: &mut S, key: &Key, texts: &SpecialMessages, tx: &mut Tx) -> bool {
+    fn axis_key(&self, s: &mut S, key: &Key, texts: &Texts<SpecialMessages>, tx: &mut Tx) -> bool {
         let state = (self.get_mut)(s);
         let axis = state.axis;
         let last = state.ranges().len().saturating_sub(1);
@@ -243,7 +254,7 @@ impl<S: 'static> Link<S> {
         &self,
         s: &mut S,
         event: &KeyEvent,
-        texts: &SpecialMessages,
+        texts: &Texts<SpecialMessages>,
         tx: &mut Tx,
     ) -> bool {
         let mods = event.mods;

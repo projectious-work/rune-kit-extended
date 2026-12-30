@@ -1,11 +1,11 @@
 //! The data of the charts as sheets (`chart-export`): the rows of their tables with the values
 //! themselves instead of texts, for a workbook or delimited text.
 
-use super::ChartState;
-use crate::model::chart::{AxisKind, ChartCell};
+use super::{CalendarHeatmapState, Change, ChartState, DonutState, SlopeState};
+use crate::model::chart::{AxisKind, ChartCell, SharePart};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::{Instant, Zone};
-use crate::view::messages::Messages;
+use crate::view::messages::{ChartMessages, Messages};
 
 pub(super) const WIDE: f32 = 24.0;
 pub(super) const NARROW: f32 = 14.0;
@@ -19,6 +19,15 @@ fn sheet<const N: usize>(name: &str, columns: [(&str, f32); N]) -> Sheet {
         name: name.to_string(),
         columns: columns.into_iter().map(column).collect(),
         rows: Vec::new(),
+    }
+}
+
+/// A number that a computation gave; nothing where it was too large for one.
+fn finite(value: f64) -> SheetCell {
+    if value.is_finite() {
+        SheetCell::Float(value)
+    } else {
+        SheetCell::Empty
     }
 }
 
@@ -68,6 +77,70 @@ impl ChartState {
             std::iter::once(x(table.x(row))).chain(values).collect()
         };
         out.rows = (0..table.len()).map(row).collect();
+        out
+    }
+}
+
+impl DonutState {
+    /// All parts with their values and their shares of the whole from 0 to 1, also those that the
+    /// ring shows as one.
+    pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
+        let columns = [
+            (&*texts.donut_part, WIDE),
+            (&texts.donut_value, NARROW),
+            (&texts.donut_share, NARROW),
+        ];
+        let mut out = sheet(self.title(), columns);
+        let total: f64 = self.parts().iter().map(|p| p.value).sum();
+        let row = |part: &SharePart| {
+            let share = if total > 0.0 { part.value / total } else { 0.0 };
+            vec![
+                SheetCell::Text(part.title.clone()),
+                SheetCell::Float(part.value),
+                SheetCell::Float(share),
+            ]
+        };
+        out.rows = self.parts().iter().map(row).collect();
+        out
+    }
+}
+
+impl SlopeState {
+    /// Every change with its two values and their difference, in the order of the table: from the
+    /// highest value after to the lowest.
+    pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
+        let [before, after] = self.times();
+        let columns = [
+            (&*texts.slope_name, WIDE),
+            (before, NARROW),
+            (after, NARROW),
+            (&texts.slope_change, NARROW),
+        ];
+        let mut out = sheet(self.title(), columns);
+        let row = |change: &Change| {
+            vec![
+                SheetCell::Text(change.title.clone()),
+                SheetCell::Float(change.before),
+                SheetCell::Float(change.after),
+                finite(change.after - change.before),
+            ]
+        };
+        out.rows = self.ordered().map(row).collect();
+        out
+    }
+}
+
+impl CalendarHeatmapState {
+    /// Every day with its value; a day without one leaves the cell empty.
+    pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
+        let columns = [(&*texts.days_day, NARROW), (&texts.days_value, NARROW)];
+        let mut out = sheet(self.title(), columns);
+        let days = self.days();
+        let row = |at: usize| {
+            let value = days.value(at).map_or(SheetCell::Empty, SheetCell::Float);
+            Some(vec![SheetCell::Date(days.day(at)?.day_number()), value])
+        };
+        out.rows = (0..days.len()).filter_map(row).collect();
         out
     }
 }
@@ -145,7 +218,7 @@ mod statistical {
     use crate::model::export::{Sheet, SheetCell};
     use crate::view::charts::StatisticalState;
     use crate::view::messages::{Messages, fill};
-    use crate::view::render::number_text;
+    use crate::view::render::Numbers;
 
     fn count(value: usize) -> SheetCell {
         SheetCell::Integer(value as i64)
@@ -247,8 +320,8 @@ mod statistical {
                 HeatAxis::Edges(edges) => fill(
                     &m.stat_interval,
                     &[
-                        ("from", &number_text(edges[at])),
-                        ("to", &number_text(edges[at + 1])),
+                        ("from", &Numbers::default().number(edges[at])),
+                        ("to", &Numbers::default().number(edges[at + 1])),
                     ],
                 ),
             })

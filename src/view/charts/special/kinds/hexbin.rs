@@ -7,7 +7,6 @@ use crate::view::charts::special::sheet::{Area, Paint, Sheet};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::tick_text;
 
 /// The corners of a hexagon in its widths and in the distance of two rows.
 const CORNERS: [[f64; 2]; 6] = [
@@ -29,10 +28,15 @@ impl Kind for Hexbin {
         SpecialItem::Place { column, row }
     }
 
-    fn draw(&self, _: &Look<'_>, sheet: &mut Sheet<'_>) {
-        let write = |v: f64| tick_text(v);
+    fn draw(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
+        let places = look.words.texts.numbers.places();
+        let write = |v: f64| look.words.texts.numbers.tick(v);
         let [x, y] = self.scale();
-        let axes = sheet.axes((Some(x), Axis::Linear, &write), (Some(y), &write), 0.0);
+        let axes = sheet.axes(
+            (Some(x), Axis::Linear, &|v, _, _| places.tick(v)),
+            (Some(y), &write),
+            0.0,
+        );
         let step = self.step();
         for (i, cell) in self.cells().iter().enumerate() {
             let corner = |c: [f64; 2]| {
@@ -61,7 +65,7 @@ impl Kind for Hexbin {
     fn cells(&self, at: usize, words: &Words<'_>) -> Vec<String> {
         let cell = Hexbin::cells(self)[at];
         let [x, y] = cell.middle.map(|v| words.rough(v));
-        vec![x, y, cell.count.to_string()]
+        vec![x, y, words.texts.numbers.count(cell.count)]
     }
 
     fn named(&self) -> usize {
@@ -93,17 +97,17 @@ impl Kind for Hexbin {
         ways.min_by(|a, b| a.1.total_cmp(&b.1)).map_or(at, |w| w.0)
     }
 
-    fn ramp(&self, _: &Words<'_>) -> Option<[String; 2]> {
-        Some(["1".to_owned(), self.most().to_string()])
+    fn ramp(&self, words: &Words<'_>) -> Option<[String; 2]> {
+        Some(["1".to_owned(), words.texts.numbers.count(self.most())])
     }
 
     fn summary(&self, words: &Words<'_>) -> String {
         fill(
             &words.texts.hexbin_summary,
             &[
-                ("count", &self.counts()[0].to_string()),
-                ("cells", &self.count().to_string()),
-                ("most", &self.most().to_string()),
+                ("count", &words.texts.numbers.count(self.counts()[0])),
+                ("cells", &words.texts.numbers.count(self.count())),
+                ("most", &words.texts.numbers.count(self.most())),
             ],
         )
     }

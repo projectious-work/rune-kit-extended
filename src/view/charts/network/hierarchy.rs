@@ -13,9 +13,10 @@ use super::words;
 use crate::model::base::{Id, Loadable};
 use crate::model::chart::Part;
 use crate::model::plot::PlotInput;
-use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card};
 use crate::view::charts::table::{data_row, frame as table_frame, header_row};
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{BreadcrumbEvent, Breadcrumbs, Crumb, loadable};
 use crate::view::render::{clipped, patches as drawing, pointed};
@@ -50,7 +51,7 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    fn say(&self, s: &S, messages: &Messages, tx: &mut Tx) {
+    fn say(&self, s: &S, messages: &Texts<Messages>, tx: &mut Tx) {
         let state = (self.get)(s);
         let Some(piece) = state.current_piece() else {
             tx.announce(words::summary(state, messages), LiveRegion::Polite);
@@ -79,13 +80,13 @@ impl<S: 'static> Link<S> {
         self.send(s, HierarchyEvent::KindChanged(kind), tx);
     }
 
-    fn focused(&self, s: &mut S, messages: &Messages, tx: &mut Tx) {
+    fn focused(&self, s: &mut S, messages: &Texts<Messages>, tx: &mut Tx) {
         let id = (self.get)(s).focus_id();
         self.say(s, messages, tx);
         self.send(s, HierarchyEvent::FocusChanged(id), tx);
     }
 
-    fn up(&self, s: &mut S, messages: &Messages, tx: &mut Tx) -> bool {
+    fn up(&self, s: &mut S, messages: &Texts<Messages>, tx: &mut Tx) -> bool {
         let up = (self.get_mut)(s).up();
         if up {
             self.focused(s, messages, tx);
@@ -95,7 +96,7 @@ impl<S: 'static> Link<S> {
 
     /// Opens a group, chooses another item and shows the members of "Other" in the table
     /// (`HRC-016`).
-    fn act(&self, s: &mut S, part: Part, messages: &Messages, tx: &mut Tx) {
+    fn act(&self, s: &mut S, part: Part, messages: &Texts<Messages>, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         match part {
             Part::Node(at) if state.data().nodes()[at].is_group() => {
@@ -115,7 +116,7 @@ impl<S: 'static> Link<S> {
         s: &mut S,
         input: PlotInput,
         sizes: [f32; 2],
-        messages: &Messages,
+        messages: &Texts<Messages>,
         tx: &mut Tx,
     ) {
         let state = (self.get_mut)(s);
@@ -145,14 +146,14 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    fn step(&self, s: &mut S, by: isize, messages: &Messages, tx: &mut Tx) {
+    fn step(&self, s: &mut S, by: isize, messages: &Texts<Messages>, tx: &mut Tx) {
         if (self.get_mut)(s).step(by) {
             self.say(s, messages, tx);
         }
     }
 
     /// The keys of the chart. `true` keeps the key from what is around the chart.
-    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Messages, tx: &mut Tx) -> bool {
+    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Texts<Messages>, tx: &mut Tx) -> bool {
         let mods = event.mods;
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
@@ -275,12 +276,9 @@ impl<S: 'static> HierarchyChart<S> {
             let preset = loadable(format!("{key}/state"), &self.data, kit, |()| el());
             return root.child(preset.grow(1.0).self_stretch());
         }
-        let messages = kit.ext::<Messages>();
-        let mut children = vec![
-            self.head(state, kit, live),
-            self.path(state, kit, live),
-            self.plot_box(state, kit, live),
-        ];
+        let messages = Texts::<Messages>::of(kit);
+        let mut children = self.head(state, kit, live);
+        children.extend([self.path(state, kit, live), self.plot_box(state, kit, live)]);
         let note = words::note(state, &messages);
         if !note.is_empty() && !state.shows_table() {
             children.push(frame::note(&key, note, kit));
@@ -288,13 +286,13 @@ impl<S: 'static> HierarchyChart<S> {
         root.children(children)
     }
 
-    fn head(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
+    fn head(&self, state: &HierarchyState, kit: &Kit, live: bool) -> Vec<El> {
+        let messages = Texts::<Messages>::of(kit);
         let chart = state.key.as_str();
         let (up, kind, table) = (self.link.clone(), self.link.clone(), self.link.clone());
-        let words = messages.into_owned();
+        let words = messages;
         let sunburst = state.kind() == HierarchyKind::Sunburst;
-        let buttons = vec![
+        let mut buttons = vec![
             tool(
                 kit,
                 chart,
@@ -322,13 +320,18 @@ impl<S: 'static> HierarchyChart<S> {
                 move |s: &mut S, tx| table.toggle_table(s, tx),
             ),
         ];
-        let bar = bar(kit, chart, buttons);
-        head(kit, chart, Some(&state.title), Some(bar)).unwrap_or_else(el)
+        let kept = buttons.split_off(2);
+        let get_mut = self.link.get_mut;
+        let bar = Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
+            let state = get_mut(s);
+            state.tools = !state.tools;
+        });
+        head(kit, chart, state.size[0], Some(&state.title), Some(bar))
     }
 
     /// The path from all data to the focus.
     fn path(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let data = state.data();
         let path = data.path(state.focus());
         // A crumb is known by its depth, which no title of the host can repeat.
@@ -344,7 +347,7 @@ impl<S: 'static> HierarchyChart<S> {
         let crumbs_key = format!("{}/path", state.key);
         let mut shown = Breadcrumbs::new(crumbs_key, &crumbs).expanded(state.path_expanded);
         if live {
-            let (link, words) = (self.link.clone(), messages.clone().into_owned());
+            let (link, words) = (self.link.clone(), messages.clone());
             shown = shown.on_event(move |s: &mut S, event, tx| match event {
                 BreadcrumbEvent::Expanded => (link.get_mut)(s).path_expanded = true,
                 BreadcrumbEvent::Selected(depth) => {
@@ -366,7 +369,7 @@ impl<S: 'static> HierarchyChart<S> {
 
     /// The one tab stop of the chart: the picture with what lies on it, or the table.
     fn plot_box(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let table = state.shows_table();
         let name = match state.kind() {
             HierarchyKind::Treemap => &messages.net_treemap,
@@ -379,7 +382,7 @@ impl<S: 'static> HierarchyChart<S> {
         let summary = words::summary(state, &messages);
         let mut place = frame::plot_box(&state.key, kit, table, &name, summary);
         if live {
-            let (keys, words) = (self.link.clone(), messages.clone().into_owned());
+            let (keys, words) = (self.link.clone(), messages.clone());
             let get_mut = self.link.get_mut;
             place = place
                 .on_key(move |s: &mut S, event, tx| keys.key(s, event, &words, tx))
@@ -396,7 +399,7 @@ impl<S: 'static> HierarchyChart<S> {
     }
 
     fn surface(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let key = format!("{}/surface", state.key);
         let mut surface = col()
             .key(key.clone())
@@ -409,7 +412,7 @@ impl<S: 'static> HierarchyChart<S> {
             let layout = measures(kit);
             let band = Label::line(kit) + 2.0 * layout.space.control;
             let sizes = [layout.space.section, band];
-            let (link, words) = (self.link.clone(), messages.clone().into_owned());
+            let (link, words) = (self.link.clone(), messages.clone());
             surface = pointed(surface, move |s: &mut S, input, tx| {
                 link.input(s, input, sizes, &words, tx);
             });
@@ -421,7 +424,7 @@ impl<S: 'static> HierarchyChart<S> {
     }
 
     fn table(&self, state: &HierarchyState, kit: &Kit, name: String) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let columns = [
             &messages.net_item,
             &messages.net_value,
@@ -462,7 +465,7 @@ impl<S: 'static> HierarchyChart<S> {
 }
 
 fn row_cells(state: &HierarchyState, at: usize, merged: bool, kit: &Kit) -> Vec<(String, String)> {
-    let messages = kit.ext::<Messages>();
+    let messages = Texts::<Messages>::of(kit);
     let data = state.data();
     let node = &data.nodes()[at];
     let cells = [
@@ -475,7 +478,7 @@ fn row_cells(state: &HierarchyState, at: usize, merged: bool, kit: &Kit) -> Vec<
 }
 
 /// The names and values on the parts, where they fit (`HRC-014`).
-fn labels(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Vec<El> {
+fn labels(state: &HierarchyState, kit: &Kit, messages: &Texts<Messages>) -> Vec<El> {
     let space = measures(kit).space;
     let pieces = state.pieces();
     // The groups that have parts drawn inside them.
@@ -486,7 +489,7 @@ fn labels(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Vec<El> {
         let name = words::part_name(state, piece.part, messages);
         let value = match piece.part {
             Part::Node(at) => words::node_value(&state.data().nodes()[at], messages),
-            _ => crate::view::render::computed_text(piece.value),
+            _ => messages.numbers.computed(piece.value),
         };
         // A group with parts inside has the height of its band for both.
         let rect = matches!(piece.place, Place::Rect(_));
@@ -518,7 +521,7 @@ fn labels(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Vec<El> {
 }
 
 /// The focus and its total in the hole of a sunburst.
-fn center(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Option<El> {
+fn center(state: &HierarchyState, kit: &Kit, messages: &Texts<Messages>) -> Option<El> {
     if state.pieces().is_empty() {
         return None;
     }
@@ -527,7 +530,7 @@ fn center(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Option<El> 
         Some(at) => state.data().nodes()[at].item.title.clone(),
         None => messages.net_all.clone(),
     };
-    let total = crate::view::render::computed_text(state.data().total(state.focus()));
+    let total = messages.numbers.computed(state.data().total(state.focus()));
     let label = Label::new(name, Some(total), false);
     let [wide, high] = label.size(kit);
     let at = [center[0] - wide / 2.0, center[1] - high / 2.0];
@@ -537,7 +540,7 @@ fn center(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Option<El> 
 }
 
 /// What is at the pointer, or else at the current part.
-fn readout(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Option<El> {
+fn readout(state: &HierarchyState, kit: &Kit, messages: &Texts<Messages>) -> Option<El> {
     let (piece, point) = match state.pointer {
         Some(point) => (state.piece_under(point)?, point),
         None => {

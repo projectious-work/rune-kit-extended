@@ -13,7 +13,7 @@ use super::whole::{Did, Frame, Whole, WholeView, along};
 use crate::model::base::{Id, Loadable, ModelError};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, StrokePattern, series_look};
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{computed_text, measure, shortened, swatch};
+use crate::view::render::{Numbers, measure, shortened, swatch};
 use crate::view::tokens::{caption, measures};
 
 /// The most lines of one chart.
@@ -162,6 +162,23 @@ impl SlopeState {
         Some(&self.at(self.frame.current?)?.id)
     }
 
+    #[cfg(feature = "export")]
+    pub(super) fn title(&self) -> &str {
+        &self.frame.title
+    }
+
+    /// The names of both times.
+    #[cfg(feature = "export")]
+    pub(super) fn times(&self) -> &[String; 2] {
+        &self.times
+    }
+
+    /// The changes in the order of the table.
+    #[cfg(feature = "export")]
+    pub(super) fn ordered(&self) -> impl Iterator<Item = &Change> {
+        self.order.iter().map(|&at| &self.changes[at])
+    }
+
     /// Whether the table takes the place of the lines.
     pub fn shows_table(&self) -> bool {
         self.frame.shows_table()
@@ -278,14 +295,15 @@ impl Whole for SlopeState {
 
     fn said(&self, at: usize, kit: &Kit) -> String {
         let more = kit.ext::<ChartMessages>();
+        let numbers = Numbers::of(kit);
         self.at(at).map_or_else(String::new, |c| {
             fill(
                 &more.slope_said,
                 &[
                     ("name", &c.title),
-                    ("before", &computed_text(c.before)),
-                    ("after", &computed_text(c.after)),
-                    ("change", &signed_text(c.after - c.before)),
+                    ("before", &numbers.computed(c.before)),
+                    ("after", &numbers.computed(c.after)),
+                    ("change", &signed_text(&numbers, c.after - c.before)),
                 ],
             )
         })
@@ -295,16 +313,17 @@ impl Whole for SlopeState {
         let more = kit.ext::<ChartMessages>();
         let messages = kit.ext::<Messages>();
         let change = self.at(at)?;
+        let numbers = Numbers::of(kit);
         let line = |name: &str, value: String| {
             let of = [("series", name), ("value", &*value)];
             (None, fill(&messages.chart_value, &of))
         };
         let lines = vec![
-            line(&self.times[0], computed_text(change.before)),
-            line(&self.times[1], computed_text(change.after)),
+            line(&self.times[0], numbers.computed(change.before)),
+            line(&self.times[1], numbers.computed(change.after)),
             line(
                 &more.slope_change,
-                signed_text(change.after - change.before),
+                signed_text(&numbers, change.after - change.before),
             ),
         ];
         let [left, right, top, height] = self.plan();
@@ -375,13 +394,14 @@ impl Whole for SlopeState {
         (titles, self.order.len())
     }
 
-    fn row(&self, at: usize, _: &Kit) -> Vec<String> {
+    fn row(&self, at: usize, kit: &Kit) -> Vec<String> {
+        let numbers = Numbers::of(kit);
         self.at(at).map_or_else(Vec::new, |c| {
             vec![
                 c.title.clone(),
-                computed_text(c.before),
-                computed_text(c.after),
-                signed_text(c.after - c.before),
+                numbers.computed(c.before),
+                numbers.computed(c.after),
+                signed_text(&numbers, c.after - c.before),
             ]
         })
     }
@@ -395,6 +415,7 @@ impl SlopeState {
         let [left, right, top, height] = self.plan();
         let line = measure(kit, "0").1.ceil();
         let room = ((height + HEAD) / line).floor().max(0.0) as usize;
+        let numbers = Numbers::of(kit);
         let value = |place: usize| {
             let change = &self.changes[self.order[place]];
             [change.before, change.after][end]
@@ -436,7 +457,7 @@ impl SlopeState {
             let Some(change) = self.at(place) else {
                 continue;
             };
-            let number = computed_text(value(place));
+            let number = numbers.computed(value(place));
             let left_over = wide - measure(kit, &number).0 - layout.space.related;
             let name = shortened(kit, &change.title, left_over.max(line));
             let label = if end == 0 {

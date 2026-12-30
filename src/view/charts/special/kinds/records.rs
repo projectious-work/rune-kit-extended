@@ -7,7 +7,6 @@ use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, share};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::{SpecialMessages, fill};
-use crate::view::render::{computed_text, tick_text};
 
 /// The number of bars in the diagonal of a matrix.
 const BARS: usize = 10;
@@ -77,7 +76,13 @@ impl Records {
     fn matrix(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
         let gaps = sheet.gaps;
         let count = self.variables().len();
-        let ends: Vec<[String; 2]> = self.scales().iter().map(|s| s.map(tick_text)).collect();
+        // A variable can be a year.
+        let numbers = look.words.texts.numbers.places();
+        let ends: Vec<[String; 2]> = self
+            .scales()
+            .iter()
+            .map(|s| s.map(|v| numbers.tick(v)))
+            .collect();
         let all = ends.iter().skip(1).flatten().map(String::as_str);
         let left = sheet.widest(all, Voice::Quiet) + gaps.related;
         let below = gaps.text + gaps.control;
@@ -102,7 +107,11 @@ impl Records {
                     // The other half of the matrix says how closely both follow each other.
                     let [x, y, w, h] = cells.rect(row, column);
                     if let Some(r) = self.correlation_of(column, row, |r| look.shows(r.group)) {
-                        let r = computed_text((r * 100.0).round() / 100.0);
+                        let r = look
+                            .words
+                            .texts
+                            .numbers
+                            .computed((r * 100.0).round() / 100.0);
                         let long = fill(&look.words.texts.correlation, &[("value", &r)]);
                         let fits = sheet.width(&long, Voice::Plain) <= w;
                         let said = if fits { long } else { r };
@@ -196,7 +205,10 @@ impl Records {
             let name = sheet.fitted(titles(i), Voice::Strong, room);
             sheet.say(&name, Voice::Strong, [at, row * gaps.text], [0.5, 0.0]);
             let unit = &self.variables()[i].unit;
-            let [from, to] = self.scales()[i].map(|v| look.words.with(tick_text(v), unit));
+            let [from, to] = self.scales()[i].map(|v| {
+                look.words
+                    .with(look.words.texts.numbers.places().tick(v), unit)
+            });
             let above = top - gaps.control;
             sheet.say(&to, Voice::Quiet, [at, above], [0.5, 1.0]);
             sheet.say(&from, Voice::Quiet, [at, bottom + gaps.control], [0.5, 0.0]);
@@ -248,7 +260,7 @@ impl Kind for Records {
         let record = &self.records()[at];
         let group = self.groups().get(record.group).cloned();
         let values = record.values.iter().zip(self.variables());
-        let values = values.map(|(&v, variable)| words.reading_in(v, &variable.unit));
+        let values = values.map(|(&v, variable)| words.place_in(v, &variable.unit));
         std::iter::once(record.title.clone())
             .chain(group)
             .chain(values)
@@ -277,8 +289,11 @@ impl Kind for Records {
         fill(
             &words.texts.records_summary,
             &[
-                ("records", &self.records().len().to_string()),
-                ("variables", &self.variables().len().to_string()),
+                ("records", &words.texts.numbers.count(self.records().len())),
+                (
+                    "variables",
+                    &words.texts.numbers.count(self.variables().len()),
+                ),
             ],
         )
     }

@@ -225,7 +225,7 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
         |g: &Gallery| &get(g).chart,
         |g: &mut Gallery| &mut get_mut(g).chart,
     )
-    .format_x(|x| format!("{x:.2} s"))
+    .format_x(|x| format!("{} s", (x * 100.0).round() / 100.0))
     .format_value(|_, v| format!("{v:.1}"));
     col().gap(space::of(k).group).self_stretch().children([
         controls(get(state), k),

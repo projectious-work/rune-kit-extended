@@ -14,7 +14,7 @@ use crate::model::chart::{ColorScale, DayValues};
 use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{Date, Weekday};
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{computed_text, fills, measure, swatch};
+use crate::view::render::{Numbers, fills, measure, swatch};
 use crate::view::tokens::{ChartTokens, caption, measures};
 
 /// The largest and the smallest side of a day with the room to its neighbors.
@@ -104,6 +104,11 @@ impl CalendarHeatmapState {
         self.days.day(self.frame.current?)
     }
 
+    #[cfg(feature = "export")]
+    pub(super) fn title(&self) -> &str {
+        &self.frame.title
+    }
+
     /// Whether the table takes the place of the calendar.
     pub fn shows_table(&self) -> bool {
         self.frame.shows_table()
@@ -148,16 +153,18 @@ impl CalendarHeatmapState {
         scale_color(tokens, self.scale != ColorScale::Sequential, share)
     }
 
-    fn when(&self, at: usize, messages: &Messages) -> String {
+    fn when(&self, at: usize, kit: &Kit) -> String {
+        let messages = kit.ext::<Messages>();
         self.days.day(at).map_or_else(String::new, |day| {
-            format!("{} {day}", weekday(messages, day.weekday()))
+            let name = weekday(&messages, day.weekday());
+            format!("{name} {}", Numbers::of(kit).day(day))
         })
     }
 
-    fn told(&self, at: usize, more: &ChartMessages) -> String {
+    fn told(&self, at: usize, kit: &Kit) -> String {
         match self.days.value(at) {
-            Some(value) => computed_text(value),
-            None => more.days_missing.clone(),
+            Some(value) => Numbers::of(kit).computed(value),
+            None => kit.ext::<ChartMessages>().days_missing.clone(),
         }
     }
 
@@ -375,13 +382,14 @@ impl Whole for CalendarHeatmapState {
 
     fn summary(&self, kit: &Kit) -> String {
         let more = kit.ext::<ChartMessages>();
+        let numbers = Numbers::of(kit);
         let figures = self.days.figures();
         let day = |at: Option<usize>| {
             at.and_then(|at| self.days.day(at))
-                .map_or_else(String::new, |d| d.to_string())
+                .map_or_else(String::new, |d| numbers.day(d))
         };
         let ends = [day(Some(0)), day(self.days.len().checked_sub(1))];
-        let count = (self.days.len() - self.days.missing()).to_string();
+        let count = numbers.count(self.days.len() - self.days.missing());
         let Some((low, high)) = figures.range else {
             let of = [("from", &*ends[0]), ("to", &*ends[1])];
             return fill(&more.days_empty, &of);
@@ -392,9 +400,9 @@ impl Whole for CalendarHeatmapState {
                 ("count", &count),
                 ("from", &ends[0]),
                 ("to", &ends[1]),
-                ("low", &computed_text(low)),
+                ("low", &numbers.computed(low)),
                 ("low_day", &day(figures.smallest)),
-                ("high", &computed_text(high)),
+                ("high", &numbers.computed(high)),
                 ("high_day", &day(figures.largest)),
             ],
         )
@@ -402,8 +410,7 @@ impl Whole for CalendarHeatmapState {
 
     fn said(&self, at: usize, kit: &Kit) -> String {
         let messages = kit.ext::<Messages>();
-        let more = kit.ext::<ChartMessages>();
-        let (day, value) = (self.when(at, &messages), self.told(at, &more));
+        let (day, value) = (self.when(at, kit), self.told(at, kit));
         fill(
             &messages.chart_value,
             &[("series", &day), ("value", &value)],
@@ -411,14 +418,12 @@ impl Whole for CalendarHeatmapState {
     }
 
     fn readout(&self, at: usize, kit: &Kit) -> Option<(String, Vec<Line>, [f32; 2])> {
-        let messages = kit.ext::<Messages>();
-        let more = kit.ext::<ChartMessages>();
         self.days.day(at)?;
         let plan = self.plan();
         let [x, y, w, h] = plan.cell(at + self.days.before());
-        let value = self.told(at, &more);
+        let value = self.told(at, kit);
         Some((
-            self.when(at, &messages),
+            self.when(at, kit),
             vec![(None, value)],
             [x + w / 2.0, y + h / 2.0],
         ))
@@ -457,6 +462,7 @@ impl Whole for CalendarHeatmapState {
         let more = kit.ext::<ChartMessages>();
         let tokens = kit.ext::<ChartTokens>();
         let layout = measures(kit);
+        let numbers = Numbers::of(kit);
         let mut entries = Vec::new();
         if let Some((low, high)) = self.days.figures().ends(self.scale) {
             let diverging = self.scale != ColorScale::Sequential;
@@ -470,9 +476,9 @@ impl Whole for CalendarHeatmapState {
                 row()
                     .items_center()
                     .gap(layout.space.control)
-                    .child(label(kit, computed_text(low)))
+                    .child(label(kit, numbers.computed(low)))
                     .child(row().children(steps.collect::<Vec<_>>()))
-                    .child(label(kit, computed_text(high))),
+                    .child(label(kit, numbers.computed(high))),
             );
         }
         if self.days.missing() > 0 {
@@ -506,8 +512,7 @@ impl Whole for CalendarHeatmapState {
     }
 
     fn row(&self, at: usize, kit: &Kit) -> Vec<String> {
-        let more = kit.ext::<ChartMessages>();
-        vec![self.when(at, &kit.ext::<Messages>()), self.told(at, &more)]
+        vec![self.when(at, kit), self.told(at, kit)]
     }
 }
 
