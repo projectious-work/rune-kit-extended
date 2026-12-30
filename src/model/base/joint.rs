@@ -240,10 +240,10 @@ fn difference<T: Joint>(mut state: T, had: Vec<T::Change>, has: Vec<T::Change>) 
     let mut out = VecDeque::new();
     for change in &had[same..] {
         let back = state.inverse(change);
-        if state.apply(change) {
-            if let Some(back) = back {
-                out.push_front(back);
-            }
+        if state.apply(change)
+            && let Some(back) = back
+        {
+            out.push_front(back);
         }
     }
     out.extend(has.into_iter().skip(same));
