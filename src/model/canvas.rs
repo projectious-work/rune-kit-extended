@@ -42,7 +42,12 @@ pub use element::{
 pub use exchange::{Loss, Opened, read_excalidraw, write_clipboard, write_excalidraw};
 pub use geometry::{around, bounds, fitted, hit, inside, moved, outline, turned, way};
 pub use library::{ITEM_NAME, Library, LibraryItem, Starter, read_library, write_library};
-pub use mind::{Mind, Topic};
+#[allow(unused_imports, reason = "only the view of the canvas needs it")]
+pub(crate) use mind::without;
+pub use mind::{
+    LEVELS, Mind, MindDrop, MindFlow, MindPlaces, MindSpot, MindStep, TOPIC_TEXT, TOPICS, Topic,
+    mind_link,
+};
 pub use note::{Note, TAGS, Tag};
 pub use object::{Object, Slot};
 pub use records::{Layout, Records};

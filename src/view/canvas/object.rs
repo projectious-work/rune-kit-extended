@@ -1,5 +1,6 @@
 //! What the objects of a canvas share: how they are drawn, and how they change.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use rune::{El, Tx};
@@ -16,7 +17,8 @@ mod table;
 /// What an object is drawn with.
 #[allow(dead_code, reason = "each object reads its own part")]
 pub(in crate::view) struct Setting<'a> {
-    /// The key of its element; the keys of its parts begin with it.
+    /// The key of its element; the keys of its parts begin with it. The part that has this key itself, if
+    /// there is one, gets the focus when the user goes into the object.
     pub(in crate::view) key: &'a str,
     /// The theme. The canvas scales the finished element, so that sizes are those of life size.
     pub(in crate::view) kit: &'a Kit,
@@ -33,6 +35,27 @@ pub(in crate::view) struct Setting<'a> {
     pub(in crate::view) state: &'a ObjectState,
 }
 
+/// Where an object stands in the view of the canvas.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::view) struct Stand {
+    /// Its left top corner before it is turned, in points of the view.
+    pub(in crate::view) at: [f32; 2],
+    /// How large the drawing shows.
+    pub(in crate::view) zoom: f32,
+    /// The size of the view.
+    pub(in crate::view) view: [f32; 2],
+}
+
+impl Default for Stand {
+    fn default() -> Stand {
+        Stand {
+            at: [0.0; 2],
+            zoom: 1.0,
+            view: [f32::MAX; 2],
+        }
+    }
+}
+
 /// What the user does in the live object, beside its content. There is one live object at most; the
 /// state begins anew with each.
 #[allow(dead_code, reason = "each object reads its own part")]
@@ -43,6 +66,11 @@ pub(in crate::view) struct ObjectState {
     pub(in crate::view) table: table::TableState,
     pub(in crate::view) records: records::RecordsState,
     pub(in crate::view) mind: mind::MindState,
+    /// Where the object stands, for buttons that keep their size and stay in the view.
+    pub(in crate::view) stand: Cell<Stand>,
+    /// How far the left top corner moves with the next change of the object, in its own points, so that it
+    /// can grow to the left and upwards.
+    pub(in crate::view) shift: [f32; 2],
 }
 
 impl ObjectState {
@@ -62,7 +90,9 @@ impl ObjectState {
                 (self.records.finish(old)).map(|(new, size)| (Object::Records(new), size))
             }
             Object::Mind(old) => {
-                (self.mind.finish(old)).map(|(new, size)| (Object::Mind(new), size))
+                let new = self.mind.finish(old);
+                self.shift = self.mind.shift;
+                new.map(|(new, size)| (Object::Mind(new), size))
             }
             Object::Slot(_) => None,
         }

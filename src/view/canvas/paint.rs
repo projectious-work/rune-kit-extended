@@ -8,7 +8,7 @@ use rune_kit::Kit;
 
 use super::camera::Camera;
 use super::gesture::Doing;
-use super::object::{self, ObjectLink, ObjectState, Setting};
+use super::object::{self, ObjectLink, ObjectState, Setting, Stand};
 use super::state::CanvasState;
 use super::view::SlotView;
 use super::writing::{Fonts, text_box};
@@ -357,6 +357,11 @@ impl<S: 'static> Painter<'_, S> {
             today: self.today,
             state: if live { &self.state.inner } else { &self.idle },
         };
+        setting.state.stand.set(Stand {
+            at: [x, y],
+            zoom: self.camera.scale,
+            view: self.state.view.get(),
+        });
         let own = object::view(object, &setting, &self.link).or_else(|| match object {
             Object::Slot(slot) => {
                 let build = self.slot?;

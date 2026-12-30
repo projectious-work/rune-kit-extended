@@ -7,7 +7,8 @@ use super::*;
 use crate::model::base::Id;
 use crate::model::canvas::element::*;
 use crate::model::canvas::{
-    CanvasImage, Card, Layout, Mind, Note, Object, Outline, Records, Slot, Table, Tag, Topic,
+    CanvasImage, Card, Layout, Mind, MindFlow, Note, Object, Outline, Records, Slot, Table, Tag,
+    Topic,
 };
 
 /// A drawing made by Excalidraw 0.18.1 itself.
@@ -138,6 +139,8 @@ fn objects() -> Vec<Object> {
         text: text.into(),
         topics,
         folded: text == "b",
+        color: (text == "a").then_some(CanvasColor::Named(Hue::Teal)),
+        left: (text == "c").then_some(true),
     };
     vec![
         Object::Note(Note {
@@ -169,6 +172,7 @@ fn objects() -> Vec<Object> {
                     topic("c", vec![]),
                 ],
             ),
+            flow: MindFlow::Down,
         }),
         Object::Mind(Mind::default()),
         Object::Slot(Slot {
