@@ -71,6 +71,7 @@ pub struct ToolItem {
     shortcut: Option<String>,
     group: Option<u8>,
     disabled: bool,
+    stays: bool,
 }
 
 impl ToolItem {
@@ -86,6 +87,7 @@ impl ToolItem {
             shortcut: None,
             group: None,
             disabled: false,
+            stays: false,
         }
     }
 
@@ -151,6 +153,13 @@ impl ToolItem {
     /// Items of one group leave the line together, such as the two buttons that zoom.
     pub(in crate::view) fn group(mut self, group: u8) -> ToolItem {
         self.group = Some(group);
+        self
+    }
+
+    /// Like [`Self::disabled`], but the focus stays on a button that has come to its end.
+    pub(in crate::view) fn ended(mut self, ended: bool) -> ToolItem {
+        self.disabled = ended;
+        self.stays = true;
         self
     }
 
@@ -540,8 +549,8 @@ impl<S: 'static> FoldedLine<S> {
                     })
                     .help(item.label.clone())
                     .press_on_return(true)
-                    // The focus stays on a button that has come to its end.
-                    .aria_disabled(item.disabled);
+                    .disabled(item.disabled && !item.stays)
+                    .aria_disabled(item.disabled && item.stays);
                 if matches!(item.kind, Kind::Switch(_)) {
                     button = button.pressed(on);
                 }
@@ -558,7 +567,8 @@ impl<S: 'static> FoldedLine<S> {
                         ButtonVariant::Ghost
                     })
                     .press_on_return(true)
-                    .aria_disabled(item.disabled);
+                    .disabled(item.disabled && !item.stays)
+                    .aria_disabled(item.disabled && item.stays);
                 if let Some(icon) = icon {
                     button = button.icon(icon);
                 }
@@ -691,12 +701,16 @@ pub(in crate::view) fn story_toolbar(kit: &Kit) -> El {
         [
             ToolItem::action(id("open"), "Open").keep(2),
             ToolItem::switch(id("only"), "Only mine", true).keep(1),
-            ToolItem::action(id("copy"), "Copy"),
+            ToolItem::action(id("print"), "Print all"),
             ToolItem::action(id("move"), "Move").in_menu(),
         ]
     };
     let lines = [("wide", 480.0), ("narrow", 280.0)].map(|(key, width)| {
-        let known = [("open", "Open"), ("only", "Only mine"), ("copy", "Copy")];
+        let known = [
+            ("open", "Open"),
+            ("only", "Only mine"),
+            ("print", "Print all"),
+        ];
         let known = known.map(|(part, label)| (id(part), label));
         let known = known.iter().map(|(id, label)| (id, *label, 96.0));
         let state = FoldedToolbarState::new(key).with_width(width, known);

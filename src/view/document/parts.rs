@@ -142,6 +142,8 @@ impl<S: 'static> Entries<S> {
 #[must_use = "build gives the element"]
 pub struct DocumentSearch<S> {
     get_mut: GetMut<S>,
+    #[cfg(feature = "stories")]
+    still: bool,
 }
 
 impl<S: 'static> DocumentSearch<S> {
@@ -149,7 +151,16 @@ impl<S: 'static> DocumentSearch<S> {
     pub fn new(get_mut: impl Fn(&mut S) -> &mut DocumentState + 'static) -> DocumentSearch<S> {
         DocumentSearch {
             get_mut: Rc::new(get_mut),
+            #[cfg(feature = "stories")]
+            still: false,
         }
+    }
+
+    /// A picture of the search, for a story, which has no host.
+    #[cfg(feature = "stories")]
+    pub(super) fn still(mut self) -> DocumentSearch<S> {
+        self.still = true;
+        self
     }
 
     /// The element. Enter in the field goes to the next match, Shift and Enter to the previous one.
@@ -224,6 +235,8 @@ impl<S: 'static> DocumentSearch<S> {
             ToolItem::action(Id::new("copy"), messages.document_copy.clone()),
             Rc::new(move |s: &mut S, tx: &mut Tx| tx.copy(copies(s).source().to_owned())),
         );
+        #[cfg(feature = "stories")]
+        let line = if self.still { line.still() } else { line };
         row()
             .key(format!("{}/search", state.key))
             .role("search")

@@ -190,7 +190,8 @@ fn a_window_of_a_group_shows_it_and_closing_it_docks_the_group() {
 #[test]
 fn a_new_message_is_counted_by_the_bell_and_read_in_its_popover() {
     let mut rt = open("notifications", PHONE, Appearance::Light);
-    click(&mut rt, "notices-failed");
+    click(&mut rt, "notices/try/more");
+    click(&mut rt, "notices/try/menu/failed");
     let said = text_of(&rt, "notices/said");
     assert_eq!(said, "New: Order 1028 could not be paid");
     click(&mut rt, "notices-bell");

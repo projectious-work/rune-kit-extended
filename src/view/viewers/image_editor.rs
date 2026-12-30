@@ -277,7 +277,7 @@ fn actions<S: 'static>(
     let mut add = |part: &str, name: &str, rank, on: bool, press: fn(&mut ImageEditorState)| {
         let item = ToolItem::action(Id::new(part), name).keep(rank);
         let act: Act<S> = Rc::new(move |s, _| press(get_mut(s)));
-        line.add(item.disabled(!on), act);
+        line.add(item.ended(!on), act);
     };
     add("undo", &messages.image_undo, 2, state.can_undo(), |state| {
         state.undo();

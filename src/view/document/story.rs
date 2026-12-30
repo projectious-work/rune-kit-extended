@@ -44,7 +44,9 @@ pub(in crate::view) fn story_document(kit: &Kit) -> El {
         .size(VIEW[0], VIEW[1])
         .gap(measures(kit).space.related)
         .children([
-            DocumentSearch::<DocumentState>::new(|s| s).build(&state, kit),
+            DocumentSearch::<DocumentState>::new(|s| s)
+                .still()
+                .build(&state, kit),
             DocumentOutline::<DocumentState>::new(|s| s).build(&state, kit),
             DocumentView::<DocumentState>::new().build(&state, kit),
         ]);

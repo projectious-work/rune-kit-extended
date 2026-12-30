@@ -815,10 +815,7 @@ fn folded<S: 'static>(
     let mut add = |part: &str, name: &str, off: bool, press: fn(&Link<S>, &mut S, &mut Tx)| {
         let link = link.clone();
         let item = ToolItem::action(Id::new(part), name).in_menu();
-        line.add(
-            item.disabled(off),
-            Rc::new(move |s, tx| press(&link, s, tx)),
-        );
+        line.add(item.ended(off), Rc::new(move |s, tx| press(&link, s, tx)));
     };
     let last = state.page() + 1 >= state.document().pages().len();
     add(
