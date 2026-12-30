@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check the licenses of all dependencies against the company table (SSC-007 to SSC-012 in
-# .standards/software-supply-chain.md): the Rust crates of the four workspaces with cargo-deny and
+# .standards/software-supply-chain.md): all packages of the four Rust workspaces with cargo-deny and
 # deny.toml, and the npm packages of docs-site/ with the lists below. cargo-deny also checks the
 # advisories and the sources, for which it uses the network.
 set -euo pipefail
@@ -16,7 +16,7 @@ fi
 status=0
 for manifest in Cargo.toml trial/Cargo.toml upstream/Cargo.toml examples/mobile/Cargo.toml; do
   echo "$manifest"
-  cargo deny --config deny.toml --manifest-path "$manifest" --all-features --locked \
+  cargo deny --config deny.toml --manifest-path "$manifest" --workspace --all-features --locked \
     check licenses advisories sources || status=1
 done
 
