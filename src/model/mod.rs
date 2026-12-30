@@ -4,6 +4,8 @@
 pub mod base;
 #[cfg(feature = "charts-core")]
 pub mod chart;
+#[cfg(feature = "drawings")]
+pub mod drawing;
 #[cfg(feature = "editors")]
 pub mod editor;
 #[cfg(feature = "embeds")]
