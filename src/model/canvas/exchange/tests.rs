@@ -7,8 +7,10 @@ use super::*;
 use crate::model::base::Id;
 use crate::model::canvas::element::*;
 use crate::model::canvas::{
-    CanvasImage, Card, Layout, Mind, Note, Object, Outline, Records, Slot, Table, Tag, Topic,
+    CanvasImage, Card, CardTask, Layout, Mind, Note, NoteReaction, Object, Outline, Paper,
+    Progress, ReactionSign, Records, Slot, Table, Tag, Topic,
 };
+use crate::model::time::Date;
 
 /// A drawing made by Excalidraw 0.18.1 itself.
 const FOREIGN: &str = include_str!("tests/foreign.excalidraw");
@@ -144,6 +146,14 @@ fn objects() -> Vec<Object> {
             text: "Ask\nthem".into(),
             tags: tags.clone(),
             author: Some("Mia".into()),
+            paper: Paper::Wide,
+            reactions: ReactionSign::ALL
+                .map(|sign| NoteReaction {
+                    sign,
+                    count: 3,
+                    mine: sign == ReactionSign::Idea,
+                })
+                .into(),
         }),
         Object::Note(Note::default()),
         Object::Card(Card {
@@ -151,6 +161,20 @@ fn objects() -> Vec<Object> {
             text: "before noon".into(),
             tags,
             person: None,
+            due: Date::new(2027, 1, 15),
+            progress: Some(Progress::Blocked),
+            tasks: vec![
+                CardTask {
+                    text: "find the number".into(),
+                    done: true,
+                },
+                CardTask::default(),
+            ],
+        }),
+        Object::Card(Card::default()),
+        Object::Note(Note {
+            paper: Paper::Round,
+            ..Note::default()
         }),
         Object::Table(Table {
             columns: vec![80.0, 99.9],
@@ -186,6 +210,30 @@ fn same(canvas: &Canvas) {
     }
     assert_eq!(&opened.canvas, canvas);
     assert_eq!(opened.losses, []);
+}
+
+#[test]
+fn cnv140_notes_and_cards_may_lack_a_value_but_not_have_a_broken_one() {
+    let note = json!({ "kind": "note", "tags": [] });
+    let card = json!({ "kind": "card", "title": "", "text": "", "tags": [] });
+    let read = |value: &Value| objects::read(value);
+    assert_eq!(read(&note), Some(Object::Note(Note::default())));
+    assert_eq!(read(&card), Some(Object::Card(Card::default())));
+    let reaction = |count: i64| json!([{ "sign": "love", "count": count, "mine": false }]);
+    for (object, name, broken) in [
+        (&note, "paper", json!("star")),
+        (&note, "paper", json!(1)),
+        (&note, "reactions", reaction(-1)),
+        (&note, "reactions", reaction(1 << 40)),
+        (&note, "reactions", json!("love")),
+        (&card, "due", json!("2027-02-30")),
+        (&card, "progress", json!("nearly")),
+        (&card, "tasks", json!([{ "text": "a" }])),
+    ] {
+        let mut object = object.clone();
+        object[name] = broken;
+        assert_eq!(read(&object), None, "{name}");
+    }
 }
 
 #[test]
