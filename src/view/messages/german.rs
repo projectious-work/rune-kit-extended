@@ -7,6 +7,8 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasLookMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "export")]
@@ -65,6 +67,8 @@ macro_rules! german_texts {
 mod assistant;
 #[cfg(feature = "patterns")]
 mod board;
+#[cfg(feature = "canvas")]
+mod canvas_look;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "editors")]
@@ -139,6 +143,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(DateStyle::german());
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "patterns")]
