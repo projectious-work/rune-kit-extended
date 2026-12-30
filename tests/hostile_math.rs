@@ -1,9 +1,8 @@
 //! Formulas that ask for too much (`MTH-010` to `MTH-013`): none may stop the program, and each is
 //! read or refused in a moment, with a small stack as a browser has it.
 #![cfg(feature = "math")]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-// The rule against clocks protects the library; a test may measure.
-#![allow(clippy::disallowed_methods)]
+// A test may measure time.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
 use std::time::{Duration, Instant};
 
@@ -11,8 +10,8 @@ use rune_kit_extended::model::math::{Formula, MathErrorKind, MathStyle, math_par
 
 /// What a program in a browser has. Without optimization, as here, a step needs far more of it.
 const STACK: usize = 1024 * 1024;
-/// Far more than a formula needs, and still too short to be noticed as a stop, without optimization.
-const MOMENT: Duration = Duration::from_millis(1_500);
+/// The most that `MTH-013` allows, and what a build without optimization may take.
+const MOMENT: Duration = Duration::from_millis(if cfg!(debug_assertions) { 1_500 } else { 100 });
 
 fn read(tex: String) -> Result<Formula, MathErrorKind> {
     let thread = std::thread::Builder::new().stack_size(STACK);
