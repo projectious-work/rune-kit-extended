@@ -20,6 +20,8 @@ const ROWS: (usize, usize) = (2, 8);
 pub(super) struct Cards<S> {
     pub(super) link: Link<S>,
     pub(super) kit: Kit,
+    /// What the texts of all comments in view may cost.
+    pub(super) room: std::rc::Rc<Room>,
 }
 
 /// A field with its buttons.
@@ -288,7 +290,7 @@ impl<S: 'static> Cards<S> {
             };
             return out.children(self.form(state, form));
         }
-        let pieces_of = Room::new().whole(&comment.text).into_iter().map(|piece| {
+        let pieces_of = self.room.whole(&comment.text).into_iter().map(|piece| {
             text(piece.to_owned())
                 .font(roles.style(roles.body))
                 .color(kit.c.text_base)

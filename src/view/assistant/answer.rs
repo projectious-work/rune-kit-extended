@@ -8,6 +8,7 @@ use super::message::{AnswerEnd, Author, Message, StepState};
 use super::parts::{file, quiet, shown, whole, word_button};
 use super::sources::{card_key, cited, sources};
 use super::steps::steps;
+use crate::model::base::effort::Room;
 use crate::view::document::{LinkTarget, passage};
 use crate::view::messages::{AssistantMessages, fill};
 use crate::view::tokens::measures;
@@ -16,7 +17,7 @@ use crate::view::tokens::measures;
 const QUESTION: f32 = 0.85;
 
 /// What the user wrote, as they wrote it.
-fn question(message: &Message, kit: &Kit, messages: &AssistantMessages) -> El {
+fn question(message: &Message, kit: &Kit, room: &Room, messages: &AssistantMessages) -> El {
     let layout = measures(kit);
     let files = (!message.files.is_empty()).then(|| {
         let all = message.files.iter();
@@ -41,7 +42,7 @@ fn question(message: &Message, kit: &Kit, messages: &AssistantMessages) -> El {
             .padding(layout.space.group)
             .radius(layout.shape.overlay)
             .fill(kit.c.hover)
-            .children(whole(kit, &message.question))
+            .children(whole(kit, room, &message.question))
     });
     col()
         .self_stretch()
@@ -186,11 +187,11 @@ fn answer<S: 'static>(
 pub(super) fn message<S: 'static>(
     link: &Link<S>,
     message: &Message,
-    kit: &Kit,
+    (kit, room): (&Kit, &Room),
     messages: &AssistantMessages,
 ) -> El {
     let (author, content) = match message.author {
-        Author::User => (&messages.you, question(message, kit, messages)),
+        Author::User => (&messages.you, question(message, kit, room, messages)),
         Author::Assistant => (&messages.assistant, answer(link, message, kit, messages)),
     };
     let layout = measures(kit);

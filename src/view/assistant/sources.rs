@@ -6,6 +6,7 @@ use rune_kit::{ButtonVariant, Kit};
 use super::conversation::{ConversationEvent, Link};
 use super::message::{Message, Source};
 use super::parts::{quiet, shown, whole, word_button};
+use crate::model::base::effort::Room;
 use crate::view::messages::{AssistantMessages, fill};
 use crate::view::tokens::measures;
 
@@ -49,7 +50,7 @@ fn card<S: 'static>(
     let passage = if source.passage.trim().is_empty() {
         vec![quiet(kit, messages.no_passage.clone()).wrap()]
     } else {
-        whole(kit, &source.passage)
+        whole(kit, &Room::new(), &source.passage)
     };
     let (opens, closes) = (link.clone(), link.clone());
     let (answer, id, of) = (message.id.clone(), source.id.clone(), message.id.clone());

@@ -20,9 +20,9 @@ pub(super) fn shown(words: &str) -> String {
 }
 
 /// All of a stranger's text. One long paragraph could stop the window, so it comes in pieces.
-pub(super) fn whole(kit: &Kit, words: &str) -> Vec<El> {
+pub(super) fn whole(kit: &Kit, room: &Room, words: &str) -> Vec<El> {
     let words = revealed(words.trim());
-    let pieces = Room::new().whole(&words).into_iter();
+    let pieces = room.whole(&words).into_iter();
     pieces
         .map(|piece| {
             text(piece.to_owned())

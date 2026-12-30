@@ -7,6 +7,7 @@ use rune_kit::{Kit, SegmentedControl};
 
 use super::card::{Cards, Form};
 use super::state::{CommentFilter, CommentsState, Work};
+use crate::model::base::effort::Room;
 use crate::model::base::{Id, RequestId};
 use crate::view::messages::CommentMessages;
 use crate::view::tokens::{caption, measures, segments, text_roles};
@@ -272,6 +273,7 @@ impl<S: 'static> Comments<S> {
         let cards = Cards {
             link: self.link.clone(),
             kit: kit.clone(),
+            room: std::rc::Rc::new(Room::new()),
         };
         let draft = state.draft.as_ref().filter(|_| self.link.writes());
         let draft = draft.map(|draft| {
