@@ -16,8 +16,12 @@ mod algorithm;
 pub use algorithm::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "bibliography")]
+pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]

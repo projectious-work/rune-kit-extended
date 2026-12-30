@@ -4,6 +4,8 @@
 #[cfg(feature = "algorithms")]
 pub mod algorithm;
 pub mod base;
+#[cfg(feature = "bibliography")]
+pub mod bibliography;
 #[cfg(feature = "biology")]
 pub mod biology;
 #[cfg(feature = "charts-core")]

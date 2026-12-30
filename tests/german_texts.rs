@@ -6,6 +6,7 @@
     feature = "special-inputs",
     feature = "workbench",
     feature = "assistant",
+    feature = "bibliography",
     feature = "charts-special",
     feature = "data-grid",
     feature = "biology",
@@ -30,8 +31,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AlgorithmMessages, AssistantMessages, BiologyMessages, ChartMessages, ChessMessages,
-    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages, ChartMessages,
+    ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
     MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
     PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
@@ -98,6 +99,7 @@ fn tables() -> Vec<Table> {
         MapMessages
         MathMessages
         AlgorithmMessages
+        BibliographyMessages
         NoticeMessages
         TourMessages
         OperationsMessages

@@ -8,6 +8,8 @@ use rune_kit::Kit;
 mod algorithms;
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
 // Every feature with a token group enables `patterns`.
@@ -128,6 +130,7 @@ const ORDER: &[&str] = &[
     "biology",
     "chess",
     "algorithms",
+    "bibliography",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -157,6 +160,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(math::stories());
         #[cfg(feature = "algorithms")]
         all.extend(algorithms::stories());
+        #[cfg(feature = "bibliography")]
+        all.extend(bibliography::stories());
         #[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
         all.extend(views::stories());
         #[cfg(feature = "notices")]

@@ -66,6 +66,9 @@ signs! {
     /// Two sheets.
     PAGES "pages"
         "M5 2H13V11H5ZM3 4.5V13.5H11"
+    /// An open book.
+    BOOK "book"
+        "M8 4.2C6.5 3 4.3 2.8 2 3.2V12.4C4.3 12 6.5 12.2 8 13.4C9.5 12.2 11.7 12 14 12.4V3.2C11.7 2.8 9.5 3 8 4.2ZM8 4.2V13.4"
     /// A picture.
     PICTURE "picture"
         "M2 3H14V13H2ZM2 11L6 7.5L9 10L11 8.5L14 11M10.8 6H10.9"

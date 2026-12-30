@@ -53,6 +53,7 @@ maps = ["charts-core", "dep:serde_json"]
 chess = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
+bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
 viewers = ["patterns", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
 notices = ["patterns", "dep:jiff"]
@@ -142,6 +143,7 @@ required-features = [
     "math",
     "algorithms",
     "biology",
+    "bibliography",
     "stories",
     "theme-projectious",
     "themes",

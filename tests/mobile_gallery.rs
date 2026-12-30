@@ -241,6 +241,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::MarkdownEditor => Ok("markdown/source-scroll"),
         Page::BlockEditor => Ok("blocks/scroll"),
         Page::Comments => Ok("notes/scroll"),
+        Page::Bibliography => Ok("works"),
         Page::JsonTree => Ok("json/tree"),
         Page::Paged => Ok("offer/pages"),
         Page::ImageEditing => Ok("photo/stage"),
