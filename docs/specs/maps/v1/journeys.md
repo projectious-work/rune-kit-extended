@@ -39,3 +39,4 @@
 | `MAP-032`, `MAP-033`, `MAP-040`, `MAP-041` | test | J3 |
 | `MAP-034` | inspection | `view.render`, shared with the charts and tested there |
 | `MAP-039` | test | J4 |
+| `MAP-042` | test | `model::map::detail`, `map042` in `tests/maps.rs` |

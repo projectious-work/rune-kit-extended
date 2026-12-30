@@ -73,7 +73,7 @@ serde_json = { version = "1", optional = true }
 thiserror = "2"
 miniz_oxide = { version = "0.9", optional = true }
 roxmltree = { version = "0.21", optional = true }
-rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "7049e5230636a8534384a70d686e9c144ef5b982", optional = true, default-features = false }
+rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "fb70725deb84fc89a9b5e062ed175b844c9c4615", optional = true, default-features = false }
 
 [dev-dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg"] }

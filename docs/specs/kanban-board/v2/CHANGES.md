@@ -18,4 +18,5 @@ lane).
 `KanbanBoard::closed`. The basis is `rune-kit-extended-architecture@v7`.
 
 **Files that differ from v1:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`, `summary.md`,
-`design/lanes.png`, `design/lanes-narrow.png`, `design/drag.png`, `design/closed.png`. `FREEZE.sha256` of v1 is not copied.
+`design/lanes.png`, `design/lanes-narrow.png`, `design/drag.png`, `design/closed.png`,
+`design/board.png`, `design/board-refused.png`. `FREEZE.sha256` of v1 is not copied.

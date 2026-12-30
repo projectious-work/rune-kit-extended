@@ -1,5 +1,5 @@
 //! Module `view.theme_projectious`: the projectious.work theme with values for what this library adds to
-//! the theming of Rune (`projectious-theme@v1`).
+//! the theming of Rune (`projectious-theme@v2`).
 //!
 //! The theme itself depends on Rune only and knows nothing of this library. Here its published numbers
 //! fill [`Design`], [`ChartTokens`] and
@@ -77,7 +77,7 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
     let values = BrandValues::of(appearance);
     let design = Design {
         space: space(neutral.space, values.spacing),
-        text: text(neutral.text.families, values.text),
+        text: text(neutral.text.families, values.text, kit.text_scale()),
         level: levels(&kit, values.levels),
         breakpoint: Breakpoint {
             small: values.breakpoints.small,
@@ -97,7 +97,7 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
     };
     #[cfg(any(feature = "charts-core", feature = "planning"))]
     let kit = {
-        let chart = chart(&kit, values.charts);
+        let chart = chart(&kit, &values);
         kit.with_ext(chart)
     };
     #[cfg(feature = "planning")]
@@ -143,12 +143,13 @@ fn space(purposes: Space, steps: [f32; 9]) -> Space {
 }
 
 /// The brand's text styles. The families for running text and code are those of the `Kit`, which the
-/// application fills with `FAMILIES`.
-fn text(families: Families, t: values::TextStyles) -> TextRoles {
+/// application fills with `FAMILIES`. They grow by `scale` like the other text of the `Kit`, which follows
+/// the text size of the system.
+fn text(families: Families, t: values::TextStyles, scale: f32) -> TextRoles {
     let style = |v: values::TextStyle, family| TypeStyle {
-        size: v.size,
+        size: v.size * scale,
         weight: v.weight,
-        line_height: v.size * v.line_height,
+        line_height: v.size * v.line_height * scale,
         letter_spacing: 0.0,
         family,
     };
@@ -186,13 +187,18 @@ fn levels(kit: &Kit, l: values::Levels) -> [Level; 4] {
     ]
 }
 
-/// Series, gains, losses and the coloured ends of ramps; axes, labels and the rest follow `kit`.
+/// Series, gains, losses and the ends of ramps; axes, labels and the rest follow `kit`. Ordered data runs
+/// from step 3 of the brand's primary color to its step 11, because the steps 6 to 8 are too close to a
+/// card in the dark appearances to stand out as the highest value.
 #[cfg(any(feature = "charts-core", feature = "planning"))]
-fn chart(kit: &Kit, c: values::ChartColours) -> ChartTokens {
+fn chart(kit: &Kit, values: &BrandValues) -> ChartTokens {
+    let c = values.charts;
     let series = c.series;
+    let [_, _, low, .., high, _] = values.scales.midnight;
     ChartTokens {
         series,
-        sequential_high: series[0],
+        sequential_low: low,
+        sequential_high: high,
         diverging_low: series[1],
         diverging_high: series[0],
         gain: c.gain,

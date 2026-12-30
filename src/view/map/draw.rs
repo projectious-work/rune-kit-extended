@@ -5,7 +5,7 @@ use rune::{Color, El};
 use rune_kit::Kit;
 
 use super::state::{MapState, Target};
-use crate::model::map::{RegionShape, between};
+use crate::model::map::{RegionShape, Stretch, between};
 use crate::view::render::{MapMark, map_drawing};
 use crate::view::tokens::{ChartTokens, MapTokens, measures};
 
@@ -141,11 +141,67 @@ pub(super) fn regions(state: &MapState) -> impl Iterator<Item = (usize, &RegionS
         .filter(|(_, region)| in_view(state, region.bounds))
 }
 
+/// The parts of a border that are in view.
+fn border(state: &MapState, line: &[Stretch], width: f32, color: Color, out: &mut Vec<MapMark>) {
+    let parts = line.iter().filter(|part| in_view(state, part.bounds));
+    out.extend(parts.map(|part| {
+        let points = part.points.iter().map(|&at| state.frame.to_view(at));
+        MapMark::Line(points.collect(), width, color)
+    }));
+}
+
+/// The whole earth in rows: a rectangle, which is filled fast, and what is left at its sides. As one
+/// polygon it would be cut into long thin triangles, and whoever draws one looks at every point of the
+/// box around it. That alone was the whole view thirty times over.
+fn sea(state: &MapState, edge: &[[f32; 2]], look: &Look, out: &mut Vec<MapMark>) {
+    let color = look.tokens.sea;
+    let line: Vec<[f32; 2]> = edge.iter().map(|&at| state.frame.to_view(at)).collect();
+    // The edge goes up on one side and down on the other, over the same parallels.
+    let (up, down) = line.split_at(line.len() / 2);
+    let sides: Vec<_> = up.iter().zip(down.iter().rev()).collect();
+    let [width, height] = state.frame.size;
+    for pair in sides.windows(2) {
+        let ((&a, &b), (&d, &c)) = (pair[0], pair[1]);
+        let ([left_a, y_a], [right_b, _]) = if a[0] < b[0] { (a, b) } else { (b, a) };
+        let ([left_d, y_d], [right_c, _]) = if d[0] < c[0] { (d, c) } else { (c, d) };
+        let (top, bottom) = (y_a.min(y_d).max(0.0), y_a.max(y_d).min(height));
+        if bottom <= top {
+            continue;
+        }
+        let (left, right) = (left_a.max(left_d), right_b.min(right_c));
+        let (from, to) = (left.max(0.0), right.min(width));
+        out.push(MapMark::Box([from, top, to - from, bottom - top], color));
+        // The sides reach into the rectangle, whose edges are moved to whole points of the screen.
+        let sides = [
+            [
+                [left_a, y_a],
+                [left + 1.0, y_a],
+                [left + 1.0, y_d],
+                [left_d, y_d],
+            ],
+            [
+                [right_b, y_a],
+                [right - 1.0, y_a],
+                [right - 1.0, y_d],
+                [right_c, y_d],
+            ],
+        ];
+        if left > 0.0 {
+            out.push(MapMark::Side(sides[0], color));
+        }
+        if right < width {
+            out.push(MapMark::Side(sides[1], color));
+        }
+    }
+    // The sides have hard edges, so that they meet without a gap. This line makes the edge smooth.
+    out.push(MapMark::Line(line, look.line, color));
+}
+
 fn ground(state: &MapState, look: &Look) -> Vec<MapMark> {
     let t = &look.tokens;
     let mut out = Vec::new();
     if let Some(edge) = &state.layout.edge {
-        out.push(MapMark::Fill(seen(state, edge), t.sea));
+        sea(state, edge, look, &mut out);
     }
     let line = |line: &Vec<[f32; 2]>, width, color| MapMark::Line(seen(state, line), width, color);
     out.extend(
@@ -155,14 +211,15 @@ fn ground(state: &MapState, look: &Look) -> Vec<MapMark> {
             .iter()
             .map(|l| line(l, look.line, t.grid_line)),
     );
+    let detail = state.detail();
     let shown: Vec<(usize, &RegionShape)> = regions(state).collect();
     out.extend(
         shown
             .iter()
-            .map(|&(at, _)| MapMark::Region(at, look.region(state, at))),
+            .map(|&(at, _)| MapMark::Region(state.area(&detail, at), look.region(state, at))),
     );
-    for (_, region) in &shown {
-        out.extend(region.lines.iter().map(|l| line(l, look.line, t.border)));
+    for line in &detail.lines {
+        border(state, line, look.line, t.border, &mut out);
     }
     let [most, plain] = look.circle;
     for (at, region) in shown {
@@ -221,8 +278,10 @@ fn mark(state: &MapState, target: Target, width: f32, look: &Look, out: &mut Vec
                 let middle = state.frame.to_view(region.middle);
                 ring(middle, plain, look.region(state, at));
             } else {
-                let lines = region.lines.iter();
-                out.extend(lines.map(|l| MapMark::Line(seen(state, l), width, look.strong)));
+                let detail = state.detail();
+                for line in state.layout.borders.around(at) {
+                    border(state, &detail.lines[line], width, look.strong, out);
+                }
             }
         }
         Target::Place(at) => {
@@ -251,7 +310,8 @@ pub(super) fn drawings(state: &MapState, look: &Look, hovered: Option<Target>) -
     let camera = frame.camera;
     let [x, y] = camera.center;
     let view = [x, y, camera.zoom].map(f64::to_bits);
-    let version = (state.print, view, frame.size.map(f32::to_bits), look.bits());
+    let looks = (look.bits(), state.is_dragged());
+    let version = (state.print, view, frame.size.map(f32::to_bits), looks);
     let key = |part: &str| format!("{}/surface/{part}", state.key);
     let marks = || {
         let mut marks = Vec::new();
@@ -265,9 +325,7 @@ pub(super) fn drawings(state: &MapState, look: &Look, hovered: Option<Target>) -
     };
     let over = (&version, hovered, state.current());
     [
-        map_drawing(key("ground"), &version, &state.areas, place, || {
-            ground(state, look)
-        }),
-        map_drawing(key("marks"), over, &state.areas, place, marks),
+        map_drawing(key("ground"), &version, place, || ground(state, look)),
+        map_drawing(key("marks"), over, place, marks),
     ]
 }
