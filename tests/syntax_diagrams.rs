@@ -42,6 +42,12 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
     settle(rt);
 }
 
+fn press(rt: &mut Runtime<Gallery>, key: Key) {
+    let mods = Mods::default();
+    rt.key(KeyEvent { key, mods });
+    settle(rt);
+}
+
 fn said(rt: &Runtime<Gallery>, key: &str) -> String {
     let details = rt.element_details(key).unwrap();
     details.displayed_text().unwrap_or_default().to_owned()
@@ -96,9 +102,7 @@ fn a_box_leads_to_its_rule() {
     // The third box of the first rule is `digit`, the second one a point.
     click(&mut rt, "syntax/part/0.2");
     assert!(said(&rt, "syntax/summary").starts_with("digit: digit = "));
-    let enter = KeyEvent::new(Key::Enter, Mods::default());
-    rt.key_down(enter);
-    settle(&mut rt);
+    press(&mut rt, Key::Enter);
     assert_eq!(said(&rt, "syntax/said"), "Went to: digit");
     click(&mut rt, "syntax/part/0.1");
     assert_eq!(
@@ -113,13 +117,13 @@ fn a_mistake_is_told_with_its_place_and_keeps_the_drawing() {
     let mut rt = open(false, WIDE);
     let field = "syntax/text";
     click(&mut rt, field);
-    let mut type_text = |text: &str| {
-        rt.text_input(text);
-        settle(&mut rt);
-        let told = tree(&rt);
-        (told, said(&rt, "syntax/summary"))
-    };
-    let (told, summary) = type_text("a = (b ; ");
-    assert!(told.contains("Nothing closes what begins at line"), "{told}");
-    assert_eq!(summary, "3 rules");
+    for c in "a = (b ; ".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    let told = tree(&rt);
+    assert!(
+        told.contains("Nothing closes what begins at line"),
+        "{told}"
+    );
+    assert_eq!(said(&rt, "syntax/summary"), "3 rules");
 }
