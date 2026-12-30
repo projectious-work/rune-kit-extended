@@ -15,6 +15,8 @@ mod arrow;
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "special-inputs")]
 mod codes;
 mod design;
@@ -55,6 +57,8 @@ pub use arrow::ArrowTip;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "chess")]
+pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(any(
