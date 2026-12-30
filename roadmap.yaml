@@ -917,7 +917,7 @@ groups:
         status: planned
         target: "v0.6.0"
         kind: phase
-        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140]
+        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148]
       - id: F-128
         title: Strong and even chart design
         summary: Users read charts whose lines, points, labels and axes have even weights, after the patterns of the TikZ and PGFPlots manual.
@@ -938,7 +938,7 @@ groups:
         dependencies: [F-09, F-32]
       - id: F-131
         title: Free canvas
-        summary: Users draw shapes, arrows, text and freehand lines on an endless canvas, after the patterns of Excalidraw.
+        summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, after the patterns of Excalidraw and Miro.
         status: planned
         target: "v0.6.0"
         dependencies: [F-86, F-111]
@@ -993,6 +993,54 @@ groups:
       - id: F-140
         title: Magnifier, segmented ring and colored lines
         summary: Users can enlarge a part of a chart, read shares as segments and see a value as the color of a line.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-128]
+      - id: F-141
+        title: Algorithms
+        summary: Users read algorithms as pseudocode with numbered lines, keywords and formulas.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-130]
+      - id: F-142
+        title: Numbered parts and references
+        summary: Users read documents whose theorems, figures, tables and formulas have numbers, and follow references to them.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-09, F-130]
+      - id: F-143
+        title: Bibliography
+        summary: Users see citations in a document and the list of its sources, read from BibTeX.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-09]
+      - id: F-144
+        title: Commutative diagrams and proof trees
+        summary: Users can read diagrams of arrows and proofs as trees, with formulas as labels.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129, F-130]
+      - id: F-145
+        title: Timing diagrams and bit fields
+        summary: Users can read signals over time and the layout of registers and packets.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129]
+      - id: F-146
+        title: Quantum circuits
+        summary: Users can read circuits of quantum gates.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129, F-130]
+      - id: F-147
+        title: Feynman diagrams
+        summary: Users can read diagrams of particles with their usual lines.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129, F-130]
+      - id: F-148
+        title: Chords
+        summary: Musicians can read chord charts, tablature and lyrics with chords.
         status: planned
         target: "v0.6.0"
         dependencies: [F-128]
