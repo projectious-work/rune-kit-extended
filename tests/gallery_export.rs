@@ -25,7 +25,7 @@ use phone::{settle, with_text};
 use rune::{Env, FileHandle, Runtime};
 
 /// The pages with a height that shows all of each, and the views on them.
-const PAGES: [(&str, f32, &[&str]); 42] = [
+const PAGES: [(&str, f32, &[&str]); 47] = [
     (
         "charts",
         2400.0,
@@ -51,8 +51,13 @@ const PAGES: [(&str, f32, &[&str]); 42] = [
     ),
     (
         "shares",
-        2200.0,
-        &["shares/treemap", "shares/sunburst", "shares/sankey"],
+        2700.0,
+        &[
+            "shares/treemap",
+            "shares/sunburst",
+            "shares/sankey",
+            "answers",
+        ],
     ),
     (
         "compare",
@@ -115,7 +120,7 @@ const PAGES: [(&str, f32, &[&str]); 42] = [
     ),
     (
         "functions",
-        5400.0,
+        6500.0,
         &[
             "own",
             "waves",
@@ -126,6 +131,8 @@ const PAGES: [(&str, f32, &[&str]); 42] = [
             "push",
             "arrows",
             "streamlines",
+            "closer",
+            "lap",
         ],
     ),
     ("chart-builder", 900.0, &["chart-builder"]),
@@ -162,6 +169,10 @@ const PAGES: [(&str, f32, &[&str]); 42] = [
     ("capacity", 900.0, &["capacity"]),
     ("portfolio", 900.0, &["portfolio"]),
     ("board", 900.0, &["board"]),
+    ("alignment", 900.0, &["globins"]),
+    ("membrane", 900.0, &["pump"]),
+    ("phylogeny", 900.0, &["descent"]),
+    ("pedigree", 900.0, &["family"]),
     ("appointments", 900.0, &["appointments"]),
     ("bookings", 900.0, &["bookings"]),
     ("roadmap", 900.0, &["planning-roadmap"]),
@@ -169,6 +180,7 @@ const PAGES: [(&str, f32, &[&str]); 42] = [
     ("resources", 900.0, &["planning-resources"]),
     ("exchange", 900.0, &["exchange-plan"]),
     ("sparklines", 700.0, &["sparklines"]),
+    ("chess", 2200.0, &["chess-game", "chess-board"]),
 ];
 
 fn exports(rt: &mut Runtime<Gallery>, key: &str, folder: &str) {

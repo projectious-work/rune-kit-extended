@@ -74,6 +74,14 @@ pub struct MathMessages {
     pub end_binomial: String,
     /// Before what a stroke denies.
     pub not: String,
+    /// Before the first part of a product of states in quantum physics, `⟨φ|`.
+    pub bra: String,
+    /// After such a part of more than one sign.
+    pub end_bra: String,
+    /// Before a state in quantum physics, `|ψ⟩`.
+    pub ket: String,
+    /// After such a state of more than one sign.
+    pub end_ket: String,
     /// Before what has a line over it.
     pub line_over: String,
     /// Before what has a line under it.
@@ -168,6 +176,10 @@ impl MathMessages {
             choose: "über".into(),
             end_binomial: "Ende Binomial".into(),
             not: "nicht".into(),
+            bra: "Bra".into(),
+            end_bra: "Ende Bra".into(),
+            ket: "Ket".into(),
+            end_ket: "Ende Ket".into(),
             line_over: "Strich über".into(),
             line_under: "Strich unter".into(),
             end_line: "Ende Strich".into(),
@@ -248,6 +260,10 @@ impl MathMessages {
             MathWord::Choose => &self.choose,
             MathWord::EndBinomial => &self.end_binomial,
             MathWord::Not => &self.not,
+            MathWord::Bra => &self.bra,
+            MathWord::EndBra => &self.end_bra,
+            MathWord::Ket => &self.ket,
+            MathWord::EndKet => &self.end_ket,
             MathWord::LineOver => &self.line_over,
             MathWord::LineUnder => &self.line_under,
             MathWord::EndLine => &self.end_line,
@@ -308,6 +324,10 @@ impl Default for MathMessages {
             choose: "choose".into(),
             end_binomial: "end binomial".into(),
             not: "not".into(),
+            bra: "bra".into(),
+            end_bra: "end bra".into(),
+            ket: "ket".into(),
+            end_ket: "end ket".into(),
             line_over: "line over".into(),
             line_under: "line under".into(),
             end_line: "end line".into(),
