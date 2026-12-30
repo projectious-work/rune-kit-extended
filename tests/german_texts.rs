@@ -7,6 +7,7 @@
     feature = "assistant",
     feature = "charts-special",
     feature = "data-grid",
+    feature = "drawings",
     feature = "editors",
     feature = "exchange",
     feature = "maps",

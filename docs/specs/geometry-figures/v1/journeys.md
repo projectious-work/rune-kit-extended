@@ -25,5 +25,5 @@
 |---|---|---|
 | `GMF-010` to `GMF-017`, `GMF-020` to `GMF-023`, `GMF-050` | test | Tests with the same numbers in `src/model/drawing/figure/tests.rs` |
 | `GMF-030` to `GMF-036`, `GMF-040` to `GMF-043` | test | Tests with the same numbers in `src/model/drawing/sets/tests.rs` |
-| `GMF-044` | demonstration | The page `geometry` of the gallery, sample "What two sets do" |
+| `GMF-044` | demonstration | The page `geometry` of the gallery, sample "Emphasis" |
 | `GMF-051` | test | `tests/geometry_figures.rs` |

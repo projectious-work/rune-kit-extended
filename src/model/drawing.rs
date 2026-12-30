@@ -26,7 +26,7 @@ pub use figure::{
     MOST_FIGURE_POINTS, SchoolAxes,
 };
 pub use lines::{arc, bezier, bow, corners, middle};
-pub use petri::{Arc, Gate, MOST_ARCS, MOST_PLACES, PetriNet, Place};
+pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
 pub use sets::{MOST_SET_ENTRIES, MOST_SETS, SetItem, SetRegion, Sets};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
