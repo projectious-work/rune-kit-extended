@@ -8,6 +8,8 @@ pub mod base;
 pub mod bibliography;
 #[cfg(feature = "biology")]
 pub mod biology;
+#[cfg(feature = "canvas")]
+pub mod canvas;
 #[cfg(feature = "charts-core")]
 pub mod chart;
 #[cfg(feature = "chemistry")]

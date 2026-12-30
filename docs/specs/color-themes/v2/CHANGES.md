@@ -14,5 +14,6 @@ the background of the theme; every other color stays as in v1) and `CTH-011` (te
 **Breaking for hosts:** `c.page` of a theme is no longer its background. A host that wants the old look fills its window with
 `c.bg_base`.
 
-**Files that differ from v1:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `requirements.md`, and the titles of `overview.md` and
-`journeys.md`. `FREEZE.sha256` of v1 is not copied.
+**Files that differ from v1:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`, `summary.md`,
+`design/tokyo-night.png` and `design/tokyo-night-before.png`. The sections that the standards require since version 5.0.0 were added; they
+change no requirement. `FREEZE.sha256` of v1 is not copied.

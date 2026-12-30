@@ -172,13 +172,13 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time", "model.algorithm", "model.math"]
+optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas"]
 
 [[module]]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry"]
+optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry", "model.canvas"]
 
 [[module]]
 id = "view.patterns"
@@ -213,7 +213,7 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
-optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render"]
+optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render", "view.math"]
 
 [[module]]
 id = "view.export"
@@ -235,7 +235,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry", "view.canvas"]
 
 [[module]]
 id = "model.graph"
@@ -249,7 +249,7 @@ depends_on = []
 
 [[module]]
 id = "model.drawing"
-provides = ["the pen that all drawings share", "automata, Petri nets and further kinds of drawings"]
+provides = ["the pen that all drawings share", "automata, Petri nets and further kinds of drawings", "timing diagrams and bit fields, also from WaveJSON"]
 depends_on = ["model.base", "model.graph"]
 
 [[module]]
@@ -280,6 +280,11 @@ depends_on = ["model.base", "model.form"]
 [[module]]
 id = "model.viewers"
 provides = ["JSON tree", "file list with sorting and name checks", "page document", "edits of pictures"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "model.canvas"
+provides = ["elements of a free drawing and their order", "lines by hand", "arrows that hold on to elements", "aligning and snapping", "drawings and libraries in the format of Excalidraw"]
 depends_on = ["model.base"]
 
 [[module]]
@@ -330,6 +335,12 @@ depends_on = ["model.base", "model.time", "model.viewers", "view.tokens", "view.
 id = "view.viewers"
 provides = ["page view on a provider of the host", "image cropping and marking", "image carousel and comparison", "JSON tree"]
 depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.tokens", "view.messages", "view.render", "view.patterns"]
+
+[[module]]
+id = "view.canvas"
+provides = ["CanvasView", "CanvasState", "CanvasEvent"]
+depends_on = ["model.base", "model.canvas", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["model.export", "model.time", "view.export"]
 
 [[module]]
 id = "view.notices"
@@ -589,6 +600,13 @@ name = "operations"
 enables = ["patterns"]
 modules = ["model.log", "view.operations"]
 rune_kit_features = []
+
+[[feature]]
+name = "canvas"
+enables = ["patterns"]
+modules = ["model.canvas", "view.canvas", "view.render"]
+rune_kit_features = ["extra-widgets", "zoom-pan"]
+dependencies = ["serde_json"]
 
 [[feature]]
 name = "math"

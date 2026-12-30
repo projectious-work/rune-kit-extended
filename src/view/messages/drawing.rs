@@ -1,16 +1,22 @@
 //! The texts of the feature `drawings`. The kinds of drawings say a text by its English form, so that
 //! each kind keeps its own list of the German ones here and all of them grow without each other.
 
+mod arrows_diagram;
 mod automaton;
 mod chain;
 mod circuit;
+mod feynman;
+mod fields;
 mod figure;
 mod gates;
 mod mindmap;
 mod petri;
+mod proof;
+mod quantum;
 mod relations;
 mod sets;
 mod syntax;
+mod timing;
 
 use std::collections::BTreeMap;
 
@@ -20,17 +26,23 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 10] = [
+const GERMAN: [Texts; 16] = [
+    arrows_diagram::GERMAN,
     automaton::GERMAN,
     chain::GERMAN,
     circuit::GERMAN,
+    fields::GERMAN,
+    feynman::GERMAN,
     figure::GERMAN,
     gates::GERMAN,
     mindmap::GERMAN,
     petri::GERMAN,
+    proof::GERMAN,
+    quantum::GERMAN,
     relations::GERMAN,
     sets::GERMAN,
     syntax::GERMAN,
+    timing::GERMAN,
 ];
 
 /// The texts of the feature `drawings`, in English by default. The `Kit` carries them, so a host

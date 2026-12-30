@@ -8,10 +8,12 @@ use std::cell::RefCell;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
-    Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart, Course,
-    DeviceKind, Drawing, Entity, EntityDiagram, EntityNotation, Figure, FigureMark, FigurePoint,
-    GateKind, Logic, LogicPart, NetArc, NetPlace, NetTransition, PartKind, PetriNet, Picture,
-    Relation, SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState, Transition, Type,
+    Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart,
+    CommutativeDiagram, Course, DeviceKind, DiagramArrow, DiagramCell, DiagramObject, Drawing,
+    Entity, EntityDiagram, EntityNotation, FeynmanDiagram, FeynmanLine, FeynmanVertex, Figure,
+    FigureMark, FigurePoint, GateKind, Grammar, Logic, LogicPart, NetArc, NetPlace, NetTransition,
+    PartKind, Particle, PetriNet, Picture, Proof, ProofLine, ProofStep, Relation, SetItem,
+    SetRegion, Sets, Sketch, Spacing, State, StepState, SyntaxDiagram, Transition, Type,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -167,6 +169,17 @@ fn the_largest_automaton_is_drawn() {
     assert!(sketched(&automaton).marks().len() > 1_000);
 }
 
+#[test]
+fn rules_say_what_they_stand_for() {
+    let rules = r#"a = b, "x", ? any sign ?, 2 * c; b = "y" | "z";"#;
+    let drawing = sketched(&SyntaxDiagram::new(Grammar::parse(rules).unwrap()));
+    assert_eq!(drawing.summary(), "Rules: 2");
+    assert_eq!(detail(&drawing, "0.0"), r#"b = "y" | "z""#);
+    assert_eq!(detail(&drawing, "0.1"), "exactly these letters");
+    assert_eq!(detail(&drawing, "0.2"), "letters in words");
+    assert_eq!(detail(&drawing, "0.3"), "a rule that is not here");
+}
+
 /// A right triangle that says its angle and the length of a side.
 #[test]
 fn a_figure_says_its_angles_and_lengths() {
@@ -292,4 +305,252 @@ fn a_chain_says_the_state_of_its_steps_and_what_comes_next() {
     assert_eq!(detail(&drawing, "d"), "then Close");
     let one = Chain::new(Course::Circle, vec![ChainStep::new("a", "Ask")], Vec::new());
     assert_eq!(sketched(&one.unwrap()).summary(), "Steps: 1");
+}
+
+/// A square in which an arrow of every look occurs.
+fn square() -> CommutativeDiagram {
+    let objects = vec![
+        DiagramObject::new("a", "A", 0.0, 0.0).pullback(),
+        DiagramObject::new("b", "B", 1.0, 0.0),
+        DiagramObject::new("c", "C", 0.0, 1.0),
+        DiagramObject::new("d", "D", 1.0, 1.0).pushout(),
+    ];
+    let arrows = vec![
+        DiagramArrow::new("f", "a", "b").label("f").inclusion(),
+        DiagramArrow::new("g", "a", "c").label("g").mono().dashed(),
+        DiagramArrow::new("h", "b", "d").label("h").epi().over(),
+        DiagramArrow::new("k", "c", "d").label("k").iso().maps_to(),
+        DiagramArrow::new("e", "d", "d").equal(),
+    ];
+    let cell = DiagramCell::new("t", "f", "k").label("t");
+    let diagram = CommutativeDiagram::new(objects, arrows).unwrap();
+    diagram.cells(vec![cell]).unwrap()
+}
+
+/// `NDG-026`: a voice says what the looks of arrows and marks mean.
+#[test]
+fn ndg_026_a_diagram_says_its_arrows() {
+    let drawing = sketched(&square());
+    assert_eq!(drawing.summary(), "Objects: 4, arrows: 6");
+    for (id, said) in [
+        ("a", "pullback; f to B; g to C"),
+        ("b", "h to D"),
+        ("d", "pushout; an arrow to D"),
+        ("f", "A to B; inclusion"),
+        ("g", "A to C; monomorphism; follows from the others"),
+        ("h", "B to D; epimorphism"),
+        ("k", "C to D; maps an element; isomorphism"),
+        ("e", "D to D; equal"),
+        ("t", "f to k"),
+    ] {
+        assert_eq!(detail(&drawing, id), said, "{id}");
+    }
+    let objects = vec![DiagramObject::new("a", "A", 0.0, 0.0)];
+    let alone = CommutativeDiagram::new(objects, Vec::new()).unwrap();
+    assert_eq!(detail(&sketched(&alone), "a"), "no arrow leaves it");
+}
+
+/// `NDG-025`: only arrows that follow each other are a way.
+#[test]
+fn ndg_025_a_way_follows_the_arrows() {
+    let mut diagram = square();
+    assert!(diagram.follow(&["f", "h"].map(Id::new)));
+    assert!(!diagram.follow(&["f", "k"].map(Id::new)));
+    assert!(!diagram.follow(&[Id::new("t")]));
+    let drawing = sketched(&diagram);
+    assert_eq!(drawing.summary(), "Objects: 4, arrows: 6; shown way: f, h");
+    assert_eq!(detail(&drawing, "f"), "A to B; inclusion; on the shown way");
+    assert!(diagram.follow(&[]) && diagram.way().count() == 0);
+}
+
+/// `NDG-020`: bad data are refused with a reason.
+#[test]
+fn ndg_020_diagrams_with_faults_are_refused() {
+    let object = |id: &str, column: f32| DiagramObject::new(id, "", column, 0.0);
+    let made = CommutativeDiagram::new;
+    let arrow = |from: &str, to: &str| DiagramArrow::new("f", from, to);
+    let refused = [
+        (
+            made(vec![object("a", 0.0), object("a", 1.0)], vec![]),
+            "duplicate_id",
+        ),
+        (
+            made(vec![object("f", 0.0)], vec![arrow("f", "f")]),
+            "duplicate_id",
+        ),
+        (
+            made(vec![object("a", 0.0)], vec![arrow("a", "b")]),
+            "unknown_id",
+        ),
+        (made(vec![object("a", f32::NAN)], vec![]), "non_finite"),
+        (
+            made(
+                vec![object("a", 0.0)],
+                vec![arrow("a", "a").bend(f32::INFINITY)],
+            ),
+            "non_finite",
+        ),
+        (made(vec![object("a", -1.0)], vec![]), "invalid_domain"),
+        (made(vec![object("a", 1.0e9)], vec![]), "invalid_domain"),
+        (
+            made(
+                (0..201).map(|n| object(&n.to_string(), 0.0)).collect(),
+                vec![],
+            ),
+            "limit_exceeded",
+        ),
+        (
+            square().cells(vec![DiagramCell::new("t", "f", "a")]),
+            "unknown_id",
+        ),
+        (
+            square().cells(vec![DiagramCell::new("f", "f", "g")]),
+            "duplicate_id",
+        ),
+    ];
+    for (diagram, code) in refused {
+        assert_eq!(diagram.unwrap_err().code(), code);
+    }
+}
+
+/// `NDG-020`: the largest diagram is drawn.
+#[test]
+fn ndg_020_the_largest_diagram_is_drawn() {
+    let object = |n: u16| {
+        let (column, row) = (f32::from(n % 20), f32::from(n / 20));
+        DiagramObject::new(n.to_string(), n.to_string(), column, row)
+    };
+    let arrow = |n: u16| {
+        let (from, to) = (n % 200, (n * 7 + 1) % 200);
+        DiagramArrow::new(format!("a{n}"), from.to_string(), to.to_string()).label("x")
+    };
+    let arrows = (0..500).map(arrow).collect();
+    let diagram = CommutativeDiagram::new((0..200).map(object).collect(), arrows).unwrap();
+    assert!(sketched(&diagram).marks().len() > 1_000);
+}
+
+fn proof() -> Vec<ProofStep> {
+    vec![
+        ProofStep::new("end", "B").from(["if", "a"]).rule("MP"),
+        ProofStep::new("if", "A to B"),
+        ProofStep::new("a", "A").rule("Ax"),
+    ]
+}
+
+/// `NDG-041`: a proof is read from its premises to its end.
+#[test]
+fn ndg_041_a_proof_says_its_steps() {
+    let proof = Proof::new(proof()).unwrap();
+    assert_eq!(proof.conclusion().unwrap().words(), "B");
+    let drawing = sketched(&proof);
+    assert_eq!(
+        drawing.summary(),
+        "Proof of B; statements: 3, assumptions: 1"
+    );
+    assert_eq!(detail(&drawing, "end"), "by MP; from A to B; A");
+    assert_eq!(detail(&drawing, "if"), "assumption");
+    assert_eq!(detail(&drawing, "a"), "axiom Ax");
+    assert_eq!(drawing.parts().last().unwrap().id.as_str(), "end");
+}
+
+/// `NDG-030`: what is no tree is refused.
+#[test]
+fn ndg_030_proofs_with_faults_are_refused() {
+    let step = |id: &str, from: &[&str]| ProofStep::new(id, id).from(from.iter().copied());
+    let chain = |count: usize| -> Vec<ProofStep> {
+        let above = |n: usize| (n + 1 < count).then(|| (n + 1).to_string());
+        let step = |n: usize| ProofStep::new(n.to_string(), "").from(above(n));
+        (0..count).map(step).collect()
+    };
+    let refused = [
+        (vec![step("a", &[]), step("a", &[])], "duplicate_id"),
+        (vec![step("a", &["b"])], "unknown_id"),
+        (vec![step("a", &[]), step("b", &[])], "invalid_domain"),
+        (
+            vec![step("a", &["b", "b"]), step("b", &[])],
+            "invalid_domain",
+        ),
+        (vec![step("a", &["a"])], "invalid_domain"),
+        (
+            vec![step("a", &[]), step("b", &["c"]), step("c", &["b"])],
+            "invalid_domain",
+        ),
+        (chain(201), "limit_exceeded"),
+        (chain(2_001), "limit_exceeded"),
+    ];
+    for (steps, code) in refused {
+        assert_eq!(Proof::new(steps).unwrap_err().code(), code);
+    }
+    assert!(Proof::new(chain(200)).is_ok());
+}
+
+/// `NDG-042`: the line says what kind of step it is.
+#[test]
+fn ndg_042_lines_of_a_proof() {
+    use rune_kit_extended::model::drawing::Mark;
+    let lines = |line: ProofLine| {
+        let mut steps = proof();
+        steps[0] = steps[0].clone().line(line);
+        let drawing = sketched(&Proof::new(steps).unwrap());
+        let lines = drawing.marks().iter();
+        lines.filter(|m| matches!(m, Mark::Line { .. })).count()
+    };
+    let all = [
+        ProofLine::Solid,
+        ProofLine::Dashed,
+        ProofLine::Double,
+        ProofLine::None,
+    ];
+    // The axiom has a line of its own.
+    assert_eq!(all.map(lines), [2, 2, 3, 1]);
+}
+
+/// Formulas are asked for: without that a name may hold amounts in dollars (`NDG-010`).
+#[test]
+fn ndg_010_formulas_are_asked_for() {
+    use rune_kit_extended::model::drawing::Mark;
+    let made = || {
+        let objects = vec![DiagramObject::new("a", "$5$ and more", 0.0, 0.0)];
+        CommutativeDiagram::new(objects, Vec::new()).unwrap()
+    };
+    let formulas = |drawing: &Drawing| {
+        let marks = drawing.marks().iter();
+        marks.filter(|m| matches!(m, Mark::Formula { .. })).count()
+    };
+    let (plain, set) = (sketched(&made()), sketched(&made().formulas()));
+    assert_eq!((formulas(&plain), formulas(&set)), (0, 1));
+    assert!(!plain.has_formulas_in_names() && set.has_formulas_in_names());
+}
+
+/// Each kind of particle, with and without names, and a momentum in both directions.
+#[test]
+fn a_feynman_diagram_says_its_particles() {
+    let (mut points, mut lines) = (vec![FeynmanVertex::new("v")], Vec::new());
+    for (n, particle) in Particle::ALL.into_iter().enumerate() {
+        let end = format!("end-{n}");
+        points.push(if n % 2 == 0 {
+            FeynmanVertex::incoming(&end, "")
+        } else {
+            FeynmanVertex::outgoing(&end, format!("P{n}"))
+        });
+        let line = FeynmanLine::new(format!("line-{n}"), particle, &end, "v");
+        lines.push(match n {
+            0 => line.momentum("p"),
+            1 => line.momentum_back("q"),
+            _ => line,
+        });
+    }
+    let drawing = sketched(&FeynmanDiagram::new(points, lines).unwrap());
+    let summary = "Incoming: 7, outgoing: 6, vertices: 1, loops: 0";
+    assert_eq!(drawing.summary(), summary);
+    assert_eq!(detail(&drawing, "end-0"), "comes in, to Vertex 1");
+    assert_eq!(detail(&drawing, "end-1"), "goes out, from Vertex 1");
+    assert_eq!(
+        detail(&drawing, "line-0"),
+        "fermion from Incoming particle 1 to Vertex 1; momentum p toward Vertex 1"
+    );
+    assert_eq!(
+        detail(&drawing, "line-1"),
+        "Majorana fermion between P1 and Vertex 1; momentum q toward P1"
+    );
 }
