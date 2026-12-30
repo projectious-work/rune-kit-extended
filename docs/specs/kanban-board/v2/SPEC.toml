@@ -39,6 +39,20 @@ file = "design/board-refused.png"
 
 [[view]]
 kind = "screen"
+title = "A dragged card"
+caption = "The card floats at the pointer, and the target column makes room for it."
+alt = "The card Write the guide lies over the column Doing, which has a blue edge and an open place between two cards. Its old place in To do is pale."
+file = "design/drag.png"
+
+[[view]]
+kind = "screen"
+title = "Over a closed column"
+caption = "A closed column takes no card and says so."
+alt = "The card lies over the column Done, which has a gray edge, a lock and the words Takes no cards."
+file = "design/closed.png"
+
+[[view]]
+kind = "screen"
 title = "A board with lanes"
 caption = "Each team has a row of its own across all columns."
 alt = "A board with the lanes Design, Build and Unassigned, each with the columns To do, Doing and Done and the number of its cards."

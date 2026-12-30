@@ -1,4 +1,4 @@
-//! The Kanban board (`kanban-board@v1`), without a window.
+//! The Kanban board (`kanban-board@v2`), without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -8,7 +8,7 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Applied, Id};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, text};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, TouchPhase, col, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::patterns::{
     Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, KanbanBoard, Place,
@@ -23,6 +23,7 @@ struct App {
     board: BoardState,
     events: Vec<BoardEvent>,
     locked: Vec<Id>,
+    closed: Vec<Id>,
     editable: bool,
     dark: bool,
     width: f32,
@@ -34,6 +35,7 @@ fn page(app: &App, _: &mut Cx<App>) -> El {
     let board = KanbanBoard::new(|a: &App| &a.board, |a: &mut App| &mut a.board)
         .editable(app.editable)
         .locked(app.locked.clone())
+        .closed(app.closed.clone())
         .on_event(|a: &mut App, event, _| a.events.push(event))
         .build(app, &kit);
     col()
@@ -77,6 +79,7 @@ fn app_with(columns: Vec<BoardColumn>, cards: Vec<BoardCard>) -> App {
         board,
         events: Vec::new(),
         locked: Vec::new(),
+        closed: Vec::new(),
         editable: true,
         dark: false,
         width: SIZE.0 - 32.0,
@@ -583,6 +586,188 @@ fn kan022_the_pointer_finds_cards_in_scrolled_parts() {
     assert_eq!(proposal.change.to, place("done", None));
 }
 
+/// A board whose last column takes no cards.
+fn closed() -> Runtime<App> {
+    let mut app = app_with(columns(), cards());
+    app.closed = vec![id("done")];
+    run(app)
+}
+
+#[test]
+fn kan060_the_dragged_card_floats_where_the_pointer_took_it() {
+    let mut rt = start();
+    let [x, y, w, h] = rect(&rt, "kb/card/a");
+    let from = [x + 20.0, y + 30.0];
+    rt.pointer_down(from[0], from[1]);
+    settle(&mut rt);
+    assert!(rt.find("kb/held").is_none(), "a press alone lifts nothing");
+    for to in [
+        [from[0] + 40.0, from[1] + 90.0],
+        center(&rt, "kb/column/done"),
+    ] {
+        rt.pointer_move(to[0], to[1]);
+        rest(&mut rt);
+        let at = center(&rt, "kb/held");
+        let wanted = [to[0] - 20.0 + w / 2.0, to[1] - 30.0 + h / 2.0];
+        for n in 0..2 {
+            assert!((at[n] - wanted[n]).abs() < 1.0, "{at:?} {wanted:?}");
+        }
+    }
+    let cards = names(&mut rt, "list-box-option");
+    let same = cards.iter().filter(|n| *n == "Write the guide").count();
+    assert_eq!(same, 1, "it is said once: {cards:?}");
+    press(&mut rt, Key::Escape);
+    assert!(rt.find("kb/held").is_none());
+}
+
+#[test]
+fn kan060_a_finger_that_rests_on_a_card_drags_it() {
+    let mut rt = start();
+    rt.set_touch_controls(true);
+    settle(&mut rt);
+    let (from, to) = (center(&rt, "kb/card/a"), center(&rt, "kb/column/done"));
+    rt.touch(1, TouchPhase::Started, from[0], from[1], 0.0);
+    rest(&mut rt);
+    for step in 1..=8 {
+        let part = step as f32 / 8.0;
+        let at = |n: usize| from[n] + part * (to[n] - from[n]);
+        let time = 0.7 + 0.05 * f64::from(step);
+        rt.touch(1, TouchPhase::Moved, at(0), at(1), time);
+        settle(&mut rt);
+    }
+    assert!(rt.find("kb/held").is_some());
+    rt.touch(1, TouchPhase::Ended, to[0], to[1], 1.3);
+    settle(&mut rt);
+    assert_eq!(proposed(&events(&mut rt)).change.to, place("done", None));
+}
+
+#[test]
+fn kan061_the_cards_below_the_target_make_room() {
+    let mut rt = start();
+    let tops = |rt: &Runtime<App>| ["d", "e"].map(|c| rect(rt, &format!("kb/card/{c}"))[1]);
+    let before = tops(&rt);
+    let row = before[1] - before[0];
+    let from = center(&rt, "kb/card/a");
+    let [x, y, w, h] = rect(&rt, "kb/card/e");
+    // Over the upper half of the second card: it moves down by a card.
+    pointer_to(&mut rt, from, [x + w / 2.0, y + h / 4.0]);
+    rest(&mut rt);
+    assert_eq!(tops(&rt), [before[0], before[1] + row]);
+    // Within the room and over the upper half of the card where it is now nothing changes.
+    for at in [y + 0.9 * h, y + row + h / 4.0] {
+        rt.pointer_move(x + w / 2.0, at);
+        rest(&mut rt);
+        let to = rt.state.board.holding().unwrap().to;
+        assert_eq!(to, place("doing", Some("e")), "at {at}");
+    }
+    // Over its lower half the card goes behind it, and it is back at its place.
+    rt.pointer_move(x + w / 2.0, y + row + 0.8 * h);
+    rest(&mut rt);
+    assert_eq!(rt.state.board.holding().unwrap().to, place("doing", None));
+    assert_eq!(tops(&rt), before);
+    press(&mut rt, Key::Escape);
+    rest(&mut rt);
+    assert_eq!(tops(&rt), before);
+}
+
+#[test]
+fn kan060_a_card_of_a_read_only_board_does_not_float() {
+    let mut app = app_with(columns(), cards());
+    app.editable = false;
+    let mut rt = run(app);
+    let (from, to) = (center(&rt, "kb/card/a"), center(&rt, "kb/card/d"));
+    pointer_to(&mut rt, from, to);
+    assert!(rt.find("kb/held").is_none());
+}
+
+#[test]
+fn kan062_a_drop_on_a_closed_column_proposes_nothing_and_says_why() {
+    let mut rt = closed();
+    assert!(names(&mut rt, "list-box")[2].ends_with(", Takes no cards"));
+    let from = center(&rt, "kb/card/b");
+    let done = center(&rt, "kb/column/done");
+    pointer_to(&mut rt, from, done);
+    // The card has no other target than its place.
+    assert_eq!(
+        rt.state.board.holding().unwrap().to,
+        place("todo", Some("c"))
+    );
+    rt.pointer_up(done[0], done[1]);
+    settle(&mut rt);
+    assert_eq!(events(&mut rt), []);
+    assert!(rt.state.board.holding().is_none());
+    let said = names(&mut rt, "alert");
+    assert!(
+        said[0].starts_with("Not moved, A very long title"),
+        "{said:?}"
+    );
+    assert!(said[0].ends_with(": Done takes no cards"), "{said:?}");
+    // On the way over it to another column nothing is lost.
+    let from = center(&rt, "kb/card/b");
+    let doing = center(&rt, "kb/column/doing");
+    pointer_to(&mut rt, from, done);
+    rt.pointer_move(doing[0], doing[1]);
+    settle(&mut rt);
+    rt.pointer_up(doing[0], doing[1]);
+    settle(&mut rt);
+    assert_eq!(proposed(&events(&mut rt)).change.to.column, id("doing"));
+}
+
+#[test]
+fn kan062_keys_and_buttons_pass_a_closed_column_by() {
+    let mut rt = closed();
+    rt.state.closed = vec![id("doing")];
+    settle(&mut rt);
+    click(&mut rt, "kb/card/a");
+    click(&mut rt, "kb/toolbar/move");
+    click(&mut rt, "kb/toolbar/right");
+    assert_eq!(rt.state.board.holding().unwrap().to.column, id("done"));
+    click(&mut rt, "kb/toolbar/left");
+    assert_eq!(rt.state.board.holding().unwrap().to.column, id("todo"));
+    rt.state.closed = vec![id("doing"), id("done")];
+    settle(&mut rt);
+    said(&mut rt);
+    press(&mut rt, Key::Right);
+    let heard = said(&mut rt);
+    assert!(
+        heard.contains("Not moved, Write the guide: Doing takes no cards"),
+        "{heard}"
+    );
+    assert_eq!(rt.state.board.holding().unwrap().to.column, id("todo"));
+}
+
+#[test]
+fn kan062_cards_leave_a_closed_column_and_change_their_order_in_it() {
+    let mut rt = closed();
+    rt.state.closed = vec![id("todo")];
+    settle(&mut rt);
+    let from = center(&rt, "kb/card/a");
+    let below = center(&rt, "kb/card/c");
+    drag(&mut rt, from, [below[0], below[1] + 20.0]);
+    assert_eq!(proposed(&events(&mut rt)).change.to, place("todo", None));
+    let from = center(&rt, "kb/card/b");
+    let done = center(&rt, "kb/column/done");
+    drag(&mut rt, from, done);
+    assert_eq!(proposed(&events(&mut rt)).change.to, place("done", None));
+}
+
+#[test]
+fn kan062_a_column_that_closes_while_a_card_is_held_takes_it_no_more() {
+    let mut rt = start();
+    click(&mut rt, "kb/card/a");
+    click(&mut rt, "kb/toolbar/move");
+    click(&mut rt, "kb/toolbar/right");
+    events(&mut rt);
+    rt.state.closed = vec![id("doing")];
+    settle(&mut rt);
+    click(&mut rt, "kb/toolbar/drop");
+    assert_eq!(events(&mut rt), []);
+    assert_eq!(
+        names(&mut rt, "alert"),
+        ["Not moved, Write the guide: Doing takes no cards"]
+    );
+}
+
 // --- J4: late updates ---
 
 fn during_a_drag(change: impl FnOnce(&mut Vec<BoardColumn>, &mut Vec<BoardCard>)) {
@@ -660,6 +845,7 @@ fn pictures() {
         let mut app = app_with(columns(), cards());
         app.dark = dark;
         app.locked = vec![id("c")];
+        app.closed = vec![id("done")];
         let mut rt = run(app);
         focus(&mut rt);
         press(&mut rt, Key::Down);
@@ -670,6 +856,13 @@ fn pictures() {
         pointer_to(&mut rt, from, [x + w / 2.0, y + h / 4.0]);
         rest(&mut rt);
         save(&folder, &format!("drag-{mode}.png"), &picture(&mut rt));
+        let done = center(&rt, "kb/column/done");
+        rt.pointer_move(done[0], done[1]);
+        rest(&mut rt);
+        save(&folder, &format!("closed-{mode}.png"), &picture(&mut rt));
+        rt.pointer_move(x + w / 2.0, y + h / 4.0);
+        settle(&mut rt);
+        rt.state.closed.clear();
         rt.pointer_up(x + w / 2.0, y + h / 4.0);
         settle(&mut rt);
         press(&mut rt, Key::Down);

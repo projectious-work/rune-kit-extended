@@ -9,7 +9,7 @@ use rune_kit::{Kit, glyphs};
 use super::input::Link;
 use super::lines::Line;
 use super::model::BoardLane;
-use super::parts::{self, COLUMN, Marks};
+use super::parts::{self, COLUMN, Marks, Stand};
 use super::state::BoardState;
 use crate::view::messages::fill;
 use crate::view::tokens::{caption, measures};
@@ -31,8 +31,8 @@ impl<S: 'static> Link<S> {
                 .w(COLUMN)
                 .px(self.geometry.inside)
                 .corners([corner; 4])
-                .fill(kit.c.layer_01)
-                .child(parts::header(kit, &self.messages, column, count))
+                .fill(self.stand(state, column).ground(kit))
+                .child(self.header(state, kit, column, count))
         });
         let heads = row()
             .h(self.geometry.header)
@@ -169,13 +169,26 @@ impl<S: 'static> Link<S> {
         );
         let cells = (0..state.board.columns().len()).map(|column| {
             let cell = state.board.cell(lane, column);
+            let stand = self.stand(state, &state.board.columns()[column]);
+            // Only the cell of the lane that the card would go to is its target.
+            let target = state.held.as_ref().map(|h| state.board.cell_of(&h.to));
+            let stand = if stand == Stand::Target && target != Some(Some(cell)) {
+                Stand::Idle
+            } else {
+                stand
+            };
             col()
                 .w(COLUMN)
                 .h(height)
                 .px(self.geometry.inside)
                 .corners([top, top, foot, foot])
-                .fill(kit.c.layer_01)
-                .children(self.cell_row(state, kit, cell, at))
+                .fill(stand.ground(kit))
+                .child(
+                    col()
+                        .w_full()
+                        .opacity(stand.opacity(kit))
+                        .children(self.cell_row(state, kit, cell, at)),
+                )
         });
         let line = row()
             .h(height)
@@ -194,8 +207,11 @@ impl<S: 'static> Link<S> {
     fn cell_row(&self, state: &BoardState, kit: &Kit, cell: usize, at: usize) -> Vec<El> {
         let board = &state.board;
         let held = state.held.as_ref();
-        let marked = held
-            .is_some_and(|h| board.cell_of(&h.to) == Some(cell) && board.row_of(&h.to) == Some(at));
+        let marked = held.is_some_and(|h| {
+            h.barred.is_none()
+                && board.cell_of(&h.to) == Some(cell)
+                && board.row_of(&h.to) == Some(at)
+        });
         let slot = parts::slot(kit, marked);
         let Some(card) = board.card_in(cell, at) else {
             return if marked { vec![slot] } else { Vec::new() };
