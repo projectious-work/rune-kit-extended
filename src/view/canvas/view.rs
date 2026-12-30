@@ -15,13 +15,16 @@ use super::gesture::{Asks, Doing, Pointer};
 use super::menu;
 use super::object::ObjectLink;
 use super::object::ObjectState;
-use super::paint::{Colors, Painter, aligned, named};
+use super::paint::{Colors, Painter, aligned};
 use super::panel;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
+use super::votes;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
+use crate::model::canvas::{
+    Element, Form, Loss, SessionChange, Slot, Words, read_excalidraw, write_clipboard,
+};
 use crate::view::messages::{CanvasMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
@@ -44,6 +47,9 @@ pub enum CanvasEvent {
     Opened(String),
     /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
     Simplified(Vec<Loss>),
+    /// The user did something in the session. The host sends it to the others, who give it to
+    /// [`CanvasState::apply_session`].
+    Session(SessionChange),
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
@@ -130,7 +136,7 @@ impl<S: 'static> Link<S> {
         if state.chosen != chosen && state.doing.is_none() {
             let words = match state.picked().as_slice() {
                 [] => None,
-                [only] => Some(named(only, &self.messages)),
+                [only] => Some(state.name_of(only, &self.messages)),
                 all => Some(fill(
                     &self.messages.chosen,
                     &[("count", &all.len().to_string())],
@@ -154,6 +160,7 @@ impl<S: 'static> Link<S> {
         if changed && let Some(emit) = &self.emit {
             emit(s, CanvasEvent::Changed, tx);
         }
+        self.send(s, tx);
         out
     }
 
@@ -591,6 +598,7 @@ fn stage<S: 'static>(
         drawn(&painter, size)
     };
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
+    parts.extend(votes::badges(link, state, &camera, size, kit));
     parts.extend(field(link, state, &painter));
     let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());
     let count = state.canvas.elements().len().to_string();

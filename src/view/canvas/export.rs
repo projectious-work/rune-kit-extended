@@ -2,7 +2,6 @@
 
 use rune_kit::Kit;
 
-use super::paint::named;
 use super::state::CanvasState;
 use crate::model::canvas::bounds;
 use crate::model::export::{Sheet, SheetCell};
@@ -31,7 +30,10 @@ impl Exportable for CanvasState {
         for element in self.canvas().elements() {
             let text = |text: &str| SheetCell::Text(text.to_owned());
             let place = bounds(element).map(|v| SheetCell::Integer(v.round() as i64));
-            let mut row = vec![text(element.id.as_str()), text(&named(element, &own))];
+            let mut row = vec![
+                text(element.id.as_str()),
+                text(&self.name_of(element, &own)),
+            ];
             row.extend(place);
             sheet.rows.push(row);
         }

@@ -139,6 +139,14 @@ impl<S> Clone for ObjectLink<S> {
     }
 }
 
+/// What stands for a note that the user must not read yet.
+pub(super) fn veiled(object: &Object, setting: &Setting<'_>) -> Option<El> {
+    match object {
+        Object::Note(note) => Some(note::veiled(note, setting)),
+        _ => None,
+    }
+}
+
 /// The element of an object at life size, or `None` for a view of the host.
 pub(in crate::view) fn view<S: 'static>(
     object: &Object,

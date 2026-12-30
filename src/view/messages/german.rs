@@ -27,6 +27,8 @@ use super::CanvasRecordsMessages;
 use super::CanvasSlidesMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasTableMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasVoteMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "chess")]
@@ -109,6 +111,8 @@ mod canvas_records;
 mod canvas_slides;
 #[cfg(feature = "canvas")]
 mod canvas_table;
+#[cfg(feature = "canvas")]
+mod canvas_votes;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "chess")]
@@ -199,6 +203,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CanvasMessages::german())
         .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasVoteMessages::german())
         .with_ext(CanvasRecordsMessages::german())
         .with_ext(CanvasSlidesMessages::german())
         .with_ext(CanvasMindMessages::german())

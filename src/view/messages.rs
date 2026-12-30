@@ -49,6 +49,10 @@ mod canvas_table;
 #[cfg(feature = "canvas")]
 pub use canvas_table::CanvasTableMessages;
 #[cfg(feature = "canvas")]
+mod canvas_votes;
+#[cfg(feature = "canvas")]
+pub use canvas_votes::CanvasVoteMessages;
+#[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]
 pub use canvas_create::CanvasCreateMessages;

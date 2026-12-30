@@ -26,6 +26,7 @@ mod object;
 mod records;
 mod restyle;
 mod rough;
+mod session;
 mod shape;
 mod slides;
 mod snap;
@@ -72,6 +73,10 @@ pub use records::{
 };
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};
+pub use session::{
+    Ballot, Choice, Session, SessionChange, Stamp, TIMER, Timer, TimerChange, TimerRun, VOTED,
+    VOTES, Veil, VeilChange, VoteChange, Votes, Voting,
+};
 pub use shape::{Outline, OutlineGroup};
 pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};

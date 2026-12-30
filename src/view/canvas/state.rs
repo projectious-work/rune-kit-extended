@@ -12,6 +12,7 @@ use super::gesture::Doing;
 use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
+use super::session::Meeting;
 use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
@@ -19,6 +20,7 @@ use crate::model::canvas::{
     Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
     turned,
 };
+use crate::model::time::Instant;
 use crate::view::patterns::Fold;
 
 /// The most steps that can be undone.
@@ -123,6 +125,9 @@ pub struct CanvasState {
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
     pub(super) people: People,
+    /// The time that the host told last.
+    pub(super) now: Option<Instant>,
+    pub(super) meeting: Meeting,
 }
 
 impl CanvasState {
@@ -136,10 +141,22 @@ impl CanvasState {
         self.people = people;
     }
 
+    /// Tells the time. The library has no clock: a host that offers a timer calls this each second while
+    /// one runs, with a time that is the same for all people.
+    pub fn set_now(&mut self, now: Instant) {
+        self.now = Some(now);
+    }
+
+    /// The time that the host told last.
+    pub fn now(&self) -> Option<Instant> {
+        self.now
+    }
+
     /// Goes into an object, whose parts then take input.
     pub(super) fn enter(&mut self, id: &Id) -> bool {
         let there = self.canvas.get(id);
-        let enters = there.is_some_and(|e| !e.locked && matches!(e.form, Form::Object(_)));
+        let enters =
+            there.is_some_and(|e| !e.locked && matches!(e.form, Form::Object(_)) && !self.hides(e));
         if enters {
             self.stop();
             self.chosen = vec![id.clone()];
@@ -214,6 +231,9 @@ impl CanvasState {
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
             panels: std::mem::take(&mut self.panels),
+            people: std::mem::take(&mut self.people),
+            now: self.now,
+            meeting: std::mem::take(&mut self.meeting),
             ..CanvasState::new(canvas)
         };
     }
@@ -238,6 +258,7 @@ impl CanvasState {
         if before == self.canvas {
             return false;
         }
+        self.claim(&before);
         self.undo.push(before);
         if self.undo.len() > STEPS {
             self.undo.remove(0);

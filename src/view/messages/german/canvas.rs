@@ -72,5 +72,6 @@ german_texts! {
         follow: "Einem Pfeil folgen",
         simplified: "Beim Einfügen wurden Teile vereinfacht.",
         full: "Die Zeichnung hat keinen Platz für weitere Elemente.",
+        hidden_note: "Verdeckte Notiz",
     }
 }

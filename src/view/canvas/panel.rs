@@ -23,6 +23,7 @@ use crate::model::canvas::{
 };
 use crate::view::messages::{
     CanvasCreateMessages, CanvasLookMessages, CanvasRecordsMessages, CanvasSlidesMessages,
+    CanvasVoteMessages,
 };
 use crate::view::tokens::{Design, measures, text_roles};
 
@@ -40,6 +41,8 @@ pub enum CanvasPanel {
     Contents,
     /// The frames as slides, and the start of the presentation.
     Slides,
+    /// The timer, votings and hidden writing.
+    Session,
     /// The look of what is chosen, or of what is drawn next.
     Look,
 }
@@ -250,7 +253,10 @@ pub(super) fn presentation<S: 'static>(
         format!("{}/show", link.key),
         deck,
         deck.slides(&state.canvas),
-        state.panels.overview.way(&state.canvas, deck),
+        state
+            .panels
+            .overview
+            .way(&state.readable(&link.messages.hidden_note), deck),
         move |s: &mut S| &mut reach(s).panels.slides,
         draw_part(link, slot, true, kit),
     )
@@ -303,6 +309,7 @@ pub(super) fn beside<S: 'static>(
         .min_w(0.0)
         .min_h(0.0)
         .self_stretch()
+        .children(super::session::strip(link, state, kit))
         .child(drawing)
         .children(map);
     let [wide, high] = state.room.get();
@@ -350,6 +357,7 @@ fn framed<S: 'static>(
         CanvasPanel::Create => kit.ext::<CanvasCreateMessages>().title.clone(),
         CanvasPanel::Contents => slides.contents.clone(),
         CanvasPanel::Slides => slides.slides.clone(),
+        CanvasPanel::Session => kit.ext::<CanvasVoteMessages>().session.clone(),
         CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
     };
     let padding = layout.space.page;
@@ -357,6 +365,7 @@ fn framed<S: 'static>(
         CanvasPanel::Create => create(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Contents => contents(link, state, kit),
         CanvasPanel::Slides => slide_list(link, s, slot, kit),
+        CanvasPanel::Session => super::session::panel(link, state, kit),
         CanvasPanel::Look => look(link, state, kit),
     };
     // The panel with the look scrolls with its edges.
@@ -369,6 +378,7 @@ fn framed<S: 'static>(
         CanvasPanel::Create => "create",
         CanvasPanel::Contents => "contents",
         CanvasPanel::Slides => "slides",
+        CanvasPanel::Session => "session",
         CanvasPanel::Look => "look",
     };
     let closes = link.clone();
@@ -463,9 +473,10 @@ fn create<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
 
 fn contents<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
     let goes = link.clone();
+    let readable = state.readable(&link.messages.hidden_note);
     ContentsList::new(
         format!("{}/contents", link.key),
-        state.panels.overview.way(&state.canvas, &state.canvas.deck),
+        state.panels.overview.way(&readable, &state.canvas.deck),
         state.chosen.last(),
         move |s: &mut S, stop, tx| goes.act(s, tx, |state| state.go(stop)),
     )
