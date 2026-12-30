@@ -23,6 +23,8 @@ pub mod graph;
 pub mod grid;
 #[cfg(feature = "maps")]
 pub mod map;
+#[cfg(feature = "math")]
+pub mod math;
 pub mod messages;
 #[cfg(feature = "mobile")]
 pub mod mobile;
@@ -40,6 +42,7 @@ pub mod print;
     feature = "charts-core",
     feature = "diagrams",
     feature = "export",
+    feature = "math",
     feature = "planning",
     feature = "print",
     feature = "special-inputs",
