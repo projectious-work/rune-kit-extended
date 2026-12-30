@@ -8,7 +8,7 @@ use rune_kit::Kit;
 
 use crate::model::chart::{Part, Sector, Tile};
 use crate::view::render::{Patch, measure, measure_name};
-use crate::view::tokens::{ChartTokens, caption, measures, overline};
+use crate::view::tokens::{ChartTokens, caption, edged, measures, overline};
 
 /// How much of its color a part keeps, so that text stays readable on it.
 const FILL: f32 = 0.24;
@@ -251,6 +251,8 @@ pub(super) fn patches(pieces: &[Piece], current: Option<usize>, kit: &Kit) -> Ve
     let tokens = kit.ext::<ChartTokens>();
     let layout = measures(kit);
     let mut out = Vec::new();
+    // Quiet, so that a name on them stays readable.
+    let stripe = tokens.axis.alpha(tokens.axis.a * 0.5);
     for piece in pieces {
         let series = tokens.series[piece.group % tokens.series.len()];
         let fill = match piece.part {
@@ -262,12 +264,10 @@ pub(super) fn patches(pieces: &[Piece], current: Option<usize>, kit: &Kit) -> Ve
             Part::Node(_) => {}
             Part::Rest(_) => piece
                 .place
-                .stripes(false, layout.shape.line, tokens.axis, &mut out),
-            Part::Other { .. } => {
-                piece
-                    .place
-                    .stripes(true, layout.shape.line, tokens.axis, &mut out)
-            }
+                .stripes(false, layout.shape.line, stripe, &mut out),
+            Part::Other { .. } => piece
+                .place
+                .stripes(true, layout.shape.line, stripe, &mut out),
         }
         // A gap between neighbours in place of a line around each.
         out.push(piece.place.outline(layout.shape.line, tokens.background));
@@ -321,33 +321,28 @@ impl Label {
         }
     }
 
-    /// The element at a place, on a ground of its own where one is given.
+    /// The element at a place, its letters edged with the ground where one is given.
     pub(super) fn build(self, key: String, at: [f32; 2], ground: Option<Color>, kit: &Kit) -> El {
         let [wide, _] = self.size(kit);
         let space = measures(kit).space;
         let line = Label::line(kit);
         let words = |said: String, font| {
-            text(said)
-                .font(font)
-                .color(kit.c.text_base)
-                .single_line()
-                .h(line)
+            let write = |ink| text(said.clone()).font(font).color(ink).single_line();
+            match ground {
+                Some(ground) => edged(kit.c.text_base, ground, write).h(line),
+                None => write(kit.c.text_base).h(line),
+            }
         };
         let frame = if self.beside {
             row().gap(space.related)
         } else {
             col()
         };
-        let around = ground.map_or(0.0, |_| space.control);
-        let frame = match ground {
-            Some(color) => frame.fill(color).px(around),
-            None => frame,
-        };
         frame
             .key(key)
-            .absolute(at[0] - around, at[1])
+            .absolute(at[0], at[1])
             // Room for what rounding adds, so that no text is cut.
-            .w(wide + space.hairline + 2.0 * around)
+            .w(wide + space.hairline)
             .a11y_hidden()
             .child(words(self.name, overline(kit)))
             .children(self.value.map(|value| words(value, caption(kit))))

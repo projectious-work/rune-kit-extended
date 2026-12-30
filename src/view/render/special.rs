@@ -3,8 +3,9 @@
 
 #[cfg(feature = "charts-special")]
 use rune::memo;
-use rune::{Color, El, LineCap, Shape, StrokeStyle, canvas};
+use rune::{Color, El, LineCap, Shape, canvas};
 
+use super::paint::line;
 use crate::model::plot::{MarkerShape, StrokePattern};
 
 /// One thing to draw, in points of the drawing.
@@ -18,22 +19,6 @@ pub(crate) enum Figure {
     Line(Vec<[f32; 2]>, f32, StrokePattern, Color),
     /// A sign around a place, of a size.
     Sign([f32; 2], f32, MarkerShape, Color),
-}
-
-fn line(shape: Shape, points: Vec<[f32; 2]>, width: f32, dashes: StrokePattern, c: Color) -> Shape {
-    let dashes = match dashes {
-        StrokePattern::Solid => match points.as_slice() {
-            &[from, to] => return shape.segment(from, to, width, LineCap::Butt, c),
-            _ => return shape.stroke(points, width, c),
-        },
-        // In widths of the line, so that a strong one has the same look.
-        StrokePattern::Dashed => [4.0 * width, 2.5 * width],
-        StrokePattern::Dotted => [width, 2.0 * width],
-    };
-    let style = StrokeStyle::new()
-        .with_cap(LineCap::Butt)
-        .with_dash_array(dashes);
-    shape.stroke_styled(points, false, width, style, c)
 }
 
 fn sign(shape: Shape, [x, y]: [f32; 2], size: f32, kind: MarkerShape, color: Color) -> Shape {
@@ -58,7 +43,13 @@ fn shape(figures: Vec<Figure>) -> Shape {
         .fold(shape, |shape, figure| match figure {
             Figure::Rect(rect, color) => shape.rect(rect, color),
             Figure::Triangles(corners, color) => shape.triangles(corners, [color]),
-            Figure::Line(points, width, dashes, color) => line(shape, points, width, dashes, color),
+            Figure::Line(points, width, StrokePattern::Solid, color) => match points[..] {
+                [from, to] => shape.segment(from, to, width, LineCap::Butt, color),
+                _ => shape.stroke(points, width, color),
+            },
+            Figure::Line(points, width, pattern, color) => {
+                line(shape, &points, (width, pattern), None, color)
+            }
             Figure::Sign(at, size, kind, color) => sign(shape, at, size, kind, color),
         })
 }
