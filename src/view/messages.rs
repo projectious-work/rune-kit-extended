@@ -19,6 +19,10 @@ mod set;
 pub use assistant::AssistantMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

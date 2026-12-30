@@ -10,6 +10,8 @@
 
 #[cfg(feature = "planning")]
 mod arrows;
+#[cfg(feature = "canvas")]
+mod canvas;
 #[cfg(feature = "charts-core")]
 mod chart;
 #[cfg(feature = "scheduling")]
@@ -72,6 +74,10 @@ mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
+#[cfg(feature = "canvas")]
+pub(crate) use canvas::{
+    CanvasRoll, Inks, Over, Placing, canvas_rolled, dotted, over, stroked, written_size,
+};
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]

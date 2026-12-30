@@ -33,7 +33,7 @@ mod pagination;
 mod permission;
 mod save;
 mod session;
-#[cfg(any(feature = "editors", feature = "viewers"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "viewers"))]
 pub(super) mod signs;
 mod state_panel;
 mod stepper;

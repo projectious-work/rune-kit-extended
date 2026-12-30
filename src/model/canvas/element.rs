@@ -183,6 +183,12 @@ pub struct Words {
     pub wraps: bool,
 }
 
+impl Default for Words {
+    fn default() -> Words {
+        Words::new("")
+    }
+}
+
 impl Words {
     /// A text in the look that new texts have.
     pub fn new(text: impl Into<String>) -> Words {
