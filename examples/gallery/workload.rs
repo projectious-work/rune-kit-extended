@@ -110,7 +110,6 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let view = CapacityView::new("Capacity", |g| &own(g).state, |g| &mut own_mut(g).state)
-        .format_date(dates::short)
         .on_event(|g: &mut Gallery, event, _: &mut Tx| own_mut(g).event(&event))
         .build(state, k);
     let said = layout::status(k, "capacity/said", &workload.said);

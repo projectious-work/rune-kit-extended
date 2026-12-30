@@ -1,8 +1,11 @@
 //! The parts of the view: toolbar, column and calendar headers, tree rows and the thumb.
 
+use std::rc::Rc;
+
 use rune::{El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
+use super::common::{choice, head_line, is_narrow, wide_choice};
 use super::link::Link;
 use super::state::{GanttState, Zoom};
 use super::text::{columns, number};
@@ -11,6 +14,7 @@ use crate::model::base::Id;
 use crate::model::plan::{Frame, Kind, is_off};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
+use crate::view::patterns::{FoldedToolbar, ToolItem};
 use crate::view::render::{clip, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens};
 use crate::view::tokens::{caption, measures, overline};
@@ -51,90 +55,86 @@ pub(super) fn button<S: 'static>(
     button.build(kit).key(key)
 }
 
-/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline or rules
-/// for the critical path, the switches that show them.
-pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, live: bool) -> El {
+/// The zoom levels and, as far as there is room, "today" where the host gives it, "go to task" and,
+/// with a baseline or rules for the critical path, the switches that show them. The rest is in a
+/// menu; in a narrow view all but the zoom levels is, so that the plan begins high up.
+pub(super) fn toolbar<S: 'static>(
+    link: &Link<S>,
+    state: &GanttState,
+    kit: &Kit,
+    live: bool,
+    layer: &mut Vec<El>,
+) -> El {
     let messages = kit.ext::<Messages>();
+    let narrow = is_narrow(state.wide, kit);
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let levels = Zoom::ALL.map(|zoom| {
-        let (label, name) = match zoom {
-            Zoom::Day => (&messages.gantt_day, "day"),
-            Zoom::Week => (&messages.gantt_week, "week"),
-            Zoom::Month => (&messages.gantt_month, "month"),
-            Zoom::Quarter => (&messages.gantt_quarter, "quarter"),
-        };
-        let link = link.clone();
-        let on = state.zoom() == zoom;
-        button(
-            kit,
-            label,
-            key(name),
-            Some(on),
-            live,
-            move |s: &mut S, tx| {
-                link.zoom(s, zoom, tx);
-            },
-        )
+    let levels = [
+        ("day", messages.gantt_day.as_str()),
+        ("week", &messages.gantt_week),
+        ("month", &messages.gantt_month),
+        ("quarter", &messages.gantt_quarter),
+    ];
+    let chosen = state.zoom() as usize;
+    let zoomed = link.clone();
+    let pick = (live && !link.still).then_some(move |s: &mut S, at: usize, tx: &mut rune::Tx| {
+        zoomed.zoom(s, Zoom::ALL[at], tx);
     });
-    let go = link.clone();
-    let go = button(
-        kit,
-        &messages.gantt_go_to,
-        key("go"),
-        None,
-        live && state.current().is_some(),
-        move |s: &mut S, tx| go.go_to_current(s, tx),
+    let levels = if narrow {
+        wide_choice(
+            kit,
+            &messages.gantt_zoom,
+            key,
+            &levels,
+            chosen,
+            (state.wide, pick),
+        )
+    } else {
+        choice(kit, &messages.gantt_zoom, key, &levels, chosen, pick)
+    };
+    let (get, get_mut) = (Rc::clone(&link.get), Rc::clone(&link.get_mut));
+    let mut tools = FoldedToolbar::new(
+        messages.gantt_toolbar.clone(),
+        move |s: &S| &get(s).tools,
+        move |s: &mut S| &mut get_mut(s).tools,
     );
-    let today = link.today.map(|_| {
-        let link = link.clone();
-        button(
-            kit,
-            &messages.gantt_today,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| link.go_to_today(s, tx),
-        )
+    let mut items = Vec::new();
+    if link.today.is_some() {
+        let today = ToolItem::action(Id::new("today"), messages.gantt_today.clone());
+        items.push(today.keep(3));
+    }
+    let go = ToolItem::action(Id::new("go"), messages.gantt_go_to.clone());
+    items.push(go.keep(1).disabled(state.current().is_none()));
+    if state.baseline().is_some() {
+        let (label, on) = (messages.gantt_baseline.clone(), state.baseline_shown());
+        items.push(ToolItem::switch(Id::new("baseline"), label, on).keep(2));
+    }
+    if state.critical_path().is_some() {
+        let (label, on) = (link.details.critical.clone(), state.critical_shown());
+        items.push(ToolItem::switch(Id::new("critical"), label, on).keep(2));
+    }
+    for item in items {
+        let item = if live { item } else { item.disabled(true) };
+        tools = tools.item(if narrow { item.in_menu() } else { item });
+    }
+    let link = link.clone();
+    #[cfg(feature = "stories")]
+    let tools = if link.still { tools.still() } else { tools };
+    let tools = tools.on_choose(move |s: &mut S, id, tx| match id.as_str() {
+        "today" => link.go_to_today(s, tx),
+        "go" => link.go_to_current(s, tx),
+        "baseline" => {
+            let shown = (link.get)(s).baseline_shown();
+            link.baseline(s, !shown, tx);
+        }
+        "critical" => {
+            let shown = (link.get)(s).critical_shown();
+            link.critical(s, !shown, tx);
+        }
+        _ => {}
     });
-    let baseline = state.baseline().map(|_| {
-        let link = link.clone();
-        let shown = state.baseline_shown();
-        button(
-            kit,
-            &messages.gantt_baseline,
-            key("baseline"),
-            Some(shown),
-            live,
-            move |s: &mut S, tx| link.baseline(s, !shown, tx),
-        )
-    });
-    let critical = state.critical_path().map(|_| {
-        let link = link.clone();
-        let shown = state.critical_shown();
-        button(
-            kit,
-            &link.details.critical.clone(),
-            key("critical"),
-            Some(shown),
-            live,
-            move |s: &mut S, tx| link.critical(s, !shown, tx),
-        )
-    });
-    row()
-        .key(format!("{}/toolbar", state.key))
-        .role("toolbar")
-        .label(messages.gantt_toolbar.clone())
-        .flex_wrap()
-        .gap(measures(kit).space.related)
-        .children(
-            levels
-                .into_iter()
-                .chain([go])
-                .chain(today)
-                .chain(baseline)
-                .chain(critical)
-                .collect::<Vec<_>>(),
-        )
+    let tools = tools.build_of(&state.tools, kit, layer);
+    let tools = if narrow { tools } else { tools.grow(1.0) };
+    head_line(kit, narrow, [levels, tools])
 }
 
 /// Why there is no critical path, where the host asks for one that this plan does not have.
@@ -258,18 +258,23 @@ fn fold<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, at: usize) ->
     let task = &state.drawn().tasks()[at];
     let layout = measures(kit);
     // A finger needs a wider place to hit than a sign.
-    let room = el().w(layout.icon.regular.max(layout.target)).h_full();
+    let room = row().w(layout.icon.regular.max(layout.target)).h_full();
     if state.drawn().children_of(at).is_empty() {
         return room;
     }
     let folded = state.is_folded(task.id());
     let link = link.clone();
     let id: Id = task.id().clone();
-    let sign = if folded { "▸" } else { "▾" };
+    let sign = if folded {
+        &glyphs::CHEVRON_RIGHT
+    } else {
+        &glyphs::CHEVRON_DOWN
+    };
     room.key(format!("{}/fold/{id}", state.key))
         .focusable(false)
+        .items_center()
         .justify_center()
-        .child(words(kit, sign))
+        .child(icon(sign, layout.icon.small).color(kit.c.icon_muted))
         .on_press(TxHandler::new(move |s: &mut S, tx| {
             let folded = !(link.get)(s).is_folded(&id);
             link.fold(s, &id, folded, tx);

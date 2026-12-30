@@ -39,7 +39,7 @@ in_constraint = "as in_deadline. Up, Down: the kind"
 finish = "Enter: propose. Escape: cancel, or dismiss a message"
 
 [keys_of_elements]
-keys = "<key>/toolbar/edit/<move|start|end|progress|link|unlink|split|join|deadline|constraint>, <key>/toolbar/<less|more|shorter|longer|previous|next|type|clear|apply|cancel>, <key>/preview, <key>/notice, <key>/notice/dismiss"
+keys = "<key>/edit/choose (no task is chosen), <key>/edit/item/<move|progress|link>, <key>/edit/more (the menu with <start|end|unlink|split|join|deadline|constraint>), <key>/toolbar/<less|more|shorter|longer|previous|next|type|clear|apply|cancel>, <key>/preview, <key>/notice, <key>/notice/dismiss"
 
 # Pictures of view.stories (RKA-052). They make their own data and take no input.
 [view_stories]

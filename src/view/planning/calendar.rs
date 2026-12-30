@@ -5,18 +5,17 @@ use rune_kit::Kit;
 
 use super::calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 use super::common::{
-    Emit, Entry, Link, ListAction, PAGE, handled, month_of, say, shell, some_titles, task_list,
-    toolbar, waiting_outline, weekday_name, with_pending, with_pending_count,
+    Emit, Entry, Link, ListAction, PAGE, choice, grouped_toolbar, handled, month_of, say, shell,
+    some_titles, task_list, waiting_outline, way, weekday_name, with_pending, with_pending_count,
 };
-use super::parts::{button, words};
-use super::text::Dates;
+use super::parts::words;
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{DayItem, Segment};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, text_width};
-use crate::view::tokens::{ChartTokens, PlanningTokens, caption, measures, overline};
+use crate::view::tokens::{PlanningTokens, caption, entry_ground, measures, overline};
 
 type Ties<S> = Link<S, CalendarState, CalendarEvent>;
 
@@ -200,48 +199,33 @@ fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) ->
 }
 
 fn buttons<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit, live: bool) -> Vec<El> {
+    const MODES: [CalendarMode; 2] = [CalendarMode::Month, CalendarMode::Week];
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let mut out: Vec<El> = [
-        (CalendarMode::Month, &messages.gantt_month, "month"),
-        (CalendarMode::Week, &messages.gantt_week, "week"),
-    ]
-    .into_iter()
-    .map(|(mode, label, name)| {
+    let chosen = MODES.iter().position(|&m| m == state.mode()).unwrap_or(0);
+    let labels = [
+        ("month", messages.gantt_month.as_str()),
+        ("week", &messages.gantt_week),
+    ];
+    let picked = link.clone();
+    let pick = live.then_some(move |s: &mut S, at: usize, tx: &mut Tx| {
+        set_mode(&picked, s, MODES[at], tx);
+    });
+    let paged = link.clone();
+    let today = link.today.map(|today| {
         let link = link.clone();
-        let on = Some(state.mode() == mode);
-        button(kit, label, key(name), on, live, move |s: &mut S, tx| {
-            set_mode(&link, s, mode, tx);
-        })
-    })
-    .collect();
-    for (by, label, name) in [
-        (-1, &messages.plan_previous, "previous"),
-        (1, &messages.plan_next, "next"),
-    ] {
-        let link = link.clone();
-        out.push(button(
+        move |s: &mut S, tx: &mut Tx| move_to(&link, s, today.day_number(), tx)
+    });
+    let mut out = vec![
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick),
+        way(
             kit,
-            label,
-            key(name),
-            None,
+            key,
             live,
-            move |s: &mut S, tx| {
-                page_by(&link, s, by, tx);
-            },
-        ));
-    }
-    if let Some(today) = link.today {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            &messages.gantt_today,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| move_to(&link, s, today.day_number(), tx),
-        ));
-    }
+            move |s: &mut S, by, tx| page_by(&paged, s, by, tx),
+            today,
+        ),
+    ];
     // What is shown, which the buttons move.
     let shown = state
         .day()
@@ -401,16 +385,12 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
     let id = task.id().clone();
     let current = state.current() == Some(&id);
     let press = link.clone();
-    let mut inside = vec![
-        el().w(layout.shape.line_strong)
-            .h_full()
-            .fill(if task.is_milestone() {
-                tokens.milestone
-            } else {
-                tokens.task
-            }),
-        words(kit, text).truncate().grow(1.0).min_w(0.0),
-    ];
+    let ink = if task.is_milestone() {
+        tokens.milestone
+    } else {
+        tokens.task
+    };
+    let mut inside = vec![words(kit, text).truncate().grow(1.0).min_w(0.0)];
     if segment.after {
         inside.push(words(kit, "›"));
     }
@@ -422,8 +402,10 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
         .h(link.high.lane - inset)
         .items_center()
         .gap(layout.space.control)
+        .px(layout.space.control)
         .radius(layout.shape.small)
-        .fill(kit.c.layer_02)
+        .fill(entry_ground(kit, ink, false))
+        .border(layout.shape.line, ink)
         .children(inside);
     out = handled(link.live, out, |out| {
         out.on_press(TxHandler::new(move |s: &mut S, tx| {
@@ -436,9 +418,8 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
         out = out.child(waiting_outline(kit));
     }
     if current {
-        let selection = kit.ext::<ChartTokens>().selection;
         out = out
-            .fill(selection.alpha(selection.a * 0.2))
+            .fill(entry_ground(kit, ink, true))
             .border(layout.shape.line_strong, kit.c.border_focus);
     }
     out.absolute(
@@ -534,10 +515,9 @@ impl<S: 'static> CalendarView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> CalendarView<S> {
-        let format: Dates = std::rc::Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 
@@ -556,7 +536,7 @@ impl<S: 'static> CalendarView<S> {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let tools = toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
+        let tools = grouped_toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
         let root = shell(&state.key, kit).child(tools);
         if !ready {
             let key = format!("{}/state", state.key);

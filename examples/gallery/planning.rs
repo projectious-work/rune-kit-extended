@@ -438,11 +438,18 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         items = tools(planning, k);
     }
     items.push(layout::status(k, "planning/said", &planning.said));
+    let mut parts = [
+        layout::controls(k, items),
+        view(state, k).grow(1.0).min_h(0.0).self_stretch(),
+    ];
+    if phone::compact(k).on {
+        // The plan first: what the host does with it can wait.
+        parts.reverse();
+    }
     col()
         .gap(space::of(k).group)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
-        .child(layout::controls(k, items))
-        .child(view(state, k).grow(1.0).min_h(0.0).self_stretch())
+        .children(parts)
 }

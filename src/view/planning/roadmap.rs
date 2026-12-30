@@ -4,11 +4,12 @@ use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
 use super::common::{
-    Emit, Link, handled, month_of, say, shell, toolbar, waiting_outline, with_pending,
+    Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way,
+    with_pending,
 };
-use super::parts::{button, words};
+use super::parts::words;
 use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
-use super::text::{Dates, when};
+use super::text::when;
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Kind, Mark, RoadRow};
 use crate::model::plot::PlotInput;
@@ -204,50 +205,34 @@ fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) ->
 }
 
 fn buttons<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, live: bool) -> Vec<El> {
+    const LEVELS: [RoadmapLevel; 3] = [
+        RoadmapLevel::Month,
+        RoadmapLevel::Quarter,
+        RoadmapLevel::Year,
+    ];
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let mut out: Vec<El> = [
-        (RoadmapLevel::Month, &messages.gantt_month, "month"),
-        (RoadmapLevel::Quarter, &messages.gantt_quarter, "quarter"),
-        (RoadmapLevel::Year, &messages.plan_year, "year"),
+    let chosen = LEVELS.iter().position(|&l| l == state.level()).unwrap_or(0);
+    let labels = [
+        ("month", messages.gantt_month.as_str()),
+        ("quarter", &messages.gantt_quarter),
+        ("year", &messages.plan_year),
+    ];
+    let picked = link.clone();
+    let pick = live.then_some(move |s: &mut S, at: usize, tx: &mut Tx| {
+        set_level(&picked, s, LEVELS[at], tx);
+    });
+    let paged = link.clone();
+    let today = link.today.map(|_| {
+        let link = link.clone();
+        move |s: &mut S, tx: &mut Tx| go_today(&link, s, tx)
+    });
+    // Half of what is shown, so that a part of it stays.
+    let page = move |s: &mut S, by: i8, tx: &mut Tx| pan(&paged, s, 0.5 * f64::from(by), tx);
+    vec![
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick),
+        way(kit, key, live, page, today),
     ]
-    .into_iter()
-    .map(|(level, label, name)| {
-        let link = link.clone();
-        let on = Some(state.level() == level);
-        button(kit, label, key(name), on, live, move |s: &mut S, tx| {
-            set_level(&link, s, level, tx);
-        })
-    })
-    .collect();
-    for (share, label, name) in [
-        (-0.5, &messages.plan_previous, "previous"),
-        (0.5, &messages.plan_next, "next"),
-    ] {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            label,
-            key(name),
-            None,
-            live,
-            move |s: &mut S, tx| {
-                pan(&link, s, share, tx);
-            },
-        ));
-    }
-    if link.today.is_some() {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            &messages.gantt_today,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| go_today(&link, s, tx),
-        ));
-    }
-    out
 }
 
 /// Where a time stands on the axis.
@@ -545,10 +530,9 @@ impl<S: 'static> RoadmapView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> RoadmapView<S> {
-        let format: Dates = std::rc::Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 
@@ -567,7 +551,7 @@ impl<S: 'static> RoadmapView<S> {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let tools = toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
+        let tools = grouped_toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
         let root = shell(&state.key, kit).child(tools);
         if !ready {
             let key = format!("{}/state", state.key);

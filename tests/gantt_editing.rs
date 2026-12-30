@@ -114,12 +114,11 @@ fn app() -> App {
 }
 
 fn run(app: App) -> Runtime<App> {
-    let mut rt = Runtime::new(
-        app,
-        view,
-        (SIZE.0 as f32, SIZE.1 as f32),
-        Env::new(false, 1.0),
-    );
+    run_in(app, (SIZE.0 as f32, SIZE.1 as f32))
+}
+
+fn run_in(app: App, size: (f32, f32)) -> Runtime<App> {
+    let mut rt = Runtime::new(app, view, size, Env::new(false, 1.0));
     settle(&mut rt);
     rt
 }
@@ -246,6 +245,11 @@ fn button(rt: &mut Runtime<App>, name: &str) {
     click(rt, &format!("gantt/toolbar/{name}"));
 }
 
+/// A frequent action, which stands in the line of the current task.
+fn start(rt: &mut Runtime<App>, name: &str) {
+    click(rt, &format!("gantt/edit/item/{name}"));
+}
+
 /// The proposals that were reported since the last call.
 fn proposed(rt: &mut Runtime<App>) -> Vec<PlanProposal> {
     let all = events(rt).into_iter();
@@ -346,7 +350,7 @@ fn ged023_ged030_ged031_a_move_is_one_proposal_that_the_host_answers() {
     }
     assert_eq!(
         said(&mut rt).last().unwrap(),
-        "Mockups: 2026-03-12 to 2026-03-16"
+        "Mockups: 12 Mar 2026 to 16 Mar 2026"
     );
     // The rows stay where they are while an action is in progress.
     press(&mut rt, Key::Down);
@@ -366,7 +370,7 @@ fn ged023_ged030_ged031_a_move_is_one_proposal_that_the_host_answers() {
     // Sign-off was to follow; nothing is rescheduled.
     assert_eq!(proposal.contradicts, [id("2")]);
     assert_eq!(rt.state.gantt.proposals().len(), 1);
-    assert!(row(&rt, "Mockups").contains("2026-03-09 to 2026-03-13"));
+    assert!(row(&rt, "Mockups").contains("9 Mar 2026 to 13 Mar 2026"));
     assert!(row(&rt, "Mockups").ends_with(", pending"));
     typed(&mut rt, "m");
     assert_eq!(alert(&rt), "Mockups waits for an answer");
@@ -380,7 +384,7 @@ fn ged023_ged030_ged031_a_move_is_one_proposal_that_the_host_answers() {
     assert_eq!(rt.state.gantt.reject(number, "late"), Applied::Stale);
     rt.state.gantt.set_plan(after.clone());
     settle(&mut rt);
-    assert!(row(&rt, "Mockups").contains("2026-03-12 to 2026-03-16"));
+    assert!(row(&rt, "Mockups").contains("12 Mar 2026 to 16 Mar 2026"));
     assert!(!row(&rt, "Mockups").ends_with(", pending"));
     // Undo is the inverse, which the host applies.
     let back = after.applied(&proposal.change.inverse()).unwrap();
@@ -580,7 +584,7 @@ fn ged020_ged021_a_drag_of_a_bar_previews_and_proposes_once() {
     settle(&mut rt);
     let text = rt.accessibility_json().to_string();
     assert!(
-        text.contains("Research: 2026-03-05 to 2026-03-09"),
+        text.contains("Research: 5 Mar 2026 to 9 Mar 2026"),
         "{text}"
     );
     assert!(events(&mut rt).is_empty());
@@ -684,7 +688,7 @@ fn ged020_the_buttons_do_all_of_it_without_a_drag() {
     undo_pending(&mut rt, &proposal);
 
     choose(&mut rt, "api");
-    button(&mut rt, "edit/move");
+    start(&mut rt, "move");
     button(&mut rt, "more");
     button(&mut rt, "apply");
     let proposal = one(&mut rt);
@@ -695,13 +699,13 @@ fn ged020_the_buttons_do_all_of_it_without_a_drag() {
     );
     undo_pending(&mut rt, &proposal);
 
-    button(&mut rt, "edit/progress");
+    start(&mut rt, "progress");
     button(&mut rt, "less");
     button(&mut rt, "cancel");
     assert!(events(&mut rt).is_empty());
 
     choose(&mut rt, "research");
-    button(&mut rt, "edit/link");
+    start(&mut rt, "link");
     // The other task by a press on its bar, or by the buttons.
     let (x, y) = (x_at(&rt, march(19)), y_of(&rt, 5));
     tap(&mut rt, x, y);
@@ -902,4 +906,71 @@ fn ged021_pictures_in_light_and_dark() {
         press(&mut rt, Key::Enter);
         shot("unlink-pending", &mut rt);
     }
+}
+
+// --- The line of actions ---
+
+/// Lets the parts glide to their places.
+fn rest(rt: &mut Runtime<App>) {
+    for _ in 0..60 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+#[test]
+fn ged060_the_line_says_how_to_begin_and_never_moves_the_plan() {
+    let mut rt = run(app());
+    rest(&mut rt);
+    let plan = rect(&rt, "gantt/axis");
+    assert!(rt.find("gantt/edit/choose").is_some());
+    assert!(rt.find("gantt/edit/item/move").is_none());
+    choose(&mut rt, "api");
+    rest(&mut rt);
+    assert!(rt.find("gantt/edit/choose").is_none());
+    for frequent in ["move", "progress", "link"] {
+        assert!(rt.find(&format!("gantt/edit/item/{frequent}")).is_some());
+    }
+    assert!(rt.find("gantt/edit/item/start").is_none());
+    assert_eq!(rect(&rt, "gantt/axis"), plan, "with a task");
+    // The rare ones stand in the menu, with their keys.
+    click(&mut rt, "gantt/edit/more");
+    rest(&mut rt);
+    let told = rt.accessibility_json().to_string();
+    assert!(told.contains("Change start") && told.contains("Delete link"));
+    click(&mut rt, "gantt/edit/menu/start");
+    rest(&mut rt);
+    assert!(rt.find("gantt/toolbar/apply").is_some());
+    assert_eq!(rect(&rt, "gantt/axis"), plan, "during an action");
+    // The keys stay with the plan.
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Enter);
+    let change = timed(
+        "api",
+        days(march(17), march(28)),
+        days(march(18), march(28)),
+    );
+    assert_eq!(one(&mut rt).change, change);
+}
+
+#[test]
+fn gnt077_ged061_on_a_phone_the_plan_begins_below_one_line() {
+    let mut rt = run_in(app(), (360.0, 600.0));
+    rest(&mut rt);
+    for level in ["day", "week", "month", "quarter"] {
+        assert!(rt.find(&format!("gantt/toolbar/{level}")).is_some());
+    }
+    assert!(rt.find("gantt/toolbar/item/go").is_none());
+    let [_, head, ..] = rect(&rt, "gantt/head");
+    let [_, top, _, height] = rect(&rt, "gantt/axis");
+    assert!(head < 60.0, "{head}");
+    choose(&mut rt, "api");
+    rest(&mut rt);
+    let [_, actions, ..] = rect(&rt, "gantt/edit/item/move");
+    assert!(actions > top + height - 60.0, "{actions}");
+    click(&mut rt, "gantt/toolbar/more");
+    rest(&mut rt);
+    click(&mut rt, "gantt/toolbar/menu/go");
+    rest(&mut rt);
+    assert_eq!(rect(&rt, "gantt/axis")[1].to_bits(), top.to_bits());
 }

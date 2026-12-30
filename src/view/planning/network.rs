@@ -11,7 +11,6 @@ use super::network_list::list;
 use super::network_state::{NetworkEvent, NetworkItem, NetworkState, Walk};
 use super::network_text::{link_name, task_name};
 use super::parts::words;
-use super::text::Dates;
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::NetworkStep;
 use crate::model::plot::PlotInput;
@@ -393,10 +392,9 @@ impl<S: 'static> NetworkView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> NetworkView<S> {
-        let format: Dates = Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 

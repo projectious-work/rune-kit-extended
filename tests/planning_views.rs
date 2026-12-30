@@ -284,12 +284,12 @@ fn waiting(shown: Shown) -> Runtime<App> {
 fn rka085_resource_cells_and_their_causes_name_pending_tasks() {
     let mut rt = waiting(Shown::Resources);
     assert_eq!(
-        named(&rt, "grid-cell", "Ana Ruiz, 2026-03-02"),
-        "Ana Ruiz, 2026-03-02, 4 h of 8 h, pending: 1"
+        named(&rt, "grid-cell", "Ana Ruiz, 2 Mar 2026"),
+        "Ana Ruiz, 2 Mar 2026, 4 h of 8 h, pending: 1"
     );
     assert_eq!(
-        named(&rt, "grid-cell", "Test rig, 2026-03-02"),
-        "Test rig, 2026-03-02, 0 h of 24 h"
+        named(&rt, "grid-cell", "Test rig, 2 Mar 2026"),
+        "Test rig, 2 Mar 2026, 0 h of 24 h"
     );
     tab_to(&mut rt, "res/grid");
     press(&mut rt, Key::Enter);
@@ -303,7 +303,7 @@ fn rka085_resource_cells_and_their_causes_name_pending_tasks() {
 #[test]
 fn rka085_calendar_days_and_their_list_name_pending_tasks() {
     let mut rt = waiting(Shown::Calendar);
-    let day = named(&rt, "grid-cell", "Mon 2026-03-02");
+    let day = named(&rt, "grid-cell", "Mon 2 Mar 2026");
     assert!(day.ends_with("Tasks: 1, Research, pending: 1"), "{day}");
     tab_to(&mut rt, "cal/grid");
     press(&mut rt, Key::Enter);
@@ -351,21 +351,21 @@ fn plv020_plv022_cells_say_load_capacity_and_conflicts() {
     let rt = start(Shown::Resources);
     // Ana on 2 March: half of 8 hours. Ben has 20 hours of work over four days: the 4th is off.
     assert_eq!(
-        named(&rt, "grid-cell", "Ana Ruiz, 2026-03-02"),
-        "Ana Ruiz, 2026-03-02, 4 h of 8 h"
+        named(&rt, "grid-cell", "Ana Ruiz, 2 Mar 2026"),
+        "Ana Ruiz, 2 Mar 2026, 4 h of 8 h"
     );
     assert_eq!(
-        named(&rt, "grid-cell", "Ben Okafor, 2026-03-04"),
-        "Ben Okafor, 2026-03-04, 0 h of 0 h"
+        named(&rt, "grid-cell", "Ben Okafor, 4 Mar 2026"),
+        "Ben Okafor, 4 Mar 2026, 0 h of 0 h"
     );
     assert_eq!(
-        named(&rt, "grid-cell", "Ben Okafor, 2026-03-02"),
-        "Ben Okafor, 2026-03-02, 5 h of 6 h"
+        named(&rt, "grid-cell", "Ben Okafor, 2 Mar 2026"),
+        "Ben Okafor, 2 Mar 2026, 5 h of 6 h"
     );
     // 5 March: half, half and two hours of the review.
     assert_eq!(
-        named(&rt, "grid-cell", "Ana Ruiz, 2026-03-05"),
-        "Ana Ruiz, 2026-03-05, 10 h of 8 h, over-allocated by 2 h, \
+        named(&rt, "grid-cell", "Ana Ruiz, 5 Mar 2026"),
+        "Ana Ruiz, 5 Mar 2026, 10 h of 8 h, over-allocated by 2 h, \
          from Research, Mockups, Review"
     );
     assert_eq!(names(&rt, "grid"), ["Team"]);
@@ -383,7 +383,7 @@ fn plv023_plv053_by_keyboard_to_the_causes() {
     for _ in 0..3 {
         press(&mut rt, Key::Right);
     }
-    assert!(said(&mut rt).starts_with("Ana Ruiz, 2026-03-05, 10 h of 8 h"));
+    assert!(said(&mut rt).starts_with("Ana Ruiz, 5 Mar 2026, 10 h of 8 h"));
     assert_eq!(events(&mut rt).len(), 3);
     press(&mut rt, Key::Enter);
     assert_eq!(focused(&rt), "res/list/item/0");
@@ -414,13 +414,13 @@ fn plv008_plv020_weeks_start_where_the_host_says() {
     click(&mut rt, "res/toolbar/week");
     assert_eq!(events(&mut rt), ["BucketChanged(Week)"]);
     assert_eq!(
-        named(&rt, "grid-cell", "Ana Ruiz, week of 2026-03-02"),
-        "Ana Ruiz, week of 2026-03-02, 32 h of 40 h, over-allocated days: 2, \
+        named(&rt, "grid-cell", "Ana Ruiz, week of 2 Mar 2026"),
+        "Ana Ruiz, week of 2 Mar 2026, 32 h of 40 h, over-allocated days: 2, \
          from Research, Mockups, Review"
     );
     rt.state.sunday = true;
     settle(&mut rt);
-    named(&rt, "grid-cell", "Ana Ruiz, week of 2026-03-01");
+    named(&rt, "grid-cell", "Ana Ruiz, week of 1 Mar 2026");
 }
 
 #[test]
@@ -462,8 +462,8 @@ fn plv030_plv031_plv034_a_month_of_weeks() {
     assert_eq!(names(&rt, "grid-cell").len(), 42);
     assert_eq!(names(&rt, "column-header")[0], "Mon");
     assert_eq!(
-        named(&rt, "grid-cell", "Sat 2026-03-07"),
-        "Sat 2026-03-07, non-working day, Tasks: 2, Mockups, Icons"
+        named(&rt, "grid-cell", "Sat 7 Mar 2026"),
+        "Sat 7 Mar 2026, non-working day, Tasks: 2, Mockups, Icons"
     );
     assert!(
         rt.presented(&bar(march(2))).is_some(),
@@ -476,7 +476,7 @@ fn plv030_plv031_plv034_a_month_of_weeks() {
     settle(&mut rt);
     assert_eq!(names(&rt, "column-header")[0], "Sun");
     assert_eq!(names(&rt, "grid-cell").len(), 35);
-    named(&rt, "grid-cell", "Fri 2026-03-20, Today");
+    named(&rt, "grid-cell", "Fri 20 Mar 2026, Today");
 }
 
 #[test]
@@ -491,7 +491,7 @@ fn plv032_plv033_more_than_fits_is_counted_and_reached_by_keyboard() {
     }
     assert_eq!(
         said(&mut rt),
-        "Thu 2026-03-05, Tasks: 6, Research, Mockups, Icons and 3 more"
+        "Thu 5 Mar 2026, Tasks: 6, Research, Mockups, Icons and 3 more"
     );
     assert_eq!(rt.state.calendar.day(), Some(march(5)));
     press(&mut rt, Key::Enter);
@@ -562,7 +562,7 @@ fn plv040_plv043_lanes_marks_and_keys() {
     let mut rt = start(Shown::Roadmap);
     assert_eq!(
         named(&rt, "grid-cell", "Sign-off"),
-        "Sign-off, milestone, 2026-03-16, lane Design"
+        "Sign-off, milestone, 16 Mar 2026, lane Design"
     );
     let lanes = names(&rt, "row-header");
     assert!(lanes.iter().any(|l| l == "Build") && lanes.iter().any(|l| l == "Other"));
@@ -626,6 +626,9 @@ fn plv050_a_press_is_one_event() {
     let march5 = march(5).day_number();
     click(&mut rt, &format!("cal/more/{march5}"));
     assert_eq!(events(&mut rt), ["Opened(Date(2026-03-05))"]);
+    // The list of the day takes room from the weeks.
+    press(&mut rt, Key::Escape);
+    events(&mut rt);
     click(
         &mut rt,
         &format!("cal/bar/research/{}", march(2).day_number()),
@@ -768,7 +771,7 @@ fn plv052_today_has_a_name_on_the_roadmap() {
     app.today = Some(march(20));
     let rt = run(app);
     assert!(rt.presented("road/today").is_some());
-    assert_eq!(names(&rt, "image"), ["Today, 2026-03-20"]);
+    assert_eq!(names(&rt, "image"), ["Today, 20 Mar 2026"]);
 }
 
 #[test]
@@ -779,7 +782,7 @@ fn plv024_the_column_of_today_says_so_and_holds_its_text() {
     let mut rt = run(app);
     rt.state.resources.show(march(19));
     settle(&mut rt);
-    let today = "2026-03-20 · Today";
+    let today = "20 Mar 2026 · Today";
     assert!(names(&rt, "column-header").iter().any(|n| n == today));
     let [x, _, width, _] = rt.presented("res/today").unwrap().0;
     let [_, _, column, _] = rt

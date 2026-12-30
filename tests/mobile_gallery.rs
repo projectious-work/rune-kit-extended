@@ -209,7 +209,6 @@ fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
 /// The key of the element that a page is about, or why it may begin in the lower half of a phone.
 /// The other pages are lists of examples, each with its own words above it.
 fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
-    const PLANNING: &str = "the bars of the plans fold in their own change";
     // Without a rule for the rest, so that a new page has to be named here.
     Some(match page {
         Page::Customers => Ok("workbench-board/stack"),
@@ -248,7 +247,10 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Resources => Ok("resources/grid"),
         Page::Board => Ok("board/board"),
         Page::Bookings => Ok("rooms/grid"),
-        Page::Planning | Page::Capacity | Page::Portfolio | Page::Exchange => Err(PLANNING),
+        Page::Planning => Ok("gantt/head"),
+        Page::Capacity => Ok("capacity/grid"),
+        Page::Portfolio => Ok("portfolio/scroll"),
+        Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start
         | Page::Report
@@ -345,13 +347,17 @@ fn mog010_pages_open_on_a_phone_4() {
     walk(3);
 }
 
-/// The keys of a plan stand in lines of their own and are not squeezed beside its buttons.
+/// The first thing on the page of a plan is the plan, not its controls.
 #[test]
-fn mog010_the_keys_of_a_plan_have_room() {
+fn mog010_a_plan_begins_in_the_upper_third() {
     let mut rt = open(false, NARROWEST, EDGES);
     show(&mut rt, Page::Planning);
-    let keys = rect(&rt, "gantt/preview");
-    assert!(keys[2] > NARROWEST.0 * 0.8, "{keys:?}");
+    let [_, top, ..] = rect(&rt, "gantt/head");
+    assert!(top < NARROWEST.1 / 3.0, "{top}");
+    let at = rect(&rt, "gantt/toolbar/more");
+    tap(&mut rt, at, 1.0);
+    let items = names(&rt, "menu-item");
+    assert!(items.iter().any(|i| i == "Today"), "{items:?}");
 }
 
 #[test]

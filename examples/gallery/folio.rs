@@ -13,7 +13,7 @@ use rune_kit_extended::view::planning::{
 };
 
 use super::bench_project::{PEOPLE, day};
-use super::{Gallery, dates, layout};
+use super::{Gallery, layout};
 
 /// The state of the page.
 pub struct Folio {
@@ -156,7 +156,6 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let view = PortfolioView::new("Projects", |g| &own(g).state, |g| &mut own_mut(g).state)
-        .format_date(dates::short)
         .on_event(|g: &mut Gallery, event, _: &mut Tx| own_mut(g).event(&event))
         .build(state, k);
     let said = layout::status(k, "portfolio/said", &folio.said);

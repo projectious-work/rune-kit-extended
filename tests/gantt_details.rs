@@ -154,6 +154,13 @@ fn click(rt: &mut Runtime<App>, key: &str) {
     settle(rt);
 }
 
+/// An action from the menu behind the frequent ones.
+fn from_menu(rt: &mut Runtime<App>, name: &str) {
+    click(rt, "gantt/edit/more");
+    rest(rt);
+    click(rt, &format!("gantt/edit/menu/{name}"));
+}
+
 fn key(rt: &mut Runtime<App>, key: Key) {
     rt.key(KeyEvent {
         key,
@@ -205,15 +212,15 @@ fn gnt071_a_row_says_its_deadline_constraint_and_pauses() {
     let rt = run(app(), WIDE);
     let api = row(&rt, "2.1 ");
     assert!(
-        api.contains("deadline 2026-03-18 missed by 2 days"),
+        api.contains("deadline 18 Mar 2026 missed by 2 days"),
         "{api}"
     );
     assert!(api.contains("split into 2 parts"), "{api}");
     let sketches = row(&rt, "1.1 ");
-    assert!(sketches.contains("deadline 2026-03-06"), "{sketches}");
+    assert!(sketches.contains("deadline 6 Mar 2026"), "{sketches}");
     assert!(!sketches.contains("missed"), "{sketches}");
     let copy = row(&rt, "1.2 ");
-    let broken = "start no earlier than 2026-03-03, not kept";
+    let broken = "start no earlier than 3 Mar 2026, not kept";
     assert!(copy.contains(broken), "{copy}");
     assert!(!row(&rt, "2.2 ").contains("not kept"));
     // What is broken moves nothing.
@@ -302,7 +309,7 @@ fn ged050_keys_split_a_task_and_the_host_applies_it() {
 #[test]
 fn ged051_buttons_join_the_parts_again() {
     let mut rt = at("api");
-    click(&mut rt, "gantt/toolbar/edit/join");
+    from_menu(&mut rt, "join");
     click(&mut rt, "gantt/toolbar/apply");
     let proposal = proposed(&rt);
     let PlanChange::Pauses { after, .. } = &proposal.change else {
@@ -364,7 +371,7 @@ fn ged053_a_constraint_has_a_kind_and_a_date() {
     assert_eq!(proposal.breaks, [id("sketches")]);
 
     let mut rt = at("copy");
-    click(&mut rt, "gantt/toolbar/edit/constraint");
+    from_menu(&mut rt, "constraint");
     click(&mut rt, "gantt/toolbar/clear");
     click(&mut rt, "gantt/toolbar/apply");
     let cleared = PlanChange::Constraint {
@@ -416,7 +423,12 @@ fn ged056_without_details_the_keys_and_buttons_are_not_there() {
     let mut rt = run(app, WIDE);
     click(&mut rt, "gantt/row/sketches");
     rt.state.events.clear();
-    assert!(rt.find("gantt/toolbar/edit/split").is_none());
+    click(&mut rt, "gantt/edit/more");
+    let menu = said(&rt);
+    assert!(menu.contains("Change start") && !menu.contains("Split"));
+    key(&mut rt, Key::Escape);
+    click(&mut rt, "gantt/row/sketches");
+    rt.state.events.clear();
     letter(&mut rt, "x");
     key(&mut rt, Key::Enter);
     assert!(rt.state.gantt.proposals().is_empty());
@@ -428,7 +440,7 @@ fn ged057_a_moved_task_says_which_deadline_it_would_miss() {
     let mut rt = at("sketches");
     letter(&mut rt, "m");
     key(&mut rt, Key::Right);
-    assert!(said(&rt).contains("deadline 2026-03-06 missed by 1 days"));
+    assert!(said(&rt).contains("deadline 6 Mar 2026 missed by 1 days"));
     key(&mut rt, Key::Enter);
     let proposal = proposed(&rt);
     assert_eq!(proposal.breaks, [id("sketches")]);
@@ -463,7 +475,7 @@ fn gnt075_a_narrow_view_leaves_most_of_its_width_to_the_axis() {
         let width = wide(&rt, "gantt/axis");
         assert!(width >= 0.5 * 390.0, "{width}");
         // The row still says its dates.
-        assert!(row(&rt, "1.1 ").contains("2026-03-02"));
+        assert!(row(&rt, "1.1 ").contains("2 Mar 2026"));
     }
     let rt = run(app(), WIDE);
     let width = wide(&rt, "gantt/axis");

@@ -136,7 +136,7 @@ fn gnt061_the_rows_say_what_is_critical_and_how_much_slack_the_others_have() {
 #[test]
 fn gnt062_the_user_hides_and_shows_it_and_the_host_hears_it_once() {
     let mut rt = run(app(), WIDE);
-    click(&mut rt, "gantt/toolbar/critical");
+    click(&mut rt, "gantt/toolbar/item/critical");
     assert_eq!(rt.state.events, [GanttEvent::CriticalShown(false)]);
     assert!(!row(&rt, "Sketches").contains("critical"));
     assert!(!rt.state.gantt.critical_shown());
@@ -145,7 +145,7 @@ fn gnt062_the_user_hides_and_shows_it_and_the_host_hears_it_once() {
     // New rules leave the choice of the user.
     rt.state.gantt.set_slack_rules(Some(SlackRules::default()));
     assert!(!rt.state.gantt.critical_shown());
-    click(&mut rt, "gantt/toolbar/critical");
+    click(&mut rt, "gantt/toolbar/item/critical");
     assert!(row(&rt, "Sketches").contains("critical"));
     assert_eq!(rt.state.events.len(), 2);
     assert!(!rt.state.gantt.set_critical_shown(true));
@@ -156,7 +156,7 @@ fn gnt060_without_rules_there_is_no_critical_path() {
     let mut app = app();
     app.gantt.set_slack_rules(None);
     let rt = run(app, WIDE);
-    assert!(rt.find("gantt/toolbar/critical").is_none());
+    assert!(rt.find("gantt/toolbar/item/critical").is_none());
     assert!(rt.state.gantt.critical_path().is_none());
     assert!(!row(&rt, "Sketches").contains("critical"));
 }
@@ -194,7 +194,7 @@ fn gnt064_a_plan_without_a_critical_path_says_so() {
     let mut rt = run(app, WIDE);
     assert!(rt.find("gantt/critical").is_some());
     assert!(!row(&rt, "Sketches").contains("critical"));
-    click(&mut rt, "gantt/toolbar/critical");
+    click(&mut rt, "gantt/toolbar/item/critical");
     assert!(rt.find("gantt/critical").is_none());
 }
 
