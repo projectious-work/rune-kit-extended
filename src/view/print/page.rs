@@ -69,6 +69,19 @@ fn piece(kit: &Kit, key: &str, at: usize, piece: &Piece) -> El {
                 picture.role("img").label(figure.label.clone())
             }
         }
+        #[cfg(feature = "math")]
+        Piece::Set {
+            at: [x, y],
+            line,
+            face,
+        } => {
+            let words = line.draw(kit, *face, kit.c.text_base).absolute(*x, *y);
+            if matches!(face, Face::Heading(_)) {
+                words.role("heading")
+            } else {
+                words
+            }
+        }
         #[cfg(feature = "planning")]
         Piece::Shapes {
             rect: [x, y, width, height],
