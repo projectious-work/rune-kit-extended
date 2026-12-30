@@ -6,10 +6,12 @@ use rune::{El, Icon};
 use rune_kit::Kit;
 
 use super::command::CanvasCommand;
+use super::panel::CanvasPanel;
 use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
+use crate::view::messages::{CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages};
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
 
@@ -27,6 +29,18 @@ static ALL: Icon = Icon {
     name: "canvas-show-all",
     view: 16.0,
     body: r#"<path d="M2.6 6V2.6H6M10 2.6H13.4V6M13.4 10V13.4H10M6 13.4H2.6V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};
+
+static INSERT: Icon = Icon {
+    name: "canvas-insert",
+    view: 16.0,
+    body: r#"<path d="M5 2.2H11A2.8 2.8 0 0 1 13.8 5V11A2.8 2.8 0 0 1 11 13.8H5A2.8 2.8 0 0 1 2.2 11V5A2.8 2.8 0 0 1 5 2.2ZM8 5.2V10.8M5.2 8H10.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};
+/// Three controls, each at another place.
+static LOOK: Icon = Icon {
+    name: "canvas-look",
+    view: 16.0,
+    body: r#"<path d="M2.2 4H7.4M10.6 4H13.8M2.2 8H3.9M7.1 8H13.8M2.2 12H8.9M12.1 12H13.8M9 2.4A1.6 1.6 0 1 1 9 5.6A1.6 1.6 0 1 1 9 2.4ZM5.5 6.4A1.6 1.6 0 1 1 5.5 9.6A1.6 1.6 0 1 1 5.5 6.4ZM10.5 10.4A1.6 1.6 0 1 1 10.5 13.6A1.6 1.6 0 1 1 10.5 10.4Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
 
 pub(super) fn toolbar<S: 'static>(
@@ -58,6 +72,17 @@ pub(super) fn toolbar<S: 'static>(
         add(redo.keep(3).ended(!state.can_redo()), C::Redo);
     }
     let reads = state.reads;
+    let panel = |part: &'static str, name: &str, panel: CanvasPanel| {
+        ToolItem::switch(id(part), name.to_owned(), state.panel_is_open(panel))
+    };
+    if !reads {
+        let name = &kit.ext::<CanvasCreateMessages>().title;
+        let insert = panel("insert", name, CanvasPanel::Create).icon_only(&INSERT);
+        add(insert.keep(9).shortcut("+"), C::Panel(CanvasPanel::Create));
+        let name = &kit.ext::<CanvasLookMessages>().look;
+        let look = panel("show-look", name, CanvasPanel::Look).icon_only(&LOOK);
+        add(look.keep(8).shortcut("S"), C::Panel(CanvasPanel::Look));
+    }
     let tools = CanvasTool::ALL.into_iter().filter(|tool| {
         let looks = matches!(tool, CanvasTool::Hand | CanvasTool::Laser);
         (looks || !reads) && (*tool != CanvasTool::Image || link.emit.is_some())
@@ -98,6 +123,13 @@ pub(super) fn toolbar<S: 'static>(
         let item = ToolItem::action(id("choose-all"), messages.choose_all.clone());
         add(item.in_menu().shortcut("Ctrl+A"), C::ChooseAll);
     }
+    let words = kit.ext::<CanvasSlidesMessages>();
+    let slides = panel("show-slides", &words.slides, CanvasPanel::Slides);
+    add(slides.in_menu(), C::Panel(CanvasPanel::Slides));
+    let contents = panel("show-contents", &words.contents, CanvasPanel::Contents);
+    add(contents.in_menu(), C::Panel(CanvasPanel::Contents));
+    let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
+    add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());
     add(keys.in_menu().shortcut("?"), C::Help);
     line.build(&state.tools, kit, layer)

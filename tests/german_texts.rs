@@ -189,6 +189,9 @@ fn ger003_no_text_was_left_in_english() {
         "Portfolio",
         "Plan",
         "Status",
+        "Board",
+        "Kanban",
+        "Person",
         "Info",
         "Debug",
         "Trace",
@@ -331,7 +334,7 @@ fn ger010_each_component_shows_the_german_texts() {
         (
             "workbench.ribbon.groups",
             &[
-                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show", "Insert",
             ],
         ),
         ("charts.calendar.days", &["Orders per day"]),
@@ -355,6 +358,7 @@ fn ger010_each_component_shows_the_german_texts() {
                 "Line hinzufügen",
             ],
         ),
+        ("operations.catalog.mixed", &["Database"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),

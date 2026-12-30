@@ -15,6 +15,7 @@ use std::path::Path;
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
+use rune_kit_extended::view::canvas::{CanvasCommand, CanvasPanel};
 use rune_kit_extended::view::tokens::Design;
 
 const PAGES: [&str; 1] = ["canvas"];
@@ -117,11 +118,15 @@ fn the_pages_fit_light_dark_and_narrow() {
     }
 }
 
+/// How many elements the drawing shows.
+fn count(rt: &Runtime<Gallery>) -> usize {
+    tree(rt).matches("canvas/element/").count()
+}
+
 #[test]
 fn cnv001_tools_draw_with_the_pointer_and_the_keys() {
     let size = (1200.0, 800.0);
     let mut rt = open("canvas", false, size, 2.0);
-    let count = |rt: &Runtime<Gallery>| tree(rt).matches("canvas/element/").count();
     let before = count(&rt);
     save(&mut rt, size, "start");
     click(&mut rt, "canvas/rectangle");
@@ -164,4 +169,75 @@ fn cnv054_a_view_of_the_application_takes_input_only_when_one_goes_into_it() {
     drag(&mut rt, (x, y), (x + 40.0, y));
     let moved = rt.find("canvas/element/chart").unwrap();
     assert!((moved.0 - x - 40.0).abs() < 6.0, "{moved:?}");
+}
+
+#[test]
+fn cnv056_what_is_taken_from_the_panel_stands_on_the_canvas() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    click(&mut rt, "canvas/insert");
+    save(&mut rt, size, "panel-insert");
+    let steps = count(&rt);
+    click(&mut rt, "canvas/create/item/shape-triangle");
+    assert_eq!(count(&rt), steps + 1);
+    // The new shape is chosen, and the keys belong to the drawing again.
+    key(&mut rt, Key::Text("s".into()));
+    save(&mut rt, size, "panel-look");
+    key(&mut rt, Key::Delete);
+    assert_eq!(count(&rt), steps);
+}
+
+/// Does what a button of the application would do.
+fn run(rt: &mut Runtime<Gallery>, command: CanvasCommand) {
+    rt.update(move |g, _| {
+        g.canvas_mut().run(command);
+    });
+    settle(rt);
+}
+
+/// Gives the keys to the drawing, with nothing chosen.
+fn begin(rt: &mut Runtime<Gallery>) {
+    let (x, y) = rt.find("canvas/stage").unwrap();
+    rt.pointer_move(x, y + 255.0);
+    rt.pointer_down(x, y + 255.0);
+    rt.pointer_up(x, y + 255.0);
+    settle(rt);
+}
+
+#[test]
+fn cnv057_the_map_and_the_contents_lead_through_the_drawing() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    begin(&mut rt);
+    key(&mut rt, Key::Text("m".into()));
+    run(&mut rt, CanvasCommand::Panel(CanvasPanel::Contents));
+    save(&mut rt, size, "map");
+    assert!(rt.find("canvas/map").is_some());
+    run(&mut rt, CanvasCommand::Next);
+    save(&mut rt, size, "contents");
+}
+
+#[test]
+fn cnv058_frames_are_shown_as_slides() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    run(&mut rt, CanvasCommand::Panel(CanvasPanel::Slides));
+    save(&mut rt, size, "slides");
+    click(&mut rt, "canvas/slides/present");
+    save(&mut rt, size, "presentation");
+    key(&mut rt, Key::Escape);
+    assert!(rt.find("canvas/show").is_none());
+    assert!(rt.find("canvas/element/check").is_some());
+}
+
+#[test]
+fn cnv059_a_narrow_view_keeps_the_drawing_above_one_panel() {
+    let size = (360.0, 760.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    click(&mut rt, "canvas/insert");
+    save(&mut rt, size, "narrow-insert");
+    run(&mut rt, CanvasCommand::Panel(CanvasPanel::Look));
+    save(&mut rt, size, "narrow-look");
+    assert!(rt.find("canvas/create-panel").is_none());
+    assert!(rt.find("canvas/look-panel").is_some());
 }

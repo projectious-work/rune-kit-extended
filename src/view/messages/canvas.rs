@@ -136,6 +136,10 @@ pub struct CanvasMessages {
     pub height: String,
     /// Keeps the tool after it was used.
     pub keep_tool: String,
+    /// Goes along an arrow to the element at its other end.
+    pub follow: String,
+    /// Said when the drawing has no room for more.
+    pub full: String,
 }
 
 impl Default for CanvasMessages {
@@ -206,6 +210,8 @@ impl Default for CanvasMessages {
             width: "Width".into(),
             height: "Height".into(),
             keep_tool: "Keep the tool".into(),
+            follow: "Follow an arrow".into(),
+            full: "The drawing has no room for more elements.".into(),
         }
     }
 }

@@ -40,7 +40,17 @@ pub struct LookPanelState {
     sheet: SheetState,
 }
 
+impl Default for LookPanelState {
+    fn default() -> LookPanelState {
+        LookPanelState::new("look")
+    }
+}
+
 impl LookPanelState {
+    pub(super) fn set_key(&mut self, key: String) {
+        self.key = key;
+    }
+
     /// The state of the panel under the element key `key`.
     pub fn new(key: impl Into<String>) -> LookPanelState {
         LookPanelState {

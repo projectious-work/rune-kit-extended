@@ -84,6 +84,7 @@ mod web;
 mod workbench;
 mod workload;
 
+use rune_kit_extended::view::canvas::CanvasState;
 use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -357,6 +358,12 @@ impl Gallery {
     /// The selected page.
     pub fn page(&self) -> Page {
         self.page
+    }
+
+    /// The canvas of its page.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn canvas_mut(&mut self) -> &mut CanvasState {
+        self.sketch.state_mut()
     }
 
     /// Shows a page.

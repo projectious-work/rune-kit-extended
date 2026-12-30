@@ -16,6 +16,7 @@ use super::menu;
 use super::object::ObjectLink;
 use super::object::ObjectState;
 use super::paint::{Colors, Painter, aligned, named};
+use super::panel;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
@@ -98,7 +99,7 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    fn stage(&self) -> String {
+    pub(super) fn stage(&self) -> String {
         format!("{}/stage", self.key)
     }
 
@@ -117,6 +118,9 @@ impl<S: 'static> Link<S> {
         let (revision, writes) = (state.revision(), state.writing.is_some());
         let chosen = state.chosen.clone();
         let out = f(state);
+        if state.chosen != chosen {
+            state.panels.chosen();
+        }
         if state.chosen != chosen && state.doing.is_none() {
             let words = match state.picked().as_slice() {
                 [] => None,
@@ -468,13 +472,19 @@ impl<S: 'static> CanvasView<S> {
         link.emit = self.emit;
         link.today = self.today;
         let state = (link.get)(s);
+        if let Some(room) = rune::memo::layout_size(&link.key) {
+            state.room.set(room);
+        }
+        *state.name.borrow_mut() = Rc::clone(&link.key);
         let mut parts = Vec::new();
         if self.bar {
             parts.push(bar::toolbar(&link, state, kit, layer));
         }
         let stage = stage(&link, s, kit, colors, self.label, self.slot.as_ref());
         let around = menu::around(stage, &link, state, kit, layer);
-        parts.push(around.grow(1.0).min_w(0.0).min_h(0.0).self_stretch());
+        let around = around.grow(1.0).min_w(0.0).min_h(0.0).self_stretch();
+        parts.push(panel::beside(around, &link, s, self.slot.as_ref(), kit));
+        panel::presentation(&link, s, self.slot.as_ref(), kit, layer);
         if state.help {
             menu::keys(&link, kit, layer);
         }
@@ -517,6 +527,7 @@ pub(super) fn painter<'a, S: 'static>(
         host,
         idle: ObjectState::default(),
         today: link.today,
+        still: false,
     }
 }
 
@@ -553,7 +564,12 @@ fn stage<S: 'static>(
     let camera = state.look_at();
     let ground = colors.ground;
     let painter = painter(link, s, kit, colors, camera, slot);
-    let mut parts = drawn(&painter, size);
+    // While a presentation runs, it draws the elements, and a view of the host is there only once.
+    let mut parts = if state.panels.slides.presents().is_some() {
+        Vec::new()
+    } else {
+        drawn(&painter, size)
+    };
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(field(link, state, &painter));
     let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());

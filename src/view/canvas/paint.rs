@@ -187,6 +187,8 @@ pub(super) struct Painter<'a, S> {
     pub(super) host: &'a S,
     pub(super) idle: ObjectState,
     pub(super) today: Option<i64>,
+    /// Whether it draws a slide: without what the user is doing, and without the edges of frames.
+    pub(super) still: bool,
 }
 
 impl<S: 'static> Painter<'_, S> {
@@ -213,13 +215,14 @@ impl<S: 'static> Painter<'_, S> {
         let mut parts = vec![said];
         let place = self.camera.place([element.area[0], element.area[1]]);
         match &element.form {
+            Form::Frame(_) if self.still => {}
             Form::Frame(name) => parts.extend(self.frame(element, name)),
             Form::Image(id) => parts.push(self.image(element, id)),
             Form::Object(object) => parts.push(self.object(element, object)),
             Form::Text(_) => {}
             _ => parts.push(self.strokes(element, place)),
         }
-        let writes = self.state.writing.as_ref();
+        let writes = self.state.writing.as_ref().filter(|_| !self.still);
         if !writes.is_some_and(|writing| writing.id == element.id) {
             parts.extend(self.words(element));
         }
@@ -343,7 +346,7 @@ impl<S: 'static> Painter<'_, S> {
     fn object(&self, element: &Element, object: &Object) -> El {
         let [x, y, w, h] = self.placed(element.area, element);
         let size = [element.area[2], element.area[3]];
-        let live = self.state.live.as_ref() == Some(&element.id);
+        let live = !self.still && self.state.live.as_ref() == Some(&element.id);
         let key = format!("{}/object/{}", self.key, element.id.key_part());
         let setting = Setting {
             key: &key,
