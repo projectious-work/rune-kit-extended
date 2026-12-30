@@ -7,8 +7,12 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "biology")]
+use super::BiologyMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
+#[cfg(feature = "chess")]
+use super::ChessMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
 #[cfg(feature = "export")]
@@ -67,10 +71,14 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "biology")]
+mod biology;
 #[cfg(feature = "patterns")]
 mod board;
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "editors")]
 mod comments;
 #[cfg(feature = "editors")]
@@ -149,8 +157,12 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
+    #[cfg(feature = "biology")]
+    let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
+    #[cfg(feature = "chess")]
+    let kit = kit.with_ext(ChessMessages::german());
     #[cfg(feature = "editors")]
     let kit = kit
         .with_ext(CommentMessages::german())

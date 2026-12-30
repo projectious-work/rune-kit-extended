@@ -166,6 +166,50 @@ fn mth030_a_formula_has_words_in_english_and_german() {
             "Strich über a b Ende Strich",
         ),
         (r"\underline{x}", "line under x", "Strich unter x"),
+        (r"|0\rangle", "ket 0", "Ket 0"),
+        (r"\langle\phi|", "bra phi", "Bra Phi"),
+        (
+            r"\langle\phi|\psi\rangle",
+            "bra phi ket psi",
+            "Bra Phi Ket Psi",
+        ),
+        (
+            r"\langle\phi|A|\psi\rangle",
+            "bra phi A ket psi",
+            "Bra Phi A Ket Psi",
+        ),
+        (
+            r"\left\langle\phi\middle|A\middle|\psi\right\rangle",
+            "bra phi A ket psi",
+            "Bra Phi A Ket Psi",
+        ),
+        (r"\ket{01}", "ket 01", "Ket 01"),
+        (
+            r"|\psi_1\rangle",
+            "ket psi sub 1 end ket",
+            "Ket Psi Index 1 Ende Ket",
+        ),
+        (
+            r"|x|",
+            "vertical bar x vertical bar",
+            "senkrechter Strich x senkrechter Strich",
+        ),
+        (
+            r"|0\rangle^{\otimes n}",
+            "ket 0 to the power of circled times n end power",
+            "Ket 0 hoch Mal im Kreis n Ende Exponent",
+        ),
+        (
+            r"\langle\phi|_A \psi",
+            "bra phi sub A psi",
+            "Bra Phi Index A Psi",
+        ),
+        (r"\braket{0|1}", "bra 0 ket 1", "Bra 0 Ket 1"),
+        (
+            r"|a|^2",
+            "vertical bar a vertical bar squared",
+            "senkrechter Strich a senkrechter Strich Quadrat",
+        ),
         (r"\cancel{x}", "crossed out x", "durchgestrichen x"),
     ] {
         assert_eq!(spoken(tex), [english, german], "{tex}");

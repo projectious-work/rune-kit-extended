@@ -144,5 +144,5 @@ A requirement stands at the first journey that shows it.
 | `GAL-031`, `GAL-032`, `GAL-033`, `GAL-034`, `GAL-035`, `GAL-036`, `GAL-037`, `GAL-038`, `GAL-039`, `GAL-040`, `GAL-041` | test | journey J4 |
 | `GAL-042`, `GAL-043`, `GAL-063`, `GAL-056`, `GAL-057`, `GAL-044`, `GAL-045`, `GAL-046`, `GAL-047`, `GAL-048`, `GAL-049`, `GAL-054`, `GAL-050`, `GAL-051`, `GAL-052`, `GAL-053` | test | journey J5 |
 | `GAL-066`, `GAL-067`, `GAL-068`, `GAL-069`, `GAL-070`, `GAL-071`, `GAL-072`, `GAL-073` | test | journey J6 |
-| `GAL-061`, `GAL-062`, `GAL-074`, `GAL-075`, `GAL-076`, `GAL-077`, `GAL-078`, `GAL-080`, `GAL-081`, `GAL-082`, `GAL-083`, `GAL-084`, `GAL-079`, `GAL-085` | test | journey J7 |
+| `GAL-061`, `GAL-062`, `GAL-074`, `GAL-075`, `GAL-076`, `GAL-077`, `GAL-078`, `GAL-080`, `GAL-081`, `GAL-082`, `GAL-083`, `GAL-084`, `GAL-079`, `GAL-085`, `GAL-110` | test | journey J7 |
 | `GAL-055` | test | a headless test draws a page with a `Kit` given through `test_entry` |

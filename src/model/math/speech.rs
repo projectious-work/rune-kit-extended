@@ -77,6 +77,14 @@ pub enum MathWord {
     EndBinomial,
     /// Before what a stroke through the next sign denies, if it has no name of its own.
     Not,
+    /// Before the first part of a product of states in quantum physics, `⟨φ|`.
+    Bra,
+    /// After such a part of more than one sign.
+    EndBra,
+    /// Before a state in quantum physics, `|ψ⟩`.
+    Ket,
+    /// After such a state of more than one sign.
+    EndKet,
     /// Before what has a line over it.
     LineOver,
     /// Before what has a line under it.
@@ -210,6 +218,40 @@ fn sign(node: &ParseNode) -> Option<&str> {
     }
 }
 
+/// A sign that may begin, part or end the states of quantum physics.
+#[derive(Clone, Copy, PartialEq)]
+enum Fence {
+    Open,
+    Bar,
+    Close,
+}
+
+fn fence(sign: &str) -> Option<Fence> {
+    match sign {
+        "\\langle" | "\u{27e8}" => Some(Fence::Open),
+        "|" | "\\vert" | "\\lvert" | "\\rvert" => Some(Fence::Bar),
+        "\\rangle" | "\u{27e9}" => Some(Fence::Close),
+        _ => None,
+    }
+}
+
+fn fence_of(node: &ParseNode) -> Option<Fence> {
+    match node {
+        ParseNode::Middle { delim, .. } | ParseNode::DelimSizing { delim, .. } => fence(delim),
+        // `|0\rangle^{\otimes n}` raises the bracket.
+        ParseNode::SupSub {
+            base: Some(base), ..
+        } => fence(sign(base)?),
+        _ => fence(sign(node)?),
+    }
+}
+
+/// The place of the next such sign, which has to be `wanted` and to have something before it.
+fn until(nodes: &[ParseNode], wanted: Fence) -> Option<usize> {
+    let (at, found) = (nodes.iter().enumerate()).find_map(|(at, n)| Some((at, fence_of(n)?)))?;
+    (found == wanted && at > 0).then_some(at)
+}
+
 impl Speaker {
     fn push(&mut self, said: MathSaid) {
         if std::mem::take(&mut self.denied) {
@@ -261,13 +303,89 @@ impl Speaker {
         }
     }
 
-    fn all(&mut self, nodes: &[ParseNode]) {
-        for node in nodes {
+    fn all(&mut self, mut nodes: &[ParseNode]) {
+        // The bar after a bra belongs to it, and may begin a ket as well.
+        let mut after_bra = false;
+        while let [first, rest @ ..] = nodes {
             if self.out.len() >= MOST {
                 return;
             }
-            self.node(node);
+            nodes = rest;
+            let bra = std::mem::take(&mut after_bra);
+            match fence_of(first) {
+                Some(Fence::Open) if let Some(end) = until(rest, Fence::Bar) => {
+                    self.state(MathWord::Bra, &rest[..end], MathWord::EndBra);
+                    // A bar with an index only ends the bra.
+                    after_bra = !self.raised(&rest[end]);
+                    nodes = &rest[end + usize::from(!after_bra)..];
+                }
+                // `\braket{0|1}` has both parts in one group.
+                Some(Fence::Open)
+                    if let [ParseNode::OrdGroup { body, .. }, close, ..] = rest
+                        && fence_of(close) == Some(Fence::Close)
+                        && self.states("\\langle", body, "\\rangle") =>
+                {
+                    self.raised(close);
+                    nodes = &rest[2..];
+                }
+                Some(Fence::Bar) if let Some(end) = until(rest, Fence::Close) => {
+                    self.state(MathWord::Ket, &rest[..end], MathWord::EndKet);
+                    self.raised(&rest[end]);
+                    nodes = &rest[end + 1..];
+                }
+                Some(Fence::Bar) if bra => {}
+                _ => self.node(first),
+            }
         }
+    }
+
+    /// Says what stands above and below a sign, without the sign. `false` if that is nothing.
+    fn raised(&mut self, node: &ParseNode) -> bool {
+        let ParseNode::SupSub { sup, sub, .. } = node else {
+            return false;
+        };
+        self.scripts(None, sup.as_deref(), sub.as_deref());
+        true
+    }
+
+    /// A state of quantum physics.
+    fn state(&mut self, before: MathWord, nodes: &[ParseNode], after: MathWord) {
+        self.word(before);
+        self.all(nodes);
+        let short = match nodes {
+            [one] => single(one),
+            many => many.iter().all(digit),
+        };
+        if !short {
+            self.word(after);
+        }
+    }
+
+    /// Parts between brackets that grow with them. `false` if they are no states.
+    fn states(&mut self, left: &str, body: &[ParseNode], right: &str) -> bool {
+        let bars: Vec<usize> = (body.iter().enumerate())
+            .filter(|(_, node)| fence_of(node) == Some(Fence::Bar))
+            .map(|(at, _)| at)
+            .collect();
+        match (fence(left), bars.as_slice(), fence(right)) {
+            (Some(Fence::Bar), [], Some(Fence::Close)) => {
+                self.state(MathWord::Ket, body, MathWord::EndKet);
+            }
+            (Some(Fence::Open), [], Some(Fence::Bar)) => {
+                self.state(MathWord::Bra, body, MathWord::EndBra);
+            }
+            (Some(Fence::Open), &[first, .., last], Some(Fence::Close)) => {
+                self.state(MathWord::Bra, &body[..first], MathWord::EndBra);
+                self.all(&body[first + 1..last]);
+                self.state(MathWord::Ket, &body[last + 1..], MathWord::EndKet);
+            }
+            (Some(Fence::Open), &[bar], Some(Fence::Close)) => {
+                self.state(MathWord::Bra, &body[..bar], MathWord::EndBra);
+                self.state(MathWord::Ket, &body[bar + 1..], MathWord::EndKet);
+            }
+            _ => return false,
+        }
+        true
     }
 
     /// Words as they are written, as in `\text{…}`.
@@ -483,9 +601,11 @@ impl Speaker {
             ParseNode::LeftRight {
                 body, left, right, ..
             } => {
-                self.fence(left);
-                self.all(body);
-                self.fence(right);
+                if !self.states(left, body, right) {
+                    self.fence(left);
+                    self.all(body);
+                    self.fence(right);
+                }
             }
             ParseNode::DelimSizing { delim, .. } | ParseNode::Middle { delim, .. } => {
                 self.fence(delim);
