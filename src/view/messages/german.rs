@@ -13,6 +13,8 @@ use super::BiologyMessages;
 use super::ChartMessages;
 #[cfg(feature = "chess")]
 use super::ChessMessages;
+#[cfg(feature = "chords")]
+use super::ChordMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -77,6 +79,8 @@ mod board;
 mod charts;
 #[cfg(feature = "chess")]
 mod chess;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "editors")]
 mod comments;
 #[cfg(feature = "editors")]
@@ -171,6 +175,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GridTexts::german());
     #[cfg(feature = "maps")]
     let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "chords")]
+    let kit = kit.with_ext(ChordMessages::german());
     #[cfg(feature = "math")]
     let kit = kit.with_ext(MathMessages::german());
     #[cfg(feature = "notices")]

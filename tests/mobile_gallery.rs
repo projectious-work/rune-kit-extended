@@ -289,6 +289,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Maps
         | Page::Formulas
         | Page::Chess
+        | Page::Chords
         | Page::Compare
         | Page::Trends
         | Page::Export

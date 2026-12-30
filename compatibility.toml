@@ -46,6 +46,7 @@ assistant = { rune_kit = ["markdown", "menu"] }
 operations = { rune_kit = ["menu"] }
 math = { rune_kit = ["menu"] }
 biology = { rune_kit = ["menu"] }
+chords = { rune_kit = ["menu"] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }
 themes = { rune_kit = [] }

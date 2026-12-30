@@ -34,6 +34,8 @@ mod specimen;
 mod charts;
 #[cfg(feature = "chess")]
 mod chess;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "data-grid")]
 mod grid;
 #[cfg(feature = "math")]
@@ -52,6 +54,7 @@ mod views;
 #[cfg(any(
     feature = "charts-core",
     feature = "chess",
+    feature = "chords",
     feature = "document-view",
     feature = "math",
     feature = "planning",
@@ -122,6 +125,7 @@ const ORDER: &[&str] = &[
     "math",
     "biology",
     "chess",
+    "chords",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -155,6 +159,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(notices::stories());
         #[cfg(feature = "chess")]
         all.extend(chess::stories());
+        #[cfg(feature = "chords")]
+        all.extend(chords::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature

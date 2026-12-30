@@ -12,15 +12,24 @@ use rune_kit::{Kit, KitExt};
 mod assistant;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "chords",
+    feature = "operations"
+))]
 mod set;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;
 #[cfg(feature = "biology")]
 pub use biology::BiologyMessages;
+#[cfg(feature = "chords")]
+pub use chords::ChordMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
 #[cfg(feature = "chess")]

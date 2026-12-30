@@ -189,6 +189,9 @@ signs! {
     /// A pawn of chess.
     PAWN "pawn"
         "M8 7A2.4 2.4 0 1 0 8 2.2A2.4 2.4 0 1 0 8 7ZM5.5 7H10.5M6.8 7C6.8 9 6 10.4 4.8 11.4H11.2C10 10.4 9.2 9 9.2 7M3.8 11.4H12.2V13.8H3.8Z"
+    /// Strings and frets with two fingers.
+    FINGERS "fingers"
+        "M3 3H13V14H3ZM8 3V14M3 6.7H13M3 10.3H13M9.2 8.5A1.2 1.2 0 1 1 6.8 8.5A1.2 1.2 0 1 1 9.2 8.5ZM14.2 4.9A1.2 1.2 0 1 1 11.8 4.9A1.2 1.2 0 1 1 14.2 4.9Z"
     /// A flag.
     FLAG "flag"
         "M4 14V2.5M4 3H12L10 6L12 9H4"

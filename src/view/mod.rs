@@ -9,6 +9,8 @@ pub mod biology;
 pub mod charts;
 #[cfg(feature = "chess")]
 pub mod chess;
+#[cfg(feature = "chords")]
+pub mod chords;
 #[cfg(feature = "editors")]
 pub mod comments;
 #[cfg(feature = "document-view")]
@@ -45,6 +47,7 @@ pub mod print;
 #[cfg(any(
     feature = "charts-core",
     feature = "chess",
+    feature = "chords",
     feature = "diagrams",
     feature = "export",
     feature = "math",

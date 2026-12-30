@@ -59,6 +59,7 @@ assistant = ["document-view"]
 operations = ["patterns"]
 math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
 biology = ["charts-core"]
+chords = ["patterns"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -138,6 +139,7 @@ required-features = [
     "operations",
     "math",
     "biology",
+    "chords",
     "stories",
     "theme-projectious",
     "themes",

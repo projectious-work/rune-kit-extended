@@ -19,6 +19,7 @@ mod budget;
 pub mod catalog;
 mod charts;
 mod chess;
+mod chords;
 mod compare;
 mod conversation;
 mod data;
@@ -204,6 +205,7 @@ pub struct Gallery {
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
     chess: Option<chess::Chess>,
+    chords: Option<chords::Chords>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -302,6 +304,7 @@ impl Gallery {
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
             chess: chess::Chess::new(),
+            chords: chords::Chords::new(),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

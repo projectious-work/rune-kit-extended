@@ -1,0 +1,64 @@
+# Interface catalog of chords, tablature and songs (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.chords"
+feature = "chords"
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+bytes = 32768 # of a text that is read (MOST_BYTES)
+lines = 600 # MOST_LINES
+chords = 1500 # of a song (MOST_CHORDS)
+notes = 3000 # of a tablature (MOST_NOTES)
+strings = 12 # MOST_STRINGS
+fret = 36 # MOST_FRET
+fingerings_above_a_song = 40
+steps = 11 # half steps up and down by the buttons
+
+[chord]
+type = "Chord::parse(&str, Naming) -> Result<Chord, ChordError>"
+read = "root() -> Note; parts() -> &[ChordPart]; bass() -> Option<Note>; is_minor(); tones() -> u16, a bit for each half step from C; holds(Note); name(Naming) -> String; transposed(i32) -> Chord"
+naming = "Naming::{English, German}, English by default; in German H is the note below C and B the one below H"
+
+[fingering]
+type = "Fingering::new(&[Stop]), Fingering::parse(\"x32010\"), Fingering::known(&Chord, &Tuning) -> Option<Fingering>"
+stop = "Stop::{Muted, Open, Fret(u8)}, from the lowest string"
+read = "stops(); finger(string) -> Option<char>; frets() -> Option<[u8; 2]>; barres() -> Vec<Barre>; fingers(&str) sets the fingers, such as \"-32-1-\""
+tuning = "Tuning::{guitar, bass, ukulele, mandolin}() and Tuning::new(&[\"E2\", ..]); notes(), count(), sounding(&Fingering)"
+
+[tab]
+type = "Tab::parse(&str) or Tab::new(&Tuning).bar(beats).repeat(begins, ends)"
+beat = "Beat::new(notes).length(f32).over(words)"
+note = "TabNote::new(string, fret) and TabNote::dead(string), .touch(Touch); string 1 is the highest line"
+touch = "Touch::{Hammer, Pull, Slide { up }, SlideIn { up }, Bend(quarter tones), Release, Vibrato, Harmonic, Tap, Ghost}, non-exhaustive"
+read = "strings(); bars(); beats() -> iterator of (bar, &Beat); remarks(); repeats(bar) -> [begins, ends]"
+
+# The signs in the lines of strings.
+[tab_notation]
+signs = { hammer = "h", pull = "p", slide = "/ and \\ and s", bend = "b, and the fret that is reached", release = "r", vibrato = "~ and v", harmonic = "<12>", ghost = "(5)", dead = "x", tap = "t", repeat = ": beside a bar line" }
+
+[song]
+type = "Song::parse(&str, Naming) -> Result<Song, ChordError>"
+read = "detail(Detail); all(Detail); key(); sections(); hints(); chords(); fingering(&Chord, &Tuning); transposed(i32) -> Song; has_tab()"
+section = "Section { kind: SectionKind, label, lines: Vec<SongLine> }; SectionKind::{Plain, Verse, Chorus, Bridge, Tab, Grid, Recall, Other(String)}"
+line = "SongLine::{Lyrics(Vec<LyricPiece>), Comment, Tab, Grid(Vec<GridCell>), AsWritten}"
+hint = "Hint { line: from 1, kind: HintKind::{Directive, Chord, NotClosed, Fingering, Tab} }"
+directives = ["title", "subtitle", "artist", "composer", "lyricist", "arranger", "copyright", "album", "year", "key", "time", "tempo", "duration", "capo", "meta", "comment", "define", "chord", "chorus", "start_of_* and end_of_*, with a label", "the short forms of these"]
+passed_over = "directives that only say how a page of paper looks"
+
+[error]
+type = "ChordError::{Empty, TooLong, NoChord, NoFingering, NoTuning, Uneven(line), UnknownSign { line, sign }, NoPlace}, non-exhaustive"
+
+[view]
+module = "view.chords"
+diagram = "ChordDiagram::new(&Fingering).chord(&Chord).naming(Naming).strings(&Tuning).left_handed(bool).build(key, &Kit)"
+tab = "TabState::new(key, title, Tab) with set_tab, set_current(Option<beat>); TabView::new(get, get_mut).build(&S, &Kit)"
+song = "SongState::new(key, Song).naming(Naming).tuning(Tuning) with set_song, set_naming, set_tuning, move_to(steps), show_fingerings(bool); SongView::new(get, get_mut).toolbar(bool).on_event(f).build(&S, &Kit)"
+event = "SongEvent::{Moved(steps), Fingerings(shown)}, non-exhaustive"
+element_keys = ["{key}", "{key}/title of a tablature", "{key}/toolbar", "{key}/lower", "{key}/steps", "{key}/higher", "{key}/fingers", "{key}/fingerings", "{key}/fingering/{place}", "{key}/section/{place}"]
+export = "impl Exportable for TabState and SongState, with the feature export; columns: bar, beat, chords, string, fret, played; and section, chords, words"
+
+[messages]
+type = "ChordMessages in view.messages, read from the kit; ChordMessages::german(); say(&Chord, Naming), say_note, say_fingers(&Fingering), say_tab_note(&TabNote), touch(Touch), section(&SectionKind), fault(&ChordError), hint(&Hint)"

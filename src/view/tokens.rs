@@ -9,6 +9,7 @@
 mod arrow;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chords",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",
@@ -51,6 +52,7 @@ mod viewers;
 pub use arrow::ArrowTip;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chords",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",
