@@ -217,6 +217,21 @@ fn submenus<S: 'static>(
     all
 }
 
+/// The entry that asks for a comment about the place of the menu.
+fn comments<S: 'static>(entry: MenuItem, link: &Link<S>, state: &CanvasState) -> MenuItem {
+    let at = state.menu.map(|press| {
+        let [x, y] = state.origin;
+        state.look_at().point([press.x - x, press.y - y])
+    });
+    let link = link.clone();
+    entry.on_select_tx(move |s: &mut S, tx| {
+        link.act(s, tx, |state| {
+            state.menu = None;
+            at.is_some_and(|at| state.remark_at(at, 8.0 / state.scale()))
+        });
+    })
+}
+
 /// The stage with its menu.
 pub(super) fn around<S: 'static>(
     stage: El,
@@ -293,6 +308,10 @@ pub(super) fn around<S: 'static>(
             menu = menu.separator();
         }
         menu = menu.item(part);
+    }
+    if state.talks() {
+        let entry = item("comment", &messages.tool_comment, "C");
+        menu = menu.separator().item(comments(entry, link, state));
     }
     let groups = groups(messages, locked);
     for (at, group) in groups.into_iter().enumerate() {

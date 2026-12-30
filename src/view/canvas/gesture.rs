@@ -219,6 +219,10 @@ impl CanvasState {
                 asks.picture = Some(p.at);
                 self.tool = CanvasTool::Select;
             }
+            CanvasTool::Comment => {
+                self.tool = self.usual_tool();
+                self.remark_at(p.at, p.reach);
+            }
             CanvasTool::Eraser => {
                 self.doing = Some(Doing::Erase {
                     gone: Vec::new(),

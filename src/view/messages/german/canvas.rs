@@ -8,6 +8,7 @@ german_texts! {
         tool_select: "Auswählen",
         tool_hand: "Canvas verschieben",
         tool_eraser: "Radierer",
+        tool_comment: "Kommentar",
         tool_laser: "Laserpointer",
         rectangle: "Rechteck",
         diamond: "Raute",

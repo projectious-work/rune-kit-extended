@@ -322,7 +322,7 @@ depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.t
 [[module]]
 id = "view.canvas"
 provides = ["CanvasView", "CanvasState", "CanvasEvent"]
-depends_on = ["model.base", "model.canvas", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns"]
+depends_on = ["model.base", "model.canvas", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns", "view.comments"]
 optional_depends_on = ["model.export", "view.export"]
 
 [[module]]
@@ -550,7 +550,7 @@ rune_kit_features = []
 [[feature]]
 name = "canvas"
 enables = ["patterns"]
-modules = ["model.time", "model.canvas", "view.canvas", "view.render"]
+modules = ["model.time", "model.canvas", "view.comments", "view.canvas", "view.render"]
 rune_kit_features = ["extra-widgets", "zoom-pan"]
 dependencies = ["serde_json"]
 

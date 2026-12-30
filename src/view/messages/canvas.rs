@@ -14,6 +14,8 @@ pub struct CanvasMessages {
     pub tool_hand: String,
     /// The tool to remove elements.
     pub tool_eraser: String,
+    /// The tool for a comment about a place, and the entry of the menu.
+    pub tool_comment: String,
     /// The tool to show something.
     pub tool_laser: String,
     /// A rectangle, and its tool.
@@ -187,6 +189,7 @@ impl Default for CanvasMessages {
             tool_select: "Select".into(),
             tool_hand: "Move the canvas".into(),
             tool_eraser: "Eraser".into(),
+            tool_comment: "Comment".into(),
             tool_laser: "Laser pointer".into(),
             rectangle: "Rectangle".into(),
             diamond: "Diamond".into(),
