@@ -472,7 +472,7 @@ fn flag(x: f32, [top, foot]: [f32; 2], role: PaintRole, out: &mut Vec<Primitive>
     out.push(Primitive::Segment {
         from: [x, top],
         to: [x, foot],
-        width: 1.5,
+        width: 1.0,
         role,
     });
     out.push(Primitive::Rect {
@@ -497,7 +497,7 @@ fn bracket(
     let mut stroke = |points| {
         out.push(Primitive::Polyline {
             points,
-            width: 1.5,
+            width: 1.0,
             pattern: StrokePattern::Solid,
             role,
         });

@@ -43,7 +43,7 @@ which prevails for them.
 - **KAN-021** Moving SHALL be off unless the host turns it on. The host SHALL be able to lock cards. A locked card and a
   card with an open proposal SHALL NOT be moved, and the view SHALL say why.
 - **KAN-022** The user SHALL be able to move a card by dragging it, by keys, and by buttons that need no drag
-  (`RKE-016`). While dragging, a mark SHALL show where the card would be inserted.
+  (`RKE-016`). While a card is held, a mark SHALL show where it would be inserted.
 - **KAN-023** While a card is held, the view SHALL say column and position, and the column it would exceed SHALL show
   that. Picking up, each step by keys or buttons, proposing and cancelling SHALL be announced.
 - **KAN-024** A finished move to another place SHALL report exactly one `Proposed` with a `BoardProposal`; a move to the
@@ -54,6 +54,16 @@ which prevails for them.
 - **KAN-053** A held card SHALL be able to go to each cell of every open lane, also an empty one, by dragging, by the keys
   of `KAN-052` and by two buttons, and the view SHALL say the lane with the column. A change of the lane alone SHALL
   be a move (`KAN-024`).
+
+- **KAN-060** While a pointer or a finger drags a card, the card SHALL float above the board at the point where it was taken,
+  with a shadow, and its old place SHALL stay visible but pale. It SHALL be said once only.
+- **KAN-061** While a card is held, its target column SHALL have another ground and an edge, on a board with lanes the cell and
+  the heading of the column another ground. On a board without lanes the cards below the target SHALL make room for a dragged
+  card, and that room SHALL not make the target jump.
+- **KAN-062** The host SHALL be able to close columns. A closed column SHALL have a lock and say in its name that it takes no
+  cards; while a card of another column is held it SHALL say so on screen too, and its cards SHALL step back. A drop on it SHALL
+  report nothing and say why; keys and buttons SHALL pass it by, and say so where no open column follows. Cards SHALL be able
+  to leave a closed column and to change their order in it.
 
 ## Answers and late updates
 

@@ -4,9 +4,10 @@
 `RKE-102` asks for outline numbers, deadlines, constraints, split tasks and groups.
 
 **Added requirements:** `GNT-060`, `GNT-061`, `GNT-062`, `GNT-063`, `GNT-064`, `GNT-065`, `GNT-070`, `GNT-071`, `GNT-072`,
-`GNT-073`, `GNT-074`, `GNT-075`, `GNT-076`, `GNT-077`.
+`GNT-073`, `GNT-074`, `GNT-075`, `GNT-076`, `GNT-077`, `GNT-078`.
 
-**Changed requirements:** `GNT-044` (without a host's format dates stand as in the other views), `GNT-051` (the button is a
+**Changed requirements:** `GNT-021` (open work is pale, not hollow), `GNT-022` (one bend to a later task), `GNT-024` (today is
+behind the bars), `GNT-050` (the planned dates are right below the bar), `GNT-044` (without a host's format dates stand as in the other views), `GNT-051` (the button is a
 switch, which may stand in the menu).
 
 **Changed through `interfaces.toml` only:** `GNT-001` (two more errors), `GNT-032` (one more event), `GNT-044` (the texts of
@@ -15,7 +16,8 @@ switch, which may stand in the menu).
 **Retired requirements:** none.
 
 **Catalog:** `Constraint`, `ConstraintKind`, `Parts`, `TaskGroup`, `Plan::outline`, `Plan::pauses`, `Plan::grouped`, `detail_marks`,
-the methods of `GanttState` for slack and groups, `GanttView::outline`, `GanttView::build_in`, `GanttEvent::CriticalShown`. The basis is
+the methods of `GanttState` for slack and groups, `GanttView::outline`, `GanttView::build_in`, `GanttEvent::CriticalShown`. `line_of` gives the
+corners alone, and `PaintRole` has `CriticalOpen` and `SummaryOpen`. The basis is
 `rune-kit-extended-architecture@v7`.
 
 **Elements:** the tools beside the zoom levels have other keys, `<key>/toolbar/item/<tool>` or in the menu `<key>/toolbar/more`.

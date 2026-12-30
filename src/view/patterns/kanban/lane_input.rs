@@ -122,7 +122,12 @@ impl<S: 'static> Link<S> {
     }
 
     /// The cell at a height of the surface and how far below the heading of its lane that is.
-    fn cell_under(&self, state: &BoardState, column: usize, y: f32) -> Option<(usize, f32)> {
+    pub(super) fn cell_under(
+        &self,
+        state: &BoardState,
+        column: usize,
+        y: f32,
+    ) -> Option<(usize, f32)> {
         let below = y - self.geometry.header;
         if below < 0.0 {
             return None;
