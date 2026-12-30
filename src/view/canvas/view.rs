@@ -21,7 +21,9 @@ use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
+use crate::model::canvas::{
+    Element, Form, Loss, PokerChange, Slot, Words, read_excalidraw, write_clipboard,
+};
 use crate::view::messages::{CanvasMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
@@ -44,6 +46,9 @@ pub enum CanvasEvent {
     Opened(String),
     /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
     Simplified(Vec<Loss>),
+    /// The user did something in planning poker. The host sends it to the others, who give it to
+    /// [`CanvasState::apply_poker`].
+    Poker(PokerChange),
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;

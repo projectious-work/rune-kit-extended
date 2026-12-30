@@ -16,8 +16,8 @@ use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
 use crate::model::canvas::{
-    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
-    turned,
+    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Poker, Words, around,
+    bounds, turned,
 };
 use crate::view::patterns::Fold;
 
@@ -123,6 +123,7 @@ pub struct CanvasState {
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
     pub(super) people: People,
+    pub(super) poker: Poker,
 }
 
 impl CanvasState {

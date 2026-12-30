@@ -1,5 +1,7 @@
 //! The page `canvas`: a drawing of how an order is handled, to go on with.
 
+mod players;
+
 use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::canvas::{
@@ -24,6 +26,7 @@ pub struct Sketch {
     state: CanvasState,
     /// Missing only when the chart above were wrong.
     chart: Option<ChartState>,
+    players: players::Players,
 }
 
 /// Orders of eight weeks, which the drawing shows as a chart.
@@ -246,9 +249,11 @@ impl Sketch {
         if let Some((_, pixels, _)) = house() {
             state.set_pixels(Id::new("house"), pixels);
         }
+        state.set_people(players::people());
         Sketch {
             state,
             chart: ChartState::new("canvas-chart", weekly()).ok(),
+            players: players::Players::new(),
         }
     }
 
@@ -259,10 +264,14 @@ impl Sketch {
 
     fn event(&mut self, event: CanvasEvent) {
         // An application also saves after a change, and decides whether it follows a link.
-        if let CanvasEvent::PictureWanted(at) = event
-            && let Some((image, pixels, size)) = house()
-        {
-            let _ = self.state.put_image(image, pixels, size, Some(at));
+        match event {
+            CanvasEvent::PictureWanted(at) => {
+                if let Some((image, pixels, size)) = house() {
+                    let _ = self.state.put_image(image, pixels, size, Some(at));
+                }
+            }
+            CanvasEvent::Poker(change) => self.players.take(change, &mut self.state),
+            _ => {}
         }
     }
 }

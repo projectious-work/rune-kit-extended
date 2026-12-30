@@ -14,8 +14,12 @@ mod assistant;
 mod biology;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
-#[cfg(any(feature = "assistant", feature = "canvas", feature = "operations"))]
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "canvas",
+    feature = "operations"
+))]
 mod set;
 
 #[cfg(feature = "assistant")]
@@ -48,6 +52,10 @@ pub use canvas_notes::CanvasNoteMessages;
 mod canvas_table;
 #[cfg(feature = "canvas")]
 pub use canvas_table::CanvasTableMessages;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
+pub use canvas_poker::CanvasPokerMessages;
 #[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]

@@ -212,7 +212,9 @@ impl CanvasCommand {
                 | CanvasCommand::Next
                 | CanvasCommand::Previous
                 | CanvasCommand::Follow(_)
-                | CanvasCommand::Panel(CanvasPanel::Contents | CanvasPanel::Slides)
+                | CanvasCommand::Panel(
+                    CanvasPanel::Contents | CanvasPanel::Slides | CanvasPanel::Poker
+                )
                 | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser)
         )
     }

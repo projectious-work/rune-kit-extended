@@ -22,6 +22,8 @@ use super::CanvasMindMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasNoteMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasPokerMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasRecordsMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasSlidesMessages;
@@ -103,6 +105,8 @@ mod canvas_look;
 mod canvas_mind;
 #[cfg(feature = "canvas")]
 mod canvas_notes;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
 #[cfg(feature = "canvas")]
 mod canvas_records;
 #[cfg(feature = "canvas")]
@@ -199,6 +203,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CanvasMessages::german())
         .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
         .with_ext(CanvasRecordsMessages::german())
         .with_ext(CanvasSlidesMessages::german())
         .with_ext(CanvasMindMessages::german())

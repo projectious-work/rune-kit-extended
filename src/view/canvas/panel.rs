@@ -12,6 +12,7 @@ use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
 use super::paint::Colors;
+use super::poker::{self, PokerPanel};
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
 use super::tool::CanvasTool;
@@ -22,7 +23,8 @@ use crate::model::canvas::{
     settle,
 };
 use crate::view::messages::{
-    CanvasCreateMessages, CanvasLookMessages, CanvasRecordsMessages, CanvasSlidesMessages,
+    CanvasCreateMessages, CanvasLookMessages, CanvasPokerMessages, CanvasRecordsMessages,
+    CanvasSlidesMessages,
 };
 use crate::view::tokens::{Design, measures, text_roles};
 
@@ -42,10 +44,12 @@ pub enum CanvasPanel {
     Slides,
     /// The look of what is chosen, or of what is drawn next.
     Look,
+    /// Planning poker for what is chosen.
+    Poker,
 }
 
 /// Which panels are open, and what the user does in them.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct Panels {
     /// The panel at the left.
     side: Option<CanvasPanel>,
@@ -55,6 +59,22 @@ pub(super) struct Panels {
     look: LookPanelState,
     pub(super) slides: SlidesState,
     pub(super) overview: OverviewState,
+    pub(super) poker: PokerPanel,
+}
+
+impl Default for Panels {
+    fn default() -> Panels {
+        Panels {
+            side: None,
+            look_open: false,
+            map: false,
+            create: CreateState::default(),
+            look: LookPanelState::default(),
+            slides: SlidesState::default(),
+            overview: OverviewState::default(),
+            poker: PokerPanel::new(),
+        }
+    }
 }
 
 impl Panels {
@@ -304,7 +324,8 @@ pub(super) fn beside<S: 'static>(
         .min_h(0.0)
         .self_stretch()
         .child(drawing)
-        .children(map);
+        .children(map)
+        .children(poker::invitation(link, state, kit));
     let [wide, high] = state.room.get();
     let narrow = wide < kit.ext::<Design>().breakpoint.small;
     let side = state.panels.side;
@@ -351,6 +372,7 @@ fn framed<S: 'static>(
         CanvasPanel::Contents => slides.contents.clone(),
         CanvasPanel::Slides => slides.slides.clone(),
         CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
+        CanvasPanel::Poker => kit.ext::<CanvasPokerMessages>().title.clone(),
     };
     let padding = layout.space.page;
     let body = match panel {
@@ -358,6 +380,7 @@ fn framed<S: 'static>(
         CanvasPanel::Contents => contents(link, state, kit),
         CanvasPanel::Slides => slide_list(link, s, slot, kit),
         CanvasPanel::Look => look(link, state, kit),
+        CanvasPanel::Poker => poker::panel(link, s, width - 2.0 * padding, kit),
     };
     // The panel with the look scrolls with its edges.
     let body = if panel == CanvasPanel::Look {
@@ -370,6 +393,7 @@ fn framed<S: 'static>(
         CanvasPanel::Contents => "contents",
         CanvasPanel::Slides => "slides",
         CanvasPanel::Look => "look",
+        CanvasPanel::Poker => "poker",
     };
     let closes = link.clone();
     let least = layout.target;

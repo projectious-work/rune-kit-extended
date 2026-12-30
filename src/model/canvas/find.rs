@@ -259,13 +259,16 @@ mod tests {
             text: "deep".into(),
             ..Topic::default()
         };
-        for _ in 0..500 {
+        for _ in 1..crate::model::canvas::LEVELS {
             root = Topic {
                 topics: vec![root],
                 ..Topic::default()
             };
         }
-        let mind = Object::Mind(Mind { root });
+        let mind = Object::Mind(Mind {
+            root,
+            ..Mind::default()
+        });
         let board = drawing(vec![("m", Form::Object(Box::new(mind)), None)]);
         assert_eq!(find(&board, "DEEP").len(), 1);
     }

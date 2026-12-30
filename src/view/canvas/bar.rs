@@ -11,7 +11,9 @@ use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
-use crate::view::messages::{CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages};
+use crate::view::messages::{
+    CanvasCreateMessages, CanvasLookMessages, CanvasPokerMessages, CanvasSlidesMessages,
+};
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
 
@@ -128,6 +130,9 @@ pub(super) fn toolbar<S: 'static>(
     add(slides.in_menu(), C::Panel(CanvasPanel::Slides));
     let contents = panel("show-contents", &words.contents, CanvasPanel::Contents);
     add(contents.in_menu(), C::Panel(CanvasPanel::Contents));
+    let poker = &kit.ext::<CanvasPokerMessages>().title;
+    let poker = panel("show-poker", poker, CanvasPanel::Poker);
+    add(poker.in_menu(), C::Panel(CanvasPanel::Poker));
     let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());
