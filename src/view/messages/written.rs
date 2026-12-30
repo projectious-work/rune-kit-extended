@@ -40,6 +40,7 @@ impl Written {
 
     /// A number that was written with `.` and without groups, as this locale writes it. Signs, units
     /// and exponents around the digits stay; a text without digits comes back as it is.
+    /// Give it the number alone: only the first digits of a sentence get groups.
     pub(crate) fn number(&self, plain: &str) -> String {
         let Some(start) = plain.find(|c: char| c.is_ascii_digit()) else {
             return plain.to_owned();
