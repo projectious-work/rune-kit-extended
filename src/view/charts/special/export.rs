@@ -2,7 +2,7 @@
 //! the values themselves instead of texts.
 
 use super::state::SpecialState;
-use crate::model::chart::{AxisKind, Goal, Reading, Smith, SpecialData};
+use crate::model::chart::{AxisKind, Flow, Goal, Reading, Smith, SpecialData};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::Zone;
 use crate::view::charts::sheets::{NARROW, WIDE, time};
@@ -38,6 +38,8 @@ fn with_unit(title: &str, unit: &str) -> String {
 struct Export<'a> {
     texts: &'a SpecialMessages,
     zone: &'a Zone,
+    /// The titles of both axes.
+    axes: (&'a str, &'a str),
 }
 
 impl SpecialState {
@@ -46,7 +48,11 @@ impl SpecialState {
     /// so. Times are those on the clock of `zone`.
     pub fn sheet(&self, zone: &Zone, texts: &SpecialMessages) -> Sheet {
         let spec = self.spec();
-        let export = Export { texts, zone };
+        let export = Export {
+            texts,
+            zone,
+            axes: spec.axis_titles(),
+        };
         let (columns, rows) = export.of(spec.data());
         let columns = columns.into_iter().map(|(title, width, unit)| SheetColumn {
             title: with_unit(title, if unit { spec.unit_text() } else { "" }),
@@ -104,6 +110,24 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            SpecialData::Dumbbells(d) => {
+                let rows = d.rows().iter().map(|row| {
+                    vec![
+                        text(&row.title),
+                        self.given(row.from),
+                        self.given(row.to),
+                        known(row.difference()),
+                    ]
+                });
+                let [from, to] = d.names();
+                let columns = vec![
+                    (t.name.as_str(), WIDE, false),
+                    (from, NARROW, true),
+                    (to, NARROW, true),
+                    (&t.difference, NARROW, true),
+                ];
+                (columns, rows.collect())
+            }
             SpecialData::Radar(d) => {
                 let rows = d.series().iter().flat_map(|s| {
                     let axes = d.axes().iter().zip(s.values.iter());
@@ -119,6 +143,7 @@ impl<'a> Export<'a> {
             SpecialData::Distribution(_)
             | SpecialData::Marimekko(_)
             | SpecialData::Horizon(_)
+            | SpecialData::Events(_)
             | SpecialData::Records(_)
             | SpecialData::Ternary(_) => self.groups(data),
             _ => self.places(data),
@@ -218,6 +243,19 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            SpecialData::Events(d) => {
+                let time_axis = matches!(d.kind(), AxisKind::Time);
+                let place = |at: f64| match time_axis {
+                    true => time(at, self.zone),
+                    false => SheetCell::Float(at),
+                };
+                let rows = d.rows().iter().flat_map(|r| {
+                    let places = r.at.iter();
+                    places.map(move |&at| vec![text(&r.title), place(at)])
+                });
+                let columns = vec![(t.row.as_str(), WIDE, false), (&t.place, WIDE, !time_axis)];
+                (columns, rows.collect())
+            }
             SpecialData::Records(d) => {
                 let rows = d.records().iter().map(|record| {
                     let group = d.groups().get(record.group).map(|g| text(g));
@@ -297,6 +335,45 @@ impl<'a> Export<'a> {
                 (columns, rows.collect())
             }
             SpecialData::Smith(d) => self.smith(d),
+            SpecialData::Xy(d) => {
+                let rows = d.series().iter().enumerate().flat_map(|(s, series)| {
+                    let points = d.listed(s).iter();
+                    points.map(|&(x, y)| {
+                        vec![text(&series.title), SheetCell::Float(x), self.given(y)]
+                    })
+                });
+                let or = |title: &'a str, letter| if title.is_empty() { letter } else { title };
+                let columns = vec![
+                    (t.series.as_str(), WIDE, false),
+                    (or(self.axes.0, "x"), NARROW, false),
+                    (or(self.axes.1, "y"), NARROW, true),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Flow(d) => {
+                let places = d.y().iter().enumerate();
+                let places = places.flat_map(|(row, &y)| {
+                    let columns = d.x().iter().enumerate();
+                    columns.map(move |(column, &x)| (x, y, column, row))
+                });
+                let rows = places.map(|(x, y, column, row)| {
+                    let strength = d.given(column, row).map(Flow::strength);
+                    let angle = d.vector(column, row).and_then(Flow::angle);
+                    vec![
+                        SheetCell::Float(x),
+                        SheetCell::Float(y),
+                        self.given(strength),
+                        known(angle),
+                    ]
+                });
+                let columns = vec![
+                    (t.column.as_str(), NARROW, false),
+                    (&t.row, NARROW, false),
+                    (&t.strength, NARROW, true),
+                    (&t.direction, NARROW, false),
+                ];
+                (columns, rows.collect())
+            }
             _ => (Vec::new(), Vec::new()),
         }
     }

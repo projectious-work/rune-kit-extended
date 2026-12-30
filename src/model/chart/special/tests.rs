@@ -333,3 +333,244 @@ fn a_limit_is_met_below_it_and_a_target_above_it() {
     assert_eq!(goal(Some(f64::NAN)).target(5.0).met(), None);
     assert_eq!(goal(Some(5.0)).met(), None);
 }
+
+fn formula(text: &str, x: f64) -> f64 {
+    Formula::new(text).unwrap().at(x)
+}
+
+#[test]
+fn xyc_a_formula_is_computed_as_people_read_it() {
+    for (text, x, value) in [
+        ("1 + 2 * 3", 0.0, 7.0),
+        ("(1 + 2) * 3", 0.0, 9.0),
+        ("-x^2", 3.0, -9.0),
+        ("2^3^2", 0.0, 512.0),
+        ("2^-1", 0.0, 0.5),
+        ("2x", 4.0, 8.0),
+        ("3 sin(x)", std::f64::consts::FRAC_PI_2, 3.0),
+        ("2(x + 1)(x - 1)", 3.0, 16.0),
+        ("x²", 5.0, 25.0),
+        ("8 / 2 / 2", 0.0, 2.0),
+        ("5 - 2 - 1", 0.0, 2.0),
+        ("2e3", 0.0, 2000.0),
+        ("2.5e-1 x", 4.0, 1.0),
+        ("cos(2 pi)", 0.0, 1.0),
+        ("ln(e)", 0.0, 1.0),
+        ("log(1000)", 0.0, 3.0),
+        ("max(x, 2, 7)", 5.0, 7.0),
+        ("min(x, 2)", 5.0, 2.0),
+        ("sign(x)", 0.0, 0.0),
+        ("--x", 2.0, 2.0),
+        ("3 − x · 2", 1.0, 1.0),
+    ] {
+        assert!(
+            near(formula(text, x), value),
+            "{text}: {}",
+            formula(text, x)
+        );
+    }
+    assert!(formula("1/x", 0.0).is_infinite());
+    assert!(formula("sqrt(x)", -1.0).is_nan());
+    let both = Formula::with("x - 2 y", &["x", "y"]).unwrap();
+    assert!(near(both.value(&[5.0, 1.0]), 3.0));
+    assert!(both.at(5.0).is_nan());
+}
+
+#[test]
+fn xyc_a_text_that_is_no_formula_says_where() {
+    use FormulaError::{Empty, TooDeep, TooLong, Unexpected, UnknownName};
+    for (text, error) in [
+        ("", Empty),
+        ("  ", Empty),
+        ("2 +", Unexpected { at: 3 }),
+        ("(x", Unexpected { at: 2 }),
+        ("x)", Unexpected { at: 1 }),
+        ("sin x", Unexpected { at: 4 }),
+        ("2 3", Unexpected { at: 2 }),
+        ("1.2.3", Unexpected { at: 0 }),
+        ("1e999", Unexpected { at: 0 }),
+        ("x $ 2", Unexpected { at: 2 }),
+        ("2 * y", UnknownName { at: 4 }),
+        ("max()", Unexpected { at: 4 }),
+    ] {
+        assert_eq!(Formula::new(text), Err(error), "{text}");
+    }
+    assert_eq!(Formula::new(&"x".repeat(501)), Err(TooLong));
+    for deep in ["(", "-(", "sin(", "2^"] {
+        let text = deep.repeat(70) + "1" + &")".repeat(70);
+        assert_eq!(Formula::new(&text), Err(TooDeep), "{deep}");
+    }
+    assert!(Formula::new(&("1".to_owned() + &"+1".repeat(249))).is_ok());
+}
+
+#[test]
+fn rgc_the_scale_holds_all_values_and_starts_at_zero() {
+    let names = || ["Half".to_owned(), "95 of 100".to_owned()];
+    let row = |id: &str, a, b| Dumbbell::new(id, id, a, b);
+    let rows = vec![
+        row("a", Some(200.0), Some(1_800.0)),
+        row("b", None, Some(f64::NAN)),
+    ];
+    let made = Dumbbells::new(rows, names()).unwrap();
+    assert_eq!(made.ends(), [0.0, 2_000.0]);
+    let below = Dumbbells::new(vec![row("a", Some(-3.0), Some(12.0))], names()).unwrap();
+    assert!(below.ends()[0] <= -3.0 && below.ends()[1] >= 12.0);
+    let twice = vec![row("a", None, None), row("a", None, None)];
+    assert_eq!(code(Dumbbells::new(twice, names())), "duplicate_id");
+    assert_eq!(code(made.clone().scale(5.0, 5.0)), "invalid_domain");
+    assert!(made.scale(0.0, 1_000.0).unwrap().beyond(1_800.0));
+    // Of 0 to 100 half are at most 50, and 95 of 100 at most 95.
+    let values: Vec<Option<f64>> = (0..=100).rev().map(|v| Some(f64::from(v))).collect();
+    let groups = vec![
+        BoxGroup::new(Id::new("g"), "G", values),
+        BoxGroup::new(Id::new("none"), "None", vec![None, Some(f64::NAN)]),
+    ];
+    let made = Dumbbells::of_values(groups, [0.5, 0.95], names()).unwrap();
+    assert_eq!(
+        (made.rows()[0].from, made.rows()[0].to),
+        (Some(50.0), Some(95.0))
+    );
+    assert_eq!((made.rows()[1].from, made.rows()[1].to), (None, None));
+    assert_eq!(
+        code(Dumbbells::of_values(Vec::new(), [0.5, 1.5], names())),
+        "invalid_domain"
+    );
+}
+
+#[test]
+fn rgc_events_are_sorted_and_counted() {
+    let row = |at: &[f64]| EventRow::new("a", "A", at.to_vec());
+    let made = Events::new(vec![row(&[3.0, f64::NAN, 1.0])], AxisKind::Linear).unwrap();
+    assert_eq!(made.rows()[0].at, [1.0, 3.0]);
+    assert_eq!((made.scale(), made.not_finite()), ([1.0, 3.0], 1));
+    assert_eq!(
+        code(Events::new(vec![row(&[]), row(&[])], AxisKind::Linear)),
+        "duplicate_id"
+    );
+    assert_eq!(
+        code(Events::new(vec![row(&[1.0])], AxisKind::Log)),
+        "invalid_domain"
+    );
+    assert_eq!(
+        code(Events::new(vec![row(&vec![0.0; 20_001])], AxisKind::Linear)),
+        "limit_exceeded"
+    );
+}
+
+#[test]
+fn xyc_the_ends_show_all_points_and_the_shape_of_a_function() {
+    let points = vec![(0.0, Some(0.0)), (10.0, Some(5.0)), (5.0, None)];
+    let made = Xy::new(vec![XySeries::new("a", "A", points.clone())]).unwrap();
+    assert_eq!(made.home(), [[-0.5, 10.5], [-0.25, 5.25]]);
+    // Near its poles the tangent is cut, or nothing else could be seen.
+    let made = Xy::new(vec![XySeries::function("t", "tan", f64::tan)]).unwrap();
+    let [x, [low, high]] = made.home();
+    assert_eq!(x, [-10.0, 10.0]);
+    assert!(
+        low < -5.0 && low > -40.0 && high > 5.0 && high < 40.0,
+        "{low} {high}"
+    );
+    // A wave is shown whole.
+    let made = Xy::new(vec![XySeries::function("s", "sin", f64::sin)]).unwrap();
+    let [_, [low, high]] = made.home();
+    assert!(near(low, -1.1) || (low + 1.1).abs() < 0.01, "{low} {high}");
+    let log = XyAxis::default().log();
+    let made = Xy::new(vec![XySeries::new("a", "A", points)]).unwrap();
+    let made = made.axes(log, log).unwrap();
+    assert!(made.home()[0][0] > 0.0);
+    assert!(!made.shows(0.0, 1.0));
+    assert_eq!(code(made.equal()), "invalid_domain");
+}
+
+#[test]
+fn xyc_a_series_that_cannot_be_drawn_is_refused() {
+    let point = |x| XySeries::new("a", "A", vec![(x, Some(1.0))]);
+    assert_eq!(code(Xy::new(vec![point(f64::NAN)])), "non_finite");
+    assert_eq!(code(Xy::new(vec![point(1.0), point(2.0)])), "duplicate_id");
+    assert_eq!(
+        code(Xy::new(vec![point(1.0).within(0.0, 1.0)])),
+        "invalid_domain"
+    );
+    assert_eq!(
+        code(Xy::new(vec![point(1.0).filled(0.0, 1.0)])),
+        "invalid_domain"
+    );
+    let course = XySeries::course("c", "C", [1.0, 1.0], |t| [t, t]);
+    assert_eq!(code(Xy::new(vec![course])), "invalid_domain");
+    let many = XySeries::new("a", "A", vec![(0.0, None); 20_001]);
+    assert_eq!(code(Xy::new(vec![many])), "limit_exceeded");
+    let made = || Xy::new(vec![point(1.0)]).unwrap();
+    let axis = XyAxis::default;
+    assert_eq!(
+        code(made().axes(axis().ends(2.0, 1.0), axis())),
+        "invalid_domain"
+    );
+    assert_eq!(
+        code(made().axes(axis().ends(0.0, 1.0).log(), axis())),
+        "invalid_domain"
+    );
+}
+
+#[test]
+fn xyc_a_function_is_listed_at_round_places() {
+    let square = XySeries::function("q", "x²", |x| x * x).within(0.0, 1.0);
+    let made = Xy::new(vec![square]).unwrap();
+    let made = made.axes(XyAxis::default().ends(-1.0, 1.0), XyAxis::default());
+    let made = made.unwrap();
+    let listed = made.listed(0);
+    assert_eq!(listed.len(), 51);
+    assert!(
+        near(listed[15].0, 0.3) && near(listed[15].1.unwrap(), 0.09),
+        "{:?}",
+        listed[15]
+    );
+    assert_eq!(made.series()[0].at(-0.5), None);
+}
+
+#[test]
+fn xyc_the_cumulative_share_rises_to_one() {
+    let values = [
+        Some(2.0),
+        None,
+        Some(1.0),
+        Some(2.0),
+        Some(5.0),
+        Some(f64::NAN),
+    ];
+    let made = Xy::new(vec![XySeries::cumulative("c", "C", &values)]).unwrap();
+    let steps = [(1.0, 0.0), (1.0, 0.25), (2.0, 0.75), (5.0, 1.0)];
+    assert_eq!(made.listed(0), steps.map(|(x, y)| (x, Some(y))));
+}
+
+#[test]
+fn xyc_lines_follow_the_vectors() {
+    // Around the middle every line is a circle.
+    let made = Flow::of([-1.0, 1.0], [-1.0, 1.0], [21, 21], |x, y| [-y, x]).unwrap();
+    assert!(made.lines().len() > 5);
+    for line in made.lines() {
+        let far = |p: &[f64; 2]| (p[0] - 0.5).hypot(p[1] - 0.5);
+        let first = far(&line[0]);
+        assert!(line.iter().all(|p| (far(p) - first).abs() < 0.02));
+    }
+    assert!(near(made.strongest(), 2_f64.sqrt()));
+    assert_eq!(Flow::angle([0.0, -2.0]), Some(270.0));
+    assert_eq!(Flow::angle([0.0, 0.0]), None);
+    let still = Flow::of([0.0, 1.0], [0.0, 1.0], [3, 3], |_, _| [0.0, 0.0]).unwrap();
+    assert!(still.lines().is_empty());
+    let odd = Flow::of([0.0, 1.0], [0.0, 1.0], [3, 3], |x, _| [f64::NAN, x]).unwrap();
+    assert_eq!(odd.vector(1, 1), None);
+    assert_eq!(
+        code(Flow::new(vec![0.0], vec![0.0, 1.0], vec![None; 2])),
+        "invalid_domain"
+    );
+    assert_eq!(
+        code(Flow::new(vec![1.0, 0.0], vec![0.0, 1.0], vec![None; 4])),
+        "out_of_order"
+    );
+    assert_eq!(
+        code(Flow::new(vec![0.0, 1.0], vec![0.0, 1.0], vec![None; 3])),
+        "invalid_domain"
+    );
+    let many = Flow::of([0.0, 1.0], [0.0, 1.0], [101, 100], |_, _| [1.0, 0.0]);
+    assert_eq!(code(many), "limit_exceeded");
+}

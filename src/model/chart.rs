@@ -62,12 +62,15 @@ pub use spec::{
     Stacking,
 };
 #[cfg(feature = "charts-special")]
+pub(crate) use special::trace;
+#[cfg(feature = "charts-special")]
 pub use special::{
-    Contour, Curve, Distribution, DistributionGroup, Field, FieldBand, Funnel, Gauge, Goal,
-    GoalBand, Goals, HexCell, Hexbin, Horizon, Marimekko, MarimekkoCell, Polar, PolarMark,
-    PolarSeries, PolarZero, Quality, Radar, RadarAxis, Record, Records, Smith, SmithPoint,
-    SmithSeries, SpecialData, SpecialSeries, SpecialSpec, Stage, StageFigures, Ternary,
-    TernaryPoint, Variable, spectrogram,
+    Contour, Curve, Distribution, DistributionGroup, Dumbbell, Dumbbells, EventRow, Events, Field,
+    FieldBand, Flow, Formula, FormulaError, Funnel, Gauge, Goal, GoalBand, Goals, HexCell, Hexbin,
+    Horizon, Marimekko, MarimekkoCell, Polar, PolarMark, PolarSeries, PolarZero, Quality, Radar,
+    RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries, SpecialData, SpecialSeries,
+    SpecialSpec, Stage, StageFigures, Ternary, TernaryPoint, Variable, Xy, XyAxis, XyMark,
+    XySeries, spectrogram,
 };
 pub(crate) use stack::{Places, share};
 #[cfg(feature = "charts-statistical")]

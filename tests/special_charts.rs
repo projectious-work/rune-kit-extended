@@ -112,6 +112,17 @@ fn samples() -> Vec<(&'static str, SpecialSpec, usize)> {
         ("antenna", spec(data::antennas()), 0),
         ("ternary", spec(data::soils()), 0),
         ("smith", spec(data::matching()), 0),
+        ("requests", spec(data::requests()), 0),
+        ("reading", spec(data::reading(2)), 0),
+        ("events", spec(data::stops()), 0),
+        ("waves", spec(data::waves()), 0),
+        ("spring", spec(data::spring()), 0),
+        ("courses", spec(data::courses()), 0),
+        ("filter", spec(data::filter()), 0),
+        ("sent", spec(data::sent()), 0),
+        ("push", spec(data::push()), 0),
+        ("arrows", spec(data::current()), 0),
+        ("streams", spec(data::current()), 1),
     ]
 }
 
@@ -230,6 +241,8 @@ fn read(part: usize) {
         let chosen = first.map(SpecialEvent::Activated);
         assert_eq!(rt.state.events.pop(), chosen, "{name}");
         let read = tree(&mut rt);
+        // An item out of view moves the plane.
+        rt.state.events.retain(|e| *e != SpecialEvent::ViewChanged);
         press(&mut rt, letter("t"));
         assert_eq!(
             rt.state.events,
@@ -632,7 +645,9 @@ fn a_sheet_has_the_rows_of_the_table_as_values() {
         let made = sheet(&SpecialState::new("chart", spec));
         assert!(!made.rows.is_empty(), "{name}");
         let numbers = |c: &SheetCell| matches!(c, SheetCell::Float(_) | SheetCell::Integer(_));
-        assert!(made.rows.iter().flatten().any(numbers), "{name}");
+        // Of events there is only their time.
+        let times = name == "events";
+        assert!(times || made.rows.iter().flatten().any(numbers), "{name}");
         for row in &made.rows {
             assert_eq!(row.len(), made.columns.len(), "{name}");
         }
