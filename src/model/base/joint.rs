@@ -31,15 +31,17 @@ pub trait Joint: Clone {
 
     /// `change` as it is after `other`, where both were made for the same state. `later` says that
     /// `change` comes behind `other` in the common order, which decides where both want the same
-    /// place. `None` if nothing is left of it. A change that names what it changes, such as a card,
+    /// place. Nothing if nothing is left of it, and several if `other` parted what it changes; each is
+    /// for the state that the one before it leaves. A change that names what it changes, such as a card,
     /// stays as it is.
-    fn after(change: &Self::Change, other: &Self::Change, later: bool) -> Option<Self::Change> {
+    fn after(change: &Self::Change, other: &Self::Change, later: bool) -> Vec<Self::Change> {
         let _ = (other, later);
-        Some(change.clone())
+        vec![change.clone()]
     }
 
     /// Whether two changes set the same value, such as the column of one card. The user cannot take
     /// back what they set once someone else has set it anew: that would undo the work of the other.
+    /// So it is where `change` takes something away in which `other` changed something.
     fn same(change: &Self::Change, other: &Self::Change) -> bool {
         let _ = (change, other);
         false
@@ -159,31 +161,56 @@ pub struct Shared<T: Joint> {
     /// What takes the user's steps back, the last one first.
     undo: VecDeque<Vec<T::Change>>,
     redo: VecDeque<Vec<T::Change>>,
+    /// Whether a change of the user that nobody has yet lost its effect.
+    lost: bool,
 }
 
 /// Moves two rows of changes for the same state past each other: `later` as it is after `earlier`,
 /// and the other way round.
-fn cross<T: Joint>(
-    later: Vec<T::Change>,
-    earlier: Vec<T::Change>,
-) -> (Vec<T::Change>, Vec<T::Change>) {
-    let mut earlier = earlier;
-    let mut out = Vec::with_capacity(later.len());
-    for change in later {
-        let mut change = Some(change);
-        let mut rest = Vec::with_capacity(earlier.len());
-        for other in earlier {
-            let Some(own) = change else {
-                rest.push(other);
-                continue;
-            };
-            change = T::after(&own, &other, true);
-            rest.extend(T::after(&other, &own, false));
+fn cross<T: Joint>(later: &[T::Change], earlier: &[T::Change]) -> (Vec<T::Change>, Vec<T::Change>) {
+    match (later, earlier) {
+        ([], _) | (_, []) => (later.to_vec(), earlier.to_vec()),
+        ([own], [other]) => (T::after(own, other, true), T::after(other, own, false)),
+        ([own], _) => {
+            let (first, second) = earlier.split_at(earlier.len() / 2);
+            let (own, mut out) = cross::<T>(std::slice::from_ref(own), first);
+            let (own, mut rest) = cross::<T>(&own, second);
+            out.append(&mut rest);
+            (own, out)
         }
-        out.extend(change);
-        earlier = rest;
+        _ => {
+            let (first, second) = later.split_at(later.len() / 2);
+            let (mut out, earlier) = cross::<T>(first, earlier);
+            let (mut rest, earlier) = cross::<T>(second, &earlier);
+            out.append(&mut rest);
+            (out, earlier)
+        }
     }
-    (out, earlier)
+}
+
+/// Makes changes and gives those that fit, whether some did not, and what takes these back from a
+/// state with all of them. Those after such a one were made for a state with it, so they are moved
+/// to one without it.
+fn make<T: Joint>(
+    state: &mut T,
+    changes: Vec<T::Change>,
+) -> (Vec<T::Change>, bool, Vec<T::Change>) {
+    let mut out = Vec::with_capacity(changes.len());
+    let mut left: VecDeque<_> = changes.into();
+    let (mut lost, mut gone) = (false, Vec::new());
+    while let Some(change) = left.pop_front() {
+        if state.apply(&change) {
+            out.push(change);
+            continue;
+        }
+        lost = true;
+        if let Some(back) = state.inverse(&change) {
+            let (rest, mut back) = cross::<T>(left.make_contiguous(), &[back]);
+            left = rest.into();
+            gone.append(&mut back);
+        }
+    }
+    (out, lost, gone)
 }
 
 impl<T: Joint> Shared<T> {
@@ -213,6 +240,7 @@ impl<T: Joint> Shared<T> {
             waiting: Vec::new(),
             undo: VecDeque::new(),
             redo: VecDeque::new(),
+            lost: false,
         }
     }
 
@@ -273,6 +301,12 @@ impl<T: Joint> Shared<T> {
     /// Whether there are steps to take back and to do again.
     pub fn steps(&self) -> (bool, bool) {
         (!self.undo.is_empty(), !self.redo.is_empty())
+    }
+
+    /// Whether changes of the user went since the last call, because they do not fit any more what
+    /// others did: a limit is reached, or what they change is gone. A view then says so.
+    pub fn lost(&mut self) -> bool {
+        std::mem::take(&mut self.lost)
     }
 
     fn step(&mut self, back: bool) -> Vec<T::Change> {
@@ -346,9 +380,9 @@ impl<T: Joint> Shared<T> {
         }
         let mut changes = message.changes;
         for step in self.recent.iter().skip(self.recent.len() - behind) {
-            changes = cross::<T>(changes, step.clone()).0;
+            changes = cross::<T>(&changes, step).0;
         }
-        changes.retain(|change| self.common.apply(change));
+        let mut changes = make(&mut self.common, changes).0;
         self.version += 1;
         self.numbers.insert(message.site, message.number);
         self.recent.push_back(changes.clone());
@@ -361,14 +395,14 @@ impl<T: Joint> Shared<T> {
             return Received::Own;
         }
         if let Some((_, _, _, sent)) = &mut self.sent {
-            (*sent, changes) = cross::<T>(std::mem::take(sent), changes);
+            (*sent, changes) = cross::<T>(sent, &changes);
         }
-        (self.waiting, changes) = cross::<T>(std::mem::take(&mut self.waiting), changes);
+        (self.waiting, changes) = cross::<T>(&self.waiting, &changes);
         for steps in [&mut self.undo, &mut self.redo] {
             let mut others = changes.clone();
             for step in steps.iter_mut() {
                 step.retain(|change| !others.iter().any(|other| T::same(change, other)));
-                (*step, others) = cross::<T>(std::mem::take(step), others);
+                (*step, others) = cross::<T>(step, &others);
             }
             steps.retain(|step| !step.is_empty());
         }
@@ -379,9 +413,27 @@ impl<T: Joint> Shared<T> {
     /// The user's changes that nobody has, on what everyone has.
     fn replay(&mut self) {
         self.now = self.common.clone();
-        let sent = self.sent.iter().flat_map(|(_, _, _, changes)| changes);
-        for change in sent.chain(&self.waiting) {
-            self.now.apply(change);
+        // What does not fit any more, such as above a limit, must not move the changes of others.
+        let mut gone = Vec::new();
+        if let Some((_, _, _, sent)) = &mut self.sent {
+            let lost;
+            (*sent, lost, gone) = make(&mut self.now, std::mem::take(sent));
+            self.lost |= lost;
+        }
+        (self.waiting, gone) = cross::<T>(&self.waiting, &gone);
+        let (made, lost, mut more) = make(&mut self.now, std::mem::take(&mut self.waiting));
+        self.waiting = made;
+        self.lost |= lost;
+        gone.append(&mut more);
+        if gone.is_empty() {
+            return;
+        }
+        for steps in [&mut self.undo, &mut self.redo] {
+            let mut gone = gone.clone();
+            for step in steps.iter_mut() {
+                (*step, gone) = cross::<T>(step, &gone);
+            }
+            steps.retain(|step| !step.is_empty());
         }
     }
 }

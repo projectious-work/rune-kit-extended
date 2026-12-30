@@ -72,6 +72,8 @@ impl Joint for Board {
         match (change, other) {
             (Edit::Change(own), Edit::Change(theirs)) => own.card == theirs.card,
             (Edit::Put { record, .. }, Edit::Put { record: theirs, .. }) => record.id == theirs.id,
+            (Edit::Take(own), Edit::Change(theirs)) => *own == theirs.card,
+            (Edit::Take(own), Edit::Put { record, .. }) => *own == record.id,
             _ => false,
         }
     }

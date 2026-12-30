@@ -137,10 +137,10 @@ impl fmt::Debug for BlockChange {
 fn line(at: usize, from: usize, gone: usize, come: usize) -> Option<usize> {
     if at < from {
         Some(at)
-    } else if at < from + gone {
+    } else if at - from < gone {
         None
     } else {
-        Some(at - gone + come)
+        Some((at - gone).saturating_add(come))
     }
 }
 
@@ -173,7 +173,7 @@ impl BlockChange {
             BlockChange::Join {
                 block, into, at, ..
             } if *block == place.block => {
-                place = BlockPlace::new(*into, at + place.at);
+                place = BlockPlace::new(*into, at.saturating_add(place.at));
             }
             BlockChange::Remove { block, .. } if *block == place.block => return None,
             BlockChange::Write {
@@ -215,7 +215,7 @@ impl BlockChange {
         }
     }
 
-    fn after(self, other: &BlockChange, later: bool) -> Option<BlockChange> {
+    fn after(self, other: &BlockChange, later: bool) -> Vec<BlockChange> {
         let mut out = self;
         if let BlockChange::Insert { after, .. }
         | BlockChange::Move { after, .. }
@@ -223,7 +223,7 @@ impl BlockChange {
         {
             *after = other.anchor(*after);
         }
-        match other {
+        let out = match other {
             BlockChange::Remove { block, .. } => {
                 let into = matches!(&out, BlockChange::Join { into, .. } if into == block);
                 (!into && (out.block() != *block || out.makes(*block))).then_some(out)
@@ -246,7 +246,7 @@ impl BlockChange {
                 at,
                 size,
             } => out.after_join([*block, *into], *at, *size),
-            BlockChange::Split { block, at, new, .. } => Some(out.after_split(*block, *at, *new)),
+            BlockChange::Split { block, at, new, .. } => return out.after_split(*block, *at, *new),
             BlockChange::Write {
                 block,
                 cell,
@@ -261,7 +261,8 @@ impl BlockChange {
                 ..
             } if out.block() == *block => out.after_lines(*columns, *at, *gone, new.len()),
             _ => Some(out),
-        }
+        };
+        out.into_iter().collect()
     }
 
     /// Whether it brings the block back.
@@ -302,7 +303,7 @@ impl BlockChange {
                 depth,
             } if block == gone => BlockChange::Split {
                 block: home,
-                at: start + at,
+                at: start.saturating_add(at),
                 new,
                 kind,
                 depth,
@@ -313,13 +314,21 @@ impl BlockChange {
                 at,
                 size,
             } if block != gone => {
-                let at = if into == home { at + more } else { at };
+                let at = if into == home {
+                    at.saturating_add(more)
+                } else {
+                    at
+                };
                 let (into, at) = if into == gone {
-                    (home, start + at)
+                    (home, start.saturating_add(at))
                 } else {
                     (into, at)
                 };
-                let size = if block == home { size + more } else { size };
+                let size = if block == home {
+                    size.saturating_add(more)
+                } else {
+                    size
+                };
                 BlockChange::Join {
                     block,
                     into,
@@ -332,19 +341,22 @@ impl BlockChange {
         })
     }
 
-    fn after_split(self, parted: BlockId, start: usize, second: BlockId) -> BlockChange {
-        match self {
+    fn after_split(self, parted: BlockId, start: usize, second: BlockId) -> Vec<BlockChange> {
+        vec![match self {
             BlockChange::Write {
                 block,
                 cell: None,
                 change,
             } if block == parted => {
-                let (change, behind) = change.parted(start);
-                BlockChange::Write {
-                    block: if behind { second } else { block },
-                    cell: None,
-                    change,
-                }
+                let both = [block, second].into_iter().zip(change.parted(start));
+                let both = both.filter(|(_, change)| !change.is_empty());
+                return both
+                    .map(|(block, change)| BlockChange::Write {
+                        block,
+                        cell: None,
+                        change,
+                    })
+                    .collect();
             }
             BlockChange::Split {
                 block,
@@ -375,7 +387,7 @@ impl BlockChange {
                 size: if block == parted { start } else { size },
             },
             own => own,
-        }
+        }]
     }
 
     fn after_write(
@@ -410,7 +422,8 @@ impl BlockChange {
                 depth,
             } if block == written => BlockChange::Split {
                 block,
-                at: other.words.map(at, true),
+                // As the words that `parted` gives the first part.
+                at: other.words.parted(at)[0].lengths().1,
                 new,
                 kind,
                 depth,
@@ -421,7 +434,7 @@ impl BlockChange {
                 at,
                 size,
             } => {
-                let grown = |own: usize| (own + new).saturating_sub(old);
+                let grown = |own: usize| own.saturating_add(new).saturating_sub(old);
                 BlockChange::Join {
                     block,
                     into,
@@ -473,15 +486,17 @@ impl BlockChange {
                 new,
                 align,
             } if columns == other_columns => {
-                let left = (at..at + gone).filter(|own| moved(*own).is_some());
-                let gone = left.count();
+                let [end, other] =
+                    [(at, gone), (from, less)].map(|(at, size)| at.saturating_add(size));
+                let both = end.min(other).saturating_sub(at.max(from));
+                let gone = gone.saturating_sub(both);
                 if gone == 0 && new.is_empty() {
                     return None;
                 }
                 BlockChange::Lines {
                     block,
                     columns,
-                    at: moved(at).unwrap_or(from + more),
+                    at: moved(at).unwrap_or(from.saturating_add(more)),
                     gone,
                     new,
                     align,
@@ -775,7 +790,7 @@ impl BlockDocument {
         let place = self.position(block)?;
         let own = &self.blocks[place];
         let fits = own.kind.has_text() && own.text.text().is_char_boundary(at);
-        if !fits || self.position(new).is_some() {
+        if !fits || self.position(new).is_some() || new.0 == u64::MAX {
             return None;
         }
         let end = own.text.text().len();
@@ -809,7 +824,7 @@ impl BlockDocument {
     fn try_change(&mut self, change: &BlockChange) -> Option<()> {
         match change {
             BlockChange::Insert { block, after } => {
-                if self.position(block.id).is_some() {
+                if self.position(block.id).is_some() || block.id.0 == u64::MAX {
                     return None;
                 }
                 self.blocks.insert(self.behind(*after), Arc::clone(block));
@@ -965,14 +980,16 @@ impl BlockDocument {
                     return None;
                 };
                 let range = *at..at.checked_add(*gone)?;
-                let align = range.clone().filter(|_| *columns);
+                // First, because the range may be longer than any table.
+                let new_lines = table.lines(*columns).get(range.clone())?.to_vec();
+                let align = range.filter(|_| *columns);
                 BlockChange::Lines {
                     block: id,
                     columns: *columns,
                     at: *at,
                     gone: new.len(),
                     align: align.map(|at| table.align(at)).collect(),
-                    new: table.lines(*columns).get(range)?.to_vec(),
+                    new: new_lines,
                 }
             }
             BlockChange::Align { column, .. } => match &own()?.kind {
@@ -994,8 +1011,8 @@ impl BlockDocument {
         });
         let start = u64::from(hash | 1) << 32;
         let own = self.blocks.iter().map(|b| b.id.0);
-        let own = own.filter(|id| (start..start + (1 << 32)).contains(id));
-        self.next = own.max().map_or(start, |last| last + 1);
+        let own = own.filter(|id| id >> 32 == start >> 32);
+        self.next = own.max().map_or(start, |last| last.saturating_add(1));
     }
 
     /// These blocks with the identities for new ones that `self` has: levels that no item above
@@ -1070,7 +1087,7 @@ impl JointBlocks {
     pub fn document(&self) -> BlockDocument {
         let last = self.document.blocks.iter().map(|b| b.id.0).max();
         let mut out = self.document.clone();
-        out.next = last.unwrap_or(0) + 1;
+        out.next = last.map_or(1, |last| last.saturating_add(1));
         out.settle();
         out
     }
@@ -1139,24 +1156,44 @@ impl Joint for JointBlocks {
         self.document.undone(change)
     }
 
-    fn after(change: &BlockChange, other: &BlockChange, later: bool) -> Option<BlockChange> {
+    fn after(change: &BlockChange, other: &BlockChange, later: bool) -> Vec<BlockChange> {
         change.clone().after(other, later)
     }
 
     fn same(change: &BlockChange, other: &BlockChange) -> bool {
-        use BlockChange::{Align, Depth, Kind, Put};
+        use BlockChange::{Align, Depth, Join, Kind, Lines, Move, Put, Remove, Write};
+        let id = change.block();
+        // What takes a block or its contents away would take what others wrote in it, too.
+        if matches!(change, Remove { .. } | Put(_))
+            && matches!(other, Join { into, .. } if *into == id)
+        {
+            return true;
+        }
         let one = match (change, other) {
-            (Kind { .. }, Kind { .. }) | (Depth { .. }, Depth { .. }) | (Put(_), Put(_)) => true,
+            (Remove { .. } | Put(_), Remove { .. } | Move { .. } | Depth { .. }) => false,
+            (Remove { .. } | Put(_), _)
+            | (Kind { .. }, Kind { .. })
+            | (Depth { .. }, Depth { .. }) => true,
             (Align { column: a, .. }, Align { column: b, .. }) => a == b,
+            (
+                Lines {
+                    columns, at, gone, ..
+                },
+                Write {
+                    cell: Some((row, column)),
+                    ..
+                },
+            ) => line(if *columns { *column } else { *row }, *at, *gone, 0).is_none(),
             _ => false,
         };
-        one && change.block() == other.block()
+        one && id == other.block()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::super::change::TextChange;
+    use super::super::super::delta::TextDelta;
     use super::super::super::rich::{StyledRange, TextStyle};
     use super::*;
     use crate::model::base::{Received, Sent, Shared};
@@ -1518,5 +1555,237 @@ mod tests {
             .map(|change| shared.change(change, false))
             .collect();
         assert_eq!(made, [true, false]);
+    }
+
+    fn window(site: &str, document: &BlockDocument) -> Shared<JointBlocks> {
+        let start = JointBlocks::new(document.clone(), BlockLimits::default());
+        Shared::new(Id::new(site), start)
+    }
+
+    fn replaced(document: &BlockDocument, at: usize, range: std::ops::Range<usize>) -> BlockChange {
+        let block = &document.blocks()[at];
+        let change = TextChange {
+            range,
+            insert: "NEW".into(),
+            select: 0..0,
+        };
+        BlockChange::Write {
+            block: block.id,
+            cell: None,
+            change: RichDelta {
+                words: TextDelta::of(&change, block.text.text()),
+                styles: Vec::new(),
+            },
+        }
+    }
+
+    fn told(windows: &mut [&mut Shared<JointBlocks>]) {
+        let sent: Vec<_> = windows.iter_mut().filter_map(|w| w.outgoing()).collect();
+        for message in sent {
+            for window in &mut *windows {
+                window.receive(message.clone());
+            }
+        }
+    }
+
+    fn texts(window: &Shared<JointBlocks>) -> Vec<String> {
+        let document = window.data().document();
+        let all = document.blocks().iter().map(|b| b.text.text().to_owned());
+        all.collect()
+    }
+
+    fn letters() -> BlockDocument {
+        let table = BlockTable::new(vec![vec!["a".into()], vec!["b".into()]]);
+        BlockDocument::new([
+            (BlockKind::Paragraph, 0, "abcdefgh".into()),
+            (BlockKind::Paragraph, 0, "second".into()),
+            (BlockKind::Table(table), 0, RichText::default()),
+        ])
+    }
+
+    /// Someone replaces words while another one parts the block in the middle of them.
+    #[test]
+    fn coe025_words_that_replace_others_over_a_new_edge_stay() {
+        let document = letters();
+        let parts = BlockChange::Split {
+            block: document.blocks()[0].id,
+            at: 4,
+            new: BlockId(99),
+            kind: BlockKind::Paragraph,
+            depth: 0,
+        };
+        for first in [true, false] {
+            for (range, after, undone) in [
+                (2..7, ["abNEW", "h"], ["abcdefg", "h"]),
+                (4..8, ["abcd", "NEW"], ["abcd", "efgh"]),
+                (4..4, ["abcdNEW", "efgh"], ["abcd", "efgh"]),
+                (1..4, ["aNEW", "efgh"], ["abcd", "efgh"]),
+            ] {
+                let (mut a, mut b) = (window("a", &document), window("b", &document));
+                assert!(a.change(parts.clone(), false));
+                assert!(b.change(replaced(&document, 0, range.clone()), false));
+                if first {
+                    told(&mut [&mut a, &mut b]);
+                } else {
+                    told(&mut [&mut b, &mut a]);
+                }
+                assert_eq!(texts(&a)[..2], after, "{range:?}");
+                assert_eq!(a.data(), b.data());
+                b.undo();
+                told(&mut [&mut a, &mut b]);
+                assert_eq!(texts(&a)[..2], undone, "{range:?}");
+                assert_eq!(a.data(), b.data());
+            }
+        }
+    }
+
+    #[test]
+    fn coe011_a_block_or_a_row_with_words_of_others_stays() {
+        let document = letters();
+        let (mut a, mut b) = (window("a", &document), window("b", &document));
+        let new = DocumentBlock {
+            id: BlockId(500),
+            kind: BlockKind::Paragraph,
+            depth: 0,
+            text: RichText::default(),
+        };
+        let table = document.blocks()[2].id;
+        a.change(
+            BlockChange::Insert {
+                block: Arc::new(new),
+                after: None,
+            },
+            false,
+        );
+        a.change(
+            BlockChange::Lines {
+                block: table,
+                columns: false,
+                at: 1,
+                gone: 0,
+                new: vec![vec!["".into()]],
+                align: Vec::new(),
+            },
+            false,
+        );
+        told(&mut [&mut a, &mut b]);
+        let BlockChange::Write { change, .. } = replaced(
+            &BlockDocument::new([(BlockKind::Paragraph, 0, "".into())]),
+            0,
+            0..0,
+        ) else {
+            panic!("a change of words");
+        };
+        for (block, cell) in [(BlockId(500), None), (table, Some((1, 0)))] {
+            let change = change.clone();
+            assert!(b.change(
+                BlockChange::Write {
+                    block,
+                    cell,
+                    change
+                },
+                false
+            ));
+        }
+        told(&mut [&mut a, &mut b]);
+        assert!(a.undo().is_empty(), "nothing of the user alone is left");
+        assert_eq!(a.data(), b.data());
+        assert_eq!(texts(&a)[0], "NEW");
+    }
+
+    /// Numbers that no document has, against each kind of change that came before.
+    #[test]
+    fn coe012_wrong_numbers_do_no_harm() {
+        const MOST: usize = usize::MAX;
+        let document = letters();
+        let [one, two, table] = [0, 1, 2].map(|at| document.blocks()[at].id);
+        let split = |block, at, new| BlockChange::Split {
+            block,
+            at,
+            new: BlockId(new),
+            kind: BlockKind::Paragraph,
+            depth: 0,
+        };
+        let join = |at, size| BlockChange::Join {
+            block: two,
+            into: one,
+            at,
+            size,
+        };
+        let lines = |at, gone, new: usize| BlockChange::Lines {
+            block: table,
+            columns: false,
+            at,
+            gone,
+            new: vec![vec!["n".into()]; new],
+            align: Vec::new(),
+        };
+        let write = |block| {
+            use super::super::super::delta::TextPart::{Cut, Keep, Put};
+            let words = TextDelta::new([Keep(MOST), Put("x".into()), Cut(MOST)]);
+            let styles = vec![super::super::super::rich_delta::StyleChange {
+                range: MOST - 1..MOST,
+                style: TextStyle::Bold,
+                on: true,
+            }];
+            BlockChange::Write {
+                block,
+                cell: None,
+                change: RichDelta { words, styles },
+            }
+        };
+        let last = DocumentBlock {
+            id: BlockId(u64::MAX),
+            kind: BlockKind::Paragraph,
+            depth: 200,
+            text: "x".into(),
+        };
+        let wrong = [
+            split(one, MOST, 77),
+            split(two, MOST, 77),
+            split(one, 2, u64::MAX),
+            join(MOST, MOST),
+            lines(1, MOST, 0),
+            lines(MOST, 0, 1),
+            lines(0, 1 << 30, 0),
+            write(one),
+            write(two),
+            BlockChange::Insert {
+                block: Arc::new(last),
+                after: None,
+            },
+        ];
+        let before = [
+            split(one, 4, 99),
+            join(8, 6),
+            lines(1, 0, 1),
+            replaced(&document, 0, 1..2),
+        ];
+        for before in before {
+            let mut a = window("a", &document);
+            assert!(a.change(before.clone(), false));
+            let own = a.outgoing().unwrap();
+            let mut b = a.clone();
+            a.receive(own.clone());
+            let bad = Sent {
+                site: Id::new("wrong"),
+                number: 1,
+                base: 0,
+                changes: wrong.to_vec(),
+            };
+            a.receive(bad.clone());
+            // The same with the own change still on its way.
+            let mut c = window("c", &document);
+            for window in [&mut b, &mut c] {
+                window.receive(bad.clone());
+                window.receive(own.clone());
+            }
+            assert_eq!(b.data(), c.data(), "{before:?}");
+            let place = BlockPlace::new(two, MOST);
+            for change in wrong.iter().chain([&before]) {
+                let _ = change.follow(place);
+            }
+            a.data().document().number_for(&Id::new("a"));
+        }
     }
 }

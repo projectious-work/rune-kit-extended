@@ -78,7 +78,9 @@ impl BlockEditorState {
     pub fn receive(&mut self, message: Sent<BlockChange>) -> Option<Received<BlockChange>> {
         let shared = self.shared.as_mut()?;
         let received = shared.receive(message);
+        let lost = shared.lost();
         let Received::Others(changes) = &received else {
+            self.refused |= lost;
             return Some(received);
         };
         self.document = self.document.with_blocks_of(shared.data());
@@ -121,6 +123,7 @@ impl BlockEditorState {
         if let Some(ends) = own {
             self.take_ends(ends, focused);
         }
+        self.refused |= lost;
         Some(received)
     }
 

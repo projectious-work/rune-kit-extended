@@ -138,10 +138,10 @@ impl TextDelta {
     pub(super) fn lengths(&self) -> (usize, usize) {
         self.parts
             .iter()
-            .fold((0, 0), |(old, new), part| match part {
-                TextPart::Keep(n) => (old + n, new + n),
-                TextPart::Cut(n) => (old + n, new),
-                TextPart::Put(words) => (old, new + words.len()),
+            .fold((0_usize, 0_usize), |(old, new), part| match part {
+                TextPart::Keep(n) => (old.saturating_add(*n), new.saturating_add(*n)),
+                TextPart::Cut(n) => (old.saturating_add(*n), new),
+                TextPart::Put(words) => (old, new.saturating_add(words.len())),
             })
     }
 
@@ -152,32 +152,26 @@ impl TextDelta {
         TextDelta::new(start.chain(own).chain([TextPart::Keep(behind)]))
     }
 
-    /// What it does before the byte `at` of the old text, or behind it if `second`; what comes in
-    /// just there belongs to the first part. Also gives the bytes of the new text before the part.
-    pub(super) fn part(&self, at: usize, second: bool) -> (TextDelta, usize) {
+    /// What it does before the byte `at` of the old text, and behind it. What replaces something
+    /// belongs to the part where that begins, and what comes in just there to the first one.
+    pub(super) fn parted(&self, at: usize) -> [TextDelta; 2] {
         let mut out = [TextDelta::default(), TextDelta::default()];
-        let mut old = 0;
-        for part in &self.parts {
-            let (TextPart::Keep(n) | TextPart::Cut(n)) = part else {
-                out[usize::from(old > at)].push(part.clone());
-                continue;
-            };
-            let before = at.saturating_sub(old).min(*n);
-            for (side, count) in [(0, before), (1, n - before)] {
-                out[side].push(match part {
-                    TextPart::Cut(_) => TextPart::Cut(count),
-                    _ => TextPart::Keep(count),
-                });
-            }
-            old += n;
+        let mut old = 0_usize;
+        let mut upto = |out: &mut [TextDelta; 2], end: usize, part: fn(usize) -> TextPart| {
+            let before = at.clamp(old, end) - old;
+            out[0].push(part(before));
+            out[1].push(part(end - old - before));
+            old = end;
+        };
+        for change in self.changes().into_iter().rev() {
+            let range = change.range;
+            upto(&mut out, range.start, TextPart::Keep);
+            let second = range.start > at || range.start == at && !range.is_empty();
+            upto(&mut out, range.end, TextPart::Cut);
+            out[usize::from(second)].push(TextPart::Put(change.insert));
         }
-        let [first, last] = out;
-        if second {
-            let skipped = first.lengths().1;
-            (last, skipped)
-        } else {
-            (first, 0)
-        }
+        upto(&mut out, self.lengths().0, TextPart::Keep);
+        out
     }
 
     /// The text after it. `None` if it is for a text of another length or parts a letter.
@@ -205,6 +199,9 @@ impl TextDelta {
 
     /// What takes it back, for the text before it.
     pub(super) fn inverse(&self, text: &str) -> Option<TextDelta> {
+        if self.length() != Some(text.len()) {
+            return None;
+        }
         let mut out = TextDelta::default();
         let mut at = 0;
         for part in &self.parts {
@@ -264,11 +261,11 @@ impl TextDelta {
     /// ones as they are.
     pub fn changes(&self) -> Vec<TextChange> {
         let mut out: Vec<TextChange> = Vec::new();
-        let mut at = 0;
+        let mut at = 0_usize;
         let mut open: Option<(Range<usize>, String)> = None;
         let close = |open: &mut Option<(Range<usize>, String)>, out: &mut Vec<TextChange>| {
             if let Some((range, insert)) = open.take() {
-                let caret = range.start + insert.len();
+                let caret = range.start.saturating_add(insert.len());
                 out.push(TextChange {
                     range,
                     insert,
@@ -280,11 +277,11 @@ impl TextDelta {
             match part {
                 TextPart::Keep(n) => {
                     close(&mut open, &mut out);
-                    at += n;
+                    at = at.saturating_add(*n);
                 }
                 TextPart::Cut(n) => {
                     let (range, _) = open.get_or_insert_with(|| (at..at, String::new()));
-                    at += n;
+                    at = at.saturating_add(*n);
                     range.end = at;
                 }
                 TextPart::Put(words) => {
@@ -300,26 +297,26 @@ impl TextDelta {
 
     /// Where a place of the old text is in the new one: behind what comes in there, or before it.
     pub fn map(&self, at: usize, behind: bool) -> usize {
-        let (mut old, mut new) = (0, 0);
+        let (mut old, mut new) = (0_usize, 0_usize);
         for part in &self.parts {
             if old > at || (old == at && !behind && matches!(part, TextPart::Put(_))) {
                 break;
             }
             match part {
                 TextPart::Keep(n) => {
-                    if old + n > at {
+                    if old.saturating_add(*n) > at {
                         return new + (at - old);
                     }
-                    old += n;
-                    new += n;
+                    old = old.saturating_add(*n);
+                    new = new.saturating_add(*n);
                 }
                 TextPart::Cut(n) => {
-                    if old + n > at {
+                    if old.saturating_add(*n) > at {
                         return new;
                     }
-                    old += n;
+                    old = old.saturating_add(*n);
                 }
-                TextPart::Put(words) => new += words.len(),
+                TextPart::Put(words) => new = new.saturating_add(words.len()),
             }
         }
         new
@@ -401,8 +398,9 @@ impl Joint for JointText {
         change.inverse(&self.text)
     }
 
-    fn after(change: &TextDelta, other: &TextDelta, later: bool) -> Option<TextDelta> {
-        change.after(other, later).filter(|left| !left.is_empty())
+    fn after(change: &TextDelta, other: &TextDelta, later: bool) -> Vec<TextDelta> {
+        let left = change.after(other, later);
+        left.into_iter().filter(|left| !left.is_empty()).collect()
     }
 }
 

@@ -10,13 +10,14 @@ mod window;
 use rune_kit_extended::model::base::{Id, People, Person, Sent, Shared, Spot};
 use rune_kit_extended::model::editor::{
     BlockChange, BlockDocument, BlockKind, BlockLimits, BlockTable, JointBlocks, JointText,
-    RichText, TextDelta,
+    RichText, TextChange, TextDelta,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::editor::{
     BlockEditor, BlockEditorState, EditorLayout, MarkdownEditor, MarkdownEditorState,
 };
+use rune_kit_extended::view::messages::EditorMessages;
 use window::{click, focused, has, names, press, press_with, save, settle, type_text};
 
 const SIZE: (f32, f32) = (900.0, 460.0);
@@ -427,4 +428,68 @@ fn coe027_a_formula_in_the_box_replaces_the_one_that_it_was_opened_for() {
             assert_eq!(text, "And Then $a+b+c$ is large.", "blocks: {blocks}");
         }
     }
+}
+
+/// Someone else fills the text up to its limit, so that own words go again: the editor says so, and
+/// what still fits stays.
+#[test]
+fn coe028_own_words_that_go_because_of_a_limit_are_told() {
+    let start = JointText::new("0123456789", 20);
+    let mut ann = app("ann", false);
+    ann.text
+        .share(Shared::new(id("ann"), start.clone()))
+        .unwrap();
+    let change = |range, insert: &str| TextChange {
+        range,
+        insert: insert.into(),
+        select: 0..0,
+    };
+    let mut heron = Shared::new(id("heron"), start);
+    assert!(heron.change(
+        TextDelta::of(&change(0..0, "BBBBBBBB"), "0123456789"),
+        false
+    ));
+    let theirs = heron.outgoing().unwrap();
+    assert!(ann.text.apply(&change(10..10, "mine")));
+    assert!(ann.text.apply(&change(0..3, "")));
+    let mut rt = run(ann);
+    let refused = EditorMessages::default().too_long;
+    assert!(!has(&mut rt, &refused));
+    rt.update(|a: &mut App, _| {
+        a.text.receive(theirs).unwrap();
+    });
+    settle(&mut rt);
+    assert_eq!(rt.state.text.text(), "BBBBBBBB3456789");
+    assert!(has(&mut rt, &refused));
+    // The step that is left can be taken back, and there is no other one.
+    click(&mut rt, "text/source");
+    command(&mut rt, 'z', false);
+    command(&mut rt, 'z', false);
+    assert_eq!(rt.state.text.text(), "BBBBBBBB0123456789");
+}
+
+/// The block of the box for a formula goes while the user writes: the formula gets a block.
+#[cfg(feature = "math")]
+#[test]
+fn coe033_a_formula_whose_block_goes_stays() {
+    let mut rt = run(app("ann", true));
+    let blocks = rt.state.document.document();
+    let id_of = blocks.blocks()[1].id;
+    click(&mut rt, &format!("doc/text/{}", id_of.0));
+    click(&mut rt, "doc/tools/formula");
+    type_text(&mut rt, "a+z");
+    rt.update(|a: &mut App, _| {
+        let start = a.document.shared().unwrap().snapshot();
+        let mut other = Shared::join(id("heron"), start);
+        let gone = BlockChange::Remove {
+            block: id_of,
+            after: None,
+        };
+        assert!(other.change(gone, false));
+        a.document.receive(other.outgoing().unwrap()).unwrap();
+    });
+    settle(&mut rt);
+    click(&mut rt, "doc/formula-box/insert");
+    let text = rt.state.document.document().to_markdown();
+    assert!(text.ends_with("The end\n\n$$\na+z\n$$\n"), "{text}");
 }

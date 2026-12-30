@@ -108,6 +108,17 @@ impl Joint for Plan {
                 | (Constraint { task, .. }, Constraint { task: other, .. }) => task == other,
                 _ => false,
             },
+            (Edit::Take(own), Edit::Put { record, .. }) => own == record.id(),
+            (
+                Edit::Take(own),
+                Edit::Change(
+                    Time { task, .. }
+                    | Pauses { task, .. }
+                    | Progress { task, .. }
+                    | Deadline { task, .. }
+                    | Constraint { task, .. },
+                ),
+            ) => own == task,
             _ => false,
         }
     }

@@ -196,7 +196,8 @@ impl<V: Clone> Joint for JointRows<V> {
                     ..
                 },
             ) => row == of && column == at,
-            (RowChange::Move { row, .. }, RowChange::Move { row: other, .. }) => row == other,
+            (RowChange::Move { row, .. }, RowChange::Move { row: other, .. })
+            | (RowChange::Take(row), RowChange::Set { row: other, .. }) => row == other,
             _ => false,
         }
     }

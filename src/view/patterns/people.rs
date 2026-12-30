@@ -171,6 +171,7 @@ pub(in crate::view) fn said<'a>(
 }
 
 /// A description with what is said about the others behind it.
+#[cfg(any(feature = "data-grid", feature = "planning", feature = "scheduling"))]
 pub(in crate::view) fn described(description: String, said: Option<String>) -> String {
     match said {
         None => description,

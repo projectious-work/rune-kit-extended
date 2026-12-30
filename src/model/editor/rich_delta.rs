@@ -184,7 +184,8 @@ impl RichDelta {
     /// end.
     pub(super) fn within(&self, before: usize, behind: usize) -> RichDelta {
         let shifted = |change: &StyleChange| StyleChange {
-            range: change.range.start + before..change.range.end + before,
+            range: change.range.start.saturating_add(before)
+                ..change.range.end.saturating_add(before),
             ..change.clone()
         };
         RichDelta {
@@ -193,22 +194,26 @@ impl RichDelta {
         }
     }
 
-    /// The same change after the text was parted at `at`, and whether it is in the second part. A
-    /// change of both parts stays with the one where it begins.
-    pub(super) fn parted(&self, at: usize) -> (RichDelta, bool) {
-        let first = self.words.changes().last().map(|c| c.range.clone());
-        let begins = first.or_else(|| self.styles.first().map(|s| s.range.clone()));
-        let second = begins.is_some_and(|r| r.start > at || r.start == at && !r.is_empty());
-        let (words, skipped) = self.words.part(at, second);
-        let end = words.lengths().1;
-        let styles = self.styles.iter().map(|change| {
-            let own = |at: usize| at.saturating_sub(skipped).min(end);
-            StyleChange {
-                range: own(change.range.start)..own(change.range.end),
+    /// The same change after the text was parted at `at`: what each part gets.
+    pub(super) fn parted(&self, at: usize) -> [RichDelta; 2] {
+        let [first, second] = self.words.parted(at);
+        let end = first.lengths().1;
+        let styles = |own: fn(usize, usize) -> usize| {
+            let styles = self.styles.iter().map(|change| StyleChange {
+                range: own(change.range.start, end)..own(change.range.end, end),
                 ..change.clone()
-            }
-        });
-        let styles = styles.filter(|s| s.range.start < s.range.end).collect();
-        (RichDelta { words, styles }, second)
+            });
+            styles.filter(|s| s.range.start < s.range.end).collect()
+        };
+        [
+            RichDelta {
+                words: first,
+                styles: styles(usize::min),
+            },
+            RichDelta {
+                words: second,
+                styles: styles(usize::saturating_sub),
+            },
+        ]
     }
 }

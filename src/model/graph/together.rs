@@ -21,6 +21,13 @@ impl Joint for Flow {
                 .iter()
                 .any(|(id, _)| theirs.iter().any(|(other, _)| id == other)),
             (FlowChange::Rename { id, .. }, FlowChange::Rename { id: other, .. }) => id == other,
+            (FlowChange::Remove { nodes, .. }, FlowChange::Rename { id, .. }) => nodes.contains(id),
+            (FlowChange::Remove { nodes, .. }, FlowChange::Move(theirs)) => {
+                theirs.iter().any(|(id, _)| nodes.contains(id))
+            }
+            (FlowChange::Remove { nodes, .. }, FlowChange::Add { links, .. }) => links
+                .iter()
+                .any(|link| nodes.contains(&link.from().node) || nodes.contains(&link.to().node)),
             _ => false,
         }
     }

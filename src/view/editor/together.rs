@@ -90,7 +90,9 @@ impl MarkdownEditorState {
     /// Takes a message in the common order, the own ones too, as [`Shared::receive`]. `None` if the
     /// text is not shared. The caret stays at its words, and those of the others move along.
     pub fn receive(&mut self, message: Sent<TextDelta>) -> Option<Received<TextDelta>> {
-        let received = self.shared.as_mut()?.receive(message);
+        let shared = self.shared.as_mut()?;
+        let received = shared.receive(message);
+        let lost = shared.lost();
         if let Received::Others(changes) = &received {
             let [mut anchor, mut focus] = [self.edit.anchor, self.edit.focus];
             for change in changes {
@@ -114,6 +116,7 @@ impl MarkdownEditorState {
             }
             self.refresh();
         }
+        self.refused |= lost;
         Some(received)
     }
 

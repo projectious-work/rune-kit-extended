@@ -78,6 +78,8 @@ impl Joint for Schedule {
             (Edit::Put { record, .. }, Edit::Put { record: theirs, .. }) => {
                 record.id() == theirs.id()
             }
+            (Edit::Take(own), Edit::Change(theirs)) => *own == theirs.occurrence.appointment,
+            (Edit::Take(own), Edit::Put { record, .. }) => own == record.id(),
             _ => false,
         }
     }
