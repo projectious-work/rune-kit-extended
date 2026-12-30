@@ -38,7 +38,7 @@ which prevails for them.
   SHALL be open at a time. An answer SHALL count once and only for the open request; any other SHALL give `Stale`.
 - **COM-021** IF the host reports a failure, THEN the column SHALL show its reason at the place of the action, and the
   words SHALL stay in the field. WHERE that place does not show, such as in another conversation, the reason SHALL stand
-  above the conversations and lead there.
+  above the conversations until the user dismisses it, and lead there.
 - **COM-022** WHEN a field goes away after sending, the focus SHALL stay in the column and never reach the document.
 
 ## Places in a document

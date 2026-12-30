@@ -52,6 +52,8 @@ texts! {
         too_long: "This comment is too long.",
         /// The host could not do it; `{reason}` comes from the host.
         failed: "Not done: {reason}",
+        /// Takes away the reason why something was not done.
+        dismiss: "Dismiss",
         /// The button with the number of comments of a record; `{count}` is the number.
         count: "Comments: {count}",
         /// The name of a conversation for assistive technology; `{name}` wrote the first comment.

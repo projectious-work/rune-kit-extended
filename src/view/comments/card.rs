@@ -113,8 +113,21 @@ impl<S: 'static> Cards<S> {
         let (work, thread) = state.failed_elsewhere()?;
         let key = format!("{}/failed", state.key);
         let opener = thread.map(|thread| self.opener(thread, format!("{key}/open")));
+        let messages = self.kit.ext::<CommentMessages>();
+        let state_mut = self.link.state_mut;
+        let dismiss = Button::new(messages.dismiss.clone())
+            .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .press_on_return(true)
+            .on_press(self.link.press(move |s, tx| {
+                let state = state_mut(s);
+                state.failed = None;
+                tx.focus(state.scroll_key(), tx.by_keys());
+            }));
+        let dismiss = dismiss.build(&self.kit).key(format!("{key}/dismiss"));
         let frame = self.frame(false).key(key).children(opener);
-        Some(frame.children(self.trouble(state, work)))
+        let frame = frame.children(self.trouble(state, work));
+        Some(frame.child(row().self_stretch().child(self.high(dismiss))))
     }
 
     pub(super) fn card(&self, state: &CommentsState, at: usize) -> El {

@@ -290,7 +290,19 @@ fn com021_a_reason_shows_when_another_conversation_is_open() {
             "Yes"
         };
         assert!(says(&mut rt, there));
+        assert_eq!(focused(&mut rt), "words of t1");
     }
+    // The reason can be sent away, also when the conversation is gone.
+    let mut rt = pane();
+    click(&mut rt, "c/thread/t1/resolve");
+    let sent = request(&last(&rt));
+    rt.state.state.set_threads(Vec::new()).unwrap();
+    assert_eq!(rt.state.state.failed(sent, "it is gone"), Applied::Accepted);
+    settle(&mut rt);
+    assert!(says(&mut rt, "Not done: it is gone"));
+    click(&mut rt, "c/failed/dismiss");
+    assert!(!says(&mut rt, "Not done"));
+    assert_eq!(focused(&mut rt), "Comments");
 }
 
 #[test]

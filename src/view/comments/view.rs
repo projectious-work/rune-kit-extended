@@ -192,7 +192,14 @@ impl<S: 'static> Link<S> {
     }
 
     pub(super) fn open(&self, s: &mut S, id: &Id, tx: &mut Tx) {
-        (self.state_mut)(s).open(id);
+        let state = (self.state_mut)(s);
+        let failed = state.failed_elsewhere().is_some();
+        state.open(id);
+        if failed && state.failed_elsewhere().is_none() {
+            // The button that led here is gone.
+            tx.focus(state.open_key(id), tx.by_keys());
+            tx.scroll_into_view_in(state.scroll_key(), state.thread_key(id));
+        }
         self.emit(s, CommentEvent::Opened(id.clone()), tx);
     }
 }

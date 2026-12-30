@@ -26,6 +26,7 @@ german_texts! {
         lost: "Der Text zu diesem Kommentar steht nicht mehr im Dokument.",
         too_long: "Dieser Kommentar ist zu lang.",
         failed: "Nicht ausgeführt: {reason}",
+        dismiss: "Ausblenden",
         count: "Kommentare: {count}",
         conversation: "Gespräch, begonnen von {name}",
     }

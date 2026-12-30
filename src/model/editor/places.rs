@@ -476,6 +476,16 @@ impl<'a> BlockStep<'a> {
         let (Some(old), Some(words), None) = (old, words, place.cell) else {
             return place.lose();
         };
+        // After a paste the words stand as far before the end of a block as they did.
+        let rest = old.text().len() - place.range.end;
+        for part in arrived {
+            let end = part.text.len().saturating_sub(rest);
+            let start = end.saturating_sub(words.len());
+            if start >= part.range.start && part.text.get(start..end) == Some(words) {
+                (place.block, place.range) = (Some(part.block), start..end);
+                return;
+            }
+        }
         // What left the block begins here; the words stand as far behind the start of what arrived.
         let new = place.block.and_then(|id| self.after.get(&id));
         let change = new.and_then(|new| TextChange::between(old.text(), new.text.text()));
@@ -755,6 +765,38 @@ mod tests {
         assert_eq!(seen(&places), None);
         places.follow_blocks(&gone, &start);
         assert_eq!(seen(&places), Some((id, 2..2 + long.trim().len())));
+    }
+
+    #[test]
+    fn com032_a_paste_of_blocks_before_the_words_keeps_the_place() {
+        for (at, words, gone) in [
+            (4, "zebra", 2),
+            (4, "zebra", 4),
+            (0, "one", 3),
+            (10, "two", 1),
+        ] {
+            let text = "one zebra two";
+            let (start, mut places) = placed(text, at, words);
+            let id = start.blocks()[0].id;
+            let blocks = [
+                (BlockKind::Paragraph, 0, RichText::new("new two x")),
+                (BlockKind::Bullet, 0, RichText::new("more two")),
+            ];
+            let mut after = start.clone();
+            after
+                .paste(id, gone, gone, &BlockDocument::new(blocks))
+                .unwrap();
+            places.follow_blocks(&start, &after);
+            let (block, range) = seen(&places).unwrap();
+            let own = after.get(block).unwrap().text.text();
+            assert_eq!(&own[range.clone()], words, "{own}");
+            if words != "one" {
+                let behind = text.len() - at - words.len();
+                assert_eq!(own.len() - range.end, behind, "its own words");
+            }
+            places.follow_blocks(&after, &start);
+            assert_eq!(seen(&places), Some((id, at..at + words.len())));
+        }
     }
 
     #[test]

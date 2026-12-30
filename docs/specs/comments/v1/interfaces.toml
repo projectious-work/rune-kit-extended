@@ -34,5 +34,5 @@ CommentMessages = "a type of its own, read with kit.ext; every text of the comme
 EditorMessages = "comment"
 
 [element_keys]
-comments = "<key>/filter, /scroll, /failed, /failed/open, /draft, /new, /new/{send, cancel}, /thread/<id>, /thread/<id>/{open, reply, reply/send, resolve}, /thread/<id>/comment/<id>, /thread/<id>/comment/<id>/{edit, delete, keep, gone, edit-field, edit-field/send, edit-field/cancel}"
+comments = "<key>/filter, /scroll, /failed, /failed/{open, dismiss}, /draft, /new, /new/{send, cancel}, /thread/<id>, /thread/<id>/{open, reply, reply/send, resolve}, /thread/<id>/comment/<id>, /thread/<id>/comment/<id>/{edit, delete, keep, gone, edit-field, edit-field/send, edit-field/cancel}"
 editors = "<key>/place/<id>; the button: <key>/tools/comment"
