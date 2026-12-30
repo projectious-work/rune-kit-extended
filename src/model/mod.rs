@@ -10,6 +10,8 @@ pub mod biology;
 pub mod chart;
 #[cfg(feature = "chess")]
 pub mod chess;
+#[cfg(feature = "drawings")]
+pub mod drawing;
 #[cfg(feature = "editors")]
 pub mod editor;
 #[cfg(feature = "embeds")]

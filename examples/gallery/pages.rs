@@ -161,6 +161,18 @@ pub enum Page {
     Topology,
     /// A graph to build from kinds of nodes.
     NodeEditor,
+    /// States and transitions that read a word, and Petri nets whose tokens move.
+    Machines,
+    /// Grammars as railroads, and steps with decisions.
+    Syntax,
+    /// Ideas around a middle, branch by branch.
+    MindMaps,
+    /// Things, their attributes and how they are related.
+    Entities,
+    /// Circuits, logic gates and block diagrams with their usual signs.
+    Circuits,
+    /// Constructions with exact lengths and angles, and sets that overlap.
+    Geometry,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -271,7 +283,7 @@ pub struct Group {
 }
 
 /// The groups of the part `rune-kit-extended`; the start page stands above them.
-const GROUPS: [Group; 9] = [
+const GROUPS: [Group; 10] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
@@ -370,6 +382,18 @@ const GROUPS: [Group; 9] = [
             Page::Maps,
             Page::Compare,
             Page::Trends,
+        ],
+    },
+    Group {
+        id: "drawings",
+        title: "Drawings",
+        pages: &[
+            Page::Machines,
+            Page::Syntax,
+            Page::MindMaps,
+            Page::Entities,
+            Page::Circuits,
+            Page::Geometry,
         ],
     },
     Group {
@@ -514,6 +538,12 @@ impl Page {
             Page::Hierarchy => about("tree-diagram", "Tree diagram", &signs::TREE, "Who works with whom in a company, to open and close level by level."),
             Page::Topology => about("topology", "Systems", &signs::SERVERS, "The systems of a shop, their groups and connections, and what does not work."),
             Page::NodeEditor => about("node-editor", "Node editor", &signs::NODES, "A report that is built from steps, by dragging or with buttons."),
+            Page::Machines => about("state-machines", "State machines", &signs::STATES, "States and transitions that read a word, and Petri nets whose tokens move."),
+            Page::Syntax => about("syntax-diagrams", "Syntax diagrams", &signs::RAILS, "Grammars as railroads: every way through is a valid text."),
+            Page::MindMaps => about("mind-maps", "Mind maps", &signs::MIND, "Ideas around a middle, branch by branch."),
+            Page::Entities => about("entities", "Entities and processes", &signs::ENTITIES, "Things and how they are related, and the steps of a process."),
+            Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
+            Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -584,6 +614,12 @@ impl Page {
             Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
             Page::Topology => "Systems within groups, with their states in signs and words, and a filter for what does not work.",
             Page::NodeEditor => "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph.",
+            Page::Machines => "Automata and Petri nets that arrange themselves and run step by step.",
+            Page::Syntax => "Grammars drawn as railroads that arrange themselves.",
+            Page::MindMaps => "Ideas that arrange themselves around a middle, each branch in a color of its own.",
+            Page::Entities => "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains.",
+            Page::Circuits => "Circuits and logic gates drawn with the signs of the standards.",
+            Page::Geometry => "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst, Sankey diagram and a ring with one segment for each answer.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
@@ -684,6 +720,12 @@ impl Page {
                 | Page::Hierarchy
                 | Page::Topology
                 | Page::NodeEditor
+                | Page::Machines
+                | Page::Syntax
+                | Page::MindMaps
+                | Page::Entities
+                | Page::Circuits
+                | Page::Geometry
         )
     }
 

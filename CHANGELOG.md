@@ -35,6 +35,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   magnifier that moves with the pointer, and colors a line by a value (`Shade`).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
   (feature `math`).
+- Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire.
 - Chess (feature `chess`): diagrams, a board to play on, and games with comments and side lines, read and written as FEN and
   PGN.
 - Biology (feature `biology`): sequence alignments with consensus and logo, membrane proteins with helical wheels, trees of

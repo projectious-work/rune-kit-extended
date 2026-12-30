@@ -407,6 +407,12 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree => {
             super::biology::page(state, k, page)
         }
+        Page::Machines
+        | Page::Syntax
+        | Page::MindMaps
+        | Page::Entities
+        | Page::Circuits
+        | Page::Geometry => super::drawings::page(state, k, page),
         Page::Docking => super::docking::page(state, k),
         Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
@@ -482,6 +488,13 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
             .items_start()
             .scroll(ScrollSpec::default())
             .child(column.child(head).child(body))
+    };
+    // Without a graphics card, Rune fills what stands in a scrolling area pixel by pixel, and a page with
+    // large cards takes three to eight times as long. An area that is snapped as a whole is spared that.
+    let region = if cx.renderer_kind().is_cpu() {
+        region.paint_contained_self()
+    } else {
+        region
     };
     region.focus_ring(2.0, -2.0, k.c.border_focus)
 }

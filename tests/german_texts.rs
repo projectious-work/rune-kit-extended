@@ -9,6 +9,7 @@
     feature = "charts-special",
     feature = "data-grid",
     feature = "biology",
+    feature = "drawings",
     feature = "editors",
     feature = "exchange",
     feature = "chess",
@@ -30,11 +31,11 @@ use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, BibliographyMessages, BiologyMessages, ChartMessages, ChessMessages,
-    CommentMessages, DateStyle, EditorMessages, ExportMessages, FileManagerMessages,
-    GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale, MapMessages,
-    MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
-    ViewerMessages, WorkbenchMessages, german, german_label,
+    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
+    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
+    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
+    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -80,7 +81,7 @@ fn tables() -> Vec<Table> {
             ),)+]
         };
     }
-    of! {
+    let mut all = of! {
         Messages
         InputMessages
         WorkbenchMessages
@@ -108,7 +109,18 @@ fn tables() -> Vec<Table> {
         PrintMessages
         GraphMessages
         BibliographyMessages
-    }
+    };
+    // These are known by their English form.
+    let texts = |all: &DrawingMessages| -> Texts {
+        let all = all.texts();
+        all.map(|(english, text)| (english.into(), text.into()))
+            .collect()
+    };
+    let german = texts(&DrawingMessages::german());
+    let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
+    let of_kit = texts(&kit.ext::<DrawingMessages>());
+    all.push(("DrawingMessages", english, german, of_kit));
+    all
 }
 
 /// The places of a text that are filled in, in alphabetical order.
@@ -358,6 +370,7 @@ fn ger010_each_component_shows_the_german_texts() {
             ],
         ),
         ("patterns.kanban.board", &["Export as CSV"]),
+        ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
     ];
