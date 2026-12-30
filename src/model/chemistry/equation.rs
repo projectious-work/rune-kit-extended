@@ -174,11 +174,12 @@ impl Reader<'_> {
         if text.is_empty() {
             return;
         }
-        if let Some(Part::Text(last)) = self.parts.last_mut() {
-            if last.level == level && !last.italic {
-                last.text.push_str(text);
-                return;
-            }
+        if let Some(Part::Text(last)) = self.parts.last_mut()
+            && last.level == level
+            && !last.italic
+        {
+            last.text.push_str(text);
+            return;
         }
         self.parts.push(Part::Text(Run::new(text, level)));
     }

@@ -22,9 +22,9 @@ pub(super) fn pairs(around: &[Vec<usize>]) -> Vec<Option<usize>> {
         base: (0..count).collect(),
     };
     // A first choice in the order of the text, which the search then repairs.
-    for at in 0..count {
+    for (at, near) in around.iter().enumerate() {
         if search.partner[at] == NONE {
-            let free = around[at].iter().find(|n| search.partner[**n] == NONE);
+            let free = near.iter().find(|n| search.partner[**n] == NONE);
             if let Some(&next) = free {
                 search.partner[at] = next;
                 search.partner[next] = at;

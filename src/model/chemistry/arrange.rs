@@ -275,7 +275,7 @@ impl Desk<'_> {
                     return all;
                 }
             },
-            _ => return self.into_gap(&taken, count),
+            _ => return self.in_gap(&taken, count),
         };
         if taken.len() == 1 || count == 1 {
             let lone = |way: &f32| (self.lonely(plus(own, toward(*way)), atom) * 1000.0) as i64;
@@ -286,7 +286,7 @@ impl Desk<'_> {
     }
 
     /// Directions in the widest gap between the bonds that an atom has.
-    fn into_gap(&self, taken: &[f32], count: usize) -> Vec<f32> {
+    fn in_gap(&self, taken: &[f32], count: usize) -> Vec<f32> {
         let gap = |i: usize| {
             let next = taken.get(i + 1).copied().unwrap_or(taken[0] + TAU);
             next - taken[i]
@@ -328,7 +328,7 @@ impl Desk<'_> {
             all
         };
         let outside = self.neighbors(child).len() - ring.len();
-        let ways = self.into_gap(&ring, outside.max(1));
+        let ways = self.in_gap(&ring, outside.max(1));
         // The bond comes from where the ring has room for it.
         let turn = way + PI - ways[0];
         let (sin, cos) = turn.sin_cos();
@@ -397,11 +397,11 @@ fn lie_down(places: &mut [Point], bonds: &[Bond]) {
 /// ring would be hard to read.
 fn show_hydrogen(made: &mut Structure, in_ring: &mut Vec<bool>) {
     let around = made.around();
-    for atom in 0..around.len() {
+    for (atom, own) in around.iter().enumerate() {
         let hidden = |t: &Turn| t.around.contains(&None);
         if made.atoms[atom].hydrogens != 1
             || !made.atoms[atom].turn.as_ref().is_some_and(hidden)
-            || around[atom].iter().any(|b| !in_ring[*b])
+            || own.iter().any(|b| !in_ring[*b])
         {
             continue;
         }

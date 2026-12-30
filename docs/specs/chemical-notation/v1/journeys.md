@@ -17,4 +17,4 @@
 | `CHN-001` to `CHN-041` | test | `src/model/chemistry/tests.rs`; `CHN-015` in `chn030`, `CHN-030` in `chn031` |
 | `CHN-012`, `CHN-013` | analysis | 1,709 molecules and writings compared with RDKit during development: none wrong, 53 double bonds in rings counted by `unshown` |
 | `CHN-050` to `CHN-056` | test | `tests/chemistry.rs` |
-| Look | inspection | the page `chemistry` of the gallery, light and dark, at 1,200 and 360 points; formulas beside the output of LaTeX with mhchem and chemfig |
+| `CHN-020`, `CHN-030`, `CHN-052` | inspection | the page `chemistry` of the gallery, light and dark, at 1,200 and 360 points; formulas beside the output of LaTeX with mhchem and chemfig |
