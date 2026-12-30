@@ -11,6 +11,7 @@ use super::cells::{self, Format, Look, Sizes, boxed};
 use super::keys::{self, Ask};
 use super::state::{PivotEvent, PivotState, Spot};
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PivotAggregate, PivotAxis, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::StatePanel;
@@ -121,6 +122,8 @@ struct Draw<'a> {
     /// The width of the row headers and the height of the column headers.
     head: [f32; 2],
     format: Option<Format>,
+    /// What the texts of all boxes in view may cost.
+    room: Room,
 }
 
 impl Draw<'_> {
@@ -248,6 +251,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             part: part(state, sizes, state.offset, state.viewport, room),
             head,
             format: self.format.clone(),
+            room: Room::new(),
         };
         let size = [
             head[0] + sizes.value * state.value_columns() as f32,
@@ -424,7 +428,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             sizes.value,
             sizes.line,
         ];
-        let cell = boxed(draw.kit, words, look, at, None)
+        let cell = boxed(draw.kit, &draw.room, words, look, at, None)
             .key(format!("{}/cell/{line}/{column}", state.key))
             .role("gridcell")
             .column_index(sides + 1 + column)
@@ -454,7 +458,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 draw.sizes.side * (sides - inner) as f32,
                 draw.sizes.line,
             ];
-            let header = boxed(draw.kit, words, look, at, folded)
+            let header = boxed(draw.kit, &draw.room, words, look, at, folded)
                 .key(format!("{}/row/{line}", state.key))
                 .role("rowheader")
                 .label(name);
@@ -490,7 +494,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 draw.sizes.value,
                 draw.sizes.line,
             ];
-            let title = boxed(draw.kit, words.clone(), look, place, None)
+            let title = boxed(draw.kit, &draw.room, words.clone(), look, place, None)
                 .key(format!("{}/measure/{column}", state.key))
                 .role("columnheader")
                 .label(words);
@@ -538,7 +542,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 draw.sizes.value * (to - from) as f32,
                 draw.sizes.line,
             ];
-            let header = boxed(draw.kit, words, look, at, folded)
+            let header = boxed(draw.kit, &draw.room, words, look, at, folded)
                 .key(format!("{}/column/{level}/{start}", state.key))
                 .role("columnheader")
                 .label(name);
@@ -559,7 +563,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
         };
         let title = |id: &Id, key: String, at: [f32; 4]| {
             let words = draw.title(id).to_owned();
-            boxed(draw.kit, words.clone(), look, at, None)
+            boxed(draw.kit, &draw.room, words.clone(), look, at, None)
                 .key(key)
                 .role("columnheader")
                 .label(words)

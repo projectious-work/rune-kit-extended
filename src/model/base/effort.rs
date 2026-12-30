@@ -2,14 +2,51 @@
 //!
 //! Both are quick for everyday text, but their work grows with the square of the length for some
 //! texts that nobody writes: a long paragraph of joined signs, or a long word of web addresses.
-//! Text that comes from others is therefore measured before Rune gets it.
+//! Text that comes from others is therefore measured before Rune gets it. What stands together is
+//! measured together, because many texts below a limit stop the application as well as one above it.
 
-/// The most work of one text, in steps of about one nanosecond.
+#[cfg(feature = "patterns")]
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
+#[cfg(feature = "document-view")]
+use std::collections::VecDeque;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::OnceLock;
+
+mod orphans;
+
+#[cfg(feature = "patterns")]
+use super::unseen::code;
+use super::unseen::is_unseen;
+use orphans::{Orphans, RARE, STANDS};
+
+/// The most work of one text, and of all that is in view together, in steps of about one nanosecond.
 const MOST: usize = 300_000_000;
 
+/// Work that no number of texts in view turns into a stop.
+#[cfg(feature = "patterns")]
+const LITTLE: usize = 100_000;
+
 /// The most letters that are shown of a text over the limit, or that one piece of it holds.
-#[cfg(any(feature = "data-grid", feature = "patterns"))]
+#[cfg(feature = "patterns")]
 const SHOWN: usize = 1_000;
+
+/// The most marks that cost much each in a text that ends early.
+#[cfg(feature = "patterns")]
+const MARKS: usize = 10;
+
+/// A text of a cell up to this many bytes is drawn whole unless it is slow.
+#[cfg(feature = "data-grid")]
+const SHORT: usize = 200;
+
+/// The most marks and rare signs in a narrow cell that is too much with the others in view.
+#[cfg(feature = "data-grid")]
+const CELL_MARKS: usize = 4;
+
+/// The letters of one piece of a text that is shown in part. Work grows with the square of the
+/// length, so ten pieces are a tenth of the work.
+#[cfg(feature = "data-grid")]
+const PIECE: usize = 100;
 
 /// Whether two neighbours can become one glyph, which moves all that follows. Signs, invisible
 /// characters and marks can, `f` with a slim letter, and the letters of scripts that join.
@@ -30,15 +67,66 @@ const MARK_COST: usize = 8;
 /// Whether a character is invisible, belongs to the letter before it, or is a sign that a font may
 /// lack or take apart.
 fn mark(c: char) -> bool {
-    if c.is_ascii() || c.is_whitespace() {
+    !c.is_ascii() && kind(c) & MARK != 0
+}
+
+/// What is known about a character: `MARK`, `ABOVE`, `FLAT` and those of `orphans`.
+type Kinds = [u8; 256];
+
+const MARK: u8 = 1;
+const ABOVE: u8 = 16;
+const FLAT: u8 = 32;
+
+/// The kinds of the characters, a page of 256 at a time, because finding them takes long for a
+/// document of some million letters.
+static KINDS: [OnceLock<Kinds>; 0x200] = [const { OnceLock::new() }; 0x200];
+
+fn kind(c: char) -> u8 {
+    let find = |c: char| {
+        let above = u8::from(finds_above(c)) * ABOVE;
+        let joined = matches!(c, '\u{1160}'..='\u{11ff}' | '\u{d7b0}'..='\u{d7ff}');
+        let known = c.is_alphanumeric()
+            || matches!(c, '\u{f0b}' | '\u{1f300}'..='\u{1faff}')
+            || is_common_sign(c);
+        let flat = u8::from(joined || !known || is_unseen(c)) * FLAT;
+        (u8::from(finds_mark(c)) * MARK) | above | flat | orphans::kind(c)
+    };
+    let code = u32::from(c);
+    let [_, plane, page, at] = code.to_be_bytes();
+    let Some(cell) = KINDS.get(usize::from(plane) << 8 | usize::from(page)) else {
+        return find(c);
+    };
+    let page = cell.get_or_init(|| {
+        std::array::from_fn(|at| {
+            let code = code & !0xFF | u32::try_from(at).unwrap_or(0);
+            char::from_u32(code).map_or(0, find)
+        })
+    });
+    page.get(usize::from(at)).copied().unwrap_or(0)
+}
+
+/// Punctuation and signs beyond ASCII that every system can draw.
+fn is_common_sign(c: char) -> bool {
+    matches!(c, '\u{a1}'..='\u{ac}' | '\u{ae}'..='\u{bf}' | '\u{2010}'..='\u{2027}' | '\u{3001}'..='\u{3011}'
+        | '\u{ff01}'..='\u{ff1f}')
+}
+
+fn finds_above(c: char) -> bool {
+    // Neither letters nor marks: signs and spaces, private use, and those that choose a form.
+    let other = matches!(c, '\0'..='\u{2ff}' | '\u{2000}'..='\u{20cf}' | '\u{e000}'..='\u{f8ff}'
+        | '\u{fe00}'..='\u{fe0f}' | '\u{fe30}'..='\u{ffff}' | '\u{e0000}'..);
+    // The debug form of the standard library writes these marks as a number.
+    !other && !c.is_whitespace() && c.escape_debug().next() == Some('\\')
+}
+
+fn finds_mark(c: char) -> bool {
+    // The letters of Chinese and Korean, for speed.
+    let plain = matches!(c, '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}');
+    if c.is_ascii() || plain || c.is_whitespace() {
         return false;
     }
-    let common = |c: char| {
-        matches!(c, '\u{a1}'..='\u{ac}' | '\u{ae}'..='\u{bf}' | '\u{2010}'..='\u{2027}' | '\u{3001}'..='\u{3011}'
-            | '\u{ff01}'..='\u{ff1f}')
-    };
     // The debug form of the standard library writes most marks as a number.
-    (!c.is_alphanumeric() && !common(c))
+    (!c.is_alphanumeric() && !is_common_sign(c))
         || c.escape_debug().next() == Some('\\')
         || match u32::from(c) {
             // Vowel signs that take room of their own; they stand in the same places of each script.
@@ -61,42 +149,652 @@ fn mark(c: char) -> bool {
         }
 }
 
-/// Whether one paragraph is too much work to lay out.
-pub(crate) fn slow_layout(text: &str) -> bool {
-    // Below this length no text can reach the limit.
-    if text.len().saturating_mul(text.len()) <= MOST / (MARK_COST + 1) {
-        return false;
+/// What a mark without its letter costs, in joined signs, and what it costs however short the text is.
+const ORPHAN_COST: usize = 1_000;
+const ORPHAN_WORK: usize = 20_000;
+
+/// What a mark costs that stands with its letter, if few fonts can draw its script, and what it costs
+/// more where its word is new. A mark without its letter always costs both.
+const RARE_WORK: usize = 30_000;
+const RARE_NEW: usize = 60_000;
+
+/// Whether a mark belongs to a script that few fonts can draw. Rune then tries one font after the other,
+/// for each group of letters.
+fn is_rare(c: char) -> bool {
+    !c.is_ascii() && kind(c) & RARE != 0
+}
+
+/// The marks of rare scripts in the texts of one view. Rune keeps the words that it has laid out.
+#[derive(Default)]
+struct Rare(HashSet<u64>);
+
+impl Rare {
+    /// The work of the marks in a text.
+    fn work(&mut self, text: &str) -> usize {
+        if text.is_ascii() {
+            return 0;
+        }
+        let work = text.split_whitespace().map(|word| {
+            let marks = word.chars().filter(|&c| is_rare(c)).count();
+            if marks == 0 {
+                return 0;
+            }
+            let mut hasher = DefaultHasher::new();
+            word.hash(&mut hasher);
+            let new = if self.0.insert(hasher.finish()) {
+                RARE_NEW
+            } else {
+                0
+            };
+            marks.saturating_mul(RARE_WORK + new)
+        });
+        work.fold(0, usize::saturating_add)
     }
-    let (mut long, mut joined, mut last) = (0_usize, 0_usize, ' ');
+}
+
+/// How far the marks of letters outnumber what everyday text has of them.
+///
+/// Drawing a mark takes long in the large fonts of some systems, and is done again on each step while a view
+/// scrolls. How many are in view does not follow from the length of a text, but from how close they stand.
+/// Those that stand over or under a letter can be piled up in one place, so they are counted twice: by
+/// themselves, and with those that take room of their own.
+#[derive(Clone, Copy, Default)]
+struct Piled {
+    /// The marks over and under letters that no other character makes room for, in quarters.
+    over: usize,
+    /// All marks that no letter makes room for, in parts of `MARK_UNITS`, by their script.
+    all: [Pile; 4],
+    after_space: bool,
+    /// The letters of the word so far.
+    word: usize,
+}
+
+/// The marks of one script that no letter makes room for.
+#[derive(Clone, Copy, Default)]
+struct Pile {
+    script: usize,
+    units: usize,
+}
+
+/// The letters of a word that have a place in a line. The rest of a longer one stands beside the view.
+const WORD: usize = 100;
+
+/// The most marks of each kind that no letter makes room for.
+const PILED: usize = 500 * 4;
+const PILED_ALL: usize = 500 * MARK_UNITS;
+
+/// The most marks of texts that do not break into lines and are laid out together. There letters without
+/// marks make no room, because they can stand beside the view.
+#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+const PILED_BESIDE: usize = 2_000 * MARK_UNITS;
+
+/// How many letters without marks have a place in a line of unknown width: in a table and its headers,
+/// and in the title of a task or a row.
+#[cfg(feature = "data-grid")]
+const PLACES: usize = 25;
+#[cfg(feature = "embeds")]
+const TITLE_PLACES: usize = 60;
+
+impl Piled {
+    /// Adds a text that breaks into lines and is in view with the others. Whether it is too much.
+    fn add(&mut self, text: &str) -> bool {
+        (self.word, self.after_space) = (0, false);
+        text.chars().any(|c| self.add_letter(c))
+    }
+
+    fn add_letter(&mut self, c: char) -> bool {
+        self.over += above_units(c);
+        self.pile(c);
+        // Several spaces do not break into lines, and neither do several signs between Tibetan syllables.
+        let space = matches!(c, ' ' | '\u{f0b}');
+        self.word = if starts_word(c) { 0 } else { self.word + 1 };
+        if self.word <= WORD && !(space && self.after_space) {
+            self.make_room([c].into_iter());
+        }
+        self.after_space = space;
+        self.is_too_much()
+    }
+
+    /// Adds a text on one line, of which this many letters have a place. Whether it is too much.
+    #[cfg(any(feature = "embeds", feature = "data-grid"))]
+    fn add_line(&mut self, text: &str, places: usize) -> bool {
+        self.over += text.chars().map(above_units).sum::<usize>();
+        text.chars().for_each(|c| self.pile(c));
+        let wide = text.chars().filter(|&c| takes_room(c) || is_spacing(c));
+        self.make_room(wide.take(places));
+        self.is_too_much()
+    }
+
+    /// Adds a mark to those of its script. If a view has too many scripts, the last ones are taken together,
+    /// and no letter counts as their own.
+    fn pile(&mut self, c: char) {
+        let units = mark_units(c);
+        if units == 0 {
+            return;
+        }
+        let script = script(c);
+        let known = self.all.iter().position(|p| p.script == script);
+        let place = known.or_else(|| self.all.iter().position(|p| p.units == 0));
+        let pile = &mut self.all[place.unwrap_or(self.all.len() - 1)];
+        pile.script = if place.is_some() { script } else { usize::MAX };
+        pile.units += units;
+    }
+
+    /// The marks of all scripts.
+    fn all(&self) -> usize {
+        self.all.iter().map(|p| p.units).sum()
+    }
+
+    /// Letters make room for all marks, and marks that take room do so for those over and under letters.
+    fn make_room(&mut self, letters: impl Iterator<Item = char>) {
+        for c in letters {
+            let taken = usize::from(takes_room(c) || is_spacing(c));
+            self.over = self.over.saturating_sub(ROOM * taken);
+            self.make_place(c);
+        }
+    }
+
+    /// A letter makes room for the marks of its own script, and little for those of others, which do not
+    /// stand on it but could be put beside it.
+    fn make_place(&mut self, c: char) {
+        if !takes_room(c) || self.all() == 0 {
+            return;
+        }
+        let own = script(c);
+        let own = self.all.iter_mut().find(|p| p.script == own && p.units > 0);
+        if let Some(pile) = own {
+            pile.units = pile.units.saturating_sub(letter_units(c));
+            return;
+        }
+        let mut room = match c {
+            // Letters of Japanese, Chinese and Korean are never narrow.
+            '\u{3041}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}' => 4,
+            _ => NARROW_UNITS,
+        };
+        for pile in &mut self.all {
+            let taken = room.min(pile.units);
+            pile.units -= taken;
+            room -= taken;
+        }
+    }
+
+    fn is_too_much(&self) -> bool {
+        self.over > PILED || self.all() > PILED_ALL
+    }
+}
+
+/// Whether the lines of a text, which break where they are too long, hold too many marks. Of each line
+/// this many bytes are drawn.
+#[cfg(feature = "patterns")]
+pub(crate) fn too_many_marks(text: &str, line_bytes: usize) -> bool {
+    let mut piled = Piled::default();
+    let drawn = |line: &str| line.floor_char_boundary(line_bytes);
+    !text.is_ascii()
+        && text
+            .lines()
+            .any(|line| piled.add(line.split_at(drawn(line)).0))
+}
+
+/// Whether a line can break beside this character for certain: at a space, after a syllable of Tibetan, and at the
+/// letters of Chinese, Japanese, Korean, Thai, Burmese, Khmer, Balinese and Javanese, but not at their signs.
+fn starts_word(c: char) -> bool {
+    match c {
+        '\u{a0}' | '\u{2007}' | '\u{202f}' => false,
+        '\u{f0b}' | '\u{200b}' => true,
+        // The small letters stay with the one before them.
+        'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'っ' | 'ゃ' | 'ゅ' | 'ょ' | 'ゎ' | 'ゕ' | 'ゖ' => {
+            false
+        }
+        'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ッ' | 'ャ' | 'ュ' | 'ョ' | 'ヮ' | 'ヵ' | 'ヶ' => {
+            false
+        }
+        '\u{e01}'..='\u{e2e}' | '\u{1000}'..='\u{102a}' | '\u{1780}'..='\u{17a2}' => true,
+        '\u{1b05}'..='\u{1b33}' | '\u{a984}'..='\u{a9b2}' => true,
+        'あ'..='ゖ' | 'ア'..='ヺ' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}' => true,
+        _ => c.is_whitespace(),
+    }
+}
+
+/// The quarters of a mark over or under a letter for which one character makes room.
+const ROOM: usize = 2;
+
+/// A mark over or under a letter in quarters, less for the scripts that have more of them.
+fn above_units(c: char) -> usize {
+    match c {
+        _ if !is_above(c) => 0,
+        '\u{590}'..='\u{6ff}' | '\u{780}'..='\u{7bf}' => 2,
+        '\u{1000}'..='\u{109f}' => 3,
+        _ => 4,
+    }
+}
+
+/// What a mark of no single script counts.
+const MARK_UNITS: usize = 12;
+
+/// A mark of any kind. Everyday text of a script with vowel signs has up to seven for each ten letters,
+/// written vowels of Hebrew and Arabic about one for each, Burmese a little more.
+fn mark_units(c: char) -> usize {
+    match c {
+        _ if !is_above(c) && !is_spacing(c) => 0,
+        // Accents stand on narrow letters, and every font has them.
+        '\u{300}'..='\u{36f}' => 4,
+        // So do the vowels from Hebrew to Thaana.
+        '\u{590}'..='\u{8ff}' => 2,
+        '\u{e00}'..='\u{eff}' => 5,
+        '\u{109b}' => 10,
+        '\u{1000}'..='\u{109f}' => 6,
+        // Signs of several parts, which Tibetan has only in words from Sanskrit.
+        '\u{f77}' | '\u{f79}' => 46,
+        '\u{f73}' | '\u{f76}' | '\u{f78}' | '\u{f81}' => 36,
+        // The vowels over letters are drawn slower than the letters below others.
+        '\u{f72}' | '\u{f7a}'..='\u{f7d}' | '\u{f80}' => 18,
+        '\u{f39}' | '\u{f75}' | '\u{f7e}'..='\u{f7f}' | '\u{f82}'..='\u{f87}' => 21,
+        '\u{f00}'..='\u{fff}' => 11,
+        '\u{11cb0}'..='\u{11cb6}' => 26,
+        '\u{11c70}'..='\u{11cbf}' => 14,
+        '\u{900}'..='\u{1cff}' | '\u{a800}'..='\u{abff}' | '\u{11000}'..='\u{11fff}' => {
+            8 + 2 * parts(c)
+        }
+        _ => MARK_UNITS,
+    }
+}
+
+/// For how much of a mark a character makes room.
+const LETTER_UNITS: usize = 8;
+const NARROW_UNITS: usize = 2;
+
+/// For how much of a mark of its own script a letter makes room. The marks of the first scripts count less,
+/// and so do their letters, which are narrow.
+fn letter_units(c: char) -> usize {
+    match c {
+        // Marks do not stand on digits and signs, and many of these are narrow.
+        _ if !c.is_alphabetic() => NARROW_UNITS,
+        '\u{17dc}' => NARROW_UNITS,
+        '\0'..='\u{8ff}'
+        | '\u{f0b}'
+        | '\u{1800}'..='\u{18af}'
+        | '\u{1d00}'..='\u{2d7f}'
+        | '\u{a4d0}'..='\u{a7ff}'
+        | '\u{fb00}'..='\u{feff}'
+        | '\u{ff61}'..='\u{ffdc}'
+        | '\u{10000}'..='\u{109ff}'
+        | '\u{10a60}'..='\u{10fff}'
+        | '\u{1d400}'..='\u{1d7ff}' => NARROW_UNITS,
+        '\u{e00}'..='\u{eff}' => 4,
+        _ => LETTER_UNITS,
+    }
+}
+
+/// Where the next script begins among the characters. Those without a script of their own are with the others.
+const SCRIPTS: [u32; 121] = [
+    0x590, 0x600, 0x700, 0x750, 0x780, 0x7c0, 0x800, 0x840, 0x860, 0x900, 0x980, 0xa00, 0xa80,
+    0xb00, 0xb80, 0xc00, 0xc80, 0xd00, 0xd80, 0xe00, 0xe80, 0xf00, 0x1000, 0x10a0, 0x1200, 0x13a0,
+    0x1700, 0x1720, 0x1740, 0x1760, 0x1780, 0x1800, 0x18b0, 0x1900, 0x1950, 0x1980, 0x19e0, 0x1a00,
+    0x1a20, 0x1ab0, 0x1b00, 0x1b80, 0x1bc0, 0x1c00, 0x1c50, 0x1cd0, 0x1d00, 0x2e80, 0xa800, 0xa830,
+    0xa840, 0xa880, 0xa900, 0xa930, 0xa960, 0xa980, 0xaa00, 0xaa80, 0xab00, 0xab30, 0xabc0, 0xac00,
+    0x10a00, 0x10a60, 0x11000, 0x11080, 0x110d0, 0x11100, 0x11150, 0x11180, 0x111e0, 0x11200,
+    0x11280, 0x112b0, 0x11300, 0x11380, 0x11400, 0x11480, 0x114e0, 0x11580, 0x11600, 0x11660,
+    0x11680, 0x11700, 0x11750, 0x11800, 0x11850, 0x11900, 0x119a0, 0x11a00, 0x11a50, 0x11ab0,
+    0x11c00, 0x11c70, 0x11cc0, 0x11d00, 0x11d60, 0x11db0, 0x11ee0, 0x11f00, 0x11f60, 0x16ad0,
+    0x16b00, 0x16b90, 0x16f00, 0x16fa0, 0x1d165, 0x1d200, 0x1d800, 0x1dab0, 0x1e100, 0x1e150,
+    0x1e290, 0x1e2c0, 0x1e300, 0x1e4d0, 0x1e500, 0x1e800, 0x1e8e0, 0x1e900, 0x1e960,
+];
+
+/// The number of the script of a character.
+fn script(c: char) -> usize {
+    match c {
+        // Some letters and marks stand apart from the others of their script: of Devanagari, with the marks of
+        // the Vedas, of Burmese, Meitei, Ethiopic, and of Korean and Chinese.
+        '\u{1cd0}'..='\u{1cff}' | '\u{a8e0}'..='\u{a8ff}' | '\u{11b00}'..='\u{11b5f}' => {
+            script('\u{900}')
+        }
+        '\u{2d80}'..='\u{2ddf}' | '\u{ab00}'..='\u{ab2f}' => script('\u{1200}'),
+        '\u{1100}'..='\u{11ff}'
+        | '\u{a960}'..='\u{a97f}'
+        | '\u{ac00}'..='\u{d7ff}'
+        | '\u{20000}'.. => script('\u{3000}'),
+        '\u{a9e0}'..='\u{a9ff}' | '\u{aa60}'..='\u{aa7f}' => script('\u{1000}'),
+        '\u{aae0}'..='\u{aaff}' => script('\u{abc0}'),
+        _ => SCRIPTS.partition_point(|&start| start <= u32::from(c)),
+    }
+}
+
+/// The parts that a vowel sign is drawn as: some stand on two or three sides of their letter.
+fn parts(c: char) -> usize {
+    match c {
+        '\u{ccb}' | '\u{ddd}' => 3,
+        '\u{9cb}'..='\u{9cc}'
+        | '\u{b48}'..='\u{b4c}'
+        | '\u{bca}'..='\u{bcc}'
+        | '\u{c48}'
+        | '\u{cc0}'..='\u{cca}'
+        | '\u{d4a}'..='\u{d4c}'
+        | '\u{dda}'..='\u{dde}'
+        | '\u{f73}'..='\u{f79}'
+        | '\u{f81}'
+        | '\u{17be}'..='\u{17c5}'
+        | '\u{1b3b}'..='\u{1b43}'
+        | '\u{1112e}'..='\u{1112f}'
+        | '\u{1134b}'..='\u{1134c}'
+        | '\u{114bb}'..='\u{114be}'
+        | '\u{115ba}'..='\u{115bb}'
+        | '\u{11938}' => 2,
+        _ => 1,
+    }
+}
+
+/// Whether a character is a mark that takes room of its own.
+fn is_spacing(c: char) -> bool {
+    !c.is_ascii() && kind(c) & (STANDS | ABOVE) == STANDS
+        || matches!(c, '\u{302e}'..='\u{302f}' | '\u{1d165}'..='\u{1d166}' | '\u{1d16d}'..='\u{1d172}')
+}
+
+/// Whether a character takes room beside the others: a letter, a digit, or a sign that every system can
+/// draw. All others are taken for invisible.
+fn takes_room(c: char) -> bool {
+    if c.is_ascii() {
+        return !c.is_ascii_control();
+    }
+    kind(c) & (ABOVE | STANDS | FLAT) == 0
+}
+
+/// Whether a character stands over or under a letter and takes no room of its own.
+fn is_above(c: char) -> bool {
+    !c.is_ascii() && kind(c) & ABOVE != 0
+}
+
+/// Measures a paragraph letter by letter.
+struct Measure {
+    long: usize,
+    joined: usize,
+    /// The work of the marks that cost much each.
+    alone: usize,
+    last: char,
+    orphans: Orphans,
+}
+
+impl Measure {
+    fn new() -> Measure {
+        Measure {
+            long: 0,
+            joined: 0,
+            alone: 0,
+            last: ' ',
+            orphans: Orphans::default(),
+        }
+    }
+
+    fn add(&mut self, c: char) {
+        self.long += 1;
+        self.joined += usize::from(joins(self.last, c));
+        self.last = c;
+        if c.is_ascii() {
+            self.orphans.end();
+        } else if self.orphans.is_one(c) {
+            self.joined += ORPHAN_COST;
+            self.alone += if is_rare(c) {
+                RARE_WORK + RARE_NEW
+            } else {
+                ORPHAN_WORK
+            };
+        } else if mark(c) {
+            self.joined += MARK_COST;
+        }
+    }
+
+    /// The work to lay out what was added.
+    fn work(&self) -> usize {
+        self.long
+            .saturating_mul(self.joined)
+            .saturating_add(self.alone)
+    }
+}
+
+/// Measures a text up to the place where it is too much.
+fn measure(text: &str) -> Measure {
+    let mut measure = Measure::new();
     for c in text.chars() {
-        long += 1;
-        joined += usize::from(joins(last, c));
-        joined += usize::from(mark(c)) * MARK_COST;
-        last = c;
+        measure.add(c);
+        if measure.work() > MOST {
+            break;
+        }
     }
-    long.saturating_mul(joined) > MOST
+    measure
 }
 
-/// Whether a line of code is too much work. Its letters never join, so only marks count.
+/// The work to lay out one paragraph.
+#[cfg(any(
+    test,
+    feature = "data-grid",
+    feature = "diagrams",
+    feature = "document-view"
+))]
+fn layout_work(text: &str) -> usize {
+    // So short that it does not matter how many there are.
+    if text.len() <= 32 && text.is_ascii() {
+        return 0;
+    }
+    measure(text).work()
+}
+
+/// The lines of code that are drawn together at most.
 #[cfg(feature = "document-view")]
-pub(crate) fn slow_code(text: &str) -> bool {
-    text.split('\n').any(|line| {
-        let count = line.chars().filter(|&c| mark(c)).count();
-        line.len().saturating_mul(count) > MOST / MARK_COST
-    })
-}
+const LINES: usize = 64;
 
-/// Whether a paragraph has too many styles: Rune may look through all of them for each letter, and
-/// does so again whenever it draws.
+/// The letters of a word that is much longer than a line.
 #[cfg(feature = "document-view")]
-pub(crate) fn slow_styles(text: &str, styles: usize) -> bool {
-    text.len().saturating_mul(styles) > MOST / 30
+const LONG_WORD: usize = 1_000;
+
+/// Whether a line can end at this letter: at a space, and anywhere in scripts without spaces.
+#[cfg(feature = "document-view")]
+fn breaks(c: char) -> bool {
+    c.is_whitespace()
+        || c.is_ascii()
+        || matches!(u32::from(c), 0x0E00..=0x109F | 0x1780..=0x17FF | 0x1B05..=0x1B33 | 0xA984..=0xA9B2 | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3)
 }
 
-/// Whether finding the web addresses of a text is too much work. Rune reads on to the next space
+/// The work to lay out letters that nothing makes slow, and for each beyond ASCII this much.
+#[cfg(feature = "document-view")]
+fn letters_work(text: &str, letter: usize) -> usize {
+    let work = |c: char| match c {
+        'a'..='z' | 'A'..='Z' | '0'..='9' | ' ' => 200,
+        _ if c.is_ascii() => 1_500,
+        _ if c.is_alphanumeric() || mark_units(c) > 0 => letter,
+        // The signs between the words of these scripts are in the same fonts as their letters.
+        '\u{900}'..='\u{109f}' | '\u{1780}'..='\u{17ff}' => letter,
+        _ => 9_000,
+    };
+    text.chars().fold(0, |sum, c| sum.saturating_add(work(c)))
+}
+
+/// The work of a line of code. Its letters never join, so only marks count.
+#[cfg(feature = "document-view")]
+fn code_work(line: &str) -> usize {
+    if line.is_ascii() {
+        return 0;
+    }
+    let count = line.chars().filter(|&c| mark(c)).count();
+    line.len().saturating_mul(count).saturating_mul(MARK_COST)
+}
+
+/// The rows of a table that are in view together, with their marks. A wide table is scrolled to the side,
+/// so other columns make no room for the marks of one.
+#[cfg(feature = "document-view")]
+#[derive(Default)]
+pub(crate) struct Rows {
+    /// The lines and the marks of each of the last rows.
+    last: VecDeque<(usize, usize)>,
+    lines: usize,
+    marks: usize,
+}
+
+#[cfg(feature = "document-view")]
+impl Rows {
+    /// The lines that are in view together.
+    const LINES: usize = 40;
+    /// The most marks in them, more than everyday text has in a very wide table.
+    const MOST: usize = 4_000 * MARK_UNITS;
+
+    /// Adds a row. Whether its marks and those of the rows before it are too much.
+    pub(crate) fn add<'a>(&mut self, cells: impl Iterator<Item = &'a str>) -> bool {
+        let (mut longest, mut columns, mut marks) = (0, 0, 0);
+        for cell in cells {
+            columns += 1;
+            longest = longest.max(broken_letters(cell));
+            marks += cell.chars().map(mark_units).sum::<usize>();
+        }
+        // Several columns share the width; more than six are scrolled.
+        let lines = (longest * columns.min(6) / 130).max(1);
+        self.last.push_back((lines, marks));
+        self.lines += lines;
+        self.marks += marks;
+        while self.lines > Self::LINES && self.last.len() > 1 {
+            let (lines, marks) = self.last.pop_front().unwrap_or_default();
+            self.lines -= lines;
+            self.marks -= marks;
+        }
+        // Of a row that is higher than the view only a part is in it.
+        self.marks > Self::MOST * self.lines.div_ceil(Self::LINES)
+    }
+}
+
+/// The letters of a text without those that stand beside the view because their word is too long.
+#[cfg(feature = "document-view")]
+fn broken_letters(text: &str) -> usize {
+    let mut word = 0;
+    let fits = |&c: &char| {
+        if !takes_room(c) {
+            return false;
+        }
+        word = if starts_word(c) { 0 } else { word + 1 };
+        word <= WORD
+    };
+    text.chars().filter(fits).count()
+}
+
+/// Adds up the work of texts that are read or drawn together.
+#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+#[derive(Default)]
+pub(crate) struct Sum {
+    work: usize,
+    rare: Rare,
+    #[cfg(feature = "document-view")]
+    piled: Piled,
+    /// The marks of the texts that do not break into lines.
+    beside: usize,
+    /// The marks of the last lines of code.
+    #[cfg(feature = "document-view")]
+    lines: VecDeque<usize>,
+}
+
+#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+impl Sum {
+    /// Adds a text of a data block. Whether it is too much: several blocks are in view together, and
+    /// each writes some of its texts more than once.
+    #[cfg(feature = "embeds")]
+    pub(crate) fn block_text(&mut self, text: &str) -> bool {
+        self.work = self.work.saturating_add(layout_work(text));
+        // Marks of rare scripts are laid out once, however often their text is written.
+        let rare = self.rare.work(text) / 10;
+        self.work = self.work.saturating_add(rare);
+        self.piled.add_line(text, TITLE_PLACES) || self.work > MOST / 10
+    }
+
+    /// Adds a text that is in view with all the others, such as a label of a diagram. Whether it is
+    /// too much.
+    pub(crate) fn text(&mut self, text: &str) -> bool {
+        let work = layout_work(text).saturating_add(self.rare.work(text));
+        self.work = self.work.saturating_add(work);
+        self.beside += text.chars().map(mark_units).sum::<usize>();
+        self.beside > PILED_BESIDE || self.work > MOST
+    }
+
+    /// Adds the search for the web addresses of a text, which is done for the whole document at
+    /// once. Whether it is too much.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn links(&mut self, text: &str) -> bool {
+        self.work = self.work.saturating_add(link_work(text));
+        self.work > MOST
+    }
+
+    /// Adds a text that is laid out whole with all the others, however far it is from the view. Here
+    /// the letters count too. Whether it is too much.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn whole(&mut self, text: &str) -> bool {
+        // Marks of rare scripts cost much only where they are drawn, which `paragraph` counts.
+        self.work = self.work.saturating_add(letters_work(text, 2_000));
+        self.work > MOST
+    }
+
+    /// Adds a line of code that is laid out with those near it. Whether they are too much.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn code(&mut self, line: &str) -> bool {
+        if !line.is_ascii() {
+            let letters = line.chars().filter(|c| !c.is_ascii()).count();
+            self.work = self.work.saturating_add(letters.saturating_mul(4_000));
+        }
+        self.work > MOST
+    }
+
+    /// Adds a paragraph of a document with this number of styles. Whether it is too much. Rune draws
+    /// the paragraphs near the view only and breaks them into lines, so that many of them cost
+    /// little; but not where marks stand without a letter.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn paragraph(&mut self, text: &str, styles: usize) -> bool {
+        let measure = measure(text);
+        let work = measure.work();
+        if measure.alone > 0 {
+            self.work = self.work.saturating_add(work);
+        }
+        // Nor where a word is too long for a line.
+        if text.len() > LONG_WORD && !text.is_ascii() {
+            for word in text
+                .split(breaks)
+                .filter(|word| word.chars().nth(LONG_WORD).is_some())
+            {
+                let marks = word.chars().filter(|&c| is_rare(c)).count();
+                let marks = marks.saturating_mul(RARE_WORK + RARE_NEW);
+                self.work = self
+                    .work
+                    .saturating_add(letters_work(word, 4_000))
+                    .saturating_add(marks);
+            }
+        }
+        // Rune may look through all styles for each letter, and does so again whenever it draws.
+        let styled = text.len().saturating_mul(styles) > MOST / 30;
+        self.piled.add(text) || self.work > MOST || work > MOST || styled
+    }
+
+    /// Adds the words for a picture. They are shown only if the picture is missing, so they make no room for
+    /// the marks of other texts.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn picture(&mut self, words: &str) -> bool {
+        let before = self.piled;
+        let slow = self.paragraph(words, 0);
+        self.piled.over = self.piled.over.max(before.over);
+        if self.piled.all() < before.all() {
+            self.piled.all = before.all;
+        }
+        slow
+    }
+
+    /// Adds a line of code that stands between the paragraphs. Whether it is too much.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn code_line(&mut self, line: &str) -> bool {
+        let marks = line.chars().map(mark_units).sum();
+        self.beside += marks;
+        self.lines.push_back(marks);
+        if self.lines.len() > LINES {
+            self.beside -= self.lines.pop_front().unwrap_or(0);
+        }
+        self.beside > PILED_BESIDE || code_work(line) > MOST
+    }
+}
+
+/// The work of finding the web addresses of a text. Rune reads on to the next space
 /// for each address, then takes signs off the end one by one.
 #[cfg(feature = "document-view")]
-pub(crate) fn slow_links(text: &str) -> bool {
+fn link_work(text: &str) -> usize {
     let work = |word: &str| {
         let starts = word.matches("://").count() + word.matches("www.").count();
         let closing = |c: char| matches!(c, ')' | ']' | '}' | ';');
@@ -109,30 +807,248 @@ pub(crate) fn slow_links(text: &str) -> bool {
     };
     text.split_whitespace()
         .fold(0_usize, |sum, word| sum.saturating_add(work(word)))
-        > MOST
 }
 
-/// The text to show in one line: a text that is too much work ends early.
-#[cfg(any(feature = "data-grid", feature = "patterns"))]
-pub(crate) fn bounded(mut text: String) -> String {
-    if slow_layout(&text) {
-        let end = text
-            .char_indices()
-            .nth(SHOWN)
-            .map_or(text.len(), |(at, _)| at);
+/// The first letters of a text and an ellipsis.
+#[cfg(feature = "patterns")]
+fn begin(text: &mut String, letters: usize) {
+    if let Some((end, _)) = text.char_indices().nth(letters) {
         text.truncate(end);
-        text.push('…');
+    }
+    text.push('…');
+}
+
+/// The text to show where others stand beside it: one that is much work ends early.
+#[cfg(feature = "patterns")]
+pub(crate) fn brief(mut text: String) -> String {
+    let (mut measure, mut rare) = (Measure::new(), 0);
+    let fits = text.chars().take(SHOWN).take_while(|&c| {
+        measure.add(c);
+        rare += usize::from(is_rare(c) || mark_units(c) > 0);
+        let marks = measure.alone / RARE_WORK + rare;
+        measure.work().saturating_sub(measure.alone) <= LITTLE && marks <= MARKS
+    });
+    let letters = fits.count();
+    if text.chars().nth(letters).is_some() {
+        begin(&mut text, letters);
     }
     text
 }
 
-/// The whole text in pieces that are quick to lay out one by one. A text that is no effort is one
-/// piece. A piece ends after a space where it has one.
+/// What the texts that one view shows at the same time may cost together.
 #[cfg(feature = "patterns")]
-pub(crate) fn pieces(text: &str) -> Vec<&str> {
-    if !slow_layout(text) {
-        return vec![text];
+pub(crate) struct Room(Cell<usize>, RefCell<Rare>, Cell<Piled>);
+
+#[cfg(feature = "patterns")]
+impl Room {
+    /// The room of a view that is built now.
+    pub(crate) fn new() -> Room {
+        Room(Cell::new(MOST), RefCell::default(), Cell::default())
     }
+
+    /// The room for the summary of a data block, of which several are in view.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn of_block() -> Room {
+        Room(Cell::new(MOST / 30), RefCell::default(), Cell::default())
+    }
+
+    /// Whether a text still fits, which takes its room.
+    fn takes(&self, text: &str) -> bool {
+        self.holds(|piled| piled.add(text)) && self.lays_out(text)
+    }
+
+    /// The same for a text on one line, of which this many letters have a place.
+    #[cfg(feature = "data-grid")]
+    fn takes_line(&self, text: &str, places: usize) -> bool {
+        self.holds(|piled| piled.add_line(text, places)) && self.lays_out(text)
+    }
+
+    /// Whether the marks of a text still fit, which takes their room.
+    fn holds(&self, add: impl Fn(&mut Piled) -> bool) -> bool {
+        let mut piled = self.2.get();
+        let slow = add(&mut piled);
+        if !slow {
+            self.2.set(piled);
+        }
+        !slow
+    }
+
+    /// The same without the marks over and under the letters.
+    fn lays_out(&self, text: &str) -> bool {
+        let measure = measure(text);
+        let rare = self.1.borrow_mut().work(text);
+        let work = measure.work().saturating_add(rare);
+        // A mark that costs much each does so in every text.
+        if work <= LITTLE && rare == 0 && measure.alone == 0 {
+            return true;
+        }
+        let left = self.0.get().checked_sub(work);
+        if let Some(left) = left {
+            self.0.set(left);
+        }
+        left.is_some()
+    }
+
+    /// The text to show: one that is too much work ends early.
+    pub(crate) fn text(&self, text: String) -> String {
+        if self.takes(&text) { text } else { brief(text) }
+    }
+
+    /// The text to show on one line: a long one ends early too, because the rest has no place.
+    #[cfg(feature = "data-grid")]
+    pub(crate) fn line(&self, mut text: String) -> String {
+        if text.chars().nth(SHOWN).is_some() {
+            begin(&mut text, SHOWN);
+        }
+        if self.takes_line(&text, PLACES) {
+            text
+        } else {
+            brief(text)
+        }
+    }
+
+    /// The text of a cell that is `width` points wide and one line high. Of a long or slow text only
+    /// the letters that have a place are drawn. Of one that is too much work with the others in view,
+    /// `text` holds the first 1,000 letters (`DGR-043`).
+    #[cfg(feature = "data-grid")]
+    pub(crate) fn cell(&self, mut text: String, width: f32) -> CellText {
+        let seen = seen(&text, width);
+        let (drawn, hidden) = text.split_at_checked(seen).unwrap_or((&text, ""));
+        let short = text.len() <= SHORT && self.1.borrow_mut().work(hidden) == 0;
+        let drawn = if short { text.as_str() } else { drawn };
+        let places = letters_in(width);
+        let quick = self.takes_line(drawn, places);
+        // No script has more marks than that in the letters that are seen.
+        let most = CELL_MARKS.max(places / 3);
+        if quick && drawn.len() == text.len() {
+            return CellText::Whole(text);
+        }
+        let mut marks = 0;
+        let shown = drawn.chars().take(SHOWN).take_while(|&c| {
+            let sign = mark(c) && !c.is_alphanumeric();
+            if sign || mark_units(c) > 0 || is_rare(c) {
+                marks += parts(c);
+            }
+            quick || marks <= most
+        });
+        let letters: Vec<char> = shown.chain(['…']).collect();
+        let size = if quick { letters.len() } else { PIECE };
+        let pieces = letters.chunks(size).map(String::from_iter).collect();
+        let mut hint = text.chars().take(SHOWN).collect();
+        if text.chars().nth(SHOWN).is_some() {
+            begin(&mut hint, SHOWN);
+        }
+        // The name of the cell is not drawn, so its first part tells enough about its work.
+        let start: String = text.chars().take(4 * SHOWN).collect();
+        let more = text.len() / start.len().max(1);
+        if measure(&start).work().saturating_mul(more * more) > MOST {
+            text.clone_from(&hint);
+        }
+        CellText::Part { text, hint, pieces }
+    }
+}
+
+/// The everyday letters that have a place in this width.
+#[cfg(feature = "data-grid")]
+fn letters_in(width: f32) -> usize {
+    (1..=SHOWN)
+        .take_while(|&letters| letters as f32 * 6.0 <= width)
+        .last()
+        .unwrap_or(0)
+}
+
+/// Where the letters end that have a place in this width, as a number of bytes.
+#[cfg(feature = "data-grid")]
+fn seen(text: &str, width: f32) -> usize {
+    let mut orphans = Orphans::default();
+    let (mut left, mut alone) = (width, 0);
+    let fits = text.char_indices().find(|&(_, c)| {
+        // Less than what each letter takes in any font of the size of a table.
+        let least = if c.is_ascii() {
+            orphans.end();
+            2.0
+        } else if orphans.is_one(c) {
+            alone += 1;
+            6.0
+        } else if mark(c) && !c.is_alphanumeric() || is_rare(c) {
+            0.5
+        } else {
+            match u32::from(c) {
+                0x0C00..=0x0DFF
+                | 0x0E80..=0x109F
+                | 0x1700..=0x1CFF
+                | 0x2E80..=0xD7A3
+                | 0x1_0000.. => 4.0,
+                _ => 2.5,
+            }
+        };
+        left -= least;
+        // Nobody writes marks without their letters, so a few of them are enough to see that.
+        left < 0.0 || alone > 2
+    });
+    fits.map_or(text.len(), |(at, _)| at)
+}
+
+/// The text of a cell.
+#[cfg(feature = "data-grid")]
+pub(crate) enum CellText {
+    /// All of it.
+    Whole(String),
+    /// Its beginning, and that in the pieces to draw side by side.
+    Part {
+        text: String,
+        /// The first 1,000 letters.
+        hint: String,
+        pieces: Vec<String>,
+    },
+}
+
+#[cfg(feature = "data-grid")]
+impl CellText {
+    /// The text without its division, such as for the name of the cell.
+    pub(crate) fn into_text(self) -> String {
+        match self {
+            CellText::Whole(text) | CellText::Part { text, .. } => text,
+        }
+    }
+}
+
+#[cfg(feature = "patterns")]
+impl Room {
+    /// The text with a code in place of each mark that is too much with the others in view. Nothing of it
+    /// is lost, and it is quick to draw.
+    pub(crate) fn coded(&self, text: String) -> String {
+        let mut piled = self.2.get();
+        if self.holds(|piled| piled.add(&text)) {
+            return text;
+        }
+        let mut out = String::with_capacity(text.len());
+        for c in text.chars() {
+            let before = piled;
+            if piled.add_letter(c) {
+                piled = before;
+                out.push_str(&code(c));
+            } else {
+                out.push(c);
+            }
+        }
+        self.2.set(piled);
+        out
+    }
+
+    /// The whole text in pieces that are quick to lay out one by one. A text that fits is one piece.
+    /// A piece ends after a space where it has one.
+    pub(crate) fn whole<'a>(&self, text: &'a str) -> Vec<&'a str> {
+        if self.lays_out(text) {
+            vec![text]
+        } else {
+            pieces(text)
+        }
+    }
+}
+
+#[cfg(feature = "patterns")]
+fn pieces(text: &str) -> Vec<&str> {
     let (mut out, mut rest) = (Vec::new(), text);
     while let Some((most, _)) = rest.char_indices().nth(SHOWN) {
         let (piece, _) = rest.split_at(most);
@@ -148,6 +1064,10 @@ pub(crate) fn pieces(text: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn slow_layout(text: &str) -> bool {
+        layout_work(text) > MOST
+    }
 
     #[test]
     fn everyday_texts_are_no_effort() {
@@ -169,13 +1089,17 @@ mod tests {
             assert!(!slow_layout(&text), "{}", &text[..12]);
         }
         // 5,000 letters in one paragraph are fine in every script.
-        for part in ["မြန်မာစာ ", "हिन्दी में लिखा ", "ภาษาไทย", "שלום עולם "]
-        {
+        for part in [
+            "မြန်မာစာ ",
+            "हिन्दी भारत की एक प्रमुख भाषा है ",
+            "ภาษาไทย",
+            "שלום עולם ",
+        ] {
             let text: String = part.chars().cycle().take(5_000).collect();
             assert!(!slow_layout(&text), "{part}");
         }
         #[cfg(feature = "document-view")]
-        assert!(!slow_links(&prose.repeat(10_000)));
+        assert!(!Sum::default().links(&prose.repeat(10_000)));
     }
 
     #[test]
@@ -202,36 +1126,361 @@ mod tests {
     #[cfg(feature = "document-view")]
     #[test]
     fn code_may_hold_long_lines_but_not_of_marks() {
-        assert!(!slow_code(&"a => b;".repeat(500_000)));
-        assert!(!slow_code(&"\u{200d}\t\n".repeat(50_000)));
-        assert!(slow_code(&"\u{200d}\t".repeat(20_000)));
+        assert_eq!(code_work(&"a => b;".repeat(500_000)), 0);
+        assert!(code_work("\u{200d}\t") < 100);
+        assert!(code_work(&"\u{200d}\t".repeat(20_000)) > MOST);
     }
 
     #[cfg(feature = "document-view")]
     #[test]
     fn texts_that_stop_the_link_reader_are_found() {
-        assert!(slow_links(&"http://a.b".repeat(15_000)));
-        assert!(slow_links(&"www.".repeat(15_000)));
+        assert!(Sum::default().links(&"http://a.b".repeat(15_000)));
+        assert!(Sum::default().links(&"www.".repeat(15_000)));
         let closed = format!("{}{}", "http://".repeat(500), ")".repeat(8_000));
-        assert!(slow_links(&closed));
+        assert!(Sum::default().links(&closed));
     }
 
     #[cfg(feature = "patterns")]
     #[test]
     fn the_pieces_of_a_slow_text_are_quick_and_hold_all_of_it() {
-        assert_eq!(pieces(&"a ".repeat(50_000)).len(), 1);
+        assert_eq!(Room::new().whole(&"a ".repeat(50_000)).len(), 1);
         for part in ["<-", "->  a", "\u{200d}", "🇩🇪"] {
             let text = part.repeat(60_000);
             let found = pieces(&text);
-            assert!(found.len() > 1 && found.iter().all(|p| !slow_layout(p)));
+            assert!(found.len() > 1 && found.iter().all(|p| layout_work(p) < MOST / 30));
             assert_eq!(found.concat(), text);
         }
     }
 
-    #[cfg(any(feature = "data-grid", feature = "patterns"))]
+    #[cfg(feature = "patterns")]
     #[test]
     fn a_slow_text_is_shown_in_part() {
-        assert_eq!(bounded("a".repeat(100_000)).len(), 100_000);
-        assert_eq!(bounded("<-".repeat(100_000)).chars().count(), SHOWN + 1);
+        let room = Room::new();
+        assert_eq!(room.text("a".repeat(100_000)).len(), 100_000);
+        for part in ["<-", "\u{200d}", "e\u{301}"] {
+            let shown = room.text(part.repeat(100_000));
+            assert!(layout_work(&shown) <= LITTLE + LITTLE / 5, "{part:?}");
+            assert!(shown.chars().count() > 2 * MARKS && shown.ends_with('…'));
+        }
+    }
+
+    // Many texts, each of which would be quick alone, share the room of the view.
+    #[cfg(feature = "patterns")]
+    #[test]
+    fn texts_in_view_together_share_their_room() {
+        let (room, text) = (Room::new(), "<-".repeat(4_000));
+        let shown = (0..100).map(|_| room.text(text.clone()));
+        let work: usize = shown.map(|t| layout_work(&t)).sum();
+        assert!(work <= MOST + 100 * LITTLE, "{work}");
+        // Everyday texts of any number are whole.
+        let prose = "The office -> see https://example.com/a_(b), or (c). ".repeat(10);
+        assert!((0..100_000).all(|_| room.text(prose.clone()) == prose));
+    }
+
+    #[cfg(feature = "data-grid")]
+    #[test]
+    fn dgr043_a_cell_over_the_room_shows_its_first_thousand_letters() {
+        let room = Room::new();
+        let text = "<-".repeat(100_000);
+        let CellText::Part {
+            text: shown,
+            hint,
+            pieces,
+        } = room.cell(text.clone(), 80.0)
+        else {
+            panic!("shown whole");
+        };
+        // Of its letters only those are drawn that have a place.
+        let drawn = pieces.concat();
+        assert!(layout_work(&drawn) <= LITTLE);
+        assert!(text.starts_with(drawn.trim_end_matches('…')) && drawn.len() > 40);
+        assert_eq!(shown.chars().count(), SHOWN + 1);
+        assert_eq!(shown, hint);
+        assert!(text.starts_with(shown.trim_end_matches('…')));
+        // Marks without letters are slow one by one.
+        let marks = room.cell("\u{f76} ".repeat(5_000), 80.0);
+        let CellText::Part { text, pieces, .. } = marks else {
+            panic!("shown whole");
+        };
+        assert_eq!(text.chars().count(), SHOWN + 1);
+        assert_eq!(pieces.concat().chars().count(), 5);
+    }
+
+    #[cfg(feature = "data-grid")]
+    #[test]
+    fn dgr043_a_long_everyday_text_keeps_all_of_it() {
+        let room = Room::new();
+        for part in ["The office. ", "ภาษาไทย ", "漢字。", "العربية ", "తెలుగు "]
+        {
+            let short: String = part.chars().take(5).collect();
+            assert!(matches!(room.cell(short.clone(), 80.0), CellText::Whole(t) if t == short));
+            let long = part.repeat(400);
+            let CellText::Part { text, hint, pieces } = room.cell(long.clone(), 80.0) else {
+                panic!("{part} is drawn whole");
+            };
+            assert_eq!(text, long);
+            assert_eq!(hint.chars().count(), SHOWN + 1);
+            assert!(pieces.len() == 1 && pieces.concat().chars().count() < 60);
+        }
+    }
+
+    // Long texts of letters that nothing makes slow.
+    #[cfg(feature = "document-view")]
+    #[test]
+    fn what_is_laid_out_together_is_added_up() {
+        // Everyday text of any script fills 60 long paragraphs.
+        for part in [
+            "మానవులెల్లరును జన్మతః ",
+            "มนุษย์ทั้งหลาย",
+            "မြန်မာစာ ",
+            "中文",
+            "ខ្មែរ ",
+        ] {
+            let text: String = part.chars().cycle().take(1_500).collect();
+            let mut sum = Sum::default();
+            assert!((0..60).all(|_| !sum.whole(&text)), "{part}");
+        }
+        for (part, count) in [
+            ("a:", 200_000),
+            ("漢", 160_000),
+            ("ب", 160_000),
+            ("⌀", 40_000),
+        ] {
+            assert!(Sum::default().whole(&part.repeat(count)), "{part}");
+        }
+        assert!(!Sum::default().whole(&"The office of Mr. Smith. ".repeat(10_000)));
+        assert!(Sum::default().code(&"漢".repeat(80_000)));
+        assert!(!Sum::default().code(&"a => b;".repeat(1_000_000)));
+        // A word without an end is laid out wherever it stands.
+        let word = "б".repeat(4_000);
+        let mut sum = Sum::default();
+        assert!((0..100).any(|_| sum.paragraph(&word, 0)));
+    }
+
+    #[test]
+    fn marks_without_their_letter_are_found() {
+        for part in [
+            "\u{f76} ",
+            "a\u{c48}",
+            "क\u{dd2}",
+            "\u{abe3}\t",
+            "1\u{dd2}",
+            "\u{11a86}\u{11a87} ",
+        ] {
+            assert!(slow_layout(&part.repeat(2_250)), "{part:?}");
+        }
+        let mut orphans = Orphans::default();
+        let texts = "हिन्दी में ภาษาไทยน้ำ မြန်မာစာ తెలుగు བོད་སྐད། ខ្មែរ සිංහල 🚀 → é か\u{3099}";
+        assert!(!texts.chars().any(|c| orphans.is_one(c)));
+    }
+
+    /// Correct Tibetan with a mark on each letter, and marks on Chinese letters.
+    const PILES: [&str; 5] = [
+        "\u{f40}\u{f71}\u{f41}\u{f72}\u{f42}\u{f74} ",
+        "漢\u{302a}",
+        "漢\u{302a}\u{302b}\u{302c}\u{302d}",
+        // Marks that take room of their own.
+        "\u{d9a}\u{ddd}\u{ddd}\u{ddd} ",
+        "\u{1780}\u{17c5}\u{17c5}\u{17c5}",
+    ];
+
+    #[test]
+    fn more_marks_over_and_under_letters_than_any_script_has_are_found() {
+        for part in [
+            "మానవులెల్లరును జన్మతః స్వతంత్రులును ",
+            "മനുഷ്യരെല്ലാവരും തുല്യാവകാശങ്ങളോടും ",
+            "འགྲོ་བ་མིའི་རིགས་རྒྱུད་ཡོངས་ལ་སྐྱེས་ཙམ་ཉིད་ནས་",
+            "មនុស្សទាំងអស់ កើតមកមានសេរីភាព ",
+            "လူတိုင်းသည် တူညီ လွတ်လပ်သော ဂုဏ်သိက္ခာဖြင့် ",
+            "सभी मनुष्यों को गौरव और अधिकारों ",
+            "มนุษย์ทั้งหลายเกิดมามีอิสระ",
+            "සියලු මනුෂ්‍යයෝ නිදහස්ව උපත ලබා ඇත ",
+            "בְּרֵאשִׁית בָּרָא אֱלֹהִים ",
+            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ",
+            "Ta\u{302}\u{301}t ca\u{309} mo\u{323}i ngu\u{31b}o\u{31b}\u{300}i ",
+            // Khamti, a verse of the Vedas, Meitei with old letters, and old Korean.
+            "ꩡွꩢꩣိ ꩬွ်ꩭꩫ ",
+            "अग्नि\u{1cd2}मीळे पुरोहितं यज्ञस्य देव ",
+            "ꫢꫫ ꫣꫬ ꯃꯤ ",
+            "\u{1102}\u{1161}\u{302e}\u{1105}\u{1161} \u{1106}\u{1161}\u{302f}\u{110a}\u{1173}\u{1107}\u{1175} ",
+            "나\u{302e}라 ",
+            "ހުރިހާ އިންސާނުން ދުނިޔެއަށް އުފަންވެގެން އަންނަނީ ",
+            "ꦩꦤꦶꦩ꧀ꦧꦁꦩꦤꦮꦔꦏꦺꦴꦤ꧀ꦤꦶꦩꦫꦁ",
+            "👨\u{200d}👩\u{200d}👧 ✅\u{fe0f} ",
+        ] {
+            assert!(!Piled::default().add(&part.repeat(3_000)), "{part}");
+        }
+        // Narrow letters make little room for the marks of other scripts.
+        for narrow in [
+            "i", " l", "1", ".", "ו", "ا", "ǀ", "ᐧ", "ⵏ", "\u{ff9e}", "ﺍ", "𝐢", "Ꭵ", "ᱛ", "ჿ",
+            "ㅣ", "꛰", "𖬀",
+        ] {
+            for word in [
+                "ఙెుiఖి",
+                "ꯂꯩiꯁꯣꯣ",
+                "ខៀiឃើៅ",
+                "ཀཱིiཀི",
+                "ကိုးiခူိ",
+                "ᴀ\u{1dc4}\u{1dc5}iᴀ\u{1dc6}\u{1dc7}",
+            ] {
+                let text = word.replace('i', narrow) + narrow;
+                assert!(Piled::default().add(&text.repeat(1_200)), "{text}");
+            }
+        }
+        // So do digits and signs for those of their own.
+        for part in [
+            "៱\u{17c4}",
+            "\u{17dc}\u{17cc}",
+            "၁\u{102d}\u{102f}",
+            "༡\u{f72}",
+            "ཀཁ\u{f77}",
+            "𑱲𑱳\u{11cb6}",
+        ] {
+            assert!(Piled::default().add(&part.repeat(3_000)), "{part}");
+        }
+        for part in PILES {
+            assert!(Piled::default().add(&part.repeat(1_200)), "{part}");
+            // Short texts after each other are no long word.
+            let mut piled = Piled::default();
+            let cells = [part, "漢字", "42", "文書", "月曜日", "東京都"];
+            assert!((0..3_000).all(|_| cells.iter().all(|cell| !piled.add(cell))));
+            // A few of them are fine, and so are many with other text between them.
+            assert!(!Piled::default().add(&part.repeat(100)), "{part}");
+            let apart = format!("{part}{}", "word ".repeat(4));
+            assert!(!Piled::default().add(&apart.repeat(3_000)), "{part}");
+            // What takes no room makes none for the marks.
+            for flat in [
+                "\u{fe0f}", "\u{200b}", "\u{200d}", "\u{11a8}", "\n", "\u{fff3}", "\u{fffc}",
+                "\u{378}",
+            ] {
+                let hidden = format!("{part}{}", flat.repeat(20));
+                assert!(Piled::default().add(&hidden.repeat(1_200)), "{flat:?}");
+            }
+            let word = format!("{} {} ", part.repeat(200), "a".repeat(1_000));
+            assert!(Piled::default().add(&word.repeat(1_200)), "{part}");
+            let spaces = format!("{part}{part}{part}{}", " ".repeat(20));
+            assert!(Piled::default().add(&spaces.repeat(1_200)), "{part}");
+        }
+    }
+
+    #[cfg(feature = "data-grid")]
+    #[test]
+    fn cells_with_too_many_marks_in_view_show_few_of_them() {
+        for part in PILES {
+            let room = Room::new();
+            let marks = |text: &str| {
+                let marks = text.chars().filter(|&c| mark_units(c) > 0);
+                marks.map(parts).sum::<usize>()
+            };
+            let mut shown = 0;
+            for _ in 0..1_000 {
+                let text = part.repeat(20);
+                shown += match room.cell(text.clone(), 80.0) {
+                    CellText::Whole(text) => marks(&text),
+                    CellText::Part {
+                        text: name, pieces, ..
+                    } => {
+                        assert_eq!(name, text);
+                        marks(&pieces.concat())
+                    }
+                };
+            }
+            // The first cells have room for 500 marks over what their letters allow.
+            assert!(shown < 1_000 * CELL_MARKS + 3_000, "{part}: {shown}");
+        }
+    }
+
+    /// Letters at the end of a line that does not break stand beside the view, not between the marks.
+    #[test]
+    fn letters_beside_the_view_make_no_room_for_marks() {
+        for part in PILES {
+            let line = format!("{}{}", part.repeat(50), "a".repeat(2_000));
+            #[cfg(feature = "document-view")]
+            {
+                let many = |sum: &mut Sum| (0..60).any(|_| sum.code_line(&line));
+                assert!(many(&mut Sum::default()), "{part}");
+                // Far apart they do not add up.
+                let mut sum = Sum::default();
+                assert!((0..10_000).all(|at| !sum.code_line(if at % 20 == 0 {
+                    &line
+                } else {
+                    ""
+                })));
+                let mut sum = Sum::default();
+                assert!((0..200).any(|_| sum.paragraph(&part.repeat(20), 0) || sum.picture(&line)));
+            }
+            #[cfg(feature = "diagrams")]
+            {
+                let mut sum = Sum::default();
+                assert!((0..100).any(|_| sum.text(&line)), "{part}");
+            }
+            #[cfg(feature = "data-grid")]
+            {
+                let room = Room::new();
+                let shown = (0..300).map(|_| room.line(part.repeat(20) + &"a".repeat(900)));
+                let marks = |text: String| text.chars().filter(|&c| mark_units(c) > 0).count();
+                assert!(
+                    shown.map(marks).sum::<usize>() < 300 * (MARKS + 4),
+                    "{part}"
+                );
+            }
+        }
+        #[cfg(feature = "document-view")]
+        {
+            let row = ["漢\u{302a}\u{302b}\u{302c}".repeat(40), "a".repeat(9_000)];
+            let mut rows = Rows::default();
+            assert!((0..40).any(|_| rows.add(row.iter().map(String::as_str))));
+            for (cell, columns) in [
+                ("ภาษาไทยเป็นที่", 20),
+                (&*"ภาษาไทยเป็นที่ ".repeat(20), 4),
+                (&*"ภาษาไทยเป็นที่ ".repeat(100), 6),
+            ] {
+                let mut rows = Rows::default();
+                assert!((0..1_000).all(|_| !rows.add([cell].into_iter().cycle().take(columns))));
+            }
+            let mut sum = Sum::default();
+            let line = "// ภาษาไทย เป็นภาษาที่มีระดับเสียงของคำแน่นอน";
+            assert!((0..10_000).all(|_| !sum.code_line(line)));
+        }
+    }
+
+    #[cfg(feature = "patterns")]
+    #[test]
+    fn too_many_marks_are_written_as_codes_and_none_is_lost() {
+        for part in PILES {
+            let (room, text) = (Room::new(), part.repeat(3_000));
+            let coded = room.coded(text.clone());
+            let marks = coded.chars().filter(|&c| mark_units(c) > 0).count();
+            assert!(2 * marks <= coded.chars().count() - marks + 2 * 500);
+            let whole = text
+                .chars()
+                .filter(|&c| mark_units(c) > 0)
+                .map(|c| (code(c), c));
+            let known: std::collections::HashMap<_, _> = whole.collect();
+            let back = known
+                .iter()
+                .fold(coded, |t, (code, c)| t.replace(code, &c.to_string()));
+            assert_eq!(back, text);
+            let few = part.repeat(20);
+            assert_eq!(Room::new().coded(few.clone()), few);
+        }
+    }
+
+    #[cfg(feature = "document-view")]
+    #[test]
+    fn a_document_may_hold_any_number_of_everyday_paragraphs() {
+        let mut sum = Sum::default();
+        for part in [
+            "हिन्दी भारत की एक प्रमुख भाषा है ",
+            "السلام عليكم ",
+            "a -> (b), ",
+            "မြန်မာစာ ",
+        ] {
+            let text: String = part.chars().cycle().take(5_000).collect();
+            assert!((0..50).all(|_| !sum.paragraph(&text, 20)), "{part}");
+        }
+        let short = "\u{f76} ".repeat(100);
+        assert!(!sum.paragraph(&short, 0));
+        assert!((0..100).any(|_| sum.paragraph(&short, 0)));
     }
 }

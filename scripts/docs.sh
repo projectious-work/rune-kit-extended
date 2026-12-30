@@ -39,5 +39,10 @@ if [[ "${command}" == serve ]]; then
     --baseURL "http://localhost:${PORT}/rune-kit-extended/" "$@"
 fi
 
-exec hugo --source "${DOCS_ROOT}" --gc --minify --cleanDestinationDir --panicOnWarning \
+hugo --source "${DOCS_ROOT}" --gc --minify --cleanDestinationDir --panicOnWarning \
   --baseURL "${DOCS_BASE_URL}" "$@"
+
+# Each page has to bring its content security policy; one that only leads to another page needs none.
+missing="$(grep -rL --include='*.html' -i -e 'http-equiv="\?content-security-policy' -e 'http-equiv="\?refresh' \
+  "${DOCS_ROOT}/public" || true)"
+[[ -z "${missing}" ]] || die "no content security policy in: ${missing}"

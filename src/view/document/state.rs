@@ -5,13 +5,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
-use rune_kit::markdown::{Block, Dialect, Inline, find_with, parse_cached_with, parse_with};
+use rune_kit::markdown::{Block, Dialect, Inline, Table, find_with, parse_cached_with, parse_with};
 use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
 use crate::model::base::ModelError;
-use crate::model::base::effort::{slow_code, slow_layout, slow_links, slow_styles};
+use crate::model::base::effort::{Rows, Sum};
 
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(super) fn dialect() -> Dialect {
@@ -100,27 +100,133 @@ fn diagram_above(blocks: &[Block], limit: usize) -> bool {
 /// Sources up to this many bytes cannot hold enough web addresses to be slow.
 const QUICK_BYTES: usize = 2_048;
 
-/// Whether a text that is drawn as a paragraph is `slow`, given with the number of its
-/// styles, or as code that is slow.
-fn any(
-    blocks: &[Block],
-    slow: &impl Fn(&str, usize) -> bool,
-    code: &impl Fn(&str) -> bool,
-) -> bool {
-    let slow_inline = |inline: &Inline| slow(&inline.text, inline.spans.len());
+/// Whether finding the web addresses in all texts is too much work.
+fn many_links(blocks: &[Block], sum: &mut Sum) -> bool {
     blocks.iter().any(|block| match block {
-        Block::Para(inline) | Block::Heading(_, inline) => slow_inline(inline),
-        Block::Image { alt, .. } => slow(alt, 0),
-        Block::List { items, .. } => items.iter().any(|item| any(item, slow, code)),
-        Block::Quote(inner) => any(inner, slow, code),
+        Block::Para(inline) | Block::Heading(_, inline) => sum.links(&inline.text),
+        Block::List { items, .. } => items.iter().any(|item| many_links(item, sum)),
+        Block::Quote(inner) => many_links(inner, sum),
+        Block::Table(table) => cells(table).any(|cell| sum.links(&cell.text)),
+        _ => false,
+    })
+}
+
+fn cells(table: &Table) -> impl Iterator<Item = &Inline> {
+    table.head.iter().chain(table.rows.iter().flatten())
+}
+
+/// Whether drawing one of the blocks would stop the application.
+fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
+    let is_slow = |inline: &Inline, sum: &mut Sum| sum.paragraph(&inline.text, inline.spans.len());
+    blocks.iter().any(|block| match block {
+        Block::Para(inline) | Block::Heading(_, inline) => is_slow(inline, sum),
+        Block::Image { alt, .. } => sum.picture(alt),
+        Block::List { items, .. } => items.iter().any(|item| slow(item, sum)),
+        Block::Quote(inner) => slow(inner, sum),
         Block::Table(table) => {
-            let mut cells = table.head.iter().chain(table.rows.iter().flatten());
-            cells.any(slow_inline)
+            let mut near = Rows::default();
+            let mut rows = table.rows.iter();
+            rows.any(|row| near.add(row.iter().map(|cell| cell.text.as_str())))
+                || cells(table).any(|cell| is_slow(cell, sum))
         }
-        // The labels of a diagram are laid out like paragraphs, and each ends with its line.
-        Block::Mermaid(text) => text.lines().any(|line| slow(line, 0)),
-        Block::Code(text) | Block::Diff(text) => code(text),
+        // The labels of a diagram are laid out like paragraphs, all at once, and each ends with its
+        // line.
+        Block::Mermaid(text) => {
+            let mut labels = Sum::default();
+            text.lines().any(|line| labels.text(line))
+        }
+        Block::Code(text) | Block::Diff(text) => text.lines().any(|line| sum.code_line(line)),
         Block::Rule => false,
+    })
+}
+
+/// Up to this many blocks and rows Rune lays out all of them, else those near the view.
+const WHOLE: usize = 64;
+
+/// Whether what Rune lays out together would stop the application.
+fn slow_together(blocks: &[Block]) -> bool {
+    if blocks.len() <= WHOLE {
+        return whole(blocks, &mut Sum::default());
+    }
+    blocks
+        .iter()
+        .any(|block| whole(std::slice::from_ref(block), &mut Sum::default()))
+}
+
+fn whole(blocks: &[Block], sum: &mut Sum) -> bool {
+    blocks.iter().any(|block| match block {
+        Block::Para(inline) | Block::Heading(_, inline) => sum.whole(&inline.text),
+        Block::Image { alt, .. } => sum.whole(alt),
+        Block::List { items, .. } => items.iter().any(|item| whole(item, sum)),
+        Block::Quote(inner) => whole(inner, sum),
+        Block::Table(table) if table.rows.len() <= WHOLE => {
+            cells(table).any(|cell| sum.whole(&cell.text))
+        }
+        Block::Table(table) => table.rows.chunks(WHOLE).any(|rows| {
+            let mut near = Sum::default();
+            rows.iter().flatten().any(|cell| near.whole(&cell.text))
+        }),
+        Block::Code(text) | Block::Diff(text) => {
+            let lines = text.lines().collect::<Vec<_>>();
+            if lines.len() <= WHOLE {
+                return lines.iter().any(|line| sum.code(line));
+            }
+            lines.chunks(WHOLE).any(|lines| {
+                let mut near = Sum::default();
+                lines.iter().any(|line| near.code(line))
+            })
+        }
+        _ => false,
+    })
+}
+
+/// The most signs of Markdown in a source, which bound the time to read it.
+const SIGNS: usize = 400_000;
+
+/// Whether reading the source would stop the application.
+fn slow_source(source: &str) -> bool {
+    let (mut lines, mut signs) = (0, 0);
+    for byte in source.bytes() {
+        lines += usize::from(byte == b'\n');
+        signs += match byte {
+            b'*' | b'_' | b'~' | b'[' | b']' | b'`' | b'$' | b'<' | b'&' | b'\\' => 1,
+            // One cell of a table.
+            b'|' => 3,
+            _ => 0,
+        };
+    }
+    lines > LINES || signs > SIGNS
+}
+
+/// The most lines of a source, which bound the time to read it.
+const LINES: usize = 500_000;
+
+/// The most elements of a document.
+const ELEMENTS: usize = 100_000;
+
+/// The most elements of one list or quote. Rune builds it whole when some of it is in view.
+const ELEMENTS_TOGETHER: usize = 40_000;
+
+/// The elements that a block is drawn with. Of code, and of a table that is not in a list or quote,
+/// Rune builds only what is in view.
+fn elements(block: &Block, inner: bool) -> usize {
+    let all = |blocks: &[Block]| blocks.iter().map(|b| elements(b, true)).sum::<usize>();
+    match block {
+        // The sign of an item is one too.
+        Block::List { items, .. } => items.iter().map(|item| 1 + all(item)).sum(),
+        Block::Quote(blocks) => all(blocks),
+        Block::Table(table) if inner => 1 + cells(table).count(),
+        _ => 1,
+    }
+}
+
+/// Whether the document has too many elements for the thread that draws the window.
+fn crowded(blocks: &[Block]) -> bool {
+    let mut sum = 0;
+    blocks.iter().any(|block| {
+        let count = elements(block, false);
+        sum += count;
+        count > ELEMENTS_TOGETHER || sum > ELEMENTS
     })
 }
 
@@ -161,7 +267,10 @@ impl DocumentState {
 
     /// Shows another source, or the next version of this one. Above a limit nothing changes. Besides
     /// `limits` a fixed one, `paragraph_effort`, refuses paragraphs that would stop the application:
-    /// tens of thousands of joined signs, invisible characters or web addresses without a space.
+    /// tens of thousands of joined signs, invisible characters or web addresses without a space. The same
+    /// limit refuses a paragraph, list or short document of about a million English letters or 150,000
+    /// of another script, more than 500,000 lines, 400,000 signs of Markdown, 100,000 paragraphs and other
+    /// elements in the document, or 40,000 in one list.
     pub fn set_source(
         &mut self,
         source: impl Into<String>,
@@ -176,15 +285,15 @@ impl DocumentState {
         let effort = ModelError::LimitExceeded {
             limit: "paragraph_effort",
         };
-        // Web addresses are searched while Rune parses, so they are measured without that search.
-        if source.len() > QUICK_BYTES
-            && any(
-                &parse_with(&source, dialect().autolink(false)),
-                &|text, _| slow_links(text),
-                &|_| false,
-            )
-        {
+        if slow_source(&source) {
             return Err(effort);
+        }
+        // Web addresses are searched while Rune parses, so they are measured without that search.
+        if source.len() > QUICK_BYTES {
+            let blocks = parse_with(&source, dialect().autolink(false));
+            if crowded(&blocks) || many_links(&blocks, &mut Sum::default()) {
+                return Err(effort);
+            }
         }
         let blocks = parse_cached_with(&source, dialect());
         if deeper(&blocks, limits.markdown_nesting) {
@@ -198,11 +307,7 @@ impl DocumentState {
                 limit: "diagram_bytes",
             });
         }
-        if any(
-            &blocks,
-            &|text, styles| slow_layout(text) || slow_styles(text, styles),
-            &slow_code,
-        ) {
+        if slow(&blocks, &mut Sum::default()) || slow_together(&blocks) {
             return Err(effort);
         }
         let headings = blocks

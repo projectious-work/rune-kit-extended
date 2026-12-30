@@ -10,6 +10,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::spec::ChoiceOption;
+use crate::model::base::unseen::{code, is_unseen};
 use crate::model::base::{Id, ModelError};
 
 mod refusal;
@@ -575,45 +576,12 @@ pub fn revealed(text: &str) -> Cow<'_, str> {
     let mut out = String::with_capacity(text.len());
     for (at, c) in text.char_indices() {
         if hidden((at, c)) {
-            out.push_str(&format!("‹U+{:04X}›", u32::from(c)));
+            out.push_str(&code(c));
         } else {
             out.push(c);
         }
     }
     Cow::Owned(out)
-}
-
-/// Control and format characters, variation selectors, tags, letters that draw nothing, and every
-/// space but the usual one.
-fn is_unseen(c: char) -> bool {
-    if c.is_control() {
-        return c != '\n' && c != '\t';
-    }
-    if c.is_whitespace() {
-        return c != ' ';
-    }
-    matches!(
-        c,
-        '\u{ad}'
-            | '\u{34f}'
-            | '\u{61c}'
-            | '\u{115f}'..='\u{1160}'
-            | '\u{17b4}'..='\u{17b5}'
-            | '\u{180b}'..='\u{180f}'
-            | '\u{200b}'..='\u{200f}'
-            | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{206f}'
-            | '\u{2800}'
-            | '\u{3164}'
-            | '\u{fe00}'..='\u{fe0f}'
-            | '\u{feff}'
-            | '\u{ffa0}'
-            | '\u{fff9}'..='\u{fffb}'
-            | '\u{13430}'..='\u{13440}'
-            | '\u{1bca0}'..='\u{1bca3}'
-            | '\u{1d173}'..='\u{1d17a}'
-            | '\u{e0000}'..='\u{e0fff}'
-    )
 }
 
 /// Refuses two entries with one identity, or with one text for the user.

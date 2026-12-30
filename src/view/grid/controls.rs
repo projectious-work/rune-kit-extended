@@ -10,6 +10,7 @@ use rune_kit::{
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::grid::{
     CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig,
     WriteOptions,
@@ -452,10 +453,11 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let spec = state.columns().iter().find(|c| c.id == *id)?;
         let all = state.values_of((self.link.source)(s), id, VALUES)?;
         let chosen = chosen(state.config(), id);
+        let room = Room::new();
         let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
-                value => value.to_string(),
+                value => room.line(value.to_string()),
             };
             let count = facet.count.to_string();
             let name = fill(

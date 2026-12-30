@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use super::config::contains;
+use super::config::{Prepared, contains};
 use super::value::SortKey;
 use super::{Aggregate, CellValue, ViewConfig};
 use crate::model::base::{Id, ModelError};
@@ -178,11 +178,12 @@ fn passing(
         .filters
         .iter()
         .filter(|f| Some(&f.column) != without)
+        .map(|f| (&f.column, Prepared::new(&f.filter)))
         .collect();
     let passes = |row| {
         filters
             .iter()
-            .all(|f| f.filter.accepts(&source.value(row, &f.column)))
+            .all(|(column, filter)| filter.accepts(&source.value(row, column)))
             && found(row)
     };
     (0..source.len()).filter(|&row| passes(row)).collect()

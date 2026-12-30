@@ -269,9 +269,10 @@ pub(in crate::view) fn story_history(kit: &Kit, of_text: bool) -> El {
         let _ = state.show(request, Loadable::Ready(compared));
     }
     let space = measures(kit).space;
+    let room = crate::model::base::effort::Room::new();
     let rows = versions
         .iter()
-        .map(|v| list::version_row(kit, &messages, v, v.id == chosen));
+        .map(|v| list::version_row(kit, &messages, &room, v, v.id == chosen));
     let list = col()
         .role("listbox")
         .label(messages.history_list.clone())

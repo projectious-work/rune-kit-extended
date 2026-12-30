@@ -38,7 +38,7 @@ mkdir -p -- "$out"
 cp -R -- "$web" "$out/app"
 
 python3 - "$out" "$(git rev-parse HEAD)" "$modified" <<'PY'
-import gzip, json, pathlib, sys, tomllib
+import base64, gzip, hashlib, json, pathlib, re, sys, tomllib
 
 out, commit, modified = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "true"
 app = out / "app"
@@ -75,7 +75,39 @@ for old, new in [
     if page.count(old) != 1:
         sys.exit(f"docs-gallery: {index} has no {old!r}; Rune's web-build.sh has changed")
     page = page.replace(old, new)
+
+
+# GitHub Pages sends no security headers, so the policy is in the page. It allows this one script and
+# its error handler by their hashes, and nothing from another host.
+def hashed(source):
+    return "'sha256-" + base64.b64encode(hashlib.sha256(source.encode()).digest()).decode() + "'"
+
+
+def with_policy(html, policy):
+    policy = f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
+    html, places = re.subn(r'<meta charset="utf-8">', lambda m: f"{m[0]}\n{policy}", html, flags=re.I)
+    if places != 1:
+        sys.exit(f"docs-gallery: a page names its charset {places} times; its builder has changed")
+    return html
+
+
+scripts = re.findall(r'<script type="module" onerror="([^"]*)">(.*?)</script>', page, re.S)
+if len(scripts) != 1 or page.count("<script") != 1:
+    sys.exit(f"docs-gallery: {index} has other scripts than expected; Rune's web-build.sh has changed")
+page = with_policy(
+    page,
+    "default-src 'none'; "
+    f"script-src 'self' 'wasm-unsafe-eval' 'unsafe-hashes' {' '.join(map(hashed, scripts[0]))}; "
+    "style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; "
+    "media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; base-uri 'none'; form-action 'none'",
+)
 index.write_text(page, encoding="utf-8")
+notices = app / "RUST_LIBRARY_NOTICES.html"
+page = with_policy(
+    notices.read_text(encoding="utf-8"),
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+)
+notices.write_text(page, encoding="utf-8")
 
 lock = tomllib.loads(pathlib.Path("Cargo.lock").read_text(encoding="utf-8"))["package"]
 rune = next(p["source"] for p in lock if p["name"] == "rune").rpartition("#")[2]

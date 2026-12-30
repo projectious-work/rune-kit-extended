@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use super::{BlockError, BlockFault, EmbedLimits};
-use crate::model::base::effort::slow_layout;
+use crate::model::base::effort::Sum;
 
 /// A value and the byte where it starts.
 pub(super) struct Node {
@@ -26,6 +26,7 @@ struct Reader<'a> {
     text: &'a str,
     at: usize,
     depth: usize,
+    effort: Sum,
     items: usize,
     limits: EmbedLimits,
 }
@@ -39,6 +40,7 @@ pub(super) fn read(text: &str, limits: EmbedLimits) -> Result<Node, BlockError> 
         text,
         at: 0,
         depth: 0,
+        effort: Sum::default(),
         items: 0,
         limits,
     };
@@ -218,7 +220,7 @@ impl Reader<'_> {
             match self.peek() {
                 Some(b'"') => {
                     self.at += 1;
-                    if slow_layout(&out) {
+                    if self.effort.block_text(&out) {
                         return Err(self.fail(BlockFault::Limit("paragraph_effort")));
                     }
                     return Ok(out);
