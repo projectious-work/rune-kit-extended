@@ -75,19 +75,21 @@ fn cht004_zero_headroom_and_no_data() {
         Mark::Line,
         &[(0.0, Some(10.0)), (4.0, Some(30.0))],
     ));
-    assert_eq!(window(&line), [0.0, 4.0, 9.0, 31.0]);
+    assert_eq!(window(&line), [-0.2, 4.2, 9.0, 31.0]);
     let area = chart().series(series(
         "a",
         Mark::Area,
         &[(0.0, Some(10.0)), (4.0, Some(20.0))],
     ));
-    assert_eq!(window(&area), [0.0, 4.0, 0.0, 21.0]);
+    assert_eq!(window(&area), [-0.2, 4.2, 0.0, 21.0]);
     let below = chart().series(series(
         "a",
         Mark::Bars,
         &[(0.0, Some(-20.0)), (2.0, Some(-1.0))],
     ));
-    assert_eq!(window(&below), [-0.8, 2.8, -21.0, 0.0]);
+    let around = window(&below);
+    assert!((around[0] + 0.98).abs() < 1e-9 && (around[1] - 2.98).abs() < 1e-9);
+    assert_eq!(around[2..], [-21.0, 0.0]);
     let across = chart().series(series(
         "a",
         Mark::Area,
@@ -149,7 +151,7 @@ fn cht050_a_sparkline_fills_its_size_and_leaves_gaps() {
 }
 
 #[test]
-fn cht004_points_have_room_beside_them() {
+fn cht027_data_have_room_beside_them() {
     let points = |kind| {
         let axis = |kind| AxisSpec::new("", kind);
         let data = samples(&[(1.0, Some(1.0)), (100.0, Some(2.0))]);
@@ -162,10 +164,10 @@ fn cht004_points_have_room_beside_them() {
     };
     let none = BTreeSet::new();
     let x = home(&points(AxisKind::Linear), &none).unwrap().x;
-    assert!((x.start() + 0.98).abs() < 1e-9 && (x.end() - 101.98).abs() < 1e-9);
+    assert!((x.start() + 3.95).abs() < 1e-9 && (x.end() - 104.95).abs() < 1e-9);
     // On a logarithmic axis the room is a part of the decades, so it never reaches zero.
     let x = home(&points(AxisKind::Log), &none).unwrap().x;
-    assert!((x.start().log10() + 0.04).abs() < 1e-9 && (x.end().log10() - 2.04).abs() < 1e-9);
+    assert!((x.start().log10() + 0.1).abs() < 1e-9 && (x.end().log10() - 2.1).abs() < 1e-9);
 }
 
 /// Values from the smallest to the largest, with a neighbour that differs only by rounding.

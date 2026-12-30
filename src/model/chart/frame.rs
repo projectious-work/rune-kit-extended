@@ -20,8 +20,9 @@ pub(super) const BAR_SHARE: f64 = 0.8;
 pub(super) const DAY_MS: f64 = 86_400_000.0;
 /// The room above and below the data, as a part of their height.
 const HEADROOM: f64 = 0.05;
-/// The room beside points, as a part of the width, so that the edge cuts none.
-pub(super) const BESIDE_POINTS: f64 = 0.02;
+/// The room beside the data on an axis of numbers or times, as a part of their width: a line that
+/// begins on the axis is hard to tell from it, and the edge would cut a point.
+pub(crate) const BESIDE: f64 = 0.05;
 /// The same beside bubbles, and above and below them, where a plot is mostly shorter.
 const BESIDE_BUBBLES: f64 = 0.08;
 const ABOVE_BUBBLES: f64 = 0.15;
@@ -308,17 +309,17 @@ fn x_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
         add(&mut range, r.from, axis);
         add(&mut range, r.to, axis);
     }
-    if shown.iter().any(|s| s.mark == Mark::Points) {
-        range = range.map(|r| wider(axis, r, BESIDE_POINTS));
-    }
-    if shown.iter().any(|s| s.mark == Mark::Bubbles) {
-        range = range.map(|r| wider(axis, r, BESIDE_BUBBLES));
-    }
+    let bubbles = shown.iter().any(|s| s.mark == Mark::Bubbles);
+    let beside = if bubbles { BESIDE_BUBBLES } else { BESIDE };
+    let range = range.map(|(low, high)| match high > low {
+        true => wider(axis, (low, high), beside),
+        false => (low, high),
+    });
     or_no_data(axis, range.and_then(|(a, b)| Window::readable(axis, a, b)))
 }
 
 /// The range with a part of its width more on each side, as wide as the axis shows it.
-pub(super) fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64) {
+pub(crate) fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64) {
     if axis == Axis::Log {
         let pad = (high.log10() - low.log10()) * part;
         return (

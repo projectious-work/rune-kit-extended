@@ -46,7 +46,8 @@ which prevails for them.
   The marks SHALL NOT be hit by the pointer.
 - **CHT-022** While data are loading, empty or failed, the chart SHALL show the preset of `view.patterns` in its place
   and keep its size.
-- **CHT-023** The titles of the axes SHALL be shown beside the axes. The title of the chart SHALL be shown above it,
+- **CHT-023** The titles of the axes SHALL be shown at the axes, as `axis_titles` defines: nearer to the labels of their axis than to
+  anything else. The title of the chart SHALL be shown above it,
   unless the host turns that off.
 - **CHT-024** A chart too small for its legend, titles or toolbar SHALL leave them out in the order of `small`, before
   the plot becomes smaller than its least size.
@@ -54,6 +55,9 @@ which prevails for them.
   stay there with one button more that shows and hides the others in a line below. A title that is still too long SHALL wrap.
 - **CHT-026** The legend SHALL be quieter than the data: an entry has no ground of its own, and that of a hidden series is
   paler and struck through.
+- **CHT-027** On axes of numbers and times the data SHALL have room on all sides, as `headroom` defines, except at a base that bars or
+  areas stand on, and at the newest value of a chart that follows its data.
+- **CHT-028** Title, legend, the title of the y axis and notes SHALL begin at one left edge.
 
 ## Pointer and keyboard
 

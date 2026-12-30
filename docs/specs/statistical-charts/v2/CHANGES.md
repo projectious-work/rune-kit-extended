@@ -1,8 +1,9 @@
 # statistical-charts: changes from v1 to v2
 
-**Rationale:** the design review of 2026-12-29 found values on some bars and not on others.
+**Rationale:** the design review of 2026-12-29 found values on some bars and not on others. The comparison with the galleries of Matplotlib 3.11.2
+(F-124) found bars of a histogram that begin on the axis.
 
-**Added requirements:** `STA-066`, `STA-067`.
+**Added requirements:** `STA-066`, `STA-067`, `STA-068`.
 
 **Changed requirements:** `STA-033` (values in all cells or in none).
 

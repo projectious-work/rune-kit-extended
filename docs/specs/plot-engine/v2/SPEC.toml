@@ -20,7 +20,7 @@ data = "Nothing is stored; all data stay in the memory of the host."
 process = "A chart is computed and shown in one step."
 messages = "Only the host and the component talk to each other."
 code = false
-breaking = "No item goes away. What people see changes: shorter times, grouped numbers, a quieter legend."
+breaking = "No item goes away. What people see changes: shorter times, grouped numbers, a quieter legend, a mark at every label."
 costs = false
 
 [[view]]

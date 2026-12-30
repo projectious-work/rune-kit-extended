@@ -38,6 +38,9 @@ weeks that begin on a Monday, local time zones, and a new kind of layer: the ext
 - **The user wins over the data.** Following new data stops when the user pans or zooms.
 - **The engine draws and reports.** Summary, table, legend, tooltip text and announcements belong to the charts (F-11).
 - **Months, not 50 days.** A line at 20 April says nothing by itself; a line at 1 April does.
+- **A mark for every label**, taken over as a pattern from Matplotlib: the eye goes from the text over the mark to the grid line. The
+  mark points outward, so that it never looks like data.
+- **Left out, not moved.** A label pushed inward stands beside its line and says a wrong place. The next label is right.
 - **The year once.** A year in every label takes the room that a second or third label needs.
 
 ## Relation to rendering-trial

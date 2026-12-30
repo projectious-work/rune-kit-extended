@@ -2,7 +2,8 @@
 
 use super::types::{Axis, Window};
 
-/// The room that a tick with a short label needs along the x axis.
+/// The room of a tick along the x axis, which a short label needs. The steps are 1, 2 and 5, so the
+/// ticks stand up to two and a half times as far apart.
 pub(crate) const SHORT_LABEL: f32 = 56.0;
 
 /// An upper bound of ticks, so that an absurd window or target cannot exhaust the memory
@@ -159,20 +160,6 @@ impl Scale {
             Axis::Band => self.bands(),
             Axis::Log => self.log_ticks(target),
         }
-    }
-
-    /// The same, but an axis of time that would have fewer than three ticks gets more of them, up
-    /// to a target of `most`: two ticks tell little of a span of time.
-    pub(crate) fn readable_ticks(&self, target: u32, most: u32) -> Ticks {
-        let mut ticks = self.ticks(target);
-        if self.axis == Axis::Time {
-            let mut target = target.max(1);
-            while ticks.values.len() < 3 && target < most.min(MOST_TICKS) {
-                target += 1;
-                ticks = self.ticks(target);
-            }
-        }
-        ticks
     }
 
     /// A tick at every power of ten, or every 2nd, 5th, 10th and so on where there are more than

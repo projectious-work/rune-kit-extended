@@ -8,7 +8,7 @@ use rune_kit::{
 
 use super::link::Link;
 use super::overview::still;
-use super::parts::left_of_plot;
+use super::parts::start_of_plot;
 use super::state::{ChartEvent, ChartNote, ChartState, NOTE_CHARS};
 use crate::view::messages::{ChartMessages, fill};
 use crate::view::render::measure;
@@ -54,7 +54,7 @@ fn sign(kit: &Kit, number: usize) -> El {
 pub(super) fn signs(state: &ChartState, kit: &Kit) -> Vec<El> {
     let layout = measures(kit);
     let (width, _) = state.plot().scene().size();
-    let left = left_of_plot(state.plot_box[0], width, layout.ring());
+    let [left, above] = start_of_plot(kit, state.plot_box[0], width);
     let size = measure(kit, "0").1.ceil();
     let mut seen: Vec<[f32; 2]> = Vec::new();
     let all = state.notes().iter().zip(1..).filter_map(|(note, number)| {
@@ -68,7 +68,7 @@ pub(super) fn signs(state: &ChartState, kit: &Kit) -> Vec<El> {
         let below = seen.iter().filter(|s| **s == at).count() as f32;
         seen.push(at);
         let step = size + layout.space.hairline;
-        let top = layout.ring() + at[1] - layout.space.related - step * (below + 1.0);
+        let top = above + at[1] - layout.space.related - step * (below + 1.0);
         let x = (at[0] - size / 2.0).clamp(0.0, (width - size).max(0.0));
         let sign = sign(kit, number).key(format!("{}/noted/{}", state.key, note.id));
         Some(still(sign.absolute(left + x, top.max(0.0))))

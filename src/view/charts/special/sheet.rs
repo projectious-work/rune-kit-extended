@@ -6,7 +6,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
-use crate::model::chart::Quality;
+use crate::model::chart::{BESIDE, Quality, wider};
 use crate::model::plot::{Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window};
 use crate::view::render::{Figure, measure, width_of};
 use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles};
@@ -392,6 +392,12 @@ pub(super) struct Axes {
     y: [f64; 2],
 }
 
+/// The ends of a scale with room beside the data, so that none lies on the edge of the plot.
+pub(super) fn beside([from, to]: [f64; 2]) -> [f64; 2] {
+    let (from, to) = wider(Axis::Linear, (from, to), BESIDE);
+    [from.max(-f64::MAX), to.min(f64::MAX)]
+}
+
 /// How far along a scale a value is.
 pub(super) fn share(value: f64, [from, to]: [f64; 2]) -> f32 {
     ((value - from) / (to - from)) as f32
@@ -424,10 +430,7 @@ fn ticks_of([from, to]: [f64; 2], axis: Axis, room: f32, each: f32) -> Ticks {
             values: Vec::new(),
             step: 1.0,
         },
-        |window| {
-            let most = (room / SHORT_LABEL).floor().max(1.0) as u32;
-            Scale::new(axis, window).readable_ticks(count, most)
-        },
+        |window| Scale::new(axis, window).ticks(count),
     )
 }
 
@@ -634,7 +637,7 @@ impl<'a> Sheet<'a> {
         left: f32,
     ) -> Axes {
         let gaps = self.gaps;
-        let bottom = x.map_or(0.0, |_| gaps.text + gaps.control);
+        let bottom = x.map_or(0.0, |_| gaps.text + gaps.related);
         // Half a line above, so that the highest tick has room beside it.
         let above = y.map_or(self.above, |_| self.above.max(gaps.text / 2.0));
         let high = (self.size[1] - bottom - above).max(1.0);
@@ -657,18 +660,32 @@ impl<'a> Sheet<'a> {
         for (&value, words) in y_ticks.iter().zip(&labels) {
             let at = axes.y(value);
             self.line(vec![[left, at], [left + wide, at]], gaps.line, Paint::Grid);
-            self.say(words, Voice::Quiet, [left - gaps.related, at], [1.0, 0.5]);
+            if self.say(words, Voice::Quiet, [left - gaps.related, at], [1.0, 0.5]) {
+                self.line(
+                    vec![[left - gaps.control, at], [left, at]],
+                    gaps.line,
+                    Paint::Axis,
+                );
+            }
         }
         if let Some(x) = x {
-            let ticks = ticks_of(x, x_axis, wide, 6.0 * gaps.text);
+            let ticks = ticks_of(x, x_axis, wide, SHORT_LABEL);
             let mut before = None;
             for value in ticks.values {
                 let at = axes.x(value);
                 self.line(vec![[at, above], [at, end]], gaps.line, Paint::Grid);
-                let place = [at, end + gaps.control];
+                let place = [at, end + gaps.related];
                 let words = x_words(value, ticks.step, before);
-                if self.say(&words, Voice::Quiet, place, [0.5, 0.0]) {
+                let half = self.width(&short(&words), Voice::Quiet) / 2.0;
+                // One that would be moved away from its tick is left out.
+                let stays = at - half >= -gaps.control && at + half <= self.size[0] + gaps.control;
+                if stays && self.say(&words, Voice::Quiet, place, [0.5, 0.0]) {
                     before = Some(value);
+                    self.line(
+                        vec![[at, end], [at, end + gaps.control]],
+                        gaps.line,
+                        Paint::Axis,
+                    );
                 }
             }
             self.line(

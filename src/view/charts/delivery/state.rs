@@ -1,7 +1,7 @@
 //! `FlowState`: what the host keeps of one cumulative flow.
 
 use crate::model::base::ModelError;
-use crate::model::chart::FlowDay;
+use crate::model::chart::{BESIDE, FlowDay, wider};
 use crate::model::plot::{Axis, PlotInput, PlotState, Scale, Viewport, Window};
 use crate::model::time::Date;
 
@@ -51,7 +51,9 @@ fn top_of(days: &[FlowDay]) -> f64 {
 /// From the first day to the last, and from zero to above the highest band. A window of no
 /// width does not exist, so nothing to show is a window of one.
 fn view_of(days: &[FlowDay], top: f64) -> Option<Viewport> {
-    let x = Window::new(0.0, days.len().max(1) as f64).ok()?;
+    let days = (0.0, days.len().max(1) as f64);
+    let (first, last) = wider(Axis::Linear, days, BESIDE);
+    let x = Window::new(first, last).ok()?;
     let top = if top > 0.0 { top * HEADROOM } else { 1.0 };
     let y = Window::new(0.0, top).ok()?;
     Some(Viewport { x, y })

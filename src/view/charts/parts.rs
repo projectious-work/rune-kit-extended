@@ -17,7 +17,7 @@ use crate::model::plot::{
     Along, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
 };
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{clipped, measure, swatch, text_width};
+use crate::view::render::{clipped, measure, right_room, swatch, text_width, top_room};
 use crate::view::tokens::{Design, caption, measures};
 
 /// The size of the sign on a bar, and how far its middle stands from the end of the bar.
@@ -289,7 +289,8 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
     lines.extend(together.into_iter().map(|line| (None, line)));
     card(kit, &state.key, title, lines, |size| {
         let plot = state.plot().scene().size().0;
-        beside(state.plot_box, plot, kit, told.at, size)
+        let start = start_of_plot(kit, state.plot_box[0], plot);
+        beside(state.plot_box, start, kit, told.at, size)
     })
 }
 
@@ -357,25 +358,30 @@ pub(in crate::view) fn card(
 }
 
 /// How far the plot stands from the left of its box: the ring and the labels of the y axis.
-pub(super) fn left_of_plot(box_wide: f32, plot_wide: f32, ring: f32) -> f32 {
-    (box_wide - ring - plot_wide).max(0.0)
+pub(super) fn left_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32) -> f32 {
+    (box_wide - measures(kit).ring() - right_room(kit) - plot_wide).max(0.0)
 }
 
-/// Where a box of `size` goes: right of the place, else left of it, never beyond the box of the
-/// plot.
+/// Where the plot stands in its box.
+pub(super) fn start_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32) -> [f32; 2] {
+    [
+        left_of_plot(kit, box_wide, plot_wide),
+        measures(kit).ring() + top_room(kit),
+    ]
+}
+
+/// Where a box of `size` goes: right of the place `at` in a plot that starts at `start`, else left
+/// of it, never beyond the box of the plot.
 pub(in crate::view) fn beside(
     [box_wide, box_high]: [f32; 2],
-    plot_wide: f32,
+    start: [f32; 2],
     kit: &Kit,
     at: [f32; 2],
     [wide, high]: [f32; 2],
 ) -> [f32; 2] {
     let layout = measures(kit);
-    let (ring, apart) = (layout.ring(), layout.space.group);
-    let (x, y) = (
-        left_of_plot(box_wide, plot_wide, ring) + at[0],
-        ring + at[1],
-    );
+    let apart = layout.space.group;
+    let (x, y) = (start[0] + at[0], start[1] + at[1]);
     let right = x + apart;
     let left = x - apart - wide;
     let along = if right + wide <= box_wide {
@@ -402,8 +408,8 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     let spec = state.spec();
     let view = plot.viewport();
     let layout = measures(kit);
-    let (space, ring) = (layout.space, layout.ring());
-    let offset = left_of_plot(state.plot_box[0], width, ring);
+    let space = layout.space;
+    let [offset, above] = start_of_plot(kit, state.plot_box[0], width);
     let line = measure(kit, "0").1.ceil();
     if width < NOTED[0] || height < NOTED[1] {
         return Vec::new();
@@ -475,7 +481,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
             .fill(kit.c.bg_base)
             .radius(layout.shape.panel)
             .child(label);
-        out.push(holder.absolute(offset + rect[0], ring + rect[1]));
+        out.push(holder.absolute(offset + rect[0], above + rect[1]));
     }
     out
 }
@@ -630,7 +636,8 @@ pub(super) fn button_width(kit: &Kit, label: &str) -> f32 {
 }
 
 /// The entry of a legend that shows and hides something: its sign and name without a ground, so
-/// that the data stay in front, and a line through the paler name when it is hidden.
+/// that the data stay in front, and a line through the paler name when it is hidden. Its sign stands
+/// at its very edge, so that the legend begins where the title does; its focus ring lies inside.
 pub(super) fn entry<S: 'static>(
     kit: &Kit,
     key: String,
@@ -639,6 +646,14 @@ pub(super) fn entry<S: 'static>(
     [shown, live]: [bool; 2],
     press: impl Fn(&mut S, &mut Tx) + 'static,
 ) -> El {
+    let layout = measures(kit);
+    let mut flush = kit.clone();
+    let mut metrics = kit
+        .metrics
+        .button
+        .unwrap_or_else(|| ButtonMetrics::kit(kit));
+    metrics.small.padding_x = 0.0;
+    flush.metrics.button = Some(metrics);
     let (button, key) = button(name, key, live, press);
     let ink = if shown {
         kit.c.text_base
@@ -663,7 +678,9 @@ pub(super) fn entry<S: 'static>(
             fill: Color::TRANSPARENT,
             ..skin
         })
-        .build(kit)
+        .build(&flush)
+        .min_w(layout.target)
+        .focus_ring(layout.focus_width, -layout.focus_width, kit.c.border_focus)
         .key(key)
 }
 
@@ -688,21 +705,46 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         .role("group")
         .label(messages.chart_legend.clone())
         .flex_wrap()
-        // The chart clips at its edge; the borders and focus rings of the buttons need room.
-        .padding(measures(kit).ring())
-        .gap(measures(kit).space.related)
+        .gap(measures(kit).space.group)
         .children(entries.collect::<Vec<_>>())
 }
 
-/// The title of an axis, a line of its own.
-pub(super) fn axis_title(kit: &Kit, title: &str, centred: bool) -> El {
-    // What stands around it comes and goes, so it needs a name of its own.
-    let name = if centred { "below" } else { "beside" };
-    let title = text(title.to_string())
-        .font(caption(kit))
-        .color(kit.c.text_muted)
-        .single_line();
-    let line = row().key(format!("axis-title-{name}")).self_stretch();
-    let line = if centred { line.justify_center() } else { line };
-    line.child(title).child(el())
+/// A plot between the titles of its axes, each near the labels of its axis: the one at the side
+/// above the plot, the one below in the middle of the plot, which is `wide`,
+/// or of everything where that is not known and zero.
+pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32) -> El {
+    let layout = measures(kit);
+    // The box of the plot keeps a ring of its own around it.
+    let gap = (layout.space.control - layout.ring()).max(0.0);
+    let words = |t: &str| {
+        text(t.to_owned())
+            .font(caption(kit))
+            .color(kit.c.text_muted)
+            .single_line()
+    };
+    let beside = (!beside.is_empty()).then(|| {
+        let line = row().key("axis-title-beside").self_stretch();
+        line.child(words(beside)).child(el())
+    });
+    let below = (!below.is_empty()).then(|| {
+        let line = row().key("axis-title-below").self_stretch();
+        // A title longer than the plot has the whole width.
+        if text_width(below, caption(kit)) > wide {
+            return line.justify_center().child(words(below)).child(el());
+        }
+        let middle = row().w(wide).justify_center().child(words(below));
+        line.justify_end()
+            .pr(layout.ring() + right_room(kit))
+            .child(middle)
+    });
+    col()
+        .grow(1.0)
+        .flex_basis(0.0)
+        .self_stretch()
+        .min_w(0.0)
+        .min_h(0.0)
+        .gap(gap)
+        .children(beside)
+        .child(plot)
+        .children(below)
 }
