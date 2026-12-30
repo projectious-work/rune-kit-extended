@@ -1,5 +1,7 @@
 //! What a drawing is made of, and the pen that puts it on the sheet.
 
+use std::cell::Cell;
+
 use crate::model::base::Id;
 
 /// The most marks and the most parts of one drawing; what comes later is left out, and
@@ -514,6 +516,9 @@ pub struct Sketch<'a> {
     marks: Vec<Mark>,
     parts: Vec<Part>,
     summary: String,
+    room: Option<f32>,
+    /// Whether the kind asked for the room, so that it draws anew when this changes.
+    follows: Cell<bool>,
     cut: bool,
 }
 
@@ -529,8 +534,24 @@ impl<'a> Sketch<'a> {
             marks: Vec::new(),
             parts: Vec::new(),
             summary: String::new(),
+            room: None,
+            follows: Cell::new(false),
             cut: false,
         }
+    }
+
+    /// The same for a pane with room for a drawing of this width.
+    #[must_use]
+    pub fn within(mut self, width: f32) -> Sketch<'a> {
+        self.room = Some(width);
+        self
+    }
+
+    /// The width that the pane has room for, for kinds that can continue in further rows. Such a
+    /// drawing is made anew when the pane changes its width.
+    pub fn room(&self) -> Option<f32> {
+        self.follows.set(true);
+        self.room
     }
 
     /// The same with a way to say the texts of the library in another language.
@@ -732,6 +753,7 @@ impl<'a> Sketch<'a> {
             marks: self.marks,
             parts: self.parts,
             summary: self.summary,
+            follows: self.follows.get(),
             size: [x1 - x0, y1 - y0],
             cut: self.cut,
         }
@@ -744,6 +766,7 @@ pub struct Drawing {
     marks: Vec<Mark>,
     parts: Vec<Part>,
     summary: String,
+    follows: bool,
     size: [f32; 2],
     cut: bool,
 }
@@ -762,6 +785,11 @@ impl Drawing {
     /// What it shows, in one sentence.
     pub fn summary(&self) -> &str {
         &self.summary
+    }
+
+    /// Whether it depends on the room that the pane has.
+    pub fn follows_room(&self) -> bool {
+        self.follows
     }
 
     /// Its width and height.

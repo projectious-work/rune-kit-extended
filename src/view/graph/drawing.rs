@@ -3,7 +3,7 @@
 
 mod inks;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
@@ -84,6 +84,8 @@ pub struct DrawingState {
     selected: Option<Id>,
     /// The drawing as last made, with what it was made for.
     made: RefCell<Option<(Letters, String, Rc<Drawing>)>>,
+    /// The width that it was made for.
+    room: Cell<f32>,
 }
 
 impl fmt::Debug for DrawingState {
@@ -105,6 +107,7 @@ impl DrawingState {
             board: Board::default(),
             selected: None,
             made: RefCell::new(None),
+            room: Cell::new(0.0),
         }
     }
 
@@ -140,8 +143,15 @@ impl DrawingState {
         self.board.set_overview(shows);
     }
 
-    /// The drawing for these fonts, distances and language.
+    /// The drawing for the pane as last laid out.
     fn drawing(&self, kit: &Kit) -> Rc<Drawing> {
+        let [width, _] = pane::viewport(&format!("{}/pane", self.key), kit);
+        self.drawing_within(width, kit)
+    }
+
+    /// The drawing for a pane of this width, and for these fonts, distances and language.
+    fn drawing_within(&self, width: f32, kit: &Kit) -> Rc<Drawing> {
+        let width = (width - 2.0 * padding(kit)).max(0.0).floor();
         let (letters, written) = (Letters::of(kit), Written::of(kit));
         // What tells one way to write numbers from another.
         let texts = kit.ext::<DrawingMessages>();
@@ -149,6 +159,7 @@ impl DrawingState {
         if let Some((before, language, drawing)) = &*self.made.borrow()
             && *before == letters
             && *language == locale
+            && (!drawing.follows_room() || self.room.get() == width)
         {
             return Rc::clone(drawing);
         }
@@ -174,9 +185,12 @@ impl DrawingState {
             written.number(plain)
         };
         let say = |english: &str| texts.say(english).to_owned();
-        let mut pen = Sketch::new(&measure, &number, letters.spacing).say(&say);
+        let mut pen = Sketch::new(&measure, &number, letters.spacing)
+            .say(&say)
+            .within(width);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());
+        self.room.set(width);
         self.made
             .replace(Some((letters, locale, Rc::clone(&drawing))));
         drawing
@@ -472,16 +486,20 @@ impl<S: 'static> DrawingView<S> {
     }
 }
 
+/// The space around a drawing that is shown as a whole.
+fn padding(kit: &Kit) -> f32 {
+    measures(kit).space.section
+}
+
 /// Takes the sizes of this build. A large drawing starts at its upper left corner.
 fn look(state: &DrawingState, drawing: &Drawing, viewport: [f32; 2], kit: &Kit) {
     let start = Start {
         least: pane::least(viewport, kit),
         toward: [0.0, 0.0],
     };
-    let padding = measures(kit).space.section;
-    state
-        .board
-        .measure(drawing.size(), viewport, padding, Some(start));
+    let size = drawing.size();
+    let board = &state.board;
+    board.measure(size, viewport, padding(kit), Some(start));
 }
 
 /// What stands in the pane: the drawing, its texts and its parts for assistive technology.
@@ -576,7 +594,7 @@ impl crate::view::export::Exportable for DrawingState {
 /// A drawing without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
 pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit) -> El {
-    let drawing = state.drawing(kit);
+    let drawing = state.drawing_within(viewport[0], kit);
     look(state, &drawing, viewport, kit);
     el().role("listbox")
         .label(state.said())
