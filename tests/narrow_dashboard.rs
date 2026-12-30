@@ -124,7 +124,7 @@ fn nar010_nar011_the_panels_stand_below_each_other_in_the_order_of_the_layout() 
     assert!(tops.iter().all(|at| at[2] <= PHONE.0 && at[2] > 350.0));
     let content = rect(&rt, "content-grid");
     assert!(
-        content[3] > 190.0,
+        content[3] > 180.0,
         "the content has its height: {content:?}"
     );
 

@@ -18,7 +18,17 @@
 //! ```
 //!
 //! A theme sets colors only. Distances, fonts and motion stay those of the neutral `Kit`, and the host
-//! can change the result further, such as with `Kit::increased_contrast` or `Design::apply`.
+//! can change the result further, such as with `Kit::increased_contrast`. [`Design::look`] gives Rune's own
+//! controls the look of this library too:
+//!
+//! ```
+//! use rune_kit_extended::view::{themes::color_theme, tokens::Design};
+//!
+//! let kit = color_theme("tokyo-night").map(|theme| Design::look(theme.kit()));
+//! assert!(kit.is_some());
+//! ```
+//!
+//! [`Design::look`]: crate::view::tokens::Design::look
 //!
 //! An application that offers the themes ships [`NOTICE`].
 

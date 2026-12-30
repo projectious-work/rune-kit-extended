@@ -59,11 +59,44 @@ contrast and drew one page of the gallery with each theme; the other components 
 - **The choice belongs to the host**, as all state does. It stores the identity, which is why that is stable.
 - **Code in documents** keeps the colors that Rune derives for code from the `Kit`; a mapping to the ten colors can follow.
 
-## Out of scope
+## Scope and non-goals
 
-The choice in the gallery comes with a next version of `gallery-application`: a button in the title bar opens a
-list with search, color samples and families, "Neutral" first. A ready-made component for choosing a theme, themes
-that a user writes, and a terminal palette are not part of this version.
+In scope: the colors of 75 themes, the rule that makes a `Kit` of them, and the notice of their sources. Not in scope: the choice in the
+gallery, which belongs to `gallery-application`, a ready-made component for choosing a theme, themes that a user writes, and a terminal
+palette.
+
+## Success criteria
+
+- In each theme, cards are lighter than the window around them, except where the background is black.
+- No text or mark of a theme misses its contrast, on cards or on the window.
+
+## Assumptions and dependencies
+
+- `Kit::from_palette_focus` and `legible_on_all` of the pinned Rune revision keep their results.
+- `design-layer@v5` gives a theme its distances, headings and edges.
+
+## Decisions and alternatives
+
+| Choice | Rejected | Why |
+|---|---|---|
+| The window gets darker | cards get lighter than the background | the texts of the themes were chosen for their background and stay readable on it |
+| Steps in OKLab lightness | mixing with black | a mix changes dark themes much less than light ones |
+| `ColorTheme::kit` sets colors only | it attaches the design layer too | a host can still change the colors; `Design::look` adds the rest in one call |
+
+## Risks
+
+| Risk | Level | Response |
+|---|---|---|
+| A host fills cards with `c.page` | low | they then have the color of the window, as in v1; `CHANGES.md` names the change |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+Hosts change nothing. One that wants the old look fills its window with `c.bg_base`. A release with version 1 takes the change back;
+nothing is stored.
 
 ## Decisions by the owner
 
