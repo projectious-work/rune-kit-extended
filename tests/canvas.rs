@@ -198,9 +198,9 @@ fn run(rt: &mut Runtime<Gallery>, command: CanvasCommand) {
 /// Gives the keys to the drawing, with nothing chosen.
 fn begin(rt: &mut Runtime<Gallery>) {
     let (x, y) = rt.find("canvas/stage").unwrap();
-    rt.pointer_move(x, y + 255.0);
-    rt.pointer_down(x, y + 255.0);
-    rt.pointer_up(x, y + 255.0);
+    rt.pointer_move(x, y + 235.0);
+    rt.pointer_down(x, y + 235.0);
+    rt.pointer_up(x, y + 235.0);
     settle(rt);
 }
 
@@ -257,4 +257,21 @@ fn cnv240_a_board_from_the_panel_begins_with_tasks() {
     run(&mut rt, CanvasCommand::Stop);
     click(&mut rt, "canvas/create/kind/2");
     save(&mut rt, size, "panel-templates");
+}
+
+#[test]
+fn cnv306_two_others_draw_along_and_leave() {
+    let mut rt = open("canvas", false, (1200.0, 800.0), 2.0);
+    rt.poll = Some(app::poll);
+    click(&mut rt, "canvas-mates");
+    for _ in 0..12 {
+        rt.frame(1.2);
+    }
+    settle(&mut rt);
+    assert!(rt.find("canvas/pointer/ben").is_some());
+    assert!(tree(&rt).contains("Pack"));
+    save(&mut rt, (1200.0, 800.0), "canvas-together");
+    click(&mut rt, "canvas-mates");
+    assert!(rt.find("canvas/people").is_none());
+    assert!(rt.find("canvas/pointer/ben").is_none());
 }

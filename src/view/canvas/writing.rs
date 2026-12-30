@@ -167,6 +167,7 @@ impl CanvasState {
         let objects = objects.filter(|e| matches!(e.form, Form::Object(_)));
         let objects: Vec<Id> = objects.map(|e| e.id.clone()).collect();
         make_room(&mut self.canvas, &objects, fonts);
+        self.publish(true);
     }
 }
 

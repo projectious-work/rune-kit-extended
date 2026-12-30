@@ -76,7 +76,10 @@ pub use rough::{Paint, Stroke, strokes};
 pub use shape::{Outline, OutlineGroup};
 #[allow(unused_imports, reason = "only the view of the canvas needs it")]
 pub(crate) use shared::mark;
-pub use shared::{CanvasChange, read_message, read_snapshot, write_message, write_snapshot};
+pub use shared::{
+    CanvasChange, CanvasSpot, read_message, read_snapshot, read_spot, write_message,
+    write_snapshot, write_spot,
+};
 pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
 pub use table::{

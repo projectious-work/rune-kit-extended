@@ -838,6 +838,12 @@ impl Gallery {
         } else {
             self.logs.rest();
         }
+        if self.page == Page::Canvas
+            && let Some((new, wait)) = self.sketch.frame(clock)
+        {
+            tx.wake_after(Duration::from_secs_f64(wait));
+            came |= new;
+        }
         came
     }
 

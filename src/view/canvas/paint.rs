@@ -206,12 +206,17 @@ impl<S: 'static> Painter<'_, S> {
         let [x, y, w, h] = bounds(element);
         let [left, top] = self.camera.place([x, y]);
         // Assistive technology learns where the element is; what draws it says nothing itself.
-        let said = el()
+        let mut said = el()
             .key(format!("{}/element/{}", self.key, element.id.key_part()))
             .role("img")
             .label(named(element, self.messages))
             .absolute(left, top)
             .size(w * self.camera.scale, h * self.camera.scale);
+        if !self.still
+            && let Some(who) = self.state.said_at(&element.id, &self.kit.ext())
+        {
+            said = said.description(who);
+        }
         let mut parts = vec![said];
         let place = self.camera.place([element.area[0], element.area[1]]);
         match &element.form {

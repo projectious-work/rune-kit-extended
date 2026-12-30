@@ -12,6 +12,7 @@ use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
 use super::paint::Colors;
+use super::presence;
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
 use super::tool::CanvasTool;
@@ -304,7 +305,8 @@ pub(super) fn beside<S: 'static>(
         .min_h(0.0)
         .self_stretch()
         .child(drawing)
-        .children(map);
+        .children(map)
+        .children(presence::following(link, state, kit));
     let [wide, high] = state.room.get();
     let narrow = wide < kit.ext::<Design>().breakpoint.small;
     let side = state.panels.side;

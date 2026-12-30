@@ -19,6 +19,7 @@ mod object;
 mod overview;
 mod paint;
 mod panel;
+mod presence;
 mod slides;
 mod state;
 #[cfg(feature = "stories")]

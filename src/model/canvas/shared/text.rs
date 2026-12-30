@@ -17,9 +17,9 @@ use super::{CanvasChange, ELEMENTS, Part, Parts, Place, Step};
 use crate::model::base::{Id, Joint, ModelError, Sent, Snapshot};
 
 /// The version of the layout.
-const VERSION: u32 = 1;
+pub(super) const VERSION: u32 = 1;
 /// The most bytes of a name.
-const NAME: usize = 200;
+pub(super) const NAME: usize = 200;
 /// The most changes in one text, and the most windows that a drawing knows.
 const CHANGES: usize = 100_000;
 /// The greatest number that all readers of JSON keep exactly.
@@ -29,7 +29,7 @@ const PARTS: [&str; 8] = [
     "place", "form", "look", "label", "groups", "frame", "extra", "new",
 ];
 
-type Read<T> = Result<T, ModelError>;
+pub(super) type Read<T> = Result<T, ModelError>;
 
 /// Writes what a [`Shared`](crate::model::base::Shared) canvas sends.
 pub fn write_message(message: &Sent<CanvasChange>) -> String {
@@ -114,13 +114,13 @@ pub fn read_snapshot(text: &str) -> Result<Snapshot<Canvas>, ModelError> {
     })
 }
 
-fn too_long() -> ModelError {
+pub(super) fn too_long() -> ModelError {
     ModelError::LimitExceeded {
         limit: "canvas_change",
     }
 }
 
-fn root(text: &str) -> Read<Value> {
+pub(super) fn root(text: &str) -> Read<Value> {
     let root = parse(text)?;
     let version = root["canvas"].as_u64().ok_or(ModelError::InvalidDomain)?;
     if version != u64::from(VERSION) {
@@ -130,7 +130,7 @@ fn root(text: &str) -> Read<Value> {
     Ok(root)
 }
 
-fn name(value: &Value) -> Read<Id> {
+pub(super) fn name(value: &Value) -> Read<Id> {
     match value.as_str() {
         Some(text) if text.len() > NAME => Err(too_long()),
         Some(text) if !text.is_empty() => Ok(Id::new(text)),
@@ -142,7 +142,7 @@ fn maybe(value: &Value) -> Read<Option<Id>> {
     (!value.is_null()).then(|| name(value)).transpose()
 }
 
-fn number(value: &Value) -> Read<u64> {
+pub(super) fn number(value: &Value) -> Read<u64> {
     let number = value.as_u64().filter(|number| *number <= LAST);
     number.ok_or(ModelError::InvalidDomain)
 }

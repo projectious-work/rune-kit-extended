@@ -31,6 +31,11 @@ fn around(element: &Element) -> Around {
     }
 }
 
+/// The corners of the box of an element in the view, `room` around it.
+pub(super) fn boxed(element: &Element, camera: &Camera, room: f32) -> Vec<[f32; 2]> {
+    corners(around(element), camera, room)
+}
+
 pub(super) fn frame(
     state: &CanvasState,
     camera: &Camera,

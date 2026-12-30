@@ -92,6 +92,10 @@ pub enum CanvasCommand {
     Panel(CanvasPanel),
     /// Shows the small map of the whole drawing, or hides it.
     Map,
+    /// Hides the pointers of the others and what they have chosen, or shows them.
+    Others,
+    /// Calls everyone to the part of the drawing that the user sees.
+    Gather,
     /// Shows the list of keys, or hides it.
     Help,
 }
@@ -191,6 +195,7 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('s', false, false, false) => C::Panel(CanvasPanel::Look),
         ('m', false, false, false) => C::Map,
         ('q', false, false, false) => C::KeepTool,
+        ('u', false, false, false) => C::Others,
         (letter, false, false, false) => C::Take(CanvasTool::of_key(letter)?),
         _ => return None,
     })
@@ -208,6 +213,8 @@ impl CanvasCommand {
                 | CanvasCommand::ShowAll
                 | CanvasCommand::Nudge(..)
                 | CanvasCommand::Help
+                | CanvasCommand::Others
+                | CanvasCommand::Gather
                 | CanvasCommand::Map
                 | CanvasCommand::Next
                 | CanvasCommand::Previous
@@ -239,6 +246,7 @@ impl CanvasState {
             C::Follow(_) => count == 1,
             C::UnlockAll => self.canvas.elements().any(|e| e.locked),
             C::ChooseAll | C::Next | C::Previous => !self.canvas.is_empty(),
+            C::Others | C::Gather => self.people().others().next().is_some(),
             _ => true,
         }
     }
@@ -289,10 +297,12 @@ impl CanvasState {
             C::Snap => self.snaps = !self.snaps,
             C::Take(tool) => self.set_tool(tool),
             C::KeepTool => self.keeps = !self.keeps,
+            C::Others if self.can(command) => self.hide_others(!self.others_are_hidden()),
+            C::Gather => return self.gather(),
             C::Help => self.help = !self.help,
             C::Map => self.panels.map = !self.panels.map,
             C::Panel(panel) => self.set_panel(panel, !self.panel_is_open(panel)),
-            C::Follow(side) => return self.follow(side),
+            C::Follow(side) => return self.follow_arrow(side),
             _ if !self.can(command) => return false,
             _ => return self.change(command),
         }
@@ -364,7 +374,7 @@ impl CanvasState {
         if self.cancel() || self.finish_writing() || self.leave() {
             return true;
         }
-        if self.inside.take().is_some() {
+        if self.inside.take().is_some() || self.stop_following() {
             return true;
         }
         if !self.chosen.is_empty() {
@@ -402,7 +412,7 @@ impl CanvasState {
         false
     }
 
-    fn follow(&mut self, side: Side) -> bool {
+    fn follow_arrow(&mut self, side: Side) -> bool {
         let next = match self.chosen.as_slice() {
             [only] => joined(&self.canvas, only, side),
             _ => None,

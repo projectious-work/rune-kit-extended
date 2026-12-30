@@ -2,18 +2,22 @@
 
 use std::rc::Rc;
 
-use rune::{El, Icon};
+use rune::{El, Icon, row};
 use rune_kit::Kit;
 
 use super::command::CanvasCommand;
 use super::panel::CanvasPanel;
+use super::presence;
 use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
-use crate::view::messages::{CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages};
+use crate::view::messages::{
+    CanvasCreateMessages, CanvasLookMessages, CanvasPresenceMessages, CanvasSlidesMessages,
+};
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
+use crate::view::tokens::measures;
 
 static CLOSER: Icon = Icon {
     name: "canvas-zoom-in",
@@ -132,5 +136,22 @@ pub(super) fn toolbar<S: 'static>(
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());
     add(keys.in_menu().shortcut("?"), C::Help);
-    line.build(&state.tools, kit, layer)
+    if state.people().others().next().is_some() {
+        let words = kit.ext::<CanvasPresenceMessages>();
+        let shows = !state.others_are_hidden();
+        let item = ToolItem::switch(id("others"), words.show.clone(), shows);
+        add(item.in_menu().shortcut("U"), C::Others);
+        let item = ToolItem::action(id("gather"), words.gather.clone());
+        add(item.in_menu(), C::Gather);
+    }
+    let line = line.build(&state.tools, kit, layer);
+    match presence::bar(link, state, kit, layer) {
+        None => line,
+        Some(people) => row()
+            .w_full()
+            .items_center()
+            .gap(measures(kit).space.related)
+            .child(line.grow(1.0).min_w(0.0))
+            .child(people),
+    }
 }

@@ -6,6 +6,7 @@
 //! the same part, the later one in the common order counts for everyone.
 
 mod diff;
+mod spot;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -18,6 +19,7 @@ use super::drawing::{Canvas, CanvasImage, ELEMENTS};
 use super::element::{CanvasColor, Element, Form};
 use crate::model::base::{Id, Joint};
 
+pub use spot::{CanvasSpot, read_spot, write_spot};
 pub use text::{read_message, read_snapshot, write_message, write_snapshot};
 
 /// Which parts of an element a change sets.

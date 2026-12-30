@@ -12,12 +12,13 @@ use super::gesture::Doing;
 use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
+use super::presence::Others;
 use super::tool::CanvasTool;
 use super::writing::Writing;
-use crate::model::base::{Id, ModelError, People};
+use crate::model::base::{Id, ModelError, Received, Sent, Shared, Snapshot};
 use crate::model::canvas::{
-    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
-    turned,
+    Canvas, CanvasChange, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words,
+    around, bounds, mark, turned,
 };
 use crate::view::patterns::Fold;
 
@@ -122,20 +123,12 @@ pub struct CanvasState {
     pub(super) tried: Option<Canvas>,
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
-    pub(super) people: People,
+    /// The drawing as several people change it, if they do.
+    joint: Option<Shared<Canvas>>,
+    pub(super) others: Others,
 }
 
 impl CanvasState {
-    /// Who works on the drawing together.
-    pub fn people(&self) -> &People {
-        &self.people
-    }
-
-    /// Says who works on the drawing together. The host calls it when someone comes or goes.
-    pub fn set_people(&mut self, people: People) {
-        self.people = people;
-    }
-
     /// Goes into an object, whose parts then take input.
     pub(super) fn enter(&mut self, id: &Id) -> bool {
         let there = self.canvas.get(id);
@@ -199,7 +192,8 @@ impl CanvasState {
         &self.canvas
     }
 
-    /// Shows another drawing. The steps to undo, the choice and the part that shows begin anew.
+    /// Shows another drawing. The steps to undo, the choice and the part that shows begin anew, and nobody
+    /// else changes it until [`CanvasState::share`].
     pub fn open(&mut self, canvas: Canvas) {
         let used = |id: &Id| canvas.image(id).is_some();
         self.pixels.retain(|id, _| used(id));
@@ -214,6 +208,7 @@ impl CanvasState {
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
             panels: std::mem::take(&mut self.panels),
+            others: std::mem::take(&mut self.others),
             ..CanvasState::new(canvas)
         };
     }
@@ -238,6 +233,11 @@ impl CanvasState {
         if before == self.canvas {
             return false;
         }
+        if self.joint.is_some() {
+            self.publish(false);
+            self.revision += 1;
+            return true;
+        }
         self.undo.push(before);
         if self.undo.len() > STEPS {
             self.undo.remove(0);
@@ -249,17 +249,24 @@ impl CanvasState {
 
     /// Whether there is a step to undo.
     pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
+        let joint = self.joint.as_ref();
+        joint.map_or(!self.undo.is_empty(), |joint| joint.steps().0)
     }
 
     /// Whether there is a step to take again.
     pub fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
+        let joint = self.joint.as_ref();
+        joint.map_or(!self.redo.is_empty(), |joint| joint.steps().1)
     }
 
-    /// Takes the last step back. Gives whether there was one.
+    /// Takes the last step back. Gives whether there was one. Where several people draw, it is the last
+    /// one of the user, and what someone else has changed since stays.
     pub fn undo(&mut self) -> bool {
         self.stop();
+        if let Some(joint) = &mut self.joint {
+            let done = !joint.undo().is_empty();
+            return done && self.shown_again();
+        }
         let Some(canvas) = self.undo.pop() else {
             return false;
         };
@@ -271,12 +278,143 @@ impl CanvasState {
     /// Takes the step again that was taken back last.
     pub fn redo(&mut self) -> bool {
         self.stop();
+        if let Some(joint) = &mut self.joint {
+            let done = !joint.redo().is_empty();
+            return done && self.shown_again();
+        }
         let Some(canvas) = self.redo.pop() else {
             return false;
         };
         self.undo.push(std::mem::replace(&mut self.canvas, canvas));
         self.stepped();
         true
+    }
+
+    /// Shows what several people have, after a step was taken back or again.
+    fn shown_again(&mut self) -> bool {
+        if let Some(joint) = &self.joint {
+            self.canvas = joint.data().clone();
+        }
+        self.stepped();
+        true
+    }
+
+    /// Lets several people change the drawing. It has to be the same one everywhere; who comes later
+    /// begins with [`CanvasState::join`]. `site` names this window among all that are open: the same
+    /// person in two windows has two.
+    ///
+    /// The steps to undo begin anew. From now on, the host sends [`CanvasState::outgoing`] after each
+    /// [`CanvasEvent::Changed`](super::CanvasEvent::Changed) and after each message, and gives every
+    /// message to [`CanvasState::receive`], the own ones too, for all in the same order.
+    ///
+    /// ```
+    /// # use rune_kit_extended::model::base::Id;
+    /// # use rune_kit_extended::model::canvas::{Canvas, Element, Form};
+    /// # use rune_kit_extended::view::canvas::CanvasState;
+    /// let [mut ann, mut ben] = ["ann-1", "ben-1"].map(|site| {
+    ///     let mut state = CanvasState::new(Canvas::new());
+    ///     state.share(Id::new(site));
+    ///     state
+    /// });
+    /// ann.edit(|canvas| {
+    ///     let id = canvas.free_id("box");
+    ///     let _ = canvas.add(Element::new(id, Form::Ellipse, [0.0, 0.0, 90.0, 60.0]));
+    /// });
+    /// while let Some(message) = ann.outgoing() {
+    ///     // A server would give it to everyone; `write_message` makes a text of it.
+    ///     ben.receive(message.clone());
+    ///     ann.receive(message);
+    /// }
+    /// assert_eq!(ann.canvas(), ben.canvas());
+    /// // Nobody takes back what someone else did.
+    /// assert!(ann.can_undo() && !ben.can_undo());
+    /// ```
+    pub fn share(&mut self, site: Id) {
+        self.stop();
+        self.canvas.set_mark(Some(mark(&site)));
+        self.joint = Some(Shared::new(site, self.canvas.clone()));
+        self.undo.clear();
+        self.redo.clear();
+    }
+
+    /// Opens the drawing on which others work already, from [`CanvasState::snapshot`] of one of them or of
+    /// a server. The host then gives all messages that came after it to [`CanvasState::receive`].
+    pub fn join(&mut self, site: Id, mut start: Snapshot<Canvas>) {
+        start.data.set_mark(Some(mark(&site)));
+        self.open(start.data.clone());
+        self.joint = Some(Shared::join(site, start));
+    }
+
+    /// What everyone has, for someone who joins and to store it. `None` where nobody else draws.
+    pub fn snapshot(&self) -> Option<Snapshot<Canvas>> {
+        self.joint.as_ref().map(Shared::snapshot)
+    }
+
+    /// Whether everyone has all changes of the user.
+    pub fn is_settled(&self) -> bool {
+        self.joint.as_ref().is_none_or(Shared::is_settled)
+    }
+
+    /// The message that the host sends now. `None` while the last one is on its way, and if there is
+    /// nothing to tell.
+    pub fn outgoing(&mut self) -> Option<Sent<CanvasChange>> {
+        self.joint.as_mut()?.outgoing()
+    }
+
+    /// The message that is on its way, to send it once more after the network was gone.
+    pub fn again(&self) -> Option<Sent<CanvasChange>> {
+        self.joint.as_ref()?.again()
+    }
+
+    /// Takes a message in the common order. What the user is doing goes on: a gesture, or a text that they
+    /// write.
+    pub fn receive(&mut self, message: Sent<CanvasChange>) -> Received<CanvasChange> {
+        let Some(joint) = &mut self.joint else {
+            return Received::Gap;
+        };
+        let old = joint.data().clone();
+        let done = joint.receive(message);
+        let new = joint.data();
+        let Some(change) = CanvasChange::between(&old, new) else {
+            return done;
+        };
+        let writing = self.writing.as_mut().map(|writing| &mut writing.before);
+        let mut before: Vec<&mut Canvas> = [self.before.as_mut(), self.tried.as_mut(), writing]
+            .into_iter()
+            .flatten()
+            .collect();
+        if before.is_empty() {
+            self.canvas = new.clone();
+        } else {
+            before.push(&mut self.canvas);
+            for canvas in before {
+                change.put(canvas, Some(&old));
+            }
+        }
+        self.stepped();
+        if self
+            .live
+            .as_ref()
+            .is_some_and(|id| self.canvas.get(id).is_none())
+        {
+            self.live = None;
+            self.inner = ObjectState::default();
+        }
+        done
+    }
+
+    /// Tells the others what is different now. `joined` makes it a part of the last step.
+    pub(super) fn publish(&mut self, joined: bool) {
+        let Some(joint) = &mut self.joint else {
+            return;
+        };
+        if let Some(change) = CanvasChange::between(joint.data(), &self.canvas) {
+            joint.change(change, joined);
+            // Arrows find their way again, for everyone alike.
+            if !joint.data().same(&self.canvas) {
+                self.canvas = joint.data().clone();
+            }
+        }
     }
 
     fn stepped(&mut self) {
@@ -445,17 +583,20 @@ impl CanvasState {
 
     /// The camera, which stays where it is from now on.
     pub(super) fn camera_mut(&mut self) -> &mut Camera {
+        self.stop_following();
         let now = self.look_at();
         self.camera.get_or_insert(now)
     }
 
     /// Shows the whole drawing, also when it grows.
     pub fn show_all(&mut self) {
+        self.stop_following();
         self.camera = None;
     }
 
     /// Shows this box of the drawing as large as it fits, but not larger than life.
     pub fn show(&mut self, area: [f32; 4]) {
+        self.stop_following();
         self.camera = Some(Camera::around(area, self.view.get(), AROUND));
     }
 

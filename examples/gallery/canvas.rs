@@ -1,7 +1,7 @@
 //! The page `canvas`: a drawing of how an order is handled, to go on with.
 
 use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};
-use rune_kit_extended::model::base::{Id, ModelError};
+use rune_kit_extended::model::base::{Id, ModelError, People};
 use rune_kit_extended::model::canvas::{
     Attachment, Canvas, CanvasColor, CanvasImage, Course, Element, Form, Hand, Hatch, Head, Hue,
     Look, Object, Slot, TextAlign, Words,
@@ -12,7 +12,11 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::canvas::{CanvasEvent, CanvasState, CanvasView};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
 
+use super::patterns::button;
 use super::{Gallery, export, layout};
+
+mod mates;
+use mates::Mates;
 
 /// The picture that this example puts in. An application lets the user choose a file.
 const HOUSE: &[u8] = include_bytes!("assets/house-garden.svg");
@@ -24,6 +28,8 @@ pub struct Sketch {
     state: CanvasState,
     /// Missing only when the chart above were wrong.
     chart: Option<ChartState>,
+    /// The others, while they draw along.
+    mates: Option<Mates>,
 }
 
 /// Orders of eight weeks, which the drawing shows as a chart.
@@ -246,8 +252,11 @@ impl Sketch {
         if let Some((_, pixels, _)) = house() {
             state.set_pixels(Id::new("house"), pixels);
         }
+        // From here on, others can come.
+        state.share(Id::new("you"));
         Sketch {
             state,
+            mates: None,
             chart: ChartState::new("canvas-chart", weekly()).ok(),
         }
     }
@@ -257,12 +266,35 @@ impl Sketch {
         &mut self.state
     }
 
+    /// Whether others draw along.
+    pub(super) fn plays(&self) -> bool {
+        self.mates.is_some()
+    }
+
+    /// Lets the others come or go.
+    fn invite(&mut self, come: bool) {
+        self.mates = come.then(|| Mates::come(&mut self.state)).flatten();
+        if self.mates.is_none() {
+            self.state.set_people(People::default());
+        }
+    }
+
+    /// Goes on with what the others do. Gives whether something is new, and in how many seconds the page
+    /// asks again.
+    pub(super) fn frame(&mut self, now: f64) -> Option<(bool, f64)> {
+        let mates = self.mates.as_mut()?;
+        Some(mates.play(&mut self.state, now))
+    }
+
     fn event(&mut self, event: CanvasEvent) {
         // An application also saves after a change, and decides whether it follows a link.
         if let CanvasEvent::PictureWanted(at) = event
             && let Some((image, pixels, size)) = house()
         {
             let _ = self.state.put_image(image, pixels, size, Some(at));
+        }
+        if let Some(mates) = &mut self.mates {
+            mates.exchange(&mut self.state);
         }
     }
 }
@@ -309,5 +341,15 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     .slots(slot);
     let view = view.build_in(state, k, &mut state.standard.layers.borrow_mut());
     let view = export::on(state, k, "canvas", |g| &g.sketch.state, view);
-    layout::work(k, None, layout::panel(k, view), None)
+    let words = if state.sketch.plays() {
+        "Draw alone"
+    } else {
+        "Let two others draw along"
+    };
+    let invite = button(k, "canvas-mates", words, |s| {
+        let come = !s.sketch.plays();
+        s.sketch.invite(come);
+    });
+    let controls = layout::controls(k, [invite]);
+    layout::work(k, Some(controls), layout::panel(k, view), None)
 }
