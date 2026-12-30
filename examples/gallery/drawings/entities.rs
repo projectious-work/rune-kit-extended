@@ -158,15 +158,8 @@ fn tables(way: Direction) -> Result<EntityDiagram, ModelError> {
             .weak()
             .with(column("order", "uuid").key().foreign())
             .with(column("position", "int").key())
-            .with(column("product", "uuid").foreign())
+            .with(column("product", "text"))
             .with(column("quantity", "int")),
-        Entity::new("product", "product")
-            .with(column("id", "uuid").key())
-            .with(column("name", "text"))
-            .with(column("price", "decimal")),
-        Entity::new("category", "category")
-            .with(column("id", "uuid").key())
-            .with(column("parent", "uuid").foreign()),
         Entity::new("invoice", "invoice")
             .with(column("number", "int").key())
             .with(column("order", "uuid").foreign()),
@@ -194,24 +187,6 @@ fn tables(way: Direction) -> Result<EntityDiagram, ModelError> {
             "billed by",
             ("order", One),
             ("invoice", ZeroOrOne),
-        ),
-        relation(
-            "ordered",
-            "ordered in",
-            ("line", ZeroOrMore),
-            ("product", One),
-        ),
-        relation(
-            "belongs",
-            "belongs to",
-            ("product", ZeroOrMore),
-            ("category", One),
-        ),
-        relation(
-            "above",
-            "above",
-            ("category", ZeroOrOne),
-            ("category", ZeroOrMore),
         ),
     ];
     Ok(EntityDiagram::new(entities, relations)?.direction(way))

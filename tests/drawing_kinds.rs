@@ -222,5 +222,5 @@ fn a_chain_says_the_state_of_its_steps_and_what_comes_next() {
     assert_eq!(detail(&drawing, "c"), "not started");
     assert_eq!(detail(&drawing, "d"), "then Close");
     let one = Chain::new(Course::Circle, vec![ChainStep::new("a", "Ask")], Vec::new());
-    assert_eq!(sketched(&one.unwrap()).summary(), "one step");
+    assert_eq!(sketched(&one.unwrap()).summary(), "Steps: 1");
 }
