@@ -10,6 +10,13 @@ use crate::view::tokens::{ChartTokens, PlanningTokens};
 const AREA_OPACITY: f32 = 0.25;
 const SELECTION_OPACITY: f32 = 0.2;
 const BAND_OPACITY: f32 = 0.2;
+/// How much of its color the open part of a bar has, and that of a summary, which has no edge.
+const OPEN_SHARE: f32 = 0.22;
+const SUMMARY_SHARE: f32 = 0.45;
+/// What is left of these shares on a dark ground, where the same share looks much brighter.
+const ON_DARK: f32 = 0.5;
+/// The radius of the corners of a bar.
+const BAR_RADIUS: f32 = 2.0;
 
 /// The colors of all roles, taken from the design tokens (`paint_role`).
 #[derive(Clone, Copy, Debug)]
@@ -71,6 +78,14 @@ impl Paints {
         self.series[usize::from(n) % self.series.len()]
     }
 
+    /// The color of the open part of a bar of the color `ink`.
+    fn pale(&self, ink: Color, share: f32) -> Color {
+        let ground = self.plan[3];
+        let bright = |c: Color| c.r + c.g + c.b;
+        let dark = bright(ground) < bright(ink);
+        ground.mix(ink, if dark { share * ON_DARK } else { share })
+    }
+
     pub(super) fn color(&self, role: PaintRole) -> Color {
         match role {
             PaintRole::Background => self.background,
@@ -89,7 +104,9 @@ impl Paints {
             PaintRole::NonWorking => self.plan[0],
             PaintRole::Summary => self.plan[1],
             PaintRole::Milestone => self.plan[2],
-            PaintRole::Open => self.plan[3],
+            PaintRole::Open => self.pale(self.task, OPEN_SHARE),
+            PaintRole::CriticalOpen => self.pale(self.plan[8], OPEN_SHARE),
+            PaintRole::SummaryOpen => self.pale(self.plan[1], SUMMARY_SHARE),
             PaintRole::Dependency => self.plan[4],
             PaintRole::Today => self.plan[5],
             PaintRole::Pending => self.plan[6],
@@ -221,6 +238,10 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
                 rect,
                 role: PaintRole::Annotation,
             } => shape.rect(*rect, faded(paints.annotation, BAND_OPACITY)),
+            Primitive::Rect {
+                rect,
+                role: role @ (PaintRole::Task | PaintRole::Critical),
+            } => shape.rounded_rect(*rect, BAR_RADIUS.min(rect[2] / 2.0), paints.color(*role)),
             Primitive::Rect { rect, role } => shape.rect(*rect, paints.color(*role)),
             Primitive::Polyline {
                 points,

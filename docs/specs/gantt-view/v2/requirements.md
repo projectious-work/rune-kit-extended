@@ -47,14 +47,15 @@ which prevails for them.
 - **GNT-020** The view SHALL show the tasks as a tree, depth first in the order of the host, with title, start and end,
   and beside it a calendar axis with one row for each shown task. Both SHALL scroll vertically together.
 - **GNT-021** A task SHALL be drawn as a bar, a summary task as a thin bar with a point at each end, a milestone as a
-  diamond at its start. The finished part of a bar SHALL be solid and the open part hollow. A task without a time SHALL
-  have no mark.
+  diamond at its start. The finished part of a bar SHALL have the full color and the open part a pale one, that of a
+  task inside an edge of the full color. A task without a time SHALL have no mark.
 - **GNT-022** A dependency between two shown tasks SHALL be drawn as a line of horizontal and vertical parts from the
   start or end of the first to the start or end of the second that its type names, with an arrow head at the second.
-  Lines SHALL be behind the bars. A dependency with a hidden end is not drawn.
+  From an end to the start of a later task it SHALL have at most one bend and reach the bar from above or below, just behind its
+  start. Lines SHALL be behind the bars. A dependency with a hidden end is not drawn.
 - **GNT-023** Where the host gives a work calendar and a day is at least 6 points wide, non-working days SHALL be
   shaded.
-- **GNT-024** Only where the host gives today, the view SHALL draw a line in the middle of that day. The view SHALL NOT
+- **GNT-024** Only where the host gives today, the view SHALL draw a line in the middle of that day, behind the bars. The view SHALL NOT
   read a clock (`RKA-036`).
 - **GNT-025** The axis SHALL have the zoom levels day, week, month and quarter, with two rows of labels of calendar
   units. Changing the level SHALL keep the middle of the shown time.
@@ -65,16 +66,15 @@ which prevails for them.
 - **GNT-028** Items that the host marks as pending SHALL have an outline in the pending color and say so in their name
   (`RKA-085`).
 - **GNT-029** While data are loading, empty or failed, the view SHALL show the preset of `view.patterns`.
-- **GNT-050** Where a baseline is set and shown, a task that it dates SHALL have a thin bar at the foot of its row,
-  below its own, a planned milestone a small diamond there, so that they differ by place and form and not only by
+- **GNT-050** Where a baseline is set and shown, a task that it dates SHALL have a thin bar right below its own, a planned milestone a small diamond there, so that they differ by place and form and not only by
   color. A task that it does not date SHALL have neither.
 - **GNT-060** Only where the host gives `SlackRules`, the view SHALL show the critical path of the plan
   (`critical-path@v1`).
 - **GNT-063** A new plan of the host SHALL change the critical path at once.
 - **GNT-064** Where the critical path of a plan cannot be calculated, the view SHALL say so in the place of its marks
   and give the error to the host.
-- **GNT-065** Critical tasks and dependencies SHALL be drawn in the critical color, the dependencies also wider and
-  above the others. A task without children that is not critical and has slack SHALL have a dotted line from its end to
+- **GNT-065** Critical tasks and dependencies SHALL be drawn in the critical color, the tasks also with a thicker edge, the
+  dependencies also wider and above the others. The tree SHALL NOT mark them again; their names say it (`GNT-061`). A task without children that is not critical and has slack SHALL have a dotted line from its end to
   the latest time at which it must be finished, with a stop there.
 - **GNT-073** The host SHALL be able to show the tasks without children under groups of its own instead of their
   parents, in the order of the groups; tasks of no group follow. Groups that share an identity with a task or each other
@@ -83,6 +83,8 @@ which prevails for them.
   it was before.
 - **GNT-075** In a view narrower than the breakpoint `small` of the `Design` the tree SHALL take at most 40 percent of
   the width, but at least 120 points.
+- **GNT-078** A thin line SHALL separate the rows, through the tree and the axis. The two rows of calendar units SHALL have
+  edges where their units begin, in line with those of the axis, and the axis SHALL begin right below them.
 - **GNT-077** The zoom levels SHALL be segments of one control. The other tools SHALL stand beside them as far as they
   have room, and the rest in a menu. In a view narrower than the breakpoint `small` all of them SHALL stand in the menu,
   so that one line of controls is above the plan.

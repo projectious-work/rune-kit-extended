@@ -238,8 +238,13 @@ fn gnt021_to_gnt024_the_layout_draws_the_shown_rows_only() {
             .count()
     };
     assert_eq!(count_of(&drawn, PaintRole::Task), 11);
-    // A line and a head for each dependency that reaches a shown row.
-    assert_eq!(count_of(&drawn, PaintRole::Dependency), 2 * 12);
+    // A line and a head for each dependency that reaches a shown row, and a line below each row.
+    assert_eq!(count_of(&drawn, PaintRole::Dependency), 12);
+    let heads = drawn
+        .iter()
+        .filter(|p| matches!(p, Primitive::Ribbon { .. }));
+    assert_eq!(heads.count(), 12);
+    assert_eq!(count_of(&drawn, PaintRole::Grid), 11);
     // Weekends of two weeks from Sunday: 1, 7, 8, 14 and, at the edge, 15 March.
     assert_eq!(count_of(&drawn, PaintRole::NonWorking), 5);
     assert_eq!(count_of(&drawn, PaintRole::Today), 1);
@@ -251,23 +256,73 @@ fn gnt021_to_gnt024_the_layout_draws_the_shown_rows_only() {
     assert_eq!(count_of(&drawn, PaintRole::Today), 0);
 }
 
-#[test]
-fn gnt021_finished_work_is_solid_and_open_work_hollow() {
-    let widths = |done: f32| {
-        let mut out = Vec::new();
-        super::layout::open(10.0, 104.0, 0.0, 6.0, done, &mut out);
-        let part = |p: &Primitive| match p {
-            Primitive::Rect { rect, role, .. } => {
-                assert_eq!(*role, PaintRole::Open);
-                *rect
-            }
-            _ => unreachable!(),
-        };
-        out.iter().map(part).collect::<Vec<_>>()
+/// The shapes of a plan whose rows are its tasks, from 2 March, 10 points for a day.
+fn drawn(plan: &Plan) -> Vec<Primitive> {
+    let schedule = plan.schedule(&Zone::utc());
+    let rows: Vec<usize> = (0..plan.tasks().len()).collect();
+    let row_of: Vec<Option<usize>> = rows.iter().copied().map(Some).collect();
+    let frame = Frame {
+        left_ms: (date("2026-03-02").day_number() * DAY_MS) as f64,
+        ms_per_point: DAY_MS as f64 / 10.0,
+        width: 400.0,
+        height: 300.0,
+        top: 0.0,
+        row_height: 28.0,
+        bar_height: 16.0,
     };
-    assert_eq!(widths(1.0).len(), 0, "all of it is solid");
-    assert_eq!(widths(0.0).len(), 1);
-    assert_ne!(widths(0.25), widths(0.75));
+    let look = Look {
+        grid: Unit::Week,
+        first_day: 0,
+        calendar: None,
+        today: None,
+        current: None,
+        pending: &BTreeSet::new(),
+        critical: None,
+        latest: &[],
+        pauses: &[],
+    };
+    draw(plan, &schedule, &rows, &row_of, &frame, &look)
+}
+
+#[test]
+fn gnt021_the_open_part_of_a_bar_is_pale_inside_its_edge() {
+    let open = |done: f64| -> Vec<[f32; 4]> {
+        let task = days("a", "2026-03-02", "2026-03-12").progress(done);
+        let plan = Plan::new(vec![task], Vec::new()).unwrap();
+        let of = |p: &Primitive| match p {
+            Primitive::Rect { rect, role } if *role == PaintRole::Open => Some(*rect),
+            _ => None,
+        };
+        drawn(&plan).iter().filter_map(of).collect()
+    };
+    assert_eq!(open(1.0).len(), 0, "all of it has the full color");
+    assert_eq!(open(0.0), [[1.0, 7.0, 98.0, 14.0]]);
+    assert_eq!(open(0.5), [[50.0, 7.0, 49.0, 14.0]]);
+}
+
+#[test]
+fn gnt022_a_line_reaches_a_later_task_with_one_bend() {
+    let line = |later: Task| -> Vec<[f32; 2]> {
+        let first = days("a", "2026-03-02", "2026-03-07");
+        let plan = Plan::new(vec![first, later], vec![dep("d", "a", "b")]).unwrap();
+        let of = |p: &Primitive| match p {
+            Primitive::Polyline { points, .. } => Some(points.clone()),
+            _ => None,
+        };
+        drawn(&plan).iter().find_map(of).unwrap()
+    };
+    // Onto the upper edge of the bar, a little behind its start.
+    let apart = line(days("b", "2026-03-09", "2026-03-12"));
+    assert_eq!(apart, [[50.0, 14.0], [76.0, 14.0], [76.0, 34.0]]);
+    let meeting = line(days("b", "2026-03-07", "2026-03-12"));
+    assert_eq!(meeting, [[50.0, 14.0], [56.0, 14.0], [56.0, 34.0]]);
+    let milestone = line(Task::milestone(id("b"), "b", date("2026-03-09")));
+    assert_eq!(milestone, [[50.0, 14.0], [70.0, 14.0], [70.0, 35.0]]);
+    let at_the_end = line(Task::milestone(id("b"), "b", date("2026-03-07")));
+    assert_eq!(at_the_end, [[50.0, 14.0], [50.0, 14.0], [50.0, 35.0]]);
+    // One that ends before is reached between the rows.
+    let before = line(days("b", "2026-03-03", "2026-03-05"));
+    assert_eq!(before.len(), 6);
 }
 
 #[test]

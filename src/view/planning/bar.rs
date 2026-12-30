@@ -344,7 +344,7 @@ fn link_line(
     kind: DependencyKind,
 ) -> Option<Vec<[f32; 2]>> {
     let ends = [state.drawn().position(from)?, state.drawn().position(to)?];
-    Some(line_of(state.schedule(), state.row_of(), ends, kind, frame)?.0)
+    line_of(state.schedule(), state.row_of(), ends, kind, frame)
 }
 
 fn dependency_line(state: &GanttState, frame: &Frame, d: &Dependency) -> Option<Vec<[f32; 2]>> {
