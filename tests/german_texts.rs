@@ -8,8 +8,10 @@
     feature = "canvas",
     feature = "charts-special",
     feature = "data-grid",
+    feature = "biology",
     feature = "editors",
     feature = "exchange",
+    feature = "chess",
     feature = "maps",
     feature = "math",
     feature = "mobile",
@@ -27,13 +29,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages,
-    CanvasMessages, CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages,
-    ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages, FileManagerMessages,
-    GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale, MapMessages,
-    MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
-    ViewerMessages, WorkbenchMessages, german, german_label,
+    AssistantMessages, BiologyMessages, CanvasCreateMessages, CanvasLibraryMessages,
+    CanvasLookMessages, CanvasMessages, CanvasRecordsMessages, CanvasSlidesMessages,
+    CanvasTableMessages, ChartMessages, ChessMessages, CommentMessages, DateStyle, EditorMessages,
+    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -84,6 +86,7 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        BiologyMessages
         CanvasMessages
         CanvasRecordsMessages
         CanvasCreateMessages
@@ -94,6 +97,7 @@ fn tables() -> Vec<Table> {
         MobileMessages
         CanvasTableMessages
         ChartMessages
+        ChessMessages
         EditorMessages
         CommentMessages
         ExportMessages
@@ -205,6 +209,11 @@ fn ger003_no_text_was_left_in_english() {
         "Info",
         "Debug",
         "Trace",
+        "Alignment",
+        "Generation",
+        "Helix",
+        "Logo",
+        "Polar",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {

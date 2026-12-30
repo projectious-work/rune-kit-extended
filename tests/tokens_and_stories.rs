@@ -528,6 +528,8 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "assistant",
         "operations",
         "math",
+        "biology",
+        "chess",
     ];
     let ranks: Vec<_> = stories()
         .iter()
