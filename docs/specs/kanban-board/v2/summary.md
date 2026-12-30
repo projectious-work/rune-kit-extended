@@ -18,15 +18,11 @@ refuses it.
 
 ## What it looks like
 
-![Board with three columns](design/board.png)
-
 ![A dragged card](design/drag.png)
 
 ![Over a closed column](design/closed.png)
 
 ![Board with lanes](design/lanes.png)
-
-![Board after a refused move](design/board-refused.png)
 
 ## What you decide
 

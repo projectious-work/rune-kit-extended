@@ -1,10 +1,11 @@
 # projectious-theme: changes from v1 to v2
 
 **Rationale:** the features up to version 1.0 bring token groups of their own. Each group needs a decision whether this theme gives it values
-or lets it derive them (`PTH-008`).
+or lets it derive them (`PTH-008`). The release v0.3.0 of the theme publishes its color scales with twelve steps and follows the text size of the system.
 
-**Changed through `interfaces.toml` only:** `PTH-008` (the new groups; each derives its values from the theme's `Kit` until the theme publishes
-its colour steps).
+**Changed through `interfaces.toml` only:** `PTH-008` (the new groups; each derives its values from the theme's `Kit`), `PTH-006` (text
+sizes grow with the text size of the system) and `PTH-007` (ordered values, as in heat maps, run from step 3 to step 11 of the brand's
+primary color instead of ending in the first series color).
 
 **Changed:** `PTH-016`. The bars of tasks take the first series color instead of the accent, because the accent of the brand is an
 orange red that could hardly be told from the red of critical tasks and of too much work.

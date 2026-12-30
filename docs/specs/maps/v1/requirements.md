@@ -50,11 +50,13 @@ Normative, *EARS* style. IDs `MAP-NNN` are unique in this slug and never reused.
   A finger that rests SHALL show name and value of what is under it and select nothing.
 - **MAP-041** A drag of one finger that starts upwards or downwards SHALL scroll the page and one that starts sideways SHALL move
   the map, as `TCH-020` says for charts. Where the host turns `scrolls_page` off, one finger SHALL move the map in every direction.
+- **MAP-042** A frame of the world SHALL have at most 20,000 shapes in a view of 900 by 640 points, whose boxes cover the view at most 8 times. A
+  border at rest SHALL be drawn at most 0.8 points from where the data have it, and at most 2 points while the map is dragged.
 
 ## Quality
 
-- **Performance efficiency (time behaviour):** regions are cut into triangles when they change, not when the map moves. In a release
-  build the world is ready within 100 ms, and data within `limits` within 1 s (`MAP-005`).
+- **Performance efficiency (time behaviour):** regions are cut into triangles once for each doubling of the zoom, not when the map
+  moves, and what a frame costs is limited (`MAP-042`). In a release build the world is ready within 100 ms, and data within `limits` within 1 s (`MAP-005`).
 - **Interaction capability (accessibility):** all items can be reached by keyboard or stand in the table; class, name and value never depend
   on color alone (`MAP-030`, `MAP-036`).
 - **Compatibility:** no license condition for hosts comes from the map data (`RKE-107`).

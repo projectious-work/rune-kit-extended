@@ -11,11 +11,11 @@ git = "https://github.com/anomalyco/rune"
 rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
 packages = ["rune", "rune-kit", "rune-markdown"]
 
-# The commit of the theme that the feature theme-projectious uses. It is the one of its tag v0.1.0.
+# The commit of the theme that the feature theme-projectious uses. It is the one of its tag v0.3.0.
 [theme]
 package = "rune-theme-projectious"
 git = "https://github.com/projectious-work/rune-theme-projectious"
-rev = "7049e5230636a8534384a70d686e9c144ef5b982"
+rev = "fb70725deb84fc89a9b5e062ed175b844c9c4615"
 
 [features]
 patterns = { rune_kit = ["menu"] }

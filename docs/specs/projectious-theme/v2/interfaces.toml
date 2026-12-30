@@ -12,13 +12,13 @@ name = "rune-theme-projectious"
 repository = "https://github.com/projectious-work/rune-theme-projectious"
 # The tag, or before the release of this crate the commit, that compatibility.toml records. RKA-095 says what it has to meet.
 version = "the one that compatibility.toml names"
-# As in the theme's commit d0fb9c730d000f69705e21849de0fe6a7ffda4a8. The names inside of the theme are those of its own contract.
+# As in the theme's release v0.3.0. The names inside of the theme are those of its own contract.
 values_path = "rune_theme_projectious::values, BrandValues::of(appearance)"
 requirements = ["PTH-003", "PTH-004"]
 
 # What the theme publishes for this module: plain numbers and types of rune, for each appearance, without a Cargo feature.
 [needs]
-values = ["nine spacing steps", "text styles display, h1 to h5, body large, body, caption, overline, code: size, weight, line height as a ratio", "four breakpoints", "durations micro, standard, expand, page change in seconds", "curves ease-out, ease-in", "surfaces of the levels page, card, floating, dialog", "opacity of the light edge of card, floating, dialog", "five series colors, gain, loss"]
+values = ["nine spacing steps", "text styles display, h1 to h5, body large, body, caption, overline, code: size, weight, line height as a ratio", "four breakpoints", "durations micro, standard, expand, page change in seconds", "curves ease-out, ease-in", "surfaces of the levels page, card, floating, dialog", "opacity of the light edge of card, floating, dialog", "five series colors, gain, loss", "the color scales midnight, orange, slate with twelve steps each"]
 requirements = ["PTH-004", "PTH-006", "PTH-007"]
 
 # Every token group of this library, and where its values come from with this theme (PTH-008).
@@ -65,6 +65,7 @@ density = "Regular"
 "text.display, text.h1 to text.h5" = "the style of the same name, family Heading"
 "text.body_large, text.body, text.caption, text.overline" = "the style of the same name, family Body"
 "text.code" = "the style code, family Code"
+"text.*.size" = "the size of the style times Kit::text_scale, which follows the text size of the system"
 "text.*.line_height" = "size times the ratio"
 "text.*.letter_spacing" = "0"
 "level.surface" = "page, card, floating, dialog"
@@ -85,7 +86,9 @@ selection = "the first series color"
 selection_reason = "the neutral one is the ring of the focus, a dark blue that marks a row with a heavy grey"
 gain = "gain"
 loss = "loss"
-sequential_high = "the first series color"
+sequential_low = "step 3 of the scale midnight"
+sequential_high = "step 11 of the scale midnight"
+sequential_reason = "one hue from a quiet fill to a strong tone; the steps 6 to 8 stay below 3 to 1 on a card in the dark appearances"
 diverging_low = "the second series color"
 diverging_high = "the first series color"
 others = "ChartTokens::derive"

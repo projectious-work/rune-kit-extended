@@ -7,6 +7,7 @@
 mod classes;
 #[rustfmt::skip] // Made by a script; one country to a line reads as the table it is.
 mod countries;
+mod detail;
 mod effort;
 mod extent;
 mod frame;
@@ -21,6 +22,7 @@ mod tests;
 
 pub use classes::MapScale;
 pub(crate) use classes::{Classes, between};
+pub(crate) use detail::{Coarse, Stretch};
 pub use extent::MapExtent;
 pub use frame::MapViewport;
 pub(crate) use frame::{Camera, Frame};
