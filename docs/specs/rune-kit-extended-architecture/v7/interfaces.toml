@@ -156,6 +156,7 @@ depends_on = ["model.base", "model.time", "model.chart", "model.plan"]
 id = "view.tokens"
 provides = ["token groups, each compiled with the feature that uses it"]
 depends_on = []
+optional_depends_on = ["model.chemistry"]
 
 [[module]]
 id = "view.themes"
@@ -177,7 +178,7 @@ optional_depends_on = ["model.time", "model.algorithm", "model.math"]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math"]
+optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry"]
 
 [[module]]
 id = "view.patterns"
@@ -234,7 +235,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry"]
 
 [[module]]
 id = "model.graph"
@@ -255,6 +256,11 @@ depends_on = ["model.base", "model.graph"]
 id = "model.map"
 provides = ["projections", "regions, points and connections", "map data in the public domain"]
 depends_on = ["model.base", "model.plot"]
+
+[[module]]
+id = "model.chemistry"
+provides = ["formulas and reactions from the notation of mhchem", "structures from SMILES and chemfig and their layout", "reaction schemes"]
+depends_on = []
 
 [[module]]
 id = "model.schedule"
@@ -291,6 +297,12 @@ id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
 optional_depends_on = ["model.export", "view.export"]
+
+[[module]]
+id = "view.chemistry"
+provides = ["ChemicalNotation, ChemicalDrawing", "ChemistryView, ChemistryState, ChemistryEvent"]
+depends_on = ["model.chemistry", "view.tokens", "view.messages", "view.render"]
+optional_depends_on = ["model.time", "model.export", "view.export"]
 
 [[module]]
 id = "view.schedule"
@@ -517,6 +529,12 @@ dependencies = ["serde_json"]
 name = "chess"
 enables = ["patterns"]
 modules = ["model.chess", "view.chess", "view.render"]
+rune_kit_features = []
+
+[[feature]]
+name = "chemistry"
+enables = ["patterns"]
+modules = ["model.chemistry", "view.chemistry", "view.render"]
 rune_kit_features = []
 
 [[feature]]

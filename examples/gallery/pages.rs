@@ -77,6 +77,8 @@ pub enum Page {
     ChartBuilder,
     /// Maps of the world, of a part of it and of own regions.
     Maps,
+    /// Formulas, structures and reactions of chemistry.
+    Chemistry,
     /// Stacked bars, a donut, a slope chart and a calendar.
     Compare,
     /// Forecasts, trends, notes and charts with one zoom.
@@ -427,6 +429,7 @@ const GROUPS: [Group; 10] = [
             Page::Pedigree,
             Page::Chess,
             Page::Bibliography,
+            Page::Chemistry,
         ],
     },
 ];
@@ -515,6 +518,7 @@ impl Page {
             Page::Directions => about("directions", "Directions and mixtures", &signs::ROSE, "Values around a circle, mixtures of three parts and matched loads."),
             Page::ChartBuilder => about("chart-builder", "Chart builder", &signs::NEW_CHART, "A chart from the columns that you choose."),
             Page::Maps => about("maps", "Maps", &signs::MAP, "Values, places and connections on maps that need no network."),
+            Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
             Page::Compare => about("compare", "Comparisons", &signs::BARS, "Parts, rankings, changes and days side by side."),
             Page::Trends => about("trends", "Trends and forecasts", &signs::TREND, "Ranges, differences, trends and notes on a course over time."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
@@ -634,6 +638,7 @@ impl Page {
             Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
+            Page::Chemistry => "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application.",
             Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
             Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",

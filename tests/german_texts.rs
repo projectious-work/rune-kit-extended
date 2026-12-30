@@ -8,6 +8,7 @@
     feature = "assistant",
     feature = "bibliography",
     feature = "charts-special",
+    feature = "chemistry",
     feature = "data-grid",
     feature = "biology",
     feature = "drawings",
@@ -32,11 +33,11 @@ use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages, ChartMessages,
-    ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
-    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages,
+    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -100,6 +101,7 @@ fn tables() -> Vec<Table> {
         MathMessages
         AlgorithmMessages
         BibliographyMessages
+        ChemistryMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -171,6 +173,8 @@ fn ger003_no_text_was_left_in_english() {
         "in",
         "Ideal",
         "Median",
+        "Atom",
+        "Element",
         "Zoom",
         "x",
         "Q",

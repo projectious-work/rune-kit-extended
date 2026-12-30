@@ -51,6 +51,7 @@ node-editor = ["diagrams", "dep:jiff"]
 drawings = ["node-editor"]
 maps = ["charts-core", "dep:serde_json"]
 chess = ["patterns"]
+chemistry = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
 bibliography = ["document-view"]
@@ -133,6 +134,7 @@ required-features = [
     "drawings",
     "maps",
     "chess",
+    "chemistry",
     "exchange",
     "print",
     "editors",

@@ -5,9 +5,9 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, algorithms, approval, charts, chess, compare, delivery, diagrams, entries,
-    export, formulas, inputs, inspector, live_demo, maps, motion, overview, patterns, shares,
-    special, statistics, trends, versions, video_view, viewers,
+    Gallery, access, algorithms, approval, charts, chemistry, chess, compare, delivery, diagrams,
+    entries, export, formulas, inputs, inspector, live_demo, maps, motion, overview, patterns,
+    shares, special, statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -160,6 +160,14 @@ const CHESS: &[Example] = &[
     example("board", "Play on", chess::board),
     example("diagrams", "Diagrams", chess::diagrams),
 ];
+const CHEMISTRY: &[Example] = &[
+    example("formulas", "Formulas and reactions", chemistry::formulas),
+    example("balance", "A reaction with conditions", chemistry::balance),
+    example("molecules", "Molecules", chemistry::molecules),
+    example("scheme", "Reaction scheme", chemistry::scheme),
+    example("angles", "Structures from chemfig", chemistry::angles),
+    example("notation-own", "Write your own", chemistry::own_text),
+];
 const COMPARE: &[Example] = &[
     example("stacked", "Stacked bars", compare::stacked),
     example("ranking", "Horizontal bars", compare::chart::<1>),
@@ -257,6 +265,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Formulas => FORMULAS,
         Page::Algorithms => ALGORITHMS,
         Page::Chess => CHESS,
+        Page::Chemistry => CHEMISTRY,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
         Page::Diagrams => DIAGRAMS,

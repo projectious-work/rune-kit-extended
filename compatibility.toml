@@ -37,6 +37,7 @@ node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 drawings = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 maps = { rune_kit = ["menu"] }
 chess = { rune_kit = ["menu"] }
+chemistry = { rune_kit = ["menu"] }
 scheduling = { rune_kit = ["menu", "table"] }
 exchange = { rune_kit = ["menu", "table"] }
 print = { rune_kit = ["menu"] }

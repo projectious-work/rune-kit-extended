@@ -11,6 +11,8 @@ pub mod bibliography;
 pub mod biology;
 #[cfg(feature = "charts-core")]
 pub mod charts;
+#[cfg(feature = "chemistry")]
+pub mod chemistry;
 #[cfg(feature = "chess")]
 pub mod chess;
 #[cfg(feature = "editors")]
@@ -48,6 +50,7 @@ pub mod planning;
 pub mod print;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chemistry",
     feature = "chess",
     feature = "diagrams",
     feature = "export",

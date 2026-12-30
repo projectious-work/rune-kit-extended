@@ -19,6 +19,7 @@ mod browser;
 mod budget;
 pub mod catalog;
 mod charts;
+mod chemistry;
 mod chess;
 mod compare;
 mod conversation;
@@ -209,6 +210,7 @@ pub struct Gallery {
     formulas: formulas::Formulas,
     algorithms: algorithms::Algorithms,
     chess: Option<chess::Chess>,
+    chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -310,6 +312,7 @@ impl Gallery {
             formulas: formulas::Formulas::new(),
             algorithms: algorithms::Algorithms::new(),
             chess: chess::Chess::new(),
+            chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

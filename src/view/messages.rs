@@ -37,6 +37,10 @@ pub use operations::OperationsMessages;
 mod chess;
 #[cfg(feature = "chess")]
 pub use chess::ChessMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

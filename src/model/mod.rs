@@ -10,6 +10,8 @@ pub mod bibliography;
 pub mod biology;
 #[cfg(feature = "charts-core")]
 pub mod chart;
+#[cfg(feature = "chemistry")]
+pub mod chemistry;
 #[cfg(feature = "chess")]
 pub mod chess;
 #[cfg(feature = "drawings")]
