@@ -76,7 +76,8 @@ Rune does the splitting, and nothing of it is particular to the gallery:
    frame, and call `rune::split::prefetch_idle()` once the open page is there. `examples/gallery/loading.rs` is a
    complete example.
 4. Build with Rune's `scripts/web-build.sh … --split --opt-level none`, with `RUNE_CLI` naming the built `rune-cli`.
-   Set `CARGO_PROFILE_RELEASE_OPT_LEVEL=s`: Rune's own choice, `z`, is a little smaller and draws much slower.
+   It optimizes for size; with `CARGO_PROFILE_RELEASE_OPT_LEVEL=s` the gallery drew about a tenth faster and its
+   first file was a fifth larger.
    If your workspace forbids unsafe code, add `RUSTFLAGS="--cap-lints=warn"` for this build only: the attribute
    allows it for its own glue.
 

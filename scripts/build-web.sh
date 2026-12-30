@@ -45,10 +45,9 @@ cargo build --quiet --release --locked --manifest-path "$rune/Cargo.toml" -p run
   --target-dir "$root/target/gallery/rune-cli"
 export RUNE_CLI="$root/target/gallery/rune-cli/release/rune"
 # wasm-opt is left out: compressed, it saves nothing, and it brings the names of all functions back.
-# Optimized for size alone (Rune's choice for a split program), it draws at a third of the speed.
 # The attribute of a split point allows unsafe code for its own glue, which the lint of this workspace
 # forbids even there. Every other build keeps the lint; the glue exists in this one only.
-CARGO_PROFILE_RELEASE_OPT_LEVEL=s RUSTFLAGS="${RUSTFLAGS:-} --cap-lints=warn" \
+RUSTFLAGS="${RUSTFLAGS:-} --cap-lints=warn" \
   bash "$builder" rune-kit-extended --example gallery --features "$features" --out "$out" --split --opt-level none
 
 # Rune draws Mermaid diagrams in a browser with a program of its own, which the page loads as mermaid.wasm.
