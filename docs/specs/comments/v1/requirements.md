@@ -21,21 +21,24 @@ which prevails for them.
 ## Writing
 
 - **COM-010** WHEN the host starts a comment about a place, the column SHALL show a field with what it is about and put
-  the focus there. Words that stand in the field already SHALL stay.
+  the focus there. Words that stand in the field already SHALL stay. WHILE a new comment waits for the host, no other
+  SHALL start, and the host SHALL learn it.
 - **COM-011** Escape SHALL close a field only if no words stand in it. WHEN the user gives a new comment up, the column
   SHALL report `Discarded`.
 - **COM-012** The user SHALL change and delete only comments that the host marks as their own, and only after a
   question may one go. The question about the first comment SHALL say that the whole conversation goes.
 - **COM-013** The user SHALL resolve a conversation and open it again. A resolved one SHALL offer no field.
 - **COM-014** WHEN the host gives other conversations, the words in the fields SHALL stay for each conversation that is
-  still there.
+  still there. The answer to one request SHALL close only the field of that request; several comments can be changed at
+  the same time.
 
 ## Requests
 
 - **COM-020** Each addition, answer, change, deletion and resolution SHALL be reported with a new `RequestId`; only one
   SHALL be open at a time. An answer SHALL count once and only for the open request; any other SHALL give `Stale`.
 - **COM-021** IF the host reports a failure, THEN the column SHALL show its reason at the place of the action, and the
-  words SHALL stay in the field.
+  words SHALL stay in the field. WHERE that place does not show, such as in another conversation, the reason SHALL stand
+  above the conversations and lead there.
 - **COM-022** WHEN a field goes away after sending, the focus SHALL stay in the column and never reach the document.
 
 ## Places in a document
@@ -45,7 +48,9 @@ which prevails for them.
 - **COM-031** The editors SHALL draw each place behind its words, and the one that is open stronger. The mark SHALL not
   become part of the text or its Markdown.
 - **COM-032** WHEN the text changes, each place SHALL stay at its words, also after undo and in a block that was moved,
-  parted or joined. IF none of its words are left, THEN the place SHALL be lost and keep what they were.
+  parted or joined. IF none of its words are left, THEN the place SHALL be lost and keep what they were; it SHALL
+  not go to other words that are alike. WHEN undo gives an earlier document back, each place SHALL stand where it stood
+  in it, for the last 1,000 steps and at most 200,000 places of all steps together.
 - **COM-033** WHEN the host adds a place whose range does not hold its words any more, the editor SHALL look for the
   nearest same words.
 - **COM-034** WHEN the caret reaches a place, the editor SHALL report it once.

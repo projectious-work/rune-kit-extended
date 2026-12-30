@@ -141,9 +141,10 @@ impl Talk {
                 let _ = self.editor.saved(request);
             }
             BlockEditorEvent::CommentWanted(place) => {
-                self.of_record = false;
-                self.state.start(place.quote.clone(), tx);
-                self.editor.add_place(Id::new(DRAFT), place);
+                if self.state.start(place.quote.clone(), tx) {
+                    self.of_record = false;
+                    self.editor.add_place(Id::new(DRAFT), place);
+                }
             }
             BlockEditorEvent::PlaceReached(id) => {
                 self.state.show(&id, tx);
@@ -154,10 +155,9 @@ impl Talk {
 
     /// The button of the record: its conversation, or a new one.
     fn record(&mut self, tx: &mut Tx) {
-        if !self.state.show(&Id::new(RECORD.0), tx) {
+        if !self.state.show(&Id::new(RECORD.0), tx) && self.state.start(RECORD.1, tx) {
             self.editor.remove_place(&Id::new(DRAFT));
             self.of_record = true;
-            self.state.start(RECORD.1, tx);
         }
     }
 

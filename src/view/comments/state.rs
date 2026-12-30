@@ -101,6 +101,18 @@ pub(super) enum Work {
     Resolve(Id),
 }
 
+impl Work {
+    /// The conversation that it belongs to.
+    fn thread(&self) -> Option<&Id> {
+        match self {
+            Work::Add => None,
+            Work::Reply(id) | Work::Edit(id, _) | Work::Delete(id, _) | Work::Resolve(id) => {
+                Some(id)
+            }
+        }
+    }
+}
+
 /// A comment on a place that has none yet.
 pub(super) struct Draft {
     pub(super) about: String,
@@ -117,8 +129,8 @@ pub struct CommentsState {
     pub(super) draft: Option<Draft>,
     replies: HashMap<Id, TextEdit>,
     pub(super) empty: TextEdit,
-    /// The comment that is being changed.
-    pub(super) editing: Option<(Id, Id, TextEdit)>,
+    /// The comments that are being changed, with the new words.
+    editing: Vec<(Id, Id, TextEdit)>,
     /// The comment that may go.
     pub(super) asking: Option<(Id, Id)>,
     pub(super) waiting: Option<(RequestId, Work)>,
@@ -150,7 +162,7 @@ impl CommentsState {
             draft: None,
             replies: HashMap::new(),
             empty: TextEdit::new(""),
-            editing: None,
+            editing: Vec::new(),
             asking: None,
             waiting: None,
             failed: None,
@@ -192,7 +204,7 @@ impl CommentsState {
             let thread = threads.iter().find(|t| t.id == *thread);
             thread.is_some_and(|t| t.comments.iter().any(|c| c.id == *comment))
         };
-        self.editing.take_if(|(t, c, _)| !there(t, c));
+        self.editing.retain(|(t, c, _)| there(t, c));
         self.asking.take_if(|(t, c)| !there(t, c));
         self.replies
             .retain(|id, _| threads.iter().any(|t| t.id == *id));
@@ -224,8 +236,13 @@ impl CommentsState {
     }
 
     /// Asks the user for a comment about a new place, and puts the focus there. Words that the user
-    /// wrote already stay.
-    pub fn start(&mut self, about: impl Into<String>, tx: &mut Tx) {
+    /// wrote already stay. `false` while the comment before it waits for the host: nothing changes
+    /// then, so that its words cannot get to the wrong place.
+    #[must_use = "without a new comment the host marks no place"]
+    pub fn start(&mut self, about: impl Into<String>, tx: &mut Tx) -> bool {
+        if self.is_waiting(&Work::Add) {
+            return false;
+        }
         let edit = self.draft.take().map(|draft| draft.edit);
         let mut about = about.into();
         about.truncate(about.floor_char_boundary(self.limits.text_bytes));
@@ -235,6 +252,7 @@ impl CommentsState {
         });
         self.active = None;
         tx.focus(format!("{}/new", self.key), tx.by_keys());
+        true
     }
 
     /// Whether the user writes a comment about a new place.
@@ -265,8 +283,11 @@ impl CommentsState {
             Work::Reply(id) => {
                 self.replies.remove(&id);
             }
-            Work::Edit(..) => self.editing = None,
-            Work::Delete(..) => self.asking = None,
+            Work::Edit(thread, comment) => self.close_edit(&thread, &comment),
+            Work::Delete(thread, comment) => {
+                let own = (thread, comment);
+                self.asking.take_if(|asked| *asked == own);
+            }
             Work::Resolve(_) => {}
         }
         Applied::Accepted
@@ -281,6 +302,59 @@ impl CommentsState {
         reason.truncate(reason.floor_char_boundary(self.limits.text_bytes));
         self.failed = Some((work, reason));
         Applied::Accepted
+    }
+
+    /// Opens the field that changes a comment.
+    pub(super) fn edit(&mut self, thread: &Id, comment: &Id, words: &str) {
+        self.asking = None;
+        if !self
+            .editing
+            .iter()
+            .any(|(t, c, _)| t == thread && c == comment)
+        {
+            let mut edit = TextEdit::new(words);
+            edit.set_selection(words.len(), words.len());
+            self.editing.push((thread.clone(), comment.clone(), edit));
+        }
+    }
+
+    pub(super) fn close_edit(&mut self, thread: &Id, comment: &Id) {
+        self.editing.retain(|(t, c, _)| (t, c) != (thread, comment));
+    }
+
+    /// The work that failed where the user does not see it now, with its conversation.
+    pub(super) fn failed_elsewhere(&self) -> Option<(&Work, Option<&CommentThread>)> {
+        let (work, _) = self.failed.as_ref()?;
+        let id = work.thread()?;
+        let thread = self.threads().find(|t| t.id == *id);
+        let open = self.active.as_ref() == Some(id);
+        let seen = thread.is_some_and(|thread| {
+            self.shows(thread)
+                && match work {
+                    Work::Reply(_) => open && !thread.resolved,
+                    Work::Delete(thread, comment) => {
+                        let asked = self.asking.as_ref();
+                        open && asked.is_some_and(|(t, c)| (t, c) == (thread, comment))
+                    }
+                    Work::Edit(..) => self.field(work).is_some(),
+                    Work::Add | Work::Resolve(_) => true,
+                }
+        });
+        (!seen).then_some((work, thread))
+    }
+
+    /// Opens a conversation, also one that is hidden, with the question that failed in it.
+    pub(super) fn open(&mut self, id: &Id) {
+        let hidden = self.threads().any(|t| t.id == *id && !self.shows(t));
+        if hidden {
+            self.set_filter(CommentFilter::All);
+        }
+        if let Some((Work::Delete(thread, comment), _)) = &self.failed
+            && thread == id
+        {
+            self.asking = Some((thread.clone(), comment.clone()));
+        }
+        self.active = Some(id.clone());
     }
 
     /// Begins some work; `None` while other work waits for the host.
@@ -311,8 +385,8 @@ impl CommentsState {
             Work::Add => self.draft.as_ref().map(|draft| &draft.edit),
             Work::Reply(id) => Some(self.replies.get(id).unwrap_or(&self.empty)),
             Work::Edit(thread, comment) => {
-                let own = self.editing.as_ref();
-                let own = own.filter(|(t, c, _)| t == thread && c == comment);
+                let mut all = self.editing.iter();
+                let own = all.find(|(t, c, _)| t == thread && c == comment);
                 own.map(|(_, _, edit)| edit)
             }
             Work::Delete(..) | Work::Resolve(_) => None,
@@ -323,7 +397,11 @@ impl CommentsState {
         match work {
             Work::Add => self.draft.as_mut().map(|draft| &mut draft.edit),
             Work::Reply(id) => Some(self.replies.entry(id.clone()).or_default()),
-            Work::Edit(..) => self.editing.as_mut().map(|(_, _, edit)| edit),
+            Work::Edit(thread, comment) => {
+                let mut all = self.editing.iter_mut();
+                let own = all.find(|(t, c, _)| t == thread && c == comment);
+                own.map(|(_, _, edit)| edit)
+            }
             Work::Delete(..) | Work::Resolve(_) => None,
         }
     }

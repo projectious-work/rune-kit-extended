@@ -3,13 +3,13 @@
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollSpec, Tx, TxHandler, col, text};
-use rune_kit::{Kit, SegmentedControl, SegmentedMetrics};
+use rune_kit::{Kit, SegmentedControl};
 
 use super::card::{Cards, Form};
 use super::state::{CommentFilter, CommentsState, Work};
 use crate::model::base::{Id, RequestId};
 use crate::view::messages::CommentMessages;
-use crate::view::tokens::{caption, measures, text_roles};
+use crate::view::tokens::{caption, measures, segments, text_roles};
 
 /// What the user did. A request that changes something waits for [`CommentsState::done`] or
 /// [`CommentsState::failed`].
@@ -174,8 +174,8 @@ impl<S: 'static> Link<S> {
                 tx.focus(state.scroll_key(), tx.by_keys());
                 self.emit(s, CommentEvent::Discarded, tx);
             }
-            Work::Edit(thread, _) => {
-                state.editing = None;
+            Work::Edit(thread, comment) => {
+                state.close_edit(thread, comment);
                 tx.focus(state.open_key(thread), tx.by_keys());
             }
             Work::Reply(_) => {
@@ -192,7 +192,7 @@ impl<S: 'static> Link<S> {
     }
 
     pub(super) fn open(&self, s: &mut S, id: &Id, tx: &mut Tx) {
-        (self.state_mut)(s).active = Some(id.clone());
+        (self.state_mut)(s).open(id);
         self.emit(s, CommentEvent::Opened(id.clone()), tx);
     }
 }
@@ -322,6 +322,7 @@ impl<S: 'static> Comments<S> {
                             .px(layout.space.group)
                             .pb(layout.space.group)
                             .gap(layout.space.group)
+                            .children(cards.failed(state))
                             .children(draft)
                             .children(empty)
                             .child(self.list(state, cards, shown)),
@@ -353,12 +354,6 @@ impl<S: 'static> Comments<S> {
                 }
             });
         }
-        let mut high = kit.clone();
-        if layout.target > 0.0 {
-            let mut metrics = SegmentedMetrics::kit(kit);
-            metrics.height = metrics.height.max(layout.target);
-            high.metrics.segmented = Some(metrics);
-        }
         col()
             .self_stretch()
             .padding(layout.space.group)
@@ -370,7 +365,7 @@ impl<S: 'static> Comments<S> {
                     .font(roles.style(roles.h3))
                     .color(kit.c.text_base),
             )
-            .child(choice.build(&high))
+            .child(choice.build(&segments(kit)))
     }
 
     /// The cards, of which only those in view are built.

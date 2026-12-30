@@ -1,6 +1,6 @@
 //! One conversation: what it is about, its comments, and the field for an answer.
 
-use rune::{El, Key, TextEdit, col, el, row, text};
+use rune::{El, Key, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextArea};
 
 use super::state::{Comment, CommentThread, CommentsState, Work};
@@ -75,24 +75,14 @@ impl<S: 'static> Cards<S> {
             )
     }
 
-    pub(super) fn card(&self, state: &CommentsState, at: usize) -> El {
-        let Some(thread) = state.threads.get(at) else {
-            return el();
-        };
+    /// The words of a conversation, which lead to their place and open it.
+    fn opener(&self, thread: &CommentThread, key: String) -> El {
         let kit = &self.kit;
-        let messages = kit.ext::<CommentMessages>();
         let layout = measures(kit);
-        let active = state.active.as_ref() == Some(&thread.id);
-        let key = state.thread_key(&thread.id);
-        let first = thread.comments.first();
-        let author = first.map(|c| c.author.clone()).unwrap_or_default();
-        let name = bounded(fill(&messages.conversation, &[("name", &author)]));
         let (link, id) = (self.link.clone(), thread.id.clone());
         let (keys, own) = (self.link.clone(), thread.id.clone());
-        // The words lead to their place, and open the conversation.
-        let about = self
-            .about(&thread.about)
-            .key(format!("{key}/open"))
+        self.about(&thread.about)
+            .key(key)
             .role("button")
             .label(bounded(thread.about.clone()))
             .min_h(layout.target)
@@ -115,7 +105,30 @@ impl<S: 'static> Cards<S> {
                 }
                 opens
             })
-            .on_press(self.link.press(move |s, tx| link.open(s, &id, tx)));
+            .on_press(self.link.press(move |s, tx| link.open(s, &id, tx)))
+    }
+
+    /// What the host could not do in a conversation that is not open or does not show.
+    pub(super) fn failed(&self, state: &CommentsState) -> Option<El> {
+        let (work, thread) = state.failed_elsewhere()?;
+        let key = format!("{}/failed", state.key);
+        let opener = thread.map(|thread| self.opener(thread, format!("{key}/open")));
+        let frame = self.frame(false).key(key).children(opener);
+        Some(frame.children(self.trouble(state, work)))
+    }
+
+    pub(super) fn card(&self, state: &CommentsState, at: usize) -> El {
+        let Some(thread) = state.threads.get(at) else {
+            return el();
+        };
+        let kit = &self.kit;
+        let messages = kit.ext::<CommentMessages>();
+        let active = state.active.as_ref() == Some(&thread.id);
+        let key = state.thread_key(&thread.id);
+        let first = thread.comments.first();
+        let author = first.map(|c| c.author.clone()).unwrap_or_default();
+        let name = bounded(fill(&messages.conversation, &[("name", &author)]));
+        let about = self.opener(thread, format!("{key}/open"));
         let lost = thread.lost.then(|| {
             text(messages.lost.clone())
                 .font(caption(kit))
@@ -226,6 +239,7 @@ impl<S: 'static> Cards<S> {
             comment.when.clone()
         };
         let head = row()
+            .key(format!("{key}/head"))
             .self_stretch()
             .flex_wrap()
             .items_center()
@@ -261,14 +275,15 @@ impl<S: 'static> Cards<S> {
             };
             return out.children(self.form(state, form));
         }
-        let words = pieces(&comment.text).into_iter().map(|piece| {
+        let pieces_of = pieces(&comment.text).into_iter().map(|piece| {
             text(piece.to_owned())
                 .font(roles.style(roles.body))
                 .color(kit.c.text_base)
                 .wrap()
                 .min_w(0.0)
         });
-        let out = out.child(col().self_stretch().children(words));
+        let words = col().key(format!("{key}/words")).self_stretch();
+        let out = out.child(words.children(pieces_of));
         let active = state.active.as_ref() == Some(&thread.id);
         if !active || !comment.own || !self.link.writes() {
             return out;
@@ -293,11 +308,7 @@ impl<S: 'static> Cards<S> {
         let (state_mut, own, words) = (self.link.state_mut, ids.clone(), comment.text.clone());
         let focus = format!("{key}/edit-field");
         let edit = self.link.press(move |s, tx| {
-            let mut edit = TextEdit::new(words.as_str());
-            edit.set_selection(words.len(), words.len());
-            let state = state_mut(s);
-            state.asking = None;
-            state.editing = Some((own.0.clone(), own.1.clone(), edit));
+            state_mut(s).edit(&own.0, &own.1, &words);
             tx.focus(focus.clone(), tx.by_keys());
         });
         let own = ids.clone();

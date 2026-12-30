@@ -207,6 +207,92 @@ fn com020_and_com021_an_answer_goes_to_the_host_and_the_words_stay_until_it_is_d
     assert!(!says(&mut rt, "Two") && !says(&mut rt, "Not done"));
 }
 
+fn request(event: &CommentEvent) -> RequestId {
+    match event {
+        CommentEvent::Add { request, .. }
+        | CommentEvent::Reply { request, .. }
+        | CommentEvent::Edit { request, .. }
+        | CommentEvent::Delete { request, .. }
+        | CommentEvent::Resolve { request, .. } => *request,
+        _ => panic!("{event:?}"),
+    }
+}
+
+#[test]
+fn com014_words_that_are_not_sent_outlive_the_answer_to_others() {
+    let mut rt = pane();
+    click(&mut rt, "c/thread/t1/open");
+    click(&mut rt, "c/thread/t1/comment/c2/edit");
+    write(&mut rt, " one");
+    click(&mut rt, "c/thread/t1/comment/c2/edit-field/send");
+    let sent = request(&last(&rt));
+    click(&mut rt, "c/thread/t2/open");
+    click(&mut rt, "c/thread/t2/comment/c3/edit");
+    write(&mut rt, " two");
+    assert_eq!(rt.state.state.done(sent), Applied::Accepted);
+    settle(&mut rt);
+    assert!(
+        says(&mut rt, "Mine alone two"),
+        "only the one that was sent"
+    );
+    assert!(!says(&mut rt, "The answer one"));
+    // Two fields at a time keep their words.
+    click(&mut rt, "c/thread/t1/open");
+    click(&mut rt, "c/thread/t1/comment/c2/edit");
+    write(&mut rt, " three");
+    assert!(says(&mut rt, "Mine alone two") && says(&mut rt, "The answer three"));
+    click(&mut rt, "c/thread/t1/comment/c2/edit-field/cancel");
+    assert!(says(&mut rt, "Mine alone two") && !says(&mut rt, "The answer three"));
+}
+
+#[test]
+fn com010_no_new_comment_starts_while_one_is_sent() {
+    let mut rt = pane();
+    starts(&mut rt, "Place A");
+    write(&mut rt, "About A");
+    click(&mut rt, "c/new/send");
+    let sent = request(&last(&rt));
+    rt.update(|app: &mut App, tx| assert!(!app.state.start("Place B", tx)));
+    settle(&mut rt);
+    assert!(says(&mut rt, "Place A") && !says(&mut rt, "Place B"));
+    assert_eq!(rt.state.state.done(sent), Applied::Accepted);
+    starts(&mut rt, "Place B");
+    assert!(says(&mut rt, "Place B") && !says(&mut rt, "About A"));
+}
+
+#[test]
+fn com021_a_reason_shows_when_another_conversation_is_open() {
+    for delete in [false, true] {
+        let mut rt = pane();
+        click(&mut rt, "c/thread/t1/open");
+        if delete {
+            click(&mut rt, "c/thread/t1/comment/c2/delete");
+            click(&mut rt, "c/thread/t1/comment/c2/gone");
+        } else {
+            click(&mut rt, "c/thread/t1/reply");
+            write(&mut rt, "Yes");
+            click(&mut rt, "c/thread/t1/reply/send");
+        }
+        let sent = request(&last(&rt));
+        click(&mut rt, "c/thread/t2/open");
+        rt.state.state.set_filter(CommentFilter::Resolved);
+        assert_eq!(rt.state.state.failed(sent, "no room"), Applied::Accepted);
+        settle(&mut rt);
+        assert!(says(&mut rt, "Not done: no room") && says(&mut rt, "words of t1"));
+        // It leads to the conversation, where the reason stands at its action.
+        click(&mut rt, "c/failed/open");
+        assert_eq!(last(&rt), CommentEvent::Opened(Id::new("t1")));
+        assert!(rt.presented("c/failed").is_none());
+        assert!(says(&mut rt, "Not done: no room"));
+        let there = if delete {
+            "Delete this comment?"
+        } else {
+            "Yes"
+        };
+        assert!(says(&mut rt, there));
+    }
+}
+
 #[test]
 fn com012_the_user_changes_only_their_own_comments() {
     let mut rt = pane();
@@ -284,7 +370,7 @@ fn com013_a_conversation_ends_and_goes_on() {
 /// Starts a comment with a key, as an editor does.
 fn starts(rt: &mut Runtime<App>, about: &'static str) {
     let about = about.to_owned();
-    rt.update(move |app: &mut App, tx| app.state.start(about, tx));
+    rt.update(move |app: &mut App, tx| assert!(app.state.start(about, tx)));
     settle(rt);
 }
 
@@ -441,6 +527,57 @@ fn com030_and_com034_words_in_a_block_get_a_comment_that_stays_with_the_block() 
     press(&mut rt, Key::Home);
     press(&mut rt, Key::Right);
     assert_eq!(rt.state.reached.last(), Some(&Id::new("t1")));
+}
+
+#[test]
+fn com032_undo_in_both_editors_puts_a_place_back_on_its_own_words() {
+    for blocks in [false, true] {
+        let text = "Red parts and blue parts end";
+        let mut host = app(if blocks {
+            Shows::Blocks
+        } else {
+            Shows::Markdown
+        });
+        host.markdown.open(text).unwrap();
+        host.blocks.open_markdown(text).unwrap();
+        let mut rt = run(host);
+        let mut place = TextPlace::new(text, 19..24).unwrap();
+        if blocks {
+            let id = rt.state.blocks.document().blocks()[0].id;
+            place = place.within(id, None);
+            rt.state.blocks.add_place(Id::new("t1"), place);
+            click(&mut rt, &format!("b/text/{}", id.0));
+        } else {
+            rt.state.markdown.add_place(Id::new("t1"), place);
+            click(&mut rt, "m/source");
+        }
+        let undo = |rt: &mut Runtime<App>| chord(rt, Key::Command('z'), COMMAND);
+        press(&mut rt, Key::End);
+        (0..6).for_each(|_| press(&mut rt, Key::Left));
+        write(&mut rt, "x");
+        assert_eq!(quote(&rt, blocks), (19..25, false), "a letter in the words");
+        undo(&mut rt);
+        assert_eq!(quote(&rt, blocks), (19..24, false));
+        press(&mut rt, Key::End);
+        (0..6).for_each(|_| press(&mut rt, Key::Left));
+        press(&mut rt, Key::Enter);
+        undo(&mut rt);
+        assert_eq!(
+            quote(&rt, blocks),
+            (19..24, false),
+            "parted, blocks: {blocks}"
+        );
+        press(&mut rt, Key::End);
+        (0..4).for_each(|_| press(&mut rt, Key::Left));
+        (0..5).for_each(|_| chord(&mut rt, Key::Left, SHIFT));
+        press(&mut rt, Key::Backspace);
+        assert!(quote(&rt, blocks).1, "the words are gone, blocks: {blocks}");
+        write(&mut rt, "y");
+        assert!(quote(&rt, blocks).1, "not on the other parts");
+        undo(&mut rt);
+        undo(&mut rt);
+        assert_eq!(quote(&rt, blocks), (19..24, false), "blocks: {blocks}");
+    }
 }
 
 #[test]
