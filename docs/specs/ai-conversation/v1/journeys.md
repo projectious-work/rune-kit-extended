@@ -15,6 +15,8 @@
    (`AIC-021`).
 3. Let an answer break off: its text stays with the reason. Copy it, ask again (`AIC-022`). Pass on more than the limit (`AIC-003`).
 
+4. Pass on an answer with a formula, letter by letter: its source shows until its end arrives, then the formula is set (`AIC-080`).
+
 ## J3 Ask
 
 1. Write two lines with `Shift+Enter`, send with `Enter`, and write on without a click (`AIC-030`, `AIC-062`).
@@ -49,6 +51,7 @@
 | `AIC-020` to `AIC-022` | test | J2, `tests/ai_conversation.rs` |
 | `AIC-030` to `AIC-034`, `AIC-070` | test | J3, `tests/ai_conversation.rs` |
 | `AIC-040` to `AIC-042` | test | J4, `tests/ai_conversation.rs` |
+| `AIC-080` | test | J2, `tests/conversation_formulas.rs` |
 | `AIC-050` | test | J5, `tests/ai_conversation.rs` |
 | `AIC-060` to `AIC-062` | test | J3 and J6, `tests/ai_conversation.rs` |
 | `AIC-011`, `AIC-021`, `AIC-050` | demonstration | The page `conversation` of the gallery |

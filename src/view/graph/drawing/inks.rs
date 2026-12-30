@@ -63,6 +63,10 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
             Tone::Faint => self.faint,
             Tone::Ground => self.ground,
             Tone::Series(n) => self.series[n % self.series.len()],
+            Tone::Toward { series, ink } => {
+                let share = f32::from(ink.min(100)) / 100.0;
+                self.color(Tone::Series(series)).mix(self.ink, share)
+            }
             Tone::Good => self.states[0],
             Tone::Warning => self.states[1],
             Tone::Bad => self.states[2],

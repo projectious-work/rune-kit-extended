@@ -8,6 +8,12 @@ use rune::Pixels;
 use super::plan::PrintPlan;
 use crate::model::base::ModelError;
 use crate::model::export::{Picture, Sheet, SheetCell};
+#[cfg(feature = "math")]
+use crate::model::references::tex_marks;
+use crate::model::references::{
+    Numbering, PROOF_END, ReferenceKind, ReferenceRules, TextRole, TextSigns, text_signs,
+    theorem_sign,
+};
 
 /// The most parts, cells of tables, tasks of plans and bytes of text of a document.
 const MOST_PARTS: usize = 10_000;
@@ -47,6 +53,10 @@ pub enum PrintPart {
     Plan(Box<PrintPlan>),
     /// A picture, such as that of a chart.
     Figure(Figure),
+    /// A formula on a line of its own, as TeX without dollar signs. One that cannot be read
+    /// stands there as it is written.
+    #[cfg(feature = "math")]
+    Formula(String),
     /// What follows begins on a new page.
     PageBreak,
 }
@@ -73,6 +83,8 @@ impl PrintPart {
     fn weight(&self) -> [usize; 3] {
         match self {
             PrintPart::Heading { text, .. } | PrintPart::Text(text) => [0, 0, text.len()],
+            #[cfg(feature = "math")]
+            PrintPart::Formula(tex) => [0, 0, tex.len()],
             PrintPart::Points(points) => [0, 0, points.iter().map(String::len).sum()],
             PrintPart::Table(sheet) => {
                 let cells = sheet.rows.iter().map(Vec::len).sum::<usize>();
@@ -101,6 +113,8 @@ impl PrintPart {
 pub struct PrintDocument {
     title: String,
     parts: Vec<PrintPart>,
+    #[cfg(feature = "math")]
+    formulas: bool,
 }
 
 impl fmt::Debug for PrintDocument {
@@ -110,12 +124,77 @@ impl fmt::Debug for PrintDocument {
     }
 }
 
+/// Puts numbers and references into the parts.
+fn number(parts: &mut [PrintPart], rules: &ReferenceRules) {
+    let levels = parts.iter().filter_map(|part| match part {
+        PrintPart::Heading { level, .. } => Some(*level),
+        _ => None,
+    });
+    let mut count = Numbering::new(rules, levels.collect::<Vec<_>>());
+    let mut signs = Vec::with_capacity(parts.len());
+    for part in parts.iter_mut() {
+        let (text, role) = match part {
+            PrintPart::Heading { level, text } => (text, TextRole::Heading(*level)),
+            PrintPart::Text(text) if theorem_sign(text).is_some() => (text, TextRole::Statement),
+            PrintPart::Text(text) => (text, TextRole::Paragraph(None)),
+            PrintPart::Figure(figure) => (&mut figure.label, TextRole::Paragraph(None)),
+            #[cfg(feature = "math")]
+            PrintPart::Formula(tex) => {
+                number_tex(tex, &mut count);
+                signs.push(TextSigns::default());
+                continue;
+            }
+            _ => {
+                signs.push(TextSigns::default());
+                continue;
+            }
+        };
+        let mut found = text_signs(text, role, &mut count, rules);
+        if found.head == Some(ReferenceKind::Proof) {
+            let end = text.len();
+            found.signs.push((end..end, PROOF_END.to_owned()));
+        }
+        signs.push(found);
+    }
+    let mut references = count.finish();
+    for (part, signs) in parts.iter_mut().zip(signs) {
+        match part {
+            PrintPart::Heading { text, .. } | PrintPart::Text(text) => {
+                *text = references.plain(text, signs, rules);
+            }
+            PrintPart::Figure(figure) => {
+                figure.label = references.plain(&figure.label, signs, rules);
+            }
+            PrintPart::Points(points) => {
+                for text in points {
+                    *text = references.plain(text, TextSigns::default(), rules);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Gives a formula with a label its number.
+#[cfg(feature = "math")]
+fn number_tex(tex: &mut String, count: &mut Numbering<'_>) {
+    let marks = tex_marks(tex);
+    if let Some(tag) = marks.tag {
+        count.tagged(marks.label.as_deref(), &tag);
+    } else if let Some(label) = marks.label {
+        let number = count.count(ReferenceKind::Formula, Some(&label), "");
+        tex.push_str(&format!(" \\tag{{{number}}}"));
+    }
+}
+
 impl PrintDocument {
     /// A document without parts.
     pub fn new(title: impl Into<String>) -> PrintDocument {
         PrintDocument {
             title: title.into(),
             parts: Vec::new(),
+            #[cfg(feature = "math")]
+            formulas: false,
         }
     }
 
@@ -137,6 +216,37 @@ impl PrintDocument {
     #[must_use]
     pub fn text(self, text: impl Into<String>) -> PrintDocument {
         self.part(PrintPart::Text(text.into()))
+    }
+
+    /// The same with a formula on a line of its own at the end, as TeX without dollar signs.
+    #[cfg(feature = "math")]
+    #[must_use]
+    pub fn formula(self, tex: impl Into<String>) -> PrintDocument {
+        self.part(PrintPart::Formula(tex.into()))
+    }
+
+    /// Whether `$…$` in headings, paragraphs and points is set as a formula. It is not unless a
+    /// host asks for it, because the texts may hold amounts in dollars; `\$` is one in any case.
+    #[cfg(feature = "math")]
+    #[must_use]
+    pub fn with_formulas(mut self, on: bool) -> PrintDocument {
+        self.formulas = on;
+        self
+    }
+
+    #[cfg(feature = "math")]
+    pub(super) fn sets_formulas(&self) -> bool {
+        self.formulas
+    }
+
+    /// The parts so far with numbers for theorems, formulas, figures, tables and headings, and with
+    /// references to them (`cross-references`); so it comes last. The signs are those of a document:
+    /// a text that begins with `[!theorem]`, `{#fig:a}` at the end of a caption, `\label{eq:a}` in a
+    /// formula, `@fig:a` for a reference.
+    #[must_use]
+    pub fn with_references(mut self, rules: &ReferenceRules) -> PrintDocument {
+        number(&mut self.parts, rules);
+        self
     }
 
     /// The title.

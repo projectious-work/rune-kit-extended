@@ -24,13 +24,20 @@ mod biology;
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
 #[cfg(any(
     feature = "assistant",
     feature = "biology",
     feature = "canvas",
-    feature = "operations"
+    feature = "document-view",
+    feature = "operations",
+    feature = "print"
 ))]
 mod set;
+
+#[cfg(any(feature = "document-view", feature = "print"))]
+pub use references::ReferenceMessages;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;
@@ -90,6 +97,10 @@ pub use canvas_look::CanvasLookMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "math")]
+mod math_input;
+#[cfg(feature = "math")]
+pub use math_input::MathInputMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

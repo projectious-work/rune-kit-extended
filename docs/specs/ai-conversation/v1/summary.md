@@ -13,6 +13,7 @@ assistant wants to do. The library talks to no service. It treats every answer a
 | Showing a conversation | Built by each application | One ready component |
 | Answers that arrive in parts | The text jumps, or the end is out of view | The view stays at the end until the user looks back |
 | Sources and steps | Left out, or part of the text | Parts of their own that open on demand |
+| Formulas in an answer | Their source | Set as in a printed paper, as soon as they are complete |
 | Links in an answer | Open at once | Reported to the application, which shows or asks first |
 
 ## What it looks like

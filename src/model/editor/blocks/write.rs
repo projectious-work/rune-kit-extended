@@ -3,9 +3,12 @@
 
 use std::ops::Range;
 
+#[cfg(feature = "math")]
+use super::super::formulas::Written;
 use super::super::rich::{RichText, StyledRange, TextStyle};
 use super::marks::Marks;
 use super::{BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, DocumentBlock};
+use crate::model::references::{mentions, theorem_sign};
 
 /// What the address of a mention begins with in Markdown; its identity follows.
 pub const MENTION: &str = "mention:";
@@ -21,7 +24,12 @@ impl BlockDocument {
         let mut widths = [0_usize; DEEPEST as usize + 1];
         let mut before: Option<&DocumentBlock> = None;
         for (i, block) in self.blocks.iter().enumerate() {
-            let inline = Inline::write(&block.text, matches!(block.kind, BlockKind::Heading(_)));
+            let room_for = match block.kind {
+                BlockKind::Heading(_) => Room::Line,
+                BlockKind::Image { .. } => Room::Picture,
+                _ => Room::Lines,
+            };
+            let inline = Inline::write(&block.text, room_for);
             if block.kind == BlockKind::Paragraph && inline.is_empty() {
                 continue;
             }
@@ -41,6 +49,7 @@ impl BlockDocument {
             };
             let body = match &block.kind {
                 BlockKind::Code { language } => fenced(language, block.text.text()),
+                BlockKind::Formula => formula(block.text.text()),
                 BlockKind::Divider => "---".to_owned(),
                 BlockKind::Image { address } => {
                     format!("![{inline}]({})", destination(address))
@@ -99,6 +108,8 @@ fn separate(out: &mut String, before: Option<&DocumentBlock>, block: &DocumentBl
         return;
     };
     let quotes = before.kind == BlockKind::Quote && block.kind == BlockKind::Quote;
+    // A theorem begins a quote of its own.
+    let quotes = quotes && theorem_sign(block.text.text()).is_none();
     if quotes && before.depth == block.depth && !before.text.is_empty() && !block.text.is_empty() {
         out.push_str(room);
         out.push_str(">\n");
@@ -142,6 +153,27 @@ fn fenced(language: &str, code: &str) -> String {
     out
 }
 
+/// A formula between dollar signs on lines of their own, or in a fence if they do not suit it.
+fn formula(tex: &str) -> String {
+    // A control character ends a command such as `\alpha`, so a space takes its place.
+    let tex = tex.chars().map(|c| match c {
+        '\n' | '\t' => c,
+        c if c.is_control() => ' ',
+        c => c,
+    });
+    let tex: String = tex.collect();
+    // Code, HTML and the address of a link count also between the signs of a formula.
+    let begins = ["```", "~~~", "<", "["];
+    let unfit = |line: &str| {
+        let line = line.trim();
+        line.is_empty() || begins.iter().any(|sign| line.starts_with(sign))
+    };
+    if tex.split('\n').any(unfit) || tex.contains("$$") {
+        return fenced("math", &tex);
+    }
+    format!("$$\n{tex}\n$$")
+}
+
 /// The name of a language as it stands behind a fence.
 fn escaped_info(language: &str) -> String {
     language.replace('\\', "\\\\").replace('&', "\\&")
@@ -155,7 +187,9 @@ fn rows(table: &BlockTable) -> String {
         }
         out.push('|');
         for column in 0..table.columns() {
-            let cell = table.cell(row, column).map(|c| Inline::write(c, true));
+            let cell = table
+                .cell(row, column)
+                .map(|c| Inline::write(c, Room::Cell));
             let cell = cell.unwrap_or_default().replace('|', "\\|");
             out.push(' ');
             out.push_str(&cell);
@@ -193,9 +227,33 @@ fn destination(address: &str) -> String {
     }
 }
 
+/// Where words are written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Room {
+    /// In a block with lines.
+    Lines,
+    /// In a block with one line.
+    Line,
+    /// In a cell of a table.
+    Cell,
+    /// In the description of a picture, where no formula is one.
+    Picture,
+}
+
 /// Writes words with their styles.
 struct Inline<'a> {
     text: &'a str,
+    #[cfg(feature = "math")]
+    room: Room,
+    #[cfg(feature = "math")]
+    formulas: Written,
+    /// Where the last formula that was written stands.
+    #[cfg(feature = "math")]
+    last: Range<usize>,
+    /// Where a reference or the sign of a theorem begins. A backslash before it would make it words.
+    kept: Vec<usize>,
+    /// Where a colon behind a reference would make the line an address of a link.
+    colons: Vec<usize>,
     out: String,
     /// Where the line that is written begins.
     line: usize,
@@ -203,10 +261,27 @@ struct Inline<'a> {
     from: usize,
     /// Whether bold is open.
     bold: bool,
-    /// Whether a link is open.
+    /// Whether a link is open, or the description of a picture.
     linked: bool,
     /// The next letter must not touch the sign before it.
     guard: bool,
+}
+
+/// Where the brackets and backslashes of references stand, and that of a theorem; and the colons that
+/// follow a reference at the start of a line.
+fn kept(text: &str) -> (Vec<usize>, Vec<usize>) {
+    let mut kept: Vec<_> = theorem_sign(text).map(|_| 0).into_iter().collect();
+    let mut colons = Vec::new();
+    for mention in mentions(text) {
+        let range = mention.range;
+        let before = text[..range.start].trim_end_matches([' ', '\t']);
+        let first = before.is_empty() || before.ends_with('\n');
+        if first && text[range.clone()].starts_with('[') && text[range.end..].starts_with(':') {
+            colons.push(range.end);
+        }
+        kept.push(range.start);
+    }
+    (kept, colons)
 }
 
 /// Whether a sign for emphasis works beside this letter whatever stands on its other side.
@@ -215,18 +290,37 @@ fn is_gap(c: char) -> bool {
 }
 
 impl Inline<'_> {
-    fn write(text: &RichText, one_line: bool) -> String {
+    fn write(text: &RichText, room: Room) -> String {
+        let one_line = matches!(room, Room::Line | Room::Cell);
         let flat = text.text();
+        #[cfg(feature = "math")]
+        let (formulas, styles) = if room == Room::Picture {
+            (Written::default(), text.styles().to_vec())
+        } else {
+            Written::new(text)
+        };
+        #[cfg(feature = "math")]
+        let mut styles = Marks::new(&styles);
+        #[cfg(not(feature = "math"))]
+        let mut styles = Marks::new(text.styles());
+        let (kept, colons) = kept(flat);
         let mut inline = Inline {
             text: flat,
+            #[cfg(feature = "math")]
+            room,
+            #[cfg(feature = "math")]
+            formulas,
+            #[cfg(feature = "math")]
+            last: 0..0,
+            kept,
+            colons,
             out: String::new(),
             line: 0,
             from: 0,
             bold: false,
-            linked: false,
+            linked: room == Room::Picture,
             guard: false,
         };
-        let mut styles = Marks::new(text.styles());
         let mut at = 0;
         let ends = [' ', '\t'];
         for (n, line) in flat.split('\n').enumerate() {
@@ -329,11 +423,19 @@ impl Inline<'_> {
     /// by its number.
     fn emphasis(&mut self, from: usize, to: usize, sign: &str, inside: Marks) {
         self.guard = false;
+        #[cfg(feature = "math")]
+        if sign == "_" || inside.until(from + 1).any(|s| s.style == TextStyle::Italic) {
+            self.apart();
+        }
         let at = self.out.len();
         let outer = (self.from, self.bold);
         (self.from, self.bold) = (at, self.bold || sign == "**");
         self.spans(from, to, inside);
         (self.from, self.bold) = outer;
+        #[cfg(feature = "math")]
+        if sign == "_" {
+            self.apart();
+        }
         let inner = self.out.split_off(at);
         let strict = |c: Option<char>| sign == "_" || !c.is_some_and(char::is_alphanumeric);
         if strict(inner.chars().next())
@@ -343,10 +445,61 @@ impl Inline<'_> {
             self.out.pop();
             self.numbered(last);
         }
+        #[cfg(feature = "math")]
+        if self.last.start >= at {
+            let moved = self.out.len() + sign.len() - at;
+            self.last = self.last.start + moved..self.last.end + moved;
+        }
         self.out.push_str(sign);
         self.out.push_str(&inner);
         self.out.push_str(sign);
         self.guard = strict(inner.chars().next_back());
+    }
+
+    /// A dollar sign before `_` would not end a formula, so other signs stand around it there.
+    #[cfg(feature = "math")]
+    fn apart(&mut self) {
+        let Range { start, end } = self.last;
+        if end != self.out.len() || start == end {
+            return;
+        }
+        let source = &self.out[start..end];
+        if let Some(tex) = source.strip_prefix('$').and_then(|s| s.strip_suffix('$'))
+            && !tex.starts_with('$')
+        {
+            let source = format!("\\({tex}\\)");
+            self.out.truncate(start);
+            self.out.push_str(&source);
+            self.last = start..self.out.len();
+        }
+    }
+
+    /// The formula at a place as it stands, and where it ends.
+    #[cfg(feature = "math")]
+    fn formula(&mut self, at: usize) -> Option<usize> {
+        let end = self.formulas.formula(at)?;
+        let source = &self.text[at..end];
+        self.guard = false;
+        let start = self.out.len();
+        let source = source.chars().filter(|c| *c == '\t' || !c.is_control());
+        if self.room == Room::Cell {
+            // A line would end the cell, also with a sign before it.
+            let source: String = source.collect();
+            let source = source.replace("\\|", "{\\Vert}").replace('|', "{\\vert}");
+            self.out.push_str(&source);
+        } else {
+            self.out.extend(source);
+        }
+        self.last = start..self.out.len();
+        Some(end)
+    }
+
+    /// Whether a formula could end at a `\]` that another one ends with.
+    fn brackets(&self) -> bool {
+        #[cfg(feature = "math")]
+        return self.formulas.brackets();
+        #[cfg(not(feature = "math"))]
+        false
     }
 
     fn numbered(&mut self, c: char) {
@@ -383,8 +536,20 @@ impl Inline<'_> {
     /// Words without a style, so that no letter of them is a sign.
     fn words(&mut self, start: usize, end: usize) {
         let text = self.text;
+        #[cfg(feature = "math")]
+        let mut behind = start;
         for (i, c) in text[start..end].char_indices() {
             let at = start + i;
+            #[cfg(feature = "math")]
+            {
+                if at < behind {
+                    continue;
+                }
+                if let Some(end) = self.formula(at) {
+                    behind = end;
+                    continue;
+                }
+            }
             if c.is_control() && c != '\t' {
                 continue;
             }
@@ -398,7 +563,26 @@ impl Inline<'_> {
                 .filter(|c| *c != '\n');
             let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
             let sign = match c {
-                '\\' | '`' | '*' | '[' | ']' | '<' | '~' => true,
+                '\\' | '[' if !self.linked && self.kept.binary_search(&at).is_ok() => false,
+                ':' if self.colons.binary_search(&at).is_ok() => {
+                    self.numbered(c);
+                    continue;
+                }
+                #[cfg(feature = "math")]
+                '\\' if self.formulas.is_sign(at) => false,
+                #[cfg(feature = "math")]
+                '$' => self.room == Room::Picture || self.formulas.needs_sign(at),
+                '[' if self.brackets() => {
+                    self.numbered(c);
+                    continue;
+                }
+                // `\[a\]` would be a formula. Without a sign before it `]` ends only a link.
+                ']' if self.linked => {
+                    self.numbered(c);
+                    continue;
+                }
+                ']' => false,
+                '\\' | '`' | '*' | '[' | '<' | '~' => true,
                 // Within a word it is none, if no sign stands beside it.
                 '_' => {
                     let inner = i > 0 && at + 1 < end;

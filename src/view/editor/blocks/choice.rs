@@ -68,6 +68,7 @@ pub(super) fn name_of(kind: &BlockKind, m: &EditorMessages) -> String {
         BlockKind::Task(_) => m.task_list.clone(),
         BlockKind::Quote => m.quote.clone(),
         BlockKind::Code { .. } => m.code_block.clone(),
+        BlockKind::Formula => m.formula.clone(),
         BlockKind::Divider => m.rule.clone(),
         BlockKind::Image { .. } => m.image.clone(),
         BlockKind::Table(_) => m.table.clone(),
@@ -127,6 +128,8 @@ fn all_kinds(m: &EditorMessages, images: bool) -> Vec<Offer> {
         let address = String::new();
         more("image", &icons::IMAGE, BlockKind::Image { address });
     }
+    #[cfg(feature = "math")]
+    more("formula", &icons::FORMULA, BlockKind::Formula);
     more("rule", &icons::RULE, BlockKind::Divider);
     out
 }
