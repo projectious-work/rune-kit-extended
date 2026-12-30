@@ -4,11 +4,12 @@
 use rune::{El, el, row, text};
 use rune_kit::Kit;
 
-use super::draw::{color, gap_sign, outline, segment, stripes};
+use super::draw::{color, gap_sign, outline, segment};
 use super::state::StatisticalState;
 use super::text::Words;
 use crate::model::chart::{ColorScale, Figures, Reading, StatData};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive};
+use crate::view::charts::parts::stripes;
 use crate::view::messages::fill;
 use crate::view::render::swatch;
 use crate::view::tokens::{ChartTokens, caption, measures};

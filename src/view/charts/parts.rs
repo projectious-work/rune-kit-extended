@@ -12,25 +12,21 @@ use super::link::{Link, ZOOM};
 use super::notes::{NoteMode, line as note_line};
 use super::state::ChartState;
 use crate::model::base::Id;
-use crate::model::chart::{ChartSpec, Mark, Series, SeriesValue, Stacking};
+use crate::model::chart::{ChartSpec, Mark, Series, SeriesValue};
 use crate::model::plot::{
-    Along, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
+    Along, LINE, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
 };
 use crate::view::messages::{ChartMessages, Messages, fill};
 use crate::view::render::{clipped, measure, right_room, swatch, text_width, top_room};
-use crate::view::tokens::{Design, caption, measures};
+use crate::view::tokens::{Design, caption, edged_as, measures};
 
-/// The size of the sign on a bar, and how far its middle stands from the end of the bar.
-const ON_BAR: f32 = 6.0;
 /// The width and height of the sign of a series.
 const SIGN: [f32; 2] = [16.0, 10.0];
 /// The least plot whose reference marks have room for their labels.
 const NOTED: [f32; 2] = [120.0, 80.0];
-/// The least width and height of a bar that carries a sign.
-const SIGNED_BAR: [f32; 2] = [9.0, 12.0];
 
 /// The sign of the series at `number`: its dash pattern or mark in its color (`CHT-020`).
-fn sign(spec: &ChartSpec, number: usize, shown: bool, signed_bars: bool) -> Vec<Primitive> {
+fn sign(spec: &ChartSpec, number: usize, shown: bool, several_bars: bool) -> Vec<Primitive> {
     let (mut role, pattern, shape) = series_look(number);
     let Some(series) = spec.all_series().get(number) else {
         return Vec::new();
@@ -45,7 +41,7 @@ fn sign(spec: &ChartSpec, number: usize, shown: bool, signed_bars: bool) -> Vec<
     let middle = height / 2.0;
     let line = |pattern: StrokePattern| Primitive::Polyline {
         points: vec![[0.0, middle], [width, middle]],
-        width: 2.0,
+        width: LINE,
         pattern,
         role,
     };
@@ -76,7 +72,7 @@ fn sign(spec: &ChartSpec, number: usize, shown: bool, signed_bars: bool) -> Vec<
             };
             let edge = |at: f32| Primitive::Polyline {
                 points: vec![[0.0, at], [width, at]],
-                width: 1.0,
+                width: BAR_EDGE,
                 pattern,
                 role,
             };
@@ -84,7 +80,7 @@ fn sign(spec: &ChartSpec, number: usize, shown: bool, signed_bars: bool) -> Vec<
                 rect: [0.0, 0.0, width, height],
                 role: fill,
             };
-            vec![area, edge(0.5), edge(height - 0.5)]
+            vec![area, edge(BAR_EDGE / 2.0), edge(height - BAR_EDGE / 2.0)]
         }
         Mark::Bubbles => {
             let fill = match role {
@@ -98,64 +94,82 @@ fn sign(spec: &ChartSpec, number: usize, shown: bool, signed_bars: bool) -> Vec<
                 rect: [(width - height) / 2.0, 0.0, height, height],
                 role,
             };
-            let inner = signed_bars.then(|| marker(shape, ON_BAR, PaintRole::Background));
-            std::iter::once(bar).chain(inner).collect()
+            let mut out = vec![bar];
+            if let (true, PaintRole::Series(n)) = (several_bars, role) {
+                // The look of the series whose color it has.
+                let rank = bar_rank(spec, usize::from(n));
+                let rect = [(width - height) / 2.0, 0.0, height, height];
+                out.extend(bar_look(rect, rank, n));
+            }
+            out
         }
     }
 }
 
-/// The sign of each bar series on its bars, so that they differ by more than color: at the end
-/// that shows the value, or in the middle of a part of a stack.
-fn bar_signs(state: &ChartState, out: &mut Vec<Primitive>) {
-    let (width, height) = state.plot().scene().size();
+/// How a bar of the `rank`-th series of bars looks, so that they differ by more than color: full,
+/// pale with an outline, or striped with an outline (`CHT-020`).
+fn bar_look(rect: [f32; 4], rank: usize, n: u8) -> Vec<Primitive> {
+    let [left, top, wide, high] = rect;
+    // An outline alone would fill a thin bar.
+    if rank.is_multiple_of(3) || wide.min(high) < 3.0 * BAR_EDGE {
+        return Vec::new();
+    }
+    let inner = [
+        left + BAR_EDGE,
+        top + BAR_EDGE,
+        wide - 2.0 * BAR_EDGE,
+        high - 2.0 * BAR_EDGE,
+    ];
+    let fill = |role| Primitive::Rect { rect: inner, role };
+    let mut out = vec![fill(PaintRole::Background), fill(PaintRole::Area(n))];
+    if rank % 3 == 2 {
+        out.extend(stripes(inner, PaintRole::Series(n)));
+    }
+    out
+}
+
+/// The outline of a bar that is not full.
+const BAR_EDGE: f32 = 1.5;
+/// The distance between stripes.
+const STRIPE: f32 = 6.0;
+
+/// Diagonal stripes across a rectangle.
+pub(in crate::view::charts) fn stripes([x, y, w, h]: [f32; 4], role: PaintRole) -> Vec<Primitive> {
+    // Each stripe is a line x + y = c, cut to the rectangle.
+    let count = ((w + h) / STRIPE).ceil().clamp(0.0, 1000.0) as usize;
+    (1..count)
+        .filter_map(|i| {
+            let c = i as f32 * STRIPE;
+            let (a, b) = ((c - h).max(0.0), c.min(w));
+            (a < b).then(|| Primitive::Segment {
+                from: [x + a, y + c - a],
+                to: [x + b, y + c - b],
+                width: BAR_EDGE,
+                role,
+            })
+        })
+        .collect()
+}
+
+/// How many series of bars come before the one at `number`.
+fn bar_rank(spec: &ChartSpec, number: usize) -> usize {
+    let before = spec.all_series().iter().take(number);
+    before.filter(|s| s.mark == Mark::Bars).count()
+}
+
+/// The looks of the bars in view, over the full ones of the plot.
+fn bar_looks(state: &ChartState, out: &mut Vec<Primitive>) {
     let spec = state.spec();
-    let across = spec.is_horizontal();
-    let stacked = spec.stacking() != Stacking::None;
-    let zero = {
-        let [x, y] = spec.plot_axes();
-        let view = state.plot().viewport();
-        if across {
-            Scale::new(x, view.x).position(0.0, width).clamp(0.0, width)
-        } else {
-            (height - Scale::new(y, view.y).position(0.0, height)).clamp(0.0, height)
-        }
-    };
     for primitive in state.plot().scene().primitives() {
-        let &Primitive::Rect {
-            rect: [left, top, w, h],
+        if let &Primitive::Rect {
+            rect,
             role: PaintRole::Series(n),
         } = primitive
-        else {
-            continue;
-        };
-        let number = usize::from(n);
-        let bars = spec.all_series().get(number).map(|s| s.mark) == Some(Mark::Bars);
-        let (thick, long) = if across { (h, w) } else { (w, h) };
-        if !bars || thick < SIGNED_BAR[0] || long < SIGNED_BAR[1] {
-            continue;
-        }
-        let at = if stacked {
-            [left + w / 2.0, top + h / 2.0]
-        } else if across {
-            let right = left + w > zero + 0.5;
-            let end = if right {
-                left + w - ON_BAR
-            } else {
-                left + ON_BAR
-            };
-            [end, top + h / 2.0]
-        } else if top < zero - 0.5 {
-            [left + w / 2.0, top + ON_BAR]
-        } else {
-            [left + w / 2.0, top + h - ON_BAR]
-        };
-        if (0.0..=width).contains(&at[0]) && (0.0..=height).contains(&at[1]) {
-            out.push(Primitive::Marker {
-                at,
-                size: ON_BAR,
-                shape: series_look(number).2,
-                role: PaintRole::Background,
-            });
+        {
+            let number = usize::from(n);
+            if spec.all_series().get(number).map(|s| s.mark) == Some(Mark::Bars) {
+                out.extend(bar_look(rect, bar_rank(spec, number), n));
+            }
         }
     }
 }
@@ -164,7 +178,7 @@ fn bar_signs(state: &ChartState, out: &mut Vec<Primitive>) {
 pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
     let mut out = Vec::new();
     if state.several_bars() {
-        bar_signs(state, &mut out);
+        bar_looks(state, &mut out);
     }
     if let Some(x) = state.shared {
         let (width, height) = state.plot().scene().size();
@@ -470,18 +484,13 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
             continue;
         };
         taken.push(rect);
-        let label = text(r.label.clone())
-            .key(format!("{}/note/{}", state.key, r.id))
-            .font(caption(kit))
-            .color(kit.c.text_muted)
-            .single_line();
-        // On a surface of its own the text stays readable over grid lines and areas.
-        let holder = row()
-            .px(space.hairline)
-            .fill(kit.c.bg_base)
-            .radius(layout.shape.panel)
-            .child(label);
-        out.push(holder.absolute(offset + rect[0], above + rect[1]));
+        // The edge keeps the text readable over grid lines and areas.
+        let key = format!("{}/note/{}", state.key, r.id);
+        let label = edged_as(key, kit.c.text_muted, kit.c.bg_base, |ink| {
+            let label = text(r.label.clone()).font(caption(kit)).color(ink);
+            label.single_line()
+        });
+        out.push(label.absolute(offset + rect[0] + space.hairline, above + rect[1]));
     }
     out
 }
@@ -747,4 +756,37 @@ pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32)
         .children(beside)
         .child(plot)
         .children(below)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cht020_bars_differ_by_their_fill_and_carry_no_sign() {
+        let bar = [10.0, 20.0, 30.0, 80.0];
+        let looks: Vec<_> = (0..4).map(|rank| bar_look(bar, rank, 1)).collect();
+        assert!(looks[0].is_empty(), "the first is full");
+        assert_eq!(looks[1].len(), 2, "the second is pale with an outline");
+        assert!(looks[2].len() > 4, "the third is striped");
+        assert_eq!(looks[3], looks[0]);
+        for primitive in looks.iter().flatten() {
+            match *primitive {
+                Primitive::Rect {
+                    rect: [x, y, w, h], ..
+                } => {
+                    assert_eq!([x, y], [11.5, 21.5]);
+                    assert_eq!([w, h], [27.0, 77.0]);
+                }
+                Primitive::Segment { from, to, .. } => {
+                    for [x, y] in [from, to] {
+                        assert!((11.4..=38.6).contains(&x) && (21.4..=98.6).contains(&y));
+                    }
+                }
+                _ => panic!("a sign on a bar"),
+            }
+        }
+        // A thin bar would be nothing but outline.
+        assert!(bar_look([0.0, 0.0, 4.0, 80.0], 1, 1).is_empty());
+    }
 }

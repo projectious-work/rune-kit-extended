@@ -259,7 +259,7 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
             (PaintRole::Series(5), c.text_accent),
             (
                 PaintRole::Area(0),
-                c.text_accent.alpha(c.text_accent.a * 0.25),
+                c.text_accent.alpha(c.text_accent.a * 0.2),
             ),
             (PaintRole::Gain, c.success.icon),
             (PaintRole::Loss, c.danger.icon),

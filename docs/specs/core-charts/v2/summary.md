@@ -14,6 +14,7 @@ points no longer begin on the axis.
 | Legend | Gray boxes | Sign and name; a hidden line is paler and struck through |
 | Label at a line | Could lie on a bar | At a free place, or in the description only |
 | Numbers and days | 300000, 2026-02-16 | 300,000 and 16 Feb 2026 |
+| Several series of bars | A sign on every bar | Full, pale with an outline, striped |
 | Room beside the data | None | 5 % of the width; bars and areas still stand on zero |
 | Axis titles | 14 points from their labels | 4 points |
 | Left edge | Legend and axis title further right | Title, legend and axis title begin at one line |

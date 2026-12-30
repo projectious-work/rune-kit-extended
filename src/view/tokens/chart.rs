@@ -3,6 +3,8 @@
 use rune::Color;
 use rune_kit::{Kit, KitExt};
 
+use crate::model::plot::{AXIS, LINE, MARKER};
+
 /// Tokens of the feature `charts-core`; every drawing with lines takes its widths from here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartTokens {
@@ -60,30 +62,6 @@ const SERIES_LIGHT: [u32; 4] = [0x00d2_5d35, 0x0033_a192, 0x0062_44ab, 0x0097_0e
 /// The same on a dark background.
 const SERIES_DARK: [u32; 4] = [0x00d6_7529, 0x0018_aea2, 0x0089_4acf, 0x00a6_5570];
 
-/// The head of an arrow at the end of a line, slender and with a notched back, as in TikZ.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ArrowTip {
-    /// From the back to the point.
-    pub length: f32,
-    /// Across the back.
-    pub breadth: f32,
-    /// How far the middle of the back lies before its corners. The line ends there.
-    pub notch: f32,
-}
-
-impl ArrowTip {
-    /// The head for a line of this width: it grows with the line, so that it never looks lost at a
-    /// strong one or clumsy at a fine one.
-    pub fn of(width: f32) -> ArrowTip {
-        let length = 3.0 + 4.0 * width.max(0.0);
-        ArrowTip {
-            length,
-            breadth: 0.75 * length,
-            notch: 0.325 * length,
-        }
-    }
-}
-
 impl KitExt for ChartTokens {
     fn derive(kit: &Kit) -> Self {
         let c = &kit.c;
@@ -111,11 +89,11 @@ impl KitExt for ChartTokens {
             // As strong as the stems of the letters beside them, data nearly twice as strong;
             // thinner lines look weak next to text.
             guide_width: 1.0,
-            axis_width: 1.25,
+            axis_width: AXIS,
             outline_width: 1.5,
-            line_width: 2.25,
+            line_width: LINE,
             strong_width: 3.0,
-            marker_size: 7.0,
+            marker_size: MARKER,
             area_share: 0.2,
         }
     }

@@ -17,7 +17,7 @@ use crate::model::time::{DAY_MS, Date, ticks};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
+use crate::view::tokens::{ChartTokens, PlanningTokens, edged, measures, overline};
 
 /// The width of the names of the lanes.
 const LANES: f32 = 140.0;
@@ -330,8 +330,8 @@ fn mark_el<S: 'static>(
         .w(width.max(0.0))
         .h(link.high.road - layout.space.control)
         .justify_center();
-    // The ground of the title breaks the lines of the units and of today behind it.
-    let mut name = row().min_w(0.0);
+    // The edge of the letters breaks the lines of the units and of today behind them.
+    let name = row().min_w(0.0);
     if current {
         // An opaque ground under the tint, so that no line shows through the mark.
         let selection = kit.ext::<ChartTokens>().selection;
@@ -343,15 +343,16 @@ fn mark_el<S: 'static>(
             .fill(kit.c.bg_base)
             .border(layout.shape.line_strong, kit.c.border_focus)
             .child(tint.absolute(0.0, 0.0));
-    } else {
-        name = name.fill(kit.c.bg_base);
     }
+    let title = edged(kit.c.text_base, kit.c.bg_base, |ink| {
+        words(kit, title.clone()).color(ink).truncate().min_w(0.0)
+    });
     let line_of_title = row()
         .h(link.high.title)
         .items_center()
         .px(layout.space.control)
         .a11y_hidden()
-        .child(name.child(words(kit, title).truncate().min_w(0.0)));
+        .child(name.child(title));
     out = out.child(line_of_title).child(strip.a11y_hidden());
     if link.pending.contains(task.id()) {
         out = out.child(waiting_outline(kit));
