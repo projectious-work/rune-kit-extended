@@ -65,4 +65,5 @@
 | `GNT-040` to `GNT-044` | test | J1 and J2 |
 | `GNT-060` to `GNT-065` | test | J7 |
 | `GNT-070` to `GNT-076` | test | J8, model tests of the details and groups |
+| `GNT-077` | test | The line of controls at 360 points; the picture of the whole view on a desk |
 | `GNT-065`, `GNT-075`, `GNT-076` | demonstration | The page `planning` of the gallery |
