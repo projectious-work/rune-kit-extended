@@ -52,6 +52,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   steps with physics, and 2D and 3D scenes. The library does not depend on them.
 - Gallery: a page for each of these, smaller groups in the navigation, and a sign for each page.
 - Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
+  Heat maps and maps run through the brand's color steps, and text follows the text size of the system.
 - Gallery: a list in the title bar changes the theme, with a search and samples of the colors. It offers the look of
   projectious.work and all color themes. All of Rune's own standard components are there too, 214 examples on 38 pages.
 - A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
