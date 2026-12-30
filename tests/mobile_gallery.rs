@@ -100,6 +100,12 @@ fn drawings(page: Page) -> &'static [&'static str] {
     match page {
         Page::Topology => &["topology/pane"],
         Page::NodeEditor => &["editor/pane"],
+        Page::Machines => &["machine-words/pane"],
+        Page::Syntax => &["syntax-diagrams/pane"],
+        Page::MindMaps => &["mind-maps/pane"],
+        Page::Entities => &["entities/pane"],
+        Page::Circuits => &["circuits/pane"],
+        Page::Geometry => &["geometry/pane"],
         Page::Hierarchy => &["tree/pane"],
         Page::Network => &["network/graph"],
         Page::Roadmap => &["roadmap/grid"],

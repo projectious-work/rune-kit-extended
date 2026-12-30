@@ -19,7 +19,7 @@ pub(super) fn stories() -> Vec<Story> {
     vec![
         Story {
             states: &["state active", "part selected"],
-            expected: &[("list-box-option", "q₂: accepting; a leads to q₀")],
+            expected: &[("list-box", "q₂: accepting; a leads to q₀")],
             ..story("graph.drawing.automaton", "automaton", automaton)
         },
         Story {
