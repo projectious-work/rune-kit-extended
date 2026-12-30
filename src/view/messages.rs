@@ -27,6 +27,10 @@ pub use operations::OperationsMessages;
 mod map;
 #[cfg(feature = "maps")]
 pub use map::MapMessages;
+#[cfg(feature = "math")]
+mod math;
+#[cfg(feature = "math")]
+pub use math::{MathMessages, SignNames};
 #[cfg(feature = "editors")]
 mod comments;
 #[cfg(feature = "editors")]

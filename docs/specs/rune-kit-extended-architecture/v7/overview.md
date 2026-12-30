@@ -151,7 +151,8 @@ only when the `export` feature is on (dashed arrows).
 **New areas (version 7).** Each has a model module without Rune where it computes something, and a view module: maps, schedules, editors
 with comments, files and viewers, notices, assistant, operations, print and the phone frame. Editors and assistant build on `document`,
 maps on the chart features, schedules on the planning features. Print can use every area that it prints. Otherwise the new areas do not
-know each other, except that editors use comments and operations can use graphs.
+know each other, except that editors use comments and operations can use graphs. Formulas (`math`) are a module of their own that any
+view with text may use; their setting and their fonts come from RaTeX, which Rune uses too.
 
 ## 6. Runtime view
 
