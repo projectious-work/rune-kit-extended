@@ -12,17 +12,19 @@ use super::camera::Camera;
 use super::command::{CanvasCommand, command_of};
 use super::frame::frame;
 use super::gesture::{Asks, Doing, Pointer};
+use super::landing::Told;
 use super::menu;
-use super::object::ObjectLink;
-use super::object::ObjectState;
+use super::object::{Carry, ListSizes, ObjectLink, ObjectState, told};
 use super::paint::{Colors, Painter, aligned, named};
 use super::panel;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
-use crate::view::messages::{CanvasMessages, fill};
+use crate::model::canvas::{
+    Element, Form, Loss, Object, Slot, Words, read_excalidraw, write_clipboard,
+};
+use crate::view::messages::{CanvasMessages, CanvasRecordsMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
 
@@ -58,6 +60,7 @@ pub(super) struct Link<S> {
     pub(super) emit: Option<Handler<S>>,
     pub(super) fonts: Fonts,
     pub(super) messages: Rc<CanvasMessages>,
+    lists: Rc<CanvasRecordsMessages>,
     /// The day of the host, in days since 1970-01-01.
     pub(super) today: Option<i64>,
     /// The size of a touch target.
@@ -70,6 +73,7 @@ impl<S> Clone for Link<S> {
             key: Rc::clone(&self.key),
             emit: self.emit.clone(),
             messages: Rc::clone(&self.messages),
+            lists: Rc::clone(&self.lists),
             ..*self
         }
     }
@@ -97,6 +101,7 @@ impl<S: 'static> Link<S> {
                 code: families.code,
             },
             messages: Rc::new(kit.ext::<CanvasMessages>().into_owned()),
+            lists: Rc::new(kit.ext::<CanvasRecordsMessages>().into_owned()),
             touch: measures(kit).size.touch,
         }
     }
@@ -127,7 +132,9 @@ impl<S: 'static> Link<S> {
         if state.chosen != chosen {
             state.panels.chosen();
         }
-        if state.chosen != chosen && state.doing.is_none() {
+        if let Some(words) = state.told.take().and_then(|told| self.told(state, told)) {
+            tx.announce(words, LiveRegion::Polite);
+        } else if state.chosen != chosen && state.doing.is_none() {
             let words = match state.picked().as_slice() {
                 [] => None,
                 [only] => Some(named(only, &self.messages)),
@@ -155,6 +162,20 @@ impl<S: 'static> Link<S> {
             emit(s, CanvasEvent::Changed, tx);
         }
         out
+    }
+
+    /// What came of a card that went into a list or out of it, in words.
+    fn told(&self, state: &CanvasState, what: Told) -> Option<String> {
+        match what {
+            Told::Landed(list, records) => match &state.canvas.get(&list)?.form {
+                Form::Object(object) => match &**object {
+                    Object::Records(list) => told(list, &records, &self.lists),
+                    _ => None,
+                },
+                _ => None,
+            },
+            Told::TakenOut(name) => Some(fill(&self.lists.taken_out, &[("name", &name)])),
+        }
     }
 
     pub(super) fn run(&self, s: &mut S, command: CanvasCommand, tx: &mut Tx) -> bool {
@@ -328,7 +349,7 @@ impl<S: 'static> Link<S> {
     }
 
     fn objects(&self) -> ObjectLink<S> {
-        let [change, state, leave] = std::array::from_fn(|_| self.clone());
+        let [change, state, leave, carry] = std::array::from_fn(|_| self.clone());
         let get = self.get;
         ObjectLink {
             change: Rc::new(move |s, object, size, tx| {
@@ -347,6 +368,12 @@ impl<S: 'static> Link<S> {
             leave: Rc::new(move |s, tx| {
                 leave.act(s, tx, CanvasState::leave);
                 tx.focus(leave.stage(), true);
+            }),
+            carry: Rc::new(move |s, what, tx| {
+                carry.act(s, tx, |state| state.carry(&what));
+                if matches!(what, Carry::Aside(_)) {
+                    tx.focus(carry.stage(), true);
+                }
             }),
         }
     }
@@ -581,16 +608,23 @@ fn stage<S: 'static>(
     let size = rune::memo::layout_size(&key).filter(|[w, h]| *w > 1.0 && *h > 1.0);
     let size = size.unwrap_or(FIRST);
     state.view.set(size);
+    state.theme.set(Some((ListSizes::of(kit), link.today)));
     let camera = state.look_at();
     let ground = colors.ground;
     let painter = painter(link, s, kit, colors, camera, slot);
     // While a presentation runs, it draws the elements, and a view of the host is there only once.
-    let mut parts = if state.panels.slides.presents().is_some() {
+    let presents = state.panels.slides.presents().is_some();
+    let mut parts = if presents {
         Vec::new()
     } else {
-        drawn(&painter, size)
+        let mut parts = drawn(&painter, size);
+        parts.extend(painter.floating());
+        parts
     };
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
+    if !presents {
+        parts.extend(painter.raised());
+    }
     parts.extend(field(link, state, &painter));
     let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());
     let count = state.canvas.elements().len().to_string();

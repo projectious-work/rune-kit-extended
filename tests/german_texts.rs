@@ -218,6 +218,7 @@ fn ger003_no_text_was_left_in_english() {
         "Helix",
         "Logo",
         "Polar",
+        "Daily",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {

@@ -91,6 +91,7 @@ fn groups(messages: &CanvasMessages, locked: bool) -> [Vec<Entry<'_>>; 5] {
             ("flip-down", &messages.flip_down, "Shift+V", C::FlipDown),
         ],
         vec![
+            ("land", &messages.land, "Alt+Enter", C::Land),
             ("lock", lock, "Ctrl+Shift+L", C::Lock),
             ("remove", &messages.remove, "Del", C::Remove),
         ],
@@ -205,6 +206,7 @@ pub(super) fn keys<S: 'static>(link: &Link<S>, kit: &Kit, layer: &mut Vec<El>) {
         (&messages.undo, "Ctrl+Z"),
         (&messages.redo, "Ctrl+Shift+Z"),
         (&messages.duplicate, "Ctrl+D"),
+        (&messages.land, "Alt+Enter"),
         (&messages.group, "Ctrl+G"),
         (&messages.ungroup, "Ctrl+Shift+G"),
         (&messages.lock, "Ctrl+Shift+L"),

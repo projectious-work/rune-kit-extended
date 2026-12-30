@@ -100,6 +100,8 @@ pub struct CanvasMessages {
     pub lock: String,
     /// Unlocks what is chosen.
     pub unlock: String,
+    /// Puts notes and cards into the nearest list.
+    pub land: String,
     /// Unlocks all.
     pub unlock_all: String,
     /// Edits the text or the content.
@@ -194,6 +196,7 @@ impl Default for CanvasMessages {
             flip_down: "Flip vertically".into(),
             lock: "Lock".into(),
             unlock: "Unlock".into(),
+            land: "Put into the nearest list".into(),
             unlock_all: "Unlock all".into(),
             edit: "Edit".into(),
             grow: "Add a connected shape".into(),

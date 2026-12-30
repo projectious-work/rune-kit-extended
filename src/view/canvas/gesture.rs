@@ -90,6 +90,8 @@ pub(super) enum Doing {
     Erase { gone: Vec<Id>, last: [f32; 2] },
     /// Something is shown.
     Laser,
+    /// A record of the list in which the user is moves beside it. The list tells where.
+    Carry,
 }
 
 /// What a gesture asks of the view beyond the state.
@@ -628,6 +630,7 @@ impl CanvasState {
                 if *moved || apart(*from, p.at) >= still {
                     *moved = true;
                     *copies = self.pull(*from, *area, &p);
+                    self.pull_in(*from, &p);
                 }
             }
             Doing::Resize { side, area } => self.stretch(*side, *area, &p, fonts),
@@ -686,12 +689,13 @@ impl CanvasState {
                 self.trail.push((p.at, p.time));
                 self.trail.retain(|(_, time)| p.time - time < TRAIL);
             }
+            Doing::Carry => {}
         }
         self.doing = Some(doing);
     }
 
     /// Goes back to the drawing before the gesture.
-    fn renew(&mut self) {
+    pub(super) fn renew(&mut self) {
         if let Some(before) = &self.before {
             self.canvas = before.clone();
         }
@@ -881,6 +885,7 @@ impl CanvasState {
                     self.chosen = copies;
                 }
                 self.keep();
+                self.let_in();
             }
             Doing::Shape { id, .. } => {
                 let ids = [id.clone()];
@@ -984,6 +989,7 @@ impl CanvasState {
         self.guides.clear();
         self.trail.clear();
         self.aim = None;
+        self.landing = None;
         let before = self.before.take();
         let Some(doing) = self.doing.take() else {
             return false;

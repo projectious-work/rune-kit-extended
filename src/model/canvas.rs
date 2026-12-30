@@ -68,7 +68,7 @@ pub use object::{Object, Slot};
 pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
-    RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+    RecordLoad, RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
 };
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};

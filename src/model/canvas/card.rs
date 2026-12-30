@@ -6,7 +6,7 @@ use crate::model::base::ModelError;
 use crate::model::time::Date;
 
 /// The most steps of one card.
-const TASKS: usize = 200;
+pub(super) const TASKS: usize = 200;
 
 /// How far something is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

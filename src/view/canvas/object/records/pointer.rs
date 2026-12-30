@@ -4,11 +4,12 @@ use std::rc::Rc;
 
 use rune::{Drag, Key, KeyEvent, LiveRegion, Phase, Tx};
 
-use super::act::{Act, Open, RecordsState, Spot, What, Words};
+use super::act::{Act, Open, RecordsState, Spot, What, Words, steps_of};
+use super::land::placed;
 use super::plan::{Part, Plan, Sizes, View};
 use crate::model::base::Id;
 use crate::model::canvas::{Layout, Object, RecordValue, Records};
-use crate::view::canvas::object::ObjectLink;
+use crate::view::canvas::object::{Carry, ObjectLink};
 use crate::view::messages::{CanvasRecordsMessages, fill};
 
 /// How far a pointer moves before a press is a drag, in points of the drawing.
@@ -87,6 +88,8 @@ pub(super) struct Grab {
     pub(super) time: Option<[i64; 2]>,
     /// The list as it would be.
     pub(super) preview: Option<Records>,
+    /// Whether the pointer holds it beside the list.
+    pub(super) out: bool,
     /// Whether what was pressed was chosen before, or pressed twice.
     again: bool,
 }
@@ -110,12 +113,12 @@ pub(super) fn dragged(
     match hold {
         Hold::Press(_) => return None,
         Hold::Line(record) => {
-            let (at, before) = plan.gap(at[1], record, view.sizes.row)?;
+            let (at, before) = plan.gap(at[1], Some(record), view.sizes.row)?;
             let values: Vec<_> = section(at).into_iter().collect();
             new.move_to(record, &values, before.as_ref()).ok()?;
         }
         Hold::Card(record) => {
-            let (at, column, before) = plan.slot(at, record)?;
+            let (at, column, before) = plan.slot(at, Some(record))?;
             let field = list.column_field()?;
             let value = plan.columns.get(column)?.value.clone();
             let mut values: Vec<_> = section(at).into_iter().collect();
@@ -145,6 +148,42 @@ pub(super) fn dragged(
         }
     }
     Some(new)
+}
+
+/// Where a card or a line is while the pointer holds it beside the list, or that it came back.
+fn beyond(list: &Records, view: &View, grab: &Grab, [left, top]: [f32; 2]) -> Option<Carry> {
+    let (Hold::Card(record) | Hold::Line(record)) = &grab.hold else {
+        return None;
+    };
+    let head = view.sizes.head();
+    // The place in the object, which does not scroll.
+    let at = [grab.at[0] - left, grab.at[1] - top + head];
+    let within = [0, 1].map(|i| (0.0..=view.room[i] + [0.0, head][i]).contains(&at[i]));
+    if within == [true; 2] {
+        return Some(Carry::Back);
+    }
+    let size = card_size(list, view, record);
+    let grip = match &grab.hold {
+        Hold::Card(_) => grab.grip,
+        // A line is held at its left end.
+        _ => [view.sizes.gutter / 2.0, size[1] / 2.0],
+    };
+    Some(Carry::Hold {
+        record: record.clone(),
+        at,
+        grip,
+        size,
+    })
+}
+
+/// The size of the card of a record, also where the list shows no cards.
+fn card_size(list: &Records, view: &View, record: &Id) -> [f32; 2] {
+    let plan = Plan::new(list, view);
+    let item = plan.place(&Part::Card(record.clone()));
+    item.map_or_else(
+        || super::land::card_size(list, view.sizes),
+        |item| [item.area[2], item.area[3]],
+    )
 }
 
 /// The size that a changed list needs, if it was all to be seen before and is not any more.
@@ -327,7 +366,9 @@ impl<S: 'static> Wire<S> {
     pub(super) fn drag(&self, s: &mut S, drag: &Drag, tx: &mut Tx) {
         let at = [drag.x, drag.y];
         match drag.phase {
-            _ if drag.cancelled() => self.state(s).grab = None,
+            _ if drag.cancelled() => {
+                self.give_up(s, tx);
+            }
             Phase::Down => {
                 self.act(s, Act::Finish, tx);
                 self.press(s, at, drag.clicks, tx);
@@ -363,6 +404,7 @@ impl<S: 'static> Wire<S> {
                 moved: false,
                 time: (list.layout == Layout::Timeline).then_some([plan.axis.from, plan.axis.to]),
                 preview: None,
+                out: false,
                 again,
             });
         }
@@ -402,10 +444,25 @@ impl<S: 'static> Wire<S> {
             _ => at,
         };
         grab.preview = dragged(&list, &view, &grab.hold, [grab.from, aim]);
-        if wide <= 0.0 || matches!(grab.hold, Hold::Edge(..)) {
+        let edge = matches!(grab.hold, Hold::Edge(..));
+        if let Some(carry) = beyond(&list, &view, grab, [left, top]) {
+            let was = std::mem::replace(&mut grab.out, matches!(carry, Carry::Hold { .. }));
+            if grab.out {
+                // The list stays as it was, with the room that the entry leaves.
+                grab.preview = None;
+            }
+            let out = grab.out;
+            if was || out {
+                (self.link.carry)(s, carry, tx);
+            }
+            if out {
+                return;
+            }
+        }
+        if wide <= 0.0 || edge {
             return;
         }
-        let edge = |at: f32, room: f32| {
+        let rim = |at: f32, room: f32| {
             if at < RIM {
                 -STEP
             } else if at > room - RIM {
@@ -416,8 +473,8 @@ impl<S: 'static> Wire<S> {
         };
         let full = Plan::new(&list, &view).size;
         let to = [
-            (left + edge(at[0] - left, wide)).clamp(0.0, (full[0] - wide).max(0.0)),
-            (top + edge(at[1] - top, high)).clamp(0.0, (full[1] - high).max(0.0)),
+            (left + rim(at[0] - left, wide)).clamp(0.0, (full[0] - wide).max(0.0)),
+            (top + rim(at[1] - top, high)).clamp(0.0, (full[1] - high).max(0.0)),
         ];
         if to != [left, top] {
             tx.scroll_to(self.scroll(), to[0], to[1]);
@@ -428,6 +485,11 @@ impl<S: 'static> Wire<S> {
         let Some(grab) = self.state(s).grab.take() else {
             return;
         };
+        if grab.out {
+            (self.link.carry)(s, Carry::Drop, tx);
+            self.state(s).at = None;
+            return;
+        }
         if grab.moved {
             if let (Some(new), Some(old)) = (grab.preview, self.list(s)) {
                 if let Hold::Card(record) = &grab.hold {
@@ -479,9 +541,13 @@ impl<S: 'static> Wire<S> {
             }
             Part::Name(record) if again => Some(Act::Open(Some(Open::Sheet(record)))),
             Part::Field(field) => Some(Act::Open(Some(Open::Field(field)))),
-            Part::Column(_) => {
-                let field = list.column_field()?.id.clone();
-                Some(Act::Open(Some(Open::Field(field))))
+            Part::Column(at) => {
+                let field = list.column_field()?;
+                let open = match list.groups_by(field).get(at)?.value.clone() {
+                    Some(RecordValue::Choice(choice)) => Open::Column(field.id.clone(), choice),
+                    _ => Open::Field(field.id.clone()),
+                };
+                Some(Act::Open(Some(open)))
             }
             Part::AddField => Some(Act::AddField),
             Part::Add(section, column) => {
@@ -500,18 +566,25 @@ impl<S: 'static> Wire<S> {
 
     /// Says where a card is now.
     fn say(&self, list: &Records, record: &Id, tx: &mut Tx) {
-        let Some((record, field)) = list.record(record).zip(list.column_field()) else {
-            return;
-        };
-        let groups = list.groups_by(field);
-        let group = groups
-            .iter()
-            .find(|group| list.belongs(record, field, group));
-        let column = group.map_or_else(String::new, |group| {
-            group_name(group, &field.name, &self.messages)
-        });
-        let known = [("name", list.name_of(record)), ("column", &column)];
-        tx.announce(fill(&self.messages.moved, &known), LiveRegion::Polite);
+        let record = list.record(record);
+        if let Some(words) = record.and_then(|record| placed(list, record, &self.messages)) {
+            tx.announce(words, LiveRegion::Polite);
+        }
+    }
+
+    /// Takes back a drag that goes on. Gives whether there was one.
+    fn give_up(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let grab = self.state(s).grab.take();
+        if grab.as_ref().is_some_and(|grab| grab.out) {
+            (self.link.carry)(s, Carry::Back, tx);
+        }
+        grab.is_some_and(|grab| grab.moved)
+    }
+
+    /// Makes a card on the canvas of a record.
+    pub(super) fn take_out(&self, s: &mut S, record: &Id, tx: &mut Tx) {
+        self.act(s, Act::Finish, tx);
+        (self.link.carry)(s, Carry::Aside(record.clone()), tx);
     }
 
     pub(super) fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
@@ -520,6 +593,10 @@ impl<S: 'static> Wire<S> {
             return false;
         }
         if event.key == Key::Escape {
+            if self.give_up(s, tx) {
+                return true;
+            }
+            let state = self.state(s);
             let open = state.open.is_some() || state.pick.is_some();
             if open {
                 self.act(s, Act::Escape, tx);
@@ -530,6 +607,13 @@ impl<S: 'static> Wire<S> {
             return false;
         };
         let state = self.state(s);
+        if event.key == Key::Enter
+            && event.mods.alt
+            && let Some(record) = state.at.as_ref().map(|spot| spot.record.clone())
+        {
+            self.take_out(s, &record, tx);
+            return true;
+        }
         let view = View {
             shows: [f32::MIN, f32::MAX],
             ..self.view(state)
@@ -580,6 +664,14 @@ impl<S: 'static> Wire<S> {
             _ => return false,
         };
         self.act(s, Act::Finish, tx);
+        if let (Key::Enter, What::Step(spot, at)) = (&event.key, &what) {
+            // Who has written a new step can go on with the next one.
+            let count = self.list(s).map_or(0, |list| steps_of(&list, spot).len());
+            if count == at + 1 && self.state(s).draft.is_none() {
+                self.act(s, Act::Write(What::Step(spot.clone(), count), None), tx);
+            }
+            return true;
+        }
         let (Some(list), What::Cell(spot)) = (self.list(s), what) else {
             return true;
         };

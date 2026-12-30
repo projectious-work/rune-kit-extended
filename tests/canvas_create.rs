@@ -5,7 +5,7 @@
 #![allow(clippy::unwrap_used)]
 #![cfg(feature = "canvas")]
 
-use rune_kit_extended::model::canvas::{Canvas, Form, TemplateWords};
+use rune_kit_extended::model::canvas::{Canvas, Form, Template, TemplateWords};
 use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col, row};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::canvas::{
@@ -84,9 +84,9 @@ fn cnv290_each_tile_has_a_name_and_a_press_takes_it() {
     let elements: Vec<_> = rt.state.sketch.canvas().elements().collect();
     assert!(matches!(elements[..], [e] if matches!(e.form, Form::Shape(_))));
     click(&mut rt, "c/kind/2");
-    assert_eq!(names(&mut rt, "list-box-option").len(), 12);
-    click(&mut rt, "c/item/template-flowchart");
-    assert!(has(&mut rt, "Diamond: Is it right?"));
+    assert_eq!(names(&mut rt, "list-box-option").len(), Template::ALL.len());
+    click(&mut rt, "c/item/template-daily");
+    assert!(has(&mut rt, "List: Daily"));
 }
 
 #[test]
@@ -133,8 +133,8 @@ fn fits(name: &str, kit: Kit, size: (f32, f32)) {
         assert!(tiles >= 6, "{kind:?} in {name}");
     }
     if size.0 > 500.0 {
-        click(&mut rt, "c/item/template-story-map");
-        click(&mut rt, "c/item/template-flowchart");
+        click(&mut rt, "c/item/template-kanban");
+        click(&mut rt, "c/item/template-sprint-planning");
         rt.state.sketch.show_all();
         settle(&mut rt);
         save(&mut rt, size, "canvas-create", &format!("{name}-drawn"));

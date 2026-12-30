@@ -6,8 +6,8 @@ use rune_kit::Kit;
 use super::item::CreateItem;
 use crate::model::base::Id;
 use crate::model::canvas::{
-    CanvasColor, Element, Form, Hand, Hatch, Head, Hue, Look, Object, Stroke, TemplateWords,
-    around, bounds, strokes,
+    CanvasColor, Element, Form, Hand, Hatch, Head, Hue, Look, Object, Record, Records, Stroke,
+    TemplateWords, around, bounds, strokes,
 };
 use crate::view::canvas::paint::Colors;
 use crate::view::render::{Over, over};
@@ -18,6 +18,11 @@ const LETTER: f32 = 0.5;
 const LINE: f32 = 0.35;
 /// How much of its color a line of text has in a picture.
 const QUIET: f32 = 0.6;
+/// The room between the parts of a board, the height of its heads with that of its title, and the most
+/// height of a card, in points of the drawing.
+const BOARD_GAP: f32 = 16.0;
+const BOARD_HEAD: f32 = 90.0;
+const BOARD_CARD: f32 = 110.0;
 
 /// An element without a hand.
 fn plain(mut element: Element, fill: Option<Hue>) -> Element {
@@ -133,9 +138,12 @@ impl Frame<'_> {
             Form::Text(_) => {}
             Form::Frame(_) => out.push(Over::Area(self.corners(element.area), ground)),
             Form::Object(object) => {
+                if let Object::Records(list) = &**object {
+                    self.board(list, element.area, out);
+                    return;
+                }
                 let kind = match &**object {
                     Object::Table(_) => CreateItem::Table,
-                    Object::Records(_) => CreateItem::Board,
                     Object::Mind(_) => CreateItem::Mind,
                     _ => {
                         let corners = self.corners(element.area);
@@ -148,6 +156,44 @@ impl Frame<'_> {
             _ => self.strokes(element, ink, fill.unwrap_or(ground), out),
         }
         self.words(element, ink.mix(ground, 1.0 - QUIET), out);
+    }
+
+    /// The columns of a list with a card for each of its entries.
+    fn board(&self, list: &Records, area: [f32; 4], out: &mut Vec<Over>) {
+        let Some(field) = list.column_field() else {
+            self.inner(CreateItem::Board, area, out);
+            return;
+        };
+        let columns = list.groups_by(field);
+        let lanes = list.section_field();
+        let groups = lanes.map_or_else(Vec::new, |field| list.groups_by(field));
+        let lines = groups.len().max(1);
+        let gap = BOARD_GAP;
+        let wide = (area[2] - gap) / columns.len() as f32 - gap;
+        let high = (area[3] - BOARD_HEAD) / lines as f32 - gap;
+        for (column, group) in columns.iter().enumerate() {
+            let x = area[0] + gap + column as f32 * (wide + gap);
+            let color = CanvasColor::Named(group.color.unwrap_or(Hue::Gray));
+            let head = [x, area[1] + gap, wide, BOARD_HEAD - 2.0 * gap];
+            out.push(Over::Area(self.corners(head), self.colors.ink(color)));
+            for line in 0..lines {
+                let y = area[1] + BOARD_HEAD + line as f32 * (high + gap);
+                let ground = self.colors.area(CanvasColor::Named(Hue::Ink));
+                out.push(Over::Area(self.corners([x, y, wide, high]), ground));
+                let here = |record: &&Record| {
+                    let lane = lanes.zip(groups.get(line));
+                    list.belongs(record, field, group)
+                        && lane.is_none_or(|(field, group)| list.belongs(record, field, group))
+                };
+                let card = (high - gap).min(BOARD_CARD) - gap;
+                let most = ((high - gap) / (card + gap)).floor().max(1.0) as usize;
+                for at in 0..list.records().iter().filter(here).count().min(most) {
+                    let y = y + gap + at as f32 * (card + gap);
+                    let place = [x + gap, y, wide - 2.0 * gap, card];
+                    out.push(Over::Area(self.corners(place), self.colors.area(color)));
+                }
+            }
+        }
     }
 
     /// The picture of an object that stands in a drawing, over all of its box.

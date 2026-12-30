@@ -9,7 +9,8 @@ use rune::{Pixels, PointerPress};
 use super::camera::Camera;
 use super::command::CanvasCommand;
 use super::gesture::Doing;
-use super::object::ObjectState;
+use super::landing::{Came, Landing, Told};
+use super::object::{ListSizes, ObjectState};
 use super::paint::Kept;
 use super::panel::Panels;
 use super::tool::CanvasTool;
@@ -28,12 +29,12 @@ pub(super) const GRID: f32 = 20.0;
 /// The room around the drawing when all of it shows, in points.
 const AROUND: f32 = 32.0;
 /// The room between a new object and what is there, in points of the drawing.
-const BESIDE: f32 = 40.0;
+pub(super) const BESIDE: f32 = 40.0;
 /// The longest side of a picture that is put on the canvas, in points of the drawing.
 const PICTURE: f32 = 480.0;
 
 /// Whether two boxes have a point in common.
-fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
+pub(super) fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
     [0, 1]
         .iter()
         .all(|&i| a[i] < b[i] + b[i + 2] && b[i] < a[i] + a[i + 2])
@@ -123,6 +124,14 @@ pub struct CanvasState {
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
     pub(super) people: People,
+    /// What the pointer holds over the drawing as cards of a list.
+    pub(super) landing: Option<Landing>,
+    /// What came of it, until it is said.
+    pub(super) told: Option<Told>,
+    /// The card that was taken out of a list last.
+    pub(super) came: Option<Came>,
+    /// The heights of lists in the theme that showed last, and the day.
+    pub(super) theme: Cell<Option<(ListSizes, Option<i64>)>>,
 }
 
 impl CanvasState {

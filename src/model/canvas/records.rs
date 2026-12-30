@@ -6,6 +6,7 @@ use crate::model::base::{Id, ModelError};
 
 mod change;
 mod day;
+mod exchanged;
 mod field;
 mod shown;
 mod span;
@@ -15,7 +16,7 @@ mod tests;
 pub(crate) use day::month_from;
 pub use day::{date_of, day_of, weekday_of};
 pub use field::{FieldKind, RecordChoice, RecordField, RecordValue};
-pub use shown::{FilterTest, RecordFilter, RecordGroup, RecordSort};
+pub use shown::{FilterTest, RecordFilter, RecordGroup, RecordLoad, RecordSort};
 pub use span::TimeScale;
 
 /// The most fields of a list.
@@ -95,6 +96,8 @@ pub struct Records {
     pub filters: Vec<RecordFilter>,
     /// The fields with the first and the last day of a bar in the time line.
     pub span: [Option<Id>; 2],
+    /// The field with a number that says how much work a record is. Cards show it, and columns add it up.
+    pub estimate: Option<Id>,
     /// How much time the time line shows.
     pub scale: TimeScale,
     fields: Vec<RecordField>,
@@ -193,6 +196,12 @@ impl Records {
         self.grouping(self.sections.as_ref())
     }
 
+    /// The field that says how much work a record is, if it is there and holds a number.
+    pub fn estimate_field(&self) -> Option<&RecordField> {
+        let field = self.field(self.estimate.as_ref()?);
+        field.filter(|field| field.kind == FieldKind::Number)
+    }
+
     fn grouping(&self, id: Option<&Id>) -> Option<&RecordField> {
         self.field(id?).filter(|field| field.groups())
     }
@@ -222,7 +231,11 @@ impl Records {
         for field in &self.fields {
             field.check()?;
             bytes += field.name.len();
-            bytes += field.choices().iter().map(|c| c.name.len()).sum::<usize>();
+            bytes += field
+                .choices()
+                .iter()
+                .map(|c| c.name.len() + c.rule.len())
+                .sum::<usize>();
         }
         let by_id: BTreeMap<&Id, &RecordField> = self.fields.iter().map(|f| (&f.id, f)).collect();
         for record in &self.records {
@@ -231,9 +244,11 @@ impl Records {
                     return Err(ModelError::UnknownId { id: id.clone() });
                 };
                 field.takes(value)?;
-                if let RecordValue::Text(text) | RecordValue::Person(text) = value {
-                    bytes += text.len();
-                }
+                bytes += match value {
+                    RecordValue::Text(text) | RecordValue::Person(text) => text.len(),
+                    RecordValue::Tasks(tasks) => tasks.iter().map(|task| task.text.len()).sum(),
+                    _ => 0,
+                };
             }
         }
         if bytes > BYTES {

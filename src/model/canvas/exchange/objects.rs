@@ -97,7 +97,7 @@ fn reaction(reaction: &NoteReaction) -> Value {
     json!({ "sign": sign(*own), "count": count, "mine": mine })
 }
 
-fn task(task: &CardTask) -> Value {
+pub(super) fn task(task: &CardTask) -> Value {
     let CardTask { text, done } = task;
     json!({ "text": text, "done": done })
 }
@@ -226,7 +226,7 @@ fn read_reaction(value: &Map<String, Value>) -> Option<NoteReaction> {
     })
 }
 
-fn read_task(value: &Map<String, Value>) -> Option<CardTask> {
+pub(super) fn read_task(value: &Map<String, Value>) -> Option<CardTask> {
     Some(CardTask {
         text: text(value, "text")?,
         done: value.get("done")?.as_bool()?,

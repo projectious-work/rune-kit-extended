@@ -8,8 +8,8 @@ use super::plan::{Item, Layer, Part, Plan, Sizes, facts};
 use super::pointer::group_name;
 use crate::model::base::Id;
 use crate::model::canvas::{
-    FieldKind, Hue, Layout, Record, RecordField, RecordGroup, RecordValue, Records, TimeScale,
-    date_of, weekday_of,
+    CardTask, FieldKind, Hue, Layout, Record, RecordField, RecordGroup, RecordValue, Records,
+    TimeScale, date_of, weekday_of,
 };
 use crate::view::messages::{CanvasRecordsMessages, InputMessages, Written, fill};
 use crate::view::tokens::{CanvasTokens, Design, Measures, blend, caption, measures};
@@ -31,8 +31,10 @@ pub(super) struct Face<'a> {
     pub(super) key: &'a str,
     /// The chosen field, if the user is in the list.
     pub(super) at: Option<&'a Spot>,
-    /// The record that a pointer drags.
-    pub(super) held: Option<&'a Id>,
+    /// The records that a pointer drags, or that would come from beside the list.
+    pub(super) held: &'a [Id],
+    /// Whether what is held has left the list, which then shows only where it was.
+    pub(super) out: bool,
     /// Whether the user is in the list, so that it shows what can be done.
     pub(super) live: bool,
     pub(super) today: Option<i64>,
@@ -55,7 +57,8 @@ impl<'a> Face<'a> {
             list,
             key,
             at: None,
-            held: None,
+            held: &[],
+            out: false,
             live: false,
             today: None,
         }
@@ -128,8 +131,36 @@ impl<'a> Face<'a> {
                 };
                 fill(words, &[("field", &field.name)])
             }
+            RecordValue::Tasks(steps) => self.steps(steps),
             value => field.write(value, '.'),
         }
+    }
+
+    /// How many steps are done, in words.
+    fn steps(&self, steps: &[CardTask]) -> String {
+        let done = steps.iter().filter(|step| step.done).count().to_string();
+        let known = [("done", done), ("count", steps.len().to_string())];
+        let known = known
+            .each_ref()
+            .map(|(name, count)| (*name, count.as_str()));
+        fill(&self.messages.steps, &known)
+    }
+
+    /// How much work something is.
+    fn estimate(&self, number: f64) -> El {
+        let style = caption(self.kit);
+        row()
+            .h(style.line_height + self.sizes.small)
+            .items_center()
+            .px(self.sizes.small)
+            .radius(self.layout.shape.small)
+            .border(self.layout.shape.line, self.kit.c.border_strong)
+            .child(
+                text(self.written.amount(&number.to_string()))
+                    .font(style)
+                    .color(self.kit.c.text_base)
+                    .single_line(),
+            )
     }
 
     fn name(&self, record: &Record) -> String {
@@ -176,7 +207,7 @@ impl<'a> Face<'a> {
         }
     }
 
-    fn check(&self, yes: bool) -> El {
+    pub(super) fn check(&self, yes: bool) -> El {
         let side = self.layout.icon.regular;
         let edge = if yes {
             self.ink(Hue::Green)
@@ -207,7 +238,7 @@ impl<'a> Face<'a> {
             Part::Cell(record, field) => self.cell(record, field),
             Part::Add(section, column) => self.add(*section, *column),
             Part::Column(at) => self.column(plan, *at),
-            Part::Ground(..) => el().radius(self.layout.shape.panel).fill(self.quiet()),
+            Part::Ground(section, column) => self.column_ground(plan, *section, *column),
             Part::Card(record) => self.card_or_room(record),
             Part::Name(record) => self.beside(record),
             Part::Track(record) => self.track(record),
@@ -353,7 +384,8 @@ impl<'a> Face<'a> {
                 .focus_selected(true)
                 .border(self.layout.shape.line_strong, self.tokens.chosen);
         }
-        if self.held == Some(&spot.record) {
+        if self.held.contains(&spot.record) {
+            out = out.fill(self.chosen());
             out = out.opacity(self.kit.ext::<Design>().state.disabled_opacity);
         }
         out
@@ -384,28 +416,122 @@ impl<'a> Face<'a> {
             return el();
         };
         let name = group_name(group, &field.name, self.messages);
-        let all = plan.sections.iter().flat_map(|section| &section.members);
-        let count = all.filter(|record| self.list.belongs(record, field, group));
-        let count = count.count().to_string();
-        row()
-            .key(format!("{}/column/{at}", self.key))
-            .role("heading")
-            .label(format!("{name}, {count}"))
+        let load = self.list.load(field, group);
+        let count = match load.limit {
+            // What a filter hides counts for the limit, too.
+            Some(limit) => self.full(load.count, limit),
+            None => {
+                let all = plan.sections.iter().flat_map(|section| &section.members);
+                let count = all.filter(|record| self.list.belongs(record, field, group));
+                count.count().to_string()
+            }
+        };
+        let over = load.is_over();
+        let ink = if over {
+            self.ink(Hue::Red)
+        } else {
+            self.kit.c.text_muted
+        };
+        let mut said = vec![if over {
+            self.over(&name, load.count, load.limit)
+        } else {
+            format!("{name}, {count}")
+        }];
+        // Where nothing is estimated, a zero would say nothing.
+        let sum = load.estimate.filter(|sum| *sum != 0.0);
+        if let Some(sum) = sum {
+            let sum = self.written.amount(&sum.to_string());
+            said.push(fill(&self.messages.sum, &[("sum", &sum)]));
+        }
+        let rule = match &group.value {
+            Some(RecordValue::Choice(id)) => field.choice(id).map(|choice| choice.rule.trim()),
+            _ => None,
+        };
+        let rule = rule.filter(|rule| !rule.is_empty());
+        said.extend(rule.map(str::to_owned));
+        let sign = over.then(|| icon(&glyphs::WARNING, self.layout.icon.small).color(ink));
+        let style = caption(self.kit);
+        let first = row()
+            .h(self.sizes.row)
+            .w_full()
             .items_center()
             .gap(self.sizes.gap)
-            .px(self.sizes.gap)
             .child(self.group(group, &name))
-            .child(self.line(count, caption(self.kit), self.kit.c.text_muted))
+            .children(sign)
+            .child(text(count).font(style).color(ink).single_line())
+            .child(el().grow(1.0))
+            .children(sum.map(|sum| self.estimate(sum)));
+        let rule = rule.map(|rule| {
+            text(rule.to_owned())
+                .font(style)
+                .color(self.kit.c.text_muted)
+                .wrap()
+                .max_lines(2)
+        });
+        col()
+            .key(format!("{}/column/{at}", self.key))
+            .role("heading")
+            .label(said.join(", "))
+            .px(self.sizes.gap)
+            .child(first)
+            .children(rule)
+    }
+
+    fn full(&self, count: usize, limit: u32) -> String {
+        let known = [("count", count.to_string()), ("limit", limit.to_string())];
+        let known = known
+            .each_ref()
+            .map(|(name, count)| (*name, count.as_str()));
+        fill(&self.messages.full, &known)
+    }
+
+    fn over(&self, column: &str, count: usize, limit: Option<u32>) -> String {
+        over_words(self.messages, column, count, limit)
+    }
+
+    /// The color of the column in which a record stands.
+    fn hue_of(&self, record: &Id) -> Option<Hue> {
+        let field = self.list.column_field()?;
+        match self.list.record(record)?.values.get(&field.id)? {
+            RecordValue::Choice(id) => field.choice(id).map(|choice| choice.color),
+            _ => None,
+        }
+    }
+
+    /// The ground of a column. Where a card would land, it shows the color of the column; a column with
+    /// more than its limit has a red edge.
+    fn column_ground(&self, plan: &Plan<'_>, section: usize, column: usize) -> El {
+        let ground = el().radius(self.layout.shape.panel).fill(self.quiet());
+        let parts = plan.sections.get(section).zip(plan.columns.get(column));
+        let Some(((section, group), field)) = parts.zip(self.list.column_field()) else {
+            return ground;
+        };
+        let held = |record: &&Record| self.held.contains(&record.id);
+        let mut lands = section.members.iter().copied().filter(held);
+        if !self.out && lands.any(|record| self.list.belongs(record, field, group)) {
+            let edge = group.color.map_or(self.tokens.chosen, |hue| self.ink(hue));
+            return ground.border(self.layout.shape.line_strong, edge);
+        }
+        if self.list.load(field, group).is_over() {
+            return ground.border(self.layout.shape.line, self.ink(Hue::Red));
+        }
+        ground
     }
 
     fn card_or_room(&self, record: &Id) -> El {
-        if self.held == Some(record) {
-            // The room that the held card would take.
+        if self.held.contains(record) {
+            // The room that the held card would take, in the color of its column.
+            let hue = self.hue_of(record).filter(|_| !self.out);
+            let (ground, edge) = match hue {
+                Some(hue) => (self.area(hue), self.ink(hue)),
+                None if self.out => (self.quiet(), self.kit.c.border_strong),
+                None => (self.chosen(), self.tokens.chosen),
+            };
             return el()
                 .key(self.record_key(record))
                 .radius(self.layout.shape.control)
-                .fill(self.chosen())
-                .border(self.layout.shape.line, self.tokens.chosen);
+                .fill(ground)
+                .border(self.layout.shape.line, edge);
         }
         self.list
             .record(record)
@@ -424,6 +550,8 @@ impl<'a> Face<'a> {
         let mut said = Vec::new();
         let mut chips = Vec::new();
         let mut words = Vec::new();
+        let (mut steps, mut estimate) = (None, None);
+        let weighs = self.list.estimate_field().map(|field| &field.id);
         for field in facts(self.list) {
             let Some(value) = record.values.get(&field.id) else {
                 continue;
@@ -434,6 +562,20 @@ impl<'a> Face<'a> {
                     chips.extend(field.choice(id).map(|c| self.chip(&c.name, c.color)));
                 }
                 (RecordValue::Date(_), _) if self.dates(record).is_some() => {}
+                (RecordValue::Tasks(all), _) if steps.is_none() => {
+                    let done = all.iter().filter(|step| step.done).count();
+                    let ink = self.kit.c.text_muted;
+                    steps = Some([
+                        icon(&glyphs::CHECK, self.layout.icon.small).color(ink),
+                        text(format!("{done}/{}", all.len()))
+                            .font(style)
+                            .color(ink)
+                            .single_line(),
+                    ]);
+                }
+                (RecordValue::Number(number), _) if weighs == Some(&field.id) => {
+                    estimate = Some(self.estimate(*number));
+                }
                 (value, _) => words.push(self.words(field, value).replace('\n', " ")),
             }
         }
@@ -449,7 +591,17 @@ impl<'a> Face<'a> {
                 .gap(self.sizes.gap)
                 .min_w(0.0)
                 .children(chips)
-                .child(self.line(words.join(" · "), style, self.kit.c.text_muted))
+                .child(
+                    self.line(words.join(" · "), style, self.kit.c.text_muted)
+                        .grow(1.0),
+                )
+                .children(steps.map(|parts| {
+                    row()
+                        .items_center()
+                        .gap(self.layout.shape.line_strong)
+                        .children(parts)
+                }))
+                .children(estimate)
         });
         let name = self.name(record);
         col()
@@ -681,4 +833,16 @@ impl<'a> Face<'a> {
         let names = words.date_weekdays_short.split_whitespace();
         names.map(str::to_owned).collect()
     }
+}
+
+/// That a column holds more than it should.
+pub(super) fn over_words(
+    messages: &CanvasRecordsMessages,
+    column: &str,
+    count: usize,
+    limit: Option<u32>,
+) -> String {
+    let (count, limit) = (count.to_string(), limit.unwrap_or_default().to_string());
+    let known = [("column", column), ("count", &count), ("limit", &limit)];
+    fill(&messages.over, &known)
 }

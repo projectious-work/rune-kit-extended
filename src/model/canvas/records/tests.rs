@@ -2,7 +2,7 @@
 
 use super::day::read_day;
 use super::*;
-use crate::model::canvas::{Card, Hue, Note, Tag};
+use crate::model::canvas::{Card, CardTask, Hue, Note, Progress, Tag};
 
 fn id(text: &str) -> Id {
     Id::new(text)
@@ -373,4 +373,151 @@ fn cnv245_moves_keep_every_record() {
         assert_eq!(ids.iter().filter(there).count(), 3);
         assert_eq!(list.records().len(), 3);
     }
+}
+
+/// The list with a limit and a rule for its first state, an estimate and steps.
+fn agile() -> Records {
+    let mut list = list();
+    let states = vec![
+        RecordChoice::new("open", "Open", Hue::Gray)
+            .limited(1)
+            .ruled("Clear and small"),
+        RecordChoice::new("done", "Done", Hue::Green),
+    ];
+    list.set_kind(&id("state"), FieldKind::Choice(states))
+        .unwrap();
+    list.fields
+        .push(RecordField::new("steps", "Steps", FieldKind::Tasks));
+    list.estimate = Some(id("cost"));
+    list
+}
+
+fn load(list: &Records, at: usize) -> RecordLoad {
+    let field = list.column_field().unwrap();
+    list.load(field, &list.groups_by(field)[at])
+}
+
+fn steps() -> Vec<CardTask> {
+    [("Ask", true), ("Build", false)]
+        .map(|(text, done)| CardTask {
+            text: text.into(),
+            done,
+        })
+        .to_vec()
+}
+
+#[test]
+fn cnv374_a_column_knows_its_cards_its_limit_and_its_sum() {
+    let mut list = agile();
+    let open = load(&list, 0);
+    assert_eq!(
+        (open.count, open.limit, open.estimate),
+        (2, Some(1), Some(4.0))
+    );
+    assert!(open.is_over());
+    // What a filter hides is work all the same.
+    list.filters = vec![filter("name", FilterTest::Contains("b".into()))];
+    assert_eq!(load(&list, 0).count, 2);
+    let done = load(&list, 1);
+    assert_eq!((done.count, done.limit), (1, None));
+    assert!(!done.is_over());
+    // An empty column has nothing, not less than nothing.
+    let record = list.records()[1].id.clone();
+    list.set(&record, &id("state"), choice("open")).unwrap();
+    let sum = load(&list, 1).estimate.unwrap();
+    assert!(sum == 0.0 && sum.is_sign_positive());
+    // Without the field there is no sum.
+    list.remove_field(&id("cost"));
+    assert_eq!(
+        (list.estimate.clone(), load(&list, 0).estimate),
+        (None, None)
+    );
+}
+
+#[test]
+fn cnv375_limits_and_rules_have_limits_themselves() {
+    let field = |choice| RecordField::new("state", "State", FieldKind::Choice(vec![choice]));
+    let own = || RecordChoice::new("open", "Open", Hue::Gray);
+    let name = || RecordField::new("name", "Name", FieldKind::Text);
+    let list = |choice| Records::new("List", vec![name(), field(choice)]);
+    assert!(list(own().limited(5_000).ruled("x".repeat(2_000))).is_ok());
+    for broken in [
+        own().limited(0),
+        own().limited(5_001),
+        own().ruled("x".repeat(2_001)),
+    ] {
+        assert!(list(broken).is_err());
+    }
+}
+
+#[test]
+fn cnv378_steps_are_written_and_read_as_lines() {
+    let field = RecordField::new("steps", "Steps", FieldKind::Tasks);
+    let value = RecordValue::Tasks(steps());
+    let text = field.write(&value, '.');
+    assert_eq!(text, "[x] Ask\n[ ] Build");
+    assert_eq!(field.read(&text, '.').unwrap(), Some(value));
+    // Lines without a mark are open steps, and too many are refused.
+    let read = field.read("Ask\n\n Build ", '.').unwrap();
+    let Some(RecordValue::Tasks(read)) = read else {
+        panic!("no steps");
+    };
+    assert!(read.len() == 2 && read.iter().all(|step| !step.done));
+    let mut list = agile();
+    let record = list.records()[0].id.clone();
+    let many = vec![steps()[0].clone(); 5_000];
+    let refused = list.set(&record, &id("steps"), Some(RecordValue::Tasks(many)));
+    assert!(refused.is_err());
+}
+
+#[test]
+fn cnv379_a_card_goes_in_and_comes_out_again() {
+    let mut list = agile();
+    let card = Card {
+        title: "Sign in".into(),
+        tags: vec![Tag::named("PAID"), Tag::named("8")],
+        person: Some("Ada".into()),
+        due: crate::model::time::Date::new(2026, 3, 20),
+        progress: Some(Progress::Done),
+        tasks: steps(),
+        ..Card::default()
+    };
+    let record = list.take_card(&card).unwrap();
+    let values = &list.record(&record).unwrap().values;
+    assert_eq!(values.get(&id("state")), choice("done").as_ref());
+    assert_eq!(values[&id("cost")], RecordValue::Number(8.0));
+    assert_eq!(values[&id("paid")], RecordValue::Check(true));
+    assert_eq!(values[&id("steps")], RecordValue::Tasks(steps()));
+    let out = list.card_of(list.record(&record).unwrap());
+    let tags: Vec<&str> = out.tags.iter().map(|tag| tag.name.as_str()).collect();
+    assert_eq!(tags, ["8", "Paid"]);
+    assert_eq!(
+        (out.title, out.person, out.due, out.progress, out.tasks),
+        (card.title, card.person, card.due, card.progress, card.tasks)
+    );
+}
+
+#[test]
+fn cnv379_a_record_finds_the_fields_of_another_list_by_their_names() {
+    let from = agile();
+    // The same names with other identities, and another order.
+    let states = vec![RecordChoice::new("x", "done", Hue::Red)];
+    let fields = vec![
+        RecordField::new("n", "Title", FieldKind::Text),
+        RecordField::new("points", "Points", FieldKind::Number),
+        RecordField::new("s", "STATE", FieldKind::Choice(states)),
+        RecordField::new("text", "Text", FieldKind::Text),
+    ];
+    let mut to = Records::new("Other", fields).unwrap();
+    to.estimate = Some(id("points"));
+    let mut own = from.records()[1].clone();
+    own.values.insert(id("steps"), RecordValue::Tasks(steps()));
+    let taken = to.take_record(&from, &own).unwrap();
+    let values = &to.record(&taken).unwrap().values;
+    assert_eq!(values[&id("s")], RecordValue::Choice(id("x")));
+    assert_eq!(values[&id("points")], RecordValue::Number(20.0));
+    let RecordValue::Text(text) = &values[&id("text")] else {
+        panic!("no text");
+    };
+    assert!(text.contains("[x] Ask"), "{text}");
 }
