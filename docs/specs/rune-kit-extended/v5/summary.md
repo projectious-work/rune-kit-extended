@@ -9,9 +9,9 @@ desktop. It now covers nearly everything that an application shows, and works on
 
 | Topic | Before | After |
 |---|---|---|
-| Areas | Nine | Fifteen: editors, files and media, maps, assistant, operations and adapters are new |
+| Areas | Nine | Eighteen: editors, files and media, canvas, drawings, notation, maps, assistant, operations and adapters are new |
 | Mobile | Only investigated | Every component works by touch and in narrow windows; support is stated once it ran on a device |
-| Tables, forms, charts, plans | The basics | What the large component libraries offer, except formulas |
+| Tables, forms, charts, plans | The basics | What the large component libraries offer, except calculated cells |
 | Languages | English | English and German |
 
 ## What it looks like
@@ -23,7 +23,7 @@ desktop. It now covers nearly everything that an application shows, and works on
 | Point | What it means |
 |---|---|
 | Mobile support | A device counts as supported only after the gallery ran on it. |
-| No formulas, no automatic planning | Both stay out for now, as decided. |
+| No calculated cells, no automatic planning | Both stay out for now, as decided. |
 
 ## Promises
 
@@ -40,9 +40,10 @@ desktop. It now covers nearly everything that an application shows, and works on
 The product gives developers who use Rune the components that it lacks. Each area can be chosen on its own. The application owns
 all data and decides about every change; the product only proposes changes.
 
-New is the breadth. Users edit documents and graphs, browse files, read maps, follow systems and talk to an assistant, whose service the
-application connects. Tables, forms, charts and plans gain what is usual elsewhere. If a plan breaks a deadline, the product shows it
-and does not move anything by itself.
+New is the breadth. Users edit documents and graphs, browse files, draw on a free canvas, read maps, follow systems and talk to an
+assistant, whose service the application connects. Tables, forms, charts and plans gain what is usual elsewhere. Formulas,
+textbook drawings and the notations of several subjects are shown as in a printed book. If a plan breaks a deadline, the product
+shows it and does not move anything by itself.
 
 New is also the reach. Each component has to work with a finger and in the width of a phone. That is checked for every part, not added
 at the end.
