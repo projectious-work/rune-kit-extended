@@ -80,9 +80,9 @@ fn every_sample_is_drawn_light_dark_and_narrow() {
     ] {
         let mut rt = open(dark, size);
         for sample in 0..5 {
-            click(&mut rt, &format!("circuits/sample/{sample}"));
-            for (at, norm) in ["iec", "us"].into_iter().enumerate() {
-                click(&mut rt, &format!("circuits/norm/{at}"));
+            click(&mut rt, &format!("circuits/pick/{sample}"));
+            for norm in ["us", "iec"] {
+                click(&mut rt, "circuits/do/norm");
                 picture(&mut rt, size, &format!("{sample}-{norm}-{name}"));
             }
         }
@@ -93,30 +93,31 @@ fn every_sample_is_drawn_light_dark_and_narrow() {
 #[test]
 fn cir012_the_inputs_change_the_values() {
     let mut rt = open(false, WIDE);
-    click(&mut rt, "circuits/input/c");
+    click(&mut rt, "circuits/pick/2");
+    click(&mut rt, "circuits/do/c");
     assert_eq!(said(&rt, "circuits/said"), "Sum 1, Carry 1");
-    click(&mut rt, "circuits/norm/1");
-    click(&mut rt, "circuits/input/a");
+    click(&mut rt, "circuits/do/norm");
+    click(&mut rt, "circuits/do/a");
     assert_eq!(said(&rt, "circuits/said"), "Sum 0, Carry 1");
     // The latch: S goes away, Q stays; R clears it.
-    click(&mut rt, "circuits/sample/3");
+    click(&mut rt, "circuits/pick/3");
     for (input, told) in [
         ("s", "Q 1, not Q 0"),
         ("r", "Q 0, not Q 1"),
         ("r", "Q 0, not Q 1"),
     ] {
-        click(&mut rt, &format!("circuits/input/{input}"));
+        click(&mut rt, &format!("circuits/do/{input}"));
         assert_eq!(said(&rt, "circuits/said"), told);
     }
     // The flip-flop follows D only while it is enabled.
-    click(&mut rt, "circuits/sample/4");
+    click(&mut rt, "circuits/pick/4");
     for (input, told) in [
         ("d", "Q 0, not Q 1"),
         ("enable", "Q 0, not Q 1"),
         ("d", "Q 0, not Q 1"),
         ("enable", "Q 1, not Q 0"),
     ] {
-        click(&mut rt, &format!("circuits/input/{input}"));
+        click(&mut rt, &format!("circuits/do/{input}"));
         assert_eq!(said(&rt, "circuits/said"), told);
     }
 }
@@ -125,10 +126,10 @@ fn cir012_the_inputs_change_the_values() {
 #[test]
 fn cir046_the_keys_walk_from_part_to_part() {
     let mut rt = open(false, WIDE);
-    click(&mut rt, "circuits/sample/0");
-    assert_eq!(said(&rt, "circuits/summary"), "8 parts");
+    click(&mut rt, "circuits/pick/0");
+    assert_eq!(said(&rt, "circuit-lamp/summary"), "8 parts");
     // A press beside the drawing gives the pane the focus and selects nothing.
-    let ([x, y, ..], ..) = rt.presented("circuits/pane").unwrap();
+    let ([x, y, ..], ..) = rt.presented("circuit-lamp/pane").unwrap();
     let corner = (x + 6.0, y + 6.0);
     rt.pointer_down(corner.0, corner.1);
     rt.pointer_up(corner.0, corner.1);
@@ -148,7 +149,7 @@ fn cir046_the_keys_walk_from_part_to_part() {
             mods: Mods::default(),
         });
         settle(&mut rt);
-        assert_eq!(said(&rt, "circuits/summary"), told);
+        assert_eq!(said(&rt, "circuit-lamp/summary"), told);
     }
 }
 

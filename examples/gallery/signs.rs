@@ -84,15 +84,30 @@ signs! {
     /// A tree of boxes.
     TREE "tree"
         "M6 2H10V5H6ZM1.5 11H5V14H1.5ZM6.3 11H9.7V14H6.3ZM11 11H14.5V14H11ZM8 5V11M3.2 11V8H12.8V11"
-    /// A gate with two inputs.
-    GATE "gate"
-        "M4.5 3H8A5 5 0 0 1 8 13H4.5ZM1.5 5.5H4.5M1.5 10.5H4.5M13 8H15"
     /// Two servers.
     SERVERS "servers"
         "M2.5 2.5H13.5V7H2.5ZM2.5 9H13.5V13.5H2.5ZM5 4.7H5.1M5 11.2H5.1M8 4.7H11M8 11.2H11"
     /// Two boxes with a curve.
     NODES "nodes"
         "M1.5 3H6V7H1.5ZM10 9H14.5V13H10ZM6 5C9 5 7 11 10 11"
+    /// Two states and the way between them.
+    STATES "states"
+        "M4.5 10.5A2.7 2.7 0 1 0 4.5 5.1A2.7 2.7 0 1 0 4.5 10.5ZM11.8 10A2.2 2.2 0 1 0 11.8 5.6A2.2 2.2 0 1 0 11.8 10ZM4.5 5C5.5 2 10 1.8 11.6 4.8M11.8 2.8L11.6 4.8L9.7 4.2"
+    /// A rail with a way around.
+    RAILS "rails"
+        "M1.5 5H4.5M11.5 5H14.5M4.5 3H11.5V7H4.5ZM2.5 5C3.5 5 3 11.5 4.5 11.5H11.5C13 11.5 12.5 5 13.5 5"
+    /// A middle with branches.
+    MIND "mind"
+        "M8 10.2A2.2 2.2 0 1 0 8 5.8A2.2 2.2 0 1 0 8 10.2ZM5.9 7.3C4 7 4.5 4 2 4M5.9 8.8C4 9 4.5 12 2 12M10.1 7.3C12 7 11.5 4 14 4M10.1 8.8C12 9 11.5 12 14 12"
+    /// Two things and their relation.
+    ENTITIES "entities"
+        "M1.5 6H5V10H1.5ZM11 6H14.5V10H11ZM8 5.8L10 8L8 10.2L6 8ZM5 8H6M10 8H11"
+    /// A resistor in its circuit.
+    CIRCUIT "circuit"
+        "M4.5 5H2V12H14V5H11.5M4.5 3.2H11.5V6.8H4.5ZM7 10.3V13.7M9 11V13"
+    /// A triangle and a circle.
+    FIGURES "figures"
+        "M2 13H11.5L4.5 3.5ZM10.5 10A3.6 3.6 0 1 0 10.5 2.8A3.6 3.6 0 1 0 10.5 10Z"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"

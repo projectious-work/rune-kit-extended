@@ -1,10 +1,7 @@
 //! The pages of the feature `node-editor`: large networks (`network-layouts@v1`), a hierarchy
-//! (`tree-diagram@v1`), systems (`topology-view@v1`), the node editor (`node-editor@v1`) and
-//! circuits (`circuit-drawings@v1`). Each one is
+//! (`tree-diagram@v1`), systems (`topology-view@v1`) and the node editor (`node-editor@v1`). Each one is
 //! made when it is opened first.
 
-#[path = "graphs/circuits.rs"]
-mod circuits;
 #[path = "graphs/editor.rs"]
 mod editor;
 #[path = "graphs/networks.rs"]
@@ -26,7 +23,6 @@ pub struct Graphs {
     tree: Option<tree::Organization>,
     topology: Option<topology::Systems>,
     editor: Option<editor::Report>,
-    circuits: Option<circuits::Circuits>,
 }
 
 impl Graphs {
@@ -37,7 +33,6 @@ impl Graphs {
             Page::Hierarchy if self.tree.is_none() => self.tree = tree::Organization::new(),
             Page::Topology if self.topology.is_none() => self.topology = topology::Systems::new(),
             Page::NodeEditor if self.editor.is_none() => self.editor = editor::Report::new(),
-            Page::Circuits if self.circuits.is_none() => self.circuits = circuits::Circuits::new(),
             _ => {}
         }
     }
@@ -49,7 +44,6 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         Page::Networks => networks::page(state, k),
         Page::Hierarchy => tree::page(state, k),
         Page::Topology => topology::page(state, k),
-        Page::Circuits => circuits::page(state, k),
         _ => editor::page(state, k),
     };
     // Fixed data without a fault is never refused.

@@ -176,7 +176,7 @@ pub enum Turn {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shape {
+enum Stand {
     Between(PartKind, GridPoint, GridPoint),
     At(DeviceKind, GridPoint, Turn),
 }
@@ -185,7 +185,7 @@ enum Shape {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CircuitPart {
     id: Id,
-    shape: Shape,
+    shape: Stand,
     name: String,
     value: String,
     current: String,
@@ -196,7 +196,7 @@ pub struct CircuitPart {
 }
 
 impl CircuitPart {
-    fn new(id: impl Into<String>, shape: Shape) -> CircuitPart {
+    fn new(id: impl Into<String>, shape: Stand) -> CircuitPart {
         CircuitPart {
             id: Id::new(id),
             shape,
@@ -217,12 +217,12 @@ impl CircuitPart {
         from: GridPoint,
         to: GridPoint,
     ) -> CircuitPart {
-        CircuitPart::new(id, Shape::Between(kind, from, to))
+        CircuitPart::new(id, Stand::Between(kind, from, to))
     }
 
     /// A part at one point.
     pub fn at(id: impl Into<String>, kind: DeviceKind, at: GridPoint) -> CircuitPart {
-        CircuitPart::new(id, Shape::At(kind, at, Turn::None))
+        CircuitPart::new(id, Stand::At(kind, at, Turn::None))
     }
 
     /// Its name, such as `R1`.
@@ -273,7 +273,7 @@ impl CircuitPart {
     /// Turns a part at one point clockwise; one with two ends has its direction from them.
     #[must_use]
     pub fn turned(mut self, turn: Turn) -> CircuitPart {
-        if let Shape::At(_, _, own) = &mut self.shape {
+        if let Stand::At(_, _, own) = &mut self.shape {
             *own = turn;
         }
         self
@@ -299,8 +299,8 @@ impl CircuitPart {
     /// Where wires join it, in the order that its kind names.
     pub fn terminals(&self) -> Vec<GridPoint> {
         match self.shape {
-            Shape::Between(_, from, to) => vec![from, to],
-            Shape::At(kind, at, turn) => {
+            Stand::Between(_, from, to) => vec![from, to],
+            Stand::At(kind, at, turn) => {
                 let own = kind.terminals().iter();
                 own.map(|[x, y]| {
                     let y = if self.flipped { -y } else { *y };
@@ -359,7 +359,7 @@ impl Circuit {
             if part.terminals().iter().flatten().any(far) {
                 return limit("grid_point");
             }
-            if let Shape::Between(_, [ax, ay], [bx, by]) = part.shape {
+            if let Stand::Between(_, [ax, ay], [bx, by]) = part.shape {
                 let (dx, dy) = (bx - ax, by - ay);
                 if dx * dx + dy * dy < 4 {
                     return Err(ModelError::InvalidDomain);

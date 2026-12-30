@@ -101,7 +101,6 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Topology => &["topology/pane"],
         Page::NodeEditor => &["editor/pane"],
         Page::Hierarchy => &["tree/pane"],
-        Page::Circuits => &["circuits/pane"],
         Page::Network => &["network/graph"],
         Page::Roadmap => &["roadmap/grid"],
         Page::Diagrams => &[
@@ -243,7 +242,6 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Print => Ok("print-view/preview/0"),
         Page::Networks => Ok("networks/pane"),
         Page::Hierarchy => Ok("tree/pane"),
-        Page::Circuits => Ok("circuits/pane"),
         Page::Topology => Ok("topology/pane"),
         Page::NodeEditor => Ok("editor/pane"),
         Page::Logs => Ok("logs/lines"),

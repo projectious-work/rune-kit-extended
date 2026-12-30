@@ -24,6 +24,7 @@ mod dates;
 mod delivery;
 mod diagrams;
 mod docking;
+mod drawings;
 mod editors;
 mod entries;
 mod exchange;
@@ -205,6 +206,7 @@ pub struct Gallery {
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
     graphs: graphs::Graphs,
+    drawings: drawings::Drawings,
     docking: Option<docking::Desk>,
     news: notices::News,
     counter: tours::Counter,
@@ -299,6 +301,7 @@ impl Gallery {
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),
             graphs: graphs::Graphs::default(),
+            drawings: drawings::Drawings::default(),
             docking: docking::Desk::new(),
             news: notices::News::new(),
             counter: tours::Counter::new(),
@@ -377,6 +380,7 @@ impl Gallery {
             }
             self.planning.show(page);
             self.graphs.open(page);
+            self.drawings.open(page);
             if page == Page::Network
                 && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
             {

@@ -2,7 +2,7 @@
 
 use super::symbols::Symbol;
 use super::write::{listed, said, spoken, width, write};
-use super::{Circuit, CircuitPart, DeviceKind, GridPoint, PartKind, Shape, turned};
+use super::{Circuit, CircuitPart, DeviceKind, GridPoint, PartKind, Stand, turned};
 use crate::model::drawing::{Anchor, Area, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 
 /// The length of a step of the grid.
@@ -227,8 +227,8 @@ impl CircuitPart {
 impl Circuit {
     fn kind(&self, at: usize) -> &'static str {
         match self.parts[at].shape {
-            Shape::Between(kind, ..) => part_word(kind),
-            Shape::At(kind, ..) => device_word(kind),
+            Stand::Between(kind, ..) => part_word(kind),
+            Stand::At(kind, ..) => device_word(kind),
         }
     }
 
@@ -269,7 +269,7 @@ impl Picture for Circuit {
         for (at, part) in self.parts.iter().enumerate() {
             let norm = self.norm;
             let area = match part.shape {
-                Shape::Between(kind, from, to) => {
+                Stand::Between(kind, from, to) => {
                     let (from, to) = (place(from), place(to));
                     let way = [to[0] - from[0], to[1] - from[1]];
                     let long = way[0].hypot(way[1]);
@@ -284,7 +284,7 @@ impl Picture for Circuit {
                     };
                     part.draw_between(&mut symbol, kind, long)
                 }
-                Shape::At(kind, at, turn) => {
+                Stand::At(kind, at, turn) => {
                     let up = if part.flipped { [0, 1] } else { [0, -1] };
                     let mut symbol = Symbol {
                         pen: &mut *pen,
