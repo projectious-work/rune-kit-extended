@@ -81,8 +81,9 @@ pub(super) fn write(object: &Object) -> Value {
             "person": person,
         }),
         Object::Table(table) => tables::write(table),
-        Object::Records(Records { title, layout }) => {
-            let layout = match layout {
+        Object::Records(list) => {
+            let title = &list.title;
+            let layout = match list.layout {
                 Layout::Table => "table",
                 Layout::Columns => "columns",
                 Layout::Timeline => "timeline",
@@ -139,14 +140,16 @@ pub(super) fn read(value: &Value) -> Option<Object> {
             person: text(value, "person"),
         }),
         "table" => Object::Table(tables::read(value)?),
-        "records" => Object::Records(Records {
-            title: text(value, "title")?,
-            layout: match value.get("layout")?.as_str()? {
+        "records" => {
+            let mut list = Records::default();
+            list.title = text(value, "title")?;
+            list.layout = match value.get("layout")?.as_str()? {
                 "columns" => Layout::Columns,
                 "timeline" => Layout::Timeline,
                 _ => Layout::Table,
-            },
-        }),
+            };
+            Object::Records(list)
+        }
         "mind" => Object::Mind(Mind {
             root: read_topics(value.get("topics")?.as_array()?)?,
         }),

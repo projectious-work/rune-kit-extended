@@ -7,7 +7,7 @@ use rune::{El, LiveRegion, Tx, col, el, row, text};
 use rune_kit::{IconButton, IconButtonVariant, Kit, glyphs};
 
 use super::camera::Camera;
-use super::create_panel::{CreatePanel, CreateState};
+use super::create_panel::{CreateItem, CreatePanel, CreateState};
 use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
@@ -18,9 +18,12 @@ use super::tool::CanvasTool;
 use super::view::{Link, SlotView, painter};
 use super::writing::{Fonts, make_room};
 use crate::model::canvas::{
-    Element, Form, Head, LookChange, Shared, Stop, TemplateWords, Words, restyle, settle,
+    Element, Form, Head, Layout, LookChange, Object, Shared, Stop, TemplateWords, Words, restyle,
+    settle,
 };
-use crate::view::messages::{CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages};
+use crate::view::messages::{
+    CanvasCreateMessages, CanvasLookMessages, CanvasRecordsMessages, CanvasSlidesMessages,
+};
 use crate::view::tokens::{Design, measures, text_roles};
 
 /// The width of a panel at the side, in points.
@@ -427,11 +430,25 @@ fn create<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
     let (get, get_mut) = (link.get, link.get_mut);
     let picks = link.clone();
     let words = kit.ext::<TemplateWords>().into_owned();
+    let names = kit.ext::<CanvasCreateMessages>().into_owned();
+    let tasks = kit.ext::<CanvasRecordsMessages>().into_owned();
     CreatePanel::new(
         move |s: &S| &get(s).panels.create,
         move |s: &mut S| &mut get_mut(s).panels.create,
         move |s: &mut S, item, tx| {
-            let done = picks.act(s, tx, |state| state.create(item, &words, None).is_ok());
+            let list = match item {
+                CreateItem::Board => Some((Layout::Columns, item.name(&names))),
+                CreateItem::Timeline => Some((Layout::Timeline, item.name(&names))),
+                _ => None,
+            };
+            let done = picks.act(s, tx, |state| match list {
+                // Not empty, so that one sees at once what it is for.
+                Some((layout, title)) => {
+                    let list = Object::Records(tasks.starter(title, layout));
+                    !state.reads && state.put_object(list, None).is_ok()
+                }
+                None => state.create(item, &words, None).is_ok(),
+            });
             if !done {
                 tx.announce(picks.messages.full.clone(), LiveRegion::Assertive);
                 return;

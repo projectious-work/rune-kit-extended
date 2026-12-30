@@ -154,9 +154,11 @@ fn objects() -> Vec<Object> {
             person: None,
         }),
         Object::Table(table()),
-        Object::Records(Records {
-            title: "Work".into(),
-            layout: Layout::Timeline,
+        Object::Records({
+            let mut list = Records::default();
+            list.title = "Work".into();
+            list.layout = Layout::Timeline;
+            list
         }),
         Object::Mind(Mind {
             root: topic(

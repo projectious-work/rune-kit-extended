@@ -119,7 +119,7 @@ impl CreateKind {
 
 impl CreateItem {
     /// What it is called.
-    pub(super) fn name(self, messages: &CanvasCreateMessages) -> &str {
+    pub(in crate::view::canvas) fn name(self, messages: &CanvasCreateMessages) -> &str {
         match self {
             CreateItem::Rectangle => &messages.rectangle,
             CreateItem::Diamond => &messages.diamond,
@@ -183,14 +183,15 @@ impl CreateItem {
             CreateItem::Note => Object::Note(Note::default()),
             CreateItem::Card => Object::Card(Card::default()),
             CreateItem::Table => Object::Table(Table::default()),
-            CreateItem::Board | CreateItem::Timeline => Object::Records(Records {
-                layout: if self == CreateItem::Board {
+            CreateItem::Board | CreateItem::Timeline => {
+                let mut list = Records::default();
+                list.layout = if self == CreateItem::Board {
                     Layout::Columns
                 } else {
                     Layout::Timeline
-                },
-                ..Records::default()
-            }),
+                };
+                Object::Records(list)
+            }
             CreateItem::Mind => {
                 let [_, topic, ..] = &words.mind_map;
                 Object::Mind(Mind {

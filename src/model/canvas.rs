@@ -46,7 +46,11 @@ pub use library::{ITEM_NAME, Library, LibraryItem, Starter, read_library, write_
 pub use mind::{Mind, Topic};
 pub use note::{Note, TAGS, Tag};
 pub use object::{Object, Slot};
-pub use records::{Layout, Records};
+pub(crate) use records::month_from;
+pub use records::{
+    FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
+    RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+};
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};
 pub use shape::{Outline, OutlineGroup};

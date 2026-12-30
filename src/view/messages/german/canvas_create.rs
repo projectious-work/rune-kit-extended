@@ -24,7 +24,7 @@ german_texts! {
         note: "Haftnotiz",
         card: "Karte",
         table: "Tabelle",
-        board: "Board",
+        board: "Kanban-Board",
         timeline: "Zeitleiste",
         mind: "Mindmap",
         rectangle_words: "kasten prozess schritt quadrat",
