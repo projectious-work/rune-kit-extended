@@ -19,6 +19,13 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use circuit::{
+    Circuit, CircuitPart, CircuitWords, DeviceKind, FARTHEST_GRID_POINT, GridPoint,
+    MOST_CIRCUIT_PARTS, MOST_CIRCUIT_POINTS, PartKind, Turn,
+};
+pub use gates::{
+    GateKind, Logic, LogicKind, LogicPart, MOST_LOGIC_LINKS, MOST_LOGIC_PARTS, Norm, Signal,
+};
 pub use lines::{arc, bezier, bow, corners, middle};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
