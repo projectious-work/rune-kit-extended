@@ -17,7 +17,7 @@ pub use axes::SchoolAxes;
 pub use mark::{FigureMark, FigureTone};
 pub use place::FigurePoint;
 
-pub(crate) use mark::Shape;
+pub(crate) use mark::Kind;
 pub(crate) use room::{free_direction, wedge_distance};
 
 /// The most points of a figure.

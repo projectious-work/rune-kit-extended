@@ -17,7 +17,7 @@ pub enum FigureTone {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Shape {
+pub(crate) enum Kind {
     Segment([Id; 2]),
     Line([Id; 2]),
     Arrow([Id; 2]),
@@ -37,7 +37,7 @@ pub(crate) enum Shape {
 /// One line, area, angle or measure of a [`Figure`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct FigureMark {
-    shape: Shape,
+    kind: Kind,
     text: Option<String>,
     tone: FigureTone,
     dashed: bool,
@@ -53,9 +53,9 @@ fn ids<const N: usize>(points: [&str; N]) -> [Id; N] {
 }
 
 impl FigureMark {
-    fn new(shape: Shape) -> FigureMark {
+    fn new(kind: Kind) -> FigureMark {
         FigureMark {
-            shape,
+            kind,
             text: None,
             tone: FigureTone::Plain,
             dashed: false,
@@ -66,63 +66,63 @@ impl FigureMark {
 
     /// A line from one point to another.
     pub fn segment(ends: [&str; 2]) -> FigureMark {
-        FigureMark::new(Shape::Segment(ids(ends)))
+        FigureMark::new(Kind::Segment(ids(ends)))
     }
 
     /// A line through two points that goes on a little beyond both.
     pub fn line(through: [&str; 2]) -> FigureMark {
-        FigureMark::new(Shape::Line(ids(through)))
+        FigureMark::new(Kind::Line(ids(through)))
     }
 
     /// An arrow from one point to another, such as a vector.
     pub fn arrow(ends: [&str; 2]) -> FigureMark {
-        FigureMark::new(Shape::Arrow(ids(ends)))
+        FigureMark::new(Kind::Arrow(ids(ends)))
     }
 
     /// A closed line through points.
     pub fn polygon(corners: &[&str]) -> FigureMark {
-        FigureMark::new(Shape::Polygon(
+        FigureMark::new(Kind::Polygon(
             corners.iter().copied().map(Id::new).collect(),
         ))
     }
 
     /// A circle about `center` through another point.
     pub fn circle(center: &str, through: &str) -> FigureMark {
-        FigureMark::new(Shape::Circle(ids([center, through])))
+        FigureMark::new(Kind::Circle(ids([center, through])))
     }
 
     /// The part of a circle about `center` from the point `from` against the clock to the direction
     /// of `to`.
     pub fn arc(center: &str, from: &str, to: &str) -> FigureMark {
-        FigureMark::new(Shape::Arc(ids([center, from, to])))
+        FigureMark::new(Kind::Arc(ids([center, from, to])))
     }
 
     /// The smaller angle at `sides[1]`, with its size in degrees unless it gets a text. A right
     /// angle is drawn as a square.
     pub fn angle(sides: [&str; 3]) -> FigureMark {
-        FigureMark::new(Shape::Angle(ids(sides)))
+        FigureMark::new(Kind::Angle(ids(sides)))
     }
 
     /// Short strokes across a line, which say that lines with as many of them are equally long:
     /// from one to four.
     pub fn equal(ends: [&str; 2], strokes: u8) -> FigureMark {
-        FigureMark::new(Shape::Equal(ids(ends), strokes.clamp(1, 4)))
+        FigureMark::new(Kind::Equal(ids(ends), strokes.clamp(1, 4)))
     }
 
     /// The length between two points beside them, with its number unless it gets a text.
     pub fn length(ends: [&str; 2]) -> FigureMark {
-        FigureMark::new(Shape::Length(ids(ends)))
+        FigureMark::new(Kind::Length(ids(ends)))
     }
 
     /// A brace beside two points with a text at its tip.
     pub fn brace(ends: [&str; 2], text: impl Into<String>) -> FigureMark {
-        FigureMark::new(Shape::Brace(ids(ends))).text(text)
+        FigureMark::new(Kind::Brace(ids(ends))).text(text)
     }
 
     /// A line through values. It has a gap at each that is not finite, and ends at the axes if the
     /// figure has some.
     pub fn curve(values: Vec<[f64; 2]>) -> FigureMark {
-        FigureMark::new(Shape::Curve(values))
+        FigureMark::new(Kind::Curve(values))
     }
 
     /// The curve of a function between two values of x.
@@ -168,8 +168,8 @@ impl FigureMark {
         self
     }
 
-    pub(crate) fn shape(&self) -> &Shape {
-        &self.shape
+    pub(crate) fn kind(&self) -> &Kind {
+        &self.kind
     }
 
     pub(crate) fn own_text(&self) -> Option<&str> {
@@ -194,27 +194,27 @@ impl FigureMark {
 
     /// The points that it needs.
     pub(crate) fn ends(&self) -> &[Id] {
-        match &self.shape {
-            Shape::Segment(ends)
-            | Shape::Line(ends)
-            | Shape::Arrow(ends)
-            | Shape::Circle(ends)
-            | Shape::Equal(ends, _)
-            | Shape::Length(ends)
-            | Shape::Brace(ends) => ends,
-            Shape::Arc(points) | Shape::Angle(points) => points,
-            Shape::Polygon(corners) => corners,
-            Shape::Curve(_) => &[],
+        match &self.kind {
+            Kind::Segment(ends)
+            | Kind::Line(ends)
+            | Kind::Arrow(ends)
+            | Kind::Circle(ends)
+            | Kind::Equal(ends, _)
+            | Kind::Length(ends)
+            | Kind::Brace(ends) => ends,
+            Kind::Arc(points) | Kind::Angle(points) => points,
+            Kind::Polygon(corners) => corners,
+            Kind::Curve(_) => &[],
         }
     }
 
     /// Two points each that must not stand in one place.
     pub(super) fn pairs(&self) -> Vec<[&Id; 2]> {
-        match &self.shape {
-            Shape::Arc([center, a, b]) | Shape::Angle([a, center, b]) => {
+        match &self.kind {
+            Kind::Arc([center, a, b]) | Kind::Angle([a, center, b]) => {
                 vec![[center, a], [center, b]]
             }
-            Shape::Polygon(_) | Shape::Curve(_) => Vec::new(),
+            Kind::Polygon(_) | Kind::Curve(_) => Vec::new(),
             _ => match self.ends() {
                 [a, b] => vec![[a, b]],
                 _ => Vec::new(),
@@ -223,15 +223,15 @@ impl FigureMark {
     }
 
     pub(super) fn curve_values(&self) -> &[[f64; 2]] {
-        match &self.shape {
-            Shape::Curve(values) => values,
+        match &self.kind {
+            Kind::Curve(values) => values,
             _ => &[],
         }
     }
 
     pub(super) fn values(&self) -> usize {
-        match &self.shape {
-            Shape::Polygon(corners) => corners.len(),
+        match &self.kind {
+            Kind::Polygon(corners) => corners.len(),
             _ => self.curve_values().len(),
         }
     }
@@ -244,16 +244,16 @@ impl FigureMark {
 
     /// Whether two different units would distort it.
     pub(super) fn needs_equal(&self) -> bool {
-        let shape = &self.shape;
+        let kind = &self.kind;
         matches!(
-            shape,
-            Shape::Circle(_) | Shape::Arc(_) | Shape::Angle(_) | Shape::Length(_)
+            kind,
+            Kind::Circle(_) | Kind::Arc(_) | Kind::Angle(_) | Kind::Length(_)
         )
     }
 
     /// How far a circle reaches from the origin.
     pub(super) fn radius(&self, figure: &Figure) -> Option<f64> {
-        let (Shape::Circle([center, on]) | Shape::Arc([center, on, _])) = &self.shape else {
+        let (Kind::Circle([center, on]) | Kind::Arc([center, on, _])) = &self.kind else {
             return None;
         };
         let center = figure.place(center)?;

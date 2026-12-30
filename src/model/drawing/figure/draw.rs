@@ -4,7 +4,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, SQRT_2, TAU};
 
 use super::room::Room;
 use super::{
-    Figure, FigureMark, FigureTone, SchoolAxes, Shape, decimals, free_direction, wedge_distance,
+    Figure, FigureMark, FigureTone, Kind, SchoolAxes, decimals, free_direction, wedge_distance,
 };
 use crate::model::base::Id;
 use crate::model::drawing::{
@@ -342,8 +342,8 @@ impl Drawer<'_, '_, '_> {
     fn corner_radius(&self, mark: &FigureMark, corner: &Corner) -> f32 {
         let marks = self.figure.marks().iter();
         let before = marks.take_while(|other| !std::ptr::eq(*other, mark));
-        let covered = before.filter(|other| match other.shape() {
-            Shape::Angle(points) => self.corner(points).meets(corner),
+        let covered = before.filter(|other| match other.kind() {
+            Kind::Angle(points) => self.corner(points).meets(corner),
             _ => false,
         });
         let radius = ARC + NEXT_ARC * covered.count() as f32;
@@ -355,13 +355,13 @@ impl Drawer<'_, '_, '_> {
         if !mark.is_filled() {
             return;
         }
-        let area = match mark.shape() {
-            Shape::Polygon(corners) => corners.iter().map(|id| self.figure.drawn(id)).collect(),
-            Shape::Circle(ends) => {
+        let area = match mark.kind() {
+            Kind::Polygon(corners) => corners.iter().map(|id| self.figure.drawn(id)).collect(),
+            Kind::Circle(ends) => {
                 let [center, on] = self.drawn(ends);
                 arc(center, apart(center, on), 0.0, TAU)
             }
-            Shape::Angle(points) => {
+            Kind::Angle(points) => {
                 let corner = self.corner(points);
                 if corner.is_right() {
                     square(&corner).to_vec()
@@ -401,14 +401,14 @@ impl Drawer<'_, '_, '_> {
     fn mark(&mut self, at: usize, mark: &FigureMark) {
         let line = stroke(mark);
         let color = tone(mark.drawn_tone());
-        match mark.shape() {
-            Shape::Segment(ends) | Shape::Arrow(ends) | Shape::Line(ends) => {
+        match mark.kind() {
+            Kind::Segment(ends) | Kind::Arrow(ends) | Kind::Line(ends) => {
                 let [mut a, mut b] = self.drawn(ends);
-                let line = match mark.shape() {
-                    Shape::Arrow(_) => line.tip(Tip::Arrow),
+                let line = match mark.kind() {
+                    Kind::Arrow(_) => line.tip(Tip::Arrow),
                     _ => line,
                 };
-                let beyond = if matches!(mark.shape(), Shape::Line(_)) {
+                let beyond = if matches!(mark.kind(), Kind::Line(_)) {
                     BEYOND
                 } else {
                     0.0
@@ -422,7 +422,7 @@ impl Drawer<'_, '_, '_> {
                 }
                 self.part(at, mark, vec![a, b], false);
             }
-            Shape::Polygon(corners) => {
+            Kind::Polygon(corners) => {
                 let corners: Vec<At> = corners.iter().map(|id| self.figure.drawn(id)).collect();
                 self.closed(corners.clone(), line);
                 if let Some(text) = mark.own_text() {
@@ -432,7 +432,7 @@ impl Drawer<'_, '_, '_> {
                 }
                 self.part(at, mark, corners, true);
             }
-            Shape::Circle(ends) => {
+            Kind::Circle(ends) => {
                 let [center, on] = self.drawn(ends);
                 let radius = apart(center, on);
                 let round = arc(center, radius, 0.0, TAU);
@@ -448,7 +448,7 @@ impl Drawer<'_, '_, '_> {
                 }
                 self.part(at, mark, round, true);
             }
-            Shape::Arc(points) => {
+            Kind::Arc(points) => {
                 let [center, from, to] = self.drawn(points);
                 let (from_way, to_way) = (angle(center, from), angle(center, to));
                 // Against the clock on paper is against the direction of angles on the screen.
@@ -465,8 +465,8 @@ impl Drawer<'_, '_, '_> {
                 }
                 self.part(at, mark, round, false);
             }
-            Shape::Angle(points) => self.angle(mark, &self.corner(points)),
-            Shape::Equal(ends, strokes) => {
+            Kind::Angle(points) => self.angle(mark, &self.corner(points)),
+            Kind::Equal(ends, strokes) => {
                 let [a, b] = self.drawn(ends);
                 let (middle, forward) = (halfway(a, b), angle(a, b));
                 let across = way(forward + FRAC_PI_2);
@@ -477,8 +477,8 @@ impl Drawer<'_, '_, '_> {
                     self.line(stroke.to_vec(), line);
                 }
             }
-            Shape::Length(ends) => self.length(at, mark, ends),
-            Shape::Brace(ends) => {
+            Kind::Length(ends) => self.length(at, mark, ends),
+            Kind::Brace(ends) => {
                 let [a, b] = self.drawn(ends);
                 let side = self.away(mark, a, b);
                 let off = if self.names_between(ends) {
@@ -494,7 +494,7 @@ impl Drawer<'_, '_, '_> {
                 }
                 self.part(at, mark, shape, false);
             }
-            Shape::Curve(values) => self.curve(at, mark, values),
+            Kind::Curve(values) => self.curve(at, mark, values),
         }
     }
 
@@ -594,8 +594,8 @@ impl Drawer<'_, '_, '_> {
         let [a, b] = self.drawn(ends);
         let side = self.away(mark, a, b);
         // Beyond a text that stands beside the same line.
-        let same = |other: &&FigureMark| match other.shape() {
-            Shape::Segment([c, d]) => {
+        let same = |other: &&FigureMark| match other.kind() {
+            Kind::Segment([c, d]) => {
                 other.own_text().is_some()
                     && (ends == &[c.clone(), d.clone()] || ends == &[d.clone(), c.clone()])
             }
@@ -690,22 +690,22 @@ impl Drawer<'_, '_, '_> {
             }
         };
         for mark in self.figure.marks() {
-            match mark.shape() {
-                Shape::Segment(ends) | Shape::Arrow(ends) => {
+            match mark.kind() {
+                Kind::Segment(ends) | Kind::Arrow(ends) => {
                     let [a, b] = self.drawn(ends);
                     line(a, b, false);
                 }
-                Shape::Line(ends) => {
+                Kind::Line(ends) => {
                     let [a, b] = self.drawn(ends);
                     line(a, b, true);
                 }
-                Shape::Polygon(corners) => {
+                Kind::Polygon(corners) => {
                     let next = corners.iter().cycle().skip(1);
                     for (a, b) in corners.iter().zip(next) {
                         line(self.figure.drawn(a), self.figure.drawn(b), false);
                     }
                 }
-                Shape::Curve(values) if values.len() <= LOOKED_AT => {
+                Kind::Curve(values) if values.len() <= LOOKED_AT => {
                     for pair in values.windows(2) {
                         let [a, b] = [pair[0], pair[1]].map(|p| self.figure.screen(p));
                         line(a, b, false);
@@ -720,21 +720,21 @@ impl Drawer<'_, '_, '_> {
             line(zero, add(zero, [0.0, 1.0], 100.0), true);
         }
         for mark in self.figure.marks() {
-            match mark.shape() {
-                Shape::Circle([center, on]) | Shape::Arc([center, on, _]) => {
+            match mark.kind() {
+                Kind::Circle([center, on]) | Kind::Arc([center, on, _]) => {
                     let [center, on] = [center, on].map(|id| self.figure.drawn(id));
                     if (apart(center, place) - apart(center, on)).abs() < 1.0 {
                         let inward = angle(place, center);
                         taken.extend([inward, inward + FRAC_PI_2, inward - FRAC_PI_2]);
                     }
                 }
-                Shape::Angle(points) => {
+                Kind::Angle(points) => {
                     let corner = self.corner(points);
                     if apart(corner.at, place) < 1.0 {
                         taken.push(corner.middle());
                     }
                 }
-                Shape::Length(ends) | Shape::Brace(ends) => {
+                Kind::Length(ends) | Kind::Brace(ends) => {
                     let [a, b] = self.drawn(ends);
                     if apart(a, place) < 1.0 || apart(b, place) < 1.0 {
                         taken.push(self.away(mark, a, b));
@@ -755,15 +755,15 @@ impl Drawer<'_, '_, '_> {
             "" => size,
             text => format!("{text} = {size}"),
         };
-        let (name, detail) = match mark.shape() {
-            Shape::Length(ends) => (format!("|{}|", points.concat()), self.measured(ends)),
-            Shape::Segment(ends) => (points.concat(), equals(text, self.measured(ends))),
-            Shape::Circle(ends) => {
+        let (name, detail) = match mark.kind() {
+            Kind::Length(ends) => (format!("|{}|", points.concat()), self.measured(ends)),
+            Kind::Segment(ends) => (points.concat(), equals(text, self.measured(ends))),
+            Kind::Circle(ends) => {
                 let center = points.first().copied().unwrap_or_default();
                 let name = if text.is_empty() { center } else { text };
                 (format!("⊙{name}"), equals("r", self.measured(ends)))
             }
-            Shape::Curve(_) => {
+            Kind::Curve(_) => {
                 let curve = self.pen.words("curve", &[]);
                 match text {
                     "" => (curve, String::new()),
