@@ -349,6 +349,36 @@ impl Table {
         }
     }
 
+    /// Takes over all cells and merged cells of a file at once. `None` where the cells do not fit the
+    /// rows and columns, or merged cells lie over each other.
+    pub(super) fn filled(
+        mut self,
+        cells: Vec<Vec<TableCell>>,
+        merged: Vec<CellRange>,
+    ) -> Option<Table> {
+        let [rows, columns] = [TableAxis::Rows, TableAxis::Columns].map(|axis| self.count(axis));
+        if cells.len() != rows || cells.iter().any(|row| row.len() != columns) {
+            return None;
+        }
+        self.cells = cells;
+        let mut taken = vec![false; rows * columns];
+        for range in merged.into_iter().filter(|range| !range.single()) {
+            for at in range.cells() {
+                let taken = taken.get_mut(at[0] * columns + at[1])?;
+                if std::mem::replace(taken, true) {
+                    return None;
+                }
+                // Merged cells hold one text, that of the first one.
+                if at != range.from {
+                    self.cells.get_mut(at[0])?.get_mut(at[1])?.text.clear();
+                }
+            }
+            self.merged.push(range);
+        }
+        self.check().ok()?;
+        Some(self)
+    }
+
     /// Changes the cells of a range that are not covered. Nothing changes where a text would become too
     /// long. Gives whether something did.
     pub fn change(&mut self, range: CellRange, mut f: impl FnMut(&mut TableCell)) -> bool {

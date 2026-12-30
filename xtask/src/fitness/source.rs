@@ -209,7 +209,7 @@ fn each_path(
     }
 }
 
-/// Whether the identifier is a call of Rune's `canvas` or a use of its `Shape`. A module, a field, a
+/// Whether the identifier is a call of Rune's `canvas` or `canvas_with` or a use of its `Shape`. A module, a field, a
 /// variant or a value may have these names.
 fn draws(tokens: &[scan::Token], at: usize) -> bool {
     let before = at.checked_sub(1).and_then(|i| tokens.get(i));
@@ -217,7 +217,7 @@ fn draws(tokens: &[scan::Token], at: usize) -> bool {
         || before.and_then(scan::Token::ident) == Some("fn");
     let next = tokens.get(at + 1).map(|t| &t.tok);
     match tokens[at].ident() {
-        Some("canvas") => !part && next == Some(&scan::Tok::Punct('(')),
+        Some("canvas" | "canvas_with") => !part && next == Some(&scan::Tok::Punct('(')),
         Some("Shape") => !part && next == Some(&scan::Tok::PathSep),
         _ => false,
     }
@@ -243,7 +243,7 @@ pub fn render_boundary(ctx: &Ctx) -> Outcome {
         }
     }
     each_path(&files, keep, |rel, p| {
-        for name in ["canvas", "Shape"] {
+        for name in ["canvas", "canvas_with", "Shape"] {
             if has_pair(&p.segments, "rune", |b| b == name) {
                 out.push(Violation::at(
                     rel,

@@ -28,6 +28,8 @@ pub(super) const GRID: f32 = 20.0;
 const AROUND: f32 = 32.0;
 /// The room between a new object and what is there, in points of the drawing.
 const BESIDE: f32 = 40.0;
+/// A drawing that is shown smaller than this cannot be read.
+const READABLE: f32 = 0.3;
 /// The longest side of a picture that is put on the canvas, in points of the drawing.
 const PICTURE: f32 = 480.0;
 
@@ -73,6 +75,8 @@ pub struct CanvasState {
     revision: u64,
     /// Which part shows; without one, all of it.
     pub(super) camera: Option<Camera>,
+    /// Whether the user or the host wanted to see all of it.
+    all: bool,
     /// The size of the view when it was built last.
     pub(super) view: Cell<[f32; 2]>,
     pub(super) tool: CanvasTool,
@@ -225,6 +229,14 @@ impl CanvasState {
     pub(super) fn commit(&mut self, before: Canvas) -> bool {
         if before == self.canvas {
             return false;
+        }
+        if self.revision == 0 && self.camera.is_none() && !self.all {
+            // The part that showed at the beginning stays, also when the drawing changes.
+            let shown = Self::box_of(before.elements()).unwrap_or_default();
+            let shown = Camera::around(shown, self.view.get(), AROUND);
+            if let Some(first) = self.opening(shown) {
+                self.camera = Some(first);
+            }
         }
         self.undo.push(before);
         if self.undo.len() > STEPS {
@@ -421,8 +433,18 @@ impl CanvasState {
             .filter(|_| !self.whole.get())
             .unwrap_or_else(|| {
                 let all = Self::box_of(self.canvas.elements()).unwrap_or_default();
-                Camera::around(all, self.view.get(), AROUND)
+                let all = Camera::around(all, self.view.get(), AROUND);
+                self.opening(all).unwrap_or(all)
             })
+    }
+
+    /// The first frame, where the whole drawing would be too small to read when it opens, as on a phone.
+    fn opening(&self, all: Camera) -> Option<Camera> {
+        if self.revision > 0 || self.all || self.whole.get() || all.scale >= READABLE {
+            return None;
+        }
+        let first = self.canvas.deck.slides(&self.canvas).into_iter().next()?;
+        Some(Camera::around(first.area, self.view.get(), AROUND))
     }
 
     /// The camera, which stays where it is from now on.
@@ -434,6 +456,7 @@ impl CanvasState {
     /// Shows the whole drawing, also when it grows.
     pub fn show_all(&mut self) {
         self.camera = None;
+        self.all = true;
     }
 
     /// Shows this box of the drawing as large as it fits, but not larger than life.
