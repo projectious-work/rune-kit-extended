@@ -708,7 +708,7 @@ impl<S: 'static> NodeEditorView<S> {
             })
             .build(&state.graph.borrow(), viewport, kit);
         let looks = Rc::clone(&self.get_mut);
-        let least = board::least(viewport, kit);
+        let least = pane::least(viewport, kit);
         let graph = graph
             .radius(layout.shape.control)
             .border(layout.shape.line, kit.c.border_muted)

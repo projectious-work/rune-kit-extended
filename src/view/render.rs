@@ -62,6 +62,8 @@ mod surface;
 mod whole;
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
 mod words;
+#[cfg(feature = "diagrams")]
+mod zoom;
 
 #[cfg(test)]
 mod tests;
@@ -106,6 +108,8 @@ pub(crate) use whole::fills;
 pub(crate) use whole::{fits, listening};
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
 pub(crate) use words::text_width;
+#[cfg(feature = "diagrams")]
+pub(crate) use zoom::zoomed;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]

@@ -1,5 +1,5 @@
 //! The page `diagrams`: two Mermaid diagrams, one that cannot be drawn and a graph whose node
-//! positions the gallery gives (`diagram-view@v1`). The gallery is the host.
+//! positions the gallery gives (`diagram-view@v2`). The gallery is the host.
 
 use rune::{El, col};
 use rune_kit_extended::rune_kit::Kit;
