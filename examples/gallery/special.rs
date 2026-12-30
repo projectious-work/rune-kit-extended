@@ -211,7 +211,7 @@ fn case<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let whole =
         col()
             .self_stretch()
-            .gap(gaps.control)
+            .gap(gaps.related)
             .children([head, picture, words(k, SAMPLES[N].lead)]);
     export::on(state, k, SAMPLES[N].id, |g| &own(g).charts[N], whole)
 }
