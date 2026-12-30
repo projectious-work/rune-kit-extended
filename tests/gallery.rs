@@ -485,7 +485,7 @@ fn plv_an_accepted_move_shows_in_the_other_views() {
     shows(&mut rt, Page::from_id("planning").unwrap());
     move_research(&mut rt);
     visit(&mut rt, "roadmap");
-    assert!(tree(&rt).contains("Research, task, 2026-03-04"));
+    assert!(tree(&rt).contains("Research, task, 4 Mar 2026"));
 }
 
 /// Moves the task that comes second in the list two days with the keyboard.
@@ -507,24 +507,24 @@ fn ged_the_host_accepts_refuses_and_undoes_a_move() {
         let end = tree.find("tree-grid").unwrap();
         tree[..end].contains(day)
     };
-    assert!(!start(&rt, "2026-03-04"));
+    assert!(!start(&rt, "4 Mar 2026"));
     move_research(&mut rt);
-    assert!(start(&rt, "2026-03-04"));
+    assert!(start(&rt, "4 Mar 2026"));
     assert!(shown_text(&rt, "planning/said").starts_with("Change accepted"));
     click(&mut rt, "planning/undo");
-    assert!(!start(&rt, "2026-03-04"));
+    assert!(!start(&rt, "4 Mar 2026"));
     assert!(rt.find("planning/undo").is_none());
 
     click(&mut rt, "planning/refuse");
     move_research(&mut rt);
     assert!(tree(&rt).contains("The host refuses changes"));
-    assert!(!start(&rt, "2026-03-04"));
+    assert!(!start(&rt, "4 Mar 2026"));
 
     click(&mut rt, "planning/later");
     move_research(&mut rt);
     snapshot(&mut rt, "planning-pending");
     click(&mut rt, "planning/yes");
-    assert!(start(&rt, "2026-03-04"));
+    assert!(start(&rt, "4 Mar 2026"));
     assert!(rt.find("planning/yes").is_none());
 }
 
@@ -1887,10 +1887,10 @@ fn cpa_the_capacity_shows_who_has_too_much_to_do() {
     let mut rt = run(false);
     visit(&mut rt, "capacity");
     assert!(tree(&rt).contains("Design and build"));
-    click(&mut rt, "capacity/toolbar/next-over");
+    click(&mut rt, "capacity/toolbar/item/next-over");
     assert!(shown_text(&rt, "capacity/said").starts_with("Selected: "));
     new_picture(&mut rt, SIZE, "capacity-selected-light");
-    click(&mut rt, "capacity/toolbar/table");
+    click(&mut rt, "capacity/toolbar/item/table");
     assert_eq!(shown_text(&rt, "capacity/said"), "Shown as a table");
     click(&mut rt, "capacity/toolbar/day");
     assert_eq!(shown_text(&rt, "capacity/said"), "Shown by day");

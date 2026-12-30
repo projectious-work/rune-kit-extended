@@ -8,6 +8,7 @@ use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::base::effort::bounded;
 use crate::model::grid::{BulkPlan, CellValue, RowSource};
@@ -74,7 +75,7 @@ impl DataGridState {
         self.bulk = None;
     }
 
-    fn preview(&mut self, source: &impl RowSource, plan: BulkPlan, missing: &str) {
+    fn preview(&mut self, source: &impl RowSource, plan: BulkPlan, missing: &str, way: &Words) {
         let removed = plan.removed.iter().take(SHOWN);
         let changes = plan.changes.iter().take(SHOWN - removed.len());
         let named = plan.changes.iter().take(changes.len()).map(|c| &c.row);
@@ -83,13 +84,18 @@ impl DataGridState {
         let rows = (0..source.len()).filter(|row| source.is_loaded(*row));
         let names: std::collections::BTreeMap<&Id, String> = rows
             .filter(|row| wanted.contains(source.id(*row)))
-            .map(|row| (source.id(row), self.row_name(source, row)))
+            .map(|row| {
+                (
+                    source.id(row),
+                    self.row_name(source, row, |_, value| way.value(value)),
+                )
+            })
             .collect();
         let name = |id: &Id| names.get(id).filter(|n| !n.is_empty());
         let name = |id: &Id| name(id).map_or_else(|| id.to_string(), Clone::clone);
         let value = |value: &CellValue| match value {
             CellValue::Missing => missing.to_owned(),
-            value => bounded(value.to_string()),
+            value => way.value(value),
         };
         let removed = removed.map(|id| Change::Removed(name(id)));
         let changes = changes.map(|c| {
@@ -156,7 +162,8 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let texts = &*kit.ext::<GridTexts>();
         let space = measures(kit).space;
         let count = state.selected_count();
-        let selected = text(fill(&texts.bulk_selected, &[("count", &count.to_string())]))
+        let way = Words::of(kit);
+        let selected = text(fill(&texts.bulk_selected, &[("count", &way.count(count))]))
             .key(format!("{}/bulk/count", state.key))
             .role("status")
             .font(kit.ty.ui_medium)
@@ -205,15 +212,17 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
     }
 
     /// Makes the plan and opens its preview.
-    fn ask(&self) -> impl Fn(&mut S, &Id, &str, &mut Tx) + 'static {
-        let (link, plan) = (self.link.clone(), Rc::clone(&self.plan));
+    fn ask(&self, kit: &Kit) -> impl Fn(&mut S, &Id, &str, &mut Tx) + 'static {
+        let (link, plan, way) = (self.link.clone(), Rc::clone(&self.plan), Words::of(kit));
         move |s, action, missing, tx| {
             let rows = (link.get)(s).selection();
             let mut plan = plan(s, action, &rows);
             // The preview speaks about these rows and this action, whatever the host wrote.
             plan.action = action.clone();
             plan.rows = rows;
-            link.with(s, |state, source| state.preview(source, plan, missing));
+            link.with(s, |state, source| {
+                state.preview(source, plan, missing, &way)
+            });
             // The answer that does no harm has the focus.
             let key = format!("{}/bulk/cancel", (link.get)(s).key);
             tx.focus_when_shown(key, true);
@@ -228,7 +237,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         here: bool,
         none: bool,
     ) -> El {
-        let (ask, id) = (self.ask(), action.id.clone());
+        let (ask, id) = (self.ask(kit), action.id.clone());
         let missing = kit.ext::<Messages>().grid_missing.clone();
         let button = Button::new(action.label.clone())
             .variant(if action.danger {
@@ -254,11 +263,12 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let label = action.map_or("", |a| a.label.as_str());
         let title = fill(&texts.bulk_preview, &[("label", label)]);
         let link = self.link.clone();
+        let way = Words::of(kit);
         let quiet = |words: String| text(words).font(caption(kit)).color(kit.c.text_muted);
         let all = plan.changes.len() + plan.removed.len();
         let more = all - preview.lines.len();
         let more =
-            (more > 0).then(|| quiet(fill(&texts.bulk_more, &[("count", &more.to_string())])));
+            (more > 0).then(|| quiet(fill(&texts.bulk_more, &[("count", &way.count(more))])));
         let lines = preview.lines.iter().map(|change| {
             let words = match change {
                 Change::Cell([row, column, before, after]) => fill(
@@ -276,12 +286,12 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         });
         let reasons = plan.reasons();
         let left = reasons.iter().take(REASONS).map(|(reason, count)| {
-            let count = count.to_string();
+            let count = way.count(*count);
             let reason = bounded((*reason).to_owned());
             let words = [("count", count.as_str()), ("reason", reason.as_str())];
             quiet(fill(&texts.bulk_left_out, &words))
         });
-        let summary = summary(plan, texts)
+        let summary = summary(plan, texts, &way)
             .into_iter()
             .map(|words| text(words).font(kit.ty.ui_medium).color(kit.c.text_base));
         let outdated = preview.outdated.then(|| {
@@ -334,10 +344,10 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let texts = &*kit.ext::<GridTexts>();
         let (link, id) = (self.link.clone(), preview.plan.action.clone());
         let key = |part: &str| format!("{}/bulk/{part}", state.key);
-        let count = preview.plan.touched().to_string();
+        let count = Words::of(kit).count(preview.plan.touched());
         let label = action.map_or("", |a| a.label.as_str());
         let go = if preview.outdated {
-            let ask = self.ask();
+            let ask = self.ask(kit);
             let missing = kit.ext::<Messages>().grid_missing.clone();
             Button::new(texts.bulk_again.clone())
                 .on_press(move |s: &mut S, tx: &mut Tx| ask(s, &id, &missing, tx))
@@ -407,13 +417,13 @@ fn close<S: 'static, R: RowSource + 'static>(link: &Link<S, R>, s: &mut S, tx: &
 }
 
 /// What the plan does, in numbers.
-fn summary(plan: &BulkPlan, texts: &GridTexts) -> Vec<String> {
+fn summary(plan: &BulkPlan, texts: &GridTexts, way: &Words) -> Vec<String> {
     if plan.is_empty() {
         return vec![texts.bulk_nothing.clone()];
     }
-    let all = plan.rows.len().to_string();
+    let all = way.count(plan.rows.len());
     let counted = |template: &str, count: usize| {
-        let count = count.to_string();
+        let count = way.count(count);
         fill(
             template,
             &[("count", count.as_str()), ("all", all.as_str())],

@@ -7,12 +7,14 @@ use rune::{
     El, GrowthSpec, Key, KeyEvent, LiveRegion, ScrollSpec, TextEdit, Tx, TxHandler, col, icon, row,
     text,
 };
-use rune_kit::{Button, IconButton, Kit, TextInput, glyphs};
+use rune_kit::{Kit, TextInput, glyphs};
 
+use crate::model::base::Id;
 use crate::model::base::effort::bounded;
 use crate::model::viewers::{JsonDocument, JsonKind, JsonRow, JsonTree};
 use crate::view::messages::{ViewerMessages, fill};
-use crate::view::tokens::{Measures, ViewerTokens, caption, measures};
+use crate::view::patterns::{Act, Fold, FoldedLine, ToolItem};
+use crate::view::tokens::{Measures, ViewerTokens, measures};
 
 /// The rows that PageUp and PageDown move by.
 const PAGE: usize = 10;
@@ -29,6 +31,8 @@ pub struct JsonTreeState {
     tree: JsonTree,
     search: TextEdit,
     focused: bool,
+    /// The line of buttons.
+    tools: Fold,
 }
 
 impl fmt::Debug for JsonTreeState {
@@ -46,6 +50,7 @@ impl JsonTreeState {
             tree: JsonTree::new(document),
             search: TextEdit::default(),
             focused: false,
+            tools: Fold::default(),
         }
     }
 
@@ -229,8 +234,16 @@ impl<S: 'static> JsonTreeView<S> {
         }
     }
 
-    /// The element, which takes the size its parent gives it.
+    /// The element, which takes the size its parent gives it. An open menu of its buttons is part of
+    /// it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let messages = kit.ext::<ViewerMessages>().into_owned();
         let layout = measures(kit);
         let (keys, focus) = (self.link.clone(), self.link.get_mut);
@@ -261,7 +274,7 @@ impl<S: 'static> JsonTreeView<S> {
             .min_h(0.0)
             .self_stretch()
             .gap(layout.space.related)
-            .child(tools(&self.link, s, kit, &messages))
+            .child(tools(&self.link, s, (kit, layer), &messages))
             .child(list)
     }
 }
@@ -418,30 +431,18 @@ fn fold(kit: &Kit, layout: &Measures, open: Option<bool>) -> El {
     icon(sign, size).color(kit.c.icon_muted)
 }
 
-/// The search and the buttons, in lines that wrap.
-fn tools<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, messages: &ViewerMessages) -> El {
+/// The search and the buttons, in one line.
+fn tools<S: 'static>(
+    link: &Link<S>,
+    s: &S,
+    (kit, layer): (&Kit, &mut Vec<El>),
+    messages: &ViewerMessages,
+) -> El {
     let state = (link.get)(s);
     let layout = measures(kit);
     let pressed = |step: Step| {
         let (link, copied) = (link.clone(), messages.data_copied.clone());
         move |s: &mut S, tx: &mut Tx| link.step(s, step, &copied, tx)
-    };
-    let sign = |part: &str, glyph, name: &str, step| {
-        IconButton::new(glyph)
-            .help(name)
-            .press_on_return(true)
-            .disabled(state.tree.found() == 0)
-            .on_press(pressed(step))
-            .build(kit)
-            .key(format!("{}/{part}", link.key))
-            .label(name.to_owned())
-    };
-    let word = |part: &str, name: &str, step| {
-        Button::new(name.to_owned())
-            .press_on_return(true)
-            .on_press(pressed(step))
-            .build(kit)
-            .key(format!("{}/{part}", link.key))
     };
     let (edits, changes, enter) = (link.get_mut, link.clone(), pressed(Step::Next));
     let search = TextInput::new(&state.search)
@@ -470,43 +471,54 @@ fn tools<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, messages: &ViewerMessages
         None if state.tree.query().is_empty() => String::new(),
         None => messages.data_none.clone(),
     };
-    let found = text(found)
-        .key(format!("{}/found", link.key))
-        .role("status")
-        .font(caption(kit))
-        .color(kit.c.text_muted)
-        .single_line();
-    let line = |items: Vec<El>| {
-        row()
-            .flex_wrap()
-            .items_center()
-            .gap(layout.space.related)
-            .children(items)
+    let searches = !found.is_empty();
+    let act = |step| -> Act<S> { Rc::new(pressed(step)) };
+    let word = |part: &str, name: &str| ToolItem::action(Id::new(part), name);
+    let sign = |part: &str, name: &str, glyph| {
+        let off = state.tree.found() == 0;
+        word(part, name).icon_only(glyph).disabled(off)
     };
-    let matches = line(vec![
-        sign(
-            "previous",
-            &glyphs::CHEVRON_UP,
-            &messages.data_previous,
-            Step::Previous,
-        ),
-        sign(
-            "next",
-            &glyphs::CHEVRON_DOWN,
-            &messages.data_next,
-            Step::Next,
-        ),
-        found,
-    ]);
-    line(vec![
-        col().w(SEARCH_WIDTH).child(search),
-        matches,
-        word("open", &messages.data_open_all, Step::OpenAll),
-        word("close", &messages.data_close_all, Step::CloseAll),
-        word("copy", &messages.data_copy, Step::Copy),
-        word("copy-path", &messages.data_copy_path, Step::CopyPath),
-    ])
-    .w_full()
+    let get_mut = link.get_mut;
+    let mut line = FoldedLine::actions(&link.key, kit, move |s: &mut S| &mut get_mut(s).tools);
+    // While the user searches, the way through the matches stays longest.
+    line = line.tool(
+        sign("previous", &messages.data_previous, &glyphs::CHEVRON_UP).finds(searches, 2),
+        act(Step::Previous),
+    );
+    line = line.tool(
+        sign("next", &messages.data_next, &glyphs::CHEVRON_DOWN).finds(searches, 3),
+        act(Step::Next),
+    );
+    if searches {
+        line = line.tool(
+            ToolItem::note(Id::new("found"), found).keep(4),
+            Rc::new(|_, _| {}),
+        );
+    }
+    let line = line
+        .tool(
+            word("open", &messages.data_open_all).keep(1),
+            act(Step::OpenAll),
+        )
+        .tool(word("close", &messages.data_close_all), act(Step::CloseAll))
+        .tool(word("copy", &messages.data_copy), act(Step::Copy))
+        .tool(
+            word("copy-path", &messages.data_copy_path),
+            act(Step::CopyPath),
+        );
+    row()
+        .w_full()
+        .items_center()
+        .gap(layout.space.related)
+        .child(
+            col()
+                .w(0.0)
+                // The way through the matches needs its half of a phone.
+                .grow(if searches { 1.0 } else { 2.0 })
+                .max_w(SEARCH_WIDTH)
+                .child(search),
+        )
+        .child(line.beside(&state.tools, kit, layer))
 }
 
 /// The width of the search field, in points.

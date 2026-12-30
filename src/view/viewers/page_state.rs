@@ -8,6 +8,7 @@ use rune::{Pixels, TextEdit};
 
 use crate::model::base::{Applied, Loadable, ModelError, RequestId};
 use crate::model::viewers::{PageDocument, PageMatch, PageZoom, SHARES};
+use crate::view::patterns::Fold;
 
 /// The pages before and after those in view that are asked for with them.
 const AHEAD: usize = 1;
@@ -140,6 +141,10 @@ pub struct PageViewState {
     pub(super) found: Found,
     /// The search whose first match is to come into view.
     pub(super) arrived: Option<RequestId>,
+    /// Whether the search shows in a narrow view.
+    pub(super) finding: bool,
+    /// The buttons of a narrow view.
+    pub(super) tools: Fold,
 }
 
 impl fmt::Debug for PageViewState {
@@ -172,6 +177,8 @@ impl PageViewState {
             search: TextEdit::default(),
             found: Found::Nothing,
             arrived: None,
+            finding: false,
+            tools: Fold::default(),
         }
     }
 

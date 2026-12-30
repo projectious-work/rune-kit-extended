@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::{El, GrowthSpec, ScrollSpec, Tx, TxHandler, col, el, icon, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::mermaid::{Drawing, MermaidError, try_drawing};
 use rune_kit::zoom_pan::{Canvas, ZoomPan};
 use rune_kit::{Kit, MarkdownStyle, glyphs};
@@ -13,7 +13,7 @@ use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use crate::model::base::effort::slow_layout;
 use crate::model::base::{Loadable, ModelError};
 use crate::view::messages::Messages;
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{Act, Fold, StatePanel, loadable};
 use crate::view::tokens::{measures, text_roles};
 
 /// The characters of one shown line of a text that cannot be drawn.
@@ -90,6 +90,8 @@ pub struct DiagramState {
     // In a browser both are known only after the text was set.
     problem: Cell<Option<DiagramProblem>>,
     size: Cell<Option<[f32; 2]>>,
+    /// The line of buttons above the pane.
+    tools: Fold,
 }
 
 /// The drawing of `source` in the colors and fonts of `kit`.
@@ -133,6 +135,7 @@ impl DiagramState {
             description: None,
             problem: Cell::new(None),
             size: Cell::new(None),
+            tools: Fold::default(),
         }
     }
 
@@ -298,8 +301,16 @@ impl<S: 'static> DiagramView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let label = self.label.unwrap_or_default();
         let place = format!("{}/state", state.key);
@@ -311,7 +322,7 @@ impl<S: 'static> DiagramView<S> {
             match draw(&state.source, kit) {
                 Ok(drawing) => {
                     state.settle();
-                    drawn(state, drawing, &label, &self.get_mut, kit)
+                    drawn(state, drawing, &label, &self.get_mut, (kit, layer))
                 }
                 Err(error) => {
                     let text = source::<S>(state, kit);
@@ -350,12 +361,12 @@ fn drawn<S: 'static>(
     drawing: Drawing,
     label: &str,
     get_mut: &GetMut<S>,
-    kit: &Kit,
+    (kit, layer): (&Kit, &mut Vec<El>),
 ) -> El {
     let key = format!("{}/pane", state.key);
-    let press = |step: Move| {
+    let press = |step: Move| -> Act<S> {
         let get_mut = Rc::clone(get_mut);
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| pane::apply(get_mut(s).zoom_mut(), step, tx))
+        Rc::new(move |s: &mut S, tx: &mut Tx| pane::apply(get_mut(s).zoom_mut(), step, tx))
     };
     let (size, surface) = (drawing.size, drawing.surface);
     let view = Canvas::new(
@@ -370,7 +381,9 @@ fn drawn<S: 'static>(
     .max_scale(MAX_SCALE)
     .build(state.zoom(), pane::viewport(&key, kit));
     // The scale is read after the pane has measured.
-    let bar = pane::toolbar(&state.key, state.zoom().scale(), kit, &press);
+    let folds = Rc::clone(get_mut);
+    let bar = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).tools);
+    let bar = pane::zooms(bar, state.zoom().scale(), kit, &press).build(&state.tools, kit, layer);
     let (get_mut, by) = (Rc::clone(get_mut), pane::pan_step(kit));
     let view = view.fill(surface).on_key(move |s: &mut S, event, tx| {
         let Some(step) = pane::step_of(event, by, false) else {
@@ -452,7 +465,6 @@ fn source<S: 'static>(state: &DiagramState, kit: &Kit) -> El {
 /// A drawing without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
 pub(in crate::view) fn story_diagram(state: &DiagramState, kit: &Kit) -> El {
-    let press = |_: Move| TxHandler::any(|_| {});
     let shown = match draw(&state.source, kit) {
         Ok(drawing) => figure(state, drawing, kit),
         Err(error) => unread(state, DiagramProblem::of(&error), kit),
@@ -460,7 +472,7 @@ pub(in crate::view) fn story_diagram(state: &DiagramState, kit: &Kit) -> El {
     col()
         .gap(measures(kit).space.related)
         .items_start()
-        .child(pane::toolbar(&state.key, 1.0, kit, &press))
+        .child(pane::story_toolbar(&state.key, kit))
         .child(shown)
 }
 

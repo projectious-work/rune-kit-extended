@@ -94,3 +94,4 @@ roles = { root = "grid, with row and column count", header = "columnheader with 
 # which a host replaces with `Kit::with_ext`.
 [message_fields]
 fields = "every field of Messages that starts with grid_, except those that grid-analysis@v1 lists"
+values = ["GridTexts: yes, no"]

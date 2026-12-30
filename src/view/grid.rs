@@ -22,6 +22,7 @@ mod state;
 mod surface;
 mod ticks;
 mod totals;
+mod words;
 
 pub use bulk::{BulkAction, BulkBar};
 pub use controls::{ColumnManager, FilterBar};

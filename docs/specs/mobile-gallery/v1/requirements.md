@@ -21,6 +21,8 @@ prevails for them.
   component. A component that fills its page SHALL have at least `usable` points with its controls, and the page SHALL scroll for it.
 - **MOG-012** The controls of the gallery itself and of the components of this library SHALL be at least 44 by 44 points on touch. Links
   within a text, what stands in the drawing of a graph, which grows by zooming, and Rune's own components MAY be smaller.
+- **MOG-013** On a page that is about one component, that component's own content SHALL begin at the latest at 45 of 100 parts of the height
+  at 360 by 780 points. A page that does not SHALL stand in the test with its reason.
 
 ## The apps
 

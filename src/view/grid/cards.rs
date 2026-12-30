@@ -5,10 +5,12 @@
 //! editing and the rows of a provider work as in the table.
 
 use std::borrow::Cow;
+use std::rc::Rc;
 
 use rune::{El, PointerButton, PointerEvent, Tx, col, el, row, text};
 use rune_kit::{
-    Button, ButtonVariant, Cell, Kit, Table, TableColumn, TableRowNesting, TableStyle, glyphs,
+    Button, ButtonVariant, Cell, ControlSize, Kit, Table, TableColumn, TableRowNesting, TableStyle,
+    glyphs,
 };
 
 use super::controls::{next_sort, sort_state};
@@ -16,9 +18,10 @@ use super::link::Link;
 use super::painter::Painter;
 use super::state::DataGridState;
 use super::surface::{DataGrid, table_style, touchable, within};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::grid::{CellValue, PlanRow, RowSource};
-use crate::view::messages::{Messages, MobileMessages, fill};
+use crate::view::messages::{GridTexts, Messages, MobileMessages, fill};
 use crate::view::tokens::{GridTokens, caption, measures, text_roles};
 
 /// The part of a card's width that the titles of the columns take.
@@ -73,6 +76,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             pending: self.pending,
             render: self.render,
             format: self.format,
+            words: Rc::new(Words::of(kit)),
             details: self.details,
         };
         let (rows, row_kit, target) = (link.clone(), kit.clone(), measures(kit).target);
@@ -281,7 +285,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             CellValue::Missing => messages.grid_missing.clone(),
             value => self.text(by, value),
         };
-        let count = count.to_string();
+        let count = self.words.count(count);
         let mut name = fill(
             &messages.grid_group,
             &[("label", &label), ("count", &count)],
@@ -289,7 +293,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let heading = self.strong(name.clone());
         let totals = aggregates.iter().filter_map(|(id, value)| {
             let title = &state.column_spec(id)?.title;
-            Some(self.pair(title, &self.text(id, value)))
+            Some(self.pair(title, &self.total(state, id, value)))
         });
         let totals = totals.collect::<Vec<_>>();
         let lines = totals.iter().map(|total| {
@@ -328,21 +332,26 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .filter(|v| v.visible)
             .map(|v| &v.id)
             .collect();
-        // Two taps open the editor of the value under the finger, so each line is a target then; all
-        // are, so that they stand evenly.
+        // As high as a finger needs them, a few values would fill the screen. So a card whose values
+        // can be changed has a button, and only then each of them is a target.
         let edits = |id: &Id| {
             let spec = state.column_spec(id);
             spec.is_some_and(|c| c.editor.is_some()) || self.link.editors.contains_key(id)
         };
-        let least = if views.iter().any(|id| edits(id)) {
-            layout.target
-        } else {
-            0.0
+        let touch = layout.target > 0.0 && !missing && at < source.len();
+        let button = (touch && views.iter().any(|id| edits(id))).then(|| source.id(at));
+        let open = button.is_some() && state.card.as_ref() == button;
+        let least = if open { layout.target } else { 0.0 };
+        // The row of the open card, for a value that one tap edits.
+        let tapped = |id: &Id| {
+            let editing = state.editing.as_ref();
+            let here = editing.is_some_and(|e| Some(&e.row) == button && e.column == *id);
+            button.filter(|_| open && !here && edits(id))
         };
         let mut name = String::new();
         let mut lines = Vec::with_capacity(views.len());
         if missing {
-            let (place, words) = self.missing(state, at, source.is_failed(at));
+            let (place, words) = self.missing(state, at, (source.is_failed(at), true));
             name = words;
             lines.extend(place);
         }
@@ -360,15 +369,28 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         .color(kit.c.text_base)
                         .wrap()
                 });
-                let tick = state.ticks.on.then(|| self.link.tick_box(s, at, kit).0);
+                let tick = state.ticks.on;
+                let tick = tick.then(|| self.link.tick_box(s, at, &name, kit).0);
+                let high = if button.is_some() { layout.target } else { 0.0 };
+                let title = self.value_box(title, tapped(id).is_some());
+                let title = row()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .min_h(high)
+                    .items_center()
+                    .child(title);
+                let title = match tapped(id) {
+                    Some(row) => self.edit_line(state, row, (id, &spec.title), title),
+                    None => self.pressed(id, title),
+                };
                 let title = row()
                     .self_stretch()
                     .items_center()
                     .gap(layout.space.related)
-                    .min_h(least)
                     .children(tick)
-                    .child(col().grow(1.0).min_w(0.0).child(title));
-                lines.push(self.pressed(id, title));
+                    .child(title)
+                    .children(button.map(|row| self.edit_button(state, row, &name, open)));
+                lines.push(title);
                 continue;
             }
             name.push_str(", ");
@@ -385,8 +407,11 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .min_h(least)
                 .gap(layout.space.related)
                 .child(col().w_frac(TITLES).child(title))
-                .child(col().grow(1.0).min_w(0.0).child(value));
-            lines.push(self.pressed(id, line));
+                .child(self.value_box(value, tapped(id).is_some()));
+            lines.push(match tapped(id) {
+                Some(row) => self.edit_line(state, row, (id, &spec.title), line),
+                None => self.pressed(id, line),
+            });
         }
         // High lines need no more room between them.
         let gap = if least > 0.0 {
@@ -395,6 +420,73 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             layout.space.control
         };
         Cell::el(self.frame(state, line, gap, lines)).label(name)
+    }
+
+    /// The button that makes the values of a card large enough to change them, and small again.
+    fn edit_button(&self, state: &DataGridState, row: &Id, name: &str, open: bool) -> El {
+        let texts = self.kit.ext::<GridTexts>();
+        let (shown, says) = if open {
+            (&texts.card_done_short, &texts.card_done)
+        } else {
+            (&texts.card_edit_short, &texts.card_edit)
+        };
+        let (link, id) = (self.link.clone(), row.clone());
+        Button::new(shown.clone())
+            .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .on_press(move |s: &mut S, _: &mut Tx| {
+                let state = (link.get_mut)(s);
+                state.card = (!open).then(|| id.clone());
+            })
+            .build(&self.kit)
+            .key(format!("{}/edit/{}", state.key, row.key_part()))
+            .label(fill(says, &[("label", name)]))
+            // The keys edit the value of the cursor, so the button is no stop of its own.
+            .focusable(false)
+    }
+
+    /// The place of a value in a card, with a frame like that of a field where one tap edits it.
+    fn value_box(&self, value: El, framed: bool) -> El {
+        let place = col().grow(1.0).min_w(0.0).child(value);
+        if !framed {
+            return place;
+        }
+        let layout = measures(&self.kit);
+        place
+            .px(layout.space.related)
+            .py(layout.space.control)
+            .radius(self.kit.radius.sm)
+            .border(layout.shape.line, self.kit.c.border_base)
+    }
+
+    /// A value of the open card: one tap opens its editor.
+    fn edit_line(
+        &self,
+        state: &DataGridState,
+        row: &Id,
+        (column, title): (&Id, &str),
+        line: El,
+    ) -> El {
+        let (link, id, of) = (self.link.clone(), row.clone(), column.clone());
+        let says = fill(&self.kit.ext::<GridTexts>().card_edit, &[("label", title)]);
+        let part = column.key_part();
+        line.key(format!("{}/edit/{}/{part}", state.key, row.key_part()))
+            .role("button")
+            .label(says)
+            .focusable(false)
+            .on_press(move |s: &mut S, tx: &mut Tx| {
+                let state = (link.get_mut)(s);
+                let key = state.row_key(&id);
+                state.table.select(key);
+                state.column = Some(of.clone());
+                // An entry that cannot be read keeps its editor and says why.
+                let kept = link.keep_editor(s, tx);
+                link.report_selection(s, tx);
+                if kept {
+                    return;
+                }
+                link.open_with(s, None, tx);
+            })
     }
 
     /// The card around the lines of a row.
@@ -435,11 +527,13 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     /// Makes a line of a card say that its column was pressed; the table names the row alone.
     fn pressed(&self, column: &Id, line: El) -> El {
         let (link, column) = (self.link.clone(), column.clone());
-        line.on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {
-            if button == PointerButton::Primary && within(at) {
-                (link.get_mut)(s).pressed = Some(column.clone());
-            }
-            tx.live_only();
-        })
+        // The lines have names, because an error can come between them.
+        line.key(format!("line/{}", column.key_part()))
+            .on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {
+                if button == PointerButton::Primary && within(at) {
+                    (link.get_mut)(s).pressed = Some(column.clone());
+                }
+                tx.live_only();
+            })
     }
 }

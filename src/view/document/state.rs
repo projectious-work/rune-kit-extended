@@ -12,6 +12,7 @@ use rune_kit::{Case, Markdown};
 use super::blocks::Blocks;
 use crate::model::base::ModelError;
 use crate::model::base::effort::{slow_code, slow_layout, slow_links, slow_styles};
+use crate::view::patterns;
 
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(in crate::view) fn dialect() -> Dialect {
@@ -72,6 +73,8 @@ pub struct DocumentState {
     pub(super) top: u8,
     pub(super) heading: Option<usize>,
     pub(super) query: TextEdit,
+    /// The buttons beside the search.
+    pub(super) tools: patterns::Fold,
     matches: Vec<Vec<Range<usize>>>,
     /// The top-level block of each match; empty where that is not certain.
     places: Vec<usize>,
@@ -153,6 +156,7 @@ impl DocumentState {
             top: 1,
             heading: None,
             query: TextEdit::new(""),
+            tools: patterns::Fold::default(),
             matches: Vec::new(),
             places: Vec::new(),
             current: 0,

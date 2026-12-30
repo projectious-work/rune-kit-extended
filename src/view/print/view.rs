@@ -7,9 +7,11 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit, SegmentedControl};
 
 use super::page::page;
 use super::state::{PrintEvent, PrintState};
+use crate::model::base::Id;
 use crate::model::export::{PageSetup, Paper};
 use crate::view::export::PictureStage;
 use crate::view::messages::{Messages, PrintMessages, fill};
+use crate::view::patterns::{FoldedLine, ToolChoice, ToolItem};
 use crate::view::render::clipped;
 use crate::view::tokens::{caption, measures, segments};
 
@@ -114,7 +116,7 @@ impl<S: 'static> PrintView<S> {
             &layout,
             state.shown(),
         );
-        root.child(self.bar(state, kit, pages))
+        root.child(self.bar(state, (kit, layer), pages))
             .child(self.preview(state, kit, shown))
     }
 
@@ -181,7 +183,7 @@ impl<S: 'static> PrintView<S> {
         }
     }
 
-    fn bar(&self, state: &PrintState, kit: &Kit, pages: usize) -> El {
+    fn bar(&self, state: &PrintState, (kit, layer): (&Kit, &mut Vec<El>), pages: usize) -> El {
         let messages = kit.ext::<PrintMessages>();
         let key = |part: &str| format!("{}/{part}", state.key);
         let space = measures(kit).space;
@@ -200,6 +202,22 @@ impl<S: 'static> PrintView<S> {
             }));
         for (at, name) in names.iter().enumerate() {
             paper = paper.segment_key(at, key(&format!("paper/{name}")));
+        }
+        let width = rune::memo::layout_size(&state.key).map_or(0.0, |[w, _]| w);
+        if width > 0.0 && width < measures(kit).size.touch * 12.0 {
+            // While it prints, the paper stays as it is and the line needs the room.
+            let more = state.printing().is_none();
+            let more = more.then(|| self.folded(state, kit).beside(&state.tools, kit, layer));
+            return row()
+                .key(key("bar"))
+                .w_full()
+                .items_center()
+                .justify_between()
+                .gap(space.related)
+                .pb(space.group)
+                .child(self.turning(state, kit, pages))
+                .children(more)
+                .child(self.printing(state, kit, pages));
         }
         let ways = [&*messages.portrait, &*messages.landscape];
         let way = SegmentedControl::new(&ways, Some(usize::from(setup.landscape)))
@@ -231,6 +249,48 @@ impl<S: 'static> PrintView<S> {
             .child(choices.child(way))
             .child(self.turning(state, kit, pages))
             .child(self.printing(state, kit, pages))
+    }
+
+    /// The choices of the paper in a menu, for a narrow view.
+    fn folded(&self, state: &PrintState, kit: &Kit) -> FoldedLine<S> {
+        let messages = kit.ext::<PrintMessages>();
+        let state_mut = self.state_mut;
+        let line = FoldedLine::actions(&state.key, kit, move |s: &mut S| &mut state_mut(s).tools);
+        let setup = state.setup();
+        let papers = self.papers.iter();
+        let choices =
+            papers.map(|p| ToolChoice::of(Id::new(p.name()), p.name(), *p == setup.paper));
+        let paper = ToolItem::menu(Id::new("paper"), messages.paper.clone(), choices).in_menu();
+        let papers = self.papers.clone();
+        let choose = self.setup(move |setup, at| {
+            if let Some(paper) = papers.get(at) {
+                setup.paper = *paper;
+            }
+        });
+        let papers = self.papers.clone();
+        let line = line.menu(paper, move |s, id, tx| {
+            if let Some(at) = papers.iter().position(|p| p.name() == id.as_str()) {
+                choose(s, at, tx);
+            }
+        });
+        let ways = [
+            ToolChoice::of(
+                Id::new("portrait"),
+                messages.portrait.clone(),
+                !setup.landscape,
+            ),
+            ToolChoice::of(
+                Id::new("landscape"),
+                messages.landscape.clone(),
+                setup.landscape,
+            ),
+        ];
+        let name = messages.orientation.clone();
+        let way = ToolItem::menu(Id::new("orientation"), name, ways).in_menu();
+        let turn = self.setup(|setup, at| setup.landscape = at == 1);
+        line.menu(way, move |s, id, tx| {
+            turn(s, usize::from(id.as_str() == "landscape"), tx);
+        })
     }
 
     /// The number of the page between the buttons to the ones before and after it.

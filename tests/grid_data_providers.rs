@@ -388,6 +388,10 @@ fn j3_a_failed_block_is_retried_alone_by_keyboard() {
     settle(&mut rt);
     assert!(asked(&rt).is_empty(), "no retry without the user");
     assert!(shows(&mut rt, "Not loaded"));
+    // `DGR-047`: a row says it once, not in each of its cells.
+    let cells = nodes(&mut rt, "grid-cell");
+    let named = cells.iter().filter(|n| *n == "Not loaded").count();
+    assert!(named > 1 && named * 2 == cells.len(), "{cells:?}");
     let retry = "Try again: Rows 1 to 50 could not be loaded: no answer";
     assert!(nodes(&mut rt, "button").iter().any(|n| n == retry));
     for _ in 0..20 {

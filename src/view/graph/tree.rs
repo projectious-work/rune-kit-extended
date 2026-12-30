@@ -3,8 +3,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, row, text};
-use rune_kit::{Button, Kit};
+use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, text};
+use rune_kit::Kit;
 
 use super::board::{self, Board, Reach, Start, Tap};
 use super::branches::{self, Branches};
@@ -12,7 +12,7 @@ use super::pane;
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::{Direction, Tree, TreePlaces};
 use crate::view::messages::{GraphMessages, fill};
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{Act, StatePanel, ToolItem, loadable};
 use crate::view::tokens::{caption, measures};
 
 /// What a user did in a [`TreeDiagramView`].
@@ -509,8 +509,16 @@ impl<S: 'static> TreeDiagramView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let place = format!("{}/state", state.key);
         let frame = col()
@@ -539,27 +547,18 @@ impl<S: 'static> TreeDiagramView<S> {
         let pane = self.pane(s, state, &hands, &reach, kit);
         let all = |part: &str, name: &str, folded: bool| {
             let hands = hands.clone();
-            Button::new(name.to_owned())
-                .press_on_return(true)
-                .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                    hands.turn_all(s, folded, tx);
-                }))
-                .build(kit)
-                .key(format!("{}/{part}", state.key))
+            let act: Act<S> = Rc::new(move |s, tx| hands.turn_all(s, folded, tx));
+            (ToolItem::action(Id::new(part), name), act)
         };
-        let related = measures(kit).space.related;
-        let bar = row()
-            .flex_wrap()
-            .items_center()
-            .gap(measures(kit).space.group)
-            // The scale is read after the pane has measured.
-            .child(board::bar(&state.key, &state.board, &reach, kit))
-            .child(
-                row()
-                    .gap(related)
-                    .child(all("unfold", &words.tree_unfold, false))
-                    .child(all("fold", &words.tree_fold, true)),
-            );
+        let ((unfold, opens), (fold, closes)) = (
+            all("unfold", &words.tree_unfold, false),
+            all("fold", &words.tree_fold, true),
+        );
+        // The scale is read after the pane has measured.
+        let bar = board::bar(&state.key, &state.board, &reach, kit)
+            .tool(unfold.keep(1), opens)
+            .tool(fold, closes)
+            .build(&state.board.tools, kit, layer);
         frame.child(bar).child(pane).child(
             text(state.summary(&words))
                 .key(format!("{}/summary", state.key))

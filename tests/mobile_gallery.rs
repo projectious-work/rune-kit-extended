@@ -206,6 +206,95 @@ fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
         .collect()
 }
 
+/// The key of the element that a page is about, or why it may begin in the lower half of a phone.
+/// The other pages are lists of examples, each with its own words above it.
+fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
+    // Without a rule for the rest, so that a new page has to be named here.
+    Some(match page {
+        Page::Customers => Ok("workbench-board/stack"),
+        Page::Analytics => Ok("analytics-board/stack"),
+        Page::Project => Ok("project-board/stack"),
+        Page::Notifications => Ok("notices/list"),
+        Page::Activity => Ok("activity/list"),
+        Page::Conversation => Ok("chat/messages"),
+        Page::Docking => Ok("docking/area"),
+        Page::Ribbon => Ok("ribbon/panel"),
+        Page::DataGrid => Ok("orders/root"),
+        Page::RemoteGrid => Ok("remote/root"),
+        Page::Pivot => Ok("pivot/grid"),
+        Page::TaskList => Ok("tasks/root"),
+        Page::Budget => Ok("budget/root"),
+        Page::Documents => Ok("document/text"),
+        Page::MarkdownEditor => Ok("markdown/source-scroll"),
+        Page::BlockEditor => Ok("blocks/scroll"),
+        Page::Comments => Ok("notes/scroll"),
+        Page::JsonTree => Ok("json/tree"),
+        Page::Paged => Ok("offer/pages"),
+        Page::ImageEditing => Ok("photo/stage"),
+        Page::FileManager => Ok("files/list"),
+        Page::Print => Ok("print-view/preview/0"),
+        Page::Networks => Ok("networks/pane"),
+        Page::Hierarchy => Ok("tree/pane"),
+        Page::Topology => Ok("topology/pane"),
+        Page::NodeEditor => Ok("editor/pane"),
+        Page::Logs => Ok("logs/lines"),
+        Page::Services => Err("the states above the list are its summary and its filter"),
+        // The choices are what this page is about.
+        Page::ChartBuilder => Ok("chart-builder/choices"),
+        Page::Network => Ok("network/graph"),
+        Page::Roadmap => Ok("roadmap/grid"),
+        Page::Calendar => Ok("calendar/grid"),
+        Page::Resources => Ok("resources/grid"),
+        Page::Board => Ok("board/board"),
+        Page::Bookings => Ok("rooms/grid"),
+        Page::Planning => Ok("gantt/head"),
+        Page::Capacity => Ok("capacity/grid"),
+        Page::Portfolio => Ok("portfolio/scroll"),
+        Page::Exchange => Ok("exchange-plan/head"),
+        Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
+        Page::Start
+        | Page::Report
+        | Page::Forms
+        | Page::Properties
+        | Page::Navigation
+        | Page::Commands
+        | Page::States
+        | Page::Approvals
+        | Page::Versions
+        | Page::Phones
+        | Page::Sparklines
+        | Page::Charts
+        | Page::Live
+        | Page::Price
+        | Page::Statistical
+        | Page::Delivery
+        | Page::Shares
+        | Page::Goals
+        | Page::Distributions
+        | Page::Scientific
+        | Page::Directions
+        | Page::Maps
+        | Page::Compare
+        | Page::Trends
+        | Page::Export
+        | Page::Tours
+        | Page::Diagrams
+        | Page::Images
+        | Page::Overview
+        | Page::Plot
+        | Page::Video
+        | Page::Standard(_)
+        | Page::Planned(_) => return None,
+    })
+}
+
+/// What begins below 45 of 100 parts of the height.
+fn low(rt: &Runtime<Gallery>, page: Page, height: f32) -> Option<String> {
+    let key = content(page)?.ok()?;
+    let top = rect(rt, key)[1];
+    (top > height * 0.45).then(|| format!("{}: {key} begins only at {top}", page.id()))
+}
+
 /// Opens every fourth page from `part` on; four tests share the pages, so that they run at the
 /// same time.
 fn walk(part: usize) {
@@ -216,6 +305,7 @@ fn walk(part: usize) {
         for page in pages.iter().skip(part).step_by(4) {
             show(&mut rt, *page);
             found.extend(faults(&rt, *page));
+            wide.extend(low(&rt, *page, NARROWEST.1));
             if !page.id().starts_with("rune-") {
                 wide.extend(outside(&rt, *page, NARROWEST.0));
                 wide.extend(unreachable(&rt, *page, NARROWEST.1));
@@ -257,13 +347,17 @@ fn mog010_pages_open_on_a_phone_4() {
     walk(3);
 }
 
-/// The keys of a plan stand in lines of their own and are not squeezed beside its buttons.
+/// The first thing on the page of a plan is the plan, not its controls.
 #[test]
-fn mog010_the_keys_of_a_plan_have_room() {
+fn mog010_a_plan_begins_in_the_upper_third() {
     let mut rt = open(false, NARROWEST, EDGES);
     show(&mut rt, Page::Planning);
-    let keys = rect(&rt, "gantt/preview");
-    assert!(keys[2] > NARROWEST.0 * 0.8, "{keys:?}");
+    let [_, top, ..] = rect(&rt, "gantt/head");
+    assert!(top < NARROWEST.1 / 3.0, "{top}");
+    let at = rect(&rt, "gantt/toolbar/more");
+    tap(&mut rt, at, 1.0);
+    let items = names(&rt, "menu-item");
+    assert!(items.iter().any(|i| i == "Today"), "{items:?}");
 }
 
 #[test]

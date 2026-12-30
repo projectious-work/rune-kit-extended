@@ -41,7 +41,7 @@ Feature `data-grid`.
 | `pending` | Sign of a change the host has not decided yet | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `error` | Sign of a value that was refused | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `pinned_edge` | Edge between pinned and scrolling columns | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
-| `total_bg` | Total rows | `Color` | — | `c.layer_02` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `total_bg` | Total rows | `Color` | — | `c.layer_01` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 | `total_text` | Values of total rows | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 on `total_bg` | the neutral derivation applies |
 | `row_height` | Height of a row, in points; at least this on touch | `f32` | points | `size.row` of the design layer: `28.0` at the default density | light and dark alike | the neutral derivation applies |
 

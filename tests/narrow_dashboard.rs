@@ -210,6 +210,47 @@ fn nar020_nar021_what_has_no_room_stands_in_the_menu() {
 }
 
 #[test]
+fn nar023_an_item_for_the_menu_stays_there_and_shows_its_keys() {
+    struct Page(FoldedToolbarState, f32);
+    fn view(page: &Page, _: &mut Cx<Page>) -> El {
+        let kit = Kit::neutral(false).with_touch_controls(true);
+        let mut layer = Vec::new();
+        let tools = FoldedToolbar::new("Task", |p: &Page| &p.0, |p: &mut Page| &mut p.0)
+            .item(ToolItem::action(id("open"), "Open").keep(1))
+            .item(ToolItem::note(id("scale"), "80 %"))
+            .item(ToolItem::action(id("move"), "Move").in_menu().shortcut("M"))
+            .build(page, &kit, &mut layer);
+        let line = col().w(page.1).child(tools);
+        rune_kit_extended::rune_kit::root(col().w_full().h_full().child(line), layer)
+    }
+    let start = Page(FoldedToolbarState::new("t"), 390.0);
+    let mut rt = Runtime::new(start, view, PHONE, Env::new(false, 1.0));
+    rt.set_touch_controls(true);
+    settle(&mut rt);
+    settle(&mut rt);
+    assert!(rt.find("t/item/open").is_some() && rt.find("t/item/scale").is_some());
+    assert!(rt.find("t/item/move").is_none());
+    let at = rect(&rt, "t/more");
+    tap(&mut rt, at, 0.0);
+    let items = names(&rt, "menu-item");
+    assert_eq!(items.len(), 1);
+    assert!(items[0].starts_with("Move"), "{items:?}");
+    let shown = rt.elements().into_iter().any(|e| {
+        let details = rt.element_details(&e.path);
+        details.is_some_and(|d| d.displayed_text() == Some("M"))
+    });
+    assert!(shown, "the keys stand in the menu");
+    // A note without room goes and is not offered in the menu.
+    rt.state.1 = 130.0;
+    settle(&mut rt);
+    settle(&mut rt);
+    assert!(rt.find("t/item/open").is_some() && rt.find("t/item/scale").is_none());
+    let at = rect(&rt, "t/more");
+    tap(&mut rt, at, 5.0);
+    assert_eq!(names(&rt, "menu-item").len(), 1);
+}
+
+#[test]
 fn nar022_a_switch_in_the_menu_shows_its_state_and_reports_itself() {
     let mut start = app();
     start.width = 130.0;
@@ -221,7 +262,7 @@ fn nar022_a_switch_in_the_menu_shows_its_state_and_reports_itself() {
     let bold = rt
         .elements()
         .into_iter()
-        .find(|e| e.path.ends_with("/bold"));
+        .find(|e| e.path.ends_with("%2Fbold"));
     tap(&mut rt, bold.unwrap().rect, 1.0);
     assert_eq!(rt.state.chosen, ["bold"]);
     assert!(!rt.state.bold);

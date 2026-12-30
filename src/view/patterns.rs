@@ -33,6 +33,8 @@ mod pagination;
 mod permission;
 mod save;
 mod session;
+#[cfg(any(feature = "editors", feature = "viewers"))]
+pub(super) mod signs;
 mod state_panel;
 mod stepper;
 mod tag_input;
@@ -56,6 +58,13 @@ pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
 #[cfg(feature = "charts-core")]
 pub(in crate::view) use folded_toolbar::MORE;
+#[cfg(feature = "stories")]
+pub(super) use folded_toolbar::story_toolbar;
+#[cfg_attr(
+    not(all(feature = "diagrams", feature = "planning", feature = "viewers")),
+    allow(unused_imports)
+)]
+pub(super) use folded_toolbar::{Act, Fold, FoldedLine};
 pub use folded_toolbar::{FoldedToolbar, FoldedToolbarState, ToolChoice, ToolItem};
 pub use form::{Form, FormEdits};
 #[cfg(feature = "stories")]

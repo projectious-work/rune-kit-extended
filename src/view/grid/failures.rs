@@ -6,6 +6,7 @@ use std::rc::Rc;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, Kit};
 
+use super::words::Words;
 #[cfg(feature = "stories")]
 use crate::model::grid::BlockError;
 use crate::model::grid::{FailureReason, LoadFailure};
@@ -62,9 +63,10 @@ impl LoadFailures {
         }
         let messages = kit.ext::<Messages>();
         let layout = measures(kit);
+        let way = Words::of(kit);
         let lines = self.failures.iter().take(SHOWN).map(|failure| {
-            let first = (failure.first + 1).to_string();
-            let last = (failure.first + failure.count).to_string();
+            let first = way.count(failure.first + 1);
+            let last = way.count(failure.first + failure.count);
             let words = match &failure.reason {
                 FailureReason::Host(reason) => fill(
                     &messages.grid_rows_failed,

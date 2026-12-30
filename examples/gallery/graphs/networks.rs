@@ -164,18 +164,19 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
                 change(g, |n| n.size = at);
             },
         ),
-        layout::status(k, "networks/said", &networks.said),
     ];
+    let said = layout::status(k, "networks/said", &networks.said);
     let view = NetworkMapView::new("Packages and what they need", own, own_mut)
         .on_event(|g: &mut Gallery, event, _| {
             if let Some(networks) = &mut g.graphs.networks {
                 networks.event(&event);
             }
         })
-        .build(state, k);
-    Some(layout::work(
+        .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    Some(layout::told(
         k,
         Some(layout::controls(k, controls)),
+        said,
         view,
         None,
     ))

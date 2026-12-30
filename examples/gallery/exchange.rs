@@ -10,7 +10,7 @@ use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::planning::{GanttState, GanttView};
 
 use super::patterns::{button, words};
-use super::{Gallery, dates, files, layout, space};
+use super::{Gallery, files, layout, space};
 
 /// A file as Project writes it, with things that a plan of this library does not hold.
 const SAMPLE: &str = include_str!("assets/hall.xml");
@@ -154,7 +154,6 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         |g: &Gallery| &own(g).gantt,
         |g: &mut Gallery| &mut own_mut(g).gantt,
     )
-    .format_date(dates::short)
     .build(state, k);
     let lost = if exchange.losses.is_empty() {
         vec![words(k, "Everything was taken over.")]

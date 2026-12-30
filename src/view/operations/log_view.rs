@@ -159,11 +159,21 @@ impl<S: 'static> LogView<S> {
             .min_h(0.0)
             .min_w(0.0)
             .self_stretch()
-            .gap(measures(kit).space.group)
+            .gap(self.gap(kit))
             .child(self.controls(state, kit, &messages))
             .child(main)
             .child(self.foot(state, kit, &messages))
             .children(details(&self.link, state, kit, &messages))
+    }
+
+    /// The room between the parts, less where each line of a phone counts.
+    fn gap(&self, kit: &Kit) -> f32 {
+        let space = measures(kit).space;
+        if self.compact {
+            space.related
+        } else {
+            space.group
+        }
     }
 
     /// The search, the least level and the source.
@@ -216,7 +226,7 @@ impl<S: 'static> LogView<S> {
             .self_stretch()
             .flex_wrap()
             .items_center()
-            .gap(layout.space.group)
+            .gap(self.gap(kit))
             .children(parts)
     }
 

@@ -48,4 +48,5 @@
 | `GED-030` to `GED-033` | test | J1 and J4 |
 | `GED-040` to `GED-043` | test | J2 and J1 |
 | `GED-050` to `GED-059` | test | J5, model tests of the details |
+| `GED-060`, `GED-061` | test | The line of actions with and without a task, on a desk and at 360 points |
 | `GED-020`, `GED-052`, `GED-059` | demonstration | The page `planning` of the gallery |

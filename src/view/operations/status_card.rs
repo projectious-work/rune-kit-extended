@@ -12,6 +12,8 @@ use crate::view::tokens::{measures, text_roles};
 
 /// The least width of a card, in rows.
 const WIDTH: f32 = 5.0;
+/// The same with the figure beside the label, so that two stand side by side on a phone.
+const NARROW: f32 = 3.25;
 
 /// A figure that says how something does, such as the number of failed services. With a handler the
 /// card is a button, for example a filter.
@@ -121,7 +123,7 @@ impl StatusCard {
             .key(self.key)
             .grow(1.0)
             .w(0.0)
-            .min_w(layout.size.row * WIDTH)
+            .min_w(layout.size.row * if self.compact { NARROW } else { WIDTH })
             .min_h(layout.target)
             .justify_center()
             .gap(layout.space.control)

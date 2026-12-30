@@ -3,8 +3,8 @@
 use rune::{El, TextStyle, row, text};
 use rune_kit::Kit;
 
-use super::painter::Format;
 use super::state::DataGridState;
+use super::words::{Format, Words};
 use crate::model::base::Id;
 use crate::model::grid::{Aggregate, CellValue};
 use crate::view::messages::{Messages, fill};
@@ -26,6 +26,7 @@ fn name(messages: &Messages, aggregate: Aggregate) -> &str {
 pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) -> Option<El> {
     let messages = kit.ext::<Messages>();
     let tokens = kit.ext::<GridTokens>();
+    let words = Words::of(kit);
     let font = TextStyle {
         weight: 600.0,
         ..kit.ty.ui
@@ -35,7 +36,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         let spec = state.column_spec(id)?;
         let value = match value {
             CellValue::Missing => messages.grid_missing.clone(),
-            value => format.map_or_else(|| value.to_string(), |format| format(id, value)),
+            value => words.total(format, id, spec.aggregate, value),
         };
         let all = fill(
             &messages.grid_total,
@@ -57,7 +58,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
     if entries.is_empty() {
         return None;
     }
-    let count = state.plan().count.to_string();
+    let count = words.count(state.plan().count);
     let title = fill(&messages.grid_totals, &[("count", &count)]);
     let layout = measures(kit);
     let band = row()
@@ -69,6 +70,8 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         .padding(layout.space.panel)
         .self_stretch()
         .fill(tokens.total_bg)
+        // A line, not a heavy color, parts the totals from the rows.
+        .border_sides([layout.shape.line, 0.0, 0.0, 0.0], tokens.line)
         .child(text(title).font(kit.ty.ui).color(tokens.header_text))
         .children(entries);
     Some(band)

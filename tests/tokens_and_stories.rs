@@ -1,4 +1,4 @@
-//! The token groups and the story catalogue (`token-contract-and-stories@v2`). The tests also write a
+//! The token groups and the story catalogue (`token-contract-and-stories@v3`). The tests also write a
 //! picture of every story to `target/gallery/stories/`.
 
 // Helpers of a test are test code too.
@@ -24,7 +24,7 @@ use rune_kit_extended::view::tokens::{
 };
 use serde_json::Value;
 
-const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v2/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v3/interfaces.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 /// Group, field and value of every token; the items of an array one after the other.

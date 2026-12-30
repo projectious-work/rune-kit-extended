@@ -14,8 +14,8 @@ use crate::view::patterns::{
     Command, Conflict, ConflictList, ConflictVersion, ConnectionState, ConnectionStatus, Crumb,
     Motion, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
     StepState, Stepper, command_panel, command_row, story_approval, story_board, story_files,
-    story_form, story_history, story_inspector, story_number, story_tags, story_transfer,
-    story_tree,
+    story_form, story_history, story_inspector, story_number, story_tags, story_toolbar,
+    story_transfer, story_tree,
 };
 use crate::view::tokens::measures;
 
@@ -65,6 +65,16 @@ pub(super) fn stories() -> Vec<Story> {
             ("list-box-option", "Write the guide"),
         ],
         ..story("patterns.kanban.board", "KanbanBoard", "board", kanban)
+    });
+    all.push(Story {
+        states: &["all in the line", "the rest in a menu", "on"],
+        expected: &[("toolbar", "Tasks"), ("button", "More")],
+        ..story(
+            "patterns.folded-toolbar.line",
+            "FoldedToolbar",
+            "line",
+            |kit| page(kit, story_toolbar(kit)),
+        )
     });
     all.extend(inputs());
     all.extend(super::inputs::stories());

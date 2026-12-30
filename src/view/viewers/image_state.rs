@@ -6,6 +6,7 @@ use rune::Pixels;
 
 use crate::model::base::ModelError;
 use crate::model::viewers::{ImageEdits, ImageMark, LEAST, MARKS, MarkForm, POINTS, RasterImage};
+use crate::view::patterns::Fold;
 
 /// The longer side of the picture that the editor shows, in pixels. The edits keep their places in
 /// shares, so the image that the host makes of them has its full size.
@@ -105,6 +106,8 @@ pub struct ImageEditorState {
     pub(super) chosen: Option<usize>,
     pub(super) full: Option<Full>,
     doing: Doing,
+    /// The line of buttons.
+    pub(super) tools: Fold,
 }
 
 impl fmt::Debug for ImageEditorState {
@@ -145,6 +148,7 @@ impl ImageEditorState {
             chosen: None,
             full: None,
             doing: Doing::Nothing,
+            tools: Fold::default(),
         };
         state.paint(None);
         state

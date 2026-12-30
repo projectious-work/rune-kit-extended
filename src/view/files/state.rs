@@ -6,7 +6,7 @@ use rune::TextEdit;
 
 use crate::model::base::{Applied, Id, Loadable, ModelError, RequestId};
 use crate::model::viewers::{FileEntry, FileList, FileNameFault, FileOrder};
-use crate::view::patterns::Crumb;
+use crate::view::patterns::{Crumb, Fold};
 
 /// What the user wants from the host. The host answers an event with a request by
 /// [`FileManagerState::show`] or [`FileManagerState::finish`]. The paths behind the identities are
@@ -122,6 +122,8 @@ pub struct FileManagerState {
     pub(super) whole_path: bool,
     /// The folder under a drag.
     pub(super) over: Option<Id>,
+    /// The line of buttons.
+    pub(super) tools: Fold,
 }
 
 impl fmt::Debug for FileManagerState {
@@ -178,6 +180,7 @@ impl FileManagerState {
             focused: false,
             whole_path: false,
             over: None,
+            tools: Fold::default(),
         })
     }
 

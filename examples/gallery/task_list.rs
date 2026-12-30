@@ -331,6 +331,8 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
     ])
     .on_event(report)
     .build(state, k);
+    // On a phone the bar takes its lines only when it can do something.
+    let has_bulk = !phone::compact(k).on || !grid(state).selection().is_empty();
     let table = DataGrid::new("Tasks", grid, grid_mut, sheet)
         .cards(phone::compact(k).on)
         .details(note)
@@ -352,7 +354,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
         k,
         width,
         controls,
-        [Some(bulk), Some(table), None],
+        [has_bulk.then_some(bulk), Some(table), None],
         [
             ("Views", views),
             ("Search", search),

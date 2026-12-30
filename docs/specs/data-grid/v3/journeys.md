@@ -40,6 +40,10 @@
 
 5. Show amounts in a column without an editor: they stand at the end. A grid without additions looks as before (`DGR-044`,
    `DGR-045`).
+6. Read a paid order of 13777 pieces from 2 March 2026 in English and German, then edit and copy it: people read "Yes" or "Ja", 13,777 or
+   13.777 and the name of the month; the editor and the copy have the exact text (`DGR-046`).
+7. Let a block fail: each of its rows says "Not loaded" once and shows calm bars beside it (`DGR-047`).
+8. Look at the totals and the titles of groups in light and dark: a light ground, and a line above the totals (`DGR-048`).
 
 ## Verification
 
@@ -50,3 +54,6 @@
 | `DGR-030` to `DGR-042` | test | J2, J3 and J5 |
 | `DGR-043` | test | J5, step 4 |
 | `DGR-044` to `DGR-045` | test | J5, step 5: the tests of `data-grid@v2` pass |
+| `DGR-046` | test | `dgr046_values_are_written_for_people` and the tests of copies, exports and editors |
+| `DGR-047` | test | `j3_a_failed_block_is_retried_alone_by_keyboard` |
+| `DGR-048` | test, inspection | `tcs007_derived_fields_follow_the_kit_and_no_other_changes`; pictures of the pages in both appearances |

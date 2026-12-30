@@ -35,6 +35,7 @@
 | `PFV-010`, `PFV-013`, `PFV-031`, `PFV-032` | test | J1 and J2 |
 | `PFV-012` | test | Model test of the axis |
 | `PFV-020`, `PFV-030` | test | J2 and J3 |
+| `PFV-033` | test | J2 with the scenario chosen from the bar, on a desk and on a phone |
 | `PFV-040` to `PFV-043` | test | J4 |
 | `PFV-044` | analysis | The check for texts in the source |
 | `PFV-011`, `PFV-013`, `PFV-030`, `PFV-042` | demonstration | The page `portfolio` of the gallery |

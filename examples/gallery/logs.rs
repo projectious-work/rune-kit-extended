@@ -136,12 +136,12 @@ pub(super) fn page(state: &Gallery, k: &Kit, narrow: bool) -> El {
     let error = button(k, "logs-error", "Newest error", |s| s.logs.show_error());
     let clear = button(k, "logs-clear", "Clear", |s| s.logs.state.clear());
     let note = layout::status(k, "logs-note", "Made-up lines of a made-up shop");
-    let controls = layout::controls(k, [run, error, clear, note]);
+    let controls = layout::controls(k, [run, error, clear]);
     let main = LogView::new(
         |s: &Gallery| &s.logs.state,
         |s: &mut Gallery| &mut s.logs.state,
     )
     .compact(narrow)
     .build(state, k);
-    layout::work(k, Some(controls), main, None)
+    layout::told(k, Some(controls), note, main, None)
 }

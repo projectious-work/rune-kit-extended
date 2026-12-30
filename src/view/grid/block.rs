@@ -8,8 +8,8 @@ use rune::{Drag, El, Key, KeyEvent, Phase, Tx, el, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::link::Link;
-use super::painter::Format;
 use super::state::{DataGridEvent, DataGridState, Notice};
+use super::words::{Format, Words};
 use crate::model::base::{Id, ModelError};
 use crate::model::grid::{
     BlockFacts, CellBlock, CellChange, CellValue, ColumnSpec, PlanRow, RowSource, Toward,
@@ -506,7 +506,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             return true;
         };
         let texts = &self.texts;
-        let count = refusals.len().to_string();
+        let count = self.words.as_ref();
+        let count = count.map_or_else(String::new, |w| w.count(refusals.len()));
         let template = if refusals.len() == 1 {
             &texts.refused_one
         } else {
@@ -661,6 +662,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let texts = kit.ext::<GridTexts>();
         let tokens = kit.ext::<GridTokens>();
         let layout = measures(kit);
+        let way = Words::of(kit);
         let words = |words: String| {
             text(words)
                 .font(caption(kit))
@@ -670,19 +672,19 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let block = fill(
             &texts.block,
             &[
-                ("rows", &size[0].to_string()),
-                ("columns", &size[1].to_string()),
+                ("rows", &way.count(size[0])),
+                ("columns", &way.count(size[1])),
             ],
         );
         let mut facts = vec![words(block)];
         if let Some(known) = state.facts(source) {
             let columns = state.block_cells(source).map(|(_, columns)| columns);
             let column = columns.and_then(|c| c.first().map(|c| c.id.clone()));
-            let written = |value: &CellValue| match (&column, format) {
-                (Some(id), Some(format)) => format(id, value),
-                _ => value.to_string(),
+            let written = |value: &CellValue| match &column {
+                Some(id) => way.total(format, id, None, value),
+                None => way.sum(value),
             };
-            let count = known.filled.to_string();
+            let count = way.count(known.filled);
             facts.push(words(fill(&texts.block_filled, &[("count", &count)])));
             for (template, value) in [
                 (&texts.block_sum, &known.sum),
@@ -704,6 +706,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             .py(layout.space.control)
             .self_stretch()
             .fill(tokens.total_bg)
+            .border_sides([layout.shape.line, 0.0, 0.0, 0.0], tokens.line)
             .child(row().flex_wrap().gap(layout.space.group).children(facts))
             .child(
                 row()

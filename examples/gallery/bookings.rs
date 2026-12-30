@@ -155,10 +155,11 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             g.rooms.undo()
         }));
     }
-    items.push(layout::status(k, "rooms/said", &rooms.said));
-    layout::work(
+    let said = layout::status(k, "rooms/said", &rooms.said);
+    layout::told(
         k,
         Some(layout::controls(k, items)),
+        said,
         view.build(state, k),
         None,
     )

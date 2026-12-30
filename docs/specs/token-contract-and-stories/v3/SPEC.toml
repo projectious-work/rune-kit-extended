@@ -1,0 +1,33 @@
+slug = "token-contract-and-stories"
+kind = "feature"
+version = 3
+status = "draft"
+supersedes = "token-contract-and-stories@v2"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-04"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "No module and no connection between modules changes."
+module = "The colors stay in the module that already holds them."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Names and types stay; only the default ground of totals changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Totals in a pivot table"
+caption = "The totals stand on the light ground of the headers."
+file = "design/totals.png"
+alt = "A pivot table by city and customer; the rows of the cities have a very light ground and bold numbers."
+before = "design/totals-before.png"
+before_alt = "The same table with a strong gray behind the rows of the cities."

@@ -4,14 +4,23 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::{Color, Cursor, Drag, El, Phase, Tx, TxHandler, el, row};
+use rune::{Color, Cursor, Drag, El, Icon, Phase, Tx, el};
+use rune_kit::Kit;
 use rune_kit::zoom_pan::{DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
-use rune_kit::{IconButton, Kit, glyphs};
 
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
+use crate::model::base::Id;
 use crate::view::messages::GraphMessages;
+use crate::view::patterns::{Act, Fold, FoldedLine, ToolItem};
 use crate::view::render::{Mark, Roll, marks, rolled};
 use crate::view::tokens::{GraphTokens, measures};
+
+/// A pane with a small map in its corner.
+static MAP: Icon = Icon {
+    name: "graph-overview-map",
+    view: 16.0,
+    body: r#"<g stroke="currentColor" fill="none" stroke-width="1.3" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><rect x="8" y="7.6" width="4" height="3.4" rx="0.5" fill="currentColor"/></g>"#,
+};
 
 /// The most nodes that the overview map draws.
 const OVERVIEW: usize = 2_000;
@@ -31,6 +40,8 @@ pub(super) struct Board {
     shift: Cell<[f32; 2]>,
     /// The size of the pane for which the user chose the look; none where all of it shows.
     anchor: Option<[f32; 2]>,
+    /// The line of buttons above the pane.
+    pub(super) tools: Fold,
 }
 
 /// The first look at a drawing that would be too small to read if all of it was in the pane.
@@ -54,10 +65,10 @@ pub(super) struct Tap {
 /// found by moving and on the overview map. On a phone it is the natural size, so that a finger hits
 /// the buttons.
 pub(super) fn least(viewport: [f32; 2], kit: &Kit) -> f32 {
-    if viewport[0] >= measures(kit).size.touch * 12.0 {
-        0.85
-    } else {
+    if viewport[0] < pane::phone(kit) {
         1.0
+    } else {
+        0.85
     }
 }
 
@@ -308,42 +319,33 @@ pub(super) fn pane<S: 'static>(
     rolled(pane, move |s: &mut S, roll, tx| rolls(s).roll(roll, tx))
 }
 
-/// The buttons that zoom, and the one that shows the overview map.
-pub(super) fn bar<S: 'static>(key: &str, board: &Board, reach: &Reach<S>, kit: &Kit) -> El {
+/// The buttons that zoom and the switch of the overview map.
+pub(super) fn bar<S: 'static>(
+    key: &str,
+    board: &Board,
+    reach: &Reach<S>,
+    kit: &Kit,
+) -> FoldedLine<S> {
     let shows = board.overview_shows(kit);
-    let press = |step: Move| {
+    let press = |step: Move| -> Act<S> {
         let reach = Rc::clone(reach);
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| reach(s).step(step, tx))
+        Rc::new(move |s: &mut S, tx: &mut Tx| reach(s).step(step, tx))
     };
-    let turns = Rc::clone(reach);
-    row()
-        .flex_wrap()
-        .max_w_full()
-        .items_center()
-        .gap(measures(kit).space.related)
-        .child(pane::toolbar(key, board.scale(), kit, &press))
-        .child(overview_button(
-            key,
-            shows,
-            TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                turns(s).set_overview(Some(!shows));
-                tx.instant();
-            }),
-            kit,
-        ))
+    let (own, turns) = (Rc::clone(reach), Rc::clone(reach));
+    let line = pane::toolbar(key, kit, move |s: &mut S| &mut own(s).tools);
+    pane::zooms(line, board.scale(), kit, &press).tool(
+        overview_tool(shows, kit),
+        Rc::new(move |s: &mut S, tx: &mut Tx| {
+            turns(s).set_overview(Some(!shows));
+            tx.instant();
+        }),
+    )
 }
 
-/// The button that shows the overview map or hides it.
-pub(super) fn overview_button(key: &str, shows: bool, press: TxHandler, kit: &Kit) -> El {
+/// The switch of the overview map.
+pub(super) fn overview_tool(shows: bool, kit: &Kit) -> ToolItem {
     let words = kit.ext::<GraphMessages>();
-    IconButton::new(&glyphs::EYE)
-        .help(words.overview.clone())
-        .pressed(shows)
-        .press_on_return(true)
-        .on_press(press)
-        .build(kit)
-        .key(format!("{key}/overview-toggle"))
-        .label(words.overview.clone())
+    ToolItem::switch(Id::new("overview-toggle"), words.overview.clone(), shows).icon_only(&MAP)
 }
 
 /// The content at its natural size, drawn at the scale and place of the board.

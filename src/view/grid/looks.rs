@@ -11,9 +11,10 @@ use super::painter::Painter;
 use super::state::{DataGridEvent, DataGridState};
 use super::surface::align_of;
 use super::ticks;
-use crate::model::base::effort::bounded;
 use crate::model::base::{Id, ModelError};
-use crate::model::grid::{FormatRule, Formats, Look, Mark, PlanRow, RowSource, ValueBar};
+use crate::model::grid::{
+    CellValue, FormatRule, Formats, Look, Mark, PlanRow, RowSource, ValueBar,
+};
 use crate::view::messages::{GridTexts, fill};
 use crate::view::tokens::{GridFormatTokens, GridTokens, caption, measures};
 
@@ -121,9 +122,15 @@ impl DataGridState {
     }
 
     /// The name of a row: the text of its first visible column.
-    pub(super) fn row_name(&self, source: &impl RowSource, row: usize) -> String {
+    /// It is written as in its cell.
+    pub(super) fn row_name(
+        &self,
+        source: &impl RowSource,
+        row: usize,
+        written: impl Fn(&Id, &CellValue) -> String,
+    ) -> String {
         let first = self.first_column();
-        first.map_or_else(String::new, |id| bounded(source.value(row, id).to_string()))
+        first.map_or_else(String::new, |id| written(id, &source.value(row, id)))
     }
 
     /// The group of a column, and how far into the run of its columns this one starts.
@@ -374,7 +381,7 @@ fn pinned_row<S: 'static, R: RowSource + 'static>(
     let tokens = kit.ext::<GridTokens>();
     let layout = measures(kit);
     let texts = kit.ext::<GridTexts>();
-    let name = state.row_name(source, at);
+    let name = state.row_name(source, at, |id, value| painter.text(id, value));
     let base = over(kit.c.bg_base, tokens.total_bg);
     let pad = rune_kit::TableStyle::from_kit(kit).cell_pad;
     let unpin = {

@@ -48,7 +48,7 @@ impl KitExt for GridTokens {
             pending: c.warning.icon,
             error: c.danger.icon,
             pinned_edge: c.icon_faint,
-            total_bg: c.layer_02,
+            total_bg: c.layer_01,
             total_text: c.text_base,
             // Of the design layer, so that the density and touch decide it.
             row_height: super::measures(kit).size.row,
