@@ -64,6 +64,14 @@ impl Words<'_> {
         self.computed((value * by).round() / by)
     }
 
+    /// A value with this unit, with four digits that count, or what is there instead.
+    pub(super) fn rough_in(&self, value: Option<f64>, unit: &str) -> String {
+        value.map_or_else(
+            || self.texts.missing.clone(),
+            |v| Words { unit, ..*self }.rough(v),
+        )
+    }
+
     /// A value of a tick.
     pub(super) fn tick(&self, value: f64) -> String {
         self.with(self.texts.numbers.tick(value), self.unit)

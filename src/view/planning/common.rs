@@ -298,7 +298,9 @@ pub(super) fn wide_choice<S: 'static>(
     let mut kit = segments(kit);
     // Long names get more of the room than short ones, before any is cut.
     kit.segments_fit_labels = true;
-    let room = wide - layout.size.row.max(layout.target) - layout.space.related;
+    // Beside it stand the button of the menu and, where the host offers files, that of the export.
+    let button = layout.size.row.max(layout.target) + layout.space.related;
+    let room = wide - 2.0 * button;
     let control = segmented(&kit, name, key, choices, chosen, pick).width(Some(room));
     let control = if control.labels_fit(&kit) {
         control.scrolls(false)

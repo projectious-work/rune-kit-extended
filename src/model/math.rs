@@ -206,10 +206,14 @@ struct Set {
 #[derive(Clone)]
 pub struct Formula(Arc<Set>);
 
+/// Two formulas are the same if they have the same text, style and drawing. A letter that the fonts
+/// of formulas lack is as wide as the font around it, so one text can be set in more than one way.
 impl PartialEq for Formula {
     fn eq(&self, other: &Formula) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
-            || (self.0.style == other.0.style && self.0.tex == other.0.tex)
+            || (self.0.style == other.0.style
+                && self.0.tex == other.0.tex
+                && self.0.marks == other.0.marks)
     }
 }
 
