@@ -148,7 +148,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
                     out.push(Drawn::Closed(ring, self.pen(stroke)));
                 }
             }
-            Mark::Text { .. } => {}
+            Mark::Text { .. } | Mark::Formula { .. } => {}
         }
     }
 

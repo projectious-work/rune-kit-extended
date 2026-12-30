@@ -18,7 +18,17 @@
 //! ```
 //!
 //! A theme sets colors only. Distances, fonts and motion stay those of the neutral `Kit`, and the host
-//! can change the result further, such as with `Kit::increased_contrast` or `Design::apply`.
+//! can change the result further, such as with `Kit::increased_contrast`. [`Design::look`] gives Rune's own
+//! controls the look of this library too:
+//!
+//! ```
+//! use rune_kit_extended::view::{themes::color_theme, tokens::Design};
+//!
+//! let kit = color_theme("tokyo-night").map(|theme| Design::look(theme.kit()));
+//! assert!(kit.is_some());
+//! ```
+//!
+//! [`Design::look`]: crate::view::tokens::Design::look
 //!
 //! An application that offers the themes ships [`NOTICE`].
 
@@ -157,4 +167,18 @@ pub fn family_theme(family: &str, appearance: ThemeAppearance) -> Option<&'stati
     color_themes()
         .iter()
         .find(|t| t.default && t.family == family && t.appearance == appearance)
+}
+
+#[cfg(all(test, feature = "charts-statistical"))]
+mod tests {
+    use crate::view::themes::color_themes;
+    use crate::view::tokens::cells_hard_to_read;
+
+    #[test]
+    fn sta033_numbers_are_easily_read_on_every_cell_in_every_theme() {
+        for theme in color_themes() {
+            let wrong = cells_hard_to_read(&theme.kit());
+            assert!(wrong.is_empty(), "{}: {wrong:?}", theme.id());
+        }
+    }
 }

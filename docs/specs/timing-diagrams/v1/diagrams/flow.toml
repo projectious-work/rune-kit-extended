@@ -1,0 +1,45 @@
+[[node]]
+id = "host"
+name = "Application gives data or WaveJSON"
+column = 0
+row = 0
+
+[[node]]
+id = "check"
+name = "The model checks them"
+column = 1
+row = 0
+new = true
+source = "TMD-010"
+
+[[node]]
+id = "place"
+name = "The drawing places signals or fields"
+column = 2
+row = 0
+new = true
+source = "TMD-021"
+
+[[node]]
+id = "user"
+name = "User selects a part"
+column = 3
+row = 0
+role = "person"
+type = "person"
+source = "TMD-020"
+
+[[link]]
+from = "host"
+to = "check"
+text = "data or text"
+
+[[link]]
+from = "check"
+to = "place"
+text = "checked data"
+
+[[link]]
+from = "place"
+to = "user"
+text = "shows"

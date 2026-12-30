@@ -138,7 +138,7 @@ fn apart(a: f32, b: f32) -> f32 {
 }
 
 /// Points along a line that lie close together.
-fn dense(line: &[[f32; 2]]) -> impl Iterator<Item = [f32; 2]> {
+pub(super) fn dense(line: &[[f32; 2]]) -> impl Iterator<Item = [f32; 2]> {
     line.windows(2).flat_map(|pair| {
         let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
         let steps = ((bx - ax).hypot(by - ay) / 6.0).ceil().clamp(1.0, 1_000.0);
@@ -278,7 +278,7 @@ impl<'n> Ways<'n> {
 }
 
 /// Whether two boxes `[left, top, width, height]` lie over each other.
-fn over(a: [f32; 4], b: [f32; 4]) -> bool {
+pub(super) fn over(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 }
 

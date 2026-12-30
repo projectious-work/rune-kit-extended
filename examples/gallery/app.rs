@@ -17,6 +17,7 @@ mod board;
 mod bookings;
 mod browser;
 mod budget;
+mod canvas;
 pub mod catalog;
 mod charts;
 mod chemistry;
@@ -90,6 +91,7 @@ mod workbench;
 mod workload;
 mod works;
 
+use rune_kit_extended::view::canvas::CanvasState;
 use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -184,6 +186,7 @@ pub struct Gallery {
     versions: versions::Versions,
     editors: editors::Editors,
     viewers: viewers::Viewers,
+    sketch: canvas::Sketch,
     file_manager: file_manager::Files,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
@@ -282,6 +285,7 @@ impl Gallery {
             versions: versions::Versions::new(),
             editors: editors::Editors::new(),
             viewers: viewers::Viewers::new(),
+            sketch: canvas::Sketch::new(),
             file_manager: file_manager::Files::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
@@ -375,6 +379,12 @@ impl Gallery {
     /// The selected page.
     pub fn page(&self) -> Page {
         self.page
+    }
+
+    /// The canvas of its page.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn canvas_mut(&mut self) -> &mut CanvasState {
+        self.sketch.state_mut()
     }
 
     /// Shows a page.

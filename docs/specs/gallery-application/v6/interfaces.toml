@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, <machines|syntax|mind-maps|entities|circuits|geometry>/<pick/<n>|do/<action>|said>, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said, descent-large, biology-note, algorithm-walk, algorithm-walk/<back|on|again|said>, algorithm-search, algorithm-search/<numbers|ends>, own-algorithm, own-algorithm/<field|said>, works-style, works-file, works-said, works-faults, chemistry/<notation|source|said|balance|scheme|angles|own|molecule-n>"
+keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, <machines|syntax|mind-maps|entities|circuits|geometry>/<pick/<n>|do/<action>|said>, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said, descent-large, biology-note, algorithm-walk, algorithm-walk/<back|on|again|said>, algorithm-search, algorithm-search/<numbers|ends>, own-algorithm, own-algorithm/<field|said>, works-style, works-file, works-said, works-faults, chemistry/<notation|source|said|balance|scheme|angles|own|molecule-n>, <machines|syntax|mind-maps|entities|circuits|geometry|timing>/<pick/<n>|do/<action>|said>, <machines|syntax|mind-maps|entities|circuits|geometry|proofs>/<pick/<n>|do/<action>|said>, <machines|syntax|mind-maps|entities|circuits|geometry|proofs|feynman>/<pick/<n>|do/<action>|said>, <machines|syntax|mind-maps|entities|circuits|geometry|proofs|quantum>/<pick/<n>|do/<action>|said>"
 more = "Gallery::{unfold_all, set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -236,6 +236,11 @@ id = "image-editing"
 title = "Image editing"
 group = "documents"
 shows = ["F-111"]
+[[page]]
+id = "canvas"
+title = "Canvas"
+group = "documents"
+shows = ["F-131"]
 [[page]]
 id = "file-manager"
 title = "File manager"
@@ -462,6 +467,11 @@ title = "Algorithms"
 group = "notation"
 shows = ["F-141"]
 [[page]]
+id = "timing"
+title = "Timing and bit fields"
+group = "notation"
+shows = ["F-145"]
+[[page]]
 id = "alignment"
 title = "Alignment"
 group = "notation"
@@ -496,6 +506,21 @@ id = "chemistry"
 title = "Chemistry"
 group = "notation"
 shows = ["F-133"]
+[[page]]
+id = "proofs"
+title = "Diagrams and proofs"
+group = "notation"
+shows = ["F-144"]
+[[page]]
+id = "feynman"
+title = "Feynman diagrams"
+group = "notation"
+shows = ["F-147"]
+[[page]]
+id = "quantum-circuits"
+title = "Quantum circuits"
+group = "notation"
+shows = ["F-146"]
 [[page]]
 id = "overview"
 title = "Build and computer"
@@ -624,6 +649,9 @@ sentence = "A carousel that takes touch and keys, and a line between two picture
 [[adds]]
 page = "image-editing"
 sentence = "Turning, cutting and marking a picture; what is covered is gone in the new one."
+[[adds]]
+page = "canvas"
+sentence = "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application."
 [[adds]]
 page = "file-manager"
 sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
@@ -760,6 +788,9 @@ sentence = "Formulas from TeX as sharp outlines, on the line of the text, with t
 page = "algorithms"
 sentence = "Pseudocode from the notation of algpseudocode or from steps of the host, in English or German."
 [[adds]]
+page = "timing"
+sentence = "Timing diagrams with measures between their edges, also from WaveJSON, and the bit fields of registers and protocols."
+[[adds]]
 page = "alignment"
 sentence = "Globins with their consensus and a logo, a search for a motif and three ways to color."
 [[adds]]
@@ -780,6 +811,15 @@ sentence = "Reads a BibTeX file, writes the citations of a text in the chosen st
 [[adds]]
 page = "chemistry"
 sentence = "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application."
+[[adds]]
+page = "proofs"
+sentence = "Arrows between objects and proof trees that arrange themselves, with formulas as labels."
+[[adds]]
+page = "feynman"
+sentence = "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas."
+[[adds]]
+page = "quantum-circuits"
+sentence = "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -1066,7 +1106,7 @@ source = "the families of color_themes() of color-themes@v2, below the entries o
 entry = "one for each family, with its name, and one for each further theme that is not a default of its family (CTH-005), with the name of the theme; each with samples of background, text and accent. The key holds the identity of the theme or, for a family, of its default dark theme, or of the light one if it has no dark one"
 appearance = "a family is drawn with its default of the chosen appearance; if it has none, with its other default. A further theme is drawn in its own appearance. Where only one appearance can be drawn, the choice of the appearance is disabled and says: <title of the entry> has only a light appearance, or: only a dark appearance"
 search = "filters all entries, those of theme_choice too: every word of the query is in the title of the entry or in the name of its family; without a match the list shows: No theme found"
-kit = "ColorTheme::kit(), then as in the entry light of appearance"
+kit = "Design::look of ColorTheme::kit(), or of its increased_contrast() where the system asks for more"
 requirements = ["GAL-074"]
 
 [theme_control]
@@ -1114,7 +1154,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder", "alignment", "membrane", "phylogeny", "pedigree", "bibliography"]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder", "alignment", "membrane", "phylogeny", "pedigree", "bibliography", "timing", "canvas", "proofs", "feynman", "quantum-circuits"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right. A component without a surface of its own stands on a card"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
@@ -1807,11 +1847,11 @@ requirements = ["GAL-006", "GAL-026"]
 [[appearance]]
 id = "light"
 title = "Light"
-kit = "one function of the gallery (GAL-055): rune_kit::Kit::neutral(false).increased_contrast() with the dividing lines of the plain Kit, then the design layer. The layer gets headings of 40, 32, 26, 22, 18 and 15 points from display to h5, 16 points inside panels, 24 points around pages, and as edge of controls the quietest one with 3 to 1 on cards and on the ground of the window; where the system asks for more contrast, all lines and edges stay as strong as increased_contrast makes them. The bars of the window have the color of a card, and a checked box is filled with the accent"
+kit = "one function of the gallery (GAL-055): Design::look(rune_kit::Kit::neutral(false)) of design-layer@v5; where the system asks for more contrast, its lines and edges as strong as increased_contrast makes them"
 [[appearance]]
 id = "dark"
 title = "Dark"
-kit = "as light, from rune_kit::Kit::neutral(true), in which c.layer_01 and c.layer_02 are lighter than a card by 0.03 and 0.06 of OKLab lightness"
+kit = "as light, from rune_kit::Kit::neutral(true)"
 
 [accessibility]
 role_names = "as passed to El::role; Runtime::accessibility_json prints radiogroup as radio-group"
