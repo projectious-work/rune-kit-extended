@@ -4,7 +4,7 @@
 use std::cell::Cell;
 
 use super::pages::Page;
-use super::{Gallery, platform, shell, space, stage, themes};
+use super::{Gallery, platform, shell, signs, space, stage, themes};
 use rune::{Cx, El, Icon, Key, KeyEvent, ScrollSpec, Tx, col, row, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune_kit::{Kit, glyphs};
@@ -123,7 +123,7 @@ pub fn frame(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, layer: &mut Vec<El>
     .back(tab == Tab::Page && !at_start)
     .destination(to("start", "Start", &glyphs::SPARKLE))
     .destination(to("pages", "Pages", &glyphs::SEARCH))
-    .destination(to("settings", "Settings", &glyphs::EYE))
+    .destination(to("settings", "Settings", &signs::SLIDERS))
     .on_event(|s: &mut Gallery, event, tx| match event {
         MobileEvent::Back => drop(back(s, tx)),
         MobileEvent::Selected(to) => match to.as_str() {

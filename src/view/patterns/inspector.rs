@@ -621,15 +621,23 @@ impl<S: 'static> Draw<'_, S> {
             .font(font)
             .color(self.kit.c.text_base)
             .wrap()
-            .grow(1.0)
             .shrink()
             .min_w(0.0);
+        let name = row()
+            .items_center()
+            .gap(layout.space.related)
+            .max_w(width)
+            .key(format!("{}/label/{}", self.state.key, id.key_part()))
+            .child(mark.a11y_hidden())
+            .child(name);
+        // A longer word for the button goes below the label.
         let mut head = row()
             .w(width)
             .min_h(field_height(self.kit).max(layout.target))
             .items_center()
+            .justify_between()
+            .flex_wrap()
             .gap(layout.space.related)
-            .child(mark.a11y_hidden())
             .child(name);
         let resettable = changed && !shown.read_only;
         if resettable {

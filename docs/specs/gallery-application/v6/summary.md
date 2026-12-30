@@ -1,37 +1,34 @@
-# The gallery shows the new components, and all pages look alike
+# The gallery shows every component up to version 1.0
 
 ## In short
 
-The gallery is the application for trying out the components. It gets nine new pages, five new inputs on the page "Forms", and
-the color themes in the choice of looks. All pages get the same head, the same margin and the same order of controls.
+The gallery is the application for trying out the components. It gets a page for every feature on the way to version 1.0, smaller
+groups with a sign for each page in the navigation, and a frame of its own on a phone.
 
 ## Key figures
 
 | Figure | What it says |
 |---|---|
-| 9 | new pages: agent actions, version history, board, network, capacity, pivot table, diagrams, delivery charts, shares and flows |
-| 5 | new inputs on "Forms": number, tags, two lists, tree, files |
-| 75 | color themes that can be chosen in addition |
+| 36 | new pages |
+| 8 | groups of own pages, instead of 6 |
+| 360 | points of width at which every page can be used |
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
-| Components shown | Those of version 0.1.0 | Those of version 0.2.0 as well |
-| Looks | Neutral and two of projectious.work | Also the color themes, with a search |
-| Start of a page | Three different layouts | The same head on every page |
-| Settings beside a table | A narrow column without headings | One column with headings |
-| Tables of orders | The last column cut off | Every column visible |
+| Components shown | Those of version 0.2.0 | Every feature up to version 1.0 |
+| Longest group in the navigation | 21 pages, if nothing had changed | 15 pages |
+| Sign of a page of charts | The same for every page | A drawing of what the page shows |
+| On a phone | The page of the computer, squeezed | Places at the bottom, one column, buttons for fingers |
 
 ## What it looks like
 
-![The new layout: head, one row of controls, settings at the right](design/data-grid.png)
+![Docking: panels in tabs, beside each other and floating](design/docking.png)
 
-![Treemap, sunburst and Sankey diagram as examples](design/shares.png)
+![Comparisons: bars, a donut and a slope chart](design/compare.png)
 
-![Versions and their differences](design/versions.png)
-
-The new pages are shown before they get the new layout; the version history also lacks the mark "Extended".
+![A page on a phone](design/phone.png)
 
 ## What you decide
 
@@ -56,19 +53,12 @@ The new pages are shown before they get the new layout; the version history also
 
 ## The contract in prose
 
-The gallery runs in a browser and as an application on the Mac. It shows the components as an application uses them.
+The gallery runs in a browser and as an application on the Mac. It shows the components as an application uses them, with made-up data.
 
-On "Board" a person moves cards; the page accepts or refuses each move and says so. "Network" and "Capacity" show the plan of the
-project: which tasks delay the end, and who has too much work. "Pivot table" totals 5,000 made-up orders. "Diagrams",
-"Delivery charts" and "Shares and flows" hold examples that also open alone. "Agent actions" shows how a person
-checks what an agent wants to do; "States and notices" also lists what has access. "Version history"
-compares versions of a document or a record and restores one. A panel of a dashboard can fill all of it for a
-while. All these pages are marked "Extended".
+Every page but the start page begins with title, sentence and the buttons to the next page, at the same place. Pages with a table, a
+plan or a drawing fill the window: controls above, settings at the right. Every other page is a list of examples that also open alone.
 
-Every page but the start page begins with title, sentence and the buttons to the next page, at the same place. Pages with a table, a plan or a board
-fill the window: controls above, settings at the right. Numbers on the axes of the plot page no longer cover the data.
+The navigation lists the pages in groups, each page with a sign of its own, and has a search. On a phone the places stand at the
+bottom, and the list of the pages is a page itself.
 
-The list of looks also holds the color themes, sorted by family, with a search and samples of their colors. A choice changes all
-visible parts at once.
-
-Everything that the gallery could do before, it can still do.
+Everything that the gallery could do before, it can still do. Addresses of existing pages stay.

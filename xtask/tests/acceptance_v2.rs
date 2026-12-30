@@ -544,7 +544,7 @@ fn wsc020_undefined_pending_identities_are_not_accepted() {
     }
 }
 
-/// `upstream-inventory@v1` defines `capability-matrix-paths`: it is accepted, and either runs or is
+/// `upstream-inventory@v2` defines `capability-matrix-paths`: it is accepted, and either runs or is
 /// still skipped with the roadmap item.
 #[test]
 fn wsc025_a_defined_pending_function_is_accepted_once() {

@@ -1,7 +1,7 @@
 # Upstream inventory
 
 What Rune and Rune Kit provide for roadmap phases E0 and E1, and for the later 3D and video slots, at
-the pinned revision. Format: `upstream-inventory@v1`. Each entry has a tested module
+the pinned revision. Format: `upstream-inventory@v2`. Each entry has a tested module
 `upstream/src/<id>.rs`; run them from the repository root with
 `cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream`.
 

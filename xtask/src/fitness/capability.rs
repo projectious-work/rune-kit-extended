@@ -1,4 +1,4 @@
-//! `capability-matrix-paths` (`upstream-inventory@v1`, `UPI-035`): the capability matrix has one row
+//! `capability-matrix-paths` (`upstream-inventory@v2`, `UPI-035`): the capability matrix has one row
 //! for every requirement of the concept's areas, and the paths it names exist.
 
 pub(super) mod table;
@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use table::Row;
 
 /// The catalog of the specification that defines this function.
-const SPECIFICATION: &str = "docs/specs/upstream-inventory/v1/interfaces.toml";
+const SPECIFICATION: &str = "docs/specs/upstream-inventory/v2/interfaces.toml";
 
 /// Where the paths of a column may lie: a folder of the crate, or one of a crate below `crates/`.
 const PATH_COLUMNS: [(&str, &[&str]); 3] = [

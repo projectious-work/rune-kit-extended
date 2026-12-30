@@ -26,11 +26,16 @@ not fork or replace it.
 
 | Area | What it adds |
 | --- | --- |
-| UI patterns and forms | Form state and validation, property inspector, pagination, command palette |
-| Data grid | Filter, sort, group and facet models, column management, async data providers, export |
-| Charts | A shared native chart engine with scales, axes, marks and interaction |
-| Planning | Gantt, roadmap, calendar and resource views |
-| Documents | Document viewer and typed chart and plan embeds in Markdown; a diagram view is planned for v0.2.0 |
+| UI patterns and forms | Form state and validation, inputs from dates to signatures, property inspector, command palette, notices and tours |
+| Data grid | Filter, sort, group and tree models, column management, async data providers, pivot tables, export |
+| Charts | A shared native chart engine with scales, axes, marks and interaction, some forty kinds of charts and a chart builder |
+| Planning | Gantt, roadmap, board, network, portfolio, resource views, and a calendar by the hour with bookings |
+| Documents and editors | Document viewer with charts and plans, Markdown editor, block editor, print view |
+| Graphs and maps | Mermaid diagrams, networks, trees, systems, a node editor, and maps that work offline |
+| Files and media | File manager, page view, image editor, carousel and comparison, JSON tree |
+| Workbench | Dashboards, docking, ribbon, a frame for phones |
+| Assistant and operations | A conversation with an AI service, approval of its actions, log view, catalog of services |
+| Packages of their own | Adapters for SQLite and HTTP, simulation, and 2D and 3D scenes, in [`crates/`](crates/) |
 
 The [scope page](docs-site/content/docs/scope.md) has the details and the
 non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of work.
