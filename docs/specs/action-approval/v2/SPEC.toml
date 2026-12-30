@@ -1,7 +1,7 @@
 slug = "action-approval"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "action-approval@v1"
 basis = ["rune-kit-extended-architecture@v6"]
 roadmap = ["F-62"]

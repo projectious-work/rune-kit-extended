@@ -1,7 +1,7 @@
 slug = "pivot-tables"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "pivot-tables@v1"
 basis = ["rune-kit-extended-architecture@v6"]
 roadmap = ["F-25"]
