@@ -14,5 +14,5 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `MMP-010` to `MMP-019` | test | Tests with the same numbers in `src/model/drawing/mindmap_tests.rs` |
+| `MMP-010` to `MMP-020` | test | Tests with the same numbers in `src/model/drawing/mindmap_tests.rs` |
 | `MMP-016`, `MMP-019` | inspection | Pictures of the gallery page `mind-maps`, light, dark and on a phone |

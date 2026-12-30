@@ -22,7 +22,8 @@ pub(super) struct Fitted {
 pub(super) fn fitted(name: &str, least: f64, height: f64, measure: impl Fn(&str) -> f64) -> Fitted {
     let name = shown(name);
     let pieces = pieces(&name);
-    let run = |from: usize, to: usize| measure(&line(&pieces[from..to]));
+    let widths = Widths::new(&pieces, &measure);
+    let run = |from: usize, to: usize| widths.run(from, to);
     let mut best: Option<(f64, Vec<[usize; 2]>)> = None;
     for from in 0..pieces.len().min(MOST_PIECES) {
         for to in from + 1..=pieces.len() {
@@ -38,10 +39,47 @@ pub(super) fn fitted(name: &str, least: f64, height: f64, measure: impl Fn(&str)
             }
         }
     }
-    let (radius, lines) = best.unwrap_or_default();
+    let (_, lines) = best.unwrap_or_default();
+    let radius = around(&lines, height, &|a, b| measure(&line(&pieces[a..b])));
     Fitted {
         lines: lines.iter().map(|&[a, b]| line(&pieces[a..b])).collect(),
         radius: radius.max(least),
+    }
+}
+
+/// How wide the lines of a name get, from its pieces: each one is measured only once, however many
+/// ways there are to break the name.
+struct Widths {
+    /// Where each piece begins if all stand in one line, and where the last one ends.
+    begins: Vec<f64>,
+    /// Each piece at the end of a line.
+    ends: Vec<f64>,
+}
+
+impl Widths {
+    fn new(pieces: &[&str], measure: &impl Fn(&str) -> f64) -> Widths {
+        let space = (measure("a a") - 2.0 * measure("a")).max(0.0);
+        let hyphen = measure("-");
+        let (mut begins, mut ends) = (vec![0.0], Vec::with_capacity(pieces.len()));
+        let mut at = 0.0;
+        for piece in pieces {
+            let soft = piece.ends_with(SOFT);
+            let own = measure(piece.trim_end().trim_end_matches(SOFT));
+            ends.push(own + if soft { hyphen } else { 0.0 });
+            at += own
+                + if piece.ends_with(char::is_whitespace) {
+                    space
+                } else {
+                    0.0
+                };
+            begins.push(at);
+        }
+        Widths { begins, ends }
+    }
+
+    /// The width of a line of the pieces from `from` to before `to`.
+    fn run(&self, from: usize, to: usize) -> f64 {
+        self.begins[to - 1] - self.begins[from] + self.ends[to - 1]
     }
 }
 
@@ -68,8 +106,9 @@ pub(super) fn whole(name: &str) -> String {
     name.replace(SOFT, "")
 }
 
-fn shown(name: &str) -> String {
-    if name.chars().count() <= MOST_SHOWN {
+/// A name as far as a concept shows it.
+pub(super) fn shown(name: &str) -> String {
+    if name.chars().nth(MOST_SHOWN).is_none() {
         return name.to_owned();
     }
     let kept: String = name.chars().take(MOST_SHOWN - 1).collect();

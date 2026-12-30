@@ -3,7 +3,8 @@
 //! Every branch is arranged for itself, from its leaves inwards, with the way outwards to the right.
 //! Then each concept places its branches in wedges that do not touch, and draws them as close as
 //! their real outlines allow. Because the wedges are free of each other, no order of sizes can end in
-//! two concepts over each other.
+//! two concepts over each other. The branch that goes on for longest leads straight on, because deep maps
+//! would roll up otherwise and get many times larger with every level.
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -17,6 +18,10 @@ const GAP: f64 = 10.0;
 const BARS: [f64; 2] = [44.0, 24.0];
 /// What a concept keeps free around the bar that leads to it.
 const OPENING: f64 = 80.0 * PI / 180.0;
+/// What it has for its branches.
+const FREE: f64 = TAU - OPENING;
+/// From how many levels on a branch leads straight on if no other one has as many.
+const LONG: usize = 5;
 /// The most that two neighbours stand apart, unless their size asks for more.
 const STEP: f64 = 55.0 * PI / 180.0;
 /// How far the bar that leads to a concept goes on, seen from there.
@@ -25,6 +30,8 @@ const AWAY: f64 = 1.0e5;
 /// The arranged concepts of one branch, seen from its first concept with the way outwards to the right.
 struct Branch {
     concepts: Vec<(usize, Point)>,
+    /// How many levels it has.
+    levels: usize,
 }
 
 /// A disc or a bar with round ends.
@@ -70,22 +77,27 @@ fn inwards(tree: &Tree) -> Vec<usize> {
 fn joined(tree: &Tree, radii: &[f64], at: usize, below: &[Branch]) -> Branch {
     let mut whole = Branch {
         concepts: vec![(at, [0.0; 2])],
+        levels: 1 + below.iter().map(|b| b.levels).max().unwrap_or(0),
     };
     if below.is_empty() {
         return whole;
     }
     let first = tree.parent(at).is_none();
-    let room = if first { TAU } else { TAU - OPENING };
+    let room = if first {
+        Room::Around
+    } else {
+        longest(below).map_or(Room::Fan, Room::Straight)
+    };
     let bar = BARS[usize::from(!first)];
     let least: Vec<f64> = below
         .iter()
         .map(|branch| closest(branch, radii, radii[at], bar))
         .collect();
-    let (ways, wedges) = wedges(below, radii, &least, room);
-    let angles = if first {
-        around(&wedges)
-    } else {
-        fanned(&wedges, room)
+    let (ways, wedges) = wedges(below, radii, &least, |wedges| room.holds(wedges));
+    let angles = match room {
+        Room::Around => around(&wedges),
+        Room::Fan => fanned(&wedges),
+        Room::Straight(on) => straight(&wedges, on),
     };
     let part = tightened(tree, radii, at, below, &angles, [&least, &ways]);
     for (i, branch) in below.iter().enumerate() {
@@ -96,6 +108,41 @@ fn joined(tree: &Tree, radii: &[f64], at: usize, below: &[Branch]) -> Branch {
             .extend(turned.map(|&(c, p)| (c, turn([p[0] + way, p[1]], angles[i]))));
     }
     whole
+}
+
+/// The one branch that has more levels than all others, unless all of them are short.
+fn longest(below: &[Branch]) -> Option<usize> {
+    let most = below.iter().map(|branch| branch.levels).max()?;
+    let mut long = (0..below.len()).filter(|&i| below[i].levels == most);
+    let on = long.next()?;
+    (most >= LONG && long.next().is_none()).then_some(on)
+}
+
+/// How the branches of a concept share the room around it.
+#[derive(Clone, Copy)]
+enum Room {
+    /// All the way around the first concept.
+    Around,
+    /// With the middle of all of them outwards.
+    Fan,
+    /// With the branch of this number outwards.
+    Straight(usize),
+}
+
+impl Room {
+    /// Whether branches between these angles fit beside each other.
+    fn holds(self, wedges: &[[f64; 2]]) -> bool {
+        let sum = |wedges: &[[f64; 2]]| wedges.iter().map(|[a, b]| b - a).sum::<f64>();
+        match self {
+            Room::Around => sum(wedges) <= TAU,
+            Room::Fan => sum(wedges) <= FREE,
+            Room::Straight(on) => {
+                let (before, after) = (&wedges[..on], &wedges[on + 1..]);
+                let [a, b] = wedges[on];
+                sum(before) - a <= FREE / 2.0 && sum(after) + b <= FREE / 2.0
+            }
+        }
+    }
 }
 
 /// The least distance from a concept with this radius at which a branch is clear of it.
@@ -110,17 +157,22 @@ fn closest(branch: &Branch, radii: &[f64], radius: f64, bar: f64) -> f64 {
         })
 }
 
-/// How far out each branch stands so that all fit beside each other into `room`, and between which
-/// two angles from its own way outwards it lies then.
-fn wedges(below: &[Branch], radii: &[f64], least: &[f64], room: f64) -> (Vec<f64>, Vec<[f64; 2]>) {
+/// How far out each branch stands so that all fit beside each other, and between which two angles from
+/// its own way outwards it lies then.
+fn wedges(
+    below: &[Branch],
+    radii: &[f64],
+    least: &[f64],
+    fit: impl Fn(&[[f64; 2]]) -> bool,
+) -> (Vec<f64>, Vec<[f64; 2]>) {
     let at = |way: f64| {
         let ways: Vec<f64> = least.iter().map(|least| least.max(way)).collect();
         let each = below.iter().zip(&ways);
         let wedges: Vec<[f64; 2]> = each
             .map(|(branch, way)| wedge(branch, radii, *way))
             .collect();
-        let whole: f64 = wedges.iter().map(|[a, b]| b - a).sum();
-        (ways, wedges, whole <= room)
+        let fits = fit(&wedges);
+        (ways, wedges, fits)
     };
     let (ways, found, fits) = at(0.0);
     if fits {
@@ -168,13 +220,28 @@ fn around(wedges: &[[f64; 2]]) -> Vec<f64> {
 }
 
 /// The directions of the branches of any other concept: a fan with its middle outwards.
-fn fanned(wedges: &[[f64; 2]], room: f64) -> Vec<f64> {
+fn fanned(wedges: &[[f64; 2]]) -> Vec<f64> {
     let edges = wedges[wedges.len() - 1][1] - wedges[0][0];
     let steps: Vec<f64> = wedges.windows(2).map(|w| w[0][1] - w[1][0]).collect();
-    let steps = widened(&steps, STEP, room - edges);
+    let steps = widened(&steps, STEP, FREE - edges);
     let mut angle = -(steps.iter().sum::<f64>() + edges) / 2.0 - wedges[0][0];
     let mut angles = vec![angle];
     for step in steps {
+        angle += step;
+        angles.push(angle);
+    }
+    angles
+}
+
+/// The same with the branch of number `on` straight outwards and the others at its two sides.
+fn straight(wedges: &[[f64; 2]], on: usize) -> Vec<f64> {
+    let steps: Vec<f64> = wedges.windows(2).map(|w| w[0][1] - w[1][0]).collect();
+    let (before, after) = steps.split_at(on);
+    let before = widened(before, STEP, FREE / 2.0 + wedges[0][0]);
+    let after = widened(after, STEP, FREE / 2.0 - wedges[wedges.len() - 1][1]);
+    let mut angle = -before.iter().sum::<f64>();
+    let mut angles = vec![angle];
+    for step in before.into_iter().chain(after) {
         angle += step;
         angles.push(angle);
     }

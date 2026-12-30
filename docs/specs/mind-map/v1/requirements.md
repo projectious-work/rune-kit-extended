@@ -8,6 +8,8 @@ prevails for them.
 - **MMP-010** No concept SHALL touch another concept or a bar that does not belong to it, for every map within the limit.
 - **MMP-011** The branches SHALL stand around the middle clockwise from the top, in the order of the application. A single
   branch SHALL stand at the right.
+- **MMP-020** WHERE one branch of a concept outside the middle has at least five levels and more than all others there, it
+  SHALL lead straight on.
 - **MMP-012** Concepts SHALL get smaller outwards for three levels, and each SHALL be large enough for its name. A name
   SHALL break only between words, after a hyphen and at soft hyphens. IF a name has more than 60 characters, THEN the
   drawing SHALL cut it with an ellipsis, and its part SHALL keep the whole name.
@@ -23,7 +25,7 @@ prevails for them.
 ## Use
 
 - **MMP-017** Every concept SHALL be a part that can be selected, with its whole name, its second line and the name of the
-  concept that it hangs on. Parts SHALL be read branch by branch.
+  concept that it hangs on, as far as that is shown. Parts SHALL be read branch by branch.
 
 ## Limits and errors
 

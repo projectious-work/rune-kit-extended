@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
 
-use super::mindmap_label::{Fitted, fitted, whole};
+use super::mindmap_label::{Fitted, fitted, shown, whole};
 use super::mindmap_places::{places, thickness};
 use super::{Anchor, Area, Paint, Picture, Sketch, Tone, Type};
 use crate::model::base::{Id, ModelError};
@@ -165,7 +165,9 @@ impl Picture for Mindmap {
                 let y = first + i as f32 * height;
                 pen.text([place[0], y], Anchor::Middle, line, style, ink);
             }
-            let above = tree.parent(at).map(|p| whole(tree.items()[p].name()));
+            let above = tree
+                .parent(at)
+                .map(|p| whole(&shown(tree.items()[p].name())));
             let more = item.second_line().map(str::to_owned);
             let detail: Vec<String> = more.into_iter().chain(above).collect();
             let area = Area::Disc(place, radius);

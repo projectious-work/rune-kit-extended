@@ -79,6 +79,38 @@ fn mmp_010_wide_and_deep_ones_have_room_too() {
     ));
 }
 
+/// A chain of which each concept has `others` more around it, before or after the one that goes on.
+fn chain(others: usize, before: bool) -> Vec<usize> {
+    let step = others + 1;
+    let on = if before { step } else { 1 };
+    let of = |i: usize| {
+        if i / step == 0 {
+            0
+        } else {
+            (i / step - 1) * step + on
+        }
+    };
+    (0..MOST_CONCEPTS - 1).map(of).collect()
+}
+
+#[test]
+fn mmp_020_deep_maps_do_not_roll_up() {
+    for (others, before) in [(1, true), (2, true), (2, false), (3, true), (5, false)] {
+        let map = map(&chain(others, before), |_| {
+            "A concept with a long name".into()
+        });
+        let arranged = map.arranged(measure);
+        let far = arranged.middles.iter().flatten();
+        let far = far.fold(0.0, |far: f64, v| far.max(v.abs()));
+        assert!(far < 60_000.0, "{others} {before}: {far}");
+        let drawing = drawn(&map);
+        assert!(!drawing.is_cut() && drawing.parts().len() == MOST_CONCEPTS);
+    }
+    let short = |others, before| chain(others, before)[..120].to_vec();
+    check(&self::map(&short(2, true), |at| at.to_string()));
+    check(&self::map(&short(3, false), |at| at.to_string()));
+}
+
 #[test]
 fn mmp_011_branches_go_around_the_middle_clockwise_from_the_top() {
     let four = check(&map(&[0; 4], |_| "Concept".into()));
@@ -133,6 +165,28 @@ fn mmp_012_names_break_at_hyphens_and_where_the_host_allows_it() {
     assert_eq!(lines("Randomi\u{AD}sierung"), ["Randomi-", "sierung"]);
     let wide = fitted("Auto\u{AD}bahn", 99.0, 14.0, |t| t.len() as f64);
     assert_eq!(wide.lines, ["Autobahn"]);
+}
+
+#[test]
+fn mmp_012_a_name_is_measured_in_few_pieces() {
+    let name = ["a"; 30].join(" ");
+    let measured = std::cell::Cell::new(0);
+    let fit = fitted(&name, 10.0, 14.0, |t| {
+        measured.set(measured.get() + 1);
+        t.chars().count() as f64 * 6.0
+    });
+    assert!(fit.lines.len() > 3 && measured.get() < 60, "{measured:?}");
+}
+
+#[test]
+fn mmp_017_the_name_above_is_told_as_far_as_it_is_shown() {
+    let long = "x".repeat(10_000);
+    let drawing = drawn(&map(&[0, 0], |at| {
+        if at == 0 { long.clone() } else { "A".into() }
+    }));
+    let parts = drawing.parts();
+    assert_eq!(parts[0].name, long);
+    assert!(parts[1].detail.chars().count() <= 60, "{}", parts[1].detail);
 }
 
 #[test]
