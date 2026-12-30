@@ -18,7 +18,7 @@ use crate::model::base::{Id, Loadable};
 use crate::model::drawing::{Area, Drawing, Mark, Part, Picture, Sketch, Spacing, Type};
 use crate::view::messages::{DrawingMessages, Written};
 use crate::view::patterns::{StatePanel, loadable};
-use crate::view::render::drawing;
+use crate::view::render::{drawing, text_size};
 use crate::view::tokens::{caption, measures, text_roles};
 
 use inks::Inks;
@@ -83,7 +83,7 @@ pub struct DrawingState {
     board: Board,
     selected: Option<Id>,
     /// The drawing as last made, with what it was made for.
-    made: RefCell<Option<(Letters, String, Rc<Drawing>)>>,
+    made: RefCell<Option<(Letters, Said, Rc<Drawing>)>>,
 }
 
 impl fmt::Debug for DrawingState {
@@ -95,6 +95,16 @@ impl fmt::Debug for DrawingState {
             .finish_non_exhaustive()
     }
 }
+
+/// The texts that a drawing was made with, and a number as it was written then.
+type Said = (DrawingMessages, String);
+
+/// The least scale at which a drawing opens as a whole.
+const WHOLE: f32 = 0.7;
+/// The widest edge around a drawing, as a share of the width of its pane.
+const EDGE: f32 = 0.04;
+/// The largest scale at which a drawing opens.
+const LARGEST: f32 = 1.4;
 
 impl DrawingState {
     /// A state that shows this picture; `key` is unique in the window.
@@ -145,10 +155,10 @@ impl DrawingState {
         let (letters, written) = (Letters::of(kit), Written::of(kit));
         // What tells one way to write numbers from another.
         let texts = kit.ext::<DrawingMessages>();
-        let locale = format!("{} {}", texts.language(), written.number("-1234567.5"));
-        if let Some((before, language, drawing)) = &*self.made.borrow()
+        let sample = written.number("-1234567.5");
+        if let Some((before, (words, numbers), drawing)) = &*self.made.borrow()
             && *before == letters
-            && *language == locale
+            && (words, numbers) == (&*texts, &sample)
         {
             return Rc::clone(drawing);
         }
@@ -158,8 +168,7 @@ impl DrawingState {
             let known = sizes.borrow().get(&(words.to_owned(), style)).copied();
             known.unwrap_or_else(|| {
                 let shown = room.text(short(words));
-                let (w, h) = rune::text::measure(&shown, &[], letters.style(style), None);
-                let size = [w.ceil(), h];
+                let size = text_size(&shown, letters.style(style));
                 sizes.borrow_mut().insert((words.to_owned(), style), size);
                 size
             })
@@ -177,8 +186,9 @@ impl DrawingState {
         let mut pen = Sketch::new(&measure, &number, letters.spacing).say(&say);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());
+        let said = (texts.clone().into_owned(), sample);
         self.made
-            .replace(Some((letters, locale, Rc::clone(&drawing))));
+            .replace(Some((letters, said, Rc::clone(&drawing))));
         drawing
     }
 
@@ -472,13 +482,26 @@ impl<S: 'static> DrawingView<S> {
     }
 }
 
-/// Takes the sizes of this build. A large drawing starts at its upper left corner.
+/// Takes the sizes of this build. A drawing that fits with letters that can still be read shows as a
+/// whole; a larger one starts at its upper left corner.
 fn look(state: &DrawingState, drawing: &Drawing, viewport: [f32; 2], kit: &Kit) {
+    // A narrow pane has no room to give away.
+    let padding = measures(kit).space.section.min(viewport[0] * EDGE);
+    let fits = [0, 1].map(|i| (viewport[i] - 2.0 * padding) / drawing.size()[i].max(1.0));
+    let least = pane::least(viewport, kit);
     let start = Start {
-        least: pane::least(viewport, kit),
+        least: if fits[0].min(fits[1]) >= WHOLE {
+            WHOLE.min(least)
+        } else {
+            least
+        },
         toward: [0.0, 0.0],
+        grows: true,
     };
-    let padding = measures(kit).space.section;
+    // A small drawing is enlarged a little, and has a wider edge instead of growing further.
+    let size = drawing.size();
+    let edges = [0, 1].map(|i| (viewport[i] - LARGEST * size[i]) / 2.0);
+    let padding = padding.max(edges[0].min(edges[1]));
     state
         .board
         .measure(drawing.size(), viewport, padding, Some(start));
@@ -583,3 +606,6 @@ pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit)
         .size(viewport[0], viewport[1])
         .children(contents(state, &drawing, kit))
 }
+
+#[cfg(test)]
+mod tests;

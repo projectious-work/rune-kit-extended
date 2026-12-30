@@ -135,7 +135,9 @@ impl Machines {
             return Some("This transition cannot fire now.".into());
         }
         self.samples[net + 2].state.set_picture(shown.clone());
-        Some(format!("Fired: {gate}"))
+        let actions = self.actions(net + 2);
+        let label = actions.into_iter().find(|a| a.id == gate)?.label;
+        Some(format!("Fired: {label}"))
     }
 }
 

@@ -370,7 +370,7 @@ group = "drawings"
 shows = ["F-129"]
 [[page]]
 id = "syntax-diagrams"
-title = "Syntax and flow charts"
+title = "Syntax diagrams"
 group = "drawings"
 shows = ["F-135"]
 [[page]]
@@ -380,19 +380,19 @@ group = "drawings"
 shows = ["F-136"]
 [[page]]
 id = "entities"
-title = "Entities and relations"
+title = "Entities and processes"
 group = "drawings"
 shows = ["F-137"]
 [[page]]
 id = "circuits"
-title = "Circuits and signals"
+title = "Circuits and logic"
 group = "drawings"
-shows = ["F-138", "F-139"]
+shows = ["F-138"]
 [[page]]
 id = "geometry"
 title = "Geometry and sets"
 group = "drawings"
-shows = ["F-140"]
+shows = ["F-139"]
 [[page]]
 id = "planning"
 title = "Plan"
@@ -598,24 +598,6 @@ sentence = "Systems within groups, with their states in signs and words, and a f
 page = "node-editor"
 sentence = "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph."
 [[adds]]
-page = "state-machines"
-sentence = "Automata and Petri nets that arrange themselves and run step by step."
-[[adds]]
-page = "syntax-diagrams"
-sentence = "Grammars drawn as railroads, and flow charts that arrange themselves."
-[[adds]]
-page = "mind-maps"
-sentence = "Ideas that arrange themselves around a middle, each branch in a color of its own."
-[[adds]]
-page = "entities"
-sentence = "Entity relationship diagrams in the notation of Chen and with crow's feet."
-[[adds]]
-page = "circuits"
-sentence = "Circuits, logic gates and block diagrams drawn with signs of the standards."
-[[adds]]
-page = "geometry"
-sentence = "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams."
-[[adds]]
 page = "logs"
 sentence = "Levels, sources, search and the whole text of a line, while the newest lines keep arriving."
 [[adds]]
@@ -672,6 +654,24 @@ sentence = "Stacked and horizontal bars, connected points, bubbles, a donut, a s
 [[adds]]
 page = "trends"
 sentence = "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart."
+[[adds]]
+page = "state-machines"
+sentence = "Automata and Petri nets that arrange themselves and run step by step."
+[[adds]]
+page = "syntax-diagrams"
+sentence = "Grammars drawn as railroads that arrange themselves."
+[[adds]]
+page = "mind-maps"
+sentence = "Ideas that arrange themselves around a middle, each branch in a color of its own."
+[[adds]]
+page = "entities"
+sentence = "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains."
+[[adds]]
+page = "circuits"
+sentence = "Circuits and logic gates drawn with the signs of the standards."
+[[adds]]
+page = "geometry"
+sentence = "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams."
 [[adds]]
 page = "planning"
 sentence = "A Gantt chart with dependencies, baseline and changes that the host decides."
