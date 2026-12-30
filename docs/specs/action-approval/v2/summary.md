@@ -46,7 +46,7 @@ As before; the codes look like the sign in the second picture:
 
 | Promise | Kept by |
 |---|---|
-| Prepared values cannot stop the window. | `ACA-026` |
+| Prepared values cannot stop the window. | `ACA-012`, `ACA-026` |
 | What the user reads is what the application gets to run. | `ACA-015`, `ACA-030` |
 | No value is shortened, and hidden signs are shown. | `ACA-021`, `ACA-022` |
 

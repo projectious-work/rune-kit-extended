@@ -18,21 +18,43 @@ defaults = "the limits of the architecture, except image_bytes = 268435456, whic
 lines = 500000
 signs = "400000 of * _ ~ [ ] ` $ < & | and the backslash; | counts three times"
 elements = "100000: each paragraph, heading, list item, picture, rule, code block and table; a table in a list or quote counts its cells"
-elements_together = "40000 elements in one list or quote"
+elements_together = "40000 elements in one list or quote; a plain item counts two, itself and its paragraph"
 
 # What is laid out together. The effort counts its letters, its joined signs, and marks of scripts that few fonts can draw.
 [together]
 units = ["one paragraph", "one list or quote", "a document of up to 64 blocks", "64 neighbouring lines of code or rows of a table", "one diagram", "one data block", "all words of more than 1000 letters outside ASCII"]
-about = "1 million English letters, 150000 letters of another script; in the labels of a diagram 10000 letters of a script that few fonts can draw"
+about = [
+  "several paragraphs, a list or a short document: 1 million English letters, 150000 letters of another script",
+  "one paragraph: 490000 English letters, 150000 Chinese ones, 5700 of a script with many marks",
+  "code and words of more than 1000 letters outside ASCII: 75000 letters",
+  "the labels of a diagram: 5000 letters of a script with many marks",
+]
 
-# Marks on letters (Unicode categories Mn, Mc and Me: accents, vowel signs) are slow to draw and drawn again on each step of scrolling.
+# Marks on letters (Unicode categories Mn, Mc and Me: accents, vowel signs) are counted apart from the letters.
 [marks]
-density = "for each letter of the same script: accents 1/2; vowel signs from U+0590 to U+08FF 1, Thai and Lao 4/5, Burmese 4/3, Tibetan 4/9 for vowel signs and 8/11 for letters below others, Marchen 4/7, other scripts with vowel signs 4/5, less for a sign drawn as several parts; other marks 2/3. Of marks that take no room of their own also at most one for every two characters, two for every three in Burmese"
-excess = "500 above that density, counted on through the texts in their order; letters without a mark lower the count. Characters of another script, spaces, digits and punctuation lower it by a quarter of a letter of the script of the marks, Chinese, Japanese and Korean letters by half"
-no_room = "marks, characters other than known letters, digits, emoji and common punctuation, line ends, spaces after a space, the words for a picture and a word from its 101st letter on lower nothing"
-code = "2000 in 64 neighbouring lines, whatever stands beside them"
-table = "4000 in the rows of about 40 lines, whatever stands beside them"
-diagram = "2000 in its labels together"
+rule = "each mark adds its weight to the sum of its script, and each character that follows takes its room away again, down to 0; the sums count on through the texts in their order"
+limit = "6000 for the sums of all scripts together, such as 500 marks of weight 12 without any room"
+weight = [
+  "U+0300-036F 4",
+  "U+0590-08FF 2",
+  "U+0E00-0EFF 5",
+  "U+1000-109F 6, but U+109B 10",
+  "Tibetan U+0F00-0FFF 11, but 18 for U+0F72, U+0F7A-0F7D and U+0F80, 21 for U+0F39, U+0F75, U+0F7E-0F7F and U+0F82-0F87, 36 for U+0F73, U+0F76, U+0F78 and U+0F81, 46 for U+0F77 and U+0F79",
+  "Marchen U+11C70-11CBF 14, but 26 for U+11CB0-11CB6",
+  "others of U+0900-1CFF, U+A800-ABFF and U+11000-11FFF 10, 12 for a sign drawn as two parts, 14 for one drawn as three",
+  "all others 12",
+]
+room = [
+  "a letter for the marks of its own script 8, but Thai and Lao 4, and 2 for U+0000-08FF, U+1800-18AF, U+1D00-2D7F, U+A4D0-A7FF, U+FB00-FEFF, U+FF61-FFDC, U+10000-109FF, U+10A60-10FFF and U+1D400-1D7FF",
+  "a Chinese, Japanese or Korean letter for the marks of another script 4",
+  "digits, signs, spaces and letters of another script 2",
+]
+no_room = "marks, characters other than known letters, digits, emoji and common punctuation, line ends, spaces after a space, the words for a picture and a word from its 101st letter on"
+line = "in a text on one line only the first characters give room: as many as fit in a cell, 25 in heads, totals and filters, 60 in a data block"
+above = "marks without room of their own have a second sum with the limit 2000: each adds 4, U+0590-06FF and U+0780-07BF 2, Burmese 3; each other character that gives room, and each mark with room of its own, takes 2 away"
+code = "24000 in 64 neighbouring lines, without room"
+table = "48000 in the rows of about 40 lines, without room"
+diagram = "24000 in its labels together, without room"
 result = "above it the error is limit_exceeded with the name paragraph_effort"
 
 [search]

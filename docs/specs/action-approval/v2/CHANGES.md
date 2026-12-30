@@ -1,7 +1,7 @@
 # action-approval: changes from v1 to v2
 
 **Rationale:** the final security test for v0.2.0 found that a limit on each text alone is not enough: the approval drew
-each value whole, and a value with many marks on its letters took seconds each time the view scrolled.
+each value whole, and a value with many marks on its letters could stop the window.
 
 **Added requirements:** `ACA-026`.
 

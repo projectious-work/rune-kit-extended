@@ -41,6 +41,7 @@ waits in an `ApprovalState`.
   digits in capitals and `›`, so that no value can pretend such a sign or hide its start or end. The checked value itself SHALL stay unchanged.
 - **ACA-026** If the values of a list hold more marks on letters than `marks` of `document-viewer@v3` allows, then the view
   SHALL show each further one as the code of `ACA-022`, so that the values stay whole and quick to draw.
+  A value that costs far more to lay out than its length SHALL be laid out in pieces of at most 1,000 characters, which together show all of it.
 - **ACA-023** The view SHALL show no text that the agent wrote other than the values of declared fields.
 
 ## Selection and decision

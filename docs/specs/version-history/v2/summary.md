@@ -25,7 +25,7 @@ As before:
 
 | Point | What it means |
 |---|---|
-| The end of such a text is not visible | The history still says correctly whether two versions differ. Everyday text is not shortened, except long passages in a few languages with very many marks, such as Shan. |
+| The end of such a text is not visible | The history still says correctly whether two versions differ. Everyday text is shortened too where much of it is in view at once in a script with many marks: a text of 5,000 characters in Burmese, Khmer or Tibetan, or about half of 60 long fields in Burmese. |
 
 ## Terms and idea explained
 
@@ -50,7 +50,7 @@ As before:
 
 | Promise | Kept by |
 |---|---|
-| Prepared texts cannot stop the window. | `VHI-062`, `VHI-063` |
+| Showing prepared texts cannot stop the window. Large texts are compared away from the thread that draws. | `VHI-023`, `VHI-062`, `VHI-063` |
 | "No difference" is still said only if both versions are the same to the last character. | `VHI-020` |
 | Nothing is restored without a question. | `VHI-040` |
 

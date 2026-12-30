@@ -78,7 +78,8 @@ which prevails for them.
   line, then the comparison SHALL give `limit_exceeded` with the name `paragraph_effort` and compare nothing.
 - **VHI-062** If the texts of the versions and fields in view cost far more to lay out than their length,
   by the measure `paragraph_effort` of `document-viewer@v3`, then the history SHALL show only the beginning of them and an ellipsis.
-  Whether two versions differ SHALL still be told from the whole texts; everyday text SHALL NOT be shortened.
+  Whether two versions differ SHALL still be told from the whole texts. An everyday text of up to 3,000 characters that is
+  alone in view SHALL be shown whole.
 
 ## Security and data
 

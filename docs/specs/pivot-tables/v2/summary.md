@@ -23,6 +23,7 @@ As before:
 | Point | What it means |
 |---|---|
 | Applications cannot change the limits | They are the same as in the data grid and stand far above everyday tables. |
+| Everyday text can be shortened in a very large window | Hundreds of headers in view in Tibetan, Shan, Khmer or Burmese exceed the measure; the later ones then show only their beginning. |
 
 ## Terms and idea explained
 

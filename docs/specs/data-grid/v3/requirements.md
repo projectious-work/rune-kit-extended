@@ -29,12 +29,12 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 ## Delimited text
 
 - **DGR-020** Export SHALL write as `delimited_text` of the architecture, with exact decimals.
-- **DGR-021** Text that begins with a trigger of `policy.formula_triggers`, or with its full-width form, SHALL be prefixed unless the
-  host turns it off. White space, quotes and the characters of `[unseen]` in `action-approval@v2` before the trigger SHALL not count. Numbers SHALL NOT be prefixed.
+- **DGR-021** Text that begins with a trigger of `policy.formula_triggers`, or with a full-width `=`, `+`, `-` or `@`, SHALL be prefixed unless the
+  host turns it off. White space, quotes and the characters of `[unseen]` in `action-approval@v2` before the trigger SHALL NOT count, except before CR. Numbers SHALL NOT be prefixed.
 - **DGR-022** Reading SHALL check `bytes` before it parses and `cells` while it parses, and return `limit_exceeded`.
 - **DGR-023** Text written without neutralization and read again SHALL give the same fields.
 - **DGR-024** Unless the host turns neutralization off, text written as CSV SHALL also get the prefix after each semicolon, CR and LF
-  inside it where a trigger of `policy.formula_triggers` follows, found as in `DGR-021`.
+  inside it where a trigger of `policy.formula_triggers` follows, found as in `DGR-021`; CR and LF themselves only end a part there.
 
 ## View
 
@@ -73,7 +73,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
   group SHALL show at most 1,000 characters.
 - **DGR-050** If the cells in view hold more marks on letters than `marks` of `document-viewer@v3` allows, then the
   further ones SHALL show the text up to the fourth such mark, in a wide cell up to one mark for every three letters that
-  have a place in it, and an ellipsis. A vowel sign that Unicode takes apart SHALL count once for each part.
+  have a place in it, and an ellipsis. The same SHALL hold for rare and invisible characters that cost as much, and for cells that
+  exceed the measure of `DGR-043` only together. A vowel sign that Unicode takes apart SHALL count once for each part.
 
 ## Quality
 

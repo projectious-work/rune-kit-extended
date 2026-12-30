@@ -28,6 +28,7 @@ assert_eq!(refused, Err(ModelError::LimitExceeded { limit: "filters" }));
 | Point | What it means |
 |---|---|
 | Applications cannot change the limits | They stand far above everyday tables. |
+| Everyday text can be shortened in a very large window | Hundreds of cells in view with text in Tibetan, Shan, Khmer or Burmese exceed the measure; the later ones then show only their beginning. |
 | The hint of a cell ends after 1,000 characters | Screen readers, copying and export still get the whole text. |
 
 ## Status

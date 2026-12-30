@@ -10,8 +10,8 @@ paragraph was checked alone. Such a document is refused, and the old one stays.
 | Topic | Before | After |
 |---|---|---|
 | Many slow paragraphs in one document | Each checked alone; together they stopped the window | Counted together; the document is refused |
-| Very long documents | Only the size in bytes was limited | At most 500,000 lines, 400,000 signs of Markdown, 100,000 elements, and 40,000 elements in one list or quote |
-| One very long paragraph, list or short document | Drawn, however long it takes | Refused from about a million English letters, or 150,000 letters of another script |
+| Very long documents | Only the size in bytes was limited | At most 500,000 lines, 400,000 signs of Markdown, 100,000 elements, and 40,000 elements in one list or quote. A plain list ends at about 20,000 items |
+| One very long list or short document | Drawn, however long it takes | Refused from about a million English letters, or 150,000 letters of another script. One paragraph alone can hold about half of that in English, and at least 5,000 characters in any script |
 | Invisible characters in the target of a link | Some were refused | All known ones are refused; the link is shown as text |
 
 ## What it looks like
@@ -28,7 +28,8 @@ assert_eq!(refused, Err(ModelError::LimitExceeded { limit: "paragraph_effort" })
 | Point | What it means |
 |---|---|
 | Applications cannot change the new limits | They stand above everyday documents. A longer list or table has to be split or shown as a code block. |
-| Scripts that few fonts can draw have the lowest limit in diagrams | Labels in Telugu or Tibetan, for example, are refused from about 10,000 letters in one diagram, also on a computer that has a good font. Documents are not affected. |
+| Scripts with many vowel signs have the lowest limit in diagrams | Labels in Hindi, Telugu or Tibetan, for example, are refused from about 5,000 to 8,000 letters in one diagram. |
+| The densest allowed text can still stop scrolling briefly | A tighter limit would refuse everyday Burmese. |
 | Long documents in a few languages are refused | Shan, Khün in the Tai Tham script, and Sanskrit with the accents of the Vedas have as many marks as the prepared documents. From a few thousand letters on, such a document has to be split. |
 | The whole document is refused | Not only the part that is too much, as with the other limits. |
 
@@ -51,7 +52,7 @@ assert_eq!(refused, Err(ModelError::LimitExceeded { limit: "paragraph_effort" })
 
 | Promise | Kept by |
 |---|---|
-| A document that would stop the application is refused, also when only all its parts together would do so. | `DOC-008`, `DOC-009` |
+| A document that would stop the application for long is refused, also when only all its parts together would do so. | `DOC-008`, `DOC-009` |
 | After a refusal the old document is still there. | `DOC-001` |
 | A link with hidden characters in its target is never offered as a link. | `DOC-021` |
 

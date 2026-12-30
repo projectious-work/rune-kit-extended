@@ -22,7 +22,8 @@ gap: each text had a limit, but many of them together, or very long lists, could
 ## Success criteria
 
 - A document with many slow paragraphs is refused, and the document shown before stays (journey J3, step 6).
-- Everyday documents behave exactly as with version 2: the tests of version 2 pass unchanged.
+- Nearly all everyday documents behave exactly as with version 2: the tests of version 2 pass unchanged. Long ones in a few languages with
+  very many marks, such as Shan, are refused (`DOC-009`).
 
 ## Assumptions and dependencies
 
