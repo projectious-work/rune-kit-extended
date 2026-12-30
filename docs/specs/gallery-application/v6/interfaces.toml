@@ -387,12 +387,12 @@ shows = ["F-137"]
 id = "circuits"
 title = "Circuits and signals"
 group = "drawings"
-shows = ["F-138", "F-139"]
+shows = ["F-138"]
 [[page]]
 id = "geometry"
 title = "Geometry and sets"
 group = "drawings"
-shows = ["F-140"]
+shows = ["F-139"]
 [[page]]
 id = "planning"
 title = "Plan"
