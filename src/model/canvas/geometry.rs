@@ -99,9 +99,9 @@ pub fn outline(element: &Element) -> (Vec<[f32; 2]>, bool) {
         }
         Form::Pen(_) => (element.points(), false),
         Form::Shape(shape) => {
-            let corners = shape.corners().iter();
-            let corners = corners.map(|[cx, cy]| [x + cx * w, y + cy * h]);
-            (corners.collect(), true)
+            let (points, closed) = shape.edge([w, h]);
+            let points = points.into_iter().map(|[px, py]| [x + px, y + py]);
+            (points.collect(), closed)
         }
         _ => (vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true),
     };
@@ -110,8 +110,18 @@ pub fn outline(element: &Element) -> (Vec<[f32; 2]>, bool) {
     (points.into_iter().map(turn).collect(), closed)
 }
 
+fn open_shape(element: &Element) -> bool {
+    matches!(&element.form, Form::Shape(shape) if !shape.is_closed())
+}
+
 /// The box around an element as it is turned.
 pub fn bounds(element: &Element) -> [f32; 4] {
+    if open_shape(element) {
+        // Its text stands beside its line.
+        let mut whole = element.clone();
+        whole.form = Form::Rectangle;
+        return around(&outline(&whole).0);
+    }
     around(&outline(element).0)
 }
 
@@ -148,6 +158,13 @@ pub fn hit(element: &Element, at: [f32; 2], reach: f32) -> bool {
     let reach = reach + element.look.width / 2.0;
     if at[0] < x - reach || at[0] > x + w + reach || at[1] < y - reach || at[1] > y + h + reach {
         return false;
+    }
+    if open_shape(element) && element.label.is_some() {
+        let own = turned(at, middle(element.area), -element.angle);
+        let [x, y, w, h] = element.area;
+        if (x..=x + w).contains(&own[0]) && (y..=y + h).contains(&own[1]) {
+            return true;
+        }
     }
     let (points, is_closed) = outline(element);
     let solid = match &element.form {

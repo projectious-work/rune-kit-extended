@@ -68,17 +68,24 @@ pub fn strokes(element: &Element) -> Vec<Stroke> {
             out.push(edge(way));
             out
         }
-        _ => {
-            let mut points = own(super::geometry::outline(&plain).0);
+        form => {
+            let (points, closed) = super::geometry::outline(&plain);
+            let mut points = own(points);
             let mut out = Vec::new();
-            if look.fill.is_some() {
+            if look.fill.is_some() && closed {
                 out.push(Stroke::Area {
                     points: points.clone(),
                     paint: Paint::Fill,
                 });
             }
-            points.extend(points.first().copied());
+            if closed {
+                points.extend(points.first().copied());
+            }
             out.push(edge(points));
+            if let Form::Shape(shape) = form {
+                let [.., w, h] = element.area;
+                out.extend(shape.details([w, h]).into_iter().map(edge));
+            }
             out
         }
     }

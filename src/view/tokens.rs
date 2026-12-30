@@ -67,6 +67,7 @@ pub(in crate::view) use design::contrast;
 ))]
 pub(in crate::view) use design::overline;
 #[cfg(any(
+    feature = "canvas",
     feature = "operations",
     feature = "planning",
     feature = "scheduling",
