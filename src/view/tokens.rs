@@ -17,6 +17,8 @@ mod canvas;
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "special-inputs")]
 mod codes;
 mod design;
@@ -61,6 +63,8 @@ pub(in crate::view) use canvas::exact;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "chess")]
+pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(feature = "canvas")]

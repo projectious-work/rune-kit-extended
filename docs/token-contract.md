@@ -213,6 +213,23 @@ Feature `maps`.
 | `link` | Line of a connection | `Color` | — | fourth color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
 | `link_width` | Width of the line with the largest value | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
 
+## ChessTokens
+
+Feature `chess`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `light` | Light square | `Color` | — | white with 14 percent of `c.info.icon` | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `dark` | Dark square | `Color` | — | white with 62 to 34 percent of `c.info.icon`, the most that leaves `ink` 4.5:1 | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `print` | Ground of a printed board, and the lines that fill its dark squares | `[Color; 2]` | — | `paper`, and `paper` with 60 percent of `ink` | light and dark alike | the neutral derivation applies |
+| `paper` | White pieces, and the lines in black ones | `Color` | — | white | light and dark alike | the neutral derivation applies |
+| `ink` | Black pieces, outlines, and the edge of a printed board | `Color` | — | `c.black`, opaque | light and dark alike | the neutral derivation applies |
+| `last` | Squares of the last move | `Color` | — | `c.warning.icon` with 45 percent | light and dark; none needed: the moves say it, too | the neutral derivation applies |
+| `chosen` | Chosen piece and the squares that it can go to | `Color` | — | `c.success.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; frame, dot and ring tell it by form | the neutral derivation applies |
+| `check` | Frame around a king that is attacked | `Color` | — | `c.danger.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; the line below the board says it, too | the neutral derivation applies |
+| `marks` | Green, red, yellow and blue marks of the author | `[Color; 4]` | — | `c.success.icon`, `c.danger.icon`, `c.warning.icon`, `c.info.icon`, each with ink until it has 3:1 | light and dark; needs 3:1 to `light` | the neutral derivation applies |
+| `shown` | Ground of the shown move in the text | `Color` | — | the card with 5 to 50 percent of `c.info.icon`, or of white or black away from the text: the first with 1.35:1 to the card, else the one with most, where the text keeps 4.5:1 | light and dark; `c.text_base` on it needs 4.5:1; the move is underlined, too | the neutral derivation applies |
+
 ## Design
 
 The layer itself.
