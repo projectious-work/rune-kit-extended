@@ -1,6 +1,6 @@
 //! The tree of descent as a circle, with the names beside it.
 
-use super::parts::{Hold, Look, OUTLINE, STRONG, Sheet, circle, on_circle};
+use super::parts::{Hold, Look, Sheet, circle, on_circle};
 use super::phylogeny::{CLOSED, PhylogenyState};
 use crate::view::render::Figure;
 
@@ -82,10 +82,10 @@ impl PhylogenyState {
         // What is selected is drawn last.
         for strong in [false, true] {
             for &node in &shown {
-                let (width, color) = self.stroke(look, node);
-                if (width == STRONG) != strong {
+                if self.leads(node) != strong {
                     continue;
                 }
+                let (width, color) = self.stroke(look, node);
                 let Some((radius, turn)) = polar(node) else {
                     continue;
                 };
@@ -129,7 +129,8 @@ impl PhylogenyState {
                 let Some((radius, turn)) = polar(node) else {
                     continue;
                 };
-                let gap = if self.folded[node] { CLOSED } else { 0.0 } + 2.0 * OUTLINE;
+                let gap =
+                    if self.folded[node] { CLOSED } else { 0.0 } + 2.0 * look.tokens.outline_width;
                 let sign = if right { 1.0 } else { -1.0 };
                 let edge = around.middle[0] + sign * (around.radius + REACH - 4.0);
                 let (width, color) = PhylogenyState::guide(look);

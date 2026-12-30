@@ -52,6 +52,18 @@ The application runs LaTeX and shows its result.
 | The circle takes up to 300 names | Larger trees stay angular, where only the rows in view are drawn. |
 | Up to 500 persons in a family | More cannot be read in one drawing. |
 
+## Terms and idea explained
+
+- **Residue:** one letter of a sequence, an amino acid or a base
+- **Consensus:** the letter that most sequences have at a place
+- **Logo:** letters piled up at each place, the higher the more the sequences agree
+- **Hydrophobic:** avoiding water; such residues hold a protein in a membrane
+- **Tip:** the end of a tree of descent, mostly a species that lives today
+- **Proband:** the person with whom the study of a family began
+
+Example: at place 23 all six globins have a W. The column is dark and its W stands high in the logo, so this residue is hardly
+free to change.
+
 ## Status
 
 | Step | State | Deviation |

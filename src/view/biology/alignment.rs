@@ -6,9 +6,7 @@ use std::ops::Range;
 use rune::{Key, TextStyle};
 
 use super::letters::letter;
-use super::parts::{
-    AREA, AXIS, Base, Entry, Extent, GUIDE, Hold, Look, OUTLINE, Parts, Sheet, Spot, Step, Words,
-};
+use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step, Words};
 use crate::model::base::Id;
 use crate::model::biology::{Alignment, ResidueClass, Shade, Shading};
 use crate::view::messages::{BiologyMessages, fill};
@@ -143,7 +141,7 @@ impl AlignmentState {
             Shade::Similar => Some(look.ink().alpha(0.08)),
             Shade::Conserved => Some(look.ink().alpha(0.2)),
             Shade::Invariant => Some(look.quiet()),
-            Shade::Class(class) => Some(look.class(Some(class)).alpha(AREA)),
+            Shade::Class(class) => Some(look.class(Some(class)).alpha(look.tokens.area_share)),
         }
     }
 
@@ -200,8 +198,12 @@ impl AlignmentState {
             let (from, to) = (hit.start.max(columns.start), hit.end.min(columns.end));
             if from < to {
                 let [left, right] = [from, to].map(|c| cut.at(c - columns.start));
-                let y = cut.line - OUTLINE;
-                sheet.line(vec![[left, y], [right, y]], 2.0 * OUTLINE, look.chosen());
+                let y = cut.line - look.tokens.outline_width;
+                sheet.line(
+                    vec![[left, y], [right, y]],
+                    2.0 * look.tokens.outline_width,
+                    look.chosen(),
+                );
             }
         }
         let chosen = self
@@ -274,8 +276,9 @@ impl AlignmentState {
             }
         }
         if line == LOGO - 1 {
-            let ends = [0, columns.len()].map(|c| [cut.at(c), cut.line - GUIDE / 2.0]);
-            sheet.line(ends.to_vec(), GUIDE, look.tokens.axis);
+            let ends =
+                [0, columns.len()].map(|c| [cut.at(c), cut.line - look.tokens.guide_width / 2.0]);
+            sheet.line(ends.to_vec(), look.tokens.guide_width, look.tokens.axis);
         }
         sheet
     }
@@ -513,7 +516,7 @@ impl Parts for AlignmentState {
                 let at = [
                     right - 5.0 * cut.cell,
                     0.0,
-                    5.0 * cut.cell - GUIDE,
+                    5.0 * cut.cell - look.tokens.guide_width,
                     cut.line,
                 ];
                 sheet.text(
@@ -554,11 +557,22 @@ impl Parts for AlignmentState {
             let left = cut.at(place.column - from);
             let edges = [left, left + cut.cell];
             for x in edges {
-                sheet.line(vec![[x, 0.0], [x, cut.line]], AXIS, look.chosen());
+                sheet.line(
+                    vec![[x, 0.0], [x, cut.line]],
+                    look.tokens.axis_width,
+                    look.chosen(),
+                );
             }
             if line == cut.above + place.sequence {
-                for y in [OUTLINE / 2.0, cut.line - OUTLINE / 2.0] {
-                    sheet.line(edges.map(|x| [x, y]).to_vec(), OUTLINE, look.chosen());
+                for y in [
+                    look.tokens.outline_width / 2.0,
+                    cut.line - look.tokens.outline_width / 2.0,
+                ] {
+                    sheet.line(
+                        edges.map(|x| [x, y]).to_vec(),
+                        look.tokens.outline_width,
+                        look.chosen(),
+                    );
                 }
             }
         }

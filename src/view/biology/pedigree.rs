@@ -2,9 +2,7 @@
 
 use rune::Key;
 
-use super::parts::{
-    AREA, Base, Entry, Extent, Hold, Look, OUTLINE, Parts, SIGN, Sheet, Spot, Step, arrow_head,
-};
+use super::parts::{Base, Entry, Extent, Hold, Look, Parts, SIGN, Sheet, Spot, Step, arrow_head};
 use crate::model::biology::{Affection, FamilyPlaces, Pedigree, Person, Sex};
 use crate::model::plot::MarkerShape;
 use crate::view::messages::fill;
@@ -67,7 +65,11 @@ fn symbol(at: [f32; 2], size: f32, person: &Person, look: &Look) -> Vec<Figure> 
         Sex::Female => (MarkerShape::Circle, size),
         Sex::Unknown => (MarkerShape::Diamond, size),
     };
-    let width = if size > 20.0 { OUTLINE } else { 1.0 };
+    let width = if size > 20.0 {
+        look.tokens.outline_width
+    } else {
+        1.0
+    };
     let sign = |size, color| Figure::Sign(at, size, shape, color);
     // The edge of a square on its corner is measured along its diagonal.
     let edge = if shape == MarkerShape::Diamond {
@@ -195,7 +197,7 @@ impl PedigreeState {
             let from = if related { DOUBLE } else { 0.0 };
             for off in offsets {
                 let line = [one, other].map(|[x, y]| [x, y + off]);
-                sheet.line(line.to_vec(), OUTLINE, ink);
+                sheet.line(line.to_vec(), look.tokens.outline_width, ink);
             }
             let Some(&first) = children.first() else {
                 continue;
@@ -212,14 +214,22 @@ impl PedigreeState {
             };
             let hooks = children.iter().map(|c| hang(*c));
             let ends = hooks.fold([x, x], |e, h| [e[0].min(h), e[1].max(h)]);
-            sheet.line(vec![[x, one[1].max(other[1]) + from], [x, y]], OUTLINE, ink);
-            let half = OUTLINE / 2.0;
-            sheet.line(vec![[ends[0] - half, y], [ends[1] + half, y]], OUTLINE, ink);
+            sheet.line(
+                vec![[x, one[1].max(other[1]) + from], [x, y]],
+                look.tokens.outline_width,
+                ink,
+            );
+            let half = look.tokens.outline_width / 2.0;
+            sheet.line(
+                vec![[ends[0] - half, y], [ends[1] + half, y]],
+                look.tokens.outline_width,
+                ink,
+            );
             for &child in children {
                 let [to, top] = self.place(grid, child);
                 sheet.line(
                     vec![[hang(child), y], [to, top - SYMBOL / 2.0 + 1.0]],
-                    OUTLINE,
+                    look.tokens.outline_width,
                     ink,
                 );
             }
@@ -233,7 +243,11 @@ impl PedigreeState {
                     .iter()
                     .map(|c| (self.place(grid, *c)[0] + middle) / 2.0);
                 let ends = xs.fold([middle, middle], |e, h| [e[0].min(h), e[1].max(h)]);
-                sheet.line(ends.map(|x| [x, half]).to_vec(), OUTLINE, ink);
+                sheet.line(
+                    ends.map(|x| [x, half]).to_vec(),
+                    look.tokens.outline_width,
+                    ink,
+                );
             }
         }
     }
@@ -247,10 +261,13 @@ impl PedigreeState {
             let out = half + 4.0;
             let color = look.chosen();
             // An area that hides no line, with an edge.
-            sheet.rect([x - out, y - out, 2.0 * out, 2.0 * out], color.alpha(AREA));
+            sheet.rect(
+                [x - out, y - out, 2.0 * out, 2.0 * out],
+                color.alpha(look.tokens.area_share),
+            );
             let [l, t, r, b] = [x - out, y - out, x + out, y + out];
             let edge = vec![[l, t], [r, t], [r, b], [l, b], [l, t], [r, t]];
-            sheet.line(edge, OUTLINE, color);
+            sheet.line(edge, look.tokens.outline_width, color);
         }
         sheet.figures.extend(symbol([x, y], SYMBOL, who, look));
         if who.condition() == Affection::Unknown {
@@ -260,8 +277,8 @@ impl PedigreeState {
         if who.is_proband() {
             let tip = [x - half - 1.0, y + half * 0.75];
             let from = [tip[0] - 18.0, tip[1] + 14.0];
-            let (end, head) = arrow_head(from, tip, OUTLINE);
-            sheet.line(vec![from, end], OUTLINE, look.ink());
+            let (end, head) = arrow_head(from, tip, look.tokens.outline_width);
+            sheet.line(vec![from, end], look.tokens.outline_width, look.ink());
             sheet.figures.push(Figure::Triangles(head, look.ink()));
         }
         let line = look.line();
@@ -484,11 +501,11 @@ impl Parts for PedigreeState {
             .map(|(person, name, _)| {
                 let figures = if person.is_proband() {
                     let (from, tip) = ([1.0, SIGN - 1.0], [SIGN - 1.0, 1.0]);
-                    let (end, head) = arrow_head(from, tip, OUTLINE);
+                    let (end, head) = arrow_head(from, tip, look.tokens.outline_width);
                     let line = vec![from, end];
                     let solid = crate::model::plot::StrokePattern::Solid;
                     vec![
-                        Figure::Line(line, OUTLINE, solid, look.ink()),
+                        Figure::Line(line, look.tokens.outline_width, solid, look.ink()),
                         Figure::Triangles(head, look.ink()),
                     ]
                 } else {

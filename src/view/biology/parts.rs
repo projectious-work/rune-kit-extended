@@ -9,15 +9,7 @@ use crate::model::plot::{MarkerShape, StrokePattern};
 use crate::view::messages::{BiologyMessages, Written};
 use crate::view::patterns::{Fold, ToolItem};
 use crate::view::render::{Figure, measure};
-use crate::view::tokens::{ChartTokens, Measures, caption, measures};
-
-/// Widths of lines, in points: grid and help lines, connections, outlines and what stands out.
-pub(super) const GUIDE: f32 = 1.0;
-pub(super) const AXIS: f32 = 1.25;
-pub(super) const OUTLINE: f32 = 1.5;
-pub(super) const STRONG: f32 = 3.0;
-/// How much of its color a light area keeps.
-pub(super) const AREA: f32 = 0.24;
+use crate::view::tokens::{ArrowTip, ChartTokens, Measures, caption, measures};
 
 /// The part of a state that all notations share.
 #[derive(Clone, Debug)]
@@ -146,12 +138,7 @@ impl Look {
             ResidueClass::Thymine => &words.class_thymine,
         };
         let entry = |class: &ResidueClass| Entry {
-            figures: bead(
-                [SIGN / 2.0; 2],
-                SIGN,
-                self.class(Some(*class)),
-                self.ground(),
-            ),
+            figures: bead(self, [SIGN / 2.0; 2], SIGN, self.class(Some(*class))),
             name: name(*class).clone(),
         };
         classes.iter().map(entry).collect()
@@ -304,13 +291,13 @@ pub trait Parts: Sized + 'static {
 }
 
 /// A round bead: a light area with an edge in full color, on a ground that hides what is below.
-pub(super) fn bead(at: [f32; 2], size: f32, color: Color, ground: Color) -> Vec<Figure> {
-    let inner = size - 2.0 * OUTLINE;
+pub(super) fn bead(look: &Look, at: [f32; 2], size: f32, color: Color) -> Vec<Figure> {
+    let inner = size - 2.0 * look.tokens.outline_width;
     let sign = |size, color| Figure::Sign(at, size, MarkerShape::Circle, color);
     vec![
         sign(size, color),
-        sign(inner, ground.alpha(1.0)),
-        sign(inner, color.alpha(color.a * AREA)),
+        sign(inner, look.ground().alpha(1.0)),
+        sign(inner, color.alpha(color.a * look.tokens.area_share)),
     ]
 }
 
@@ -332,7 +319,7 @@ pub(super) fn on_circle(at: [f32; 2], radius: f32, turn: f32) -> [f32; 2] {
 
 /// The end of the line of an arrow, and its head as triangles with a notch.
 pub(super) fn arrow_head(from: [f32; 2], tip: [f32; 2], width: f32) -> ([f32; 2], Vec<[f32; 2]>) {
-    let long = 3.0 + 4.0 * width;
+    let tip_of = ArrowTip::of(width);
     let whole = (tip[0] - from[0]).hypot(tip[1] - from[1]).max(1e-3);
     let way = [(tip[0] - from[0]) / whole, (tip[1] - from[1]) / whole];
     let back = |along: f32, side: f32| {
@@ -341,8 +328,15 @@ pub(super) fn arrow_head(from: [f32; 2], tip: [f32; 2], width: f32) -> ([f32; 2]
             tip[1] - way[1] * along + way[0] * side,
         ]
     };
-    let notch = back(long * (1.0 - 0.325), 0.0);
-    let half = long * 0.75 / 2.0;
-    let head = vec![tip, back(long, half), notch, tip, notch, back(long, -half)];
+    let notch = back(tip_of.length - tip_of.notch, 0.0);
+    let half = tip_of.breadth / 2.0;
+    let head = vec![
+        tip,
+        back(tip_of.length, half),
+        notch,
+        tip,
+        notch,
+        back(tip_of.length, -half),
+    ];
     (notch, head)
 }

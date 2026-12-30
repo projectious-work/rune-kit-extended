@@ -3,10 +3,7 @@
 
 use rune::Key;
 
-use super::parts::{
-    AXIS, Base, Entry, Extent, GUIDE, Hold, Look, Parts, STRONG, Sheet, Spot, Step, arrow_head,
-    bead,
-};
+use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step, arrow_head, bead};
 use crate::model::base::Id;
 use crate::model::biology::{Membrane, Molecule, ResidueClass, Side, SnakePlaces};
 use crate::view::messages::fill;
@@ -125,15 +122,21 @@ impl MembraneState {
         if self.selected == Some(number) {
             // A ring outside of the bead, with a gap, so that both colors can be told apart.
             let ring = crate::model::plot::MarkerShape::Circle;
-            sheet
-                .figures
-                .push(Figure::Sign(at, size + 3.0 * STRONG, ring, look.chosen()));
+            sheet.figures.push(Figure::Sign(
+                at,
+                size + 3.0 * look.tokens.strong_width,
+                ring,
+                look.chosen(),
+            ));
             let ground = look.ground().alpha(1.0);
-            sheet
-                .figures
-                .push(Figure::Sign(at, size + STRONG, ring, ground));
+            sheet.figures.push(Figure::Sign(
+                at,
+                size + look.tokens.strong_width,
+                ring,
+                ground,
+            ));
         }
-        sheet.figures.extend(bead(at, size, color, look.ground()));
+        sheet.figures.extend(bead(look, at, size, color));
         let letter = self.protein.residue(number).unwrap_or('X');
         let text = if self.wheel {
             format!("{letter}{number}")
@@ -153,7 +156,11 @@ impl MembraneState {
         let [top, bottom] = self.places.membrane().map(|y| (y + 1.0) * step);
         sheet.rect([0.0, top, wide, bottom - top], look.quiet().alpha(0.1));
         for y in [top, bottom] {
-            sheet.line(vec![[0.0, y], [wide, y]], AXIS, look.tokens.axis);
+            sheet.line(
+                vec![[0.0, y], [wide, y]],
+                look.tokens.axis_width,
+                look.tokens.axis,
+            );
         }
         let line = look.line();
         let words = &look.words;
@@ -172,7 +179,7 @@ impl MembraneState {
         let beads = self.places.beads();
         let points: Vec<[f32; 2]> = beads.iter().map(|b| place(b.at)).collect();
         if points.len() > 1 {
-            sheet.line(points.clone(), AXIS, look.quiet());
+            sheet.line(points.clone(), look.tokens.axis_width, look.quiet());
         }
         for (at, bead) in points.iter().zip(beads) {
             self.draw(&mut sheet, look, bead.number, *at, step);
@@ -217,7 +224,7 @@ impl MembraneState {
         // Each line by itself: a single one that turns so sharply gets false corners.
         for ends in wheel.places().windows(2) {
             let ends = vec![place(ends[0].at), place(ends[1].at)];
-            sheet.line(ends, GUIDE, look.tokens.axis);
+            sheet.line(ends, look.tokens.guide_width, look.tokens.axis);
         }
         let moment = wheel.moment();
         let long = moment[0].hypot(moment[1]);
@@ -225,8 +232,12 @@ impl MembraneState {
         // A shorter one would be only a head.
         if reach * step > 24.0 {
             let tip = place(moment.map(|v| v / long * reach));
-            let (end, head) = arrow_head(place([0.0; 2]), tip, STRONG);
-            sheet.line(vec![place([0.0; 2]), end], STRONG, look.ink());
+            let (end, head) = arrow_head(place([0.0; 2]), tip, look.tokens.strong_width);
+            sheet.line(
+                vec![place([0.0; 2]), end],
+                look.tokens.strong_width,
+                look.ink(),
+            );
             sheet.figures.push(Figure::Triangles(head, look.ink()));
         }
         for residue in wheel.places() {

@@ -3,9 +3,7 @@
 
 use rune::Key;
 
-use super::parts::{
-    AREA, AXIS, Base, Entry, Extent, GUIDE, Hold, Look, OUTLINE, Parts, STRONG, Sheet, Spot, Step,
-};
+use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step};
 use crate::model::base::Id;
 use crate::model::biology::{Branches, CladePlaces, Phylogeny};
 use crate::model::plot::MarkerShape;
@@ -196,15 +194,18 @@ impl PhylogenyState {
         wide.fold(0.0, f32::max).min(room).ceil() + 1.0
     }
 
-    /// The color and width of a branch: strong on the way from the root to the selection.
+    /// Whether a node lies on the way from the root to the selection.
+    pub(super) fn leads(&self, node: usize) -> bool {
+        self.selected
+            .is_some_and(|n| self.phylogeny.below(node).contains(&n))
+    }
+
+    /// The width and color of a branch: strong on the way from the root to the selection.
     pub(super) fn stroke(&self, look: &Look, node: usize) -> (f32, rune::Color) {
-        let chosen = self
-            .selected
-            .is_some_and(|n| self.phylogeny.below(node).contains(&n));
-        if chosen {
-            (STRONG, look.chosen())
+        if self.leads(node) {
+            (look.tokens.strong_width, look.chosen())
         } else {
-            (OUTLINE, look.ink())
+            (look.tokens.outline_width, look.ink())
         }
     }
 
@@ -218,7 +219,11 @@ impl PhylogenyState {
         room: f32,
     ) {
         let chosen = self.selected == Some(node);
-        let size = if chosen { DOT + 2.0 * STRONG } else { DOT };
+        let size = if chosen {
+            DOT + 2.0 * look.tokens.strong_width
+        } else {
+            DOT
+        };
         let color = if chosen { look.chosen() } else { look.ink() };
         sheet
             .figures
@@ -258,7 +263,7 @@ impl PhylogenyState {
                 at[0]
             };
             let area = [left - 3.0, at[1], wide + 6.0, at[3]];
-            sheet.rect(area, look.chosen().alpha(AREA));
+            sheet.rect(area, look.chosen().alpha(look.tokens.area_share));
         }
         if self.found.contains(&node) {
             let left = if hold == Hold::Right {
@@ -266,8 +271,12 @@ impl PhylogenyState {
             } else {
                 at[0]
             };
-            let y = at[1] + at[3] - OUTLINE;
-            sheet.line(vec![[left, y], [left + wide, y]], OUTLINE, look.chosen());
+            let y = at[1] + at[3] - look.tokens.outline_width;
+            sheet.line(
+                vec![[left, y], [left + wide, y]],
+                look.tokens.outline_width,
+                look.chosen(),
+            );
         }
         sheet.text(look, label, at, hold, look.ink());
     }
@@ -333,8 +342,11 @@ impl PhylogenyState {
                 }
             };
             join(
-                [ends[0] - OUTLINE / 2.0, ends[1] + OUTLINE / 2.0],
-                OUTLINE,
+                [
+                    ends[0] - look.tokens.outline_width / 2.0,
+                    ends[1] + look.tokens.outline_width / 2.0,
+                ],
+                look.tokens.outline_width,
                 look.ink(),
             );
             let way = taxa[node].children().iter().copied();
@@ -343,8 +355,12 @@ impl PhylogenyState {
                     .is_some_and(|n| self.phylogeny.below(*c).contains(&n))
             });
             if let Some([_, to]) = way.next().and_then(place) {
-                let half = STRONG / 2.0;
-                join([y.min(to) - half, y.max(to) + half], STRONG, look.chosen());
+                let half = look.tokens.strong_width / 2.0;
+                join(
+                    [y.min(to) - half, y.max(to) + half],
+                    look.tokens.strong_width,
+                    look.chosen(),
+                );
             }
         }
         for &node in nodes[1..].iter() {
@@ -416,7 +432,7 @@ impl PhylogenyState {
         let long = (length / span) as f32 * wide;
         let [x, y] = at;
         let bar = vec![[x, y - 3.0], [x, y], [x + long, y], [x + long, y - 3.0]];
-        sheet.line(bar, AXIS, look.quiet());
+        sheet.line(bar, look.tokens.axis_width, look.quiet());
         let places = (-ten.log10().floor()).clamp(0.0, 9.0) as usize;
         let text = look.number(length, places);
         let line = look.line();
@@ -630,6 +646,6 @@ impl PhylogenyState {
 
     /// Guides are drawn with this color.
     pub(super) fn guide(look: &Look) -> (f32, rune::Color) {
-        (GUIDE, look.tokens.axis)
+        (look.tokens.guide_width, look.tokens.axis)
     }
 }
