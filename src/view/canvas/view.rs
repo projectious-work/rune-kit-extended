@@ -121,6 +121,9 @@ impl<S: 'static> Link<S> {
         let chosen = state.chosen.clone();
         let live = state.live.clone();
         let out = f(state);
+        if state.revision() != revision {
+            state.fit_objects(&self.fonts);
+        }
         if state.chosen != chosen {
             state.panels.chosen();
         }
@@ -340,6 +343,7 @@ impl<S: 'static> Link<S> {
                 }
             }),
             state_mut: Rc::new(move |s| &mut (state.get_mut)(s).inner),
+            show: Rc::new(move |s, area| (state.get_mut)(s).show_inside(area)),
             leave: Rc::new(move |s, tx| {
                 leave.act(s, tx, CanvasState::leave);
                 tx.focus(leave.stage(), true);
@@ -618,7 +622,10 @@ fn stage<S: 'static>(
         .cursor(tool.cursor(pans))
         .hit()
         .on_layout_tx(move |s: &mut S, [x, y, _, _], _| {
-            (places.get_mut)(s).origin = [x, y];
+            let state = (places.get_mut)(s);
+            state.origin = [x, y];
+            // Before the first look nobody knew how much room the letters take.
+            state.fit_objects(&places.fonts);
         })
         .pointer_buttons([PointerButton::Middle])
         .on_drag(move |s: &mut S, drag: &mut Drag, tx| drags.drag(s, drag, tx))

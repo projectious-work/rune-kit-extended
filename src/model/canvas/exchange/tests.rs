@@ -7,8 +7,8 @@ use super::*;
 use crate::model::base::Id;
 use crate::model::canvas::element::*;
 use crate::model::canvas::{
-    CanvasImage, Card, Layout, Mind, MindFlow, Note, Object, Outline, Records, Slot, Table, Tag,
-    Topic,
+    CanvasImage, Card, CellRange, Layout, Mind, MindFlow, Note, Object, Outline, Records, Slot,
+    Table, TableAxis, Tag, Topic,
 };
 
 /// A drawing made by Excalidraw 0.18.1 itself.
@@ -155,13 +155,12 @@ fn objects() -> Vec<Object> {
             tags,
             person: None,
         }),
-        Object::Table(Table {
-            columns: vec![80.0, 99.9],
-            rows: vec![vec!["a".into(), "b\nc".into()], vec![String::new(); 2]],
-        }),
-        Object::Records(Records {
-            title: "Work".into(),
-            layout: Layout::Timeline,
+        Object::Table(table()),
+        Object::Records({
+            let mut list = Records::default();
+            list.title = "Work".into();
+            list.layout = Layout::Timeline;
+            list
         }),
         Object::Mind(Mind {
             root: topic(
@@ -181,6 +180,22 @@ fn objects() -> Vec<Object> {
             name: "Orders".into(),
         }),
     ]
+}
+
+fn table() -> Table {
+    let mut table = Table::of_texts([["a", "b\nc", ""], ["", "d", "e"], ["f", "", "g"]]).unwrap();
+    table.set_size(TableAxis::Rows, 1, 60.0);
+    table.set_size(TableAxis::Columns, 2, 99.5);
+    table.set_head(TableAxis::Columns, true);
+    table.merge(CellRange::new([1, 0], [2, 1]));
+    table.change(CellRange::one([0, 1]), |cell| {
+        cell.fill = Some(CanvasColor::Named(Hue::Teal));
+        cell.align = TextAlign::Right;
+        cell.bold = true;
+    });
+    table.font = CanvasFont::Code;
+    table.letters = 12.0;
+    table
 }
 
 fn same(canvas: &Canvas) {

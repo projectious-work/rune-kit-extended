@@ -30,7 +30,11 @@ pub use canvas_slides::CanvasSlidesMessages;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
+mod canvas_table;
+#[cfg(feature = "canvas")]
 pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+pub use canvas_table::CanvasTableMessages;
 #[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]
@@ -39,6 +43,10 @@ pub use canvas_create::CanvasCreateMessages;
 mod canvas_look;
 #[cfg(feature = "canvas")]
 pub use canvas_look::CanvasLookMessages;
+#[cfg(feature = "canvas")]
+mod canvas_records;
+#[cfg(feature = "canvas")]
+pub use canvas_records::CanvasRecordsMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

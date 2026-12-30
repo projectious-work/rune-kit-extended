@@ -435,6 +435,7 @@ fn list<S: 'static>(link: &Link<S>, state: &CreateState, groups: &[Group<'_>], k
             })
             .collect();
         let tiles = row()
+            .key(format!("{}/tiles/{at}", state.key))
             .w_full()
             .flex_wrap()
             .gap(space.related)

@@ -27,8 +27,17 @@ const STEPS: usize = 200;
 pub(super) const GRID: f32 = 20.0;
 /// The room around the drawing when all of it shows, in points.
 const AROUND: f32 = 32.0;
+/// The room between a new object and what is there, in points of the drawing.
+const BESIDE: f32 = 40.0;
 /// The longest side of a picture that is put on the canvas, in points of the drawing.
 const PICTURE: f32 = 480.0;
+
+/// Whether two boxes have a point in common.
+fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
+    [0, 1]
+        .iter()
+        .all(|&i| a[i] < b[i] + b[i + 2] && b[i] < a[i] + a[i + 2])
+}
 
 /// The look that new elements get.
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +112,8 @@ pub struct CanvasState {
     pub(super) kept: RefCell<Kept>,
     pub(super) tools: Fold,
     pub(super) panels: Panels,
+    /// Whether there may be objects whose texts were not measured yet.
+    pub(super) fresh: bool,
     /// The size of the whole view with its panels when it was built last.
     pub(super) room: Cell<[f32; 2]>,
     /// The key of the view, with which those of its panels begin.
@@ -126,7 +137,8 @@ impl CanvasState {
         enters
     }
 
-    /// Adds an object in the middle of the view, or with its middle at a point, and goes into it.
+    /// Adds an object with its middle at a point and goes into it. Without a point it stands in the middle
+    /// of the view, or to the right of everything if something is there.
     ///
     /// # Errors
     ///
@@ -136,13 +148,24 @@ impl CanvasState {
         let [w, h] = object.usual_size();
         let [x, y] = at.unwrap_or_else(|| self.middle());
         let id = self.canvas.free_id("object");
-        let area = [x - w / 2.0, y - h / 2.0, w, h];
+        let mut area = [x - w / 2.0, y - h / 2.0, w, h];
+        let beside = at.is_none() && self.canvas.elements().any(|e| meet(bounds(e), area));
+        if beside {
+            let all = CanvasState::box_of(self.canvas.elements()).unwrap_or_default();
+            area = [all[0] + all[2] + BESIDE, all[1], w, h];
+        }
         let mut element = Element::new(id.clone(), Form::Object(Box::new(object)), area);
         element.look = self.look;
         let before = self.canvas.clone();
         self.canvas.add(element)?;
+        self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
+        if beside {
+            self.show(area);
+        } else {
+            self.reveal(&id);
+        }
         self.enter(&id);
         Ok(id)
     }
@@ -155,6 +178,7 @@ impl CanvasState {
             words: style.words,
             heads: style.heads,
             snaps: true,
+            fresh: true,
             ..CanvasState::default()
         }
     }
@@ -178,6 +202,7 @@ impl CanvasState {
             reads: self.reads,
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
+            panels: std::mem::take(&mut self.panels),
             ..CanvasState::new(canvas)
         };
     }
@@ -421,6 +446,34 @@ impl CanvasState {
     /// Shows this box of the drawing as large as it fits, but not larger than life.
     pub fn show(&mut self, area: [f32; 4]) {
         self.camera = Some(Camera::around(area, self.view.get(), AROUND));
+    }
+
+    /// Moves the drawing just so far that a box of the object shows that the user is in.
+    pub(super) fn show_inside(&mut self, [x, y, w, h]: [f32; 4]) {
+        let own = self.live.as_ref().and_then(|id| self.canvas.get(id));
+        let Some(own) = own.filter(|own| own.angle == 0.0) else {
+            return;
+        };
+        let from = [own.area[0] + x, own.area[1] + y];
+        let camera = self.look_at();
+        let room = AROUND / camera.scale;
+        let [left, top, wide, high] = camera.shown(self.view.get());
+        let by = [(from[0], w, left, wide), (from[1], h, top, high)].map(
+            |(from, size, start, shown)| {
+                let before = from - room - start;
+                let after = from + size + room - start - shown;
+                // What is larger than the view shows where it begins.
+                if before < 0.0 {
+                    before
+                } else {
+                    after.clamp(0.0, before)
+                }
+            },
+        );
+        if by != [0.0; 2] {
+            let camera = self.camera_mut();
+            camera.at = [camera.at[0] + by[0], camera.at[1] + by[1]];
+        }
     }
 
     /// Moves the drawing so that an element shows.

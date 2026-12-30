@@ -119,7 +119,7 @@ impl CreateKind {
 
 impl CreateItem {
     /// What it is called.
-    pub(super) fn name(self, messages: &CanvasCreateMessages) -> &str {
+    pub(in crate::view::canvas) fn name(self, messages: &CanvasCreateMessages) -> &str {
         match self {
             CreateItem::Rectangle => &messages.rectangle,
             CreateItem::Diamond => &messages.diamond,
@@ -182,18 +182,16 @@ impl CreateItem {
         Some(match self {
             CreateItem::Note => Object::Note(Note::default()),
             CreateItem::Card => Object::Card(Card::default()),
-            CreateItem::Table => Object::Table(Table {
-                columns: vec![160.0; 3],
-                rows: vec![vec![String::new(); 3]; 4],
-            }),
-            CreateItem::Board | CreateItem::Timeline => Object::Records(Records {
-                layout: if self == CreateItem::Board {
+            CreateItem::Table => Object::Table(Table::default()),
+            CreateItem::Board | CreateItem::Timeline => {
+                let mut list = Records::default();
+                list.layout = if self == CreateItem::Board {
                     Layout::Columns
                 } else {
                     Layout::Timeline
-                },
-                ..Records::default()
-            }),
+                };
+                Object::Records(list)
+            }
             CreateItem::Mind => {
                 let [_, topic, ..] = &words.mind_map;
                 Object::Mind(Mind::new(Topic::new(topic.clone())))
@@ -281,6 +279,7 @@ impl CanvasState {
     fn place(&mut self, elements: Vec<Element>) -> Result<(), ModelError> {
         let before = self.canvas.clone();
         self.canvas.add_all(elements)?;
+        self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
         Ok(())

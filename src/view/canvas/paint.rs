@@ -353,6 +353,11 @@ impl<S: 'static> Painter<'_, S> {
             kit: self.kit,
             look: element.look,
             size,
+            scale: self.camera.scale,
+            shown: (element.angle == 0.0).then(|| {
+                let [x, y, w, h] = self.camera.shown(self.state.view.get());
+                [x - element.area[0], y - element.area[1], w, h]
+            }),
             live,
             today: self.today,
             state: if live { &self.state.inner } else { &self.idle },

@@ -131,7 +131,12 @@ pub(crate) use words::text_width;
 pub(crate) use zoom::zoomed;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
-#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-core",
+    feature = "planning",
+    feature = "print"
+))]
 pub(crate) fn clipped(element: rune::El, radius: f32) -> rune::El {
     element.clip_rounded(radius)
 }
