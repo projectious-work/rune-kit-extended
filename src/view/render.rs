@@ -50,7 +50,7 @@ mod network;
 mod paint;
 #[cfg(feature = "planning")]
 mod plan;
-#[cfg(feature = "charts-special")]
+#[cfg(any(feature = "biology", feature = "charts-special"))]
 mod special;
 #[cfg(feature = "export")]
 mod still;
@@ -92,7 +92,11 @@ pub(crate) use ink::{digit_width, modules, pen_lines};
 pub(crate) use input::PinchSteps;
 #[cfg(feature = "charts-special")]
 pub(crate) use input::plane;
-#[cfg(any(feature = "charts-network", feature = "charts-special"))]
+#[cfg(any(
+    feature = "biology",
+    feature = "charts-network",
+    feature = "charts-special"
+))]
 pub(crate) use input::pointed;
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::Numbers;
@@ -105,7 +109,9 @@ pub(crate) use network::{Patch, patches};
 #[cfg(feature = "planning")]
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 #[cfg(feature = "charts-special")]
-pub(crate) use special::{Figure, figures, kept_figures, width_of};
+pub(crate) use special::kept_figures;
+#[cfg(any(feature = "biology", feature = "charts-special"))]
+pub(crate) use special::{Figure, figures, width_of};
 #[cfg(feature = "export")]
 pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 #[cfg(any(

@@ -234,7 +234,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.biology"]
 
 [[module]]
 id = "model.graph"
@@ -341,6 +341,17 @@ id = "view.math"
 provides = ["MathView", "lines of text with formulas"]
 depends_on = ["model.math", "view.tokens", "view.messages", "view.render"]
 optional_depends_on = ["model.time", "model.export", "view.export"]
+
+[[module]]
+id = "model.biology"
+provides = ["alignments, membrane proteins, phylogenies and pedigrees", "their readers and the places of their parts"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "view.biology"
+provides = ["NotationView and the states of four notations"]
+depends_on = ["model.base", "model.biology", "model.plot", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["model.export", "model.time", "view.export"]
 
 # --- Cargo features of the crate (RKA-007) ---
 
@@ -515,6 +526,12 @@ modules = ["model.math", "view.math", "view.render"]
 rune_kit_features = []
 dependencies = ["ratex-katex-fonts", "ratex-layout", "ratex-parser", "ratex-types", "rune-font"]
 effect = "formulas; the features of documents, charts and diagrams show them in their texts where a host turns that on"
+
+[[feature]]
+name = "biology"
+enables = ["charts-core"]
+modules = ["model.biology", "view.biology"]
+rune_kit_features = []
 
 [[feature]]
 name = "stories"

@@ -189,4 +189,16 @@ signs! {
     /// A flag.
     FLAG "flag"
         "M4 14V2.5M4 3H12L10 6L12 9H4"
+    /// Lines below each other with gaps.
+    SEQUENCES "sequences"
+        "M2 4H6M8.5 4H14M2 8H9M11.5 8H14M2 12H4M6.5 12H14"
+    /// A chain that winds through a band.
+    MEMBRANE "membrane"
+        "M1.5 5.5H14.5M1.5 10.5H14.5M4 13.5V4A2 2 0 0 1 8 4V12A2 2 0 0 0 12 12V2.5"
+    /// A tree that lies on its side.
+    DESCENT "descent"
+        "M1.5 9H5M5 5V13M5 13H14M5 5H9M9 2.5V7.5M9 2.5H14M9 7.5H14"
+    /// A square and a circle with a child.
+    FAMILY "family"
+        "M2 2.5H6V6.5H2ZM10 4.5A2 2 0 1 0 14 4.5A2 2 0 1 0 10 4.5M6 4.5H10M8 4.5V9.5M6 9.5H10V13.5H6Z"
 }

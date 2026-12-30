@@ -3,6 +3,8 @@
 
 #[cfg(feature = "assistant")]
 pub mod assistant;
+#[cfg(feature = "biology")]
+pub mod biology;
 #[cfg(feature = "charts-core")]
 pub mod charts;
 #[cfg(feature = "editors")]
