@@ -19,11 +19,13 @@ mod object;
 mod records;
 mod rough;
 mod shape;
+mod slides;
 mod snap;
 mod table;
 mod templates;
 #[cfg(test)]
 mod tests;
+mod way;
 
 pub use arrange::{Edge, align, distribute, flip};
 pub use card::Card;
@@ -45,6 +47,9 @@ pub use object::{Object, Slot};
 pub use records::{Layout, Records};
 pub use rough::{Paint, Stroke, strokes};
 pub use shape::{Outline, OutlineGroup};
+pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
 pub use table::Table;
 pub use templates::{Template, TemplateWords};
+pub(crate) use way::united;
+pub use way::{Stop, StopKind, Way, reading_order};

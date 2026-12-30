@@ -177,7 +177,7 @@ optional_depends_on = ["model.time", "model.canvas"]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export"]
+optional_depends_on = ["model.time", "model.export", "model.canvas"]
 
 [[module]]
 id = "view.patterns"

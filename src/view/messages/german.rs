@@ -11,6 +11,8 @@ use super::AssistantMessages;
 use super::CanvasCreateMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasSlidesMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "export")]
@@ -73,6 +75,8 @@ mod board;
 mod canvas;
 #[cfg(feature = "canvas")]
 mod canvas_create;
+#[cfg(feature = "canvas")]
+mod canvas_slides;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "editors")]
@@ -156,6 +160,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "canvas")]
     let kit = kit
         .with_ext(CanvasMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
         .with_ext(CanvasCreateMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
