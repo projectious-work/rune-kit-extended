@@ -15,6 +15,7 @@ use crate::view::messages::{WorkbenchMessages, fill};
 use crate::view::tokens::measures;
 use crate::view::workbench::maximize::SHOW_ALL;
 use crate::view::workbench::panels::{MOVE, header_button};
+use crate::view::workbench::tabs::{corner, finish, strip_kit, with_pill};
 
 /// Where a group is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,18 +75,6 @@ fn arrow(event: &KeyEvent) -> Option<[f32; 2]> {
     }
 }
 
-/// Changes the element with the key `pill` in `slot`: the part of a tab that takes the pointer.
-fn with_pill(slot: &mut El, step: impl FnOnce(El) -> El) {
-    let at = slot
-        .children
-        .iter()
-        .position(|c| c.key_ref() == Some("pill"));
-    if let Some(at) = at {
-        let pill = slot.children.remove(at);
-        slot.children.insert(at, step(pill));
-    }
-}
-
 impl<S: 'static> Docking<'_, S> {
     /// The group with its tabs and panels.
     pub(super) fn group(&self, kit: &Kit, frame: Frame<'_>, menu: Option<El>) -> El {
@@ -96,7 +85,7 @@ impl<S: 'static> Docking<'_, S> {
             m.shape.line
         };
         let radius = if line > 0.0 { m.shape.panel } else { 0.0 };
-        let corner = (radius - line).max(0.0);
+        let inner = (radius - line).max(0.0);
         let floating = match frame.kind {
             Kind::Floating(place) if !frame.filled => Some(place),
             _ => None,
@@ -106,9 +95,10 @@ impl<S: 'static> Docking<'_, S> {
             .items_center()
             .gap(m.space.control)
             .px(m.space.control)
-            .py(m.space.control)
+            // Nothing stands between the tab that shows and its panel.
+            .pt(m.space.control)
             .fill(kit.c.bg_deep)
-            .corners([corner, corner, 0.0, 0.0])
+            .corners([inner, inner, 0.0, 0.0])
             .children(floating.map(|place| self.mover(kit, frame, place)))
             .child(self.strip(kit, frame))
             .children(frame.filled.then(|| self.show_all(kit, frame)))
@@ -202,6 +192,7 @@ impl<S: 'static> Docking<'_, S> {
                 fade_width: m.space.group,
             })
             .fill(kit.c.bg_deep)
+            .tab_radius(corner(kit))
             .hover_none(m.target > 0.0)
             // A finger moves the row itself; the arrows would be too small for it.
             .overflow_chevrons(m.target == 0.0)
@@ -242,7 +233,10 @@ impl<S: 'static> Docking<'_, S> {
                 }
             });
         }
-        let room = el().grow(1.0).min_w(0.0).child(strip.build(kit));
+        let room = el()
+            .grow(1.0)
+            .min_w(0.0)
+            .child(strip.build(&strip_kit(kit)));
         if single {
             room
         } else {
@@ -279,6 +273,7 @@ impl<S: 'static> Docking<'_, S> {
                 pill
             });
         }
+        finish(kit, &mut slot, *panel == frame.group.active);
         if frame.kind == Kind::Single {
             return slot;
         }

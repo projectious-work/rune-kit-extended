@@ -550,7 +550,7 @@ fn toggle<S: 'static>(
     let sign = if open {
         kit.glyph.chevron_down
     } else {
-        kit.glyph.caret_right
+        &rune_kit::glyphs::CHEVRON_RIGHT
     };
     toggle = toggle
         .key(format!("{}/toggle/{}", link.key, node.id.key_part()))

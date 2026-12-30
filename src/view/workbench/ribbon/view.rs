@@ -15,6 +15,7 @@ use crate::model::base::Id;
 use crate::view::messages::{WorkbenchMessages, fill};
 use crate::view::patterns::{FoldedToolbar, Motion, ToolChoice};
 use crate::view::tokens::{Design, Measures, caption, measures};
+use crate::view::workbench::tabs::{corner, finish, strip_kit, with_pill};
 
 type Emit<S> = Rc<dyn Fn(&mut S, RibbonEvent, &mut Tx)>;
 type Get<S> = Rc<dyn Fn(&S) -> &RibbonState>;
@@ -85,6 +86,7 @@ impl<S: 'static> Ribbon<S> {
                 .w_full()
                 .px(layout.space.related)
                 .py(layout.space.control)
+                .fill(kit.c.bg_base)
                 .child(panel)
         });
         // Closed, it stays in the view without height, so that it opens and closes smoothly.
@@ -142,13 +144,13 @@ impl<S: 'static> Ribbon<S> {
         let items = self.tabs.iter().map(|tab| {
             TabItem::new(tab.id.key_part().into_owned(), tab.title.clone())
                 .controls(panel.clone())
-                .decorate(|mut slot, _| {
+                .decorate(move |mut slot, _| {
                     // Rune Kit draws an empty box in place of an icon.
-                    for pill in &mut slot.children {
-                        if pill.key_ref() == Some("pill") {
-                            pill.children.retain(|c| c.key_ref() != Some("avatar"));
-                        }
-                    }
+                    with_pill(&mut slot, |mut pill| {
+                        pill.children.retain(|c| c.key_ref() != Some("avatar"));
+                        pill
+                    });
+                    finish(kit, &mut slot, shown.is_some_and(|s| s.id == tab.id));
                     slot
                 })
         });
@@ -159,6 +161,7 @@ impl<S: 'static> Ribbon<S> {
                 fade_width: layout.space.group,
             })
             .fill(kit.c.bg_deep)
+            .tab_radius(corner(kit))
             .hover_none(layout.target > 0.0)
             .overflow_chevrons(layout.target == 0.0)
             .label(self.name.clone())
@@ -210,7 +213,12 @@ impl<S: 'static> Ribbon<S> {
             .items_center()
             .gap(layout.space.related)
             .px(layout.space.related)
-            .child(el().grow(1.0).min_w(0.0).child(strip.build(kit)))
+            .pt(layout.space.control)
+            .child(
+                el().grow(1.0)
+                    .min_w(0.0)
+                    .child(strip.build(&strip_kit(kit))),
+            )
             .child(fold)
     }
 

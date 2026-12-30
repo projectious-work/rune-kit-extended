@@ -15,7 +15,7 @@ use crate::model::base::Id;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{measures, text_roles};
+use crate::view::tokens::{Measures, measures, text_roles};
 
 /// The width of the choice of a person, in points.
 const CHOICE: f32 = 220.0;
@@ -187,8 +187,6 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         rows.extend(self.end(kit));
         let list = col()
             .key(format!("{}/list", self.key))
-            .w_full()
-            .px(edge(kit))
             .shrink()
             .min_h(0.0)
             .scroll(ScrollSpec::default())
@@ -201,8 +199,8 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
             .grow(1.0)
             .min_h(0.0)
             .gap(space.group)
-            .child(row().px(edge(kit)).child(self.choice(state, kit, layer)))
-            .child(list)
+            .child(row().child(self.choice(state, kit, layer)))
+            .child(Measures::reach_out(list, edge(kit)))
     }
 
     /// The choice of a person, from everybody who did something.

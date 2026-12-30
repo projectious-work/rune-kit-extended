@@ -31,7 +31,8 @@ switch or a small menu. **Rank** means the number that the host gives with `keep
 - **RIB-010** Where the `Kit` has touch sizes, every control SHALL be at least 44 points high and wide. In a window of 360 points nothing
   SHALL stand outside it (`RKE-092`).
 - **RIB-011** Distances, type and colors SHALL come from the design layer, texts from `WorkbenchMessages`, and movement SHALL follow
-  `purposeful-motion`.
+  `purposeful-motion`. The tab that shows SHALL have the ground of its commands, SHALL meet them without a gap, and SHALL have a line in the
+  accent color.
 
 ## Quality
 

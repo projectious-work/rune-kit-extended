@@ -499,6 +499,13 @@ impl Measures {
     pub(in crate::view) fn ring(&self) -> f32 {
         self.focus_width + self.shape.line
     }
+
+    /// Lets `list`, a child of a column that clips where it scrolls, reach `room` points out on both
+    /// sides. What it holds keeps in line with what stands above it, and its focus rings have room.
+    #[allow(dead_code, reason = "only some features have lists of controls")]
+    pub(in crate::view) fn reach_out(list: rune::El, room: f32) -> rune::El {
+        list.self_stretch().px(room).mx(-room)
+    }
 }
 
 /// The measures of the layer of `kit`.

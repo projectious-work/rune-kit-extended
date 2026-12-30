@@ -187,6 +187,7 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
         .max_w(WIDTH)
         .h(HEIGHT)
         .padding(space::of(k).panel)
+        .radius(k.radius.lg)
         .border(1.0, k.c.border_base)
         .child(panel);
     let mut children = vec![

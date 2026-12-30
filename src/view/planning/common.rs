@@ -267,7 +267,6 @@ pub(super) fn shell(key: &str, kit: &Kit) -> El {
         .min_h(0.0)
         .gap(layout.space.related)
         .fill(kit.c.bg_base)
-        .px(layout.ring())
         .pb(layout.ring())
 }
 

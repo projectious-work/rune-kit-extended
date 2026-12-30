@@ -50,6 +50,7 @@ share one place, of which one shows. **Area** means the element that `Docking::b
 - **DKG-010** Where the `Kit` has touch sizes, every control SHALL be at least 44 points high and wide (`RKE-092`).
 - **DKG-020** Tabs, handles and buttons SHALL have a role and a name; moves, maximizing and showing all SHALL be announced. Texts SHALL come
   from `WorkbenchMessages`, except the name of a divider, which Rune sets. Distances and colors SHALL come from the design layer.
+  The tab that shows SHALL have the ground of its panel, SHALL meet it without a gap, and SHALL have a line in the accent color.
 
 ## Quality
 

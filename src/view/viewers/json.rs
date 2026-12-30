@@ -262,6 +262,7 @@ impl<S: 'static> JsonTreeView<S> {
             .self_stretch()
             .radius(layout.shape.panel)
             .border(layout.shape.line, kit.c.border_base)
+            .py(layout.space.control)
             .scroll(ScrollSpec::default())
             .on_key(move |s: &mut S, event, tx| keys.key(s, event, &copied, tx))
             .on_focus_change(move |s: &mut S, focused, _| focus(s).focused = focused)
@@ -424,7 +425,7 @@ fn fold(kit: &Kit, layout: &Measures, open: Option<bool>) -> El {
     let size = layout.icon.regular;
     let sign = match open {
         Some(true) => kit.glyph.chevron_down,
-        Some(false) => kit.glyph.caret_right,
+        Some(false) => &glyphs::CHEVRON_RIGHT,
         None => return row().w(size),
     };
     icon(sign, size).color(kit.c.icon_muted)
