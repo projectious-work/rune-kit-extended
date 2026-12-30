@@ -158,6 +158,11 @@ fn x_window(state: &ChartState) -> (f64, f64) {
     ((x.start() - T0) / DAY, (x.end() - T0) / DAY)
 }
 
+/// The day at a share of the overview, which has room for a twentieth beside the data.
+fn day_at(share: f64) -> f64 {
+    199.0 * (1.1 * share - 0.05)
+}
+
 fn near(a: (f64, f64), b: (f64, f64)) -> bool {
     (a.0 - b.0).abs() < 1.5 && (a.1 - b.1).abs() < 1.5
 }
@@ -167,7 +172,7 @@ fn rng002_the_edges_of_the_window_are_dragged_and_reported_once() {
     let mut page = with_overview();
     page.drag("chart/overview", [0.0, 0.5], [0.25, 0.5]);
     assert!(
-        near(x_window(page.chart()), (49.75, 199.0)),
+        near(x_window(page.chart()), (day_at(0.25), day_at(1.0))),
         "{:?}",
         x_window(page.chart())
     );
@@ -178,14 +183,17 @@ fn rng002_the_edges_of_the_window_are_dragged_and_reported_once() {
     );
     page.drag("chart/overview", [1.0, 0.5], [0.5, 0.5]);
     assert!(
-        near(x_window(page.chart()), (49.75, 99.5)),
+        near(x_window(page.chart()), (day_at(0.25), day_at(0.5))),
         "{:?}",
         x_window(page.chart())
     );
     // Past the other edge the window stays as wide as the axis allows.
     page.drag("chart/overview", [0.25, 0.5], [0.9, 0.5]);
     let (start, end) = x_window(page.chart());
-    assert!(start < end && (end - 99.5).abs() < 1.5, "{start} {end}");
+    assert!(
+        start < end && (end - day_at(0.5)).abs() < 1.5,
+        "{start} {end}"
+    );
 }
 
 #[test]
@@ -196,14 +204,14 @@ fn rng003_the_window_moves_as_a_whole_and_stays_within_the_data() {
     page.drag("chart/overview", [0.9, 0.5], [0.5, 0.5]);
     let (start, end) = x_window(page.chart());
     assert!(
-        near((start, end), (0.4 * 199.0, 0.6 * 199.0)),
+        near((start, end), (day_at(0.4), day_at(0.6))),
         "{start} {end}"
     );
     page.drag("chart/overview", [0.5, 0.5], [0.0, 0.5]);
-    assert!(near(x_window(page.chart()), (0.0, 0.2 * 199.0)));
+    assert!(near(x_window(page.chart()), (day_at(0.0), day_at(0.2))));
     // A press beside the window brings it there.
     page.press_at("chart/overview", [0.7, 0.5]);
-    assert!(near(x_window(page.chart()), (0.6 * 199.0, 0.8 * 199.0)));
+    assert!(near(x_window(page.chart()), (day_at(0.6), day_at(0.8))));
     assert_eq!(page.events().len(), 3);
 }
 
@@ -223,13 +231,13 @@ fn rng010_each_part_of_the_window_is_a_slider_with_keys() {
     page.press(Key::Right);
     let (start, end) = x_window(page.chart());
     assert!(
-        (start - 0.12 * 199.0).abs() < 0.01 && end == 199.0,
+        (start - day_at(0.12)).abs() < 0.01 && (end - day_at(1.0)).abs() < 0.01,
         "{start} {end}"
     );
     assert_eq!(page.events().len(), 2);
     page.focus("chart/overview/window");
     page.press(Key::Home);
-    assert!(near(x_window(page.chart()), (0.0, 0.88 * 199.0)));
+    assert!(near(x_window(page.chart()), (day_at(0.0), day_at(0.88))));
     page.focus("chart/overview/end");
     page.press(Key::Home);
     let (start, end) = x_window(page.chart());
@@ -275,7 +283,7 @@ fn rng001_a_chart_from_left_to_right_has_no_overview() {
 fn rng020_charts_of_a_group_zoom_select_and_point_together() {
     let mut page = group();
     let all = page.chart().window();
-    assert_eq!((all.end() - all.start()) / DAY, 89.0);
+    assert!(((all.end() - all.start()) / DAY - 1.1 * 89.0).abs() < 1e-6);
     assert_eq!(
         page.rect("load/surface/area")[0],
         page.rect("memory/surface/area")[0]
@@ -509,7 +517,7 @@ fn not024_an_index_chart_shows_new_data() {
     };
     let mut state = IndexState::new("index", growth(0, 100), T0, "Start").unwrap();
     state.set_spec(growth(0, 200)).unwrap();
-    assert_eq!(shown(&state), [0, 199]);
+    assert_eq!(shown(&state), [-10, 209]);
     // The window of the user stays, also with another start, while it shows some of the data.
     let window = Window::new(T0 + 20.0 * DAY, T0 + 60.0 * DAY).unwrap();
     state.chart_mut().plot_mut().set_x_window(window);
@@ -519,7 +527,7 @@ fn not024_an_index_chart_shows_new_data() {
     assert_eq!(shown(&state), [20, 60]);
     state.set_spec(growth(300, 50)).unwrap();
     // The mark at the start is shown with them.
-    assert_eq!(shown(&state), [9, 349]);
+    assert_eq!(shown(&state), [-8, 366]);
 }
 
 #[test]

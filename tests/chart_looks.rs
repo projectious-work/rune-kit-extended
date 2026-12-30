@@ -8,7 +8,8 @@
     feature = "charts-special",
     feature = "charts-network",
     feature = "maps",
-    feature = "planning"
+    feature = "planning",
+    feature = "theme-projectious"
 ))]
 
 #[path = "../examples/gallery/app.rs"]
@@ -16,9 +17,10 @@ mod app;
 #[path = "support/phone.rs"]
 mod phone;
 
-use app::{Appearance, Gallery, Page};
+use app::{Appearance, Gallery, Page, Theme};
 use phone::{save, settle, with_text};
 use rune::{Env, Runtime};
+use rune_kit_extended::view::theme_projectious::FONTS;
 
 /// The chart pages with the height that shows all of each.
 const PAGES: [(&str, f32); 17] = [
@@ -81,4 +83,36 @@ fn pictures_2() {
 #[test]
 fn pictures_3() {
     pictures(2);
+}
+
+/// The same with the theme of projectious.work, for the pages that show most kinds of plots.
+#[test]
+fn pictures_in_the_projectious_theme() {
+    for (name, high) in PAGES {
+        if !["charts", "compare", "statistical", "scientific"].contains(&name) {
+            continue;
+        }
+        let mut gallery = Gallery::new();
+        gallery.set_theme(Theme::Projectious);
+        let mut rt = Runtime::new(gallery, app::view, (1200.0, high), Env::new(false, 2.0));
+        with_text(&mut rt);
+        rt.update(|_, tx| {
+            for font in FONTS {
+                assert!(!tx.add_static_font(font).is_empty(), "a font loads");
+            }
+            let (text, code) = Theme::Projectious.families();
+            tx.set_font_families(text, code);
+        });
+        settle(&mut rt);
+        rt.state.set_page(Page::from_id(name).unwrap());
+        for _ in 0..3 {
+            settle(&mut rt);
+        }
+        save(
+            &mut rt,
+            (1200.0, high),
+            "chart-looks",
+            &format!("{name}-desk-projectious"),
+        );
+    }
 }

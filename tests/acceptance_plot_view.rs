@@ -646,7 +646,7 @@ fn rtr046_linear_labels_have_the_decimals_of_the_step() {
     assert_eq!(texts(&rt, 'y'), ["0", "2", "4", "6", "8"]);
     let rt = show((-0.05, 0.95), (-30.0, 70.0));
     assert_eq!(texts(&rt, 'x'), ["0.0", "0.2", "0.4", "0.6", "0.8"]);
-    assert_eq!(texts(&rt, 'y'), ["-20", "0", "20", "40", "60"]);
+    assert_eq!(texts(&rt, 'y'), ["\u{2212}20", "0", "20", "40", "60"]);
     let rt = show((-1e5, 9e5), (0.5, 10.5));
     assert_eq!(
         texts(&rt, 'x'),
@@ -694,7 +694,9 @@ fn rtr046_time_labels_depend_on_the_step() {
     let rt = show(noon + 2_000, noon + 62_000);
     assert_eq!(
         texts(&rt, 'x'),
-        ["12:00:15", "12:00:30", "12:00:45", "12:01:00"]
+        [
+            "12:00:10", "12:00:20", "12:00:30", "12:00:40", "12:00:50", "12:01:00"
+        ]
     );
     // The year 10000 has no text.
     let rt = show(

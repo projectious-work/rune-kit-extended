@@ -26,7 +26,7 @@ filtering; collapsing columns.
 - A host shows its board and answers a proposed move with fewer than 200 lines of its own code; the page `board` of the
   gallery is the measure.
 - Every move that is possible with the pointer is possible with keys and with buttons (journeys J2 and J3).
-- A board without lanes gives the same pictures and the same tree of names as v1.
+- A board without lanes and without a held card gives the same tree of names as v1.
 - The owner moves a card on the gallery page on the Mac without reading instructions beyond the line on the page.
 
 ## Assumptions and dependencies
@@ -52,6 +52,12 @@ filtering; collapsing columns.
 - **A limit informs.** The board shows that a move exceeds a limit and proposes it anyway; the host decides.
 - **Cards have one height**, so that only the visible ones are built and a pointer position gives a place without
   measuring.
+
+- **A closed column is a list of the host, not a rule in the board.** The host gives it with each view, so it can depend on the
+  card that `holding` names, such as "Done takes only cards from Doing". It informs like a lock; the host checks each move.
+- **The target is blue, not in the accent**, because the accent of a brand can be red, which would say the opposite.
+- **Room for the card on boards without lanes only.** The rows of a lane go through all columns, so room in one cell would push
+  the cards of all others; there a line marks the place.
 
 Approving this version settles these questions as written:
 
@@ -83,4 +89,4 @@ None.
 
 `Place` has the field `lane`, `BoardCard` the field `lane` and `BoardEvent` the variant `LaneFolded`; a host that writes a
 `Place` or matches on every event adds them. The texts of the lanes stand in `SwimlaneMessages`, beside `Messages`. A host
-that gives no lanes sees no difference. Taking it back means giving no lanes; no stored data depend on it.
+that gives no lanes and closes no column sees a difference only while a card is dragged. Taking it back means giving no lanes; no stored data depend on it.

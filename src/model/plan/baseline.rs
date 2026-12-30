@@ -12,7 +12,9 @@ use super::Frame;
 
 /// The most tasks a baseline may date.
 pub const MOST_PLANNED: usize = 100_000;
-/// The height of the bar of a planned task, and the size of its diamond.
+/// How far below the bar of a task its planned dates lie, the height of their bar and the size of
+/// their diamond.
+const BELOW: f32 = 1.0;
 const THIN: f32 = 3.0;
 const DIAMOND: f32 = 6.0;
 
@@ -123,7 +125,7 @@ pub fn deviation(current: &Scheduled, planned: &Scheduled) -> Option<[i64; 2]> {
     Some([a - c, b - d])
 }
 
-/// The marks of the planned dates, at the foot of the shown rows: a thin bar, or a small diamond
+/// The marks of the planned dates, right below the bars of the shown rows: a thin bar, or a small diamond
 /// for a milestone. `rows` holds the position of the task of each row.
 pub fn baseline_marks(
     rows: &[usize],
@@ -135,21 +137,21 @@ pub fn baseline_marks(
         let at = rows.get(row).and_then(|&at| planned.get(at));
         let Some(Some(task)) = at else { continue };
         let Some(span) = task.span else { continue };
-        let foot = frame.y(row) + frame.row_height;
+        let top = frame.y(row) + (frame.row_height + frame.bar_height) / 2.0 + BELOW;
         let (left, right) = (frame.x(span.start_ms), frame.x(span.end_ms));
         if right < -DIAMOND || left > frame.width + DIAMOND {
             continue;
         }
         out.push(if task.kind == Kind::Milestone {
             Primitive::Marker {
-                at: [left, foot - DIAMOND / 2.0],
+                at: [left, top + DIAMOND / 2.0],
                 size: DIAMOND,
                 shape: MarkerShape::Diamond,
                 role: PaintRole::Baseline,
             }
         } else {
             Primitive::Rect {
-                rect: [left, foot - THIN, (right - left).max(2.0), THIN],
+                rect: [left, top, (right - left).max(2.0), THIN],
                 role: PaintRole::Baseline,
             }
         });

@@ -116,7 +116,6 @@ pub(super) fn legend<S: 'static>(
     }
     let inks = Inks::of(kit);
     let space = measures(kit).space;
-    let toggles = entries.iter().any(|e| e.series.is_some());
     let entry = |(i, entry): (usize, Entry)| {
         let shown = entry.series.as_ref().is_none_or(|(at, _)| look.shows(*at));
         let key = format!("{}/legend/{i}", state.key);
@@ -145,13 +144,8 @@ pub(super) fn legend<S: 'static>(
         .label(kit.ext::<Messages>().chart_legend.clone())
         .flex_wrap()
         .items_center()
-        .gap(if toggles { space.related } else { space.group })
+        .gap(space.group)
         .children(shown)
         .children(ends.map(|ends| ramp(&state.key, ends, &inks, kit)));
-    // The focus rings of the buttons need room at the edge, at which the chart clips.
-    Some(if toggles {
-        legend.padding(measures(kit).ring())
-    } else {
-        legend
-    })
+    Some(legend)
 }

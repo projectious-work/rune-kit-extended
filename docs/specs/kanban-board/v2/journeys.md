@@ -19,6 +19,10 @@
 1. Drag a card into another column between two cards: one `Proposed` with "before" the lower card (`KAN-022`).
 2. Escape during a drag: no event. A click selects. The buttons move without a drag.
 
+3. While dragging, the card is at the pointer, the column has an edge and the cards below make room (`KAN-060`, `KAN-061`). A
+   finger that rests on a card does the same.
+4. A closed column: a drop there reports nothing and says why; Right goes past it; its own cards can leave (`KAN-062`).
+
 ## J4 Late updates
 
 1. During a drag the host deletes the card, removes the target column or the neighbor: a message, no `Proposed`
@@ -45,4 +49,5 @@
 | `KAN-030` to `KAN-032` | test | J2 and J4 |
 | `KAN-040`, `KAN-041` | test | J1 and J2 |
 | `KAN-050` to `KAN-056` | test | J5 |
-| `KAN-010`, `KAN-022`, `KAN-031`, `KAN-053` | demonstration | The page `board` of the gallery |
+| `KAN-060` to `KAN-062` | test | J3 |
+| `KAN-010`, `KAN-022`, `KAN-031`, `KAN-053`, `KAN-060` to `KAN-062` | demonstration | The page `board` of the gallery |

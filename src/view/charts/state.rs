@@ -18,7 +18,7 @@ use super::window::change_x;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
     AxisKind, ChartSpec, ChartSummary, ChartTable, Feed, Mark, Orders, Places, Reach, Series,
-    SeriesValue, Stacking, drawn_x, home, layers, values_at,
+    SeriesValue, Stacking, drawn_x, extent_x, home, layers, values_at,
 };
 use crate::model::plot::{DragMode, Layer, PlotInput, PlotState, Sample, Scale, Viewport, Window};
 
@@ -313,9 +313,14 @@ impl ChartState {
 
     /// Shows all data of the shown series and all reference marks.
     pub fn reset_viewport(&mut self) {
-        let Some(view) = home(&self.spec, &self.hidden) else {
+        let Some(mut view) = home(&self.spec, &self.hidden) else {
             return;
         };
+        // A live chart ends at its newest value, also when it shows everything.
+        let feed = self.feed.as_ref();
+        if let Some(x) = feed.and_then(|f| extent_x(f, &self.spec, &self.hidden)) {
+            view.x = x;
+        }
         self.plot.fit_viewport(view);
         self.own_view = self.plot.viewport();
         self.refill(None);

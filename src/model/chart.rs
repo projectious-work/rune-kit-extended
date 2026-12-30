@@ -87,6 +87,8 @@ pub use trend::{LinearFit, Trend};
 #[cfg(feature = "embeds")]
 pub(crate) use crate::model::plot::{Along, Sample};
 pub(crate) use facts::{Orders, Reach, values_at};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use frame::{BESIDE, wider};
 pub(crate) use frame::{drawn_x, home, layers};
 pub(crate) use index::indexed;
 pub(crate) use parts::{Piece, check as check_parts, pieces, total};

@@ -8,7 +8,7 @@ use super::link::Link;
 use super::parts::left_of_plot;
 use super::state::{ChartState, Part};
 use crate::view::messages::{ChartMessages, fill};
-use crate::view::render::PlotSurface;
+use crate::view::render::{PlotSurface, right_room};
 use crate::view::tokens::measures;
 
 /// By which part of all data a key moves the window.
@@ -30,11 +30,7 @@ pub(super) fn overview<S: 'static>(
     let layout = measures(kit);
     let height = layout.size.touch;
     let messages = kit.ext::<ChartMessages>();
-    let left = left_of_plot(
-        state.plot_box[0],
-        state.plot().scene().size().0,
-        layout.ring(),
-    );
+    let left = left_of_plot(kit, state.plot_box[0], state.plot().scene().size().0);
     let picture = PlotSurface::new(
         format!("{}/overview/picture", state.key),
         String::new(),
@@ -82,7 +78,7 @@ pub(super) fn overview<S: 'static>(
         rune::row()
             .self_stretch()
             .pl(left)
-            .pr(layout.ring())
+            .pr(layout.ring() + right_room(kit))
             .child(root),
     )
 }

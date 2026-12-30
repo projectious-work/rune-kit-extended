@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::model::chart::{
-    Figures, HeatAxis, HeatData, Heatmap, StatData, StatSpec, WaterfallKind, bin_of,
+    BESIDE, Figures, HeatAxis, HeatData, Heatmap, StatData, StatSpec, WaterfallKind, bin_of, wider,
 };
 use crate::model::plot::{Axis, Viewport, Window};
 
@@ -133,7 +133,10 @@ pub(super) fn frame(spec: &StatSpec, figures: &Figures) -> Option<Frame> {
     let (x_axis, x) = match figures {
         Figures::Histogram(h) => {
             let ends = h.edges.first().zip(h.edges.last());
-            let window = ends.and_then(|(&a, &b)| Window::readable(Axis::Linear, a, b));
+            let window = ends.and_then(|(&a, &b)| {
+                let (low, high) = wider(Axis::Linear, (a, b), BESIDE);
+                Window::readable(Axis::Linear, low.max(-f64::MAX), high.min(f64::MAX))
+            });
             (Axis::Linear, window.or_else(|| Window::new(0.0, 1.0).ok()))
         }
         _ => (Axis::Band, bands(count(figures))),

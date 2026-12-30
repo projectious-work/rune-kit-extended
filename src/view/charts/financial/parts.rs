@@ -12,7 +12,7 @@ use crate::model::chart::PeriodMark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look};
 use crate::model::time::DAY_MS;
 use crate::view::charts::head::{Bar, Tool, tool};
-use crate::view::charts::parts::{entry, follow_button};
+use crate::view::charts::parts::{entry, follow_button, start_of_plot};
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
 use crate::view::tokens::{Design, caption, measures};
@@ -237,17 +237,17 @@ pub(super) fn readout<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &
     let width = plot.scene().size().0;
     let at = pointed(state).and_then(|p| place(state, p.number, width));
     // The plot starts right of the y labels.
-    let left_of_plot = (state.boxed[0] - layout.ring() - width).max(0.0);
+    let [start, top] = start_of_plot(kit, state.boxed[0], width);
     let left = if at.is_some_and(|x| x < width / 2.0) {
         (state.boxed[0] - layout.ring() - wide).max(0.0)
     } else {
-        left_of_plot + space.related
+        start + space.related
     };
     let [_, _, floating, _] = kit.ext::<Design>().level.clone();
     let card = col()
         .key(format!("{}/readout", state.key))
         .role("tooltip")
-        .absolute(left, layout.ring() + space.related)
+        .absolute(left, top + space.related)
         .w(wide)
         .px(space.panel)
         .py(space.panel)
@@ -388,10 +388,8 @@ pub(super) fn legend<S: 'static>(
         .role("group")
         .label(messages.chart_legend.clone())
         .flex_wrap()
-        // The chart clips at its edge; the borders and focus rings of the buttons need room.
-        .padding(layout.ring())
         .items_center()
-        .gap(layout.space.related)
+        .gap(layout.space.group)
         .children(explain)
         .children(entries.collect::<Vec<_>>())
         .children(grouped)

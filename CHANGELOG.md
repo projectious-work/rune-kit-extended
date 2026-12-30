@@ -115,6 +115,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
+- The plan is calmer: open work is pale inside its edge, finished work has the full color, summary bars are thin and gray,
+  and lines to later tasks have at most one bend.
+- A card on a board floats at the pointer while it is dragged, and the column below shows where it goes.
+  `KanbanBoard::closed` names columns that take no cards from others.
 - Charts say times and numbers as people read them, have a quiet legend, keep their tools beside the title on a phone,
   and never put a label on top of data.
 - A Mermaid diagram opens at a size that can be read and at its beginning. *Fit* shows all of it.

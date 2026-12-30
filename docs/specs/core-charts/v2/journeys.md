@@ -10,6 +10,8 @@
    (`CHT-033`, `CHT-034`).
 4. At a width of 360 points on touch, title, table button and the button with three points share one line; a press shows the
    other tools below. Hide a series: its name is struck through (`CHT-025`, `CHT-026`).
+5. Title, legend and the title of the y axis begin at one line; the title of the x axis is nearer to its labels than they are to the
+   axis; the first and the last sample of a line stand apart from the edges of the plot (`CHT-023`, `CHT-027`, `CHT-028`).
 
 ## J2 Read a chart by keyboard
 
@@ -49,7 +51,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `CHT-001` to `CHT-013` | test | J1 to J5 |
-| `CHT-020` to `CHT-026` | test | J1, J5 and the pictures of all chart pages |
+| `CHT-020` to `CHT-028` | test | J1, J5 and the pictures of all chart pages |
 | `CHT-030` to `CHT-034` | test | J1 and J2 |
 | `CHT-040` to `CHT-044` | test | J2, J4 and J5 |
 | `CHT-050`, `CHT-051` | test | J6 |

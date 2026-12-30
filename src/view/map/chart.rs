@@ -307,7 +307,7 @@ impl<S: 'static> MapView<S> {
             let lines = words.line(target).map(|line| (None, line));
             let lines = lines.into_iter().collect();
             card(kit, &state.key, words.name(target), lines, |size| {
-                beside(state.plot_box, width, kit, at, size)
+                beside(state.plot_box, [layout.ring(); 2], kit, at, size)
             })
         });
         clipped(place, 0.0)

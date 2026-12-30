@@ -15,7 +15,7 @@ use crate::model::base::Loadable;
 use crate::model::plot::{MarkerShape, PlotInput, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
-use crate::view::charts::parts::{axis_title, beside, button, button_width, card};
+use crate::view::charts::parts::{beside, button, button_width, card, titled};
 use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
@@ -172,14 +172,10 @@ impl<S: 'static> SpecialChart<S> {
             children.extend(legend(&self.link, state, kit, live));
         }
         let (x, y) = state.spec().axis_titles();
-        let titled = room(AXIS_TITLES) && !table;
-        if titled && !y.is_empty() {
-            children.push(axis_title(kit, y, false));
-        }
-        children.push(self.plot_box(state, kit, live));
-        if titled && !x.is_empty() {
-            children.push(axis_title(kit, x, true));
-        }
+        let named = room(AXIS_TITLES) && !table;
+        let names = if named { [y, x] } else { ["", ""] };
+        let plot = self.plot_box(state, kit, live);
+        children.push(titled(kit, names, plot, 0.0));
         if !table && room(TOOLBAR) {
             children.extend(self.ranges(state, kit, live));
             children.extend(note(state, kit));
@@ -539,7 +535,7 @@ fn probed(state: &SpecialState, probe: Probe, kit: &Kit) -> El {
     let place = state.pointer.unwrap_or_default();
     let lines = probe.lines.into_iter().map(|l| (None, l)).collect();
     card(kit, &state.key, probe.title, lines, |size| {
-        beside(state.plot_box, state.area[0], kit, place, size)
+        beside(state.plot_box, [measures(kit).ring(); 2], kit, place, size)
     })
 }
 
@@ -561,7 +557,7 @@ fn readout(
     let lines = values(state, at, texts).into_iter().map(|l| (None, l));
     let title = name(state, at, texts);
     card(kit, &state.key, title, lines.collect(), |size| {
-        beside(state.plot_box, wide, kit, place, size)
+        beside(state.plot_box, [measures(kit).ring(); 2], kit, place, size)
     })
 }
 

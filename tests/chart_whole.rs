@@ -299,7 +299,7 @@ fn ptc031_a_line_says_both_values_and_the_change() {
     page.press(Key::Text("t".into()));
     page.settle();
     let table = page.texts("slope/table");
-    assert!(table.contains(&"-18".to_owned()), "{table:?}");
+    assert!(table.contains(&"\u{2212}18".to_owned()), "{table:?}");
 }
 
 #[test]

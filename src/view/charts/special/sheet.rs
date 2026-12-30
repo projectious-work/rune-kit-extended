@@ -7,7 +7,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
-use crate::model::chart::Quality;
+use crate::model::chart::{BESIDE, Quality, wider};
 use crate::model::plot::{Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window};
 use crate::view::render::{Figure, measure, width_of};
 use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles};
@@ -411,6 +411,12 @@ fn along(value: f64, ends: [f64; 2], kind: Axis) -> f32 {
     share(value.log10(), ends.map(f64::log10))
 }
 
+/// The ends of a scale with room beside the data, so that none lies on the edge of the plot.
+pub(super) fn beside([from, to]: [f64; 2]) -> [f64; 2] {
+    let (from, to) = wider(Axis::Linear, (from, to), BESIDE);
+    [from.max(-f64::MAX), to.min(f64::MAX)]
+}
+
 /// How far along a scale a value is.
 pub(super) fn share(value: f64, [from, to]: [f64; 2]) -> f32 {
     ((value - from) / (to - from)) as f32
@@ -485,10 +491,7 @@ fn ticks_of([from, to]: [f64; 2], axis: Axis, room: f32, each: f32) -> Ticks {
             values: Vec::new(),
             step: 1.0,
         },
-        |window| {
-            let most = (room / SHORT_LABEL).floor().max(1.0) as u32;
-            Scale::new(axis, window).readable_ticks(count, most)
-        },
+        |window| Scale::new(axis, window).ticks(count),
     )
 }
 
@@ -842,9 +845,10 @@ impl<'a> Sheet<'a> {
                 };
                 let half = self.width(&short(&label), Voice::Quiet) / 2.0;
                 let at = axes.x(value);
-                if at - half < -1.0 || at + half > self.size[0] + self.aside + 1.0 {
+                let Some(aside) = self.moved(at - half, 2.0 * half) else {
                     continue;
-                }
+                };
+                let at = at + aside;
                 if at - half < end {
                     return None;
                 }
@@ -852,27 +856,34 @@ impl<'a> Sheet<'a> {
             }
             Some(count)
         };
-        // Powers of ten are few, and their words are short.
-        let each = if kind == Axis::Log { 3.5 } else { 6.0 } * gaps.text;
-        let first = self.ticks_in(0, ends, kind, wide, each);
+        let first = self.ticks_in(0, ends, kind, wide, SHORT_LABEL);
         if read(&first).is_none_or(|count| count >= ENOUGH) {
             return first;
         }
-        let closer = [0.75, 0.5].map(|part| self.ticks_in(0, ends, kind, wide, each * part));
+        let closer = [0.75, 0.5].map(|part| self.ticks_in(0, ends, kind, wide, SHORT_LABEL * part));
         let closer = closer.into_iter();
         let mut closer = closer.filter(|t| read(t).is_some_and(|count| count >= ENOUGH));
         closer.next().unwrap_or(first)
+    }
+
+    /// How far a word of a tick from `left` on moves to stay inside; `None` where that is more than
+    /// the eye passes over.
+    fn moved(&self, left: f32, wide: f32) -> Option<f32> {
+        let most = self.size[0] + self.aside - wide;
+        let aside = left.min(most).max(0.0) - left;
+        (aside.abs() <= self.gaps.control).then_some(aside)
     }
 
     /// Writes a tick where it stands, or not at all: one that would have to move aside would say
     /// something about another place.
     fn stand(&mut self, words: &str, at: [f32; 2], align: [f32; 2]) -> bool {
         let wide = self.width(&short(words), Voice::Quiet);
-        let left = at[0] - wide * align[0];
-        // Rounding may take a fraction of a point.
-        let fits = left >= -1.0 && left + wide <= self.size[0] + self.aside + 1.0;
+        let Some(aside) = self.moved(at[0] - wide * align[0], wide) else {
+            return false;
+        };
         // Through the middle of a plot run its lines, so a word there has a ground of its own.
-        fits && self.write(words, Voice::Quiet, at, align, self.through_zero)
+        let at = [at[0] + aside, at[1]];
+        self.write(words, Voice::Quiet, at, align, self.through_zero)
     }
 
     /// Whether ticks of this step are written as parts of π.

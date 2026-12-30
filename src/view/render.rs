@@ -104,6 +104,8 @@ pub(crate) use special::{Figure, figures, kept_figures, width_of};
     feature = "viewers"
 ))]
 pub use surface::{LabelPlace, PlotSurface};
+#[cfg(feature = "charts-core")]
+pub(crate) use surface::{right_room, top_room};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]

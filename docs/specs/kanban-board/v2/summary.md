@@ -12,11 +12,17 @@ refuses it.
 |---|---|---|
 | Rows across the columns | Not available | One for each team, person or kind of work |
 | Moving a card to another team | Not available | By dragging, by keys and by buttons, together with the column |
+| Dragging a card | Only a line showed the place; the card stayed | The card floats at the pointer, its target column lights up and makes room |
+| Columns that take no cards | Refused by the application after the move | Marked with a lock; they say so while dragging and take nothing |
 | Rows that are not of interest | Not available | They can be folded; their number of cards stays visible |
 
 ## What it looks like
 
 ![Board with three columns](design/board.png)
+
+![A dragged card](design/drag.png)
+
+![Over a closed column](design/closed.png)
 
 ![Board with lanes](design/lanes.png)
 
@@ -58,7 +64,8 @@ refuses it.
 | Every move is reported once, and no card moves without the application. | `KAN-024`, `KAN-030` |
 | Everything works without a mouse. | `KAN-022`, `KAN-041` |
 | Thousands of cards do not slow the board down. | `KAN-013` |
-| A board without rows looks and works as before. | `KAN-050` |
+| A board without rows needs no change in the application. | `KAN-050` |
+| No card gets into a closed column by the board. | `KAN-062` |
 | If the data change during a move, nothing is moved by mistake. | `KAN-032` |
 
 ## The contract in prose
@@ -72,7 +79,9 @@ exceeded. Only the cards in view are drawn. If the application gives rows, each 
 and its number of cards. The heading folds the row and stays visible when the board scrolls sideways. A narrow board scrolls sideways and brings the selected card into view.
 
 One card can be selected, by a click or by keys. Moving is off until the application allows it, and it can lock single cards.
-A move by pointer shows a mark where the card would land; a move by keys announces every step. Dropping the card at another
+While a pointer moves a card, the card floats with it, the target column is highlighted and the cards below make room. The application can close columns: they
+show a lock, take no card from elsewhere and say why, but their own cards can leave.
+A move with keys shows a mark where the card would land; it announces every step and goes past closed columns. Dropping the card at another
 place reports one proposal that names the card, its old place and its new place. A place is a column, a row if there are any, and "before this card" or "at the
 end", never a number, because numbers change when others add cards. Dropping it at the same place, or pressing Escape, reports
 nothing.

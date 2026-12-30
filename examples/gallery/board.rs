@@ -23,11 +23,15 @@ pub struct Sprint {
     by_team: bool,
 }
 
+/// The column that takes no cards: only a release fills it.
+const RELEASED: &str = "released";
+
 fn columns() -> Vec<BoardColumn> {
     vec![
         BoardColumn::new("todo", "To do"),
         BoardColumn::new("doing", "Doing").limit(2),
         BoardColumn::new("done", "Done"),
+        BoardColumn::new(RELEASED, "Released"),
     ]
 }
 
@@ -43,7 +47,7 @@ fn lanes() -> Vec<BoardLane> {
 fn cards() -> Vec<BoardCard> {
     let card = |id: &str, column: &str, title: &str| {
         let team = match id {
-            "export" | "search" | "icons" => "product",
+            "export" | "search" | "icons" | "print" => "product",
             "login" | "backup" => "platform",
             _ => "support",
         };
@@ -64,6 +68,9 @@ fn cards() -> Vec<BoardCard> {
             .due("Tuesday"),
         card("backup", "done", "Test the restore of a backup").assignee("Theo Brandt"),
         card("icons", "done", "Replace the old icons").labels(["design"]),
+        card("print", "released", "Print a report on one page")
+            .assignee("Mira Vale")
+            .labels(["feature"]),
     ]
 }
 
@@ -177,6 +184,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let sprint = &state.board;
     let board = KanbanBoard::new(|g: &Gallery| &g.board.state, |g| &mut g.board.state)
         .editable(true)
+        .closed([Id::new(RELEASED)])
         .on_event(reported)
         .build(state, k);
     let teams = Button::new("Lanes by team")

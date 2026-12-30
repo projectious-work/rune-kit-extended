@@ -307,7 +307,7 @@ impl<S: 'static> Link<S> {
             .zip(state.drawn().links());
         let near = pairs.enumerate().filter_map(|(number, (d, &ends))| {
             let kind = d.dependency_kind();
-            let (line, _) = line_of(state.schedule(), state.row_of(), ends, kind, &frame)?;
+            let line = line_of(state.schedule(), state.row_of(), ends, kind, &frame)?;
             let far = distance(at, &line);
             (far <= self.row / 4.0).then_some((number, far))
         });

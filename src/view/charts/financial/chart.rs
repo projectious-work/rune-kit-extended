@@ -220,7 +220,8 @@ impl<S: 'static> FinancialChart<S> {
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line();
-                children.push(title);
+                // In line with the title of the chart, out of the ring of this box.
+                children.push(rune::row().mx(-layout.ring()).child(title));
             }
             let surface = surface.y_room(widest).build(kit).a11y_hidden();
             children.push(
