@@ -11,6 +11,7 @@ mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod biology;
 mod board;
 mod bookings;
 mod browser;
@@ -18,6 +19,7 @@ mod budget;
 pub mod catalog;
 mod charts;
 mod chemistry;
+mod chess;
 mod compare;
 mod conversation;
 mod data;
@@ -202,6 +204,7 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    chess: Option<chess::Chess>,
     chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
@@ -214,6 +217,7 @@ pub struct Gallery {
     counter: tours::Counter,
     editor: ribbon::Desk,
     planning: planning::Planning,
+    biology: Option<biology::Biology>,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -276,6 +280,7 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
+            biology: biology::Biology::new(),
             export: export::Exports::new(),
             exports: ExportState::new("exports"),
             printing: printing::Printing::new(),
@@ -298,6 +303,7 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            chess: chess::Chess::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),

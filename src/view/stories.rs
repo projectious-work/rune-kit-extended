@@ -6,6 +6,8 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "biology")]
+mod biology;
 #[cfg(feature = "chemistry")]
 mod chemistry;
 // Every feature with a token group enables `patterns`.
@@ -32,6 +34,8 @@ mod specimen;
 
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "data-grid")]
 mod grid;
 #[cfg(feature = "math")]
@@ -49,6 +53,7 @@ mod views;
 /// The ground that a story stands on.
 #[cfg(any(
     feature = "charts-core",
+    feature = "chess",
     feature = "document-view",
     feature = "math",
     feature = "planning",
@@ -117,6 +122,8 @@ const ORDER: &[&str] = &[
     "assistant",
     "operations",
     "math",
+    "biology",
+    "chess",
     "chemistry",
 ];
 
@@ -139,6 +146,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(diagrams::stories());
         #[cfg(feature = "assistant")]
         all.extend(assistant::stories());
+        #[cfg(feature = "biology")]
+        all.extend(biology::stories());
         #[cfg(feature = "operations")]
         all.extend(operations::stories());
         #[cfg(feature = "math")]
@@ -147,6 +156,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(views::stories());
         #[cfg(feature = "notices")]
         all.extend(notices::stories());
+        #[cfg(feature = "chess")]
+        all.extend(chess::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
         #[cfg(feature = "chemistry")]

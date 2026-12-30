@@ -10,8 +10,8 @@ cd -- "$root" || exit 1
 
 features="patterns,workbench,data-grid,charts-core,charts-financial,charts-statistical"
 features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde,theme-projectious,themes"
-features="$features,charts-special,special-inputs,mobile,node-editor,maps,chemistry,scheduling,exchange,print"
-features="$features,editors,viewers,notices,assistant,operations,math"
+features="$features,charts-special,special-inputs,mobile,node-editor,maps,scheduling,exchange,print"
+features="$features,editors,viewers,notices,assistant,operations,math,biology,chess,chemistry"
 min_free_gb=15
 web_folder="target/gallery/web"
 address="http://localhost:8000"

@@ -17,6 +17,8 @@ mod arrow;
 mod chart;
 #[cfg(feature = "chemistry")]
 mod chemistry;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "special-inputs")]
 mod codes;
 mod design;
@@ -59,6 +61,8 @@ pub use arrow::ArrowTip;
 pub use chart::ChartTokens;
 #[cfg(feature = "chemistry")]
 pub use chemistry::ChemistryTokens;
+#[cfg(feature = "chess")]
+pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(any(

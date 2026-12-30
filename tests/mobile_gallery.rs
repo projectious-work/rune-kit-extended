@@ -257,6 +257,10 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Planning => Ok("gantt/head"),
         Page::Capacity => Ok("capacity/grid"),
         Page::Portfolio => Ok("portfolio/scroll"),
+        Page::Alignment => Ok("globins/pane"),
+        Page::Membrane => Ok("pump/pane"),
+        Page::Phylogeny => Ok("descent/pane"),
+        Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start
@@ -284,6 +288,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Directions
         | Page::Maps
         | Page::Formulas
+        | Page::Chess
         | Page::Chemistry
         | Page::Compare
         | Page::Trends
