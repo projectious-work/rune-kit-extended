@@ -7,6 +7,8 @@
 
 #[cfg(feature = "patterns")]
 mod arrow;
+#[cfg(feature = "canvas")]
+mod canvas;
 #[cfg(any(
     feature = "charts-core",
     feature = "chords",
@@ -52,6 +54,10 @@ mod viewers;
 
 #[cfg(feature = "patterns")]
 pub use arrow::ArrowTip;
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasTokens;
+#[cfg(feature = "canvas")]
+pub(in crate::view) use canvas::exact;
 #[cfg(any(
     feature = "charts-core",
     feature = "chords",
@@ -68,6 +74,7 @@ pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-network",
     feature = "charts-special",
     feature = "maps",
@@ -75,6 +82,7 @@ pub use codes::CodeTokens;
 ))]
 pub(in crate::view) use design::overline;
 #[cfg(any(
+    feature = "canvas",
     feature = "operations",
     feature = "planning",
     feature = "scheduling",
@@ -87,7 +95,7 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
-#[cfg(feature = "drawings")]
+#[cfg(any(feature = "canvas", feature = "drawings"))]
 pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
@@ -99,6 +107,12 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(all(
+    test,
+    feature = "charts-statistical",
+    any(feature = "themes", feature = "theme-projectious")
+))]
+pub(in crate::view) use legible::cells_hard_to_read;
 #[cfg(feature = "charts-statistical")]
 pub(in crate::view) use legible::under_words;
 #[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]

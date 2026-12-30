@@ -12,6 +12,8 @@ mod assistant;
 mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "canvas")]
+mod canvas;
 #[cfg(feature = "chemistry")]
 mod chemistry;
 // Every feature with a token group enables `patterns`.
@@ -60,6 +62,7 @@ mod views;
 
 /// The ground that a story stands on.
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-core",
     feature = "chess",
     feature = "chords",
@@ -137,6 +140,7 @@ const ORDER: &[&str] = &[
     "chess",
     "algorithms",
     "bibliography",
+    "canvas",
     "chords",
 ];
 
@@ -181,6 +185,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(viewers::stories());
         #[cfg(feature = "chemistry")]
         all.extend(chemistry::stories());
+        #[cfg(feature = "canvas")]
+        all.extend(canvas::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

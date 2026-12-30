@@ -1,0 +1,25 @@
+# Interface catalog of quantum-circuits (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing]
+carries = "Carries::{Qubits, Bits, Nothing}: one line, two lines, no line"
+quantum_wire = "QuantumWire::{qubit(id, name), bit(id, name), omitted(id)}: ending(text), many(count), later(), id(), name()"
+quantum_step = "QuantumStep::{gate(id, name, wires), not(id, wires), phase(id, angle, wire), swap(id, wire, wire), measure(id, wires), prepare(id, state, wire), discard(id, wire), slice(id, name), omitted(id)}: controlled_by(wires), controlled_by_zero(wires), into_bit(wire), ports(inputs, outputs), noted(text), tone(Tone), id(), name()"
+quantum_frame = "QuantumFrame::new(id, name, first step, last step): tone(Tone)"
+quantum_bracket = "QuantumBracket::{before(name, from, to), after(name, from, to)}"
+quantum_circuit = "QuantumCircuit::new(Vec<QuantumWire>, Vec<QuantumStep>) -> Result<_, ModelError>: framed(Vec<QuantumFrame>) -> Result<_, ModelError>, bracketed(Vec<QuantumBracket>) -> Result<_, ModelError>, formulas(), wires(), steps(), step(&Id), columns(), column(&Id) -> Option<usize>, carries(&Id, column) -> Option<Carries>; Picture"
+names = "With formulas() the texts have formulas between dollar signs; they need the feature math, else they stay as they are written"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "invalid_domain", "limit_exceeded"]
+
+[limits]
+quantum_wires = "MOST_QUANTUM_WIRES = 100"
+quantum_steps = "MOST_QUANTUM_STEPS = 2_000"
+quantum_links = "MOST_QUANTUM_LINKS = 8_000: wires that steps act on, their controls, wires within gates, and all wires where steps are left out"
+quantum_frames = "MOST_QUANTUM_FRAMES = 200, for frames and for brackets"
+
+[view_graph]
+view = "DrawingState and DrawingView of drawings@v1"

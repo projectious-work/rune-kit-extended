@@ -1,5 +1,7 @@
 //! What a drawing is made of, and the pen that puts it on the sheet.
 
+use std::cell::Cell;
+
 use crate::model::base::Id;
 
 /// The most marks and the most parts of one drawing; what comes later is left out, and
@@ -23,6 +25,13 @@ pub enum Tone {
     Ground,
     /// One of the colors of the series, counted from 0 and again from the start after the last.
     Series(usize),
+    /// A color between one of the series and [`Tone::Ink`], for a passage from one to the other.
+    Toward {
+        /// The color of the series, as in [`Tone::Series`].
+        series: usize,
+        /// How much of the ink, in percent; 100 at most.
+        ink: u8,
+    },
     /// Something good.
     Good,
     /// Something to look at.
@@ -356,6 +365,17 @@ pub enum Mark {
         /// Its color.
         tone: Tone,
     },
+    /// A text on one line with formulas between dollar signs.
+    Formula {
+        /// Left, top, width and height.
+        rect: [f32; 4],
+        /// What it says, with the dollar signs.
+        words: String,
+        /// Its style.
+        style: Type,
+        /// Its color.
+        tone: Tone,
+    },
 }
 
 /// Where a part can be hit.
@@ -498,6 +518,9 @@ type Say<'a> = &'a dyn Fn(&str) -> String;
 /// How a number is written, with at most so many decimals.
 type Number<'a> = &'a dyn Fn(f64, usize) -> String;
 
+/// The width of a text with formulas, and how far it reaches above and below its baseline.
+type MeasureFormula<'a> = &'a dyn Fn(&str, Type) -> [f32; 3];
+
 /// Data that can be drawn.
 pub trait Picture {
     /// Puts the drawing on the sheet. The origin is free; the view finds the bounds. The same data
@@ -510,10 +533,15 @@ pub struct Sketch<'a> {
     measure: Measure<'a>,
     number: Number<'a>,
     say: Option<Say<'a>>,
+    formulas: Option<MeasureFormula<'a>>,
+    named: bool,
     spacing: Spacing,
     marks: Vec<Mark>,
     parts: Vec<Part>,
     summary: String,
+    room: Option<f32>,
+    /// Whether the kind asked for the room, so that it draws anew when this changes.
+    follows: Cell<bool>,
     cut: bool,
 }
 
@@ -525,18 +553,44 @@ impl<'a> Sketch<'a> {
             measure,
             number,
             say: None,
+            formulas: None,
+            named: false,
             spacing,
             marks: Vec::new(),
             parts: Vec::new(),
             summary: String::new(),
+            room: None,
+            follows: Cell::new(false),
             cut: false,
         }
+    }
+
+    /// The same for a pane with room for a drawing of this width.
+    #[must_use]
+    pub fn within(mut self, width: f32) -> Sketch<'a> {
+        self.room = Some(width);
+        self
+    }
+
+    /// The width that the pane has room for, for kinds that can continue in further rows. Such a
+    /// drawing is made anew when the pane changes its width.
+    pub fn room(&self) -> Option<f32> {
+        self.follows.set(true);
+        self.room
     }
 
     /// The same with a way to say the texts of the library in another language.
     #[must_use]
     pub fn say(mut self, say: Say<'a>) -> Sketch<'a> {
         self.say = Some(say);
+        self
+    }
+
+    /// The same with a way to measure texts with formulas. Without it they are texts as they are
+    /// written.
+    #[must_use]
+    pub fn formulas(mut self, measure: MeasureFormula<'a>) -> Sketch<'a> {
+        self.formulas = Some(measure);
         self
     }
 
@@ -667,6 +721,66 @@ impl<'a> Sketch<'a> {
         rect
     }
 
+    /// The width of a text without formulas, and how far it reaches above and below its baseline.
+    pub fn measure_line(&self, words: &str, style: Type) -> [f32; 3] {
+        /// Where the baseline of a line of text is, as a share of its height.
+        const BASELINE: f32 = 0.74;
+        let [w, h] = self.measure(words, style);
+        [w, h * BASELINE, h * (1.0 - BASELINE)]
+    }
+
+    /// The same for a text with formulas between dollar signs, so that texts beside each other can
+    /// stand on one line.
+    pub fn measure_formula(&self, words: &str, style: Type) -> [f32; 3] {
+        match self.formulas {
+            Some(measure) => measure(words, style),
+            None => self.measure_line(words, style),
+        }
+    }
+
+    /// Like [`Self::text`] for a text with formulas between dollar signs. A kind of drawing uses it
+    /// only where its host asks for formulas, because a name may hold amounts in dollars.
+    pub fn formula(
+        &mut self,
+        at: [f32; 2],
+        anchor: Anchor,
+        words: &str,
+        style: Type,
+        tone: Tone,
+    ) -> [f32; 4] {
+        let [w, above, below] = self.measure_formula(words, style);
+        let [x, y] = anchor.corner(at, [w, above + below], self.spacing.control);
+        self.formula_on_line([x, y + above], words, style, tone)
+    }
+
+    /// The same where the text begins at a point of its baseline.
+    pub fn formula_on_line(
+        &mut self,
+        [x, baseline]: [f32; 2],
+        words: &str,
+        style: Type,
+        tone: Tone,
+    ) -> [f32; 4] {
+        let [w, above, below] = self.measure_formula(words, style);
+        let rect = [x, baseline - above, w, above + below];
+        if !words.is_empty() {
+            let mark = Mark::Formula {
+                rect,
+                words: words.to_owned(),
+                style,
+                tone,
+            };
+            self.put(mark, &[[x, baseline - above], [x + w, baseline + below]]);
+        }
+        rect
+    }
+
+    /// Says that the names and details of the parts and the summary have formulas between dollar
+    /// signs. The view then shows them as formulas, and a voice reads them in words.
+    pub fn formulas_in_names(&mut self) {
+        self.named = true;
+    }
+
     /// Names a part of the drawing that the user can select. Parts are read in the order in which
     /// they come. Of several under the pointer the smallest one is hit, but a line only where no
     /// other is.
@@ -696,7 +810,9 @@ impl<'a> Sketch<'a> {
             let [x, y, w, h] = match mark {
                 Mark::Line { points, .. } | Mark::Outline { points, .. } => around(points),
                 Mark::Region { rings, .. } => around(rings.iter().flatten()),
-                Mark::Box { rect, .. } | Mark::Text { rect, .. } => *rect,
+                Mark::Box { rect, .. } | Mark::Text { rect, .. } | Mark::Formula { rect, .. } => {
+                    *rect
+                }
             };
             let own = [x, y, x + w, y + h];
             bounds = Some(bounds.map_or(own, |b| {
@@ -717,7 +833,9 @@ impl<'a> Sketch<'a> {
                     points.iter_mut().for_each(shift);
                 }
                 Mark::Region { rings, .. } => rings.iter_mut().flatten().for_each(shift),
-                Mark::Box { rect, .. } | Mark::Text { rect, .. } => slide(rect),
+                Mark::Box { rect, .. } | Mark::Text { rect, .. } | Mark::Formula { rect, .. } => {
+                    slide(rect)
+                }
             }
         }
         for part in &mut self.parts {
@@ -732,8 +850,10 @@ impl<'a> Sketch<'a> {
             marks: self.marks,
             parts: self.parts,
             summary: self.summary,
+            follows: self.follows.get(),
             size: [x1 - x0, y1 - y0],
             cut: self.cut,
+            named: self.named,
         }
     }
 }
@@ -744,8 +864,10 @@ pub struct Drawing {
     marks: Vec<Mark>,
     parts: Vec<Part>,
     summary: String,
+    follows: bool,
     size: [f32; 2],
     cut: bool,
+    named: bool,
 }
 
 impl Drawing {
@@ -764,6 +886,11 @@ impl Drawing {
         &self.summary
     }
 
+    /// Whether it depends on the room that the pane has.
+    pub fn follows_room(&self) -> bool {
+        self.follows
+    }
+
     /// Its width and height.
     pub fn size(&self) -> [f32; 2] {
         self.size
@@ -773,6 +900,11 @@ impl Drawing {
     /// number.
     pub fn is_cut(&self) -> bool {
         self.cut
+    }
+
+    /// Whether names, details and the summary have formulas between dollar signs.
+    pub fn has_formulas_in_names(&self) -> bool {
+        self.named
     }
 
     /// The part at a point, or the nearest one within `reach`.

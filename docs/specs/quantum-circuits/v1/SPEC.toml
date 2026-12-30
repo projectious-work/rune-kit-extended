@@ -1,0 +1,44 @@
+slug = "quantum-circuits"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-146"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more kind of drawing inside the library."
+module = "It stands in the module for drawings that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An error is found and turned back"
+caption = "Frames name the three phases. Two lines carry results, an open dot stands for 0."
+alt = "Five wires from left to right. A blue frame named Encode, a red box named Noise, an orange frame named Find the error with four controlled gates and two measurements, and a green frame named Turn it back with three gates that the results control."
+file = "design/errors.png"
+
+[[view]]
+kind = "screen"
+title = "A single question to a function"
+caption = "The box says at each wire what goes in and what comes out. The result goes to a wire of its own."
+alt = "Two wires run through a blue box with the name U f and texts at its four corners. The upper one is measured, and an arrow of two lines leads down to a double line for the result."
+file = "design/oracle.png"
+
+[[view]]
+kind = "flow"
+title = "From a list of steps to the drawing"
+caption = "The application only says what happens in which order; the places follow."
+alt = "The application lists wires and steps, the library checks them, finds a column for each step and draws the circuit."
+file = "diagrams/flow.toml"

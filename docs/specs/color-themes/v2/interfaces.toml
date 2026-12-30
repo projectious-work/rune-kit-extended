@@ -81,7 +81,7 @@ text = 4.5
 mark = 3.0
 ground = "text on c.page has 4.5 for c.text_base, c.text_muted and c.text_accent, and 3 for c.icon_accent and c.border_focus"
 also = "c.submit_fg on c.bg_accent, and fg on bg of success, warning, danger and info: 4.5"
-variants = ["kit()", "kit().increased_contrast()", "each of both after Design::derive(&kit).apply(kit)"]
+variants = ["kit()", "kit().increased_contrast()", "each of both after Design::derive(&kit).apply(kit)", "each of both after Design::look"]
 requirements = ["CTH-011"]
 
 [notice]
