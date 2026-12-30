@@ -60,10 +60,10 @@
 |---|---|---|
 | `GNT-001` to `GNT-010` | test | J1 and J5, model tests of the plan |
 | `GNT-011` to `GNT-014`, `GNT-050` to `GNT-052` | test | J6 |
-| `GNT-020` to `GNT-029` | test | J1, J3, J4 and J5 |
+| `GNT-020` to `GNT-029` | test | J1, J3, J4 and J5, model tests of the layout |
 | `GNT-030` to `GNT-033` | test | J2 and J3 |
 | `GNT-040` to `GNT-044` | test | J1 and J2 |
 | `GNT-060` to `GNT-065` | test | J7 |
 | `GNT-070` to `GNT-076` | test | J8, model tests of the details and groups |
 | `GNT-077` | test | The line of controls at 360 points; the picture of the whole view on a desk |
-| `GNT-065`, `GNT-075`, `GNT-076` | demonstration | The page `planning` of the gallery |
+| `GNT-065`, `GNT-075`, `GNT-076`, `GNT-078` | demonstration | The page `planning` of the gallery |

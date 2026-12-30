@@ -19,7 +19,7 @@ regions; several maps of values above each other.
 
 - A reader finds a country, reads its value and compares it with another one by keyboard alone.
 - The program shows the world without any network access; no function of the library asks for one.
-- Moving and zooming the world map redraws in one frame; its regions are cut into triangles once.
+- Moving and zooming the world map redraws in one frame; also in a browser that draws without a graphics card.
 - No text or shape that a host passes on from others stops the window for a second.
 
 ## Assumptions and dependencies

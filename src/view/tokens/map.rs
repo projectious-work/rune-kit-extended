@@ -52,7 +52,8 @@ impl KitExt for MapTokens {
             value_low: land.mix(high, LOWEST),
             value_high: high,
             border: sea,
-            grid_line: chart.grid_line,
+            // Rune cuts a line that lets something through into far more pieces.
+            grid_line: blend(chart.grid_line, sea),
             place: chart.series[1],
             place_size: 36.0,
             link: chart.series[3],

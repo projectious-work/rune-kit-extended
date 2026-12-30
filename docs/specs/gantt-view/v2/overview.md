@@ -54,6 +54,14 @@ export, serialization of the view state, decorations of the host. The view reads
 - **New texts stand in `GanttDetailMessages`**, beside `Messages`, so that hosts that write out all fields of
   `Messages` do not break.
 
+- **One thing at a time is loud.** The look follows the patterns of Microsoft Project: its usual chart shows bars, links and
+  milestones only, and the critical path and the baseline have views of their own (Detail Gantt, Tracking Gantt). Here they
+  are switches, and a host that wants a calm start hides both with `set_baseline_shown(false)` and
+  `set_critical_shown(false)`, as the gallery does. Taken over are also pale bars with a darker finished part, summary
+  tasks as thin brackets in the color of text, thin links with one bend, lines between the rows and the edges in the
+  calendar header. Red stays for what is critical, late or broken, and for today.
+- **Not taken over:** names of people beside the bars, since links would cross them and the tree names the tasks.
+
 Approving this version settles these questions as written:
 
 | Question | Decision |

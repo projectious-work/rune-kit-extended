@@ -27,6 +27,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
+  They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
   that open and close, systems with groups and states, and an editor for graphs with ports and undo.
 - Editors (feature `editors`): `MarkdownEditor` with a toolbar and a live preview, and `BlockEditor` with tables,
@@ -52,6 +53,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   steps with physics, and 2D and 3D scenes. The library does not depend on them.
 - Gallery: a page for each of these, smaller groups in the navigation, and a sign for each page.
 - Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
+  Heat maps and maps run through the brand's color steps, and text follows the text size of the system.
 - Gallery: a list in the title bar changes the theme, with a search and samples of the colors. It offers the look of
   projectious.work and all color themes. All of Rune's own standard components are there too, 214 examples on 38 pages.
 - A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
@@ -115,6 +117,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
+- The plan is calmer: open work is pale inside its edge, finished work has the full color, summary bars are thin and gray,
+  and lines to later tasks have at most one bend.
+- A card on a board floats at the pointer while it is dragged, and the column below shows where it goes.
+  `KanbanBoard::closed` names columns that take no cards from others.
 - Charts say times and numbers as people read them, have a quiet legend, keep their tools beside the title on a phone,
   and never put a label on top of data.
 - A Mermaid diagram opens at a size that can be read and at its beginning. *Fit* shows all of it.

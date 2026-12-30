@@ -172,6 +172,9 @@ impl Planning {
         gantt.set_calendar(Some(WorkCalendar::default()));
         gantt.set_baseline(baseline());
         gantt.set_slack_rules(Some(SlackRules::default()));
+        // The page starts with the plan alone; its switches add one comparison at a time.
+        gantt.set_baseline_shown(false);
+        gantt.set_critical_shown(false);
         let mut resources = ResourceState::new("resources", plan.clone(), Zone::utc());
         // The weeks in which the over-allocation is.
         if let Some(monday) = day(14) {
@@ -185,7 +188,7 @@ impl Planning {
             shown: Shown::Plan,
             chosen: None,
             today: day(18),
-            said: "Finished work is solid, open work is hollow.".to_owned(),
+            said: "Finished work has the full color, open work is pale.".to_owned(),
             answer: Answer::Accept,
             done: Vec::new(),
         }

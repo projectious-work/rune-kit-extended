@@ -12,6 +12,7 @@ are not kept, and where work on a task pauses. The chart moves nothing by itself
 | Tasks that decide the end | Marked only in the network of tasks | Also marked in the Gantt chart, with the room of the others |
 | Deadlines and agreed dates | Not available | Shown on the axis and in words; what is not kept is marked |
 | Work with a pause | Two tasks | One task in several parts |
+| The look | Thick frames, black phases, many red marks at once | Pale bars with a dark finished part, thin lines, a line below each row |
 | Finding a task by number | Not available | Outline numbers such as 2.1, on request |
 | Another order | Only the tree of the plan | Also by groups of the application, such as by team |
 | Narrow windows and phones | The list of tasks took nearly all of the width | It takes at most 40 percent |
@@ -74,7 +75,7 @@ Example: "Interface" has its deadline on 18 March and ends on 20 March. The char
 The application gives tasks, dependencies and, if it wants, rules for the critical path. The chart shows tasks as a tree with dates
 and beside it a time axis with bars. It can compare the plan with an earlier one, fold phases, change the scale and go to a task.
 
-With rules for the critical path, critical tasks are red and joined by thick arrows. Other tasks have a dotted line up to the time at
+With rules for the critical path, critical tasks are red with a thicker edge and joined by thicker arrows. Other tasks have a dotted line up to the time at
 which they must be finished. Each row says it in words too. The user can hide all of it. If the path cannot be calculated, for example because tasks wait for
 each other in a circle, the chart says so.
 

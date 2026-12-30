@@ -7,7 +7,7 @@ use std::rc::Rc;
 use rune::{Drag, Key, KeyEvent, LiveRegion, Phase, Tx};
 
 use super::lane_input::{neighbor_in_lanes, step_in_lanes};
-use super::model::Geometry;
+use super::model::{Board, Geometry};
 use super::state::{BoardEvent, BoardState, Grab, Held, Notice};
 use crate::model::base::Id;
 use crate::view::messages::{Messages, SwimlaneMessages, fill};
@@ -24,6 +24,8 @@ pub(super) struct Link<S> {
     pub(super) emit: Option<Handler<S>>,
     pub(super) editable: bool,
     pub(super) locked: Rc<BTreeSet<Id>>,
+    /// The columns that take no card from another one.
+    pub(super) closed: Rc<BTreeSet<Id>>,
     pub(super) geometry: Geometry,
     pub(super) messages: Rc<Messages>,
     pub(super) lanes: Rc<SwimlaneMessages>,
@@ -34,6 +36,7 @@ impl<S> Clone for Link<S> {
         Link {
             emit: self.emit.clone(),
             locked: Rc::clone(&self.locked),
+            closed: Rc::clone(&self.closed),
             messages: Rc::clone(&self.messages),
             lanes: Rc::clone(&self.lanes),
             ..*self
@@ -70,6 +73,47 @@ impl<S: 'static> Link<S> {
 
     pub(super) fn keep_focus(&self, s: &S, tx: &mut Tx) {
         tx.focus(format!("{}/board", (self.get)(s).key), false);
+    }
+
+    /// Whether a column does not take the held card. The one that it is in always does.
+    pub(super) fn bars(&self, held: &Held, column: &Id) -> bool {
+        *column != held.from && self.closed.contains(column)
+    }
+
+    /// The column beside `column` that takes the held card, past those that are closed. `Err` is
+    /// the first closed one where no other follows, or `None` at the edge of the board.
+    fn open_beside(
+        &self,
+        board: &Board,
+        held: &Held,
+        column: usize,
+        right: bool,
+    ) -> Result<usize, Option<Id>> {
+        let columns = board.columns();
+        let way: &mut dyn Iterator<Item = usize> = if right {
+            &mut (column + 1..columns.len())
+        } else {
+            &mut (0..column).rev()
+        };
+        let mut first = None;
+        for at in way {
+            let id = &columns[at].id;
+            if !self.bars(held, id) {
+                return Ok(at);
+            }
+            first = first.or_else(|| Some(id.clone()));
+        }
+        Err(first)
+    }
+
+    /// Why a card does not go to a closed column.
+    pub(super) fn closed_text(&self, state: &BoardState, card: &Id, column: &Id) -> String {
+        let board = &state.board;
+        let title = board.card(card).map_or("", |c| &c.title);
+        let found = board.columns().iter().find(|c| c.id == *column);
+        let column = found.map_or("", |c| &c.title);
+        let known = [("title", title), ("column", column)];
+        fill(&self.lanes.is_closed, &known)
     }
 
     /// Column and position of the held card, in words.
@@ -188,6 +232,7 @@ impl<S: 'static> Link<S> {
                 from: column.id.clone(),
                 lane: state.board.lane_of(card).map(|l| l.id.clone()),
                 to,
+                barred: None,
             });
             self.announce(s, &self.messages.kanban_picked, tx);
             return true;
@@ -205,9 +250,34 @@ impl<S: 'static> Link<S> {
         let Some((column, index, others)) = board.order_of(&held.to, &held.card) else {
             return;
         };
+        // The key decides now, not the pointer that may rest over a closed column.
+        held.barred = None;
+        // Left and right pass closed columns by, and say so where no other follows.
+        let next = if matches!(act, Act::Left | Act::Right) {
+            let from = board.column_at(column);
+            match self.open_beside(board, held, from, act == Act::Right) {
+                Ok(next) => Some(next),
+                Err(None) => return,
+                Err(Some(closed)) => {
+                    let card = held.card.clone();
+                    let said = self.closed_text(state, &card, &closed);
+                    tx.announce(said, LiveRegion::Polite);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
         if !board.lanes().is_empty() {
             let at = (column, index, others);
-            let Some((to, index)) = step_in_lanes(board, &state.lines, at, act) else {
+            let step = match next {
+                Some(next) => {
+                    let lane = column / board.columns().len();
+                    Some((board.cell(lane, next), index))
+                }
+                None => step_in_lanes(board, &state.lines, at, act),
+            };
+            let Some((to, index)) = step else {
                 return;
             };
             let held_here = board.position(&held.card).is_some_and(|(c, _)| c == to);
@@ -220,14 +290,7 @@ impl<S: 'static> Link<S> {
             self.announce(s, "{value}", tx);
             return;
         }
-        let beside = match act {
-            Act::Left => column.checked_sub(1),
-            Act::Right => Some(column + 1).filter(|&c| c < board.columns().len()),
-            _ => Some(column),
-        };
-        let Some(to) = beside else {
-            return;
-        };
+        let to = next.unwrap_or(column);
         let index = match act {
             Act::Up => index.saturating_sub(1),
             Act::Down => (index + 1).min(others),
@@ -256,6 +319,17 @@ impl<S: 'static> Link<S> {
             let state = (self.get_mut)(s);
             state.held = None;
             state.notice = Some(Notice::Locked(card));
+            return;
+        }
+        // The pointer let go over a closed column, or the host closed the target meanwhile.
+        let barred = |h: &Held| {
+            let target = Some(&h.to.column).filter(|c| self.bars(h, c)).cloned();
+            Some((h.card.clone(), h.barred.clone().or(target)?))
+        };
+        if let Some((card, column)) = state.held.as_ref().and_then(barred) {
+            let state = (self.get_mut)(s);
+            state.held = None;
+            state.notice = Some(Notice::Closed { card, column });
             return;
         }
         let said = self.said((self.get)(s));
@@ -362,10 +436,31 @@ impl<S: 'static> Link<S> {
         state.board.card_in(column, row).map(|c| c.id.clone())
     }
 
-    /// Moves the target of the held card to the point, and scrolls near an edge.
+    /// Where in its card a point of the surface is, from the corner of the card.
+    fn grip(&self, state: &BoardState, [x, y]: [f32; 2]) -> [f32; 2] {
+        let geometry = self.geometry;
+        let across = x + state.across[0];
+        let count = state.board.columns().len();
+        let column = geometry.column_at(across, count).unwrap_or(0);
+        let down = if state.board.lanes().is_empty() {
+            let id = state.board.columns().get(column).map(|c| &c.id);
+            let offset = id.and_then(|id| state.down.get(id)).map_or(0.0, |d| d[0]);
+            y - geometry.list_top() + offset
+        } else {
+            self.cell_under(state, column, y).map_or(0.0, |c| c.1)
+        };
+        [
+            across - geometry.left_of(column) - geometry.inside,
+            down.rem_euclid(geometry.row()) - geometry.slot,
+        ]
+    }
+
+    /// Moves the target of the held card to the point, and scrolls near an edge. A closed column is
+    /// no target: over it the card would stay where it is.
     fn aim(&self, s: &mut S, drag: &Drag, tx: &mut Tx) {
         let geometry = self.geometry;
         let state = (self.get_mut)(s);
+        let room = state.room();
         let board = &state.board;
         let Some(held) = &mut state.held else {
             return;
@@ -374,6 +469,15 @@ impl<S: 'static> Link<S> {
         let Some(column) = geometry.column_at(across, board.columns().len()) else {
             return;
         };
+        let over = &board.columns()[column].id;
+        held.barred = self.bars(held, over).then(|| over.clone());
+        if held.barred.is_some() {
+            if let Some(home) = board.place_of(&held.card) {
+                held.to = home;
+            }
+            self.scroll_at_edge(s, drag, column, tx);
+            return;
+        }
         if !board.lanes().is_empty() {
             let y = drag.y;
             if let Some(place) = self.place_in_lanes(state, column, y)
@@ -386,7 +490,16 @@ impl<S: 'static> Link<S> {
         }
         let id = &board.columns()[column].id;
         let offset = state.down.get(id).map_or(0.0, |d| d[0]);
-        let down = drag.y - geometry.list_top() + offset;
+        let mut down = drag.y - geometry.list_top() + offset;
+        // The room that is open now moves the cards below it down; within it nothing changes.
+        if let Some((_, row)) = room.filter(|r| r.0 == column) {
+            let top = row as f32 * geometry.row();
+            down = if down < top {
+                down
+            } else {
+                (down - geometry.row()).max(top)
+            };
+        }
         let gap = geometry.gap_at(down, board.count(column));
         if let Some(place) = board.place_at_gap(column, gap, &held.card) {
             held.to = place;
@@ -423,7 +536,9 @@ impl<S: 'static> Link<S> {
         let by = toward(drag.y, geometry.list_top(), drag.h);
         let id = state.board.columns()[column].id.clone();
         if let (true, Some([top, height])) = (by != 0.0, state.down.get(&id).copied()) {
-            let end = state.board.count(column) as f32 * geometry.row() + geometry.slot;
+            let room = state.room().is_some_and(|r| r.0 == column);
+            let behind = if room { geometry.row() } else { geometry.slot };
+            let end = state.board.count(column) as f32 * geometry.row() + behind;
             let to = (top + by).min(end - height).max(0.0);
             state.down.insert(id.clone(), [to, height]);
             tx.scroll_to(format!("{}/scroll/{}", state.key, id.key_part()), 0.0, to);
@@ -437,11 +552,14 @@ impl<S: 'static> Link<S> {
             Phase::Down => {
                 self.keep_focus(s, tx);
                 let card = self.card_under((self.get)(s), at);
+                let grip = self.grip((self.get)(s), at);
                 let state = (self.get_mut)(s);
                 state.held = None;
                 state.grab = card.map(|card| Grab {
                     card,
                     press: at,
+                    at,
+                    grip,
                     moved: false,
                 });
             }
@@ -449,6 +567,7 @@ impl<S: 'static> Link<S> {
                 let Some(grab) = (self.get_mut)(s).grab.as_mut() else {
                     return;
                 };
+                grab.at = at;
                 let far =
                     (at[0] - grab.press[0]).abs() > SLOP || (at[1] - grab.press[1]).abs() > SLOP;
                 if !grab.moved && far {

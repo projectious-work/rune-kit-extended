@@ -22,6 +22,7 @@ const PIXELS: (u32, u32) = (900, 620);
 struct App {
     board: BoardState,
     events: Vec<BoardEvent>,
+    closed: Vec<Id>,
     dark: bool,
     width: f32,
 }
@@ -30,6 +31,7 @@ fn page(app: &App, _: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
     let board = KanbanBoard::new(|a: &App| &a.board, |a: &mut App| &mut a.board)
         .editable(true)
+        .closed(app.closed.clone())
         .on_event(|a: &mut App, event, _| a.events.push(event))
         .build(app, &kit);
     col().size(SIZE.0, SIZE.1).fill(kit.c.page).child(
@@ -80,6 +82,7 @@ fn app() -> App {
     App {
         board,
         events: Vec::new(),
+        closed: Vec::new(),
         dark: false,
         width: SIZE.0,
     }
@@ -317,6 +320,34 @@ fn kan053_a_drag_reaches_an_empty_cell_of_another_lane() {
 }
 
 #[test]
+fn kan062_a_closed_column_takes_no_card_in_any_lane() {
+    let mut rt = on("c");
+    rt.state.closed = vec![id("doing")];
+    settle(&mut rt);
+    let from = center(&rt, "kb/card/c");
+    let to = [from[0], center(&rt, "kb/card/d")[1]];
+    // The column that the card is in stays open for it, so it changes the lane there.
+    drag(&mut rt, from, to);
+    let proposal = proposed(&events(&mut rt));
+    assert_eq!(proposal.change.to, place("doing", "app", None));
+    let from = center(&rt, "kb/card/a");
+    let over = [center(&rt, "kb/card/c")[0], from[1]];
+    pointer_to(&mut rt, from, over);
+    let [x, y, w, h] = rect(&rt, "kb/held");
+    assert!((x + w / 2.0 - over[0]).abs() < 1.0 && (y + h / 2.0 - over[1]).abs() < 1.0);
+    rt.pointer_up(over[0], over[1]);
+    settle(&mut rt);
+    assert_eq!(events(&mut rt), []);
+    let said = names(&mut rt, "alert");
+    assert!(said[0].ends_with(": Doing takes no cards"), "{said:?}");
+    // By keys the card goes past it.
+    rt.state.board.select(&id("a"));
+    space(&mut rt);
+    press(&mut rt, Key::Right);
+    assert_eq!(rt.state.board.holding().unwrap().to.column, id("done"));
+}
+
+#[test]
 fn kan055_a_folded_lane_hides_its_cards_and_is_passed_by() {
     let mut rt = start();
     click(&mut rt, "kb/fold/app");
@@ -421,6 +452,13 @@ fn pictures() {
         press(&mut rt, Key::PageDown);
         rest(&mut rt);
         save(&folder, &format!("{name}.png"), &picture(&mut rt));
+        press(&mut rt, Key::Escape);
+        rt.state.closed = vec![id("done")];
+        settle(&mut rt);
+        let from = center(&rt, "kb/card/a");
+        pointer_to(&mut rt, from, [from[0] + 260.0, from[1] + 30.0]);
+        rest(&mut rt);
+        save(&folder, &format!("drag-{name}.png"), &picture(&mut rt));
     }
 }
 
