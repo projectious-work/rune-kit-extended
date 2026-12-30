@@ -37,5 +37,7 @@ german_texts! {
         task: "Vorgang",
         start: "Anfang",
         end: "Ende",
+        yes: "Ja",
+        no: "Nein",
     }
 }

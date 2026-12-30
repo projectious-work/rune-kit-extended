@@ -40,6 +40,7 @@ pub mod schedule;
     feature = "node-editor",
     feature = "notices",
     feature = "planning",
+    feature = "print",
     feature = "special-inputs",
     feature = "viewers"
 ))]

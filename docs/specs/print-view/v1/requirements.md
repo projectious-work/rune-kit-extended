@@ -16,7 +16,7 @@ prevails for them.
 - **PRT-020** A heading SHALL stand on the page of what follows it. Text SHALL break between words, and a line that is alone
   longer than the width within a word.
 - **PRT-021** Every row of a table SHALL be printed, in the order of the host, with the titles on every page. Numbers SHALL
-  stand at the right.
+  stand at the right. Numbers, dates and yes or no SHALL read as in the tables on screen, in the locale and language of the `Kit`.
 - **PRT-022** If the columns do not fit, they SHALL become narrower down to `least_share`. If that is not enough, the other
   columns SHALL follow beside the first one on the same or on further pages.
 - **PRT-023** A plan SHALL print each task with its title, dates and bar, the progress, the links, the calendar and today,

@@ -11,6 +11,8 @@ use crate::model::base::ModelError;
 use crate::model::export::{PageSetup, Sheet, SheetCell, lines};
 #[cfg(feature = "planning")]
 use crate::model::plot::Primitive;
+use crate::model::time::{DAY_MS, Date};
+use crate::view::messages::{PrintMessages, Written};
 use crate::view::render::text_width;
 use crate::view::tokens::{Measures, measures, text_roles};
 
@@ -89,10 +91,59 @@ struct Ruler {
     words: HashMap<Face, HashMap<String, f32>>,
 }
 
+/// How the cells of a table are written.
+struct Words {
+    written: Written,
+    yes: String,
+    no: String,
+}
+
+impl Words {
+    fn of(kit: &Kit) -> Words {
+        let texts = kit.ext::<PrintMessages>();
+        Words {
+            written: Written::of(kit),
+            yes: texts.yes.clone(),
+            no: texts.no.clone(),
+        }
+    }
+
+    /// The value of a cell as people read it. A file keeps the plain form.
+    fn cell(&self, cell: &SheetCell) -> String {
+        match cell {
+            SheetCell::Empty | SheetCell::Text(_) => cell.words(),
+            SheetCell::Boolean(true) => self.yes.clone(),
+            SheetCell::Boolean(false) => self.no.clone(),
+            SheetCell::Integer(_) | SheetCell::Decimal { .. } | SheetCell::Float(_) => {
+                self.written.number(&cell.words())
+            }
+            SheetCell::Date(day) => self.day(*day).unwrap_or_else(|| cell.words()),
+            SheetCell::Time(wall) => {
+                let plain = cell.words();
+                let day = self.day(wall.div_euclid(DAY_MS));
+                match (day, plain.split_once(' ')) {
+                    (Some(day), Some((_, clock))) => format!("{day} {clock}"),
+                    _ => plain,
+                }
+            }
+        }
+    }
+
+    fn day(&self, number: i64) -> Option<String> {
+        let day = Date::from_day_number(number)?;
+        let part = |part: i8| part.unsigned_abs();
+        Some(
+            self.written
+                .day(day.year().into(), part(day.month()), part(day.day())),
+        )
+    }
+}
+
 /// The place where the next part goes.
 pub(super) struct Flow<'a> {
     pub(super) kit: &'a Kit,
     pub(super) measures: Measures,
+    words: Words,
     ruler: Ruler,
     pages: Vec<Vec<Piece>>,
     /// Width and height between the margins.
@@ -114,6 +165,7 @@ impl<'a> Flow<'a> {
         Flow {
             kit,
             measures: measures(kit),
+            words: Words::of(kit),
             ruler: Ruler {
                 styles: HashMap::new(),
                 words: HashMap::new(),
@@ -396,7 +448,10 @@ impl<'a> Flow<'a> {
     fn row(&mut self, row: &[SheetCell], group: &[(usize, f32)]) -> Vec<Vec<String>> {
         let between = 2.0 * self.measures.space.related;
         let cell = |&(at, width): &(usize, f32)| match row.get(at) {
-            Some(cell) => self.wrap(&cell.words(), width - between, Face::Small),
+            Some(cell) => {
+                let words = self.words.cell(cell);
+                self.wrap(&words, width - between, Face::Small)
+            }
             None => Vec::new(),
         };
         group.iter().map(cell).collect()

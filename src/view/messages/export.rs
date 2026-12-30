@@ -89,5 +89,9 @@ texts! {
         start: "Start",
         /// The title of the column with the last days.
         end: "End",
+        /// A cell of a table that holds yes.
+        yes: "Yes",
+        /// A cell of a table that holds no.
+        no: "No",
     }
 }

@@ -354,3 +354,27 @@ fn prt020_a_heading_stands_above_what_follows_it() {
         }
     }
 }
+
+#[test]
+fn prt021_cells_and_days_read_as_on_screen() {
+    let mut sheet = table(0);
+    sheet.rows = vec![vec![
+        SheetCell::Boolean(true),
+        SheetCell::Date(day(2).day_number()),
+        SheetCell::Time(day(3).day_number() * 86_400_000 + 9 * 3_600_000),
+        SheetCell::Decimal {
+            mantissa: 101_949,
+            scale: 2,
+        },
+    ]];
+    let document = PrintDocument::new("").part(PrintPart::Table(sheet));
+    let page = texts(document).concat();
+    for text in ["2 Mar 2026", "Yes", "3 Mar 2026 09:00:00", "1,019.49"] {
+        assert!(page.contains(text), "{text}: {page}");
+    }
+    let page = texts(PrintDocument::new("").part(PrintPart::Plan(Box::new(plan())))).concat();
+    assert!(
+        page.contains("2 Mar 2026") && !page.contains("2026-03"),
+        "{page}"
+    );
+}
