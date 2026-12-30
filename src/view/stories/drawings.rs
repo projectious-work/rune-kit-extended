@@ -1,7 +1,7 @@
 //! The stories of the drawings in the style of textbooks. Each kind adds its own.
 
 use super::Story;
-use crate::view::graph::drawing_samples::{automaton, mindmap, petri};
+use crate::view::graph::drawing_samples::{automaton, chain, mindmap, petri, tables};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, variant, build| Story {
@@ -31,6 +31,16 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["part selected"],
             expected: &[("list-box", "Old town: See")],
             ..story("graph.drawing.mindmap", "mindmap", mindmap)
+        },
+        Story {
+            states: &["entity selected"],
+            expected: &[("list-box", "Order: id (key), customer (foreign key)")],
+            ..story("graph.drawing.tables", "tables", tables)
+        },
+        Story {
+            states: &["step done", "step in progress", "step ahead"],
+            expected: &[("list-box", "Steps: 4")],
+            ..story("graph.drawing.chain", "chain", chain)
         },
     ]
 }

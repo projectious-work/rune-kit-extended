@@ -77,6 +77,8 @@ pub enum Page {
     ChartBuilder,
     /// Maps of the world, of a part of it and of own regions.
     Maps,
+    /// Formulas, structures and reactions of chemistry.
+    Chemistry,
     /// Stacked bars, a donut, a slope chart and a calendar.
     Compare,
     /// Forecasts, trends, notes and charts with one zoom.
@@ -109,6 +111,8 @@ pub enum Page {
     Portfolio,
     /// Formulas in the notation of TeX.
     Formulas,
+    /// Algorithms in pseudocode.
+    Algorithms,
     /// Sequences below each other.
     Alignment,
     /// A protein that crosses a membrane.
@@ -141,6 +145,8 @@ pub enum Page {
     /// The block editor.
     BlockEditor,
     Comments,
+    /// A text with citations and its list of works.
+    Bibliography,
     /// JSON as a tree.
     JsonTree,
     /// A carousel and the comparison of two images.
@@ -416,11 +422,14 @@ const GROUPS: [Group; 10] = [
         title: "Notation",
         pages: &[
             Page::Formulas,
+            Page::Algorithms,
             Page::Alignment,
             Page::Membrane,
             Page::Phylogeny,
             Page::Pedigree,
             Page::Chess,
+            Page::Bibliography,
+            Page::Chemistry,
         ],
     },
 ];
@@ -490,6 +499,7 @@ impl Page {
             Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
+            Page::Algorithms => about("algorithms", "Algorithms", &signs::PSEUDOCODE, "Pseudocode with numbered lines, blocks and formulas, to read and to walk through."),
             Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Sequences of proteins or genes below each other, shaded by what they share."),
             Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
             Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
@@ -508,6 +518,7 @@ impl Page {
             Page::Directions => about("directions", "Directions and mixtures", &signs::ROSE, "Values around a circle, mixtures of three parts and matched loads."),
             Page::ChartBuilder => about("chart-builder", "Chart builder", &signs::NEW_CHART, "A chart from the columns that you choose."),
             Page::Maps => about("maps", "Maps", &signs::MAP, "Values, places and connections on maps that need no network."),
+            Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
             Page::Compare => about("compare", "Comparisons", &signs::BARS, "Parts, rankings, changes and days side by side."),
             Page::Trends => about("trends", "Trends and forecasts", &signs::TREND, "Ranges, differences, trends and notes on a course over time."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
@@ -528,6 +539,7 @@ impl Page {
             Page::ImageEditing => about("image-editing", "Image editing", &signs::CROP, "A picture to turn, cut and mark before it is sent on."),
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
+            Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
             Page::Paged => about("page-view", "Paged documents", &signs::PAGES, "A PDF or a converted office document, page by page or as text."),
             Page::Networks => about("networks", "Large networks", &signs::GRAPH, "Up to 2,500 packages that arrange themselves, to search and to follow."),
@@ -604,6 +616,7 @@ impl Page {
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
             Page::BlockEditor => "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures.",
+            Page::Bibliography => "Reads a BibTeX file, writes the citations of a text in the chosen style, and leads from each to its work and back.",
             Page::Comments => "Conversations about words in a document and about a record. The marks move along with the text, and the host stores what is said.",
             Page::Networks => "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with.",
             Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
@@ -625,6 +638,7 @@ impl Page {
             Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
+            Page::Chemistry => "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application.",
             Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
             Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
@@ -639,6 +653,7 @@ impl Page {
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
             Page::Formulas => "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads.",
+            Page::Algorithms => "Pseudocode from the notation of algpseudocode or from steps of the host, in English or German.",
             Page::Alignment => "Globins with their consensus and a logo, a search for a motif and three ways to color.",
             Page::Membrane => "The light-driven pump of an archaeon, whose helices turn into wheels.",
             Page::Phylogeny => "The primates, angular or round, with branches that close, and a tree with thousands of tips.",
@@ -706,6 +721,7 @@ impl Page {
                 | Page::MarkdownEditor
                 | Page::BlockEditor
                 | Page::Comments
+                | Page::Bibliography
                 | Page::JsonTree
                 | Page::ImageEditing
                 | Page::FileManager

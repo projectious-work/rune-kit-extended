@@ -5,7 +5,7 @@ use super::input::{DragMode, Gesture, Preview};
 use super::layer::Layer;
 use super::marks::{BodyWidth, body_width, push_marks, push_styled};
 use super::overlay;
-use super::primitive::Primitive;
+use super::primitive::{END, MARKER, Primitive};
 use super::project::Projection;
 use super::reach::{Kinds, Reach};
 #[cfg(feature = "charts-core")]
@@ -339,6 +339,7 @@ impl PlotState {
                 }
                 spread::push_over(&slot.layer, &slot.selection, &p, out);
                 spread::recolor(&slot.layer, series, &mut out[first..]);
+                spread::enlarge(&slot.layer, &mut out[first..]);
                 series += usize::from(data.is_series());
             }
         });
@@ -354,6 +355,11 @@ impl PlotState {
             current: self.current.as_ref(),
             selection: self.selection,
             preview,
+            size: if self.layers.iter().any(|s| s.layer.extras.ends) {
+                END + 1.0
+            } else {
+                MARKER + 1.0
+            },
         };
         self.overlay = overlay::build(&self.projection(), &marks);
     }

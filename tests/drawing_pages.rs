@@ -45,7 +45,10 @@ fn settle(rt: &mut Runtime<Gallery>) {
     }
 }
 
+/// A row of choices can be longer than a phone is wide, so the choice is scrolled to first.
 fn click(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.update(|_, tx| tx.scroll_into_view(key));
+    settle(rt);
     rt.click(key);
     settle(rt);
 }
@@ -74,29 +77,41 @@ fn picture(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
     std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
 }
 
-/// Every drawing of every page, light and dark, and on a phone.
-#[test]
-fn every_drawing_is_drawn_light_dark_and_narrow() {
+/// Every drawing of every page. The choice walks by arrow keys, because a long one rolls sideways.
+fn every_drawing(name: &str, dark: bool, size: (u32, u32)) {
     for (id, key) in PAGES {
-        for (name, dark, size) in [
-            ("light", false, WIDE),
-            ("dark", true, WIDE),
-            ("narrow", false, NARROW),
-        ] {
-            let mut rt = open(id, dark, size);
-            picture(&mut rt, size, &format!("{id}-0-{name}"));
-            for one in 1.. {
-                let pick = format!("{key}/pick/{one}");
-                if rt.presented(&pick).is_none() {
-                    break;
-                }
-                // The first click may meet the arrow that scrolls the choice on a phone.
-                click(&mut rt, &pick);
-                click(&mut rt, &pick);
-                picture(&mut rt, size, &format!("{id}-{one}-{name}"));
+        let mut rt = open(id, dark, size);
+        picture(&mut rt, size, &format!("{id}-0-{name}"));
+        for one in 1.. {
+            if rt.presented(&format!("{key}/pick/{one}")).is_none() {
+                break;
             }
+            if one == 1 {
+                click(&mut rt, &format!("{key}/pick/0"));
+            }
+            rt.key(KeyEvent {
+                key: Key::Right,
+                mods: Mods::default(),
+            });
+            settle(&mut rt);
+            picture(&mut rt, size, &format!("{id}-{one}-{name}"));
         }
     }
+}
+
+#[test]
+fn every_drawing_is_drawn_light() {
+    every_drawing("light", false, WIDE);
+}
+
+#[test]
+fn every_drawing_is_drawn_dark() {
+    every_drawing("dark", true, WIDE);
+}
+
+#[test]
+fn every_drawing_is_drawn_narrow() {
+    every_drawing("narrow", false, NARROW);
 }
 
 #[test]
@@ -113,6 +128,18 @@ fn a_word_is_read_and_a_net_fires() {
     click(&mut rt, "machines/do/take2");
     assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     picture(&mut rt, WIDE, "state-machines-fired");
+}
+
+#[test]
+fn a_sale_goes_on_and_a_process_turns() {
+    let mut rt = open("entities", false, WIDE);
+    click(&mut rt, "entities/pick/3");
+    click(&mut rt, "entities/do/next");
+    assert_eq!(said(&rt, "entities/said"), "Contract is done.");
+    click(&mut rt, "entities/pick/2");
+    click(&mut rt, "entities/do/turn");
+    assert_eq!(said(&rt, "entities/said"), "Drawn downwards");
+    picture(&mut rt, WIDE, "entities-turned");
 }
 
 /// `DRW-022`: the parts are reached with the arrow keys, and Enter lets the page act.

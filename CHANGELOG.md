@@ -35,7 +35,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   magnifier that moves with the pointer, and colors a line by a value (`Shade`).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
   (feature `math`).
-- Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire.
+- Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
+  computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
+  their values; entity diagrams in two notations, and process chains with branches. They arrange themselves.
+- Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
+  `algorithms`).
+- Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature
+  `bibliography`).
+- Chemistry (feature `chemistry`): formulas and reactions from mhchem, structures from SMILES or chemfig, and reaction schemes.
 - Chess (feature `chess`): diagrams, a board to play on, and games with comments and side lines, read and written as FEN and
   PGN.
 - Biology (feature `biology`): sequence alignments with consensus and logo, membrane proteins with helical wheels, trees of
@@ -136,7 +143,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
 - Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
   their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
-  flow draws straight lines from day to day.
+  flow draws straight lines from day to day. Connected points and slope charts have strong lines, and all numbers of a heatmap
+  have one readable color.
 - Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
   `ArrowTip` the size of an arrow head.
 - The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.

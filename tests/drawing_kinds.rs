@@ -8,8 +8,11 @@ use std::cell::RefCell;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
-    Automaton, Drawing, Mindmap, NetArc, NetPlace, NetTransition, PetriNet, Picture, Sketch,
-    Spacing, State, Transition, Type,
+    Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart, Course,
+    DeviceKind, Drawing, Entity, EntityDiagram, EntityNotation, Figure, FigureMark, FigurePoint,
+    GateKind, Logic, LogicPart, Mindmap, NetArc, NetPlace, NetTransition, PartKind, PetriNet,
+    Picture, Relation, SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState, Transition,
+    Type,
 };
 use rune_kit_extended::model::graph::TreeItem;
 use rune_kit_extended::view::messages::DrawingMessages;
@@ -164,6 +167,133 @@ fn the_largest_automaton_is_drawn() {
     let links: Vec<_> = links.collect();
     let automaton = Automaton::new(states.collect(), &links).unwrap();
     assert!(sketched(&automaton).marks().len() > 1_000);
+}
+
+/// A right triangle that says its angle and the length of a side.
+#[test]
+fn a_figure_says_its_angles_and_lengths() {
+    let points = vec![
+        FigurePoint::at("A", [0.0, 0.0]),
+        FigurePoint::at("B", [4.0, 0.0]),
+        FigurePoint::at("C", [0.0, 3.0]),
+    ];
+    let marks = vec![
+        FigureMark::polygon(&["A", "B", "C"]),
+        FigureMark::circle("A", "B"),
+        FigureMark::segment(["A", "B"]),
+        FigureMark::arrow(["A", "C"]),
+        FigureMark::angle(["B", "A", "C"]),
+        FigureMark::angle(["C", "B", "A"]),
+        FigureMark::length(["B", "C"]),
+        FigureMark::equal(["A", "B"], 1),
+        FigureMark::brace(["A", "B"], "c"),
+        FigureMark::function([0.0, 1.0], |x| x),
+    ];
+    let drawing = sketched(&Figure::new(points, marks).unwrap());
+    let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
+    assert!(said.iter().any(|one| one.contains("90")), "{said:?}");
+    assert!(said.iter().any(|one| one.contains('5')), "{said:?}");
+}
+
+#[test]
+fn sets_say_what_is_in_their_regions() {
+    let sets = vec![SetItem::new("a", "A"), SetItem::new("b", "B")];
+    let regions = vec![
+        SetRegion::new(&["a"]).value(3.0),
+        SetRegion::new(&["a", "b"]).entries(&["Whale"]).marked(),
+        SetRegion::new(&[]).entries(&["Eagle"]),
+    ];
+    let drawing = sketched(&Sets::new(sets, regions).unwrap().around("Animals"));
+    let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
+    assert!(said.iter().any(|one| one.contains("Whale")), "{said:?}");
+}
+
+#[test]
+fn a_circuit_says_its_parts_and_their_connections() {
+    let parts = vec![
+        CircuitPart::between("u", PartKind::Battery, [0, 0], [0, 4])
+            .named("U1")
+            .value("9 V"),
+        CircuitPart::between("r", PartKind::Resistor, [0, 0], [6, 0]).named("R1"),
+        CircuitPart::between("h", PartKind::Lamp, [6, 0], [6, 4]).named("H1"),
+        CircuitPart::at("g", DeviceKind::Ground, [0, 4]),
+    ];
+    let circuit = Circuit::new(parts, vec![vec![[0, 4], [6, 4]]]).unwrap();
+    let drawing = sketched(&circuit);
+    assert_eq!(drawing.summary(), "Parts: 4");
+    assert_eq!(detail(&drawing, "r"), "Resistor; connected to U1, H1");
+}
+
+#[test]
+fn a_logic_diagram_says_the_values_of_its_gates() {
+    let parts = vec![
+        LogicPart::input("a", "A").holding([true]),
+        LogicPart::input("b", "B").holding([true]),
+        LogicPart::gate("n", GateKind::Nand, ["a", "b"]),
+        LogicPart::output("y", "Y", "n"),
+    ];
+    let drawing = sketched(&Logic::new(parts).unwrap());
+    assert_eq!(drawing.summary(), "Parts: 4");
+    assert_eq!(detail(&drawing, "n"), "value 0; takes A, B");
+}
+
+#[test]
+fn entities_and_relations_say_what_the_picture_shows() {
+    use Cardinality::{One, OneOrMore, ZeroOrMore, ZeroOrOne};
+    let entities = vec![
+        Entity::new("a", "House")
+            .with(Attribute::new("number").key())
+            .with(Attribute::new("age").derived()),
+        Entity::new("b", "Room")
+            .weak()
+            .with(Attribute::new("house").of("int").key().foreign())
+            .with(Attribute::new("use").many()),
+    ];
+    let relations = vec![
+        Relation::new("has", "has")
+            .end("a", One)
+            .end("b", OneOrMore),
+        Relation::new("next", "")
+            .end("b", ZeroOrOne)
+            .role("left")
+            .end("b", ZeroOrMore),
+    ];
+    let diagram = EntityDiagram::new(entities, relations).unwrap();
+    for notation in [EntityNotation::Chen, EntityNotation::CrowsFoot] {
+        let drawing = sketched(&diagram.clone().notation(notation));
+        assert_eq!(drawing.summary(), "Entities: 2, relations: 2");
+        assert_eq!(detail(&drawing, "a"), "number (key), age (calculated)");
+        let room = "weak entity, house (int, key, foreign key), use (several values)";
+        assert_eq!(detail(&drawing, "b"), room);
+        assert_eq!(
+            detail(&drawing, "has"),
+            "House: exactly one; Room: one or more"
+        );
+        let next = "Room (left): none or one; Room: any number";
+        assert_eq!(detail(&drawing, "next"), next);
+    }
+}
+
+#[test]
+fn a_chain_says_the_state_of_its_steps_and_what_comes_next() {
+    let steps = vec![
+        ChainStep::new("a", "Ask").state(StepState::Done),
+        ChainStep::new("b", "Build")
+            .via("yes")
+            .state(StepState::Current),
+        ChainStep::new("c", "Close").state(StepState::Ahead),
+    ];
+    let stop = ChainStep::new("d", "Stop").via("no");
+    let branch = ChainBranch::new("a", vec![stop]).into("c");
+    let chain = Chain::new(Course::default(), steps, vec![branch]).unwrap();
+    let drawing = sketched(&chain);
+    assert_eq!(drawing.summary(), "Steps: 4");
+    assert_eq!(detail(&drawing, "a"), "done; then Build (yes), Stop (no)");
+    assert_eq!(detail(&drawing, "b"), "in progress; then Close");
+    assert_eq!(detail(&drawing, "c"), "not started");
+    assert_eq!(detail(&drawing, "d"), "then Close");
+    let one = Chain::new(Course::Circle, vec![ChainStep::new("a", "Ask")], Vec::new());
+    assert_eq!(sketched(&one.unwrap()).summary(), "Steps: 1");
 }
 
 #[test]

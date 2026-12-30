@@ -66,6 +66,9 @@ signs! {
     /// Two sheets.
     PAGES "pages"
         "M5 2H13V11H5ZM3 4.5V13.5H11"
+    /// An open book.
+    BOOK "book"
+        "M8 4.2C6.5 3 4.3 2.8 2 3.2V12.4C4.3 12 6.5 12.2 8 13.4C9.5 12.2 11.7 12 14 12.4V3.2C11.7 2.8 9.5 3 8 4.2ZM8 4.2V13.4"
     /// A picture.
     PICTURE "picture"
         "M2 3H14V13H2ZM2 11L6 7.5L9 10L11 8.5L14 11M10.8 6H10.9"
@@ -108,6 +111,9 @@ signs! {
     /// A triangle and a circle.
     FIGURES "figures"
         "M2 13H11.5L4.5 3.5ZM10.5 10A3.6 3.6 0 1 0 10.5 2.8A3.6 3.6 0 1 0 10.5 10Z"
+    /// A flask.
+    FLASK "flask"
+        "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"
@@ -153,6 +159,9 @@ signs! {
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// Lines that step in and out beside their numbers.
+    PSEUDOCODE "pseudocode"
+        "M2 3H2.1M2 6.4H2.1M2 9.7H2.1M2 13H2.1M5 3H12M7.5 6.4H14M7.5 9.7H12.5M5 13H9"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

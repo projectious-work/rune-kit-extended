@@ -14,7 +14,7 @@ use crate::model::plot::{AXIS, MarkerShape, PaintRole, Primitive, Scale, StrokeP
 use crate::view::charts::parts::start_of_plot;
 use crate::view::charts::parts::stripes;
 use crate::view::render::measure_in;
-use crate::view::tokens::{ChartTokens, caption, ink_on, text_roles};
+use crate::view::tokens::{ChartTokens, caption, ink_on, text_roles, under_words};
 
 /// The part of a category that its bar or box takes.
 const BAR_SHARE: f64 = 0.7;
@@ -268,7 +268,7 @@ fn shade(state: &StatisticalState, tokens: &ChartTokens, h: &HeatFigures, value:
 }
 
 fn heatmap(state: &StatisticalState, p: &Project, kit: &Kit, h: &HeatFigures, out: &mut Drawn) {
-    let tokens = kit.ext::<ChartTokens>();
+    let tokens = under_words(kit, &kit.ext::<ChartTokens>());
     for (at, [x, y, w, height]) in cells(state, p, h) {
         // A line of background between cells.
         let inner = [
@@ -469,7 +469,7 @@ fn notes_of(
     kit: &Kit,
     line: f32,
 ) -> Vec<(Note, f32)> {
-    let tokens = kit.ext::<ChartTokens>();
+    let tokens = under_words(kit, &kit.ext::<ChartTokens>());
     let above = |x: f32, value: f64, room: f32, text: String| {
         let middle = [x, (p.y(value) - line / 2.0 - 2.0).max(line / 2.0)];
         let note = Note {

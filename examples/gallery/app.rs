@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod algorithms;
 mod appointments;
 mod approval;
 mod bench_analytics;
@@ -18,6 +19,7 @@ mod browser;
 mod budget;
 pub mod catalog;
 mod charts;
+mod chemistry;
 mod chess;
 mod compare;
 mod conversation;
@@ -86,6 +88,7 @@ mod viewers;
 mod web;
 mod workbench;
 mod workload;
+mod works;
 
 use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
@@ -190,6 +193,7 @@ pub struct Gallery {
     board: board::Sprint,
     talk: conversation::Talk,
     logs: logs::Logs,
+    works: works::Works,
     services: services::Services,
     diary: appointments::Diary,
     rooms: bookings::Rooms,
@@ -204,7 +208,9 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    algorithms: algorithms::Algorithms,
     chess: Option<chess::Chess>,
+    chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -291,6 +297,7 @@ impl Gallery {
             board: board::Sprint::new(),
             talk: conversation::Talk::new(),
             logs: logs::Logs::new(),
+            works: works::Works::new(),
             services: services::Services::new(),
             diary: appointments::Diary::new(),
             rooms: bookings::Rooms::new(),
@@ -303,7 +310,9 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            algorithms: algorithms::Algorithms::new(),
             chess: chess::Chess::new(),
+            chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

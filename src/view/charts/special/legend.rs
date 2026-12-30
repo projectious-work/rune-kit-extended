@@ -153,7 +153,7 @@ pub(super) fn legend<S: 'static>(
     };
     let color = |i: usize| {
         let share = i as f32 / (RAMP - 1) as f32;
-        inks.color(state.kind().ramp_paint(share))
+        inks.color(state.kind().ramp_paint(share, &look))
     };
     let shown: Vec<El> = entries.into_iter().enumerate().map(entry).collect();
     let legend = row()

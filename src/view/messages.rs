@@ -10,10 +10,18 @@ mod graph;
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "algorithms")]
+mod algorithm;
+#[cfg(feature = "algorithms")]
+pub use algorithm::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "bibliography")]
+pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
@@ -29,6 +37,10 @@ pub use operations::OperationsMessages;
 mod chess;
 #[cfg(feature = "chess")]
 pub use chess::ChessMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]
