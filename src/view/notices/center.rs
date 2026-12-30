@@ -15,7 +15,7 @@ use crate::model::base::Id;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{caption, measures, segments, text_roles};
+use crate::view::tokens::{Measures, caption, measures, segments, text_roles};
 
 /// Which messages show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -125,7 +125,7 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
             .grow(1.0)
             .min_h(0.0)
             .gap(space.group)
-            .child(self.controls(kit).px(edge(kit)))
+            .child(self.controls(kit))
             .child(list)
     }
 
@@ -214,14 +214,13 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
                     .pt(layout.space.group),
             );
         }
-        col()
+        let list = col()
             .key(format!("{}/list", self.key))
-            .w_full()
             .shrink()
             .min_h(0.0)
-            .px(edge(kit))
             .scroll(ScrollSpec::default())
-            .children(rows)
+            .children(rows);
+        Measures::reach_out(list, edge(kit))
     }
 
     fn entry(&self, kit: &Kit, notice: &Notice, next: Option<&Id>) -> El {
