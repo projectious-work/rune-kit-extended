@@ -1,15 +1,16 @@
 //! `MapState`: what the host keeps of a map, and what each action does to it.
 
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use crate::model::base::Id;
 use crate::model::map::{
-    Camera, Classes, Frame, Layout, MapError, MapItem, MapLink, MapSpec, MapViewport, RegionShape,
-    Toward, nearest,
+    Camera, Classes, Coarse, Frame, Layout, MapError, MapItem, MapLink, MapSpec, MapViewport,
+    RegionShape, Stretch, Toward, nearest,
 };
-use crate::view::render::MapAreas;
+use crate::view::render::MapArea;
 
 /// How near the pointer has to be to a circle to mean it, in points from its middle.
 const NEAR: f32 = 12.0;
@@ -19,6 +20,23 @@ const ROOM: f32 = 48.0;
 pub(super) const TINY: f32 = 5.0;
 /// How far a press may move and still be a click, in points.
 const CLICK: f32 = 4.0;
+/// How far a border in a drawing may be from where it is, in points.
+const FINEST: f64 = 0.8;
+/// The same while the user drags the map: nobody sees more then, and each move is drawn anew.
+const DRAGGED: f64 = 2.0;
+
+/// The map as fine as a view can show it, ready to be drawn.
+#[derive(Debug)]
+pub(super) struct Detail {
+    coarse: Coarse,
+    /// By position, made when a view first shows the region.
+    areas: Vec<OnceCell<MapArea>>,
+    /// Each border once.
+    pub(super) lines: Vec<Vec<Stretch>>,
+}
+
+/// What was made so far, by level and whether it is for a drag. Clones share it.
+type Details = Rc<RefCell<HashMap<(i32, bool), Rc<Detail>>>>;
 
 /// What the user did with a map. The change is in the [`MapState`] already when it is reported.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +83,7 @@ pub struct MapState {
     pub(super) key: String,
     spec: MapSpec,
     pub(super) layout: Rc<Layout>,
-    pub(super) areas: MapAreas,
+    details: Details,
     pub(super) classes: Classes,
     /// The value of each region, by position: `None` for one that the host did not name.
     pub(super) values: Rc<[Option<Option<f64>>]>,
@@ -156,8 +174,7 @@ fn ground(layout: &Layout) -> u64 {
     for region in &layout.regions {
         // An empty line stands between regions, so that a ring cannot change from one to the next.
         add(&Vec::new());
-        let lines = region.iter().flat_map(|r| r.rings.iter().chain(&r.lines));
-        lines.for_each(&mut add);
+        region.iter().flat_map(|r| &r.rings).for_each(&mut add);
     }
     hasher.finish()
 }
@@ -188,15 +205,13 @@ impl MapState {
     pub fn new(key: impl Into<String>, spec: MapSpec) -> Result<MapState, MapError> {
         spec.check()?;
         let layout = Layout::new(&spec)?;
-        let rings = layout.regions.iter();
-        let areas = MapAreas::of(rings.map(|r| r.as_ref().map(|r| r.rings.as_slice())));
         let mut state = MapState {
             key: key.into(),
             frame: layout.frame(),
             ground: ground(&layout),
             spec,
             layout: Rc::new(layout),
-            areas,
+            details: Details::default(),
             classes: Classes {
                 breaks: Vec::new(),
                 diverging: false,
@@ -428,6 +443,31 @@ impl MapState {
             Some(v) if self.largest[1] > 0.0 => ((v / self.largest[1]) as f32 * most).max(least),
             _ => least,
         }
+    }
+
+    /// The map as fine as this view can show it. It is made when a view first needs it, and once more
+    /// only where the map gets twice or half as large.
+    pub(super) fn detail(&self) -> Rc<Detail> {
+        let level = self.frame.scale().max(1e-6).log2().ceil() as i32;
+        let dragged = self.is_dragged();
+        let finest = if dragged { DRAGGED } else { FINEST };
+        let make = || {
+            let borders = &self.layout.borders;
+            let coarse = borders.coarse((finest * 2f64.powi(-level)) as f32);
+            Rc::new(Detail {
+                areas: vec![OnceCell::new(); self.layout.regions.len()],
+                lines: borders.lines(&coarse),
+                coarse,
+            })
+        };
+        let mut made = self.details.borrow_mut();
+        Rc::clone(made.entry((level, dragged)).or_insert_with(make))
+    }
+
+    /// The area of a region.
+    pub(super) fn area(&self, detail: &Detail, at: usize) -> MapArea {
+        let make = || MapArea::of(self.layout.borders.rings(&detail.coarse, at));
+        detail.areas[at].get_or_init(make).clone()
     }
 
     /// Whether a region is so small in this view that a dot stands for it.

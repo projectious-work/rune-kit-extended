@@ -1,4 +1,4 @@
-//! The projectious.work theme with the values of this library (`projectious-theme@v1`). Expected values
+//! The projectious.work theme with the values of this library (`projectious-theme@v2`). Expected values
 //! come from the theme. One test writes a picture of every story in each appearance to
 //! `target/gallery/projectious/`.
 
@@ -250,14 +250,33 @@ fn pth006_the_other_fields_of_design_are_derived() {
 }
 
 #[test]
+fn pth006_text_grows_with_the_text_size_of_the_system() {
+    let sizes = |scale: f32| {
+        let env = KitEnv::new(false).text_scale(scale);
+        let kit = kit(AppearanceChoice::Light, &env);
+        let text = kit.ext_override::<Design>().unwrap().text;
+        (kit.text_scale(), text.body, text.h1, kit.ty.ui.size)
+    };
+    let (_, body, h1, ui) = sizes(1.0);
+    let (scale, larger_body, larger_h1, larger_ui) = sizes(2.0);
+    assert!(scale > 1.0 && larger_ui > ui);
+    for (have, was) in [(larger_body, body), (larger_h1, h1)] {
+        assert!((have.size - was.size * scale).abs() < 0.01);
+        assert!((have.line_height - was.line_height * scale).abs() < 0.01);
+    }
+}
+
+#[test]
 fn pth007_and_pth016_charts_and_plans_have_the_assigned_colors() {
     each(|name, appearance, have, own| {
-        let brand = BrandValues::of(appearance).charts;
+        let values = BrandValues::of(appearance);
+        let (brand, steps) = (values.charts, values.scales.midnight);
         let chart = ChartTokens {
             series: brand.series,
             gain: brand.gain,
             loss: brand.loss,
-            sequential_high: brand.series[0],
+            sequential_low: steps[2],
+            sequential_high: steps[10],
             diverging_low: brand.series[1],
             diverging_high: brand.series[0],
             ..ChartTokens::derive(own)
