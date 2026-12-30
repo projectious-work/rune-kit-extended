@@ -1,0 +1,32 @@
+# Interface catalog of relations-and-chains (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing_relations]
+diagram = "EntityDiagram::new(Vec<Entity>, Vec<Relation>) -> Result<_, ModelError>: notation(EntityNotation), direction(Direction), entities(), relations(); impl Picture"
+notation = "EntityNotation::{Chen, CrowsFoot (default)}"
+entity = "Entity::new(id, name): with(Attribute), weak(), id(), name(), attributes(), is_weak()"
+attribute = "Attribute::new(name): of(type), key(), foreign(), many(), derived(), name(), kind(), is_key(), is_foreign(), is_many(), is_derived()"
+relation = "Relation::new(id, name): end(entity id, Cardinality), role(text of the last end), with(Attribute), identifying(), id(), name(), ends() -> &[RelationEnd], attributes(), is_identifying()"
+relation_end = "RelationEnd: entity(), count(), role()"
+cardinality = "Cardinality::{One, ZeroOrOne, OneOrMore, ZeroOrMore}: many(), none(), range() -> \"1\" | \"0..1\" | \"1..*\" | \"0..*\""
+
+[model_drawing_chain]
+chain = "Chain::new(Course, Vec<ChainStep>, Vec<ChainBranch>) -> Result<_, ModelError>: steps(), course(); impl Picture"
+course = "Course::{Line(Direction), Rows(steps in a row), Circle}, default Line(Right)"
+step = "ChainStep::new(id, name): detail(text), shape(StepShape), state(StepState), series(usize), via(text of the arrow to it), id(), name()"
+shape = "StepShape::{Box (default), Round, Diamond, Hexagon, Cylinder, Document, Signal, Arrow}, non_exhaustive"
+state = "StepState::{Done, Current, Ahead}"
+branch = "ChainBranch::new(from step id, Vec<ChainStep>): into(step id), other_side()"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "invalid_domain", "limit_exceeded"]
+
+[limits]
+entities = "MOST_ENTITIES = 200"
+relations = "MOST_RELATIONS = 400"
+attributes = "MOST_ATTRIBUTES = 40, for each entity and each relation"
+relation_ends = "MOST_RELATION_ENDS = 6"
+steps = "MOST_CHAIN_STEPS = 500, with those of the branches"
+branches = "MOST_CHAIN_BRANCHES = 100"

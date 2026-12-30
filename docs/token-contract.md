@@ -188,6 +188,19 @@ more contrast, pass `kit.increased_contrast()`:
 let kit = Design::look(Kit::neutral(dark));
 ```
 
+## ChemistryTokens
+
+Feature `chemistry`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ink` | Bonds, arrows and letters | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `oxygen` | Letters of oxygen | `Color` | — | a red, moved toward `c.text_base` until it has 4.5:1 | light and dark; needs 4.5:1; the letter says the element, too | the neutral derivation applies |
+| `nitrogen` | Letters of nitrogen | `Color` | — | a blue, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `sulfur` | Letters of sulfur and selenium | `Color` | — | a dark yellow, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `phosphorus` | Letters of phosphorus and boron | `Color` | — | an orange, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `halogen` | Letters of fluorine, chlorine, bromine and iodine | `Color` | — | a green, moved in the same way | as `oxygen` | the neutral derivation applies |
+
 ## MapTokens
 
 Feature `maps`.

@@ -917,7 +917,7 @@ groups:
         status: planned
         target: "v0.6.0"
         kind: phase
-        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148]
+        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150]
       - id: F-128
         title: Strong and even chart design
         summary: Users read charts whose lines, points, labels and axes have even weights, after the patterns of the TikZ and PGFPlots manual.
@@ -938,7 +938,7 @@ groups:
         dependencies: [F-09, F-32]
       - id: F-131
         title: Free canvas
-        summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, after the patterns of Excalidraw and Miro.
+        summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, with a timer, votes and planning poker, after the patterns of Excalidraw and Miro.
         status: planned
         target: "v0.6.0"
         dependencies: [F-86, F-111]
@@ -1044,3 +1044,15 @@ groups:
         status: planned
         target: "v0.6.0"
         dependencies: [F-128]
+      - id: F-149
+        title: Chart types of spreadsheets
+        summary: Users find every flat chart type that they know from spreadsheets, also with bars that run from right to left, and can choose it in the chart builder.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-123, F-128]
+      - id: F-150
+        title: Working together in all editors
+        summary: Users see who else works on a text, table, plan or form and at which place, by user name or pseudonym.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-131]

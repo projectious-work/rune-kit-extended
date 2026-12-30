@@ -11,6 +11,7 @@
     feature = "stories",
     feature = "data-grid",
     feature = "charts-core",
+    feature = "chemistry",
     feature = "planning",
     feature = "document-view",
     feature = "diagrams",
@@ -35,8 +36,8 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, ChessTokens, CodeTokens, Density, Design, DocumentTokens, EditorTokens,
-    FontPurpose, GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens,
+    ChartTokens, ChemistryTokens, ChessTokens, CodeTokens, Density, Design, DocumentTokens,
+    EditorTokens, FontPurpose, GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens,
     PlanningTokens, TypeStyle, ViewerTokens,
 };
 
@@ -408,6 +409,10 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 have.ext_override::<EditorTokens>().is_some(),
             ),
             ("ChessTokens", have.ext_override::<ChessTokens>().is_some()),
+            (
+                "ChemistryTokens",
+                have.ext_override::<ChemistryTokens>().is_some(),
+            ),
             ("MapTokens", have.ext_override::<MapTokens>().is_some()),
             (
                 "ViewerTokens",

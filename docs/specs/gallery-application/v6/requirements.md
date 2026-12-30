@@ -117,6 +117,9 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-052** The page `workbench` SHALL show the dashboard of `workbench_page`: a grid of customers, with a chart and
   a note that follow the selected customer and never show an outdated answer as that of another.
 
+- **GAL-115** On the page `chemistry`, the field of the example `notation-own` SHALL be drawn after each change. If its text cannot
+  be read, then the page SHALL name the fault and its place, and the last drawing SHALL stay.
+
 ## Standard components
 
 - **GAL-067** The gallery SHALL have a page for each entry of `standard_page`, with the examples listed there. The examples

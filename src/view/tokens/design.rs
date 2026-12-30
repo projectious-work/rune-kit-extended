@@ -710,6 +710,12 @@ fn look_colors(kit: &mut Kit) {
     c.bg_deep = c.bg_base;
 }
 
+/// `color`, moved toward the color of text until it can be read as text on the page and on a card.
+#[cfg(feature = "chemistry")]
+pub(in crate::view) fn readable_text(kit: &Kit, color: Color) -> Color {
+    readable(color, kit.c.text_base, surfaces(kit), 4.5)
+}
+
 impl StateRoles {
     fn derive(kit: &Kit) -> StateRoles {
         let (c, on) = (&kit.c, surfaces(kit));

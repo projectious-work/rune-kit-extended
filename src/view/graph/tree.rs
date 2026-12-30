@@ -255,6 +255,7 @@ impl TreeDiagramState {
         let start = Start {
             least: pane::least(viewport, kit),
             toward: [top[0] + card[0] / 2.0, top[1] + card[1] / 2.0],
+            grows: false,
         };
         let padding = measures(kit).space.section;
         self.board
