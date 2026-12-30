@@ -189,6 +189,8 @@ fn ger003_no_text_was_left_in_english() {
         "Plan",
         "Status",
         "Board",
+        "Kanban",
+        "Person",
         "Info",
         "Debug",
         "Trace",

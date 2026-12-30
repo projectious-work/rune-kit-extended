@@ -2,11 +2,14 @@
 
 use rune::{Key, KeyEvent};
 
+use super::panel::CanvasPanel;
 use super::several;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use crate::model::base::Id;
-use crate::model::canvas::{Canvas, Edge, Element, Order, Side, align, distribute, flip, grow};
+use crate::model::canvas::{
+    Canvas, Edge, Order, Side, Stop, align, distribute, flip, grow, joined,
+};
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
 const NUDGE: [f32; 2] = [1.0, 5.0];
@@ -83,6 +86,12 @@ pub enum CanvasCommand {
     Take(CanvasTool),
     /// Keeps the tool after it was used, or not.
     KeepTool,
+    /// Goes along an arrow to the element at this side.
+    Follow(Side),
+    /// Opens a panel, or closes it.
+    Panel(CanvasPanel),
+    /// Shows the small map of the whole drawing, or hides it.
+    Map,
     /// Shows the list of keys, or hides it.
     Help,
 }
@@ -129,6 +138,7 @@ pub(super) fn command_of(event: &KeyEvent) -> Option<CanvasCommand> {
     if let Some(side) = side(&event.key) {
         return match (command, mods.alt) {
             (true, false) => Some(C::Grow(side)),
+            (false, true) => Some(C::Follow(side)),
             (false, false) => Some(C::Nudge(side, mods.shift)),
             _ => None,
         };
@@ -175,6 +185,9 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('v', false, true, _) => C::FlipDown,
         ('s', false, _, true) => C::Snap,
         ('?', false, ..) => C::Help,
+        ('+', false, ..) => C::Panel(CanvasPanel::Create),
+        ('s', false, false, false) => C::Panel(CanvasPanel::Look),
+        ('m', false, false, false) => C::Map,
         ('q', false, false, false) => C::KeepTool,
         (letter, false, false, false) => C::Take(CanvasTool::of_key(letter)?),
         _ => return None,
@@ -193,6 +206,11 @@ impl CanvasCommand {
                 | CanvasCommand::ShowAll
                 | CanvasCommand::Nudge(..)
                 | CanvasCommand::Help
+                | CanvasCommand::Map
+                | CanvasCommand::Next
+                | CanvasCommand::Previous
+                | CanvasCommand::Follow(_)
+                | CanvasCommand::Panel(CanvasPanel::Contents | CanvasPanel::Slides)
                 | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser)
         )
     }
@@ -216,6 +234,7 @@ impl CanvasState {
             C::SpreadAcross | C::SpreadDown => count > 2 && free,
             C::Ungroup => free && self.picked().iter().any(|e| !e.groups.is_empty()),
             C::Write | C::Grow(_) => count == 1 && free,
+            C::Follow(_) => count == 1,
             C::UnlockAll => self.canvas.elements().any(|e| e.locked),
             C::ChooseAll | C::Next | C::Previous => !self.canvas.is_empty(),
             _ => true,
@@ -269,6 +288,9 @@ impl CanvasState {
             C::Take(tool) => self.set_tool(tool),
             C::KeepTool => self.keeps = !self.keeps,
             C::Help => self.help = !self.help,
+            C::Map => self.panels.map = !self.panels.map,
+            C::Panel(panel) => self.set_panel(panel, !self.panel_is_open(panel)),
+            C::Follow(side) => return self.follow(side),
             _ if !self.can(command) => return false,
             _ => return self.change(command),
         }
@@ -285,6 +307,9 @@ impl CanvasState {
             C::Remove => {
                 canvas.remove(&ids);
                 canvas.drop_unused_images();
+                let mut deck = std::mem::take(&mut canvas.deck);
+                deck.tidy(canvas);
+                canvas.deck = deck;
                 self.chosen.clear();
             }
             C::Duplicate => {
@@ -350,22 +375,40 @@ impl CanvasState {
         was != self.tool
     }
 
+    /// The next element in the order in which one reads the drawing. Those that are locked are read, too,
+    /// where the drawing is only looked at.
     fn walk(&mut self, back: bool) -> bool {
-        let ids: Vec<&Element> = self.canvas.elements().filter(|e| !e.locked).collect();
-        let now = self.chosen.last();
-        let now = now.and_then(|id| ids.iter().position(|e| e.id == *id));
-        let next = match (now, back) {
-            (None, false) => 0,
-            (None, true) => ids.len().wrapping_sub(1),
-            (Some(at), false) => at + 1,
-            (Some(at), true) => at.wrapping_sub(1),
+        let way = self.panels.overview.way(&self.canvas, &self.canvas.deck);
+        let mut now = self.chosen.last().cloned();
+        for _ in way.stops() {
+            let stop: Option<&Stop> = if back {
+                way.before(now.as_ref())
+            } else {
+                way.after(now.as_ref())
+            };
+            let Some(stop) = stop else {
+                return false;
+            };
+            now = stop.ids.first().cloned();
+            let locked = |id: &Id| self.canvas.get(id).is_none_or(|e| e.locked);
+            if self.reads || !stop.ids.iter().any(locked) {
+                self.go(stop);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn follow(&mut self, side: Side) -> bool {
+        let next = match self.chosen.as_slice() {
+            [only] => joined(&self.canvas, only, side),
+            _ => None,
         };
-        let Some(next) = ids.get(next).map(|e| e.id.clone()) else {
+        let Some(next) = next else {
             return false;
         };
         self.reveal(&next);
         self.chosen = vec![next];
-        self.tool = CanvasTool::Select;
         true
     }
 

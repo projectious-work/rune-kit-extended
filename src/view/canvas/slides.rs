@@ -18,7 +18,7 @@ pub use present::Presentation;
 /// Draws a part of the drawing (left, top, width and height) as an element of a size. The drawing does not
 /// reach beyond the element. It is called in each build, so a drawing that costs much is kept by the one
 /// who makes it.
-pub type DrawPart = Rc<dyn Fn([f32; 4], [f32; 2]) -> El>;
+pub type DrawPart<S> = Rc<dyn Fn(&S, [f32; 4], [f32; 2]) -> El>;
 
 type Reach<S> = Rc<dyn Fn(&mut S) -> &mut SlidesState>;
 type Handler<S> = Rc<dyn Fn(&mut S, SlidesEvent, &mut Tx)>;

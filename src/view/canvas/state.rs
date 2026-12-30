@@ -11,6 +11,7 @@ use super::command::CanvasCommand;
 use super::gesture::Doing;
 use super::object::ObjectState;
 use super::paint::Kept;
+use super::panel::Panels;
 use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError};
@@ -100,6 +101,13 @@ pub struct CanvasState {
     pub(super) pixels: HashMap<Id, Pixels>,
     pub(super) kept: RefCell<Kept>,
     pub(super) tools: Fold,
+    pub(super) panels: Panels,
+    /// The size of the whole view with its panels when it was built last.
+    pub(super) room: Cell<[f32; 2]>,
+    /// The key of the view, with which those of its panels begin.
+    pub(super) name: RefCell<Rc<str>>,
+    /// The drawing before a look that is only tried.
+    pub(super) tried: Option<Canvas>,
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
 }
