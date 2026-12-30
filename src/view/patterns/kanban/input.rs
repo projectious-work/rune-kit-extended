@@ -250,6 +250,8 @@ impl<S: 'static> Link<S> {
         let Some((column, index, others)) = board.order_of(&held.to, &held.card) else {
             return;
         };
+        // The key decides now, not the pointer that may rest over a closed column.
+        held.barred = None;
         // Left and right pass closed columns by, and say so where no other follows.
         let next = if matches!(act, Act::Left | Act::Right) {
             let from = board.column_at(column);

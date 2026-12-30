@@ -320,7 +320,14 @@ fn gnt022_a_line_reaches_a_later_task_with_one_bend() {
     assert_eq!(milestone, [[50.0, 14.0], [70.0, 14.0], [70.0, 35.0]]);
     let at_the_end = line(Task::milestone(id("b"), "b", date("2026-03-07")));
     assert_eq!(at_the_end, [[50.0, 14.0], [50.0, 14.0], [50.0, 35.0]]);
-    // One that ends before is reached between the rows.
+    // A very short bar in its middle.
+    let at = |text| Instant::parse(text).unwrap();
+    let [from, to] = ["2026-03-07T00:00:00Z", "2026-03-07T12:00:00Z"].map(at);
+    let short = line(Task::timed(id("b"), "b", from, to));
+    assert_eq!(short, [[50.0, 14.0], [52.5, 14.0], [52.5, 34.0]]);
+    // One that starts too early is reached at its start, also where it goes on after the first one.
+    let broken = line(days("b", "2026-03-03", "2026-03-12"));
+    assert_eq!((broken.len(), broken[5]), (6, [10.0, 42.0]));
     let before = line(days("b", "2026-03-03", "2026-03-05"));
     assert_eq!(before.len(), 6);
 }

@@ -714,6 +714,16 @@ fn kan062_a_drop_on_a_closed_column_proposes_nothing_and_says_why() {
 }
 
 #[test]
+fn kan062_a_key_leaves_the_closed_column_under_the_pointer() {
+    let mut rt = closed();
+    let (from, done) = (center(&rt, "kb/card/a"), center(&rt, "kb/column/done"));
+    pointer_to(&mut rt, from, done);
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Enter);
+    assert_eq!(proposed(&events(&mut rt)).change.to.column, id("doing"));
+}
+
+#[test]
 fn kan062_keys_and_buttons_pass_a_closed_column_by() {
     let mut rt = closed();
     rt.state.closed = vec![id("doing")];

@@ -444,7 +444,7 @@ pub fn line_of(
 }
 
 /// The line with at most one bend from the end of a task to the upper or lower edge of a later one, near
-/// its start; `None` where the later one does not reach far enough to the right.
+/// its start; `None` where the second one starts before the first one ends.
 fn over(
     start: [f32; 2],
     middle: f32,
@@ -457,9 +457,15 @@ fn over(
         // One at the very end of the first task is straight below or above it.
         Some(f32::midpoint(left, right)).filter(|&x| x >= x0 - 0.5)
     } else {
-        // Not at the very edge, where the head would hang over.
-        let x = (left + INTO).max(x0 + INTO);
-        (x + ARROW_HALF <= right).then_some(x)
+        // Not at the very edge, where the head would hang over; in the middle of a very short bar.
+        let behind = left + INTO;
+        let short = behind + ARROW_HALF > right;
+        let x = if short {
+            f32::midpoint(left, right)
+        } else {
+            behind
+        };
+        (left >= x0 - 0.5).then_some(x)
     }?;
     let down = middle > y0;
     let half = match kind {
