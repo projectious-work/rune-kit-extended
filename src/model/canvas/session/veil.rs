@@ -91,10 +91,10 @@ impl Veil {
         (!notes.is_empty()).then_some(VeilChange::Wrote { veil, notes })
     }
 
-    pub(super) fn apply(&mut self, change: &VeilChange, who: &Id) -> bool {
+    pub(super) fn apply(&mut self, change: &VeilChange, who: &Id, leap: u64) -> bool {
         match change {
             VeilChange::Drawn { stamp, open } => {
-                let takes = self.takes(stamp, who) && open.len() <= NOTES;
+                let takes = self.takes(stamp, who, leap) && open.len() <= NOTES;
                 if takes {
                     self.set(stamp, true);
                     self.open = open.iter().cloned().collect();
@@ -102,7 +102,7 @@ impl Veil {
                 takes
             }
             VeilChange::Lifted { stamp } => {
-                let takes = self.takes(stamp, who);
+                let takes = self.takes(stamp, who, leap);
                 if takes {
                     self.set(stamp, false);
                 }
@@ -127,8 +127,8 @@ impl Veil {
         }
     }
 
-    fn takes(&self, stamp: &Stamp, who: &Id) -> bool {
-        stamp.by == *who && stamp.follows(self.last.as_ref())
+    fn takes(&self, stamp: &Stamp, who: &Id, leap: u64) -> bool {
+        stamp.by == *who && stamp.follows(self.last.as_ref(), leap)
     }
 
     fn set(&mut self, stamp: &Stamp, drawn: bool) {

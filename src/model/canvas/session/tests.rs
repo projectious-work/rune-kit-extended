@@ -227,24 +227,24 @@ fn cnv344_the_timer_runs_pauses_goes_on_and_gets_more() {
     let mut now = 1_000_000;
     assert_eq!(timer.left(now), None);
     assert_eq!(timer.add(&me, now, MINUTE), None);
-    assert!(timer.apply(&timer.start(&me, now, 3 * MINUTE), &me));
+    assert!(timer.apply(&timer.start(&me, now, 3 * MINUTE), &me, LEAP));
     now += MINUTE;
     assert_eq!(timer.left(now), Some(2 * MINUTE));
-    assert!(timer.apply(&timer.pause(&me, now).unwrap(), &me));
+    assert!(timer.apply(&timer.pause(&me, now).unwrap(), &me, LEAP));
     now += 10 * MINUTE;
     assert_eq!(timer.left(now), Some(2 * MINUTE));
-    assert!(timer.apply(&timer.add(&me, now, MINUTE).unwrap(), &me));
-    assert!(timer.apply(&timer.go_on(&me, now).unwrap(), &me));
+    assert!(timer.apply(&timer.add(&me, now, MINUTE).unwrap(), &me, LEAP));
+    assert!(timer.apply(&timer.go_on(&me, now).unwrap(), &me, LEAP));
     now += 4 * MINUTE;
     assert_eq!(timer.left(now), Some(0));
     assert_eq!(timer.pause(&me, now), None);
     // After its end the minute begins now.
-    assert!(timer.apply(&timer.add(&me, now, MINUTE).unwrap(), &me));
+    assert!(timer.apply(&timer.add(&me, now, MINUTE).unwrap(), &me, LEAP));
     assert_eq!(timer.left(now), Some(MINUTE));
-    assert!(timer.apply(&timer.stop(&me).unwrap(), &me));
+    assert!(timer.apply(&timer.stop(&me).unwrap(), &me, LEAP));
     assert_eq!((timer.left(now), timer.stop(&me)), (None, None));
     // A clock that is far off gives no strange number.
-    assert!(timer.apply(&timer.start(&me, i64::MAX, TIMER), &me));
+    assert!(timer.apply(&timer.start(&me, i64::MAX, TIMER), &me, LEAP));
     assert_eq!(timer.left(i64::MIN), Some(TIMER));
 }
 
@@ -315,17 +315,98 @@ fn cnv354_new_notes_are_read_only_by_who_wrote_them_until_all_are_shown() {
     let [ann, ben] = ["ann", "ben"].map(id);
     let mut veil = Veil::default();
     let drawn = veil.draw(&ann, ids(&["old"])).unwrap();
-    assert!(veil.apply(&drawn, &ann));
+    assert!(veil.apply(&drawn, &ann, LEAP));
     assert_eq!(veil.draw(&ben, None), None);
     let wrote = veil.write(ids(&["old", "new"])).unwrap();
-    assert!(veil.apply(&wrote, &ben));
+    assert!(veil.apply(&wrote, &ben, LEAP));
     assert_eq!(veil.write(ids(&["new"])), None);
     let hides = |note: &str, who: &Id| veil.hides(&id(note), who);
     assert!(!hides("old", &ann) && hides("new", &ann) && !hides("new", &ben));
     assert_eq!(veil.wrote(&ben).count(), 1);
     let lifted = veil.lift(&ben).unwrap();
-    assert!(veil.apply(&lifted, &ben));
+    assert!(veil.apply(&lifted, &ben, LEAP));
     assert!(!veil.hides(&id("new"), &ann));
     // What comes afterwards belongs to the time that is over.
-    assert!(!veil.apply(&wrote, &ben));
+    assert!(!veil.apply(&wrote, &ben, LEAP));
+}
+
+/// The number in front of the changes, for one of each kind that begins something.
+fn numbered(number: u64, who: &str) -> [SessionChange; 3] {
+    let stamp = Stamp {
+        number,
+        by: id(who),
+    };
+    let voting = Voting {
+        stamp: stamp.clone(),
+        elements: ids(&["a"]),
+        each: 3,
+        open: true,
+        end: None,
+    };
+    let timer = TimerChange {
+        stamp: stamp.clone(),
+        run: TimerRun::Paused(MINUTE),
+    };
+    let open = Vec::new();
+    [
+        SessionChange::Timer(timer),
+        SessionChange::Vote(VoteChange::Began(voting)),
+        SessionChange::Veil(VeilChange::Drawn { stamp, open }),
+    ]
+}
+
+#[test]
+fn cnv341_a_single_change_cannot_shut_out_the_later_ones() {
+    let mut session = Session::default();
+    for number in [u64::MAX, LAST, LEAP + 1] {
+        for change in numbered(number, "eve") {
+            assert!(!session.apply(&change, &id("eve")), "{change:?}");
+        }
+    }
+    assert_eq!(session, Session::default());
+    // The highest that counts leaves room for all others.
+    for change in numbered(LEAP, "eve") {
+        assert!(session.apply(&change, &id("eve")));
+    }
+    let timer = session.timer.start(&id("ann"), 0, MINUTE);
+    assert!(session.apply(&SessionChange::Timer(timer), &id("ann")));
+    voting(&mut session, "ann", 3);
+    let lift = session.veil.lift(&id("ann")).unwrap();
+    assert!(session.apply(&SessionChange::Veil(lift), &id("ann")));
+    // Nor does the number of a ballot shut out anyone but the one who sent it.
+    let ballot = Ballot {
+        number: u64::MAX,
+        votes: vec![(id("a"), 1)],
+    };
+    let stamp = session.votes.voting().unwrap().stamp.clone();
+    let cast_it = VoteChange::Cast {
+        voting: stamp,
+        ballot,
+    };
+    assert!(session.apply(&SessionChange::Vote(cast_it), &id("eve")));
+    assert_eq!(cast(&session, "eve", "a", true), None);
+    let change = cast(&session, "ben", "a", true).unwrap();
+    assert!(session.apply(&change, &id("ben")));
+}
+
+#[test]
+fn cnv343_the_whole_state_is_taken_after_a_jump_too() {
+    let mut old = Session::default();
+    for number in [LEAP, 2 * LEAP] {
+        for change in numbered(number, "ann") {
+            old.apply(&change, &id("ann"));
+        }
+    }
+    let change = cast(&old, "ben", "a", true).unwrap();
+    assert!(old.apply(&change, &id("ben")));
+    let recap = old.recap();
+    let mut new = Session::default();
+    assert!(new.catch_up(&recap));
+    assert_eq!(new, old);
+    assert!(!new.catch_up(&recap));
+    // The fixed limits hold there as well.
+    for change in numbered(LAST + 1, "ann") {
+        assert!(!new.catch_up(&[(id("ann"), change)]));
+    }
+    assert_eq!(new, old);
 }

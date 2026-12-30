@@ -87,13 +87,13 @@ impl Timer {
         (self.run() != TimerRun::Off).then(|| self.change(me, TimerRun::Off))
     }
 
-    pub(super) fn apply(&mut self, change: &TimerChange, who: &Id) -> bool {
+    pub(super) fn apply(&mut self, change: &TimerChange, who: &Id, leap: u64) -> bool {
         let good = match change.run {
             TimerRun::Paused(left) => (0..=TIMER).contains(&left),
             _ => true,
         };
         let last = self.last.as_ref().map(|last| &last.stamp);
-        let takes = good && change.stamp.by == *who && change.stamp.follows(last);
+        let takes = good && change.stamp.by == *who && change.stamp.follows(last, leap);
         if takes {
             self.last = Some(change.clone());
         }

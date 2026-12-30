@@ -252,10 +252,10 @@ impl Votes {
         self.voting.as_ref().map(|voting| &voting.stamp)
     }
 
-    pub(super) fn apply(&mut self, change: &VoteChange, who: &Id) -> bool {
+    pub(super) fn apply(&mut self, change: &VoteChange, who: &Id, leap: u64) -> bool {
         match change {
             VoteChange::Began(voting) => {
-                let known = voting.stamp.by == *who && voting.stamp.follows(self.stamp());
+                let known = voting.stamp.by == *who && voting.stamp.follows(self.stamp(), leap);
                 if !known || !within(voting) {
                     return false;
                 }
@@ -273,7 +273,7 @@ impl Votes {
                 self.voting = Some(voting.clone());
                 true
             }
-            VoteChange::Cast { voting, ballot } => self.cast_by(voting, ballot, who),
+            VoteChange::Cast { voting, ballot } => self.cast_by(voting, ballot, who, leap),
             VoteChange::Ended { voting, ballots } => {
                 let Some(now) = &self.voting else {
                     return false;
@@ -291,7 +291,7 @@ impl Votes {
         }
     }
 
-    fn cast_by(&mut self, voting: &Stamp, ballot: &Ballot, who: &Id) -> bool {
+    fn cast_by(&mut self, voting: &Stamp, ballot: &Ballot, who: &Id, leap: u64) -> bool {
         if ballot.votes.len() > VOTES as usize {
             return false;
         }
@@ -312,7 +312,7 @@ impl Votes {
         // The one who began the next voting may be farther away than this voter.
         let later = |(of, old): &(Stamp, Ballot)| (voting, ballot.number) > (of, old.number);
         let known = self.early.get(who);
-        if voting.follows(self.stamp())
+        if voting.follows(self.stamp(), leap)
             && known.is_none_or(later)
             && (known.is_some() || self.early.len() < PEOPLE)
         {

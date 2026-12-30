@@ -64,7 +64,7 @@ impl CanvasState {
     }
 
     /// The timer, the voting and the hidden notes. Someone who joins gets them by
-    /// [`Session::recap`].
+    /// [`Session::recap`], which goes into [`Self::catch_up_session`].
     pub fn session(&self) -> &Session {
         &self.meeting.session
     }
@@ -88,6 +88,11 @@ impl CanvasState {
             meeting.count += 1;
         }
         done
+    }
+
+    /// Brings the user to the state of now, as [`Session::catch_up`] does. Nothing of it is announced.
+    pub fn catch_up_session(&mut self, recap: &[(Id, SessionChange)]) -> bool {
+        self.meeting.session.catch_up(recap)
     }
 
     /// What the user has done in the session since the last call, to send to the others. The view reports
