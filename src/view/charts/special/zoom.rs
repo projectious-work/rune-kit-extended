@@ -148,6 +148,16 @@ impl SpecialState {
         });
     }
 
+    /// Holds the plane anew at a place after it changed below the pointer that moves it.
+    pub(super) fn grab_again(&mut self, at: [f32; 2]) {
+        if let Some(old) = self.grip {
+            self.grab(at);
+            if let Some(grip) = &mut self.grip {
+                (grip.before, grip.moved) = (old.before, true);
+            }
+        }
+    }
+
     /// Moves the plane with the pointer, once that has gone further than `least`.
     pub(super) fn drag_to(&mut self, at: [f32; 2], least: f32) {
         let Some(mut grip) = self.grip else { return };

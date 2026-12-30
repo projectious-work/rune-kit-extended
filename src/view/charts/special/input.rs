@@ -166,6 +166,7 @@ impl<S: 'static> Link<S> {
                 let moved = dx != 0.0 && state.shift([dx, 0.0]);
                 let zoomed = dy != 0.0 && state.zoom(Some(at), 2_f64.powf(f64::from(dy) / 100.0));
                 if moved || zoomed {
+                    state.grab_again(at);
                     self.send(s, SpecialEvent::ViewChanged, tx);
                 }
             }

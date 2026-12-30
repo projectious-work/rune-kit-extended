@@ -22,6 +22,7 @@ pub struct Flow {
     x: Vec<f64>,
     y: Vec<f64>,
     vectors: Vec<Option<[f64; 2]>>,
+    strongest: f64,
     lines: Vec<Vec<[f64; 2]>>,
 }
 
@@ -58,10 +59,13 @@ impl Flow {
         if vectors.len() != x.len() * y.len() {
             return Err(ModelError::InvalidDomain);
         }
+        let strengths = vectors.iter().flatten().map(|&v| Flow::strength(v));
+        let strongest = strengths.filter(|s| s.is_finite()).fold(0.0, f64::max);
         let mut flow = Flow {
             x,
             y,
             vectors,
+            strongest,
             lines: Vec::new(),
         };
         flow.lines = flow.streamlines();
@@ -133,13 +137,7 @@ impl Flow {
 
     /// The largest strength; zero without a vector.
     pub fn strongest(&self) -> f64 {
-        let all = self
-            .vectors
-            .iter()
-            .flatten()
-            .map(|&v| Flow::strength(v))
-            .filter(|s| s.is_finite());
-        all.fold(0.0, f64::max)
+        self.strongest
     }
 
     /// Lines that follow the vectors, evenly over the picture: places as shares of its width and,

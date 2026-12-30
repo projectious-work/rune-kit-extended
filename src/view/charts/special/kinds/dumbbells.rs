@@ -113,9 +113,11 @@ impl Kind for Dumbbells {
         // A sign at the end of the scale has room beside it.
         let half = gaps.sign * SIGN / 2.0;
         let (left, right) = if columns.above {
-            let first = sheet.width(&words.tick(self.ends()[0]), Voice::Quiet) / 2.0;
-            let first = if self.has_axis() { first } else { 0.0 };
-            (half.max(first), wide - half)
+            let [first, last] = self.ends().map(|v| {
+                let words = sheet.width(&words.tick(v), Voice::Quiet);
+                if self.has_axis() { words / 2.0 } else { 0.0 }
+            });
+            (half.max(first), wide - half.max(last))
         } else {
             let values = columns.from + columns.between + columns.to;
             let names = if columns.names > 0.0 {
@@ -128,12 +130,15 @@ impl Kind for Dumbbells {
         let (left, plot) = if self.has_axis() {
             // The scale stands right below the rows, as wide as they are.
             sheet.size = [right + gaps.group, end + foot];
+            // Below the values beside the rows there is room for half of the last tick.
+            sheet.aside = (wide - sheet.size[0]).max(0.0);
             let axes = sheet.axes(
                 (Some(self.ends()), Axis::Linear, &|v, _, _| words.tick(v)),
                 (None, &|v| words.tick(v)),
                 left,
             );
             sheet.size = [wide, high];
+            sheet.aside = 0.0;
             (axes.rect[0], axes.rect[2])
         } else {
             (left, (right - left).max(1.0))

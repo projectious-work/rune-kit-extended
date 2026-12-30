@@ -509,6 +509,8 @@ pub(super) struct Sheet<'a> {
     pub(super) in_pi: [bool; 2],
     /// Whether the axes cross at zero and do not stand at the edge.
     pub(super) through_zero: bool,
+    /// Room to the right of the size that the words below the axis may use.
+    pub(super) aside: f32,
 }
 
 impl<'a> Sheet<'a> {
@@ -535,6 +537,7 @@ impl<'a> Sheet<'a> {
             y_axis: Axis::Linear,
             in_pi: [false; 2],
             through_zero: false,
+            aside: 0.0,
         }
     }
 
@@ -549,6 +552,7 @@ impl<'a> Sheet<'a> {
             y_axis: self.y_axis,
             in_pi: self.in_pi,
             through_zero: self.through_zero,
+            aside: self.aside,
         }
     }
 
@@ -725,13 +729,15 @@ impl<'a> Sheet<'a> {
         let above = y.map_or(self.above, |_| self.above.max(gaps.text / 2.0));
         let below = if edge { bottom } else { gaps.text / 2.0 };
         let high = (self.size[1] - below - above).max(1.0);
+        let mut y_in_pi = false;
         let y_ticks = y.map_or_else(Vec::new, |y| {
-            self.ticks_in(1, y, self.y_axis, high, 2.5 * gaps.text)
-                .values
+            let ticks = self.ticks_in(1, y, self.y_axis, high, 2.5 * gaps.text);
+            y_in_pi = self.says_pi(1, ticks.step);
+            ticks.values
         });
         let labels: Vec<String> = y_ticks
             .iter()
-            .map(|&v| if self.in_pi[1] { in_pi(v) } else { y_words(v) })
+            .map(|&v| if y_in_pi { in_pi(v) } else { y_words(v) })
             .collect();
         let widest = self.widest(labels.iter().map(String::as_str), Voice::Quiet);
         let left = if y.is_some() && edge {
@@ -802,7 +808,7 @@ impl<'a> Sheet<'a> {
                 } else {
                     (base - gaps.control, base - gaps.related, 1.0)
                 };
-                let words = if self.in_pi[0] {
+                let words = if self.says_pi(0, step) {
                     in_pi(value)
                 } else {
                     x_words(value, step, before)
@@ -829,14 +835,14 @@ impl<'a> Sheet<'a> {
         let read = |ticks: &Ticks| {
             let (mut count, mut end, mut before) = (0, f32::NEG_INFINITY, None);
             for &value in &ticks.values {
-                let label = if self.in_pi[0] {
+                let label = if self.says_pi(0, ticks.step) {
                     in_pi(value)
                 } else {
                     words(value, ticks.step, before)
                 };
                 let half = self.width(&short(&label), Voice::Quiet) / 2.0;
                 let at = axes.x(value);
-                if at - half < -1.0 || at + half > self.size[0] + 1.0 {
+                if at - half < -1.0 || at + half > self.size[0] + self.aside + 1.0 {
                     continue;
                 }
                 if at - half < end {
@@ -864,9 +870,15 @@ impl<'a> Sheet<'a> {
         let wide = self.width(&short(words), Voice::Quiet);
         let left = at[0] - wide * align[0];
         // Rounding may take a fraction of a point.
-        let fits = left >= -1.0 && left + wide <= self.size[0] + 1.0;
+        let fits = left >= -1.0 && left + wide <= self.size[0] + self.aside + 1.0;
         // Through the middle of a plot run its lines, so a word there has a ground of its own.
         fits && self.write(words, Voice::Quiet, at, align, self.through_zero)
+    }
+
+    /// Whether ticks of this step are written as parts of π.
+    fn says_pi(&self, axis: usize, step: f64) -> bool {
+        let parts = step / PI * 2_f64.powi(PARTS_OF_PI);
+        self.in_pi[axis] && parts > 0.5 && (parts - parts.round()).abs() < 1e-6
     }
 
     /// The ticks of one of both axes, in parts of π where it asks for them.
@@ -876,6 +888,10 @@ impl<'a> Sheet<'a> {
         }
         let count = f64::from((room / each).floor().clamp(1.0, 40.0));
         let raw = (ends[1] - ends[0]) / PI / count;
+        // Closer than the smallest part, plain numbers are easier to read.
+        if raw < 0.5_f64.powi(PARTS_OF_PI) {
+            return ticks_of(ends, kind, room, each);
+        }
         // Halves, quarters and so on are how people divide π.
         let halves = (0..=PARTS_OF_PI).rev().map(|k| 0.5_f64.powi(k));
         let step = halves.into_iter().find(|&s| s >= raw);
@@ -1002,6 +1018,22 @@ mod tests {
         let written = [0.0, 1.0, -1.0, 0.5, -0.75, 2.0, 1.25, 7.0].map(|v| in_pi(v * PI));
         let wanted = ["0", "π", "−π", "π/2", "−3π/4", "2π", "5π/4", "7π"];
         assert_eq!(written, wanted);
+    }
+
+    #[test]
+    fn xyc_a_scale_in_pi_has_ticks_however_close_one_looks() {
+        let kit = Kit::neutral(false);
+        let mut sheet = Sheet::new(&kit, [700.0, 400.0]);
+        sheet.in_pi = [true; 2];
+        for (ends, in_parts) in [
+            ([-7.0, 7.0], true),
+            ([1.0, 1.01], false),
+            ([3.0, 3.3], false),
+        ] {
+            let ticks = sheet.ticks_in(0, ends, Axis::Linear, 700.0, 96.0);
+            assert!(ticks.values.len() >= ENOUGH, "{ends:?} {:?}", ticks.values);
+            assert_eq!(sheet.says_pi(0, ticks.step), in_parts, "{ends:?}");
+        }
     }
 
     #[test]

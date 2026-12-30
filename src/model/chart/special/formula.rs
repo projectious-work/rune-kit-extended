@@ -245,6 +245,10 @@ impl Formula {
                     let (Some(b), Some(a)) = (held.pop(), held.last_mut()) else {
                         return f64::NAN;
                     };
+                    // The comparisons and the power of zero would make a number out of none.
+                    if a.is_nan() || b.is_nan() {
+                        return f64::NAN;
+                    }
                     *a = match f {
                         Two::Plus => *a + b,
                         Two::Minus => *a - b,

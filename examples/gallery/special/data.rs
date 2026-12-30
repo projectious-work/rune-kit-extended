@@ -132,7 +132,7 @@ pub fn cycle_times() -> Made {
         group("d", "Line D", &mut |d, _| d.around(52.0, 4.0)),
     ];
     let spec = SpecialSpec::new("Time for a piece", Distribution::new(groups)?);
-    Ok(spec.axes("Seconds", "").unit("s"))
+    Ok(spec.unit("s"))
 }
 
 /// Sales by region and kind of product.

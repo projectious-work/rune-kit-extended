@@ -574,3 +574,12 @@ fn xyc_lines_follow_the_vectors() {
     let many = Flow::of([0.0, 1.0], [0.0, 1.0], [101, 100], |_, _| [1.0, 0.0]);
     assert_eq!(code(many), "limit_exceeded");
 }
+
+#[test]
+fn xyc_what_has_no_value_stays_without_one() {
+    for text in ["min(ln(x), 1)", "max(1, ln(x))", "ln(x)^0", "1^ln(x)"] {
+        let formula = Formula::new(text).unwrap();
+        assert!(formula.at(-1.0).is_nan(), "{text}");
+        assert!(formula.at(2.0).is_finite(), "{text}");
+    }
+}

@@ -813,6 +813,20 @@ fn a_drag_moves_the_plane_and_reports_it_once() {
         "{view:?}"
     );
     assert_eq!(rt.state.events, [SpecialEvent::ViewChanged]);
+    // The wheel during a drag zooms, and the drag goes on from there.
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 20.0, y);
+    rt.wheel_event(WheelEvent::new(0.0, 100.0).at(x + 20.0, y));
+    settle(&mut rt);
+    let wide = |rt: &Runtime<App>| zoomed(rt)[0][1] - zoomed(rt)[0][0];
+    let held = wide(&rt);
+    assert!((held - 14.0).abs() > 1.0, "{held}");
+    rt.pointer_move(x + 40.0, y);
+    settle(&mut rt);
+    assert!((wide(&rt) - held).abs() < 1e-6);
+    rt.pointer_up(x + 40.0, y);
+    settle(&mut rt);
+    let view = zoomed(&rt)[0];
     // Escape during a drag takes it back.
     rt.pointer_down(x, y);
     rt.pointer_move(x - 80.0, y);
