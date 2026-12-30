@@ -23,7 +23,8 @@ Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused.
 - **PTH-007** Where charts or plans are enabled, `ChartTokens` SHALL have the values that `chart` assigns. Every other field
   SHALL equal `ChartTokens::derive` of the theme's `Kit`.
 - **PTH-016** Where plans are enabled, `PlanningTokens` SHALL have the values that `planning` assigns, so that non-working days
-  are never lighter than working days in Light. Every other field SHALL equal `PlanningTokens::derive` of the theme's `Kit`.
+  are never lighter than working days in Light, and the bars of ordinary work do not have the color family of critical work.
+  Every other field SHALL equal `PlanningTokens::derive` of the theme's `Kit`.
 - **PTH-008** Every token group of this library SHALL stand in `groups`, as assigned or as derived. The assigned ones SHALL be
   attached to the `Kit`, the derived ones SHALL NOT. A token group that is missing there SHALL fail a test, so that nothing
   that this library adds to the theming of Rune is left without a decision for this theme.

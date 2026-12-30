@@ -69,7 +69,7 @@ The library holds colors and distances itself.
 The library gets an optional feature called `theme-projectious`. A developer who turns it on gets a function that returns the
 complete set of design values for one of three looks: Light, Navy Dark and Deep Dark. This set is the theme's own, extended by
 what only this library knows: the general design layer with distances, text styles, surfaces, breakpoints and motion, the
-colors of charts, and weekends in plans that stay quieter than working days. A list names every group of design values, and a test
+colors of charts, and weekends in plans that stay quieter than working days, and blue bars for tasks, so that red is left for critical ones. A list names every group of design values, and a test
 fails if a new group is missing in it. Everything that the brand does not define follows from the theme by the same rules as in the
 neutral look.
 

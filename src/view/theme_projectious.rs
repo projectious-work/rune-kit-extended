@@ -108,7 +108,9 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
         } else {
             neutral.non_working
         };
+        // The brand's accent is close to the red of critical tasks and of too much work.
         let plan = PlanningTokens {
+            task: kit.ext::<ChartTokens>().series[0],
             non_working,
             ..neutral
         };
