@@ -1,5 +1,5 @@
 //! The pages of the special charts (`gauge-charts@v1`, `distribution-charts@v1`,
-//! `scientific-charts@v1`, `polar-charts@v1`, `range-charts@v1`, `xy-charts@v1`) and of the chart builder (`chart-builder@v1`), with
+//! `scientific-charts@v1`, `polar-charts@v1`, `range-charts@v1`, `xy-charts@v1`, `tally-and-lens@v1`) and of the chart builder (`chart-builder@v1`), with
 //! made-up data.
 
 mod data;
@@ -41,7 +41,7 @@ const fn sample(
     }
 }
 
-const COUNT: usize = 33;
+const COUNT: usize = 36;
 /// How high a row alone is: its words may stand above it on a phone.
 const ROW: f32 = 40.0;
 /// Where the function of the user stands in [`SAMPLES`].
@@ -84,6 +84,9 @@ const SAMPLES: [Sample; COUNT] = [
     sample("push", data::push, 0, 440.0, "Values that exist at single steps only."),
     sample("arrows", data::current, 0, 440.0, "The longer the arrow, the faster the water."),
     sample("streamlines", data::current, 1, 440.0, "The way that a leaf would take on the same water."),
+    sample("answers", data::canteen, 0, 400.0, "One segment for each guest. The names stand beside their part, so there is no legend to look up."),
+    sample("closer", data::motor, 0, 440.0, "What the small frame holds is shown larger beside it. Press L, or the lens above, to move a magnifier over the rest."),
+    sample("lap", data::lap, 0, 440.0, "The color is the speed. The bends are slow, and the ways between them fast."),
 ];
 
 /// The charts and the builder of the pages.
@@ -140,6 +143,8 @@ fn did(event: &SpecialEvent) -> Option<String> {
         SpecialEvent::ShapeChanged(_) => "Shown in another way".into(),
         SpecialEvent::SeriesToggled { shown: true, .. } => "Shown again".into(),
         SpecialEvent::SeriesToggled { .. } => "Hidden".into(),
+        SpecialEvent::MagnifierToggled(true) => "Magnifier on".into(),
+        SpecialEvent::MagnifierToggled(false) => "Magnifier off".into(),
         SpecialEvent::ViewChanged => "Another part shown".into(),
         SpecialEvent::RangesChanged => "Ranges changed".into(),
         SpecialEvent::Activated(SpecialItem::Entry(id)) => format!("Chosen: {id}"),
