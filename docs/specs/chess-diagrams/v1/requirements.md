@@ -22,8 +22,9 @@ which prevails for them.
 - **CHD-020** The reader SHALL accept games in *PGN* with tags, comments of both kinds, signs, side lines, results, and the commands
   `%csl` and `%cal` for colored squares and arrows. Other commands SHALL be kept.
 - **CHD-021** WHEN a game is written, reading it again SHALL give the same moves, side lines, comments, signs and marks. No line SHALL
-  be longer than 80 signs, unless one word is.
-- **CHD-022** The reader SHALL accept several games in one text.
+  be longer than 80 signs, unless one word is. A side line that begins with the move that it stands beside SHALL stay a side line.
+- **CHD-022** The reader SHALL accept several games in one text. A comment behind a result SHALL belong to the game that ended
+  there, one above the first fact to the game that follows.
 - **CHD-023** IF a text exceeds one of the limits, is broken, or holds a move that the rules do not allow, THEN the reader SHALL refuse
   it with the line, the column and the kind of the first fault, and nothing of the text. It SHALL NOT call itself for each side line.
 

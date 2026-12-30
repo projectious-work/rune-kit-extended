@@ -220,6 +220,57 @@ fn chd022_several_games_stand_in_one_text() -> Checked {
 }
 
 #[test]
+fn chd022_a_comment_behind_a_result_makes_no_game() -> Checked {
+    let read = |text: &str| ChessGame::parse(text, &ChessLimits::default());
+    for text in ["1. e4 1-0 {end}", "1. e4 1-0 ; end", "1. e4 {end} 1-0"] {
+        let games = read(text)?;
+        assert_eq!(games.len(), 1, "{text}");
+        assert_eq!(games[0].comment(Ply(1)), "end", "{text}");
+    }
+    let games = read("{top}\n[White \"A\"]\n\n1. e4 1-0\n{between}\n[White \"B\"]\n\n1. d4 *")?;
+    assert_eq!(games.len(), 2);
+    assert_eq!(games[0].comment(Ply::START), "top");
+    assert_eq!(games[0].comment(Ply(1)), "between");
+    assert_eq!(games[1].tag("White"), Some("B"));
+    let games = read("[White \"A\"]\n\n{not played}\n\n[White \"B\"]\n\n{nor this}")?;
+    assert_eq!(games.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn chd021_a_side_line_that_repeats_a_move_leaves_the_main_line() -> Checked {
+    for (text, main) in [
+        ("1. e4 e5 (1... e5 2. Nf3) 2. Nc3 *", "e4 e5 Nc3"),
+        ("1. e4 (1. e4 e5) 1... c5 *", "e4 c5"),
+        ("1. e4 e5 (1... e5 2. Nf3) *", "e4 e5"),
+    ] {
+        let game = one(text)?;
+        let moves: Vec<&str> = game.main_line().iter().map(|at| game.san(*at)).collect();
+        assert_eq!(moves.join(" "), main);
+        assert!(game.pgn().ends_with(&format!("{text}\n")), "{}", game.pgn());
+    }
+    Ok(())
+}
+
+#[test]
+fn chd021_words_and_marks_before_a_side_line_are_kept() -> Checked {
+    let text = "1. e4 e5 ({[%csl Gd4] Better is} 1... c5 2. Nf3) 2. Nc3 *";
+    let mut game = one(text)?;
+    let side = game.after(Ply(1))[1];
+    assert_eq!(game.lead(side), "Better is");
+    assert_eq!((game.marks(Ply(1)).len(), game.marks(side).len()), (0, 1));
+    assert_eq!(one(&game.pgn())?.pgn(), game.pgn());
+    let mut without = game.clone();
+    game.promote(side);
+    without.remove(Ply(2));
+    for game in [game, without] {
+        assert_eq!((game.lead(side), game.comment(Ply(1))), ("", "Better is"));
+        assert!(game.pgn().contains("Better is"));
+    }
+    Ok(())
+}
+
+#[test]
 fn chd023_a_broken_text_gives_its_place_and_nothing_of_itself() {
     let limits = ChessLimits {
         bytes: 200,

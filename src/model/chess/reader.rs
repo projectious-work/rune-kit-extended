@@ -2,7 +2,7 @@
 //! text makes it call itself.
 
 use super::board::Square;
-use super::game::{ChessGame, ChessMark, ChessResult, ChessTint, Ply};
+use super::game::{ChessGame, ChessMark, ChessResult, ChessTint, Node, Ply, join};
 use super::pgn::{ChessError, ChessFault, ChessLimits};
 use super::position::ChessPosition;
 
@@ -23,12 +23,23 @@ struct Open {
     at: Ply,
     /// The places to which the open side lines go back.
     back: Vec<Ply>,
-    /// What was said before the first move of a side line.
-    lead: String,
+    /// What was said and drawn before the first move of a side line.
+    lead: Said,
     /// Whether a side line has just begun.
     begins: bool,
+    /// Whether a fact was read.
+    facts: bool,
     /// Whether anything but facts was read.
     moves: bool,
+}
+
+/// What a comment holds.
+#[derive(Default)]
+struct Said {
+    plain: String,
+    marks: Vec<ChessMark>,
+    /// The commands that are kept as they were.
+    commands: String,
 }
 
 impl Open {
@@ -37,8 +48,9 @@ impl Open {
             game: ChessGame::default(),
             at: Ply::START,
             back: Vec::new(),
-            lead: String::new(),
+            lead: Said::default(),
             begins: false,
+            facts: false,
             moves: false,
         }
     }
@@ -51,6 +63,8 @@ struct Reader<'a> {
     /// Moves of all games so far.
     moves: usize,
     games: Vec<ChessGame>,
+    /// The last place of the last of them.
+    end: Ply,
 }
 
 impl ChessGame {
@@ -67,6 +81,7 @@ impl ChessGame {
             limits,
             moves: 0,
             games: Vec::new(),
+            end: Ply::START,
         };
         match reader.read() {
             Ok(()) => Ok(reader.games),
@@ -112,14 +127,27 @@ impl<'a> Reader<'a> {
                     continue;
                 }
                 '[' => {
-                    if open.moves {
+                    // A comment above the first fact belongs to that game.
+                    let above = !open.facts && open.game.after(Ply::START).is_empty();
+                    if open.moves && !above {
                         self.close(&mut open, from)?;
                     }
                     self.tag(&mut open)?;
+                    open.facts = true;
+                    open.moves = false;
                 }
                 '{' | ';' => {
-                    let said = self.comment(sign)?;
-                    comment(&mut open, said);
+                    let said = comment(self.comment(sign)?);
+                    if !any && let Some(game) = self.games.last_mut() {
+                        // Behind the result: it belongs to the game that ended there.
+                        said.onto(game.node_mut(self.end));
+                        continue;
+                    }
+                    if open.begins {
+                        open.lead.add(said);
+                    } else {
+                        said.onto(open.game.node_mut(open.at));
+                    }
                     open.moves = true;
                 }
                 '(' => {
@@ -164,6 +192,7 @@ impl<'a> Reader<'a> {
             return Err((ChessFault::Limit("games"), at));
         }
         let done = std::mem::replace(open, Open::new());
+        self.end = done.at;
         self.games.push(done.game);
         Ok(())
     }
@@ -273,12 +302,11 @@ impl<'a> Reader<'a> {
         if self.moves > self.limits.moves {
             return Err((ChessFault::Limit("moves"), from));
         }
-        let known = open.game.after(open.at).iter().copied();
-        let known = known
-            .into_iter()
-            .find(|n| open.game.move_at(*n) == Some(mv));
-        open.at = known.unwrap_or_else(|| open.game.append(open.at, mv));
-        open.game.node_mut(open.at).lead = std::mem::take(&mut open.lead);
+        // A side line that repeats the move stays a line of its own, or the main line would change.
+        open.at = open.game.append(open.at, mv);
+        let lead = std::mem::take(&mut open.lead);
+        let node = open.game.node_mut(open.at);
+        (node.lead, node.marks, node.commands) = (lead.plain, lead.marks, lead.commands);
         open.begins = false;
         Ok(false)
     }
@@ -290,20 +318,11 @@ fn sign(open: &mut Open, number: u8) {
     }
 }
 
-fn join(to: &mut String, said: &str) {
-    for word in said.split_whitespace() {
-        if !to.is_empty() {
-            to.push(' ');
-        }
-        to.push_str(word);
-    }
-}
-
-/// Keeps what a comment says and draws.
-fn comment(open: &mut Open, said: &str) {
+/// What a comment says and draws.
+fn comment(said: &str) -> Said {
     let mut rest = said;
+    let mut out = Said::default();
     let mut plain = String::new();
-    let node = open.game.node_mut(open.at);
     while let Some((before, command)) = rest.split_once("[%") {
         plain.push_str(before);
         let Some((command, after)) = command.split_once(']') else {
@@ -313,18 +332,28 @@ fn comment(open: &mut Open, said: &str) {
         rest = after;
         let (name, list) = command.split_once(' ').unwrap_or((command, ""));
         if matches!(name, "csl" | "cal") {
-            node.marks.extend(list.split(',').filter_map(mark));
+            out.marks.extend(list.split(',').filter_map(mark));
         } else {
-            join(&mut node.commands, &format!("[%{command}]"));
+            join(&mut out.commands, &format!("[%{command}]"));
         }
     }
     plain.push_str(rest);
-    let to = if open.begins {
-        &mut open.lead
-    } else {
-        &mut node.comment
-    };
-    join(to, &plain);
+    join(&mut out.plain, &plain);
+    out
+}
+
+impl Said {
+    fn add(&mut self, more: Said) {
+        join(&mut self.plain, &more.plain);
+        join(&mut self.commands, &more.commands);
+        self.marks.extend(more.marks);
+    }
+
+    fn onto(self, node: &mut Node) {
+        join(&mut node.comment, &self.plain);
+        join(&mut node.commands, &self.commands);
+        node.marks.extend(self.marks);
+    }
 }
 
 /// `Gd4` or `Gd2d4`.

@@ -107,6 +107,16 @@ impl Node {
     }
 }
 
+/// Adds words to a text, with single spaces.
+pub(super) fn join(to: &mut String, said: &str) {
+    for word in said.split_whitespace() {
+        if !to.is_empty() {
+            to.push(' ');
+        }
+        to.push_str(word);
+    }
+}
+
 /// A game: facts about it, its moves with side lines, and its result. Only moves that the rules allow
 /// come into it.
 ///
@@ -317,7 +327,7 @@ impl ChessGame {
 
     /// Plays a move at a place. A move that is there already is found again; another one begins a side
     /// line. `None` stands for a move that the rules do not allow, and for a game with the most moves
-    /// that [`ChessLimits`] allows by default.
+    /// that [`ChessLimits`] allows by default. Moves that were taken out count too.
     pub fn play(&mut self, at: Ply, mv: ChessMove) -> Option<Ply> {
         let same = |next: &&Ply| self.move_at(**next) == Some(mv);
         if let Some(known) = self.after(at).iter().find(same) {
@@ -346,6 +356,7 @@ impl ChessGame {
     pub fn remove(&mut self, at: Ply) -> Option<Ply> {
         let parent = self.before(at).filter(|_| self.contains(at))?;
         self.node_mut(parent).next.retain(|next| *next != at);
+        self.settle_lead(parent);
         self.version += 1;
         Some(parent)
     }
@@ -357,10 +368,20 @@ impl ChessGame {
             let next = &mut self.node_mut(parent).next;
             if let Some(place) = next.iter().position(|n| *n == at) {
                 next[..=place].rotate_right(1);
+                self.settle_lead(parent);
             }
             at = parent;
         }
         self.version += 1;
+    }
+
+    /// Only side lines have words before them. Where one became the main line, they join the comment of
+    /// the place before it.
+    fn settle_lead(&mut self, parent: Ply) {
+        if let Some(first) = self.after(parent).first().copied() {
+            let lead = std::mem::take(&mut self.node_mut(first).lead);
+            join(&mut self.node_mut(parent).comment, &lead);
+        }
     }
 
     /// The result that the board shows at the end of the main line.
