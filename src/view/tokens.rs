@@ -58,9 +58,7 @@ pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(feature = "drawings")]
-pub(in crate::view) use design::blend;
-#[cfg(any(feature = "drawings", feature = "maps"))]
-pub(in crate::view) use design::contrast;
+pub(in crate::view) use design::{blend, contrast};
 #[cfg(any(
     feature = "charts-network",
     feature = "charts-special",
