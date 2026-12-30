@@ -938,7 +938,7 @@ groups:
         dependencies: [F-09, F-32]
       - id: F-131
         title: Free canvas
-        summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, after the patterns of Excalidraw and Miro.
+        summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, with a timer, votes and planning poker, after the patterns of Excalidraw and Miro.
         status: planned
         target: "v0.6.0"
         dependencies: [F-86, F-111]
