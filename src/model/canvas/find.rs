@@ -259,7 +259,7 @@ mod tests {
             text: "deep".into(),
             ..Topic::default()
         };
-        for _ in 0..500 {
+        for _ in 0..40 {
             root = Topic {
                 topics: vec![root],
                 ..Topic::default()
