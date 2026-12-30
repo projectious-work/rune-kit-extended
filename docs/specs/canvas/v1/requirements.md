@@ -103,26 +103,6 @@ which prevails for them.
 - **CNV-134** The user SHALL be able to draw an elbow arrow with one drag or two presses, to move its parts by a
   handle in the middle of each, and to move its two ends.
 
-## Files, clipboard and library
-
-- **CNV-140** WHEN a drawing is written as an Excalidraw file and read again, it SHALL be the same drawing, with exact
-  places and points.
-- **CNV-141** The text for the clipboard SHALL be one that Excalidraw takes, and SHALL hold no ground.
-- **CNV-142** The label of a shape or a line SHALL be written as a text in its container, as Excalidraw does.
-- **CNV-143** The system SHALL read drawings that Excalidraw wrote.
-- **CNV-144** WHERE a file holds something that the canvas does not know, the system SHALL name it and read the rest.
-  WHEN such a text is pasted, the host SHALL get the names.
-- **CNV-145** WHEN one of the canvas's own shapes was moved or resized in Excalidraw, it SHALL still be that shape.
-- **CNV-146** Arrows of older files SHALL aim at the middle of what they join, or beside it as the file says.
-- **CNV-147** The system SHALL refuse a text beyond the limits before it reads its elements, SHALL take only the bytes
-  of pictures as pictures, and SHALL give a drawing or an error for every spoiled text. An error SHALL repeat nothing
-  of the text.
-- **CNV-148** WHEN a library is written and read again, it SHALL be the same.
-- **CNV-149** The system SHALL read Excalidraw libraries of both versions.
-- **CNV-150** A library SHALL hold at most 1,000 pieces and 20,000 elements; a refused change SHALL leave it as it
-  was.
-- **CNV-151** The library SHALL bring a set of own pieces to start with.
-
 ## The look of elements
 
 - **CNV-180** WHEN a change of the look is applied to an element, the system SHALL change the element only if its kind
@@ -354,6 +334,48 @@ which prevails for them.
   writing or what is open before it leaves the list. WHEN the user leaves the list, it SHALL keep what was written.
 - **CNV-259** A list without fields SHALL offer to start with tasks, and a layout without the field that it needs
   SHALL offer to add it. A list SHALL grow with its records unless the user made it smaller than they need.
+
+## Files, clipboard and library
+
+- **CNV-140** WHEN the canvas writes a drawing as a file and reads it again, the drawing SHALL be the same, with every
+  element, place, color and picture.
+- **CNV-141** The canvas SHALL write what is copied as Excalidraw puts it on the clipboard, without a ground, and
+  SHALL read both kinds of clipboard text that Excalidraw writes.
+- **CNV-142** The file SHALL hold the label of an element as a text in its container, and the fixed parts of an elbow
+  arrow as its fixed segments.
+- **CNV-143** The canvas SHALL read a file that Excalidraw wrote, with its shapes, lines, texts, frames, groups,
+  bindings and pictures.
+- **CNV-144** IF a file holds something that a canvas does not know, THEN the canvas SHALL leave it out, or show a
+  rectangle where others hold on to it, keep the rest, and name each kind of loss with its number.
+- **CNV-145** WHERE a shape or an object that Excalidraw does not know was moved, turned or resized there, the canvas
+  SHALL show it as that shape or object at its new place.
+- **CNV-146** The canvas SHALL read the bindings of older arrows, so that they aim at the same point of the element.
+- **CNV-147** IF a file is larger than the limits, or is no such file, THEN the canvas SHALL refuse it with an error
+  that repeats nothing of it. No text SHALL make the canvas panic. A picture SHALL be taken only as bytes of a kind of
+  picture that the canvas knows.
+- **CNV-148** WHEN the canvas writes a library as a file (`excalidrawlib`) and reads it again, the library SHALL be
+  the same.
+- **CNV-149** The canvas SHALL read library files of both versions; a drawing of the first version has no name.
+- **CNV-150** A library SHALL hold at most 1,000 drawings and 20,000 elements. WHEN a library is merged into another
+  one, only drawings that are not in it SHALL be added, or none if they do not fit.
+- **CNV-151** The library SHALL come with 18 drawings of its own, whose names the host can give.
+- **CNV-152** The file SHALL hold the order of the slides, their notes and which are left out, each with its frame. IF
+  the notes are longer than a canvas allows, THEN they SHALL be named as a loss.
+- **CNV-153** The panel SHALL show each drawing with a picture and its name. WHEN the user presses a tile, the panel
+  SHALL give the drawing to the host.
+- **CNV-154** The arrow keys, Home and End SHALL go through the tiles in the lines in which they stand; Enter and the
+  space bar SHALL take the current one.
+- **CNV-155** WHILE the search holds letters, the panel SHALL show the drawings whose names contain every word of it,
+  in upper or lower case, and say how many there are.
+- **CNV-156** WHEN the user adds what is chosen on the canvas, the panel SHALL show it and put the focus in its name.
+  WHILE drawings are edited, a press SHALL choose a drawing, whose name can be changed and which can be deleted. WHEN
+  a drawing was deleted, the panel SHALL offer to bring it back to its place. IF nothing is chosen on the canvas, THEN
+  the button to add SHALL be off and say why.
+- **CNV-157** The panel SHALL ask the host to open and to save library files. After a file was read it SHALL say how
+  many drawings are new, or why there are none. An empty library SHALL offer the drawings of CNV-151.
+- **CNV-158** The panel SHALL show at most 100 drawings until the user asks for more.
+- **CNV-159** The panel SHALL show in light and dark themes, with German texts and at a width of 360 points, with
+  tiles of at least 44 by 44 points and no part outside of the panel.
 
 ## Links
 
