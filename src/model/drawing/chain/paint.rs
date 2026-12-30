@@ -1,7 +1,7 @@
 //! Puts a chain on the sheet.
 
 use super::places::{BARB, CHECK, Heading, LID, Lead, POINT, Placed, Places, short, style};
-use super::{Chain, Step, StepShape, StepState};
+use super::{Chain, ChainStep, StepShape, StepState};
 use crate::model::drawing::lines::{arc, bezier, corners};
 use crate::model::drawing::sketch::{
     Anchor, Area, Dash, Paint, Sketch, Stroke, Tip, Tone, Type, Weight,
@@ -77,7 +77,7 @@ impl Lead {
     }
 }
 
-fn paint_of(step: &Step) -> Paint {
+fn paint_of(step: &ChainStep) -> Paint {
     let tone = Tone::Series(step.series);
     match step.state {
         None | Some(StepState::Done) => Paint::node(tone),
@@ -171,7 +171,7 @@ impl Placed {
         })
     }
 
-    fn paint(&self, step: &Step, detail: String, pen: &mut Sketch<'_>) {
+    fn paint(&self, step: &ChainStep, detail: String, pen: &mut Sketch<'_>) {
         let [x, y, w, h] = self.rect;
         let paint = paint_of(step);
         let area = match self.outline() {
@@ -212,7 +212,7 @@ impl Placed {
         [x + w / 2.0 + dx, y + h / 2.0 + dy + down]
     }
 
-    fn write(&self, step: &Step, pen: &mut Sketch<'_>) {
+    fn write(&self, step: &ChainStep, pen: &mut Sketch<'_>) {
         let done = step.state == Some(StepState::Done);
         let [mut x, middle] = self.middle();
         if done {

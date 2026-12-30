@@ -12,11 +12,11 @@ use crate::model::base::{Id, ModelError};
 use crate::model::graph::Direction;
 
 /// The most steps of a chain, those of its branches included.
-pub const MOST_STEPS: usize = 500;
+pub const MOST_CHAIN_STEPS: usize = 500;
 /// The most branches of a chain.
-pub const MOST_BRANCHES: usize = 100;
+pub const MOST_CHAIN_BRANCHES: usize = 100;
 
-/// The shape of a [`Step`].
+/// The shape of a [`ChainStep`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum StepShape {
@@ -40,7 +40,7 @@ pub enum StepShape {
     Arrow,
 }
 
-/// How far a [`Step`] is.
+/// How far a [`ChainStep`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StepState {
     /// It is finished; a check mark says so.
@@ -53,7 +53,7 @@ pub enum StepState {
 
 /// One step of a [`Chain`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Step {
+pub struct ChainStep {
     id: Id,
     name: String,
     detail: Option<String>,
@@ -63,10 +63,10 @@ pub struct Step {
     via: Option<String>,
 }
 
-impl Step {
+impl ChainStep {
     /// A step in a rectangle.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Step {
-        Step {
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> ChainStep {
+        ChainStep {
             id: Id::new(id),
             name: name.into(),
             detail: None,
@@ -79,35 +79,35 @@ impl Step {
 
     /// A line below its name, such as who does it.
     #[must_use]
-    pub fn detail(mut self, detail: impl Into<String>) -> Step {
+    pub fn detail(mut self, detail: impl Into<String>) -> ChainStep {
         self.detail = Some(detail.into());
         self
     }
 
     /// Its shape.
     #[must_use]
-    pub fn shape(mut self, shape: StepShape) -> Step {
+    pub fn shape(mut self, shape: StepShape) -> ChainStep {
         self.shape = shape;
         self
     }
 
     /// How far it is.
     #[must_use]
-    pub fn state(mut self, state: StepState) -> Step {
+    pub fn state(mut self, state: StepState) -> ChainStep {
         self.state = Some(state);
         self
     }
 
     /// Its color among those of the series, to show which steps belong together.
     #[must_use]
-    pub fn series(mut self, series: usize) -> Step {
+    pub fn series(mut self, series: usize) -> ChainStep {
         self.series = series;
         self
     }
 
     /// What the arrow to it says, such as the answer to a question.
     #[must_use]
-    pub fn via(mut self, words: impl Into<String>) -> Step {
+    pub fn via(mut self, words: impl Into<String>) -> ChainStep {
         self.via = Some(words.into());
         self
     }
@@ -143,17 +143,17 @@ impl Default for Course {
 
 /// Steps beside the chain, which leave it at one step and may come back at a later one.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Branch {
+pub struct ChainBranch {
     from: Id,
     into: Option<Id>,
     before: bool,
-    steps: Vec<Step>,
+    steps: Vec<ChainStep>,
 }
 
-impl Branch {
+impl ChainBranch {
     /// Steps that leave the chain at the step `from`, below it or to its right.
-    pub fn new(from: impl Into<String>, steps: Vec<Step>) -> Branch {
-        Branch {
+    pub fn new(from: impl Into<String>, steps: Vec<ChainStep>) -> ChainBranch {
+        ChainBranch {
             from: Id::new(from),
             into: None,
             before: false,
@@ -163,14 +163,14 @@ impl Branch {
 
     /// The step at which it comes back; it stands after the one at which it leaves.
     #[must_use]
-    pub fn into(mut self, step: impl Into<String>) -> Branch {
+    pub fn into(mut self, step: impl Into<String>) -> ChainBranch {
         self.into = Some(Id::new(step));
         self
     }
 
     /// Puts it on the other side: above the chain or to its left.
     #[must_use]
-    pub fn other_side(mut self) -> Branch {
+    pub fn other_side(mut self) -> ChainBranch {
         self.before = true;
         self
     }
@@ -189,16 +189,16 @@ struct Side {
 /// Steps in their order, checked.
 ///
 /// ```
-/// use rune_kit_extended::model::drawing::{Branch, Chain, Course, Step, StepShape};
+/// use rune_kit_extended::model::drawing::{ChainBranch, Chain, Course, ChainStep, StepShape};
 ///
 /// let chain = Chain::new(
 ///     Course::default(),
 ///     vec![
-///         Step::new("offer", "Write offer"),
-///         Step::new("check", "Correct?").shape(StepShape::Diamond),
-///         Step::new("send", "Send").via("yes"),
+///         ChainStep::new("offer", "Write offer"),
+///         ChainStep::new("check", "Correct?").shape(StepShape::Diamond),
+///         ChainStep::new("send", "Send").via("yes"),
 ///     ],
-///     vec![Branch::new("check", vec![Step::new("again", "Change").via("no")])],
+///     vec![ChainBranch::new("check", vec![ChainStep::new("again", "Change").via("no")])],
 /// )?;
 /// assert_eq!(chain.steps().len(), 4);
 /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
@@ -207,7 +207,7 @@ struct Side {
 pub struct Chain {
     course: Course,
     /// Those of the chain, then those of each branch.
-    steps: Vec<Step>,
+    steps: Vec<ChainStep>,
     trunk: usize,
     sides: Vec<Side>,
 }
@@ -217,19 +217,19 @@ impl Chain {
     ///
     /// # Errors
     ///
-    /// [`ModelError::LimitExceeded`] above [`MOST_STEPS`] or [`MOST_BRANCHES`], [`ModelError::DuplicateId`] for
+    /// [`ModelError::LimitExceeded`] above [`MOST_CHAIN_STEPS`] or [`MOST_CHAIN_BRANCHES`], [`ModelError::DuplicateId`] for
     /// an identity that two steps have, [`ModelError::UnknownId`] for a branch at a step that is not
     /// in the chain itself, and [`ModelError::InvalidDomain`] for rows without steps, a branch without
     /// steps, one that comes back before it leaves, and any branch where the course is no line.
     pub fn new(
         course: Course,
-        mut steps: Vec<Step>,
-        branches: Vec<Branch>,
+        mut steps: Vec<ChainStep>,
+        branches: Vec<ChainBranch>,
     ) -> Result<Chain, ModelError> {
-        if branches.len() > MOST_BRANCHES {
+        if branches.len() > MOST_CHAIN_BRANCHES {
             return Err(ModelError::LimitExceeded { limit: "branches" });
         }
-        if steps.len() + branches.iter().map(|b| b.steps.len()).sum::<usize>() > MOST_STEPS {
+        if steps.len() + branches.iter().map(|b| b.steps.len()).sum::<usize>() > MOST_CHAIN_STEPS {
             return Err(ModelError::LimitExceeded { limit: "steps" });
         }
         let line = matches!(course, Course::Line(_));
@@ -275,7 +275,7 @@ impl Chain {
     }
 
     /// All steps: those of the chain, then those of each branch.
-    pub fn steps(&self) -> &[Step] {
+    pub fn steps(&self) -> &[ChainStep] {
         &self.steps
     }
 

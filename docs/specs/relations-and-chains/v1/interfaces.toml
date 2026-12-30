@@ -13,12 +13,12 @@ relation_end = "RelationEnd: entity(), count(), role()"
 cardinality = "Cardinality::{One, ZeroOrOne, OneOrMore, ZeroOrMore}: many(), none(), range() -> \"1\" | \"0..1\" | \"1..*\" | \"0..*\""
 
 [model_drawing_chain]
-chain = "Chain::new(Course, Vec<Step>, Vec<Branch>) -> Result<_, ModelError>: steps(), course(); impl Picture"
+chain = "Chain::new(Course, Vec<ChainStep>, Vec<ChainBranch>) -> Result<_, ModelError>: steps(), course(); impl Picture"
 course = "Course::{Line(Direction), Rows(steps in a row), Circle}, default Line(Right)"
-step = "Step::new(id, name): detail(text), shape(StepShape), state(StepState), series(usize), via(text of the arrow to it), id(), name()"
+step = "ChainStep::new(id, name): detail(text), shape(StepShape), state(StepState), series(usize), via(text of the arrow to it), id(), name()"
 shape = "StepShape::{Box (default), Round, Diamond, Hexagon, Cylinder, Document, Signal, Arrow}, non_exhaustive"
 state = "StepState::{Done, Current, Ahead}"
-branch = "Branch::new(from step id, Vec<Step>): into(step id), other_side()"
+branch = "ChainBranch::new(from step id, Vec<ChainStep>): into(step id), other_side()"
 
 [errors]
 codes = ["duplicate_id", "unknown_id", "invalid_domain", "limit_exceeded"]
@@ -28,5 +28,5 @@ entities = "MOST_ENTITIES = 200"
 relations = "MOST_RELATIONS = 400"
 attributes = "MOST_ATTRIBUTES = 40, for each entity and each relation"
 relation_ends = "MOST_RELATION_ENDS = 6"
-steps = "MOST_STEPS = 500, with those of the branches"
-branches = "MOST_BRANCHES = 100"
+steps = "MOST_CHAIN_STEPS = 500, with those of the branches"
+branches = "MOST_CHAIN_BRANCHES = 100"

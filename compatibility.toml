@@ -34,6 +34,7 @@ charts-special = { rune_kit = ["menu"] }
 special-inputs = { rune_kit = ["menu"] }
 mobile = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
 node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+drawings = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 maps = { rune_kit = ["menu"] }
 scheduling = { rune_kit = ["menu", "table"] }
 exchange = { rune_kit = ["menu", "table"] }

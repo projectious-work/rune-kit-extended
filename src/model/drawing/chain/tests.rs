@@ -1,7 +1,10 @@
 //! `relations-and-chains@v1`: the checks and the courses.
 
 use super::places::{Heading, Placed, Places};
-use super::{Branch, Chain, Course, MOST_BRANCHES, MOST_STEPS, Step, StepShape, StepState};
+use super::{
+    Chain, ChainBranch, ChainStep, Course, MOST_CHAIN_BRANCHES, MOST_CHAIN_STEPS, StepShape,
+    StepState,
+};
 use crate::model::base::{Id, ModelError};
 use crate::model::drawing::tests::{measure, number};
 use crate::model::drawing::{Dash, Mark, Picture, Sketch, Spacing, Tip, Weight};
@@ -22,12 +25,12 @@ fn pen() -> Sketch<'static> {
     Sketch::new(&measure, &number, Spacing::default())
 }
 
-fn steps(name: &str, count: usize) -> Vec<Step> {
-    let step = |n: usize| Step::new(format!("{name}{n}"), format!("Step {n}"));
+fn steps(name: &str, count: usize) -> Vec<ChainStep> {
+    let step = |n: usize| ChainStep::new(format!("{name}{n}"), format!("Step {n}"));
     (0..count).map(step).collect()
 }
 
-fn places(course: Course, steps: Vec<Step>, branches: Vec<Branch>) -> Places {
+fn places(course: Course, steps: Vec<ChainStep>, branches: Vec<ChainBranch>) -> Places {
     Places::of(
         &Chain::new(course, steps, branches).expect("a chain"),
         &pen(),
@@ -54,21 +57,22 @@ fn rch_050_wrong_data_is_refused_with_its_reason() {
     let new = |course, branch| Chain::new(course, steps("a", 3), vec![branch]);
     let id = Id::new("x");
     let unknown = Err(ModelError::UnknownId { id });
-    assert_eq!(new(line, Branch::new("x", steps("b", 1))), unknown);
-    let back = Branch::new("a1", steps("b", 1)).into("a1");
+    assert_eq!(new(line, ChainBranch::new("x", steps("b", 1))), unknown);
+    let back = ChainBranch::new("a1", steps("b", 1)).into("a1");
     assert_eq!(new(line, back), Err(ModelError::InvalidDomain));
-    let empty = Branch::new("a1", Vec::new());
+    let empty = ChainBranch::new("a1", Vec::new());
     assert_eq!(new(line, empty), Err(ModelError::InvalidDomain));
-    let circle = new(Course::Circle, Branch::new("a1", steps("b", 1)));
+    let circle = new(Course::Circle, ChainBranch::new("a1", steps("b", 1)));
     assert_eq!(circle, Err(ModelError::InvalidDomain));
     let id = Id::new("a0");
     let twice = Err(ModelError::DuplicateId { id });
-    assert_eq!(new(line, Branch::new("a1", steps("a", 1))), twice);
+    assert_eq!(new(line, ChainBranch::new("a1", steps("a", 1))), twice);
     let rows = Chain::new(Course::Rows(0), steps("a", 3), Vec::new());
     assert_eq!(rows, Err(ModelError::InvalidDomain));
-    let many = Chain::new(line, steps("a", MOST_STEPS + 1), Vec::new());
+    let many = Chain::new(line, steps("a", MOST_CHAIN_STEPS + 1), Vec::new());
     assert_eq!(many, Err(ModelError::LimitExceeded { limit: "steps" }));
-    let branches = (0..=MOST_BRANCHES).map(|n| Branch::new("a0", steps(&format!("b{n}-"), 1)));
+    let branches =
+        (0..=MOST_CHAIN_BRANCHES).map(|n| ChainBranch::new("a0", steps(&format!("b{n}-"), 1)));
     let many = Chain::new(line, steps("a", 1), branches.collect());
     assert_eq!(many, Err(ModelError::LimitExceeded { limit: "branches" }));
 }
@@ -117,10 +121,10 @@ fn rch_052_bands_and_wide_arrows_need_no_arrows_between_them() {
 fn rch_053_branches_stand_beside_the_chain_and_come_back() {
     for direction in [Direction::Right, Direction::Down] {
         let branches = vec![
-            Branch::new("a0", steps("b", 3)).into("a3"),
-            Branch::new("a1", steps("c", 1)).into("a2"),
-            Branch::new("a1", steps("d", 2)).other_side(),
-            Branch::new("a3", steps("e", 1)),
+            ChainBranch::new("a0", steps("b", 3)).into("a3"),
+            ChainBranch::new("a1", steps("c", 1)).into("a2"),
+            ChainBranch::new("a1", steps("d", 2)).other_side(),
+            ChainBranch::new("a3", steps("e", 1)),
         ];
         let places = places(Course::Line(direction), steps("a", 5), branches);
         apart(&places);
@@ -180,15 +184,15 @@ fn rch_056_every_step_can_be_selected_and_read() {
     let chain = Chain::new(
         Course::default(),
         all,
-        vec![Branch::new("a0", steps("b", 1))],
+        vec![ChainBranch::new("a0", steps("b", 1))],
     );
     let mut pen = pen();
     chain.expect("a chain").sketch(&mut pen);
     let drawing = pen.finish();
     let read: Vec<_> = drawing.parts().iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(read, ["Step 0", "Step 1", "Step 2", "Step 0"]);
-    assert_eq!(drawing.parts()[1].detail, "Sales; done; then Step 2");
-    assert_eq!(drawing.parts()[0].detail, "then Step 1, Step 0");
+    assert_eq!(read, ["Step 0", "ChainStep 1", "ChainStep 2", "Step 0"]);
+    assert_eq!(drawing.parts()[1].detail, "Sales; done; then ChainStep 2");
+    assert_eq!(drawing.parts()[0].detail, "then ChainStep 1, ChainStep 0");
     assert_eq!(drawing.summary(), "4 steps");
     let arrows = drawing
         .marks()
@@ -200,8 +204,8 @@ fn rch_056_every_step_can_be_selected_and_read() {
 #[test]
 fn rch_057_long_names_break_and_the_longest_chain_is_drawn() {
     let long = "word ".repeat(2_000) + &"W".repeat(2_000);
-    let all = (0..MOST_STEPS).map(|n| {
-        let step = Step::new(n.to_string(), long.as_str()).detail(long.as_str());
+    let all = (0..MOST_CHAIN_STEPS).map(|n| {
+        let step = ChainStep::new(n.to_string(), long.as_str()).detail(long.as_str());
         step.via(long.as_str()).shape(SHAPES[n % SHAPES.len()])
     });
     let all: Vec<_> = all.collect();
@@ -212,7 +216,7 @@ fn rch_057_long_names_break_and_the_longest_chain_is_drawn() {
         chain.sketch(&mut pen);
         let drawing = pen.finish();
         assert!(!drawing.is_cut());
-        assert_eq!(drawing.parts().len(), MOST_STEPS);
+        assert_eq!(drawing.parts().len(), MOST_CHAIN_STEPS);
     }
     let one = places(Course::default(), all[..1].to_vec(), Vec::new());
     assert_eq!(one.steps[0].words.lines.len(), 3);
@@ -225,7 +229,7 @@ fn rch_057_long_names_break_and_the_longest_chain_is_drawn() {
 #[test]
 fn rch_058_every_state_has_a_sign() {
     let look = |state: StepState| {
-        let step = Step::new("a", "A").state(state);
+        let step = ChainStep::new("a", "A").state(state);
         let chain = Chain::new(Course::default(), vec![step], Vec::new());
         let mut pen = pen();
         chain.expect("a chain").sketch(&mut pen);

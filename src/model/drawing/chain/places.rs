@@ -1,6 +1,6 @@
 //! Where the steps of a chain stand and how the arrows between them run.
 
-use super::{Chain, Course, Side, Step, StepShape, StepState};
+use super::{Chain, ChainStep, Course, Side, StepShape, StepState};
 use crate::model::drawing::lines::arc;
 use crate::model::drawing::sketch::{Sketch, Type};
 use crate::model::graph::Direction;
@@ -109,7 +109,7 @@ pub(super) fn short(text: &str, most: usize) -> String {
 }
 
 /// The style of the name of a step.
-pub(super) fn style(step: &Step) -> Type {
+pub(super) fn style(step: &ChainStep) -> Type {
     if step.state == Some(StepState::Current) {
         Type::Strong
     } else {
@@ -117,7 +117,7 @@ pub(super) fn style(step: &Step) -> Type {
     }
 }
 
-fn words(step: &Step, pen: &Sketch<'_>) -> Words {
+fn words(step: &ChainStep, pen: &Sketch<'_>) -> Words {
     let lines = broken(&step.name);
     let detail = step.detail.as_ref().map(|d| short(d, 2 * LETTERS));
     let line = pen.measure("Ag", style(step))[1];
@@ -138,7 +138,7 @@ fn words(step: &Step, pen: &Sketch<'_>) -> Words {
 }
 
 /// The size that a step needs around its text, pointing to the right or, if `down`, downwards.
-fn size(step: &Step, shape: StepShape, words: &Words, down: bool) -> [f32; 2] {
+fn size(step: &ChainStep, shape: StepShape, words: &Words, down: bool) -> [f32; 2] {
     let [mut w, h] = words.size;
     if step.state == Some(StepState::Done) {
         w += CHECK;
@@ -166,7 +166,13 @@ fn size(step: &Step, shape: StepShape, words: &Words, down: bool) -> [f32; 2] {
 }
 
 /// How two steps in a line follow each other: the room between them and whether an arrow joins them.
-fn between(a: StepShape, b: &Step, shape: StepShape, down: bool, pen: &Sketch<'_>) -> (f32, bool) {
+fn between(
+    a: StepShape,
+    b: &ChainStep,
+    shape: StepShape,
+    down: bool,
+    pen: &Sketch<'_>,
+) -> (f32, bool) {
     match (a, shape) {
         (StepShape::Arrow, _) | (_, StepShape::Arrow) => (NEAR, false),
         (StepShape::Signal, StepShape::Signal) => (SEAM - POINT, false),
@@ -501,7 +507,7 @@ fn rows(chain: &Chain, count: usize, pen: &Sketch<'_>) -> Places {
 
 fn circle(chain: &Chain, pen: &Sketch<'_>) -> Places {
     let count = chain.steps.len();
-    let shape = |step: &Step| match step.shape {
+    let shape = |step: &ChainStep| match step.shape {
         StepShape::Signal | StepShape::Arrow => StepShape::Box,
         shape => shape,
     };
