@@ -1,0 +1,285 @@
+//! The canvas: its elements in their order, and its pictures.
+
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
+use std::rc::Rc;
+
+use super::element::{CanvasColor, Element, Form};
+use super::slides::Deck;
+use crate::model::base::{Id, ModelError};
+
+/// The most elements on one canvas.
+const ELEMENTS: usize = 20_000;
+/// The most bytes of all pictures together.
+pub const IMAGES: usize = 64_000_000;
+/// The most pictures.
+pub(super) const PICTURES: usize = 2_000;
+
+/// A picture as the bytes of its file. The library decodes nothing: the host gives the view its
+/// pixels. Files that others made hold pictures that nobody checked; one of the kind `image/svg+xml`
+/// may point to other files or addresses, which the host must not follow.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CanvasImage {
+    /// The kind of the file, such as `image/png`.
+    pub mime: String,
+    /// The bytes of the file.
+    pub bytes: Rc<[u8]>,
+}
+
+impl fmt::Debug for CanvasImage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CanvasImage")
+            .field("mime", &self.mime)
+            .field("bytes", &self.bytes.len())
+            .finish()
+    }
+}
+
+/// Where elements go in the order of a canvas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// Above all others.
+    Front,
+    /// One step up.
+    Forward,
+    /// One step down.
+    Backward,
+    /// Below all others.
+    Back,
+}
+
+/// A free drawing. A copy costs little, because copies share their elements; that is how steps to
+/// undo are kept.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Canvas {
+    elements: Vec<Rc<Element>>,
+    images: BTreeMap<Id, CanvasImage>,
+    /// The color of the ground; without one it is that of the theme.
+    pub ground: Option<CanvasColor>,
+    /// The order and the notes of its frames as slides.
+    pub deck: Deck,
+}
+
+impl Canvas {
+    /// An empty one.
+    pub fn new() -> Canvas {
+        Canvas::default()
+    }
+
+    /// The elements, the last one on top.
+    pub fn elements(&self) -> impl DoubleEndedIterator<Item = &Element> + ExactSizeIterator {
+        self.elements.iter().map(|element| &**element)
+    }
+
+    /// Whether there is no element.
+    pub fn is_empty(&self) -> bool {
+        self.elements.is_empty()
+    }
+
+    /// The elements as they are shared, for a view that keeps drawings by element.
+    #[allow(dead_code)]
+    pub(crate) fn shared(&self) -> &[Rc<Element>] {
+        &self.elements
+    }
+
+    fn place_of(&self, id: &Id) -> Option<usize> {
+        self.elements.iter().position(|element| element.id == *id)
+    }
+
+    /// The element with this identity.
+    pub fn get(&self, id: &Id) -> Option<&Element> {
+        self.elements().find(|element| element.id == *id)
+    }
+
+    /// An identity that no element, group or picture has: `start` with a number.
+    pub fn free_id(&self, start: &str) -> Id {
+        let taken: HashSet<&str> = self
+            .elements()
+            .flat_map(|e| e.groups.iter().chain([&e.id]))
+            .chain(self.images.keys())
+            .map(Id::as_str)
+            .collect();
+        let mut number = self.elements.len() + 1;
+        while taken.contains(format!("{start}-{number}").as_str()) {
+            number += 1;
+        }
+        Id::new(format!("{start}-{number}"))
+    }
+
+    /// Puts an element on top of the others.
+    ///
+    /// # Errors
+    ///
+    /// An identity that another element has, numbers that are not finite, and more elements, points or
+    /// text than the limits allow.
+    pub fn add(&mut self, element: Element) -> Result<(), ModelError> {
+        if self.elements.len() >= ELEMENTS {
+            return Err(ModelError::LimitExceeded {
+                limit: "canvas_elements",
+            });
+        }
+        element.check()?;
+        if self.get(&element.id).is_some() {
+            return Err(ModelError::DuplicateId { id: element.id });
+        }
+        self.elements.push(Rc::new(element));
+        Ok(())
+    }
+
+    /// Puts many elements on top of the others, all or none of them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Canvas::add`].
+    pub fn add_all(
+        &mut self,
+        elements: impl IntoIterator<Item = Element>,
+    ) -> Result<(), ModelError> {
+        let mut known: HashSet<Id> = self.elements().map(|e| e.id.clone()).collect();
+        let mut all = self.elements.clone();
+        for element in elements {
+            if all.len() >= ELEMENTS {
+                return Err(ModelError::LimitExceeded {
+                    limit: "canvas_elements",
+                });
+            }
+            element.check()?;
+            if !known.insert(element.id.clone()) {
+                return Err(ModelError::DuplicateId { id: element.id });
+            }
+            all.push(Rc::new(element));
+        }
+        self.elements = all;
+        Ok(())
+    }
+
+    /// Puts a changed element in the place of the one with its identity.
+    ///
+    /// # Errors
+    ///
+    /// An unknown identity, or an element that [`Canvas::add`] would refuse.
+    pub fn replace(&mut self, element: Element) -> Result<(), ModelError> {
+        element.check()?;
+        match self.place_of(&element.id) {
+            Some(at) => {
+                self.elements[at] = Rc::new(element);
+                Ok(())
+            }
+            None => Err(ModelError::UnknownId { id: element.id }),
+        }
+    }
+
+    /// Changes the elements with these identities. A change that would be refused leaves its element as
+    /// it was.
+    pub fn change(&mut self, ids: &[Id], mut f: impl FnMut(&mut Element)) {
+        let ids: HashSet<&Id> = ids.iter().collect();
+        for shared in &mut self.elements {
+            if !ids.contains(&shared.id) {
+                continue;
+            }
+            let mut element = (**shared).clone();
+            f(&mut element);
+            // The identity stays, whatever `f` did.
+            element.id = shared.id.clone();
+            if element != **shared && element.check().is_ok() {
+                *shared = Rc::new(element);
+            }
+        }
+    }
+
+    /// Takes elements away. Arrows that held on to them stay where they are, and what was in a removed
+    /// frame stays without it.
+    pub fn remove(&mut self, ids: &[Id]) {
+        let gone: HashSet<&Id> = ids.iter().collect();
+        self.elements.retain(|element| !gone.contains(&element.id));
+        for shared in &mut self.elements {
+            let freed = shared.frame.as_ref().is_some_and(|id| gone.contains(id));
+            let holds = |line: &super::Connector| {
+                let mut ends = line.ends.iter().flatten();
+                ends.any(|end| gone.contains(&end.to))
+            };
+            let loose = matches!(&shared.form, Form::Line(line) if holds(line));
+            if !freed && !loose {
+                continue;
+            }
+            let mut element = (**shared).clone();
+            if freed {
+                element.frame = None;
+            }
+            if let Form::Line(line) = &mut element.form {
+                for end in &mut line.ends {
+                    if end.as_ref().is_some_and(|end| gone.contains(&end.to)) {
+                        *end = None;
+                    }
+                }
+            }
+            *shared = Rc::new(element);
+        }
+    }
+
+    /// Changes the order. The elements keep their order among each other.
+    pub fn reorder(&mut self, ids: &[Id], order: Order) {
+        let chosen: HashSet<&Id> = ids.iter().collect();
+        let is = |element: &Rc<Element>| chosen.contains(&element.id);
+        let len = self.elements.len();
+        match order {
+            // A stable sort keeps the order on both sides.
+            Order::Front => self.elements.sort_by_key(|e| is(e)),
+            Order::Back => self.elements.sort_by_key(|e| !is(e)),
+            Order::Forward => {
+                for at in (0..len.saturating_sub(1)).rev() {
+                    if is(&self.elements[at]) && !is(&self.elements[at + 1]) {
+                        self.elements.swap(at, at + 1);
+                    }
+                }
+            }
+            Order::Backward => {
+                for at in 1..len {
+                    if is(&self.elements[at]) && !is(&self.elements[at - 1]) {
+                        self.elements.swap(at, at - 1);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A picture.
+    pub fn image(&self, id: &Id) -> Option<&CanvasImage> {
+        self.images.get(id)
+    }
+
+    /// The pictures with their identities.
+    pub fn images(&self) -> impl Iterator<Item = (&Id, &CanvasImage)> {
+        self.images.iter()
+    }
+
+    /// Keeps a picture, which elements of the form [`Form::Image`] then show.
+    ///
+    /// # Errors
+    ///
+    /// More than 2,000 pictures, or more than 64 million bytes together.
+    pub fn add_image(&mut self, id: Id, image: CanvasImage) -> Result<(), ModelError> {
+        let others = self.images.iter().filter(|(other, _)| **other != id);
+        let used: usize = others.map(|(_, image)| image.bytes.len()).sum();
+        let many = self.images.len() >= PICTURES && !self.images.contains_key(&id);
+        if many || used.saturating_add(image.bytes.len()) > IMAGES {
+            return Err(ModelError::LimitExceeded {
+                limit: "canvas_images",
+            });
+        }
+        self.images.insert(id, image);
+        Ok(())
+    }
+
+    /// Forgets the pictures that no element shows.
+    pub fn drop_unused_images(&mut self) {
+        let used: HashSet<Id> = self
+            .elements()
+            .filter_map(|element| match &element.form {
+                Form::Image(id) => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
+        self.images.retain(|id, _| used.contains(id));
+    }
+}

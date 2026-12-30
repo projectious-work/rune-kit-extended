@@ -16,13 +16,17 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
-const PAGES: [(&str, &str); 6] = [
+const PAGES: [(&str, &str); 10] = [
     ("state-machines", "machines"),
     ("syntax-diagrams", "syntax"),
     ("mind-maps", "mind-maps"),
     ("entities", "entities"),
     ("circuits", "circuits"),
     ("geometry", "geometry"),
+    ("timing", "timing"),
+    ("proofs", "proofs"),
+    ("feynman", "feynman"),
+    ("quantum-circuits", "quantum"),
 ];
 
 fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
@@ -140,6 +144,47 @@ fn a_sale_goes_on_and_a_process_turns() {
     click(&mut rt, "entities/do/turn");
     assert_eq!(said(&rt, "entities/said"), "Drawn downwards");
     picture(&mut rt, WIDE, "entities-turned");
+}
+
+/// `TMD-060`: the page for signals and fields changes its bus and its register.
+#[test]
+fn a_bus_changes_its_mode_and_a_register_its_bit() {
+    let mut rt = open("timing", false, WIDE);
+    let summary = |rt: &Runtime<Gallery>| said(rt, "timing-spi/summary");
+    assert_eq!(summary(&rt), "Mode 0. Signals: 4, length: 11");
+    click(&mut rt, "timing/do/turn");
+    click(&mut rt, "timing/do/shift");
+    assert_eq!(summary(&rt), "Mode 3. Signals: 4, length: 11");
+    picture(&mut rt, WIDE, "timing-mode-3");
+    click(&mut rt, "timing/pick/3");
+    click(&mut rt, "timing/do/enable");
+    assert_eq!(said(&rt, "timing/said"), "Set enable to 0");
+}
+
+/// `GAL-150`: a way through a diagram is shown and taken back.
+#[test]
+fn gal_150_a_diagram_shows_a_way() {
+    let mut rt = open("proofs", false, WIDE);
+    click(&mut rt, "proofs/do/upper");
+    let told = "Over X and over Y: both ways from T to Z are the same.";
+    assert_eq!(said(&rt, "proofs/said"), told);
+    picture(&mut rt, WIDE, "proofs-way");
+    click(&mut rt, "proofs/do/upper");
+    assert_eq!(said(&rt, "proofs/said"), "No way is shown.");
+}
+
+/// `NDG-011`: a formula is shown as one below the drawing, and a voice reads it in words.
+#[cfg(feature = "math")]
+#[test]
+fn ndg_011_formulas_are_read_in_words() {
+    let mut rt = open("proofs", false, WIDE);
+    let spoken = |rt: &Runtime<Gallery>| rt.accessibility_json().to_string();
+    let all = spoken(&rt);
+    assert!(all.contains("p: X times sub Z Y to X"), "{all}");
+    click(&mut rt, "proof-pullback/part/T");
+    let all = spoken(&rt);
+    assert!(all.contains("T: x to X; y to Y"), "{all}");
+    picture(&mut rt, WIDE, "proofs-selected");
 }
 
 /// `DRW-022`: the parts are reached with the arrow keys, and Enter lets the page act.

@@ -36,6 +36,22 @@ struct Line {
     formulas: Vec<(usize, Formula)>,
 }
 
+impl Line {
+    /// The text with each formula in words.
+    fn said(&self, kit: &Kit) -> String {
+        let mut said = self.words.clone();
+        for (at, formula) in self.formulas.iter().rev() {
+            said.insert_str(*at, &math_words(formula, kit));
+        }
+        said
+    }
+}
+
+/// What a voice reads for [`math_line`].
+pub fn math_line_words(text: &str, kit: &Kit) -> String {
+    read(text).said(kit)
+}
+
 fn read(text: &str) -> Line {
     let mut line = Line {
         words: String::with_capacity(text.len()),
@@ -60,10 +76,7 @@ fn read(text: &str) -> Line {
 /// be read stays as it is written. A voice reads the whole as one sentence.
 pub fn math_line(text_: &str, style: TextStyle, color: Color, kit: &Kit) -> El {
     let line = read(text_);
-    let mut said = line.words.clone();
-    for (at, formula) in line.formulas.iter().rev() {
-        said.insert_str(*at, &math_words(formula, kit));
-    }
+    let said = line.said(kit);
     let words = text(line.words).font(style).color(color);
     let whole = line.formulas.iter().fold(words, |words, (at, formula)| {
         let drawing = formula_drawing(formula, style.size * WITHIN, color, style);
@@ -83,4 +96,22 @@ pub fn math_line_size(text: &str, style: TextStyle) -> [f32; 2] {
         .map(|(at, formula)| (*at, slot(formula, style.size)))
         .collect();
     text_with_boxes(&line.words, &boxes, style)
+}
+
+/// The width of [`math_line`] on one line, and how far it reaches above and below the baseline of the
+/// text, in points: for texts that stand beside each other in a drawing.
+pub fn math_line_reach(text: &str, style: TextStyle) -> [f32; 3] {
+    /// Higher than any formula, so that a box of this height alone gives the line its height.
+    const HIGH: f32 = 100_000.0;
+    let line = read(text);
+    let boxes: Vec<_> = (line.formulas.iter())
+        .map(|(at, formula)| (*at, slot(formula, style.size)))
+        .collect();
+    let [width, height] = text_with_boxes(&line.words, &boxes, style);
+    // A box without a width that stands on the baseline: what is below it is left over.
+    let mut raised = boxes;
+    raised.push((line.words.len(), InlineBox::new(0.0, HIGH).baseline(HIGH)));
+    let [_, whole] = text_with_boxes(&line.words, &raised, style);
+    let below = (whole - HIGH).clamp(0.0, height);
+    [width, height - below, below]
 }

@@ -41,6 +41,34 @@ pub use chess::ChessMessages;
 mod chemistry;
 #[cfg(feature = "chemistry")]
 pub use chemistry::ChemistryMessages;
+#[cfg(feature = "canvas")]
+mod canvas_slides;
+#[cfg(feature = "canvas")]
+pub use canvas_slides::CanvasSlidesMessages;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_table;
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+pub use canvas_table::CanvasTableMessages;
+#[cfg(feature = "canvas")]
+mod canvas_create;
+#[cfg(feature = "canvas")]
+pub use canvas_create::CanvasCreateMessages;
+#[cfg(feature = "canvas")]
+mod canvas_library;
+#[cfg(feature = "canvas")]
+pub use canvas_library::CanvasLibraryMessages;
+#[cfg(feature = "canvas")]
+mod canvas_look;
+#[cfg(feature = "canvas")]
+pub use canvas_look::CanvasLookMessages;
+#[cfg(feature = "canvas")]
+mod canvas_records;
+#[cfg(feature = "canvas")]
+pub use canvas_records::CanvasRecordsMessages;
 #[cfg(feature = "math")]
 mod math_input;
 #[cfg(feature = "math")]

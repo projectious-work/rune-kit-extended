@@ -25,6 +25,7 @@ requirements = ["PTH-004", "PTH-006", "PTH-007"]
 [groups]
 assigned = ["Design", "ChartTokens", "PlanningTokens", "GridTokens", "GridFormatTokens"]
 derived = ["PatternTokens", "DocumentTokens", "GraphTokens", "ViewerTokens", "CodeTokens", "EditorTokens", "MapTokens", "ChessTokens", "ChemistryTokens"]
+derived = ["PatternTokens", "DocumentTokens", "GraphTokens", "ViewerTokens", "CodeTokens", "EditorTokens", "MapTokens", "ChessTokens", "CanvasTokens"]
 rule = "a derived group is not attached; its own derive reads the Kit of the theme"
 requirements = ["PTH-008"]
 

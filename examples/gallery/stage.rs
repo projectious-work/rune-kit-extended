@@ -399,6 +399,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Bibliography => super::works::page(state, k),
         Page::JsonTree => super::viewers::json_page(state, k),
         Page::ImageEditing => super::viewers::editor_page(state, k),
+        Page::Canvas => super::canvas::page(state, k),
         Page::FileManager => super::file_manager::page(state, k),
         Page::Paged => super::viewers::offer_page(state, k),
         Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {
@@ -412,7 +413,11 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         | Page::MindMaps
         | Page::Entities
         | Page::Circuits
-        | Page::Geometry => super::drawings::page(state, k, page),
+        | Page::Geometry
+        | Page::Timing
+        | Page::Proofs
+        | Page::Feynman
+        | Page::Quantum => super::drawings::page(state, k, page),
         Page::Docking => super::docking::page(state, k),
         Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
