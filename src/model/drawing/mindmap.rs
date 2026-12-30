@@ -250,8 +250,7 @@ pub(super) fn bar(from: [f64; 2], to: [f64; 2], radii: [f64; 2]) -> Vec<[f64; 2]
     let free = length - radii[0] - radii[1];
     // One side from the first circle to the second, as distance along the way and from its middle.
     let mut side: Vec<[f64; 2]> = Vec::with_capacity(STEPS * 2 + 2);
-    for end in 0..2 {
-        let radius = radii[end];
+    for (end, radius) in radii.into_iter().enumerate() {
         let part = (free / radius).min(1.0);
         let (sin, cos) = (PI / 9.0).sin_cos();
         let start = [radius * cos, radius * sin];

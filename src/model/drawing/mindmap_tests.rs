@@ -256,3 +256,22 @@ fn mmp_018_the_largest_map_is_drawn_whole() {
     assert_eq!(drawing.parts().len(), MOST_CONCEPTS);
     assert!(!drawing.is_cut());
 }
+
+#[test]
+fn mmp_019_only_bars_at_the_middle_fade_and_each_layer_is_shorter() {
+    let layers = |map: &Mindmap| -> Vec<f32> {
+        let drawing = drawn(map);
+        let shapes = drawing.marks().iter().filter_map(|mark| match mark {
+            Mark::Shape { points, paint } if paint.fill.is_some_and(|ink| ink.clear) => {
+                let sides = points.iter().map(|p| p[0]);
+                Some(sides.fold(f32::MIN, f32::max))
+            }
+            _ => None,
+        });
+        shapes.collect()
+    };
+    let one = layers(&map(&[0], |_| "A".into()));
+    assert!(one.len() > 5 && one.is_sorted_by(|a, b| a < b), "{one:?}");
+    // What hangs on a branch adds no layers.
+    assert_eq!(layers(&map(&[0, 1, 1], |_| "A".into())).len(), one.len());
+}
