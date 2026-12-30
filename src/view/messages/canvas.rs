@@ -140,6 +140,8 @@ pub struct CanvasMessages {
     pub follow: String,
     /// Said when the drawing has no room for more.
     pub full: String,
+    /// Said when something pasted from elsewhere was simplified.
+    pub simplified: String,
 }
 
 impl Default for CanvasMessages {
@@ -211,6 +213,7 @@ impl Default for CanvasMessages {
             height: "Height".into(),
             keep_tool: "Keep the tool".into(),
             follow: "Follow an arrow".into(),
+            simplified: "Some parts were simplified when pasting.".into(),
             full: "The drawing has no room for more elements.".into(),
         }
     }

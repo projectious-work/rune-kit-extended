@@ -35,3 +35,17 @@ title = "On a phone"
 caption = "The most used tools are in the row, the others in its menu."
 alt = "The same drawing, small, in a narrow window below seven tools."
 file = "design/phone.png"
+
+[[view]]
+kind = "screen"
+title = "Contents and map"
+caption = "A panel lists what stands on the canvas; the map in the corner shows which part one sees."
+alt = "The canvas with a list of 17 elements at the left, a chosen frame, and a small map at the lower right."
+file = "design/panels.png"
+
+[[view]]
+kind = "screen"
+title = "The look of a shape"
+caption = "The panel offers only what fits the chosen element."
+alt = "The canvas with a chosen triangle and a panel at the right with colors of lines and areas, widths, dashes, styles, corners and opacity."
+file = "design/look.png"

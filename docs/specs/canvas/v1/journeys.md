@@ -19,6 +19,16 @@
 1. The user moves a chart of the application, goes into it with a double click, reads a value and goes out with Escape
    (`CNV-051`, `CNV-054`).
 
+## CJ5 From a template to a presentation
+
+1. The user inserts a template from the panel, changes the color of a shape and presents its frame (`CNV-056`, `CNV-058`,
+   `CNV-285`, `CNV-293`).
+
+## CJ6 On and off with Excalidraw
+
+1. The user copies a part of the drawing into Excalidraw and pastes a drawing from there; what the canvas does not know is
+   named (`CNV-140`, `CNV-141`, `CNV-144`).
+
 ## Verification
 
 | Requirements | Method | Proof |
@@ -31,3 +41,6 @@
 | `CNV-054`, `CNV-055` | test | CJ4, unit test of the steps |
 | `CNV-060` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |
 | `CNV-063` | test | Export of the page in the gallery in every format |
+| `CNV-056` to `CNV-059` | test | CJ5 in the gallery, wide and 360 points wide |
+| `CNV-120` to `CNV-339` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
+| `CNV-140`, `CNV-141`, `CNV-143` | test | CJ6: Excalidraw 0.18.1 opens what was written |
