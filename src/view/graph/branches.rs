@@ -119,7 +119,6 @@ impl Branches<'_> {
     /// From each card one line to the middle of the gap, from there one along all cards below, and
     /// one to each of them.
     fn lines(&self, path: &[bool], out: &mut Vec<Mark>) {
-        let layout = measures(self.kit);
         let tokens = self.kit.ext::<GraphTokens>();
         let (along, across) = (self.direction.along(), 1 - self.direction.along());
         let mut of = vec![None; self.tree.items().len()];
@@ -157,10 +156,10 @@ impl Branches<'_> {
                     return;
                 }
                 if on {
-                    let width = layout.shape.line_strong;
+                    let width = tokens.edge_strong;
                     above.push(Mark::Path(vec![a, b], width, tokens.highlight));
                 } else {
-                    out.push(Mark::Path(vec![a, b], layout.shape.line, tokens.edge));
+                    out.push(Mark::Path(vec![a, b], tokens.edge_width, tokens.edge));
                 }
             };
             line([edge, middle(&place)], [half, middle(&place)], false);

@@ -2,6 +2,9 @@
 
 use rune::{Color, El, LineCap, Shape, canvas};
 
+use super::tip::{before_tip, tipped};
+use crate::view::tokens::ArrowTip;
+
 /// How many straight parts make a rounded corner.
 const CORNER_PARTS: usize = 6;
 /// How much wider than its line the band is that keeps it apart from the lines below it.
@@ -13,8 +16,7 @@ pub(crate) struct Arrow {
     pub(crate) points: Vec<[f32; 2]>,
     pub(crate) width: f32,
     pub(crate) color: Color,
-    /// The length of the arrow head; none for 0.
-    pub(crate) head: f32,
+    pub(crate) head: ArrowTip,
     /// How far from a corner the line starts to bend.
     pub(crate) bend: f32,
 }
@@ -61,8 +63,7 @@ pub(crate) fn arrows(key: String, arrows: &[Arrow], ground: Color) -> El {
         let (before, end) = (*before, *end);
         let mut points = arrow.points.clone();
         if let Some(last) = points.last_mut() {
-            // The line ends inside the head, whose tip would else be blunt.
-            *last = towards(end, before, arrow.head / 2.0);
+            *last = before_tip(before, end, arrow.head);
         }
         let line = rounded(&points, arrow.bend);
         shape = shape
@@ -74,17 +75,7 @@ pub(crate) fn arrows(key: String, arrows: &[Arrow], ground: Color) -> El {
                 ground,
             )
             .stroke_with(line, false, arrow.width, LineCap::Butt, arrow.color);
-        if arrow.head > 0.0 {
-            let back = towards(end, before, arrow.head);
-            let half = arrow.head / 2.0;
-            let [dx, dy] = [end[0] - back[0], end[1] - back[1]].map(|d| d / arrow.head * half);
-            let head = vec![
-                end,
-                [back[0] - dy, back[1] + dx],
-                [back[0] + dy, back[1] - dx],
-            ];
-            shape = shape.triangles(head, [arrow.color]);
-        }
+        shape = tipped(shape, [before, end], arrow.head, arrow.color);
     }
     canvas(shape)
         .key(key)

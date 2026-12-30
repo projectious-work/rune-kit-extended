@@ -672,7 +672,8 @@ impl<S: 'static> NodeEditorView<S> {
         };
         let padding = layout.space.section;
         // A link carries the meaning of the graph; the grid does not.
-        let (edge, line) = (kit.ext::<GraphTokens>().edge, layout.shape.line_strong);
+        let tokens = kit.ext::<GraphTokens>();
+        let (edge, line) = (tokens.edge, 1.5 * tokens.edge_width);
         let dots = kit.c.border_muted;
         let graph = NodeGraph::new(move |s: &mut S| get_mut(s).graph.get_mut())
             .key(key)
