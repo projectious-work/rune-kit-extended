@@ -226,6 +226,7 @@ fn gnt021_to_gnt024_the_layout_draws_the_shown_rows_only() {
         pending: &pending,
         critical: None,
         latest: &[],
+        planned: &[],
         pauses: &[],
     };
     let drawn = draw(&plan, &schedule, &rows, &row_of, &frame, &look);
@@ -279,6 +280,7 @@ fn drawn(plan: &Plan) -> Vec<Primitive> {
         pending: &BTreeSet::new(),
         critical: None,
         latest: &[],
+        planned: &[],
         pauses: &[],
     };
     draw(plan, &schedule, &rows, &row_of, &frame, &look)
