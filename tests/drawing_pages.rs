@@ -16,13 +16,14 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
-const PAGES: [(&str, &str); 6] = [
+const PAGES: [(&str, &str); 7] = [
     ("state-machines", "machines"),
     ("syntax-diagrams", "syntax"),
     ("mind-maps", "mind-maps"),
     ("entities", "entities"),
     ("circuits", "circuits"),
     ("geometry", "geometry"),
+    ("timing", "timing"),
 ];
 
 fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
@@ -90,8 +91,17 @@ fn every_drawing_is_drawn_light_dark_and_narrow() {
                 if rt.presented(&pick).is_none() {
                     break;
                 }
-                // The first click may meet the arrow that scrolls the choice on a phone.
-                click(&mut rt, &pick);
+                // On a phone the arrow at the end of the choice brings the others there.
+                for _ in 0..4 {
+                    let ([x, y, w, h], ..) = rt.presented(&pick).unwrap();
+                    let right = size.0 as f32;
+                    if x + w / 2.0 < right - 48.0 {
+                        break;
+                    }
+                    rt.pointer_down(right - 30.0, y + h / 2.0);
+                    rt.pointer_up(right - 30.0, y + h / 2.0);
+                    settle(&mut rt);
+                }
                 click(&mut rt, &pick);
                 picture(&mut rt, size, &format!("{id}-{one}-{name}"));
             }
@@ -113,6 +123,21 @@ fn a_word_is_read_and_a_net_fires() {
     click(&mut rt, "machines/do/take2");
     assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     picture(&mut rt, WIDE, "state-machines-fired");
+}
+
+/// `TMD-060`: the page for signals and fields changes its bus and its register.
+#[test]
+fn a_bus_changes_its_mode_and_a_register_its_bit() {
+    let mut rt = open("timing", false, WIDE);
+    let summary = |rt: &Runtime<Gallery>| said(rt, "timing-spi/summary");
+    assert_eq!(summary(&rt), "Mode 0. Signals: 4, length: 11");
+    click(&mut rt, "timing/do/turn");
+    click(&mut rt, "timing/do/shift");
+    assert_eq!(summary(&rt), "Mode 3. Signals: 4, length: 11");
+    picture(&mut rt, WIDE, "timing-mode-3");
+    click(&mut rt, "timing/pick/3");
+    click(&mut rt, "timing/do/enable");
+    assert_eq!(said(&rt, "timing/said"), "Set enable to 0");
 }
 
 /// `DRW-022`: the parts are reached with the arrow keys, and Enter lets the page act.

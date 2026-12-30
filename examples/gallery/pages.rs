@@ -159,6 +159,8 @@ pub enum Page {
     Circuits,
     /// Constructions with exact lengths and angles, and sets that overlap.
     Geometry,
+    /// Signals over time, registers and heads of protocols.
+    Timing,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -269,7 +271,7 @@ pub struct Group {
 }
 
 /// The groups of the part `rune-kit-extended`; the start page stands above them.
-const GROUPS: [Group; 9] = [
+const GROUPS: [Group; 10] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
@@ -399,6 +401,11 @@ const GROUPS: [Group; 9] = [
             Page::Portfolio,
         ],
     },
+    Group {
+        id: "notation",
+        title: "Notation",
+        pages: &[Page::Timing],
+    },
 ];
 
 /// The group below no part.
@@ -510,6 +517,7 @@ impl Page {
             Page::Entities => about("entities", "Entities and processes", &signs::ENTITIES, "Things and how they are related, and the steps of a process."),
             Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
             Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
+            Page::Timing => about("timing", "Timing and bit fields", &signs::TIMING, "Signals over time as in a data sheet, and registers and packets bit by bit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -585,6 +593,7 @@ impl Page {
             Page::Entities => "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains.",
             Page::Circuits => "Circuits and logic gates drawn with the signs of the standards.",
             Page::Geometry => "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams.",
+            Page::Timing => "Timing diagrams with measures between their edges, also from WaveJSON, and the bit fields of registers and protocols.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
@@ -680,6 +689,7 @@ impl Page {
                 | Page::Entities
                 | Page::Circuits
                 | Page::Geometry
+                | Page::Timing
         )
     }
 

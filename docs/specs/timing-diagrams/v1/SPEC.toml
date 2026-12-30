@@ -1,0 +1,51 @@
+slug = "timing-diagrams"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-145"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two more kinds of drawings inside the library, on the pen and the view that all drawings share."
+module = "They stand in the existing part model.drawing."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Reading a word from a memory"
+caption = "Measures stand below the signals, so that they cover no value."
+alt = "Four signals below each other over a time axis in nanoseconds. Below them stand three measures between edges, and an arrow leads from one edge to the one that it causes."
+file = "design/timing.png"
+
+[[view]]
+kind = "screen"
+title = "A register, bit by bit"
+caption = "A name that has no room in its field stands below the row."
+alt = "Two rows with the fields of a register of 32 bits. Numbers stand above the ends of each field, and the bits that it holds within it. Three names of narrow fields stand below at lines that lead to them."
+file = "design/register.png"
+
+[[view]]
+kind = "screen"
+title = "The head of a packet"
+caption = "Fields of open length are broken at their sides."
+alt = "Rows of 32 bits with the ports, numbers and flags of TCP. A scale stands above, the number of bytes at the left and a brace with the word Head at the right."
+file = "design/packet.png"
+
+[[view]]
+kind = "flow"
+title = "From data or a text to a drawing"
+caption = "A text that cannot be read is refused with its line and column."
+alt = "The application gives signals or fields, or a text in WaveJSON. The model checks them. The drawing places them on one time axis or on rows of bits, and the user selects a part."
+file = "diagrams/flow.toml"

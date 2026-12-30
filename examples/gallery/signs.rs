@@ -108,6 +108,9 @@ signs! {
     /// A triangle and a circle.
     FIGURES "figures"
         "M2 13H11.5L4.5 3.5ZM10.5 10A3.6 3.6 0 1 0 10.5 2.8A3.6 3.6 0 1 0 10.5 10Z"
+    /// A clock signal above a value.
+    TIMING "timing"
+        "M1.5 7H4V3H7.5V7H11V3H14.5M1.5 9.5H7L9 13H14.5M1.5 13H7L9 9.5H14.5"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"

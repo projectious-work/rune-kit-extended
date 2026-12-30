@@ -6,7 +6,8 @@ use rune_kit::Kit;
 use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
-    Automaton, NetArc, NetPlace, NetTransition, PetriNet, State, Transition,
+    Automaton, BitFields, Clock, Field, NetArc, NetPlace, NetTransition, PetriNet, Signal, State,
+    TimingDiagram, TimingLink, Tone, Transition,
 };
 use crate::view::tokens::measures;
 
@@ -59,6 +60,52 @@ pub(in crate::view) fn petri(kit: &Kit) -> El {
     ];
     match PetriNet::new(places, gates, &arcs) {
         Ok(net) => page(kit, &DrawingState::new("story-petri", net)),
+        Err(_) => col(),
+    }
+}
+
+pub(in crate::view) fn timing(kit: &Kit) -> El {
+    let rows = vec![
+        Signal::new("clock", "Clock")
+            .clock(Clock::rising(5).arrows())
+            .into(),
+        Signal::new("select", "CS")
+            .active_low()
+            .high(1.0)
+            .mark("select")
+            .low(3.0)
+            .high(1.0)
+            .into(),
+        Signal::new("data", "Data")
+            .floating(1.0)
+            .unknown(1.0)
+            .mark("valid")
+            .colored("7F", 2.0, Tone::Series(0))
+            .floating(1.0)
+            .into(),
+    ];
+    let links = vec![TimingLink::measure("access", "select", "valid")];
+    match TimingDiagram::new(rows, links) {
+        Ok(diagram) => page(
+            kit,
+            &DrawingState::new("story-timing", diagram.step(10.0, "ns")),
+        ),
+        Err(_) => col(),
+    }
+}
+
+pub(in crate::view) fn fields(kit: &Kit) -> El {
+    let fields = vec![
+        Field::new("enable", "EN", 1).value(1),
+        Field::new("overrun", "Overrun", 1).value(0),
+        Field::reserved("free", 2),
+        Field::new("mode", "Mode", 4).value(6),
+        Field::new("count", "Count", 8)
+            .value(0x5A)
+            .tone(Tone::Series(0)),
+    ];
+    match BitFields::register(16, fields) {
+        Ok(register) => page(kit, &DrawingState::new("story-fields", register)),
         Err(_) => col(),
     }
 }

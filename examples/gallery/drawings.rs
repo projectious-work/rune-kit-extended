@@ -13,6 +13,8 @@ mod machines;
 mod mind_maps;
 #[path = "drawings/syntax.rs"]
 mod syntax;
+#[path = "drawings/timing.rs"]
+mod timing;
 
 use rune::{El, col, row};
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
@@ -21,13 +23,14 @@ use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 use super::{Gallery, Page, export, layout, phone};
 
 /// The pages, each with the identity that its keys begin with.
-const PAGES: [(Page, &str); 6] = [
+const PAGES: [(Page, &str); 7] = [
     (Page::Machines, "machines"),
     (Page::Syntax, "syntax"),
     (Page::MindMaps, "mind-maps"),
     (Page::Entities, "entities"),
     (Page::Circuits, "circuits"),
     (Page::Geometry, "geometry"),
+    (Page::Timing, "timing"),
 ];
 
 /// A drawing of a page.
@@ -102,6 +105,7 @@ impl Drawings {
             Page::MindMaps => mind_maps::shelf(),
             Page::Entities => entities::shelf(),
             Page::Circuits => circuits::shelf(),
+            Page::Timing => timing::shelf(),
             _ => geometry::shelf(),
         };
         self.pages[at] = shelf.map(|shelf| Open {
@@ -199,7 +203,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let said = layout::status(k, &format!("{key}/said"), &shown.said);
     // On a phone the buttons stand below the drawing, so that it begins high enough.
     let below = if phone::compact(k).on && !buttons.is_empty() {
-        Some(layout::controls(k, buttons))
+        Some(layout::controls(k, buttons).key(format!("{key}/below")))
     } else {
         controls.extend(buttons);
         None
