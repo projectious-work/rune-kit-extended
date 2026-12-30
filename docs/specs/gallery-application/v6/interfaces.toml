@@ -370,7 +370,7 @@ group = "drawings"
 shows = ["F-129"]
 [[page]]
 id = "syntax-diagrams"
-title = "Syntax and flow charts"
+title = "Syntax diagrams"
 group = "drawings"
 shows = ["F-135"]
 [[page]]
@@ -380,12 +380,12 @@ group = "drawings"
 shows = ["F-136"]
 [[page]]
 id = "entities"
-title = "Entities and relations"
+title = "Entities and processes"
 group = "drawings"
 shows = ["F-137"]
 [[page]]
 id = "circuits"
-title = "Circuits and signals"
+title = "Circuits and logic"
 group = "drawings"
 shows = ["F-138"]
 [[page]]
@@ -659,16 +659,16 @@ page = "state-machines"
 sentence = "Automata and Petri nets that arrange themselves and run step by step."
 [[adds]]
 page = "syntax-diagrams"
-sentence = "Grammars drawn as railroads, and flow charts that arrange themselves."
+sentence = "Grammars drawn as railroads that arrange themselves."
 [[adds]]
 page = "mind-maps"
 sentence = "Ideas that arrange themselves around a middle, each branch in a color of its own."
 [[adds]]
 page = "entities"
-sentence = "Entity relationship diagrams in the notation of Chen and with crow's feet."
+sentence = "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains."
 [[adds]]
 page = "circuits"
-sentence = "Circuits, logic gates and block diagrams drawn with signs of the standards."
+sentence = "Circuits and logic gates drawn with the signs of the standards."
 [[adds]]
 page = "geometry"
 sentence = "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams."
