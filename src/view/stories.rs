@@ -6,6 +6,8 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "canvas")]
+mod canvas;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
@@ -44,6 +46,7 @@ mod views;
 
 /// The ground that a story stands on.
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-core",
     feature = "document-view",
     feature = "planning",
@@ -108,6 +111,7 @@ const ORDER: &[&str] = &[
     "print",
     "editors",
     "viewers",
+    "canvas",
     "notices",
     "assistant",
     "operations",
@@ -140,6 +144,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(notices::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
+        #[cfg(feature = "canvas")]
+        all.extend(canvas::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

@@ -9,6 +9,14 @@ use crate::model::canvas::Note;
 #[derive(Debug, Default)]
 pub(in crate::view) struct NoteState {}
 
+impl NoteState {
+    /// What is written and not taken yet, when the user goes elsewhere: the changed object, with a new
+    /// size where it needs one.
+    pub(in crate::view) fn finish(&mut self, _: &Note) -> Option<(Note, Option<[f32; 2]>)> {
+        None
+    }
+}
+
 /// The object at its own size. Only what is `live` in the setting takes input.
 pub(in crate::view) fn view<S: 'static>(
     object: &Note,

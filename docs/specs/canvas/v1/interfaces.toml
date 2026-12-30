@@ -1,0 +1,42 @@
+# Interface catalog of canvas (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "canvas"
+
+[model_canvas]
+drawing = "Canvas, Default, Clone, PartialEq: new(), elements() from back to front, is_empty(), get(&Id), free_id(start), add(Element) -> Result, add_all(elements) -> Result, replace(Element) -> Result, change(&[Id], f), remove(&[Id]), reorder(&[Id], Order), image(&Id), images(), add_image(Id, CanvasImage) -> Result, drop_unused_images(); the field ground: Option<CanvasColor>"
+element = "Element { id, form: Form, area: [x, y, width, height], angle in radians, look: Look, label: Option<Words>, groups from the innermost, frame, locked, link, seed }; Element::new(id, form, area), Element::line(id, points, heads)"
+forms = ["Rectangle", "Diamond", "Ellipse", "Shape(Outline)", "Line(Connector)", "Pen(PenLine)", "Text(Words)", "Image(Id)", "Frame(name)", "Object(Box<Object>)"]
+objects = ["Note", "Card", "Table", "Records", "Mind", "Slot"]
+look = "Look { ink, fill, hatch: Hatch, width, dashes: Dashes, hand: Hand, round, opacity }"
+colors = "CanvasColor::Named(Hue) with nine names that the theme fills, CanvasColor::Rgb([u8; 3])"
+places = "points of the drawing at life size, x to the right and y down"
+finding = "hit(&Element, point, reach), bounds(&Element), outline(&Element), inside(point, &[point]), way(&Connector), turned(point, middle, angle), fitted(&Element, area), moved(&Element, by), around(&[point])"
+
+[errors]
+limit_exceeded = ["canvas_elements", "canvas_points", "canvas_text", "canvas_images", "canvas_place", "canvas_slot"]
+others = ["duplicate_id", "invalid_domain", "non_finite"]
+
+[limits]
+canvas_elements = 20_000
+canvas_points = 10_000
+canvas_text = 20_000
+canvas_images = 64_000_000
+canvas_place = 1_000_000
+canvas_slot = 1_000_000
+
+[view_canvas]
+state = "CanvasState::new(Canvas), open(Canvas): canvas(), edit(f), revision(), undo(), redo(), can_undo(), can_redo(), tool(), set_tool(CanvasTool), set_keeps_tool(bool), style(), set_style(CanvasStyle), chosen(), choose(ids), show_all(), show(area), scale(), set_grid(bool), set_snaps(bool), set_read_only(bool), put_object(Object, at) -> Result, put_image(CanvasImage, Pixels, size, at) -> Result, set_pixels(Id, Pixels), missing_pixels(), copied(), put(&Canvas, at), can(CanvasCommand), run(CanvasCommand)"
+view = "CanvasView::new(key, label, state, state_mut): on_event(..), slots(..), without_toolbar(), build(&S, &Kit) -> El, build_in(&S, &Kit, &mut layer) -> El"
+tools = ["Select", "Hand", "Rectangle", "Diamond", "Ellipse", "Arrow", "Line", "Pen", "Text", "Image", "Eraser", "Frame", "Laser"]
+commands = ["Undo", "Redo", "ChooseAll", "Stop", "Next", "Previous", "Remove", "Duplicate", "Group", "Ungroup", "Order(Reorder)", "Align(Edge)", "SpreadAcross", "SpreadDown", "FlipAcross", "FlipDown", "Lock", "UnlockAll", "Write", "Set", "Grow(Side)", "Nudge(Side, bool)", "ZoomIn", "ZoomOut", "ZoomReset", "ShowAll", "ShowChosen", "Grid", "Snap", "Take(CanvasTool)", "KeepTool", "Help"]
+events = ["Changed", "PictureWanted([f32; 2])", "Opened(String)", "non_exhaustive"]
+messages = "CanvasMessages, an extension of the Kit"
+tokens = "CanvasTokens: ground, grid, ink, area, hatch, chosen, guide, pointer, hand"
+
+[view_stories]
+ids = ["canvas.canvas-view.chosen"]
+
+[gallery]
+page = "canvas"
+group = "documents"
