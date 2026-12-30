@@ -152,6 +152,9 @@ fn ger010_each_component_shows_the_german_texts() {
         "Note",
         "Try again",
         "Capacity",
+        "Commands",
+        "Pages",
+        "Start",
     ];
     let mut left = BTreeSet::new();
     // These features came after this specification; their German texts follow, and then their line

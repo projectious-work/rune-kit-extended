@@ -7,7 +7,7 @@ use crate::model::chart::{BuilderTable, ChartChoice, Recipe, RecipeGap, Role, To
 use crate::view::messages::{SpecialMessages, fill};
 
 /// The number of choices.
-pub(super) const PLACES: usize = 5;
+pub(super) const PLACES: usize = 7;
 
 /// One choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,14 +15,18 @@ pub(super) enum Choice {
     Kind,
     Column(Role),
     Total,
+    /// Which name stands at the first end of a slope chart.
+    FirstEnd,
 }
 
 pub(super) const ALL: [Choice; PLACES] = [
     Choice::Kind,
     Choice::Column(Role::X),
     Choice::Column(Role::Y),
+    Choice::Column(Role::Size),
     Choice::Total,
     Choice::Column(Role::Group),
+    Choice::FirstEnd,
 ];
 
 /// The identity of "no column". Those of the columns begin with another sign.
@@ -36,8 +40,16 @@ fn kind_name(chart: ChartChoice, t: &SpecialMessages) -> &str {
     match chart {
         ChartChoice::Line => &t.kind_line,
         ChartChoice::Area => &t.kind_area,
+        ChartChoice::StackedAreas => &t.kind_stacked_areas,
         ChartChoice::Bars => &t.kind_bars,
+        ChartChoice::StackedBars => &t.kind_stacked_bars,
+        ChartChoice::ShareBars => &t.kind_share_bars,
+        ChartChoice::HorizontalBars => &t.kind_horizontal_bars,
         ChartChoice::Points => &t.kind_points,
+        ChartChoice::ConnectedPoints => &t.kind_connected_points,
+        ChartChoice::Slope => &t.kind_slope,
+        ChartChoice::Donut => &t.kind_donut,
+        ChartChoice::Calendar => &t.kind_calendar,
         ChartChoice::Histogram => &t.kind_histogram,
         ChartChoice::Boxes => &t.kind_boxes,
         ChartChoice::Violins => &t.kind_violins,
@@ -65,10 +77,18 @@ fn role_name(chart: ChartChoice, role: Role, t: &SpecialMessages) -> &str {
         (Role::X, ChartChoice::Funnel) => &t.builder_stages,
         (Role::X, ChartChoice::Radar) => &t.builder_axes,
         (Role::X, ChartChoice::Marimekko) => &t.builder_columns,
+        (
+            Role::X,
+            ChartChoice::HorizontalBars | ChartChoice::ConnectedPoints | ChartChoice::Slope,
+        ) => &t.builder_names,
+        (Role::X, ChartChoice::Donut) => &t.builder_parts,
+        (Role::X, ChartChoice::Calendar) => &t.builder_days,
         (Role::X, _) => &t.builder_x,
         (Role::Y, ChartChoice::Points | ChartChoice::Hexagons) => &t.builder_y,
         (Role::Y, _) => &t.builder_values,
         (Role::Group, ChartChoice::Marimekko) => &t.builder_parts,
+        (Role::Group, ChartChoice::Slope) => &t.builder_ends,
+        (Role::Size, _) => &t.builder_size,
         (Role::Group, _) => &t.builder_series,
     }
 }
@@ -81,15 +101,18 @@ impl Choice {
             Choice::Column(Role::X) => "x",
             Choice::Column(Role::Y) => "y",
             Choice::Column(Role::Group) => "group",
+            Choice::Column(Role::Size) => "size",
             Choice::Total => "total",
+            Choice::FirstEnd => "first-end",
         }
     }
 
-    pub(super) fn applies(self, chart: ChartChoice) -> bool {
+    pub(super) fn applies(self, chart: ChartChoice, ends: Option<&[String; 2]>) -> bool {
         match self {
             Choice::Kind => true,
             Choice::Column(role) => chart.has(role),
             Choice::Total => chart.has_total(),
+            Choice::FirstEnd => ends.is_some(),
         }
     }
 
@@ -98,6 +121,7 @@ impl Choice {
             Choice::Kind => &t.builder_chart,
             Choice::Column(role) => role_name(chart, role, t),
             Choice::Total => &t.builder_total,
+            Choice::FirstEnd => &t.builder_first_end,
         }
     }
 
@@ -105,6 +129,7 @@ impl Choice {
         self,
         chart: ChartChoice,
         table: &BuilderTable,
+        ends: Option<&[String; 2]>,
         t: &SpecialMessages,
     ) -> Vec<SelectOption> {
         let place = |(i, name): (usize, &str)| SelectOption::new(i.to_string(), name);
@@ -114,8 +139,12 @@ impl Choice {
                 names.enumerate().map(place).collect()
             }
             Choice::Total => {
-                let names = Total::ALL.iter().map(|&how| total_name(how, t));
+                let names = chart.totals().iter().map(|&how| total_name(how, t));
                 names.enumerate().map(place).collect()
+            }
+            Choice::FirstEnd => {
+                let ends = ends.into_iter().flatten().map(String::as_str);
+                ends.enumerate().map(place).collect()
             }
             Choice::Column(role) => {
                 let none = SelectOption::new(NONE, t.builder_none.clone());
@@ -130,11 +159,20 @@ impl Choice {
     }
 
     /// The identity of the option that is chosen.
-    pub(super) fn current(self, recipe: &Recipe) -> Option<String> {
+    pub(super) fn current(self, recipe: &Recipe, ends: Option<&[String; 2]>) -> Option<String> {
         let place = |at: Option<usize>| at.map(|i| i.to_string());
         match self {
             Choice::Kind => place(ChartChoice::ALL.iter().position(|c| *c == recipe.chart)),
-            Choice::Total => place(Total::ALL.iter().position(|t| *t == recipe.total)),
+            Choice::Total => place({
+                let totals = recipe.chart.totals();
+                totals.iter().position(|t| *t == recipe.total)
+            }),
+            Choice::FirstEnd => {
+                let ends = ends?;
+                let first = recipe.first_end.as_ref();
+                let turned = first.is_some_and(|first| *first == ends[1]);
+                place(Some(usize::from(turned)))
+            }
             Choice::Column(role) => match recipe.column(role) {
                 Some(id) => Some(column_key(id)),
                 None => (!recipe.chart.needs(role)).then(|| NONE.to_owned()),
@@ -155,7 +193,14 @@ impl Choice {
                 recipe.chart = *ChartChoice::ALL.get(option.parse::<usize>().ok()?)?;
                 recipe = recipe.fitted(table);
             }
-            Choice::Total => recipe.total = *Total::ALL.get(option.parse::<usize>().ok()?)?,
+            Choice::Total => {
+                let totals = recipe.chart.totals();
+                recipe.total = *totals.get(option.parse::<usize>().ok()?)?;
+            }
+            Choice::FirstEnd => {
+                let ends = recipe.ends(table)?;
+                recipe.first_end = Some(ends.get(option.parse::<usize>().ok()?)?.clone());
+            }
             Choice::Column(role) => {
                 let id = option.strip_prefix('/').map(Id::new);
                 recipe.set_column(role, id);
@@ -179,6 +224,7 @@ pub(super) fn gap_text(gap: &RecipeGap, chart: ChartChoice, t: &SpecialMessages)
         RecipeGap::Needs(role) => named(&t.gap_needs, role, 0, 0),
         RecipeGap::Unfit(role) => named(&t.gap_unfit, role, 0, 0),
         RecipeGap::TooMany { role, count, limit } => named(&t.gap_many, role, count, limit),
+        RecipeGap::TooLong { days, limit } => named(&t.gap_long, Role::X, days, limit),
         RecipeGap::TooFew { role, count, least } => named(&t.gap_few, role, count, least),
         RecipeGap::Empty => t.gap_empty.clone(),
         RecipeGap::Refused(_) => t.gap_refused.clone(),

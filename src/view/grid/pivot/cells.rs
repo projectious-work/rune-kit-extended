@@ -85,6 +85,8 @@ pub(super) struct Sizes {
     pub(super) side: f32,
     /// How far a level stands in where all share one column.
     pub(super) indent: f32,
+    /// Below this width of the view the levels share one column; 0 where they never do.
+    pub(super) shared_below: f32,
 }
 
 pub(super) fn sizes(kit: &Kit) -> Sizes {
@@ -96,6 +98,7 @@ pub(super) fn sizes(kit: &Kit) -> Sizes {
         value: kit.text_size(across),
         side: kit.text_size(across),
         indent: space.group,
+        shared_below: 0.0,
     }
 }
 

@@ -14,7 +14,7 @@ use crate::model::base::Id;
 use crate::model::grid::{CellValue, PivotAggregate, PivotAxis, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{GridTokens, measures};
+use crate::view::tokens::{Design, GridTokens, measures};
 
 type Get<S> = Rc<dyn Fn(&S) -> &PivotState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut PivotState>;
@@ -75,16 +75,15 @@ fn window(offset: f32, view: f32, size: f32, count: usize) -> (usize, Range<usiz
 }
 
 /// The width of the row headers, and how far each level stands to the right of the one above it.
-/// Where a column for each level would take more than half of the view, all share one column, so
-/// that the values keep their room.
+/// In a narrow view of a host that asked for it all share one column, so that the values keep
+/// their room.
 fn side_room(state: &PivotState, sizes: Sizes) -> (f32, f32) {
     let sides = state.pivot().fields(PivotAxis::Rows).len().max(1) as f32;
-    let whole = sizes.side * sides;
     let view = state.viewport[0];
-    if sides > 1.0 && view > 0.0 && whole > view / 2.0 {
+    if sides > 1.0 && view > 0.0 && view < sizes.shared_below {
         (sizes.side, sizes.indent.min(sizes.side / (2.0 * sides)))
     } else {
-        (whole, sizes.side)
+        (sizes.side * sides, sizes.side)
     }
 }
 
@@ -122,6 +121,7 @@ pub struct PivotView<S, R> {
     link: Link<S, R>,
     name: String,
     format: Option<Format>,
+    shared: bool,
     live: bool,
 }
 
@@ -200,6 +200,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             link: Link::new(get, get_mut, source),
             name: name.into(),
             format: None,
+            shared: false,
             live: true,
         }
     }
@@ -214,6 +215,14 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
     /// for counts.
     pub fn format(mut self, f: impl Fn(&Id, &CellValue) -> String + 'static) -> Self {
         self.format = Some(Rc::new(f));
+        self
+    }
+
+    /// Whether the fields of the rows share one column while the view is narrower than the first
+    /// breakpoint of the design layer; off unless turned on. Each level stands further in than the
+    /// one above it, and the values keep their room. State and events stay the same.
+    pub fn shared_rows(mut self, on: bool) -> Self {
+        self.shared = on;
         self
     }
 
@@ -251,7 +260,10 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
 
     fn table(self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
-        let sizes = cells::sizes(kit);
+        let mut sizes = cells::sizes(kit);
+        if self.shared {
+            sizes.shared_below = kit.ext::<Design>().breakpoint.small;
+        }
         let room = [measures(kit).size.content, measures(kit).size.reading];
         let levels = state.pivot().fields(PivotAxis::Columns).len();
         let (across, step) = side_room(state, sizes);

@@ -7,7 +7,9 @@ use rune_kit::{Kit, Select, SelectAppearance};
 
 use super::choices::{ALL, Choice, gap_text};
 use super::state::{BuilderEvent, BuilderState, Shown};
-use crate::view::charts::{ChartView, SpecialChart, StatisticalChart};
+use crate::view::charts::{
+    CalendarHeatmap, ChartView, DonutChart, SlopeChart, SpecialChart, StatisticalChart,
+};
 use crate::view::messages::{SpecialMessages, fill};
 use crate::view::tokens::{caption, measures};
 
@@ -107,7 +109,10 @@ impl<S: 'static> ChartBuilder<S> {
         let texts = kit.ext::<SpecialMessages>();
         let space = measures(kit).space;
         let chart = state.recipe().chart;
-        let shown = ALL.iter().enumerate().filter(|(_, c)| c.applies(chart));
+        let shown = ALL
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.applies(chart, state.ends()));
         let shown: Vec<El> = shown
             .map(|(at, &choice)| {
                 let name = choice.name(chart, &texts).to_owned();
@@ -149,8 +154,8 @@ impl<S: 'static> ChartBuilder<S> {
     ) -> Select {
         let texts = kit.ext::<SpecialMessages>();
         let (get_mut, emit) = (self.get_mut, self.emit.clone());
-        let options = choice.options(state.recipe().chart, state.table(), &texts);
-        let current = choice.current(state.recipe());
+        let options = choice.options(state.recipe().chart, state.table(), state.ends(), &texts);
+        let current = choice.current(state.recipe(), state.ends());
         let key = format!("{}/{}", state.key, choice.part());
         let words = texts.into_owned();
         Select::options(key, &options)
@@ -204,6 +209,21 @@ impl<S: 'static> ChartBuilder<S> {
             Shown::Special => SpecialChart::found(
                 Rc::new(move |s: &S| &get(s).charts.special),
                 Rc::new(move |s: &mut S| &mut get_mut(s).charts.special),
+            )
+            .build(s, kit),
+            Shown::Donut => DonutChart::found(
+                Rc::new(move |s: &S| &get(s).charts.donut),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.donut),
+            )
+            .build(s, kit),
+            Shown::Calendar => CalendarHeatmap::found(
+                Rc::new(move |s: &S| &get(s).charts.calendar),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.calendar),
+            )
+            .build(s, kit),
+            Shown::Slope => SlopeChart::found(
+                Rc::new(move |s: &S| &get(s).charts.slope),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.slope),
             )
             .build(s, kit),
             Shown::Gap(gap) => col()

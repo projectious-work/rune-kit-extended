@@ -5,7 +5,7 @@ architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.
 [[module]]
 id = "view.grid"
 feature = "data-grid"
-provides = ["DataGrid::cards(bool)"]
+provides = ["DataGrid::cards(bool)", "PivotView::shared_rows(bool)"]
 [[module]]
 id = "view.workbench"
 feature = "workbench"

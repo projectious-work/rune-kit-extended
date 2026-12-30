@@ -18,6 +18,12 @@ prevails for them. "Narrow" means that the component gets less width than the fi
 - **NAR-007** Rows below a row SHALL stand below its card, moved in for each level up to `deepest`. A row that opens to details SHALL
   show them inside its card, and their text SHALL wrap.
 
+## Pivot table
+
+- **NAR-008** Where a pivot table has `shared_rows(true)` and is narrow, its row fields SHALL share one column whose title names them all, and each
+  level SHALL stand further in than the one above it. Cursor, folding, order and events SHALL be those of the wide table. Everywhere else
+  each row field SHALL keep its own column (`pivot-tables@v1`, `PVT-020`).
+
 ## Dashboard
 
 - **NAR-010** Where a dashboard has `stacked(height)` and is narrow, its panels SHALL stand below each other, each `height` points high, and
@@ -35,7 +41,7 @@ prevails for them. "Narrow" means that the component gets less width than the fi
 - **NAR-021** While all items have room there SHALL be no such button. The line SHALL never wrap and never be cut off.
 - **NAR-022** An item in the menu SHALL say its name and state, and report the same as its button.
 
-## For all three
+## For all
 
 - **NAR-030** Texts SHALL come from `MobileMessages`. Each control SHALL have a name and role, be usable by keyboard, and be at least
   `size.touch` high and wide where the kit has touch controls.

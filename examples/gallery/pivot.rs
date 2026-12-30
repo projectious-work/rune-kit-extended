@@ -111,6 +111,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         |g| &own(g).orders,
     )
     .on_event(reported)
+    .shared_rows(true)
     .build(state, k);
     let fields = PivotFields::new(
         |g| &own(g).pivot,

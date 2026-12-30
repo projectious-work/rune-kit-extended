@@ -52,6 +52,9 @@ fn mog001_a_phone_gets_the_frame_and_a_desk_the_window() {
     assert!(rt.presented("header").is_none());
     let at = rect(&rt, "phone/to/pages");
     tap(&mut rt, at, 1.0);
+    // The list of pages is longer than the window.
+    rt.update(|_, tx| tx.scroll_into_view("nav/forms"));
+    settle(&mut rt);
     let at = rect(&rt, "nav/forms");
     assert!(at[3] >= 44.0, "{at:?}");
     tap(&mut rt, at, 2.0);

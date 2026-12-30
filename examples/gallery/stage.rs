@@ -408,11 +408,11 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Capacity => super::workload::page(state, k),
         Page::Portfolio => super::folio::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
+        Page::MarkdownEditor | Page::BlockEditor => super::editors::page(state, k),
         Page::ChartBuilder => super::special::builder(state, k),
         Page::Conversation => super::conversation::page(state, k),
         Page::Logs => super::logs::page(state, k, cx.window_size().0 < space::NARROW),
         Page::Services => super::services::page(state, k, cx.window_size().0 < space::NARROW),
-        Page::MarkdownEditor => super::editors::page(state, k),
         Page::Print => super::printing::page(state, k),
         Page::Exchange => super::exchange::page(state, k),
         Page::Phones => super::phones::page(state, cx, k),
@@ -428,8 +428,10 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
             super::graphs::page(state, k, page)
         }
         Page::Docking => super::docking::page(state, k),
+        Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
         Page::Activity => super::notices::activity(state, k),
+        Page::Tours => super::tours::page(state, k),
         _ => super::planning::page(state, k),
     }
 }

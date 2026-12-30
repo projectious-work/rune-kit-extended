@@ -224,17 +224,17 @@ fn r4_revision() {
 
 #[test]
 fn r5_packages() {
-    let list = "packages = [\"rune\", \"rune-kit\"]";
+    let list = "packages = [\"rune\", \"rune-kit\", \"rune-markdown\"]";
     record_fails(
         "r5-lacks",
         list,
-        "packages = [\"rune\"]",
+        "packages = [\"rune\", \"rune-kit\"]",
         "rune.packages is",
     );
     record_fails(
         "r5-order",
         list,
-        "packages = [\"rune-kit\", \"rune\"]",
+        "packages = [\"rune-kit\", \"rune\", \"rune-markdown\"]",
         "rune.packages is",
     );
 }

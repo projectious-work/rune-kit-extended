@@ -6,6 +6,9 @@ impl WorkbenchMessages {
     /// The same texts in German.
     pub fn german() -> WorkbenchMessages {
         WorkbenchMessages {
+            ribbon_collapse: "Nur die Tabs zeigen".into(),
+            ribbon_expand: "Befehle zeigen".into(),
+            ribbon_group: "Befehle: {title}".into(),
             docking_empty: "Kein Bereich ist angedockt".into(),
             docking_tabs: "Bereiche".into(),
             docking_close: "{title} schließen".into(),

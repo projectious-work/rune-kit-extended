@@ -188,6 +188,7 @@ fn rune_dependencies(
     for (section, table, name, want) in [
         ("dependencies", deps, "rune", &c.rune_features),
         ("dependencies", deps, "rune-kit", &BTreeSet::new()),
+        ("dependencies", deps, "rune-markdown", &BTreeSet::new()),
         ("dev-dependencies", dev, "rune", &test_features),
     ] {
         let Some(d) = table.get(name) else {

@@ -57,9 +57,11 @@ mod plots;
 mod printing;
 mod recording;
 mod remote;
+mod ribbon;
 mod services;
 mod shares;
 mod shell;
+mod signs;
 mod space;
 mod special;
 mod stage;
@@ -70,6 +72,7 @@ mod statistics;
 mod tables;
 mod task_list;
 mod themes;
+mod tours;
 mod trends;
 mod versions;
 mod video;
@@ -202,6 +205,8 @@ pub struct Gallery {
     graphs: graphs::Graphs,
     docking: Option<docking::Desk>,
     news: notices::News,
+    counter: tours::Counter,
+    editor: ribbon::Desk,
     planning: planning::Planning,
     export: Option<export::Exports>,
     printing: Option<printing::Printing>,
@@ -291,6 +296,8 @@ impl Gallery {
             graphs: graphs::Graphs::default(),
             docking: docking::Desk::new(),
             news: notices::News::new(),
+            counter: tours::Counter::new(),
+            editor: ribbon::Desk::new(),
             workbench: Workbench::new(),
             benches,
             standard: Box::new(standard_components::state()),

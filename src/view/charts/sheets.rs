@@ -7,8 +7,8 @@ use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::{Instant, Zone};
 use crate::view::messages::Messages;
 
-const WIDE: f32 = 24.0;
-const NARROW: f32 = 14.0;
+pub(super) const WIDE: f32 = 24.0;
+pub(super) const NARROW: f32 = 14.0;
 
 fn sheet<const N: usize>(name: &str, columns: [(&str, f32); N]) -> Sheet {
     let column = |(title, width): (&str, f32)| SheetColumn {
@@ -23,7 +23,7 @@ fn sheet<const N: usize>(name: &str, columns: [(&str, f32); N]) -> Sheet {
 }
 
 /// An instant on the clock of `zone`; one that no calendar knows stays the number it is.
-fn time(ms: f64, zone: &Zone) -> SheetCell {
+pub(super) fn time(ms: f64, zone: &Zone) -> SheetCell {
     // Charts take whole milliseconds; the cast cuts what lies outside, which then is no instant.
     match Instant::from_millis(ms.round() as i64) {
         Some(instant) => SheetCell::Time(zone.wall_millis(instant)),

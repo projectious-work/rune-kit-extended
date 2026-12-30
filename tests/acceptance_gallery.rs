@@ -114,9 +114,9 @@ fn settle(rt: &mut Rt) {
 }
 
 /// Tall enough that every line of the navigation is inside the window.
-const HEIGHT: f32 = 4400.0;
+const HEIGHT: f32 = 4700.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
-const PLOT_HEIGHT: f32 = 4000.0;
+const PLOT_HEIGHT: f32 = 4700.0;
 
 fn gallery_of(height: f32) -> Rt {
     let env = Env::new(false, 1.0);

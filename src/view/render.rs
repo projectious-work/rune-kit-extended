@@ -60,7 +60,7 @@ mod special;
 mod surface;
 #[cfg(feature = "charts-core")]
 mod whole;
-#[cfg(feature = "print")]
+#[cfg(any(feature = "planning", feature = "print"))]
 mod words;
 
 #[cfg(test)]
@@ -108,7 +108,7 @@ pub use surface::{LabelPlace, PlotSurface};
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]
 pub(crate) use whole::{fits, listening};
-#[cfg(feature = "print")]
+#[cfg(any(feature = "planning", feature = "print"))]
 pub(crate) use words::text_width;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.

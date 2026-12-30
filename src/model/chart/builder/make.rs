@@ -6,18 +6,26 @@ use std::sync::Arc;
 use super::{
     BuilderColumn, BuilderTable, BuilderValues, ChartChoice, Recipe, RecipeGap, Role, Total,
 };
-use crate::model::base::Id;
+use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
-    AxisKind, AxisSpec, Binning, BoxGroup, ChartSpec, Distribution, Funnel, Hexbin, Marimekko,
-    Mark, Radar, RadarAxis, Series, SpecialData, SpecialSeries, SpecialSpec, Stage, StatSpec,
+    AxisKind, AxisSpec, Binning, BoxGroup, Bubble, ChartSpec, DayValues, Distribution, Funnel,
+    Hexbin, Marimekko, Mark, Radar, RadarAxis, Series, SharePart, SpecialData, SpecialSeries,
+    SpecialSpec, Stacking, Stage, StatSpec, check_parts,
 };
 use crate::model::plot::Sample;
+use crate::model::time::Date;
 
 /// The most different names along an axis and of series that a reader can tell apart.
 const PLACES: usize = 60;
 const SERIES: usize = 12;
 /// The least axes of a profile.
 const AXES: usize = 3;
+/// The ends of a slope chart, and how many of its lines stand out.
+const ENDS: usize = 2;
+const MARKED: usize = 5;
+/// The most days of a calendar.
+const DAYS: usize = 1830;
+const DAY_MS: f64 = 86_400_000.0;
 /// The hexagons beside each other.
 const ACROSS: usize = 24;
 /// The bins of a histogram: about the root of the number of values, within these.
@@ -27,12 +35,50 @@ const BINS: [usize; 2] = [5, 40];
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum BuiltChart {
-    /// Lines, areas, bars or points.
+    /// Lines, areas, bars, points or bubbles.
     Core(ChartSpec),
     /// A histogram or boxes.
     Statistical(StatSpec),
     /// A special chart.
     Special(SpecialSpec),
+    /// A donut.
+    Donut {
+        /// Its title, which says what the values are.
+        title: String,
+        /// Its parts.
+        parts: Vec<SharePart>,
+    },
+    /// A calendar.
+    Calendar {
+        /// Its title, which says what the values are.
+        title: String,
+        /// Its days.
+        days: DayValues,
+    },
+    /// A slope chart.
+    Slope {
+        /// Its title, which says what the values are.
+        title: String,
+        /// The names of both ends.
+        ends: [String; 2],
+        /// Its lines.
+        changes: Vec<BuiltChange>,
+    },
+}
+
+/// A line of a slope chart.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BuiltChange {
+    /// Its identity.
+    pub id: Id,
+    /// Its name.
+    pub title: String,
+    /// The value at the first end.
+    pub before: f64,
+    /// The value at the second end.
+    pub after: f64,
+    /// Whether it stands out: the five that changed the most do.
+    pub marked: bool,
 }
 
 /// A chart with what it does not show.
@@ -77,16 +123,44 @@ impl Sum {
         self.most = self.most.max(value);
     }
 
-    fn value(&self, total: Total) -> Option<f64> {
+    /// The one value; `None` where there is no row.
+    fn value(&self, total: Total) -> Result<Option<f64>, ModelError> {
         let value = match total {
-            Total::Count => return Some(self.count as f64),
+            Total::Count => self.count as f64,
             Total::Sum => self.sum,
             Total::Mean => readable(self.sum / self.count as f64),
             Total::Least => self.least,
             Total::Most => self.most,
         };
-        (self.count > 0 && value.is_finite()).then_some(value)
+        match self.count {
+            0 if total != Total::Count => Ok(None),
+            _ if value.is_finite() => Ok(Some(value)),
+            _ => Err(ModelError::Overflow),
+        }
     }
+}
+
+/// The two different names of a column, numbers such as years in their order and others as they come;
+/// `None` where there are more or fewer.
+pub(super) fn two_names(column: &BuilderColumn) -> Option<[String; 2]> {
+    let BuilderValues::Names(all) = &column.values else {
+        return None;
+    };
+    let first = all.first()?;
+    let second = all.iter().find(|n| *n != first)?;
+    if all.iter().any(|n| n != first && n != second) {
+        return None;
+    }
+    let number = |name: &String| name.trim().parse::<f64>().ok();
+    let turned = number(first)
+        .zip(number(second))
+        .is_some_and(|(a, b)| a > b);
+    let ends = if turned {
+        [second, first]
+    } else {
+        [first, second]
+    };
+    Some(ends.map(String::clone))
 }
 
 /// The different names of a column in the order in which they come, and the place of each row's name
@@ -124,6 +198,8 @@ struct Parts<'a> {
     recipe: &'a Recipe,
     title: &'a str,
     x: Option<&'a BuilderColumn>,
+    size: Option<&'a BuilderColumn>,
+    group: Option<&'a BuilderColumn>,
     y: &'a BuilderColumn,
     values: &'a [Option<f64>],
     groups: Names,
@@ -178,14 +254,29 @@ fn finite(value: Option<f64>) -> Option<f64> {
     value.filter(|v| v.is_finite())
 }
 
+/// The samples at all places, without a value where there is none. Both are in order.
+fn at_all(places: &[f64], samples: &[Sample]) -> Vec<Sample> {
+    let mut rest = samples.iter().peekable();
+    let at = |&x: &f64| {
+        let y = rest.next_if(|s| s.x == x).and_then(|s| s.y);
+        Sample { x, y }
+    };
+    places.iter().map(at).collect()
+}
+
 pub(super) fn build(
     recipe: &Recipe,
     title: &str,
     table: &BuilderTable,
 ) -> Result<Built, RecipeGap> {
+    if recipe.chart.has_total() && !recipe.chart.totals().contains(&recipe.total) {
+        // The parts of a whole are not means.
+        return Err(ModelError::InvalidDomain.into());
+    }
     let y = column(recipe, Role::Y, table)?.ok_or(RecipeGap::Needs(Role::Y))?;
     let x = column(recipe, Role::X, table)?;
     let group = column(recipe, Role::Group, table)?;
+    let size = column(recipe, Role::Size, table)?;
     let values = numbers(y);
     if !values.iter().any(|v| finite(*v).is_some()) {
         return Err(RecipeGap::Empty);
@@ -196,15 +287,26 @@ pub(super) fn build(
         recipe,
         title,
         x,
+        size,
+        group,
         y,
         values,
         groups,
     };
     match recipe.chart {
-        ChartChoice::Line => parts.core(Mark::Line),
-        ChartChoice::Area => parts.core(Mark::Area),
-        ChartChoice::Bars => parts.core(Mark::Bars),
+        ChartChoice::Line => parts.core(Mark::Line, |s| s),
+        ChartChoice::Area => parts.core(Mark::Area, |s| s),
+        ChartChoice::StackedAreas => parts.core(Mark::Area, |s| s.stacked(Stacking::Values)),
+        ChartChoice::Bars => parts.core(Mark::Bars, |s| s),
+        ChartChoice::StackedBars => parts.core(Mark::Bars, |s| s.stacked(Stacking::Values)),
+        ChartChoice::ShareBars => parts.core(Mark::Bars, |s| s.stacked(Stacking::Shares)),
+        ChartChoice::HorizontalBars => parts.core(Mark::Bars, ChartSpec::horizontal),
+        ChartChoice::ConnectedPoints => parts.core(Mark::Points, |s| s.horizontal().connected()),
+        ChartChoice::Points if parts.size.is_some() => parts.bubbles(),
         ChartChoice::Points => parts.points(),
+        ChartChoice::Slope => parts.slope(),
+        ChartChoice::Donut => parts.donut(),
+        ChartChoice::Calendar => parts.calendar(),
         ChartChoice::Histogram => Ok(parts.histogram()),
         ChartChoice::Boxes | ChartChoice::Violins => parts.boxes(),
         ChartChoice::Funnel | ChartChoice::Radar | ChartChoice::Marimekko => parts.totals(),
@@ -289,37 +391,200 @@ impl Parts<'_> {
         )
     }
 
-    fn core(&self, mark: Mark) -> Result<Built, RecipeGap> {
+    /// Points with a size. A row whose size is missing or below zero has no place.
+    fn bubbles(&self) -> Result<Built, RecipeGap> {
+        let column = |of: Option<&BuilderColumn>| of.map_or(&[][..], |c| numbers(c)).to_vec();
+        let mut all = vec![Vec::new(); self.groups.all.len()];
+        let mut shown = 0;
+        let rows = column(self.x).into_iter().zip(column(self.size));
+        for (row, ((x, size), &y)) in rows.zip(self.values).enumerate() {
+            let size = finite(size).filter(|s| *s >= 0.0);
+            if let (Some(x), Some(y), Some(size)) = (finite(x), finite(y), size) {
+                all[self.groups.of[row]].push(Bubble {
+                    x,
+                    y: Some(y),
+                    size,
+                });
+                shown += 1;
+            }
+        }
+        let title = self
+            .size
+            .map_or_else(String::new, BuilderColumn::full_title);
+        let all = all.iter().zip(&self.groups.all).enumerate();
+        let spec = self.spec(self.axis()).size_title(title);
+        let spec = all.fold(spec, |spec, (i, (samples, name))| {
+            spec.series(Series::bubbles(Id::new(i.to_string()), name, samples))
+        });
+        spec.check()?;
+        Ok(self.built(spec, shown))
+    }
+
+    /// The one value of each place.
+    fn values(&self, sums: &[Sum]) -> Result<Vec<Option<f64>>, ModelError> {
+        let values = sums.iter().map(|s| s.value(self.recipe.total));
+        values.collect()
+    }
+
+    /// The title of a chart without axes, which says what its values are.
+    fn valued_title(&self) -> String {
+        let values = self.y.full_title();
+        if self.title.is_empty() {
+            values
+        } else {
+            format!("{}: {values}", self.title)
+        }
+    }
+
+    fn donut(&self) -> Result<Built, RecipeGap> {
+        let names = self.x_names()?.ok_or(RecipeGap::Unfit(Role::X))?;
+        let sums = self.sums(&names);
+        let parts = names.all.iter().zip(self.values(&sums[0])?).enumerate();
+        let parts = parts.filter_map(|(i, (name, value))| {
+            let value = value?;
+            Some(SharePart::new(Id::new(i.to_string()), name, value))
+        });
+        let parts: Vec<SharePart> = parts.collect();
+        check_parts(&parts)?;
+        let title = self.valued_title();
+        Ok(self.built(BuiltChart::Donut { title, parts }, self.finite_count()))
+    }
+
+    fn slope(&self) -> Result<Built, RecipeGap> {
+        let names = self.x_names()?.ok_or(RecipeGap::Unfit(Role::X))?;
+        let count = self.groups.all.len();
+        let role = Role::Group;
+        if count > ENDS {
+            return Err(RecipeGap::TooMany {
+                role,
+                count,
+                limit: ENDS,
+            });
+        }
+        let Some(ends) = self.group.and_then(two_names) else {
+            return Err(RecipeGap::TooFew {
+                role,
+                count,
+                least: ENDS,
+            });
+        };
+        let ends = match &self.recipe.first_end {
+            Some(first) if *first == ends[1] => [ends[1].clone(), ends[0].clone()],
+            _ => ends,
+        };
+        let sums = self.sums(&names);
+        let [first, second] = if self.groups.all[0] == ends[0] {
+            [&sums[0], &sums[1]]
+        } else {
+            [&sums[1], &sums[0]]
+        };
+        let mut shown = 0;
+        let mut changes = Vec::new();
+        let both = first.iter().zip(second).zip(&names.all).enumerate();
+        for (i, ((a, b), name)) in both {
+            // Without one of its ends there is no line.
+            if a.count == 0 || b.count == 0 {
+                continue;
+            }
+            let total = self.recipe.total;
+            if let (Some(before), Some(after)) = (a.value(total)?, b.value(total)?) {
+                shown += a.count + b.count;
+                changes.push(BuiltChange {
+                    id: Id::new(i.to_string()),
+                    title: name.clone(),
+                    before,
+                    after,
+                    marked: false,
+                });
+            }
+        }
+        if changes.is_empty() {
+            return Err(RecipeGap::Empty);
+        }
+        let by = |c: &BuiltChange| (c.after / 2.0 - c.before / 2.0).abs();
+        let mut order: Vec<usize> = (0..changes.len()).collect();
+        order.sort_by(|&a, &b| by(&changes[b]).total_cmp(&by(&changes[a])));
+        order
+            .into_iter()
+            .take(MARKED)
+            .for_each(|i| changes[i].marked = true);
+        let chart = BuiltChart::Slope {
+            title: self.valued_title(),
+            ends,
+            changes,
+        };
+        Ok(self.built(chart, shown))
+    }
+
+    /// One value for each day in UTC.
+    fn calendar(&self) -> Result<Built, RecipeGap> {
+        let pairs = self.pairs().concat();
+        let day = |[at, _]: &[f64; 2]| (at / DAY_MS).floor() as i64;
+        let (Some(first), Some(last)) = (pairs.first().map(day), pairs.last().map(day)) else {
+            return Err(RecipeGap::Empty);
+        };
+        let date = |day| Date::from_day_number(day).ok_or(ModelError::InvalidDomain);
+        let (from, to) = (date(first)?, date(last)?);
+        let count = usize::try_from(last - first).unwrap_or(usize::MAX);
+        let count = count.saturating_add(1);
+        if count > DAYS {
+            return Err(RecipeGap::TooLong {
+                days: count,
+                limit: DAYS,
+            });
+        }
+        let mut values = Vec::new();
+        for same in pairs.chunk_by(|a, b| day(a) == day(b)) {
+            let mut sum = Sum::default();
+            same.iter().for_each(|p| sum.add(p[1]));
+            if let Some(value) = sum.value(self.recipe.total)? {
+                values.push((date(day(&same[0]))?, value));
+            }
+        }
+        let days = DayValues::new(from, to, &values)?;
+        let title = self.valued_title();
+        Ok(self.built(BuiltChart::Calendar { title, days }, pairs.len()))
+    }
+
+    fn core(&self, mark: Mark, shape: impl Fn(ChartSpec) -> ChartSpec) -> Result<Built, RecipeGap> {
         let total = self.recipe.total;
         if let Some(names) = self.x_names()? {
             let sums = self.sums(&names);
-            let samples = sums.iter().map(|places| {
-                let places = places.iter().enumerate();
-                places
-                    .map(|(i, sum)| Sample {
-                        x: i as f64,
-                        y: sum.value(total),
-                    })
-                    .collect()
-            });
-            let spec = self.spec(AxisKind::Categories(names.all.into()));
-            return self.with_series(spec, mark, samples.collect(), self.finite_count());
+            let mut all = Vec::new();
+            for places in &sums {
+                let places = self.values(places)?.into_iter().enumerate();
+                all.push(places.map(|(i, y)| Sample { x: i as f64, y }).collect());
+            }
+            let spec = shape(self.spec(AxisKind::Categories(names.all.into())));
+            return self.with_series(spec, mark, all, self.finite_count());
         }
         let pairs = self.pairs();
         let shown = pairs.iter().map(Vec::len).sum();
-        let samples = pairs.into_iter().map(|all| {
+        let spec = shape(self.spec(self.axis()));
+        // Areas on top of each other need all places in each of them.
+        let places = (mark == Mark::Area && spec.stacking() != Stacking::None).then(|| {
+            let mut places: Vec<f64> = pairs.iter().flatten().map(|p| p[0]).collect();
+            places.sort_by(f64::total_cmp);
+            places.dedup();
+            places
+        });
+        let mut series = Vec::new();
+        for all in pairs {
             let mut out: Vec<Sample> = Vec::new();
             for same in all.chunk_by(|a, b| a[0] == b[0]) {
                 let mut sum = Sum::default();
                 same.iter().for_each(|p| sum.add(p[1]));
                 out.push(Sample {
                     x: same[0][0],
-                    y: sum.value(total),
+                    y: sum.value(total)?,
                 });
             }
-            out
-        });
-        self.with_series(self.spec(self.axis()), mark, samples.collect(), shown)
+            series.push(match &places {
+                Some(places) => at_all(places, &out),
+                None => out,
+            });
+        }
+        self.with_series(spec, mark, series, shown)
     }
 
     /// The values of each group at each name.
@@ -367,17 +632,16 @@ impl Parts<'_> {
     /// The charts that show one value for each name of the horizontal axis and each group.
     fn totals(&self) -> Result<Built, RecipeGap> {
         let names = self.x_names()?.ok_or(RecipeGap::Unfit(Role::X))?;
-        let total = self.recipe.total;
         let sums = self.sums(&names);
         let shown = self.finite_count();
-        let series = || {
-            let all = sums.iter().zip(&self.groups.all).enumerate();
-            let series = all.map(|(i, (places, name))| {
-                let values = places.iter().map(|s| s.value(total));
-                SpecialSeries::new(i.to_string(), name, values.collect::<Vec<_>>())
-            });
-            series.collect()
-        };
+        let mut series = Vec::new();
+        for (i, (places, name)) in sums.iter().zip(&self.groups.all).enumerate() {
+            series.push(SpecialSeries::new(
+                i.to_string(),
+                name,
+                self.values(places)?,
+            ));
+        }
         let spec = match self.recipe.chart {
             ChartChoice::Radar if names.all.len() < AXES => {
                 return Err(RecipeGap::TooFew {
@@ -388,13 +652,13 @@ impl Parts<'_> {
             }
             ChartChoice::Radar => {
                 let axes = names.all.iter().map(RadarAxis::new).collect();
-                self.special(Radar::new(axes, series())?)
+                self.special(Radar::new(axes, series)?)
             }
-            ChartChoice::Marimekko => self.special(Marimekko::new(names.all.clone(), series())?),
+            ChartChoice::Marimekko => self.special(Marimekko::new(names.all.clone(), series)?),
             _ => {
-                let stages = names.all.iter().zip(&sums[0]).enumerate();
-                let stages = stages
-                    .map(|(i, (name, sum))| Stage::new(i.to_string(), name, sum.value(total)));
+                let stages = names.all.iter().zip(self.values(&sums[0])?).enumerate();
+                let stages =
+                    stages.map(|(i, (name, value))| Stage::new(i.to_string(), name, value));
                 self.special(Funnel::new(stages.collect())?)
             }
         };

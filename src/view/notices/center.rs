@@ -362,7 +362,7 @@ static DOT: Icon = Icon {
 };
 
 /// A message that is read.
-static RING: Icon = Icon {
+pub(super) static RING: Icon = Icon {
     name: "notice-read",
     view: 16.0,
     body: r#"<circle cx="8" cy="8" r="3.5" stroke="currentColor" fill="none"/>"#,

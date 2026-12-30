@@ -32,8 +32,8 @@ mod trend;
 
 #[cfg(feature = "charts-special")]
 pub use builder::{
-    BuilderColumn, BuilderTable, BuilderValues, Built, BuiltChart, ChartChoice, Recipe, RecipeGap,
-    Role, Total,
+    BuilderColumn, BuilderTable, BuilderValues, Built, BuiltChange, BuiltChart, ChartChoice,
+    Recipe, RecipeGap, Role, Total,
 };
 #[cfg(feature = "charts-statistical")]
 pub use days::DayValues;

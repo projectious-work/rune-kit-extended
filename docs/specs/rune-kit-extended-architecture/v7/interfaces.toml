@@ -35,7 +35,7 @@ id = "rune-kit-extended"
 package = "rune-kit-extended"
 released = "Git tag"
 purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
-may_depend_on = ["rune", "rune-kit", "jiff", "miniz_oxide", "png", "roxmltree", "serde", "serde_json", "thiserror"]
+may_depend_on = ["rune", "rune-kit", "rune-markdown", "jiff", "miniz_oxide", "png", "roxmltree", "serde", "serde_json", "thiserror"]
 dev_dependencies = ["rune-headless", "serde_json", "procwatch (from the Rune repository, not on wasm32)", "web-sys (only on wasm32)"]
 
 # Packages for scenes and simulation (RKA-086 to RKA-090; ADR-0008). They do not exist before the roadmap
@@ -72,7 +72,7 @@ may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json", "thiserror
 id = "view"
 modules = "view.*"
 path = "src/view/"
-may_use = ["rune", "rune-kit", "jiff", "png", "serde", "thiserror"]
+may_use = ["rune", "rune-kit", "rune-markdown", "jiff", "png", "serde", "thiserror"]
 
 [[example]]
 name = "gallery"
@@ -469,6 +469,7 @@ rune_kit_features = []
 name = "editors"
 enables = ["document-view"]
 modules = ["model.editor", "view.comments", "view.editor"]
+dependencies = ["rune-markdown"]
 rune_kit_features = ["code-editor"]
 
 [[feature]]
