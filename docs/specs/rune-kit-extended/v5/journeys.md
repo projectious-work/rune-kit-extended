@@ -186,15 +186,15 @@ Each journey is observable; the cited requirements make it testable.
 1. Add the SQLite adapter: only then does its package appear in the dependency tree (`RKE-112`).
 2. Load a glTF model and measure a distance in it (`RKE-111`).
 
-`RKE-001`, `RKE-002`, `RKE-007`, `RKE-009` to `RKE-011`, `RKE-056`, `RKE-057` and `RKE-073` are checked by
-review of the scope.
-
 ## J23 A teacher prepares a lesson
 
 1. Write a text with a formula, see it while typing, and refer to it by its number (`RKE-118`).
 2. Describe an automaton and a circuit in a few lines; both arrange themselves, and each part has a name (`RKE-117`).
 3. Read a chess game, a reaction and a song from their usual text; a mistake is told with its place (`RKE-119`).
 4. Put notes, a chart and a picture on a canvas, connect them, store it and open it again (`RKE-116`).
+
+`RKE-001`, `RKE-002`, `RKE-007`, `RKE-009` to `RKE-011`, `RKE-056`, `RKE-057` and `RKE-073` are checked by
+review of the scope.
 
 ## Verification
 
