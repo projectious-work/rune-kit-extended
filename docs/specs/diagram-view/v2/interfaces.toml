@@ -25,7 +25,7 @@ codes = ["limit_exceeded (limit diagram_bytes or paragraph_effort)", "duplicate_
 [values]
 scale = "0.05 to 8; one step is a factor of the square root of 2"
 first_look = "0.85; 1 in a pane narrower than 12 touch targets of the design layer, as on a phone"
-first_look_at = "flowcharts, state, class, entity, requirement and C4 diagrams: the edge from which they run, and the middle across. Mind maps: the middle. All others: the top left"
+first_look_at = "flowcharts, state, class, entity, requirement and C4 diagrams: the edge from which they run, and the middle across. Mind maps: the middle. A history of commits that runs up: the bottom left. All others: the top left"
 pan = "one arrow key pans by the pan step of the design layer"
 list_page = 8
 select_unknown = "select() with an item that is not there clears the selection"

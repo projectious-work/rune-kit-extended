@@ -51,8 +51,14 @@ impl Look {
         })
     }
 
-    /// Lets the user zoom or move. The first look becomes the user's own only if something changed.
-    fn by_user<R>(&mut self, tx: &mut Tx, act: impl FnOnce(&mut ZoomPan, &mut Tx) -> R) -> R {
+    /// Lets the user zoom or move. The first look becomes the user's own only if something changed,
+    /// or if what shows was `chosen`.
+    fn by_user<R>(
+        &mut self,
+        chosen: bool,
+        tx: &mut Tx,
+        act: impl FnOnce(&mut ZoomPan, &mut Tx) -> R,
+    ) -> R {
         if !self.first() {
             let done = act(&mut self.zoom, tx);
             self.whole |= self.zoom.fitted();
@@ -67,7 +73,7 @@ impl Look {
             ..geom
         });
         let done = act(&mut self.zoom, tx);
-        if self.zoom.view() == same {
+        if self.zoom.view() == same && !chosen {
             self.zoom.set_view(ZoomPanView::Fit, tx);
             self.zoom.measure(geom);
             self.zoom.pan_live_binding().set(pan);
@@ -78,7 +84,9 @@ impl Look {
     }
 
     pub(super) fn step(&mut self, step: Move, tx: &mut Tx) {
-        self.by_user(tx, |zoom, tx| pane::apply(zoom, step, tx));
+        self.by_user(step == Move::Natural, tx, |zoom, tx| {
+            pane::apply(zoom, step, tx)
+        });
     }
 
     fn drag(&mut self, drag: &Drag, tx: &mut Tx) {
@@ -86,16 +94,16 @@ impl Look {
             // What a cancelled drag goes back to is what was there when it began.
             self.zoom.handle_drag(drag, tx);
         } else {
-            self.by_user(tx, |zoom, tx| zoom.handle_drag(drag, tx));
+            self.by_user(false, tx, |zoom, tx| zoom.handle_drag(drag, tx));
         }
     }
 
     fn wheel(&mut self, event: WheelEvent, tx: &mut Tx) -> bool {
-        self.by_user(tx, |zoom, tx| zoom.handle_wheel(event, tx))
+        self.by_user(false, tx, |zoom, tx| zoom.handle_wheel(event, tx))
     }
 
     fn magnify(&mut self, event: MagnifyEvent, tx: &mut Tx) -> bool {
-        self.by_user(tx, |zoom, tx| zoom.handle_magnify(event, tx))
+        self.by_user(false, tx, |zoom, tx| zoom.handle_magnify(event, tx))
     }
 
     /// The pane `key` with `content`, which is laid out at `size`.
@@ -181,7 +189,7 @@ enum Way {
 
 impl Way {
     fn of(word: &str) -> Option<Way> {
-        match word.trim_end_matches(';') {
+        match word {
             "TD" | "TB" => Some(Way::Down),
             "BT" => Some(Way::Up),
             "LR" => Some(Way::Right),
@@ -191,31 +199,66 @@ impl Way {
     }
 }
 
-/// The way that the text of a layered drawing asks for; none where it is not layered.
-fn way(source: &str) -> Option<Way> {
-    let mut lines = lines(source);
-    let mut head = lines.next()?.split_whitespace();
-    let kind = head.next()?.trim_end_matches(';');
-    if matches!(kind, "graph" | "flowchart") {
-        return Some(head.next().and_then(Way::of).unwrap_or(Way::Down));
+/// The first word of a header and the rest; Rune separates them at a space or a semicolon.
+fn cut(line: &str) -> (&str, &str) {
+    let ends = |c: char| c.is_whitespace() || c == ';';
+    line.split_once(ends).unwrap_or((line, ""))
+}
+
+/// The way that the text of a layered drawing asks for; none where it is not layered. As Rune does, it
+/// takes the last `direction` outside of all groups, and for some kinds only before the first link.
+fn way<'a>(kind: &str, rest: &'a str, lines: impl Iterator<Item = &'a str>) -> Option<Way> {
+    let flow = matches!(kind, "graph" | "flowchart");
+    // What makes a statement a link, after which the way is settled.
+    let links: &[&str] = match kind {
+        _ if flow => &["--", "==", "-.", "~~~"],
+        "stateDiagram" | "stateDiagram-v2" => &["-->"],
+        "classDiagram" => &["--", ".."],
+        "erDiagram" | "requirementDiagram" => &[],
+        _ => return kind.starts_with("C4").then_some(Way::Down),
+    };
+    let (head, rest) = if flow {
+        cut(rest.trim_start())
+    } else {
+        ("", rest)
+    };
+    let mut way = Way::of(head).unwrap_or(Way::Down);
+    let mut groups = 0_usize;
+    let statements = std::iter::once(rest)
+        .chain(lines)
+        .flat_map(|line| line.split(';'));
+    for statement in statements.map(str::trim) {
+        let word = statement.split_whitespace().next().unwrap_or_default();
+        if word == "direction" {
+            let said = Way::of(statement["direction".len()..].trim());
+            way = said.filter(|_| groups == 0).unwrap_or(way);
+        } else if (flow && word == "subgraph") || (!flow && statement.ends_with('{')) {
+            groups += 1;
+        } else if statement == if flow { "end" } else { "}" } {
+            groups = groups.saturating_sub(1);
+        } else if !matches!(word, "title" | "classDef" | "class" | "style" | "linkStyle")
+            && links.iter().any(|link| statement.contains(link))
+        {
+            break;
+        }
     }
-    let layered = ["stateDiagram", "classDiagram", "erDiagram", "requirement"];
-    if kind.starts_with("C4") {
-        return Some(Way::Down);
-    }
-    layered.iter().any(|l| kind.starts_with(l)).then(|| {
-        let said = lines.find_map(|l| Way::of(l.strip_prefix("direction")?.trim()));
-        said.unwrap_or(Way::Down)
-    })
+    Some(way)
 }
 
 /// Where the drawing of `source` begins, as shares of its width and height: at the end from which a
-/// layered drawing runs, in the middle of a mind map, and otherwise at the top left. `turned` tells
+/// layered drawing or a history of commits runs, in the middle of a mind map, and otherwise at the top
+/// left. `turned` tells
 /// whether Rune drew a drawing that runs across from top to bottom, because it was too wide.
 pub(super) fn begins(source: &str, turned: impl Fn() -> bool) -> [f32; 2] {
-    let Some(way) = way(source) else {
-        let middle = lines(source).next().is_some_and(|l| l == "mindmap");
-        return if middle { [0.5, 0.5] } else { [0.0, 0.0] };
+    let mut lines = lines(source);
+    let (kind, rest) = cut(lines.next().unwrap_or_default());
+    let Some(way) = way(kind, rest, lines) else {
+        return match kind {
+            "mindmap" => [0.5, 0.5],
+            // The first commit stands at the bottom, and the main branch at the left.
+            "gitGraph" | "gitGraph:" if rest.trim().trim_end_matches(':') == "BT" => [0.0, 1.0],
+            _ => [0.0, 0.0],
+        };
     };
     match way {
         Way::Down => [0.5, 0.0],
@@ -248,6 +291,33 @@ mod tests {
             ("classDiagram\n A <|-- B", [0.5, 0.0]),
             ("sequenceDiagram\n A->>B: LR", [0.0, 0.0]),
             ("mindmap\n root", [0.5, 0.5]),
+            ("graph LR;a-->b;b-->c", [0.0, 0.5]),
+            ("graph;LR\n a-->b", [0.0, 0.5]),
+            // Only a direction outside of all groups and before the first link counts, the last one.
+            ("flowchart TD\n direction LR\n a-->b", [0.0, 0.5]),
+            ("flowchart TD\n a-->b\n direction LR", [0.5, 0.0]),
+            (
+                "graph TD\n subgraph s\n direction LR\n end\n a-->b",
+                [0.5, 0.0],
+            ),
+            (
+                "graph TD\n subgraph s\n end\n direction LR\n a-->b",
+                [0.0, 0.5],
+            ),
+            (
+                "stateDiagram-v2\n state x {\n direction LR\n }\n a --> b",
+                [0.5, 0.0],
+            ),
+            (
+                "stateDiagram-v2\n direction LR\n direction TB\n a --> b",
+                [0.5, 0.0],
+            ),
+            ("stateDiagram-v2\n a --> b\n direction BT", [0.5, 0.0]),
+            ("classDiagram\n A <|-- B\n direction LR", [0.5, 0.0]),
+            ("classDiagram\n direction RL\n A <|-- B", [1.0, 0.5]),
+            ("erDiagram\n A ||--o{ B : has\n direction LR", [0.0, 0.5]),
+            ("gitGraph BT:\n commit", [0.0, 1.0]),
+            ("gitGraph\n commit", [0.0, 0.0]),
             ("", [0.0, 0.0]),
             ("---\nnever closed", [0.0, 0.0]),
         ] {

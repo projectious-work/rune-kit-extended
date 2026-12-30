@@ -306,6 +306,79 @@ fn j5_the_first_look_can_be_read_and_shows_where_the_drawing_begins() {
 }
 
 #[test]
+fn j5_the_beginning_is_found_as_rune_draws_it() {
+    let rows = |link: &str| -> String {
+        (0..20)
+            .map(|i| format!("n{i} {link} n{}\n", i + 1))
+            .collect()
+    };
+    let states = rows("-->");
+    let long = "a very long label of a box here";
+    let turned = format!(
+        "flowchart LR\n a[{long}]-->b1[{long} 1]\n a-->b2[{long} 2]\n a-->b3[{long} 3]\n \
+         a-->b4[{long} 4]\n b1-->c[{long}]\n c-->d[{long}]\n d-->e[{long}]\n e-->f[{long}]\n"
+    );
+    // The edge at which the drawing begins: 0 left, 1 top, 3 bottom.
+    for (name, source, edge) in [
+        ("semicolon", LONG.replace("LR\n  ", "LR;"), 0),
+        (
+            "inner direction",
+            format!("stateDiagram-v2\n{states}state x {{\n direction LR\n p --> q\n}}\n"),
+            1,
+        ),
+        (
+            "two directions",
+            format!("stateDiagram-v2\ndirection LR\ndirection TB\n{states}"),
+            1,
+        ),
+        (
+            "late direction",
+            format!("stateDiagram-v2\n{states}direction BT\n"),
+            1,
+        ),
+        (
+            "class direction",
+            format!("classDiagram\n{}direction BT\n", rows("<|--")),
+            1,
+        ),
+        ("turned and wide", turned, 1),
+        (
+            "commits",
+            format!("gitGraph BT:\n{}", " commit\n".repeat(40)),
+            3,
+        ),
+    ] {
+        let rt = sized(&source, PHONE);
+        assert_eq!(rt.state.diagram.problem(), None, "{name}");
+        let (drawing, pane) = places(&rt);
+        let along = edge % 2;
+        assert!(
+            drawing[along + 2] - drawing[along] > pane[along + 2] - pane[along]
+                || name.starts_with("turned"),
+            "{name} fits"
+        );
+        let inside = drawing[edge] - pane[edge];
+        let inside = if edge == 3 { -inside } else { inside };
+        assert!(inside > 1.0, "{name}: {drawing:?} {pane:?}");
+        if name.starts_with("turned") {
+            assert!(drawing[2] - drawing[0] > drawing[3] - drawing[1]);
+            assert!(near(drawing[0] + drawing[2], pane[0] + pane[2]), "{name}");
+        }
+    }
+}
+
+#[test]
+fn j5_the_actual_size_that_the_user_asks_for_stays() {
+    let mut rt = sized(LONG, PHONE);
+    drag(&mut rt, [100.0, 600.0], [0.0, 0.0]);
+    press(&mut rt, char_key("1"));
+    rt.set_viewport((700.0, 844.0), 1.0);
+    settle(&mut rt);
+    settle(&mut rt);
+    assert!((rt.state.diagram.scale() - 1.0).abs() < 0.001);
+}
+
+#[test]
 fn j5_fit_shows_all_and_stays() {
     let whole = |rt: &Runtime<App>| {
         let (drawing, pane) = places(rt);

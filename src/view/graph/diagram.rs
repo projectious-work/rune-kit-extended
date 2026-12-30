@@ -106,8 +106,7 @@ fn beginning(source: &str, size: [f32; 2]) -> [f32; 2] {
     begins(source, || {
         let style = MarkdownStyle::from_kit(&Kit::neutral(false));
         // In a browser the second drawing may not be there yet.
-        size[1] > size[0]
-            && try_drawing(source, &style, f32::MAX).map_or(true, |across| across.size != size)
+        try_drawing(source, &style, f32::MAX).map_or(true, |across| across.size != size)
     })
 }
 
