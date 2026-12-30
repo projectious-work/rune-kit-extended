@@ -39,6 +39,7 @@ pub mod print;
 #[cfg(any(
     feature = "charts-core",
     feature = "diagrams",
+    feature = "export",
     feature = "planning",
     feature = "print",
     feature = "special-inputs",

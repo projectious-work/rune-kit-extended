@@ -121,7 +121,7 @@ pub(super) fn draw(
                     fill(path, false, *color);
                 }
                 colors => {
-                    for (at, corners) in op.points.chunks_exact(3).enumerate() {
+                    for (at, corners) in op.points.as_chunks::<3>().0.iter().enumerate() {
                         let mut path = Vec::new();
                         triangles(corners, place, &mut path);
                         if let Some(color) = colors.get(at).or(colors.last()) {
@@ -130,61 +130,46 @@ pub(super) fn draw(
                     }
                 }
             },
-            Op::Stroke {
-                points,
-                closed,
-                width,
-                cap,
-                color,
-            } => {
-                let path = line(points, *closed, place);
-                stroke(
-                    path,
-                    *width * place.by,
-                    end(*cap),
-                    vec![],
-                    ink(*color, share),
-                    out,
-                );
-            }
-            Op::Segment {
-                a,
-                b,
-                width,
-                cap,
-                color,
-            } => {
-                let path = line(&[*a, *b], false, place);
-                stroke(
-                    path,
-                    *width * place.by,
-                    end(*cap),
-                    vec![],
-                    ink(*color, share),
-                    out,
-                );
-            }
-            Op::StrokeStyled(op) => {
-                let path = line(&op.points, op.closed, place);
-                let dashes = op.style.dash_array().iter().map(|d| d * place.by);
-                let (end, width) = (end(op.style.cap()), op.width * place.by);
-                stroke(
-                    path,
-                    width,
-                    end,
-                    dashes.collect(),
-                    ink(op.color, share),
-                    out,
-                );
-            }
-            Op::FillDiagram { .. }
-            | Op::FillGradient { .. }
-            | Op::FillCompoundGradient { .. }
-            | Op::FillAreaGradient { .. }
-            | Op::RectGradient { .. } => whole = false,
+            _ => whole &= lines(op, place, share, out),
         }
     }
     whole
+}
+
+/// Adds the lines of a shape. `false` if this part is no plain line either.
+fn lines(op: &Op, place: Move, share: f32, out: &mut Vec<Item>) -> bool {
+    let (path, width, style, color) = match op {
+        Op::Stroke {
+            points,
+            closed,
+            width,
+            cap,
+            color,
+        } => {
+            let path = line(points, *closed, place);
+            (path, *width, (end(*cap), vec![]), *color)
+        }
+        Op::Segment {
+            a,
+            b,
+            width,
+            cap,
+            color,
+        } => {
+            let path = line(&[*a, *b], false, place);
+            (path, *width, (end(*cap), vec![]), *color)
+        }
+        Op::StrokeStyled(op) => {
+            let path = line(&op.points, op.closed, place);
+            let dashes = op.style.dash_array().iter().map(|d| d * place.by);
+            let style = (end(op.style.cap()), dashes.collect());
+            (path, op.width, style, op.color)
+        }
+        _ => return false,
+    };
+    let (end, dashes) = style;
+    stroke(path, width * place.by, end, dashes, ink(color, share), out);
+    true
 }
 
 fn stroke(path: Vec<Way>, width: f32, end: End, dashes: Vec<f32>, ink: Ink, out: &mut Vec<Item>) {

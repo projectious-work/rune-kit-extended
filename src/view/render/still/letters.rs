@@ -258,5 +258,5 @@ fn color_at(spec: &TextSpec, byte: usize) -> Option<Color> {
     let inside = |span: &&rune::text::Span| {
         (span.start as usize..span.end as usize).contains(&byte) && span.color.is_some()
     };
-    spec.spans.iter().filter(inside).next_back()?.color
+    spec.spans.iter().rfind(inside)?.color
 }

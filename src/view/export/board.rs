@@ -2,11 +2,11 @@
 
 use rune_kit::Kit;
 
-use super::BoardState;
+use super::Exportable;
 use crate::model::export::{Sheet, SheetCell};
 use crate::model::time::Zone;
-use crate::view::export::Exportable;
 use crate::view::messages::ExportMessages;
+use crate::view::patterns::BoardState;
 
 impl Exportable for BoardState {
     fn export_name(&self, kit: &Kit) -> String {

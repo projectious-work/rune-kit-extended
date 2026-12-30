@@ -28,6 +28,27 @@ prevails for them.
   million pixels, then the request SHALL give `limit_exceeded` and change nothing.
 - **CHE-033** The PNG file SHALL state its sharpness. Equal pictures SHALL give equal bytes.
 
+## Every view
+
+- **CHE-040** The library SHALL write a drawing as an SVG file and as pages of a PDF file: areas and lines with their own
+  coordinates and letters as outlines. No file SHALL hold a font or a part of one, and none SHALL name a source outside
+  itself. Equal drawings SHALL give equal bytes.
+- **CHE-041** An SVG file SHALL name its picture and its words for assistive technology. Words of the host SHALL be written
+  so that they cannot become markup.
+- **CHE-042** If a drawing has more than 4 million points, or a side of no length or more than 10,000
+  points, then the library SHALL give `limit_exceeded`.
+- **CHE-043** The drawing of a component SHALL show what its picture in pixels shows, in the same places and colors. What
+  has no outlines, such as a photo or a color gradient, SHALL be in it as pixels. Soft shadows SHALL be left out.
+- **CHE-044** Where a host attaches the export to a view, the view SHALL have one button that opens a menu with the formats
+  of the host: in its first toolbar, otherwise in a line above it. The menu SHALL work with the keyboard and by touch. The
+  library SHALL report the finished file with its name, or why there is none.
+- **CHE-045** The picture SHALL show the view as it stands, in its size, look and language, without toolbars, choices and
+  search fields. A list or table that scrolls by itself SHALL be in it with all of its rows, up to the size of a picture.
+  The room without content around it SHALL be cut off.
+- **CHE-046** Each chart, map, network, tree, flow diagram, plan, calendar, booking table and board of the library SHALL
+  give its data as a `Sheet`, and each of them in the gallery SHALL offer all formats.
+- **CHE-047** WHEN the host turns the export off, the view SHALL be the same as without it.
+
 ## Quality
 
 - **Reliability (fault tolerance):** 0 pictures of an older request are reported (`CHE-031`).
@@ -36,5 +57,7 @@ prevails for them.
 ## Security and data
 
 The data and the picture are data of the host; they go to the host and nowhere else. The file names no user, time or path.
-*Denial of service:* the size of a picture has a limit (`CHE-032`). The debug text of a picture holds its size only. No
+*Denial of service:* the size of a picture has a limit (`CHE-032`). The debug text of a picture holds its size only.
+Texts from others stay texts: in CSV by `excel-export@v1`, in SVG and PDF by `CHE-041`. The number of points of a drawing has
+a limit (`CHE-042`), and the sheet of a plan ends at 200,000 rows. No
 secrets, authentication or cryptography.

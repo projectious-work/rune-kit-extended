@@ -9,6 +9,7 @@
 //! and reports the finished file.
 
 mod bar;
+mod board;
 mod exporter;
 mod stage;
 

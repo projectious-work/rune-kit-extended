@@ -12,7 +12,7 @@ mod letters;
 mod shapes;
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use rune::el::virtual_rows::RowSource;
@@ -234,6 +234,7 @@ impl Still {
             places: &places,
             whole,
             frame,
+            seen: [0.0, 0.0, frame[2], frame[3]],
             scale: if scale > 0.0 { scale } else { 1.0 },
             letters: Letters::new(),
             pixels,
@@ -306,6 +307,8 @@ struct Pen<'a> {
     places: &'a HashMap<usize, [f32; 4]>,
     whole: [f32; 4],
     frame: [f32; 4],
+    /// The part of the drawing that is seen: left, top, right and bottom.
+    seen: [f32; 4],
     scale: f32,
     letters: Letters,
     pixels: Option<&'a Picture>,
@@ -340,6 +343,12 @@ impl Pen<'_> {
         let drawn = inner.rect(rect);
         self.own(el, rect, inner, share);
         let clip = clip_of(el, drawn, inner.by);
+        let before = self.seen;
+        if clip.is_some() {
+            let [x, y, w, h] = drawn;
+            let [left, top, right, bottom] = before;
+            self.seen = [x.max(left), y.max(top), right.min(x + w), bottom.min(y + h)];
+        }
         if let Some(path) = &clip {
             self.items.push(Item::Clip(path.clone()));
         }
@@ -347,12 +356,28 @@ impl Pen<'_> {
         let inside = parts.inside(at).into_iter();
         let mut children: Vec<_> = inside.map(|n| (order(n), n)).collect();
         children.sort_by_key(|(order, _)| *order);
+        let rows = parts.rows.range((at, 0)..=(at, usize::MAX));
+        let rows: HashSet<usize> = rows.map(|(_, n)| *n).collect();
         for (_, child) in children {
+            // Rune keeps rows ready before and after those that show.
+            if rows.contains(&child) && !self.is_seen(child, inner) {
+                continue;
+            }
             self.element(child, inner, share);
         }
         if clip.is_some() {
             self.items.push(Item::Release);
         }
+        self.seen = before;
+    }
+
+    fn is_seen(&self, at: usize, place: Move) -> bool {
+        let Some(rect) = self.places.get(&at) else {
+            return false;
+        };
+        let [x, y, w, h] = place.rect(*rect);
+        let [left, top, right, bottom] = self.seen;
+        x < right && x + w > left && y < bottom && y + h > top
     }
 
     /// What the element itself shows: its ground, its shapes, its text and its border.

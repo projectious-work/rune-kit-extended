@@ -1,8 +1,6 @@
 //! `KanbanBoard`: cards in columns, which the user moves by pointer, keys or buttons
 //! (`kanban-board`). The host owns the columns and cards and answers each proposed move.
 
-#[cfg(feature = "export")]
-mod export;
 mod input;
 mod lane_input;
 mod lane_view;

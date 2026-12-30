@@ -313,6 +313,7 @@ fn manifest_has_dependencies() {
         set(&[
             "rune",
             "rune-kit",
+            "rune-font",
             "rune-markdown",
             "rune-theme-projectious",
             "jiff",
@@ -345,6 +346,9 @@ fn manifest_has_dependencies() {
     let markdown = table(deps, "rune-markdown");
     assert_rune_dependency(markdown, "rune-markdown", &[]);
     assert_eq!(bool_of(markdown, "optional"), Some(true));
+    let font = table(deps, "rune-font");
+    assert_rune_dependency(font, "rune-font", &[]);
+    assert_eq!(bool_of(font, "optional"), Some(true));
 
     let jiff = table(deps, "jiff");
     assert_eq!(

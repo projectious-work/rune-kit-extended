@@ -57,17 +57,38 @@ impl Scene {
     }
 
     /// The primitives, shared, for a view that keeps them beyond the borrow of the plot.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn shared_primitives(&self) -> Arc<[Primitive]> {
         Arc::clone(&self.primitives)
     }
 
     /// The tick steps of the x and the y axis.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn steps(&self) -> (f64, f64) {
         (self.x_step, self.y_step)
     }
 
     /// A number that differs when the primitives do, so that a view can tell without keeping the
     /// old ones.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn fingerprint(&self) -> u64 {
         self.fingerprint
     }

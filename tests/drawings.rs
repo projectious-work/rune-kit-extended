@@ -12,13 +12,17 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
-use rune_kit_extended::model::export::{Drawing, PdfWriter, Picture};
+use rune_kit_extended::model::export::{Drawing, PdfWriter, Picture, Sheet};
 use rune_kit_extended::model::plot::Sample;
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, TextStyle, col, row, text};
+use rune_kit_extended::model::time::Zone;
+use rune_kit_extended::rune::{
+    Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, col, row, text,
+};
 use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
 use rune_kit_extended::view::export::{
-    ExportFailure, ExportFile, ExportState, Exporter, PictureEvent, PictureStage, PictureState,
+    ExportFailure, ExportFile, ExportFormat, ExportState, Exportable, Exporter, PictureEvent,
+    PictureStage, PictureState,
 };
 
 struct App {
@@ -215,4 +219,116 @@ fn che044_a_view_offers_all_formats_in_its_toolbar() {
         .unwrap();
         assert!(rt.state.files.is_empty() && !rt.state.export.is_busy());
     }
+}
+
+/// A list that is far longer than its window.
+struct Days {
+    kit: Kit,
+    export: ExportState,
+    files: Vec<Result<ExportFile, ExportFailure>>,
+    rows: usize,
+}
+
+impl Exportable for Days {
+    fn export_name(&self, _: &Kit) -> String {
+        "Days: 1/2".into()
+    }
+
+    fn export_sheet(&self, _: &Zone, _: &Kit) -> Option<Sheet> {
+        None
+    }
+}
+
+fn days(app: &Days, _: &mut Cx<Days>) -> El {
+    let exporter = Exporter::new(|d: &Days| &d.export, |d: &mut Days| &mut d.export)
+        .on_file(|d: &mut Days, file, _| d.files.push(file))
+        .formats(&[ExportFormat::Svg, ExportFormat::Png]);
+    let color = app.kit.c.text_strong;
+    let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(
+        app.rows,
+        24.0,
+        |_: &Days, at| at.to_string().into(),
+        move |_: &Days, at| {
+            let words = text(format!("Day {at}")).color(color);
+            row()
+                .key("button")
+                .h(24.0)
+                .child(words.on_press(|d: &mut Days| d.rows = 0))
+        },
+    );
+    let list = col().w_full().h_full().child(
+        col()
+            .key("list")
+            .w_full()
+            .grow(1.0)
+            .scroll(ScrollSpec::default())
+            .child(rows),
+    );
+    let list = exporter.attach(app, &app.kit, "days", |d: &Days| d, list);
+    col()
+        .size(300.0, 200.0)
+        .child(list)
+        .children(exporter.layer(app))
+}
+
+fn after(rows: usize, ending: &str) -> Result<ExportFile, ExportFailure> {
+    let app = Days {
+        kit: Kit::neutral(false),
+        export: ExportState::default(),
+        files: Vec::new(),
+        rows,
+    };
+    let mut rt = Runtime::new(app, days, (300.0, 200.0), Env::new(true, 1.0));
+    let mut time = 0.0;
+    let mut frames = |rt: &mut Runtime<Days>| {
+        for _ in 0..12 {
+            time += 0.02;
+            rt.frame(time);
+        }
+    };
+    frames(&mut rt);
+    rt.click("days/export-trigger");
+    frames(&mut rt);
+    assert!(rt.find("csv").is_none(), "only the formats of the host");
+    rt.click(ending);
+    frames(&mut rt);
+    assert_eq!(rt.state.files.len(), 1);
+    rt.state.files.remove(0)
+}
+
+#[test]
+fn che045_a_list_is_in_the_picture_with_all_its_rows() {
+    let file = after(60, "svg").unwrap();
+    assert_eq!(file.name, "Days 1 2.svg");
+    let svg = String::from_utf8(file.bytes).unwrap();
+    for at in [0, 30, 59] {
+        assert!(
+            svg.contains(&format!("\"Day {at}\"")),
+            "row {at} is missing"
+        );
+    }
+    // Longer than a picture may be: it ends at the limit and is no failure.
+    let svg = String::from_utf8(after(2000, "svg").unwrap().bytes).unwrap();
+    assert!(svg.contains("\"Day 400\"") && !svg.contains("\"Day 420\""));
+    let png = after(2000, "png").unwrap().bytes;
+    let side = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+    assert!(side(16) * side(20) <= 50_000_000 && side(20) > 10_000);
+}
+
+#[test]
+fn che047_a_host_turns_the_export_off() {
+    let app = Page {
+        kit: Kit::neutral(false),
+        chart: ChartState::new("chart", spec()).unwrap(),
+        export: ExportState::default(),
+        files: Vec::new(),
+        on: false,
+    };
+    let mut rt = Runtime::new(app, page, (640.0, 400.0), Env::new(true, 1.0));
+    frames(&mut rt, &mut 0.0);
+    assert!(rt.find("orders/export-trigger").is_none());
+    rt.state.on = true;
+    rt.invalidate();
+    frames(&mut rt, &mut 1.0);
+    assert!(rt.find("orders/export-trigger").is_some());
 }

@@ -552,7 +552,7 @@ impl Page {
             Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
             Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
-            Page::Export => "Excel and CSV files with real numbers and dates, and charts as sharp pictures.",
+            Page::Export => "Files from tables and charts. The other charts, maps, plans and networks have a button for them too.",
             Page::Print => "Pages for reports, long tables and plans, with a preview and a PDF file.",
             Page::Exchange => "Reads and writes the files of Microsoft Project and says what a file or a plan cannot hold.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",

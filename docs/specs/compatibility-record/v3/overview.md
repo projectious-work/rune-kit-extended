@@ -49,7 +49,7 @@ when that file no longer matches the manifests (`RKE-069`, `RKA-061`, ADR-0003).
 - **No line numbers.** Violations name the file without a line, as the checks catalog requires for
   TOML files.
 - **Package list.** `rune.packages` lists only the Rune packages a host depends on next to the crate
-  (`rune`, `rune-kit`, `rune-markdown`), not the 50 packages of the Rune repository in the lock file; `one-rune-revision` already
+  (`rune`, `rune-font`, `rune-kit`, `rune-markdown`), not the 50 packages of the Rune repository in the lock file; `one-rune-revision` already
   covers those.
 - **Reading the record.** At a release tag the file is at
   `https://raw.githubusercontent.com/projectious-work/rune-kit-extended/v<X.Y.Z>/compatibility.toml`;
