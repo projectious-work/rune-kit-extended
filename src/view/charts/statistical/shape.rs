@@ -55,7 +55,7 @@ fn values(low: f64, high: f64, zero: bool) -> Option<Window> {
     if !(zero && high == 0.0) {
         high += pad;
     }
-    Window::new(low.max(-f64::MAX), high.min(f64::MAX)).ok()
+    Window::new(low, high).ok()
 }
 
 fn bands(count: usize) -> Option<Window> {
@@ -135,7 +135,7 @@ pub(super) fn frame(spec: &StatSpec, figures: &Figures) -> Option<Frame> {
             let ends = h.edges.first().zip(h.edges.last());
             let window = ends.and_then(|(&a, &b)| {
                 let (low, high) = wider(Axis::Linear, (a, b), BESIDE);
-                Window::readable(Axis::Linear, low.max(-f64::MAX), high.min(f64::MAX))
+                Window::readable(Axis::Linear, low, high)
             });
             (Axis::Linear, window.or_else(|| Window::new(0.0, 1.0).ok()))
         }

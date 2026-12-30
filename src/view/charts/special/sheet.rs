@@ -395,7 +395,7 @@ pub(super) struct Axes {
 /// The ends of a scale with room beside the data, so that none lies on the edge of the plot.
 pub(super) fn beside([from, to]: [f64; 2]) -> [f64; 2] {
     let (from, to) = wider(Axis::Linear, (from, to), BESIDE);
-    [from.max(-f64::MAX), to.min(f64::MAX)]
+    [from, to]
 }
 
 /// How far along a scale a value is.
