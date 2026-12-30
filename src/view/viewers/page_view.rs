@@ -680,19 +680,8 @@ fn tools<S: 'static>(
             .single_line()
     };
     let count = state.document().pages().len();
-    let (edits, typed) = (link.get_mut, link.clone());
-    let field = TextInput::new(&state.go_to)
-        .width(None)
-        .label(messages.page_field.clone())
-        .placeholder(state.document().label_of(state.page()))
-        .invalid(state.wrong_page)
-        .on_edit(move |s: &mut S| &mut edits(s).go_to)
-        .on_change(move |s: &mut S, _: &mut Tx| edits(s).wrong_page = false)
-        .on_submit(move |s: &mut S, tx: &mut Tx| typed.go_to_typed(s, tx))
-        .build(kit)
-        .key(format!("{}/go", link.key));
     let place = [
-        col().w(FIELDS[0]).child(field),
+        col().w(FIELDS[0]).child(field(link, state, kit, messages)),
         quiet(
             "count",
             fill(&messages.page_count, &[("count", &count.to_string())]),
@@ -753,6 +742,26 @@ fn tools<S: 'static>(
         .items_center()
         .gap(layout.space.group)
         .children(groups)
+}
+
+/// The field for the page to go to.
+fn field<S: 'static>(
+    link: &Link<S>,
+    state: &PageViewState,
+    kit: &Kit,
+    messages: &ViewerMessages,
+) -> El {
+    let (edits, typed) = (link.get_mut, link.clone());
+    TextInput::new(&state.go_to)
+        .width(None)
+        .label(messages.page_field.clone())
+        .placeholder(state.document().label_of(state.page()))
+        .invalid(state.wrong_page)
+        .on_edit(move |s: &mut S| &mut edits(s).go_to)
+        .on_change(move |s: &mut S, _: &mut Tx| edits(s).wrong_page = false)
+        .on_submit(move |s: &mut S, tx: &mut Tx| typed.go_to_typed(s, tx))
+        .build(kit)
+        .key(format!("{}/go", link.key))
 }
 
 /// The choice between the pages and their text.
