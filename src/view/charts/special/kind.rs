@@ -142,7 +142,7 @@ pub(super) trait Kind {
     }
 
     /// The color at a share of that scale.
-    fn ramp_paint(&self, share: f32) -> Paint {
+    fn ramp_paint(&self, share: f32, _: &Look<'_>) -> Paint {
         Paint::Ramp(share)
     }
 

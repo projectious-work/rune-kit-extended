@@ -344,8 +344,11 @@ pub(crate) fn layers(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Vec<Laye
         };
         let layer = series_layer(&drawn, places.get(n), hidden)?;
         Ok(match &joins {
-            Some(joins) if n == 0 => layer.joining(Arc::clone(joins), spec.is_horizontal()),
-            _ => layer,
+            Some(joins) if n == 0 => layer
+                .with_ends()
+                .joining(Arc::clone(joins), spec.is_horizontal()),
+            Some(_) => layer.with_ends(),
+            None => layer,
         })
     });
     references.chain(series).collect()

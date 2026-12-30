@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::cut::MARGIN;
 use super::layer::{Data, Layer};
 use super::marks::series_look;
-use super::primitive::{MARKER, MarkerShape, PaintRole, Primitive, StrokePattern};
+use super::primitive::{END, JOIN, MARKER, MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::samples::Samples;
 use super::select::{Selection, to_anchors};
@@ -19,8 +19,6 @@ const LEAST_APART: f32 = 3.0;
 /// Half the width of the end of an error bar, and the width of its lines.
 const CAP: f32 = 3.0;
 const WHISKER: f32 = 1.5;
-/// The width of the line between the values at one place.
-const JOIN: f32 = 1.5;
 /// The size of the middle of a bubble, and the width of its outline.
 const MIDDLE: f32 = 3.0;
 const OUTLINE: f32 = 1.5;
@@ -83,6 +81,8 @@ pub(super) struct Extras {
     pub(super) values: Option<Samples>,
     /// The values of a line that have a marker, in the order of x.
     pub(super) marked: Option<Samples>,
+    /// Whether its points are ends of such lines.
+    pub(super) ends: bool,
 }
 
 /// Gives what a layer drew the color of another one.
@@ -458,6 +458,18 @@ pub(super) fn push(
     }
 }
 
+/// Makes the points of a layer that are the ends of connections larger.
+pub(super) fn enlarge(layer: &Layer, drawn: &mut [Primitive]) {
+    if !layer.extras.ends {
+        return;
+    }
+    for primitive in drawn {
+        if let Primitive::Marker { size, .. } = primitive {
+            *size = END;
+        }
+    }
+}
+
 /// What a layer shows below its own mark: the area of a difference.
 pub(super) fn push_under(
     layer: &Layer,
@@ -477,7 +489,7 @@ pub(super) fn push_under(
             from: at(low),
             to: at(high),
             width: JOIN,
-            role: PaintRole::Axis,
+            role: PaintRole::Join,
         });
     }
     if let (Data::Line(samples), Some(against), Selection::Runs(runs)) =
@@ -629,6 +641,12 @@ impl Layer {
     pub(crate) fn with_ranges(mut self, ranges: Arc<[Range]>, across: bool) -> Layer {
         self.extras.ranges = Some(ranges);
         self.extras.across = across;
+        self
+    }
+
+    /// The same layer with its points as the ends of connections.
+    pub(crate) fn with_ends(mut self) -> Layer {
+        self.extras.ends = true;
         self
     }
 

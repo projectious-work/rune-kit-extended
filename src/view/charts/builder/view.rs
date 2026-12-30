@@ -147,6 +147,7 @@ impl<S: 'static> ChartBuilder<S> {
                 .self_stretch()
                 .min_h(0.0)
                 .scroll(ScrollSpec::default())
+                .scroll_edge_fade(space.group)
         } else {
             row().self_stretch().flex_wrap()
         };

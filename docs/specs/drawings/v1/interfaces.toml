@@ -1,0 +1,39 @@
+# Interface catalog of drawings (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing]
+picture = "trait Picture: sketch(&self, pen: &mut Sketch<'_>)"
+pen = "Sketch::new(measure, number, Spacing): say(..), words(english, values) -> String, summarize(words), spacing(), measure(words, Type), number(value, decimals), line(points, Stroke), shape(points, Paint), region(rings, Paint), rect([left, top, width, height], radius, Paint), circle(middle, radius, Paint), text(at, Anchor, words, Type, Tone) -> rect, part(&Id, name, detail, Area), finish() -> Drawing"
+drawing = "Drawing: marks() -> &[Mark], parts() -> &[Part], summary(), size(), is_cut(), hit(at, reach) -> Option<usize>"
+curves = "arc, bezier, bow, corners, middle"
+style = "Tone::{Ink, Quiet, Faint, Ground, Series(n), Good, Warning, Bad}; Weight::{Help, Line, Outline, Data, Strong}; Dash::{Solid, Dashed, Dotted}; Tip::{None, Arrow, Dot, Bar, Ring}; Type; Anchor; Stroke; Paint; Ink; Area; Spacing"
+automaton = "Automaton::new(Vec<State>, &[Transition]) -> Result<_, ModelError>; states(), restart(), step(symbol) -> bool, active(), accepts()"
+state = "State::new(id, name): start(), accepting(), at(column, row), id(), name()"
+transition = "Transition::new(from, to, symbol): or(symbol)"
+petri_net = "PetriNet::new(Vec<NetPlace>, Vec<NetTransition>, &[NetArc]) -> Result<_, ModelError>; tokens(&Id), enabled(), fire(&Id) -> bool, restart()"
+net_place = "NetPlace::new(id, name): tokens(n), room(n), at(column, row)"
+net_transition = "NetTransition::new(id, name): at(column, row)"
+net_arc = "NetArc::new(from, to): tokens(n), blocks()"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
+
+[limits]
+marks_and_parts = "MOST_DRAWN = 40_000 each"
+states = "MOST_STATES = 500"
+transitions = "MOST_TRANSITIONS = 5_000"
+places_and_transitions = "MOST_PLACES = 500"
+arcs = "MOST_ARCS = 5_000"
+
+[view_graph]
+state = "DrawingState::new(key, picture): set_picture(picture), show_all(), selected(), select(Option<&Id>), scale(), set_overview(Option<bool>)"
+view = "DrawingView::new(label, Fn(&S) -> &DrawingState, Fn(&mut S) -> &mut DrawingState): on_event(..), data(Loadable<()>), build(&S, &Kit) -> El, build_in(&S, &Kit, &mut Vec<El>) -> El"
+event = "DrawingEvent::{Selected(Option<Id>), Activated(Id)}, non_exhaustive"
+
+[view_messages]
+texts = "DrawingMessages::english(), german(), new(language), with(english, text), texts(), language(), say(english)"
+
+[element_keys]
+keys = "<key>/pane, /part/<id>, /drawing, /zoom, /scale, /overview, /overview-toggle, /summary"
