@@ -165,6 +165,25 @@ impl Deck {
         Ok(())
     }
 
+    /// Gives many frames their notes at once, and says how many of them there was no room for.
+    pub(super) fn add_notes(&mut self, all: Vec<(Id, &str)>) -> usize {
+        let mut used: usize = self.notes.values().map(String::len).sum();
+        let mut refused = 0;
+        for (id, notes) in all {
+            if notes.trim().is_empty() {
+                continue;
+            }
+            if notes.len() > TEXT || used + notes.len() > NOTES {
+                refused += 1;
+                continue;
+            }
+            used += notes.len();
+            let old = self.notes.insert(id, notes.to_owned());
+            used -= old.map_or(0, |old| old.len());
+        }
+        refused
+    }
+
     /// The frames that a presentation leaves out.
     pub fn left_out(&self) -> impl Iterator<Item = &Id> {
         self.left_out.iter()
