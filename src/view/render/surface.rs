@@ -44,6 +44,7 @@ struct Ticked {
     x: Vec<Label>,
     y: Vec<Label>,
     /// The width of the widest y label.
+    #[cfg(feature = "charts-core")]
     widest: f32,
     /// The room left of the plot that the y labels take.
     left: f32,
@@ -458,6 +459,7 @@ impl<'a> PlotSurface<'a> {
         Ticked {
             x,
             y,
+            #[cfg(feature = "charts-core")]
             widest,
             left,
             line,

@@ -94,7 +94,6 @@ pub(crate) use network::{Patch, patches};
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 #[cfg(feature = "charts-special")]
 pub(crate) use special::{Figure, figures, kept_figures, width_of};
-pub use surface::{LabelPlace, PlotSurface};
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -102,6 +101,7 @@ pub use surface::{LabelPlace, PlotSurface};
     feature = "special-inputs",
     feature = "viewers"
 ))]
+pub use surface::{LabelPlace, PlotSurface};
 #[cfg(feature = "charts-core")]
 pub(crate) use surface::{right_room, top_room};
 #[cfg(feature = "charts-statistical")]
