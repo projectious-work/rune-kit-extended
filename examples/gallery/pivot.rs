@@ -8,7 +8,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::grid::{PivotEvent, PivotFields, PivotState, PivotView};
 
 use super::parts::{Orders, columns};
-use super::{Gallery, layout};
+use super::{Gallery, layout, phone};
 
 /// How many orders the pivot totals.
 const ORDERS: u64 = 5_000;
@@ -44,7 +44,7 @@ impl Totals {
         Some(Totals {
             orders,
             pivot,
-            said: "Drag a field to another list, or use its buttons.".into(),
+            said: "Drag a field to another list, or use its menu.".into(),
         })
     }
 
@@ -69,6 +69,8 @@ impl Totals {
                 };
                 format!("Orders behind {of}: {}", rows.len())
             }
+            PivotEvent::FieldsShown(true) => "The fields are shown.".into(),
+            PivotEvent::FieldsShown(false) => "The fields are folded away.".into(),
             // The cursor, and what a later version adds.
             _ => return,
         };
@@ -113,14 +115,21 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     .on_event(reported)
     .shared_rows(true)
     .build(state, k);
+    // On a phone the page shows either the table or the lists.
+    let folds = !phone::compact(k).on;
     let fields = PivotFields::new(
         |g| &own(g).pivot,
         |g| &mut own_mut(g).pivot,
         |g| &own(g).orders,
     )
     .on_event(reported)
+    .foldable(folds)
     .build(state, k);
     let said = layout::status(k, "pivot/said", &totals.said);
-    let side = layout::side(k, "pivot/side", [fields]).w(FIELDS);
+    let side = if folds && !totals.pivot.fields_shown() {
+        col().key("pivot/side").child(fields)
+    } else {
+        layout::side(k, "pivot/side", [fields]).w(FIELDS)
+    };
     layout::told(k, None, said, layout::card(k, table), Some(side))
 }

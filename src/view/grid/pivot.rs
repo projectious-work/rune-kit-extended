@@ -2,6 +2,7 @@
 //! arranges it, by pointer and keyboard.
 
 mod cells;
+mod entries;
 mod fields;
 mod keys;
 mod state;

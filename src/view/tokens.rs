@@ -11,6 +11,7 @@ mod arrow;
 mod canvas;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chords",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",
@@ -59,6 +60,7 @@ pub use canvas::CanvasTokens;
 pub(in crate::view) use canvas::exact;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chords",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",

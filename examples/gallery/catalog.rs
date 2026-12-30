@@ -5,9 +5,10 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, algorithms, approval, charts, chemistry, chess, compare, delivery, diagrams,
-    entries, export, formula_input, formulas, inputs, inspector, live_demo, maps, motion, overview,
-    patterns, references, shares, special, statistics, trends, versions, video_view, viewers,
+    Gallery, access, algorithms, approval, charts, chemistry, chess, chords, compare, delivery,
+    diagrams, entries, export, formula_input, formulas, inputs, inspector, live_demo, maps, motion,
+    overview, patterns, references, shares, special, statistics, trends, versions, video_view,
+    viewers,
 };
 
 /// One example of a page.
@@ -176,6 +177,12 @@ const CHEMISTRY: &[Example] = &[
     example("angles", "Structures from chemfig", chemistry::angles),
     example("notation-own", "Write your own", chemistry::own_text),
 ];
+const CHORDS: &[Example] = &[
+    example("chord-song", "A song with chords", chords::song),
+    example("riff", "Tablature", chords::riff),
+    example("fingerings", "Fingerings", chords::fingerings),
+    example("own-song", "Your own", chords::yours),
+];
 const COMPARE: &[Example] = &[
     example("stacked", "Stacked bars", compare::stacked),
     example("ranking", "Horizontal bars", compare::chart::<1>),
@@ -276,6 +283,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::References => REFERENCES,
         Page::Chess => CHESS,
         Page::Chemistry => CHEMISTRY,
+        Page::Chords => CHORDS,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
         Page::Diagrams => DIAGRAMS,
