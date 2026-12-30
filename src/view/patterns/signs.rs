@@ -3,7 +3,7 @@
 use rune::Icon;
 
 /// An arrow back.
-#[cfg(any(feature = "editors", feature = "viewers"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "viewers"))]
 pub(in crate::view) static UNDO: Icon = Icon {
     name: "undo",
     view: 16.0,
@@ -11,7 +11,7 @@ pub(in crate::view) static UNDO: Icon = Icon {
 };
 
 /// An arrow forth.
-#[cfg(any(feature = "editors", feature = "viewers"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "viewers"))]
 pub(in crate::view) static REDO: Icon = Icon {
     name: "redo",
     view: 16.0,

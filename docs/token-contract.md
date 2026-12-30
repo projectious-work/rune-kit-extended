@@ -128,6 +128,22 @@ Feature `document-view`.
 | `embed_height` | Height of a drawn chart or plan, in points | `f32` | points | `360.0` | light and dark alike | the neutral derivation applies |
 | `content_width` | Largest width of the text, in points | `f32` | points | `720.0` | light and dark alike | the neutral derivation applies |
 
+## CanvasTokens
+
+Feature `canvas`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ground` | Ground of a drawing without a color of its own | `Color` | — | `c.bg_base` | light and dark; carries `ink` | the neutral derivation applies |
+| `grid` | Points of the grid | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `ink` | Lines and texts: ink, gray, red, orange, yellow, green, teal, blue, violet | `[Color; 9]` | — | `c.text_base` and eight fixed colors for each appearance | light and dark; needs 4.5:1 to `ground` | the neutral derivation applies |
+| `area` | Areas that are filled evenly, in the same order | `[Color; 9]` | — | `ground` with 30 % of the bright colors on a light ground, 20 % of the deep ones on a dark one | light and dark; `ink` of the same color on it needs 4.5:1 | the neutral derivation applies |
+| `hatch` | Lines that fill an area, in the same order | `[Color; 9]` | — | `ground` with 55 % of `ink` | light and dark; none needed: the edge of the shape is an `ink` | the neutral derivation applies |
+| `chosen` | Frame and handles of what is chosen | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
+| `guide` | Lines that show why something snapped | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `pointer` | Trail of the pointer to show things with | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `hand` | Font of texts that look written by hand; the library brings none | `Option<Family>` | — | `None`: the font of the application | light and dark alike | the neutral derivation applies |
+
 ## EditorTokens
 
 Feature `editors`.

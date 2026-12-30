@@ -153,6 +153,8 @@ pub enum Page {
     Images,
     /// An image to turn, cut and mark.
     ImageEditing,
+    /// A free drawing.
+    Canvas,
     /// The files of a project.
     FileManager,
     /// A document that has pages.
@@ -350,6 +352,7 @@ const GROUPS: [Group; 10] = [
             Page::Paged,
             Page::Images,
             Page::ImageEditing,
+            Page::Canvas,
             Page::FileManager,
             Page::Export,
             Page::Print,
@@ -543,6 +546,7 @@ impl Page {
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
             Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
+            Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
             Page::Paged => about("page-view", "Paged documents", &signs::PAGES, "A PDF or a converted office document, page by page or as text."),
             Page::Networks => about("networks", "Large networks", &signs::GRAPH, "Up to 2,500 packages that arrange themselves, to search and to follow."),
@@ -667,6 +671,7 @@ impl Page {
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
+            Page::Canvas => "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application.",
             Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
             Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
@@ -729,6 +734,7 @@ impl Page {
                 | Page::Bibliography
                 | Page::JsonTree
                 | Page::ImageEditing
+                | Page::Canvas
                 | Page::FileManager
                 | Page::Paged
                 | Page::Networks

@@ -7,6 +7,8 @@
 
 #[cfg(feature = "patterns")]
 mod arrow;
+#[cfg(feature = "canvas")]
+mod canvas;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -51,6 +53,10 @@ mod viewers;
 
 #[cfg(feature = "patterns")]
 pub use arrow::ArrowTip;
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasTokens;
+#[cfg(feature = "canvas")]
+pub(in crate::view) use canvas::exact;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -66,6 +72,7 @@ pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-network",
     feature = "charts-special",
     feature = "maps",
@@ -73,6 +80,7 @@ pub use codes::CodeTokens;
 ))]
 pub(in crate::view) use design::overline;
 #[cfg(any(
+    feature = "canvas",
     feature = "operations",
     feature = "planning",
     feature = "scheduling",
@@ -85,7 +93,7 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
-#[cfg(feature = "drawings")]
+#[cfg(any(feature = "canvas", feature = "drawings"))]
 pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;

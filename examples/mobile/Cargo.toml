@@ -64,6 +64,7 @@ features = [
     "assistant",
     "operations",
     "biology",
+    "canvas",
     "stories",
     "theme-projectious",
     "themes",
