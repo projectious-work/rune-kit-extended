@@ -14,7 +14,7 @@ use super::paint::Kept;
 use super::panel::Panels;
 use super::tool::CanvasTool;
 use super::writing::Writing;
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{Id, ModelError, People};
 use crate::model::canvas::{
     Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
     turned,
@@ -122,9 +122,20 @@ pub struct CanvasState {
     pub(super) tried: Option<Canvas>,
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
+    pub(super) people: People,
 }
 
 impl CanvasState {
+    /// Who works on the drawing together.
+    pub fn people(&self) -> &People {
+        &self.people
+    }
+
+    /// Says who works on the drawing together. The host calls it when someone comes or goes.
+    pub fn set_people(&mut self, people: People) {
+        self.people = people;
+    }
+
     /// Goes into an object, whose parts then take input.
     pub(super) fn enter(&mut self, id: &Id) -> bool {
         let there = self.canvas.get(id);
