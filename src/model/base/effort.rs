@@ -381,9 +381,17 @@ fn mark_units(c: char) -> usize {
         // So do the vowels from Hebrew to Thaana.
         '\u{590}'..='\u{8ff}' => 2,
         '\u{e00}'..='\u{eff}' => 5,
+        '\u{109b}' => 10,
         '\u{1000}'..='\u{109f}' => 6,
-        // These scripts set letters below others.
-        '\u{f00}'..='\u{fff}' | '\u{11c70}'..='\u{11cbf}' => 14,
+        // Signs of several parts, which Tibetan has only in words from Sanskrit.
+        '\u{f77}' | '\u{f79}' => 46,
+        '\u{f73}' | '\u{f76}' | '\u{f78}' | '\u{f81}' => 36,
+        // The vowels over letters are drawn slower than the letters below others.
+        '\u{f72}' | '\u{f7a}'..='\u{f7d}' | '\u{f80}' => 18,
+        '\u{f39}' | '\u{f75}' | '\u{f7e}'..='\u{f7f}' | '\u{f82}'..='\u{f87}' => 21,
+        '\u{f00}'..='\u{fff}' => 11,
+        '\u{11cb0}'..='\u{11cb6}' => 26,
+        '\u{11c70}'..='\u{11cbf}' => 14,
         '\u{900}'..='\u{1cff}' | '\u{a800}'..='\u{abff}' | '\u{11000}'..='\u{11fff}' => {
             8 + 2 * parts(c)
         }
@@ -399,6 +407,9 @@ const NARROW_UNITS: usize = 2;
 /// and so do their letters, which are narrow.
 fn letter_units(c: char) -> usize {
     match c {
+        // Marks do not stand on digits and signs, and many of these are narrow.
+        _ if !c.is_alphabetic() => NARROW_UNITS,
+        '\u{17dc}' => NARROW_UNITS,
         '\0'..='\u{8ff}'
         | '\u{f0b}'
         | '\u{1800}'..='\u{18af}'
@@ -1315,6 +1326,17 @@ mod tests {
                 let text = word.replace('i', narrow) + narrow;
                 assert!(Piled::default().add(&text.repeat(1_200)), "{text}");
             }
+        }
+        // So do digits and signs for those of their own.
+        for part in [
+            "៱\u{17c4}",
+            "\u{17dc}\u{17cc}",
+            "၁\u{102d}\u{102f}",
+            "༡\u{f72}",
+            "ཀཁ\u{f77}",
+            "𑱲𑱳\u{11cb6}",
+        ] {
+            assert!(Piled::default().add(&part.repeat(3_000)), "{part}");
         }
         for part in PILES {
             assert!(Piled::default().add(&part.repeat(1_200)), "{part}");
