@@ -1,0 +1,65 @@
+# Interface catalog of document-viewer (feature v3).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[document_state]
+type = "DocumentState"
+new = "DocumentState::new(key)"
+methods = ["set_source(text, &DocumentLimits) -> Result<(), ModelError>", "source() -> &str", "outline() -> &[Heading]", "set_query(text)", "matches() -> usize", "current() -> Option<usize>", "next(tx)", "previous(tx)", "go_to(heading, tx)"]
+heading = ["level: u8", "text: String", "key: String"]
+
+[limits]
+type = "DocumentLimits"
+fields = ["document_bytes", "markdown_nesting", "diagram_bytes", "image_bytes", "image_pixels"]
+defaults = "the limits of the architecture, except image_bytes = 268435456, which counts decoded memory (requirements, Deviations)"
+
+# Above one of these the error is limit_exceeded with the name paragraph_effort. The host cannot change them.
+[fixed_counts]
+lines = 500000
+signs = "400000 of * _ ~ [ ] ` $ < & | and the backslash; | counts three times"
+elements = "100000: each paragraph, heading, list item, picture, rule, code block and table; a table in a list or quote counts its cells"
+elements_together = "40000 elements in one list or quote"
+
+# What is laid out together. The effort counts its letters, its joined signs, and marks of scripts that few fonts can draw.
+[together]
+units = ["one paragraph", "one list or quote", "a document of up to 64 blocks", "64 neighbouring lines of code or rows of a table", "one diagram", "one data block", "all words of more than 1000 letters outside ASCII"]
+about = "1 million English letters, 150000 letters of another script; in the labels of a diagram 10000 letters of a script that few fonts can draw"
+
+# Marks on letters (Unicode categories Mn, Mc and Me: accents, vowel signs) are slow to draw and drawn again on each step of scrolling.
+[marks]
+density = "for each letter of the same script: accents 1/2; vowel signs from U+0590 to U+08FF 1, Thai and Lao 4/5, Burmese 4/3, Tibetan 4/9 for vowel signs and 8/11 for letters below others, Marchen 4/7, other scripts with vowel signs 4/5, less for a sign drawn as several parts; other marks 2/3. Of marks that take no room of their own also at most one for every two characters, two for every three in Burmese"
+excess = "500 above that density, counted on through the texts in their order; letters without a mark lower the count. Characters of another script, spaces, digits and punctuation lower it by a quarter of a letter of the script of the marks, Chinese, Japanese and Korean letters by half"
+no_room = "marks, characters other than known letters, digits, emoji and common punctuation, line ends, spaces after a space, the words for a picture and a word from its 101st letter on lower nothing"
+code = "2000 in 64 neighbouring lines, whatever stands beside them"
+table = "4000 in the rows of about 40 lines, whatever stands beside them"
+diagram = "2000 in its labels together"
+result = "above it the error is limit_exceeded with the name paragraph_effort"
+
+[search]
+rule = "Rune's search over drawn text, within one block, without regard to case and to accents that the query leaves out"
+
+[document_view]
+types = ["DocumentView", "DocumentOutline", "DocumentSearch", "DocumentEvent", "LinkTarget"]
+events = ["Link(LinkTarget), non_exhaustive"]
+committed_state = ["source"]
+transient_state = ["everything else in DocumentState: query, current match, marked heading; the scroll position"]
+copy_source = "a button of DocumentSearch puts the source on the clipboard itself; there is no event"
+images = "DocumentView::images(Fn(&str) -> Option<Image>): the resolver of the host"
+link_kinds = ["Address(String): a scheme of the allow list", "Relative(String)", "Anchor(String): without the #"]
+link_schemes = "policy.link_schemes of the architecture; the host can replace them"
+renderers = "Rune's MarkdownRenderers, passed to one view"
+builder = ["DocumentView::new()", "on_event(Fn(&mut S, DocumentEvent, &mut Tx))", "link_schemes(schemes)", "images(resolver)", "limits(DocumentLimits)", "renderers(MarkdownRenderers)", "data(Loadable<()>)", "build(&DocumentState, &Kit) -> El"]
+
+[roles]
+outline = "navigation with links; the current one marked"
+search = "search with a text field, buttons for previous and next, and a status with the count"
+document = "document"
+image_placeholder = "image, named by its alternative text"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with document_"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["document.viewer.search"]
