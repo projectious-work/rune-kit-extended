@@ -13,15 +13,18 @@ mod spacing;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use app::{Appearance, Gallery, PAGES, Page, Scene};
+use app::{Appearance, Gallery, PAGES, Page, Scene, Theme};
 use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, el};
 use rune_kit_extended::model::plot::PlotInput;
 use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::themes::color_theme;
 use rune_kit_extended::view::tokens::{ChartTokens, Density, Design};
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1200, 800);
+/// High enough for all controls of the page "Plot".
+const TALL: (u32, u32) = (1200, 960);
 /// So many pages in one window: a check of Rune's debug build stops after a longer walk.
 const WALK: usize = 3;
 
@@ -171,30 +174,6 @@ fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
 
 /// The contrast of WCAG 2.2 between a color drawn over a background and that background.
 fn contrast(color: rune::Color, on: rune::Color) -> f32 {
-    let channel = |v: f32| {
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let light = |c: [f32; 3]| {
-        let [r, g, b] = c.map(channel);
-        0.2126 * r + 0.7152 * g + 0.0722 * b
-    };
-    let over = |v: f32, under: f32| v * color.a + under * (1.0 - color.a);
-    let a = light([
-        over(color.r, on.r),
-        over(color.g, on.g),
-        over(color.b, on.b),
-    ]);
-    let b = light([on.r, on.g, on.b]);
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
-
-/// The same with `Color` taken as linear light, as `token-contract-and-stories` defines it: a
-/// translucent color is first blended over its background in encoded sRGB.
-fn linear_contrast(color: rune::Color, on: rune::Color) -> f32 {
     let encode = |v: f32| match v <= 0.003_130_8 {
         true => v * 12.92,
         false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
@@ -216,8 +195,16 @@ fn linear_contrast(color: rune::Color, on: rune::Color) -> f32 {
 
 #[test]
 fn edges_of_controls_and_quiet_text_can_be_read() {
-    for appearance in Appearance::ALL {
-        let kit = appearance.kit();
+    let mut gallery = Gallery::new();
+    // The brand's own pairs are those of `PTH-012`.
+    let ours = |theme: &Theme| matches!(theme, Theme::Neutral | Theme::Color(_));
+    let looks = Theme::entries().into_iter().filter(ours);
+    let looks = looks.flat_map(|theme| Appearance::ALL.map(|a| (theme, a)));
+    for (theme, appearance) in looks {
+        gallery.set_theme(theme);
+        gallery.set_appearance(appearance);
+        let kit = gallery.kit_with(false);
+        let appearance = (theme, appearance);
         let field = kit.elevation.input()[0].color;
         let button = kit.elevation.button_neutral[0].color;
         let radio = kit
@@ -225,25 +212,16 @@ fn edges_of_controls_and_quiet_text_can_be_read() {
             .radio_look
             .and_then(|look| look.unchecked_border);
         for on in [kit.c.page, kit.c.bg_base] {
-            for edge in [
-                field,
-                button,
-                radio.unwrap(),
-                kit.c.border_weak,
-                kit.c.std_border,
-            ] {
+            let edges = [field, button, kit.c.border_weak, kit.c.std_border];
+            for edge in edges.into_iter().chain(radio) {
                 let found = contrast(edge, on);
-                assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
-                let found = linear_contrast(edge, on);
                 assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
             }
             let found = contrast(kit.c.text_muted, on);
             assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
-            let found = linear_contrast(kit.c.text_muted, on);
-            assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
         }
         for on in [kit.c.bg_base, kit.c.layer_01] {
-            let found = linear_contrast(kit.c.text_accent, on);
+            let found = contrast(kit.c.text_accent, on);
             assert!(found >= 4.5, "{appearance:?}: the mark has {found:.2}");
         }
     }
@@ -258,6 +236,13 @@ fn gal042_gal063_the_kit_is_regular_and_its_dividing_lines_are_quiet() {
         assert_eq!(kit.c.border_muted, plain.c.border_muted);
         assert_eq!(kit.c.border_base, plain.c.border_base);
     }
+    let mut gallery = Gallery::new();
+    gallery.set_theme(Theme::from_id("tokyo-night").unwrap());
+    gallery.set_appearance(Appearance::Dark);
+    let plain = color_theme("tokyo-night").unwrap().kit();
+    let muted = |contrast| gallery.kit_with(contrast).c.border_muted;
+    assert_eq!(muted(false), plain.c.border_muted);
+    assert_ne!(muted(true), plain.c.border_muted);
     let line = |more: bool| {
         let mut rt = run(false);
         rt.set_system_increased_contrast(more);
@@ -696,7 +681,7 @@ fn drag(rt: &mut Runtime<Gallery>, days: f32) {
 
 #[test]
 fn a_gantt_bar_moves_by_drag_and_by_button_when_the_host_accepts() {
-    let mut rt = run(false);
+    let mut rt = run_at(false, TALL);
     shows(&mut rt, Page::Plot);
     rt.state.start_recording(false, None);
     click(&mut rt, "control/gantt/Move one day later");
@@ -714,7 +699,7 @@ fn a_gantt_bar_moves_by_drag_and_by_button_when_the_host_accepts() {
 
 #[test]
 fn a_gantt_bar_stays_when_the_host_rejects() {
-    let mut rt = run(false);
+    let mut rt = run_at(false, TALL);
     shows(&mut rt, Page::Plot);
     rt.state.start_recording(false, None);
     click(&mut rt, "gantt-switch");
@@ -1780,7 +1765,7 @@ fn the_pictures_of_the_new_pages() {
         ("network", 800),
         ("capacity", 800),
         ("pivot", 800),
-        ("shares", 1900),
+        ("shares", 2400),
         ("forms", 3500),
         ("diagrams", 2700),
     ];

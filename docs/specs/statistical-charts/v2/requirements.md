@@ -34,7 +34,8 @@ prevails for them.
 - **STA-032** The color scale SHALL be sequential, or diverging about a middle with equal reach on both sides, and
   SHALL have a legend with its ends.
 - **STA-033** Each value SHALL be readable without color: in its cell where the values of all
-  cells in view fit, and always in the readout and table.
+  cells in view fit, and always in the readout and table. The value in a cell SHALL have no box: its ink SHALL be the one that has at
+  least 4.5:1 on the color of the cell (`PLE-049`).
 - **STA-034** The first category row SHALL be the top one; the first binned row SHALL be the lowest.
 
 ## Waterfall and Pareto

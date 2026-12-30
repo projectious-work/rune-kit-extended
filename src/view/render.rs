@@ -38,6 +38,8 @@ mod input;
 mod labels;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "math")]
+mod math;
 #[cfg(feature = "charts-network")]
 mod network;
 #[cfg(any(
@@ -62,6 +64,8 @@ mod still;
     feature = "viewers"
 ))]
 mod surface;
+#[cfg(any(feature = "node-editor", feature = "planning"))]
+mod tip;
 #[cfg(feature = "charts-core")]
 mod whole;
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
@@ -74,6 +78,8 @@ mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use chart::measure_in;
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
@@ -96,6 +102,8 @@ pub(crate) use input::pointed;
 pub(crate) use labels::Numbers;
 #[cfg(feature = "maps")]
 pub(crate) use map::{MapArea, MapMark, map_drawing, map_input};
+#[cfg(feature = "math")]
+pub(crate) use math::{Lately, formula_drawing, letter_size, text_with_boxes};
 #[cfg(feature = "charts-network")]
 pub(crate) use network::{Patch, patches};
 #[cfg(feature = "planning")]
@@ -114,6 +122,8 @@ pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 pub use surface::{LabelPlace, PlotSurface};
 #[cfg(feature = "charts-core")]
 pub(crate) use surface::{right_room, top_room};
+#[cfg(feature = "node-editor")]
+pub(crate) use tip::before_tip;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]
