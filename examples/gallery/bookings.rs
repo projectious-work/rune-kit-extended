@@ -160,7 +160,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         k,
         Some(layout::controls(k, items)),
         said,
-        view.build(state, k),
+        layout::panel(k, view.build(state, k)),
         None,
     )
 }

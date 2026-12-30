@@ -116,6 +116,7 @@ pub(super) fn details<S: 'static>(
             .gap(layout.space.related)
             .padding(layout.space.group)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .child(head)
             .child(body)

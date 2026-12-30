@@ -375,7 +375,12 @@ pub fn notifications(state: &Gallery, k: &Kit) -> El {
         .grow(1.0)
         .min_h(0.0)
         .child(center("notices", news, &clock).build(k));
-    layout::work(k, Some(layout::controls(k, items)), main, None)
+    layout::work(
+        k,
+        Some(layout::controls(k, items)),
+        layout::panel(k, main),
+        None,
+    )
 }
 
 /// The page with the activity history.
@@ -389,7 +394,7 @@ pub fn activity(state: &Gallery, k: &Kit) -> El {
     .on_event(|g: &mut Gallery, event, _| g.news.activity(event))
     .build(&news.history, k, &mut state.layers.borrow_mut());
     let line = layout::controls(k, [said(k, "activity/said", &news.did)]);
-    layout::work(k, Some(line), history, None)
+    layout::work(k, Some(line), layout::panel(k, history), None)
 }
 
 fn said(k: &Kit, key: &str, words: &str) -> El {

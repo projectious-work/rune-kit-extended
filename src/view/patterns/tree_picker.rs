@@ -356,6 +356,7 @@ fn tree<S: 'static>(
         .h(shown)
         .self_stretch()
         .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_base)
         .scroll(ScrollSpec {
             stick_bottom: false,

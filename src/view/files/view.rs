@@ -521,6 +521,7 @@ fn around<S: 'static>(
         .items_center()
         .justify_center()
         .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_base)
         .child(panel.build(kit))
 }
@@ -641,6 +642,7 @@ fn entries<S: 'static>(
         .min_h(0.0)
         .self_stretch()
         .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_base)
         .scroll(ScrollSpec::default())
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, shape.columns, tx))

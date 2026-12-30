@@ -260,6 +260,7 @@ pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, rows: Rows) -> El {
         .min_h(0.0)
         .self_stretch()
         .radius(measures(&kit).shape.panel)
+        .fill(kit.c.bg_base)
         .border(measures(&kit).shape.line, kit.c.border_base)
         .padding(measures(&kit).space.control)
         .scroll(ScrollSpec::stick_bottom())

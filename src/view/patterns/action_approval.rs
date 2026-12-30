@@ -324,6 +324,7 @@ impl<'a> ActionApproval<'a> {
             .gap(space.related)
             .padding(space.panel)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .child(
                 self.choice(kit, open, action, name, included)

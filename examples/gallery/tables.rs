@@ -154,7 +154,7 @@ pub fn work(
     }
     let table = table.map(|table| {
         let place = col().w_full().grow(1.0).min_h(0.0);
-        place.child(table)
+        place.child(layout::card(k, table))
     });
     let main = col()
         .w_full()

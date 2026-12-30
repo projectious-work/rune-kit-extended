@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune_kit_extended::rune::{Color, Cx, El, Env, Runtime, Shadow};
-use rune_kit_extended::rune_kit::{Kit, KitEnv, KitExt as _};
+use rune_kit_extended::rune_kit::{Kit, KitEnv, KitExt as _, PopupBackdrop};
 use rune_kit_extended::view::stories::{Story, stories};
 use rune_kit_extended::view::theme_projectious::rune_theme_projectious::ThemeOptions;
 use rune_kit_extended::view::theme_projectious::rune_theme_projectious::values::{
@@ -61,12 +61,30 @@ fn environments() -> Vec<KitEnv> {
         .collect()
 }
 
+/// The `Kit` of the theme with the surfaces that the catalog assigns (`surfaces`).
+fn surfaces(mut kit: Kit) -> Kit {
+    let card = kit.c.layer_01;
+    kit.c.bg_base = card;
+    kit.c.bg_deep = card;
+    kit.c.layer_01 = kit.c.layer_02;
+    kit.c.layer_02 = kit.c.layer_03;
+    kit.metrics.menu.as_mut().unwrap().fill.get_or_insert(card);
+    let dialog = kit.metrics.dialog.as_mut().unwrap();
+    dialog.fill.get_or_insert(card);
+    let popup = kit
+        .metrics
+        .popup_backdrop
+        .get_or_insert(PopupBackdrop::NONE);
+    popup.fill.get_or_insert(card);
+    kit
+}
+
 /// Calls `check` with the name, the appearance, the `Kit` here and the theme's own one, for every look
 /// in every environment.
 fn each(check: impl Fn(&str, Appearance, &Kit, &Kit)) {
     for (name, choice, appearance) in LOOKS {
         for env in environments() {
-            let own = ThemeOptions::new().with_appearance(choice).kit(&env);
+            let own = surfaces(ThemeOptions::new().with_appearance(choice).kit(&env));
             check(name, appearance, &kit(choice, &env), &own);
         }
     }
@@ -122,8 +140,11 @@ fn pth005_the_rest_of_the_kit_is_the_themes() {
         let design = have.ext_override::<Design>().unwrap().clone();
         let chart = have.ext_override::<ChartTokens>().unwrap().clone();
         let plan = have.ext_override::<PlanningTokens>().unwrap().clone();
+        let grid = have.ext_override::<GridTokens>().unwrap().clone();
+        let formats = *have.ext_override::<GridFormatTokens>().unwrap();
         // Debug shows every field, also those that this crate cannot read.
         let expected = own.clone().with_ext(chart).with_ext(plan).with_ext(design);
+        let expected = expected.with_ext(grid).with_ext(formats);
         assert_eq!(format!("{have:?}"), format!("{expected:?}"), "{name}");
     });
 }
@@ -257,6 +278,7 @@ fn pth007_and_pth016_charts_and_plans_have_the_assigned_colors() {
             series: brand.series,
             gain: brand.gain,
             loss: brand.loss,
+            selection: brand.series[0],
             sequential_high: brand.series[0],
             diverging_low: brand.series[1],
             diverging_high: brand.series[0],
@@ -267,11 +289,43 @@ fn pth007_and_pth016_charts_and_plans_have_the_assigned_colors() {
         let mut plan = PlanningTokens::derive(&own.clone().with_ext(chart));
         plan.task = brand.series[0];
         assert_ne!(plan.task, own.c.bg_accent);
-        if appearance == Appearance::Light {
-            plan.non_working = own.c.layer_02;
+        if appearance != Appearance::Light {
+            plan.non_working = own.c.page;
+        } else {
             assert!(luminance(plan.non_working) <= luminance(plan.working));
         }
         assert_eq!(have.ext_override::<PlanningTokens>(), Some(&plan), "{name}");
+    });
+}
+
+#[test]
+fn pth017_cards_stand_out_from_the_page_and_bands_from_the_cards() {
+    each(|name, appearance, have, _| {
+        let c = &have.c;
+        assert_ne!(c.page, c.bg_base, "{name}");
+        assert_ne!(c.bg_base, c.layer_01, "{name}");
+        assert_eq!(c.bg_base, BrandValues::of(appearance).levels.card.surface);
+        if appearance == Appearance::Light {
+            let [card, band, second] = [c.bg_base, c.layer_01, c.layer_02].map(luminance);
+            assert!(card > band && band > second, "{name}");
+        }
+    });
+}
+
+#[test]
+fn pth018_selections_and_bars_of_tables_are_not_in_the_accent() {
+    each(|name, appearance, have, _| {
+        let mark = BrandValues::of(appearance).charts.series[0];
+        let mut plain = have.clone();
+        plain.c.bg_accent = mark;
+        let (grid, formats) = (GridTokens::derive(&plain), GridFormatTokens::derive(&plain));
+        assert_eq!(have.ext_override::<GridTokens>(), Some(&grid), "{name}");
+        assert_eq!(
+            have.ext_override::<GridFormatTokens>(),
+            Some(&formats),
+            "{name}"
+        );
+        assert_ne!(mark, have.c.bg_accent);
     });
 }
 
@@ -418,7 +472,8 @@ fn named(kit: &Kit, name: &str) -> Vec<Color> {
     let v = kit.ext::<ViewerTokens>();
     let level = |i: usize| kit.ext::<Design>().level[i].surface;
     vec![match name {
-        "page" => kit.c.bg_base,
+        "page" => kit.c.page,
+        "card" => kit.c.bg_base,
         "surface" => kit.c.layer_01,
         "c.text_base" => kit.c.text_base,
         "c.text_muted" => kit.c.text_muted,

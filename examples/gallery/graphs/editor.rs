@@ -165,5 +165,5 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
     let said = layout::status(k, "editor/said", &report.said);
-    Some(layout::told(k, None, said, view, None))
+    Some(layout::told(k, None, said, layout::panel(k, view), None))
 }

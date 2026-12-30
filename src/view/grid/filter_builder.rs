@@ -116,6 +116,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
             .label(join_words(group.join, texts).to_owned())
             .padding(space.panel)
             .radius(shape.panel)
+            .fill(kit.c.bg_base)
             .border(shape.line, kit.c.border_muted)
     }
 

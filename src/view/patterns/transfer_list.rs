@@ -342,6 +342,7 @@ fn list<S: 'static>(s: &S, kit: &Kit, link: &Link<S>, side: Side, name: &str) ->
         .h(ROWS_SHOWN * height)
         .self_stretch()
         .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_base)
         .scroll(ScrollSpec {
             stick_bottom: false,

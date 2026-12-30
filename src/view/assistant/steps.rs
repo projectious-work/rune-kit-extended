@@ -138,6 +138,7 @@ pub(super) fn steps<S: 'static>(
             .gap(layout.space.group)
             .padding(layout.space.group)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .children(lines.collect::<Vec<_>>())
     });

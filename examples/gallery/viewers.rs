@@ -473,7 +473,12 @@ pub fn editor_page(state: &Gallery, k: &Kit) -> El {
     )
     .on_event(|s, event, _| s.viewers.photo.event(event));
     let main = editor.build_in(state, k, &mut state.standard.layers.borrow_mut());
-    layout::work(k, Some(layout::controls(k, items)), main, None)
+    layout::work(
+        k,
+        Some(layout::controls(k, items)),
+        layout::panel(k, main),
+        None,
+    )
 }
 
 /// The page `page-view`.

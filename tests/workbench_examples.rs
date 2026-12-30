@@ -93,6 +93,7 @@ fn enter(rt: &mut Rt, key: &str) {
 fn open_at(size: (u32, u32), appearance: Appearance, bench: &str) -> Rt {
     let mut gallery = Gallery::new();
     gallery.set_appearance(appearance);
+    gallery.unfold_all();
     let dark = appearance == Appearance::Dark;
     let size = (size.0 as f32, size.1 as f32);
     let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));

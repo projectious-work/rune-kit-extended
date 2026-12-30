@@ -296,7 +296,7 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         k,
         Some(layout::controls(k, controls)),
         said,
-        table.cards(phone::compact(k).on).build(state, k),
+        layout::card(k, table.cards(phone::compact(k).on).build(state, k)),
         Some(side(k, [filters, columns])),
     )
 }
@@ -337,7 +337,7 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
         let main = main.child(view).child(linked);
         return layout::beside(k, "Contents", main, Some(col().child(outline)));
     }
-    let main = main.child(linked).child(view);
+    let main = main.child(linked).child(layout::card(k, view));
     row()
         .grow(1.0)
         .self_stretch()

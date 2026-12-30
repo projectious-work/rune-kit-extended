@@ -130,6 +130,7 @@ impl StatusCard {
             .px(layout.space.group)
             .py(layout.space.related)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .role("group")
             .label(said)

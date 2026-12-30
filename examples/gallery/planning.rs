@@ -443,7 +443,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     items.push(layout::status(k, "planning/said", &planning.said));
     let mut parts = [
         layout::controls(k, items),
-        view(state, k).grow(1.0).min_h(0.0).self_stretch(),
+        layout::panel(k, view(state, k).grow(1.0).min_h(0.0).self_stretch()),
     ];
     if phone::compact(k).on {
         // The plan first: what the host does with it can wait.

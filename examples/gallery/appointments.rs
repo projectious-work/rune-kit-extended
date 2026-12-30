@@ -334,5 +334,6 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
     if let Some(now) = time(1, 10 * 60 + 40) {
         view = view.now(now);
     }
-    layout::told(k, Some(controls), said, view.build(state, k), side)
+    let view = layout::panel(k, view.build(state, k));
+    layout::told(k, Some(controls), said, view, side)
 }

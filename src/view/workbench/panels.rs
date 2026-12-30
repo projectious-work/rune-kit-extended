@@ -258,7 +258,8 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .key(format!("{key}/root"))
             .role("group")
             .label(self.name.clone())
-            .fill(kit.c.bg_base)
+            // The panels are cards on the ground of the page.
+            .fill(kit.c.page)
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
@@ -387,7 +388,10 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .role("region")
             .label(title)
             .radius(shape.panel)
+            .fill(kit.c.bg_base)
             .border(shape.line, kit.c.border_muted)
+            // The fill of the header would hide the line at the top.
+            .padding(shape.line)
             .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
             .child(header)
             .child(

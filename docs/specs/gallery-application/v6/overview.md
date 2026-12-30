@@ -67,8 +67,12 @@ they see instead of from reports.
 - **One application, not two.** The gallery already has navigation, search, start page and subpages like the kitchen sink of
   the theme. A second application would need all of it again.
 - **Own components first.** They are what this repository is about; the standard ones serve comparison.
-- **The mark is quiet.** A trial on 2026-12-25 showed it filled in the accent color first: 21 red badges looked like warnings. A
-  thin edge and colored text are enough. In the navigation there is room for "Ext" only; the accessible name has the whole word.
+- **The mark is quiet.** A trial on 2026-12-25 showed it filled in the accent color first: 21 red badges looked like warnings. With
+  more than 60 pages an edge and a text in that color, on every line of the navigation, was still too much (review of 2026-12-30). The
+  mark is now grey and stands at the head of a page only; the headings of the navigation say where a page belongs, and the
+  accessible name of its line has the whole word.
+- **Groups that open and close.** More than 100 pages in one list hide each other. One group is open at a time, unless the
+  reader opens more.
 - **The mark means the page, not each part.** The buttons and fields inside of a marked page are Rune's own.
 - **Copied, not shared.** Rune's handlers know one type of application state, so the examples of another application cannot
   be put into this one as a library. A trial on 2026-12-25 took about 7,800 lines of examples over almost unchanged; every

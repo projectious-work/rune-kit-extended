@@ -108,5 +108,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
     let said = layout::status(k, "network/said", &network.said);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
-    layout::told(k, None, said, view, None)
+    layout::told(k, None, said, layout::panel(k, view), None)
 }

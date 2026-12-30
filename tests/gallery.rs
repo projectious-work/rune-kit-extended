@@ -61,6 +61,9 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
 }
 
 fn shows(rt: &mut Runtime<Gallery>, page: Page) {
+    rt.state.unfold_all();
+    rt.invalidate();
+    settle(rt);
     let line = format!("nav/{}", page.id());
     let target = line.clone();
     // The navigation is longer than the window.
@@ -1442,6 +1445,9 @@ fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other(
     assert_eq!(marked, listed);
     for dark in [false, true] {
         let mut rt = run_at(dark, (1200, 6000));
+        rt.state.unfold_all();
+        rt.invalidate();
+        settle(&mut rt);
         for page in PAGES {
             let line = format!("{}, Extended", page.title());
             // Both parts have a page "Diagrams".
@@ -1459,8 +1465,8 @@ fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other(
             let texts = texts_in(&rt, &head);
             let shown = texts.iter().filter(|t| *t == "Extended").count();
             let expected = match page {
-                // The legend and a tile of each marked page.
-                Page::Start => 1 + listed.len(),
+                // The legend.
+                Page::Start => 1,
                 _ => usize::from(page.adds().is_some()),
             };
             assert_eq!(shown, expected, "{}", page.id());
@@ -1542,6 +1548,10 @@ fn the_search_finds_pages_and_examples() {
     click(&mut rt, "nav/statistical/heatmap");
     assert_eq!(rt.state.address(), "statistical/heatmap");
     click(&mut rt, "search/clear");
+    // The group of the open page shows its pages, the others wait for a press.
+    assert!(rt.find("nav/statistical").is_some());
+    assert!(rt.find("nav/forms").is_none());
+    click(&mut rt, "nav-group/components");
     assert!(rt.find("nav/forms").is_some());
     click(&mut rt, "search");
     for c in "zzz".chars() {
@@ -1605,7 +1615,7 @@ fn in_sight(rt: &Runtime<Gallery>, key: &str) -> bool {
 #[test]
 fn the_navigation_follows_a_page_that_was_opened_elsewhere() {
     let mut rt = run_at(false, (1200, 560));
-    assert!(!in_sight(&rt, "nav/video"));
+    assert!(rt.find("nav/video").is_none());
     rt.update(|g: &mut Gallery, _| g.open_address("video"));
     settle(&mut rt);
     assert!(in_sight(&rt, "nav/video"));

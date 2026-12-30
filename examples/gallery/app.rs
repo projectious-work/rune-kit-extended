@@ -160,6 +160,8 @@ pub struct Gallery {
     navigation: Option<bool>,
     /// The frame that takes the place of header and navigation on a phone.
     phone: phone::Phone,
+    /// The groups of the navigation that show their pages.
+    unfolded: Vec<&'static str>,
     phones: phones::Phones,
     zoom: f32,
     less_motion: bool,
@@ -252,6 +254,7 @@ impl Gallery {
             themes: themes::Themes::default(),
             navigation: None,
             phone: phone::Phone::new(),
+            unfolded: vec![pages::PARTS[0].groups[0].id],
             phones: phones::Phones::new(),
             zoom: space::ZOOM,
             less_motion: false,
@@ -364,6 +367,12 @@ impl Gallery {
         self.example = example;
         if page != self.page {
             self.page = page;
+            if let Some(group) = page.group()
+                && !self.unfolded(group.id)
+            {
+                // One group at a time keeps the list short.
+                self.unfolded = vec![group.id];
+            }
             self.planning.show(page);
             self.graphs.open(page);
             if page == Page::Network
@@ -379,6 +388,27 @@ impl Gallery {
             }
             self.log.event("page", json!({ "page": page.id() }));
         }
+    }
+
+    /// Whether the navigation shows the pages of this group.
+    fn unfolded(&self, group: &str) -> bool {
+        self.unfolded.contains(&group)
+    }
+
+    /// Shows or hides the pages of a group in the navigation.
+    fn fold(&mut self, group: &'static str) {
+        if self.unfolded(group) {
+            self.unfolded.retain(|id| *id != group);
+        } else {
+            self.unfolded.push(group);
+        }
+    }
+
+    /// Shows the pages of every group in the navigation.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn unfold_all(&mut self) {
+        let groups = pages::PARTS.iter().flat_map(|part| part.groups);
+        self.unfolded = groups.map(|group| group.id).collect();
     }
 
     /// The example that stands alone, if one does.
@@ -949,7 +979,7 @@ fn window(k: &Kit) -> El {
     col()
         .w_full()
         .h_full()
-        .fill(k.c.bg_base)
+        .fill(k.c.page)
         // Rune gives pasted text to the root alone; a grid gets it from here.
         .on_paste(|s: &mut Gallery, text, tx| match s.page() {
             Page::DataGrid => parts::paste(s, text, tx),

@@ -109,7 +109,10 @@ impl<S: 'static> Dashboard<'_, S> {
             .label(title)
             .self_stretch()
             .radius(shape.panel)
+            .fill(kit.c.bg_base)
             .border(shape.line, kit.c.border_muted)
+            // The fill of the header would hide the line at the top.
+            .padding(shape.line)
             .child(header)
             .children(body)
     }

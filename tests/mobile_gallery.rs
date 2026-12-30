@@ -21,7 +21,7 @@ const NARROWEST: (f32, f32) = (360.0, 780.0);
 /// The edges of a phone with a notch, held upright.
 const EDGES: [f32; 4] = [47.0, 0.0, 34.0, 0.0];
 /// So many pages in one window: a check of Rune's debug build stops after a longer walk.
-const WALK: usize = 4;
+const WALK: usize = 2;
 
 fn open(dark: bool, size: (f32, f32), edges: [f32; 4]) -> Runtime<Gallery> {
     let mut gallery = Gallery::new();
@@ -53,6 +53,8 @@ fn mog001_a_phone_gets_the_frame_and_a_desk_the_window() {
     let at = rect(&rt, "phone/to/pages");
     tap(&mut rt, at, 1.0);
     // The list of pages is longer than the window.
+    let at = rect(&rt, "nav-group/components");
+    tap(&mut rt, at, 1.5);
     rt.update(|_, tx| tx.scroll_into_view("nav/forms"));
     settle(&mut rt);
     let at = rect(&rt, "nav/forms");
@@ -377,6 +379,7 @@ fn mog011_the_settings_in_the_dark() {
 #[test]
 fn mog003_every_page_stands_in_the_list() {
     let mut rt = open(false, (390.0, 6000.0), EDGES);
+    rt.state.unfold_all();
     let at = rect(&rt, "phone/to/pages");
     tap(&mut rt, at, 1.0);
     for page in PAGES {

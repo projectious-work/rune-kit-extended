@@ -1,21 +1,28 @@
 //! The distances and the sizes of the gallery (`GAL-010`). Distances come from the design layer of the
 //! `Kit`, so that a theme or density of the host changes them; the sizes of areas are the gallery's own.
 
+use rune::TextStyle;
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::tokens::{Design, Space};
+use rune_kit_extended::view::tokens::{Design, Space, TextRoles, TypeStyle};
 
 /// The distances by what they separate, and the steps for the margins of a page.
 pub fn of(k: &Kit) -> Space {
     k.ext::<Design>().spacing()
 }
 
+/// The style of a heading, by its role in the design layer.
+pub fn heading(k: &Kit, role: impl Fn(&TextRoles) -> TypeStyle) -> TextStyle {
+    let text = k.ext::<Design>().text;
+    text.style(role(&text))
+}
+
 /// The height of the title bar.
-pub const BAR: f32 = 48.0;
+pub const BAR: f32 = 56.0;
 /// The height of the footer.
 pub const FOOT: f32 = 44.0;
 /// The width of the navigation, and in a narrow window.
-pub const NAV: f32 = 232.0;
-pub const NAV_NARROW: f32 = 200.0;
+pub const NAV: f32 = 264.0;
+pub const NAV_NARROW: f32 = 220.0;
 /// The width of the control that chooses a theme, and of its open list.
 pub const THEME: f32 = 176.0;
 pub const THEMES: f32 = 260.0;
@@ -28,10 +35,10 @@ pub const COMPACT: f32 = 900.0;
 /// Below this width of the window the navigation starts hidden.
 pub const NARROW: f32 = 760.0;
 /// The widest a page of examples grows, and the start page.
-pub const PAGE: f32 = 880.0;
-pub const START: f32 = 960.0;
+pub const PAGE: f32 = 960.0;
+pub const START: f32 = 1120.0;
 /// The narrowest tile of the start page.
-pub const TILE: f32 = 220.0;
+pub const TILE: f32 = 260.0;
 /// The least height of a component that fills the window of a phone, with its controls, and of a
 /// panel of a dashboard there.
 pub const USABLE: f32 = 600.0;

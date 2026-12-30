@@ -315,9 +315,11 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .radius(k.radius.lg)
+        .radius(k.radius.xl)
+        .fill(k.c.bg_base)
         .border(1.0, k.c.border_muted)
-        .clip_soft(0.0)
+        .padding(1.0)
+        .clip_rounded(k.radius.xl)
         .child(ribbon)
         .child(
             el().w_full()

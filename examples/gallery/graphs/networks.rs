@@ -177,7 +177,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
         k,
         Some(layout::controls(k, controls)),
         said,
-        view,
+        layout::panel(k, view),
         None,
     ))
 }

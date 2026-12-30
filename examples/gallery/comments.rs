@@ -317,8 +317,11 @@ pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         col()
             .min_w(0.0)
             .min_h(0.0)
-            .border(line, k.c.border_base)
+            .radius(k.radius.xl)
+            .fill(k.c.bg_base)
+            .border(line, k.c.border_muted)
             .padding(line)
+            .clip_rounded(k.radius.xl)
             .child(part)
     };
     let record = talk.threads.iter().find(|t| t.id == Id::new(RECORD.0));

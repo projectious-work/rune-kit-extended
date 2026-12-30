@@ -176,6 +176,7 @@ impl Form<'_> {
             .gap(layout.space.related)
             .padding(layout.space.panel)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .child(head)
             .child(fields)

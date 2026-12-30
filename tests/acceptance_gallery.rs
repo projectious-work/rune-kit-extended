@@ -120,7 +120,9 @@ const PLOT_HEIGHT: f32 = 4700.0;
 
 fn gallery_of(height: f32) -> Rt {
     let env = Env::new(false, 1.0);
-    let mut rt = Runtime::new(Gallery::new(), app::view, (1200.0, height), env);
+    let mut gallery = Gallery::new();
+    gallery.unfold_all();
+    let mut rt = Runtime::new(gallery, app::view, (1200.0, height), env);
     settle(&mut rt);
     rt
 }
@@ -369,13 +371,15 @@ fn day(date: &str) -> i64 {
 fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
     let rt = gallery();
     assert!(names(&rt, "list").iter().any(|n| n == "Pages"));
+    // By key: a group may have the name of a page.
+    let elements = rt.elements();
+    let keys = elements.iter().filter_map(|e| e.key.as_deref());
+    let listed: Vec<_> = keys.filter_map(|k| k.strip_prefix("nav/")).collect();
+    assert_eq!(listed, PAGES.iter().map(|p| p.0).collect::<Vec<_>>());
     let buttons = names(&rt, "button");
-    let listed: Vec<_> = buttons
-        .iter()
-        .map(|n| unmarked(n))
-        .filter(|n| PAGES.iter().any(|p| p.1 == *n))
-        .collect();
-    assert_eq!(listed, PAGES.iter().map(|p| p.1).collect::<Vec<_>>());
+    for (_, title) in PAGES.iter() {
+        assert!(buttons.iter().any(|n| unmarked(n) == *title), "{title}");
+    }
     let tops: Vec<f32> = PAGES
         .iter()
         .map(|p| {
