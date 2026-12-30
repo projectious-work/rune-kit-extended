@@ -502,10 +502,10 @@ mod tests {
     fn cnv328_the_way_goes_forward_and_back_and_ends() {
         let way = way(vec![text("a", [0.0, 0.0]), text("b", [0.0, 50.0])]);
         let [a, b] = ["a", "b"].map(Id::new);
-        assert_eq!(way.after(None).unwrap().ids, [a.clone()]);
-        assert_eq!(way.after(Some(&a)).unwrap().ids, [b.clone()]);
+        assert_eq!(way.after(None).unwrap().ids, std::slice::from_ref(&a));
+        assert_eq!(way.after(Some(&a)).unwrap().ids, std::slice::from_ref(&b));
         assert!(way.after(Some(&b)).is_none());
-        assert_eq!(way.before(None).unwrap().ids, [b.clone()]);
+        assert_eq!(way.before(None).unwrap().ids, std::slice::from_ref(&b));
         assert!(way.before(Some(&a)).is_none());
         assert!(Way::default().after(None).is_none());
         assert!(Way::default().before(None).is_none());

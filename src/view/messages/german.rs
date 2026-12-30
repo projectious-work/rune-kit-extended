@@ -14,7 +14,11 @@ use super::CanvasLookMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasRecordsMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasSlidesMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasTableMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "export")]
@@ -27,6 +31,8 @@ use super::GridTexts;
 use super::Locale;
 #[cfg(feature = "maps")]
 use super::MapMessages;
+#[cfg(feature = "math")]
+use super::MathMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
@@ -80,7 +86,11 @@ mod canvas_create;
 #[cfg(feature = "canvas")]
 mod canvas_look;
 #[cfg(feature = "canvas")]
+mod canvas_records;
+#[cfg(feature = "canvas")]
 mod canvas_slides;
+#[cfg(feature = "canvas")]
+mod canvas_table;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "editors")]
@@ -166,6 +176,8 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "canvas")]
     let kit = kit
         .with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
         .with_ext(CanvasSlidesMessages::german())
         .with_ext(CanvasCreateMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());
@@ -181,6 +193,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GridTexts::german());
     #[cfg(feature = "maps")]
     let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "math")]
+    let kit = kit.with_ext(MathMessages::german());
     #[cfg(feature = "notices")]
     let kit = kit
         .with_ext(NoticeMessages::german())

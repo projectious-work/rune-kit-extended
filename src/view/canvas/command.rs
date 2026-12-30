@@ -149,6 +149,8 @@ pub(super) fn command_of(event: &KeyEvent) -> Option<CanvasCommand> {
         Key::Enter if !command => Some(C::Write),
         Key::PageDown => Some(C::Next),
         Key::PageUp => Some(C::Previous),
+        // So a letter with Cmd or Ctrl comes from the window.
+        Key::Command(letter) => of_letter(*letter, true, mods.shift, mods.alt),
         Key::Text(text) => {
             let mut letters = text.chars();
             let letter = letters.next()?.to_ascii_lowercase();
@@ -512,6 +514,7 @@ impl CanvasState {
         }
         self.chosen = ids;
         self.tool = CanvasTool::Select;
+        self.fresh = true;
         self.commit(before)
     }
 }

@@ -241,3 +241,21 @@ fn cnv059_a_narrow_view_keeps_the_drawing_above_one_panel() {
     assert!(rt.find("canvas/create-panel").is_none());
     assert!(rt.find("canvas/look-panel").is_some());
 }
+
+#[test]
+fn cnv240_a_board_from_the_panel_begins_with_tasks() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    click(&mut rt, "canvas/insert");
+    click(&mut rt, "canvas/create/kind/1");
+    save(&mut rt, size, "panel-objects");
+    click(&mut rt, "canvas/create/item/board");
+    save(&mut rt, size, "board");
+    // It stands beside what was there, and is in view.
+    let new = rt.state.canvas_mut().chosen()[0].to_string();
+    assert!(rt.find(&format!("canvas/element/{new}")).is_some());
+    assert!(rt.find("canvas/element/chart").is_none());
+    run(&mut rt, CanvasCommand::Stop);
+    click(&mut rt, "canvas/create/kind/2");
+    save(&mut rt, size, "panel-templates");
+}

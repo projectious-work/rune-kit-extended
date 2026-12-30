@@ -6,7 +6,7 @@ use super::drawing::Canvas;
 use super::element::{Element, Form};
 use super::object::Object;
 use super::way::Way;
-use super::{Mind, Topic};
+use super::{Mind, RecordValue, Records, TableAxis, Topic};
 use crate::model::base::Id;
 
 /// The most letters of a query. What is longer is searched for by its start.
@@ -132,10 +132,33 @@ fn object_texts<'a>(object: &'a Object, out: &mut Vec<&'a str>) {
             out.extend(card.tags.iter().map(|tag| tag.name.as_str()));
             out.extend(card.person.as_deref());
         }
-        Object::Table(table) => out.extend(table.rows.iter().flatten().map(String::as_str)),
-        Object::Records(records) => out.push(&records.title),
+        Object::Table(table) => {
+            let columns = table.count(TableAxis::Columns);
+            let places = (0..table.count(TableAxis::Rows))
+                .flat_map(|row| (0..columns).map(move |column| [row, column]));
+            out.extend(places.filter_map(|at| Some(table.cell(at)?.text.as_str())));
+        }
+        Object::Records(records) => records_texts(records, out),
         Object::Mind(mind) => mind_texts(mind, out),
         Object::Slot(slot) => out.push(&slot.name),
+    }
+}
+
+/// The title, the names of the fields and the words in them. Numbers and days are written as the view
+/// likes, and are not searched.
+fn records_texts<'a>(records: &'a Records, out: &mut Vec<&'a str>) {
+    out.push(&records.title);
+    out.extend(records.fields().iter().map(|field| field.name.as_str()));
+    for record in records.records() {
+        for field in records.fields() {
+            match record.values.get(&field.id) {
+                Some(RecordValue::Text(text) | RecordValue::Person(text)) => out.push(text),
+                Some(RecordValue::Choice(id)) => {
+                    out.extend(field.choice(id).map(|choice| choice.name.as_str()));
+                }
+                _ => {}
+            }
+        }
     }
 }
 
@@ -152,7 +175,7 @@ fn mind_texts<'a>(mind: &'a Mind, out: &mut Vec<&'a str>) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::model::canvas::{Note, Words};
+    use crate::model::canvas::{FieldKind, Hue, Note, RecordChoice, RecordField, Table, Words};
 
     fn drawing(forms: Vec<(&str, Form, Option<&str>)>) -> Canvas {
         let mut canvas = Canvas::new();
@@ -202,6 +225,32 @@ mod tests {
         assert_eq!(find(&many, "x").len(), FOUND);
         let all = "x".repeat(LETTERS + 50);
         assert_eq!(find(&many, &all)[0].at, 0..LETTERS);
+    }
+
+    #[test]
+    fn cnv175_the_cells_of_tables_and_lists_are_searched() {
+        let mut table = Table::new(2, 2).unwrap();
+        table.write([1, 1], "Milk");
+        let states = vec![RecordChoice::new("m", "Milky", Hue::Gray)];
+        let fields = vec![
+            RecordField::new("name", "Name", FieldKind::Text),
+            RecordField::new("state", "State", FieldKind::Choice(states)),
+        ];
+        let mut list = Records::new("List", fields).unwrap();
+        let id = list.add("Buy milk", None).unwrap();
+        let state = RecordValue::Choice(Id::new("m"));
+        list.set(&id, &Id::new("state"), Some(state)).unwrap();
+        let board = drawing(vec![
+            ("l", Form::Object(Box::new(Object::Records(list))), None),
+            ("t", Form::Object(Box::new(Object::Table(table))), None),
+            (
+                "e",
+                Form::Object(Box::new(Object::Table(Table::default()))),
+                None,
+            ),
+        ]);
+        let lines: Vec<String> = find(&board, "milk").into_iter().map(|f| f.line).collect();
+        assert_eq!(lines, ["Milk", "Buy milk", "Milky"]);
     }
 
     #[test]

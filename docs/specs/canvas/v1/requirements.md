@@ -243,6 +243,118 @@ which prevails for them.
 - **CNV-059** WHERE the view is narrower than 640 points, a panel SHALL stand below the drawing, one at a time. WHERE two have no
   room beside the drawing, the one before SHALL close.
 
+## Strokes and heads
+
+- **CNV-100** The same element SHALL have the same strokes each time, wherever it stands and however it is turned.
+  Another seed SHALL give others.
+- **CNV-101** WHERE the look is by hand, edges SHALL be drawn twice, wavering at most 3 points beside their way with a
+  calm hand and 8 points with a quick one.
+- **CNV-102** WHERE the look is with a ruler, edges SHALL be exact.
+- **CNV-103** Round corners of a rectangle and a diamond SHALL have a radius of a quarter of the shorter side, at most
+  32 points, and SHALL stay within the shape.
+- **CNV-104** WHILE an element changes its size, the waves of its lines SHALL stay where they are.
+- **CNV-105** Dashed and dotted edges SHALL be drawn once, so that their gaps stay open.
+- **CNV-106** Every hatching SHALL stay within the edge of the area, also where the edge has dents. A zigzag SHALL be
+  one line where the area has none.
+- **CNV-107** WHEN the edge of a filled area crosses itself, the area SHALL be drawn as parts whose edges do not.
+- **CNV-108** Each head SHALL point along the end of its line, and the line SHALL stop before a head that is an area
+  or its edge. Heads SHALL have no dashes.
+- **CNV-109** A head SHALL follow the end of a curve or of an elbow, and SHALL take at most half of the line, or two
+  fifths where there are two.
+- **CNV-110** A pen line SHALL be wider where the pen is pressed harder. WHERE the device reports no pressure, it
+  SHALL be wider where the hand is slower than before.
+- **CNV-111** WHILE a pen line is drawn, what was drawn before SHALL stay as it is.
+- **CNV-112** No area of a pen line SHALL cross itself.
+- **CNV-113** A press of the pen SHALL be a dot. A dashed or dotted pen line SHALL have one width.
+- **CNV-114** WHEN a pen line ends within 8 points of its start and has a fill, the area that it goes around SHALL be
+  filled.
+- **CNV-115** An element at the limits of a drawing SHALL have at most 300,000 points and 10,000 strokes.
+- **CNV-116** Elements without a size, without points, or with places that are not finite SHALL give finite strokes or
+  none, and SHALL not fail.
+- **CNV-117** The strokes of 1,000 mixed elements SHALL be found in at most 50 milliseconds in a release build.
+
+## Tables
+
+- **CNV-220** A table SHALL have between 1 and 500 rows, between 1 and 50 columns, at most 4,000 cells and at most
+  1,000,000 bytes of text; if a change would exceed a limit, then the table SHALL stay as it was.
+- **CNV-221** WHEN rows or columns are inserted, removed or moved, the table SHALL keep the order, texts, looks and
+  sizes of all others, and SHALL keep one row and one column at least.
+- **CNV-222** WHEN cells are merged, the merged cell SHALL hold their texts one below the other; while a part of a
+  merged cell remains, its text SHALL remain.
+- **CNV-223** WHEN rows or columns are moved, the table SHALL move all that merged cells tie to them, and SHALL not
+  place anything inside a merged cell.
+- **CNV-224** The table SHALL read and write cells as text separated by tabs, with quotes around cells that hold tabs
+  or line breaks, as Excel and Google Sheets put them on the clipboard; input over the limits SHALL be refused.
+- **CNV-225** WHEN cells are pasted, the table SHALL grow by the rows and columns they need, and SHALL take apart
+  merged cells they meet; a single text SHALL fill all chosen cells.
+- **CNV-226** The user SHALL be able to set color, alignment and bold letters for all chosen cells at once, and to
+  mark the first row and the first column as names.
+- **CNV-227** The model SHALL turn sticky notes into a table that keeps their rows, columns, texts and colors, and a
+  table into one sticky note for each cell with a text; each is one step.
+- **CNV-228** Whatever sequence of changes is made, merged cells SHALL never overlap or leave the table, and covered
+  cells SHALL be empty.
+- **CNV-230** The table SHALL be readable on a light and on a dark ground, and its tools SHALL fit into a view 360
+  points wide; tools SHALL keep their size at every scale of the canvas.
+- **CNV-231** WHILE the user is in a table, the arrow keys SHALL go from cell to cell, with Shift choosing cells and
+  with Alt moving rows and columns; Enter or a letter SHALL begin to write, Tab SHALL go to the next cell and add a
+  row after the last one, Delete SHALL clear the chosen cells, and Escape SHALL end the writing first and then leave
+  the table.
+- **CNV-232** WHEN the user goes elsewhere while a cell is written, the table SHALL keep what was written; each
+  written cell SHALL be one step to undo.
+- **CNV-233** The user SHALL be able to drag the edges of rows and columns to change their size, the strips beside
+  them to move them, and to press the strips at the end to add one; each SHALL also work without dragging, with the
+  tools.
+- **CNV-234** The tools SHALL act on all chosen cells, and a tool that would do nothing SHALL be disabled.
+- **CNV-235** WHEN a clipboard text does not fit, the table SHALL stay as it was and SHALL say so to assistive
+  technology.
+- **CNV-236** WHEN the frame of a table is resized, its columns SHALL share the width and its rows the height, but no
+  row SHALL be lower than its texts need.
+- **CNV-237** The view SHALL build only the cells that show, and SHALL move the canvas so that the cell the keys go to
+  is in view.
+
+## Lists as table, board and timeline
+
+- **CNV-240** A list SHALL show the same records as a table, as cards in columns or as bars on a time axis, in light
+  and dark themes and at a width of 340 points. Without a choice of the user, the columns SHALL come from the first
+  field with choices and the days from the first two fields with dates.
+- **CNV-241** A field SHALL hold text, a number, a date, one of several choices, a person or a check. IF a value does
+  not fit its field, THEN the list SHALL refuse it and stay as it was.
+- **CNV-242** WHERE a list has sorts, its records SHALL stand in their order, the first sort first; records with equal
+  values SHALL keep their order, and records without a value SHALL stand last.
+- **CNV-243** A list SHALL show only the records that meet all of its filters, and say how many of them show.
+- **CNV-244** A list SHALL form sections and columns from a field with choices, people or checks. All choices SHALL
+  show, also those without records; records without a value SHALL have a group of their own.
+- **CNV-245** WHEN the user moves a record to another column or section, the list SHALL set the value of that group
+  and put the record at the chosen place, as one step to undo. No move SHALL lose a record.
+- **CNV-246** WHEN the user changes the kind of a field, the list SHALL keep the values that can be read as the new
+  kind.
+- **CNV-247** WHEN the user removes a field or a choice, the list SHALL also remove the values, sorts, filters and
+  groupings that used it.
+- **CNV-248** The time axis SHALL cover the days of all records that show, with room around them, in days, weeks or
+  months.
+- **CNV-249** The list SHALL take a note or a card as a record, with its text, its person and its tags where the list
+  has such fields.
+- **CNV-250** A list SHALL hold at most 60 fields, 5,000 records, 20 rules and 4,000,000 bytes of text. IF a change
+  exceeds this, THEN the list SHALL refuse it.
+- **CNV-251** The list SHALL read numbers and dates as people write them in their language, and write them in the form
+  of the theme.
+- **CNV-252** Days SHALL count as in the Gregorian calendar, without a clock.
+- **CNV-253** The parts of a layout SHALL not lie on each other, and each record that the filters let through SHALL
+  have its place.
+- **CNV-254** WHILE the user drags a card, it SHALL float at the pointer, and its place in the nearest column SHALL
+  show. The card SHALL go there when it is let go.
+- **CNV-255** WHEN the user drags a bar, both of its days SHALL move by whole days; when the user drags one of its
+  ends, that day alone SHALL move, but not beyond the other.
+- **CNV-256** WHEN the user drags across the line of a record without days, the list SHALL set its days to those that
+  the drag covered.
+- **CNV-257** WHEN the user drags a line of a table, the record SHALL go between the others or into another section.
+  WHERE the list is sorted, lines SHALL not offer this.
+- **CNV-258** Every change SHALL be possible with the keys alone: arrows choose, Enter writes, Alt with an arrow
+  moves. IF a written text does not fit its field, THEN the field SHALL stay open and say so. Escape SHALL end the
+  writing or what is open before it leaves the list. WHEN the user leaves the list, it SHALL keep what was written.
+- **CNV-259** A list without fields SHALL offer to start with tasks, and a layout without the field that it needs
+  SHALL offer to add it. A list SHALL grow with its records unless the user made it smaller than they need.
+
 ## Links
 
 - **CNV-070** WHEN the user opens the address of an element, the host SHALL get it. The library SHALL follow no address.

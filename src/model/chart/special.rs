@@ -16,12 +16,14 @@ mod funnel;
 mod goals;
 mod hexbin;
 mod horizon;
+mod lens;
 mod marimekko;
 mod polar;
 mod radar;
 mod records;
 mod smith;
 mod spectrum;
+mod tally;
 mod ternary;
 #[cfg(test)]
 mod tests;
@@ -41,15 +43,17 @@ pub use funnel::{Funnel, Stage, StageFigures};
 pub use goals::{Gauge, Goal, GoalBand, Goals, Quality};
 pub use hexbin::{HexCell, Hexbin};
 pub use horizon::Horizon;
+pub use lens::Detail;
 pub use marimekko::{Marimekko, MarimekkoCell};
 pub use polar::{Polar, PolarMark, PolarSeries, PolarZero};
 pub use radar::{Radar, RadarAxis};
 pub use records::{Record, Records, Variable};
 pub use smith::{Smith, SmithPoint, SmithSeries};
 pub use spectrum::spectrogram;
+pub use tally::{Tally, TallyGroup, TallyTone};
 pub use ternary::{Ternary, TernaryPoint};
 pub(crate) use trace::trace;
-pub use xy::{Xy, XyAxis, XyMark, XySeries};
+pub use xy::{Shade, Xy, XyAxis, XyMark, XySeries};
 
 use crate::model::base::{Id, ModelError};
 
@@ -125,6 +129,8 @@ pub enum SpecialData {
     Xy(Xy),
     /// Vectors on a grid: arrows or lines that follow them.
     Flow(Flow),
+    /// Counted things as the segments of a ring.
+    Tally(Tally),
 }
 
 macro_rules! data {
@@ -154,7 +160,8 @@ data!(
     Dumbbells,
     Events,
     Xy,
-    Flow
+    Flow,
+    Tally
 );
 
 /// What a special chart shows: its data under a title.
@@ -165,6 +172,7 @@ pub struct SpecialSpec {
     y_title: String,
     unit: String,
     data: SpecialData,
+    detail: Option<Detail>,
 }
 
 impl SpecialSpec {
@@ -176,6 +184,7 @@ impl SpecialSpec {
             y_title: String::new(),
             unit: String::new(),
             data: data.into(),
+            detail: None,
         }
     }
 
@@ -192,6 +201,30 @@ impl SpecialSpec {
     pub fn unit(mut self, unit: impl Into<String>) -> SpecialSpec {
         self.unit = unit.into();
         self
+    }
+
+    /// Shows a part of the plane a second time, larger and beside the first.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::InvalidDomain`] for data other than an [`Xy`], and for a part that begins at or
+    /// below zero on a logarithmic axis.
+    pub fn detail(mut self, detail: Detail) -> Result<SpecialSpec, ModelError> {
+        let SpecialData::Xy(xy) = &self.data else {
+            return Err(ModelError::InvalidDomain);
+        };
+        let [x, y] = detail.ends();
+        // Both ends are in their order, so the first says it for both.
+        if !xy.shows(x[0], y[0]) {
+            return Err(ModelError::InvalidDomain);
+        }
+        self.detail = Some(detail);
+        Ok(self)
+    }
+
+    /// The part that is shown a second time.
+    pub fn detail_shown(&self) -> Option<&Detail> {
+        self.detail.as_ref()
     }
 
     /// The title.

@@ -4,11 +4,9 @@
 
 use serde_json::{Map, Value, json};
 
-use super::colors;
-use super::write::number;
+use super::{colors, tables};
 use crate::model::canvas::{
-    CanvasFont, Card, Layout, Mind, Note, Object, Records, Slot, Table, Tag, TextAlign, Topic,
-    Words,
+    CanvasFont, Card, Layout, Mind, Note, Object, Records, Slot, Tag, TextAlign, Topic, Words,
 };
 
 /// The most letters that stand in for an object.
@@ -21,10 +19,7 @@ pub(super) fn summary(object: &Object) -> Option<Words> {
     let (text, align) = match object {
         Object::Note(note) => (note.text.clone(), TextAlign::Center),
         Object::Card(card) => (format!("{}\n{}", card.title, card.text), TextAlign::Left),
-        Object::Table(table) => {
-            let rows: Vec<String> = table.rows.iter().map(|row| row.join(" | ")).collect();
-            (rows.join("\n"), TextAlign::Left)
-        }
+        Object::Table(table) => (tables::summary(table), TextAlign::Left),
         Object::Records(records) => (records.title.clone(), TextAlign::Center),
         Object::Mind(mind) => (outline(mind), TextAlign::Left),
         Object::Slot(slot) => (slot.name.clone(), TextAlign::Center),
@@ -85,12 +80,10 @@ pub(super) fn write(object: &Object) -> Value {
             "tags": tags(own),
             "person": person,
         }),
-        Object::Table(Table { columns, rows }) => {
-            let columns: Vec<Value> = columns.iter().map(|w| number(*w)).collect();
-            json!({ "kind": "table", "columns": columns, "rows": rows })
-        }
-        Object::Records(Records { title, layout }) => {
-            let layout = match layout {
+        Object::Table(table) => tables::write(table),
+        Object::Records(list) => {
+            let title = &list.title;
+            let layout = match list.layout {
                 Layout::Table => "table",
                 Layout::Columns => "columns",
                 Layout::Timeline => "timeline",
@@ -146,15 +139,17 @@ pub(super) fn read(value: &Value) -> Option<Object> {
             tags: read_tags(value)?,
             person: text(value, "person"),
         }),
-        "table" => Object::Table(read_table(value)?),
-        "records" => Object::Records(Records {
-            title: text(value, "title")?,
-            layout: match value.get("layout")?.as_str()? {
+        "table" => Object::Table(tables::read(value)?),
+        "records" => {
+            let mut list = Records::default();
+            list.title = text(value, "title")?;
+            list.layout = match value.get("layout")?.as_str()? {
                 "columns" => Layout::Columns,
                 "timeline" => Layout::Timeline,
                 _ => Layout::Table,
-            },
-        }),
+            };
+            Object::Records(list)
+        }
         "mind" => Object::Mind(Mind {
             root: read_topics(value.get("topics")?.as_array()?)?,
         }),
@@ -165,21 +160,6 @@ pub(super) fn read(value: &Value) -> Option<Object> {
         }),
         _ => return None,
     })
-}
-
-fn read_table(value: &Map<String, Value>) -> Option<Table> {
-    let columns = value.get("columns")?.as_array()?.iter();
-    let columns: Option<Vec<f32>> = columns.map(|w| Some(w.as_f64()? as f32)).collect();
-    let columns = columns?;
-    let cell = |cell: &Value| Some(cell.as_str()?.to_owned());
-    let row = |row: &Value| {
-        let row: Option<Vec<String>> = row.as_array()?.iter().map(cell).collect();
-        row.filter(|row| row.len() == columns.len())
-    };
-    let rows: Option<Vec<Vec<String>>> = value.get("rows")?.as_array()?.iter().map(row).collect();
-    let good = |w: &f32| w.is_finite() && *w >= 0.0;
-    let rows = rows.filter(|_| columns.iter().all(good))?;
-    Some(Table { columns, rows })
 }
 
 fn read_topics(all: &[Value]) -> Option<Topic> {

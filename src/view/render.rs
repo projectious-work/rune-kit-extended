@@ -40,6 +40,8 @@ mod input;
 mod labels;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "math")]
+mod math;
 #[cfg(feature = "charts-network")]
 mod network;
 #[cfg(any(
@@ -103,6 +105,8 @@ pub(crate) use input::pointed;
 pub(crate) use labels::Numbers;
 #[cfg(feature = "maps")]
 pub(crate) use map::{MapArea, MapMark, map_drawing, map_input};
+#[cfg(feature = "math")]
+pub(crate) use math::{Lately, formula_drawing, letter_size, text_with_boxes};
 #[cfg(feature = "charts-network")]
 pub(crate) use network::{Patch, patches};
 #[cfg(feature = "planning")]
@@ -131,7 +135,12 @@ pub(crate) use words::text_width;
 pub(crate) use zoom::zoomed;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
-#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-core",
+    feature = "planning",
+    feature = "print"
+))]
 pub(crate) fn clipped(element: rune::El, radius: f32) -> rune::El {
     element.clip_rounded(radius)
 }
