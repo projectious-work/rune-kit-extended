@@ -4,9 +4,13 @@ use rune::{Color, El, row};
 use rune_kit::Kit;
 
 use crate::model::math::Formula;
+#[cfg(feature = "stories")]
+use crate::model::math::MathStyle;
 use crate::view::render::formula_drawing;
 use crate::view::tokens::text_roles;
 
+#[cfg(feature = "export")]
+mod export;
 mod kept;
 mod line;
 
@@ -16,7 +20,10 @@ pub use line::{math_inline, math_line, math_line_size};
 /// How large the letters of a formula of its own are beside those of the text, as KaTeX sets them:
 /// the letters of its fonts are small for their size.
 const OWN: f32 = 1.21;
-/// The same within a line, where digits are to be as high as those of the text.
+/// The room around a formula of its own, in the size of its letters. Round letters reach a little
+/// further than their size says, and what scrolls is cut at its edge.
+const AIR: f32 = 0.06;
+/// How large they are within a line, where digits are to be as high as those of the text.
 const WITHIN: f32 = 1.1;
 
 /// A formula as a view of its own. One that is wider than its room scrolls sideways.
@@ -83,6 +90,31 @@ impl MathView {
             .max_w_full()
             .min_w(0.0)
             .scroll_x()
+            .padding((em * AIR).max(1.0))
             .child(formula_drawing(&self.formula, em, color, body))
     }
+}
+
+/// Formulas for the stories, one below the other.
+#[cfg(feature = "stories")]
+pub(crate) fn story_formula(kit: &Kit) -> El {
+    let shown = [
+        r"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}",
+        r"\sum_{k=1}^{n} k = \frac{n(n+1)}{2}",
+        r"\begin{pmatrix} \cos\varphi & -\sin\varphi \\ \sin\varphi & \cos\varphi \end{pmatrix}",
+    ];
+    let formulas = (0..).zip(shown).filter_map(|(at, tex): (usize, _)| {
+        let formula = math(tex, MathStyle::Display).ok()?;
+        Some(MathView::new(&formula).build(format!("formula-{at}"), kit))
+    });
+    let gap = crate::view::tokens::measures(kit).space.group;
+    rune::col().gap(gap).children(formulas.collect::<Vec<_>>())
+}
+
+/// A text with formulas for the stories, one of which cannot be read.
+#[cfg(feature = "stories")]
+pub(crate) fn story_text(kit: &Kit) -> El {
+    let text = r"For $a \neq 0$ the equation $ax^2 + bx + c = 0$ has two roots, $x_1$ and $x_2$. This one stays as it is written: $\frac{1$.";
+    let roles = text_roles(kit);
+    math_line(text, roles.style(roles.body), kit.c.text_strong, kit).wrap()
 }

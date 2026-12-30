@@ -57,6 +57,10 @@ pub enum MathWord {
     To,
     /// Between the limits and what they are for.
     Of,
+    /// Before what stands under an operator with a name, such as a limit or a maximum.
+    For,
+    /// Between that and what the operator is for.
+    ForOf,
     /// A prime, as for a derivative.
     Prime,
     /// The next column of a table.
@@ -69,6 +73,34 @@ pub enum MathWord {
     Above,
     /// Before what stands under it.
     Below,
+}
+
+/// Letters with each accent of text: the accent, then pairs of a letter without and with it.
+const ACCENTS: [(&str, char, &str); 8] = [
+    ("\\\"", '\u{308}', "aäeëiïoöuüyÿAÄEËIÏOÖUÜ"),
+    ("\\'", '\u{301}', "aáeéiíoóuúyýcćnńsśzźAÁEÉIÍOÓUÚYÝCĆNŃSŚZŹ"),
+    ("\\`", '\u{300}', "aàeèiìoòuùAÀEÈIÌOÒUÙ"),
+    ("\\^", '\u{302}', "aâeêiîoôuûAÂEÊIÎOÔUÛ"),
+    ("\\~", '\u{303}', "aãnñoõAÃNÑOÕ"),
+    ("\\r", '\u{30a}', "aåuůAÅUŮ"),
+    ("\\v", '\u{30c}', "cčsšzžrřeěnňCČSŠZŽRŘEĚNŇ"),
+    ("\\c", '\u{327}', "cçsşCÇSŞ"),
+];
+
+/// A letter of a text with its accent, or none for something else.
+fn accented(node: &ParseNode) -> Option<String> {
+    let ParseNode::Accent { label, base, .. } = node else {
+        return None;
+    };
+    let base = sign(base)?;
+    let (_, mark, pairs) = ACCENTS.iter().find(|(accent, ..)| accent == label)?;
+    let mut letters = pairs.chars();
+    while let (Some(plain), Some(whole)) = (letters.next(), letters.next()) {
+        if base.chars().eq([plain]) {
+            return Some(whole.to_string());
+        }
+    }
+    Some(format!("{base}{mark}"))
 }
 
 /// The most pieces that are said; what follows is left out.
@@ -98,6 +130,7 @@ fn single(node: &ParseNode) -> bool {
         | ParseNode::MathOrd { .. }
         | ParseNode::TextOrd { .. }
         | ParseNode::Text { .. } => true,
+        ParseNode::Smash { body, .. } | ParseNode::Font { body, .. } => single(body),
         _ => false,
     }
 }
@@ -179,6 +212,9 @@ impl Speaker {
                 ParseNode::OrdGroup { body, .. } if body.iter().all(|n| sign(n).is_some()) => {
                     body.iter().filter_map(sign).for_each(|s| text.push_str(s));
                 }
+                ParseNode::Accent { .. } if accented(node).is_some() => {
+                    text.extend(accented(node));
+                }
                 other => {
                     if !text.trim().is_empty() {
                         self.out.push(MathSaid::Text(text.trim().to_owned()));
@@ -210,11 +246,32 @@ impl Speaker {
         if let Some(base) = base {
             self.node(base);
         }
-        let limits = matches!(
+        // Something with signs over or under it, and an operator with a name.
+        if let Some(ParseNode::Op { name: None, .. } | ParseNode::HorizBrace { .. }) = base {
+            for (word, part) in [(MathWord::Above, sup), (MathWord::Below, sub)] {
+                if let Some(part) = part {
+                    self.word(word);
+                    self.node(part);
+                }
+            }
+            return;
+        }
+        // The base of a logarithm is an index, what stands under a limit is not.
+        let under = matches!(
             base,
-            Some(ParseNode::Op { .. } | ParseNode::OperatorName { .. })
+            Some(
+                ParseNode::Op { symbol: true, .. }
+                    | ParseNode::Op { limits: true, .. }
+                    | ParseNode::OperatorName { .. }
+            )
         );
-        if let (true, Some(sub)) = (limits, sub) {
+        if let (true, Some(sub), None) = (under, sub, sup) {
+            self.word(MathWord::For);
+            self.node(sub);
+            self.word(MathWord::ForOf);
+            return;
+        }
+        if let (true, Some(sub)) = (under, sub) {
             self.word(MathWord::From);
             self.node(sub);
             if let Some(sup) = sup {
@@ -222,18 +279,6 @@ impl Speaker {
                 self.node(sup);
             }
             self.word(MathWord::Of);
-            return;
-        }
-        if let Some(ParseNode::HorizBrace { is_over, .. }) = base {
-            let word = if *is_over {
-                MathWord::Above
-            } else {
-                MathWord::Below
-            };
-            for part in [sup, sub].into_iter().flatten() {
-                self.word(word);
-                self.node(part);
-            }
             return;
         }
         if let Some(sub) = sub {
@@ -377,7 +422,8 @@ impl Speaker {
             | ParseNode::HBox { body, .. }
             | ParseNode::Pmb { body, .. }
             | ParseNode::Html { body, .. } => self.all(body),
-            ParseNode::HtmlMathMl { html, .. } => self.all(html),
+            // The second form is one sign where the first one draws it from several.
+            ParseNode::HtmlMathMl { mathml, .. } => self.all(mathml),
             ParseNode::MathChoice { text, .. } => self.all(text),
             ParseNode::Font { body, .. }
             | ParseNode::Overline { body, .. }

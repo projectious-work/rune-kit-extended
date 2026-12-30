@@ -134,6 +134,7 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
         2600.0,
         &["maps/world", "maps/europe", "maps/districts"],
     ),
+    ("formulas", 2300.0, &["formulas/own-export"]),
     (
         "diagrams",
         2700.0,
