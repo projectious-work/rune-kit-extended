@@ -396,8 +396,8 @@ const GROUPS: [Group; 9] = [
             Page::Membrane,
             Page::Phylogeny,
             Page::Pedigree,
+            Page::Chess,
         ],
-        pages: &[Page::Formulas, Page::Chess],
     },
 ];
 
