@@ -335,14 +335,6 @@ fn chn040_inputs_beyond_the_limits_are_refused() {
     assert!(Structure::from_smiles(&deep).is_err());
     let deep = format!("{}H{}", "{".repeat(300), "}".repeat(300));
     assert!(Equation::parse(&deep).is_err());
-    // An escaped bracket closes no group.
-    let deep = format!("H^{}a{}", r"{\}".repeat(900), "}".repeat(900));
-    let small = std::thread::Builder::new().stack_size(1024 * 1024);
-    let read = small.spawn(move || {
-        let label = Structure::from_chemfig(&deep).map(|_| ());
-        (Equation::parse(&deep).unwrap_err().code(), label.is_err())
-    });
-    assert_eq!(read.unwrap().join().unwrap(), ("limit_exceeded", true));
     assert_eq!(
         Equation::parse(&"H".repeat(MAX_SOURCE + 1))
             .unwrap_err()

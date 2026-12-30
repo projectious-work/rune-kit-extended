@@ -202,3 +202,16 @@ fn chn056_every_letter_can_be_read() {
         }
     }
 }
+
+/// Groups below groups are refused before they use up the stack of a browser, also where an escaped
+/// bracket seems to close them.
+#[test]
+fn chn041_deep_groups_stay_within_a_small_stack() {
+    let deep = format!("H^{}a{}", r"{\}".repeat(900), "}".repeat(900));
+    let small = std::thread::Builder::new().stack_size(1024 * 1024);
+    let read = small.spawn(move || {
+        let label = Structure::from_chemfig(&deep);
+        (Equation::parse(&deep).unwrap_err().code(), label.is_err())
+    });
+    assert_eq!(read.unwrap().join().unwrap(), ("limit_exceeded", true));
+}
