@@ -100,7 +100,7 @@ fn cnv291_the_search_finds_and_takes_with_the_keys_alone() {
     assert_eq!(focused(&rt), "c/list");
     press(&mut rt, Key::Right);
     press(&mut rt, Key::Enter);
-    let taken = CreateItem::Shape(rune_kit_extended::model::canvas::Outline::ArrowLeft);
+    let taken = CreateItem::Outline(rune_kit_extended::model::canvas::Outline::ArrowLeft);
     assert_eq!(rt.state.picked, [taken]);
     rt.state.create.set_query("nothing at all");
     settle(&mut rt);

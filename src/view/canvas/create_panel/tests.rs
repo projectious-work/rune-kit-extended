@@ -24,7 +24,7 @@ fn cnv290_the_panel_offers_every_shape_and_template_once() {
     let items: Vec<_> = all().collect();
     let count = |item| items.iter().filter(|i| **i == item).count();
     for outline in Outline::ALL {
-        assert_eq!(count(CreateItem::Shape(*outline)), 1, "{outline:?}");
+        assert_eq!(count(CreateItem::Outline(*outline)), 1, "{outline:?}");
     }
     for template in Template::ALL {
         assert_eq!(count(CreateItem::Template(template)), 1);
@@ -43,7 +43,7 @@ fn cnv291_a_search_goes_through_all_kinds_and_knows_other_words() {
     assert_eq!(found("decision", &messages)[0], CreateItem::Diamond);
     assert_eq!(
         found("cylinder", &messages),
-        [CreateItem::Shape(Outline::Cylinder)]
+        [CreateItem::Outline(Outline::Cylinder)]
     );
     assert!(found("  ", &messages).len() > 40, "nothing is searched for");
     assert!(found("xyz", &messages).is_empty());

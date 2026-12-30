@@ -171,7 +171,7 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time"]
+optional_depends_on = ["model.time", "model.canvas"]
 
 [[module]]
 id = "view.render"

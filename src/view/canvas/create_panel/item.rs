@@ -22,7 +22,7 @@ pub enum CreateItem {
     /// An ellipse.
     Ellipse,
     /// Another shape.
-    Shape(Outline),
+    Outline(Outline),
     /// A sticky note.
     Note,
     /// A card.
@@ -77,7 +77,7 @@ impl CreateKind {
                 .into_iter()
                 .map(|group| {
                     let own = Outline::ALL.iter().filter(|o| o.group() == group);
-                    let own = own.map(|o| CreateItem::Shape(*o));
+                    let own = own.map(|o| CreateItem::Outline(*o));
                     let first: &[CreateItem] = match group {
                         OutlineGroup::Basic => &[
                             CreateItem::Rectangle,
@@ -124,7 +124,7 @@ impl CreateItem {
             CreateItem::Rectangle => &messages.rectangle,
             CreateItem::Diamond => &messages.diamond,
             CreateItem::Ellipse => &messages.ellipse,
-            CreateItem::Shape(outline) => messages.outline(outline),
+            CreateItem::Outline(outline) => messages.outline(outline),
             CreateItem::Note => &messages.note,
             CreateItem::Card => &messages.card,
             CreateItem::Table => &messages.table,
@@ -141,7 +141,7 @@ impl CreateItem {
             CreateItem::Rectangle => "rectangle".into(),
             CreateItem::Diamond => "diamond".into(),
             CreateItem::Ellipse => "ellipse".into(),
-            CreateItem::Shape(outline) => format!("shape-{}", outline.name()),
+            CreateItem::Outline(outline) => format!("shape-{}", outline.name()),
             CreateItem::Note => "note".into(),
             CreateItem::Card => "card".into(),
             CreateItem::Table => "table".into(),
@@ -158,7 +158,7 @@ impl CreateItem {
             CreateItem::Rectangle => &messages.rectangle_words,
             CreateItem::Diamond => &messages.diamond_words,
             CreateItem::Ellipse => &messages.ellipse_words,
-            CreateItem::Shape(outline) => outline.name(),
+            CreateItem::Outline(outline) => outline.name(),
             _ => "",
         };
         let own = format!("{} {more}", self.name(messages)).to_lowercase();
@@ -172,7 +172,7 @@ impl CreateItem {
             CreateItem::Rectangle => (Form::Rectangle, [160.0, 100.0]),
             CreateItem::Diamond => (Form::Diamond, [160.0, 120.0]),
             CreateItem::Ellipse => (Form::Ellipse, [140.0, 100.0]),
-            CreateItem::Shape(outline) => (Form::Shape(outline), outline.usual_size()),
+            CreateItem::Outline(outline) => (Form::Shape(outline), outline.usual_size()),
             _ => return None,
         })
     }
