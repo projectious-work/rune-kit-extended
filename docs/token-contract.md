@@ -68,7 +68,7 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
 | `background` | Plot area | `Color` | — | `c.bg_base` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
-| `axis` | Axis lines | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
+| `axis` | Axis lines | `Color` | — | `c.text_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `grid_line` | Grid lines | `Color` | — | `c.border_muted` at half its alpha | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `label` | Axis and legend text | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `series` | Series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040) | `[Color; 5]` | — | `c.text_accent`, then orange, teal, violet and magenta: `d25d35, 33a192, 6244ab, 970e62` in light, `d67529, 18aea2, 894acf, a65570` in dark | light and dark; needs 3:1 | the neutral derivation applies |
@@ -83,8 +83,13 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | `crosshair` | Crosshair | `Color` | — | `c.icon_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `selection` | Selected or hovered item | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `annotation` | Notes and reference lines | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
-| `line_width` | Width of a series line, in points | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
-| `marker_size` | Width of a marker, in points | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
+| `guide_width` | Width of a grid line or another guide, quiet by its color, in points | `f32` | points | `1.0` | light and dark alike | the neutral derivation applies |
+| `axis_width` | Width of an axis, its ticks, an arrow and a connection, in points | `f32` | points | `1.25` | light and dark alike | the neutral derivation applies |
+| `outline_width` | Width of the outline of a pale area, in points | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
+| `line_width` | Width of a series line, in points | `f32` | points | `2.25` | light and dark alike | the neutral derivation applies |
+| `strong_width` | Width of a line that stands out from the others, in points | `f32` | points | `3.0` | light and dark alike | the neutral derivation applies |
+| `marker_size` | Width of a marker, in points | `f32` | points | `7.0` | light and dark alike | the neutral derivation applies |
+| `area_share` | How much of its color the area below a line or inside an outline has | `f32` | — | `0.2` | light and dark alike | the neutral derivation applies |
 
 ## PlanningTokens
 
@@ -132,11 +137,12 @@ Feature `canvas`.
 | `ground` | Ground of a drawing without a color of its own | `Color` | — | `c.bg_base` | light and dark; carries `ink` | the neutral derivation applies |
 | `grid` | Points of the grid | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `ink` | Lines and texts: ink, gray, red, orange, yellow, green, teal, blue, violet | `[Color; 9]` | — | `c.text_base` and eight fixed colors for each appearance | light and dark; needs 4.5:1 to `ground` | the neutral derivation applies |
-| `area` | Areas that are filled evenly, in the same order | `[Color; 9]` | — | `ground` with 20 % of `ink` | light and dark; `ink[0]` on it needs 4.5:1 | the neutral derivation applies |
+| `area` | Areas that are filled evenly, in the same order | `[Color; 9]` | — | `ground` with 30 % of the bright colors on a light ground, 20 % of the deep ones on a dark one | light and dark; `ink` of the same color on it needs 4.5:1 | the neutral derivation applies |
 | `hatch` | Lines that fill an area, in the same order | `[Color; 9]` | — | `ground` with 55 % of `ink` | light and dark; none needed: the edge of the shape is an `ink` | the neutral derivation applies |
 | `chosen` | Frame and handles of what is chosen | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `guide` | Lines that show why something snapped | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
 | `pointer` | Trail of the pointer to show things with | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `hand` | Font of texts that look written by hand; the library brings none | `Option<Family>` | — | `None`: the font of the application | light and dark alike | the neutral derivation applies |
 
 ## EditorTokens
 
@@ -409,5 +415,5 @@ Files, structured data, images and paged documents (feature `viewers`).
 | `stage` | Ground around pages and images | `Color` | — | `c.page` | light and dark | the neutral derivation applies |
 | `paper` | Paper of a page without a picture | `Color` | — | `c.white` | light and dark | the neutral derivation applies |
 | `paper_text` | Text on that paper | `Color` | — | `c.black` | light and dark; needs 4.5:1 | the neutral derivation applies |
-| `folder` | Sign of a folder | `Color` | — | `c.icon_accent` | light and dark; needs 3:1 | the neutral derivation applies |
+| `folder` | Sign of a folder | `Color` | — | `c.icon_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `marks` | The colors to mark an image with, in the order in which they are offered | `[Color; 5]` | — | `c.danger.icon`, `c.warning.icon`, `c.info.icon`, `c.black`, `c.white` | light and dark; the color that was chosen stays in the image | the neutral derivation applies |

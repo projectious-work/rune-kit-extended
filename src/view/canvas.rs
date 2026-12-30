@@ -1,10 +1,36 @@
 //! Module `view.canvas`: draw freely on a ground without edges (`canvas`).
+//!
+//! [`CanvasView`] shows a [`CanvasState`], which the host stores: the drawing, what is chosen and the
+//! steps to undo. [`CanvasCommand`] names what buttons of the host can do with it.
 
-// The canvas view, which is being built, draws them.
-#[allow(dead_code)]
+mod bar;
+mod camera;
+mod command;
+#[cfg(feature = "export")]
+mod export;
+mod frame;
+mod gesture;
+mod grip;
+mod menu;
 mod object;
 mod overview;
+mod paint;
+mod several;
 mod slides;
+mod state;
+#[cfg(feature = "stories")]
+mod story;
+#[cfg(test)]
+mod tests;
+mod tool;
+mod view;
+mod writing;
 
+pub use command::{CanvasCommand, Reorder};
 pub use overview::{ContentsList, OverviewMap, OverviewState, say_stop};
 pub use slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
+pub use state::{CanvasState, CanvasStyle};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_canvas;
+pub use tool::CanvasTool;
+pub use view::{CanvasEvent, CanvasView};

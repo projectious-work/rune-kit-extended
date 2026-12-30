@@ -54,10 +54,12 @@ pub(in crate::view) use canvas::exact;
     feature = "special-inputs",
     feature = "viewers"
 ))]
-pub use chart::ChartTokens;
+pub use chart::{ArrowTip, ChartTokens};
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "maps")]
+#[cfg(feature = "canvas")]
+pub(in crate::view) use design::blend;
+#[cfg(any(feature = "canvas", feature = "maps"))]
 pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "canvas",

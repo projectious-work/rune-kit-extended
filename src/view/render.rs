@@ -11,6 +11,8 @@
 #[cfg(feature = "planning")]
 mod arrows;
 #[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
 mod canvas_stage;
 #[cfg(feature = "charts-core")]
 mod chart;
@@ -69,11 +71,16 @@ mod words;
 #[cfg(feature = "diagrams")]
 mod zoom;
 
-#[cfg(all(test, feature = "charts-core"))]
+#[cfg(test)]
+#[cfg(feature = "charts-core")]
 mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
+#[cfg(feature = "canvas")]
+pub(crate) use canvas::{
+    CanvasRoll, Inks, Over, Placing, canvas_rolled, dotted, over, stroked, written_size,
+};
 #[cfg(feature = "canvas")]
 pub(crate) use canvas_stage::{Small, miniature, pointed_at, trail};
 #[cfg(any(feature = "charts-network", feature = "maps"))]

@@ -238,7 +238,7 @@ impl<S: 'static> BlockEditor<S> {
         let save = self.save_button.then(|| {
             let link = self.link.clone();
             Button::new(kit.ext::<EditorMessages>().save.clone())
-                .variant(ButtonVariant::Submit)
+                .variant(ButtonVariant::Contrast)
                 .press_on_return(true)
                 .disabled(!state.can_save())
                 .on_press(self.link.press(move |s, tx| {

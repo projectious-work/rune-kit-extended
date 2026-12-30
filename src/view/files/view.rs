@@ -283,14 +283,28 @@ impl<S: 'static> FileManager<S> {
         let entries = match &state.entries {
             Loadable::Ready(list) => {
                 let list = entries(link, self.label, list, kit, &messages, shape);
-                col()
+                let orders = orders(link, state, kit, &messages, shape);
+                let line = layout.shape.line;
+                let place = col()
                     .key(format!("{}/entries", link.key))
                     .grow(1.0)
                     .min_h(0.0)
-                    .self_stretch()
-                    .gap(layout.space.related)
-                    .child(orders(link, state, kit, &messages, shape))
-                    .child(list)
+                    .self_stretch();
+                if shape.columns_named() {
+                    // The names of the columns belong to the table, so one edge goes round both.
+                    place
+                        .radius(layout.shape.panel)
+                        .padding(line)
+                        .fill(kit.c.bg_base)
+                        .border(line, kit.c.border_muted)
+                        .child(orders.border_sides([0.0, 0.0, line, 0.0], kit.c.border_muted))
+                        .child(list.radius(layout.shape.panel))
+                } else {
+                    place
+                        .gap(layout.space.related)
+                        .child(orders)
+                        .child(framed(list, kit))
+                }
             }
             _ => around(link, state, kit, &messages, self.label),
         };
@@ -307,6 +321,14 @@ impl<S: 'static> FileManager<S> {
     }
 }
 
+/// The edge of the entries where nothing else has one.
+fn framed(list: El, kit: &Kit) -> El {
+    let shape = measures(kit).shape;
+    list.radius(shape.panel)
+        .fill(kit.c.bg_base)
+        .border(shape.line, kit.c.border_muted)
+}
+
 /// How the entries stand.
 #[derive(Clone, Copy)]
 struct Arrangement {
@@ -317,6 +339,11 @@ struct Arrangement {
 }
 
 impl Arrangement {
+    /// Whether the entries are lines of a table below the names of its columns.
+    fn columns_named(self) -> bool {
+        !self.tiles && !self.narrow
+    }
+
     fn new(layout: &Measures, width: f32, tiles: bool) -> Arrangement {
         let narrow = width < NARROW;
         let gap = layout.space.related;
@@ -522,7 +549,7 @@ fn around<S: 'static>(
         .justify_center()
         .radius(layout.shape.panel)
         .fill(kit.c.bg_base)
-        .border(layout.shape.line, kit.c.border_base)
+        .border(layout.shape.line, kit.c.border_muted)
         .child(panel.build(kit))
 }
 
@@ -536,7 +563,7 @@ fn orders<S: 'static>(
 ) -> El {
     let layout = measures(kit);
     let (now, descending) = state.order();
-    let columns = !shape.tiles && !shape.narrow;
+    let columns = shape.columns_named();
     let one = |order: FileOrder, part: &str, name: &String| {
         let turns = link.get_mut;
         // In columns the names stand above what they order.
@@ -641,9 +668,6 @@ fn entries<S: 'static>(
         .grow(1.0)
         .min_h(0.0)
         .self_stretch()
-        .radius(layout.shape.panel)
-        .fill(kit.c.bg_base)
-        .border(layout.shape.line, kit.c.border_base)
         .scroll(ScrollSpec::default())
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, shape.columns, tx))
         .on_focus_change(move |s: &mut S, focused, _| focus(s).focused = focused)

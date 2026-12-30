@@ -49,5 +49,5 @@
 | `KAN-030` to `KAN-032` | test | J2 and J4 |
 | `KAN-040`, `KAN-041` | test | J1 and J2 |
 | `KAN-050` to `KAN-056` | test | J5 |
-| `KAN-060` to `KAN-062` | test | J3 |
-| `KAN-010`, `KAN-022`, `KAN-031`, `KAN-053`, `KAN-060` to `KAN-062` | demonstration | The page `board` of the gallery |
+| `KAN-060` to `KAN-063` | test | J3 |
+| `KAN-010`, `KAN-022`, `KAN-031`, `KAN-053`, `KAN-060` to `KAN-063` | demonstration | The page `board` of the gallery |

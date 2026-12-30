@@ -15,6 +15,7 @@ mod board;
 mod bookings;
 mod browser;
 mod budget;
+mod canvas;
 pub mod catalog;
 mod charts;
 mod compare;
@@ -177,6 +178,7 @@ pub struct Gallery {
     versions: versions::Versions,
     editors: editors::Editors,
     viewers: viewers::Viewers,
+    sketch: canvas::Sketch,
     file_manager: file_manager::Files,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
@@ -268,6 +270,7 @@ impl Gallery {
             versions: versions::Versions::new(),
             editors: editors::Editors::new(),
             viewers: viewers::Viewers::new(),
+            sketch: canvas::Sketch::new(),
             file_manager: file_manager::Files::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),

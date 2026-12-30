@@ -14,6 +14,7 @@ mod records;
 mod table;
 
 /// What an object is drawn with.
+#[allow(dead_code, reason = "each object reads its own part")]
 pub(in crate::view) struct Setting<'a> {
     /// The key of its element; the keys of its parts begin with it.
     pub(in crate::view) key: &'a str,
@@ -32,6 +33,7 @@ pub(in crate::view) struct Setting<'a> {
 
 /// What the user does in the live object, beside its content. There is one live object at most; the
 /// state begins anew with each.
+#[allow(dead_code, reason = "each object reads its own part")]
 #[derive(Debug, Default)]
 pub(in crate::view) struct ObjectState {
     pub(in crate::view) note: note::NoteState,
@@ -39,6 +41,30 @@ pub(in crate::view) struct ObjectState {
     pub(in crate::view) table: table::TableState,
     pub(in crate::view) records: records::RecordsState,
     pub(in crate::view) mind: mind::MindState,
+}
+
+impl ObjectState {
+    /// What the user has written in the object and not finished, before the object is left.
+    pub(super) fn finish(&mut self, object: &Object) -> Option<(Object, Option<[f32; 2]>)> {
+        match object {
+            Object::Note(old) => {
+                (self.note.finish(old)).map(|(new, size)| (Object::Note(new), size))
+            }
+            Object::Card(old) => {
+                (self.card.finish(old)).map(|(new, size)| (Object::Card(new), size))
+            }
+            Object::Table(old) => {
+                (self.table.finish(old)).map(|(new, size)| (Object::Table(new), size))
+            }
+            Object::Records(old) => {
+                (self.records.finish(old)).map(|(new, size)| (Object::Records(new), size))
+            }
+            Object::Mind(old) => {
+                (self.mind.finish(old)).map(|(new, size)| (Object::Mind(new), size))
+            }
+            Object::Slot(_) => None,
+        }
+    }
 }
 
 type Change<S> = Rc<dyn Fn(&mut S, Object, Option<[f32; 2]>, &mut Tx)>;
