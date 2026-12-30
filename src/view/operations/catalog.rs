@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, ScrollPos, ScrollSpec, TextEdit, Tx, TxHandler, col, row};
-use rune_kit::Kit;
+use rune_kit::{Kit, SegmentedControl};
 
-use super::parts::{quiet, search, status_name, word_button};
+use super::parts::{quiet, search, status_name};
 use super::resource::{Resource, ResourceStatus};
 use super::resource_card::{card, card_size};
 use super::status_card::StatusCard;
@@ -14,7 +14,7 @@ use crate::model::base::{Id, ModelError};
 use crate::model::log::matches;
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::measures;
+use crate::view::tokens::{measures, segments};
 
 /// The most kinds that are offered.
 const KINDS: usize = 20;
@@ -476,34 +476,29 @@ impl<S: 'static> ResourceCatalog<S> {
             move |s: &mut S| &mut edit(s).query,
             move |s: &mut S, tx: &mut Tx| typed.filter(s, tx, ResourceState::sort),
         );
-        let kinds = state.kinds();
+        let kinds: Vec<String> = state.kinds().into_iter().cloned().collect();
         // One kind is no choice.
         let choice = (kinds.len() > 1).then(|| {
-            let all = std::iter::once((None, &messages.catalog_all_kinds));
-            let kinds = all.chain(kinds.into_iter().map(|kind| (Some(kind), kind)));
-            let buttons = kinds.enumerate().map(|(at, (kind, label))| {
-                let (link, chosen) = (self.link.clone(), state.kind.as_ref() == kind);
-                let kind = kind.cloned();
-                let key = format!("{}/kind/{at}", state.key);
-                let button = word_button(kit, key, label.clone(), move |s: &mut S, tx: &mut Tx| {
-                    let kind = kind.clone();
+            let names = std::iter::once(&messages.catalog_all_kinds).chain(&kinds);
+            let names: Vec<&str> = names.map(String::as_str).collect();
+            let chosen = state.kind.as_ref();
+            let chosen = chosen.map_or(Some(0), |own| {
+                kinds.iter().position(|kind| kind == own).map(|at| at + 1)
+            });
+            let (link, picks) = (self.link.clone(), kinds.clone());
+            let mut control = SegmentedControl::new(&names, chosen)
+                .key(format!("{}/kind", state.key))
+                .label(messages.catalog_kinds.clone())
+                .fit()
+                .scrolls(true)
+                .on_pick(move |s: &mut S, at, tx| {
+                    let kind = at.checked_sub(1).and_then(|at| picks.get(at)).cloned();
                     link.filter(s, tx, |state| state.set_kind(kind));
                 });
-                let button = if chosen {
-                    button
-                        .fill(kit.c.hover)
-                        .border(layout.shape.line, kit.c.icon_accent)
-                } else {
-                    button
-                };
-                button.checked(chosen)
-            });
-            row()
-                .role("group")
-                .label(messages.catalog_kinds.clone())
-                .flex_wrap()
-                .gap(layout.space.related)
-                .children(buttons.collect::<Vec<_>>())
+            for at in 0..names.len() {
+                control = control.segment_key(at, format!("{}/kind/{at}", state.key));
+            }
+            row().max_w_full().child(control.build(&segments(kit)))
         });
         row()
             .key(format!("{}/controls", state.key))

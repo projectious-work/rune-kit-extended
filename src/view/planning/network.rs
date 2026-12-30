@@ -5,25 +5,24 @@ use std::rc::Rc;
 use rune::{El, Key, KeyEvent, Tx, el};
 use rune_kit::{Kit, glyphs};
 
-use super::common::{Emit, Link, button_group, grouped_toolbar, say, shell, sign_button};
+use super::common::{Emit, Link, say, shell};
 use super::network_draw::{lines, node_el};
 use super::network_list::list;
 use super::network_state::{NetworkEvent, NetworkItem, NetworkState, Walk};
 use super::network_text::{link_name, task_name};
-use super::parts::{button, words};
+use super::parts::words;
 use super::text::Dates;
-use crate::model::base::Loadable;
+use crate::model::base::{Id, Loadable};
 use crate::model::plan::NetworkStep;
 use crate::model::plot::PlotInput;
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
-use crate::view::patterns::loadable;
+use crate::view::patterns::{FoldedLine, ToolItem, loadable};
 use crate::view::render::{arrows, clip, plan_input};
 use crate::view::tokens::measures;
 
 pub(super) type Ties<S> = Link<S, NetworkState, NetworkEvent>;
 /// What a button of the toolbar does.
-type Act<S> = fn(&Ties<S>, &mut S, &mut Tx);
 
 /// The tasks of a plan in layers from left to right, joined by the arrows of their dependencies.
 ///
@@ -206,101 +205,66 @@ fn input<S: 'static>(link: &Ties<S>, s: &mut S, input: PlotInput, near: f32, tx:
     }
 }
 
-/// The groups of the toolbar: the view, the critical part, and the list.
-fn tools<S: 'static>(link: &Ties<S>, state: &NetworkState, kit: &Kit) -> Vec<El> {
+/// The toolbar: the critical part, the view and the list.
+fn tools<S: 'static>(link: &Ties<S>, state: &NetworkState, kit: &Kit) -> FoldedLine<S> {
     let messages = kit.ext::<Messages>();
-    let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let sign = |glyph, label: &str, name, enabled: bool, act: Act<S>| {
+    let get_mut = link.get_mut;
+    let name = messages.plan_toolbar.clone();
+    let key = format!("{}/toolbar", state.key);
+    let mut line = FoldedLine::new(&key, name, move |s: &mut S| &mut get_mut(s).tools);
+    let mut add = |item: ToolItem, act: fn(&Ties<S>, &mut S, &mut Tx)| {
         let link = link.clone();
-        let live = link.live && enabled;
-        sign_button(kit, glyph, label, key(name), live, move |s: &mut S, tx| {
-            act(&link, s, tx);
-        })
+        line.add(item, Rc::new(move |s, tx| act(&link, s, tx)));
     };
-    let switch = |label: &str, name, on, enabled: bool, act: Act<S>| {
-        let link = link.clone();
-        let live = link.live && enabled;
-        button(
-            kit,
-            label,
-            key(name),
-            Some(on),
-            live,
-            move |s: &mut S, tx| {
-                act(&link, s, tx);
-            },
-        )
-    };
-    let marked = state.has_critical();
-    let mut out = Vec::new();
+    let item = |part: &str, name: &str| ToolItem::action(Id::new(part), name);
     if !state.listed() {
-        out.push(button_group(
-            kit,
-            vec![
-                sign(
-                    &glyphs::MINUS,
-                    &messages.network_zoom_out,
-                    "zoom-out",
-                    true,
-                    |l, s, tx| {
-                        moved(l, s, |state| state.zoom_by(-1), tx);
-                    },
-                ),
-                sign(
-                    &glyphs::PLUS,
-                    &messages.network_zoom_in,
-                    "zoom-in",
-                    true,
-                    |l, s, tx| {
-                        moved(l, s, |state| state.zoom_by(1), tx);
-                    },
-                ),
-                sign(
-                    &glyphs::FIT,
-                    &messages.network_fit,
-                    "fit",
-                    true,
-                    |l, s, tx| {
-                        moved(l, s, NetworkState::fit, tx);
-                    },
-                ),
-            ],
-        ));
+        add(
+            item("zoom-out", &messages.network_zoom_out)
+                .icon_only(&glyphs::MINUS)
+                .group(0),
+            |l, s, tx| moved(l, s, |state| state.zoom_by(-1), tx),
+        );
+        add(
+            item("zoom-in", &messages.network_zoom_in)
+                .icon_only(&glyphs::PLUS)
+                .group(0),
+            |l, s, tx| moved(l, s, |state| state.zoom_by(1), tx),
+        );
+        add(
+            item("fit", &messages.network_fit)
+                .icon_only(&glyphs::FIT)
+                .keep(2),
+            |l, s, tx| moved(l, s, NetworkState::fit, tx),
+        );
     }
-    let only = state.critical_only();
-    out.push(button_group(
-        kit,
-        vec![
-            switch(&messages.network_only, "only", only, marked, toggle_filter),
-            sign(
-                &glyphs::CHEVRON_LEFT,
-                &messages.network_previous,
-                "previous",
-                marked,
-                |l, s, tx| {
-                    step_critical(l, s, false, tx);
-                },
-            ),
-            sign(
-                &glyphs::CHEVRON_RIGHT,
-                &messages.network_next,
-                "next",
-                marked,
-                |l, s, tx| {
-                    step_critical(l, s, true, tx);
-                },
-            ),
-        ],
-    ));
-    let listed = state.listed();
-    out.push(switch(
-        &messages.network_list,
-        "list",
-        listed,
-        true,
-        toggle_list,
-    ));
-    out
+    let marked = state.has_critical();
+    let only = ToolItem::switch(
+        Id::new("only"),
+        messages.network_only.clone(),
+        state.critical_only(),
+    );
+    add(only.keep(3).disabled(!marked), toggle_filter);
+    add(
+        item("previous", &messages.network_previous)
+            .icon_only(&glyphs::CHEVRON_LEFT)
+            .group(1)
+            .disabled(!marked),
+        |l, s, tx| step_critical(l, s, false, tx),
+    );
+    add(
+        item("next", &messages.network_next)
+            .icon_only(&glyphs::CHEVRON_RIGHT)
+            .group(1)
+            .disabled(!marked),
+        |l, s, tx| step_critical(l, s, true, tx),
+    );
+    let list = ToolItem::switch(
+        Id::new("list"),
+        messages.network_list.clone(),
+        state.listed(),
+    );
+    add(list.keep(1), toggle_list);
+    line
 }
 
 /// What a selected link is to assistive technology: the boxes say the rest.
@@ -448,19 +412,22 @@ impl<S: 'static> NetworkView<S> {
         self
     }
 
-    /// The element.
-    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+    /// The element. An open menu of its buttons is part of it, which a page that scrolls may cut off;
+    /// [`Self::build_in`] puts it above all.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(mut self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let tools = if ready {
-            tools(&self.link, state, kit)
-        } else {
-            Vec::new()
-        };
+        let bar = ready.then(|| tools(&self.link, state, kit).build(&state.tools, kit, layer));
         let layout = measures(kit);
-        let bar = grouped_toolbar(&state.key, kit, tools);
-        let root = shell(&state.key, kit).gap(layout.space.group).child(bar);
+        let root = shell(&state.key, kit).gap(layout.space.group).children(bar);
         if !ready {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));

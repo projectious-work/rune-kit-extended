@@ -7,7 +7,7 @@ use rune::{
     PayloadHoverPhase, Pixels, PointerEvent, ScrollSpec, SurfaceFit, Tx, TxHandler, col, el, icon,
     row, text,
 };
-use rune_kit::{Button, Kit, SegmentedControl, glyphs};
+use rune_kit::{Kit, SegmentedControl, glyphs};
 
 use super::dialogs;
 use super::state::{Asking, FileManagerEvent, FileManagerState};
@@ -15,7 +15,7 @@ use crate::model::base::effort::bounded;
 use crate::model::base::{Id, Loadable};
 use crate::model::viewers::{FileEntry, FileList, FileOrder};
 use crate::view::messages::{FileManagerMessages, Locale, fill};
-use crate::view::patterns::{BreadcrumbEvent, Breadcrumbs, StatePanel};
+use crate::view::patterns::{Act, BreadcrumbEvent, Breadcrumbs, FoldedLine, StatePanel, ToolItem};
 use crate::view::tokens::{Measures, ViewerTokens, caption, measures, segments};
 
 /// The width below which the rows have no columns, in points.
@@ -278,7 +278,7 @@ impl<S: 'static> FileManager<S> {
         let width = rune::memo::layout_size(&link.key).map_or(layout.size.content, |[w, _]| w);
         let shape = Arrangement::new(&layout, width, state.tiles);
         let mut parts = vec![top(link, state, kit, &messages)];
-        parts.push(actions(link, state, kit, &messages));
+        parts.push(actions(link, state, (kit, layer), &messages));
         parts.extend(notice(&link.key, state, kit, &messages));
         let entries = match &state.entries {
             Loadable::Ready(list) => {
@@ -387,76 +387,56 @@ fn top<S: 'static>(
 fn actions<S: 'static>(
     link: &Link<S>,
     state: &FileManagerState,
-    kit: &Kit,
+    (kit, layer): (&Kit, &mut Vec<El>),
     messages: &FileManagerMessages,
 ) -> El {
-    let button = |part: &str, name: &str, on: bool, press: fn(&Link<S>, &mut S, &mut Tx)| {
-        let link = link.clone();
-        let key = format!("{}/{part}", link.key);
-        Button::new(name.to_owned())
-            .press_on_return(true)
-            .disabled(!on)
-            .on_press(move |s: &mut S, tx: &mut Tx| press(&link, s, tx))
-            .build(kit)
-            .key(key)
-    };
     let chosen = state.list().map_or(0, |list| list.chosen().len());
     let can = state.can_change();
     let changeable = if can { state.changeable().len() } else { 0 };
-    let mut all = vec![
-        button("new", &messages.new_folder, can, |link, s, tx| {
-            link.ask_name(s, true, tx);
-        }),
-        button("open", &messages.open, chosen == 1, |link, s, tx| {
-            link.act(s, tx, |state| {
-                let id = state.list()?.chosen().first()?.id.clone();
-                state.enter(&id)
-            });
-        }),
-        button(
-            "rename",
-            &messages.rename,
-            changeable == 1 && chosen == 1,
-            |link, s, tx| link.ask_name(s, false, tx),
-        ),
-    ];
+    let get_mut = link.get_mut;
+    let mut line = FoldedLine::actions(&link.key, kit, move |s: &mut S| &mut get_mut(s).tools);
+    let mut add = |part: &str, name: &str, rank, on: bool, press: fn(&Link<S>, &mut S, &mut Tx)| {
+        let link = link.clone();
+        // What cannot be used now gives way first.
+        let item = ToolItem::action(Id::new(part), name).keep(if on { rank } else { 0 });
+        let act: Act<S> = Rc::new(move |s, tx| press(&link, s, tx));
+        line.add(item.disabled(!on), act);
+    };
+    add("new", &messages.new_folder, 2, can, |link, s, tx| {
+        link.ask_name(s, true, tx);
+    });
+    add("open", &messages.open, 3, chosen == 1, |link, s, tx| {
+        link.act(s, tx, |state| {
+            let id = state.list()?.chosen().first()?.id.clone();
+            state.enter(&id)
+        });
+    });
+    let one = changeable == 1 && chosen == 1;
+    add("rename", &messages.rename, 1, one, |link, s, tx| {
+        link.ask_name(s, false, tx);
+    });
     if state.waiting.is_some() {
-        all.push(button(
-            "put",
-            &messages.put,
-            state.can_put(),
-            |link, s, tx| {
-                link.act(s, tx, FileManagerState::put);
-            },
-        ));
-        all.push(button("cancel", &messages.cancel, true, |link, s, _| {
+        add("put", &messages.put, 5, state.can_put(), |link, s, tx| {
+            link.act(s, tx, FileManagerState::put);
+        });
+        add("cancel", &messages.cancel, 4, true, |link, s, _| {
             (link.get_mut)(s).waiting = None;
-        }));
+        });
     } else {
-        all.push(button(
-            "take",
-            &messages.take,
-            changeable > 0,
-            |link, s, _| {
-                (link.get_mut)(s).take_along();
-            },
-        ));
+        add("take", &messages.take, 1, changeable > 0, |link, s, _| {
+            (link.get_mut)(s).take_along();
+        });
     }
-    all.push(button(
+    add(
         "delete",
         &messages.delete,
+        1,
         changeable > 0,
         |link, s, _| {
             (link.get_mut)(s).ask_delete();
         },
-    ));
-    row()
-        .key(format!("{}/actions", link.key))
-        .w_full()
-        .flex_wrap()
-        .items_center()
-        .gap(measures(kit).space.related)
-        .children(all)
+    );
+    line.build(&state.tools, kit, layer)
 }
 
 /// What went wrong with the last change.

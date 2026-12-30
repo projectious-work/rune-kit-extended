@@ -54,6 +54,7 @@ pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
+pub(super) use folded_toolbar::{Act, Fold, FoldedLine};
 pub use folded_toolbar::{FoldedToolbar, FoldedToolbarState, ToolChoice, ToolItem};
 pub use form::{Form, FormEdits};
 #[cfg(feature = "stories")]

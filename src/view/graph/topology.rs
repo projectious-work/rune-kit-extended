@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, icon, row, text};
+use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
 use super::board::{self, Board, Reach, Start, Tap};
@@ -13,7 +13,7 @@ use super::systems::{self, Systems, sign, word};
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::{Boxes, Health, Topology};
 use crate::view::messages::{GraphMessages, fill};
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{Act, FoldedLine, StatePanel, ToolItem, loadable};
 use crate::view::tokens::{caption, measures};
 
 /// What is selected in a [`TopologyView`].
@@ -727,9 +727,9 @@ impl<S: 'static> Hands<S> {
     }
 
     /// Opens or closes every group.
-    fn turn_all(&self, folded: bool) -> TxHandler {
+    fn turn_all(&self, folded: bool) -> Act<S> {
         let hands = self.clone();
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+        Rc::new(move |s: &mut S, tx: &mut Tx| {
             tx.instant();
             let state = (hands.get_mut)(s);
             let selected = state.selected;
@@ -742,9 +742,9 @@ impl<S: 'static> Hands<S> {
         })
     }
 
-    fn filter(&self, only: bool) -> TxHandler {
+    fn filter(&self, only: bool) -> Act<S> {
         let hands = self.clone();
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+        Rc::new(move |s: &mut S, tx: &mut Tx| {
             tx.instant();
             let state = (hands.get_mut)(s);
             let selected = state.selected;
@@ -805,8 +805,16 @@ impl<S: 'static> TopologyView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let place = format!("{}/state", state.key);
         let frame = col()
@@ -833,7 +841,8 @@ impl<S: 'static> TopologyView<S> {
         let reach: Reach<S> = Rc::new(move |s: &mut S| &mut get_mut(s).board);
         let pane = self.pane(state, &hands, &reach, kit);
         // The scale is read after the pane has measured.
-        let frame = frame.child(bar(state, &hands, &reach, kit)).child(pane);
+        let bar = bar(state, &hands, &reach, kit).build(&state.board.tools, kit, layer);
+        let frame = frame.child(bar).child(pane);
         if self.list {
             frame.child(list(state, &hands, kit))
         } else {
@@ -898,40 +907,31 @@ impl<S: 'static> TopologyView<S> {
     }
 }
 
-fn bar<S: 'static>(state: &TopologyState, hands: &Hands<S>, reach: &Reach<S>, kit: &Kit) -> El {
+fn bar<S: 'static>(
+    state: &TopologyState,
+    hands: &Hands<S>,
+    reach: &Reach<S>,
+    kit: &Kit,
+) -> FoldedLine<S> {
     let words = kit.ext::<GraphMessages>();
-    let layout = measures(kit);
     let only = state.only_problems;
-    let button = |part: &str, name: &str, press: TxHandler| {
-        Button::new(name.to_owned())
-            .press_on_return(true)
-            .on_press(press)
-            .build(kit)
-            .key(format!("{}/{part}", state.key))
-    };
-    let filter = Button::new(words.only_problems.clone())
-        .leading(if only {
-            icon(&glyphs::CHECK, layout.icon.small)
-        } else {
-            sign(Health::Warning, layout.icon.small, kit)
-        })
-        .pressed(only)
-        .press_on_return(true)
-        .on_press(hands.filter(!only))
-        .build(kit)
-        .key(format!("{}/only-problems", state.key));
-    let mut buttons = row().flex_wrap().gap(layout.space.related).child(filter);
-    if (0..state.folded.len()).any(|at| state.can_fold(at)) {
-        buttons = buttons
-            .child(button("unfold", &words.tree_unfold, hands.turn_all(false)))
-            .child(button("fold", &words.tree_fold, hands.turn_all(true)));
+    let filter = ToolItem::switch(Id::new("only-problems"), words.only_problems.clone(), only);
+    let filter = filter.icon(if only {
+        &glyphs::CHECK
+    } else {
+        &glyphs::WARNING
+    });
+    let line = board::bar(&state.key, &state.board, reach, kit);
+    let line = line.tool(filter.keep(3), hands.filter(!only));
+    if !(0..state.folded.len()).any(|at| state.can_fold(at)) {
+        return line;
     }
-    row()
-        .flex_wrap()
-        .items_center()
-        .gap(layout.space.group)
-        .child(board::bar(&state.key, &state.board, reach, kit))
-        .child(buttons)
+    let item = |part: &str, name: &str| ToolItem::action(Id::new(part), name);
+    line.tool(
+        item("unfold", &words.tree_unfold).keep(1),
+        hands.turn_all(false),
+    )
+    .tool(item("fold", &words.tree_fold), hands.turn_all(true))
 }
 
 /// What is selected or how all are doing, in words, and one page of the list.

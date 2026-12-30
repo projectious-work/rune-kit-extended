@@ -20,7 +20,7 @@ use super::parts::{self, CardSizes};
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::{Flow, FlowChange, FlowHistory, PortRef};
 use crate::view::messages::{GraphMessages, fill};
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{Act, Fold, FoldedLine, StatePanel, ToolChoice, ToolItem, loadable};
 use crate::view::tokens::{GraphTokens, measures};
 
 /// What a user did in a [`NodeEditorView`].
@@ -77,6 +77,8 @@ pub struct NodeEditorState {
     first: Option<ZoomPanView>,
     /// The size of the pane when it was last laid out.
     viewport: [f32; 2],
+    /// The line of buttons above the pane.
+    tools: Fold,
 }
 
 impl NodeEditorState {
@@ -96,6 +98,7 @@ impl NodeEditorState {
             touched: false,
             first: None,
             viewport: [0.0; 2],
+            tools: Fold::default(),
         }
     }
 
@@ -371,8 +374,30 @@ impl<S: 'static> Hands<S> {
         make: impl Fn(&NodeEditorState, f32) -> Option<FlowChange> + 'static,
         said: String,
     ) -> TxHandler {
+        let act = self.edit(make, said);
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| act(s, tx))
+    }
+
+    /// Adds a node of the kind `id`.
+    fn add(&self, s: &mut S, id: &Id, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let Some(kind) = state.flow.kinds().iter().find(|kind| kind.id() == id) else {
+            return;
+        };
+        let said = fill(&self.words.add_kind, &[("kind", kind.name())]);
+        let id = id.clone();
+        let add = move |state: &NodeEditorState, step| state.flow.added(&id, state.place(step));
+        self.edit(add, said)(s, tx);
+    }
+
+    /// Like [`Self::change`], for a line of tools.
+    fn edit(
+        &self,
+        make: impl Fn(&NodeEditorState, f32) -> Option<FlowChange> + 'static,
+        said: String,
+    ) -> Act<S> {
         let hands = self.clone();
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+        Rc::new(move |s: &mut S, tx: &mut Tx| {
             let Some(change) = make((hands.get_mut)(s), hands.step) else {
                 return;
             };
@@ -405,8 +430,14 @@ impl<S: 'static> Hands<S> {
 
     /// A handler that only changes the state of the view.
     pub(super) fn turn(&self, f: impl Fn(&mut NodeEditorState, &mut Tx) + 'static) -> TxHandler {
+        let act = self.look(f);
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| act(s, tx))
+    }
+
+    /// Like [`Self::turn`], for a line of tools.
+    fn look(&self, f: impl Fn(&mut NodeEditorState, &mut Tx) + 'static) -> Act<S> {
         let hands = self.clone();
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+        Rc::new(move |s: &mut S, tx: &mut Tx| {
             tx.instant();
             hands.selecting(s, tx, |hands, s, tx| f((hands.get_mut)(s), tx));
         })
@@ -573,8 +604,16 @@ impl<S: 'static> NodeEditorView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let layout = measures(kit);
         let frame = col()
@@ -604,11 +643,13 @@ impl<S: 'static> NodeEditorView<S> {
         };
         let pane = self.pane(state, &hands, edits, kit);
         // The scale is read after the pane has measured.
-        let frame = frame.child(bar(state, &hands, edits, kit));
+        let narrow = pane::narrow(&format!("{}/pane", state.key), kit);
+        let tools = bar(state, &hands, edits, narrow, kit).build(&state.tools, kit, layer);
+        let frame = frame.child(tools);
         let frame = if edits {
             let keys = hands.clone();
             frame
-                .child(palette(state, &hands, kit))
+                .children((!narrow).then(|| palette(state, &hands, kit)))
                 .on_key_preview(move |s: &mut S, event: &KeyEvent, tx| keys.key(s, event, tx))
         } else {
             frame
@@ -697,64 +738,70 @@ impl<S: 'static> NodeEditorView<S> {
 }
 
 /// The buttons for steps, arranging and zoom.
-fn bar<S: 'static>(state: &NodeEditorState, hands: &Hands<S>, edits: bool, kit: &Kit) -> El {
+fn bar<S: 'static>(
+    state: &NodeEditorState,
+    hands: &Hands<S>,
+    edits: bool,
+    narrow: bool,
+    kit: &Kit,
+) -> FoldedLine<S> {
     let words = &hands.words;
     let layout = measures(kit);
-    let press = |step: Move| hands.turn(move |state, tx| state.step(step, tx));
+    let press = |step: Move| hands.look(move |state, tx| state.step(step, tx));
     let shows = state.overview(kit).is_some();
-    let bar = row()
-        .flex_wrap()
-        .items_center()
-        .gap(layout.space.group)
-        .child(
-            row()
-                .flex_wrap()
-                .max_w_full()
-                .items_center()
-                .gap(layout.space.related)
-                .child(pane::toolbar(&state.key, state.scale(), kit, &press))
-                .child(board::overview_button(
-                    &state.key,
-                    shows,
-                    hands.turn(move |state, _| state.overview = Some(!shows)),
-                    kit,
-                )),
-        );
-    if !edits {
-        return bar;
+    let folds = Rc::clone(&hands.get_mut);
+    let mut line = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).tools);
+    if edits && narrow {
+        line = line.menu(kinds(state, hands), {
+            let hands = hands.clone();
+            move |s, id, tx| hands.add(s, id, tx)
+        });
     }
-    let step = |part: &str, name: &str, redo: bool| {
-        let hands = hands.clone();
-        Button::new(name.to_owned())
-            .press_on_return(true)
-            .disabled(!state.steps[usize::from(redo)])
-            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                hands.history(s, redo, tx);
-            }))
-            .build(kit)
-            .key(format!("{}/{part}", state.key))
-    };
+    if edits {
+        let step = |part: &str, name: &str, redo: bool| {
+            let hands = hands.clone();
+            let act: Act<S> = Rc::new(move |s, tx| hands.history(s, redo, tx));
+            let disabled = !state.steps[usize::from(redo)];
+            (
+                ToolItem::action(Id::new(part), name)
+                    .keep(2)
+                    .disabled(disabled),
+                act,
+            )
+        };
+        let ((undo, back), (redo, forth)) = (
+            step("undo", &words.undo, false),
+            step("redo", &words.redo, true),
+        );
+        line = line.tool(undo.keep(3), back).tool(redo, forth);
+    }
+    let line = pane::zooms(line, state.scale(), kit, &press).tool(
+        board::overview_tool(shows, kit),
+        hands.look(move |state, _| state.overview = Some(!shows)),
+    );
+    if !edits {
+        return line;
+    }
     let gap = [layout.size.touch * 2.0, layout.size.touch / 2.0];
     let arrange = move |state: &NodeEditorState, _| {
         let sizes = state.sizes.get()?;
         let size = |node: &_| sizes.node(&state.flow, node);
         state.flow.arranged(size, gap).ok()?
     };
-    bar.child(
-        row()
-            .flex_wrap()
-            .gap(layout.space.related)
-            .child(step("undo", &words.undo, false))
-            .child(step("redo", &words.redo, true))
-            .child(
-                Button::new(words.arrange.clone())
-                    .press_on_return(true)
-                    .disabled(state.flow.nodes().len() < 2)
-                    .on_press(hands.change(arrange, words.arrange.clone()))
-                    .build(kit)
-                    .key(format!("{}/arrange", state.key)),
-            ),
+    let item = ToolItem::action(Id::new("arrange"), words.arrange.clone());
+    line.tool(
+        item.disabled(state.flow.nodes().len() < 2),
+        hands.edit(arrange, words.arrange.clone()),
     )
+}
+
+/// The menu of the kinds of nodes, where a line for each has no room.
+fn kinds<S>(state: &NodeEditorState, hands: &Hands<S>) -> ToolItem {
+    let kinds = state.flow.kinds().iter();
+    let kinds = kinds.map(|kind| ToolChoice::new(kind.id().clone(), kind.name()));
+    ToolItem::menu(Id::new("add"), hands.words.palette.clone(), kinds)
+        .icon(&glyphs::PLUS)
+        .keep(4)
 }
 
 /// The kinds of nodes that can be added.
@@ -764,12 +811,14 @@ fn palette<S: 'static>(state: &NodeEditorState, hands: &Hands<S>, kit: &Kit) -> 
     let kinds = state.flow.kinds().iter().map(|kind| {
         let id = kind.id().clone();
         let said = fill(&words.add_kind, &[("kind", kind.name())]);
-        let add = move |state: &NodeEditorState, step| state.flow.added(&id, state.place(step));
+        let hands = hands.clone();
         Button::new(kind.name().to_owned())
             .variant(ButtonVariant::Ghost)
             .leading(rune::icon(&glyphs::PLUS, layout.icon.small).color(kit.c.icon_muted))
             .press_on_return(true)
-            .on_press(hands.change(add, said.clone()))
+            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                hands.add(s, &id, tx)
+            }))
             .build(kit)
             .key(format!("{}/add/{}", state.key, kind.id().key_part()))
             .label(said)

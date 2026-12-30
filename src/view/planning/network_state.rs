@@ -3,6 +3,7 @@
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Critical, Network, NetworkFrame, NetworkStep, Plan, Scheduled};
 use crate::model::time::Zone;
+use crate::view::patterns::Fold;
 use crate::view::render::PinchSteps;
 
 /// The width of a box at full size.
@@ -98,6 +99,8 @@ pub struct NetworkState {
     grab: Option<Grab>,
     /// What two fingers have zoomed since the last level.
     pinch: PinchSteps,
+    /// The line of buttons.
+    pub(super) tools: Fold,
 }
 
 impl NetworkState {
@@ -125,6 +128,7 @@ impl NetworkState {
             size: [0.0, 0.0],
             unit: 0.0,
             listed: false,
+            tools: Fold::default(),
             page: 0,
             grab: None,
             pinch: PinchSteps::default(),

@@ -8,11 +8,11 @@ use rune::{
 use rune_kit::{Button, ButtonVariant, IconButton, Kit, SegmentedControl, TextInput, glyphs};
 
 use super::page_state::{Found, PageContent, PageViewEvent, PageViewState};
-use crate::model::base::Loadable;
 use crate::model::base::effort::{bounded, pieces};
+use crate::model::base::{Id, Loadable};
 use crate::model::viewers::PageZoom;
 use crate::view::messages::{ViewerMessages, fill};
-use crate::view::patterns::StatePanel;
+use crate::view::patterns::{FoldedLine, StatePanel, ToolChoice, ToolItem};
 use crate::view::tokens::{ViewerTokens, caption, measures, segments};
 
 /// The widths of the field for a page and of the search field, in points.
@@ -43,6 +43,14 @@ impl<S> Clone for Link<S> {
 }
 
 impl<S: 'static> Link<S> {
+    /// Shows the text instead of the pages, or the pages again, at the same page.
+    fn lay_out(&self, s: &mut S, text_only: bool, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let page = state.page();
+        state.text_only = text_only;
+        self.go(s, page, tx);
+    }
+
     fn window(&self) -> String {
         format!("{}/pages", self.key)
     }
@@ -256,13 +264,21 @@ impl<S: 'static> PageView<S> {
         self
     }
 
-    /// The element, which takes the size its parent gives it.
+    /// The element, which takes the size its parent gives it. An open menu of its buttons is part of
+    /// it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let link = &self.link;
         let messages = kit.ext::<ViewerMessages>().into_owned();
         let layout = measures(kit);
         let state = (link.get)(s);
-        let mut parts = vec![tools(link, state, kit, &messages, self.searches)];
+        let mut parts = vec![tools(link, state, (kit, layer), &messages, self.searches)];
         parts.extend(self.notice.map(|notice| {
             text(notice)
                 .key(format!("{}/notice", link.key))
@@ -626,15 +642,16 @@ fn sections<S: 'static>(
         .children(parts)
 }
 
-/// The controls in one line that wraps.
+/// The controls. A narrow view has one line, with the rest in a menu.
 fn tools<S: 'static>(
     link: &Link<S>,
     state: &PageViewState,
-    kit: &Kit,
+    (kit, layer): (&Kit, &mut Vec<El>),
     messages: &ViewerMessages,
     searches: bool,
 ) -> El {
     let layout = measures(kit);
+    let narrow = rune::memo::layout_size(&link.key).is_some_and(|[w, _]| is_narrow(w, kit));
     let sign = |part: &str, glyph, name: &str, off: bool, press: fn(&Link<S>, &mut S, &mut Tx)| {
         let link = link.clone();
         let key = format!("{}/{part}", link.key);
@@ -674,32 +691,54 @@ fn tools<S: 'static>(
         .on_submit(move |s: &mut S, tx: &mut Tx| typed.go_to_typed(s, tx))
         .build(kit)
         .key(format!("{}/go", link.key));
-    let mut groups = vec![group(
-        "place",
-        vec![
-            sign(
-                "previous",
-                &glyphs::CHEVRON_UP,
-                &messages.page_previous,
-                state.page() == 0,
-                |link, s, tx| link.step(s, true, tx),
-            ),
-            sign(
-                "next",
-                &glyphs::CHEVRON_DOWN,
-                &messages.page_next,
-                state.page() + 1 >= count,
-                |link, s, tx| link.step(s, false, tx),
-            ),
-            col().w(FIELDS[0]).child(field),
-            quiet(
-                "count",
-                fill(&messages.page_count, &[("count", &count.to_string())]),
-            )
-            .role("status")
-            .label(page_name(state, messages, state.page())),
-        ],
-    )];
+    let place = [
+        col().w(FIELDS[0]).child(field),
+        quiet(
+            "count",
+            fill(&messages.page_count, &[("count", &count.to_string())]),
+        )
+        .role("status")
+        .label(page_name(state, messages, state.page())),
+    ];
+    if narrow {
+        let line = row()
+            .key(format!("{}/line", link.key))
+            .w_full()
+            .items_center()
+            .gap(layout.space.related)
+            .children(place)
+            .child(folded(link, state, kit, messages, searches).beside(&state.tools, kit, layer));
+        let finds = searches && state.finding;
+        let finder = finds.then(|| finder(link, state, kit, messages, &sign, &group, &quiet));
+        return col()
+            .key(format!("{}/tools", link.key))
+            .w_full()
+            .gap(layout.space.related)
+            .child(line)
+            .children(finder);
+    }
+    let mut groups = vec![
+        group(
+            "place",
+            vec![
+                sign(
+                    "previous",
+                    &glyphs::CHEVRON_UP,
+                    &messages.page_previous,
+                    state.page() == 0,
+                    |link, s, tx| link.step(s, true, tx),
+                ),
+                sign(
+                    "next",
+                    &glyphs::CHEVRON_DOWN,
+                    &messages.page_next,
+                    state.page() + 1 >= count,
+                    |link, s, tx| link.step(s, false, tx),
+                ),
+            ],
+        )
+        .children(place),
+    ];
     let modes = [&messages.page_layout_pages, &messages.page_layout_text];
     let turns = link.clone();
     let modes = SegmentedControl::new(&modes, Some(usize::from(state.text_only)))
@@ -709,13 +748,9 @@ fn tools<S: 'static>(
         .label(messages.page_layout.clone())
         .fit()
         .on_pick(move |s: &mut S, at, tx| {
-            let state = (turns.get_mut)(s);
-            let page = state.page();
-            state.text_only = at == 1;
-            turns.go(s, page, tx);
+            turns.lay_out(s, at == 1, tx);
         })
         .build(&segments(kit));
-    // In a narrow window the place and the choice of the view share the first line.
     groups.push(modes);
     if !state.text_only {
         groups.push(sizes(link, state, kit, messages, &sign, &group, &quiet));
@@ -730,6 +765,91 @@ fn tools<S: 'static>(
         .items_center()
         .gap(layout.space.group)
         .children(groups)
+}
+
+/// Whether a view of this width has the controls of a phone.
+fn is_narrow(width: f32, kit: &Kit) -> bool {
+    width > 0.0 && width < measures(kit).size.touch * 12.0
+}
+
+/// The controls of a narrow view: the search in the line, all else in the menu.
+fn folded<S: 'static>(
+    link: &Link<S>,
+    state: &PageViewState,
+    kit: &Kit,
+    messages: &ViewerMessages,
+    searches: bool,
+) -> FoldedLine<S> {
+    let get_mut = link.get_mut;
+    let mut line = FoldedLine::actions(&link.key, kit, move |s: &mut S| &mut get_mut(s).tools);
+    if searches {
+        let find = ToolItem::switch(Id::new("find"), messages.page_search.clone(), state.finding);
+        let field = format!("{}/search", link.key);
+        let act = move |s: &mut S, tx: &mut Tx| {
+            let state = get_mut(s);
+            state.finding = !state.finding;
+            if state.finding {
+                tx.focus(field.clone(), false);
+            }
+        };
+        line.add(find.icon_only(kit.glyph.search).keep(1), Rc::new(act));
+    }
+    let mut add = |part: &str, name: &str, off: bool, press: fn(&Link<S>, &mut S, &mut Tx)| {
+        let link = link.clone();
+        let item = ToolItem::action(Id::new(part), name).in_menu();
+        line.add(
+            item.disabled(off),
+            Rc::new(move |s, tx| press(&link, s, tx)),
+        );
+    };
+    let last = state.page() + 1 >= state.document().pages().len();
+    add(
+        "previous",
+        &messages.page_previous,
+        state.page() == 0,
+        |link, s, tx| {
+            link.step(s, true, tx);
+        },
+    );
+    add("next", &messages.page_next, last, |link, s, tx| {
+        link.step(s, false, tx);
+    });
+    if !state.text_only {
+        add("larger", &messages.page_larger, false, |link, s, tx| {
+            let zoom = (link.get)(s).step_zoom(true);
+            link.zoom(s, zoom, tx);
+        });
+        add("smaller", &messages.page_smaller, false, |link, s, tx| {
+            let zoom = (link.get)(s).step_zoom(false);
+            link.zoom(s, zoom, tx);
+        });
+        let zoom = state.zoom();
+        let choices = [
+            ("width", &messages.page_fit_width, zoom == PageZoom::Width),
+            ("whole", &messages.page_fit, zoom == PageZoom::Page),
+        ];
+        let choices = choices.map(|(id, name, on)| ToolChoice::of(Id::new(id), name.clone(), on));
+        let zooms = link.clone();
+        let fit = ToolItem::menu(Id::new("fit"), messages.page_fit.clone(), choices).in_menu();
+        line = line.menu(fit, move |s, id, tx| {
+            let zoom = if id.as_str() == "width" {
+                PageZoom::Width
+            } else {
+                PageZoom::Page
+            };
+            zooms.zoom(s, zoom, tx);
+        });
+    }
+    let modes = [
+        ("pages", &messages.page_layout_pages, !state.text_only),
+        ("text", &messages.page_layout_text, state.text_only),
+    ];
+    let modes = modes.map(|(id, name, on)| ToolChoice::of(Id::new(id), name.clone(), on));
+    let turns = link.clone();
+    let mode = ToolItem::menu(Id::new("layout"), messages.page_layout.clone(), modes).in_menu();
+    line.menu(mode, move |s, id, tx| {
+        turns.lay_out(s, id.as_str() == "text", tx);
+    })
 }
 
 /// Makes a button from its part of the key, its sign, its name, whether it is off and its action.

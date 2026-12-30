@@ -172,7 +172,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
                 networks.event(&event);
             }
         })
-        .build(state, k);
+        .build_in(state, k, &mut state.standard.layers.borrow_mut());
     Some(layout::work(
         k,
         Some(layout::controls(k, controls)),
