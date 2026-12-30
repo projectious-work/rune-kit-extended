@@ -583,3 +583,69 @@ fn xyc_what_has_no_value_stays_without_one() {
         assert!(formula.at(2.0).is_finite(), "{text}");
     }
 }
+
+#[test]
+fn tal_a_ring_has_a_segment_for_each_thing() {
+    let group = |id: &str, count| TallyGroup::new(id, id, count);
+    let made = Tally::new(vec![group("a", 1), group("b", 0), group("c", 3)]).unwrap();
+    assert_eq!(made.total(), 4);
+    assert_eq!(made.share(2), Some(0.75));
+    assert_eq!(made.share(3), None);
+    let turns = [0, 1, 2].map(|at| made.turns(at));
+    assert_eq!(turns, [[0.0, 0.25], [0.25, 0.25], [0.25, 1.0]]);
+    let none = Tally::new(vec![group("a", 0)]).unwrap();
+    assert_eq!((none.total(), none.share(0)), (0, None));
+    let most = Tally::new(vec![group("a", u32::MAX), group("b", u32::MAX)]).unwrap();
+    assert_eq!(most.total(), 2 * u64::from(u32::MAX));
+    let twice = Tally::new(vec![group("a", 1), group("a", 1)]);
+    assert_eq!(code(twice), "duplicate_id");
+    let many = (0..101).map(|i| group(&i.to_string(), 1)).collect();
+    assert_eq!(code(Tally::new(many)), "limit_exceeded");
+}
+
+#[test]
+fn tal_a_part_lies_on_the_axes_of_a_plane() {
+    assert_eq!(code(Detail::new([1.0, 1.0], [0.0, 1.0])), "invalid_domain");
+    assert_eq!(
+        code(Detail::new([0.0, f64::NAN], [0.0, 1.0])),
+        "invalid_domain"
+    );
+    let detail = || Detail::new([0.0, 1.0], [0.5, 1.0]).unwrap();
+    let ring = SpecialSpec::new("", Tally::new(Vec::new()).unwrap());
+    assert_eq!(code(ring.detail(detail())), "invalid_domain");
+    let plane = || Xy::new(vec![XySeries::function("f", "f", f64::exp)]).unwrap();
+    let spec = SpecialSpec::new("", plane()).detail(detail()).unwrap();
+    assert_eq!(spec.detail_shown(), Some(&detail()));
+    let log = plane().axes(XyAxis::default().log(), XyAxis::default());
+    let spec = SpecialSpec::new("", log.unwrap()).detail(detail());
+    assert_eq!(code(spec), "invalid_domain");
+}
+
+#[test]
+fn tal_a_color_has_a_scale_from_what_is_shown() {
+    let line =
+        |shade| XySeries::new("a", "A", vec![(0.0, Some(1.0)), (1.0, Some(3.0))]).shaded(shade);
+    let scale = |series| Xy::new(vec![series]).unwrap().scale();
+    assert_eq!(scale(line(Shade::height())), Some([1.0, 3.0]));
+    let values = |v: Vec<Option<f64>>| Shade::values("Speed", "km/h", v);
+    assert_eq!(
+        scale(line(values(vec![Some(5.0), Some(9.0)]))),
+        Some([5.0, 9.0])
+    );
+    // One value alone has room around it, and none has a scale too.
+    assert_eq!(scale(line(values(vec![Some(4.0), None]))), Some([2.0, 6.0]));
+    assert_eq!(
+        scale(line(values(vec![None, Some(f64::NAN)]))),
+        Some([0.0, 1.0])
+    );
+    let slope = XySeries::function("f", "f", |x| x).shaded(Shade::rule("x", "", |[x, _]| 2.0 * x));
+    let [low, high] = scale(slope).unwrap();
+    assert!((low + 20.0).abs() < 1e-6 && (high - 20.0).abs() < 1e-6);
+    assert_eq!(
+        code(Xy::new(vec![line(values(vec![None]))])),
+        "invalid_domain"
+    );
+    let other = XySeries::function("b", "B", f64::sin).shaded(Shade::height());
+    let two = Xy::new(vec![line(Shade::height()), other]);
+    assert_eq!(code(two), "invalid_domain");
+}

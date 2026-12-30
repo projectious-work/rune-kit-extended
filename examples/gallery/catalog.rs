@@ -90,6 +90,7 @@ const SHARES: &[Example] = &[
     example("treemap", "Treemap", shares::spending_chart::<0>),
     example("sunburst", "Sunburst", shares::spending_chart::<1>),
     example("sankey", "Sankey diagram", shares::flow),
+    example("answers", "Ring of answers", special::chart::<33>),
 ];
 const GOALS: &[Example] = &[
     example("gauge", "Gauge", special::chart::<0>),
@@ -126,6 +127,8 @@ const FUNCTIONS: &[Example] = &[
     example("push", "Stems", special::chart::<30>),
     example("arrows", "Arrows", special::chart::<31>),
     example("streamlines", "Streamlines", special::chart::<32>),
+    example("closer", "A part shown larger", special::chart::<34>),
+    example("lap", "Color along a line", special::chart::<35>),
 ];
 const DIRECTIONS: &[Example] = &[
     example("wind", "Wind", special::chart::<14>),
