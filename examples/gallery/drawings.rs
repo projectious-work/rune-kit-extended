@@ -18,7 +18,7 @@ use rune::{El, col, row};
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 
-use super::{Gallery, Page, export, layout};
+use super::{Gallery, Page, export, layout, phone};
 
 /// The pages, each with the identity that its keys begin with.
 const PAGES: [(Page, &str); 6] = [
@@ -177,6 +177,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         });
         controls.push(row().max_w_full().child(choice.build(k)));
     }
+    let mut buttons = Vec::new();
     for action in shown.shelf.actions(shown.shown) {
         let id = action.id.clone();
         let button = Button::new(action.label)
@@ -188,7 +189,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
                     open.said = said;
                 }
             });
-        controls.push(button.build(k).key(format!("{key}/do/{}", action.id)));
+        buttons.push(button.build(k).key(format!("{key}/do/{}", action.id)));
     }
     let label = samples[shown.shown].name;
     let view = DrawingView::new(label, move |g| own(g, at), move |g| own_mut(g, at))
@@ -196,8 +197,21 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
     let view = export::on(state, k, key, move |g| own(g, at), view);
     let said = layout::status(k, &format!("{key}/said"), &shown.said);
+    // On a phone the buttons stand below the drawing, so that it begins high enough.
+    let below = if phone::compact(k).on && !buttons.is_empty() {
+        Some(layout::controls(k, buttons))
+    } else {
+        controls.extend(buttons);
+        None
+    };
     let controls = (!controls.is_empty()).then(|| layout::controls(k, controls));
-    layout::told(k, controls, said, layout::panel(k, view), None)
+    let view = layout::panel(k, view);
+    match below {
+        Some(below) => layout::work(k, controls, view, None)
+            .child(below)
+            .child(said),
+        None => layout::told(k, controls, said, view, None),
+    }
 }
 
 /// What a page shows until its first drawing is there.

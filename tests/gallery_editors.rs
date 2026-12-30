@@ -117,12 +117,14 @@ fn the_page_of_the_block_editor() {
 
 #[test]
 fn the_page_of_the_comments() {
+    // High enough for the new conversations, which stand at the end of the list.
+    let size = (1200.0, 1000.0);
     let picture = |rt: &mut Runtime<Gallery>, name: &str| {
         let file = format!("comments-{name}.png");
-        save(rt, "editors", &file, (1200.0, 800.0));
+        save(rt, "editors", &file, size);
     };
     pictures("comments", |rt| click(rt, "comments/thread/c1/open"));
-    let mut rt = open(false, (1200.0, 800.0), "comments");
+    let mut rt = open(false, size, "comments");
     click(&mut rt, "comments/thread/c1/open");
     click(&mut rt, "comments/thread/c1/reply");
     write(&mut rt, "Thank you.");
