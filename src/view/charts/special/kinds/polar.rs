@@ -137,7 +137,7 @@ impl Kind for Polar {
                     around.push(center);
                     let hub = vec![center; rim.len()];
                     sheet.band(&rim, &hub, Paint::Soft(s));
-                    sheet.dashed(around.clone(), gaps.line, pattern, Paint::Series(s));
+                    sheet.dashed(around.clone(), gaps.outline, pattern, Paint::Series(s));
                     let anchor = polar(center, far, turn + shift);
                     sheet.spot(first + i, Area::Inside(around), anchor);
                 }
@@ -204,7 +204,7 @@ impl Kind for Polar {
         let all = self.series().iter().enumerate();
         all.map(|(i, s)| {
             let sign = match s.mark {
-                PolarMark::Line => Sign::Line(i),
+                PolarMark::Line => Sign::Course(i),
                 PolarMark::Points => Sign::Marker(i),
                 PolarMark::Sectors => Sign::Area(Paint::Soft(i)),
             };

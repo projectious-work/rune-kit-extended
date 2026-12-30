@@ -1,5 +1,13 @@
 //! The shapes a scene is made of. Colors appear only as roles (`RKA-030`).
 
+/// The width of the line of a series. The strokes of a drawing are as strong as the stems of the
+/// letters beside it, and data nearly twice as strong; thinner ones look weak.
+pub(crate) const LINE: f32 = 2.25;
+/// The width of an axis, its marks and other lines that are read with the data.
+pub(crate) const AXIS: f32 = 1.25;
+/// The size of a marker.
+pub(crate) const MARKER: f32 = 7.0;
+
 /// What a shape means; the view picks the color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PaintRole {

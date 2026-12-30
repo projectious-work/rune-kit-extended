@@ -279,7 +279,11 @@ impl Kind for Records {
         let all = self.groups().iter().enumerate();
         all.map(|(i, title)| {
             let line = look.shape == PARALLEL;
-            let sign = if line { Sign::Line(i) } else { Sign::Marker(i) };
+            let sign = if line {
+                Sign::Course(i)
+            } else {
+                Sign::Marker(i)
+            };
             Entry::of(i, Id::new(i.to_string()), sign, title.clone())
         })
         .collect()
