@@ -116,6 +116,7 @@ const ORDER: &[&str] = &[
     "notices",
     "assistant",
     "operations",
+    "math",
     "bibliography",
 ];
 
