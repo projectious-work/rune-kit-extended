@@ -149,6 +149,12 @@ fn window(from: f64, width: f64) -> Option<Window> {
 }
 
 impl GanttState {
+    /// The time zone that the view shows times in.
+    #[cfg(feature = "export")]
+    pub(super) fn own_zone(&self) -> &Zone {
+        &self.zone
+    }
+
     /// The state of the view under the element key `key`, which shows `plan` in the time zone
     /// `zone`.
     pub fn new(key: impl Into<String>, plan: Plan, zone: Zone) -> GanttState {

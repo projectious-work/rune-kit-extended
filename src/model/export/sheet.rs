@@ -60,6 +60,19 @@ impl SheetCell {
 }
 
 impl Sheet {
+    /// No rows yet under these titles and widths in characters.
+    pub(crate) fn titled<const N: usize>(name: &str, columns: [(&str, f32); N]) -> Sheet {
+        let column = |(title, width): (&str, f32)| SheetColumn {
+            title: title.to_string(),
+            width,
+        };
+        Sheet {
+            name: name.to_string(),
+            columns: columns.into_iter().map(column).collect(),
+            rows: Vec::new(),
+        }
+    }
+
     /// The titles and rows as delimited text. Numbers stand in full with a point, dates as
     /// `2026-03-02`, times as `2026-03-02 14:30:00`.
     ///

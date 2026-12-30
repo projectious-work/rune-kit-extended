@@ -11,6 +11,8 @@ mod booking_input;
 mod booking_rows;
 mod booking_state;
 mod desk;
+#[cfg(feature = "export")]
+mod export;
 mod hours;
 mod input;
 mod link;

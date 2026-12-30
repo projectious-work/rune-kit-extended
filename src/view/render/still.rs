@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use rune::live::{LiveValue, Property};
-use rune::{Color, El, IconSource};
+use rune::{Color, El, IconSource, Shadow};
 
 use self::letters::Letters;
 use crate::model::base::ModelError;
@@ -277,6 +277,9 @@ impl Pen<'_> {
             ground[thin - 2] += ground[thin] / 4.0;
             ground[thin] /= 2.0;
         }
+        if let Some(cold) = rare {
+            self.edges(&cold.shadows, drawn, radii, place.by, share);
+        }
         self.fill(rounded(ground, radii), el.vis.fill, share);
         if let Some(cold) = rare {
             let origin = Move {
@@ -318,6 +321,33 @@ impl Pen<'_> {
             }
         }
         self.border(el, drawn, radii, place.by, share);
+    }
+
+    /// Shadows without blur, which are edges in truth. Soft ones are left out: a file for print has
+    /// none.
+    fn edges(&mut self, shadows: &[Shadow], inner: [f32; 4], radii: [f32; 4], by: f32, share: f32) {
+        for shadow in shadows.iter().filter(|s| s.blur == 0.0 && !s.inset) {
+            let more = shadow.spread * by;
+            let [x, y, w, h] = inner;
+            let rect = [
+                x - more + shadow.x * by,
+                y - more + shadow.y * by,
+                w + 2.0 * more,
+                h + 2.0 * more,
+            ];
+            if rect[2] <= 0.0 || rect[3] <= 0.0 || shadow.color.a * share <= 0.0 {
+                continue;
+            }
+            let wider = radii.map(|r| if r > 0.0 { (r + more).max(0.0) } else { 0.0 });
+            let mut path = rounded(rect, wider);
+            path.extend(rounded(inner, radii));
+            self.items.push(Item::Fill {
+                path,
+                even_odd: true,
+                ink: ink(shadow.color, share),
+                says: None,
+            });
+        }
     }
 
     fn border(&mut self, el: &El, [x, y, w, h]: [f32; 4], radii: [f32; 4], by: f32, share: f32) {

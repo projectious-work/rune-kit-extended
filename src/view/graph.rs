@@ -17,6 +17,8 @@ mod editor;
 mod inspector;
 #[cfg(feature = "node-editor")]
 mod listing;
+#[cfg(feature = "export")]
+mod export;
 mod look;
 #[cfg(feature = "node-editor")]
 mod map;

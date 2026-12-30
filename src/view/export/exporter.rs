@@ -148,6 +148,7 @@ pub struct Exporter<S> {
     report: Option<Report<S>>,
     formats: Rc<[ExportFormat]>,
     zone: Zone,
+    title: Option<String>,
     enabled: bool,
 }
 
@@ -159,6 +160,7 @@ impl<S> Clone for Exporter<S> {
             report: self.report.clone(),
             formats: Rc::clone(&self.formats),
             zone: self.zone.clone(),
+            title: self.title.clone(),
             enabled: self.enabled,
         }
     }
@@ -177,6 +179,7 @@ impl<S: 'static> Exporter<S> {
             report: None,
             formats: Rc::new(FORMATS),
             zone: Zone::utc(),
+            title: None,
             enabled: true,
         }
     }
@@ -196,7 +199,13 @@ impl<S: 'static> Exporter<S> {
         self
     }
 
-    /// The clock of the times in the data.
+    /// The title in the files and of their names, instead of the one that the view has.
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// The clock of the times in the data. Plans and calendars have one of their own.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = zone;
         self
@@ -313,7 +322,8 @@ impl<S: 'static> Exporter<S> {
         tx: &mut Tx,
     ) {
         let subject = of(s);
-        let title = subject.export_name(kit);
+        let title = self.title.clone();
+        let title = title.unwrap_or_else(|| subject.export_name(kit));
         let data = matches!(
             format,
             ExportFormat::Csv | ExportFormat::Tsv | ExportFormat::Excel
