@@ -146,7 +146,8 @@ impl Cited {
     /// `\parencite`, `\citep`, `\textcite`, `\citet`, `\citeauthor`, `\citeyear` and `\nocite` as in LaTeX;
     /// `\nocite{*}` puts all works into the list. Code is left alone. A name in brackets or in a command
     /// that the bibliography does not have is written with a question mark; a bare `@name` stays, because
-    /// it can mean a person.
+    /// it can mean a person. So do brackets with only names such as `fig:way`, which mean a place in the
+    /// same document.
     pub fn read(
         source: &str,
         works: &Bibliography,
@@ -156,6 +157,8 @@ impl Cited {
         let mut found = citations(source);
         // A bare name of nobody is no citation.
         found.retain(|f| f.form != Form::Inside || !bare(source, f) || known(works, f));
+        // `[@fig:way]` means a place in the document and not a work.
+        found.retain(|f| !inner(source, f) || known(works, f));
         if found.len() > CITATIONS {
             return Err(above("citations"));
         }
@@ -259,6 +262,21 @@ impl Cited {
 
 fn bare(source: &str, found: &Found<'_>) -> bool {
     source[found.span.start..].starts_with('@')
+}
+
+/// The words before a colon that Pandoc's cross-references use for places in the same document.
+const INNER: [&str; 20] = [
+    "thm", "lem", "prp", "prop", "cor", "cnj", "clm", "axm", "asm", "def", "exm", "ex", "exr",
+    "rem", "eq", "fig", "tbl", "tab", "lst", "sec",
+];
+
+/// Whether brackets hold only names of places in the document.
+fn inner(source: &str, found: &Found<'_>) -> bool {
+    let of_place = |key: &str| {
+        key.split_once(':')
+            .is_some_and(|(word, _)| INNER.contains(&word))
+    };
+    source[found.span.start..].starts_with('[') && found.items.iter().all(|item| of_place(item.key))
 }
 
 fn known(works: &Bibliography, found: &Found<'_>) -> bool {

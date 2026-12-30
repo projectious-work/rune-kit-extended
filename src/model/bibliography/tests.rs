@@ -354,6 +354,24 @@ fn bib014_a_name_that_is_not_there_is_marked() {
 }
 
 #[test]
+fn bib014_places_of_the_document_stay() {
+    let text = "[@fig:way] [@thm:a; @eq:b] [-@sec:c] @thm:a";
+    let found = cited(text, CitationStyle::numbers());
+    assert_eq!((found.markdown(), found.missing().len()), (text, 0));
+    // With a work beside it, or a word that no place has, it is a citation.
+    let found = cited(
+        "[@fig:way; @knuth84] [@smith:2001]",
+        CitationStyle::numbers(),
+    );
+    assert_eq!(found.missing(), ["fig:way", "smith:2001"]);
+    let mut works = Bibliography::new();
+    works.add(Entry::new("ex:a", EntryKind::Book)).unwrap();
+    let words = CitationWords::default();
+    let found = Cited::read("[@ex:a]", &works, &CitationStyle::numbers(), &words).unwrap();
+    assert_eq!(found.references().len(), 1);
+}
+
+#[test]
 fn bib015_nocite_fills_the_list() {
     let found = cited(r"[@who]\nocite{*}", CitationStyle::numbers());
     let keys: Vec<_> = found.references().iter().map(|r| r.key.as_str()).collect();
