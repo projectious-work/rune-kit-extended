@@ -16,7 +16,7 @@ use crate::model::chart::Figures;
 use crate::model::plot::Axis;
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
-use crate::view::charts::parts::{axis_title, beside, card};
+use crate::view::charts::parts::{beside, card, start_of_plot, titled};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{Numbers, PlotSurface, clipped};
@@ -177,14 +177,10 @@ impl<S: 'static> StatisticalChart<S> {
             children.extend(legend(state, kit, &words));
         }
         let (x, y) = spec.axis_titles();
-        let titled = room(AXIS_TITLES) && !state.shows_table();
-        if titled && !y.is_empty() {
-            children.push(axis_title(kit, y, false));
-        }
-        children.push(self.plot_box(state, kit, live, &words));
-        if titled && !x.is_empty() {
-            children.push(axis_title(kit, x, true));
-        }
+        let named = room(AXIS_TITLES) && !state.shows_table();
+        let names = if named { [y, x] } else { ["", ""] };
+        let plot = self.plot_box(state, kit, live, &words);
+        children.push(titled(kit, names, plot, state.plot().scene().size().0));
         root.children(children)
     }
 
@@ -294,7 +290,8 @@ impl<S: 'static> StatisticalChart<S> {
         let title = words.title(state, at);
         Some(card(kit, &state.key, title, lines, |size| {
             let plot = state.plot().scene().size().0;
-            beside(state.plot_box, plot, kit, point, size)
+            let start = start_of_plot(kit, state.plot_box[0], plot);
+            beside(state.plot_box, start, kit, point, size)
         }))
     }
 

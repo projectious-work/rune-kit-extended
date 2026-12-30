@@ -3,7 +3,7 @@
 ## In short
 
 Below a chart now stands "16 Feb" and not "2026-02-16". The year appears once. Long spans show months or years. Large numbers have
-groups, such as 300,000.
+groups, such as 300,000. Every label has a small mark at its place and stands exactly there.
 
 ## What changes
 
@@ -13,6 +13,10 @@ groups, such as 300,000.
 | Long spans | Every 10, 20 or 50 days | The first day of a month or a year |
 | Large numbers | 300000 | 300,000, or 300.000 in German |
 | On a phone | Often one label | Three labels |
+| Marks | Between categories only, pointing into the plot | At every label, pointing out of the plot |
+| Labels at the edge | Pushed inward, beside their line | At their line; there is room for them |
+| Distance of labels | 8 points on the left, 2 below | 8 points at both axes |
+| Negative numbers | A hyphen: -20 | A minus sign: −20 |
 
 ## What it looks like
 
@@ -40,9 +44,10 @@ groups, such as 300,000.
 | A long span shows the starts of months or years. | `PLE-006` |
 | The year stands where it is needed and nowhere else. | `PLE-007` |
 | A number has no decimals that say nothing. | `PLE-008` |
+| Every label stands at its mark. | `PLE-046`, `PLE-047` |
 
 ## The contract in prose
 
 The engine draws lines, areas, bars and points with their axes. All of this stays as it was. New is where the lines of a time axis
 stand and what is written below them. Up to two weeks apart they stand as before. Wider apart they stand at the first day of a month
-or of a year. The text says as much as the distance needs: a time of day, a day, a month or a year.
+or of a year. A small mark at the axis shows which place a label means, as in the plots of Matplotlib. The text says as much as the distance needs: a time of day, a day, a month or a year.

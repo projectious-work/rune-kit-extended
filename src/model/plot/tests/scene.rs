@@ -431,22 +431,17 @@ fn every_layer_kind_shares_the_x_scale() {
 }
 
 #[test]
-fn ple045_a_band_axis_has_ticks_between_its_categories_and_no_grid_lines() {
+fn ple045_a_band_axis_has_no_grid_lines_and_draws_nothing_into_the_data() {
     let viewport = Viewport {
         x: window(0.0, 4.0),
         y: window(0.0, 100.0),
     };
     let state = plot(Axis::Band, Axis::Linear, viewport, 400.0, 200.0);
-    let primitives = state.scene().primitives();
-    let mut ticks = Vec::new();
-    for primitive in primitives {
+    for primitive in state.scene().primitives() {
         if let Primitive::Segment { from, to, role, .. } = primitive {
             let upright = from[0] == to[0];
+            assert!(!upright || from[0] == 0.0, "{primitive:?}");
             assert!(!(upright && *role == PaintRole::Grid), "{primitive:?}");
-            if upright && *role == PaintRole::Axis && from[1] > 0.0 {
-                ticks.push((from[0], from[1], to[1]));
-            }
         }
     }
-    assert_eq!(ticks, [100.0, 200.0, 300.0].map(|x| (x, 196.0, 200.0)));
 }

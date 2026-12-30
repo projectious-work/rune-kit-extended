@@ -341,7 +341,7 @@ fn j2_a_zero_a_missing_cell_and_the_scale() {
     // 18 cells with a finite value show it; the missing and the infinite one show no number.
     assert_eq!(values.len(), 18, "{values:?}");
     let legend = texts(&rt, "chart%2Flegend");
-    for part in ["-8", "8", "Cross: no value", "Slash: not finite"] {
+    for part in ["\u{2212}8", "8", "Cross: no value", "Slash: not finite"] {
         assert!(legend.contains(&part.to_owned()), "{part}: {legend:?}");
     }
     let said = summary(&rt);
@@ -350,7 +350,7 @@ fn j2_a_zero_a_missing_cell_and_the_scale() {
         "{said}"
     );
     assert!(
-        said.contains("Color runs from -8 through 0 to 8."),
+        said.contains("Color runs from \u{2212}8 through 0 to 8."),
         "{said}"
     );
 }
@@ -489,7 +489,7 @@ fn j4_pointer_readout_click_and_button() {
     let top_left = at(&rt, 0.1, 0.12);
     point(&mut rt, top_left);
     let tip = texts(&rt, "chart%2Ftooltip");
-    assert_eq!(tip, ["Mon, North", "Value: -6"]);
+    assert_eq!(tip, ["Mon, North", "Value: \u{2212}6"]);
     assert!(events(&mut rt).is_empty());
     click_at(&mut rt, top_left);
     assert_eq!(
@@ -794,4 +794,14 @@ fn sta066_all_items_in_view_carry_their_value_or_none_does() {
             "all or none: {found:?}"
         );
     }
+}
+
+#[test]
+fn sta081_a_bar_at_the_end_of_the_numbers_has_a_chart() {
+    let steps = vec![WaterfallStep {
+        title: "Start".into(),
+        kind: WaterfallKind::Start(1.75e308),
+    }];
+    let state = StatisticalState::new("c", StatSpec::waterfall("Large", steps)).unwrap();
+    assert!(state.plot().viewport().y.end() >= 1.75e308);
 }

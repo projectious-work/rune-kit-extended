@@ -23,6 +23,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Charts: stacked and horizontal bars and areas, bubbles, donut, slope chart, connected points, bands, differences,
   error bars, trend lines, notes on values, an overview strip, one zoom for several charts, an index chart and a
   calendar heatmap.
+- Charts have clearer axes: a mark at every label, the same distances on both axes, room beside the data and titles close
+  to their labels.
 - Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.

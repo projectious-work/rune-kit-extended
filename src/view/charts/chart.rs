@@ -9,7 +9,7 @@ use super::head::head;
 use super::link::{Get, GetMut, Handler, Link, Press};
 use super::notes::{NoteMode, panel, signs};
 use super::overview::overview;
-use super::parts::{axis_title, legend, marks, notes, told, toolbar, tooltip};
+use super::parts::{legend, marks, notes, titled, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
 use super::table::table;
 use super::text::{Formats, percent_text};
@@ -231,7 +231,7 @@ impl<S: 'static> ChartView<S> {
         if self.legend.unwrap_or(several) && room(LEGEND) {
             children.push(legend(&self.link, state, kit, live));
         }
-        let titled = room(AXIS_TITLES) && !state.shows_table();
+        let named = room(AXIS_TITLES) && !state.shows_table();
         let values = &spec.y().title;
         let values = if spec.stacking() == Stacking::Shares && !values.is_empty() {
             let share = &kit.ext::<ChartMessages>().share_axis;
@@ -244,13 +244,13 @@ impl<S: 'static> ChartView<S> {
         } else {
             (values, &spec.x().title)
         };
-        if titled && !beside.is_empty() {
-            children.push(axis_title(kit, beside, false));
-        }
-        children.push(self.plot_box(state, kit, live));
-        if titled && !below.is_empty() {
-            children.push(axis_title(kit, below, true));
-        }
+        let names = if named {
+            [beside.as_str(), below.as_str()]
+        } else {
+            ["", ""]
+        };
+        let plot = self.plot_box(state, kit, live);
+        children.push(titled(kit, names, plot, state.plot().scene().size().0));
         if room(LEGEND) {
             if !state.shows_table() {
                 children.extend(overview(&self.link, state, kit, live));

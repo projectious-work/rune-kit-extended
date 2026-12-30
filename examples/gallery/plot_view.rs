@@ -13,7 +13,7 @@ use rune_kit_extended::view::render::PlotSurface;
 /// The page scrolls instead of squeezing a plot further. The row with the gantt scene is the
 /// taller one: below its height, not every task has room for its name.
 const PLOT_MIN_H: f32 = 140.0;
-const GANTT_MIN_H: f32 = 290.0;
+const GANTT_MIN_H: f32 = 306.0;
 /// Half the width of a date label; the surface centres a label on its tick and clips it.
 const HALF_DATE: f32 = 34.0;
 const PANEL_MIN_W: f32 = 380.0;

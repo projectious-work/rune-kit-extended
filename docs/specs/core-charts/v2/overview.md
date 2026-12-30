@@ -42,6 +42,8 @@ are written. Not in scope: fewer tools, and a legend that the user can move.
   the axis to what is shown.
 - **The summary holds facts only**: range, smallest, largest, first and last value and the number of missing ones. It
   names no trend, which would be an interpretation.
+- **Room beside the data**, as in Matplotlib: a line that begins on the axis is hard to tell from it. Bars and areas stand on zero,
+  because room below them would look like a value.
 - **A free place, not a surface.** In v1 the label of a line stood on a surface of its own and could hide the top of a bar. A
   surface cannot make up for data that nobody sees.
 - **The table stays in sight on a phone**, because fingers and wheel replace the zoom buttons but nothing replaces the table.

@@ -3,7 +3,7 @@
 use crate::model::chart::Hexbin;
 use crate::model::plot::Axis;
 use crate::view::charts::special::kind::{Kind, Look, Step, along};
-use crate::view::charts::special::sheet::{Area, Paint, Sheet};
+use crate::view::charts::special::sheet::{Area, Paint, Sheet, beside};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
@@ -31,7 +31,7 @@ impl Kind for Hexbin {
     fn draw(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
         let places = look.words.texts.numbers.places();
         let write = |v: f64| look.words.texts.numbers.tick(v);
-        let [x, y] = self.scale();
+        let [x, y] = self.scale().map(beside);
         let axes = sheet.axes(
             (Some(x), Axis::Linear, &|v, _, _| places.tick(v)),
             (Some(y), &write),
