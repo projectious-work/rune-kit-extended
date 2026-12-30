@@ -107,6 +107,8 @@ pub enum Page {
     Bookings,
     /// Several projects, their scenarios and the people that they share.
     Portfolio,
+    /// Formulas in the notation of TeX.
+    Formulas,
     /// Chess diagrams and games.
     Chess,
     /// Panels in tabs that the user arranges.
@@ -380,7 +382,7 @@ const GROUPS: [Group; 9] = [
     Group {
         id: "notation",
         title: "Notation",
-        pages: &[Page::Chess],
+        pages: &[Page::Formulas, Page::Chess],
     },
 ];
 
@@ -448,6 +450,7 @@ impl Page {
             Page::Appointments => about("appointments", "Appointments", &glyphs::CALENDAR, "Meetings by the hour, day by day or as a list, with those that repeat."),
             Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
+            Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
             Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
@@ -558,12 +561,12 @@ impl Page {
             Page::Topology => "Systems within groups, with their states in signs and words, and a filter for what does not work.",
             Page::NodeEditor => "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
-            Page::Shares => "Treemap, sunburst and Sankey diagram.",
+            Page::Shares => "Treemap, sunburst, Sankey diagram and a ring with one segment for each answer.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
             Page::Distributions => "Violins, ridgelines, swarms, Marimekko and horizon charts.",
             Page::Scientific => "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons.",
             Page::Ranges => "Two numbers of each row on one scale, and single moments below each other.",
-            Page::Functions => "An XY chart that zooms, a function plotter with formulas as text, and flow fields.",
+            Page::Functions => "An XY chart that zooms, with a magnifier and a part shown larger, a function plotter with formulas as text, and flow fields.",
             Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
@@ -580,6 +583,7 @@ impl Page {
             Page::Appointments => "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat.",
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
+            Page::Formulas => "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads.",
             Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",

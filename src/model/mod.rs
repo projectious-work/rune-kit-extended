@@ -24,6 +24,8 @@ pub mod grid;
 pub mod log;
 #[cfg(feature = "maps")]
 pub mod map;
+#[cfg(feature = "math")]
+pub mod math;
 #[cfg(feature = "planning")]
 pub mod plan;
 #[cfg(any(

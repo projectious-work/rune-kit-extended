@@ -2,11 +2,11 @@
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
-    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow, Formula,
-    Funnel, Gauge, Goal, GoalBand, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark,
-    PolarSeries, Quality, Radar, RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries,
-    SpecialSeries, SpecialSpec, Stage, Ternary, TernaryPoint, Variable, Xy, XyAxis, XyMark,
-    XySeries, spectrogram,
+    AxisKind, BoxGroup, Detail, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow,
+    Formula, Funnel, Gauge, Goal, GoalBand, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark,
+    PolarSeries, Quality, Radar, RadarAxis, Record, Records, Shade, Smith, SmithPoint, SmithSeries,
+    SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, TallyTone, Ternary, TernaryPoint,
+    Variable, Xy, XyAxis, XyMark, XySeries, spectrogram,
 };
 
 type Made = Result<SpecialSpec, ModelError>;
@@ -494,4 +494,61 @@ pub fn current() -> Made {
     })?;
     let spec = SpecialSpec::new("Current in a basin", made).unit("m/s");
     Ok(spec.axes("Meters along", "Meters across"))
+}
+
+/// What the guests of a canteen answered, one segment for each of them.
+pub fn canteen() -> Made {
+    let group = |id: &str, title: &str, count, tone| TallyGroup::new(id, title, count).tone(tone);
+    let groups = vec![
+        group("best", "Very good", 7, TallyTone::Best),
+        group("good", "Good", 18, TallyTone::Good),
+        group("fair", "Fair", 10, TallyTone::Neutral),
+        group("bad", "Poor", 6, TallyTone::Bad),
+        group("worst", "Very poor", 2, TallyTone::Worst),
+        group("open", "No answer", 17, TallyTone::Open),
+    ];
+    let made = Tally::new(groups)?.of("guests asked");
+    Ok(SpecialSpec::new("How was the new menu?", made))
+}
+
+/// The current of a motor after it is switched on: a short ringing at the start of a slow rise.
+pub fn motor() -> Made {
+    let slow = |t: f64| 8.0 * (1.0 - (-t / 45.0).exp());
+    let ring = move |t: f64| slow(t) + 1.6 * (-t / 3.0).exp() * (2.6 * t).sin();
+    let series = vec![
+        XySeries::function("measured", "With ringing", ring).within(0.0, 200.0),
+        XySeries::function("ideal", "Without", slow).within(0.0, 200.0),
+    ];
+    let y = XyAxis::default().ends(-0.6, 9.0);
+    let made = Xy::new(series)?.axes(XyAxis::default().ends(0.0, 200.0), y)?;
+    let detail = Detail::new([0.0, 14.0], [-0.6, 3.0])?.title("The first 14 ms");
+    let spec = SpecialSpec::new("Switching on a motor", made).detail(detail)?;
+    Ok(spec.axes("Milliseconds", "Current in amperes"))
+}
+
+/// A lap on a course, whose color is the speed: slow in the bends and fast between them.
+pub fn lap() -> Made {
+    let place = |i: i32| {
+        let t = f64::from(i) / 180.0 * std::f64::consts::TAU;
+        let far = 1.0 + 0.28 * (3.0 * t + 0.6).cos();
+        [620.0 * far * t.cos(), 380.0 * far * t.sin()]
+    };
+    let ways: Vec<[f64; 2]> = (-1..=181).map(place).collect();
+    let bend = |w: &[[f64; 2]]| {
+        let way = |a: [f64; 2], b: [f64; 2]| (b[1] - a[1]).atan2(b[0] - a[0]);
+        let turn = way(w[1], w[2]) - way(w[0], w[1]);
+        let turn = turn.sin().atan2(turn.cos()).abs();
+        turn / (w[2][0] - w[1][0]).hypot(w[2][1] - w[1][1])
+    };
+    let speeds = ways.windows(3).map(|w| 210.0 / (1.0 + 260.0 * bend(w)));
+    let speeds: Vec<Option<f64>> = speeds.map(|v| Some(round(v, 0))).collect();
+    let points: Vec<(f64, Option<f64>)> = ways[1..ways.len() - 1]
+        .iter()
+        .map(|p| (round(p[0], 1), Some(round(p[1], 1))))
+        .collect();
+    let lap = XySeries::new("lap", "Lap", points)
+        .mark(XyMark::Line)
+        .shaded(Shade::values("Speed", "km/h", speeds));
+    let spec = SpecialSpec::new("Speed along a lap", Xy::new(vec![lap])?.equal()?);
+    Ok(spec.axes("Meters east", "Meters north"))
 }

@@ -806,7 +806,11 @@ fn gnt050_pictures_with_a_baseline_in_light_and_dark() {
         let mut app = app();
         app.dark = dark;
         app.today = Some(march(19));
-        app.gantt.set_baseline(Some(planned()));
+        // A summary with planned dates, too.
+        let build = Planned::days(id("build"), march(15), march(30));
+        let entries = [planned().planned(), &[build]].concat();
+        let baseline = Baseline::new("First plan", entries).unwrap();
+        app.gantt.set_baseline(Some(baseline));
         let mut rt = run(app);
         // Past the fading in of the rows.
         for _ in 0..40 {

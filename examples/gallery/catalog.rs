@@ -5,9 +5,9 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, chess, compare, delivery, diagrams, entries, export, inputs,
-    inspector, live_demo, maps, motion, overview, patterns, shares, special, statistics, trends,
-    versions, video_view, viewers,
+    Gallery, access, approval, charts, chess, compare, delivery, diagrams, entries, export,
+    formulas, inputs, inspector, live_demo, maps, motion, overview, patterns, shares, special,
+    statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -90,6 +90,7 @@ const SHARES: &[Example] = &[
     example("treemap", "Treemap", shares::spending_chart::<0>),
     example("sunburst", "Sunburst", shares::spending_chart::<1>),
     example("sankey", "Sankey diagram", shares::flow),
+    example("answers", "Ring of answers", special::chart::<33>),
 ];
 const GOALS: &[Example] = &[
     example("gauge", "Gauge", special::chart::<0>),
@@ -126,6 +127,8 @@ const FUNCTIONS: &[Example] = &[
     example("push", "Stems", special::chart::<30>),
     example("arrows", "Arrows", special::chart::<31>),
     example("streamlines", "Streamlines", special::chart::<32>),
+    example("closer", "A part shown larger", special::chart::<34>),
+    example("lap", "Color along a line", special::chart::<35>),
 ];
 const DIRECTIONS: &[Example] = &[
     example("wind", "Wind", special::chart::<14>),
@@ -137,6 +140,11 @@ const MAPS: &[Example] = &[
     example("world", "The world", maps::chart::<0>),
     example("europe", "Places and connections", maps::chart::<1>),
     example("districts", "Own regions", maps::chart::<2>),
+];
+const FORMULAS: &[Example] = &[
+    example("known-formulas", "Known formulas", formulas::known),
+    example("formulas-in-text", "Within a text", formulas::within),
+    example("own-formula", "Your own", formulas::yours),
 ];
 const CHESS: &[Example] = &[
     example("game", "A game with comments", chess::game),
@@ -237,6 +245,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Functions => FUNCTIONS,
         Page::Directions => DIRECTIONS,
         Page::Maps => MAPS,
+        Page::Formulas => FORMULAS,
         Page::Chess => CHESS,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
