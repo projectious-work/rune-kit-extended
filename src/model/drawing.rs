@@ -7,6 +7,7 @@
 mod automaton;
 mod chain;
 mod circuit;
+mod feynman;
 mod figure;
 mod gates;
 mod lines;
@@ -21,6 +22,9 @@ mod syntax;
 mod tests;
 
 pub use automaton::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
+pub use feynman::{
+    FeynmanDiagram, FeynmanLine, FeynmanVertex, MOST_PARTICLES, MOST_VERTICES, Particle, VertexLook,
+};
 pub use lines::{arc, bezier, bow, corners, middle};
 pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
 pub use sketch::{

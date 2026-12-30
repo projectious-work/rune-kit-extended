@@ -457,6 +457,11 @@ title = "Formulas"
 group = "notation"
 shows = ["F-130"]
 [[page]]
+id = "feynman"
+title = "Feynman diagrams"
+group = "notation"
+shows = ["F-147"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -726,6 +731,9 @@ requirements = ["GAL-067"]
 [[adds]]
 page = "formulas"
 sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
+[[adds]]
+page = "feynman"
+sentence = "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas."
 [[standard_group]]
 id = "rune-examples"
 title = "Examples"
@@ -1050,7 +1058,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "feynman", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right. A component without a surface of its own stands on a card"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]

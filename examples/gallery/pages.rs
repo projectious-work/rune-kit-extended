@@ -161,6 +161,8 @@ pub enum Page {
     Circuits,
     /// Constructions with exact lengths and angles, and sets that overlap.
     Geometry,
+    /// What happens to particles, as lines that meet.
+    Feynman,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -404,7 +406,7 @@ const GROUPS: [Group; 10] = [
     Group {
         id: "notation",
         title: "Notation",
-        pages: &[Page::Formulas],
+        pages: &[Page::Formulas, Page::Feynman],
     },
 ];
 
@@ -473,6 +475,7 @@ impl Page {
             Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
+            Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -617,6 +620,7 @@ impl Page {
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
             Page::Formulas => "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads.",
+            Page::Feynman => "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
@@ -689,6 +693,7 @@ impl Page {
                 | Page::Entities
                 | Page::Circuits
                 | Page::Geometry
+                | Page::Feynman
         )
     }
 

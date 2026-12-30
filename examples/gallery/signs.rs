@@ -150,6 +150,9 @@ signs! {
     /// A wave around two axes.
     CURVE "curve"
         "M2 8H14M8 2V14M2.5 11C4.5 14.5 6 12 8 8C10 4 11.5 1.5 13.5 5"
+    /// Two pairs of lines and a wave between them.
+    FEYNMAN "feynman"
+        "M2 3L5 8L2 13M14 3L11 8L14 13M5 8Q6 5.8 7 8T9 8T11 8"
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"

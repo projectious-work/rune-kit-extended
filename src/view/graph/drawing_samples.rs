@@ -6,7 +6,8 @@ use rune_kit::Kit;
 use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
-    Automaton, NetArc, NetPlace, NetTransition, PetriNet, State, Transition,
+    Automaton, FeynmanDiagram, FeynmanLine, FeynmanVertex, NetArc, NetPlace, NetTransition,
+    Particle, PetriNet, State, Transition,
 };
 use crate::view::tokens::measures;
 
@@ -59,6 +60,31 @@ pub(in crate::view) fn petri(kit: &Kit) -> El {
     ];
     match PetriNet::new(places, gates, &arcs) {
         Ok(net) => page(kit, &DrawingState::new("story-petri", net)),
+        Err(_) => col(),
+    }
+}
+
+pub(in crate::view) fn feynman(kit: &Kit) -> El {
+    let vertices = vec![
+        FeynmanVertex::incoming("in", "u"),
+        FeynmanVertex::incoming("anti-in", "ū"),
+        FeynmanVertex::new("a"),
+        FeynmanVertex::new("b"),
+        FeynmanVertex::outgoing("out", "d"),
+        FeynmanVertex::outgoing("light", "γ"),
+    ];
+    let line = |particle, from: &str, to: &str| {
+        FeynmanLine::new(format!("{from}-{to}"), particle, from, to)
+    };
+    let lines = vec![
+        line(Particle::Fermion, "in", "a").momentum("p"),
+        line(Particle::Fermion, "a", "anti-in"),
+        line(Particle::Gluon, "a", "b").named("g"),
+        line(Particle::Fermion, "b", "out"),
+        line(Particle::Photon, "b", "light"),
+    ];
+    match FeynmanDiagram::new(vertices, lines) {
+        Ok(diagram) => page(kit, &DrawingState::new("story-feynman", diagram)),
         Err(_) => col(),
     }
 }

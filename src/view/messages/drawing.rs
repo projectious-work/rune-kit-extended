@@ -4,6 +4,7 @@
 mod automaton;
 mod chain;
 mod circuit;
+mod feynman;
 mod figure;
 mod gates;
 mod mindmap;
@@ -20,10 +21,11 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 10] = [
+const GERMAN: [Texts; 11] = [
     automaton::GERMAN,
     chain::GERMAN,
     circuit::GERMAN,
+    feynman::GERMAN,
     figure::GERMAN,
     gates::GERMAN,
     mindmap::GERMAN,
