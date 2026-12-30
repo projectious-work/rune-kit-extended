@@ -668,6 +668,9 @@ sentence = "Rooms and people booked by the hour; a time that is taken is refused
 page = "portfolio"
 sentence = "Compares projects, their scenarios and the resources that they share."
 [[adds]]
+page = "formulas"
+sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
+[[adds]]
 page = "formula-input"
 sentence = "A preview that follows each letter, the place of a mistake, and buttons for what is hard to remember."
 
@@ -679,10 +682,6 @@ sentence = "A preview that follows each letter, the place of a mistake, and butt
 ids = ["projectious-form--sign-up", "projectious-settings--page", "projectious-dashboard--projects", "projectious-article--text", "projectious-brand--overview", "projectious-icons--tabler", "projectious-svg--drawings", "projectious-card--gallery", "projectious-colour-choice--palette-and-dialog", "rune-callout--variants", "rune-chart--basic", "rune-code-view--basic", "rune-color-picker--basic", "rune-copy-button--basic", "rune-date-picker--basic", "rune-description-list--basic", "rune-find-bar--basic", "rune-list-row--settings", "rune-menubar--basic", "rune-number-pad--basic", "rune-range-slider--basic", "rune-skeleton--basic", "rune-tab-strip--basic"]
 source = "https://github.com/projectious-work/rune-theme-projectious, folder demo/kitchen-sink, in the version of the theme that compatibility.toml names"
 requirements = ["GAL-067"]
-
-[[adds]]
-page = "formulas"
-sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
 [[standard_group]]
 id = "rune-examples"
 title = "Examples"
