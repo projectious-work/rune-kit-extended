@@ -188,6 +188,62 @@ fn xrf_a_reference_leads_to_its_target() {
     assert!(says(&mut rt, "It is here."));
 }
 
+/// Signs beside a label or in a title do not change how the rest is read.
+#[test]
+fn xrf_signs_around_labels_stay_signs() {
+    let theorem = "\n\n> [!theorem] {#thm:a}\n> So it is.\n";
+    for (source, words) in [
+        (
+            "Wow!@thm:a and @thm:a!",
+            "Wow!Theorem\u{a0}1 and Theorem\u{a0}1!",
+        ),
+        ("Wow\\!@thm:a", "Wow!Theorem\u{a0}1"),
+        ("[-@thm:a]", "1"),
+        (
+            "> [!lemma] Hotels with 5* or more\n> Text",
+            "Lemma\u{a0}1 (Hotels with 5* or more). Text",
+        ),
+        (
+            "> [!lemma] A ` in it\n> and ` there",
+            "Lemma\u{a0}1 (A ` in it). and ` there",
+        ),
+        ("> [!lemma] $a_1$ and a_b* {#lem:b}\n> c", " and a_b*). c"),
+        (
+            "> [!lemma] An *old* one\n> c",
+            "Lemma\u{a0}1 (An old one). c",
+        ),
+        ("Table: `c` d {#tbl:d}", "Table\u{a0}1: c d"),
+        ("**Table:** Bold {#tbl:d}", "Table\u{a0}1: Bold"),
+        ("**Table**: Bold {#tbl:d}", "Table\u{a0}1: Bold"),
+        ("*Table: all of it* {#tbl:d}", "Table\u{a0}1: all of it"),
+        ("*All* of it {#tbl:d}", "Table\u{a0}1: All of it"),
+        ("[@thm:a]&#58; so", "Theorem\u{a0}1: so"),
+    ] {
+        let mut rt = run(
+            state(&format!("{source}{theorem}"), rules()),
+            (700.0, 500.0),
+            false,
+        );
+        assert!(says(&mut rt, words), "{source}\n{:#?}", nodes(&mut rt));
+    }
+    let numbered = rules().headings(true);
+    let source = format!("# T\n\n## <https://a.example> b\n\n## c{theorem}");
+    let mut rt = run(state(&source, numbered), (700.0, 500.0), false);
+    assert!(
+        says(&mut rt, "1\u{2002}https://a.example b"),
+        "{:#?}",
+        nodes(&mut rt)
+    );
+}
+
+/// A document without any label names the missing ones too.
+#[test]
+fn xrf_missing_labels_are_told_without_any_label() {
+    let document = state("See \\cref{thm:a} and @eq:b, not @bernhard.", rules());
+    let missing = ["thm:a", "eq:b"].map(|label| ReferenceFault::Unknown(label.into()));
+    assert_eq!(document.references().faults(), missing);
+}
+
 #[test]
 fn xrf_hostile_documents_are_read_in_a_short_time() {
     let start = std::time::Instant::now();
@@ -291,6 +347,7 @@ mod blocks {
             PAPER,
             "> [!theorem] {#thm:a}\n> Text\n",
             "[@thm:a; @thm:b] and \\cref{thm:a}, -@thm:a\n",
+            "[@thm:a]&#58; https://e.example\n",
         ] {
             let first = read_blocks(markdown).document;
             let written = first.to_markdown();

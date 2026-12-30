@@ -252,6 +252,8 @@ struct Inline<'a> {
     last: Range<usize>,
     /// Where a reference or the sign of a theorem begins. A backslash before it would make it words.
     kept: Vec<usize>,
+    /// Where a colon behind a reference would make the line an address of a link.
+    colons: Vec<usize>,
     out: String,
     /// Where the line that is written begins.
     line: usize,
@@ -265,11 +267,21 @@ struct Inline<'a> {
     guard: bool,
 }
 
-/// Where the brackets and backslashes of references stand, and that of a theorem.
-fn kept(text: &str) -> Vec<usize> {
-    let head = theorem_sign(text).map(|_| 0);
-    let references = mentions(text).into_iter().map(|m| m.range.start);
-    head.into_iter().chain(references).collect()
+/// Where the brackets and backslashes of references stand, and that of a theorem; and the colons that
+/// follow a reference at the start of a line.
+fn kept(text: &str) -> (Vec<usize>, Vec<usize>) {
+    let mut kept: Vec<_> = theorem_sign(text).map(|_| 0).into_iter().collect();
+    let mut colons = Vec::new();
+    for mention in mentions(text) {
+        let range = mention.range;
+        let before = text[..range.start].trim_end_matches([' ', '\t']);
+        let first = before.is_empty() || before.ends_with('\n');
+        if first && text[range.clone()].starts_with('[') && text[range.end..].starts_with(':') {
+            colons.push(range.end);
+        }
+        kept.push(range.start);
+    }
+    (kept, colons)
 }
 
 /// Whether a sign for emphasis works beside this letter whatever stands on its other side.
@@ -291,6 +303,7 @@ impl Inline<'_> {
         let mut styles = Marks::new(&styles);
         #[cfg(not(feature = "math"))]
         let mut styles = Marks::new(text.styles());
+        let (kept, colons) = kept(flat);
         let mut inline = Inline {
             text: flat,
             #[cfg(feature = "math")]
@@ -299,7 +312,8 @@ impl Inline<'_> {
             formulas,
             #[cfg(feature = "math")]
             last: 0..0,
-            kept: kept(flat),
+            kept,
+            colons,
             out: String::new(),
             line: 0,
             from: 0,
@@ -550,6 +564,10 @@ impl Inline<'_> {
             let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
             let sign = match c {
                 '\\' | '[' if !self.linked && self.kept.binary_search(&at).is_ok() => false,
+                ':' if self.colons.binary_search(&at).is_ok() => {
+                    self.numbered(c);
+                    continue;
+                }
                 #[cfg(feature = "math")]
                 '\\' if self.formulas.is_sign(at) => false,
                 #[cfg(feature = "math")]

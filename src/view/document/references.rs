@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use rune_kit::markdown::{Block, Inline, Rendered, Style, parse_cached_with};
+use rune_kit::markdown::{Block, Inline, Rendered, Style, parse_cached_with, parse_with};
 
 use super::state::dialect;
 use super::texts::{Text, aligned, shifted, stands_alone, texts};
@@ -145,7 +145,7 @@ struct Reader<'a> {
 
 /// Whether a source can hold something for this module.
 fn may(source: &str) -> bool {
-    ["{#", "[!", "\\label", "\\tag"]
+    ["{#", "[!", "\\label", "\\tag", "@", "ref{"]
         .iter()
         .any(|sign| source.contains(sign))
 }
@@ -216,7 +216,8 @@ impl<'a> Reader<'a> {
     /// Where the words of a text begin, before the signs of their styles.
     fn start(&self, unit: usize) -> Option<usize> {
         let first = self.source_of(unit, 0..1).first()?.start;
-        let before = self.source[..first].trim_end_matches(['*', '_', '~', '`', '[', '$', '\\']);
+        let before =
+            self.source[..first].trim_end_matches(['*', '_', '~', '`', '[', '<', '$', '\\']);
         Some(before.len())
     }
 
@@ -325,13 +326,25 @@ impl<'a> Reader<'a> {
             return Some(());
         }
         let start = self.start(unit)?;
-        let taken = (lead > 0)
-            .then(|| self.exact(unit, 0..lead, &text[..lead]))
-            .flatten();
-        let lead = taken
-            .filter(|taken| taken.start == start)
-            .unwrap_or(start..start);
-        out.push(Mark::Lead { lead, words });
+        let taken = named(self.line(start), kind, word);
+        if let Some(taken) = taken.filter(|_| lead > 0) {
+            let taken = start + taken.start..start + taken.end;
+            if taken.start == start {
+                out.push(Mark::Lead { lead: taken, words });
+            } else {
+                // The word stands within a longer style, which stays.
+                out.push(Mark::Lead {
+                    lead: start..start,
+                    words,
+                });
+                out.push(Mark::Gone(taken));
+            }
+        } else {
+            out.push(Mark::Lead {
+                lead: start..start,
+                words,
+            });
+        }
         out.push(Mark::Gone(place));
         Some(())
     }
@@ -459,6 +472,50 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The bytes of `Table: ` at the start of a caption as it is written, with the signs of its style if
+/// they hold nothing else.
+fn named(line: &str, kind: ReferenceKind, word: &str) -> Option<Range<usize>> {
+    let inner = line.trim_start_matches(['*', '_']);
+    let signs = &line[..line.len() - inner.len()];
+    let (name, after) = inner.split_once(':')?;
+    let bare = name.strip_suffix(signs).unwrap_or(name);
+    let (closed, after) = if bare.len() < name.len() {
+        (true, after)
+    } else {
+        let rest = after.strip_prefix(signs);
+        (rest.is_some(), rest.unwrap_or(after))
+    };
+    let lead = caption_lead(&format!("{bare}:{after}"), kind, word);
+    let end = line.len() - after.len() + lead.checked_sub(bare.len() + 1)?;
+    Some(if closed { 0..end } else { signs.len()..end })
+}
+
+/// The signs in a title that would open a style which the title does not close.
+fn loose(title: &str) -> Vec<(usize, char)> {
+    const SIGNS: [char; 4] = ['*', '_', '`', '~'];
+    if !title.contains(SIGNS) {
+        return Vec::new();
+    }
+    // A letter in front, so that it is no list.
+    let blocks = parse_with(&format!("a {title}"), dialect().autolink(false));
+    let shows = |block: &Block| matches!(block, Block::Para(inline) if inline.text.contains(SIGNS));
+    if !blocks.iter().any(shows) {
+        return Vec::new();
+    }
+    let (mut formula, mut free) = (false, true);
+    let mut out = Vec::new();
+    for (at, c) in title.char_indices() {
+        match c {
+            '\\' => free = !free,
+            '$' if free => formula = !formula,
+            c if SIGNS.contains(&c) && free && !formula => out.push((at, c)),
+            _ => {}
+        }
+        free |= c != '\\';
+    }
+    out
+}
+
 /// The reference as Markdown.
 fn linked(mention: &Mention, references: &References, rules: &ReferenceRules) -> Option<String> {
     let parts = references.say(mention, &rules.words)?;
@@ -578,6 +635,10 @@ pub(super) fn resolve(source: &str, rules: &ReferenceRules) -> Option<Drawn> {
             } => {
                 let [before, after] = head(kind, &number, &source[title.clone()], rules);
                 edits.push((sign, before));
+                for (at, c) in loose(&source[title.clone()]) {
+                    let at = title.start + at;
+                    edits.push((at..at + 1, format!("&#{};", u32::from(c))));
+                }
                 edits.push((title.end..end, after));
             }
         }
@@ -616,7 +677,13 @@ fn refer(
             } else {
                 linked(&mention, references, rules)
             };
+            // `!` before a link would make it a picture.
+            let before = &reader.source[..place.start];
+            let calls = before.ends_with('!') && !before.ends_with("\\!") && !in_formula;
             match words {
+                Some(words) if calls => {
+                    edits.push((place.start - 1..place.end, format!("&#33;{words}")));
+                }
                 Some(words) => edits.push((place, words)),
                 None => references.miss(&mention.labels, command),
             }

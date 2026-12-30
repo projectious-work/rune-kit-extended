@@ -178,7 +178,7 @@ fn single(text: &str, at: usize) -> Option<Mention> {
     })
 }
 
-/// `[@thm:a; @thm:b]`.
+/// `[@thm:a; @thm:b]`, or with a dash before every one. A mixed one is no group; its parts count alone.
 fn group(text: &str, at: usize) -> Option<Mention> {
     let inner = &text[at + 1..];
     if !inner.starts_with(['@', '-']) {
@@ -194,16 +194,13 @@ fn group(text: &str, at: usize) -> Option<Mention> {
         return None;
     }
     let mut labels = Vec::new();
-    let mut form = MentionForm::Named;
+    let (form, sign) = if inner.starts_with('-') {
+        (MentionForm::Number, "-@")
+    } else {
+        (MentionForm::Named, "@")
+    };
     for part in inner[..end].split(';') {
-        let part = part.trim();
-        let label = match part.strip_prefix('-') {
-            Some(part) => {
-                form = MentionForm::Number;
-                part.strip_prefix('@')
-            }
-            None => part.strip_prefix('@'),
-        }?;
+        let label = part.trim().strip_prefix(sign)?;
         labels.push(label.to_owned());
     }
     (labels.len() <= TOGETHER && labels.iter().all(|l| is_label(l))).then_some(Mention {
