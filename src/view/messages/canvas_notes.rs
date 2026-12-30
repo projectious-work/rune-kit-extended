@@ -20,6 +20,8 @@ super::set::message_set! {
         due: "Due date",
         /// Under a date that cannot be read; `{example}` is one that can.
         due_wrong: "Write the date like {example}",
+        /// A day that is over while the card is not done: `{day}`.
+        overdue: "{day}, overdue",
         /// How far it is.
         progress: "State",
         /// Not begun.

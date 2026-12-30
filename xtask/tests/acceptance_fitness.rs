@@ -908,6 +908,35 @@ fn render_boundary_allows_longer_identifier() {
     assert_passes(&fitness_in(&copy, &["render-boundary"]), "render-boundary");
 }
 
+/// WSC-018: a module, a field, a value and a variant may be called like Rune's `canvas` and `Shape`.
+#[test]
+fn render_boundary_allows_own_names() {
+    let copy = fresh_copy("render_boundary_allows_own_names");
+    let file = copy.join("src/view/grid.rs");
+    append_line(&file, "use crate::model::canvas::Canvas;");
+    append_line(
+        &file,
+        "fn f(canvas: &C) -> Form { canvas.get(); s.canvas(); Form::Shape(1) }",
+    );
+    append_line(&file, "enum Form { Shape(u8) }");
+    assert_passes(&fitness_in(&copy, &["render-boundary"]), "render-boundary");
+}
+
+/// WSC-018: Rune's names are a violation in a group and where they are used.
+#[test]
+fn render_boundary_rejects_grouped_and_used_names() {
+    for code in [
+        "use rune::{El, Shape};",
+        "fn f() { Shape::new(); }",
+        "fn f() { rune::canvas(s); }",
+    ] {
+        let copy = fresh_copy("render_boundary_rejects_grouped_and_used_names");
+        let line = append_line(&copy.join("src/view/grid.rs"), code);
+        let run = fitness_in(&copy, &["render-boundary"]);
+        assert_fails_at(&run, "render-boundary", "src/view/grid.rs", Some(line));
+    }
+}
+
 /// WSC-018: `src/view/render.rs` and files under `src/view/render/` may use `canvas`.
 #[test]
 fn render_boundary_allows_render_module() {

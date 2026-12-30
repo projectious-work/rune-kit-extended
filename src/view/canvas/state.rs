@@ -7,6 +7,7 @@ use std::rc::Rc;
 use rune::{Pixels, PointerPress};
 
 use super::camera::Camera;
+use super::command::CanvasCommand;
 use super::gesture::Doing;
 use super::object::ObjectState;
 use super::paint::Kept;
@@ -244,6 +245,16 @@ impl CanvasState {
         self.cancel();
         self.finish_writing();
         self.leave();
+    }
+
+    /// Undoes or redoes a step while the user is in an object, and stays in it if it is still there.
+    pub(super) fn step_inside(&mut self, command: CanvasCommand) -> bool {
+        let live = self.live.clone();
+        let done = self.run(command);
+        if let Some(id) = live {
+            self.enter(&id);
+        }
+        done
     }
 
     /// Goes out of the object that the user went into.

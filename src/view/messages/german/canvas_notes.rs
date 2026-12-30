@@ -12,6 +12,7 @@ german_texts! {
         person: "Person",
         due: "Fällig am",
         due_wrong: "Datum so schreiben: {example}",
+        overdue: "{day}, überfällig",
         progress: "Status",
         open: "Offen",
         doing: "In Arbeit",

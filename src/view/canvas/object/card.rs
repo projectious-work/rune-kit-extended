@@ -145,7 +145,7 @@ fn beside(face: &Face<'_>, wide: f32) -> f32 {
 }
 
 /// The size that a card needs so that all of it shows, where it has less.
-fn grown(card: &Card, [w, h]: [f32; 2], kit: &Kit) -> Option<[f32; 2]> {
+fn grown(card: &Card, [w, h]: [f32; 2], kit: &Kit, today: Option<i64>) -> Option<[f32; 2]> {
     let face = Face::new(kit, Look::default(), None);
     let messages = kit.ext::<CanvasNoteMessages>();
     let [title, body] = styles(kit);
@@ -168,7 +168,7 @@ fn grown(card: &Card, [w, h]: [f32; 2], kit: &Kit) -> Option<[f32; 2]> {
     if !card.tags.is_empty() {
         parts.push(face.tags_high(&card.tags, wide));
     }
-    let facts = facts(card, &messages, kit);
+    let facts = facts(card, &messages, kit, today);
     if !facts.is_empty() {
         let sign = face.layout.icon.small + gap - 2.0 * face.layout.space.related;
         let widths = facts.iter().map(|(_, words)| face.chip_wide(words, sign));
@@ -180,8 +180,22 @@ fn grown(card: &Card, [w, h]: [f32; 2], kit: &Kit) -> Option<[f32; 2]> {
     (need > h).then_some([w, need.ceil()])
 }
 
+/// Whether the day of a card is over and the card is not done.
+fn late(card: &Card, today: Option<i64>) -> bool {
+    let over = card
+        .due
+        .zip(today)
+        .is_some_and(|(due, today)| due.day_number() < today);
+    over && card.progress != Some(Progress::Done)
+}
+
 /// The state, the person, the day and the number of steps that are done, with their signs.
-fn facts(card: &Card, messages: &CanvasNoteMessages, kit: &Kit) -> Vec<(&'static Icon, String)> {
+fn facts(
+    card: &Card,
+    messages: &CanvasNoteMessages,
+    kit: &Kit,
+    today: Option<i64>,
+) -> Vec<(&'static Icon, String)> {
     let progress = card.progress.map(|progress| {
         let name = progress_name(progress, messages);
         (progress_sign(progress), name.to_owned())
@@ -191,7 +205,16 @@ fn facts(card: &Card, messages: &CanvasNoteMessages, kit: &Kit) -> Vec<(&'static
         (&parts::STEPS, words)
     });
     let person = card.person.clone().map(|name| (&parts::PERSON, name));
-    let due = card.due.map(|day| (&glyphs::CALENDAR, day_words(day, kit)));
+    let due = card.due.map(|day| {
+        let words = day_words(day, kit);
+        if late(card, today) {
+            return (
+                &glyphs::WARNING,
+                fill(&messages.overdue, &[("day", &words)]),
+            );
+        }
+        (&glyphs::CALENDAR, words)
+    });
     [progress, steps, person, due]
         .into_iter()
         .flatten()
@@ -201,6 +224,7 @@ fn facts(card: &Card, messages: &CanvasNoteMessages, kit: &Kit) -> Vec<(&'static
 /// Changes the live card, with what was typed, as one step.
 fn act<S: 'static>(setting: &Setting<'_>, link: &ObjectLink<S>) -> Act<S, Card> {
     let (link, kit, size) = (link.clone(), setting.kit.clone(), setting.size);
+    let today = setting.today;
     Rc::new(move |s, change, tx| {
         let Some(Object::Card(old)) = (link.object)(s) else {
             return;
@@ -209,7 +233,7 @@ fn act<S: 'static>(setting: &Setting<'_>, link: &ObjectLink<S>) -> Act<S, Card> 
         let mut new = state.merged(&old);
         state.fields.settle();
         change(&mut new);
-        let size = grown(&new, size, &kit);
+        let size = grown(&new, size, &kit, today);
         (link.change)(s, Object::Card(new), size, tx);
     })
 }
@@ -328,13 +352,17 @@ impl<S: 'static> Drawing<'_, S> {
             let tags: Vec<El> = card.tags.iter().map(|tag| face.tag(tag)).collect();
             out.push(face.line().children(tags));
         }
-        let facts = facts(card, &self.messages, face.kit);
+        let facts = facts(card, &self.messages, face.kit, self.setting.today);
         if !facts.is_empty() {
             let facts = facts.iter().map(|(sign, words)| {
                 let progress = card
                     .progress
                     .filter(|p| std::ptr::eq(progress_sign(*p), *sign));
-                let ink = progress.map_or(face.quiet, |p| self.progress_ink(p));
+                let ink = match progress {
+                    Some(progress) => self.progress_ink(progress),
+                    None if std::ptr::eq(*sign, &glyphs::WARNING) => face.danger(),
+                    None => face.quiet,
+                };
                 face.fact(sign, words, ink).pr(face.layout.space.related)
             });
             // At the lower edge, where the card has room.
@@ -389,6 +417,7 @@ impl<S: 'static> Drawing<'_, S> {
     fn field(&self, spot: Spot, name: &str, text: String, style: TextStyle) -> Written<'_, S> {
         let state = Rc::clone(&self.link.state_mut);
         let object = Rc::clone(&self.link.object);
+        let today = self.setting.today;
         let (kit, size, dates) = (self.face.kit.clone(), self.setting.size, self.dates);
         Written {
             key: self.setting.key,
@@ -410,7 +439,7 @@ impl<S: 'static> Drawing<'_, S> {
                 if let Some(Object::Card(old)) = object(s) {
                     let state = &mut state(s).card;
                     state.dates = dates;
-                    state.size = grown(&state.merged(&old), size, &kit);
+                    state.size = grown(&state.merged(&old), size, &kit, today);
                 }
             })),
         }

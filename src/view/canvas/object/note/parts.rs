@@ -13,7 +13,7 @@ use crate::model::canvas::{CanvasColor, Hue, Look, Tag};
 use crate::view::canvas::paint::Colors;
 use crate::view::messages::{CanvasNoteMessages, fill};
 use crate::view::render::written_size;
-use crate::view::tokens::{Design, Measures, caption, contrast, measures};
+use crate::view::tokens::{Design, Measures, caption, contrast, exact, measures};
 
 /// The least contrast of letters.
 const READABLE: f32 = 4.5;
@@ -97,7 +97,7 @@ pub(in crate::view::canvas) struct Face<'a> {
 
 /// The color, moved towards black or white until letters in it can be read on this ground.
 fn readable(ink: Color, area: Color) -> Color {
-    let ends = [Color::srgb(0), Color::srgb(0x00ff_ffff)];
+    let ends = [exact([0; 3]), exact([255; 3])];
     let [dark, light] = ends.map(|end| contrast(end, area));
     let end = ends[usize::from(light > dark)];
     (0..=10_u8)

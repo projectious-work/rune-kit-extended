@@ -36,7 +36,10 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         |a: &App| &a.canvas,
         |a: &mut App| &mut a.canvas,
     );
-    let view = view.without_toolbar().build(app, &kit);
+    let view = view
+        .without_toolbar()
+        .today(Date::new(2027, 1, 20).map(Date::day_number))
+        .build(app, &kit);
     col().size(SIZE.0, SIZE.1).fill(kit.c.page).child(view)
 }
 
@@ -316,6 +319,10 @@ fn cnv205_tags_and_reactions_are_given_and_taken_back() {
     assert_eq!(note(&rt, "x").0.reactions.len(), 1);
     click(&mut rt, "c/object/x/react/Love");
     assert_eq!(note(&rt, "x").0.reactions, []);
+    // A step inside is taken back without leaving the note, and what follows builds on it.
+    assert!(rt.state.canvas.undo());
+    settle(&mut rt);
+    assert_eq!(note(&rt, "x").0.reactions.len(), 1);
 }
 
 #[test]
