@@ -157,3 +157,33 @@ fn objects_at_the_same_place_have_no_arrow_and_nothing_breaks() {
     let ids: Vec<_> = drawing.parts().iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["A", "B", "e"]);
 }
+
+/// `NDG-020`: arrows across the whole grid, each past many objects, are drawn in one go. Without a
+/// quick answer to what is in the way, this takes seconds.
+#[test]
+fn ndg_020_arrows_across_the_whole_grid_are_drawn() {
+    let place = |n: u16| [f32::from(n / 100) * MOST_COLUMNS, f32::from(n % 100)];
+    let objects = (0..200).map(|n| {
+        let [column, row] = place(n);
+        object(&n.to_string(), column, row)
+    });
+    let arrows = (0..500_u16).map(|n| {
+        let to = 100 + (n * 37 + n / 100) % 100;
+        arrow(&format!("a{n}"), &(n % 100).to_string(), &to.to_string())
+    });
+    let diagram = CommutativeDiagram::new(objects.collect(), arrows.collect()).unwrap();
+    assert_eq!(drawn(&diagram).parts().len(), 700);
+}
+
+#[test]
+fn a_way_runs_into_a_box_or_past_it() {
+    let rect = [10.0, 10.0, 20.0, 10.0];
+    let hits = |from, to| paint::runs_into(from, to, rect);
+    assert!(hits([0.0, 15.0], [40.0, 15.0]));
+    assert!(hits([40.0, 25.0], [20.0, 5.0]));
+    assert!(hits([15.0, 12.0], [16.0, 13.0]));
+    // Beside it, before it, and past a corner although both boxes share a place.
+    assert!(!hits([0.0, 9.0], [40.0, 9.0]));
+    assert!(!hits([0.0, 15.0], [9.0, 15.0]));
+    assert!(!hits([0.0, 15.0], [14.0, 0.0]));
+}

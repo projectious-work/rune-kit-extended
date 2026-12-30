@@ -263,6 +263,33 @@ impl Room {
     }
 }
 
+/// Whether two boxes share a place.
+fn touch(a: Rect, b: Rect) -> bool {
+    [0, 1]
+        .iter()
+        .all(|i| a[*i] <= b[*i] + b[i + 2] && b[*i] <= a[*i] + a[i + 2])
+}
+
+/// Whether the straight way between two points comes into a box.
+pub(super) fn runs_into(from: Point, to: Point, rect: Rect) -> bool {
+    // The part of the way that is within both strips whose common part is the box.
+    let (mut first, mut last) = (0.0_f32, 1.0_f32);
+    for i in [0, 1] {
+        let (low, high) = (rect[i] - from[i], rect[i] + rect[i + 2] - from[i]);
+        let way = to[i] - from[i];
+        if way.abs() < 1e-6 {
+            if low > 0.0 || high < 0.0 {
+                return false;
+            }
+        } else {
+            let (a, b) = (low / way, high / way);
+            first = first.max(a.min(b));
+            last = last.min(a.max(b));
+        }
+    }
+    first <= last
+}
+
 impl CommutativeDiagram {
     /// The objects with their places, as boxes with room around their names.
     fn nodes(&self, texts: Texts, baseline: f32, pen: &Sketch<'_>) -> Vec<Node> {
@@ -424,12 +451,18 @@ impl CommutativeDiagram {
             return made(bend.clamp(-80.0, 80.0));
         }
         let free = |line: &[Point]| {
+            let whole = Area::Along(line.to_vec()).bounds();
             nodes.iter().enumerate().all(|(at, node)| {
-                let Form::Rect([w, h]) = node.form else {
+                let Form::Rect(half) = node.form else {
                     return true;
                 };
-                let around = Area::Rect([node.at[0] - w, node.at[1] - h, 2.0 * w, 2.0 * h]);
-                ends.contains(&at) || dense(line).all(|p| around.distance(p) > CLEAR)
+                let [w, h] = half.map(|v| v + CLEAR);
+                let around = [node.at[0] - w, node.at[1] - h, 2.0 * w, 2.0 * h];
+                ends.contains(&at)
+                    || !touch(whole, around)
+                    || !line
+                        .windows(2)
+                        .any(|pair| runs_into(pair[0], pair[1], around))
             })
         };
         let straight = made(0.0);

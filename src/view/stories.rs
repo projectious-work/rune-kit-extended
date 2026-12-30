@@ -112,7 +112,6 @@ const ORDER: &[&str] = &[
     "charts-special",
     "mobile",
     "node-editor",
-    "drawings",
     "maps",
     "scheduling",
     "exchange",
@@ -123,6 +122,7 @@ const ORDER: &[&str] = &[
     "assistant",
     "operations",
     "math",
+    "drawings",
     "biology",
     "chess",
 ];
