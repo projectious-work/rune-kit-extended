@@ -26,8 +26,17 @@ const STEPS: usize = 200;
 pub(super) const GRID: f32 = 20.0;
 /// The room around the drawing when all of it shows, in points.
 const AROUND: f32 = 32.0;
+/// The room between a new object and what is there, in points of the drawing.
+const BESIDE: f32 = 40.0;
 /// The longest side of a picture that is put on the canvas, in points of the drawing.
 const PICTURE: f32 = 480.0;
+
+/// Whether two boxes have a point in common.
+fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
+    [0, 1]
+        .iter()
+        .all(|&i| a[i] < b[i] + b[i + 2] && b[i] < a[i] + a[i + 2])
+}
 
 /// The look that new elements get.
 #[derive(Clone, Debug, PartialEq)]
@@ -127,7 +136,8 @@ impl CanvasState {
         enters
     }
 
-    /// Adds an object in the middle of the view, or with its middle at a point, and goes into it.
+    /// Adds an object with its middle at a point and goes into it. Without a point it stands in the middle
+    /// of the view, or to the right of everything if something is there.
     ///
     /// # Errors
     ///
@@ -137,7 +147,12 @@ impl CanvasState {
         let [w, h] = object.usual_size();
         let [x, y] = at.unwrap_or_else(|| self.middle());
         let id = self.canvas.free_id("object");
-        let area = [x - w / 2.0, y - h / 2.0, w, h];
+        let mut area = [x - w / 2.0, y - h / 2.0, w, h];
+        let beside = at.is_none() && self.canvas.elements().any(|e| meet(bounds(e), area));
+        if beside {
+            let all = CanvasState::box_of(self.canvas.elements()).unwrap_or_default();
+            area = [all[0] + all[2] + BESIDE, all[1], w, h];
+        }
         let mut element = Element::new(id.clone(), Form::Object(Box::new(object)), area);
         element.look = self.look;
         let before = self.canvas.clone();
@@ -145,6 +160,11 @@ impl CanvasState {
         self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
+        if beside {
+            self.show(area);
+        } else {
+            self.reveal(&id);
+        }
         self.enter(&id);
         Ok(id)
     }

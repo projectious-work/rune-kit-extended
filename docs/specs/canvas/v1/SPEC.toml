@@ -49,3 +49,10 @@ title = "The look of a shape"
 caption = "The panel offers only what fits the chosen element."
 alt = "The canvas with a chosen triangle and a panel at the right with colors of lines and areas, widths, dashes, styles, corners and opacity."
 file = "design/look.png"
+
+[[view]]
+kind = "screen"
+title = "A board from the panel"
+caption = "A board, a table or a time line begins with some tasks and is filled in on the canvas."
+alt = "The panel Insert with six kinds of objects, and a board with three columns and three tasks beside it."
+file = "design/board.png"
