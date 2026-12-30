@@ -94,6 +94,7 @@ pub enum Ready {
     /// It is on its way.
     Coming,
     /// It did not come; why.
+    #[cfg_attr(not(rune_wasm_split), allow(dead_code))]
     Failed(String),
 }
 

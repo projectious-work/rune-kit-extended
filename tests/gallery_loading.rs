@@ -8,7 +8,6 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 #[path = "support/window.rs"]
-#[allow(dead_code)]
 mod window;
 
 use app::{Gallery, PAGES, Page, catalog, loading};
