@@ -6,7 +6,7 @@ axis titles far from their axis, and three left edges in one chart.
 
 **Added requirements:** `CHT-025`, `CHT-026`, `CHT-027`, `CHT-028`.
 
-**Changed requirements:** `CHT-008` (groups and month names), `CHT-021` (the label covers no data, the summary names the marks),
+**Changed requirements:** `CHT-008` (groups and month names), `CHT-020` (bars differ by their fill and not by a sign on each, F-128), `CHT-021` (the label covers no data, the summary names the marks),
 `CHT-023` (axis titles stand near their labels).
 
 **Changed through `interfaces.toml` only:** `CHT-004` (`headroom`: room beside the data), `CHT-031` (two more keys of elements).

@@ -10,19 +10,20 @@ use super::text::Words;
 use crate::model::chart::{
     BoxFigures, Figures, HeatAxis, HeatFigures, Reading, StatData, WaterfallKind,
 };
-use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern};
+use crate::model::plot::{AXIS, MarkerShape, PaintRole, Primitive, Scale, StrokePattern};
 use crate::view::charts::parts::start_of_plot;
-use crate::view::render::measure;
-use crate::view::tokens::{ChartTokens, caption, measures};
+use crate::view::charts::parts::stripes;
+use crate::view::render::measure_in;
+use crate::view::tokens::{ChartTokens, caption, ink_on, text_roles};
 
 /// The part of a category that its bar or box takes.
 const BAR_SHARE: f64 = 0.7;
 /// The width of the outline of a hollow bar and of a box.
 const OUTLINE: f32 = 1.5;
-/// The distance between the stripes of a fall.
-const STRIPE: f32 = 6.0;
 /// The width of the frame around the chosen item.
 const CHOSEN: f32 = 2.0;
+/// The room at both sides of a value in its bar or cell.
+const BESIDE: f32 = 3.0;
 /// The size of the ring of an outlier.
 const RING: f32 = 7.0;
 
@@ -116,19 +117,6 @@ pub(super) fn outline([x, y, w, h]: [f32; 4], width: f32, role: PaintRole) -> [P
         rect([x, y, down, h]),
         rect([x + w - down, y, down, h]),
     ]
-}
-
-/// Diagonal stripes across a rectangle.
-pub(super) fn stripes([x, y, w, h]: [f32; 4], role: PaintRole) -> Vec<Primitive> {
-    // Each stripe is a line x + y = c, cut to the rectangle.
-    let count = ((w + h) / STRIPE).ceil().clamp(0.0, 1000.0) as usize;
-    (1..count)
-        .filter_map(|i| {
-            let c = i as f32 * STRIPE;
-            let (a, b) = ((c - h).max(0.0), c.min(w));
-            (a < b).then(|| segment([x + a, y + c - a], [x + b, y + c - b], OUTLINE, role))
-        })
-        .collect()
 }
 
 fn filled(rect: [f32; 4], role: PaintRole) -> Primitive {
@@ -270,12 +258,17 @@ fn cells(state: &StatisticalState, p: &Project, h: &HeatFigures) -> Vec<(usize, 
     out
 }
 
-fn heatmap(state: &StatisticalState, p: &Project, kit: &Kit, h: &HeatFigures, out: &mut Drawn) {
+/// The color of a value of a heatmap.
+fn shade(state: &StatisticalState, tokens: &ChartTokens, h: &HeatFigures, value: f64) -> Color {
     let StatData::Heatmap(map) = state.spec().data() else {
-        return;
+        return tokens.background;
     };
-    let tokens = kit.ext::<ChartTokens>();
     let diverging = !matches!(map.scale, crate::model::chart::ColorScale::Sequential);
+    color(tokens, diverging, h.share(map.scale, value))
+}
+
+fn heatmap(state: &StatisticalState, p: &Project, kit: &Kit, h: &HeatFigures, out: &mut Drawn) {
+    let tokens = kit.ext::<ChartTokens>();
     for (at, [x, y, w, height]) in cells(state, p, h) {
         // A line of background between cells.
         let inner = [
@@ -288,8 +281,7 @@ fn heatmap(state: &StatisticalState, p: &Project, kit: &Kit, h: &HeatFigures, ou
             Reading::Value(v) => {
                 // The colors of the tokens may be translucent; grid lines must not show through.
                 out.fills.push((inner, tokens.background));
-                let share = h.share(map.scale, v);
-                out.fills.push((inner, color(&tokens, diverging, share)));
+                out.fills.push((inner, shade(state, &tokens, h, v)));
             }
             other => {
                 out.marks
@@ -406,6 +398,12 @@ pub(super) fn drawn(state: &StatisticalState, kit: &Kit) -> Drawn {
         Figures::Waterfall(_) => waterfall(state, &p, &mut out),
         Figures::Pareto(_) => pareto(state, &p, &mut out),
     }
+    if !matches!(state.figures(), Figures::Heatmap(_)) {
+        // The bars stand on the axis and do not cover it.
+        let (from, to) = ([0.0, p.height], [p.width, p.height]);
+        out.marks
+            .push(segment(from, to, 2.0 * AXIS, PaintRole::Axis));
+    }
     if let Some(at) = state.current {
         out.marks.extend(current_mark(state, &p, at));
     }
@@ -455,11 +453,11 @@ fn current_mark(state: &StatisticalState, p: &Project, at: usize) -> Vec<Primiti
     out
 }
 
-/// A text of the plot with where its middle goes and whether it lies on a mark.
+/// A text of the plot with where its middle goes and the color it lies on, if it is on a mark.
 struct Note {
     middle: [f32; 2],
     text: String,
-    chip: bool,
+    ground: Option<Color>,
 }
 
 /// The texts on the marks, where they fit: counts and values above bars, and the value of each
@@ -468,14 +466,16 @@ fn notes_of(
     state: &StatisticalState,
     p: &Project,
     words: &Words<'_>,
+    kit: &Kit,
     line: f32,
 ) -> Vec<(Note, f32)> {
+    let tokens = kit.ext::<ChartTokens>();
     let above = |x: f32, value: f64, room: f32, text: String| {
         let middle = [x, (p.y(value) - line / 2.0 - 2.0).max(line / 2.0)];
         let note = Note {
             middle,
             text,
-            chip: false,
+            ground: None,
         };
         (note, room)
     };
@@ -514,8 +514,12 @@ fn notes_of(
                 // Inside the bar, away from the line above it, or where that has no room above it.
                 if p.y(0.0) - p.y(bar.value) > line {
                     let middle = [x, p.y(bar.value / 2.0)];
-                    let chip = true;
-                    let note = Note { middle, text, chip };
+                    let ground = Some(tokens.series[0]);
+                    let note = Note {
+                        middle,
+                        text,
+                        ground,
+                    };
                     return (note, room * BAR_SHARE as f32);
                 }
                 let free = p.y(bar.value) - p.y(bar.cumulative) > line + 4.0;
@@ -530,7 +534,7 @@ fn notes_of(
                 let note = Note {
                     middle: [x, p.height - line],
                     text: words.messages.stat_no_value.to_string(),
-                    chip: false,
+                    ground: None,
                 };
                 (note, room)
             })
@@ -544,7 +548,7 @@ fn notes_of(
                 let note = Note {
                     middle: [x + w / 2.0, y + height / 2.0],
                     text: words.value(value),
-                    chip: true,
+                    ground: Some(shade(state, &tokens, h, value)),
                 };
                 Some((note, w))
             })
@@ -559,49 +563,51 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
     if p.width <= 0.0 || p.height <= 0.0 {
         return Vec::new();
     }
-    let layout = measures(kit);
-    let space = layout.space;
-    let line = measure(kit, "0").1.ceil();
     let [offset, above] = start_of_plot(kit, state.plot_box[0], p.width);
-    let mut notes = notes_of(state, &p, words, line);
-    // Values stand on all bars and cells in view or on none, so that no missing one looks like
-    // another fact. That a box plot has no values stands wherever it fits.
-    let seen = |x: f32| (0.0..=p.width).contains(&x);
-    let fits = |(note, room): &(Note, f32)| {
-        let pad = if note.chip { space.hairline } else { 0.0 };
-        let wide = measure(kit, &note.text).0.ceil() + 2.0 * pad;
-        !seen(note.middle[0]) || wide <= room - 2.0
-    };
-    if !matches!(state.figures(), Figures::Boxes(_)) && !notes.iter().all(fits) {
-        notes.clear();
-    }
-    let fitting = notes
+    let inside = |x: f32| (0.0..=p.width).contains(&x);
+    let roles = text_roles(kit);
+    // The larger letters where they fit, and all values of a chart in the same ones. Values stand
+    // on all bars and cells in view or on none, so that no missing one looks like another fact.
+    // That a box plot has no values stands wherever it fits.
+    let every = !matches!(state.figures(), Figures::Boxes(_));
+    let found = [roles.style(roles.body), caption(kit)]
         .into_iter()
-        .enumerate()
-        .filter_map(|(i, (note, room))| {
-            let wide = measure(kit, &note.text).0.ceil();
-            let pad = if note.chip { space.hairline } else { 0.0 };
-            let whole = wide + 2.0 * pad;
-            let [x, y] = note.middle;
-            if whole > room - 2.0 || !(0.0..=p.width).contains(&x) {
-                return None;
-            }
-            let label = text(note.text)
-                .font(caption(kit))
-                .color(kit.c.text_base)
-                .single_line();
-            let mut holder = row()
-                .key(format!("{}/value/{i}", state.key))
-                .absolute(offset + x - whole / 2.0, above + y - line / 2.0)
-                .px(pad)
-                .child(label)
-                .a11y_hidden();
-            if note.chip {
-                // On a surface of its own the text keeps its contrast on every color.
-                holder = holder.fill(kit.c.bg_base).radius(layout.shape.panel);
-            }
-            Some(holder)
+        .find_map(|style| {
+            let line = measure_in("0", style).1.ceil();
+            let sized: Vec<(Note, f32, f32)> = notes_of(state, &p, words, kit, line)
+                .into_iter()
+                .filter(|(note, _)| inside(note.middle[0]))
+                .map(|(note, room)| {
+                    let wide = measure_in(&note.text, style).0.ceil();
+                    // Above bars nothing but the neighbour is in the way.
+                    let beside = note.ground.map_or(1.0, |_| BESIDE);
+                    (note, room - 2.0 * beside, wide)
+                })
+                .collect();
+            let fits = |&(_, room, wide): &(Note, f32, f32)| wide <= room;
+            let cells = |s: &StatisticalState| match s.figures() {
+                Figures::Heatmap(h) => h.cells.iter().any(|c| c.value().is_some()),
+                _ => false,
+            };
+            let whole = sized.iter().all(fits) && !(sized.is_empty() && cells(state));
+            (whole || !every).then(|| {
+                let sized: Vec<_> = sized.into_iter().filter(|n| fits(n)).collect();
+                (style, line, sized)
+            })
         });
+    let Some((style, line, sized)) = found else {
+        return Vec::new();
+    };
+    let fitting = sized.into_iter().enumerate().map(|(i, (note, _, wide))| {
+        let [x, y] = note.middle;
+        let ink = note.ground.map_or(kit.c.text_base, |c| ink_on(kit, c));
+        let label = text(note.text).font(style).color(ink).single_line();
+        row()
+            .key(format!("{}/value/{i}", state.key))
+            .absolute(offset + x - wide / 2.0, above + y - line / 2.0)
+            .child(label)
+            .a11y_hidden()
+    });
     fitting.collect()
 }
 
