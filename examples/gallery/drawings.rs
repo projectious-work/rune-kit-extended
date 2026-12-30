@@ -11,6 +11,8 @@ mod geometry;
 mod machines;
 #[path = "drawings/mind_maps.rs"]
 mod mind_maps;
+#[path = "drawings/quantum.rs"]
+mod quantum;
 #[path = "drawings/syntax.rs"]
 mod syntax;
 
@@ -21,13 +23,14 @@ use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 use super::{Gallery, Page, export, layout, phone};
 
 /// The pages, each with the identity that its keys begin with.
-const PAGES: [(Page, &str); 6] = [
+const PAGES: [(Page, &str); 7] = [
     (Page::Machines, "machines"),
     (Page::Syntax, "syntax"),
     (Page::MindMaps, "mind-maps"),
     (Page::Entities, "entities"),
     (Page::Circuits, "circuits"),
     (Page::Geometry, "geometry"),
+    (Page::Quantum, "quantum"),
 ];
 
 /// A drawing of a page.
@@ -102,6 +105,7 @@ impl Drawings {
             Page::MindMaps => mind_maps::shelf(),
             Page::Entities => entities::shelf(),
             Page::Circuits => circuits::shelf(),
+            Page::Quantum => quantum::shelf(),
             _ => geometry::shelf(),
         };
         self.pages[at] = shelf.map(|shelf| Open {

@@ -212,7 +212,7 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
-optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render"]
+optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render", "view.math"]
 
 [[module]]
 id = "view.export"

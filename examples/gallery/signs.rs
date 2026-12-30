@@ -153,6 +153,9 @@ signs! {
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// Two wires with a gate and a controlled NOT.
+    QUANTUM "quantum"
+        "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

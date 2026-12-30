@@ -6,7 +6,8 @@ use rune_kit::Kit;
 use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
-    Automaton, NetArc, NetPlace, NetTransition, PetriNet, State, Transition,
+    Automaton, NetArc, NetPlace, NetTransition, PetriNet, QuantumCircuit, QuantumStep, QuantumWire,
+    State, Transition,
 };
 use crate::view::tokens::measures;
 
@@ -61,4 +62,23 @@ pub(in crate::view) fn petri(kit: &Kit) -> El {
         Ok(net) => page(kit, &DrawingState::new("story-petri", net)),
         Err(_) => col(),
     }
+}
+
+pub(in crate::view) fn quantum(kit: &Kit) -> El {
+    let wires = vec![
+        QuantumWire::qubit("a", "|0⟩"),
+        QuantumWire::qubit("b", "|0⟩"),
+        QuantumWire::bit("c", "c"),
+    ];
+    let steps = vec![
+        QuantumStep::gate("h", "H", ["a"]),
+        QuantumStep::not("x", ["b"]).controlled_by(["a"]),
+        QuantumStep::measure("m", ["b"]).into_bit("c"),
+    ];
+    let Ok(circuit) = QuantumCircuit::new(wires, steps) else {
+        return col();
+    };
+    let mut state = DrawingState::new("story-quantum", circuit);
+    state.select(Some(&Id::new("x")));
+    page(kit, &state)
 }

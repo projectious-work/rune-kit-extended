@@ -408,7 +408,8 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         | Page::MindMaps
         | Page::Entities
         | Page::Circuits
-        | Page::Geometry => super::drawings::page(state, k, page),
+        | Page::Geometry
+        | Page::Quantum => super::drawings::page(state, k, page),
         Page::Docking => super::docking::page(state, k),
         Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
