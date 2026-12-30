@@ -1,0 +1,37 @@
+slug = "syntax-diagrams"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-135"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more kind of drawing inside the library."
+module = "It stands in the module for drawings that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = "The user reads, moves, zooms and selects."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The rules of a number"
+caption = "The text at the left makes the diagrams at the right while somebody types."
+alt = "A text field with three rules beside three diagrams. Boxes with round ends hold letters, square ones the names of other rules, and tracks with arrows lead around what can be left out and back to what is repeated."
+file = "design/page.png"
+
+[[view]]
+kind = "screen"
+title = "The same page on a phone"
+caption = "A long rule continues in further rows."
+alt = "A narrow page. The track of the first rule leads from the end of each row back to the begin of the next."
+file = "design/phone.png"
