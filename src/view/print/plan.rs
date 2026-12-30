@@ -305,6 +305,7 @@ impl Sheet<'_> {
                 pending: &none,
                 critical: None,
                 latest: &[],
+                planned: &[],
                 pauses: &pauses,
             };
             let plan = &self.print.plan;

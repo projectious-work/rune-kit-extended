@@ -7,7 +7,7 @@
 `GNT-073`, `GNT-074`, `GNT-075`, `GNT-076`, `GNT-077`, `GNT-078`.
 
 **Changed requirements:** `GNT-021` (open work is pale, not hollow), `GNT-022` (one bend to a later task), `GNT-024` (today is
-behind the bars), `GNT-050` (the planned dates are right below the bar), `GNT-044` (without a host's format dates stand as in the other views), `GNT-051` (the button is a
+behind the bars), `GNT-050` (the planned dates are behind the bar, with a legend), `GNT-044` (without a host's format dates stand as in the other views), `GNT-051` (the button is a
 switch, which may stand in the menu).
 
 **Changed through `interfaces.toml` only:** `GNT-001` (two more errors), `GNT-032` (one more event), `GNT-044` (the texts of
@@ -26,4 +26,4 @@ corners alone, and `PaintRole` has `CriticalOpen` and `SummaryOpen`. The basis i
 as proposed in v1. `summary.md` is new. They change no requirement.
 
 **Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`; new are `CHANGES.md`,
-`summary.md`, `design/critical.png`, `design/details.png` and `design/narrow.png`. `FREEZE.sha256` of v1 is not copied.
+`summary.md`, `design/critical.png`, `design/details.png`, `design/narrow.png` and `design/baseline.png`. `FREEZE.sha256` of v1 is not copied.
