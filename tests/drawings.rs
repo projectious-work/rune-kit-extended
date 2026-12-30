@@ -17,7 +17,9 @@ use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, TextStyle, col, row, text};
 use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
-use rune_kit_extended::view::export::{ExportFailure, ExportFile, ExportState, Exporter, PictureEvent, PictureStage, PictureState};
+use rune_kit_extended::view::export::{
+    ExportFailure, ExportFile, ExportState, Exporter, PictureEvent, PictureStage, PictureState,
+};
 
 struct App {
     kit: Kit,
@@ -41,15 +43,30 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
 
 fn spec() -> ChartSpec {
     let points = |f: fn(f64) -> f64| -> Vec<Sample> {
-        (0..60).map(|x| Sample { x: f64::from(x), y: Some(f(f64::from(x))) }).collect()
+        (0..60)
+            .map(|x| Sample {
+                x: f64::from(x),
+                y: Some(f(f64::from(x))),
+            })
+            .collect()
     };
     ChartSpec::new(
         "Orders per week",
         AxisSpec::new("Week", AxisKind::Linear),
         AxisSpec::new("Count", AxisKind::Linear),
     )
-    .series(Series::new(Id::new("a"), "North", Mark::Line, points(|x| 40.0 + 30.0 * (x / 7.0).sin())))
-    .series(Series::new(Id::new("b"), "South", Mark::Area, points(|x| 20.0 + x / 3.0)))
+    .series(Series::new(
+        Id::new("a"),
+        "North",
+        Mark::Line,
+        points(|x| 40.0 + 30.0 * (x / 7.0).sin()),
+    ))
+    .series(Series::new(
+        Id::new("b"),
+        "South",
+        Mark::Area,
+        points(|x| 20.0 + x / 3.0),
+    ))
 }
 
 fn made(kit: Kit, content: fn(&App) -> El, size: [f32; 2]) -> (Picture, Drawing) {
@@ -90,7 +107,11 @@ fn write(name: &str, picture: &Picture, drawing: &Drawing) {
 
 fn chart(app: &App) -> El {
     let view = ChartView::new(|app: &App| &app.chart, |app: &mut App| &mut app.chart);
-    col().w_full().h_full().padding(16.0).child(view.build(app, &app.kit))
+    col()
+        .w_full()
+        .h_full()
+        .padding(16.0)
+        .child(view.build(app, &app.kit))
 }
 
 fn parts(app: &App) -> El {
@@ -109,10 +130,19 @@ fn parts(app: &App) -> El {
             row()
                 .gap(6.0)
                 .child(col().size(50.0, 30.0).fill(c.std_icon_strong).radius(8.0))
-                .child(col().size(50.0, 30.0).border(2.0, c.text_strong).radius(15.0))
+                .child(
+                    col()
+                        .size(50.0, 30.0)
+                        .border(2.0, c.text_strong)
+                        .radius(15.0),
+                )
                 .child(col().size(50.0, 30.0).fill(c.std_icon_strong).opacity(0.4)),
         )
-        .child(Button::new("Save").icon(&rune_kit_extended::rune_kit::glyphs::CLOSE).build(&app.kit))
+        .child(
+            Button::new("Save")
+                .icon(&rune_kit_extended::rune_kit::glyphs::CLOSE)
+                .build(&app.kit),
+        )
 }
 
 #[test]
@@ -178,7 +208,11 @@ fn che044_a_view_offers_all_formats_in_its_toolbar() {
         frames(&mut rt, &mut time);
         let file = rt.state.files.pop().unwrap().unwrap();
         assert_eq!(file.name, format!("Orders per week.{ending}"));
-        std::fs::write(format!("target/gallery/drawings/view.{ending}"), &file.bytes).unwrap();
+        std::fs::write(
+            format!("target/gallery/drawings/view.{ending}"),
+            &file.bytes,
+        )
+        .unwrap();
         assert!(rt.state.files.is_empty() && !rt.state.export.is_busy());
     }
 }

@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use super::pages::Page;
 use super::patterns::button;
-use super::{Gallery, layout, phone, space};
+use super::{Gallery, export, layout, phone, space};
 use rune::{El, col, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
@@ -333,7 +333,8 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if phone::compact(k).on {
                 view = view.tree_width(space::TREE);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(state, k, "planning-plan", |g| &g.planning.gantt, view)
         }
         Shown::Roadmap => {
             let mut view = RoadmapView::new(
@@ -349,7 +350,8 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(state, k, "planning-roadmap", |g| &g.planning.roadmap, view)
         }
         Shown::Calendar => {
             let mut view = CalendarView::new(
@@ -365,7 +367,14 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(
+                state,
+                k,
+                "planning-calendar",
+                |g| &g.planning.calendar,
+                view,
+            )
         }
         Shown::Resources => {
             let mut view = ResourceView::new(
@@ -381,7 +390,14 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(
+                state,
+                k,
+                "planning-resources",
+                |g| &g.planning.resources,
+                view,
+            )
         }
     }
 }

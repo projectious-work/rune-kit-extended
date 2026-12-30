@@ -140,7 +140,12 @@ impl PdfWriter {
         };
         let pack = |bytes: Vec<u8>| miniz_oxide::deflate::compress_to_vec_zlib(&bytes, LEVEL);
         let (pixels, _) = picture.pixels().as_chunks::<4>();
-        let colors = pack(pixels.iter().flat_map(|[r, g, b, _]| [*r, *g, *b]).collect());
+        let colors = pack(
+            pixels
+                .iter()
+                .flat_map(|[r, g, b, _]| [*r, *g, *b])
+                .collect(),
+        );
         let veil = pack(pixels.iter().map(|p| p[3]).collect());
         let mask = format!("/SMask {} 0 R", self.places.len() + 2);
         self.object(&facts("RGB", &mask), Some(&colors));
@@ -253,9 +258,8 @@ impl<'a> Content<'a> {
                 Way::Line(to) => put(&[to], "l"),
                 Way::Quad(pull, to) => {
                     // A PDF knows only curves with two points that pull.
-                    let near = |end: [f32; 2]| {
-                        [0, 1].map(|i| end[i] + (pull[i] - end[i]) * 2.0 / 3.0)
-                    };
+                    let near =
+                        |end: [f32; 2]| [0, 1].map(|i| end[i] + (pull[i] - end[i]) * 2.0 / 3.0);
                     put(&[near(last), near(to), to], "c");
                 }
                 Way::Cubic(a, b, to) => put(&[a, b, to], "c"),
@@ -305,7 +309,10 @@ impl<'a> Content<'a> {
                 let low = short(y + h);
                 let [x, w, h] = [x, w, h].map(|v| short(*v));
                 let at = self.pictures.len();
-                let _ = writeln!(self.text, "q /V255 gs {w} 0 0 -{h} {x} {low} cm /P{at} Do Q");
+                let _ = writeln!(
+                    self.text,
+                    "q /V255 gs {w} 0 0 -{h} {x} {low} cm /P{at} Do Q"
+                );
                 self.pictures.push(picture);
             }
             Item::Clip(path) => {

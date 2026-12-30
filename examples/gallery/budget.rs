@@ -16,7 +16,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::tables::{Row, Sheet, read, work};
-use super::{Gallery, layout, phone, space, tables};
+use super::{Gallery, export, layout, phone, space, tables};
 
 const COLUMNS: [&str; 8] = ["item", "before", "q1", "q2", "q3", "q4", "plan", "change"];
 /// The columns of the plan that the user writes.
@@ -333,6 +333,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
             .build(k)
             .key("budget/close");
         let view = ChartView::new(drawn, drawn_mut).build(state, k);
+        let view = export::on(state, k, "budget-chart", drawn, view);
         col()
             .w_full()
             .gap(space::of(k).control)

@@ -185,7 +185,9 @@ impl Exportable for NetworkState {
             width: 12.0,
         });
         for (row, &at) in out.rows.iter_mut().zip(plan.order()) {
-            row.push(SheetCell::Boolean(self.critical().tasks.contains(plan.tasks()[at].id())));
+            row.push(SheetCell::Boolean(
+                self.critical().tasks.contains(plan.tasks()[at].id()),
+            ));
         }
         Some(out)
     }

@@ -11,7 +11,7 @@ use rune_kit_extended::view::patterns::{
 };
 
 use super::patterns::button;
-use super::{Gallery, layout};
+use super::{Gallery, export, layout};
 
 /// The state of the page.
 pub struct Sprint {
@@ -179,6 +179,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .editable(true)
         .on_event(reported)
         .build(state, k);
+    let board = export::on(state, k, "board", |g| &g.board.state, board);
     let teams = Button::new("Lanes by team")
         .control_size(ControlSize::Small)
         .pressed(sprint.by_team)

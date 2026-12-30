@@ -9,7 +9,7 @@ use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem, NetworkState, NetworkView};
 
-use super::{Gallery, dates, layout};
+use super::{Gallery, dates, export, layout};
 
 /// Five working days: a task that can slip no further is marked too. The slack counts 24 hours to
 /// a working day.
@@ -107,6 +107,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
     let said = layout::status(k, "network/said", &network.said);
+    let view = export::on(state, k, "network", own, view);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
     layout::told(k, None, said, view, None)
 }

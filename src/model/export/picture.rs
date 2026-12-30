@@ -56,6 +56,24 @@ impl Picture {
         Picture::new(size[0], size[1], pixels.copied().collect()).ok()
     }
 
+    /// The smallest rectangle outside of which every pixel is as the first one: its upper left
+    /// corner and the one after its last pixel. `None` where all are the same.
+    pub(crate) fn content(&self) -> Option<[[u32; 2]; 2]> {
+        let ground: [u8; 4] = *self.pixels.first_chunk()?;
+        let (pixels, _) = self.pixels.as_chunks::<4>();
+        let (mut from, mut to) = ([u32::MAX; 2], [0; 2]);
+        for (y, row) in (0..).zip(pixels.chunks_exact(self.width as usize)) {
+            let differs = |p: &[u8; 4]| *p != ground;
+            let Some(first) = row.iter().position(differs) else {
+                continue;
+            };
+            let last = row.iter().rposition(differs).unwrap_or(first);
+            from = [from[0].min(first as u32), from[1].min(y)];
+            to = [to[0].max(last as u32 + 1), y + 1];
+        }
+        (to[0] > 0).then_some([from, to])
+    }
+
     /// The pixels of a row.
     pub fn width(&self) -> u32 {
         self.width

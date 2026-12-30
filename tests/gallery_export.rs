@@ -1,0 +1,220 @@
+//! Every view of the gallery exports itself in every format (`CHE-046`). The files are written to
+//! `target/gallery/exports/`, for a look at them.
+
+// Helpers of a test are test code too; this file uses only some of those for phones.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods, dead_code)]
+#![cfg(all(
+    feature = "mobile",
+    feature = "export",
+    feature = "charts-special",
+    feature = "charts-network",
+    feature = "maps",
+    feature = "node-editor",
+    feature = "scheduling"
+))]
+
+#[path = "../examples/gallery/app.rs"]
+mod app;
+#[path = "support/phone.rs"]
+mod phone;
+
+use std::path::Path;
+
+use app::{Appearance, Gallery, Page, Theme};
+use phone::{settle, with_text};
+use rune::{Env, FileHandle, Runtime};
+
+/// The pages with a height that shows all of each, and the views on them.
+const PAGES: [(&str, f32, &[&str]); 31] = [
+    (
+        "charts",
+        2400.0,
+        &["charts/0", "charts/1", "charts/2", "charts/3"],
+    ),
+    ("live", 900.0, &["live"]),
+    ("price", 1000.0, &["price"]),
+    (
+        "statistical",
+        2900.0,
+        &["statistics/0", "statistics/1", "statistics/2"],
+    ),
+    (
+        "delivery",
+        3000.0,
+        &[
+            "delivery/0",
+            "delivery/1",
+            "delivery/2",
+            "delivery/3",
+            "delivery/flow",
+        ],
+    ),
+    (
+        "shares",
+        2200.0,
+        &["shares/treemap", "shares/sunburst", "shares/sankey"],
+    ),
+    (
+        "compare",
+        3800.0,
+        &[
+            "compare/0",
+            "compare/1",
+            "compare/2",
+            "compare/3",
+            "compare/costs",
+            "compare/cities",
+            "compare/orders",
+        ],
+    ),
+    (
+        "trends",
+        4200.0,
+        &[
+            "trends/0",
+            "trends/1",
+            "trends/2",
+            "trends/3",
+            "trends/4",
+            "trends/linked/0",
+            "trends/linked/1",
+            "trends/index",
+        ],
+    ),
+    (
+        "goals-and-stages",
+        2400.0,
+        &["gauge", "goals", "funnel", "radar"],
+    ),
+    (
+        "distributions",
+        2900.0,
+        &["violins", "ridgelines", "swarm", "marimekko", "horizon"],
+    ),
+    (
+        "scientific",
+        3000.0,
+        &["matrix", "parallel", "contours", "spectrogram", "hexagons"],
+    ),
+    (
+        "directions",
+        2200.0,
+        &["wind", "antennas", "soils", "matching"],
+    ),
+    ("chart-builder", 900.0, &["chart-builder"]),
+    (
+        "maps",
+        2600.0,
+        &["maps/world", "maps/europe", "maps/districts"],
+    ),
+    (
+        "diagrams",
+        2700.0,
+        &[
+            "diagrams/Flowchart",
+            "diagrams/Sequence",
+            "diagrams/Diagram as text",
+            "diagrams/graph",
+        ],
+    ),
+    ("networks", 900.0, &["networks"]),
+    ("tree-diagram", 900.0, &["tree"]),
+    ("topology", 900.0, &["topology"]),
+    ("node-editor", 900.0, &["node-editor"]),
+    ("planning", 900.0, &["planning-plan"]),
+    ("network", 900.0, &["network"]),
+    ("capacity", 900.0, &["capacity"]),
+    ("portfolio", 900.0, &["portfolio"]),
+    ("board", 900.0, &["board"]),
+    ("appointments", 900.0, &["appointments"]),
+    ("bookings", 900.0, &["bookings"]),
+    ("roadmap", 900.0, &["planning-roadmap"]),
+    ("calendar", 900.0, &["planning-calendar"]),
+    ("resources", 900.0, &["planning-resources"]),
+    ("exchange", 900.0, &["exchange-plan"]),
+    ("sparklines", 700.0, &["sparklines"]),
+];
+
+fn exports(rt: &mut Runtime<Gallery>, key: &str, folder: &str) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target/gallery")
+        .join(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let name = key.replace(['/', ' '], "-");
+    for ending in ["csv", "png", "svg", "pdf"] {
+        let trigger = format!("{key}/export-trigger");
+        assert!(rt.find(&trigger).is_some(), "{key} has no button");
+        rt.click(&trigger);
+        settle(rt);
+        rt.click(ending);
+        settle(rt);
+        let file = folder.join(format!("{name}.{ending}"));
+        let _ = std::fs::remove_file(&file);
+        let answer = rt.resolve_file_dialog_handle(Some(FileHandle::from_path(&file)));
+        assert!(answer.is_ok(), "{key} gives no {ending}");
+        settle(rt);
+        assert!(
+            std::fs::metadata(&file).unwrap().len() > 20,
+            "{key} {ending}"
+        );
+    }
+}
+
+fn part(part: usize) {
+    for (page, high, keys) in PAGES.into_iter().skip(part).step_by(4) {
+        let mut rt = Runtime::new(
+            Gallery::new(),
+            app::view,
+            (1200.0, high),
+            Env::new(false, 1.0),
+        );
+        with_text(&mut rt);
+        settle(&mut rt);
+        let page = Page::from_id(page).unwrap_or_else(|| panic!("no page {page}"));
+        rt.state.set_page(page);
+        for _ in 0..3 {
+            settle(&mut rt);
+        }
+        for key in keys {
+            exports(&mut rt, key, "exports");
+        }
+    }
+}
+
+#[test]
+fn che046_views_1() {
+    part(0);
+}
+
+#[test]
+fn che046_views_2() {
+    part(1);
+}
+
+#[test]
+fn che046_views_3() {
+    part(2);
+}
+
+#[test]
+fn che046_views_4() {
+    part(3);
+}
+
+/// The same in the projectious theme, dark and on a phone.
+#[test]
+fn che046_views_on_a_dark_phone() {
+    let some = ["charts", "networks", "planning", "maps", "board"];
+    for (page, high, keys) in PAGES.into_iter().filter(|p| some.contains(&p.0)) {
+        let size = (390.0, high * 1.5);
+        let mut rt = Runtime::new(Gallery::new(), app::view, size, Env::new(true, 1.0));
+        with_text(&mut rt);
+        rt.state.set_theme(Theme::Projectious);
+        rt.state.set_appearance(Appearance::Dark);
+        rt.state.set_page(Page::from_id(page).unwrap());
+        for _ in 0..4 {
+            settle(&mut rt);
+        }
+        exports(&mut rt, keys[0], "exports-phone");
+    }
+}

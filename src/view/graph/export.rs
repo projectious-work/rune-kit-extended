@@ -55,7 +55,12 @@ impl Exportable for GraphState {
     fn export_sheet(&self, _: &Zone, kit: &Kit) -> Option<Sheet> {
         let nodes = self.nodes().iter().map(|n| {
             let detail = maybe(n.second_line());
-            [text(n.id().as_str()), text(n.name()), detail, SheetCell::Empty]
+            [
+                text(n.id().as_str()),
+                text(n.name()),
+                detail,
+                SheetCell::Empty,
+            ]
         });
         let links = self.links().iter().map(|l| {
             let ends = [l.from(), l.to()].map(|id| text(id.as_str()));
@@ -103,7 +108,12 @@ mod large {
             let all = self.network().nodes();
             let nodes = all.iter().map(|n| {
                 let group = maybe(n.group_name());
-                [text(n.id().as_str()), text(n.name()), SheetCell::Empty, group]
+                [
+                    text(n.id().as_str()),
+                    text(n.name()),
+                    SheetCell::Empty,
+                    group,
+                ]
             });
             let links = self.network().links().iter().map(|ends| {
                 let [from, to] = ends.map(|at| text(all[at].id().as_str()));
@@ -148,7 +158,12 @@ mod large {
             let parts = topology.parts().items();
             let nodes = parts.iter().map(|p| {
                 let group = maybe(p.parent().map(|id| id.as_str()));
-                [text(p.id().as_str()), text(p.name()), maybe(p.second_line()), group]
+                [
+                    text(p.id().as_str()),
+                    text(p.name()),
+                    maybe(p.second_line()),
+                    group,
+                ]
             });
             let links = topology.connections().iter().map(|c| {
                 let [id, from, to] = [c.id(), c.from(), c.to()].map(|id| text(id.as_str()));

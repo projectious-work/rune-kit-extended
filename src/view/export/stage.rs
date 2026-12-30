@@ -18,6 +18,8 @@ const MOST_SHARP: f32 = 8.0;
 const MOST_PIXELS: f32 = 50_000_000.0;
 /// The pixels for a point of what a drawing shows as pixels.
 const DRAWING_SHARP: f32 = 3.0;
+/// The pixels for a point of the picture of a view.
+const VIEW_SHARP: f32 = 2.0;
 /// How often a component is laid out before its picture is taken: it may need its size to draw, and
 /// a frame to draw with it.
 const LAYOUTS: u8 = 3;
@@ -63,6 +65,8 @@ struct Job {
     /// Whether it stands under its last key. A new element tells the places of all its parts, one
     /// that stays only those that changed.
     last: bool,
+    /// For a view as it is: how much of the ground stays around what is on it.
+    view: Option<f32>,
 }
 
 /// The picture that is being made, if any. The host keeps it.
@@ -114,22 +118,20 @@ impl PictureState {
         Ok(request)
     }
 
-    /// The same for content that looks the same from its first layout on.
-    pub(super) fn request_drawing_once(&mut self, size: [f32; 2]) -> Result<RequestId, ModelError> {
-        let request = self.request_drawing(size)?;
-        if let Some(job) = &mut self.job {
-            (job.laid, job.last) = (LAYOUTS - 1, true);
-        }
-        Ok(request)
-    }
-
-    /// The same as [`PictureState::request`] with the sharpness that the size still allows, for content that looks the same from its first layout on.
-    pub(super) fn request_once(
+    /// The same for a view that stands in the window: as a drawing or in pixels, with the sharpness
+    /// that its size allows, whole where it scrolls, and with `margin` around what it shows.
+    pub(super) fn request_view(
         &mut self,
         size: [f32; 2],
-        per_point: f32,
+        margin: f32,
+        lines: bool,
     ) -> Result<RequestId, ModelError> {
-        self.ask(size, per_point.min(room(size)), LAYOUTS - 1)
+        let sharp = if lines { DRAWING_SHARP } else { VIEW_SHARP };
+        let request = self.ask(size, sharp.min(room(size)), LAYOUTS - 2)?;
+        if let Some(job) = &mut self.job {
+            (job.lines, job.view) = (lines, Some(margin));
+        }
+        Ok(request)
     }
 
     /// The same as [`PictureState::request`] for content that looks the same from its first layout
@@ -161,6 +163,7 @@ impl PictureState {
             taken: false,
             lines: false,
             last: false,
+            view: None,
         });
         Ok(request)
     }
@@ -227,7 +230,7 @@ impl<S: 'static> PictureStage<S> {
         let job = state.job?;
         let [width, height] = job.size;
         let last = if job.last { "/last" } else { "" };
-        let shot = format!("{}/{}{last}", state.key, job.request.0);
+        let shot = format!("{}/{}{last}/{width}", state.key, job.request.0);
         let mut picture = col()
             .key(shot.clone())
             .size(width, height)
@@ -237,7 +240,7 @@ impl<S: 'static> PictureStage<S> {
         if job.lines {
             plain(&mut picture);
         }
-        if job.last {
+        if job.last || job.view.is_some() {
             let still = Still::of::<S>(&mut picture, &state.places);
             *state.still.borrow_mut() = Some(still);
         }
@@ -287,7 +290,12 @@ fn take<S: 'static>(
             return;
         };
         if !last && pixels.is_ok() {
-            if open.lines && open.laid + 1 >= LAYOUTS {
+            if open.view.is_some() {
+                let still = state.still.borrow_mut().take();
+                let beyond = still.map_or([0.0; 2], |still| still.beyond(&state.places));
+                open.grow(beyond);
+            }
+            if (open.lines || open.view.is_some()) && open.laid + 1 >= LAYOUTS {
                 (open.last, open.taken) = (true, false);
                 state.places.clear();
                 tx.request_urgent_frame();
@@ -300,31 +308,68 @@ fn take<S: 'static>(
             return;
         }
         state.job = None;
-        let request = job.request;
         let picture = pixels.ok().and_then(|pixels| pixels.to_rgba());
         let picture = picture.and_then(|(w, h, bytes)| Picture::new(w, h, bytes).ok());
-        if job.lines {
-            let still = state.still.borrow_mut().take();
-            let drawing = still.map(|s| s.drawing(&state.places, tx.scale(), picture.as_ref()));
-            let event = match drawing {
-                Some(Ok(drawing)) => PictureEvent::Drawn { request, drawing },
-                _ => PictureEvent::Failed { request },
-            };
-            if let Some(report) = report {
-                report(s, event, tx);
-            }
-            return;
-        }
-        let event = match picture {
-            Some(picture) => PictureEvent::Ready {
-                request,
-                picture,
-                per_point: job.per_point,
-            },
-            None => PictureEvent::Failed { request },
-        };
+        let still = state.still.borrow_mut().take();
+        let event = made(job, picture, still, &state.places, tx.scale());
         if let Some(report) = report {
             report(s, event, tx);
         }
     });
+}
+
+impl Job {
+    /// Makes room for this much more, as far as a picture may be large.
+    fn grow(&mut self, beyond: [f32; 2]) {
+        let size = [0, 1].map(|i| (self.size[i] + beyond[i].max(0.0).ceil()).min(MOST_SIDE));
+        self.size = size;
+        self.per_point = self.per_point.min(room(size));
+    }
+}
+
+/// What the last picture gives.
+fn made(
+    job: Job,
+    picture: Option<Picture>,
+    still: Option<Still>,
+    places: &Places,
+    scale: f32,
+) -> PictureEvent {
+    let request = job.request;
+    let failed = PictureEvent::Failed { request };
+    let whole = picture.as_ref().map(|p| [[0; 2], [p.width(), p.height()]]);
+    let part = match (job.view, &picture) {
+        (Some(margin), Some(picture)) => picture.content().map(|[from, to]| {
+            let around = (margin * job.per_point).round() as u32;
+            let end = [picture.width(), picture.height()];
+            [
+                from.map(|v| v.saturating_sub(around)),
+                [0, 1].map(|i| (to[i] + around).min(end[i])),
+            ]
+        }),
+        _ => None,
+    };
+    if job.lines {
+        let [from, to] = part.or(whole).unwrap_or_default();
+        let [left, top] = from.map(|v| v as f32 / job.per_point);
+        let mut size = [0, 1].map(|i| (to[i] - from[i]) as f32 / job.per_point);
+        if part.is_none() {
+            size = job.size;
+        }
+        let frame = [left, top, size[0], size[1]];
+        let drawing = still.map(|s| s.drawing(places, scale, picture.as_ref(), frame));
+        return match drawing {
+            Some(Ok(drawing)) => PictureEvent::Drawn { request, drawing },
+            _ => failed,
+        };
+    }
+    let picture = match part {
+        Some([from, to]) => picture.and_then(|p| p.part(from, to)),
+        None => picture,
+    };
+    picture.map_or(failed, |picture| PictureEvent::Ready {
+        request,
+        picture,
+        per_point: job.per_point,
+    })
 }

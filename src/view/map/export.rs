@@ -39,7 +39,10 @@ impl Exportable for MapState {
         let text = |t: &str| SheetCell::Text(t.to_owned());
         let empty = || SheetCell::Empty;
         for (id, value) in &spec.values {
-            let name = spec.shapes().find(id).map(|at| &spec.shapes().regions()[at].title);
+            let name = spec
+                .shapes()
+                .find(id)
+                .map(|at| &spec.shapes().regions()[at].title);
             let name = name.map_or(id.as_str(), String::as_str);
             out.rows.push(vec![
                 text(&words.region),

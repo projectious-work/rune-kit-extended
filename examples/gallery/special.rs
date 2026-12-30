@@ -14,7 +14,7 @@ use rune_kit_extended::view::charts::{
 };
 
 use super::patterns::{note, words};
-use super::{Gallery, layout, space};
+use super::{Gallery, export, layout, space};
 
 /// One example: its sample, the picture of it that is shown first, its height and what it says.
 struct Sample {
@@ -138,6 +138,7 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
             }
         })
         .build(state, k);
+    let chart = export::on(state, k, id, |g| &own(g).charts[N], chart);
     col()
         .self_stretch()
         .gap(space::of(k).group)
@@ -153,6 +154,7 @@ pub fn builder(state: &Gallery, k: &Kit) -> El {
     };
     // The open lists go above the whole window.
     let builder = make().build(state, k, &mut state.layers.borrow_mut());
+    let builder = export::on(state, k, "chart-builder", |g| &own(g).builder, builder);
     let said = layout::status(k, "chart-builder/said", &special.built);
     layout::told(k, None, said, builder, None)
 }

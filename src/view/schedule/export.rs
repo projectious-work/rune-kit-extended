@@ -69,7 +69,14 @@ impl Exportable for ScheduleState {
     fn export_sheet(&self, _: &Zone, kit: &Kit) -> Option<Sheet> {
         let words = kit.ext::<ExportMessages>();
         let (name, range) = (&words.file_appointments, self.range());
-        Some(appointments(name, self.schedule(), range, self.zone(), &[], &words))
+        Some(appointments(
+            name,
+            self.schedule(),
+            range,
+            self.zone(),
+            &[],
+            &words,
+        ))
     }
 }
 
@@ -81,6 +88,13 @@ impl Exportable for BookingState {
     fn export_sheet(&self, _: &Zone, kit: &Kit) -> Option<Sheet> {
         let words = kit.ext::<ExportMessages>();
         let (name, range, who) = (&words.file_bookings, self.range(), self.bookables());
-        Some(appointments(name, self.schedule(), range, self.zone(), who, &words))
+        Some(appointments(
+            name,
+            self.schedule(),
+            range,
+            self.zone(),
+            who,
+            &words,
+        ))
     }
 }

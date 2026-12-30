@@ -72,8 +72,6 @@ mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
-#[cfg(feature = "export")]
-pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
@@ -98,6 +96,8 @@ pub(crate) use network::{Patch, patches};
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 #[cfg(feature = "charts-special")]
 pub(crate) use special::{Figure, figures, kept_figures, width_of};
+#[cfg(feature = "export")]
+pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",

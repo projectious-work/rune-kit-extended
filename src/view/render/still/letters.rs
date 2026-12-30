@@ -124,7 +124,11 @@ impl Letters {
 
     /// What of the text has room: all of it, or a part with three points for the rest.
     fn shown(&mut self, spec: &TextSpec, text: &str, scale: f32, room: f32) -> String {
-        let most = if spec.max_lines == 0 { usize::MAX } else { spec.max_lines as usize };
+        let most = if spec.max_lines == 0 {
+            usize::MAX
+        } else {
+            spec.max_lines as usize
+        };
         if !spec.truncate && !spec.truncate_fade && most == usize::MAX {
             return text.to_owned();
         }
@@ -194,12 +198,13 @@ impl Letters {
                     let before = path.len();
                     let mut outline = Outline {
                         path: &mut path,
-                        at: [
-                            x + glyph.x + run.mono_shift_px(),
-                            run.baseline() + glyph.y,
-                        ],
+                        at: [x + glyph.x + run.mono_shift_px(), run.baseline() + glyph.y],
                         size: turned.font_size() / f32::from(head.units_per_em),
-                        lean: if face.synthesis.skew().is_some() { LEAN } else { 0.0 },
+                        lean: if face.synthesis.skew().is_some() {
+                            LEAN
+                        } else {
+                            0.0
+                        },
                         place,
                     };
                     let done = u16::try_from(glyph.id).is_ok_and(|id| {

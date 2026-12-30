@@ -4,15 +4,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use rune::{El, Icon, LiveRegion, Tx, col, row};
-use rune_kit::{
-    ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement,
-};
+use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement};
 
 use super::{ExportFormat, PictureEvent, PictureStage, PictureState};
 use crate::model::base::ModelError;
-use crate::model::export::{
-    Delimiter, PdfWriter, Sheet, WorkbookLimits, WriteOptions, workbook,
-};
+use crate::model::export::{Delimiter, PdfWriter, Sheet, WorkbookLimits, WriteOptions, workbook};
 use crate::model::time::Zone;
 use crate::view::messages::{ExportMessages, fill};
 use crate::view::render::{Copied, copied, into_toolbar};
@@ -33,8 +29,6 @@ const FORMATS: [ExportFormat; 5] = [
     ExportFormat::Svg,
     ExportFormat::Pdf,
 ];
-/// The pixels for a point of a picture.
-const SHARPNESS: f32 = 2.0;
 /// The most letters of the name of a file.
 const NAME: usize = 80;
 
@@ -64,7 +58,12 @@ pub struct ExportFile {
 impl std::fmt::Debug for ExportFile {
     /// Without the content, which is data of the host (`RKA-060`).
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "ExportFile({:?}, {} bytes)", self.format, self.bytes.len())
+        write!(
+            f,
+            "ExportFile({:?}, {} bytes)",
+            self.format,
+            self.bytes.len()
+        )
     }
 }
 
@@ -241,18 +240,25 @@ impl<S: 'static> Exporter<S> {
         let open = state.open.as_deref() == Some(key);
         let button = self.button(state, kit, key, open, of);
         into_toolbar(&mut view, button, |button| {
-            row().key("export-line").self_stretch().justify_end().child(button)
+            row()
+                .key("export-line")
+                .self_stretch()
+                .justify_end()
+                .child(button)
         });
         if !open {
             return view;
         }
         // It is new when the menu opens, so its size is reported.
         let get_mut = self.get_mut;
-        let measure = col().key("export-size").absolute(0.0, 0.0).w_full().h_full().on_layout_tx(
-            move |s: &mut S, [_, _, width, height], _| {
+        let measure = col()
+            .key("export-size")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
                 get_mut(s).size = [width, height];
-            },
-        );
+            });
         view.child(measure.a11y_hidden())
     }
 
@@ -328,7 +334,9 @@ impl<S: 'static> Exporter<S> {
             format,
             ExportFormat::Csv | ExportFormat::Tsv | ExportFormat::Excel
         );
-        let sheet = data.then(|| subject.export_sheet(&self.zone, kit)).flatten();
+        let sheet = data
+            .then(|| subject.export_sheet(&self.zone, kit))
+            .flatten();
         let state = (self.get_mut)(s);
         state.open = None;
         if let Some(sheet) = sheet {
@@ -338,11 +346,8 @@ impl<S: 'static> Exporter<S> {
         }
         let margin = 2.0 * measures(kit).space.group;
         let size = state.size.map(|side| side + margin);
-        let asked = if format == ExportFormat::Png {
-            state.stage.request_once(size, SHARPNESS)
-        } else {
-            state.stage.request_drawing_once(size)
-        };
+        let lines = format != ExportFormat::Png;
+        let asked = state.stage.request_view(size, margin / 2.0, lines);
         match asked {
             Ok(_) => {
                 state.job = Some(Job {
@@ -385,6 +390,7 @@ impl<S: 'static> Exporter<S> {
             })
             .build(&state.stage, kit, |_| {
                 let Copied(copy) = copied(view, "export-copy");
+                let copy = copy.w_full().h_full();
                 col().w_full().h_full().padding(margin).child(copy)
             });
         state.above.0.borrow_mut().extend(stage);
@@ -413,7 +419,13 @@ fn written(sheet: &Sheet, format: ExportFormat) -> Result<Vec<u8>, ModelError> {
 
 fn finished(title: &str, format: ExportFormat, bytes: Vec<u8>) -> ExportFile {
     // Windows refuses these, and a point at the start hides a file elsewhere.
-    let plain = |c: char| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c };
+    let plain = |c: char| {
+        if c.is_control() || r#"/\:*?"<>|"#.contains(c) {
+            ' '
+        } else {
+            c
+        }
+    };
     let name: String = title.chars().map(plain).take(NAME).collect();
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     let name = name.trim_matches('.');

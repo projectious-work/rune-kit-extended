@@ -9,7 +9,7 @@ use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
 
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 
 const HEIGHT: f32 = 380.0;
 /// The rates that the user chooses from, in samples of each series a second.
@@ -227,8 +227,10 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
     )
     .format_x(|x| format!("{} s", (x * 100.0).round() / 100.0))
     .format_value(|_, v| format!("{v:.1}"));
+    let chart = chart.build(state, k);
+    let chart = export::on(state, k, "live", |g| &get(g).chart, chart);
     col().gap(space::of(k).group).self_stretch().children([
         controls(get(state), k),
-        col().h(HEIGHT).self_stretch().child(chart.build(state, k)),
+        col().h(HEIGHT).self_stretch().child(chart),
     ])
 }

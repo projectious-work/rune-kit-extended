@@ -41,7 +41,11 @@ fn triangles(points: &[[f32; 2]], place: Move, out: &mut Vec<Way>) {
     let (parts, _) = points.as_chunks::<3>();
     for [a, b, c] in parts {
         let turn = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
-        let corners = if turn < 0.0 { [*a, *c, *b] } else { [*a, *b, *c] };
+        let corners = if turn < 0.0 {
+            [*a, *c, *b]
+        } else {
+            [*a, *b, *c]
+        };
         ring(&corners, place, out);
     }
 }
@@ -134,7 +138,14 @@ pub(super) fn draw(
                 color,
             } => {
                 let path = line(points, *closed, place);
-                stroke(path, *width * place.by, end(*cap), vec![], ink(*color, share), out);
+                stroke(
+                    path,
+                    *width * place.by,
+                    end(*cap),
+                    vec![],
+                    ink(*color, share),
+                    out,
+                );
             }
             Op::Segment {
                 a,
@@ -144,13 +155,27 @@ pub(super) fn draw(
                 color,
             } => {
                 let path = line(&[*a, *b], false, place);
-                stroke(path, *width * place.by, end(*cap), vec![], ink(*color, share), out);
+                stroke(
+                    path,
+                    *width * place.by,
+                    end(*cap),
+                    vec![],
+                    ink(*color, share),
+                    out,
+                );
             }
             Op::StrokeStyled(op) => {
                 let path = line(&op.points, op.closed, place);
                 let dashes = op.style.dash_array().iter().map(|d| d * place.by);
                 let (end, width) = (end(op.style.cap()), op.width * place.by);
-                stroke(path, width, end, dashes.collect(), ink(op.color, share), out);
+                stroke(
+                    path,
+                    width,
+                    end,
+                    dashes.collect(),
+                    ink(op.color, share),
+                    out,
+                );
             }
             Op::FillDiagram { .. }
             | Op::FillGradient { .. }
@@ -162,14 +187,7 @@ pub(super) fn draw(
     whole
 }
 
-fn stroke(
-    path: Vec<Way>,
-    width: f32,
-    end: End,
-    dashes: Vec<f32>,
-    ink: Ink,
-    out: &mut Vec<Item>,
-) {
+fn stroke(path: Vec<Way>, width: f32, end: End, dashes: Vec<f32>, ink: Ink, out: &mut Vec<Item>) {
     if width > 0.0 && ink[3] > 0.0 && path.len() > 1 {
         out.push(Item::Stroke {
             path,
@@ -193,6 +211,16 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
         }
         rest = after;
     }
+}
+
+/// The circle of a tag as a path.
+fn circle(tag: &str) -> Option<String> {
+    let [x, y, r] = ["cx", "cy", "r"].map(|a| attribute(tag, a)?.parse::<f32>().ok());
+    let (x, y, r) = (x?, y?, r?);
+    let (left, right) = (x - r, x + r);
+    Some(format!(
+        "M{left} {y}A{r} {r} 0 1 1 {right} {y}A{r} {r} 0 1 1 {left} {y}Z"
+    ))
 }
 
 /// Adds a sign, whose lines and areas are paths, in one color over this rectangle. `false` if it
@@ -222,7 +250,12 @@ pub(super) fn icon(
             continue;
         }
         let plain = ["opacity", "transform", "fill-opacity", "stroke-opacity"];
-        let (Some(d), "path") = (attribute(tag, "d"), name) else {
+        let path = match name {
+            "path" => attribute(tag, "d").map(str::to_owned),
+            "circle" => circle(tag),
+            _ => None,
+        };
+        let Some(d) = path.as_deref() else {
             out.truncate(start);
             return false;
         };
@@ -231,12 +264,18 @@ pub(super) fn icon(
             return false;
         }
         let mut shape = Shape::new();
-        if attribute(tag, "fill") != Some("none") {
+        let line = attribute(tag, "stroke").is_some_and(|s| s != "none");
+        // As in Rune, what has a line and names no ground has none.
+        if attribute(tag, "fill").map_or(!line, |f| f != "none") {
             let even = attribute(tag, "fill-rule") == Some("evenodd");
-            let rule = if even { FillRule::EvenOdd } else { FillRule::NonZero };
+            let rule = if even {
+                FillRule::EvenOdd
+            } else {
+                FillRule::NonZero
+            };
             shape = shape.fill_svg_with(d, rule, Color::WHITE);
         }
-        if attribute(tag, "stroke").is_some_and(|s| s != "none") {
+        if line {
             let width = attribute(tag, "stroke-width").and_then(|w| w.parse().ok());
             let cap = match attribute(tag, "stroke-linecap") {
                 Some("round") => LineCap::Round,

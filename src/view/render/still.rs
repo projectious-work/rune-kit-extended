@@ -12,9 +12,10 @@ mod letters;
 mod shapes;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
+use rune::el::virtual_rows::RowSource;
 use rune::live::{LiveValue, Property};
 use rune::{Color, El, IconSource, Shadow};
 
@@ -40,19 +41,42 @@ struct Seen {
 }
 
 /// The parts of an element, in the order of the tree.
-pub(crate) struct Still(Vec<Seen>);
+pub(crate) struct Still(Rc<RefCell<Parts>>);
 
-impl std::fmt::Debug for Still {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Still({} elements)", self.0.len())
+#[derive(Default)]
+struct Parts {
+    seen: Vec<Seen>,
+    /// Rows that Rune builds while it lays a list out: by the number of the list and that of the row.
+    rows: BTreeMap<(usize, usize), usize>,
+}
+
+impl Parts {
+    /// The numbers of the elements that are directly in this one.
+    fn inside(&self, at: usize) -> Vec<usize> {
+        let mut out = Vec::new();
+        let mut next = at + 1;
+        while next < self.seen[at].end {
+            out.push(next);
+            next = self.seen[next].end;
+        }
+        out.extend(self.rows.range((at, 0)..=(at, usize::MAX)).map(|(_, n)| *n));
+        out
     }
 }
 
-/// Unfolds what Rune would build only when it lays the element out, and hides toolbars: a picture
-/// has no buttons to press. Their room stays, so that nothing else moves.
+impl std::fmt::Debug for Still {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Still({} elements)", self.0.borrow().seen.len())
+    }
+}
+
+/// Unfolds what Rune would build only when it lays the element out, and hides toolbars and
+/// what else only changes the view: a picture has nothing to press. Their room stays, so that
+/// nothing else moves.
 pub(crate) fn plain(el: &mut El) {
     el.expand_memo();
-    if el.role_name() == TOOLBAR {
+    each_row(el, |_, row| plain(row));
+    if is_control(el) {
         el.vis.opacity = 0.0;
         return;
     }
@@ -62,6 +86,37 @@ pub(crate) fn plain(el: &mut El) {
 }
 
 const TOOLBAR: &str = "toolbar";
+/// Roles of what only changes the view.
+const CONTROLS: [&str; 3] = [TOOLBAR, "radiogroup", "tablist"];
+/// The ends of the keys of such parts of this library that have no role of their own: the field
+/// that searches a network and the choices of the chart builder.
+const CONTROL_KEYS: [&str; 2] = ["/query", "/choices"];
+
+fn is_control(el: &El) -> bool {
+    let key = el.key.to_string_opt();
+    CONTROLS.contains(&el.role_name())
+        || key.is_some_and(|key| CONTROL_KEYS.iter().any(|end| key.ends_with(end)))
+}
+
+/// Changes the rows of a list that Rune builds only when it knows which of them show.
+fn each_row(el: &mut El, change: impl Fn(usize, &mut El) + 'static) {
+    if el.cold.rare_get().is_none_or(|r| r.virtual_rows.is_none()) {
+        return;
+    }
+    let rows = &mut el.cold.get_mut().rare.virtual_rows;
+    if let Some(own) = rows.take() {
+        let source = RowSource::new_erased(
+            own.count,
+            |_, at| at.to_string().into(),
+            move |s, at| {
+                let mut row = own.build_row_unrecorded(s.into_inner(), at);
+                change(at, &mut row);
+                row
+            },
+        );
+        *rows = Some(Rc::new(source));
+    }
+}
 
 /// A copy of an element that only shows what the element shows.
 pub(crate) struct Copied(pub(crate) El);
@@ -77,9 +132,20 @@ pub(crate) fn copied(el: &El, prefix: &str) -> Copied {
 
 fn quiet(el: &mut El, prefix: &str) {
     el.expand_memo();
+    let own = prefix.to_owned();
+    each_row(el, move |_, row| quiet(row, &own));
     el.handlers = Default::default();
     if let Some(key) = el.key.to_string_opt() {
         *el = std::mem::replace(el, rune::el()).key(format!("{prefix}/{key}"));
+    }
+    if let (Some(text), Some(cold)) = (&mut el.text, el.cold.get())
+        && let Some(input) = &cold.input
+        && text.is_input_plain_content()
+    {
+        // The words stand in the field, which goes.
+        let words = text.display_str(Some(input)).to_owned();
+        text.set_input_plain_content(false);
+        text.content = words.into();
     }
     let more = el.cold.rare_get().is_some();
     if el.cold.get().is_some() {
@@ -126,12 +192,28 @@ pub(crate) fn into_toolbar(el: &mut El, button: El, alone: impl FnOnce(El) -> El
 impl Still {
     /// Reads `el` and makes each of its elements tell `places` where it lies.
     pub(crate) fn of<S: 'static>(el: &mut El, places: &Places) -> Still {
-        let mut out = Vec::new();
-        walk::<S>(el, places, &mut out);
-        Still(out)
+        let parts = Rc::default();
+        walk::<S>(el, places, &parts);
+        Still(parts)
     }
 
-    /// The drawing in the rectangle of the first element. `scale` is that of the window, by which
+    /// How much wider and higher the content of the lists and tables is than what they show of it.
+    pub(crate) fn beyond(&self, places: &Places) -> [f32; 2] {
+        let (parts, places) = (self.0.borrow(), places.0.borrow());
+        let mut most = [0.0_f32; 2];
+        for (at, seen) in parts.seen.iter().enumerate() {
+            let Some(&[x, y, w, h]) = places.get(&at).filter(|_| scrolls(&seen.el)) else {
+                continue;
+            };
+            for [cx, cy, cw, ch] in parts.inside(at).iter().filter_map(|n| places.get(n)) {
+                most[0] = most[0].max(cx + cw - x - w);
+                most[1] = most[1].max(cy + ch - y - h);
+            }
+        }
+        most
+    }
+
+    /// The drawing in this rectangle within the first element: left, top, width and height. `scale` is that of the window, by which
     /// Rune breaks lines of text. `pixels` is a picture of the whole; without it
     /// the drawing leaves out what has no shape.
     ///
@@ -143,13 +225,15 @@ impl Still {
         places: &Places,
         scale: f32,
         pixels: Option<&Picture>,
+        frame: [f32; 4],
     ) -> Result<Drawing, ModelError> {
-        let places = places.0.borrow();
+        let (parts, places) = (self.0.borrow(), places.0.borrow());
         let whole = places.get(&0).copied().unwrap_or_default();
         let mut pen = Pen {
-            seen: &self.0,
+            parts: &parts,
             places: &places,
             whole,
+            frame,
             scale: if scale > 0.0 { scale } else { 1.0 },
             letters: Letters::new(),
             pixels,
@@ -157,19 +241,28 @@ impl Still {
         };
         let start = Move {
             by: 1.0,
-            to: [-whole[0], -whole[1]],
+            to: [-whole[0] - frame[0], -whole[1] - frame[1]],
         };
         pen.element(0, start, 1.0);
-        Drawing::new([whole[2], whole[3]], pen.items)
+        Drawing::new([frame[2], frame[3]], pen.items)
     }
 }
 
-fn walk<S: 'static>(el: &mut El, places: &Places, out: &mut Vec<Seen>) {
-    let at = out.len();
+fn walk<S: 'static>(el: &mut El, places: &Places, out: &Rc<RefCell<Parts>>) {
     let children = std::mem::take(&mut el.children);
-    out.push(Seen {
-        el: el.clone(),
-        end: 0,
+    let at = {
+        let parts = &mut *out.borrow_mut();
+        parts.seen.push(Seen {
+            el: el.clone(),
+            end: 0,
+        });
+        parts.seen.len() - 1
+    };
+    let (all, parts) = (places.clone(), Rc::clone(out));
+    each_row(el, move |number, row| {
+        let first = parts.borrow().seen.len();
+        walk::<S>(row, &all, &parts);
+        parts.borrow_mut().rows.insert((at, number), first);
     });
     let map = Rc::clone(&places.0);
     let own = std::mem::replace(el, rune::el());
@@ -180,7 +273,8 @@ fn walk<S: 'static>(el: &mut El, places: &Places, out: &mut Vec<Seen>) {
     for child in &mut el.children {
         walk::<S>(child, places, out);
     }
-    out[at].end = out.len();
+    let parts = &mut *out.borrow_mut();
+    parts.seen[at].end = parts.seen.len();
 }
 
 /// How a position of the layout becomes one of the drawing.
@@ -208,9 +302,10 @@ fn ink(color: Color, share: f32) -> Ink {
 }
 
 struct Pen<'a> {
-    seen: &'a [Seen],
+    parts: &'a Parts,
     places: &'a HashMap<usize, [f32; 4]>,
     whole: [f32; 4],
+    frame: [f32; 4],
     scale: f32,
     letters: Letters,
     pixels: Option<&'a Picture>,
@@ -231,8 +326,8 @@ impl Pen<'_> {
 
     /// The element with this number and all inside it.
     fn element(&mut self, at: usize, outer: Move, outer_share: f32) {
-        let seen = &self.seen[at];
-        let el = &seen.el;
+        let parts = self.parts;
+        let el = &parts.seen[at].el;
         let Some(&rect) = self.places.get(&at) else {
             // It has no place, so Rune does not show it.
             return;
@@ -248,13 +343,9 @@ impl Pen<'_> {
         if let Some(path) = &clip {
             self.items.push(Item::Clip(path.clone()));
         }
-        let mut children = Vec::new();
-        let mut next = at + 1;
-        while next < seen.end {
-            let order = self.seen[next].el.vis.cold.get().map_or(0, |c| c.paint_order);
-            children.push((order, next));
-            next = self.seen[next].end;
-        }
+        let order = |n: usize| parts.seen[n].el.vis.cold.get().map_or(0, |c| c.paint_order);
+        let inside = parts.inside(at).into_iter();
+        let mut children: Vec<_> = inside.map(|n| (order(n), n)).collect();
         children.sort_by_key(|(order, _)| *order);
         for (_, child) in children {
             self.element(child, inner, share);
@@ -314,8 +405,13 @@ impl Pen<'_> {
         }
         if let Some(spec) = &el.text {
             let inset = shapes::insets(el);
-            let done =
-                (self.letters).draw(spec, rect, inset, (place, self.scale, share), &mut self.items);
+            let done = (self.letters).draw(
+                spec,
+                rect,
+                inset,
+                (place, self.scale, share),
+                &mut self.items,
+            );
             if !done {
                 self.cut(drawn);
             }
@@ -388,6 +484,8 @@ impl Pen<'_> {
     /// Puts in the pixels of a rectangle of the drawing.
     fn cut(&mut self, [x, y, w, h]: [f32; 4]) {
         let Some(pixels) = self.pixels else { return };
+        let [left, top, ..] = self.frame;
+        let [x, y] = [x + left, y + top];
         let sharp = [
             pixels.width() as f32 / self.whole[2],
             pixels.height() as f32 / self.whole[3],
@@ -400,7 +498,7 @@ impl Pen<'_> {
             let [fx, fy] = [from[0] as f32 / sharp[0], from[1] as f32 / sharp[1]];
             let size = [picture.width() as f32, picture.height() as f32];
             self.items.push(Item::Pixels {
-                rect: [fx, fy, size[0] / sharp[0], size[1] / sharp[1]],
+                rect: [fx - left, fy - top, size[0] / sharp[0], size[1] / sharp[1]],
                 picture,
             });
         }
@@ -444,14 +542,19 @@ fn own_move(el: &El, [x, y, w, h]: [f32; 4], outer: Move) -> Move {
     }
 }
 
+fn scrolls(el: &El) -> bool {
+    el.cold.get().is_some_and(|c| c.scroll.is_some())
+}
+
 /// The edge beyond which the element shows nothing of its children.
 fn clip_of(el: &El, rect: [f32; 4], by: f32) -> Option<Vec<Way>> {
     let cold = el.vis.cold.get();
     let round = cold.and_then(|c| c.clip_corners.or(c.clip_radius.map(|r| [r; 4])));
-    let scrolls = el.cold.get().is_some_and(|c| c.scroll.is_some());
     match round {
         Some(radii) => Some(rounded(rect, radii.map(|r| r * by))),
-        None if scrolls || cold.is_some_and(|c| c.clip.is_some()) => Some(rounded(rect, [0.0; 4])),
+        None if scrolls(el) || cold.is_some_and(|c| c.clip.is_some()) => {
+            Some(rounded(rect, [0.0; 4]))
+        }
         None => None,
     }
 }
