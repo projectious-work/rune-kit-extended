@@ -143,6 +143,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The neutral look has larger headings and more room in panels and around pages; `Design::look` gives any `Kit` the whole
+  look in one call. `docs/specs/design-layer/v5/CHANGES.md` says how to keep the old sizes.
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
 - Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep

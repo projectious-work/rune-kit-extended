@@ -1,0 +1,33 @@
+slug = "design-layer"
+kind = "feature"
+version = 5
+status = "draft"
+supersedes = "design-layer@v4"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-04"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The layer stays one part inside the library."
+module = "No module is added or removed."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The text styles"
+caption = "Each heading is clearly larger than the next lower one."
+file = "design/text.png"
+alt = "A list of the text styles: headings from 40 points for display down to 15 points for h5, then running text of 13 points."
+before = "design/text-before.png"
+before_alt = "The same list, in which h3, h4 and h5 have almost the size of running text."

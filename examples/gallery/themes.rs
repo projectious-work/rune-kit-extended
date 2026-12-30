@@ -13,9 +13,10 @@ use rune_kit_extended::view::theme_projectious::{
 use rune_kit_extended::view::themes::{
     ColorTheme, ThemeAppearance, color_theme, color_themes, family_theme,
 };
+use rune_kit_extended::view::tokens::Design;
 use serde_json::json;
 
-use super::{Appearance, Gallery, kit, space};
+use super::{Appearance, Gallery, space};
 
 /// A look that the user can choose.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -156,11 +157,11 @@ impl Theme {
         };
         if let Some(theme) = self.color(wanted) {
             let kit = theme.kit();
-            return if contrast {
-                kit::strong(kit)
+            return Design::look(if contrast {
+                kit.increased_contrast()
             } else {
-                kit::quiet(kit)
-            };
+                kit
+            });
         }
         let choice = match (self, dark) {
             (Theme::Neutral, _) if contrast => return neutral(dark).increased_contrast(),
