@@ -191,8 +191,9 @@ pub struct Gallery {
     versions: versions::Versions,
     editors: editors::Editors,
     viewers: viewers::Viewers,
-    sketch: canvas::Sketch,
-    whiteboard: whiteboard::Whiteboard,
+    // On the heap: the gallery is moved over the stack several times, and a canvas is large.
+    sketch: Box<canvas::Sketch>,
+    whiteboard: Box<whiteboard::Whiteboard>,
     file_manager: file_manager::Files,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
@@ -295,8 +296,8 @@ impl Gallery {
             versions: versions::Versions::new(),
             editors: editors::Editors::new(),
             viewers: viewers::Viewers::new(),
-            sketch: canvas::Sketch::new(),
-            whiteboard: whiteboard::Whiteboard::new(),
+            sketch: Box::new(canvas::Sketch::new()),
+            whiteboard: Box::new(whiteboard::Whiteboard::new()),
             file_manager: file_manager::Files::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
