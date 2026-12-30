@@ -14,7 +14,7 @@ use super::view::SlotView;
 use super::writing::{Fonts, text_box};
 use crate::model::base::Id;
 use crate::model::canvas::{
-    CanvasColor, Element, Form, Hue, Object, Stroke, TextAlign, Words, strokes, turned,
+    CanvasColor, Element, Form, Hue, Object, Stroke, TextAlign, Words, bounds, strokes, turned,
 };
 use crate::view::messages::{CanvasMessages, fill};
 use crate::view::render::{Inks, Placing, stroked};
@@ -200,7 +200,16 @@ impl<S: 'static> Painter<'_, S> {
     }
 
     fn element(&self, element: &Rc<Element>) -> El {
-        let mut parts = Vec::new();
+        let [x, y, w, h] = bounds(element);
+        let [left, top] = self.camera.place([x, y]);
+        // Assistive technology learns where the element is; what draws it says nothing itself.
+        let said = el()
+            .key(format!("{}/element/{}", self.key, element.id.key_part()))
+            .role("img")
+            .label(named(element, self.messages))
+            .absolute(left, top)
+            .size(w * self.camera.scale, h * self.camera.scale);
+        let mut parts = vec![said];
         let place = self.camera.place([element.area[0], element.area[1]]);
         match &element.form {
             Form::Frame(name) => parts.extend(self.frame(element, name)),
@@ -216,9 +225,7 @@ impl<S: 'static> Painter<'_, S> {
         let gone = matches!(&self.state.doing, Some(Doing::Erase { gone, .. }) if gone.contains(&element.id));
         let opacity = element.look.opacity * if gone { GOING } else { 1.0 };
         let all = el()
-            .key(format!("{}/element/{}", self.key, element.id.key_part()))
-            .role("img")
-            .label(named(element, self.messages))
+            .key(format!("{}/drawn/{}", self.key, element.id.key_part()))
             .absolute(0.0, 0.0)
             .children(parts);
         if opacity < 1.0 {

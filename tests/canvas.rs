@@ -52,6 +52,19 @@ fn key(rt: &mut Runtime<Gallery>, key: Key) {
     settle(rt);
 }
 
+fn drag(rt: &mut Runtime<Gallery>, from: (f32, f32), to: (f32, f32)) {
+    rt.pointer_move(from.0, from.1);
+    rt.pointer_down(from.0, from.1);
+    for step in 1..=8 {
+        let part = step as f32 / 8.0;
+        let at = |i: f32, j: f32| i + (j - i) * part;
+        rt.pointer_move(at(from.0, to.0), at(from.1, to.1));
+        settle(rt);
+    }
+    rt.pointer_up(to.0, to.1);
+    settle(rt);
+}
+
 fn tree(rt: &Runtime<Gallery>) -> String {
     rt.accessibility_json().to_string()
 }
@@ -110,19 +123,12 @@ fn cnv001_tools_draw_with_the_pointer_and_the_keys() {
     let mut rt = open("canvas", false, size, 2.0);
     let count = |rt: &Runtime<Gallery>| tree(rt).matches("canvas/element/").count();
     let before = count(&rt);
+    save(&mut rt, size, "start");
     click(&mut rt, "canvas/rectangle");
     // Below the boxes, where the drawing leaves some room.
     let (x, y) = rt.find("canvas/stage").unwrap();
-    let from = (x + 270.0, y + 130.0);
-    rt.pointer_move(from.0, from.1);
-    rt.pointer_down(from.0, from.1);
-    for step in 1..=8 {
-        let way = step as f32 * 10.0;
-        rt.pointer_move(from.0 + way * 0.9, from.1 + way);
-        settle(&mut rt);
-    }
-    rt.pointer_up(from.0 + 72.0, from.1 + 80.0);
-    settle(&mut rt);
+    let from = (x - 200.0, y + 175.0);
+    drag(&mut rt, from, (from.0 + 72.0, from.1 + 80.0));
     save(&mut rt, size, "chosen");
     assert!(count(&rt) > before, "{}", tree(&rt));
     key(&mut rt, Key::Enter);
@@ -138,4 +144,24 @@ fn cnv001_tools_draw_with_the_pointer_and_the_keys() {
     key(&mut rt, Key::Text("?".into()));
     assert!(tree(&rt).contains("Keyboard shortcuts"));
     save(&mut rt, size, "keys");
+}
+
+#[test]
+fn cnv054_a_view_of_the_application_takes_input_only_when_one_goes_into_it() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    let (x, y) = rt.find("canvas/element/chart").unwrap();
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(&mut rt);
+    key(&mut rt, Key::Enter);
+    save(&mut rt, size, "inside");
+    // A drag inside is for the chart, and moves it only after one has left it.
+    drag(&mut rt, (x, y), (x + 40.0, y));
+    assert_eq!(rt.find("canvas/element/chart"), Some((x, y)));
+    key(&mut rt, Key::Escape);
+    drag(&mut rt, (x, y), (x + 40.0, y));
+    let moved = rt.find("canvas/element/chart").unwrap();
+    assert!((moved.0 - x - 40.0).abs() < 6.0, "{moved:?}");
 }

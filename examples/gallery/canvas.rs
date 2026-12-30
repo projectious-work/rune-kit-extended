@@ -1,19 +1,57 @@
 //! The page `canvas`: a drawing of how an order is handled, to go on with.
 
-use rune::{El, Tx};
+use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::canvas::{
-    Attachment, Canvas, CanvasColor, Course, Element, Form, Hand, Hatch, Head, Hue, Look, Slot,
-    TextAlign, Words,
+    Attachment, Canvas, CanvasColor, CanvasImage, Course, Element, Form, Hand, Hatch, Head, Hue,
+    Look, Object, Slot, TextAlign, Words,
 };
+use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
+use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::canvas::{CanvasEvent, CanvasState, CanvasView};
+use rune_kit_extended::view::charts::{ChartState, ChartView};
 
 use super::{Gallery, export, layout};
+
+/// The picture that this example puts in. An application lets the user choose a file.
+const HOUSE: &[u8] = include_bytes!("assets/house-garden.svg");
+/// The longer side of the picture in pixels.
+const SIDE: u32 = 1_200;
 
 /// The state of the page.
 pub struct Sketch {
     state: CanvasState,
+    /// Missing only when the chart above were wrong.
+    chart: Option<ChartState>,
+}
+
+/// Orders of eight weeks, which the drawing shows as a chart.
+fn weekly() -> ChartSpec {
+    let orders = [42.0, 48.0, 45.0, 51.0, 58.0, 55.0, 63.0, 70.0];
+    let samples: Vec<Sample> = (1..)
+        .zip(orders)
+        .map(|(week, orders)| Sample {
+            x: f64::from(week),
+            y: Some(orders),
+        })
+        .collect();
+    let series = Series::new(Id::new("orders"), "Orders", Mark::Bars, samples);
+    ChartSpec::new(
+        "Orders per week",
+        AxisSpec::new("Week", AxisKind::Linear),
+        AxisSpec::new("Orders", AxisKind::Linear),
+    )
+    .series(series)
+}
+
+fn house() -> Option<(CanvasImage, Pixels, (u32, u32))> {
+    let (w, h, rgba) = svg_rgba_with_options(HOUSE, &SvgRasterOptions::new(SIDE)).ok()?;
+    let image = CanvasImage {
+        mime: "image/svg+xml".into(),
+        bytes: HOUSE.into(),
+    };
+    Some((image, Pixels::from_rgba(w, h, rgba), (w, h)))
 }
 
 fn shape(id: &str, form: Form, area: [f32; 4], words: &str, color: Hue) -> Element {
@@ -159,27 +197,76 @@ fn drawing() -> Result<Canvas, ModelError> {
             None,
         ),
         plain,
+        Element::new(
+            Id::new("chart"),
+            Form::Object(Box::new(Object::Slot(Slot {
+                kind: "chart".into(),
+                data: "orders".into(),
+                name: "Orders per week".into(),
+            }))),
+            [910.0, -110.0, 440.0, 270.0],
+        ),
     ])?;
+    if let Some((image, _, (w, h))) = house() {
+        let picture = Id::new("house");
+        canvas.add_image(picture.clone(), image)?;
+        let area = [910.0, 190.0, 440.0, 440.0 * h as f32 / w as f32];
+        canvas.add(Element::new(Id::new("photo"), Form::Image(picture), area))?;
+    }
     Ok(canvas)
 }
 
 impl Sketch {
     /// The page as it is first shown.
     pub fn new() -> Sketch {
+        let mut state = CanvasState::new(drawing().unwrap_or_default());
+        if let Some((_, pixels, _)) = house() {
+            state.set_pixels(Id::new("house"), pixels);
+        }
         Sketch {
-            state: CanvasState::new(drawing().unwrap_or_default()),
+            state,
+            chart: ChartState::new("canvas-chart", weekly()).ok(),
         }
     }
 
     fn event(&mut self, event: CanvasEvent) {
-        // An application saves here, opens a picture, or follows a link.
-        let _ = (self, event);
+        // An application also saves after a change, and decides whether it follows a link.
+        if let CanvasEvent::PictureWanted(at) = event
+            && let Some((image, pixels, size)) = house()
+        {
+            let _ = self.state.put_image(image, pixels, size, Some(at));
+        }
     }
 }
 
+/// The chart, which asks only while it is there.
+fn own(g: &Gallery) -> &ChartState {
+    let chart = g.sketch.chart.as_ref();
+    chart.unwrap_or_else(|| unreachable!())
+}
+
+fn own_mut(g: &mut Gallery) -> &mut ChartState {
+    let chart = g.sketch.chart.as_mut();
+    chart.unwrap_or_else(|| unreachable!())
+}
+
 /// A view of the application on the canvas.
-fn slot(_: &Gallery, slot: &Slot, size: [f32; 2], k: &Kit) -> El {
-    layout::status(k, &format!("canvas/slot/{}", slot.kind), &slot.name).size(size[0], size[1])
+fn slot(state: &Gallery, slot: &Slot, size: [f32; 2], k: &Kit) -> El {
+    let chart = match slot.kind.as_str() {
+        "chart" => state.sketch.chart.as_ref(),
+        _ => None,
+    };
+    let view = chart.map(|_| {
+        ChartView::new(own, own_mut)
+            .toolbar(false)
+            .legend(false)
+            .build(state, k)
+    });
+    let all = col().size(size[0], size[1]).fill(k.c.bg_base);
+    all.child(layout::panel(
+        k,
+        col().grow(1.0).min_h(0.0).self_stretch().children(view),
+    ))
 }
 
 /// The page.
