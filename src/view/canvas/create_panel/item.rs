@@ -283,6 +283,7 @@ impl CanvasState {
     fn place(&mut self, elements: Vec<Element>) -> Result<(), ModelError> {
         let before = self.canvas.clone();
         self.canvas.add_all(elements)?;
+        self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
         Ok(())

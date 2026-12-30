@@ -157,6 +157,19 @@ pub(super) fn make_room(canvas: &mut Canvas, ids: &[Id], fonts: &Fonts) {
     canvas.change(ids, |element| *element = roomy(element, fonts));
 }
 
+impl CanvasState {
+    /// Gives new objects the room that their texts need, which belongs to the step that brought them.
+    pub(super) fn fit_objects(&mut self, fonts: &Fonts) {
+        if self.live.is_some() || !std::mem::take(&mut self.fresh) {
+            return;
+        }
+        let objects = self.canvas.elements();
+        let objects = objects.filter(|e| matches!(e.form, Form::Object(_)));
+        let objects: Vec<Id> = objects.map(|e| e.id.clone()).collect();
+        make_room(&mut self.canvas, &objects, fonts);
+    }
+}
+
 /// A text that is being written.
 #[derive(Debug)]
 pub(super) struct Writing {

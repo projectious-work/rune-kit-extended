@@ -513,6 +513,7 @@ impl CanvasState {
         }
         self.chosen = ids;
         self.tool = CanvasTool::Select;
+        self.fresh = true;
         self.commit(before)
     }
 }

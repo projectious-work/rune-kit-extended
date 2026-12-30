@@ -102,6 +102,8 @@ pub struct CanvasState {
     pub(super) kept: RefCell<Kept>,
     pub(super) tools: Fold,
     pub(super) panels: Panels,
+    /// Whether there may be objects whose texts were not measured yet.
+    pub(super) fresh: bool,
     /// The size of the whole view with its panels when it was built last.
     pub(super) room: Cell<[f32; 2]>,
     /// The key of the view, with which those of its panels begin.
@@ -140,6 +142,7 @@ impl CanvasState {
         element.look = self.look;
         let before = self.canvas.clone();
         self.canvas.add(element)?;
+        self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
         self.enter(&id);
@@ -154,6 +157,7 @@ impl CanvasState {
             words: style.words,
             heads: style.heads,
             snaps: true,
+            fresh: true,
             ..CanvasState::default()
         }
     }
@@ -177,6 +181,7 @@ impl CanvasState {
             reads: self.reads,
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
+            panels: std::mem::take(&mut self.panels),
             ..CanvasState::new(canvas)
         };
     }
