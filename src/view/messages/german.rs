@@ -22,7 +22,15 @@ use super::CanvasLookMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasMindMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasNoteMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasPokerMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasRecordsMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasRemarkMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasSlidesMessages;
 #[cfg(feature = "canvas")]
@@ -35,8 +43,12 @@ use super::ChemistryMessages;
 use super::ChessMessages;
 #[cfg(feature = "chords")]
 use super::ChordMessages;
+#[cfg(any(feature = "canvas", feature = "editors"))]
+use super::CommentMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
+#[cfg(feature = "editors")]
+use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -62,8 +74,6 @@ use super::ScheduleMessages;
 use super::SpecialMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
-#[cfg(feature = "editors")]
-use super::{CommentMessages, EditorMessages};
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
@@ -110,7 +120,15 @@ mod canvas_library;
 #[cfg(feature = "canvas")]
 mod canvas_look;
 #[cfg(feature = "canvas")]
+mod canvas_mind;
+#[cfg(feature = "canvas")]
+mod canvas_notes;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
 mod canvas_records;
+#[cfg(feature = "canvas")]
+mod canvas_remarks;
 #[cfg(feature = "canvas")]
 mod canvas_slides;
 #[cfg(feature = "canvas")]
@@ -123,7 +141,7 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
@@ -216,8 +234,13 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CanvasMessages::german())
         .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
         .with_ext(CanvasRecordsMessages::german())
         .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
+        .with_ext(CanvasNoteMessages::german())
         .with_ext(CanvasCreateMessages::german())
         .with_ext(CanvasLibraryMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());

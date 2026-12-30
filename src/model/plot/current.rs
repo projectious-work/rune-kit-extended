@@ -3,6 +3,7 @@
 use super::hit::{Hit, HitValue};
 use super::layer::{Data, Layer};
 use super::project::Projection;
+use super::samples::Samples;
 use super::scale::Scale;
 use super::select::interval_visible;
 use super::spread::{Bubbles, Ribbon};
@@ -26,8 +27,17 @@ pub enum Step {
     PreviousLayer,
 }
 
-fn len(data: &Data) -> usize {
-    match data {
+/// The values of a line that is drawn through more places than it has values.
+fn values(layer: &Layer) -> Option<&Samples> {
+    let values = layer.extras.values.as_ref();
+    values.filter(|_| matches!(layer.data, Data::Line(_)))
+}
+
+fn len(layer: &Layer) -> usize {
+    if let Some(values) = values(layer) {
+        return values.len();
+    }
+    match &layer.data {
         Data::Line(s) | Data::Scatter(s) | Data::Bars(s, _) | Data::Area(s, _) => s.len(),
         Data::Candles(c) => c.len(),
         Data::Intervals(i) => i.len(),
@@ -39,8 +49,12 @@ fn len(data: &Data) -> usize {
 }
 
 /// The item at `index`, if it is present and the axes have a place for it.
-fn item(data: &Data, index: usize, p: &Projection) -> Option<HitValue> {
-    match data {
+fn item(layer: &Layer, index: usize, p: &Projection) -> Option<HitValue> {
+    if let Some(values) = values(layer) {
+        let sample = values.get(index)?;
+        return p.shown(sample).map(|_| HitValue::Sample(*sample));
+    }
+    match &layer.data {
         Data::Line(s) | Data::Scatter(s) | Data::Bars(s, _) | Data::Area(s, _) => {
             let sample = s.get(index)?;
             p.shown(sample).map(|_| HitValue::Sample(*sample))
@@ -107,7 +121,7 @@ fn first_of(
     keep: impl Fn(&HitValue) -> bool,
 ) -> Option<Hit> {
     indices.find_map(|i| {
-        let value = item(&layer.data, i, p).filter(&keep)?;
+        let value = item(layer, i, p).filter(&keep)?;
         Some(hit(layer, i, value))
     })
 }
@@ -173,7 +187,7 @@ impl PlotState {
         let search = |keep: &dyn Fn(&HitValue) -> bool| {
             self.layers
                 .iter()
-                .find_map(|s| first_of(&s.layer, 0..len(&s.layer.data), p, keep))
+                .find_map(|s| first_of(&s.layer, 0..len(&s.layer), p, keep))
         };
         search(&|value| inside(value, p)).or_else(|| search(&|_| true))
     }
@@ -184,7 +198,7 @@ impl PlotState {
             .iter()
             .position(|s| s.layer.id == current.layer)?;
         let layer = &self.layers[at].layer;
-        let all = 0..len(&layer.data);
+        let all = 0..len(layer);
         let any = |_: &HitValue| true;
         let found = match step {
             Step::Next => first_of(layer, current.index + 1..all.end, p, any),
@@ -209,8 +223,8 @@ impl PlotState {
         let target = x(&current.value);
         layers.find_map(|at| {
             let layer = &self.layers[at].layer;
-            (0..len(&layer.data))
-                .filter_map(|i| item(&layer.data, i, p).map(|value| (i, value)))
+            (0..len(layer))
+                .filter_map(|i| item(layer, i, p).map(|value| (i, value)))
                 .min_by(|a, b| {
                     (x(&a.1) - target)
                         .abs()
@@ -248,9 +262,8 @@ impl PlotState {
             (HitValue::Interval(_), _) | (_, HitValue::Interval(_)) => false,
             (before, now) => covers(before).0 == covers(now).0,
         };
-        let data = &replaced.data;
         // The same place first, so that samples at one x stay apart.
-        let order = std::iter::once(current.index).chain(0..len(data));
+        let order = std::iter::once(current.index).chain(0..len(replaced));
         self.current = first_of(replaced, order, &p, same);
     }
 }

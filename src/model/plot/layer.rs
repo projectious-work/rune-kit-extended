@@ -71,6 +71,11 @@ pub(super) enum CandleLook {
     Hollow,
     /// A line from low to high with a tick at the opening and at the close.
     Ohlc,
+    /// The same without the opening, in one color (`SPR-030`).
+    Closes,
+    /// A filled body without a direction: a volume beside such a line.
+    #[cfg_attr(not(feature = "charts-financial"), allow(dead_code))]
+    Plain,
 }
 
 impl Layer {
@@ -207,6 +212,22 @@ impl Layer {
     #[must_use]
     pub fn ohlc(mut self) -> Layer {
         self.look = CandleLook::Ohlc;
+        self
+    }
+
+    /// The same candles without their opening: a line from low to high with the close to its
+    /// right, in one color, because nothing tells a direction. It has no effect on other layers.
+    #[must_use]
+    pub fn closes(mut self) -> Layer {
+        self.look = CandleLook::Closes;
+        self
+    }
+
+    /// The same candles, filled in one color.
+    #[cfg(feature = "charts-financial")]
+    #[must_use]
+    pub(crate) fn plain(mut self) -> Layer {
+        self.look = CandleLook::Plain;
         self
     }
 

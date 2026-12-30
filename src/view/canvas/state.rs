@@ -9,15 +9,19 @@ use rune::{Pixels, PointerPress};
 use super::camera::Camera;
 use super::command::CanvasCommand;
 use super::gesture::Doing;
+use super::menu::Submenu;
 use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
+use super::remarks::Talk;
 use super::tool::CanvasTool;
 use super::writing::Writing;
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{Id, ModelError, People};
 use crate::model::canvas::{
-    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
+    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Poker, Words, around,
+    bounds, fill_frame, refit, turned, whole,
 };
+use crate::model::time::Instant;
 use crate::view::patterns::Fold;
 
 /// The most steps that can be undone.
@@ -104,6 +108,8 @@ pub struct CanvasState {
     pub(super) snaps: bool,
     pub(super) reads: bool,
     pub(super) menu: Option<PointerPress>,
+    /// The part of the menu that is open beside it.
+    pub(super) submenu: Option<Submenu>,
     /// Where the view is in the window.
     pub(super) origin: [f32; 2],
     /// What was copied last, and the text that went to the clipboard for it.
@@ -125,9 +131,35 @@ pub struct CanvasState {
     pub(super) tried: Option<Canvas>,
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
+    pub(super) people: People,
+    /// The time of the host.
+    pub(super) now: Option<Instant>,
+    pub(super) talk: Talk,
+    pub(super) poker: Poker,
 }
 
 impl CanvasState {
+    /// Who works on the drawing together.
+    pub fn people(&self) -> &People {
+        &self.people
+    }
+
+    /// Says who works on the drawing together. The host calls it when someone comes or goes.
+    pub fn set_people(&mut self, people: People) {
+        self.people = people;
+        self.retell();
+    }
+
+    /// The time that the host said last.
+    pub fn now(&self) -> Option<Instant> {
+        self.now
+    }
+
+    /// Says what time it is. The library has no clock; the host calls it as often as it likes.
+    pub fn set_now(&mut self, now: Instant) {
+        self.now = Some(now);
+    }
+
     /// Goes into an object, whose parts then take input.
     pub(super) fn enter(&mut self, id: &Id) -> bool {
         let there = self.canvas.get(id);
@@ -206,6 +238,8 @@ impl CanvasState {
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
             panels: std::mem::take(&mut self.panels),
+            people: std::mem::take(&mut self.people),
+            now: self.now,
             ..CanvasState::new(canvas)
         };
     }
@@ -238,6 +272,8 @@ impl CanvasState {
                 self.camera = Some(first);
             }
         }
+        self.house(&before);
+        self.talk_on(&before);
         self.undo.push(before);
         if self.undo.len() > STEPS {
             self.undo.remove(0);
@@ -245,6 +281,27 @@ impl CanvasState {
         self.redo.clear();
         self.revision += 1;
         true
+    }
+
+    /// Gives what is new, moved or resized since `before` to the frame where it is now.
+    fn house(&mut self, before: &Canvas) {
+        let (mut moved, mut frames) = (Vec::new(), Vec::new());
+        for element in self.canvas.elements() {
+            let old = before.get(&element.id);
+            if old.is_some_and(|old| old.area == element.area && old.angle == element.angle) {
+                continue;
+            }
+            if !matches!(element.form, Form::Frame(_)) {
+                moved.push(element.id.clone());
+            } else if old.is_none_or(|old| old.area[2..] != element.area[2..]) {
+                // One that only moved took what it holds along, and nothing else.
+                frames.push(element.id.clone());
+            }
+        }
+        refit(&mut self.canvas, &moved);
+        for frame in frames {
+            fill_frame(&mut self.canvas, &frame);
+        }
     }
 
     /// Whether there is a step to undo.
@@ -263,7 +320,9 @@ impl CanvasState {
         let Some(canvas) = self.undo.pop() else {
             return false;
         };
-        self.redo.push(std::mem::replace(&mut self.canvas, canvas));
+        let before = std::mem::replace(&mut self.canvas, canvas);
+        self.talk_on(&before);
+        self.redo.push(before);
         self.stepped();
         true
     }
@@ -274,7 +333,9 @@ impl CanvasState {
         let Some(canvas) = self.redo.pop() else {
             return false;
         };
-        self.undo.push(std::mem::replace(&mut self.canvas, canvas));
+        let before = std::mem::replace(&mut self.canvas, canvas);
+        self.talk_on(&before);
+        self.undo.push(before);
         self.stepped();
         true
     }
@@ -313,6 +374,7 @@ impl CanvasState {
             _ => None,
         });
         if let Some((object, size)) = object.and_then(|object| inner.finish(&object)) {
+            self.inner.shift = inner.shift;
             self.change_live(object, size);
         }
         self.live = None;
@@ -325,11 +387,16 @@ impl CanvasState {
             return;
         };
         let before = self.canvas.clone();
+        let shift = std::mem::take(&mut self.inner.shift);
         self.canvas.change(&[id], |element| {
             element.form = Form::Object(Box::new(object.clone()));
             if let Some([w, h]) = size {
-                element.area[2] = w;
-                element.area[3] = h;
+                // A turned element turns about its middle, so the new one is found first.
+                let [x, y, old_w, old_h] = element.area;
+                let old = [x + old_w / 2.0, y + old_h / 2.0];
+                let new = [x + shift[0] + w / 2.0, y + shift[1] + h / 2.0];
+                let [mx, my] = turned(new, old, element.angle);
+                element.area = [mx - w / 2.0, my - h / 2.0, w, h];
             }
         });
         self.commit(before);
@@ -348,6 +415,15 @@ impl CanvasState {
             self.inside = None;
         }
         self.tool = tool;
+    }
+
+    /// The tool that comes back after a comment was put on the drawing.
+    pub(super) fn usual_tool(&self) -> CanvasTool {
+        match (self.keeps, self.reads) {
+            (true, _) => self.tool,
+            (false, true) => CanvasTool::Hand,
+            (false, false) => CanvasTool::Select,
+        }
     }
 
     /// Whether a tool stays taken after an element was drawn. Otherwise the arrow to choose comes back.
@@ -576,17 +652,7 @@ impl CanvasState {
     /// All that is chosen together with an element: its group as a whole, or a part of the group that
     /// the user went into.
     pub(super) fn together(&self, element: &Element) -> Vec<Id> {
-        let depth = match &self.inside {
-            Some(inside) => element.groups.iter().position(|g| g == inside),
-            None => Some(element.groups.len()),
-        };
-        let depth = depth.unwrap_or(element.groups.len());
-        let Some(group) = depth.checked_sub(1).and_then(|at| element.groups.get(at)) else {
-            return vec![element.id.clone()];
-        };
-        let members = self.canvas.elements();
-        let members = members.filter(|e| e.groups.contains(group));
-        members.map(|e| e.id.clone()).collect()
+        whole(&self.canvas, &element.id, self.inside.as_ref())
     }
 
     /// The shared elements that a view of this part of the drawing needs.

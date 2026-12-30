@@ -119,6 +119,8 @@ Mac** is the reference desktop (`RKA-048`).
 
 - **GAL-115** On the page `chemistry`, the field of the example `notation-own` SHALL be drawn after each change. If its text cannot
   be read, then the page SHALL name the fault and its place, and the last drawing SHALL stay.
+- **GAL-175** The page `chart-builder` SHALL offer four tables: orders, prices of a share, guests by country and temperatures at
+  places. A map that the user chooses SHALL be drawn by the gallery, and names that are no country SHALL be counted.
 - **GAL-180** The page `working-together` SHALL show the same document or board in two windows with made-up people. What the user changes
   in one window SHALL show in the other.
 - **GAL-181** Each window SHALL show the place and the name of the other person and the list of the people.

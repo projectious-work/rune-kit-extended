@@ -165,6 +165,14 @@ texts! {
     contours: "Contours",
     /// The picture of single cells.
     cells: "Cells",
+    /// The picture of lines of equal value without areas.
+    contour_lines: "Contour lines",
+    /// The picture of a radar with areas.
+    areas: "Areas",
+    /// The picture with lines and points.
+    lines_and_points: "Lines and points",
+    /// The picture with lines alone.
+    lines: "Lines",
     /// The summary of a field.
     field_summary: "{columns} by {rows} values from {from} to {to}.",
     /// The number of points in a hexagon.
@@ -277,6 +285,104 @@ texts! {
     kind_marimekko: "Marimekko",
     /// The kind that counts points.
     kind_hexagons: "Hexagons",
+    /// A group of kinds: lines.
+    family_lines: "Lines",
+    /// A group of kinds: areas.
+    family_areas: "Areas",
+    /// A group of kinds: bars.
+    family_bars: "Bars",
+    /// A group of kinds: points.
+    family_points: "Points",
+    /// A group of kinds: shares.
+    family_whole: "Parts of a whole",
+    /// A group of kinds: distributions.
+    family_spread: "How values spread",
+    /// A group of kinds: stages, prices and days.
+    family_course: "Steps and times",
+    /// The kinds that are in no other group.
+    family_other: "Other kinds",
+    /// The kind with lines on top of each other.
+    kind_stacked_lines: "Stacked lines",
+    /// The kind with lines as shares of the whole.
+    kind_share_lines: "Shares as lines",
+    /// The kind with areas as shares of the whole.
+    kind_share_areas: "Shares as areas",
+    /// The kind with bars from right to left.
+    kind_leftward_bars: "Bars to the left",
+    /// The kind with two marks.
+    kind_combination: "Bars and line",
+    /// The kind with lines through the rows in their order.
+    kind_curves: "XY lines",
+    /// The kind with a full circle.
+    kind_pie: "Pie",
+    /// The kind with several rings.
+    kind_rings: "Several rings",
+    /// The kind with a second circle.
+    kind_pie_of_pie: "Pie and small pie",
+    /// The kind with a circle and a bar.
+    kind_bar_of_pie: "Pie and bar",
+    /// The kind with nested rectangles.
+    kind_treemap: "Treemap",
+    /// The kind with nested rings.
+    kind_sunburst: "Sunburst",
+    /// The kind with the largest values first.
+    kind_pareto: "Pareto",
+    /// The kind with rises and falls.
+    kind_waterfall: "Waterfall",
+    /// The kind with prices.
+    kind_stock: "Prices",
+    /// The kind with lines of equal value.
+    kind_contours: "Contours",
+    /// The kind with countries.
+    kind_map: "Map",
+    /// The choice of the column with the first values.
+    builder_first: "First values",
+    /// The choice of the column with the second values.
+    builder_second: "Second values",
+    /// The choice of the column with the rings.
+    builder_rings: "Rings",
+    /// The choice of the column with the times of prices.
+    builder_time: "Time",
+    /// The choice of the column with the countries.
+    builder_countries: "Countries",
+    /// The choice of the column with the highest prices.
+    builder_high: "Highest",
+    /// The choice of the column with the lowest prices.
+    builder_low: "Lowest",
+    /// The choice of the column with the opening prices.
+    builder_opening: "Opening",
+    /// The choice of the column with the closing prices.
+    builder_close: "Close",
+    /// The choice of the column with the volumes.
+    builder_volume: "Volume",
+    /// The choice which way bars grow.
+    builder_toward: "Bars grow",
+    /// Bars from the bottom.
+    toward_up: "Upward",
+    /// Bars from the left.
+    toward_right: "From left to right",
+    /// Bars from the right.
+    toward_left: "From right to left",
+    /// The choice how lines are drawn.
+    builder_look: "Lines are",
+    /// Lines alone.
+    look_plain: "Straight",
+    /// Lines with signs.
+    look_marked: "Straight, with points",
+    /// Lines without corners.
+    look_smooth: "Smooth",
+    /// Lines without corners and with signs.
+    look_smooth_marked: "Smooth, with points",
+    /// The choice how the first values are drawn.
+    builder_first_mark: "First values as",
+    /// The choice how the second values are drawn.
+    builder_second_mark: "Second values as",
+    /// The choice of the axis of the second values.
+    builder_second_axis: "Second values on",
+    /// An axis of their own.
+    axis_own: "Right axis",
+    /// The same axis for both.
+    axis_shared: "Same axis",
     /// The sum of several rows.
     total_sum: "Sum",
     /// Their mean.
@@ -325,6 +431,20 @@ texts! {
     widest_line: "Widest line: {value}",
     /// The summary of vectors.
     flow_summary: "{columns} by {rows} vectors, the strongest {strongest}.",
+    /// A slice of a circle.
+    slice: "Slice",
+    /// A ring of slices.
+    ring: "Ring",
+    /// The share of a slice in its ring.
+    of_ring: "Of the ring",
+    /// The slice for all that stand beside the circle.
+    rest: "Others",
+    /// The order of the rings; knows `{names}`.
+    rings_outward: "From the inside: {names}",
+    /// The summary of a circle; knows `{count}` and `{total}`.
+    pie_summary: "{count} slices, {total} in total.",
+    /// The summary of rings; knows `{rings}`, `{count}` and `{names}`.
+    rings_summary: "{rings} rings with {count} slices, from the inside: {names}.",
     /// The summary of counted things.
     tally_summary: "{total} in {count} groups.",
     /// The summary of a Smith chart.

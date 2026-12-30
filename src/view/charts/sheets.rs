@@ -169,6 +169,17 @@ impl super::FinancialState {
             row
         });
         out.rows = rows.collect();
+        let left_out = |at: usize| match at {
+            1 => !spec.shows_openings(),
+            5 => !spec.shows_volumes(),
+            _ => false,
+        };
+        for at in (0..out.columns.len()).rev().filter(|&at| left_out(at)) {
+            out.columns.remove(at);
+            for row in &mut out.rows {
+                row.remove(at);
+            }
+        }
         out
     }
 }

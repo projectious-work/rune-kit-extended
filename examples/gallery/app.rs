@@ -74,6 +74,7 @@ mod shell;
 mod signs;
 mod space;
 mod special;
+mod spreadsheet;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
@@ -90,6 +91,7 @@ mod video_view;
 mod viewers;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod whiteboard;
 mod workbench;
 mod workload;
 mod works;
@@ -189,7 +191,9 @@ pub struct Gallery {
     versions: versions::Versions,
     editors: editors::Editors,
     viewers: viewers::Viewers,
-    sketch: canvas::Sketch,
+    // On the heap: the gallery is moved over the stack several times, and a canvas is large.
+    sketch: Box<canvas::Sketch>,
+    whiteboard: Box<whiteboard::Whiteboard>,
     file_manager: file_manager::Files,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
@@ -220,6 +224,7 @@ pub struct Gallery {
     chemistry: Option<Box<chemistry::Chemistry>>,
     chords: Option<chords::Chords>,
     compare: Option<Box<compare::Compare>>,
+    spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
@@ -291,7 +296,8 @@ impl Gallery {
             versions: versions::Versions::new(),
             editors: editors::Editors::new(),
             viewers: viewers::Viewers::new(),
-            sketch: canvas::Sketch::new(),
+            sketch: Box::new(canvas::Sketch::new()),
+            whiteboard: Box::new(whiteboard::Whiteboard::new()),
             file_manager: file_manager::Files::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
@@ -327,6 +333,7 @@ impl Gallery {
             chemistry: chemistry::Chemistry::new().map(Box::new),
             chords: chords::Chords::new(),
             compare: compare::Compare::new().map(Box::new),
+            spreadsheet: spreadsheet::Spreadsheet::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),
@@ -394,6 +401,12 @@ impl Gallery {
     #[allow(dead_code)] // Used by the tests.
     pub fn canvas_mut(&mut self) -> &mut CanvasState {
         self.sketch.state_mut()
+    }
+
+    /// The canvas of the page `whiteboard`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn whiteboard_mut(&mut self) -> &mut CanvasState {
+        self.whiteboard.state_mut()
     }
 
     /// Shows a page.

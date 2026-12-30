@@ -266,7 +266,10 @@ fn window<const AT: usize>(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El 
         .justify_between()
         .px(layout.group)
         .py(layout.related)
-        .child(text(title.clone()).font(k.ty.ui).color(k.c.text_base))
+        .child(
+            front(state, k)
+                .unwrap_or_else(|| text(title.clone()).font(k.ty.ui).color(k.c.text_base)),
+        )
         .child(people);
     let line = k.ext::<Design>().shape.line;
     let body = if both.on_board {
@@ -294,6 +297,18 @@ fn window<const AT: usize>(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El 
         .child(body)
 }
 
+/// The choice of the window on a phone, which shows one at a time.
+fn front(state: &Gallery, k: &Kit) -> Option<El> {
+    let names = PEOPLE.map(|(_, name)| name);
+    phone::compact(k).on.then(|| {
+        SegmentedControl::new(&names, Some(state.editors.both.front))
+            .key("together/front")
+            .label("The window that shows")
+            .on_pick(|s: &mut Gallery, at, _| s.editors.both.front = at)
+            .build(k)
+    })
+}
+
 /// The page; the menus of the editors and the lists of people go to `layer`.
 pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
     let both = &state.editors.both;
@@ -311,15 +326,9 @@ pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
             s.editors.both.pass();
         })
         .build(k);
-    let mut items = vec![what, network];
+    let items = [what, network];
     let gap = space::of(k).group;
     if phone::compact(k).on {
-        let names = PEOPLE.map(|(_, name)| name);
-        let front = SegmentedControl::new(&names, Some(both.front))
-            .key("together/front")
-            .label("The window that shows")
-            .on_pick(|s: &mut Gallery, at, _| s.editors.both.front = at);
-        items.push(front.build(k));
         let shown = if both.front == 0 {
             window::<0>(state, k, layer)
         } else {
@@ -328,8 +337,9 @@ pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         return col()
             .w_full()
             .gap(gap)
-            .child(layout::controls(k, items))
-            .child(shown.w_full().h(PART));
+            // The window first, or it begins in the lower half of the phone.
+            .child(shown.w_full().h(PART))
+            .child(layout::controls(k, items));
     }
     let narrow = state.editors.room.get() < space::NARROW;
     let place = if narrow { col() } else { row() };
@@ -348,4 +358,4 @@ pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
 }
 
 /// The height of a window on a phone, in points.
-const PART: f32 = 480.0;
+const PART: f32 = 440.0;

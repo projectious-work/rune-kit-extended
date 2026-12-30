@@ -36,7 +36,8 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
+    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasRecordsMessages,
+    CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
     ChemistryMessages, ChessMessages, ChordMessages, CommentMessages, DateStyle, DrawingMessages,
     EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
     GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages,
@@ -99,7 +100,11 @@ fn tables() -> Vec<Table> {
         CanvasCreateMessages
         CanvasLibraryMessages
         CanvasLookMessages
+        CanvasNoteMessages
+        CanvasPokerMessages
         CanvasSlidesMessages
+        CanvasMindMessages
+        CanvasRemarkMessages
         SwimlaneMessages
         PeopleMessages
         MobileMessages
@@ -204,6 +209,7 @@ fn ger003_no_text_was_left_in_english() {
         "November",
         "Name",
         "Text",
+        "Person",
         "Block",
         "Code",
         "Link",
@@ -252,6 +258,7 @@ fn ger003_no_text_was_left_in_english() {
         "Diode",
         "Motor",
         "Generator",
+        "Ring",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -368,6 +375,8 @@ fn ger010_each_component_shows_the_german_texts() {
         "Try again",
         "Capacity",
         "Link",
+        // In German this is the word for a day.
+        "Tag",
         // Rune Kit names its own grip, and that name cannot be translated.
         "Resize panes",
     ];
@@ -379,7 +388,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
         ("editor.blocks.document", &["Part", "Number"]),
-        ("graph.editor.nodes", &["Rows", "Open orders"]),
+        ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
         ("graph.topology.states", &["Search"]),
         ("graph.tree.down", &["Product"]),
         ("patterns.command-palette.list", &["Save"]),
@@ -423,7 +432,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
-        ("patterns.version-history.record", &["Date"]),
+        ("patterns.version-history.record", &["Date", "Title"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.

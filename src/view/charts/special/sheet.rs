@@ -16,6 +16,8 @@ use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles, 
 
 /// How much of its color an area keeps, so that text stays readable on it.
 const SOFT: f32 = 0.24;
+/// The same of an area between a pale and a full one.
+const HALF: f32 = 0.6;
 /// How much an area keeps that others lie over.
 const FAINT: f32 = 0.12;
 /// How much a line keeps among many.
@@ -42,6 +44,8 @@ pub(super) enum Paint {
     Series(usize),
     /// An area of a series with text on it.
     Soft(usize),
+    /// An area between a pale and a full one, for more slices than there are colors.
+    Half(usize),
     /// An area of a series that others lie over.
     Faint(usize),
     /// A line of a series among many.
@@ -127,6 +131,7 @@ impl Inks {
         match paint {
             Paint::Series(n) => series(n),
             Paint::Soft(n) => faded(series(n), SOFT),
+            Paint::Half(n) => faded(series(n), HALF),
             Paint::Faint(n) => faded(series(n), FAINT),
             Paint::Thin(n) => faded(series(n), THIN),
             Paint::Ground => t.background,
@@ -238,7 +243,11 @@ impl Mark {
         };
         std::mem::discriminant(paint).hash(to);
         match paint {
-            Paint::Series(n) | Paint::Soft(n) | Paint::Faint(n) | Paint::Thin(n) => n.hash(to),
+            Paint::Series(n)
+            | Paint::Soft(n)
+            | Paint::Half(n)
+            | Paint::Faint(n)
+            | Paint::Thin(n) => n.hash(to),
             Paint::Quality(q) | Paint::Shade(q) | Paint::Judged(q) => q.hash(to),
             Paint::Ramp(s)
             | Paint::Written(s)

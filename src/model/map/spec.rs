@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use super::MapError;
 use super::classes::MapScale;
 use super::extent::MapExtent;
-use super::shapes::{MapShapes, on_earth};
+use super::shapes::{MapShapes, on_earth, written};
 use crate::model::base::{Id, ModelError};
 
 /// The most places of a map.
@@ -148,6 +148,37 @@ impl MapSpec {
         let values = values.into_iter();
         self.values = values.map(|(id, v)| (Id::new(id), v.into())).collect();
         self
+    }
+
+    /// The values of regions by the names that people write, as [`MapShapes::named`] finds them, and the
+    /// names that got no color: those of no region, and further ones of a region that has a value.
+    ///
+    /// ```
+    /// use rune_kit_extended::model::map::{MapShapes, MapSpec};
+    ///
+    /// let values = [("Deutschland", 420.0), ("France", 310.0), ("Atlantis", 5.0)];
+    /// let map = MapSpec::new("Sales by country", MapShapes::world());
+    /// let (map, unknown) = map.named_values("Sales", values);
+    /// assert_eq!(unknown, ["Atlantis"]);
+    /// assert!(map.check().is_ok());
+    /// ```
+    #[must_use]
+    pub fn named_values<N: Into<String>, V: Into<Option<f64>>>(
+        self,
+        title: impl Into<String>,
+        values: impl IntoIterator<Item = (N, V)>,
+    ) -> (MapSpec, Vec<String>) {
+        let (mut found, mut unknown) = (Vec::new(), Vec::new());
+        let regions = self.shapes.names();
+        let mut seen = HashSet::new();
+        for (name, value) in values {
+            let name = name.into();
+            match regions.get(&written(&name)) {
+                Some(id) if seen.insert(id.clone()) => found.push((id.as_str().to_owned(), value)),
+                _ => unknown.push(name),
+            }
+        }
+        (self.values(title, found), unknown)
     }
 
     /// The places, and what their values mean.

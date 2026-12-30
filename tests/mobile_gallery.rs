@@ -99,9 +99,10 @@ fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
 fn drawings(page: Page) -> &'static [&'static str] {
     match page {
         Page::Topology => &["topology/pane"],
+        Page::Canvas => &["canvas/stage"],
+        Page::Whiteboard => &["whiteboard/stage"],
         Page::NodeEditor => &["editor/pane"],
         Page::Machines => &["machine-words/pane"],
-        Page::Canvas => &["canvas/stage"],
         Page::Proofs => &["proof-pullback/pane"],
         Page::Syntax => &["syntax-diagrams/pane"],
         Page::MindMaps => &["mind-maps/pane"],
@@ -226,7 +227,7 @@ fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
 
 /// The key of the element that a page is about, or why it may begin in the lower half of a phone.
 /// The other pages are lists of examples, each with its own words above it.
-#[allow(clippy::too_many_lines, reason = "one line for each page")]
+#[rustfmt::skip] // One page to a line, and those without content together.
 fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
     // Without a rule for the rest, so that a new page has to be named here.
     Some(match page {
@@ -253,6 +254,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Paged => Ok("offer/pages"),
         Page::ImageEditing => Ok("photo/stage"),
         Page::Canvas => Ok("canvas/stage"),
+        Page::Whiteboard => Ok("whiteboard/stage"),
         Page::FileManager => Ok("files/list"),
         Page::Print => Ok("print-view/preview/0"),
         Page::Networks => Ok("networks/pane"),
@@ -288,48 +290,15 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
-        Page::Start
-        | Page::FormulaInput
-        | Page::Report
-        | Page::Forms
-        | Page::Properties
-        | Page::Navigation
-        | Page::Commands
-        | Page::States
-        | Page::Approvals
-        | Page::Versions
-        | Page::Phones
-        | Page::Sparklines
-        | Page::Charts
-        | Page::Live
-        | Page::Price
-        | Page::Statistical
-        | Page::Delivery
-        | Page::Shares
-        | Page::Goals
-        | Page::Distributions
-        | Page::Scientific
-        | Page::Ranges
-        | Page::Functions
-        | Page::Directions
-        | Page::Maps
-        | Page::Formulas
-        | Page::Algorithms
-        | Page::References
-        | Page::Chess
-        | Page::Chemistry
-        | Page::Chords
-        | Page::Compare
-        | Page::Trends
-        | Page::Export
-        | Page::Tours
-        | Page::Diagrams
-        | Page::Images
-        | Page::Overview
-        | Page::Plot
-        | Page::Video
-        | Page::Standard(_)
-        | Page::Planned(_) => return None,
+        Page::Start | Page::FormulaInput | Page::Report | Page::Forms | Page::Properties
+        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Versions
+        | Page::Phones | Page::Sparklines | Page::Charts | Page::Live | Page::Price
+        | Page::Statistical | Page::Delivery | Page::Shares | Page::Goals | Page::Distributions
+        | Page::Scientific | Page::Ranges | Page::Functions | Page::Directions | Page::Maps
+        | Page::Formulas | Page::Algorithms | Page::References | Page::Chess | Page::Chemistry
+        | Page::Chords | Page::Compare | Page::Trends | Page::Export | Page::Tours
+        | Page::Diagrams | Page::Images | Page::Overview | Page::Plot | Page::Video
+        | Page::Spreadsheet | Page::Pies | Page::Standard(_) | Page::Planned(_) => return None,
     })
 }
 

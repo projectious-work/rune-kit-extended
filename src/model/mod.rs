@@ -56,6 +56,7 @@ pub mod references;
 #[cfg(feature = "scheduling")]
 pub mod schedule;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-core",
     feature = "data-grid",
     feature = "export",

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, Tx, col, el, text};
 use rune_kit::Kit;
 
-use super::input::{Handler, Link};
+use super::input::{Get, GetMut, Handler, Link};
 use super::parts::{legend, over, readout, time_of, time_step, toolbar};
 use super::state::{FinancialEvent, FinancialState, Pane};
 use super::table::table;
@@ -65,6 +65,11 @@ impl<S: 'static> FinancialChart<S> {
         get: fn(&S) -> &FinancialState,
         get_mut: fn(&mut S) -> &mut FinancialState,
     ) -> FinancialChart<S> {
+        FinancialChart::found(Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// The same with a state that lies deeper in that of the host.
+    pub(in crate::view) fn found(get: Get<S>, get_mut: GetMut<S>) -> FinancialChart<S> {
         FinancialChart {
             link: Link {
                 row: Density::default().row(),
@@ -138,7 +143,7 @@ impl<S: 'static> FinancialChart<S> {
     fn element(mut self, state: &FinancialState, kit: &Kit, live: bool) -> El {
         self.link.formats.numbers = Numbers::of(kit);
         let key = state.key.clone();
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = col()
             .key(key.clone())
             .grow(1.0)
@@ -173,12 +178,12 @@ impl<S: 'static> FinancialChart<S> {
     /// The one tab stop of the chart: both panes with what lies on them, or the table.
     fn plot_box(&self, state: &FinancialState, kit: &Kit, live: bool, titled: bool) -> El {
         let messages = kit.ext::<Messages>();
-        let summary = self
-            .link
-            .formats
-            .summary(&messages, state.described(), state.places);
+        let summary =
+            self.link
+                .formats
+                .summary(&messages, state.spec(), state.described(), state.places);
         let (keys, words) = (self.link.clone(), messages.clone().into_owned());
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let table_shown = state.shows_table();
         let layout = measures(kit);
         let mut place = col()
@@ -208,13 +213,17 @@ impl<S: 'static> FinancialChart<S> {
         let price = self.surface(state, live, Pane::Price);
         let volume = self.surface(state, live, Pane::Volume);
         // Both get the room of the wider labels, so that their times line up.
-        let widest = price.y_label_width(kit).max(volume.y_label_width(kit));
+        let volumes = state.spec().shows_volumes();
+        let widest = match volumes {
+            true => price.y_label_width(kit).max(volume.y_label_width(kit)),
+            false => price.y_label_width(kit),
+        };
         let mut children = Vec::new();
         let panes = [
             (price, &messages.financial_price, "price", PRICE_SHARE),
             (volume, &messages.financial_volume, "volume", 1.0),
         ];
-        for (surface, name, part, share) in panes {
+        for (surface, name, part, share) in panes.into_iter().take(1 + usize::from(volumes)) {
             if titled {
                 let title = text(name.clone())
                     .font(caption(kit))
@@ -256,8 +265,10 @@ impl<S: 'static> FinancialChart<S> {
             surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, pane, input, tx));
         }
         match pane {
-            Pane::Price => surface.x_tick_format(|_, _, _, _| String::new()),
-            Pane::Volume => {
+            Pane::Price if state.spec().shows_volumes() => {
+                surface.x_tick_format(|_, _, _, _| String::new())
+            }
+            _ => {
                 let formats = self.link.formats.clone();
                 let gaps = state.spec().keeps_gaps();
                 let times = state.times();

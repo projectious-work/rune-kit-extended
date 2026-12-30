@@ -18,7 +18,7 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 8. A page "Working together" with two windows of two people (`co-editing@v1`).
 9. The basis is `rune-kit-extended-architecture@v7`.
 
-**Added requirements:** `GAL-110`, `GAL-115`, `GAL-180` to `GAL-184`.
+**Added requirements:** `GAL-110`, `GAL-115`, `GAL-175`, `GAL-180` to `GAL-184`.
 
 **Changed:** `GAL-063` (it holds for the color themes too).
 

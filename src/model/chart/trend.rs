@@ -1,5 +1,6 @@
 //! Lines that the library computes from the values of a series (`NOT-001` to `NOT-005`).
 
+use super::fit::{CurveFit, curve_between};
 use super::spec::{BandSample, Mark, Series};
 use crate::model::base::{Id, ModelError};
 use crate::model::plot::{Sample, Samples};
@@ -13,6 +14,14 @@ pub enum Trend {
     /// The mean of each value and those before it, of this many samples together. It begins
     /// where there are that many, and has a gap where one of them is missing.
     Average(usize),
+    /// `a * ln x + b`, for places above zero: fast changes that slow down.
+    Logarithmic,
+    /// A polynomial of this order, from 2 to 6: values that rise and fall.
+    Polynomial(u8),
+    /// `b * x ^ a`, for places and values above zero.
+    Power,
+    /// `b * e ^ (a * x)`, for values above zero: changes in proportion to the value.
+    Exponential,
 }
 
 /// The straight line through values with the least squares of the distances.
@@ -90,7 +99,8 @@ impl Series {
     /// # Errors
     ///
     /// [`ModelError::InvalidDomain`] for a straight line through less than two different places,
-    /// a mean of no sample or more than 1000, and the trend of a band.
+    /// a mean of no sample or more than 1000, a polynomial of another order than 2 to 6 or without
+    /// more different places than its order, a logarithm of zero or less, and the trend of a band.
     pub fn trend(
         id: Id,
         title: impl Into<String>,
@@ -100,6 +110,7 @@ impl Series {
         // Points need no order, a line does.
         let mut sorted: Vec<Sample> = of.samples.to_vec();
         sorted.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let mut course = None;
         let samples: Samples = match trend {
             Trend::Linear => {
                 check(of, 1)?;
@@ -109,6 +120,16 @@ impl Series {
                     y: Some(fit.at(s.x)).filter(|y| y.is_finite()),
                 };
                 sorted.iter().map(at).collect()
+            }
+            Trend::Logarithmic | Trend::Polynomial(_) | Trend::Power | Trend::Exponential => {
+                check(of, 1)?;
+                let curve = CurveFit::of(&sorted, trend).ok_or(ModelError::InvalidDomain)?;
+                let at = |x: f64| Sample {
+                    x,
+                    y: Some(curve.at(x)).filter(|y| y.is_finite()),
+                };
+                course = Some(curve_between(&sorted, at));
+                sorted.iter().map(|s| at(s.x)).collect()
             }
             Trend::Average(count) => {
                 check(of, count)?;
@@ -122,6 +143,8 @@ impl Series {
         };
         let mut series = Series::new(id, title, Mark::Line, samples).colored_like(of.id.clone());
         series.computed = true;
+        series.course = course;
+        series.second = of.second;
         Ok(series)
     }
 

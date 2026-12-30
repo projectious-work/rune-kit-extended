@@ -67,7 +67,6 @@ impl LibraryState {
         }
     }
 
-    #[allow(dead_code, reason = "for the panels of the canvas itself")]
     pub(in crate::view::canvas) fn set_key(&mut self, key: String) {
         self.key = key;
     }

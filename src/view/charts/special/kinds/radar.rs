@@ -6,11 +6,15 @@ use crate::view::charts::special::kind::{Entry, Kind, Look, Sign, Step, grid, lo
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, outward, polar, ticks};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
-use crate::view::messages::fill;
+use crate::view::messages::{SpecialMessages, fill};
 use crate::view::render::Numbers;
 
 /// How many rings the web has where the axes have different scales.
 const RINGS: usize = 4;
+/// The lines with their points, without areas (`SPR-031`).
+const POINTS: usize = 1;
+/// The lines alone.
+const LINES: usize = 2;
 /// The most room of a name beside the web.
 const NAMES: f32 = 0.24;
 
@@ -104,7 +108,7 @@ impl Kind for Radar {
         };
         for &s in &shown {
             let corners: Vec<[f32; 2]> = (0..axes).filter_map(|a| place(s, a)).collect();
-            if corners.len() == axes {
+            if corners.len() == axes && ![POINTS, LINES].contains(&look.shape) {
                 sheet.fan(center, &corners, Paint::Faint(s));
             }
         }
@@ -119,7 +123,9 @@ impl Kind for Radar {
             }
             for a in 0..axes {
                 if let Some(at) = place(s, a) {
-                    sheet.sign(at, gaps.sign, shape, Paint::Series(s));
+                    if look.shape != LINES {
+                        sheet.sign(at, gaps.sign, shape, Paint::Series(s));
+                    }
                     sheet.spot(s * axes + a, Area::Dot(at), at);
                 }
             }
@@ -146,6 +152,10 @@ impl Kind for Radar {
         2
     }
 
+    fn shapes<'a>(&self, texts: &'a SpecialMessages) -> Vec<&'a str> {
+        vec![&texts.areas, &texts.lines_and_points, &texts.lines]
+    }
+
     fn step(&self, at: usize, step: Step) -> usize {
         let axes = self.axes().len();
         let (row, axis) = (at / axes, at % axes);
@@ -161,9 +171,13 @@ impl Kind for Radar {
         Some(at / self.axes().len())
     }
 
-    fn legend(&self, _: &Look<'_>) -> Vec<Entry> {
+    fn legend(&self, look: &Look<'_>) -> Vec<Entry> {
+        let sign = |i| match look.shape {
+            LINES => Sign::Course(i),
+            _ => Sign::Line(i),
+        };
         let all = self.series().iter().enumerate();
-        all.map(|(i, s)| Entry::of(i, s.id.clone(), Sign::Line(i), s.title.clone()))
+        all.map(|(i, s)| Entry::of(i, s.id.clone(), sign(i), s.title.clone()))
             .collect()
     }
 

@@ -83,6 +83,10 @@ pub enum Page {
     Compare,
     /// Forecasts, trends, notes and charts with one zoom.
     Trends,
+    /// The kinds of bars, lines and prices that spreadsheets have.
+    Spreadsheet,
+    /// Full circles, rings, profiles and contour lines.
+    Pies,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -167,6 +171,8 @@ pub enum Page {
     ImageEditing,
     /// A free drawing.
     Canvas,
+    /// A team looks back and ahead on one canvas.
+    Whiteboard,
     /// The files of a project.
     FileManager,
     /// A document that has pages.
@@ -368,6 +374,7 @@ const GROUPS: [Group; 10] = [
             Page::Images,
             Page::ImageEditing,
             Page::Canvas,
+            Page::Whiteboard,
             Page::FileManager,
             Page::Export,
             Page::Print,
@@ -406,6 +413,8 @@ const GROUPS: [Group; 10] = [
             Page::Maps,
             Page::Compare,
             Page::Trends,
+            Page::Spreadsheet,
+            Page::Pies,
         ],
     },
     Group {
@@ -492,7 +501,7 @@ const fn about(
 
 impl Page {
     #[rustfmt::skip] // One page to a line reads as the table it is.
-    #[allow(clippy::too_many_lines, reason = "one line for each page")]
+    #[allow(clippy::too_many_lines, reason = "a table with one line for each page")]
     fn about(self) -> About {
         match self {
             Page::Start => about("start", "Start", &glyphs::SPARKLE, "Every component of rune-kit-extended."),
@@ -526,19 +535,6 @@ impl Page {
             Page::Appointments => about("appointments", "Appointments", &glyphs::CALENDAR, "Meetings by the hour, day by day or as a list, with those that repeat."),
             Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
-            Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
-            Page::Algorithms => about("algorithms", "Algorithms", &signs::PSEUDOCODE, "Pseudocode with numbered lines, blocks and formulas, to read and to walk through."),
-            Page::References => about("references", "References", &signs::THEOREM, "Theorems, proofs, formulas, figures and tables with numbers, and references that follow them."),
-            Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Sequences of proteins or genes below each other, shaded by what they share."),
-            Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
-            Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
-            Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
-            Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
-            Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
-            Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
-            Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
-            Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
-            Page::Chords => about("chords", "Chords", &signs::FINGERS, "Words with chords over them, tablature, and how the fingers stand."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -552,9 +548,10 @@ impl Page {
             Page::Directions => about("directions", "Directions and mixtures", &signs::ROSE, "Values around a circle, mixtures of three parts and matched loads."),
             Page::ChartBuilder => about("chart-builder", "Chart builder", &signs::NEW_CHART, "A chart from the columns that you choose."),
             Page::Maps => about("maps", "Maps", &signs::MAP, "Values, places and connections on maps that need no network."),
-            Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
             Page::Compare => about("compare", "Comparisons", &signs::BARS, "Parts, rankings, changes and days side by side."),
             Page::Trends => about("trends", "Trends and forecasts", &signs::TREND, "Ranges, differences, trends and notes on a course over time."),
+            Page::Spreadsheet => about("spreadsheet", "Bars and lines", &signs::BARS_TWO_WAYS, "Bars in three directions, two axes, stacked and smooth lines, trends and prices."),
+            Page::Pies => about("pies", "Pies and rings", &signs::PIE, "Full circles, several rings, small parts beside, profiles and contour lines."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Ribbon => about("ribbon", "Ribbon", &signs::RIBBON, "Commands in tabs and groups that get smaller when room is short."),
             Page::Notifications => about("notifications", "Notifications", &signs::BELL, "Messages to read later, by day, with a bell that counts the new ones."),
@@ -574,8 +571,8 @@ impl Page {
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::Together => about("working-together", "Working together", &signs::TWO, "Two people in one document or on one board."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
-            Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
             Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
+            Page::Whiteboard => about("whiteboard", "Whiteboard", &signs::STICKY, "Notes, a board of tasks, a table and a mind map side by side."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
             Page::Paged => about("page-view", "Paged documents", &signs::PAGES, "A PDF or a converted office document, page by page or as text."),
             Page::Networks => about("networks", "Large networks", &signs::GRAPH, "Up to 2,500 packages that arrange themselves, to search and to follow."),
@@ -588,12 +585,36 @@ impl Page {
             Page::Entities => about("entities", "Entities and processes", &signs::ENTITIES, "Things and how they are related, and the steps of a process."),
             Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
             Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
-            Page::Timing => about("timing", "Timing and bit fields", &signs::TIMING, "Signals over time as in a data sheet, and registers and packets bit by bit."),
+            Page::Formulas | Page::Algorithms | Page::References | Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree | Page::Chess
+            | Page::Proofs | Page::Feynman | Page::Quantum | Page::FormulaInput | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
             Page::Standard(p) => about(p.id, p.title, p.icon, p.lead),
             Page::Planned(p) => about(p.id, p.title, &glyphs::FOLDER, "Scenes in three dimensions, simulation and games."),
+        }
+    }
+
+    /// What the pages with notations of a subject say, which [`Self::about`] names one by one.
+    #[rustfmt::skip] // One page to a line reads as the table it is.
+    fn notation(self) -> About {
+        match self {
+            Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
+            Page::Algorithms => about("algorithms", "Algorithms", &signs::PSEUDOCODE, "Pseudocode with numbered lines, blocks and formulas, to read and to walk through."),
+            Page::References => about("references", "References", &signs::THEOREM, "Theorems, proofs, formulas, figures and tables with numbers, and references that follow them."),
+            Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Sequences of proteins or genes below each other, shaded by what they share."),
+            Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
+            Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
+            Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
+            Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
+            Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
+            Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
+            Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
+            Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
+            Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
+            Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
+            Page::Timing => about("timing", "Timing and bit fields", &signs::TIMING, "Signals over time as in a data sheet, and registers and packets bit by bit."),
+            _ => about("chords", "Chords", &signs::FINGERS, "Words with chords over them, tablature, and how the fingers stand."),
         }
     }
 
@@ -681,6 +702,8 @@ impl Page {
             Page::Chemistry => "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application.",
             Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
             Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
+            Page::Spreadsheet => "Every kind of bar and line that a spreadsheet can draw: to the right and to the left, two marks with two axes, lines on each other or without corners, and five kinds of trends.",
+            Page::Pies => "The circles of spreadsheets, also with small parts beside them, and profiles and contours as lines alone. Three-dimensional kinds are left out, because their depth hides values.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Export => "Files from tables and charts. The other charts, maps, plans and networks have a button for them too.",
             Page::Print => "Pages for reports, long tables and plans, with a preview and a PDF file.",
@@ -709,6 +732,7 @@ impl Page {
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
             Page::Canvas => "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application.",
+            Page::Whiteboard => "What a team needs for a workshop, all of it on one canvas and with cards that snap into their column.",
             Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
             Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
@@ -773,6 +797,7 @@ impl Page {
                 | Page::JsonTree
                 | Page::ImageEditing
                 | Page::Canvas
+                | Page::Whiteboard
                 | Page::FileManager
                 | Page::Paged
                 | Page::Networks

@@ -17,6 +17,8 @@ and saves the drawing.
 
 ![A drawing with a chart and a picture](design/canvas.png)
 
+![A whiteboard for a team](design/whiteboard.png)
+
 ![On a phone](design/phone.png)
 
 ## What you decide

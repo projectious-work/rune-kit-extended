@@ -28,6 +28,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.
+- Every flat chart kind of a spreadsheet, also in the chart builder: bars to the left, two axes, stacked and smooth
+  lines, curved trends, pies, rings, and prices without an opening.
 - `Dumbbells` compares two values of each row on one line, such as the median and a percentile; `Events` shows when things
   happened; `Xy` draws points, lines and functions on axes that move and zoom, `Formula` reads a typed function, and
   `Flow` shows directions as arrows and streamlines (`charts-special`).
@@ -41,7 +43,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   references to them follow (`ReferenceRules`).
 - Songs with chords from ChordPro that move to another key, pictures of fingerings and tablature (feature `chords`).
 - Free canvas (feature `canvas`): draw shapes, arrows, texts and frames on a ground without edges, with tables, boards, time
-  lines, templates, presentations and Excalidraw files.
+  lines, templates, presentations and Excalidraw files. Teams work with sticky
+  notes, cards, mind maps, search, sorting, comments and planning poker.
 - Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
   computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
   their values; entity diagrams in two notations, and process chains with branches; timing diagrams and the bit fields of

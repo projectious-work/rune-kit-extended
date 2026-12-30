@@ -194,12 +194,7 @@ impl CreateItem {
             }
             CreateItem::Mind => {
                 let [_, topic, ..] = &words.mind_map;
-                Object::Mind(Mind {
-                    root: Topic {
-                        text: topic.clone(),
-                        ..Topic::default()
-                    },
-                })
+                Object::Mind(Mind::new(Topic::new(topic.clone())))
             }
             _ => return None,
         })

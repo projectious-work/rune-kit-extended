@@ -3,14 +3,14 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::grip::{Around, Grip, dragged, middle};
-use super::several;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room};
 use crate::model::base::Id;
 use crate::model::canvas::{
     Course, Element, Form, Head, Look, POINTS, PenLine, Snapped, TextAlign, Words, around, attach,
-    bounds, end_of, fitted, hit, inside, move_part, outline, settle, snap, turned,
+    bounds, duplicate, end_of, fitted, free_part, hit, inside, loop_out, move_part, outline,
+    remove_points, resize, rotate, settle, snap, turned, with_framed,
 };
 
 /// The least way of the pointer that is a drag and not a press, in points of the view.
@@ -219,6 +219,10 @@ impl CanvasState {
                 asks.picture = Some(p.at);
                 self.tool = CanvasTool::Select;
             }
+            CanvasTool::Comment => {
+                self.tool = self.usual_tool();
+                self.remark_at(p.at, p.reach);
+            }
             CanvasTool::Eraser => {
                 self.doing = Some(Doing::Erase {
                     gone: Vec::new(),
@@ -278,6 +282,11 @@ impl CanvasState {
             self.press_grip(grip, p);
             return;
         }
+        if let Some((grip, _)) = grip
+            && self.press_grip_twice(grip)
+        {
+            return;
+        }
         let found = self.found(p.at, p.reach, false).cloned();
         if p.clicks == 2 {
             self.press_twice(p, found.as_ref(), asks);
@@ -331,6 +340,28 @@ impl CanvasState {
             self.chosen = whole;
             self.begin_move(p, None);
         }
+    }
+
+    /// The second press of a double click on a point of a line takes it away, and one on a part of an
+    /// elbow line lets that part find its place itself again. Gives whether something happened.
+    fn press_grip_twice(&mut self, grip: Grip) -> bool {
+        let [id] = self.chosen.as_slice() else {
+            return false;
+        };
+        let id = id.clone();
+        let last = self.canvas.get(&id).map_or(0, |e| e.points().len());
+        let changed = match grip {
+            // At its ends a line gets its label, as elsewhere on it.
+            Grip::Point(index) if index > 0 && index + 1 < last => {
+                remove_points(&mut self.canvas, &id, &[index])
+            }
+            Grip::Between(part) if self.is_elbow(&id) => free_part(&mut self.canvas, &id, part),
+            _ => false,
+        };
+        if changed {
+            self.keep();
+        }
+        changed
     }
 
     /// The second press of a double click: goes into a group, or writes.
@@ -585,6 +616,8 @@ impl CanvasState {
         if !long {
             self.canvas.remove(std::slice::from_ref(&id));
         }
+        // An arrow from an element to itself would lie under it.
+        loop_out(&mut self.canvas, &id);
         self.finish(long.then_some(id));
     }
 
@@ -638,7 +671,7 @@ impl CanvasState {
                 }
                 self.renew();
                 let ids = self.chosen.clone();
-                several::rotate(&mut self.canvas, &ids, *around, by);
+                rotate(&mut self.canvas, &ids, *around, by);
                 settle(&mut self.canvas, &ids);
             }
             Doing::Shape { id, from } => {
@@ -715,24 +748,13 @@ impl CanvasState {
         }
         if p.alt {
             // The original stays, and its copy moves.
-            let copy = several::copy_out(&self.canvas, &ids);
-            let new = several::paste_in(&mut self.canvas, &copy, by);
+            let new = duplicate(&mut self.canvas, &ids, by);
             settle(&mut self.canvas, &new);
             return new;
         }
-        self.with_framed(&mut ids);
+        ids = with_framed(&self.canvas, &ids);
         self.shift_by(&ids, by);
         Vec::new()
-    }
-
-    /// Adds to frames what is in them.
-    pub(super) fn with_framed(&self, ids: &mut Vec<Id>) {
-        let held = self.canvas.elements().filter(|e| {
-            let frame = e.frame.as_ref();
-            frame.is_some_and(|frame| ids.contains(frame)) && !ids.contains(&e.id)
-        });
-        let held: Vec<Id> = held.map(|e| e.id.clone()).collect();
-        ids.extend(held);
     }
 
     /// Moves elements, and what holds on to them.
@@ -770,7 +792,7 @@ impl CanvasState {
         }
         let area = dragged(old, side, at, even, p.alt);
         if !one {
-            several::resize(&mut self.canvas, &ids, old.area, area);
+            resize(&mut self.canvas, &ids, old.area, area);
         } else if let Some(Form::Text(_)) = kind {
             let share = area[3] / old.area[3].max(1.0);
             self.canvas.change(&ids, |element| {
@@ -934,6 +956,7 @@ impl CanvasState {
             Doing::Point { id, index } => {
                 if !self.is_elbow(&id) {
                     self.drop_point(&id, index, p.reach);
+                    loop_out(&mut self.canvas, &id);
                 }
                 self.keep();
             }
