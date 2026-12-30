@@ -26,7 +26,8 @@ prevails for them.
 - **TPV-025** WHEN the application gives a new report, the view SHALL keep the zoom, the place, the selection and what
   is closed.
 - **TPV-027** WHEN a drawing that does not fit is first shown without a selection, the view SHALL start at the system
-  with the worst problem, in a size that `NED-029` allows. The title of a group that is cut SHALL stay in view.
+  with the worst problem, in a size that `NED-029` allows. The title of a group that is cut at its
+  left or right edge SHALL stay in view.
 
 ## Use
 
