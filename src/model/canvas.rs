@@ -7,11 +7,15 @@
 mod arrange;
 mod card;
 mod connect;
+mod copies;
 mod drawing;
 mod element;
 mod exchange;
+mod find;
+mod frames;
 mod freehand;
 mod geometry;
+mod groups;
 mod library;
 mod mind;
 mod note;
@@ -28,19 +32,23 @@ mod templates;
 mod tests;
 mod way;
 
-pub use arrange::{Edge, align, distribute, flip};
+pub use arrange::{Edge, align, distribute, flip, resize, rotate};
 pub use card::Card;
 pub use connect::{
     Side, add_point, attach, end_of, free_part, grow, joined, loop_out, move_part, move_point,
     remove_points, settle,
 };
+pub use copies::{copy_out, duplicate, paste_in};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{
     Attachment, CanvasColor, CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch,
     Head, Hue, Look, POINTS, PenLine, TEXT, TextAlign, Words,
 };
 pub use exchange::{Loss, Opened, read_excalidraw, write_clipboard, write_excalidraw};
+pub use find::{Found, find};
+pub use frames::{fill_frame, frame_around, frame_at, refit, with_framed};
 pub use geometry::{around, bounds, fitted, hit, inside, moved, outline, turned, way};
+pub use groups::{group, ungroup, whole};
 pub use library::{ITEM_NAME, Library, LibraryItem, Starter, read_library, write_library};
 pub use mind::{Mind, Topic};
 pub use note::{Note, TAGS, Tag};
