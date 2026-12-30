@@ -10,6 +10,7 @@
     feature = "editors",
     feature = "exchange",
     feature = "maps",
+    feature = "math",
     feature = "mobile",
     feature = "node-editor",
     feature = "notices",
@@ -27,9 +28,9 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
-    ViewerMessages, WorkbenchMessages, german, german_label,
+    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
+    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
+    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -88,6 +89,7 @@ fn tables() -> Vec<Table> {
         ExportMessages
         GridTexts
         MapMessages
+        MathMessages
         NoticeMessages
         TourMessages
         OperationsMessages
