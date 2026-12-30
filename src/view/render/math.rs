@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::rc::Rc;
 
 use rune::shape::{PathBudget, PathCommand};
@@ -16,7 +17,7 @@ use crate::model::math::{Formula, MathFont, MathInk, MathMark, MathStep, MathSty
 const LINE: f32 = 0.04;
 /// How long the parts of a line with gaps are, and the gaps, in the size of the letters.
 const DASH: [f32; 2] = [0.2, 0.2];
-/// How many drawings are kept. A drawing is made again when it is needed after others.
+/// How many drawings are kept at least.
 const KEPT: usize = 256;
 
 /// The outline of a letter, in the size of the font, from its baseline downwards.
@@ -24,14 +25,54 @@ type Letter = Rc<[MathStep]>;
 /// The areas of a formula of one size: their outline, their place and their color.
 type Areas = Rc<[(DiagramPathSpec, [f32; 2], MathInk)]>;
 
-#[derive(Default)]
+/// What was made lately. The last `most` entries that were used stay, and no more than twice as
+/// many; so a view with a few more of them than that does not make all of them again.
+pub(crate) struct Lately<K, V> {
+    most: usize,
+    new: HashMap<K, V>,
+    old: HashMap<K, V>,
+}
+
+impl<K: Eq + Hash, V: Clone> Lately<K, V> {
+    pub(crate) fn new(most: usize) -> Self {
+        Lately {
+            most,
+            new: HashMap::new(),
+            old: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn get(&mut self, key: &K) -> Option<V> {
+        if let Some(found) = self.new.get(key) {
+            return Some(found.clone());
+        }
+        let (key, found) = self.old.remove_entry(key)?;
+        self.insert(key, found.clone());
+        Some(found)
+    }
+
+    pub(crate) fn insert(&mut self, key: K, value: V) {
+        if self.new.len() >= self.most {
+            self.old = std::mem::take(&mut self.new);
+        }
+        self.new.insert(key, value);
+    }
+}
+
+/// A text, its style, the size of its letters and how large it is: letters of the font around it
+/// can make one text more than one size.
+type Key = (String, MathStyle, u32, [u32; 3]);
+
 struct Kept {
     letters: HashMap<(&'static str, char), Option<Letter>>,
-    areas: HashMap<(String, MathStyle, u32), Areas>,
+    areas: Lately<Key, Areas>,
 }
 
 thread_local! {
-    static KEPT_DRAWINGS: RefCell<Kept> = RefCell::default();
+    static KEPT_DRAWINGS: RefCell<Kept> = RefCell::new(Kept {
+ letters: HashMap::new(),
+ areas: Lately::new(KEPT),
+ });
 }
 
 struct Outline {
@@ -116,10 +157,17 @@ fn curves(steps: &[MathStep], scale: f32) -> DiagramPathSpec {
 
 /// The letters and filled outlines of a formula whose letters have this size.
 fn areas(formula: &Formula, em: f32) -> Areas {
-    let key = (formula.tex().to_owned(), formula.style(), em.to_bits());
+    let extent = formula.extent();
+    let sides = [extent.width, extent.height, extent.depth].map(f32::to_bits);
+    let key = (
+        formula.tex().to_owned(),
+        formula.style(),
+        em.to_bits(),
+        sides,
+    );
     KEPT_DRAWINGS.with_borrow_mut(|kept| {
         if let Some(areas) = kept.areas.get(&key) {
-            return Rc::clone(areas);
+            return areas;
         }
         let mut out = Vec::new();
         for mark in formula.marks() {
@@ -145,9 +193,6 @@ fn areas(formula: &Formula, em: f32) -> Areas {
                 }
                 _ => {}
             }
-        }
-        if kept.areas.len() >= KEPT {
-            kept.areas.clear();
         }
         let out: Areas = out.into();
         kept.areas.insert(key, Rc::clone(&out));
@@ -264,4 +309,20 @@ pub(crate) fn letter_size(sign: char) -> [f32; 3] {
     let style = TextStyle::new(SIZE, 400.0);
     let (width, _) = rune::text::measure(&sign.to_string(), &[], style, None);
     [width / SIZE, 0.75, 0.2]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lately;
+
+    #[test]
+    fn what_was_used_lately_stays() {
+        let mut kept = Lately::new(2);
+        for at in 0..3 {
+            kept.insert(at, at);
+        }
+        assert_eq!(kept.get(&0), Some(0));
+        kept.insert(3, 3);
+        assert_eq!((kept.get(&0), kept.get(&1)), (Some(0), None));
+    }
 }

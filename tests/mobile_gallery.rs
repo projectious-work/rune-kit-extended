@@ -283,6 +283,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Functions
         | Page::Directions
         | Page::Maps
+        | Page::Formulas
         | Page::Compare
         | Page::Trends
         | Page::Export
@@ -293,7 +294,6 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Plot
         | Page::Video
         | Page::Standard(_)
-        | Page::Formulas
         | Page::Planned(_) => return None,
     })
 }

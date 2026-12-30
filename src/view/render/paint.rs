@@ -110,7 +110,7 @@ impl Paints {
             PaintRole::Dependency => self.plan[4],
             PaintRole::Today => self.plan[5],
             PaintRole::Pending => self.plan[6],
-            PaintRole::Baseline => self.plan[7],
+            PaintRole::Baseline => self.pale(self.plan[7], SUMMARY_SHARE),
             PaintRole::Critical => self.plan[8],
             PaintRole::Above => faded(self.gain, AREA_OPACITY),
             PaintRole::Below => faded(self.loss, AREA_OPACITY),

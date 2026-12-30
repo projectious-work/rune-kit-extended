@@ -35,7 +35,7 @@ id = "rune-kit-extended"
 package = "rune-kit-extended"
 released = "Git tag"
 purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
-may_depend_on = ["rune", "rune-kit", "rune-font", "rune-markdown", "jiff", "miniz_oxide", "png", "roxmltree", "serde", "serde_json", "thiserror"]
+may_depend_on = ["rune", "rune-kit", "rune-font", "rune-markdown", "jiff", "miniz_oxide", "png", "ratex-katex-fonts", "ratex-layout", "ratex-parser", "ratex-types", "roxmltree", "serde", "serde_json", "thiserror"]
 dev_dependencies = ["rune-headless", "serde_json", "procwatch (from the Rune repository, not on wasm32)", "web-sys (only on wasm32)"]
 
 # Packages for scenes and simulation (RKA-086 to RKA-090; ADR-0008). They do not exist before the roadmap
@@ -66,13 +66,13 @@ uses_rune = false
 id = "model"
 modules = "model.*"
 path = "src/model/"
-may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json", "thiserror"]
+may_use = ["jiff", "miniz_oxide", "ratex-layout", "ratex-parser", "ratex-types", "roxmltree", "serde", "serde_json", "thiserror"]
 
 [[layer]]
 id = "view"
 modules = "view.*"
 path = "src/view/"
-may_use = ["rune", "rune-kit", "rune-font", "rune-markdown", "jiff", "png", "serde", "thiserror"]
+may_use = ["rune", "rune-kit", "rune-font", "rune-markdown", "jiff", "png", "ratex-katex-fonts", "serde", "thiserror"]
 
 [[example]]
 name = "gallery"
@@ -171,13 +171,13 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time"]
+optional_depends_on = ["model.time", "model.math"]
 
 [[module]]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export"]
+optional_depends_on = ["model.time", "model.export", "model.math"]
 
 [[module]]
 id = "view.patterns"
@@ -207,6 +207,7 @@ optional_depends_on = ["model.export", "view.export", "model.schedule"]
 id = "view.document"
 provides = ["DocumentView", "DocumentState", "DocumentEvent", "ResourceResolver", "block renderer registration"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
+optional_depends_on = ["model.math", "view.math"]
 
 [[module]]
 id = "view.graph"
@@ -234,7 +235,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math"]
 
 [[module]]
 id = "model.graph"
@@ -255,6 +256,7 @@ depends_on = ["model.base", "model.time", "model.plot", "model.plan"]
 id = "model.editor"
 provides = ["document of blocks", "edit commands and their reversal", "Markdown reader and writer"]
 depends_on = ["model.base"]
+optional_depends_on = ["model.math"]
 
 [[module]]
 id = "model.log"
@@ -292,7 +294,7 @@ optional_depends_on = ["model.export", "view.export", "view.planning"]
 id = "view.editor"
 provides = ["Markdown editor", "block editor"]
 depends_on = ["model.base", "model.editor", "view.tokens", "view.messages", "view.patterns", "view.document"]
-optional_depends_on = ["view.comments"]
+optional_depends_on = ["view.comments", "model.math", "view.math"]
 
 [[module]]
 id = "view.comments"
@@ -329,7 +331,18 @@ optional_depends_on = ["model.graph", "view.graph"]
 id = "view.print"
 provides = ["pages of tables, plans and reports for printing"]
 depends_on = ["model.base", "model.time", "model.export", "view.tokens", "view.messages", "view.patterns", "view.export", "view.render"]
-optional_depends_on = ["model.grid", "model.plan", "model.plot", "model.chart", "view.document", "view.charts", "view.grid", "view.planning"]
+optional_depends_on = ["model.grid", "model.plan", "model.plot", "model.chart", "view.document", "view.charts", "view.grid", "view.planning", "model.math", "view.math"]
+
+[[module]]
+id = "model.math"
+provides = ["formulas in the notation of TeX, set and measured", "what a voice says for them", "formulas within a text"]
+depends_on = []
+
+[[module]]
+id = "view.math"
+provides = ["MathView", "lines of text with formulas"]
+depends_on = ["model.math", "view.tokens", "view.messages", "view.render"]
+optional_depends_on = ["model.time", "model.export", "view.export"]
 
 # --- Cargo features of the crate (RKA-007) ---
 
@@ -496,6 +509,14 @@ name = "operations"
 enables = ["patterns"]
 modules = ["model.log", "view.operations"]
 rune_kit_features = []
+
+[[feature]]
+name = "math"
+enables = ["patterns"]
+modules = ["model.math", "view.math", "view.render"]
+rune_kit_features = []
+dependencies = ["ratex-katex-fonts", "ratex-layout", "ratex-parser", "ratex-types", "rune-font"]
+effect = "formulas; the features of documents, charts and diagrams show them in their texts where a host turns that on"
 
 [[feature]]
 name = "stories"

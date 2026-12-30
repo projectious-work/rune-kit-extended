@@ -10,7 +10,9 @@ use rune_kit_extended::model::math::MathStyle;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, TextStyle, col};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::math::{MathView, math, math_line, math_line_size, math_words};
+use rune_kit_extended::view::math::{
+    MathView, NOTICE, math, math_line, math_line_size, math_words,
+};
 use rune_kit_extended::view::messages::german;
 
 const SHOWN: [&str; 12] = [
@@ -145,6 +147,26 @@ fn mth030_a_formula_has_words_in_english_and_german() {
         ),
         (r"\ce{H2O}", "H sub 2 O", "H Index 2 O"),
         (r"12{,}5\,\%", "12,5 percent", "12,5 Prozent"),
+        (r"a \not= b", "a is not equal to b", "a ungleich b"),
+        (r"a \not\in M", "a is not in M", "a ist kein Element von M"),
+        (
+            r"a \not\approx b",
+            "a not approximately equals b",
+            "a nicht ungefähr gleich b",
+        ),
+        (r"\binom{n}{k}", "n choose k", "n über k"),
+        (
+            r"\binom{n+1}{k}",
+            "binomial n plus 1 choose k end binomial",
+            "Binomial n plus 1 über k Ende Binomial",
+        ),
+        (
+            r"\overline{ab}",
+            "line over a b end line",
+            "Strich über a b Ende Strich",
+        ),
+        (r"\underline{x}", "line under x", "Strich unter x"),
+        (r"\cancel{x}", "crossed out x", "durchgestrichen x"),
     ] {
         assert_eq!(spoken(tex), [english, german], "{tex}");
     }
@@ -209,5 +231,26 @@ fn mth023_a_wide_formula_stays_in_its_room() {
             let [x, _, w, _] = element.rect;
             assert!(x + w <= 341.0, "{key}: {:?}", element.rect);
         }
+    }
+}
+
+/// A formula that cannot be read stays in the text as it is written.
+#[test]
+fn mth021_what_is_no_formula_stays_in_the_text() {
+    let kit = Kit::neutral(false);
+    let style = TextStyle::new(14.0, 400.0);
+    let line = math_line(r"a $\frac{1$ b $x$ \$c", style, kit.c.text_strong, &kit);
+    let shown = line.text.as_ref().map(|t| t.content.to_string());
+    assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b  $c"));
+}
+
+#[test]
+fn mth041_the_host_gets_the_license_texts() {
+    for part in [
+        "Copyright (c) erweixin",
+        "Khan Academy",
+        "SIL OPEN FONT LICENSE",
+    ] {
+        assert!(NOTICE.contains(part), "{part}");
     }
 }
