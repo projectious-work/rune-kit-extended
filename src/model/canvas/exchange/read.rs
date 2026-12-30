@@ -14,7 +14,7 @@ use crate::model::canvas::element::{
     CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch, Head, Look, PenLine,
     TextAlign, Words,
 };
-use crate::model::canvas::{CanvasColor, Note, Object};
+use crate::model::canvas::{CanvasColor, Note, Object, Outline};
 
 /// The most elements of a file, with those that are gone and the labels.
 const ELEMENTS: usize = 100_000;
@@ -22,6 +22,8 @@ const ELEMENTS: usize = 100_000;
 const NAME: usize = 200;
 /// The most bytes of an address.
 const LINK: usize = 10_000;
+/// The most parts of a line that stay in place.
+const PINNED: usize = 16;
 /// The most groups around an element.
 const GROUPS: usize = 100;
 
@@ -315,7 +317,7 @@ fn element(value: &Fields, id: Id, losses: &mut Losses) -> Option<Element> {
     let object = own
         .and_then(|own| own.get("object"))
         .and_then(objects::read);
-    let shape = own.and_then(|own| objects::shape_named(text(own, "shape")?));
+    let shape = own.and_then(|own| Outline::named(text(own, "shape")?));
     let form = match kind {
         "rectangle" => match object {
             Some(object) => Form::Object(Box::new(object)),
@@ -530,8 +532,10 @@ fn line(value: &Fields, kind: &str, points: Vec<[f32; 2]>, losses: &mut Losses) 
     } else {
         Head::None
     };
+    let pinned = pinned(value, points.len());
     Connector {
         points,
+        pinned,
         course: match (elbow, curved) {
             (true, _) => Course::Elbow,
             (_, true) => Course::Curved,
@@ -543,6 +547,23 @@ fn line(value: &Fields, kind: &str, points: Vec<[f32; 2]>, losses: &mut Losses) 
         ],
         ends: [None, None],
     }
+}
+
+/// The parts of an elbow line that stay in place.
+fn pinned(value: &Fields, points: usize) -> Vec<usize> {
+    let at = |v: &Value| usize::try_from(v.as_u64()?).ok();
+    let own = own(value).and_then(|own| own.get("pinned")?.as_array());
+    let fixed = value.get("fixedSegments").and_then(Value::as_array);
+    let fixed = fixed.into_iter().flatten();
+    let mut all: Vec<usize> = match own {
+        Some(own) => own.iter().filter_map(at).collect(),
+        None => fixed
+            .filter_map(|part| at(part.get("index")?)?.checked_sub(1))
+            .collect(),
+    };
+    all.retain(|at| at + 1 < points);
+    all.truncate(PINNED);
+    all
 }
 
 fn pen(value: &Fields, points: Vec<[f32; 2]>) -> PenLine {

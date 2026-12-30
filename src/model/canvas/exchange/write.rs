@@ -286,7 +286,7 @@ fn form(element: &Element, value: &mut Map<String, Value>, own: &mut Map<String,
             value.insert("name".into(), name.into());
         }
         Form::Shape(shape) => {
-            own.insert("shape".into(), objects::shape_name(*shape).into());
+            own.insert("shape".into(), shape.name().into());
             put_outline(element, value, own);
         }
         Form::Object(object) => {
@@ -341,6 +341,9 @@ fn put_line(
     if element.look.round == (line.course == Course::Sharp) {
         own.insert("round".into(), element.look.round.into());
     }
+    if !line.pinned.is_empty() {
+        own.insert("pinned".into(), line.pinned.clone().into());
+    }
     put_points(value, element.area, &line.points);
     let [start, end] = &line.ends;
     value.insert("startBinding".into(), write_end(start.as_ref()));
@@ -351,13 +354,33 @@ fn put_line(
         let elbow = line.course == Course::Elbow;
         value.insert("elbowed".into(), elbow.into());
         if elbow {
-            value.insert("fixedSegments".into(), Value::Null);
+            let fixed: Vec<Value> = line
+                .pinned
+                .iter()
+                .filter_map(|at| fixed(line, *at))
+                .collect();
+            let fixed = (!fixed.is_empty()).then_some(fixed);
+            value.insert("fixedSegments".into(), fixed.into());
             value.insert("startIsSpecial".into(), Value::Null);
             value.insert("endIsSpecial".into(), Value::Null);
         }
     } else {
         value.insert("polygon".into(), closed(&line.points).into());
     }
+}
+
+/// A part of an elbow line that stays. Excalidraw counts the parts from one and keeps neither the first
+/// nor the last one in place.
+fn fixed(line: &Connector, at: usize) -> Option<Value> {
+    let first = line.points.first()?;
+    let place = |at: usize| {
+        let p = line.points.get(at)?;
+        Some([0, 1].map(|i| double(f64::from(p[i]) - f64::from(first[i]))))
+    };
+    if at == 0 || at + 2 >= line.points.len() {
+        return None;
+    }
+    Some(json!({ "index": at + 1, "start": place(at)?, "end": place(at + 1)? }))
 }
 
 fn put_pen(element: &Element, line: &PenLine, value: &mut Map<String, Value>) {

@@ -1,4 +1,4 @@
-//! Shapes and objects that Excalidraw does not know, as values beside what stands in for them.
+//! Objects that Excalidraw does not know, as values beside what stands in for them.
 //!
 //! What is written takes each type apart by name, so that a new field cannot be forgotten here.
 
@@ -7,28 +7,14 @@ use serde_json::{Map, Value, json};
 use super::colors;
 use super::write::number;
 use crate::model::canvas::{
-    CanvasFont, Card, Layout, Mind, Note, Object, Outline, Records, Slot, Table, Tag, TextAlign,
-    Topic, Words,
+    CanvasFont, Card, Layout, Mind, Note, Object, Records, Slot, Table, Tag, TextAlign, Topic,
+    Words,
 };
 
 /// The most letters that stand in for an object.
 const SHOWN: usize = 2_000;
 /// The deepest topic of a mind map that is read.
 const DEEP: usize = 200;
-
-pub(super) fn shape_name(shape: Outline) -> &'static str {
-    match shape {
-        Outline::Parallelogram => "parallelogram",
-        Outline::Triangle => "triangle",
-        Outline::Hexagon => "hexagon",
-    }
-}
-
-pub(super) fn shape_named(name: &str) -> Option<Outline> {
-    [Outline::Parallelogram, Outline::Triangle, Outline::Hexagon]
-        .into_iter()
-        .find(|shape| shape_name(*shape) == name)
-}
 
 /// The text that Excalidraw shows for an object. That of a note can be changed there.
 pub(super) fn summary(object: &Object) -> Option<Words> {

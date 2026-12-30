@@ -88,6 +88,13 @@ fn all() -> Canvas {
         own.course = course;
         canvas.add(line).unwrap();
     }
+    let corners = [[0.1, 0.2], [30.0, 0.2], [30.0, 44.4], [90.7, 44.4]];
+    let mut elbow = Element::line(id("elbow"), &corners, [Head::None, Head::Arrow]);
+    if let Form::Line(line) = &mut elbow.form {
+        line.course = Course::Elbow;
+        line.pinned = vec![0, 1];
+    }
+    canvas.add(elbow).unwrap();
     let pen = |pressures| {
         Form::Pen(PenLine {
             points: Vec::new(),
@@ -192,6 +199,13 @@ fn cnv140_a_drawing_comes_back_as_it_was() {
         canvas.add(element).unwrap();
     }
     same(&canvas);
+    let mut canvas = Canvas::new();
+    for shape in Outline::ALL {
+        let mut element = boxed(shape.name(), Form::Shape(*shape));
+        element.label = Some(Words::new("in it"));
+        canvas.add(element).unwrap();
+    }
+    same(&canvas);
     for color in Hue::ALL
         .map(CanvasColor::Named)
         .into_iter()
@@ -246,6 +260,10 @@ fn cnv142_a_label_is_a_text_in_its_container() {
     assert!(bound.contains(&json!({ "id": "arrow", "type": "arrow" })));
     // A shape that Excalidraw does not know is a closed line, in a group with its text.
     assert_eq!(of("shape")["type"], "line");
+    // The part of an elbow arrow between two others that stays, as Excalidraw counts.
+    let fixed = of("elbow")["fixedSegments"].as_array().unwrap();
+    assert_eq!(fixed.len(), 1);
+    assert_eq!(fixed[0]["index"], 2);
     let groups = |id: &str| of(id)["groupIds"][0].clone();
     assert_eq!(groups("shape"), groups("shape-text"));
 }
@@ -527,6 +545,8 @@ fn cnv147_spoiled_files_give_a_drawing_or_an_error_and_never_a_panic() {
 /// Writes files for a look with Excalidraw itself: `CANVAS_FILES=<folder> cargo test ... -- --ignored`.
 #[test]
 #[ignore = "writes files for a check by hand"]
+// The rule against file access protects the library; a test may write its files.
+#[allow(clippy::disallowed_methods)]
 fn files_for_excalidraw() {
     let folder = std::path::PathBuf::from(std::env::var("CANVAS_FILES").unwrap());
     let mut canvas = all();
