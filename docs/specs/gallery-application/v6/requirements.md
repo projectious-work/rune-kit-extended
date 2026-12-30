@@ -48,8 +48,8 @@ Mac** is the reference desktop (`RKA-048`).
   the density.
 - **GAL-043** In each theme and appearance, the edges of fields, boxes, radio buttons and neutral buttons SHALL have a
   contrast of at least 3 to 1, and quiet text of at least 4.5 to 1, on the page and on a card.
-- **GAL-063** With the theme `neutral`, lines that only separate or frame, such as those of cards, panels, tables and
-  the navigation, SHALL have the colors that Rune's `Kit` of the appearance has without raised contrast, unless the
+- **GAL-063** With the theme `neutral` and the color themes, lines that only separate or frame, such as those of cards, panels, tables and
+  the navigation, SHALL have the colors that the `Kit` of the theme has without raised contrast, unless the
   system asks for more contrast.
 - **GAL-064** On the pages of the gallery, except inside the examples of `standard_page`, separate controls SHALL stand
   at least `space.related` apart, as `DSL-016` of `design-layer@v3` defines and measures it.
@@ -220,6 +220,8 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-025** `scripts/build-macos.sh web` SHALL listen only on the loopback address.
 - **GAL-026** Apart from what the user types or pastes and the names of files that the user drops or chooses, the gallery SHALL show synthetic data only, and SHALL send no
   request except, in the browser, for its own files. The clip SHALL be made from the gallery's own pictures.
+- **GAL-110** The page `chess` MAY show moves and names of players from before 1900 beside synthetic data. The comments SHALL be written for
+  the gallery.
 - **GAL-041** The gallery SHALL write no user name, host name, serial number, network address or path into a
   recording, and SHALL apply `recording.redaction`. The text of `--host` is written as given; its usage text
   SHALL say so. A recording SHALL leave the device only when a person passes it on.

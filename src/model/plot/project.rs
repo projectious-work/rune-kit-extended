@@ -1,5 +1,6 @@
 //! Both scales of a plot with its size: where values are (`scene.axes`, `RTR-014`).
 
+use super::dash::Anchors;
 use super::scale::Scale;
 use super::types::{Axis, Candle, Sample, Viewport};
 
@@ -95,6 +96,12 @@ impl Projection {
     pub(super) fn row(&self, row: u32) -> Option<(f32, f32)> {
         let (top, bottom) = self.y.band_range(row, self.height)?;
         Some((bounded(top), bounded(bottom)))
+    }
+
+    /// Where the patterns of broken lines are tied to the data.
+    pub(super) fn anchors(&self) -> Option<Anchors> {
+        let ends = [self.view.x.start(), self.view.x.end()].map(|v| self.x.transform(v));
+        Anchors::of(ends, self.width)
     }
 
     /// How wide a distance in points is, in the units of [`Scale::transform`] of the x axis:

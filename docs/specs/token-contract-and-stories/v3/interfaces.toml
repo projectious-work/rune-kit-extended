@@ -155,6 +155,8 @@ fields = [
   { field = "group_bg", type = "Color", role = "surface", derive = "c.layer_02", purpose = "group of nodes" },
   { field = "highlight", type = "Color", role = "mark", derive = "c.border_focus", purpose = "selected node or path" },
   { field = "error", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "node or edge with an error" },
+  { field = "edge_width", type = "f32", role = "size", derive = "1.25", purpose = "width of a line between nodes, in points" },
+  { field = "edge_strong", type = "f32", role = "size", derive = "2.25", purpose = "width of a selected line or one with an error, in points" },
 ]
 
 # --- Token contract document (TCS-010 to TCS-012) ---

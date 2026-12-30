@@ -225,7 +225,11 @@ fn leaves_wheel(within: Option<&str>, e: &WheelEvent, tx: &mut Tx) -> bool {
 
 /// Makes `element` pass its size, pointer and drags to `handler`. The wheel stays with the
 /// page around it.
-#[cfg(any(feature = "charts-network", feature = "charts-special"))]
+#[cfg(any(
+    feature = "biology",
+    feature = "charts-network",
+    feature = "charts-special"
+))]
 pub(crate) fn pointed<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,

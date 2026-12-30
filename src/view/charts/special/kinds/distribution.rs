@@ -14,6 +14,8 @@ const NAMES: f32 = 0.3;
 const HALF: f32 = 0.44;
 /// How many rows a ridge is high.
 const RIDGE: f32 = 1.7;
+/// The room above the highest ridge, in rows, so that its line is not cut.
+const ROOM: f32 = 0.06;
 /// How high the box in a violin is, in signs.
 const BOX: f32 = 0.9;
 
@@ -123,7 +125,7 @@ impl Kind for Distribution {
         let [x, top, plot, high] = axes.rect;
         // The highest ridge has its room above the first row.
         let above = if look.shape == RIDGES {
-            RIDGE - 1.0
+            RIDGE - 1.0 + ROOM
         } else {
             0.0
         };
@@ -143,8 +145,8 @@ impl Kind for Distribution {
                         };
                         let (upper, lower) = (side(-1.0), side(1.0));
                         sheet.band(&upper, &lower, Paint::Soft(0));
-                        sheet.line(upper, gaps.line, Paint::Series(0));
-                        sheet.line(lower, gaps.line, Paint::Series(0));
+                        sheet.line(upper, gaps.outline, Paint::Series(0));
+                        sheet.line(lower, gaps.outline, Paint::Series(0));
                     }
                     quartiles(group, middle, &axes, sheet);
                 }

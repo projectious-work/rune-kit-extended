@@ -120,6 +120,21 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            SpecialData::Tally(d) => {
+                let rows = d.groups().iter().enumerate().map(|(at, group)| {
+                    vec![
+                        text(&group.title),
+                        SheetCell::Integer(i64::from(group.count)),
+                        known(d.share(at)),
+                    ]
+                });
+                let columns = vec![
+                    (t.group.as_str(), WIDE, false),
+                    (&t.count, NARROW, false),
+                    (&t.of_all, NARROW, false),
+                ];
+                (columns, rows.collect())
+            }
             SpecialData::Dumbbells(d) => {
                 let rows = d.rows().iter().map(|row| {
                     vec![
