@@ -144,9 +144,10 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
   latest data.
 - **RKE-037** Every chart SHALL provide a text summary and access to its values by keyboard and as a
   table.
-- **RKE-060** A chart SHALL export its data as CSV and, where Rune can capture it, its picture as PNG.
+- **RKE-060** A chart SHALL export its data as CSV and its picture as SVG, PDF and, where Rune can capture it, PNG. The same SHALL
+  hold for maps, graphs, diagrams and plans. The host SHALL be able to turn the export of each view off.
 - **RKE-099** Charts SHALL include stacked, normalized and horizontal bars, stacked areas, bubbles, donuts, bands, differences,
-  dots, slopes, distributions, index, Marimekko and horizon charts, calendar heatmaps, gauges, funnels, radars, contours, parallel coordinates, scatter matrices, and polar, ternary and
+  dots, slopes, spans of two values per row, XY and function plots, distributions, index, Marimekko and horizon charts, calendar heatmaps, gauges, funnels, radars, contours, parallel coordinates, scatter matrices, and polar, ternary and
   Smith coordinates. Where a kind of chart makes values hard to compare, it SHALL show the exact values too.
 - **RKE-114** Long time series SHALL have an overview in which the user chooses the visible range. Charts SHALL show trend lines and
   error bars from values that they compute or receive.
