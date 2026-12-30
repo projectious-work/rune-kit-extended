@@ -4,6 +4,7 @@
 mod automaton;
 mod chain;
 mod circuit;
+mod fields;
 mod figure;
 mod gates;
 mod mindmap;
@@ -11,6 +12,7 @@ mod petri;
 mod relations;
 mod sets;
 mod syntax;
+mod timing;
 
 use std::collections::BTreeMap;
 
@@ -20,10 +22,11 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 10] = [
+const GERMAN: [Texts; 12] = [
     automaton::GERMAN,
     chain::GERMAN,
     circuit::GERMAN,
+    fields::GERMAN,
     figure::GERMAN,
     gates::GERMAN,
     mindmap::GERMAN,
@@ -31,6 +34,7 @@ const GERMAN: [Texts; 10] = [
     relations::GERMAN,
     sets::GERMAN,
     syntax::GERMAN,
+    timing::GERMAN,
 ];
 
 /// The texts of the feature `drawings`, in English by default. The `Kit` carries them, so a host

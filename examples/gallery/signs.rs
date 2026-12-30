@@ -114,6 +114,9 @@ signs! {
     /// A flask.
     FLASK "flask"
         "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"
+    /// A clock signal above a value.
+    TIMING "timing"
+        "M1.5 7H4V3H7.5V7H11V3H14.5M1.5 9.5H7L9 13H14.5M1.5 13H7L9 9.5H14.5"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"

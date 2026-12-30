@@ -106,6 +106,7 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Geometry => &["geometry-triangle/pane"],
         Page::Circuits => &["circuit-lamp/pane"],
         Page::Entities => &["entities-tables/pane"],
+        Page::Timing => &["timing-spi/pane"],
         Page::Hierarchy => &["tree/pane"],
         Page::Network => &["network/graph"],
         Page::Roadmap => &["roadmap/grid"],
@@ -257,6 +258,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Geometry => Ok("geometry-triangle/pane"),
         Page::Circuits => Ok("circuit-lamp/pane"),
         Page::Entities => Ok("entities-tables/pane"),
+        Page::Timing => Ok("timing-spi/pane"),
         Page::Logs => Ok("logs/lines"),
         Page::Services => Err("the states above the list are its summary and its filter"),
         // The choices are what this page is about.

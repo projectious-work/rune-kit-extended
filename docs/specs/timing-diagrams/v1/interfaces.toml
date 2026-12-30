@@ -1,0 +1,37 @@
+# Interface catalog of timing-diagrams (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing]
+timing_diagram = "TimingDiagram::new(Vec<TimingRow>, Vec<TimingLink>) -> Result<_, ModelError>; from_wavejson(&str) -> Result<_, WaveError>; title(words), note(words), numbered(first), counted(first), step(long, unit), guide(at, words), steps(); implements Picture"
+timing_row = "TimingRow::{Signal(Signal), Space, Group(name), End}, non_exhaustive; From<Signal>"
+signal = "Signal::new(id, name): high, low, floating, unknown, pulled_up, pulled_down (each steps), value(words, steps), colored(words, steps, Tone), clock(Clock), gap(), mark(name), delay(steps), active_low()"
+clock = "Clock::rising(periods), Clock::falling(periods): period(steps), arrows()"
+timing_link = "TimingLink::new(id, from, to), TimingLink::measure(id, from, to): words(words), straight()"
+bit_fields = "BitFields::register(width, Vec<Field>), BitFields::packet(width, Vec<Field>) -> Result<_, ModelError>; from_wavejson(&str) -> Result<_, WaveError>; title(words), offsets(), group(from, to, name) -> Result, value(&Id), set_value(&Id, u64) -> Result; implements Picture"
+field = "Field::new(id, name, bits), Field::reserved(id, bits), Field::open(id, name): note(words), value(u64), tone(Tone)"
+
+[identities]
+values = "<signal>/<n>, from 1, for each value of a signal"
+wavejson = "signal-<n>, link-<n> and field-<n>, from 1"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
+wave_error = "WaveError { fault: WaveFault, line, column }; WaveFault::{Syntax, End, Limit(name), Missing(name), Refused(ModelError)}, non_exhaustive"
+
+[limits]
+rows = "MOST_ROWS = 500"
+pieces = "MOST_PIECES = 10_000 of all signals together, with their gaps"
+time = "MOST_TIME = 5_000 steps"
+links = "MOST_TIMING_LINKS = 200 links, and as many lines through all signals"
+fields = "MOST_FIELDS = 300"
+bits = "MOST_BITS = 1_048_576; MOST_WIDTH = 128 in a row"
+text = "MOST_TEXT = 1_048_576 bytes; 50_000 values, 16 deep"
+
+[wavejson]
+signals = "wave, name, data, period, phase, node; groups as lists, {} as a space"
+wave = "p n P N h l H L 0 1 z x u d = 2 to 9 . |; another sign is unknown"
+diagram = "edge, head and foot with text, tick and tock, config.hscale"
+register = "reg with bits, name, attr, type; config.lanes, config.bits"
+left_out = "skins, classes of texts, and edges to a mark that is not there"

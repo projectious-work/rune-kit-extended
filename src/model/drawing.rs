@@ -7,10 +7,12 @@
 mod automaton;
 mod chain;
 mod circuit;
+mod fields;
 mod figure;
 mod gates;
 mod lines;
 mod links;
+mod loose;
 mod mindmap;
 mod petri;
 mod relations;
@@ -19,6 +21,7 @@ mod sketch;
 mod syntax;
 #[cfg(test)]
 mod tests;
+mod timing;
 
 pub use automaton::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
 pub use chain::{
@@ -29,6 +32,7 @@ pub use circuit::{
     Circuit, CircuitPart, DeviceKind, FARTHEST_GRID_POINT, GridPoint, MOST_CIRCUIT_PARTS,
     MOST_CIRCUIT_POINTS, PartKind, Turn,
 };
+pub use fields::{BitFields, Field, MOST_BITS, MOST_FIELDS, MOST_WIDTH};
 pub use figure::{
     Figure, FigureMark, FigurePoint, FigureTone, MOST_CURVE_VALUES, MOST_FIGURE_MARKS,
     MOST_FIGURE_POINTS, SchoolAxes,
@@ -37,6 +41,7 @@ pub use gates::{
     GateKind, Logic, LogicKind, LogicPart, MOST_LOGIC_LINKS, MOST_LOGIC_PARTS, Norm, Signal,
 };
 pub use lines::{arc, bezier, bow, corners, middle};
+pub use loose::{MOST_TEXT, WaveError, WaveFault};
 pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
 pub use relations::{
     Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
@@ -46,4 +51,8 @@ pub use sets::{MOST_SET_ENTRIES, MOST_SETS, SetItem, SetRegion, Sets};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
     Stroke, Tip, Tone, Type, Weight,
+};
+pub use timing::{
+    Clock, MOST_PIECES, MOST_ROWS, MOST_TIME, MOST_TIMING_LINKS, Signal, TimingDiagram, TimingLink,
+    TimingRow,
 };

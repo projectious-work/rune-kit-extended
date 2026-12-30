@@ -1,7 +1,7 @@
 //! The stories of the drawings in the style of textbooks. Each kind adds its own.
 
 use super::Story;
-use crate::view::graph::drawing_samples::{automaton, chain, petri, tables};
+use crate::view::graph::drawing_samples::{automaton, chain, fields, petri, tables, timing};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, variant, build| Story {
@@ -36,6 +36,16 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["step done", "step in progress", "step ahead"],
             expected: &[("list-box", "Steps: 4")],
             ..story("graph.drawing.chain", "chain", chain)
+        },
+        Story {
+            states: &["clock", "value", "unknown", "not driven", "measure"],
+            expected: &[("list-box", "Signals: 3, length: 50 ns")],
+            ..story("graph.drawing.timing", "timing", timing)
+        },
+        Story {
+            states: &["value", "reserved", "name below the row"],
+            expected: &[("list-box", "Fields: 5, bits: 16")],
+            ..story("graph.drawing.fields", "fields", fields)
         },
     ]
 }
