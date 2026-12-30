@@ -354,7 +354,11 @@ fn default_texts() {
     assert_eq!(default_text(30.0, 10.0, Axis::Linear), "30");
     assert_eq!(default_text(0.5, 0.5, Axis::Linear), "0.5");
     assert_eq!(default_text(0.02, 0.02, Axis::Linear), "0.02");
-    assert_eq!(default_text(1500.0, 500.0, Axis::Linear), "1500");
+    assert_eq!(default_text(1500.0, 500.0, Axis::Linear), "1,500");
+    // What can be a year stays as it is.
+    let place = |v, step| numbers.places().axis(v, step, Axis::Linear, None);
+    assert_eq!(place(2026.0, 1.0), "2026");
+    assert_eq!(place(20_000.0, 5000.0), "20,000");
     assert_eq!(default_text(3.5, 1.0, Axis::Band), "3");
     assert_eq!(default_text(300_000.0, 100_000.0, Axis::Linear), "300,000");
 }

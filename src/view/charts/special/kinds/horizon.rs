@@ -29,7 +29,7 @@ impl Horizon {
     fn place(&self, value: f64, numbers: &Numbers) -> String {
         match self.kind() {
             AxisKind::Time => numbers.instant(value).unwrap_or_default(),
-            _ => numbers.number(value),
+            _ => numbers.places().number(value),
         }
     }
 
@@ -126,7 +126,7 @@ impl Kind for Horizon {
         let widest = sheet.widest(names, Voice::Strong);
         let left = widest.min(sheet.size[0] * NAMES) + gaps.group;
         let time = matches!(self.kind(), AxisKind::Time);
-        let numbers = &look.words.texts.numbers;
+        let numbers = look.words.texts.numbers.places();
         let write = |v: f64, step: f64, before: Option<f64>| match time {
             true => numbers.axis(v, step, Axis::Time, before),
             false => numbers.tick(v),

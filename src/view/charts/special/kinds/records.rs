@@ -76,10 +76,12 @@ impl Records {
     fn matrix(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
         let gaps = sheet.gaps;
         let count = self.variables().len();
+        // A variable can be a year.
+        let numbers = look.words.texts.numbers.places();
         let ends: Vec<[String; 2]> = self
             .scales()
             .iter()
-            .map(|s| s.map(|v| look.words.texts.numbers.tick(v)))
+            .map(|s| s.map(|v| numbers.tick(v)))
             .collect();
         let all = ends.iter().skip(1).flatten().map(String::as_str);
         let left = sheet.widest(all, Voice::Quiet) + gaps.related;
@@ -203,8 +205,10 @@ impl Records {
             let name = sheet.fitted(titles(i), Voice::Strong, room);
             sheet.say(&name, Voice::Strong, [at, row * gaps.text], [0.5, 0.0]);
             let unit = &self.variables()[i].unit;
-            let [from, to] =
-                self.scales()[i].map(|v| look.words.with(look.words.texts.numbers.tick(v), unit));
+            let [from, to] = self.scales()[i].map(|v| {
+                look.words
+                    .with(look.words.texts.numbers.places().tick(v), unit)
+            });
             let above = top - gaps.control;
             sheet.say(&to, Voice::Quiet, [at, above], [0.5, 1.0]);
             sheet.say(&from, Voice::Quiet, [at, bottom + gaps.control], [0.5, 0.0]);
@@ -256,7 +260,7 @@ impl Kind for Records {
         let record = &self.records()[at];
         let group = self.groups().get(record.group).cloned();
         let values = record.values.iter().zip(self.variables());
-        let values = values.map(|(&v, variable)| words.reading_in(v, &variable.unit));
+        let values = values.map(|(&v, variable)| words.place_in(v, &variable.unit));
         std::iter::once(record.title.clone())
             .chain(group)
             .chain(values)

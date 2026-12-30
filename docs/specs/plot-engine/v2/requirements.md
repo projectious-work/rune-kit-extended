@@ -23,7 +23,8 @@ steps beyond a week and of the default texts (`RTR-046`).
 - **PLE-007** The default label of a time SHALL say no more than the step needs, as `time_labels` defines. It SHALL say the year
   only at the first label and where the year differs from that of the label before, and the day of a time of day in the same way.
 - **PLE-008** The default label of a number SHALL have the decimals of the step and no more. Numbers, days and months SHALL be
-  written with the separators and month names of the `Kit`: digits in groups from five digits on.
+  written with the separators and month names of the `Kit`: digits in groups from four digits on, but from five
+  on along an x axis of numbers, which can be years.
 
 ## Layers
 

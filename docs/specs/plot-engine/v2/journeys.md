@@ -7,7 +7,7 @@
 2. Add 0 and -5: the line has a gap there, `left_out` is 2 (`PLE-004`). A window from 0 is refused (`PLE-003`).
 3. Zoom about a point: the value there keeps its place (`PLE-005`).
 4. Show 60 days at a width of 360 points: at least three labels, the year in the first only; then a year: labels at the start of
-   months; numbers above 10,000 in groups (`PLE-006` to `PLE-008`).
+   months; numbers above 1000 in groups (`PLE-006` to `PLE-008`).
 
 ## J2 Areas and gaps
 

@@ -374,6 +374,7 @@ impl<'a> PlotSurface<'a> {
         let (x_axis, y_axis) = self.plot.axes();
         let (x_step, y_step) = scene.steps();
         let numbers = Numbers::of(kit);
+        let places = numbers.places();
         let format = |value, step, axis, before| match &self.format {
             Some(f) => f(value, step, axis),
             None => numbers.axis(value, step, axis, before),
@@ -386,7 +387,10 @@ impl<'a> PlotSurface<'a> {
             scene.x_ticks().iter().copied(),
             |value, before| match &self.x_format {
                 Some(f) => f(value, x_step, x_axis, before),
-                None => format(value, x_step, x_axis, before),
+                None => match &self.format {
+                    Some(f) => f(value, x_step, x_axis),
+                    None => places.axis(value, x_step, x_axis, before),
+                },
             },
             Edge::Bottom {
                 height: scene.size().1,

@@ -2,6 +2,7 @@
 
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
+use crate::view::render::Numbers;
 
 /// The writer of the texts of one chart.
 #[derive(Clone, Copy)]
@@ -72,10 +73,19 @@ impl Words<'_> {
     }
 
     pub(super) fn reading_in(&self, value: Option<f64>, unit: &str) -> String {
+        self.reading_by(&self.texts.numbers, value, unit)
+    }
+
+    /// The same for a variable that can be a year.
+    pub(super) fn place_in(&self, value: Option<f64>, unit: &str) -> String {
+        self.reading_by(&self.texts.numbers.places(), value, unit)
+    }
+
+    fn reading_by(&self, numbers: &Numbers, value: Option<f64>, unit: &str) -> String {
         match value {
             None => self.texts.missing.clone(),
             Some(v) if !v.is_finite() => self.texts.not_finite.clone(),
-            Some(v) => self.with(self.texts.numbers.number(v), unit),
+            Some(v) => self.with(numbers.number(v), unit),
         }
     }
 

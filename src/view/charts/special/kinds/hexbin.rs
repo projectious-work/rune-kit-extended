@@ -29,10 +29,11 @@ impl Kind for Hexbin {
     }
 
     fn draw(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
+        let places = look.words.texts.numbers.places();
         let write = |v: f64| look.words.texts.numbers.tick(v);
         let [x, y] = self.scale();
         let axes = sheet.axes(
-            (Some(x), Axis::Linear, &|v, _, _| write(v)),
+            (Some(x), Axis::Linear, &|v, _, _| places.tick(v)),
             (Some(y), &write),
             0.0,
         );

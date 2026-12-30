@@ -76,9 +76,10 @@ impl Kind for Field {
             Some([first, places.last().copied().unwrap_or(1.0)])
         };
         let numbers = &look.words.texts.numbers;
+        let places = numbers.places();
         let write = |v: f64| numbers.tick(v);
         let axes = sheet.axes(
-            (ends(self.x()), Axis::Linear, &|v, _, _| write(v)),
+            (ends(self.x()), Axis::Linear, &|v, _, _| places.tick(v)),
             (ends(self.y()), &write),
             0.0,
         );
@@ -125,7 +126,7 @@ impl Kind for Field {
         let columns = self.x().len();
         let (column, row) = (at % columns, at / columns);
         vec![
-            words.texts.numbers.computed(self.x()[column]),
+            words.texts.numbers.places().computed(self.x()[column]),
             words.texts.numbers.computed(self.y()[row]),
             match self.reading(column, row) {
                 Reading::Value(v) => words.computed(v),

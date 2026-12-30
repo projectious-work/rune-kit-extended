@@ -20,17 +20,33 @@ const DAY: f64 = 86_400.0 * SECOND;
 /// Writes the numbers and times of plots and charts as the host's language does. The default one
 /// writes them without a language, for a file.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Numbers(Option<Rc<Written>>);
+pub(crate) struct Numbers {
+    written: Option<Rc<Written>>,
+    /// Whether a number of four digits can be a year and gets no groups.
+    years: bool,
+}
 
 impl Numbers {
     pub(crate) fn of(kit: &Kit) -> Numbers {
-        Numbers(Some(Rc::new(Written::of(kit))))
+        Numbers {
+            written: Some(Rc::new(Written::of(kit))),
+            years: false,
+        }
+    }
+
+    /// The same for the places of an axis of numbers, which can be years.
+    pub(crate) fn places(&self) -> Numbers {
+        Numbers {
+            written: self.written.clone(),
+            years: true,
+        }
     }
 
     /// A number written with a point and without groups, as the language writes it.
     fn local(&self, plain: String) -> String {
-        match &self.0 {
-            Some(written) => written.number(&plain),
+        match &self.written {
+            Some(written) if self.years => written.number(&plain),
+            Some(written) => written.amount(&plain),
             None => plain,
         }
     }
@@ -80,7 +96,7 @@ impl Numbers {
 
     /// A day as a tick of an axis with this step says it.
     fn day_by(&self, day: civil::Date, step: f64, known: bool) -> String {
-        let Some(written) = &self.0 else {
+        let Some(written) = &self.written else {
             return day.to_string();
         };
         let (year, month) = (i32::from(day.year()), day.month().unsigned_abs());

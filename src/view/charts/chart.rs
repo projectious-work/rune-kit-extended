@@ -348,7 +348,7 @@ impl<S: 'static> ChartView<S> {
         // The host's format for both axes would hide the plain one of an x axis of numbers or times.
         let categories = matches!(spec.x().kind, AxisKind::Categories(_));
         if shares && !categories && self.link.formats.x.is_none() {
-            let numbers = numbers.clone();
+            let numbers = numbers.places();
             surface = surface.x_tick_format(move |value, step, axis, before| {
                 numbers.axis(value, step, axis, before)
             });

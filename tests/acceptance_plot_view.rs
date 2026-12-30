@@ -651,7 +651,7 @@ fn rtr046_linear_labels_have_the_decimals_of_the_step() {
     assert_eq!(
         texts(&rt, 'x'),
         ["0", "200,000", "400,000", "600,000", "800,000"],
-        "groups from five digits on (PLE-008)"
+        "groups (PLE-008)"
     );
 }
 

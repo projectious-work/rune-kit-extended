@@ -66,7 +66,8 @@ fn range_text(state: &SpecialState, axis: usize, texts: &Texts<SpecialMessages>)
     let Some([from, to]) = state.ranges().get(axis).copied().flatten() else {
         return fill(&texts.no_range, &[("name", &variable.title)]);
     };
-    let [from, to] = [from, to].map(|v| words.with(texts.numbers.computed(v), &variable.unit));
+    let [from, to] =
+        [from, to].map(|v| words.with(texts.numbers.places().computed(v), &variable.unit));
     let ends = [
         ("name", variable.title.as_str()),
         ("from", &from),

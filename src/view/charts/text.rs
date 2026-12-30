@@ -38,7 +38,7 @@ impl Formats {
                 .numbers
                 .instant(value)
                 .unwrap_or_else(|| self.numbers.number(value)),
-            AxisKind::Linear | AxisKind::Log => self.numbers.number(value),
+            AxisKind::Linear | AxisKind::Log => self.numbers.places().number(value),
         }
     }
 
