@@ -6,7 +6,19 @@ app.js
 app_bg.wasm
 app_bg.wasm.d.ts
 assets.json
+charts.cd8389dae2e4.wasm
+chunk-loader.js
+components.f6ca92c6eb85.wasm
+data.49079db2f19f.wasm
+documents.c91f1d07dc2d.wasm
+drawings.0d6edc19ff7a.wasm
+frame.5e23a244c797.wasm
 highlights.522209e3b153.wasm
+internals.a36ebfe7b7af.wasm
+notation.c36c66ce3cb2.wasm
+planning.cc92749836d4.wasm
+rune.fb64130ebc0f.wasm
+shared.221042976b7f.wasm
 snippets/rune-aba48dc8f415b47f/src/platform/web/bridge.js
 snippets/rune-aba48dc8f415b47f/src/platform/web/cpu_canvas.js
 snippets/rune-aba48dc8f415b47f/src/platform/web/cpu_canvas_gl.js
@@ -28,3 +40,6 @@ snippets/rune-text-fonts-2d59b01339a5614b/src/fonts/collate/web.js
 snippets/rune-text-fonts-2d59b01339a5614b/src/fonts/platform_text.js
 snippets/rune-text-raster-9c899fc6b4393b66/src/raster/browser_platform.js
 snippets/rune-window-76afe33f46884a63/inline0.js
+split-manifest.json
+systems.eb9399a35995.wasm
+workbenches.4c7c09957d1f.wasm
