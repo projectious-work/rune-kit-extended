@@ -4,7 +4,7 @@
 # A phase depends on the phase before it and on its planned features; ideas do not block it.
 # Each phase ends at a stop point: the owner tries the gallery (F-44) before the next phase starts.
 # E5 (stable release) depends on E3, so that the open-ended breadth of E4 does not delay it.
-# The target v0.2.0 marks what that release brings; its items stay in progress until their evidence is reviewed.
+# The number v0.2.0 was never published: v0.2.1 brought the items with the target v0.2.0.
 # E6 (scenes, simulation and games) lives in packages of its own, so neither E5 nor any other area waits for it.
 schemaVersion: 1
 groups:
@@ -218,36 +218,46 @@ groups:
       - id: F-26
         title: Advanced inputs
         summary: Users can pick from large hierarchies, move items between lists, enter tags, drop files and type numbers in their own locale.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [advanced-inputs@v1]
         dependencies: [F-05]
       - id: F-38
         title: Task dependency network
         summary: Users can see a plan's tasks as a network and pick its critical links.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [task-network@v1]
         dependencies: [F-13]
       - id: F-39
         title: Kanban board
         summary: Users can move cards between columns by pointer or keyboard.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [kanban-board@v1]
         dependencies: [F-06]
       - id: F-23
         title: Diagram view
         summary: Users can zoom, pan and fit Mermaid diagrams and graphs.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [diagram-view@v1]
         dependencies: [F-09]
       - id: F-24
         title: Delivery charts
         summary: Teams can see burn-down, cumulative flow, cycle time and throughput.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [delivery-charts@v1]
         dependencies: [F-11]
   - id: e4-breadth
@@ -263,15 +273,19 @@ groups:
       - id: F-25
         title: Pivot tables
         summary: Users can arrange rows, columns and measures freely and drill into totals.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [pivot-tables@v1]
         dependencies: [F-14]
       - id: F-27
         title: Hierarchy and flow charts
         summary: Users can read treemaps, sunbursts and Sankey diagrams with exact values.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [hierarchy-charts@v1]
         dependencies: [F-11]
       - id: F-28
@@ -292,8 +306,10 @@ groups:
       - id: F-31
         title: Critical path and slack
         summary: Planners can see which tasks delay the end of a plan, under stated calendar rules.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [critical-path@v1]
         dependencies: [F-18]
       - id: F-32
@@ -304,8 +320,10 @@ groups:
       - id: F-40
         title: Capacity analysis
         summary: Planners can see utilization and over-allocation of resources over time.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [capacity-analysis@v1]
         dependencies: [F-19]
       - id: F-41
@@ -347,50 +365,64 @@ groups:
       - id: F-59
         title: Standard color themes
         summary: Users can choose among well-known color themes, such as Tokyo Night and Catppuccin, in every component; the neutral look stays the default.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [color-themes@v1]
         dependencies: [F-04, F-44]
       - id: F-60
         title: Maximize a dashboard panel
         summary: Users can enlarge one panel to the whole dashboard and return to the layout before, by pointer and keyboard.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [dashboard-layouts@v2, design-layer@v4]
         dependencies: [F-37]
       - id: F-61
         title: Gallery on the documentation site
         summary: Visitors can try the gallery in their browser from the documentation site, without building or downloading it.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [gallery-on-site@v1]
         dependencies: [F-44]
       - id: F-62
         title: Checked approval of agent actions
         summary: Users can read exactly what an AI agent wants to do and approve or reject it; actions that the host does not know never reach them.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [action-approval@v1]
         dependencies: [F-05, F-06]
       - id: F-63
         title: Access overview
         summary: Users can see what the application can reach right now, such as folders, services and agents, and end each access.
-        status: in_progress
+        status: released
         specs: [access-overview@v1]
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         dependencies: [F-56]
       - id: F-64
         title: Version history
         summary: Users can look at earlier versions of a record or document, compare them with the present one and restore them.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         dependencies: [F-06, F-09]
         specs: [version-history@v1]
       - id: F-65
         title: projectious.work theme and kitchen sink
         summary: Users can choose the projectious.work theme in every component, and the gallery shows Rune's standard components beside those of this library, which are marked.
-        status: in_progress
+        status: released
         target: "v0.2.0"
+        release: v0.2.1
+        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
         specs: [projectious-theme@v1, gallery-application@v5]
         dependencies: [F-04, F-44]
   - id: e5-stable-release
