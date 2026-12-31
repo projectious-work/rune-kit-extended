@@ -410,7 +410,7 @@ impl CanvasState {
     /// ```
     pub fn share(&mut self, site: Id) {
         self.stop();
-        self.canvas.set_mark(Some(mark(&site)));
+        self.canvas.set_mark(Some(mark(&site, 0)));
         self.joint = Some(Shared::new(site, self.canvas.clone()));
         self.undo.clear();
         self.redo.clear();
@@ -419,7 +419,8 @@ impl CanvasState {
     /// Opens the drawing on which others work already, from [`CanvasState::snapshot`] of one of them or of
     /// a server. The host then gives all messages that came after it to [`CanvasState::receive`].
     pub fn join(&mut self, site: Id, mut start: Snapshot<Canvas>) {
-        start.data.set_mark(Some(mark(&site)));
+        let number = start.numbers.get(&site).copied().unwrap_or_default();
+        start.data.set_mark(Some(mark(&site, number)));
         self.open(start.data.clone());
         self.joint = Some(Shared::join(site, start));
     }
@@ -477,6 +478,10 @@ impl CanvasState {
             before.push(&mut self.canvas);
             for canvas in before {
                 change.put(canvas, Some(&old));
+            }
+            // A gesture does not bring back what is gone, also when it ends without another move.
+            if self.doing.is_some() {
+                self.canvas.remove(change.gone());
             }
         }
         self.hold_view(&shown);

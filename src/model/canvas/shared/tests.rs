@@ -49,7 +49,7 @@ fn board() -> Canvas {
 
 fn window(name: &str, canvas: &Canvas) -> Window {
     let mut own = canvas.clone();
-    own.set_mark(Some(mark(&id(name))));
+    own.set_mark(Some(mark(&id(name), 0)));
     Shared::new(id(name), own)
 }
 

@@ -280,6 +280,7 @@ impl CanvasState {
             Some((element.id.clone(), landed))
         });
         if self.before.is_none() {
+            self.canvas.hold_names();
             self.before = Some(self.canvas.clone());
         }
         self.doing = Some(Doing::Carry);

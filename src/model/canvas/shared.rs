@@ -19,7 +19,8 @@ use std::rc::Rc;
 use super::connect::settle;
 use super::drawing::{Canvas, CanvasImage, ELEMENTS};
 use super::element::{CanvasColor, Element, Form};
-use super::merge::{Wins, entries, merged};
+use super::merge::{Wins, entries, merged, records};
+use super::records::Record;
 use crate::model::base::{Id, Joint};
 
 pub use spot::{CanvasSpot, read_spot, write_spot};
@@ -119,6 +120,19 @@ struct Part {
 }
 
 impl Part {
+    /// Whether it takes an entry out of its list that someone else has changed since.
+    fn takes_other(&self, here: &HashMap<&Id, &Element>) -> bool {
+        let lists = self.was.as_deref().zip(here.get(&self.element.id));
+        lists.is_some_and(|(was, now)| {
+            let [was, new, now] = [was, &self.element, now].map(records);
+            let new: HashSet<&Id> = new.iter().map(|record| &record.id).collect();
+            let gone = was.iter().filter(|record| !new.contains(&record.id));
+            let gone: HashMap<&Id, &Record> = gone.map(|record| (&record.id, record)).collect();
+            let known = now.iter().filter_map(|now| Some((now, gone.get(&now.id)?)));
+            { known }.any(|(now, was)| now.values != was.values)
+        })
+    }
+
     /// Puts what it sets into an element, but for the parts of `own`, which the user has changed.
     fn take(&self, into: &mut Element, own: Parts, wins: Wins) {
         let mut parts = self.parts & ALL & !own;
@@ -172,6 +186,9 @@ impl Part {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Step {
     gone: Vec<Id>,
+    /// Where the step brings something too, those that go, as it knew them: a note that someone else has
+    /// written on since does not become an entry with the old text.
+    left: Vec<Rc<Element>>,
     elements: Vec<Part>,
     ground: Option<Option<CanvasColor>>,
     slides: Option<Vec<Id>>,
@@ -259,6 +276,14 @@ impl Step {
         if !gone.iter().all(|one| there.contains(one)) {
             return true;
         }
+        let other = |was: &Rc<Element>| {
+            let line = matches!(was.form, Form::Line(_) | Form::Pen(_));
+            let now = here.get(&was.id);
+            !line && now.is_some_and(|now| now.form != was.form || now.label != was.label)
+        };
+        if self.left.iter().any(other) || self.elements.iter().any(|p| p.takes_other(&here)) {
+            return true;
+        }
         let added = new.iter().filter(|(list, _)| list.is_none()).count();
         let brings: HashSet<&Id> = new.iter().filter_map(|(list, _)| *list).collect();
         let mut lists = self.elements.iter();
@@ -276,6 +301,11 @@ impl CanvasChange {
     pub fn elements(&self) -> impl Iterator<Item = &Id> {
         let there = self.0.elements.iter().map(|part| &part.element.id);
         there.chain(&self.0.gone)
+    }
+
+    /// The elements that it removes.
+    pub(crate) fn gone(&self) -> &[Id] {
+        &self.0.gone
     }
 
     /// Makes the change. With `mine`, the drawing before what the user is just doing, the parts that they
@@ -534,6 +564,7 @@ impl Joint for Canvas {
         let mut own = own.clone();
         // What someone else has worked on since does not go with the step that brought it.
         own.gone.retain(|id| !touched(id));
+        own.left.retain(|element| !touched(&element.id));
         own.elements.retain_mut(|part| {
             if gone.contains(&part.element.id) {
                 return false;
@@ -562,12 +593,16 @@ impl Joint for Canvas {
 }
 
 /// A short text that stands for a window in the names of new elements, so that no two windows give the
-/// same name. It does not show who that is.
-pub(crate) fn mark(site: &Id) -> Rc<str> {
+/// same name. It does not show who that is. `number` is that of its last message, so that it gives other
+/// names after it was opened again.
+pub(crate) fn mark(site: &Id, number: u64) -> String {
     // FNV-1a.
     let bytes = site.as_str().bytes();
     let hash = bytes.fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     });
-    Rc::from(format!("{hash:016x}").as_str())
+    match number {
+        0 => format!("{hash:016x}"),
+        _ => format!("{hash:016x}-{number}"),
+    }
 }

@@ -195,6 +195,7 @@ impl CanvasState {
         let laying = matches!(self.doing, Some(Doing::Line { .. }));
         if !laying {
             self.cancel();
+            self.canvas.hold_names();
             self.before = Some(self.canvas.clone());
         }
         match self.tool {
@@ -731,6 +732,7 @@ impl CanvasState {
     pub(super) fn renew(&mut self) {
         if let Some(before) = &self.before {
             self.canvas = before.clone();
+            self.canvas.renew_names();
         }
     }
 

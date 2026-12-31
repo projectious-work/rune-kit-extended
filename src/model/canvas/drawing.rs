@@ -1,5 +1,6 @@
 //! The canvas: its elements in their order, and its pictures.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
@@ -53,14 +54,34 @@ pub enum Order {
 /// What names of new elements hold, so that two people who draw at the same time never give the same one.
 /// It says nothing about the drawing, so all are equal.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Mark(Option<Rc<str>>);
+pub(super) struct Mark(Option<Rc<Given>>);
+
+/// The names that a window has given. A name never comes twice, even if what had it is gone: someone else
+/// may still be changing that.
+#[derive(Debug)]
+struct Given {
+    mark: String,
+    /// The number of the last one, and what it was when a gesture began.
+    last: Cell<[u64; 2]>,
+}
 
 impl Mark {
-    /// The start of a new name.
-    pub(super) fn start(&self, start: &str) -> String {
-        match &self.0 {
-            Some(mark) => format!("{start}-{mark}"),
-            None => start.to_owned(),
+    /// A name that nothing has: `start` with a number, of `count` things that have some.
+    pub(super) fn name(&self, start: &str, count: usize, taken: impl Fn(&str) -> bool) -> Id {
+        let Some(given) = &self.0 else {
+            let mut number = count + 1;
+            while taken(&format!("{start}-{number}")) {
+                number += 1;
+            }
+            return Id::new(format!("{start}-{number}"));
+        };
+        loop {
+            let [last, kept] = given.last.get();
+            given.last.set([last + 1, kept]);
+            let name = format!("{start}-{}-{}", given.mark, last + 1);
+            if !taken(&name) {
+                return Id::new(name);
+            }
         }
     }
 }
@@ -124,8 +145,9 @@ impl Canvas {
     }
 
     /// Lets new names hold this mark.
-    pub(crate) fn set_mark(&mut self, mark: Option<Rc<str>>) {
-        self.mark = Mark(mark);
+    pub(crate) fn set_mark(&mut self, mark: Option<String>) {
+        let last = Cell::default();
+        self.mark = Mark(mark.map(|mark| Rc::new(Given { mark, last })));
         self.mark_lists();
     }
 
@@ -148,9 +170,23 @@ impl Canvas {
         }
     }
 
-    /// The start of a new name, with the mark.
-    pub(super) fn marked(&self, start: &str) -> String {
-        self.mark.start(start)
+    /// What gives new names.
+    pub(super) fn names(&self) -> &Mark {
+        &self.mark
+    }
+
+    /// A gesture begins. Nobody else hears of the names in it before it ends.
+    pub(crate) fn hold_names(&self) {
+        if let Some(given) = &self.mark.0 {
+            given.last.set([given.last.get()[0]; 2]);
+        }
+    }
+
+    /// The gesture is done anew, with the same names.
+    pub(crate) fn renew_names(&self) {
+        if let Some(given) = &self.mark.0 {
+            given.last.set([given.last.get()[1]; 2]);
+        }
     }
 
     fn place_of(&self, id: &Id) -> Option<usize> {
@@ -170,12 +206,8 @@ impl Canvas {
             .chain(self.images.keys())
             .map(Id::as_str)
             .collect();
-        let start = self.marked(start);
-        let mut number = self.elements.len() + 1;
-        while taken.contains(format!("{start}-{number}").as_str()) {
-            number += 1;
-        }
-        Id::new(format!("{start}-{number}"))
+        let is = |name: &str| taken.contains(name);
+        self.mark.name(start, self.elements.len(), is)
     }
 
     /// Puts an element on top of the others.

@@ -20,14 +20,10 @@ const COLORS: [Hue; 8] = [
     Hue::Red,
 ];
 
-/// `start` with the first number that is free.
-fn free<'a>(start: &str, taken: impl ExactSizeIterator<Item = &'a Id>) -> Id {
-    let mut number = taken.len() + 1;
+fn free<'a>(mark: &Mark, start: &str, taken: impl ExactSizeIterator<Item = &'a Id>) -> Id {
+    let count = taken.len();
     let taken: HashSet<&str> = taken.map(Id::as_str).collect();
-    while taken.contains(format!("{start}-{number}").as_str()) {
-        number += 1;
-    }
-    Id::new(format!("{start}-{number}"))
+    mark.name(start, count, |name| taken.contains(name))
 }
 
 impl Records {
@@ -67,7 +63,8 @@ impl Records {
             None => self.records.len(),
         };
         let id = free(
-            &self.mark.start("record"),
+            &self.mark,
+            "record",
             self.records.iter().map(|record| &record.id),
         );
         let mut values = BTreeMap::new();
@@ -113,7 +110,8 @@ impl Records {
     pub fn duplicate(&mut self, record: &Id) -> Result<Id, ModelError> {
         let at = self.place(record)?;
         let id = free(
-            &self.mark.start("record"),
+            &self.mark,
+            "record",
             self.records.iter().map(|record| &record.id),
         );
         let copy = Record {
@@ -196,7 +194,8 @@ impl Records {
         kind: FieldKind,
     ) -> Result<Id, ModelError> {
         let id = free(
-            &self.mark.start("field"),
+            &self.mark,
+            "field",
             self.fields.iter().map(|field| &field.id),
         );
         let field = RecordField::new(id.as_str(), name, kind);
@@ -396,9 +395,6 @@ impl Records {
 }
 
 fn new_choice(choices: &[RecordChoice], name: &str, mark: &Mark) -> RecordChoice {
-    let id = free(
-        &mark.start("choice"),
-        choices.iter().map(|choice| &choice.id),
-    );
+    let id = free(mark, "choice", choices.iter().map(|choice| &choice.id));
     RecordChoice::new(id.as_str(), name, COLORS[choices.len() % COLORS.len()])
 }

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use super::element::{Element, Form};
 use super::mind::{Mind, Topic};
 use super::object::Object;
+use super::records::Record;
 use crate::model::base::Id;
 
 /// What counts where the change and what is there now set the same value.
@@ -242,16 +243,19 @@ pub(super) fn merged([was, new, now]: [&Element; 3], wins: Wins) -> Option<Form>
 }
 
 /// The entries of the list in an element.
-pub(super) fn entries(element: &Element) -> impl Iterator<Item = &Id> {
-    let list = match &element.form {
+pub(super) fn records(element: &Element) -> &[Record] {
+    match &element.form {
         Form::Object(object) => match &**object {
-            Object::Records(list) => Some(list),
-            _ => None,
+            Object::Records(list) => list.records(),
+            _ => &[],
         },
-        _ => None,
-    };
-    let records = list.into_iter().flat_map(|list| list.records());
-    records.map(|record| &record.id)
+        _ => &[],
+    }
+}
+
+/// Their names.
+pub(super) fn entries(element: &Element) -> impl Iterator<Item = &Id> {
+    records(element).iter().map(|record| &record.id)
 }
 
 #[cfg(test)]

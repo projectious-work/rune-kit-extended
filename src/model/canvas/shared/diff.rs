@@ -55,6 +55,11 @@ impl CanvasChange {
         } else {
             step.order(old, new);
         }
+        if step.sides().iter().all(|side| !side.is_empty()) && !step.gone.is_empty() {
+            let gone: HashSet<&Id> = step.gone.iter().collect();
+            let left = old.shared().iter().filter(|e| gone.contains(&e.id));
+            step.left = left.cloned().collect();
+        }
         (!step.is_empty()).then(|| CanvasChange(Rc::new(step)))
     }
 }

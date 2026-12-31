@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::drawing::Canvas;
+use super::drawing::{Canvas, Mark};
 use super::element::{Element, Form};
 use super::frames::{refit, with_framed};
 use super::groups::whole_groups;
@@ -11,8 +11,8 @@ use crate::model::base::{Id, ModelError};
 /// Gives new identities: always the same one for the same old one of a kind.
 struct Names {
     taken: HashSet<Id>,
-    next: usize,
-    start: String,
+    count: usize,
+    mark: Mark,
 }
 
 impl Names {
@@ -22,19 +22,17 @@ impl Names {
         let taken = taken.chain(canvas.images().map(|(id, _)| id));
         Names {
             taken: taken.cloned().collect(),
-            next: canvas.elements().len(),
-            start: canvas.marked("copy"),
+            count: canvas.elements().len(),
+            mark: canvas.names().clone(),
         }
     }
 
     fn fresh(&mut self) -> Id {
-        loop {
-            self.next += 1;
-            let id = Id::new(format!("{}-{}", self.start, self.next));
-            if self.taken.insert(id.clone()) {
-                return id;
-            }
-        }
+        let taken = |name: &str| self.taken.contains(&Id::new(name));
+        let id = self.mark.name("copy", self.count, taken);
+        self.count += 1;
+        self.taken.insert(id.clone());
+        id
     }
 
     fn all<'a>(&mut self, ids: impl Iterator<Item = &'a Id>) -> HashMap<Id, Id> {

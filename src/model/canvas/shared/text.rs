@@ -182,6 +182,7 @@ fn write(change: &CanvasChange) -> Value {
     // Without `..`, so that a new field is not forgotten.
     let Step {
         gone,
+        left,
         elements,
         ground,
         slides,
@@ -197,6 +198,8 @@ fn write(change: &CanvasChange) -> Value {
     };
     let ids = |ids: &[Id]| ids.iter().map(|id| id.as_str().into()).collect();
     add("gone", ids(gone));
+    let left = left.iter().map(|e| write_part(&Part::of(e)));
+    add("left", left.collect());
     add("elements", elements.iter().map(write_part).collect());
     let notes = notes.iter().map(|(id, notes)| json!([id.as_str(), notes]));
     add("notes", notes.collect());
@@ -214,6 +217,18 @@ fn write(change: &CanvasChange) -> Value {
         out.insert("slides".into(), Value::Array(ids(order)));
     }
     Value::Object(out)
+}
+
+impl Part {
+    /// An element as it is.
+    fn of(element: &Rc<Element>) -> Part {
+        Part {
+            element: Rc::clone(element),
+            was: None,
+            parts: 0,
+            place: None,
+        }
+    }
 }
 
 fn write_part(part: &Part) -> Value {
@@ -281,8 +296,11 @@ fn read(value: &Value) -> Read<CanvasChange> {
     });
     let files = list(&value["files"], ELEMENTS)?.iter();
     let elements = list(&value["elements"], ELEMENTS)?.iter();
+    let left = list(&value["left"], ELEMENTS)?.iter();
+    let left = left.map(|value| Ok(read_part(value)?.element));
     Ok(CanvasChange(Rc::new(Step {
         gone: ids(&value["gone"])?,
+        left: left.collect::<Read<_>>()?,
         elements: elements.map(read_part).collect::<Read<_>>()?,
         ground: ground(&value["ground"])?,
         slides: match &value["slides"] {

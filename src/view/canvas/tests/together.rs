@@ -5,6 +5,7 @@ use crate::model::canvas::{
     Card, FieldKind, Mind, RecordValue, Records, Session, SessionChange, Table, TableAxis, Topic,
     Words, read_message, read_snapshot, write_message, write_snapshot,
 };
+use crate::view::canvas::object::Carry;
 
 fn exchange(all: &mut [&mut CanvasState]) {
     loop {
@@ -135,7 +136,7 @@ fn cnv305_an_entry_comes_back_with_its_step() {
         let whole = told(&ann);
         let record = list_of(&ann).records().last().unwrap().id.clone();
         ann.live = Some(Id::new("list"));
-        assert!(ann.carry(&crate::view::canvas::object::Carry::Aside(record)));
+        assert!(ann.carry(&Carry::Aside(record)));
         exchange(&mut [&mut ann, &mut ben]);
         let out = told(&ann);
         assert_eq!(out[1].len(), 2);
@@ -320,4 +321,127 @@ fn cnv300_a_text_has_no_label_of_its_own() {
     let start = ann.snapshot().unwrap();
     let read = read_snapshot(&write_snapshot(&start)).unwrap();
     assert_eq!(read.data, start.data);
+}
+
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, count: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % count.max(1) as u64) as usize
+    }
+}
+
+/// One of the things that move notes and entries about.
+fn plays(dice: &mut Dice, state: &mut CanvasState) {
+    state.stop();
+    let list = Id::new("list");
+    let movable = |e: &&Element| e.id != list;
+    let notes = state.canvas().elements().filter(movable);
+    let notes: Vec<Id> = notes.map(|e| e.id.clone()).collect();
+    let records = list_of(state).records().to_vec();
+    let any = |dice: &mut Dice| records[dice.below(records.len())].id.clone();
+    match dice.below(7) {
+        0 | 1 if !notes.is_empty() => {
+            state.choose([notes[dice.below(notes.len())].clone()]);
+            state.run(CanvasCommand::Land);
+            state.stop();
+            state.live = None;
+        }
+        2 if !records.is_empty() => {
+            state.live = Some(list);
+            state.carry(&Carry::Aside(any(dice)));
+            state.live = None;
+        }
+        3 if !records.is_empty() => {
+            let (record, before) = (any(dice), any(dice));
+            in_list(state, |list| {
+                list.move_to(&record, &[], Some(&before)).unwrap();
+            });
+        }
+        4 if !notes.is_empty() => {
+            let ids = [notes[dice.below(notes.len())].clone()];
+            state.edit(|canvas| canvas.change(&ids, |e| e.area[0] += 10.0));
+        }
+        5 => drop(state.undo()),
+        _ => drop(state.redo()),
+    }
+}
+
+/// Three people move the same five things about: each stays there, and once only.
+#[test]
+fn cnv305_nothing_is_lost_or_twice_whatever_three_people_do() {
+    for seed in 1..=300_u64 {
+        let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let mut ann = beside_a_list();
+        for at in 0..4_u8 {
+            let form = Form::Object(Box::new(Object::Note(Note::new(format!("T{at}")))));
+            let area = [600.0, 150.0 * f32::from(at), 100.0, 100.0];
+            let note = Element::new(Id::new(format!("t{at}")), form, area);
+            ann.edit(|canvas| canvas.add(note).unwrap());
+        }
+        let count = |state: &CanvasState| {
+            let mut all = told(state).concat();
+            all.sort();
+            all
+        };
+        let whole = count(&ann);
+        ann.share(Id::new("one"));
+        let start = ann.snapshot().unwrap();
+        let theme = ann.theme.get();
+        let mut all = vec![ann];
+        for site in ["two", "three"] {
+            let mut state = CanvasState::new(Canvas::new());
+            state.join(Id::new(site), start.clone());
+            state.view.set([1_000.0, 600.0]);
+            state.theme.set(theme);
+            all.push(state);
+        }
+        for _ in 0..4 {
+            for state in &mut all {
+                for _ in 0..dice.below(3) {
+                    plays(&mut dice, state);
+                }
+            }
+            exchange(&mut all.iter_mut().collect::<Vec<_>>());
+            assert_eq!(all[0].canvas(), all[1].canvas(), "seed {seed}");
+            assert_eq!(all[0].canvas(), all[2].canvas(), "seed {seed}");
+            assert_eq!(count(&all[0]), whole, "seed {seed}");
+        }
+    }
+}
+
+#[test]
+fn cnv304_a_note_that_someone_else_puts_into_a_list_does_not_come_back() {
+    let [mut ann, mut ben] = two_beside_a_list();
+    let before = told(&ann);
+    ann.press(at(650.0, 50.0), [0.0; 2]);
+    ann.drag(at(660.0, 60.0), [0.0; 2], &FONTS);
+    ann.drag(at(700.0, 80.0), [0.0; 2], &FONTS);
+    lands(&mut ben, "n");
+    let message = ben.outgoing().unwrap();
+    ann.receive(message.clone());
+    ben.receive(message);
+    ann.release(at(700.0, 80.0));
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(told(&ann), told(&ben));
+    let [entries, beside] = told(&ann);
+    assert_eq!((entries.len(), beside.len()), (before[0].len() + 1, 1));
+}
+
+#[test]
+fn cnv305_a_note_that_someone_else_writes_on_keeps_its_text() {
+    let [mut ann, mut ben] = two_beside_a_list();
+    lands(&mut ann, "n");
+    ben.edit(|canvas| {
+        canvas.change(&[Id::new("n")], |element| {
+            element.form = Form::Object(Box::new(Object::Note(Note::new("More of it"))));
+        });
+    });
+    exchange(&mut [&mut ben, &mut ann]);
+    assert_eq!(told(&ann), told(&ben));
+    assert!(told(&ann)[1].contains(&"More of it".to_owned()));
+    assert!(ann.others.missed && !ben.others.missed);
 }
