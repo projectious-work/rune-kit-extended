@@ -14,6 +14,7 @@ use crate::model::editor::{
     TextStyle,
 };
 use crate::model::references::theorem_sign;
+use crate::view::document::line_breaks;
 
 /// A document of blocks that was read from Markdown.
 #[derive(Clone, Debug)]
@@ -29,6 +30,7 @@ pub struct ReadBlocks {
 /// feature `math` formulas are found where [`DocumentView`](crate::view::document::DocumentView)
 /// finds them.
 pub fn read_blocks(markdown: &str) -> ReadBlocks {
+    let markdown = &*line_breaks(markdown);
     #[cfg(feature = "math")]
     if let Some(masked) = Masked::new(markdown)
         && let Some(read) = read(markdown, &masked.text, &masked)
