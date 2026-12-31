@@ -22,7 +22,7 @@ sorts, filters and edits. Each row says which row is above it; the grid finds th
 
 ## Assumptions and dependencies
 
-- `data-grid@v4` defines the plan, the arrangement and the events.
+- `data-grid@v5` defines the plan, the arrangement and the events.
 
 ## Decisions and alternatives
 

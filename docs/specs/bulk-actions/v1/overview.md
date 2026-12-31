@@ -20,7 +20,7 @@ Users tick several rows, choose an action and read what it will change before th
 
 ## Assumptions and dependencies
 
-- `data-grid@v4` defines the selection.
+- `data-grid@v5` defines the selection.
 
 ## Decisions and alternatives
 

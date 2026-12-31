@@ -21,7 +21,7 @@ Users see at a glance which values are large, small or wrong, and keep the overv
 
 ## Assumptions and dependencies
 
-- `data-grid@v4` defines columns and filters.
+- `data-grid@v5` defines columns and filters.
 - The colors come from `GridFormatTokens`.
 
 ## Decisions and alternatives

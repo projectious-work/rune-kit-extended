@@ -11,7 +11,7 @@ place, one menu takes the place of many arrows, every function can be chosen by 
 ## Scope and non-goals
 
 Beside the data grid, under the Cargo feature `data-grid`: a model without Rune (`model.grid`), a view and a field
-list (`view.grid`). It uses the rows, columns, values and filters of `data-grid@v4` unchanged.
+list (`view.grid`). It uses the rows, columns, values and filters of `data-grid@v5` unchanged.
 
 **Deviation from the architecture:** `RKA-085` asks grid views to mark items that wait for an answer. The pivot does not: a
 total has no single row that waits, and the data grid marks them. A later version can add it.

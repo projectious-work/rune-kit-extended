@@ -28,7 +28,7 @@ which prevails for them.
 - **PVT-011** `PivotLimits` SHALL bound the source rows, row headers, column headers, filled cells, fields per axis
   and measures. Above a limit the result SHALL be the error `limit_exceeded` with the name of the limit, and no
   pivot.
-- **PVT-013** Checking a `PivotLayout` SHALL refuse one whose filters are above the limits of `view_config_limits` in `data-grid@v4`, with
+- **PVT-013** Checking a `PivotLayout` SHALL refuse one whose filters are above the limits of `view_config_limits` in `data-grid@v5`, with
   `limit_exceeded` and the name of the limit, and change nothing.
 - **PVT-012** Computing SHALL take time proportional to n x (R + 1) x (C + 1) x M plus sorting, with n rows, R and C
   fields and M measures, and memory proportional to n x (R + 1) x (C + 1). It SHALL happen when the layout or the data

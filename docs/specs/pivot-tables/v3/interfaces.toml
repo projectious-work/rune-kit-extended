@@ -1,4 +1,4 @@
-# Interface catalog of pivot-tables (feature v3). Extends data-grid@v4 and changes nothing of it.
+# Interface catalog of pivot-tables (feature v3). Extends data-grid@v5 and changes nothing of it.
 catalog_version = 1
 architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
 
@@ -38,7 +38,7 @@ schema_version = 1
 layout = "{ schema_version, rows: [field], columns: [field], measures: [{ column, aggregate }], filters: [[column, test]] }"
 field = "{ column, by_measure (left out without one), descending }"
 aggregate = ["count", "sum", "min", "max", "mean", "distinct"]
-test = "as a filter of the stored ViewConfig of data-grid@v4, for example [\"city\", {\"is\": [{\"text\": \"Bonn\"}]}]"
+test = "as a filter of the stored ViewConfig of data-grid@v5, for example [\"city\", {\"is\": [{\"text\": \"Bonn\"}]}]"
 
 [limits]
 # The keys are the names in the error `limit_exceeded`.
@@ -48,7 +48,7 @@ column_headers = 2000
 cells = 2000000
 fields = 8
 measures = 16
-# Not in PivotLimits, and fixed: filters, filter_values and paragraph_effort, as view_config_limits of data-grid@v4.
+# Not in PivotLimits, and fixed: filters, filter_values and paragraph_effort, as view_config_limits of data-grid@v5.
 
 [view]
 module = "view.grid"
