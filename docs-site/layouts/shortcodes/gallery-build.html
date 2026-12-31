@@ -1,7 +1,7 @@
 {{- /* The button that opens the gallery and what it was built from. scripts/docs-gallery.sh writes the data, which hugo.yaml mounts. */ -}}
 {{- with hugo.Data.gallery }}
 <p><a class="btn btn--primary" href="{{ "gallery/app/" | relURL }}">Open the gallery</a></p>
-<p>It loads {{ .size_mb }} MB ({{ .size_gzip_mb }} MB if the server compresses it), so the first start can take a moment.</p>
+<p>It starts after {{ .size_mb }} MB ({{ .size_gzip_mb }} MB if the server compresses it) and loads the rest in the background, so the first start can take a moment.</p>
 <p>Built from version {{ .version }}, commit
 <a href="https://github.com/projectious-work/rune-kit-extended/commit/{{ .commit }}"><code>{{ slicestr .commit 0 12 }}</code></a>{{ if .modified }} with local changes{{ end }},
 with Rune <code>{{ slicestr .rune 0 12 }}</code>. It can be ahead of the last release.</p>

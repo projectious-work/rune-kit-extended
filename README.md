@@ -1,6 +1,11 @@
-# rune-kit-extended
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs-site/static/logo/rune-kit-extended-logo-dark.svg">
+    <img alt="RuneKit Extended" src="docs-site/static/logo/rune-kit-extended-logo-light.svg" width="420">
+  </picture>
+</h1>
 
-**Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
+**Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the [Rune](https://github.com/anomalyco/rune) UI framework.**
 
 [![Release: v0.2.1](https://img.shields.io/badge/release-v0.2.1-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1)
 [![Documentation](https://img.shields.io/badge/docs-website-1d3352)](https://projectious-work.github.io/rune-kit-extended/)
@@ -21,6 +26,25 @@ integrated data grids, interactive charts, planning views and document viewers.
 `rune-kit-extended` is a Rust library that fills those gaps for developers
 who build data-intensive desktop applications. It builds on Rune Kit and does
 not fork or replace it.
+
+It draws natively with Rune, in your application's look:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/gallery-analytics-dark.webp">
+  <img alt="The Analytics page of the gallery: a table of orders beside two charts" src="docs/images/gallery-analytics.webp">
+</picture>
+
+*Analytics: a filter in the table reaches both charts.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/gallery-planning-dark.webp">
+  <img alt="The Plan page of the gallery: tasks with dates beside their bars, linked on a time axis" src="docs/images/gallery-planning.webp">
+</picture>
+
+*Plan: tasks, milestones and dependencies, changed by pointer or keyboard.*
+
+**[Open the gallery](https://projectious-work.github.io/rune-kit-extended/gallery/)** to try the components in your browser,
+without installing anything. It also shows components that come after v0.2.1.
 
 ## Scope
 

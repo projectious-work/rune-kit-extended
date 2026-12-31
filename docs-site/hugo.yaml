@@ -16,6 +16,9 @@ module:
       target: assets
     - source: static
       target: static
+    # The screenshots, which the README shows too.
+    - source: ../docs/images
+      target: assets/images
     # The canonical roadmap, rendered by layouts/shortcodes/roadmap.html.
     - source: ../roadmap.yaml
       target: data/roadmap.yaml
@@ -85,12 +88,21 @@ pagination:
 taxonomies:
   tag: tags
 
+# The picture that other sites show beside a link to any page.
+cascade:
+  params:
+    images: [logo/rune-kit-extended-social-preview.png]
+
 params:
   version: v0.2.1
-  description: "Higher-level, brand-independent UI components and data visualization for the Rune UI framework."
+  description: "Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the Rune UI framework."
   github: "https://github.com/projectious-work/rune-kit-extended"
   brand:
     wordmark: rune-kit-extended
+    markLight: logo/rune-kit-extended-mark-light.svg
+    markDark: logo/rune-kit-extended-mark-dark.svg
+    favicon32: logo/rune-kit-extended-favicon.svg
+    appleTouchIcon: logo/rune-kit-extended-apple-touch-icon-180.png
   editURL:
     default: "https://github.com/projectious-work/rune-kit-extended/edit/main/docs-site/content/"
   darkSurface: navy

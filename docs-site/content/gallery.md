@@ -8,6 +8,11 @@ data, and you can use all of them: sort a table, zoom a chart, drag a task in a 
 
 {{< gallery-build >}}
 
+{{< callout type="info" title="Ahead of v0.2.1" >}}
+This gallery shows the development version. Editors, the free canvas, maps, drawings, notations and
+other new pages are not in v0.2.1. The [reference](docs/reference.md) lists what v0.2.1 contains.
+{{< /callout >}}
+
 ## Where to start
 
 | Page | What you can try |
