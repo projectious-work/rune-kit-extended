@@ -2,10 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{self, Id, ModelError, Person, Presence};
 use crate::model::grid::{
-    CellValue, ColumnSpec, GroupPath, Pivot, PivotAxis, PivotLayout, PivotLimits, RowSource,
+    CellValue, ColumnSpec, GroupPath, Measure, Pivot, PivotAxis, PivotLayout, PivotLimits,
+    PivotPlace, RowSource,
 };
+use crate::view::patterns::people::with_presence;
 
 /// A value, header or total of a pivot: its members on rows and on columns, the outermost first,
 /// and its measure.
@@ -32,6 +34,8 @@ pub enum PivotEvent {
         /// The folded members of the columns.
         columns: Vec<GroupPath>,
     },
+    /// The lists of fields were folded away, or shown again.
+    FieldsShown(bool),
     /// The cursor moved to this value or header.
     CursorChanged(PivotTarget),
     /// The user asked for the rows behind a value or total.
@@ -41,6 +45,23 @@ pub enum PivotEvent {
         /// The identities of those rows, in the order of the source.
         rows: Vec<Id>,
     },
+}
+
+/// What the pointer carries: a field or a measure.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Held {
+    Field(Id),
+    Measure(Measure),
+}
+
+/// Where the carried field would go.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Aim {
+    /// The part of the lists below the pointer.
+    pub(super) by: String,
+    pub(super) to: PivotPlace,
+    /// Before this entry; at the end of the list where there is none.
+    pub(super) gap: Option<usize>,
 }
 
 /// Where the cursor is. Lines and columns count the shown ones.
@@ -131,6 +152,12 @@ pub struct PivotState {
     failure: Option<ModelError>,
     /// Why the last change of the field list was refused.
     pub(super) refused: Option<ModelError>,
+    /// Whether the lists of fields are folded away.
+    fields_folded: bool,
+    /// The key of the button whose menu is open.
+    pub(super) menu: Option<String>,
+    pub(super) held: Option<Held>,
+    pub(super) aim: Option<Aim>,
     folded_rows: BTreeSet<GroupPath>,
     folded_columns: BTreeSet<GroupPath>,
     pub(super) rows: Lines,
@@ -138,7 +165,14 @@ pub struct PivotState {
     pub(super) cursor: Spot,
     pub(super) offset: [f32; 2],
     pub(super) viewport: [f32; 2],
+    /// The others who change the same layout.
+    presence: Presence,
 }
+
+/// The part of a spot at a measure, because its column may stand on an axis too.
+const VALUES: &str = "values";
+
+with_presence!(PivotState);
 
 impl PivotState {
     /// The state of a pivot with the element key `key` over these columns, with an empty layout.
@@ -151,6 +185,10 @@ impl PivotState {
             pivot: Pivot::default(),
             failure: None,
             refused: None,
+            fields_folded: false,
+            menu: None,
+            held: None,
+            aim: None,
             folded_rows: BTreeSet::new(),
             folded_columns: BTreeSet::new(),
             rows: Lines::default(),
@@ -158,6 +196,7 @@ impl PivotState {
             cursor: Spot::Value { line: 0, column: 0 },
             offset: [0.0; 2],
             viewport: [0.0; 2],
+            presence: Presence::default(),
         }
     }
 
@@ -166,6 +205,43 @@ impl PivotState {
     pub fn limits(mut self, limits: PivotLimits) -> PivotState {
         self.limits = limits;
         self
+    }
+
+    /// Where the user is, for the others: the field that they carry or whose menu is open. A measure
+    /// has the part `values`, because its column may be a field of an axis too.
+    pub fn spot(&self) -> Option<base::Spot> {
+        let field = |id: &Id| base::Spot::at(id.clone()).writing(true);
+        let value = |of: &Measure| field(&of.column).in_part(Id::new(VALUES));
+        match &self.held {
+            Some(Held::Field(id)) => return Some(field(id)),
+            Some(Held::Measure(measure)) => return Some(value(measure)),
+            None => {}
+        }
+        // `<key>/fields/field/<column>/more`, or `<key>/fields/value/<number>/more`.
+        let (line, _) = self.menu.as_ref()?.rsplit_once('/')?;
+        let (kind, part) = line.rsplit_once('/')?;
+        if kind.ends_with("/value") {
+            return self
+                .layout
+                .measures
+                .get(part.parse::<usize>().ok()?)
+                .map(value);
+        }
+        let column = self.columns.iter().find(|c| c.id.key_part() == part)?;
+        Some(field(&column.id))
+    }
+
+    /// The others at a field, or at the measures of a column.
+    pub(super) fn others_at<'a>(
+        &'a self,
+        column: &'a Id,
+        measure: bool,
+    ) -> impl Iterator<Item = (&'a Person, &'a base::Spot)> {
+        let all = self.presence.at(column);
+        all.filter(move |(_, spot)| {
+            let part = spot.part.as_ref().map(Id::as_str);
+            (part == Some(VALUES)) == measure
+        })
     }
 
     /// Computes the pivot of this layout. On an error nothing changes.
@@ -289,6 +365,18 @@ impl PivotState {
     /// Why there is no pivot, after [`PivotState::refresh`] failed.
     pub fn error(&self) -> Option<&ModelError> {
         self.failure.as_ref()
+    }
+
+    /// Whether the lists of fields are shown, or folded away
+    /// ([`PivotFields::foldable`](super::PivotFields::foldable)).
+    pub fn fields_shown(&self) -> bool {
+        !self.fields_folded
+    }
+
+    /// Shows the lists of fields, or folds them away.
+    pub fn show_fields(&mut self, shown: bool) {
+        self.fields_folded = !shown;
+        self.menu = None;
     }
 
     /// The folded members of the rows and of the columns.

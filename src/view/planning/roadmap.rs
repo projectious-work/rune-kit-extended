@@ -4,11 +4,12 @@ use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
 use super::common::{
-    Emit, Link, handled, month_of, say, shell, toolbar, waiting_outline, with_pending,
+    Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way,
+    with_pending,
 };
-use super::parts::{button, words};
+use super::parts::words;
 use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
-use super::text::{Dates, when};
+use super::text::when;
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Kind, Mark, RoadRow};
 use crate::model::plot::PlotInput;
@@ -16,7 +17,7 @@ use crate::model::time::{DAY_MS, Date, ticks};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
+use crate::view::tokens::{ChartTokens, PlanningTokens, edged, measures, overline};
 
 /// The width of the names of the lanes.
 const LANES: f32 = 140.0;
@@ -204,50 +205,34 @@ fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) ->
 }
 
 fn buttons<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, live: bool) -> Vec<El> {
+    const LEVELS: [RoadmapLevel; 3] = [
+        RoadmapLevel::Month,
+        RoadmapLevel::Quarter,
+        RoadmapLevel::Year,
+    ];
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let mut out: Vec<El> = [
-        (RoadmapLevel::Month, &messages.gantt_month, "month"),
-        (RoadmapLevel::Quarter, &messages.gantt_quarter, "quarter"),
-        (RoadmapLevel::Year, &messages.plan_year, "year"),
+    let chosen = LEVELS.iter().position(|&l| l == state.level()).unwrap_or(0);
+    let labels = [
+        ("month", messages.gantt_month.as_str()),
+        ("quarter", &messages.gantt_quarter),
+        ("year", &messages.plan_year),
+    ];
+    let picked = link.clone();
+    let pick = live.then_some(move |s: &mut S, at: usize, tx: &mut Tx| {
+        set_level(&picked, s, LEVELS[at], tx);
+    });
+    let paged = link.clone();
+    let today = link.today.map(|_| {
+        let link = link.clone();
+        move |s: &mut S, tx: &mut Tx| go_today(&link, s, tx)
+    });
+    // Half of what is shown, so that a part of it stays.
+    let page = move |s: &mut S, by: i8, tx: &mut Tx| pan(&paged, s, 0.5 * f64::from(by), tx);
+    vec![
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick),
+        way(kit, key, live, page, today),
     ]
-    .into_iter()
-    .map(|(level, label, name)| {
-        let link = link.clone();
-        let on = Some(state.level() == level);
-        button(kit, label, key(name), on, live, move |s: &mut S, tx| {
-            set_level(&link, s, level, tx);
-        })
-    })
-    .collect();
-    for (share, label, name) in [
-        (-0.5, &messages.plan_previous, "previous"),
-        (0.5, &messages.plan_next, "next"),
-    ] {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            label,
-            key(name),
-            None,
-            live,
-            move |s: &mut S, tx| {
-                pan(&link, s, share, tx);
-            },
-        ));
-    }
-    if link.today.is_some() {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            &messages.gantt_today,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| go_today(&link, s, tx),
-        ));
-    }
-    out
 }
 
 /// Where a time stands on the axis.
@@ -330,10 +315,23 @@ fn mark_el<S: 'static>(
     let strip = if milestone {
         el().h(link.high.strip)
     } else {
-        el().w(long.max(layout.shape.line_strong))
-            .h(link.high.strip)
+        let wide = long.max(layout.shape.line_strong);
+        let high = link.high.strip;
+        let strip = el()
+            .w(wide)
+            .h(high)
             .radius(layout.shape.small)
-            .fill(tokens.task)
+            .fill(tokens.task);
+        // The open part is hollow, as in the portfolio.
+        let inset = layout.shape.line;
+        let left = (wide * scheduled.progress as f32).max(inset);
+        let open = wide - inset - left;
+        if open > inset {
+            let hollow = el().w(open).h(high - 2.0 * inset).fill(kit.c.bg_base);
+            strip.child(hollow.absolute(left, inset))
+        } else {
+            strip
+        }
     };
     let press = link.clone();
     let mut out = col()
@@ -345,8 +343,8 @@ fn mark_el<S: 'static>(
         .w(width.max(0.0))
         .h(link.high.road - layout.space.control)
         .justify_center();
-    // The ground of the title breaks the lines of the units and of today behind it.
-    let mut name = row().min_w(0.0);
+    // The edge of the letters breaks the lines of the units and of today behind them.
+    let name = row().min_w(0.0);
     if current {
         // An opaque ground under the tint, so that no line shows through the mark.
         let selection = kit.ext::<ChartTokens>().selection;
@@ -358,15 +356,16 @@ fn mark_el<S: 'static>(
             .fill(kit.c.bg_base)
             .border(layout.shape.line_strong, kit.c.border_focus)
             .child(tint.absolute(0.0, 0.0));
-    } else {
-        name = name.fill(kit.c.bg_base);
     }
+    let title = edged(kit.c.text_base, kit.c.bg_base, |ink| {
+        words(kit, title.clone()).color(ink).truncate().min_w(0.0)
+    });
     let line_of_title = row()
         .h(link.high.title)
         .items_center()
         .px(layout.space.control)
         .a11y_hidden()
-        .child(name.child(words(kit, title).truncate().min_w(0.0)));
+        .child(name.child(title));
     out = out.child(line_of_title).child(strip.a11y_hidden());
     if link.pending.contains(task.id()) {
         out = out.child(waiting_outline(kit));
@@ -545,10 +544,9 @@ impl<S: 'static> RoadmapView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> RoadmapView<S> {
-        let format: Dates = std::rc::Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 
@@ -567,7 +565,7 @@ impl<S: 'static> RoadmapView<S> {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let tools = toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
+        let tools = grouped_toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
         let root = shell(&state.key, kit).child(tools);
         if !ready {
             let key = format!("{}/state", state.key);

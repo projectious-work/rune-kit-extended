@@ -1,0 +1,37 @@
+# Interface catalog of recurrence (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+calendar_catalog = "docs/specs/calendar-hours/v1/interfaces.toml"
+feature = "scheduling"
+
+[limits]
+interval = 1000
+count = 1000
+found = 5000
+agenda_days = 28
+repeated_appointment_days = 31
+
+[model_schedule]
+rule = "Rule::new(Repeats) with every(u16), ends(Ends); repeats, interval, end, check(start) -> Result<(), RuleError>, dates(start, from, most) -> Result<Vec<Date>, RuleError>"
+repeats = "Repeats::{Daily, Weekly(Vec<Weekday>), MonthlyOnDay(u8), MonthlyOn { nth: i8, weekday }, Yearly}"
+ends = "Ends::{Never, After(u16), On(Date)}"
+text = "Rule::parse(&str, &When, &Zone) -> Result<Rule, RuleError>; Display writes the RRULE"
+repeat = "Repeat::new(Rule, Zone) with without(Date), except(Date, Exception); rule, zone, exceptions"
+exception = "Exception::{Cancelled, Moved { when, resources }}"
+occurrence = "Occurrence { id: OccurrenceId, at, when, moved }; OccurrenceId { appointment: Id, date: Option<Date> } with single, repeated"
+constants = ["MOST_INTERVAL", "MOST_COUNT"]
+
+[view_schedule]
+modes = ["Agenda", "Year"]
+field = "RepeatField::new(key, Option<&Rule>, Date) with disabled(bool), format_date, on_change(|&mut S, Option<Rule>, &mut Tx|), build(&Kit)"
+sentence = "rule_text(&Rule, &Kit, date_format) -> String"
+
+[keys]
+agenda = "Up, Down: the previous and the next appointment. Page Up, Page Down: four weeks. Enter: open"
+year = "The arrows: days and weeks. Page Up, Page Down: a year. Enter: open the day"
+
+[stories]
+ids = ["scheduling.calendar.agenda", "scheduling.repeat.weekly"]
+
+[gallery]
+pages = ["appointments"]

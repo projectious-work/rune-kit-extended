@@ -2,20 +2,23 @@
 
 use std::cmp::Ordering;
 
-use rune::{El, TextEdit, Tx, col, row, text};
+use rune::{El, Icon, TextEdit, Tx, col, row, text};
 use rune_kit::{
-    Button, ButtonVariant, Checkbox, IconButton, IconButtonVariant, Kit, TextInput, glyphs,
+    Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, TextInput,
+    glyphs,
 };
 
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::base::effort::Room;
 use crate::model::grid::{
-    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig,
-    WriteOptions,
+    CellValue, ColumnView, ConditionGroup, Delimiter, Filter, FilterSpec, RowSource, SortSpec,
+    ViewConfig, WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
+use crate::view::patterns::signs;
 use crate::view::tokens::{GridTokens, caption, measures};
 
 /// The narrowest and the widest search field, in rows of the grid: beside a table it has a line of
@@ -29,6 +32,19 @@ const VALUES: usize = 100;
 #[must_use = "build gives the element"]
 pub struct ColumnManager<S, R> {
     link: Link<S, R>,
+}
+
+/// The sign of the order by a column, its place among several, and both in words.
+pub(super) fn sort_state(config: &ViewConfig, id: &Id, messages: &Messages) -> (String, String) {
+    let place = config.sort.iter().position(|spec| spec.column == *id);
+    let number = place.map_or(String::new(), |p| (p + 1).to_string());
+    let (sign, status) = match place.map(|p| config.sort[p].descending) {
+        None => ("–", &messages.grid_sort_none),
+        Some(false) => ("▲", &messages.grid_sort_ascending),
+        Some(true) => ("▼", &messages.grid_sort_descending),
+    };
+    let sign = format!("{sign} {number}").trim_end().to_owned();
+    (sign, fill(status, &[("place", &number)]))
 }
 
 impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
@@ -112,9 +128,9 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let to = |other: Option<usize>| {
             other.filter(|o| views.get(*o).is_some_and(|v| v.frozen == view.frozen))
         };
-        let step = |label: &str, name: &str, part: &str, target: Option<usize>| {
-            let button = Button::new(label)
-                .variant(ButtonVariant::Ghost)
+        let step = |sign: &'static Icon, name: &str, part: &str, target: Option<usize>| {
+            let button = IconButton::new(sign)
+                .variant(IconButtonVariant::GhostMuted)
                 .press_on_return(true);
             let other = target.and_then(|target| views.get(target));
             let button = match other.map(|v| v.id.clone()) {
@@ -135,7 +151,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .disabled(last)
             .on_toggle_tx(self.views_step(&view.id, |v, at| v[at].visible = !v[at].visible));
         let freeze = IconButton::new(&glyphs::LOCK)
-            .variant(IconButtonVariant::Ghost)
+            .variant(IconButtonVariant::GhostMuted)
             .label(named(&messages.grid_freeze))
             .pressed(view.frozen)
             .press_on_return(true)
@@ -148,12 +164,17 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .children([
                 freeze.build(kit).key(key("freeze")),
                 step(
-                    "↑",
+                    &signs::UP,
                     &messages.grid_move_earlier,
                     "earlier",
                     to(at.checked_sub(1)),
                 ),
-                step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
+                step(
+                    &signs::DOWN,
+                    &messages.grid_move_later,
+                    "later",
+                    to(Some(at + 1)),
+                ),
             ])
             .children(
                 state
@@ -185,9 +206,9 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let levels = group.iter().enumerate().map(|(at, id)| {
             let name = title(id);
             let key = |part: &str| group_key(state, id, part);
-            let step = |sign: &str, template: &str, part: &str, target: Option<usize>| {
-                let button = Button::new(sign)
-                    .variant(ButtonVariant::Ghost)
+            let step = |sign: &'static Icon, template: &str, part: &str, target: Option<usize>| {
+                let button = IconButton::new(sign)
+                    .variant(IconButtonVariant::GhostMuted)
                     .press_on_return(true);
                 let button = match target {
                     Some(target) => {
@@ -207,8 +228,13 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             let inner = Some(at + 1).filter(|&next| next < group.len());
             let space = measures(kit).space;
             let cluster = row().gap(space.control).items_center().children([
-                step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
-                step("↓", &messages.grid_group_inner, "inner", inner),
+                step(
+                    &signs::UP,
+                    &messages.grid_group_outer,
+                    "outer",
+                    at.checked_sub(1),
+                ),
+                step(&signs::DOWN, &messages.grid_group_inner, "inner", inner),
                 self.regroup(state, kit, id, &name, false),
             ]);
             row()
@@ -253,54 +279,56 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             (&messages.grid_group_remove, "remove", "add")
         };
         let label = fill(template, &[("label", title)]);
-        let (shown, variant) = if add {
-            (title.to_owned(), ButtonVariant::Neutral)
-        } else {
-            ("×".to_owned(), ButtonVariant::Ghost)
-        };
         let (link, id, next) = (self.link.clone(), id.clone(), group_key(state, id, other));
         let key = group_key(state, &id, part);
-        Button::new(shown)
-            .variant(variant)
-            .press_on_return(true)
-            .on_press(move |s: &mut S, tx: &mut Tx| {
-                link.arrange(s, tx, |config| {
-                    if add {
-                        config.group.push(id.clone());
-                    } else {
-                        config.group.retain(|c| *c != id);
-                    }
-                });
-                tx.focus_when_shown(next.clone(), true);
-            })
-            .build(kit)
-            .key(key)
-            .label(label)
+        let press = move |s: &mut S, tx: &mut Tx| {
+            link.arrange(s, tx, |config| {
+                if add {
+                    config.group.push(id.clone());
+                } else {
+                    config.group.retain(|c| *c != id);
+                }
+            });
+            tx.focus_when_shown(next.clone(), true);
+        };
+        let button = if add {
+            let button = Button::new(title.to_owned()).variant(ButtonVariant::Neutral);
+            button.press_on_return(true).on_press(press).build(kit)
+        } else {
+            let button = IconButton::new(&glyphs::CLOSE).variant(IconButtonVariant::GhostMuted);
+            button.press_on_return(true).on_press(press).build(kit)
+        };
+        button.key(key).label(label)
     }
 
     /// A button that goes from not sorted to ascending, descending and back. Other columns keep their
     /// place, so that this sorts by several columns.
     fn sort(&self, state: &DataGridState, kit: &Kit, id: &Id, title: &str) -> El {
         let messages = kit.ext::<Messages>();
-        let sort = &state.config().sort;
-        let place = sort.iter().position(|spec| spec.column == *id);
-        let number = place.map_or(String::new(), |p| (p + 1).to_string());
-        let (sign, status) = match place.map(|p| sort[p].descending) {
-            None => ("–", &messages.grid_sort_none),
-            Some(false) => ("▲", &messages.grid_sort_ascending),
-            Some(true) => ("▼", &messages.grid_sort_descending),
-        };
-        let status = fill(status, &[("place", &number)]);
+        let (sign, status) = sort_state(state.config(), id, &messages);
         let name = fill(&messages.grid_sort, &[("label", title), ("state", &status)]);
+        let sorts = &state.config().sort;
+        let glyph = match sorts.iter().find(|spec| spec.column == *id) {
+            None => &signs::UNSORTED,
+            Some(spec) if spec.descending => &signs::DESCENDING,
+            Some(_) => &signs::ASCENDING,
+        };
+        // Among several orders the place of each one counts, so it stands beside the sign.
+        let ranked = sorts.len() > 1 && sorts.iter().any(|spec| spec.column == *id);
         let (link, id) = (self.link.clone(), id.clone());
-        Button::new(format!("{sign} {number}").trim_end().to_owned())
-            .variant(ButtonVariant::Ghost)
-            .press_on_return(true)
-            .on_press(move |s: &mut S, tx: &mut Tx| {
-                link.arrange(s, tx, |config| next_sort(config, &id));
-            })
-            .build(kit)
-            .label(name)
+        let press = move |s: &mut S, tx: &mut Tx| {
+            link.arrange(s, tx, |config| next_sort(config, &id));
+        };
+        let button = if ranked {
+            let button = Button::new(sign)
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small);
+            button.press_on_return(true).on_press(press).build(kit)
+        } else {
+            let button = IconButton::new(glyph).variant(IconButtonVariant::GhostMuted);
+            button.press_on_return(true).on_press(press).build(kit)
+        };
+        button.label(name)
     }
 }
 
@@ -308,7 +336,7 @@ fn group_key(state: &DataGridState, id: &Id, part: &str) -> String {
     format!("{}/columns/groups/{}/{part}", state.key, id.key_part())
 }
 
-fn next_sort(config: &mut ViewConfig, id: &Id) {
+pub(super) fn next_sort(config: &mut ViewConfig, id: &Id) {
     match config.sort.iter().position(|spec| spec.column == *id) {
         None => config.sort.push(SortSpec {
             column: id.clone(),
@@ -402,7 +430,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .max_w(row_height * SEARCH[1]);
         let config = state.config();
         let more = self.cleared.is_some_and(|(any, _)| any(s));
-        let none = config.filters.is_empty() && config.search.is_empty() && !more;
+        let none = !config.is_filtered() && !more;
         let cleared = self.cleared.map(|(_, clear)| clear);
         let clear = Button::new(messages.grid_clear_filters.clone())
             .press_on_return(true)
@@ -412,6 +440,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                 clears.arrange(s, tx, |config| {
                     config.search.clear();
                     config.filters.clear();
+                    config.condition = ConditionGroup::default();
                 });
                 if let Some(clear) = cleared {
                     clear(s, tx);
@@ -453,13 +482,14 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let spec = state.columns().iter().find(|c| c.id == *id)?;
         let all = state.values_of((self.link.source)(s), id, VALUES)?;
         let chosen = chosen(state.config(), id);
+        let words = Words::of(kit);
         let room = Room::new();
         let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
-                value => room.line(value.to_string()),
+                value => room.line(words.value(value)),
             };
-            let count = facet.count.to_string();
+            let count = words.count(facet.count);
             let name = fill(
                 &messages.grid_filter_value,
                 &[("label", &label), ("count", &count)],

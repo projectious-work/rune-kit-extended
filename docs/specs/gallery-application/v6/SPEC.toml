@@ -1,0 +1,45 @@
+slug = "gallery-application"
+kind = "feature"
+version = 6
+status = "frozen"
+supersedes = "gallery-application@v5"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-44", "F-118", "F-65"]
+
+[answers]
+figures = true
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The gallery uses the library as before."
+module = "The library gets no new part."
+network = "The library opens no connection."
+data = "The gallery stores nothing new."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Existing pages and their addresses stay."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Docking"
+caption = "Panels in tabs, beside each other and floating. The navigation at the left has a sign for each page."
+file = "design/docking.png"
+alt = "The page Docking: files, source, preview and checks in panels, with floating notes; the navigation lists the pages in groups."
+
+[[view]]
+kind = "screen"
+title = "Comparisons"
+caption = "A page of examples, each in a frame."
+file = "design/compare.png"
+alt = "The page Comparisons with stacked bars by quarter and horizontal bars by team."
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "One column, and the places at the bottom."
+file = "design/phone.png"
+alt = "The start page 360 points wide: tiles in one column and three places at the bottom."

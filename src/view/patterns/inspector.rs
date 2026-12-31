@@ -14,7 +14,8 @@ use rune_kit::{
 
 use super::StatePanel;
 use super::form::describe;
-use crate::model::base::Id;
+use super::people::{self, with_presence};
+use crate::model::base::{Id, Presence, Spot};
 use crate::model::form::{
     FieldError, FieldKind, FieldValue, Problem, PropertyChange, PropertySheet, Reading, Setting,
     SheetStamp,
@@ -111,7 +112,10 @@ pub struct PropertyInspectorState {
     /// Counts the changes of folding and search.
     version: u64,
     cache: RefCell<Option<Cache>>,
+    presence: Presence,
 }
+
+with_presence!(PropertyInspectorState);
 
 impl fmt::Debug for PropertyInspectorState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -134,7 +138,14 @@ impl PropertyInspectorState {
             drafts: BTreeMap::new(),
             version: 0,
             cache: RefCell::new(None),
+            presence: Presence::default(),
         }
+    }
+
+    /// Where the user is, for the others: the setting that they type in.
+    pub fn spot(&self) -> Option<Spot> {
+        let draft = self.drafts.iter().find(|(_, draft)| draft.edit.focused);
+        draft.map(|(id, _)| Spot::at(id.clone()).writing(true))
     }
 
     /// The searched text.
@@ -359,6 +370,15 @@ impl<S: 'static> Link<S> {
     }
 }
 
+/// Whether the setting is typed. A date is typed as `YYYY-MM-DD` here, and a list shows as radio
+/// buttons: the inspector keeps the controls of its own specification.
+fn is_text(kind: &FieldKind) -> bool {
+    !matches!(
+        kind,
+        FieldKind::Flag | FieldKind::Choice(_) | FieldKind::List(_)
+    )
+}
+
 /// The height of a text field of the kit.
 fn field_height(kit: &Kit) -> f32 {
     let metrics = kit.metrics.field;
@@ -514,7 +534,7 @@ impl<S: 'static> Draw<'_, S> {
             .and_then(|d| d.error.as_ref());
         let error = match (typed, self.sheet.problem(id.as_str())) {
             (Some(error), _) | (None, Some(Problem::Invalid(error))) => {
-                Some(describe(self.messages, error, label_of))
+                Some(describe(self.kit, self.messages, error, label_of))
             }
             (None, Some(Problem::Unreadable)) => Some(self.messages.property_invalid.clone()),
             (None, None) => None,
@@ -560,7 +580,7 @@ impl<S: 'static> Draw<'_, S> {
             .gap(layout.space.control)
             .child(self.control(&shown));
         let note = |part: &str| format!("{}/{part}/{}", self.state.key, id.key_part());
-        let text_kind = matches!(setting.spec().kind, FieldKind::Text | FieldKind::Secret);
+        let text_kind = is_text(&setting.spec().kind);
         // A text field says it in its placeholder.
         if shown.mixed && !text_kind {
             body = body.child(self.note(self.messages.property_mixed.clone(), note("mixed")));
@@ -582,10 +602,14 @@ impl<S: 'static> Draw<'_, S> {
                 .w_full();
             body = body.child(line);
         }
-        self.row(id, depth, &layout)
-            .items_start()
-            .child(head)
-            .child(body)
+        let row = self.row(id, depth, &layout).items_start();
+        let row = match people::inline(self.kit, self.state.presence.at(id)) {
+            Some((_, edge)) => row
+                .radius(layout.shape.control)
+                .border(layout.shape.line_strong, edge),
+            None => row,
+        };
+        row.child(head).child(body)
     }
 
     /// The label column: the mark of a changed value, the label and the reset button.
@@ -612,16 +636,30 @@ impl<S: 'static> Draw<'_, S> {
             .font(font)
             .color(self.kit.c.text_base)
             .wrap()
-            .grow(1.0)
             .shrink()
             .min_w(0.0);
+        let name = row()
+            .items_center()
+            .gap(layout.space.related)
+            .max_w(width)
+            .key(format!("{}/label/{}", self.state.key, id.key_part()))
+            .child(mark.a11y_hidden())
+            .child(name);
+        let who = || self.state.presence.at(id);
+        let others = people::inline(self.kit, who()).map(|(signs, _)| {
+            let said = people::said(self.kit, who()).unwrap_or_default();
+            row().role("img").label(said).child(signs)
+        });
+        // A longer word for the button goes below the label.
         let mut head = row()
             .w(width)
             .min_h(field_height(self.kit).max(layout.target))
             .items_center()
+            .justify_between()
+            .flex_wrap()
             .gap(layout.space.related)
-            .child(mark.a11y_hidden())
-            .child(name);
+            .child(name)
+            .children(others);
         let resettable = changed && !shown.read_only;
         if resettable {
             head = head.child(self.reset_button(id, label, self.focus_after_reset(shown)));
@@ -631,22 +669,26 @@ impl<S: 'static> Draw<'_, S> {
 
     fn focus_after_reset(&self, shown: &Shown<'_>) -> String {
         match (&shown.setting.spec().kind, shown.setting.default_value()) {
-            (FieldKind::Choice(_), FieldValue::Choice(Some(option))) => {
+            (FieldKind::Choice(_) | FieldKind::List(_), FieldValue::Choice(Some(option))) => {
                 format!("{}/{}", shown.key, option.key_part())
             }
-            (FieldKind::Choice(options), _) => options.first().map_or_else(
-                || shown.key.clone(),
-                |o| format!("{}/{}", shown.key, o.id.key_part()),
-            ),
+            (FieldKind::Choice(options) | FieldKind::List(options), _) => {
+                options.first().map_or_else(
+                    || shown.key.clone(),
+                    |o| format!("{}/{}", shown.key, o.id.key_part()),
+                )
+            }
             _ => shown.key.clone(),
         }
     }
 
     fn control(&self, shown: &Shown<'_>) -> El {
         let control = match &shown.setting.spec().kind {
-            FieldKind::Text | FieldKind::Secret => self.input(shown),
+            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date => {
+                self.input(shown)
+            }
             FieldKind::Flag => self.checkbox(shown),
-            FieldKind::Choice(_) => self.radios(shown),
+            FieldKind::Choice(_) | FieldKind::List(_) => self.radios(shown),
         };
         control.key(shown.key.clone())
     }
@@ -709,7 +751,7 @@ impl<S: 'static> Draw<'_, S> {
 
     fn radios(&self, shown: &Shown<'_>) -> El {
         let spec = shown.setting.spec();
-        let FieldKind::Choice(options) = &spec.kind else {
+        let (FieldKind::Choice(options) | FieldKind::List(options)) = &spec.kind else {
             return col();
         };
         let mut group = RadioGroup::new()

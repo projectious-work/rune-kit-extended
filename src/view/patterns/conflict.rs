@@ -121,6 +121,8 @@ impl<'a> ConflictList<'a> {
             .self_stretch()
             .gap(space.related)
             .padding(space.panel)
+            .radius(measures(kit).shape.panel)
+            .fill(kit.c.bg_base)
             .border(measures(kit).shape.line, kit.c.border_base)
             .child(
                 text(conflict.title.clone())

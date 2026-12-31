@@ -1,4 +1,4 @@
-//! Forms and validation (`forms-and-validation@v1`), without a window.
+//! Forms and validation (`forms-and-validation@v2`), without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

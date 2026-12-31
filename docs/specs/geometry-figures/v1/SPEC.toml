@@ -1,0 +1,44 @@
+slug = "geometry-figures"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-139"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two more kinds of drawings inside the library."
+module = "They stand in the module for drawings."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = "The user looks, zooms and selects."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A triangle with its measures"
+caption = "Angles, lengths and names find their places by themselves."
+alt = "A right triangle with the sides 3, 4 and 5 centimeters, its three angles and its lengths."
+file = "design/triangle.png"
+
+[[view]]
+kind = "screen"
+title = "Axes of a school book"
+caption = "Curves end at the axes and have gaps at poles."
+alt = "A parabola, the two branches of one over x and a dashed straight line on axes that cross at zero."
+file = "design/curves.png"
+
+[[view]]
+kind = "screen"
+title = "Three sets"
+caption = "Each region has its number; a text without room stands beside the diagram."
+alt = "Three circles that cover each other, with a number in each of the seven regions."
+file = "design/sets.png"

@@ -1,0 +1,44 @@
+slug = "math-typesetting"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-130"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The formulas are part of the library."
+module = "They have a module for setting them and one for their view, as the architecture says."
+network = "The library opens no connection; the fonts for formulas are part of it."
+data = "Nothing is stored; formulas that were set stay in memory for a while."
+process = "The user only reads, and a wide formula scrolls."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Known formulas"
+caption = "Twelve formulas with the text that makes each."
+alt = "Two columns of cards. Each has a name, a formula such as the solution of a quadratic equation, and its text in the notation of TeX."
+file = "design/known.png"
+
+[[view]]
+kind = "screen"
+title = "Within a text and from a field"
+caption = "Formulas on the line of the text; amounts in dollars stay amounts."
+alt = "Two paragraphs with formulas between the words, and below them a field with a formula, the formula in large letters and its words."
+file = "design/text.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "The same page, 360 points wide."
+alt = "The cards with formulas one below the other in a narrow window."
+file = "design/phone.png"

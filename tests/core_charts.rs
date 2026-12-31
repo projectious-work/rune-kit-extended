@@ -1,4 +1,4 @@
-//! Core charts (`core-charts@v1`) without a window: journeys J1 to J6. It also writes pictures to
+//! Core charts (`core-charts@v2`) without a window: journeys J1 to J6. It also writes pictures to
 //! `target/gallery/core-charts/`.
 
 // Helpers of a test are test code too.
@@ -16,7 +16,7 @@ use rune_kit_extended::model::plot::{
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
-    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, WheelEvent, col, el,
+    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, TouchPhase, WheelEvent, col, el,
 };
 use rune_kit_extended::rune_kit::{Kit, KitExt};
 use rune_kit_extended::view::charts::{ChartEvent, ChartState, ChartView, Sparkline};
@@ -41,8 +41,8 @@ struct App {
 }
 
 /// A page that scrolls, with the chart in a box of its size above much room.
-fn view(app: &App, _: &mut Cx<App>) -> El {
-    let mut kit = Kit::neutral(app.dark);
+fn view(app: &App, cx: &mut Cx<App>) -> El {
+    let mut kit = Kit::neutral(app.dark).with_touch_controls(cx.touch_controls());
     if app.own {
         kit = kit.with_ext(german(&Messages::derive(&kit)));
     }
@@ -250,6 +250,15 @@ fn typed(rt: &mut Runtime<App>, text: &str) {
 
 fn click(rt: &mut Runtime<App>, key: &str) {
     rt.click(key);
+    settle(rt);
+}
+
+/// A short touch, which keeps the controls large; a click of the mouse does not.
+fn tap(rt: &mut Runtime<App>, key: &str) {
+    let [x, y, width, height] = rect(rt, key);
+    let (x, y) = (x + width / 2.0, y + height / 2.0);
+    rt.touch(1, TouchPhase::Started, x, y, 0.0);
+    rt.touch(1, TouchPhase::Ended, x, y, 0.1);
     settle(rt);
 }
 
@@ -486,13 +495,13 @@ fn cht007_cht008_cht030_cht060_the_tooltip_tells_the_original_values() {
     hover(&mut rt, T0 + 2.0 * DAY, 30.0);
     assert_eq!(
         tooltip(&rt),
-        ["2026-03-03", "North: 47", "South: 30", "Checks: 63"]
+        ["3 Mar 2026", "North: 47", "South: 30", "Checks: 63"]
     );
     save_both(&mut rt, "j1-tooltip");
     hover(&mut rt, T0 + 4.0 * DAY, 30.0);
     assert_eq!(
         tooltip(&rt),
-        ["2026-03-05", "North: 58", "South: missing", "Checks: 45"]
+        ["5 Mar 2026", "North: 58", "South: missing", "Checks: 45"]
     );
     save_both(&mut rt, "j1-gap");
     assert_eq!(steps(&rt), before, "only the overlay ran");
@@ -726,11 +735,11 @@ fn cht040_cht042_name_description_and_toggle_buttons() {
     assert_eq!(chart["name"], "Sales per day");
     let summary = chart["description"].as_str().unwrap();
     assert!(
-        summary.starts_with("From 2026-03-01 to 2026-03-10."),
+        summary.starts_with("From 1 Mar 2026 to 10 Mar 2026."),
         "{summary}"
     );
     assert!(
-        summary.contains("South: 9 values, 1 missing, smallest 20 (2026-03-01)"),
+        summary.contains("South: 9 values, 1 missing, smallest 20 (1 Mar 2026)"),
         "{summary}"
     );
     let entry = |rt: &Runtime<App>| {
@@ -966,7 +975,7 @@ fn cht013_cht043_the_table_takes_the_place_of_the_plot() {
     focus_plot(&mut rt);
     press(&mut rt, Key::End);
     rest(&mut rt);
-    assert!(names(&rt, "cell").contains(&"99999".to_owned()));
+    assert!(names(&rt, "cell").contains(&"99,999".to_owned()));
     typed(&mut rt, "t");
     assert_eq!(events(&mut rt), [ChartEvent::TableToggled(false)]);
     assert!(rt.find("chart/surface").is_some());
@@ -1020,7 +1029,7 @@ fn cht005_new_data_keep_the_viewport_hidden_series_and_current_item() {
     focus_plot(&mut rt);
     said(&mut rt);
     press(&mut rt, Key::Right);
-    assert_eq!(said(&mut rt), ["North, 2026-03-03: 47"]);
+    assert_eq!(said(&mut rt), ["North, 3 Mar 2026: 47"]);
     rt.state.chart.set_spec(mixed()).unwrap();
     settle(&mut rt);
     assert_eq!(rt.state.chart.plot().viewport(), view);
@@ -1046,7 +1055,7 @@ fn cht005_a_chart_without_data_takes_the_viewport_of_the_first_ones() {
 
 #[test]
 fn the_toolbar_ends_the_line_of_the_title_and_its_signs_have_names() {
-    let mut rt = run(app_of(mixed()));
+    let rt = run(app_of(mixed()));
     let [title, zoom, table] =
         ["title", "toolbar/zoom-in", "toolbar/table"].map(|key| rect(&rt, &format!("chart/{key}")));
     assert!(title[0] + title[2] <= zoom[0], "{title:?} {zoom:?}");
@@ -1067,15 +1076,157 @@ fn the_toolbar_ends_the_line_of_the_title_and_its_signs_have_names() {
     ] {
         assert!(names.iter().any(|n| n == name), "{name} in {names:?}");
     }
-    // Where both do not fit, the toolbar goes below the title and stays whole.
-    rt.state.size = [210.0, 400.0];
+}
+
+/// The middle of an element, from the top.
+fn middle(r: [f32; 4]) -> f32 {
+    r[1] + r[3] / 2.0
+}
+
+#[test]
+fn cht025_a_narrow_chart_keeps_the_table_beside_its_title_and_folds_the_other_tools() {
+    let mut app = app_of(mixed());
+    app.size = [240.0, 460.0];
+    let mut rt = run(app);
+    rt.set_touch_controls(true);
     settle(&mut rt);
-    let [title, zoom, table] =
-        ["title", "toolbar/zoom-in", "toolbar/table"].map(|key| rect(&rt, &format!("chart/{key}")));
-    assert!(title[1] + title[3] <= zoom[1], "{title:?} {zoom:?}");
+    rest(&mut rt);
+    let part = |rt: &Runtime<App>, key: &str| rect(rt, &format!("chart/{key}"));
+    let [title, table, more] = ["title", "toolbar/table", "toolbar/more"].map(|k| part(&rt, k));
+    assert!((middle(title) - middle(table)).abs() < 1.0);
+    assert!((middle(more) - middle(table)).abs() < 1.0);
+    assert!(title[0] + title[2] <= table[0], "{title:?} {table:?}");
     let chart = rect(&rt, "chart");
-    let ends = [table[0] + table[2], chart[0] + chart[2]];
-    assert!(ends[0] <= ends[1], "{table:?} {chart:?} {title:?} {zoom:?}");
+    assert!(more[0] + more[2] <= chart[0] + chart[2]);
+    assert!(part(&rt, "toolbar")[3] <= 50.0);
+    assert!(rt.find("chart/toolbar/zoom-in").is_none());
+
+    // The three points show the others below and hide them again.
+    let plot = area(&rt)[3];
+    tap(&mut rt, "chart/toolbar/more");
+    settle(&mut rt);
+    rest(&mut rt);
+    for key in ["zoom-in", "zoom-out", "all", "select"] {
+        let tool = part(&rt, &format!("toolbar/{key}"));
+        assert!(tool[1] >= table[1] + table[3], "{key}: {tool:?}");
+        assert!(tool[2] >= 44.0 && tool[3] >= 44.0, "{key}: {tool:?}");
+    }
+    tap(&mut rt, "chart/toolbar/zoom-in");
+    settle(&mut rt);
+    assert!(matches!(
+        events(&mut rt)[..],
+        [ChartEvent::ViewportChanged(_)]
+    ));
+    tap(&mut rt, "chart/toolbar/more");
+    settle(&mut rt);
+    rest(&mut rt);
+    assert!(rt.find("chart/toolbar/zoom-in").is_none());
+    assert!((area(&rt)[3] - plot).abs() < 1.0);
+    assert!(events(&mut rt).is_empty(), "folding is no event");
+}
+
+#[test]
+fn cht025_a_title_too_long_for_its_line_wraps_beside_the_tools() {
+    let mut spec = mixed();
+    spec = ChartSpec::new(
+        "Sales of all shops in the north and the south for each day",
+        spec.x().clone(),
+        spec.y().clone(),
+    )
+    .series(series("north", Mark::Line, days(&line_values())));
+    let mut app = app_of(spec);
+    app.size = [280.0, 460.0];
+    let rt = run(app);
+    let [title, table, plot] =
+        ["title", "toolbar/table", "surface"].map(|key| rect(&rt, &format!("chart/{key}")));
+    assert!(title[3] > 30.0, "more than one line: {title:?}");
+    assert!(title[0] + title[2] <= table[0], "{title:?} {table:?}");
+    assert!(title[1] + title[3] <= plot[1], "{title:?} {plot:?}");
+}
+
+#[test]
+fn cht026_the_legend_is_quiet_and_its_entries_are_large_enough_for_a_finger() {
+    let mut rt = run(app_of(mixed()));
+    rt.set_touch_controls(true);
+    settle(&mut rt);
+    rest(&mut rt);
+    for key in ["north", "south", "checks"] {
+        let entry = rect(&rt, &format!("chart/legend/{key}"));
+        assert!(entry[2] >= 44.0 && entry[3] >= 44.0, "{key}: {entry:?}");
+    }
+    // What stands at the edge of an entry is the page, whether the series is shown or hidden.
+    let ground = |rt: &mut Runtime<App>| {
+        let [x, y, _, height] = rect(rt, "chart/legend/south");
+        let pixels = picture(rt);
+        // Above the sign, which begins at the very edge.
+        let at = ((y + height / 5.0) as usize * SIZE.0 as usize + x as usize + 4) * 4;
+        pixels[at..at + 3].to_vec()
+    };
+    let shown = ground(&mut rt);
+    let page = picture(&mut rt)[..3].to_vec();
+    assert_eq!(shown, page);
+    click(&mut rt, "chart/legend/south");
+    rt.pointer_move(1.0, 1.0);
+    settle(&mut rt);
+    rest(&mut rt);
+    assert_eq!(ground(&mut rt), page);
+}
+
+#[test]
+fn cht021_a_label_that_would_cover_data_is_left_out_but_stays_in_the_summary() {
+    let full = |label: &str| {
+        let mut mark = reference("goal", Along::Y, 8.0, 8.0);
+        mark.label = label.into();
+        bars().reference(mark)
+    };
+    let summary = |rt: &Runtime<App>| tree(rt).to_string();
+    let rt = run(app_of(full("Goal of all regions for the whole year")));
+    assert!(rt.find("chart/note/goal").is_none());
+    assert!(
+        summary(&rt).contains("Goal of all regions for the whole year at 8"),
+        "{}",
+        summary(&rt)
+    );
+    // Above all bars there is room.
+    let mut mark = reference("goal", Along::Y, 36.5, 36.5);
+    mark.label = "Goal".into();
+    let rt = run(app_of(bars().reference(mark)));
+    let label = rect(&rt, "chart/note/goal");
+    let (_, plums) = place(&rt, 2.5, 22.0);
+    assert!(label[1] + label[3] <= plums, "{label:?} {plums}");
+}
+
+#[test]
+fn cht008_german_groups_and_month_names() {
+    fn view(app: &App, _: &mut Cx<App>) -> El {
+        let kit = rune_kit_extended::view::messages::german(Kit::neutral(false));
+        ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
+            .build(app, &kit)
+            .key("page")
+    }
+    let mut samples = vec![Some(250_000.0); 9];
+    samples[0] = Some(12_500.5);
+    samples[1] = Some(310_000.0);
+    let samples = days(&samples);
+    let spec = ChartSpec::new(
+        "Umsatz",
+        axis("Tag", AxisKind::Time),
+        axis("Euro", AxisKind::Linear),
+    )
+    .series(series("nord", Mark::Line, samples));
+    let mut rt = Runtime::new(app_of(spec), view, (800.0, 600.0), Env::new(false, 1.0));
+    rune_kit_extended::rune::render::cpu_boot::attach_text(&mut rt.text.atlas);
+    settle(&mut rt);
+    settle(&mut rt);
+    let all = tree(&rt).to_string();
+    for text in ["12.500,5", "310.000", "1. Mär 2026"] {
+        assert!(all.contains(text), "{text} in {all}");
+    }
+    let shown: Vec<String> = (rt.elements().into_iter())
+        .filter_map(|e| Some(rt.element_details(&e.path)?.displayed_text()?.to_owned()))
+        .collect();
+    assert!(shown.iter().any(|t| t == "300.000"), "{shown:?}");
+    assert!(shown.iter().any(|t| t == "4. Mär"), "{shown:?}");
 }
 
 #[test]
@@ -1291,4 +1442,53 @@ fn cht033_a_step_that_moves_the_window_reports_it() {
         assert_eq!(heard.len(), 1, "{heard:?}");
     }
     panic!("the selection never left the window");
+}
+
+/// Whether a picture has a line at a point. A line of one point between two pixels colors both
+/// at half strength; the lines of the grid are lighter than that.
+fn dark_at(pixels: &[u8], at: [f32; 2]) -> bool {
+    let at = (at[1] as usize * SIZE.0 as usize + at[0] as usize) * 4;
+    pixels[at..at + 3].iter().all(|&c| c < 215)
+}
+
+#[test]
+fn ple046_ple047_cht027_the_layout_of_a_plot_follows_the_rules() {
+    let mut rt = run(app_of(mixed()));
+    rest(&mut rt);
+    let [title, legend, beside, below, area] = [
+        "chart/title",
+        "chart/legend/north",
+        "axis-title-beside",
+        "axis-title-below",
+        "chart/surface/area",
+    ]
+    .map(|key| rect(&rt, key));
+    // One left edge.
+    assert_eq!([legend[0], beside[0]], [title[0]; 2]);
+    let bottom = area[1] + area[3];
+    let ticks = |axis: &str| -> Vec<[f32; 4]> {
+        (0..40)
+            .map(|i| format!("chart/surface/{axis}-tick-{i}"))
+            .filter(|key| rt.find(key).is_some())
+            .map(|key| rect(&rt, &key))
+            .collect()
+    };
+    let (xs, ys) = (ticks("x"), ticks("y"));
+    assert!(xs.len() >= 3 && ys.len() >= 3, "{xs:?} {ys:?}");
+    let pixels = picture(&mut rt);
+    // The labels of both axes are as far from their axis, with a mark in the middle of each.
+    for [x, y, width, height] in xs {
+        assert_eq!(y - bottom, 8.0);
+        let middle = x + width / 2.0;
+        let marked = (-1..=1).any(|by| dark_at(&pixels, [middle + by as f32, bottom + 2.0]));
+        assert!(marked, "no mark at {middle}");
+        // The title is nearer to the labels than they are to the axis.
+        assert!(below[1] - (y + height) <= 5.0, "{below:?} {y} {height}");
+    }
+    for [x, y, width, height] in ys {
+        assert!((area[0] - (x + width) - 8.0).abs() < 0.01);
+        let middle = y + height / 2.0;
+        let marked = (-1..=1).any(|by| dark_at(&pixels, [area[0] - 2.0, middle + by as f32]));
+        assert!(marked, "no mark at {middle}");
+    }
 }

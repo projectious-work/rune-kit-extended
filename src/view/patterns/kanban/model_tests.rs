@@ -19,6 +19,7 @@ fn board() -> Board {
 fn place(column: &str, before: Option<&str>) -> Place {
     Place {
         column: id(column),
+        lane: None,
         before: before.map(id),
     }
 }
@@ -95,6 +96,7 @@ fn points_give_columns_cards_and_gaps() {
         header: 20.0,
         card: 40.0,
         slot: 10.0,
+        lane: 30.0,
     };
     assert_eq!(g.column_at(0.0, 3), Some(0));
     assert_eq!(g.column_at(109.0, 3), Some(0));
@@ -111,4 +113,24 @@ fn points_give_columns_cards_and_gaps() {
     assert_eq!(g.gap_at(81.0, 2), 2);
     assert_eq!(g.gap_at(900.0, 2), 2);
     assert_eq!(g.gap_at(900.0, 0), 0);
+}
+
+#[test]
+fn kan063_columns_share_the_width_where_all_fit() {
+    let wide = |room: f32, count: usize| {
+        let mut g = Geometry {
+            column: 272.0,
+            between: 16.0,
+            ..Geometry::default()
+        };
+        g.fit(room, count, [216.0, 360.0]);
+        g.column
+    };
+    // Four columns and three gaps fill 992 points.
+    assert_eq!(wide(992.0, 4), 236.0);
+    assert_eq!(wide(912.0, 4), 216.0);
+    assert_eq!(wide(911.0, 4), 272.0, "too narrow: they scroll");
+    assert_eq!(wide(2000.0, 2), 360.0);
+    assert_eq!(wide(0.0, 4), 272.0, "before the first layout");
+    assert_eq!(wide(800.0, 0), 272.0);
 }

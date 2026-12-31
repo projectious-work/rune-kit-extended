@@ -5,13 +5,14 @@ use super::input::{DragMode, Gesture, Preview};
 use super::layer::Layer;
 use super::marks::{BodyWidth, body_width, push_marks, push_styled};
 use super::overlay;
-use super::primitive::Primitive;
+use super::primitive::{END, MARKER, Primitive};
 use super::project::Projection;
 use super::reach::{Kinds, Reach};
 #[cfg(feature = "charts-core")]
 use super::samples::Samples;
 use super::scene::{self, Axes, EngineStats, Scene};
 use super::select::{Selection, select};
+use super::spread;
 use super::types::{Axis, Viewport, Window};
 use crate::model::base::{Id, ModelError};
 
@@ -37,6 +38,7 @@ pub struct PlotState {
     size: [f32; 3],
     pub(super) layers: Vec<Slot>,
     axes: Axes,
+    upright: scene::Upright,
     scene: Scene,
     pointer: Option<[f32; 2]>,
     hover: Option<Hit>,
@@ -60,6 +62,7 @@ impl PlotState {
             size: [0.0, 0.0, 1.0],
             layers: Vec::new(),
             axes: Axes::default(),
+            upright: scene::Upright::default(),
             scene: Scene::default(),
             pointer: None,
             hover: None,
@@ -216,8 +219,22 @@ impl PlotState {
     }
 
     /// The kinds of the x and the y axis, for a view that writes the tick labels.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn axes(&self) -> (Axis, Axis) {
         (self.x, self.y)
+    }
+
+    /// Where the upright axis lines stand.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn set_upright(&mut self, upright: scene::Upright) {
+        self.upright = upright;
+        self.rebuild();
     }
 
     /// How often each step has run.
@@ -282,7 +299,7 @@ impl PlotState {
         };
         let reach = Reach::of(&layer.data, body, kinds);
         self.stats.transform += 1;
-        let selection = select(&layer.data, layer.bridged, body, &self.projection());
+        let selection = select(&layer, body, &self.projection());
         Slot {
             layer,
             body,
@@ -308,7 +325,7 @@ impl PlotState {
         self.axes = Axes::of(&p);
         for slot in &mut self.layers {
             self.stats.transform += 1;
-            slot.selection = select(&slot.layer.data, slot.layer.bridged, slot.body, &p);
+            slot.selection = select(&slot.layer, slot.body, &p);
         }
         self.rebuild();
     }
@@ -318,15 +335,20 @@ impl PlotState {
         let p = self.projection();
         self.stats.scene += 1;
         let layers = &self.layers;
-        self.scene = scene::build(&p, &self.axes, |out| {
+        self.scene = scene::build(&p, &self.axes, self.upright, |out| {
             let mut series = 0;
             for slot in layers {
                 let data = &slot.layer.data;
+                let first = out.len();
+                spread::push_under(&slot.layer, &slot.selection, &p, out);
                 if let Some((candles, look)) = slot.layer.styled_candles() {
                     push_styled(candles, look, &slot.selection, slot.body, &p, out);
                 } else {
                     push_marks(data, &slot.selection, slot.body, series, &p, out);
                 }
+                spread::push_over(&slot.layer, &slot.selection, series, &p, out);
+                spread::recolor(&slot.layer, series, &mut out[first..]);
+                spread::enlarge(&slot.layer, &mut out[first..]);
                 series += usize::from(data.is_series());
             }
         });
@@ -342,6 +364,11 @@ impl PlotState {
             current: self.current.as_ref(),
             selection: self.selection,
             preview,
+            size: if self.layers.iter().any(|s| s.layer.extras.ends) {
+                END + 1.0
+            } else {
+                MARKER + 1.0
+            },
         };
         self.overlay = overlay::build(&self.projection(), &marks);
     }

@@ -1,0 +1,44 @@
+slug = "markdown-editor"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-32"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The editor is one more component inside the library."
+module = "Two new modules, one for the text and one for what the user sees, both named in the architecture."
+network = "The library opens no connection."
+data = "Nothing is stored; the text stays with the host."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "The editor is new; nothing that exists changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Writing beside the preview"
+caption = "The Markdown text at the left, the document that it becomes at the right, the toolbar above both."
+alt = "A toolbar with undo, text style, bold, lists, link, picture and table. Below it stand a text with Markdown signs and the same text as a formatted document. The last line counts words and says that everything is saved."
+file = "design/split.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "Text and preview take turns, and the toolbar scrolls sideways."
+alt = "A narrow window with the choice between Write and Preview and the button Save in the first line, the toolbar in the second and the Markdown text below."
+file = "design/phone.png"
+
+[[view]]
+kind = "flow"
+title = "How a text is saved"
+caption = "The editor hands over the text, the application stores it and answers."
+alt = "The user presses Save, the application stores the text. If that works the editor says Saved, or Not saved yet if the user typed on. If not, it shows the reason and Save stays available."
+file = "diagrams/save.toml"

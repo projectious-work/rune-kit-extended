@@ -19,8 +19,11 @@ mod capacity;
 mod capacity_state;
 mod capacity_table;
 mod common;
+mod detailing;
 mod edit;
 mod editing;
+#[cfg(feature = "export")]
+mod export;
 mod gantt;
 #[cfg(feature = "stories")]
 mod gantt_story;
@@ -31,6 +34,10 @@ mod network_list;
 mod network_state;
 mod network_text;
 mod parts;
+mod portfolio;
+mod portfolio_axis;
+mod portfolio_rows;
+mod portfolio_state;
 mod resource;
 mod resource_state;
 mod roadmap;
@@ -44,12 +51,9 @@ mod words;
 
 /// How many tasks a plan has and from when to when, for a text beside a plan.
 #[cfg(feature = "embeds")]
-pub(in crate::view) fn plan_summary(
-    state: &GanttState,
-    messages: &crate::view::messages::Messages,
-) -> String {
-    let dates: text::Dates = std::rc::Rc::new(|date: crate::model::time::Date| date.to_string());
-    text::summary(state, messages, &dates)
+pub(in crate::view) fn plan_summary(state: &GanttState, kit: &rune_kit::Kit) -> String {
+    let messages = kit.ext::<crate::view::messages::Messages>();
+    text::summary(state, &messages, &text::written(kit))
 }
 
 pub use calendar::CalendarView;
@@ -62,6 +66,8 @@ pub use gantt::GanttView;
 pub(in crate::view) use gantt_story::{story_gantt, story_gantt_editing};
 pub use network::NetworkView;
 pub use network_state::{NetworkEvent, NetworkItem, NetworkState};
+pub use portfolio::PortfolioView;
+pub use portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
 pub use resource::ResourceView;
 pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
 pub use roadmap::RoadmapView;

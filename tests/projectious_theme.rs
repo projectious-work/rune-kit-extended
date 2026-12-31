@@ -1,4 +1,4 @@
-//! The projectious.work theme with the values of this library (`projectious-theme@v1`). Expected values
+//! The projectious.work theme with the values of this library (`projectious-theme@v2`). Expected values
 //! come from the theme. One test writes a picture of every story in each appearance to
 //! `target/gallery/projectious/`.
 
@@ -9,11 +9,17 @@
 #![cfg(all(
     feature = "theme-projectious",
     feature = "stories",
+    feature = "canvas",
     feature = "data-grid",
     feature = "charts-core",
+    feature = "chemistry",
     feature = "planning",
     feature = "document-view",
-    feature = "diagrams"
+    feature = "diagrams",
+    feature = "editors",
+    feature = "chess",
+    feature = "maps",
+    feature = "viewers"
 ))]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune_kit_extended::rune::{Color, Cx, El, Env, Runtime, Shadow};
-use rune_kit_extended::rune_kit::{Kit, KitEnv, KitExt as _};
+use rune_kit_extended::rune_kit::{Kit, KitEnv, KitExt as _, PopupBackdrop};
 use rune_kit_extended::view::stories::{Story, stories};
 use rune_kit_extended::view::theme_projectious::rune_theme_projectious::ThemeOptions;
 use rune_kit_extended::view::theme_projectious::rune_theme_projectious::values::{
@@ -31,12 +37,13 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens, GridTokens,
-    PatternTokens, PlanningTokens, TypeStyle,
+    CanvasTokens, ChartTokens, ChemistryTokens, ChessTokens, CodeTokens, Density, Design,
+    DocumentTokens, EditorTokens, FontPurpose, GraphTokens, GridFormatTokens, GridTokens,
+    MapTokens, PatternTokens, PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
 };
 
-const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v1/interfaces.toml");
-const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v1/fixtures/contrast.toml");
+const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
+const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v2/fixtures/contrast.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 const LOOKS: [(&str, AppearanceChoice, Appearance); 3] = [
@@ -57,12 +64,30 @@ fn environments() -> Vec<KitEnv> {
         .collect()
 }
 
+/// The `Kit` of the theme with the surfaces that the catalog assigns (`surfaces`).
+fn surfaces(mut kit: Kit) -> Kit {
+    let card = kit.c.layer_01;
+    kit.c.bg_base = card;
+    kit.c.bg_deep = card;
+    kit.c.layer_01 = kit.c.layer_02;
+    kit.c.layer_02 = kit.c.layer_03;
+    kit.metrics.menu.as_mut().unwrap().fill.get_or_insert(card);
+    let dialog = kit.metrics.dialog.as_mut().unwrap();
+    dialog.fill.get_or_insert(card);
+    let popup = kit
+        .metrics
+        .popup_backdrop
+        .get_or_insert(PopupBackdrop::NONE);
+    popup.fill.get_or_insert(card);
+    kit
+}
+
 /// Calls `check` with the name, the appearance, the `Kit` here and the theme's own one, for every look
 /// in every environment.
 fn each(check: impl Fn(&str, Appearance, &Kit, &Kit)) {
     for (name, choice, appearance) in LOOKS {
         for env in environments() {
-            let own = ThemeOptions::new().with_appearance(choice).kit(&env);
+            let own = surfaces(ThemeOptions::new().with_appearance(choice).kit(&env));
             check(name, appearance, &kit(choice, &env), &own);
         }
     }
@@ -118,8 +143,11 @@ fn pth005_the_rest_of_the_kit_is_the_themes() {
         let design = have.ext_override::<Design>().unwrap().clone();
         let chart = have.ext_override::<ChartTokens>().unwrap().clone();
         let plan = have.ext_override::<PlanningTokens>().unwrap().clone();
+        let grid = have.ext_override::<GridTokens>().unwrap().clone();
+        let formats = *have.ext_override::<GridFormatTokens>().unwrap();
         // Debug shows every field, also those that this crate cannot read.
         let expected = own.clone().with_ext(chart).with_ext(plan).with_ext(design);
+        let expected = expected.with_ext(grid).with_ext(formats);
         assert_eq!(format!("{have:?}"), format!("{expected:?}"), "{name}");
     });
 }
@@ -246,14 +274,34 @@ fn pth006_the_other_fields_of_design_are_derived() {
 }
 
 #[test]
+fn pth006_text_grows_with_the_text_size_of_the_system() {
+    let sizes = |scale: f32| {
+        let env = KitEnv::new(false).text_scale(scale);
+        let kit = kit(AppearanceChoice::Light, &env);
+        let text = kit.ext_override::<Design>().unwrap().text;
+        (kit.text_scale(), text.body, text.h1, kit.ty.ui.size)
+    };
+    let (_, body, h1, ui) = sizes(1.0);
+    let (scale, larger_body, larger_h1, larger_ui) = sizes(2.0);
+    assert!(scale > 1.0 && larger_ui > ui);
+    for (have, was) in [(larger_body, body), (larger_h1, h1)] {
+        assert!((have.size - was.size * scale).abs() < 0.01);
+        assert!((have.line_height - was.line_height * scale).abs() < 0.01);
+    }
+}
+
+#[test]
 fn pth007_and_pth016_charts_and_plans_have_the_assigned_colors() {
     each(|name, appearance, have, own| {
-        let brand = BrandValues::of(appearance).charts;
+        let values = BrandValues::of(appearance);
+        let (brand, steps) = (values.charts, values.scales.midnight);
         let chart = ChartTokens {
             series: brand.series,
             gain: brand.gain,
             loss: brand.loss,
-            sequential_high: brand.series[0],
+            selection: brand.series[0],
+            sequential_low: steps[2],
+            sequential_high: steps[10],
             diverging_low: brand.series[1],
             diverging_high: brand.series[0],
             ..ChartTokens::derive(own)
@@ -261,11 +309,45 @@ fn pth007_and_pth016_charts_and_plans_have_the_assigned_colors() {
         assert_eq!(have.ext_override::<ChartTokens>(), Some(&chart), "{name}");
         // The neutral plan reads the chart colors of its `Kit`.
         let mut plan = PlanningTokens::derive(&own.clone().with_ext(chart));
-        if appearance == Appearance::Light {
-            plan.non_working = own.c.layer_02;
+        plan.task = brand.series[0];
+        assert_ne!(plan.task, own.c.bg_accent);
+        if appearance != Appearance::Light {
+            plan.non_working = own.c.page;
+        } else {
             assert!(luminance(plan.non_working) <= luminance(plan.working));
         }
         assert_eq!(have.ext_override::<PlanningTokens>(), Some(&plan), "{name}");
+    });
+}
+
+#[test]
+fn pth017_cards_stand_out_from_the_page_and_bands_from_the_cards() {
+    each(|name, appearance, have, _| {
+        let c = &have.c;
+        assert_ne!(c.page, c.bg_base, "{name}");
+        assert_ne!(c.bg_base, c.layer_01, "{name}");
+        assert_eq!(c.bg_base, BrandValues::of(appearance).levels.card.surface);
+        if appearance == Appearance::Light {
+            let [card, band, second] = [c.bg_base, c.layer_01, c.layer_02].map(luminance);
+            assert!(card > band && band > second, "{name}");
+        }
+    });
+}
+
+#[test]
+fn pth018_selections_and_bars_of_tables_are_not_in_the_accent() {
+    each(|name, appearance, have, _| {
+        let mark = BrandValues::of(appearance).charts.series[0];
+        let mut plain = have.clone();
+        plain.c.bg_accent = mark;
+        let (grid, formats) = (GridTokens::derive(&plain), GridFormatTokens::derive(&plain));
+        assert_eq!(have.ext_override::<GridTokens>(), Some(&grid), "{name}");
+        assert_eq!(
+            have.ext_override::<GridFormatTokens>(),
+            Some(&formats),
+            "{name}"
+        );
+        assert_ne!(mark, have.c.bg_accent);
     });
 }
 
@@ -310,6 +392,10 @@ fn pth008_every_token_group_is_assigned_or_derived() {
             ),
             ("GridTokens", have.ext_override::<GridTokens>().is_some()),
             (
+                "GridFormatTokens",
+                have.ext_override::<GridFormatTokens>().is_some(),
+            ),
+            (
                 "PatternTokens",
                 have.ext_override::<PatternTokens>().is_some(),
             ),
@@ -318,6 +404,29 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 have.ext_override::<DocumentTokens>().is_some(),
             ),
             ("GraphTokens", have.ext_override::<GraphTokens>().is_some()),
+            ("CodeTokens", have.ext_override::<CodeTokens>().is_some()),
+            (
+                "EditorTokens",
+                have.ext_override::<EditorTokens>().is_some(),
+            ),
+            ("ChessTokens", have.ext_override::<ChessTokens>().is_some()),
+            (
+                "ChemistryTokens",
+                have.ext_override::<ChemistryTokens>().is_some(),
+            ),
+            ("MapTokens", have.ext_override::<MapTokens>().is_some()),
+            (
+                "PeopleTokens",
+                have.ext_override::<PeopleTokens>().is_some(),
+            ),
+            (
+                "CanvasTokens",
+                have.ext_override::<CanvasTokens>().is_some(),
+            ),
+            (
+                "ViewerTokens",
+                have.ext_override::<ViewerTokens>().is_some(),
+            ),
         ]
         .into();
         assert_eq!(attached.len(), decided.len());
@@ -395,9 +504,11 @@ fn named(kit: &Kit, name: &str) -> Vec<Color> {
     let (p, g) = (kit.ext::<PatternTokens>(), kit.ext::<GridTokens>());
     let (c, n) = (kit.ext::<ChartTokens>(), kit.ext::<PlanningTokens>());
     let (d, r) = (kit.ext::<DocumentTokens>(), kit.ext::<GraphTokens>());
+    let v = kit.ext::<ViewerTokens>();
     let level = |i: usize| kit.ext::<Design>().level[i].surface;
     vec![match name {
-        "page" => kit.c.bg_base,
+        "page" => kit.c.page,
+        "card" => kit.c.bg_base,
         "surface" => kit.c.layer_01,
         "c.text_base" => kit.c.text_base,
         "c.text_muted" => kit.c.text_muted,
@@ -445,6 +556,15 @@ fn named(kit: &Kit, name: &str) -> Vec<Color> {
         "GraphTokens.error" => r.error,
         "GraphTokens.node_bg" => r.node_bg,
         "GraphTokens.group_bg" => r.group_bg,
+        "ViewerTokens.data_name" => v.data_name,
+        "ViewerTokens.data_text" => v.data_text,
+        "ViewerTokens.data_number" => v.data_number,
+        "ViewerTokens.data_word" => v.data_word,
+        "ViewerTokens.search_current" => v.search_current,
+        "ViewerTokens.search_match" => v.search_match,
+        "ViewerTokens.folder" => v.folder,
+        "ViewerTokens.paper" => v.paper,
+        "ViewerTokens.paper_text" => v.paper_text,
         "Design.level.page" => level(0),
         "Design.level.card" => level(1),
         "Design.level.floating" => level(2),

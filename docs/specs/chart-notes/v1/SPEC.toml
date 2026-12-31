@@ -1,0 +1,51 @@
+slug = "chart-notes"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v6"]
+roadmap = ["F-101", "F-103"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library and use its existing charts."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A chart is computed and shown in one step."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "New items only; what hosts use today stays as it is."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Trend"
+caption = "The straight line through points."
+alt = "Points that rise, with a line through them."
+file = "design/trend.png"
+
+[[view]]
+kind = "screen"
+title = "Notes"
+caption = "Numbers at the values, texts below."
+alt = "A line with numbered signs; below the chart stands a list with the same numbers."
+file = "design/notes.png"
+
+[[view]]
+kind = "screen"
+title = "A new note"
+caption = "The field below the chart, in a narrow window."
+alt = "A field with the place of the note as its name, and two buttons."
+file = "design/new-note.png"
+
+[[view]]
+kind = "screen"
+title = "Index chart"
+caption = "Growth since a common start."
+alt = "Three lines meet at zero percent at a marked day."
+file = "design/index.png"

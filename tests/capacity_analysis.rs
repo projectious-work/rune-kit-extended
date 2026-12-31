@@ -178,9 +178,9 @@ fn j1_the_rows_show_utilization_in_words_and_the_day_that_a_week_hides() {
         "Over-allocated days of resources: 6",
         "Team, members: 2",
         "Ana, up to 8 h per day",
-        "Ana, week of 2026-03-02, utilization 42 %, 17 h of 40 h, over-allocated by 1 h, \
+        "Ana, week of 2 Mar 2026, utilization 42 %, 17 h of 40 h, over-allocated by 1 h, \
          over-allocated days: 1, although the sum fits, from Design, Review",
-        "Team, week of 2026-03-23",
+        "Team, week of 23 Mar 2026",
         "Choose a period to see what loads it",
     ] {
         assert!(tree.contains(said), "{said}\n{tree}");
@@ -196,12 +196,12 @@ fn j2_a_press_selects_a_period_and_lists_its_causes() {
     assert_eq!(events(&mut rt), [selected(ana(), 2, 9)]);
     let shown = tree(&mut rt);
     for said in [
-        "Ana, week of 2026-03-02",
+        "Ana, week of 2 Mar 2026",
         "Utilization: 42 %",
         "Load: 17 h",
         "Capacity: 40 h",
         "Over-allocation: ▲ 1 h",
-        "Ana, 2026-03-02: 9 h of 8 h",
+        "Ana, 2 Mar 2026: 9 h of 8 h",
         "Design: 16 h, on an over-allocated day",
         "Review: 1 h, on an over-allocated day",
     ] {
@@ -237,9 +237,9 @@ fn j3_keys_and_buttons_step_through_the_over_allocations() {
     // Nothing further: no event, and the button is off.
     letter(&mut rt, "n");
     assert!(events(&mut rt).is_empty());
-    click(&mut rt, "cap/toolbar/previous-over");
+    click(&mut rt, "cap/toolbar/item/previous-over");
     assert_eq!(events(&mut rt), [selected(ana(), 2, 9)]);
-    click(&mut rt, "cap/toolbar/next-over");
+    click(&mut rt, "cap/toolbar/item/next-over");
     assert_eq!(events(&mut rt), [selected(ana(), 23, 30)]);
     // The button turned itself off, so the focus went back to the cells.
     letter(&mut rt, "p");
@@ -278,13 +278,13 @@ fn j4_periods_time_and_the_table() {
     let found = events(&mut rt);
     let scrolled = |e: &&CapacityEvent| matches!(e, CapacityEvent::Scrolled(_));
     assert!(found.iter().any(|e| scrolled(&e)), "{found:?}");
-    click(&mut rt, "cap/toolbar/today");
+    click(&mut rt, "cap/toolbar/item/today");
     let found = events(&mut rt);
     assert!(
         matches!(found[0], CapacityEvent::Selected { .. }),
         "{found:?}"
     );
-    click(&mut rt, "cap/toolbar/table");
+    click(&mut rt, "cap/toolbar/item/table");
     assert_eq!(
         events(&mut rt),
         [CapacityEvent::ModeChanged(CapacityMode::Table)]
@@ -384,10 +384,10 @@ fn cpa_pictures_in_light_and_dark() {
         click(&mut rt, &format!("cap/cell/1/{}", march(2).day_number()));
         frames(&mut rt, 40);
         save(&folder, &format!("weeks-{look}.png"), &picture(&mut rt));
-        click(&mut rt, "cap/toolbar/table");
+        click(&mut rt, "cap/toolbar/item/table");
         frames(&mut rt, 40);
         save(&folder, &format!("table-{look}.png"), &picture(&mut rt));
-        click(&mut rt, "cap/toolbar/table");
+        click(&mut rt, "cap/toolbar/item/table");
         click(&mut rt, "cap/toolbar/day");
         frames(&mut rt, 40);
         save(&folder, &format!("days-{look}.png"), &picture(&mut rt));

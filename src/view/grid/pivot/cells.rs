@@ -1,16 +1,14 @@
 //! The words of a pivot and the boxes of its table.
 
-use rune::{El, TextStyle, el, icon, row, text};
+use rune::{El, TextStyle, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
+use super::super::words::{Format, Words};
 use crate::model::base::Id;
 use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PivotAggregate, PivotWords};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{GridTokens, measures};
-
-/// Writes a value of a column in the host's way.
-pub(super) type Format = std::rc::Rc<dyn Fn(&Id, &CellValue) -> String>;
+use crate::view::tokens::{GridTokens, caption, measures};
 
 /// The name of an aggregate.
 pub(super) fn summary(messages: &Messages, aggregate: PivotAggregate) -> &str {
@@ -22,6 +20,13 @@ pub(super) fn summary(messages: &Messages, aggregate: PivotAggregate) -> &str {
         PivotAggregate::Mean => &messages.grid_mean,
         PivotAggregate::Distinct => &messages.pivot_distinct,
     }
+}
+
+/// The words with a large first letter, where they stand alone.
+pub(super) fn capital(words: &str) -> String {
+    let mut letters = words.chars();
+    let first = letters.next();
+    first.map_or_else(String::new, |c| c.to_uppercase().chain(letters).collect())
 }
 
 /// The title of a measure, such as "Amount, sum".
@@ -36,20 +41,20 @@ pub(super) fn measure_title(messages: &Messages, label: &str, aggregate: PivotAg
 /// The text of a member of a field.
 pub(super) fn member(
     messages: &Messages,
-    format: Option<&Format>,
+    (words, format): (&Words, Option<&Format>),
     column: &Id,
     value: &CellValue,
 ) -> String {
     match value {
         CellValue::Missing => messages.grid_missing.clone(),
-        value => format.map_or_else(|| value.to_string(), |f| f(column, value)),
+        value => words.of_column(format, column, value),
     }
 }
 
 /// The text of a value of a measure. A count is no value of its column, so the host does not write
 /// it; a mean is shown with at most two decimals.
 pub(super) fn amount(
-    format: Option<&Format>,
+    (words, format): (&Words, Option<&Format>),
     column: &Id,
     aggregate: PivotAggregate,
     value: &CellValue,
@@ -57,12 +62,16 @@ pub(super) fn amount(
     let counted = matches!(aggregate, PivotAggregate::Count | PivotAggregate::Distinct);
     match (format, value) {
         (_, CellValue::Missing) => String::new(),
-        (Some(format), value) if !counted => format(column, value),
+        (Some(_), value) if !counted => words.of_column(format, column, value),
         (_, CellValue::Float(mean)) if aggregate == PivotAggregate::Mean => {
             let text = format!("{:.2}", mean.get());
-            text.trim_end_matches('0').trim_end_matches('.').to_owned()
+            words.amount(text.trim_end_matches('0').trim_end_matches('.'))
         }
-        (_, value) => value.to_string(),
+        // The smallest and the largest value can be a year.
+        (_, value) if matches!(aggregate, PivotAggregate::Min | PivotAggregate::Max) => {
+            words.value(value)
+        }
+        (_, value) => words.sum(value),
     }
 }
 
@@ -80,20 +89,31 @@ pub(super) fn words(messages: &Messages, measures: Vec<String>) -> PivotWords {
 pub(super) struct Sizes {
     /// Height of a line.
     pub(super) line: f32,
+    /// Height of the lowest line of headers, with the measures and their functions.
+    pub(super) title: f32,
     /// Width of a column of values.
     pub(super) value: f32,
     /// Width of a column of row headers.
     pub(super) side: f32,
+    /// How far a level stands in where all share one column.
+    pub(super) indent: f32,
+    /// Below this width of the view the levels share one column; 0 where they never do.
+    pub(super) shared_below: f32,
 }
 
 pub(super) fn sizes(kit: &Kit) -> Sizes {
-    let size = measures(kit).size;
+    let (size, space) = (measures(kit).size, measures(kit).space);
     // Wide enough for a number of ten digits or a short name.
     let across = size.touch * 3.0;
+    let line = kit.text_size(size.row);
     Sizes {
-        line: kit.text_size(size.row),
+        line,
+        // The name and the function below it, which is smaller.
+        title: line * 1.5,
         value: kit.text_size(across),
         side: kit.text_size(across),
+        indent: space.group,
+        shared_below: 0.0,
     }
 }
 
@@ -159,15 +179,55 @@ pub(super) fn boxed(
     if look.end {
         content = content.child(el().grow(1.0));
     }
-    let edge = if look.current {
-        (layout.shape.line_strong, tokens.focus)
-    } else {
-        (layout.shape.line, tokens.line)
-    };
-    content
+    let cell = content
         .child(label)
         .focusable(false)
         .fill(fill)
-        .border(edge.0, edge.1)
+        .absolute(at[0], at[1]);
+    if look.current {
+        cell.border(layout.shape.line_strong, tokens.focus)
+    } else {
+        // Each cell draws two of its edges, so that no line is drawn twice.
+        let line = layout.shape.line;
+        cell.border_sides([0.0, line, line, 0.0], tokens.line)
+    }
+}
+
+/// The header of a measure with the element key `key`: its name, and small below it the function.
+pub(super) fn measure_box(
+    kit: &Kit,
+    room: &Room,
+    key: &str,
+    (label, function): (String, String),
+    at: [f32; 4],
+) -> El {
+    let layout = measures(kit);
+    let tokens = kit.ext::<GridTokens>();
+    let name = TextStyle {
+        weight: 600.0,
+        ..kit.ty.ui
+    };
+    let line = |part: &str, words: String, font: TextStyle| {
+        text(room.line(words))
+            .key(format!("{key}/{part}"))
+            .font(font)
+            .color(tokens.header_text)
+            .single_line()
+            .truncate()
+            .a11y_hidden()
+    };
+    let edge = layout.shape.line;
+    col()
+        .key(key.to_owned())
+        .items_end()
+        .justify_center()
+        .px(layout.space.control)
+        .w(at[2])
+        .h(at[3])
+        .child(line("name", label, name))
+        .child(line("function", function, caption(kit)))
+        .focusable(false)
+        .fill(tokens.header_bg)
         .absolute(at[0], at[1])
+        .border_sides([0.0, edge, edge, 0.0], tokens.line)
 }

@@ -1,59 +1,106 @@
-//! The state of the gallery and its view (`gallery-application@v1`). `main.rs` runs it in a
+//! The state of the gallery and its view (`gallery-application@v6`). `main.rs` runs it in a
 //! window; the tests include this file with `#[path]` and drive it headless (`GAL-040`).
 
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod algorithms;
+mod appointments;
 mod approval;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod biology;
 mod board;
+mod bookings;
+mod brought;
 mod browser;
+mod budget;
+mod canvas;
 pub mod catalog;
 mod charts;
+mod chemistry;
+mod chess;
+mod chords;
+mod compare;
+mod conversation;
 mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod docking;
+mod drawings;
+mod editors;
+mod entries;
+mod exchange;
+mod export;
+mod file_manager;
+mod files;
+mod folio;
+mod formula_input;
+mod formulas;
+mod graphs;
 mod inputs;
 mod inspector;
 mod kit;
+mod later;
 mod layout;
 mod live_demo;
+pub mod loading;
 mod log;
+mod logs;
+mod maps;
+mod motion;
 mod network;
+mod notices;
 mod overview;
 mod pages;
 mod parts;
 mod patterns;
+mod phone;
+mod phones;
 mod pivot;
 mod planning;
 mod platform;
 mod plot_view;
 mod plots;
+mod printing;
 mod recording;
+mod references;
 mod remote;
+mod ribbon;
+mod services;
 mod shares;
 mod shell;
+mod signs;
 mod space;
+mod special;
+mod spreadsheet;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
 mod standard_components;
 mod statistics;
+mod tables;
+mod task_list;
 mod themes;
+mod tours;
+mod trends;
 mod versions;
 mod video;
 mod video_view;
+mod viewers;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod whiteboard;
 mod workbench;
 mod workload;
+mod works;
 
-use rune_kit_extended::view::charts::SparklineData;
+use rune_kit_extended::view::canvas::CanvasState;
+use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
@@ -82,12 +129,13 @@ pub use themes::Theme;
 #[allow(unused_imports)]
 pub use workbench::{Slot, Workbench};
 
+use later::Later;
 use plots::Decided;
 use rune::time::Instant;
 use rune::{ColorScheme, Cx, El, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
 use rune_kit_extended::rune_kit::mermaid::web_ready_generation;
-use rune_kit_extended::rune_kit::{self, Kit};
+use rune_kit_extended::rune_kit::{self, Kit, SegmentedMetrics};
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
 use video::{Control, Stop, Video};
@@ -116,6 +164,8 @@ struct Shown {
 /// The whole state of the gallery.
 pub struct Gallery {
     page: Page,
+    /// The parts of the gallery that are there.
+    loading: loading::Loading,
     /// The example that stands alone, if one does.
     example: Option<&'static str>,
     choice: Choice,
@@ -128,6 +178,13 @@ pub struct Gallery {
     themes: themes::Themes,
     /// `None` until the user shows or hides the navigation: it follows the window's width.
     navigation: Option<bool>,
+    /// The frame that takes the place of header and navigation on a phone.
+    phone: phone::Phone,
+    /// The groups of the navigation that show their pages.
+    unfolded: Vec<&'static str>,
+    phones: Later<phones::Phones>,
+    /// The width beside the navigation.
+    room: Cell<f32>,
     zoom: f32,
     less_motion: bool,
     search: TextEdit,
@@ -136,28 +193,70 @@ pub struct Gallery {
     /// The address that the browser shows.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     address: RefCell<String>,
-    plots: Plots,
-    parts: parts::Parts,
-    patterns: patterns::Patterns,
-    versions: versions::Versions,
-    charts: Option<charts::Charts>,
+    plots: Later<Plots>,
+    parts: Later<parts::Parts>,
+    patterns: Later<patterns::Patterns>,
+    versions: Later<versions::Versions>,
+    editors: Later<editors::Editors>,
+    viewers: Later<viewers::Viewers>,
+    sketch: Later<canvas::Sketch>,
+    whiteboard: Later<whiteboard::Whiteboard>,
+    file_manager: Later<file_manager::Files>,
+    charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
-    sparklines: [SparklineData; 4],
+    sparklines: Later<charts::Sparklines>,
     live: Option<live_demo::LiveDemo>,
-    delivery: Option<delivery::DeliveryCharts>,
-    board: board::Sprint,
+    delivery: Option<Box<delivery::DeliveryCharts>>,
+    board: Later<board::Sprint>,
+    talk: Later<conversation::Talk>,
+    logs: Later<logs::Logs>,
+    works: Later<works::Works>,
+    services: Later<services::Services>,
+    diary: Later<appointments::Diary>,
+    rooms: Later<bookings::Rooms>,
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
+    folio: Option<folio::Folio>,
     totals: Option<pivot::Totals>,
+    /// On the heap: a debug build moves the gallery over its stack several times.
+    tables: Option<Box<tables::Tables>>,
     shares: Option<shares::Shares>,
-    inputs: inputs::Inputs,
-    diagrams: diagrams::Diagrams,
-    planning: planning::Planning,
+    // On the heap: the state of so many charts is large for the stack.
+    special: Option<Box<special::Special>>,
+    maps: Option<maps::Maps>,
+    formulas: Later<formulas::Formulas>,
+    algorithms: Later<algorithms::Algorithms>,
+    references: Later<references::Cited>,
+    chess: Option<chess::Chess>,
+    chemistry: Option<Box<chemistry::Chemistry>>,
+    chords: Option<chords::Chords>,
+    compare: Option<Box<compare::Compare>>,
+    spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
+    trends: Option<Box<trends::Trends>>,
+    inputs: Later<inputs::Inputs>,
+    entries: Later<entries::Entries>,
+    diagrams: Later<diagrams::Diagrams>,
+    graphs: Later<graphs::Graphs>,
+    drawings: Later<drawings::Drawings>,
+    docking: Option<docking::Desk>,
+    news: Later<notices::News>,
+    counter: Later<tours::Counter>,
+    editor: Later<ribbon::Desk>,
+    planning: Later<planning::Planning>,
+    biology: Option<biology::Biology>,
+    formula_input: Later<formula_input::FormulaInputs>,
+    export: Option<export::Exports>,
+    exports: ExportState,
+    printing: Option<printing::Printing>,
+    exchange: Option<exchange::Exchange>,
+    chosen_files: files::Files,
     workbench: Option<Workbench>,
-    benches: Benches,
+    benches: Later<Benches>,
     /// The state of the standard components.
-    standard: standard_components::State,
-    video: Video,
+    standard: Later<standard_components::State>,
+    /// What the elements of the page and of the header opened above the window, for this frame.
+    layers: RefCell<Vec<El>>,
+    video: Later<Video>,
     log: Log,
     test: Option<Run>,
     /// The clock of the standard test.
@@ -176,15 +275,16 @@ impl Default for Gallery {
 impl Gallery {
     /// The gallery as it starts: the start page, in the system's appearance, recording nothing.
     pub fn new() -> Gallery {
-        let benches = Benches::new();
-        let network = benches
-            .project()
-            .and_then(|p| network::Dependencies::new(p.plan().clone()));
-        let workload = benches
-            .project()
-            .and_then(|p| workload::Workload::new(p.plan().clone()));
+        let mut gallery = Gallery::bare();
+        loading::start(&mut gallery);
+        gallery
+    }
+
+    /// The gallery without its parts, as a browser starts it.
+    pub fn bare() -> Gallery {
         Gallery {
             page: Page::Start,
+            loading: loading::Loading::default(),
             example: None,
             choice: Choice::System,
             system_dark: Cell::new(false),
@@ -192,33 +292,74 @@ impl Gallery {
             kit_of: kit::neutral,
             themes: themes::Themes::default(),
             navigation: None,
+            phone: phone::Phone::new(),
+            unfolded: vec![pages::PARTS[0].groups[0].id],
+            phones: Later::default(),
+            room: Cell::new(f32::MAX),
             zoom: space::ZOOM,
             less_motion: false,
             search: TextEdit::new(""),
             drawing: Cell::new("Unknown"),
             address: RefCell::new(String::new()),
-            plots: Plots::new(),
-            parts: parts::Parts::new(),
-            patterns: patterns::Patterns::new(),
-            versions: versions::Versions::new(),
-            charts: charts::Charts::new(),
-            sparklines: charts::sparkline_data(),
-            live: live_demo::LiveDemo::new().ok(),
-            planning: planning::Planning::new(),
-            delivery: delivery::DeliveryCharts::new(),
-            board: board::Sprint::new(),
-            network,
-            workload,
-            totals: pivot::Totals::new(),
-            shares: shares::Shares::new(),
-            inputs: inputs::Inputs::new(),
-            diagrams: diagrams::Diagrams::new(),
-            workbench: Workbench::new(),
-            benches,
-            standard: standard_components::state(),
-            // A unit struct only where Rune has no player.
-            #[allow(clippy::default_constructed_unit_structs)]
-            video: Video::default(),
+            plots: Later::default(),
+            parts: Later::default(),
+            patterns: Later::default(),
+            versions: Later::default(),
+            editors: Later::default(),
+            viewers: Later::default(),
+            file_manager: Later::default(),
+            sparklines: Later::default(),
+            live: None,
+            planning: Later::default(),
+            export: None,
+            exports: ExportState::new("exports"),
+            printing: None,
+            exchange: None,
+            chosen_files: files::Files::default(),
+            charts: None,
+            delivery: None,
+            board: Later::default(),
+            talk: Later::default(),
+            logs: Later::default(),
+            services: Later::default(),
+            diary: Later::default(),
+            rooms: Later::default(),
+            network: None,
+            workload: None,
+            folio: None,
+            totals: None,
+            tables: None,
+            shares: None,
+            special: None,
+            maps: None,
+            compare: None,
+            trends: None,
+            sketch: Later::default(),
+            whiteboard: Later::default(),
+            works: Later::default(),
+            formulas: Later::default(),
+            algorithms: Later::default(),
+            references: Later::default(),
+            drawings: Later::default(),
+            formula_input: Later::default(),
+            chess: None,
+            chemistry: None,
+            chords: None,
+            spreadsheet: None,
+            biology: None,
+            inputs: Later::default(),
+            entries: Later::default(),
+            diagrams: Later::default(),
+            graphs: Later::default(),
+            docking: None,
+            news: Later::default(),
+            counter: Later::default(),
+            editor: Later::default(),
+            workbench: None,
+            benches: Later::default(),
+            standard: Later::default(),
+            layers: RefCell::default(),
+            video: Later::default(),
             log: Log::default(),
             test: None,
             #[allow(clippy::disallowed_methods)] // The clock of the standard test.
@@ -235,7 +376,7 @@ impl Gallery {
         self.log.event("page", json!({ "page": self.page.id() }));
         self.log_appearance();
         self.log_theme();
-        for code in self.plots.refused() {
+        for code in self.plots.there().into_iter().flat_map(Plots::refused) {
             self.log.event("error", json!({ "code": code }));
         }
     }
@@ -266,6 +407,18 @@ impl Gallery {
         self.page
     }
 
+    /// The canvas of its page.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn canvas_mut(&mut self) -> &mut CanvasState {
+        self.sketch.state_mut()
+    }
+
+    /// The canvas of the page `whiteboard`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn whiteboard_mut(&mut self) -> &mut CanvasState {
+        self.whiteboard.state_mut()
+    }
+
     /// Shows a page.
     pub fn set_page(&mut self, page: Page) {
         self.open(page, None);
@@ -273,26 +426,45 @@ impl Gallery {
 
     /// Shows a page, or one of its examples alone.
     pub fn open(&mut self, page: Page, example: Option<&'static str>) {
-        if page != self.page || example != self.example {
-            standard_components::opened(self, example.unwrap_or(page.id()));
+        if page == self.page && example == self.example {
+            return;
         }
+        let another = page != self.page;
         self.example = example;
-        if page != self.page {
-            self.page = page;
-            self.planning.show(page);
-            if page == Page::Network
-                && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
+        self.page = page;
+        for part in self.loading.all() {
+            (part.opened)(self, example.unwrap_or(page.id()));
+        }
+        if another {
+            if let Some(group) = page.group()
+                && !self.unfolded(group.id)
             {
-                network.show(project.plan());
-            }
-            if page == Page::Capacity
-                && let (Some(workload), Some(project)) =
-                    (&mut self.workload, self.benches.project())
-            {
-                workload.show(project.plan());
+                // One group at a time keeps the list short.
+                self.unfolded = vec![group.id];
             }
             self.log.event("page", json!({ "page": page.id() }));
         }
+    }
+
+    /// Whether the navigation shows the pages of this group.
+    fn unfolded(&self, group: &str) -> bool {
+        self.unfolded.contains(&group)
+    }
+
+    /// Shows or hides the pages of a group in the navigation.
+    fn fold(&mut self, group: &'static str) {
+        if self.unfolded(group) {
+            self.unfolded.retain(|id| *id != group);
+        } else {
+            self.unfolded.push(group);
+        }
+    }
+
+    /// Shows the pages of every group in the navigation.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn unfold_all(&mut self) {
+        let groups = pages::PARTS.iter().flat_map(|part| part.groups);
+        self.unfolded = groups.map(|group| group.id).collect();
     }
 
     /// The example that stands alone, if one does.
@@ -562,7 +734,10 @@ impl Gallery {
     }
 
     fn watch_video(&mut self) {
-        match self.video.stopped() {
+        let Some(video) = self.video.there_mut() else {
+            return;
+        };
+        match video.stopped() {
             Some(Stop::Ended) => {
                 self.log
                     .event("video", json!({ "action": "ended", "reason": null }));
@@ -667,6 +842,50 @@ impl Gallery {
         live.frame(clock)
     }
 
+    /// The identity of the newest message of the page `conversation`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn newest_message(&self) -> Option<String> {
+        self.talk.newest().map(ToString::to_string)
+    }
+
+    /// Plays the answer that runs and is shown, like [`Self::live_frame`].
+    fn talk_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        if self.page != Page::Conversation || !self.talk.running() {
+            self.talk.rest();
+            return false;
+        }
+        tx.wake_after(Duration::ZERO);
+        self.talk.frame(clock)
+    }
+
+    /// Lets the lines of the log arrive that runs and is shown, like [`Self::live_frame`].
+    fn logs_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        if self.page != Page::Logs || !self.logs.running() {
+            self.logs.rest();
+            return false;
+        }
+        tx.wake_after(Duration::ZERO);
+        self.logs.frame(clock)
+    }
+
+    /// Plays the others on the canvas that is shown, like [`Self::live_frame`].
+    fn canvas_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        match self.page {
+            Page::Canvas => {
+                let (news, next) = self.sketch.frame(clock);
+                if let Some(next) = next {
+                    tx.wake_after(next);
+                }
+                news
+            }
+            Page::Whiteboard => self.whiteboard.frame(clock).is_some_and(|(new, wait)| {
+                tx.wake_after(Duration::from_secs_f64(wait));
+                new
+            }),
+            _ => false,
+        }
+    }
+
     /// What has to happen with time: called once per frame and at each wake.
     pub fn tick(&mut self) -> Tick {
         self.log.tick();
@@ -677,7 +896,17 @@ impl Gallery {
         let mut finished = false;
         let mut wake = None;
         if let Some(run) = self.test {
-            wake = self.play(run, self.epoch.elapsed().as_secs_f64());
+            let now = self.epoch.elapsed().as_secs_f64();
+            // All steps are on pages of one group.
+            let page = Page::from_id(STEPS[0].page).unwrap_or(self.page);
+            wake = match self.loading.of(page) {
+                Some(part) => (part.play)(self, run, now),
+                None => {
+                    // The test begins when its part has come.
+                    self.set_page(page);
+                    Some(Duration::from_millis(100))
+                }
+            };
             if wake.is_none() {
                 finished = true;
                 self.test = None;
@@ -692,14 +921,18 @@ impl Gallery {
             .log
             .elapsed()
             .map(|t| Duration::from_secs_f64((1.0 - t.fract()).max(0.01)));
-        let clip = self.video.active().then(|| Duration::from_millis(250));
+        let clip = self
+            .video
+            .there()
+            .is_some_and(Video::active)
+            .then(|| Duration::from_millis(250));
         let wake = [wake, second, clip].into_iter().flatten().min();
         let shown = Shown {
             page: Some(self.page),
             recording: self.log.running(),
             saved_ready: self.log.saved_ready(),
             second: self.log.elapsed().map_or(0, |t| t as u64),
-            clip_failed: self.video.failure().is_some(),
+            clip_failed: self.video.there().is_some_and(|v| v.failure().is_some()),
         };
         let changed = std::mem::replace(&mut self.moved, false) || shown != self.shown;
         self.shown = shown;
@@ -722,21 +955,27 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     if tick.finished && !cfg!(target_arch = "wasm32") {
         tx.quit();
     }
-    let grown = state.live_frame(clock, tx);
+    let come = loading::frame(state, tx);
+    let mut grown = false;
+    for part in state.loading.all() {
+        grown |= (part.frame)(state, clock, tx);
+    }
     // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
     // rebuild the view on each and distort `update_ms`.
-    let news = state.log().take_news();
+    let news = state.log().take_news() | files::arrived(state);
     // In a browser, Rune loads what draws diagrams later and draws them beside the page.
     let ready = web_ready_generation();
     let drawn = std::mem::replace(&mut state.diagrams_ready, ready) != ready;
-    let standard = standard_components::tick(state, clock, tx);
-    tick.changed || grown || news || drawn || standard
+    tick.changed || come || grown || news || drawn
 }
 
 /// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the
 /// group "Components".
 pub fn on_key(state: &mut Gallery, event: &KeyEvent, tx: &mut Tx) -> bool {
-    state.zoom_key(event) || benches::on_key(state, event, tx)
+    let part = state.loading.of(state.page());
+    state.zoom_key(event)
+        || part.is_some_and(|part| (part.key)(state, event, tx))
+        || phone::on_key(state, event, tx)
 }
 
 /// The view of the gallery.
@@ -753,6 +992,19 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     }
     state.follow_system(cx.system_dark());
     let k = state.kit_with(cx.system_increased_contrast());
+    let mut k = k.with_touch_controls(cx.touch_controls());
+    if cx.touch_controls() {
+        // Rune keeps the height of its segments on touch.
+        let own = k.metrics.segmented;
+        let own = own.unwrap_or_else(|| SegmentedMetrics::kit(&k));
+        let height = own.height.max(
+            k.ext::<rune_kit_extended::view::tokens::Design>()
+                .size
+                .touch
+                + 2.0 * own.inset,
+        );
+        k.metrics.segmented = Some(SegmentedMetrics { height, ..own });
+    }
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
     state.drawing.set(drawing);
     let adapter = cx
@@ -774,13 +1026,24 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
             state.address.replace(address);
         }
     }
+    if phone::wanted(state, cx, &k) {
+        state.room.set(size.0);
+        let mut layer = Vec::new();
+        let k = k.with_ext(phone::Compact {
+            on: true,
+            aside: state.phone.aside,
+        });
+        let frame = phone::frame(state, cx, &k, &mut layer);
+        let window = window(&k).child(frame);
+        return finish(state, &k, window, layer);
+    }
     let open = state.navigation_open(size.0);
     let nav = match (open, size.0 >= space::COMPACT) {
         (false, _) => 0.0,
         (true, true) => space::NAV,
         (true, false) => space::NAV_NARROW,
     };
-    state.versions.room.set(size.0 - nav);
+    state.room.set(size.0 - nav);
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));
@@ -793,6 +1056,36 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(stage::content(state, cx, &k, size.0 - nav));
     let [top, right, bottom, left] = cx.safe_area();
     let insets = cx.chrome_insets();
+    let mut window = window(&k)
+        // The header stands in the title bar, which a Mac counts as unsafe.
+        .pt(if insets.height > 0.0 { insets.top } else { top })
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
+        .child(shell::header(state, cx, &k))
+        .child(body.child(main));
+    if platform::BROWSER && !open {
+        window = window.child(shell::footer(state, &k));
+    }
+    finish(state, &k, window, Vec::new())
+}
+
+/// The window without its content.
+fn window(k: &Kit) -> El {
+    col()
+        .w_full()
+        .h_full()
+        .fill(k.c.page)
+        // Rune gives pasted text to the root alone; a grid gets it from here.
+        .on_paste(|s: &mut Gallery, text, tx| {
+            if let Some(part) = s.loading.of(s.page()) {
+                (part.paste)(s, text, tx);
+            }
+        })
+}
+
+/// Adds what stands above every page: palettes, questions, menus and `layer`.
+fn finish(state: &Gallery, k: &Kit, window: El, layer: Vec<El>) -> El {
     // An element of no size, whose layout tells the device pixels per point.
     let probe = el()
         .size(1.0, 1.0)
@@ -802,30 +1095,14 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
             let scale = tx.scale();
             s.log().observe(|info| info.scale = Some(scale));
         });
-    let mut window = col()
-        .w_full()
-        .h_full()
-        // The header stands in the title bar, which a Mac counts as unsafe.
-        .pt(if insets.height > 0.0 { insets.top } else { top })
-        .pr(right)
-        .pb(bottom)
-        .pl(left)
-        .fill(k.c.bg_base)
-        // Rune gives pasted text to the root alone; a grid gets it from here.
-        .on_paste(|s: &mut Gallery, text, tx| match s.page() {
-            Page::DataGrid => parts::paste(s, text, tx),
-            Page::Customers | Page::Analytics => benches::paste(s, text, tx),
-            _ => {}
-        })
-        .child(shell::header(state, cx, &k))
-        .child(body.child(main));
-    if platform::BROWSER && !open {
-        window = window.child(shell::footer(state, &k));
+    let mut window = window.child(probe);
+    if let Some(part) = state.loading.of(state.page()) {
+        window = window.children((part.layers)(state, k));
     }
-    let window = window
-        .child(probe)
-        .children(patterns::palette(state, &k))
-        .children(versions::question(state, &k))
-        .children(benches::palette(state, &k));
-    rune_kit::root(window, standard_components::layers(state, &k))
+    let mut layers = layer;
+    layers.append(&mut state.layers.borrow_mut());
+    for part in state.loading.all() {
+        layers.extend((part.everywhere)(state, k));
+    }
+    rune_kit::root(window, layers)
 }

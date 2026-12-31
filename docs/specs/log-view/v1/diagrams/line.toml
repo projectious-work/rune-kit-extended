@@ -1,0 +1,71 @@
+[[node]]
+id = "host"
+name = "Application passes a line on"
+column = 0
+row = 0
+
+[[node]]
+id = "clean"
+name = "Line is cut and cleaned"
+column = 1
+row = 0
+new = true
+source = "LOG-010"
+
+[[node]]
+id = "kept"
+name = "Log keeps the newest lines"
+column = 2
+row = 0
+new = true
+source = "LOG-002"
+
+[[node]]
+id = "passes"
+name = "Does it pass the filter?"
+column = 3
+row = 0
+role = "decision"
+new = true
+source = "LOG-003"
+
+[[node]]
+id = "user"
+name = "User reads it"
+type = "person"
+column = 4
+row = 0
+role = "person"
+source = "LOG-020"
+
+[[node]]
+id = "hidden"
+name = "Only counted"
+column = 3
+row = 1
+source = "LOG-025"
+
+[[link]]
+from = "host"
+to = "clean"
+text = "line"
+
+[[link]]
+from = "clean"
+to = "kept"
+text = "safe text"
+
+[[link]]
+from = "kept"
+to = "passes"
+text = "new line"
+
+[[link]]
+from = "passes"
+to = "user"
+text = "yes"
+
+[[link]]
+from = "passes"
+to = "hidden"
+text = "no"

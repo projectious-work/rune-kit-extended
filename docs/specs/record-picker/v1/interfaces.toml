@@ -1,0 +1,24 @@
+# Interface catalog of record-picker (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "patterns"
+RecordColumn = "RecordColumn { label, share: f32, at_end: bool }; new(label), share(f32), at_end()"
+Record = "Record { id: Id, values: Vec<String>, disabled: bool }; new(id, values), name() is the first value"
+RecordList = "new(columns, records) -> Result<RecordList, ModelError>, found_by_host(total), columns(), records(), record(id), total(), search(query) -> Vec<usize>"
+limits = { RECORD_COLUMNS = 12, RECORD_LIMIT = 100000 }
+
+[view]
+module = "view.patterns"
+RecordPicker = "RecordPicker::new(key, label, &Rc<RecordList>, &RecordDraft).chosen(Option<&Id>).chosen_name(text).status(text).hint(text).required().disabled(bool).error(Option<text>).on_event(draft accessor, handler(RecordEvent)).build(&Kit, &mut Vec<El>)"
+RecordDraft = "default(), is_open(), query(), close()"
+RecordEvent = "Searched(String), Chose(Option<Id>)"
+layer = "the open list goes to the vector, which the host puts over its window with rune_kit::root"
+
+[input_messages]
+fields = "record_*, and list_placeholder and list_none of forms-and-validation@v2"
+
+[stories]
+ids = ["patterns.records.default"]

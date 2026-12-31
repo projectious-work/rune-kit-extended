@@ -1,5 +1,18 @@
 //! The shapes a scene is made of. Colors appear only as roles (`RKA-030`).
 
+/// The width of the line of a series. The strokes of a drawing are as strong as the stems of the
+/// letters beside it, and data nearly twice as strong; thinner ones look weak.
+pub(crate) const LINE: f32 = 2.25;
+/// The width of an axis, its marks and other lines that are read with the data.
+pub(crate) const AXIS: f32 = 1.25;
+/// The size of a marker.
+pub(crate) const MARKER: f32 = 7.0;
+
+/// The size of a marker at the end of a connection, which is what such a chart is about.
+pub(crate) const END: f32 = 12.0;
+/// The width of the line between two of them, pale and strong, so that they read as one mark.
+pub(crate) const JOIN: f32 = 5.0;
+
 /// What a shape means; the view picks the color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PaintRole {
@@ -36,8 +49,12 @@ pub enum PaintRole {
     Summary,
     /// A milestone.
     Milestone,
-    /// The part of a task that is still open, on its bar.
+    /// The part of a task that is still open, on its bar: its color, but pale.
     Open,
+    /// The same of a critical task.
+    CriticalOpen,
+    /// The same of a summary task, which has no edge.
+    SummaryOpen,
     /// A line between two tasks.
     Dependency,
     /// The line of the current day.
@@ -46,6 +63,16 @@ pub enum PaintRole {
     Pending,
     /// The planned dates of a task.
     Baseline,
+    /// A task or a line between tasks that delays the end, or that breaks a rule of the plan.
+    Critical,
+    /// The area where a line runs above the one that it is compared with.
+    Above,
+    /// The area where it runs below.
+    Below,
+    /// An error bar.
+    Whisker,
+    /// The line between the values of one item.
+    Join,
 }
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).
@@ -121,6 +148,15 @@ pub enum Primitive {
         points: Vec<[f32; 2]>,
         /// The height of the horizontal line.
         base: f32,
+        /// What it is.
+        role: PaintRole,
+    },
+    /// The area between two lines with corners at the same x.
+    Ribbon {
+        /// The corners of the upper line, their x not decreasing.
+        upper: Vec<[f32; 2]>,
+        /// The corners of the lower line, as many.
+        lower: Vec<[f32; 2]>,
         /// What it is.
         role: PaintRole,
     },

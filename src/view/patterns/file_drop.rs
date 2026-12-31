@@ -269,6 +269,7 @@ impl<'a> FileDrop<'a> {
             .gap(layout.space.related)
             .padding(layout.space.section)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .child(text(said.clone()).font(kit.ty.body).color(kit.c.text_base))
             .child(button.build(kit).key(format!("{key}/browse")));

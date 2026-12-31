@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use crate::model::chart::{FinancialSpec, FinancialSummary, PeriodMark};
-use crate::model::plot::Candle;
+use crate::model::plot::{Axis, Candle};
 use crate::view::messages::{Messages, fill};
-use crate::view::render::{computed_text, instant_text, number_text};
+use crate::view::render::Numbers;
 
 type FormatTime = Rc<dyn Fn(i64) -> String>;
 type FormatNumber = Rc<dyn Fn(f64) -> String>;
@@ -17,33 +17,52 @@ pub(super) struct Formats {
     pub(super) time: Option<FormatTime>,
     pub(super) price: Option<FormatNumber>,
     pub(super) volume: Option<FormatNumber>,
+    /// How the library writes numbers and times.
+    pub(super) numbers: Numbers,
 }
 
 impl Formats {
     pub(super) fn time(&self, t_ms: i64) -> String {
         match &self.time {
             Some(f) => f(t_ms),
-            None => instant_text(t_ms as f64).unwrap_or_else(|| t_ms.to_string()),
+            None => self
+                .numbers
+                .instant(t_ms as f64)
+                .unwrap_or_else(|| t_ms.to_string()),
+        }
+    }
+
+    /// A time at the axis, whose ticks are `step` apart and whose label before says `before`.
+    pub(super) fn tick(&self, t_ms: i64, step: f64, before: Option<i64>) -> String {
+        match &self.time {
+            Some(f) => f(t_ms),
+            None => {
+                let before = before.map(|t| t as f64);
+                self.numbers.axis(t_ms as f64, step, Axis::Time, before)
+            }
         }
     }
 
     pub(super) fn price(&self, value: f64) -> String {
         self.price
             .as_ref()
-            .map_or_else(|| number_text(value), |f| f(value))
+            .map_or_else(|| self.numbers.number(value), |f| f(value))
     }
 
     pub(super) fn volume(&self, value: f64) -> String {
         self.volume
             .as_ref()
-            .map_or_else(|| number_text(value), |f| f(value))
+            .map_or_else(|| self.numbers.number(value), |f| f(value))
     }
 
     /// An average, which the library rounds to the places of the prices it comes from.
     pub(super) fn average(&self, value: f64, places: usize) -> String {
         match &self.price {
             Some(f) => f(value),
-            None => number_text(format!("{value:.places$}").parse().unwrap_or(value)),
+            None => {
+                let rounded = format!("{value:.places$}").parse().unwrap_or(value);
+                self.numbers.number(rounded)
+            }
         }
     }
 
@@ -55,7 +74,7 @@ impl Formats {
     /// A sum of volumes, or that there is none.
     fn summed_volume(&self, messages: &Messages, value: Option<f64>) -> String {
         match (&self.volume, value) {
-            (None, Some(sum)) => computed_text(sum),
+            (None, Some(sum)) => self.numbers.computed(sum),
             _ => self.known_volume(messages, value),
         }
     }
@@ -90,7 +109,7 @@ impl Formats {
             &[
                 ("from", &at(mark.first)),
                 ("to", &at(mark.last)),
-                ("count", &(mark.last - mark.first + 1).to_string()),
+                ("count", &self.numbers.count(mark.last - mark.first + 1)),
             ],
         )
     }
@@ -100,7 +119,12 @@ impl Formats {
     }
 
     /// The values of a mark, without its time: prices, direction and volume.
-    pub(super) fn values(&self, messages: &Messages, mark: &PeriodMark) -> Vec<String> {
+    pub(super) fn values(
+        &self,
+        messages: &Messages,
+        spec: &FinancialSpec,
+        mark: &PeriodMark,
+    ) -> Vec<String> {
         let price = |name: &str, value: f64| Self::named(messages, name, &self.price(value));
         // The volume of one period is the host's; that of several is their sum.
         let volume = if mark.first == mark.last {
@@ -108,16 +132,21 @@ impl Formats {
         } else {
             self.summed_volume(messages, mark.volume)
         };
-        let mut lines = vec![
-            price(&messages.financial_open, mark.open),
+        let openings = spec.shows_openings();
+        let mut lines = Vec::new();
+        lines.extend(openings.then(|| price(&messages.financial_open, mark.open)));
+        lines.extend([
             price(&messages.financial_high, mark.high),
             price(&messages.financial_low, mark.low),
             price(&messages.financial_close, mark.close),
-            Self::direction(messages, mark.open, mark.close),
-            Self::named(messages, &messages.financial_volume, &volume),
-        ];
+        ]);
+        lines.extend(openings.then(|| Self::direction(messages, mark.open, mark.close)));
+        if !spec.shows_volumes() {
+            return lines;
+        }
+        lines.push(Self::named(messages, &messages.financial_volume, &volume));
         if mark.volume.is_some() && mark.without_volume > 0 {
-            let count = mark.without_volume.to_string();
+            let count = self.numbers.count(mark.without_volume);
             lines.push(fill(
                 &messages.financial_without_volume,
                 &[("count", &count)],
@@ -145,6 +174,7 @@ impl Formats {
     pub(super) fn summary(
         &self,
         messages: &Messages,
+        spec: &FinancialSpec,
         facts: &FinancialSummary,
         places: usize,
     ) -> String {
@@ -154,30 +184,37 @@ impl Formats {
             return messages.financial_no_periods.clone();
         };
         let time = |c: Candle| self.time(c.t_ms);
+        let words = match spec.shows_openings() {
+            true => &messages.financial_summary,
+            false => &messages.financial_summary_closes,
+        };
         let mut sentences = vec![fill(
-            &messages.financial_summary,
+            words,
             &[
-                ("count", &facts.periods.to_string()),
+                ("count", &self.numbers.count(facts.periods)),
                 ("from", &time(first)),
                 ("to", &time(last)),
+                ("first", &self.price(first.close)),
                 ("open", &self.price(first.open)),
                 ("close", &self.price(last.close)),
                 ("high", &self.price(highest.high)),
                 ("high_time", &time(highest)),
                 ("low", &self.price(lowest.low)),
                 ("low_time", &time(lowest)),
-                ("rising", &facts.rising.to_string()),
-                ("falling", &facts.falling.to_string()),
-                ("unchanged", &facts.unchanged.to_string()),
+                ("rising", &self.numbers.count(facts.rising)),
+                ("falling", &self.numbers.count(facts.falling)),
+                ("unchanged", &self.numbers.count(facts.unchanged)),
             ],
         )];
-        sentences.push(fill(
-            &messages.financial_summary_volume,
-            &[
-                ("total", &self.summed_volume(messages, facts.volume)),
-                ("missing", &facts.without_volume.to_string()),
-            ],
-        ));
+        if spec.shows_volumes() {
+            sentences.push(fill(
+                &messages.financial_summary_volume,
+                &[
+                    ("total", &self.summed_volume(messages, facts.volume)),
+                    ("missing", &self.numbers.count(facts.without_volume)),
+                ],
+            ));
+        }
         sentences.extend(facts.overlays.iter().map(|o| {
             let value = o.last.map_or_else(
                 || messages.chart_missing.clone(),
@@ -188,7 +225,7 @@ impl Formats {
                 &[
                     ("title", &o.title),
                     ("value", &value),
-                    ("without", &o.without.to_string()),
+                    ("without", &self.numbers.count(o.without)),
                 ],
             )
         }));

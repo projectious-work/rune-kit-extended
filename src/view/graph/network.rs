@@ -12,7 +12,7 @@ use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use super::picture::{self, Picture, item_text, summary};
 use crate::model::base::{Loadable, ModelError};
 use crate::view::messages::{Messages, fill};
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{Act, Fold, StatePanel, loadable};
 use crate::view::tokens::{caption, measures};
 
 /// How many nodes the list shows at once.
@@ -43,6 +43,8 @@ pub struct GraphState {
     drag: (ZoomPanView, [f32; 2], bool),
     /// The size of a node as last built, for the keys that bring a node into view.
     node_size: Cell<[f32; 2]>,
+    /// The line of buttons above the pane.
+    tools: Fold,
 }
 
 /// Where the content of the pane lies: the position of its corner and its size.
@@ -70,6 +72,7 @@ impl GraphState {
             page: 0,
             drag: (ZoomPanView::Fit, [0.0; 2], false),
             node_size: Cell::new([0.0; 2]),
+            tools: Fold::default(),
         }
     }
 
@@ -276,9 +279,9 @@ impl<S: 'static> Hands<S> {
         })
     }
 
-    fn step(&self, step: Move) -> TxHandler {
+    fn step(&self, step: Move) -> Act<S> {
         let hands = self.clone();
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+        Rc::new(move |s: &mut S, tx: &mut Tx| {
             pane::apply(&mut (hands.get_mut)(s).zoom, step, tx);
         })
     }
@@ -388,8 +391,16 @@ impl<S: 'static> GraphView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let place = format!("{}/state", state.key);
         let frame = col()
@@ -415,7 +426,9 @@ impl<S: 'static> GraphView<S> {
         let (pane, left_out) = self.pane(state, &hands, kit);
         let press = |step: Move| hands.step(step);
         // The scale is read after the pane has measured.
-        let bar = pane::toolbar(&state.key, state.zoom.scale(), kit, &press);
+        let folds = Rc::clone(&self.get_mut);
+        let bar = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).tools);
+        let bar = pane::zooms(bar, state.zoom.scale(), kit, &press).build(&state.tools, kit, layer);
         let mut frame = frame.child(bar).child(pane);
         if left_out {
             frame = frame.child(
@@ -555,6 +568,12 @@ fn pages<S: 'static>(
             .build(kit)
             .key(format!("{}/{part}", state.key))
     };
+    // Named, so that a picture leaves the buttons out.
+    let turn = |part: &str, name: &str, target| {
+        row()
+            .key(format!("{}/{part}/view-control", state.key))
+            .child(turn(part, name, target))
+    };
     let range = fill(
         &messages.graph_range,
         &[
@@ -597,10 +616,9 @@ pub(in crate::view) fn story_graph(state: &GraphState, kit: &Kit) -> El {
         messages: &messages,
         press: None,
     });
-    let press = |_: Move| TxHandler::any(|_| {});
     col()
         .gap(measures(kit).space.related)
         .items_start()
-        .child(pane::toolbar(&state.key, 1.0, kit, &press))
+        .child(pane::story_toolbar(&state.key, kit))
         .child(drawn.el)
 }

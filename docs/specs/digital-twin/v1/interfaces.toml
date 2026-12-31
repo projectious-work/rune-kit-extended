@@ -1,0 +1,13 @@
+# Interface catalog of digital-twin (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[example]
+name = "scene-gallery, page Digital twin"
+source = "crates/scene/examples/scene-gallery/twin.rs"
+
+[uses]
+crate = "DataGrid, ChartView, GanttView, LinkContext, themes"
+sim = "Simulation, physics::d3"
+scene = "Stage, SceneView3, SceneState3"

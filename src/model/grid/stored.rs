@@ -4,8 +4,8 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{
-    CellValue, ColumnView, Decimal, Filter, FilterSpec, Finite, SCHEMA_VERSION, SortSpec,
-    ViewConfig,
+    CellValue, ColumnView, Condition, ConditionGroup, Decimal, Filter, FilterSpec, Finite, Join,
+    SCHEMA_VERSION, SortSpec, ViewConfig,
 };
 use crate::model::base::Id;
 use crate::model::time::{Date, Instant};
@@ -29,7 +29,9 @@ pub(super) enum Value {
 #[serde(rename_all = "snake_case")]
 pub(super) enum Test {
     Is(Vec<Value>),
+    IsNot(Vec<Value>),
     Contains(String),
+    NotContains(String),
     AtLeast(Value),
     AtMost(Value),
     Missing,
@@ -50,11 +52,23 @@ struct Column {
     frozen: bool,
 }
 
+/// One part of a condition: a test of a column, or a group of parts.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Part {
+    Test(String, Test),
+    All(Vec<Part>),
+    Any(Vec<Part>),
+}
+
 #[derive(Serialize, Deserialize)]
 struct Layout {
     schema_version: u32,
     sort: Vec<Sort>,
     filters: Vec<(String, Test)>,
+    /// Since version 2; version 1 has none.
+    #[serde(default)]
+    condition: Option<Part>,
     search: String,
     group: Vec<String>,
     columns: Vec<Column>,
@@ -119,7 +133,9 @@ impl Test {
     pub(super) fn of(filter: &Filter) -> Option<Test> {
         Some(match filter {
             Filter::Is(all) => Test::Is(all.iter().map(Value::from).collect()),
+            Filter::IsNot(all) => Test::IsNot(all.iter().map(Value::from).collect()),
             Filter::Contains(text) => Test::Contains(text.clone()),
+            Filter::NotContains(text) => Test::NotContains(text.clone()),
             Filter::AtLeast(limit) => Test::AtLeast(limit.into()),
             Filter::AtMost(limit) => Test::AtMost(limit.into()),
             Filter::Missing => Test::Missing,
@@ -129,14 +145,52 @@ impl Test {
     }
 
     pub(super) fn read(self) -> Option<Filter> {
+        let list = |all: Vec<Value>| all.into_iter().map(Value::read).collect::<Option<_>>();
         Some(match self {
-            Test::Is(all) => Filter::Is(all.into_iter().map(Value::read).collect::<Option<_>>()?),
+            Test::Is(all) => Filter::Is(list(all)?),
+            Test::IsNot(all) => Filter::IsNot(list(all)?),
             Test::Contains(text) => Filter::Contains(text),
+            Test::NotContains(text) => Filter::NotContains(text),
             Test::AtLeast(limit) => Filter::AtLeast(limit.read()?),
             Test::AtMost(limit) => Filter::AtMost(limit.read()?),
             Test::Missing => Filter::Missing,
             Test::Present => Filter::Present,
         })
+    }
+}
+
+impl Part {
+    /// `None` for a test of the host. Such a test inside a group is left out.
+    fn of(condition: &Condition) -> Option<Part> {
+        Some(match condition {
+            Condition::Test(spec) => {
+                Part::Test(spec.column.as_str().to_owned(), Test::of(&spec.filter)?)
+            }
+            Condition::Group(group) => Part::group(group),
+        })
+    }
+
+    fn group(group: &ConditionGroup) -> Part {
+        let parts = group.parts.iter().filter_map(Part::of).collect();
+        match group.join {
+            Join::All => Part::All(parts),
+            Join::Any => Part::Any(parts),
+        }
+    }
+
+    fn read(self) -> Option<Condition> {
+        let group = |join, parts: Vec<Part>| {
+            let parts = parts.into_iter().map(Part::read).collect::<Option<_>>()?;
+            Some(Condition::Group(ConditionGroup { join, parts }))
+        };
+        match self {
+            Part::Test(column, test) => Some(Condition::Test(FilterSpec {
+                column: Id::new(column),
+                filter: test.read()?,
+            })),
+            Part::All(parts) => group(Join::All, parts),
+            Part::Any(parts) => group(Join::Any, parts),
+        }
     }
 }
 
@@ -158,14 +212,23 @@ impl Layout {
             width: c.width,
             frozen: c.frozen,
         };
+        let condition = match self.condition.map(Part::read) {
+            None => ConditionGroup::default(),
+            Some(part) => match part? {
+                Condition::Group(group) => group,
+                test @ Condition::Test(_) => ConditionGroup::all([test]),
+            },
+        };
         Some(ViewConfig {
-            schema_version: self.schema_version,
+            // An older arrangement is one of this version from here on.
+            schema_version: SCHEMA_VERSION,
             sort: self.sort.into_iter().map(sort).collect(),
             filters: self
                 .filters
                 .into_iter()
                 .map(filter)
                 .collect::<Option<_>>()?,
+            condition,
             search: self.search,
             group: self.group.into_iter().map(Id::new).collect(),
             columns: self.columns.into_iter().map(column).collect(),
@@ -194,6 +257,7 @@ impl Serialize for ViewConfig {
             filters: filters
                 .filter_map(|f| Some((text(&f.column), Test::of(&f.filter)?)))
                 .collect(),
+            condition: (!self.condition.is_empty()).then(|| Part::group(&self.condition)),
             search: self.search.clone(),
             group: self.group.iter().map(text).collect(),
             columns: self.columns.iter().map(column).collect(),
@@ -203,16 +267,17 @@ impl Serialize for ViewConfig {
 }
 
 /// Reads self-describing formats such as JSON. Of another version only the number is read, and
-/// reading fails with an error that says `unsupported_version` and the number (`RKA-018`).
+/// reading fails with an error that says `unsupported_version` and the number (`RKA-018`). Version 1 is
+/// read as one without a condition.
 impl<'de> Deserialize<'de> for ViewConfig {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<ViewConfig, D::Error> {
         let wrong = || serde::de::Error::custom("this is no stored table arrangement");
         match Stored::deserialize(deserializer).map_err(|_| wrong())? {
-            Stored::Known(layout) if layout.schema_version == SCHEMA_VERSION => {
+            Stored::Known(layout) if (1..=SCHEMA_VERSION).contains(&layout.schema_version) => {
                 layout.read().ok_or_else(wrong)
             }
             Stored::Known(Layout { schema_version, .. }) | Stored::Other { schema_version }
-                if schema_version != SCHEMA_VERSION =>
+                if !(1..=SCHEMA_VERSION).contains(&schema_version) =>
             {
                 // An empty value in its place could be stored again over the newer file.
                 Err(serde::de::Error::custom(format_args!(
@@ -330,7 +395,7 @@ mod tests {
         let large = text.replace(&i64::MAX.to_string(), "9223372036854775808");
         let long = text.replace("12.50", &"9".repeat(10_000));
         let deep = format!(r#"{{"schema_version":99,"x":{}"#, "[".repeat(100_000));
-        let negative = text.replace("\"schema_version\":1", "\"schema_version\":-1");
+        let negative = text.replace("\"schema_version\":2", "\"schema_version\":-1");
         for wrong in [&twice, &large, &long, &deep, &negative] {
             assert!(serde_json::from_str::<ViewConfig>(wrong).is_err());
         }
@@ -343,7 +408,7 @@ mod tests {
     #[test]
     fn dgr009_other_versions_are_refused_whatever_their_fields() {
         let text = serde_json::to_string(&config()).unwrap();
-        let newer = text.replace("\"schema_version\":1", "\"schema_version\":99");
+        let newer = text.replace("\"schema_version\":2", "\"schema_version\":99");
         for newer in [
             newer.as_str(),
             r#"{"columns":{"new":1},"schema_version":99}"#,

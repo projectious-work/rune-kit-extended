@@ -9,7 +9,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::planning::{CapacityEvent, CapacityMode, CapacityState, CapacityView};
 
 use super::bench_project::day;
-use super::{Gallery, dates, layout};
+use super::{Gallery, dates, export, layout};
 
 /// The state of the page.
 pub struct Workload {
@@ -110,10 +110,10 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let view = CapacityView::new("Capacity", |g| &own(g).state, |g| &mut own_mut(g).state)
-        .format_date(dates::short)
         .on_event(|g: &mut Gallery, event, _: &mut Tx| own_mut(g).event(&event))
         .build(state, k);
     let said = layout::status(k, "capacity/said", &workload.said);
+    let view = export::on(state, k, "capacity", |g| &own(g).state, view);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
-    layout::work(k, Some(layout::controls(k, [said])), view, None)
+    layout::told(k, None, said, layout::panel(k, view), None)
 }

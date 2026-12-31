@@ -1,0 +1,37 @@
+slug = "relations-and-chains"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-137"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two more kinds of drawings inside the library."
+module = "They stand in the module for drawings that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The tables of a shop"
+caption = "The ends of the lines say how many rows belong together: a customer has any number of orders, an order exactly one customer."
+alt = "Tables with their columns, joined by lines with right angles. At the ends of the lines stand crow's feet, circles and short lines across."
+file = "design/page.png"
+
+[[view]]
+kind = "flow"
+title = "How a drawing comes about"
+caption = "The application gives data without places; the library arranges them."
+alt = "The application gives entities and relations, the library checks them, arranges them and shows them. The user selects one and its details are read out."
+file = "diagrams/flow.toml"

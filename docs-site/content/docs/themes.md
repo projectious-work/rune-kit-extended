@@ -51,6 +51,18 @@ fn main() {
 | `NavyDark` | dark on navy, the usual dark look |
 | `DeepDark` | a darker one, close to black |
 
+## Rune's own charts
+
+The charts of this library take the brand's colors by themselves. `BarChart` and `LineChart` of Rune's kit draw their series in
+the accent and the status colors, so give them a `Kit` of their own:
+
+```rust
+use rune_kit_extended::view::theme_projectious::rune_theme_projectious::ThemeOptions;
+
+let options = ThemeOptions::new().with_appearance(AppearanceChoice::System);
+let bars = BarChart::new("hours").bar("Design", 310.0).build(&options.chart_kit(&k));
+```
+
 ## Let people choose
 
 The library does not keep which theme is chosen; your state does. To change it while the program runs, draw the next frame

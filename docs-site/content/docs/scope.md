@@ -6,10 +6,10 @@ icon: list
 ---
 
 This page follows the frozen concept,
-[`rune-kit-extended@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v2).
-It describes the whole plan. Version 0.2.1 has a part of it: the
-[reference](reference.md) lists what each Cargo feature contains today, and the
-[roadmap](roadmap.md) shows the order of work.
+[`rune-kit-extended@v5`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v5).
+The [reference](reference.md) lists what each Cargo feature contains, and the
+[roadmap](roadmap.md) shows the order of work. Both can be ahead of the last
+[release](../changelog/_index.md).
 
 ## Who it is for
 
@@ -22,16 +22,31 @@ It describes the whole plan. Version 0.2.1 has a part of it: the
 
 ## Capability areas
 
-| Area | What it adds to Rune Kit | In the gallery |
+| Area | What it adds to Rune Kit | Try it |
 |---|---|---|
-| Forms and patterns | Form state with conditional fields and synchronous, cross-field and asynchronous validation; property inspector; pagination, breadcrumbs, stepper; command palette; standard empty, loading and error states | {{< gallery-link "forms" "Forms" >}}, {{< gallery-link "properties" "Properties" >}}, {{< gallery-link "navigation" "Navigation" >}}, {{< gallery-link "commands" "Commands" >}}, {{< gallery-link "states" "States" >}}, {{< gallery-link "approvals" "Agent actions" >}}, {{< gallery-link "versions" "Version history" >}} |
-| Data grid | Stable row and column identity, so a selection follows its row; sorting, filters, groups and aggregates; column order, size and saved views; copy, paste and CSV or TSV export | {{< gallery-link "data-grid" "Data grid" >}}, {{< gallery-link "data-grid-remote" "Remote data" >}}, {{< gallery-link "pivot" "Pivot table" >}} |
-| Charts | One engine for linear, time, logarithmic and category scales; lines, areas, bars, points and candlesticks; tooltips, zoom, pan, linked views; streaming data; a text summary and keyboard access to the data | {{< gallery-link "charts" "Charts" >}}, {{< gallery-link "sparklines" "Sparklines" >}}, {{< gallery-link "live" "Live" >}}, {{< gallery-link "price" "Price" >}}, {{< gallery-link "statistical" "Statistical" >}}, {{< gallery-link "delivery" "Delivery" >}}, {{< gallery-link "shares" "Shares and flows" >}} |
-| Planning | Gantt, roadmap, calendar and resource views with work calendars and dependencies, on the same time axis as the charts | {{< gallery-link "planning" "Gantt" >}}, {{< gallery-link "roadmap" "Roadmap" >}}, {{< gallery-link "calendar" "Calendar" >}}, {{< gallery-link "resources" "Resources" >}}, {{< gallery-link "board" "Board" >}}, {{< gallery-link "network" "Network" >}}, {{< gallery-link "capacity" "Capacity" >}} |
-| Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks | {{< gallery-link "documents" "Documents" >}} |
-| Diagrams and graphs | A diagram view with pan and zoom, and a read-only graph view | {{< gallery-link "diagrams" "Diagrams" >}} |
-| Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views | {{< gallery-link "workbench" "Customers" >}}, {{< gallery-link "analytics" "Analytics" >}}, {{< gallery-link "project" "Project" >}}, {{< gallery-link "report" "Report" >}} |
-| Scenes and simulation (not in v0.2.1) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them | not yet |
+| Forms and patterns | Forms with conditional and repeated fields and their checks; inputs from dates to signatures; property inspector; command palette; approval of what an agent wants to do; version history; empty, loading and error states | {{< gallery-link "forms" "Forms" >}}, {{< gallery-link "properties" "Properties" >}}, {{< gallery-link "approvals" "Agent actions" >}} |
+| Tables | A data grid that keeps the selection on its row, with filters, groups, trees, saved views, formats and remote data; pivot tables | {{< gallery-link "data-grid" "Local data grid" >}}, {{< gallery-link "task-list" "Task list" >}}, {{< gallery-link "pivot" "Pivot table" >}} |
+| Charts | One engine for all kinds, from bars and lines to candles, violins and Smith charts; zoom, pan, linked views, live data, a chart builder; every value also by keyboard and as a table | {{< gallery-link "charts" "Core charts" >}}, {{< gallery-link "functions" "Curves and functions" >}}, {{< gallery-link "chart-builder" "Chart builder" >}} |
+| Planning | Gantt with critical path and constraints, roadmap, board, network, capacity and portfolio; calendars by the hour and bookings; files of Microsoft Project | {{< gallery-link "planning" "Plan" >}}, {{< gallery-link "board" "Board" >}}, {{< gallery-link "appointments" "Appointments" >}} |
+| Documents and editors | A viewer with outline, search, charts and formulas; a Markdown and a block editor; comments; several people in one document; pages for printing | {{< gallery-link "documents" "Documents" >}}, {{< gallery-link "block-editor" "Block editor" >}}, {{< gallery-link "working-together" "Working together" >}} |
+| Free canvas | Shapes, arrows, notes, tables and frames on a ground without edges, with mind maps, boards, voting and templates | {{< gallery-link "canvas" "Canvas" >}}, {{< gallery-link "whiteboard" "Whiteboard" >}} |
+| Diagrams and graphs | Mermaid diagrams; networks of thousands of nodes, trees and systems that arrange themselves; a node editor | {{< gallery-link "diagrams" "Diagrams" >}}, {{< gallery-link "networks" "Large networks" >}}, {{< gallery-link "node-editor" "Node editor" >}} |
+| Drawings and notation | Drawings as in textbooks, such as circuits, automata and geometry; formulas in TeX; chemistry, biology, chess, algorithms, citations and chords | {{< gallery-link "circuits" "Circuits and logic" >}}, {{< gallery-link "formulas" "Formulas" >}}, {{< gallery-link "chemistry" "Chemistry" >}} |
+| Maps | Countries or own regions with values, places and connections, without a network | {{< gallery-link "maps" "Maps" >}} |
+| Files and media | File manager, paged documents, image editor, carousel and comparison, JSON tree | {{< gallery-link "file-manager" "File manager" >}}, {{< gallery-link "page-view" "Paged documents" >}}, {{< gallery-link "image-editing" "Image editing" >}} |
+| Workspaces | Dashboards, docking, ribbon, notifications, guided tours, and a frame for phones | {{< gallery-link "docking" "Docking" >}}, {{< gallery-link "ribbon" "Ribbon" >}}, {{< gallery-link "phone-layouts" "Phone layouts" >}} |
+| Assistant and operations | A conversation with an AI service, a log that follows its newest lines, and a catalog of services | {{< gallery-link "conversation" "AI conversation" >}}, {{< gallery-link "logs" "Log" >}}, {{< gallery-link "services" "Services" >}} |
+
+The [gallery](../gallery.md#all-pages) lists every page.
+
+Four packages in [`crates/`](https://github.com/projectious-work/rune-kit-extended/tree/main/crates) go further. The library
+does not depend on them, so an application without them does not pay for them:
+
+| Package | What it adds |
+|---|---|
+| `adapter-sqlite`, `adapter-http` | show a table of an SQLite file or of an HTTP service in the data grid |
+| `sim` | simulation in fixed steps, with exact replay and physics |
+| `scene` | 2D and 3D scenes, 3D charts and glTF models, linked to the other views |
 
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already

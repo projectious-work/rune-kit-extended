@@ -1,10 +1,75 @@
 //! Module `model.export`: delimited text, written and read by the rules of RFC 4180
-//! (`data-grid`).
+//! (`data-grid`); with the feature `export` also Excel workbooks (`excel-export`), pictures as PNG
+//! (`chart-export`) and pages as PDF (`print-view`).
+//!
+//! All of it is a plain function over data that gives text or bytes. The host writes the file.
 
 use std::borrow::Cow;
 
 use crate::model::base::ModelError;
 use crate::model::base::unseen::is_unseen;
+
+#[cfg(feature = "export")]
+mod drawing;
+#[cfg(feature = "print")]
+mod paper;
+#[cfg(feature = "export")]
+mod pdf;
+#[cfg(feature = "export")]
+mod picture;
+#[cfg(feature = "export")]
+mod sheet;
+#[cfg(feature = "export")]
+mod workbook;
+#[cfg(feature = "export")]
+pub(in crate::model) mod xml;
+#[cfg(feature = "export")]
+mod zip;
+
+#[cfg(feature = "export")]
+pub use drawing::Drawing;
+#[cfg(feature = "export")]
+pub(crate) use drawing::{End, Ink, Item, Stroke, Way, rounded};
+#[cfg(feature = "print")]
+pub(crate) use paper::lines;
+#[cfg(feature = "print")]
+pub use paper::{PageSetup, Paper};
+#[cfg(feature = "export")]
+pub use pdf::PdfWriter;
+#[cfg(feature = "export")]
+pub use picture::Picture;
+#[cfg(feature = "export")]
+pub use sheet::{Sheet, SheetCell, SheetColumn};
+#[cfg(feature = "export")]
+pub use workbook::{WorkbookLimits, workbook};
+
+/// The checksum of ZIP and PNG over these parts in turn.
+#[cfg(feature = "export")]
+fn crc32(parts: &[&[u8]]) -> u32 {
+    const TABLE: [u32; 256] = {
+        let mut table = [0; 256];
+        let mut at = 0;
+        while at < 256 {
+            let mut value = at as u32;
+            let mut bit = 0;
+            while bit < 8 {
+                value = if value & 1 == 1 {
+                    0xEDB8_8320 ^ (value >> 1)
+                } else {
+                    value >> 1
+                };
+                bit += 1;
+            }
+            table[at] = value;
+            at += 1;
+        }
+        table
+    };
+    let bytes = parts.iter().copied().flatten();
+    !bytes.fold(!0, |sum, byte| {
+        TABLE[((sum ^ u32::from(*byte)) & 0xFF) as usize] ^ (sum >> 8)
+    })
+}
 
 /// What separates the fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

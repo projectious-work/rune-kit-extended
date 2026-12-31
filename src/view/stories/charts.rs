@@ -5,14 +5,20 @@ use rune_kit::Kit;
 
 use super::{Story, page};
 #[cfg(feature = "charts-statistical")]
+use crate::view::charts::story_days;
+#[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_delivery;
 #[cfg(feature = "charts-financial")]
 use crate::view::charts::story_financial;
+#[cfg(feature = "charts-special")]
+use crate::view::charts::story_special;
 #[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_statistical;
-use crate::view::charts::{story_chart, story_live, story_sparklines};
+use crate::view::charts::{story_chart, story_donut, story_live, story_slope, story_sparklines};
 #[cfg(feature = "charts-network")]
 use crate::view::charts::{story_hierarchy, story_sankey};
+#[cfg(feature = "maps")]
+use crate::view::map::story_map;
 
 fn chart(kit: &Kit) -> El {
     page(kit, story_chart(kit))
@@ -39,14 +45,6 @@ pub(super) fn stories() -> Vec<Story> {
         expected: &[],
         build,
     };
-    #[cfg_attr(
-        not(any(
-            feature = "charts-financial",
-            feature = "charts-network",
-            feature = "charts-statistical"
-        )),
-        allow(unused_mut)
-    )]
     let mut all = vec![
         Story {
             states: &["two series", "missing value"],
@@ -69,6 +67,7 @@ pub(super) fn stories() -> Vec<Story> {
             ..story("charts.sparkline.line", "Sparkline", sparkline)
         },
     ];
+    all.extend(whole(story));
     #[cfg(feature = "charts-financial")]
     all.push(Story {
         variant: "candles",
@@ -102,9 +101,160 @@ pub(super) fn stories() -> Vec<Story> {
             page(kit, story_delivery(kit))
         })
     });
+    #[cfg(feature = "charts-statistical")]
+    all.push(Story {
+        variant: "days",
+        states: &["days without a value"],
+        feature: "charts-statistical",
+        controls: &["Tab", "Arrow keys", "T"],
+        expected: &[("application", "Orders per day"), ("button", "Show table")],
+        ..story("charts.calendar.days", "CalendarHeatmap", |kit| {
+            page(kit, story_days(kit))
+        })
+    });
     #[cfg(feature = "charts-network")]
     all.extend(network(story));
+    #[cfg(feature = "charts-special")]
+    all.extend(special(story));
+    #[cfg(feature = "maps")]
+    all.push(Story {
+        variant: "europe",
+        states: &["values", "places", "a connection"],
+        feature: "maps",
+        controls: &["Tab", "Arrow keys", "N", "P", "T"],
+        expected: &[
+            ("application", "Sales by country"),
+            ("button", "Show table"),
+        ],
+        ..story("maps.map.europe", "MapView", |kit| {
+            page(kit, story_map(kit))
+        })
+    });
     all
+}
+
+/// One story of each group of special charts, made with the `story` of the other charts.
+#[cfg(feature = "charts-special")]
+fn special(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 9] {
+    [
+        Story {
+            variant: "gauge",
+            states: &["three bands", "target"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Use of the hall"), ("button", "Show table")],
+            ..story("charts.special.gauge", "SpecialChart", |kit| {
+                page(kit, story_special("gauge", kit))
+            })
+        },
+        Story {
+            variant: "violin",
+            states: &["two groups"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "V", "T"],
+            expected: &[("application", "Cycle time"), ("button", "Show table")],
+            ..story("charts.special.violin", "SpecialChart", |kit| {
+                page(kit, story_special("violin", kit))
+            })
+        },
+        Story {
+            variant: "matrix",
+            states: &["two groups"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "V", "T"],
+            expected: &[("application", "Tool trials"), ("button", "Steel")],
+            ..story("charts.special.matrix", "SpecialChart", |kit| {
+                page(kit, story_special("matrix", kit))
+            })
+        },
+        Story {
+            variant: "polar",
+            states: &["sectors"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Hours of wind"), ("button", "Show table")],
+            ..story("charts.special.polar", "SpecialChart", |kit| {
+                page(kit, story_special("polar", kit))
+            })
+        },
+        Story {
+            variant: "ranges",
+            states: &["two points", "one value missing"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Slow requests"), ("button", "Show table")],
+            ..story("charts.special.ranges", "SpecialChart", |kit| {
+                page(kit, story_special("ranges", kit))
+            })
+        },
+        Story {
+            variant: "functions",
+            states: &["pole", "axes through zero"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "+", "-", "0", "T"],
+            expected: &[("application", "Hyperbola"), ("button", "Show table")],
+            ..story("charts.special.functions", "SpecialChart", |kit| {
+                page(kit, story_special("functions", kit))
+            })
+        },
+        Story {
+            variant: "tally",
+            states: &["one group without anything"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[
+                ("application", "Vote of the board"),
+                ("button", "Show table"),
+            ],
+            ..story("charts.special.tally", "SpecialChart", |kit| {
+                page(kit, story_special("tally", kit))
+            })
+        },
+        Story {
+            variant: "lens",
+            states: &["part shown larger", "color by value"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "L", "+", "-", "0", "T"],
+            expected: &[("application", "Fading wave"), ("button", "Magnifier")],
+            ..story("charts.special.lens", "SpecialChart", |kit| {
+                page(kit, story_special("lens", kit))
+            })
+        },
+        Story {
+            variant: "pie",
+            states: &["small parts beside"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Budget"), ("button", "Show table")],
+            ..story("charts.special.pie", "SpecialChart", |kit| {
+                page(kit, story_special("pie", kit))
+            })
+        },
+    ]
+}
+
+/// The stories of charts that are always shown whole, made with the `story` of the other charts.
+fn whole(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 2] {
+    [
+        Story {
+            variant: "parts",
+            states: &["small parts together"],
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Costs"), ("button", "Show table")],
+            ..story("charts.donut.parts", "DonutChart", |kit| {
+                page(kit, story_donut(kit))
+            })
+        },
+        Story {
+            variant: "lines",
+            states: &["one line stands out"],
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Satisfaction"), ("button", "Show table")],
+            ..story("charts.slope.lines", "SlopeChart", |kit| {
+                page(kit, story_slope(kit))
+            })
+        },
+    ]
 }
 
 /// The stories of hierarchies and flows, made with the `story` of the other charts.

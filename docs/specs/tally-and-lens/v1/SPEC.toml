@@ -1,0 +1,51 @@
+slug = "tally-and-lens"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-140"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user looks, moves the magnifier and reads."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Ring of answers"
+caption = "One segment for each guest, from very good to very poor."
+alt = "A ring of 60 segments in green, gray, red and white with the name and count of each group beside it."
+file = "design/tally.png"
+
+[[view]]
+kind = "screen"
+title = "A part shown larger"
+caption = "The frame on the left is the picture on the right."
+alt = "A rising curve with a small frame at its start, joined by lines with a larger picture in which the curve swings."
+file = "design/detail.png"
+
+[[view]]
+kind = "screen"
+title = "Color along a line"
+caption = "The color is the speed."
+alt = "A closed curve in shades of blue, with the ends of the scale in kilometers per hour above it."
+file = "design/lap.png"
+
+[[view]]
+kind = "screen"
+title = "Magnifier"
+caption = "What is at the pointer, four times as large."
+alt = "A circle over a chart of points, in which the points stand further apart."
+file = "design/magnifier.png"

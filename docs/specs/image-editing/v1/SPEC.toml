@@ -1,0 +1,37 @@
+slug = "image-editing"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-111"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = false
+architecture = "The editor is one more component inside the library."
+module = "It stands in the new modules for viewers."
+network = "The library opens no connection and reads no file."
+data = "Nothing is stored; image and edits stay in the memory of the application."
+process = "The user edits, the application makes and stores the new image."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "The components are new; nothing that applications use today changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An image to edit"
+caption = "The tools are above the image, Cancel and Save at the end of the first row."
+alt = "The page Image editing in dark. Buttons to undo, redo, turn and mirror, a row with the tools Select, Crop, Pen, Arrow, Box, Ellipse and Cover, and the drawing of an old house."
+file = "design/editor.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "The row of tools scrolls sideways."
+alt = "The same tools on a narrow window above the image."
+file = "design/phone.png"

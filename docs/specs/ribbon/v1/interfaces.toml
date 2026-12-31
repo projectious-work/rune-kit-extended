@@ -1,0 +1,40 @@
+# Interface catalog of ribbon (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+module = "view.workbench"
+feature = "workbench"
+
+[item]
+new = ["RibbonItem::action(id, label, icon)", "RibbonItem::switch(id, label, icon, on)", "RibbonItem::menu(id, label, icon, [ToolChoice])"]
+builder = ["large()", "disabled(bool)"]
+
+[group]
+new = "RibbonGroup::new(id, title, [RibbonItem])"
+builder = ["keep(u8), 0 unless said otherwise"]
+
+[tab]
+new = "RibbonTab::new(id, title, [RibbonGroup])"
+
+[ribbon]
+new = "Ribbon::new(name, [RibbonTab], get -> &RibbonState, get_mut -> &mut RibbonState)"
+options = ["on_event(|state, RibbonEvent, tx|)"]
+build = "build(state, kit, layer) -> El: an open menu goes into the layer, which the host mounts over its view"
+state = ["RibbonState::new(key, tab)", "tab() -> &Id", "show(Id)", "collapsed() -> bool", "collapse(bool)"]
+events = ["Chosen(Id) of a command or of an entry of a menu", "TabShown(Id)", "Collapsed(bool)", "non_exhaustive"]
+element_keys = ["<key>", "<key>/tabs", "<key>/fold", "<key>/panel", "<key>/groups", "<key>/group/<id>", "<key>/group/<id>/open", "<key>/item/<id>", "<key>/line"]
+roles = { root = "group", tabs = "tablist", panel = "tabpanel", group = "group" }
+
+[room]
+stages = ["full: every command with its text", "small: large commands small, small ones as signs", "button: one button with a menu"]
+narrow = "below breakpoint.small of the design layer: one FoldedToolbar of narrow-layouts@v1"
+
+[messages]
+type = "WorkbenchMessages"
+fields = ["ribbon_collapse", "ribbon_expand", "ribbon_group, knows {title}"]
+
+[view_stories]
+ids = ["workbench.ribbon.groups"]
+
+[gallery]
+page = "ribbon"
+group = "Application frame"

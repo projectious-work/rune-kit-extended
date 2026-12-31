@@ -93,6 +93,7 @@ fn enter(rt: &mut Rt, key: &str) {
 fn open_at(size: (u32, u32), appearance: Appearance, bench: &str) -> Rt {
     let mut gallery = Gallery::new();
     gallery.set_appearance(appearance);
+    gallery.unfold_all();
     let dark = appearance == Appearance::Dark;
     let size = (size.0 as f32, size.1 as f32);
     let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
@@ -324,9 +325,9 @@ fn wbx020_a_task_chosen_in_the_resources_is_current_in_the_plan_and_the_properti
 fn wbx023_the_baseline_is_hidden_and_shown_again() {
     let mut rt = open("project");
     assert!(project(&rt).gantt().baseline_shown());
-    enter(&mut rt, "project-plan/toolbar/baseline");
+    enter(&mut rt, "project-plan/toolbar/item/baseline");
     assert!(!project(&rt).gantt().baseline_shown());
-    enter(&mut rt, "project-plan/toolbar/baseline");
+    enter(&mut rt, "project-plan/toolbar/item/baseline");
     assert!(project(&rt).gantt().baseline_shown());
 }
 

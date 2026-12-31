@@ -57,16 +57,17 @@ const ADDED: [&str; 4] = [
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml";
 
-/// Repository inputs copied for a violation test. `xtask/` is copied too, because Cargo needs every
+/// Repository inputs copied for a violation test. `crates/` and `xtask/` are copied too, because Cargo needs every
 /// workspace member to read the workspace (`no-theme-dependency` runs `cargo metadata`).
-const COPIED: [&str; 9] = [
+const COPIED: [&str; 10] = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "clippy.toml",
     ".cargo",
+    "crates",
     "src",
     "scripts",
     "docs/specs",
@@ -743,18 +744,22 @@ fn module_layout_rejects_missing_cfg() {
     let copy = fresh_copy("module_layout_rejects_missing_cfg");
     let layer = copy.join("src/model/mod.rs");
     let decl = line_of(&layer, "pub mod time;");
-    let attr = decl - 1;
-    let attr_text = read(&layer)
-        .lines()
-        .nth(attr - 1)
-        .unwrap_or_default()
-        .trim()
-        .to_string();
+    let content = read(&layer);
+    let lines: Vec<&str> = content.lines().map(str::trim).collect();
+    let start = lines[..decl - 1]
+        .iter()
+        .rposition(|l| l.starts_with("#[cfg("))
+        .expect("model.time has a cfg attribute");
     assert!(
-        attr_text.starts_with("#[cfg("),
-        "expected the cfg attribute of model.time on the line before `pub mod time;`, found {attr_text:?}"
+        !lines[start..decl - 1]
+            .iter()
+            .any(|l| l.starts_with("pub mod")),
+        "expected the cfg attribute of model.time right before `pub mod time;`"
     );
-    remove_line(&layer, attr);
+    // rustfmt breaks a long attribute over several lines.
+    for line in (start + 1..decl).rev() {
+        remove_line(&layer, line);
+    }
     let run = fitness_in(&copy, &["module-layout"]);
     assert_fails_at(&run, "module-layout", "src/model/mod.rs", None);
 }
@@ -770,6 +775,20 @@ fn module_layout_rejects_unsorted_features() {
         decl - 1,
         r#"#[cfg(any(feature = "planning", feature = "charts-core", feature = "data-grid"))]"#,
     );
+    let run = fitness_in(&copy, &["module-layout"]);
+    assert_fails_at(&run, "module-layout", "src/model/mod.rs", None);
+}
+
+/// WSC-006: a feature that is missing in an attribute over several lines is a violation.
+#[test]
+fn module_layout_rejects_missing_feature_in_long_attribute() {
+    let copy = fresh_copy("module_layout_rejects_missing_feature_in_long_attribute");
+    let layer = copy.join("src/model/mod.rs");
+    let decl = line_of(&layer, "pub mod time;");
+    let content = read(&layer);
+    let lines: Vec<&str> = content.lines().map(str::trim).collect();
+    assert_eq!(lines[decl - 2], "))]", "model.time has a long attribute");
+    remove_line(&layer, decl - 2);
     let run = fitness_in(&copy, &["module-layout"]);
     assert_fails_at(&run, "module-layout", "src/model/mod.rs", None);
 }
@@ -887,6 +906,37 @@ fn render_boundary_allows_longer_identifier() {
         "const _: usize = canvas_size;",
     );
     assert_passes(&fitness_in(&copy, &["render-boundary"]), "render-boundary");
+}
+
+/// WSC-018: a module, a field, a value and a variant may be called like Rune's `canvas` and `Shape`.
+#[test]
+fn render_boundary_allows_own_names() {
+    let copy = fresh_copy("render_boundary_allows_own_names");
+    let file = copy.join("src/view/grid.rs");
+    append_line(&file, "use crate::model::canvas::Canvas;");
+    append_line(
+        &file,
+        "fn f(canvas: &C) -> Form { canvas.get(); s.canvas(); Form::Shape(1) }",
+    );
+    append_line(&file, "enum Form { Shape(u8) }");
+    assert_passes(&fitness_in(&copy, &["render-boundary"]), "render-boundary");
+}
+
+/// WSC-018: Rune's names are a violation in a group and where they are used.
+#[test]
+fn render_boundary_rejects_grouped_and_used_names() {
+    for code in [
+        "use rune::{El, Shape};",
+        "fn f() { Shape::new(); }",
+        "fn f() { rune::canvas(s); }",
+        "use rune::canvas_with;",
+        "fn f() { canvas_with(s); }",
+    ] {
+        let copy = fresh_copy("render_boundary_rejects_grouped_and_used_names");
+        let line = append_line(&copy.join("src/view/grid.rs"), code);
+        let run = fitness_in(&copy, &["render-boundary"]);
+        assert_fails_at(&run, "render-boundary", "src/view/grid.rs", Some(line));
+    }
 }
 
 /// WSC-018: `src/view/render.rs` and files under `src/view/render/` may use `canvas`.
@@ -1456,8 +1506,8 @@ fn model_without_rune_follows_catalog_may_use() {
     let line = append_line(&copy.join("src/model/base.rs"), "use thiserror::Error;");
     replace_once(
         &copy.join(CATALOG),
-        r#"may_use = ["jiff", "serde", "serde_json", "thiserror"]"#,
-        r#"may_use = ["jiff", "serde", "serde_json"]"#,
+        r#"may_use = ["jiff", "miniz_oxide", "ratex-layout", "ratex-parser", "ratex-types", "roxmltree", "serde", "serde_json", "thiserror"]"#,
+        r#"may_use = ["jiff", "miniz_oxide", "ratex-layout", "ratex-parser", "ratex-types", "roxmltree", "serde", "serde_json"]"#,
     );
     let run = fitness_in(&copy, &["model-without-rune"]);
     assert_fails_at(&run, "model-without-rune", "src/model/base.rs", Some(line));

@@ -1,0 +1,45 @@
+[[node]]
+id = "host"
+name = "Application gives a report"
+column = 0
+row = 0
+role = "person"
+type = "person"
+
+[[node]]
+id = "state"
+name = "States change in place"
+column = 1
+row = 0
+new = true
+source = "TPV-025"
+
+[[node]]
+id = "list"
+name = "Problems stand first in the list"
+column = 2
+row = 0
+new = true
+source = "TPV-020"
+
+[[node]]
+id = "user"
+name = "User goes to the system"
+column = 3
+row = 0
+source = "TPV-023"
+
+[[link]]
+from = "host"
+to = "state"
+text = "new states"
+
+[[link]]
+from = "state"
+to = "list"
+text = "worst first"
+
+[[link]]
+from = "list"
+to = "user"
+text = "press"

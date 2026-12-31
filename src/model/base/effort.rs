@@ -1004,16 +1004,6 @@ pub(crate) enum CellText {
     },
 }
 
-#[cfg(feature = "data-grid")]
-impl CellText {
-    /// The text without its division, such as for the name of the cell.
-    pub(crate) fn into_text(self) -> String {
-        match self {
-            CellText::Whole(text) | CellText::Part { text, .. } => text,
-        }
-    }
-}
-
 #[cfg(feature = "patterns")]
 impl Room {
     /// The text with a code in place of each mark that is too much with the others in view. Nothing of it
@@ -1046,6 +1036,29 @@ impl Room {
             pieces(text)
         }
     }
+}
+
+/// Whether a text that stands alone, such as in a field, is too much work.
+#[cfg(any(feature = "assistant", feature = "canvas", feature = "editors"))]
+pub(crate) fn slow_layout(text: &str) -> bool {
+    !Room::new().takes(text)
+}
+
+/// Whether a text of lines, of which those near the view are laid out together, is too much work.
+#[cfg(feature = "editors")]
+pub(crate) fn slow_code(text: &str) -> bool {
+    let mut sum = Sum::default();
+    if text.lines().any(|line| sum.code_line(line)) {
+        return true;
+    }
+    let mut lines = text.lines().peekable();
+    while lines.peek().is_some() {
+        let mut near = Sum::default();
+        if lines.by_ref().take(LINES).any(|line| near.code(line)) {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(feature = "patterns")]

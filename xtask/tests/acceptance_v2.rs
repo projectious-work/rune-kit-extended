@@ -24,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
+const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml";
 
 /// Fitness functions of v2 that need neither `feature-matrix`'s time nor a later specification.
 const FAST: [&str; 11] = [
@@ -41,13 +41,14 @@ const FAST: [&str; 11] = [
     "build-settings",
 ];
 
-/// What the copy holds. `upstream` and `trial` exist only once their features are built.
-const COPIED: [&str; 11] = [
+/// What the copy holds. `upstream`, `trial` and `examples/mobile` exist only once their features are built.
+const COPIED: [&str; 12] = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "clippy.toml",
     ".cargo",
+    "crates",
     "src",
     "scripts",
     "docs",
@@ -267,7 +268,7 @@ fn wsc001_nested_workspaces_of_the_repository_are_excluded_and_unpublished() {
     let excluded = root["workspace"]
         .get("exclude")
         .and_then(toml::Value::as_array);
-    for folder in ["upstream", "trial"] {
+    for folder in ["upstream", "trial", "examples/mobile"] {
         let manifest = repo_root().join(folder).join("Cargo.toml");
         if !manifest.exists() {
             continue;
@@ -297,14 +298,18 @@ fn wsc001_nested_workspaces_of_the_repository_are_excluded_and_unpublished() {
 fn wsc001_the_gate_does_not_scan_nested_workspaces() {
     let copy = fresh_copy("nested");
     let bad = "use std::fs;\nuse rune_kit::Kit;\npub use rune::*;\nfn f() { let _ = canvas; }\n";
-    for folder in ["upstream", "trial"] {
+    for folder in ["upstream", "trial", "examples/mobile"] {
         write(&copy.join(folder).join("src/lib.rs"), bad);
         write(&copy.join(folder).join("src/model/grid.rs"), bad);
     }
     edit_toml(&copy.join("Cargo.toml"), |m| {
         table_at(m, &["workspace"]).insert(
             "exclude".to_owned(),
-            toml::Value::Array(vec!["upstream".into(), "trial".into()]),
+            toml::Value::Array(vec![
+                "upstream".into(),
+                "trial".into(),
+                "examples/mobile".into(),
+            ]),
         );
     });
     let run = fitness(&copy, &FAST);
@@ -361,7 +366,10 @@ fn wsc002_manifest_has_the_development_and_target_dependencies() {
         features_of(&of(MACOS)["rune"]),
         ["macos-media", "metal-backend"]
     );
-    assert_eq!(features_of(&of(WASM)["rune"]), ["web-browser", "web-video"]);
+    assert_eq!(
+        features_of(&of(WASM)["rune"]),
+        ["split", "web-browser", "web-video"]
+    );
     assert_eq!(of(WASM)["web-sys"]["version"].as_str(), Some("0.3"));
     assert_eq!(features_of(&of(WASM)["web-sys"]), ["Navigator", "Window"]);
     let rune = &manifest["dependencies"]["rune"];
@@ -539,7 +547,7 @@ fn wsc020_undefined_pending_identities_are_not_accepted() {
     }
 }
 
-/// `upstream-inventory@v1` defines `capability-matrix-paths`: it is accepted, and either runs or is
+/// `upstream-inventory@v2` defines `capability-matrix-paths`: it is accepted, and either runs or is
 /// still skipped with the roadmap item.
 #[test]
 fn wsc025_a_defined_pending_function_is_accepted_once() {
@@ -787,8 +795,11 @@ fn wsc027_another_revision_everywhere_passes_without_a_change_under_docs_specs()
     let copy = fresh_copy("rev-other");
     let (old, new) = (pinned(&copy), "0123456789abcdef0123456789abcdef01234567");
     assert_eq!(old.len(), 40);
-    for file in ["Cargo.toml", "Cargo.lock"] {
-        let path = copy.join(file);
+    let mut files = vec![copy.join("Cargo.toml"), copy.join("Cargo.lock")];
+    for package in fs::read_dir(copy.join("crates")).expect("the companion packages") {
+        files.push(package.expect("an entry").path().join("Cargo.toml"));
+    }
+    for path in files {
         write(&path, &read(&path).replace(&old, new));
     }
     assert_passes(&copy, "one-rune-revision");
@@ -856,7 +867,7 @@ fn wsc027_a_shortened_or_missing_revision_fails() {
 #[test]
 fn wsc027_nested_workspaces_of_the_repository_use_the_same_revision() {
     let pinned = pinned(&repo_root());
-    for folder in ["upstream", "trial"] {
+    for folder in ["upstream", "trial", "examples/mobile"] {
         let lock = repo_root().join(folder).join("Cargo.lock");
         if !lock.exists() {
             continue;

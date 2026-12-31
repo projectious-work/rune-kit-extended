@@ -13,15 +13,41 @@ pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], caption(kit), None)
 }
 
+/// The same in a style.
+#[cfg(feature = "charts-statistical")]
+pub(crate) fn measure_in(text: &str, style: rune::TextStyle) -> (f32, f32) {
+    rune::text::measure(text, &[], style, None)
+}
+
 /// The same for a name, which stands out from the values beside it.
-#[cfg(feature = "charts-network")]
+#[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) fn measure_name(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], crate::view::tokens::overline(kit), None)
 }
 
+/// `text` in the small style, shortened with an ellipsis to at most `room` points.
+pub(crate) fn shortened(kit: &Kit, text: &str, room: f32) -> String {
+    if room <= 0.0 || measure(kit, text).0 <= room {
+        return text.to_owned();
+    }
+    let ends: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
+    let cut = |chars: usize| format!("{}…", text[..ends[chars]].trim_end());
+    // The most characters that still fit.
+    let (mut fits, mut over) = (0, ends.len());
+    while over - fits > 1 {
+        let middle = fits + (over - fits) / 2;
+        if measure(kit, &cut(middle)).0 <= room {
+            fits = middle;
+        } else {
+            over = middle;
+        }
+    }
+    cut(fits)
+}
+
 /// A drawing of `primitives` of a fixed size, as the sign of a series.
 pub(crate) fn swatch(kit: &Kit, size: [f32; 2], primitives: &[Primitive]) -> El {
-    canvas(shape(primitives, &Paints::of(kit)))
+    canvas(shape(primitives, None, &Paints::of(kit)))
         .size(size[0], size[1])
         .a11y_hidden()
 }
@@ -33,7 +59,7 @@ pub(crate) fn sparkline_canvas(
     draw: impl Fn([f32; 2]) -> Vec<Primitive> + 'static,
 ) -> El {
     let paints = Paints::of(kit);
-    canvas_with(move |size, _| shape(&draw(size), &paints))
+    canvas_with(move |size, _| shape(&draw(size), None, &paints))
         .w_full()
         .h_full()
         .a11y_hidden()

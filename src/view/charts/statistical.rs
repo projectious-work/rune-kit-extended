@@ -12,6 +12,7 @@ mod table;
 mod text;
 
 pub use chart::StatisticalChart;
+pub(super) use draw::color as scale_color;
 pub use state::{StatItem, StatisticalEvent, StatisticalState};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_statistical;

@@ -49,6 +49,8 @@ use rune_kit_extended::view::workbench::{
 
 /// The categories that the Pareto chart shows.
 pub const PRODUCTS: [&str; 5] = ["Sensors", "Valves", "Pumps", "Drives", "Cables"];
+/// The height of a panel where the panels stand below each other, in a narrow window.
+const PANEL: f32 = 440.0;
 const REGIONS: [&str; 4] = ["North", "South", "West", "East"];
 /// The short names of the months.
 pub const MONTHS: [&str; 12] = [
@@ -197,13 +199,18 @@ fn month_chart(shown: &[f64; 12], selected: &[f64; 12]) -> ChartSpec {
     let series = |id: &str, title: &str, values| {
         Series::new(Id::new(id), title, Mark::Bars, samples(values))
     };
-    ChartSpec::new(
+    let chart = ChartSpec::new(
         "Revenue by month",
         AxisSpec::new("Month of 2026", AxisKind::Categories(months.into())),
         AxisSpec::new("Euros", AxisKind::Linear),
     )
-    .series(series("shown", "Shown", shown))
-    .series(series("selected", "Selected", selected))
+    .series(series("shown", "Shown", shown));
+    // The bars share their place, so there is a second one only with something to show.
+    if selected.iter().any(|&y| y > 0.0) {
+        chart.series(series("selected", "Selected", selected))
+    } else {
+        chart
+    }
 }
 
 fn product_chart(values: &[f64; 5]) -> StatSpec {
@@ -267,7 +274,10 @@ impl Analytics {
     #[allow(dead_code)] // Used by the tests.
     pub fn by_month(&self) -> [Vec<f64>; 2] {
         let series = self.months.spec().all_series();
-        let values = |at: usize| series[at].samples.iter().filter_map(|s| s.y).collect();
+        let values = |at: usize| {
+            let samples = series.get(at).into_iter().flat_map(|s| s.samples.iter());
+            samples.filter_map(|s| s.y).collect()
+        };
         [values(0), values(1)]
     }
 
@@ -421,17 +431,30 @@ impl Analytics {
     /// The caption: what is shown, filtered and selected.
     fn caption(&self) -> String {
         let (count, sum, picked, part) = self.totals;
-        let mut line = format!("{count} orders · {sum:.0} €");
+        let mut line = format!("{count} orders · {} €", grouped(sum));
         for column in ["product", "month"] {
             if let Some([value]) = self.chosen(column) {
                 line.push_str(&format!(" · only {column} {value}"));
             }
         }
         if picked > 0 {
-            line.push_str(&format!(" · {picked} selected: {part:.0} €"));
+            line.push_str(&format!(" · {picked} selected: {} €", grouped(part)));
         }
         line
     }
+}
+
+/// `345,138`: a sum in whole euros as people read it.
+fn grouped(sum: f64) -> String {
+    let digits = format!("{:.0}", sum.abs());
+    let mut text = String::from(if sum <= -0.5 { "-" } else { "" });
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
 }
 
 fn grid<S: Host>(s: &S) -> &DataGridState {
@@ -485,7 +508,7 @@ fn orders_panel<S: Host>(state: &S, k: &Kit) -> El {
         .h_full()
         .gap(k.ext::<Design>().spacing().related)
         .child(bar)
-        .child(table::<S>().build(state, k))
+        .child(table::<S>().cards(k.touch_controls()).build(state, k))
 }
 
 fn nothing(k: &Kit, key: &str) -> El {
@@ -573,6 +596,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
     for (id, title) in PANELS {
         board = board.title(Id::new(id), title);
     }
+    board = board.stacked(PANEL);
     col()
         .grow(1.0)
         .self_stretch()

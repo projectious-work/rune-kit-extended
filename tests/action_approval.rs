@@ -1,4 +1,4 @@
-//! Approval of agent actions (`action-approval@v1`), without a window.
+//! Approval of agent actions (`action-approval@v2`), without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

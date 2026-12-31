@@ -1,0 +1,20 @@
+# Interface catalog of media-views (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "viewers"
+
+[view_viewers]
+item = "MediaItem::new(id, description): image(Pixels), failed(reason), caption(text)"
+carousel_state = "CarouselState, Default: shown() -> Option<&Id>, show(Id)"
+carousel = "Carousel::new(key, label, state, state_mut, items: fn(&S) -> &[MediaItem]): on_shown(..), build(&S, &Kit) -> El"
+compare_state = "CompareState, Default at the middle: at() -> f32 from 0 to 1, set(f32)"
+compare = "ImageCompare::new(key, before: MediaItem, after: MediaItem, state, state_mut): build(&S, &Kit) -> El"
+messages = "ViewerMessages, an extension of the Kit; its fields that start with carousel_ and compare_"
+tokens = "ViewerTokens: stage"
+
+[view_stories]
+ids = ["viewers.carousel.images", "viewers.image-compare.halves"]
+
+[gallery]
+page = "images"
+group = "data"

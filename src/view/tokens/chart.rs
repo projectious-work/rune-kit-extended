@@ -3,7 +3,7 @@
 use rune::Color;
 use rune_kit::{Kit, KitExt};
 
-/// Tokens of the feature `charts-core`.
+/// Tokens of the feature `charts-core`; every drawing with lines takes its widths from here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartTokens {
     /// Plot area.
@@ -38,10 +38,20 @@ pub struct ChartTokens {
     pub selection: Color,
     /// Notes and reference lines.
     pub annotation: Color,
+    /// Width of a grid line or another guide, quiet by its color, in points.
+    pub guide_width: f32,
+    /// Width of an axis, its ticks, an arrow and a connection, in points.
+    pub axis_width: f32,
+    /// Width of the outline of a pale area, in points.
+    pub outline_width: f32,
     /// Width of a series line, in points.
     pub line_width: f32,
+    /// Width of a line that stands out from the others, in points.
+    pub strong_width: f32,
     /// Width of a marker, in points.
     pub marker_size: f32,
+    /// How much of its color the area below a line or inside an outline has.
+    pub area_share: f32,
 }
 
 /// The second to fifth series on a light background: orange, teal, violet and magenta, no color of a
@@ -57,7 +67,8 @@ impl KitExt for ChartTokens {
             if kit.dark { SERIES_DARK } else { SERIES_LIGHT }.map(Color::srgb);
         ChartTokens {
             background: c.bg_base,
-            axis: c.icon_faint,
+            // Read with the words beside it, so as strong as they are.
+            axis: c.text_muted,
             // Half as strong as a border, so that grid lines stay clearly behind axes and data.
             grid_line: c.border_muted.alpha(c.border_muted.a * 0.5),
             label: c.text_muted,
@@ -73,8 +84,15 @@ impl KitExt for ChartTokens {
             crosshair: c.icon_muted,
             selection: c.border_focus,
             annotation: c.warning.icon,
-            line_width: 1.5,
-            marker_size: 6.0,
+            // As strong as the stems of the letters beside them, data nearly twice as strong;
+            // thinner lines look weak next to text. The model draws plots with the same widths.
+            guide_width: 1.0,
+            axis_width: 1.25,
+            outline_width: 1.5,
+            line_width: 2.25,
+            strong_width: 3.0,
+            marker_size: 7.0,
+            area_share: 0.2,
         }
     }
 }

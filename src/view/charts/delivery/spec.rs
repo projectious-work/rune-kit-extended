@@ -10,7 +10,7 @@ use crate::model::chart::{
 use crate::model::plot::Sample;
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::{Messages, fill};
-use crate::view::render::computed_text;
+use crate::view::render::Numbers;
 
 fn millis(date: Date) -> f64 {
     (date.day_number() * DAY_MS) as f64
@@ -167,8 +167,8 @@ pub fn cycle_time_spec(
         let title = fill(
             &messages.delivery_percentile,
             &[
-                ("percent", &computed_text(percent)),
-                ("value", &computed_text(value)),
+                ("percent", &Numbers::default().computed(percent)),
+                ("value", &Numbers::default().computed(value)),
             ],
         );
         let samples: Vec<Sample> = ends

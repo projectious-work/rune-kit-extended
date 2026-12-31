@@ -1,0 +1,40 @@
+# Interface catalog of block-editor (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "editors"
+
+[model_editor]
+document = "BlockDocument, Default: new(impl IntoIterator<(BlockKind, u8, RichText)>), blocks() -> &[Arc<DocumentBlock>], get(BlockId), position(BlockId), numbers() -> Vec<usize>, check(&BlockLimits) -> Result<(), ModelError>, to_markdown() -> String"
+changes = "BlockDocument: set_text, edit_table -> bool; split, join_back, join_next, set_kind, set_image(BlockId, address, description), insert_below, paste, indent, shift, duplicate, remove -> Option<BlockPlace>; neighbour(BlockId, back: bool) -> Option<BlockPlace>"
+block = "DocumentBlock { id: BlockId, kind: BlockKind, depth: u8, text: RichText }"
+kind = "BlockKind::{Paragraph, Heading(u8), Bullet, Numbered, Task(bool), Quote, Code { language }, Divider, Image { address }, Table(BlockTable), Formula (with math)}, non_exhaustive; is_item(), has_text(), is_plain(): code or a formula, which hold no styles"
+place = "BlockPlace { block, cell: Option<(usize, usize)>, at }"
+table = "BlockTable: new(rows), empty(columns, rows), aligned(&[CellAlign]), rows(), columns(), cell(row, column), set_cell, insert_row, remove_row, insert_column, remove_column, align(column), set_align; CellAlign::{Start, Center, End}"
+text = "RichText: new, with_styles(text, Vec<StyledRange>), text(), styles(), is_empty(), slice, push, changed(&TextChange), one_line(), formulas() -> Vec<Range<usize>> (with math; the signs belong to the range); StyledRange { range, style }; TextStyle::{Bold, Italic, Strikethrough, Code, Link(String), Mention(Id)}"
+history = "BlockHistory: before, before_writing, undo, redo, can_undo, can_redo"
+mention = "MENTION = \"mention:\", the scheme of a name in Markdown"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+document = "BlockLimits { blocks: 2_000, text_bytes: 1_048_576, table_cells: 1_000 }"
+paragraph_effort = "fixed; the rule of document-viewer for lines of code"
+levels = "DEEPEST = 6"
+names = "fixed; 50 names of an answer show"
+
+[view_editor]
+state = "BlockEditorState::new(key): open(BlockDocument) -> Result<(), ModelError>, open_markdown(&str) -> Result<(), ModelError>, document(), is_changed(), is_simplified(), active() -> Option<BlockId>, change(FnOnce(&mut BlockDocument) -> Option<BlockPlace>) -> bool, undo(), redo(), set_limits(BlockLimits), saved(RequestId) -> Applied, save_failed(RequestId, reason) -> Applied, insert_image(RequestId, description, address) -> Applied, no_image(RequestId) -> Applied, mentions(RequestId, Loadable<Vec<MentionChoice>>) -> Applied, set_references(Option<ReferenceRules>), references() -> References (`cross-references`)"
+view = "BlockEditor::new(state: fn(&S) -> &BlockEditorState, state_mut: fn(&mut S) -> &mut BlockEditorState): on_event(..), stacked(bool), save_button(bool), image_button(bool), mentions(bool), images(Fn(&str) -> Option<Image>), link_schemes(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+event = "BlockEditorEvent::{Changed, Save { request, document: BlockDocument }, Cancelled(RequestId), ImageWanted(RequestId), MentionsWanted { request, query: String }, Link(LinkTarget)}, non_exhaustive"
+choice = "MentionChoice { id: Id, name: String, detail: String }"
+reader = "read_blocks(&str) -> ReadBlocks { document: BlockDocument, simplified: bool }"
+
+[tokens]
+EditorTokens = "as in markdown-editor"
+
+[messages]
+EditorMessages = "a type of its own, read with kit.ext; every text of the editor"
+
+[element_keys]
+keys = "<key>/tools, /tools/{undo, redo, kind, bold, italic, strike, code, link, mention, image, table, rule, block}, /kind/<id>, /block-menu/<id>, /link-box/{address, insert, remove, open}, /choice, /save, /scroll, /block/<id>, /text/<id>, /cell/<id>/<row>/<column>, /task/<id>, /choose/<id>, /simplified, /counts, /status, /refused, /save-failed"

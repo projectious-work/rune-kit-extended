@@ -1,0 +1,44 @@
+slug = "range-charts"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-122"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user only looks, reads and chooses."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Ranges"
+caption = "Half of the requests are faster than the hollow point, 95 of 100 are faster than the filled one."
+alt = "Six rows on one scale, each with a hollow point, a line and a filled point, and both values at the right."
+file = "design/requests.png"
+
+[[view]]
+kind = "screen"
+title = "Ranges on a phone"
+caption = "Name and values stand above the line of their row."
+alt = "The same six rows at a width of 360 points."
+file = "design/requests-phone.png"
+
+[[view]]
+kind = "screen"
+title = "Events"
+caption = "Each line is one stop of a machine."
+alt = "Five rows of short upright lines over the hours of a day."
+file = "design/events.png"

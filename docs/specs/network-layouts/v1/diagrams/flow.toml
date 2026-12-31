@@ -1,0 +1,58 @@
+[[node]]
+id = "host"
+name = "Application gives nodes and links"
+column = 0
+row = 0
+role = "person"
+type = "person"
+
+[[node]]
+id = "check"
+name = "Within the limits?"
+column = 1
+row = 0
+role = "decision"
+source = "NWL-014"
+
+[[node]]
+id = "refused"
+name = "Refused with a reason"
+column = 1
+row = 1
+source = "NWL-014"
+
+[[node]]
+id = "work"
+name = "Places are found in steps"
+column = 2
+row = 0
+new = true
+source = "NWL-015"
+
+[[node]]
+id = "use"
+name = "User searches and follows links"
+column = 3
+row = 0
+new = true
+source = "NWL-022"
+
+[[link]]
+from = "host"
+to = "check"
+text = "data"
+
+[[link]]
+from = "check"
+to = "refused"
+text = "no"
+
+[[link]]
+from = "check"
+to = "work"
+text = "yes"
+
+[[link]]
+from = "work"
+to = "use"
+text = "done"

@@ -1,4 +1,4 @@
-//! The data grid (`data-grid@v1`) without a window.
+//! The data grid (`data-grid@v5`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -759,11 +759,11 @@ fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
 #[cfg(feature = "serde")]
 #[test]
 fn dgr009_a_stored_arrangement_is_checked_before_it_is_used() {
-    let newer = r#"{"schema_version":2,"anything":true}"#;
+    let newer = r#"{"schema_version":99,"anything":true}"#;
     let error = serde_json::from_str::<ViewConfig>(newer)
         .unwrap_err()
         .to_string();
-    assert!(error.contains("unsupported_version 2"), "{error}");
+    assert!(error.contains("unsupported_version 99"), "{error}");
     let stored = r#"{"schema_version":1,"sort":[{"column":"gone","descending":true}],"filters":[],
         "search":"","group":[],"columns":[]}"#;
     let mut grid = app().grid;
@@ -1362,6 +1362,34 @@ fn width(rt: &Runtime<App>, column: &str) -> f32 {
         .width
 }
 
+/// How wide a column is drawn.
+fn drawn(rt: &Runtime<App>, column: &str) -> f32 {
+    let path = format!("/header/{column}");
+    let all = rt.elements();
+    all.iter().find(|e| e.path.ends_with(&path)).unwrap().rect[2]
+}
+
+#[test]
+fn dgr051_columns_share_the_width_until_one_is_changed() {
+    let columns = ["c0", "c1", "c2"];
+    let mut rt = nested(app());
+    rest(&mut rt);
+    let mut grid = rt.elements().into_iter();
+    let grid = grid.rfind(|e| e.key.as_deref() == Some("grid/root"));
+    let grid = grid.unwrap().rect[2];
+    let all = |rt: &Runtime<App>| columns.map(|c| drawn(rt, c));
+    let shared: f32 = all(&rt).iter().sum();
+    assert!((grid - shared).abs() <= 3.0, "{shared} of {grid}");
+    // The arrangement that a host stores knows nothing of it.
+    assert!(columns.iter().all(|c| width(&rt, c) == 140.0));
+    let before = all(&rt);
+    let at = divider(&mut rt, "c0");
+    drag(&mut rt, at, -40.0);
+    rest(&mut rt);
+    assert_eq!(all(&rt), [before[0] - 40.0, before[1], before[2]]);
+    assert_eq!(columns.map(|c| width(&rt, c)), all(&rt));
+}
+
 /// The arrangements that the grid reported.
 fn arranged(rt: &mut Runtime<App>) -> usize {
     events(rt)
@@ -1389,9 +1417,11 @@ fn drag(rt: &mut Runtime<App>, from: (f32, f32), by: f32) {
 #[test]
 fn dgr032_a_column_is_resized_by_pointer_and_reset_is_reported() {
     let mut rt = nested(app());
+    rest(&mut rt);
+    let before = drawn(&rt, "c0");
     let at = divider(&mut rt, "c0");
     drag(&mut rt, at, 40.0);
-    assert_eq!(width(&rt, "c0"), 180.0);
+    assert_eq!(width(&rt, "c0"), before + 40.0);
     assert_eq!(arranged(&mut rt), 1);
     let (x, y) = divider(&mut rt, "c0");
     for _ in 0..2 {
@@ -1426,8 +1456,10 @@ fn dgr032_a_column_is_resized_and_reset_by_keyboard() {
 #[test]
 fn dgr032_a_column_is_dragged_to_another_place() {
     let mut rt = nested(app());
+    rest(&mut rt);
     let from = rt.find("header/c0/inner/title").unwrap();
-    drag(&mut rt, from, 200.0);
+    let by = drawn(&rt, "c0") * 1.4;
+    drag(&mut rt, from, by);
     let order: Vec<String> = rt
         .state
         .grid

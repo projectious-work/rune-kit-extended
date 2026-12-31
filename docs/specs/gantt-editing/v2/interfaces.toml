@@ -1,0 +1,51 @@
+# Interface catalog of gantt-editing (feature v2).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+gantt_catalog = "docs/specs/gantt-view/v2/interfaces.toml"
+
+[model_time]
+added = ["Zone::instant_of_wall(wall_ms) -> Option<Instant>: of a time in a gap or a fold, the one after the gap and the earlier of the two"]
+
+[model_plan]
+change = "PlanChange::{Time { task, before: Timing, after: Timing }, Progress { task, before: f64, after: f64 }, Link(Dependency), Unlink(Dependency), Pauses { task, before: Parts, after: Parts }, Deadline { task, before: Option<Date>, after: Option<Date> }, Constraint { task, before: Option<Constraint>, after: Option<Constraint> }}"
+parts = "Parts { timing: Timing, pauses: Vec<Timing> }: worked_ms(), split(worked_ms, pause_ms) -> Option<Parts>, pause_after(worked_ms) -> Option<usize>, worked() -> Vec<Timing>, join(pause) -> Option<Parts>"
+change_methods = ["inverse() -> PlanChange", "tasks() -> Vec<&Id>: the task, or both ends of the dependency"]
+plan_methods_added = ["applied(&PlanChange) -> Result<Plan, ModelError>", "cycle_with(extra: &[(Id, Id)], from: &Id, to: &Id) -> Option<Vec<Id>>", "contradicted(&Zone, &PlanChange) -> Vec<Id>", "broken_by(&Zone, &PlanChange) -> Vec<Id> of tasks"]
+task_methods_added = ["Task::shifted(Part, (delta_wall_ms, step_ms), &Zone) -> Option<Timing>: as shift, with work left around the pauses"]
+shift = "shift(Timing, Part::{Move, Start, End}, (delta_wall_ms, step_ms), &Zone) -> Option<Timing>"
+grips = "Grips::new([left, right], done, Kind, size) with at(x) -> Option<Grip::{Move, Start, End, Progress, LinkStart, LinkEnd}>"
+
+[gantt_view]
+builder_added = ["editable(bool)", "locked(ids)", "details(bool): false"]
+
+[gantt_state]
+methods_added = ["proposals() -> &[PlanProposal]", "accept(number) -> Applied", "reject(number, reason) -> Applied"]
+
+[gantt_event]
+variants_added = ["Proposed(PlanProposal)"]
+proposal = "PlanProposal { number: u64, change: PlanChange, contradicts: Vec<Id> of dependencies, breaks: Vec<Id> of tasks }"
+new_dependency = "its identity is \"<from>-<to>\", with a number behind it if that is taken; the host may give another"
+
+[keys]
+start = "M: move. S: start. E: end. P: progress. L: link from the current task. Delete or Backspace: unlink. With the details, X: split. J: join. D: deadline. C: constraint"
+in_a_time = "Left, Right: one step. PageUp, PageDown: one column of the zoom level, taken as 1, 7, 28 or 91 days"
+in_progress = "Left, Right: 5 %. Home: 0 %. End: 100 %"
+in_link = "Up, Down: the other task. Left, Right: the type"
+in_unlink = "Up, Down: the dependency"
+in_split = "Left, Right: the place. Up, Down: a longer or shorter pause. PageUp, PageDown: seven steps"
+in_join = "Left, Right: the pause"
+in_deadline = "Left, Right: a day. PageUp, PageDown: seven days. Delete or Backspace: clear"
+in_constraint = "as in_deadline. Up, Down: the kind"
+finish = "Enter: propose. Escape: cancel, or dismiss a message"
+
+[keys_of_elements]
+keys = "<key>/edit/choose (no task is chosen), <key>/edit/item/<move|progress|link>, <key>/edit/more (the menu with <start|end|unlink|split|join|deadline|constraint>), <key>/toolbar/<less|more|shorter|longer|previous|next|type|clear|apply|cancel>, <key>/preview, <key>/notice, <key>/notice/dismiss"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["planning.gantt.editing"]
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "the fields of Messages that start with gantt_ and are used by editing, from gantt_edit_bar to gantt_locked"
+details = "the fields of GanttDetailMessages from split to no_pauses, many_pauses among them"

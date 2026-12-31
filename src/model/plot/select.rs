@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use super::layer::Data;
+use super::layer::{Data, Layer};
 use super::marks::{BodyWidth, candle_reach};
 use super::project::Projection;
 use super::reduce::reduce;
@@ -24,12 +24,20 @@ impl Default for Selection {
     }
 }
 
-pub(super) fn select(data: &Data, bridged: bool, body: BodyWidth, p: &Projection) -> Selection {
+pub(super) fn select(layer: &Layer, body: BodyWidth, p: &Projection) -> Selection {
     if p.is_empty() {
         return Selection::default();
     }
-    match data {
-        Data::Line(samples) | Data::Area(samples, _) => Selection::Runs(runs(samples, bridged, p)),
+    let bridged = layer.bridged;
+    match &layer.data {
+        Data::Line(samples) => match &layer.extras.against {
+            Some(other) => Selection::Runs(paired(samples, |i| other.get(i).and_then(|s| s.y), p)),
+            None => Selection::Runs(runs(samples, bridged, p)),
+        },
+        Data::Area(samples, _) => Selection::Runs(runs(samples, bridged, p)),
+        Data::Ribbon(r) => Selection::Runs(paired(&r.samples, |i| r.base.get(i).copied(), p)),
+        Data::Spans(spans) => Selection::Items(spans.select(p)),
+        Data::Bubbles(bubbles) => Selection::Items(bubbles.select(p)),
         Data::Scatter(samples) => {
             let near = samples.near(p.view.x.start(), p.view.x.end());
             Selection::Items(where_within(samples, near, |s| {
@@ -92,6 +100,83 @@ fn visible_candles(candles: &[Candle], body: BodyWidth, p: &Projection) -> Vec<u
         .filter(|(_, c)| p.shows_candle(c) && p.view.y.meets(c.low, c.high))
         .map(|(i, _)| first + i)
         .collect()
+}
+
+/// The runs of a line whose values at the same places on a second line count too: both keep the
+/// shape that the reduction leaves them. A place without a second value stays in the runs.
+fn paired(
+    samples: &[Sample],
+    other: impl Fn(usize) -> Option<f64>,
+    p: &Projection,
+) -> Vec<Vec<usize>> {
+    let first = runs(samples, false, p);
+    if first.iter().map(Vec::len).sum::<usize>() == 0 {
+        return first;
+    }
+    // Only a line that was reduced can have lost an extreme of the other one.
+    let (Some(&from), Some(&to)) = (first[0].first(), first[first.len() - 1].last()) else {
+        return first;
+    };
+    if first.iter().map(Vec::len).sum::<usize>() > to - from {
+        return first;
+    }
+    let second: Vec<Sample> = (from..=to)
+        .map(|i| Sample {
+            x: samples[i].x,
+            y: samples[i].y.and_then(|_| other(i)),
+        })
+        .collect();
+    let more = runs(&second, false, p);
+    let mut kept: Vec<usize> = more.into_iter().flatten().map(|i| i + from).collect();
+    first
+        .into_iter()
+        .map(|mut run| {
+            if let (Some(&a), Some(&b)) = (run.first(), run.last()) {
+                run.extend(kept.extract_if(.., |i| (a..=b).contains(i)));
+            }
+            run.sort_unstable();
+            run.dedup();
+            run
+        })
+        .collect()
+}
+
+/// A run with the samples beside the window up to the next anchor of its pattern, so that the marks
+/// at the edges of the plot stay where they are while it moves. A gap ends it.
+pub(super) fn to_anchors(samples: &[Sample], run: &[usize], p: &Projection) -> Vec<usize> {
+    let (Some(&first), Some(&last), Some(anchors)) = (run.first(), run.last(), p.anchors()) else {
+        return run.to_vec();
+    };
+    let room = f64::from(anchors.step);
+    let far = |i: usize| p.exact(samples[i].x, 0.0)[0];
+    let shown = |i: usize| p.shown(&samples[i]).is_some();
+    // The first sample beyond an anchor is taken too: the line runs to it.
+    let mut from = first;
+    while from > 0 && far(from) > -room && shown(from - 1) {
+        from -= 1;
+    }
+    let mut to = last;
+    while to + 1 < samples.len() && far(to) < f64::from(p.width) + room && shown(to + 1) {
+        to += 1;
+    }
+    let columns = (room * f64::from(p.scale)).ceil() as u32;
+    let beside = |from: usize, to: usize| {
+        let ends = [far(from), far(to)];
+        reduce(
+            &samples[from..=to],
+            columns,
+            |s| Some(((p.exact(s.x, 0.0)[0] - ends[0]) / (ends[1] - ends[0]), s.y?)),
+            |_| false,
+        )
+        .into_iter()
+        .map(move |i| from + i)
+        .collect::<Vec<_>>()
+    };
+    let mut all = beside(from, first);
+    all.extend(run);
+    all.extend(beside(last, to));
+    all.dedup();
+    all
 }
 
 /// The reduced samples of the window, and the neighbour beyond each edge that the line runs to,

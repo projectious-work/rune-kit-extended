@@ -1,0 +1,14 @@
+# Interface catalog of band-charts (feature v1). Cargo feature `charts-core`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[model]
+items = [
+  "BandSample { x, range: Option<(f64, f64)> }, Series::band(id, title, &[BandSample])",
+  "Series::{colored_like(id), errors(ranges), range(index)}",
+  "Series::deviation(id, title, &of, count, times) -> Result<Series, ModelError>",
+  "ChartSpec::{difference(of, to), compared()}, Difference { of, to }",
+]
+
+[messages]
+fields = "ChartMessages: the texts of a range and of a difference"

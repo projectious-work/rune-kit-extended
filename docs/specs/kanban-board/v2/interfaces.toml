@@ -1,0 +1,38 @@
+# Interface catalog of kanban-board (feature v2).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[module]
+id = "view.patterns"
+feature = "patterns"
+
+[data]
+column = "BoardColumn::new(id, title).limit(u32)"
+card = "BoardCard::new(id, column, title).assignee(text).labels(texts).due(text).lane(id)"
+lane = "BoardLane::new(id, title)"
+board = "Board::new(columns, cards) -> Result<Board, ModelError>; columns(), cards_in(column), card(id), column_of(id), len(), is_empty(), applied(&CardMove); Board::with_lanes(columns, lanes, cards) -> Result<Board, ModelError>; lanes(); lane_of(card) -> Option<&BoardLane>"
+place = "Place { column: Id, lane: Option<Id>, before: Option<Id> }: the lane is None on a board without lanes"
+move = "CardMove { card: Id, from: Place, to: Place } with inverse()"
+
+[view]
+builder = "KanbanBoard::new(state, state_mut).editable(bool).locked(ids).closed(columns).on_event(handler).build(&state, &kit)"
+state = "BoardState::new(key); set_board(Board); board(); select(id) -> bool; selected(); holding() -> Option<CardMove>; proposals(); accept(number) -> Applied; reject(number, reason) -> Applied; is_lane_folded(lane) -> bool; set_lane_folded(lane, bool) -> bool"
+events = "BoardEvent::{CurrentChanged(Id), Proposed(BoardProposal), LaneFolded { lane: Id, folded: bool }}"
+proposal = "BoardProposal { number: u64, change: CardMove }"
+
+[keys]
+select = "Up, Down: the card above or below. Left, Right: the next column with cards. Home, End: first and last of the column"
+pick_up = "Enter, Space or M"
+held = "Up, Down: the position. Left, Right: the column. Home, End: top and end. Enter or Space: drop. Escape: cancel"
+lanes = "Page Up, Page Down: the lane above or below, for the selection and for a held card. Up and Down go on in the next lane"
+other = "Escape: dismiss a message"
+
+[keys_of_elements]
+keys = "<key> (the component), <key>/board (focus), <key>/column/<column>, <key>/list/<column>, <key>/card/<card>, <key>/toolbar/<move|left|right|up|down|lane-up|lane-down|drop|cancel>, <key>/lane/<lane>, <key>/fold/<lane>, <key>/scroll and <key>/lines on a board with lanes, <key>/held (the card at the pointer), <key>/notice, <key>/notice/dismiss. An identity has % and / escaped"
+
+[view_stories]
+ids = ["patterns.kanban.board"]
+
+[message_fields]
+fields = "the fields of Messages that start with kanban_"
+lanes = "SwimlaneMessages, an own type of the Kit with a default: summary, lane_up, lane_down, place, cell, closed, is_closed"

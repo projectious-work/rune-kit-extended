@@ -11,12 +11,14 @@ mod compute;
 #[cfg(feature = "serde")]
 mod stored;
 mod text;
+mod together;
 
 #[cfg(test)]
 mod tests;
 
 pub use compute::{Pivot, PivotNode};
 pub use text::PivotWords;
+pub use together::PivotChange;
 
 /// The version of [`PivotLayout`] that this release writes.
 const VERSION: u32 = 1;

@@ -1,4 +1,4 @@
-//! `token-contract-complete` (`token-contract-and-stories@v2`, `TCS-012`): every public field of a
+//! `token-contract-complete` (`token-contract-and-stories@v3`, `TCS-012`): every public field of a
 //! token group has one row in the token contract, and the contract names no other field. The groups
 //! are the structs named `...Tokens` and every public struct of the design layer.
 
@@ -9,7 +9,7 @@ use crate::scan::{Tok, Token};
 use std::collections::BTreeSet;
 
 const CONTRACT: &str = "docs/token-contract.md";
-/// The file of the design layer, whose structs are all token groups (`design-layer@v1`, `DSL-013`).
+/// The file of the design layer, whose structs are all token groups (`design-layer@v5`, `DSL-013`).
 const DESIGN: &str = "src/view/tokens/design.rs";
 /// The cells of a row (`contract.header`).
 const CELLS: usize = 7;

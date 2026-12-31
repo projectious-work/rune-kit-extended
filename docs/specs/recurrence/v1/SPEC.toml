@@ -1,0 +1,44 @@
+slug = "recurrence"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-96"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The agenda and the year are two more modes of the calendar, and the rule is a field of its own."
+module = "It stands in the modules `model.schedule` and `view.schedule` that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A change is one proposal that the host accepts or refuses; nothing else runs in steps."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "Nothing existing changes; the parts stand behind the new Cargo feature `scheduling`."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The field for a rule"
+caption = "The user builds a rule with buttons and reads it as a sentence."
+alt = "Buttons for never, daily, weekly, monthly and yearly, a number of weeks, the days of the week, how it ends, and the sentence below."
+file = "design/repeat-weekly.png"
+
+[[view]]
+kind = "screen"
+title = "An agenda"
+caption = "What comes next as a list, day by day."
+alt = "A list with the date at the left, then the time and the title of each appointment; repeated ones carry a sign."
+file = "design/agenda.png"
+
+[[view]]
+kind = "screen"
+title = "A year"
+caption = "The darker a day, the more takes place on it."
+alt = "Twelve small months; days with appointments have a blue ground."
+file = "design/year.png"

@@ -1,0 +1,51 @@
+slug = "calendar-heatmap"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v6"]
+roadmap = ["F-81"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library and use its existing charts."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A chart is computed and shown in one step."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "New items only; what hosts use today stays as it is."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A year"
+caption = "Two rows of weeks give the days the largest place."
+alt = "Squares in shades of blue for each day of 2026; Sundays are hollow with a dot."
+file = "design/year.png"
+
+[[view]]
+kind = "screen"
+title = "A year in a narrow window"
+caption = "The same year, 390 points wide."
+alt = "The same squares, smaller, with every second weekday named."
+file = "design/narrow.png"
+
+[[view]]
+kind = "screen"
+title = "Reading a day"
+caption = "The current day with its readout."
+alt = "One day has a dark frame; beside it stand its weekday, date and value."
+file = "design/read.png"
+
+[[view]]
+kind = "screen"
+title = "A scale with a middle"
+caption = "Above and below a target."
+alt = "Three months in blue above and red below 40."
+file = "design/middle.png"

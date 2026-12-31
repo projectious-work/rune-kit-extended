@@ -1,0 +1,51 @@
+slug = "ai-conversation"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-55", "F-130"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The conversation is one more component inside the library."
+module = "The architecture already names the module for the assistant; this fills it."
+network = "The library opens no connection and talks to no AI service; the application does."
+data = "Nothing is stored; the messages stay in the memory of the application."
+process = true
+messages = "Only the application talks to the AI service; the library sees what the application passes on."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An answer with its steps and a source"
+caption = "The steps and the first source are open. The data are invented."
+alt = "A question about late orders stands on the right. The answer below shows two finished steps, a text with a table and numbered links to its sources. The passage of the first source stands in a box with the buttons Open source and Close. At the bottom is the field for the next question."
+file = "design/conversation-light.png"
+
+[[view]]
+kind = "screen"
+title = "An action that waits for approval"
+caption = "The action stands apart from the words of the assistant, below the newest message."
+alt = "The assistant writes that it prepared an email. Below the messages stands a card Send an email with its recipient and the buttons Approve 1 of 1 and Reject all."
+file = "design/approval-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same conversation on a phone"
+caption = "390 points wide, in the dark."
+alt = "The same conversation in a narrow dark window. The steps, the table, the sources and the field fit the width."
+file = "design/conversation-narrow-dark.png"
+
+[[view]]
+kind = "flow"
+title = "From the question to the answer"
+caption = "The application alone talks to the service."
+alt = "The user writes a question. The library hands it to the application, which asks the AI service. Each part of the answer goes from the application to the library, which shows it. The user stops the answer or activates a link; the application decides what happens."
+file = "diagrams/answer.toml"

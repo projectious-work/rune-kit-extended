@@ -1,0 +1,47 @@
+# Interface catalog of notification-center (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+module = "view.notices"
+feature = "notices"
+
+[notice]
+fields = ["id: Id", "level: NoticeLevel", "title: String", "detail: Option<String>", "source: Option<String>", "at: Instant", "read: bool", "action: Option<String>"]
+new = "Notice::new(id, title, at): unread, of the level Info"
+builder = ["level", "detail", "source", "action", "read"]
+levels = ["Info (default)", "Success", "Warning", "Error"]
+announce = "announce(&self, tx): once, by the host, when the message comes"
+
+[clock]
+new = "NoticeClock::new(now: Instant, zone: Zone)"
+
+[center]
+new = "NoticeCenter::new(key, &[Notice], &NoticeClock)"
+options = ["filter(NoticeFilter), default All", "on_event(|state, NoticeEvent, tx|)"]
+build = "build(kit) -> El; fills the room that its parent gives it, and its list scrolls"
+filter = ["All", "Unread"]
+events = ["Action(Id)", "Read(Id, bool)", "AllRead", "Removed(Id)", "Cleared", "FilterChanged(NoticeFilter)", "non_exhaustive"]
+limit = "MAX_SHOWN = 200"
+element_keys = ["<key>/filter/all", "<key>/filter/unread", "<key>/read-all", "<key>/clear", "<key>/list", "<key>/notice/<id>", "<key>/notice/<id>/action", "<key>/notice/<id>/read", "<key>/notice/<id>/remove", "<key>/empty", "<key>/limited"]
+roles = { root = "region", days = "heading", day = "list, named after the day", message = "listitem" }
+
+[bell]
+new = "NoticeBell::new(key, &[Notice])"
+options = ["on_press(|state, tx|): the host shows or hides the popover"]
+build = "build(kit) -> El"
+
+[popover]
+new = "NoticePopover::new(key of the bell)"
+options = ["on_close(|state, tx|)"]
+build = "build(center, kit, layer): adds the open popover to the layer, which the host mounts over its view"
+size = "420 points wide and its content up to 480 high; smaller in a small window"
+role = "dialog"
+
+[messages]
+type = "NoticeMessages, an extension of the Kit; activity-history shares it"
+
+[view_stories]
+ids = ["notices.center.days"]
+
+[gallery]
+page = "notifications"
+group = "Application frame"

@@ -132,6 +132,7 @@ impl<'a> AccessList<'a> {
             .label(messages.access_list.clone())
             .self_stretch()
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .children(rows);
         all.child(list)

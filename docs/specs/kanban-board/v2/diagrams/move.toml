@@ -1,0 +1,71 @@
+[[node]]
+id = "user"
+name = "User moves a card"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "place"
+name = "Is it a new place?"
+column = 1
+row = 0
+role = "decision"
+source = "KAN-024"
+
+[[node]]
+id = "nothing"
+name = "Nothing happens"
+column = 1
+row = 1
+source = "KAN-024"
+
+[[node]]
+id = "host"
+name = "Application decides"
+column = 2
+row = 0
+role = "decision"
+source = "KAN-030"
+
+[[node]]
+id = "moved"
+name = "Card has moved"
+column = 2
+row = 1
+new = true
+source = "KAN-030"
+
+[[node]]
+id = "stays"
+name = "Card stays, reason is shown"
+column = 3
+row = 0
+new = true
+source = "KAN-031"
+
+[[link]]
+from = "user"
+to = "place"
+text = "drops it"
+
+[[link]]
+from = "place"
+to = "nothing"
+text = "no"
+
+[[link]]
+from = "place"
+to = "host"
+text = "yes: proposal"
+
+[[link]]
+from = "host"
+to = "moved"
+text = "accepts"
+
+[[link]]
+from = "host"
+to = "stays"
+text = "refuses"

@@ -4,6 +4,7 @@
 
 use super::catalog::{Example, examples};
 use super::pages::{Choice, Group, PARTS, Page};
+use super::phone::Tab;
 use super::{Appearance, Gallery, platform, space, stage, themes};
 use rune::{
     Current, Cx, El, FocusGroupMove, Icon, ScrollSpec, TextEdit, Tx, col, el, icon, row, text,
@@ -15,6 +16,8 @@ use rune_kit::{
 
 /// Opens a page, or one of its examples, at its top.
 pub fn go(s: &mut Gallery, tx: &mut Tx, page: Page, example: Option<&'static str>) {
+    s.phone.tab = Tab::Page;
+    s.phone.aside = false;
     s.open(page, example);
     tx.scroll_to_instant(format!("page/{}", page.id()), 0.0, 0.0);
 }
@@ -37,7 +40,7 @@ pub fn switch(k: &Kit, checked: bool) -> Switch {
     if k.dark { switch } else { switch.standard() }
 }
 
-fn appearance_control(state: &Gallery, k: &Kit) -> El {
+pub fn appearance_control(state: &Gallery, k: &Kit) -> El {
     let titles = Choice::ALL.map(Choice::title);
     // A theme with one appearance: the control shows that one and says why it cannot change.
     let only = state.theme().only();
@@ -72,7 +75,7 @@ fn appearance_control(state: &Gallery, k: &Kit) -> El {
         .build(k)
 }
 
-fn zoom_control(state: &Gallery, k: &Kit) -> El {
+pub fn zoom_control(state: &Gallery, k: &Kit) -> El {
     let percent = Button::new(format!("{:.0}%", state.zoom() * 100.0))
         .variant(ButtonVariant::Ghost)
         .control_size(ControlSize::Regular)
@@ -102,7 +105,7 @@ pub fn indicator_text(seconds: f64) -> String {
 }
 
 /// What a recording says while it runs; in the header, which is always there.
-fn indicator(state: &Gallery, k: &Kit) -> Vec<El> {
+pub fn indicator(state: &Gallery, k: &Kit) -> Vec<El> {
     let mut out = Vec::new();
     if let Some(message) = state.log().message() {
         out.push(
@@ -149,7 +152,7 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .press_on_return()
         .key("navigation-toggle");
     let name = text("rune-kit-extended")
-        .font(k.ty.body_medium)
+        .font(space::heading(k, |t| t.h5))
         .color(k.c.text_base)
         .single_line();
     let home = row()
@@ -207,19 +210,32 @@ struct Line {
 impl Line {
     fn build(&self, k: &Kit, inside: bool) -> El {
         let (page, example) = (self.page, self.example.map(|e| e.id));
+        let (plain, medium) = (k.ty.text_small, k.ty.text_small_medium);
+        let (strong, muted) = (k.c.text_base, k.c.text_muted);
         let (title, key) = match self.example {
             None => (page.title(), format!("nav/{}", page.id())),
             Some(e) => (e.title, format!("nav/{}/{}", page.id(), e.id)),
         };
+        let selected = self.selected;
+        // The open page stays clear while one of its examples is chosen.
+        let clear = selected || (inside && self.example.is_none());
         let row = ListRow::new(title)
             .key(key)
+            .selected(selected)
             .control_size(ControlSize::Small)
-            .selected(self.selected)
+            .title_with(move |_, _| {
+                let (font, colour) = if clear {
+                    (medium, strong)
+                } else {
+                    (plain, muted)
+                };
+                text(title).font(font).color(colour).truncate().w_full()
+            })
             .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, page, example));
         let row = match self.example {
             None => {
                 let colour = if inside {
-                    k.c.text_base
+                    k.c.icon_accent
                 } else {
                     k.c.icon_muted
                 };
@@ -228,14 +244,9 @@ impl Line {
             // The place of the icon keeps the names in one line.
             Some(_) => row.leading(el().size(space::ICON, space::ICON)),
         };
-        let marked = self.example.is_none() && page.adds().is_some();
-        let row = if marked {
-            row.trailing_accessory(stage::mark(k, "Ext"))
-        } else {
-            row
-        };
         let row = row.build(k);
-        let row = if marked {
+        // The mark is in the name alone: a badge on every line would say nothing any more.
+        let row = if self.example.is_none() && page.adds().is_some() {
             row.label(stage::spoken(page))
         } else {
             row
@@ -291,7 +302,34 @@ fn lines(state: &Gallery, page: Page, query: &str) -> Vec<Line> {
     out
 }
 
-fn list(state: &Gallery, k: &Kit) -> El {
+/// The heading of a group, which shows and hides its pages. While `held`, a search shows them.
+fn group_line(k: &Kit, group: &'static Group, open: bool, held: bool) -> El {
+    let (font, colour) = (k.ty.text_small_medium, k.c.text_base);
+    let glyph = if open {
+        &glyphs::CHEVRON_DOWN
+    } else {
+        &glyphs::CHEVRON_RIGHT
+    };
+    let row = ListRow::new(group.title)
+        .key(format!("nav-group/{}", group.id))
+        .control_size(ControlSize::Small)
+        .title_with(move |_, _| {
+            text(group.title)
+                .font(font)
+                .color(colour)
+                .truncate()
+                .w_full()
+        })
+        .trailing_accessory(icon(glyph, space::ICON).color(k.c.icon_muted))
+        .on_press(move |s: &mut Gallery| {
+            if !held {
+                s.fold(group.id);
+            }
+        });
+    row.build(k).role("button").expanded(open)
+}
+
+pub fn list(state: &Gallery, k: &Kit) -> El {
     let query = state.search.text.trim();
     let mut list = col()
         .key("nav")
@@ -308,7 +346,10 @@ fn list(state: &Gallery, k: &Kit) -> El {
                 return;
             };
             let example = examples(page).iter().find(|e| Some(e.id) == example);
+            // The keys move on in the list; on a phone it stays in sight.
+            let tab = s.phone.tab;
             go(s, tx, page, example.map(|e| e.id));
+            s.phone.tab = tab;
         });
     let mut found = false;
     for line in lines(state, Page::Start, query) {
@@ -316,7 +357,7 @@ fn list(state: &Gallery, k: &Kit) -> El {
         list = list.child(line.build(k, line.selected));
     }
     for part in &PARTS {
-        let groups: Vec<(&Group, Vec<Line>)> = part
+        let groups: Vec<(&'static Group, Vec<Line>)> = part
             .groups
             .iter()
             .map(|group| {
@@ -333,22 +374,19 @@ fn list(state: &Gallery, k: &Kit) -> El {
             text(title)
                 .key(format!("nav-part/{title}"))
                 .role("heading")
-                .font(k.ty.body_medium)
-                .color(k.c.text_base)
+                .font(k.ty.small_medium)
+                .color(k.c.text_muted)
                 .px(space::of(k).related)
                 .pt(space::of(k).section)
+                .pb(space::of(k).control)
         }));
         for (group, lines) in groups {
-            list = list.child(
-                text(group.title)
-                    .key(format!("nav-group/{}", group.id))
-                    .role("heading")
-                    .font(k.ty.small_medium)
-                    .color(k.c.text_muted)
-                    .px(space::of(k).related)
-                    .pt(space::of(k).group)
-                    .pb(space::of(k).control),
-            );
+            let held = !query.is_empty();
+            let open = held || state.unfolded(group.id);
+            list = list.child(group_line(k, group, open, held));
+            if !open {
+                continue;
+            }
             for line in lines {
                 list = list.child(line.build(k, line.page == state.page()));
             }
@@ -368,7 +406,7 @@ fn list(state: &Gallery, k: &Kit) -> El {
     list
 }
 
-fn search(state: &Gallery, k: &Kit) -> El {
+pub fn search(state: &Gallery, k: &Kit) -> El {
     let field = TextInput::new(&state.search)
         .label("Search pages")
         .placeholder("Search pages")
@@ -395,7 +433,7 @@ fn search(state: &Gallery, k: &Kit) -> El {
 }
 
 /// The switch that records, the standard test and the button that saves (`GAL-032`).
-fn recording_controls(state: &Gallery, k: &Kit) -> [El; 3] {
+pub fn recording_controls(state: &Gallery, k: &Kit) -> [El; 3] {
     let running = state.log().running();
     let record = switch(k, running)
         .label("Record")
@@ -415,15 +453,23 @@ fn recording_controls(state: &Gallery, k: &Kit) -> [El; 3] {
     {
         save = save.on_press(super::web::save);
     }
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        save = save.on_press(super::phone::share);
+    }
     [record, test, save.build(k).key("recording/save")]
 }
 
-fn options(state: &Gallery, k: &Kit) -> El {
-    let motion = switch(k, state.less_motion())
+/// The switch that asks for less motion.
+pub fn motion_switch(state: &Gallery, k: &Kit) -> El {
+    switch(k, state.less_motion())
         .label("Less motion")
         .key("less-motion")
         .on_toggle(|s: &mut Gallery| s.toggle_motion())
-        .build(k);
+        .build(k)
+}
+
+fn options(state: &Gallery, k: &Kit) -> El {
     let mut options = col()
         .key("options")
         .w_full()
@@ -431,7 +477,7 @@ fn options(state: &Gallery, k: &Kit) -> El {
         .gap(space::of(k).related)
         .items_start()
         .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
-        .child(motion);
+        .child(motion_switch(state, k));
     if platform::BROWSER {
         options = options.children(recording_controls(state, k));
     }

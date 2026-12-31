@@ -1,8 +1,8 @@
 //! Static acceptance tests of the workspace layout, written from the specification
-//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v4`.
+//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v5`.
 //!
 //! They read files of the repository and compare them with the values of the feature catalog
-//! (`docs/specs/workspace-and-checks/v4/interfaces.toml`, copied here as constants) and of the
+//! (`docs/specs/workspace-and-checks/v5/interfaces.toml`, copied here as constants) and of the
 //! architecture catalog, which they read: journey J1 steps 2 to 4 and `WSC-001` to `WSC-011`.
 
 #![expect(
@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml";
 const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
 const LINUX_TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const LINKER: &str = "scripts/cc-lld.sh";
@@ -183,7 +183,7 @@ fn lint_level(group: &toml::Table, name: &str) -> String {
 /// WSC-001 (J1 step 2): the root package is the crate; the only other member is `xtask`, which has
 /// `publish = false`; the crate does not depend on `xtask`.
 #[test]
-fn workspace_has_crate_and_xtask_only() {
+fn workspace_has_crate_xtask_and_companions() {
     let m = manifest();
     assert_eq!(
         str_of(table(&m, "package"), "name"),
@@ -195,10 +195,16 @@ fn workspace_has_crate_and_xtask_only() {
         .map(|s| s.trim_end_matches('/').to_string())
         .filter(|s| s != ".")
         .collect();
+    let mut expected = set(&["xtask"]);
+    if let Ok(entries) = fs::read_dir(repo_root().join("crates")) {
+        for entry in entries {
+            let name = entry.expect("can read crates/").file_name();
+            expected.insert(format!("crates/{}", name.to_string_lossy()));
+        }
+    }
     assert_eq!(
-        members,
-        set(&["xtask"]),
-        "expected `xtask` as the only other workspace member"
+        members, expected,
+        "expected `xtask` and the companion packages as the only other workspace members"
     );
 
     let xtask = parse("xtask/Cargo.toml");
@@ -307,9 +313,18 @@ fn manifest_has_dependencies() {
         set(&[
             "rune",
             "rune-kit",
+            "rune-font",
+            "rune-markdown",
             "rune-theme-projectious",
             "jiff",
+            "miniz_oxide",
+            "ratex-katex-fonts",
+            "ratex-layout",
+            "ratex-parser",
+            "ratex-types",
+            "roxmltree",
             "serde",
+            "serde_json",
             "thiserror"
         ]),
         "expected exactly the dependencies of `manifest`"
@@ -332,6 +347,12 @@ fn manifest_has_dependencies() {
 
     assert_rune_dependency(table(deps, "rune"), "rune", &["a11y-tree", "accessibility"]);
     assert_rune_dependency(table(deps, "rune-kit"), "rune-kit", &[]);
+    let markdown = table(deps, "rune-markdown");
+    assert_rune_dependency(markdown, "rune-markdown", &[]);
+    assert_eq!(bool_of(markdown, "optional"), Some(true));
+    let font = table(deps, "rune-font");
+    assert_rune_dependency(font, "rune-font", &[]);
+    assert_eq!(bool_of(font, "optional"), Some(true));
 
     let jiff = table(deps, "jiff");
     assert_eq!(
@@ -413,7 +434,7 @@ fn manifest_has_target_dev_dependencies() {
         (
             "cfg(target_arch = \"wasm32\")",
             &["rune", "web-sys"],
-            &["web-browser", "web-video"],
+            &["split", "web-browser", "web-video"],
         ),
         ("cfg(not(target_arch = \"wasm32\"))", &["procwatch"], &[]),
     ];
@@ -587,7 +608,7 @@ fn module_declarations_have_cfg_attributes() {
         };
         if module.always {
             assert!(
-                !previous.starts_with("#[cfg"),
+                !previous.starts_with("#[cfg") && previous != "))]",
                 "expected no cfg attribute for the always compiled module {}, found {previous:?}",
                 module.id
             );
@@ -604,9 +625,16 @@ fn module_declarations_have_cfg_attributes() {
                 format!("#[cfg(any({}))]", list.join(", "))
             }
         };
+        // rustfmt breaks a long attribute over several lines.
+        let start = lines[..found[0]]
+            .iter()
+            .rposition(|l| l.starts_with("#["))
+            .unwrap_or(found[0]);
+        let squash = |s: String| s.replace(' ', "").replace(",))]", "))]");
         assert_eq!(
-            previous, expected,
-            "expected the attribute of {} on the line before `{decl}` in {rel}",
+            squash(lines[start..found[0]].concat()),
+            squash(expected),
+            "expected the attribute of {} right before `{decl}` in {rel}",
             module.id
         );
     }

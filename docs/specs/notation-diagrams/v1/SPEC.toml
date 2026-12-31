@@ -1,0 +1,44 @@
+slug = "notation-diagrams"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-144"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two more kinds of drawings for the pen and the view that all drawings share."
+module = "Both belong to model.drawing, which the architecture already names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "One way through a diagram"
+caption = "The page lets one way stand out; both lead to the same end."
+alt = "Five objects of a pullback with labelled arrows. The dashed arrow and two others are blue and lead from T over X to Z. A small right angle marks the pullback."
+file = "design/pullback.png"
+
+[[view]]
+kind = "screen"
+title = "A proof in the sequent calculus"
+caption = "Each rule stands beside its line; two rules in one have a double line."
+alt = "A proof tree of eight statements that ends in Gamma proves B. A tall branch on the left and a wide one on the right meet above the last line."
+file = "design/proof.png"
+
+[[view]]
+kind = "flow"
+title = "From statements to a drawing"
+caption = "The application says what belongs together, the library finds the places."
+alt = "The application gives objects and arrows, or the steps of a proof. The library checks them and refuses bad data. It then finds the places, draws them and tells the application what the user selects."
+file = "diagrams/flow.toml"

@@ -1,0 +1,36 @@
+# Interface catalog of headless-simulation (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "none; `serde` adds serialization of `Recording`"
+
+[clock]
+SimClock = "new(step: Duration) -> Result<_, SimError>, max_steps(u32) -> Self, step_length(), is_running(), run(), pause(), step_once(), speed() -> f64, set_speed(f64) -> Result<(), SimError>, advance(real: Duration) -> Advance, blend() -> f64"
+Advance = "{ steps: u32, dropped: Duration }"
+SimTime = "after(ticks: u64, step: Duration), elapsed() -> Duration, seconds() -> f64"
+
+[simulation]
+Model = "trait { type Command: Clone; type State; fn step(&mut self, &mut Step<'_, Command>); fn state(&self) -> State; fn digest(&self, &mut Digest) }"
+Step = "{ tick: u64, time: SimTime, seconds: f64, commands: &[C], random: &mut Streams }"
+Snapshot = "{ tick: u64, time: SimTime, digest: u64, state: T }"
+Settings = "new(step) -> Result<_, SimError>, seed(u64), limits(Limits), max_steps(u32)"
+Simulation = "new(model, Settings), replay(model, Recording) -> Result<_, SimError>, replay_within(model, Recording, Limits), model(), clock(), clock_mut(), latest(), previous() -> &Arc<Snapshot>, recording(), is_replay(), is_finished(), diverged() -> Option<u64>, send(command) -> Result<(), SimError>, advance(real) -> Advance, run(steps: u64) -> u64"
+
+[recording]
+Recording = "seed(), step_length(), steps(), commands() -> &[Recorded<C>], digest(tick) -> Option<u64>, is_complete(), check(&Limits) -> Result<(), SimError>"
+Recorded = "{ tick: u64, command: C }"
+
+[values]
+Digest = "bytes(&[u8]), u64(u64), f64(f64), text(&str), value() -> u64"
+Streams = "stream(purpose: &str) -> &mut Random"
+Random = "new(seed), next_u64(), unit(), range(low, high), below(end), chance(probability), pick(&[T]) -> Option<&T>"
+
+[limits]
+MAX_FRAME = "250 ms"
+STEPS = "1 µs to 24 h"
+SPEEDS = "0.01 to 1_000_000"
+max_steps = "240 for each call, unless the host sets another"
+Limits = "{ commands: 1_000_000, steps: 10_000_000 }"
+
+[errors]
+codes = ["invalid_step", "invalid_speed", "limit_exceeded", "replaying", "invalid_recording", "unsupported_version"]

@@ -1,0 +1,31 @@
+slug = "plot-engine"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "plot-engine@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-10", "F-124", "F-128"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The change stands inside modules that exist."
+module = "The modules keep their tasks; only how they draw and write changes."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A chart is computed and shown in one step."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "No item goes away. What people see changes: shorter times, grouped numbers, a quieter legend, a mark at every label."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Short times"
+caption = "The year stands once, at the first tick and where it changes."
+alt = "Lines over two months; below them 1 Jan 2026, 15 Jan, 29 Jan and so on."
+file = "design/times.png"

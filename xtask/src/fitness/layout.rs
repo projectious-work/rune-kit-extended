@@ -27,6 +27,21 @@ fn squash(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+/// The attribute that ends right before the end of `lines`, as one line; rustfmt breaks a long one
+/// over several. Without an attribute, the last line.
+fn attribute_before(lines: &[&str]) -> String {
+    let last = lines.last().map(|l| l.trim()).unwrap_or_default();
+    if last != "))]" {
+        return last.to_string();
+    }
+    let start = lines
+        .iter()
+        .rposition(|l| l.trim().starts_with("#["))
+        .unwrap_or(lines.len() - 1);
+    let joined: String = lines[start..].iter().map(|l| l.trim()).collect();
+    joined.replace(",))]", "))]")
+}
+
 /// The `pub mod` lines of a layer file: checks each against the catalog and returns the modules
 /// declared.
 fn declarations(
@@ -53,11 +68,8 @@ fn declarations(
             ));
             continue;
         }
-        let before = i
-            .checked_sub(1)
-            .map(|p| lines[p].trim())
-            .unwrap_or_default();
-        let found = before.starts_with("#[cfg").then(|| squash(before));
+        let before = attribute_before(&lines[..i]);
+        let found = before.starts_with("#[cfg").then(|| squash(&before));
         let want = expected_attribute(ctx, &id);
         if found != want.as_deref().map(squash) {
             let msg = match want {

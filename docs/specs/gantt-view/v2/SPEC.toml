@@ -1,0 +1,52 @@
+slug = "gantt-view"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "gantt-view@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-13", "F-76", "F-89", "F-126"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The view is part of the library."
+module = "It stands in the existing module for planning."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The view shows a plan; changes are described in gantt-editing."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A plan with its critical path"
+caption = "Red bars with a thicker edge and red arrows show what delays the end; a dotted line shows the room of the others."
+alt = "A task tree and a time axis. Design, Sketches, Interface and Release are red and joined by red arrows. Behind Copy text a dotted line with a stop shows its room."
+file = "design/critical.png"
+
+[[view]]
+kind = "screen"
+title = "Outline numbers, deadlines, constraints and a split task"
+caption = "Red flags and brackets mark dates that are not kept."
+alt = "Rows with the numbers 1, 1.1 to 3. The bar of Interface has two parts joined by a dotted line, and a red flag before its end marks a missed deadline."
+file = "design/details.png"
+
+[[view]]
+kind = "screen"
+title = "The same plan on a phone"
+caption = "The tree leaves most of the width to the axis."
+alt = "A narrow view: the tree takes less than half of the width, and the axis with the bars the rest."
+file = "design/narrow.png"
+
+[[view]]
+kind = "screen"
+title = "A plan with its baseline"
+caption = "Wide gray bars behind the others show the dates first planned; a legend names them."
+alt = "Behind the bar of Interface a higher gray bar begins two days earlier and ends within it. The summary Build has such a bar, too, and an edge around its open part. A gray diamond stands three days before that of Release. Above the plan a gray sign with the words First plan."
+file = "design/baseline.png"

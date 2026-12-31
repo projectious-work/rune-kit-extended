@@ -1,0 +1,51 @@
+slug = "co-editing"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-150"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "People and the merging of changes are parts of the model that every component shares."
+module = "They stand in the shared base of the model, which the architecture names."
+network = "The library opens no connection; the application passes the messages on."
+data = "Nothing is stored; names and places of people stay in memory."
+process = true
+messages = "Only the application and the components talk to each other."
+code = false
+breaking = "Everything is new; the components only gain functions."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Two people write in one document"
+caption = "Each window shows the caret and the name of the other person."
+alt = "Two windows side by side with the same document about a move. In the right one the caret of Mira Vale stands behind the word noon, her sign MV stands in the margin of the paragraph, and her name with a pen stands below the text."
+file = "design/document.png"
+
+[[view]]
+kind = "screen"
+title = "Others in a board"
+caption = "A card that someone else changes has an edge in their color and their name."
+alt = "A board with three columns. One card has an edge in a color with the name Ann Berg and a pen at its corner, another one the sign of Theo Brandt."
+file = "design/board.png"
+
+[[view]]
+kind = "screen"
+title = "A document on a phone"
+caption = "The signs stand in a margin of their own and cover no word."
+alt = "A narrow window with a document. A word is marked in the color of Blue Heron, whose sign stands at the right of the paragraph. A table shows the caret of Theo Brandt in a cell. Both names stand below."
+file = "design/phone.png"
+
+[[view]]
+kind = "flow"
+title = "How a change reaches everyone"
+caption = "The application only has to give every message to everyone in the same order."
+alt = "A user changes something and sees it at once. The window gives the application a message. The application passes it to every window in one order. Each window fits it to what came before, so that everyone has the same."
+file = "diagrams/change.toml"

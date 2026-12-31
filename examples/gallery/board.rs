@@ -1,16 +1,17 @@
-//! The page `board`: a Kanban board that the user edits (`kanban-board@v1`). The gallery is the
+//! The page `board`: a Kanban board that the user edits (`kanban-board@v2`). The gallery is the
 //! host: it takes each proposed move over, refuses one that would skip the column "Doing" and can
-//! undo what it took over.
+//! undo what it took over. A switch splits the board into a lane for each team.
 
 use rune::{El, Tx};
 use rune_kit_extended::model::base::{Id, ModelError};
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::{Button, ControlSize, Kit};
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
+    Board, BoardCard, BoardColumn, BoardEvent, BoardLane, BoardProposal, BoardState, CardMove,
+    KanbanBoard,
 };
 
 use super::patterns::button;
-use super::{Gallery, layout};
+use super::{Gallery, export, layout};
 
 /// The state of the page.
 pub struct Sprint {
@@ -18,19 +19,40 @@ pub struct Sprint {
     /// The moves that were taken over, for undo.
     done: Vec<CardMove>,
     said: String,
+    /// Whether the board has a lane for each team.
+    by_team: bool,
 }
+
+/// The column that takes no cards: only a release fills it.
+const RELEASED: &str = "released";
 
 fn columns() -> Vec<BoardColumn> {
     vec![
         BoardColumn::new("todo", "To do"),
         BoardColumn::new("doing", "Doing").limit(2),
         BoardColumn::new("done", "Done"),
+        BoardColumn::new(RELEASED, "Released"),
     ]
 }
 
-/// Made-up work of a made-up team.
+fn lanes() -> Vec<BoardLane> {
+    vec![
+        BoardLane::new("product", "Product"),
+        BoardLane::new("platform", "Platform"),
+        BoardLane::new("support", "Support"),
+    ]
+}
+
+/// Made-up work of made-up teams.
 fn cards() -> Vec<BoardCard> {
-    let card = |id: &str, column: &str, title: &str| BoardCard::new(id, column, title);
+    let card = |id: &str, column: &str, title: &str| {
+        let team = match id {
+            "export" | "search" | "icons" | "print" => "product",
+            "login" | "backup" => "platform",
+            _ => "support",
+        };
+        BoardCard::new(id, column, title).lane(team)
+    };
     vec![
         card("guide", "todo", "Write the user guide")
             .assignee("Noor Hale")
@@ -46,6 +68,9 @@ fn cards() -> Vec<BoardCard> {
             .due("Tuesday"),
         card("backup", "done", "Test the restore of a backup").assignee("Theo Brandt"),
         card("icons", "done", "Replace the old icons").labels(["design"]),
+        card("print", "released", "Print a report on one page")
+            .assignee("Mira Vale")
+            .labels(["feature"]),
     ]
 }
 
@@ -62,6 +87,21 @@ impl Sprint {
             done: Vec::new(),
             said: "Move a card by dragging it, with its buttons, or with Enter and the arrows."
                 .into(),
+            by_team: false,
+        }
+    }
+
+    /// Splits the board into teams, or shows it whole. What was moved before belongs to the other
+    /// view and is not undone here.
+    fn split(&mut self) {
+        let board = self.state.board();
+        let of = |c: &BoardColumn| board.cards_in(&c.id).cloned().collect::<Vec<_>>();
+        let cards = columns().iter().flat_map(of).collect();
+        let lanes = if self.by_team { Vec::new() } else { lanes() };
+        if let Ok(board) = Board::with_lanes(columns(), lanes, cards) {
+            self.by_team = !self.by_team;
+            self.done.clear();
+            self.state.set_board(board);
         }
     }
 
@@ -122,6 +162,15 @@ impl Sprint {
                 self.said = format!("Selected: {title}");
             }
             BoardEvent::Proposed(proposal) => self.decide(proposal),
+            BoardEvent::LaneFolded { lane, folded } => {
+                let lanes = self.state.board().lanes();
+                let title = lanes
+                    .iter()
+                    .find(|l| l.id == *lane)
+                    .map_or("", |l| &l.title);
+                let what = if *folded { "Folded" } else { "Unfolded" };
+                self.said = format!("{what}: {title}");
+            }
         }
     }
 }
@@ -135,14 +184,22 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let sprint = &state.board;
     let board = KanbanBoard::new(|g: &Gallery| &g.board.state, |g| &mut g.board.state)
         .editable(true)
+        .closed([Id::new(RELEASED)])
         .on_event(reported)
         .build(state, k);
-    let mut items = Vec::new();
+    let board = export::on(state, k, "board", |g| &g.board.state, board);
+    let teams = Button::new("Lanes by team")
+        .control_size(ControlSize::Small)
+        .pressed(sprint.by_team)
+        .on_press(|g: &mut Gallery| g.board.split())
+        .build(k)
+        .key("board-lanes");
+    let mut items = vec![teams];
     if !sprint.done.is_empty() {
         items.push(button(k, "board-undo", "Undo last move", |g| {
             g.board.undo()
         }));
     }
-    items.push(layout::status(k, "board/said", &sprint.said));
-    layout::work(k, Some(layout::controls(k, items)), board, None)
+    let said = layout::status(k, "board/said", &sprint.said);
+    layout::told(k, Some(layout::controls(k, items)), said, board, None)
 }

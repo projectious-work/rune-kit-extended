@@ -3,6 +3,7 @@
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Capacity, CapacityRules, LineKey, Period, Plan, days_of};
 use crate::model::time::{Date, Zone};
+use crate::view::patterns::FoldedToolbarState;
 
 /// Whether the analysis is drawn or listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,6 +46,8 @@ pub enum CapacityEvent {
 #[derive(Clone, Debug)]
 pub struct CapacityState {
     pub(super) key: String,
+    /// What has room in the line above the figures.
+    pub(super) tools: FoldedToolbarState,
     plan: Plan,
     zone: Zone,
     rules: CapacityRules,
@@ -83,6 +86,12 @@ fn over_days(capacity: &Capacity) -> Vec<(i64, usize)> {
 }
 
 impl CapacityState {
+    /// The time zone that the view shows times in.
+    #[cfg(feature = "export")]
+    pub(super) fn own_zone(&self) -> &Zone {
+        &self.zone
+    }
+
     /// The state of the view under the element key `key`, which shows `plan` in the time zone
     /// `zone` under `rules`. It starts at the first day with work.
     ///
@@ -97,8 +106,10 @@ impl CapacityState {
     ) -> Result<CapacityState, ModelError> {
         let capacity = Capacity::new(&plan, &zone, &rules)?;
         let day = capacity.first_day().unwrap_or(0);
+        let key = key.into();
         Ok(CapacityState {
-            key: key.into(),
+            tools: FoldedToolbarState::new(format!("{key}/toolbar")),
+            key,
             over: over_days(&capacity),
             plan,
             zone,

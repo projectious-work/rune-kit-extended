@@ -1,0 +1,30 @@
+slug = "saved-views"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-73"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The feature stands inside the two existing modules for tables."
+module = "Plain functions decide, and the table draws what they give."
+network = "The library opens no connection."
+data = "The list of views belongs to the host, which stores it if it wants to."
+process = "One step of the user is one event for the host."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Views with a change"
+caption = "A point at the name shows that the table differs from the view; it can be updated or discarded."
+alt = "Buttons All tasks and Large amounts with a point, below them Update, Save as new view, Discard changes, Rename and Delete."
+file = "design/views.png"

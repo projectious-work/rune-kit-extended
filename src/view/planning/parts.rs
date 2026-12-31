@@ -1,28 +1,33 @@
 //! The parts of the view: toolbar, column and calendar headers, tree rows and the thumb.
 
-use rune::{El, TxHandler, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use std::rc::Rc;
 
+use rune::{El, TxHandler, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
+
+use super::common::{choice, head_line, is_narrow, wide_choice};
 use super::link::Link;
 use super::state::{GanttState, Zoom};
-use super::text::{columns, row_name};
+use super::text::{columns, number};
 use super::words::locked_name;
 use crate::model::base::Id;
-use crate::model::plan::{Frame, Kind};
+use crate::model::plan::{Frame, Kind, is_off};
+use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
-use crate::view::render::{clip, scroll_beside};
+use crate::view::patterns::{FoldedToolbar, ToolItem, people};
+use crate::view::render::{clip, plan_picture, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens};
 use crate::view::tokens::{caption, measures, overline};
 
 /// The width of the columns of the dates, and the room for a level of the tree.
-const DATE: f32 = 84.0;
+const DATE: f32 = 88.0;
 /// The least width of the tree that has room for the dates.
 const DATED: f32 = 280.0;
 /// The height of one of the two lines of the calendar header.
 const LINE: f32 = 18.0;
 /// The width of the thumb and its least height.
-pub(super) const THUMB: f32 = 10.0;
+const THUMB: f32 = 10.0;
 const LEAST_THUMB: f32 = 24.0;
 /// The room a label of the upper line needs.
 const MAJOR: f32 = 68.0;
@@ -51,77 +56,99 @@ pub(super) fn button<S: 'static>(
     button.build(kit).key(key)
 }
 
-/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline, the
-/// switch that shows it.
-pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, live: bool) -> El {
+/// The zoom levels and, as far as there is room, "today" where the host gives it, "go to task" and,
+/// with a baseline or rules for the critical path, the switches that show them. The rest is in a
+/// menu; in a narrow view all but the zoom levels is, so that the plan begins high up.
+pub(super) fn toolbar<S: 'static>(
+    link: &Link<S>,
+    state: &GanttState,
+    kit: &Kit,
+    live: bool,
+    layer: &mut Vec<El>,
+) -> El {
     let messages = kit.ext::<Messages>();
+    let narrow = is_narrow(state.wide, kit);
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let levels = Zoom::ALL.map(|zoom| {
-        let (label, name) = match zoom {
-            Zoom::Day => (&messages.gantt_day, "day"),
-            Zoom::Week => (&messages.gantt_week, "week"),
-            Zoom::Month => (&messages.gantt_month, "month"),
-            Zoom::Quarter => (&messages.gantt_quarter, "quarter"),
-        };
-        let link = link.clone();
-        let on = state.zoom() == zoom;
-        button(
-            kit,
-            label,
-            key(name),
-            Some(on),
-            live,
-            move |s: &mut S, tx| {
-                link.zoom(s, zoom, tx);
-            },
-        )
+    let levels = [
+        ("day", messages.gantt_day.as_str()),
+        ("week", &messages.gantt_week),
+        ("month", &messages.gantt_month),
+        ("quarter", &messages.gantt_quarter),
+    ];
+    let chosen = state.zoom() as usize;
+    let zoomed = link.clone();
+    let pick = (live && !link.still).then_some(move |s: &mut S, at: usize, tx: &mut rune::Tx| {
+        zoomed.zoom(s, Zoom::ALL[at], tx);
     });
-    let go = link.clone();
-    let go = button(
-        kit,
-        &messages.gantt_go_to,
-        key("go"),
-        None,
-        live && state.current().is_some(),
-        move |s: &mut S, tx| go.go_to_current(s, tx),
+    let levels = if narrow {
+        wide_choice(
+            kit,
+            &messages.gantt_zoom,
+            key,
+            &levels,
+            chosen,
+            (state.wide, pick),
+        )
+    } else {
+        choice(kit, &messages.gantt_zoom, key, &levels, chosen, pick)
+    };
+    let (get, get_mut) = (Rc::clone(&link.get), Rc::clone(&link.get_mut));
+    let mut tools = FoldedToolbar::new(
+        messages.gantt_toolbar.clone(),
+        move |s: &S| &get(s).tools,
+        move |s: &mut S| &mut get_mut(s).tools,
     );
-    let today = link.today.map(|_| {
-        let link = link.clone();
-        button(
-            kit,
-            &messages.gantt_today,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| link.go_to_today(s, tx),
-        )
+    let mut items = Vec::new();
+    if link.today.is_some() {
+        let today = ToolItem::action(Id::new("today"), messages.gantt_today.clone());
+        items.push(today.keep(3));
+    }
+    let go = ToolItem::action(Id::new("go"), messages.gantt_go_to.clone());
+    items.push(go.keep(1).disabled(state.current().is_none()));
+    if state.baseline().is_some() {
+        let (label, on) = (messages.gantt_baseline.clone(), state.baseline_shown());
+        items.push(ToolItem::switch(Id::new("baseline"), label, on).keep(2));
+    }
+    if state.critical_path().is_some() {
+        let (label, on) = (link.details.critical.clone(), state.critical_shown());
+        items.push(ToolItem::switch(Id::new("critical"), label, on).keep(2));
+    }
+    for item in items {
+        let item = if live { item } else { item.disabled(true) };
+        tools = tools.item(if narrow { item.in_menu() } else { item });
+    }
+    let link = link.clone();
+    #[cfg(feature = "stories")]
+    let tools = if link.still { tools.still() } else { tools };
+    let tools = tools.on_choose(move |s: &mut S, id, tx| match id.as_str() {
+        "today" => link.go_to_today(s, tx),
+        "go" => link.go_to_current(s, tx),
+        "baseline" => {
+            let shown = (link.get)(s).baseline_shown();
+            link.baseline(s, !shown, tx);
+        }
+        "critical" => {
+            let shown = (link.get)(s).critical_shown();
+            link.critical(s, !shown, tx);
+        }
+        _ => {}
     });
-    let baseline = state.baseline().map(|_| {
-        let link = link.clone();
-        let shown = state.baseline_shown();
-        button(
-            kit,
-            &messages.gantt_baseline,
-            key("baseline"),
-            Some(shown),
-            live,
-            move |s: &mut S, tx| link.baseline(s, !shown, tx),
-        )
-    });
-    row()
-        .key(format!("{}/toolbar", state.key))
-        .role("toolbar")
-        .label(messages.gantt_toolbar.clone())
-        .flex_wrap()
-        .gap(measures(kit).space.related)
-        .children(
-            levels
-                .into_iter()
-                .chain([go])
-                .chain(today)
-                .chain(baseline)
-                .collect::<Vec<_>>(),
-        )
+    let tools = tools.build_of(&state.tools, kit, layer);
+    let tools = if narrow { tools } else { tools.grow(1.0) };
+    head_line(kit, narrow, [levels, tools])
+}
+
+/// Why there is no critical path, where the host asks for one that this plan does not have.
+pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> Option<El> {
+    let failed = state.critical_shown() && matches!(state.critical_path(), Some(Err(_)));
+    failed.then(|| {
+        text(link.details.no_critical.clone())
+            .key(format!("{}/critical", state.key))
+            .role("status")
+            .font(caption(kit))
+            .color(kit.c.text_muted)
+            .wrap()
+    })
 }
 
 /// A line of text in the small style.
@@ -190,10 +217,18 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
     let space = measures(kit).space;
     let (minor, major) = state.zoom().units();
     let mut out = Vec::new();
+    let ink = kit.ext::<ChartTokens>().grid_line;
+    let width = measures(kit).shape.line;
+    // Both lines of units have edges where their units begin, in line with those of the axis.
+    let edge = |x: f32, top: f32| {
+        let line = el().w(width).h(LINE + space.hairline).fill(ink);
+        (x >= 0.0).then(|| line.absolute(x - width / 2.0, top))
+    };
     if let Some((from, to)) = frame.days() {
         let x = |day: Date| frame.x(day.day_number() * DAY_MS);
         let upper = ticks(major, from, to);
         for (i, &day) in upper.iter().enumerate() {
+            out.extend(edge(x(day), 0.0));
             // The first unit keeps its label at the edge until the next one pushes it out.
             let at = x(day).max(0.0);
             let next = upper.get(i + 1).map_or(f32::INFINITY, |&next| x(next));
@@ -209,6 +244,7 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
         let lower = ticks_from(minor, from, to, first_day);
         for (i, &day) in lower.iter().enumerate() {
             let mut at = x(day);
+            out.extend(edge(at, LINE + space.hairline));
             // A wide column that began left of the axis keeps its name at the edge.
             let next = lower.get(i + 1).map_or(f32::INFINITY, |&next| x(next));
             if matches!(minor, Unit::Month | Unit::Quarter) && at < 0.0 && next >= MINOR {
@@ -229,21 +265,26 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
 
 /// The sign that folds and unfolds, or the room for it.
 fn fold<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, at: usize) -> El {
-    let task = &state.plan().tasks()[at];
+    let task = &state.drawn().tasks()[at];
     let layout = measures(kit);
     // A finger needs a wider place to hit than a sign.
-    let room = el().w(layout.icon.regular.max(layout.target)).h_full();
-    if state.plan().children_of(at).is_empty() {
+    let room = row().w(layout.icon.regular.max(layout.target)).h_full();
+    if state.drawn().children_of(at).is_empty() {
         return room;
     }
     let folded = state.is_folded(task.id());
     let link = link.clone();
     let id: Id = task.id().clone();
-    let sign = if folded { "▸" } else { "▾" };
+    let sign = if folded {
+        &glyphs::CHEVRON_RIGHT
+    } else {
+        &glyphs::CHEVRON_DOWN
+    };
     room.key(format!("{}/fold/{id}", state.key))
         .focusable(false)
+        .items_center()
         .justify_center()
-        .child(words(kit, sign))
+        .child(icon(sign, layout.icon.small).color(kit.c.icon_muted))
         .on_press(TxHandler::new(move |s: &mut S, tx| {
             let folded = !(link.get)(s).is_folded(&id);
             link.fold(s, &id, folded, tx);
@@ -259,14 +300,18 @@ fn tree_row<S: 'static>(
     pending: bool,
 ) -> El {
     let messages = kit.ext::<Messages>();
-    let plan = state.plan();
+    let plan = state.drawn();
     let task = &plan.tasks()[at];
     let scheduled = &state.schedule()[at];
     let (title, date) = widths(tree);
     let layout = measures(kit);
     let space = layout.space;
     let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
-    let mut name = words(kit, task.title()).truncate().grow(1.0).min_w(0.0);
+    let named = match link.outline.then(|| number(state, at)).flatten() {
+        Some(number) => format!("{number}  {}", task.title()),
+        None => task.title().to_owned(),
+    };
+    let mut name = words(kit, named).truncate().grow(1.0).min_w(0.0);
     if scheduled.kind == Kind::Summary {
         name = name.font(overline(kit));
     }
@@ -278,8 +323,12 @@ fn tree_row<S: 'static>(
         .pr(space.control)
         .a11y_hidden()
         .child(fold(link, state, kit, at))
-        .child(name);
-    let mut cells = vec![head];
+        .child(name)
+        .children(is_off(task, scheduled).then(|| {
+            icon(&glyphs::CLOCK, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
+        }));
+    let (signs, edge) = people::inline(kit, state.presence().at(task.id())).unzip();
+    let mut cells = vec![head.children(signs)];
     if let Some(width) = date {
         for value in columns(scheduled, &link.dates) {
             let cell = row()
@@ -288,12 +337,13 @@ fn tree_row<S: 'static>(
                 .items_center()
                 .px(space.control)
                 .a11y_hidden();
-            cells.push(cell.child(words(kit, value)));
+            cells.push(cell.child(words(kit, value).color(kit.c.text_muted)));
         }
     }
+    let others = people::said(kit, state.presence().at(task.id()));
     let id = task.id().clone();
     let link_row = link.clone();
-    let mut spoken = row_name(state, at, pending, &messages, &link.dates);
+    let mut spoken = link.name_of(state, at, pending, &messages);
     if link.editable {
         spoken = locked_name(spoken, &id, state, &link.locked, &messages);
     }
@@ -302,13 +352,16 @@ fn tree_row<S: 'static>(
         .w(tree)
         .h(layout.size.row)
         .role("row")
-        .label(spoken)
+        .label(people::described(spoken, others))
         .level(u32::try_from(plan.depth_of(at) + 1).unwrap_or(u32::MAX))
         .focusable(false)
         .on_press(TxHandler::new(move |s: &mut S, tx| {
             link_row.press_row(s, &id, tx);
         }))
         .children(cells);
+    if let Some(edge) = edge {
+        line = line.border(layout.shape.line_strong, edge);
+    }
     if !plan.children_of(at).is_empty() {
         line = line.expanded(!state.is_folded(task.id()));
     }
@@ -327,7 +380,7 @@ pub(super) fn tree<S: 'static>(
     let selection = kit.ext::<ChartTokens>().selection;
     let rows = frame.rows(state.rows().len()).filter_map(|number| {
         let &at = state.rows().get(number)?;
-        let id = state.plan().tasks()[at].id();
+        let id = state.drawn().tasks()[at].id();
         let mut line = tree_row(link, state, kit, (at, tree), pending(id))
             .row_index(number + 2)
             .a11y_selected(current == Some(number));
@@ -337,7 +390,15 @@ pub(super) fn tree<S: 'static>(
         }
         Some(line.absolute(0.0, frame.y(number)))
     });
-    let body = clip(el().w(tree).h_full().children(rows.collect::<Vec<_>>()));
+    // The lines below the rows go on where those of the axis end.
+    let width = measures(kit).shape.line;
+    let ink = kit.ext::<ChartTokens>().grid_line;
+    let lines = frame.rows(state.rows().len()).map(|number| {
+        let line = el().w(tree).h(width).fill(ink).a11y_hidden();
+        line.absolute(0.0, frame.y(number + 1) - width)
+    });
+    let shown: Vec<El> = rows.chain(lines).collect();
+    let body = clip(el().w(tree).h_full().children(shown));
     let link = link.clone();
     let within = link.fit.map(|_| state.key.clone());
     scroll_beside(
@@ -347,12 +408,17 @@ pub(super) fn tree<S: 'static>(
     )
 }
 
+/// The width of the place of the thumb.
+pub(super) fn thumb_width(kit: &Kit) -> f32 {
+    THUMB.max(measures(kit).target)
+}
+
 /// The thumb beside the axis, which a pointer drags to scroll; the keys scroll as they move.
 pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -> El {
     let count = state.rows().len() as f64;
     let height = state.size()[1];
     let shown = f64::from(height / measures(kit).size.row);
-    let wide = THUMB.max(measures(kit).target);
+    let wide = thumb_width(kit);
     let room = col().w(wide).h_full().a11y_hidden();
     if height <= 0.0 || count <= shown {
         return room;
@@ -382,6 +448,45 @@ pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -
         })
 }
 
+/// The part of its height that a bar keeps where the planned dates are shown around it.
+const BESIDE_PLANNED: f32 = 0.7;
+
+/// The height of a bar: less where the planned dates are shown behind it.
+pub(super) fn bar_height(state: &GanttState, kit: &Kit) -> f32 {
+    let high = kit.ext::<PlanningTokens>().bar_height;
+    if state.baseline_shown() {
+        (high * BESIDE_PLANNED).round()
+    } else {
+        high
+    }
+}
+
+/// What the pale bars behind the others are, while they are shown: the name of the baseline.
+pub(super) fn legend(state: &GanttState, kit: &Kit) -> Option<El> {
+    let baseline = state.baseline().filter(|_| state.baseline_shown())?;
+    let layout = measures(kit);
+    let (wide, high) = (layout.space.section, bar_height(state, kit));
+    // The same as around the bars.
+    let bar = Primitive::Rect {
+        rect: [0.0, 0.0, wide, high],
+        role: PaintRole::Baseline,
+    };
+    let sign = format!("{}/legend/sign", state.key);
+    let sign = el().w(wide).h(high).child(plan_picture(sign, kit, &[bar]));
+    let name = text(baseline.name().to_owned())
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+        .truncate();
+    // The rows say the name, too.
+    let legend = row()
+        .key(format!("{}/legend", state.key))
+        .items_center()
+        .min_w(0.0)
+        .gap(layout.space.related)
+        .a11y_hidden();
+    Some(legend.child(sign).child(name))
+}
+
 /// The time of one point and the window of the state, as the layout takes them.
 pub(super) fn frame(state: &GanttState, kit: &Kit) -> Frame {
     let [width, height] = state.size();
@@ -392,6 +497,6 @@ pub(super) fn frame(state: &GanttState, kit: &Kit) -> Frame {
         height,
         top: state.top(),
         row_height: measures(kit).size.row,
-        bar_height: kit.ext::<PlanningTokens>().bar_height,
+        bar_height: bar_height(state, kit),
     }
 }

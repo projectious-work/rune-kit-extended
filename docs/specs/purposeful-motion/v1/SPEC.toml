@@ -1,0 +1,30 @@
+slug = "purposeful-motion"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-118"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "One more part inside an existing module."
+module = "It stands in the existing module for patterns."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Nothing existing changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The example Movements"
+caption = "The buttons start the movements; a still picture shows only where they start."
+file = "design/example.png"
+alt = "Buttons to move the first step to the end, hide the details and save; below them three steps of an order and two lines of details."

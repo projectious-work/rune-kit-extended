@@ -3,15 +3,14 @@
 use std::rc::Rc;
 
 use rune::{El, Image, ScrollSpec, Tx, col};
-use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MissingImage};
+use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MarkdownStyle, MissingImage};
 
 use super::block_view::{BlockViews, Report, renderers};
 use super::link::{LINK_SCHEMES, LinkTarget};
 use super::state::{DocumentLimits, DocumentState, dialect};
 use crate::model::base::Loadable;
 use crate::view::patterns::{StatePanel, loadable};
-use crate::view::tokens::DocumentTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{DocumentTokens, measures, text_roles};
 
 /// What the user did in a document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,7 +32,7 @@ type Resolver = Rc<dyn Fn(&str) -> Option<Image>>;
 
 /// Whether an image that the host decoded may be drawn. One that has no size yet, because it is
 /// still decoding or failed, cannot be checked and may not.
-fn fits(image: &Image, limits: DocumentLimits) -> bool {
+pub(in crate::view) fn fits(image: &Image, limits: DocumentLimits) -> bool {
     image.size().is_some_and(|[width, height]| {
         u64::from(width) * u64::from(height) <= limits.image_pixels as u64
     }) && image.decoded_bytes() <= limits.image_bytes
@@ -150,11 +149,11 @@ impl<S: 'static> DocumentView<S> {
         let (images, limits) = (self.images, self.limits);
         let mut text = Markdown::from_shared(state.shared_source())
             .key(format!("{}/text", state.key))
+            .style(style(kit))
             .dialect(dialect())
             .highlights(marks)
             .windowed(true)
             .selectable(true)
-            .renderers(fences)
             .missing_image(MissingImage::AltText)
             .link_targets(move |target| LinkTarget::read(target, &allowed).is_some())
             // Rune's own menu would open a link without asking the host.
@@ -163,14 +162,30 @@ impl<S: 'static> DocumentView<S> {
                 let image = images.as_ref().and_then(|resolve| resolve(source));
                 image.filter(|image| fits(image, limits))
             });
-        if let Some(emit) = self.emit {
+        let labels = Rc::clone(&state.labels);
+        if self.emit.is_some() || !labels.is_empty() {
+            let (emit, key) = (self.emit, state.key.clone());
             text = text.on_link_tx(move |s: &mut S, target, tx| {
-                if let Some(target) = LinkTarget::read(target, &schemes) {
+                let Some(target) = LinkTarget::read(target, &schemes) else {
+                    return;
+                };
+                if let LinkTarget::Anchor(label) = &target
+                    && let Some(block) = labels.get(label)
+                {
+                    tx.scroll_into_view_in(key.clone(), block.clone());
+                }
+                if let Some(emit) = &emit {
                     emit(s, DocumentEvent::Link(target), tx);
                 }
             });
         }
+        #[cfg(feature = "math")]
+        let text = state.formulas.draw(text, fences, &state.key, kit);
+        #[cfg(not(feature = "math"))]
+        let text = text.renderers(fences);
         let text = text.build(kit).w_full().max_w(tokens.content_width);
+        #[cfg(feature = "math")]
+        let text = state.formulas.watch(text);
         col()
             .key(state.key.clone())
             .role("document")
@@ -187,6 +202,18 @@ impl<S: 'static> DocumentView<S> {
                     .child(text),
             )
     }
+}
+
+/// How a document looks: the headings in the letters and sizes of the layer, one step below those of
+/// a page, because a document stands inside one.
+pub(in crate::view) fn style(kit: &Kit) -> MarkdownStyle {
+    let roles = text_roles(kit);
+    [roles.h2, roles.h3, roles.h4, roles.h5]
+        .into_iter()
+        .zip(1..)
+        .fold(MarkdownStyle::from_kit(kit), |style, (role, level)| {
+            style.heading_font(level, roles.style(role))
+        })
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::parts::{Orders, columns};
-use super::{Gallery, layout, space};
+use super::{Gallery, layout, phone, space};
 
 /// How many orders the made-up server has.
 const ORDERS: u64 = 100_000;
@@ -48,6 +48,7 @@ impl Server {
             let config = ViewConfig {
                 sort: request.query.sort.clone(),
                 filters: request.query.filters.clone(),
+                condition: request.query.condition.clone(),
                 search: request.query.search.clone(),
                 ..ViewConfig::default()
             };
@@ -341,10 +342,11 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_paid())
             .build(k)
             .key("remote/paid"),
-        layout::status(k, "remote/said", &page.said),
     ];
+    let said = layout::status(k, "remote/said", &page.said);
     let report = |g: &mut Gallery, event, _: &mut Tx| page_mut(g).event(event);
     let table = DataGrid::new("Remote orders", grid, grid_mut, rows)
+        .cards(phone::compact(k).on)
         .on_event(report)
         .build(state, k);
     let failures = LoadFailures::new("remote", page.rows.failures())
@@ -365,13 +367,19 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .child(table)
+        .child(layout::card(k, table))
         .children(failures);
+    // The words stand in the line of the choices, not below the requests that wait.
+    let (beside, below) = if phone::compact(k).on {
+        (None, Some(said))
+    } else {
+        (Some(said), None)
+    };
     let controls = col()
         .w_full()
         .gap(space::of(k).group)
-        .child(layout::controls(k, controls))
+        .child(layout::controls(k, controls).children(beside))
         .children(page.holding.then(|| queue(k, page)));
     let side = super::parts::side(k, [filters, manager]);
-    layout::work(k, Some(controls), main, Some(side))
+    layout::work(k, Some(controls), main, Some(side)).children(below)
 }

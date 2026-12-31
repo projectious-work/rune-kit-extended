@@ -12,13 +12,15 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const TARGETS: [&str; 6] = [
+const TARGETS: [&str; 8] = [
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc",
     "wasm32-unknown-unknown",
+    "aarch64-apple-ios",
+    "aarch64-linux-android",
 ];
 
 fn script(path: &Path, body: &str) {
@@ -86,14 +88,14 @@ fn every_target_has_three_result_lines_and_cargo_output_is_on_stderr() {
     let out = platform(&dir, &[]);
     assert_eq!(out.status.code(), Some(0));
     let lines = lines(&out);
-    assert_eq!(lines.len(), 19, "{lines:?}");
+    assert_eq!(lines.len(), 25, "{lines:?}");
     for (i, target) in TARGETS.iter().enumerate() {
         for (j, step) in ["check", "build", "headless"].iter().enumerate() {
             let line = &lines[i * 3 + j];
             assert!(line.contains(&format!(" {target} {step}")), "{line}");
         }
     }
-    assert_eq!(lines[18], "platform: 10 passed, 0 failed, 8 skipped");
+    assert_eq!(lines[24], "platform: 12 passed, 0 failed, 12 skipped");
     assert_eq!(
         lines[0..3],
         [
@@ -104,7 +106,7 @@ fn every_target_has_three_result_lines_and_cargo_output_is_on_stderr() {
     );
     assert!(String::from_utf8_lossy(&out.stderr).contains("from-cargo"));
     let calls = fs::read_to_string(dir.join("calls")).expect("cargo was started");
-    assert_eq!(calls.lines().count(), 10);
+    assert_eq!(calls.lines().count(), 12);
     assert_eq!(
         calls.lines().next(),
         Some(
@@ -122,14 +124,14 @@ fn a_failed_step_skips_the_later_ones_of_its_target_only() {
     assert_eq!(out.status.code(), Some(1));
     let lines = lines(&out);
     assert_eq!(
-        lines[15..],
+        lines[15..18],
         [
             "FAIL wasm32-unknown-unknown check",
             "skip wasm32-unknown-unknown build: after failed check",
             "skip wasm32-unknown-unknown headless: after failed check",
-            "platform: 8 passed, 1 failed, 9 skipped",
         ]
     );
+    assert_eq!(lines[24], "platform: 10 passed, 1 failed, 13 skipped");
 }
 
 #[test]

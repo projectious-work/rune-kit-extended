@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aebfc9"/><stop offset="1" stop-color="#dfe6e8"/></linearGradient></defs>
+<rect x="0" y="0" width="960" height="640" fill="url(#s)"/>
+<circle cx="800" cy="110" r="44" fill="#fff4cf"/>
+<path d="M0 430 Q180 330 380 410 T760 380 T960 420 V640 H0Z" fill="#a9c3a0"/>
+<path d="M0 500 Q300 455 600 490 T960 480 V640 H0Z" fill="#7fa574"/>
+<circle cx="150" cy="390" r="72" fill="#5f8f63"/>
+<circle cx="205" cy="420" r="54" fill="#6c9c6d"/>
+<rect x="160" y="430" width="18" height="90" fill="#7a5a44"/>
+<rect x="300" y="290" width="400" height="230" fill="#d9c8ae"/>
+<rect x="300" y="480" width="400" height="40" fill="#c2ad90"/>
+<rect x="600" y="150" width="46" height="90" fill="#c2ad90"/>
+<rect x="592" y="142" width="62" height="16" fill="#7d5a4c"/>
+<path d="M260 300 L500 130 L740 300 Z" fill="#7d5a4c"/>
+<path d="M300 290 L500 150 L700 290 Z" fill="#c2ad90"/>
+<circle cx="500" cy="238" r="24" fill="#e6ddcf"/>
+<circle cx="500" cy="238" r="17" fill="#bcd9ea"/>
+<rect x="335" y="340" width="82" height="92" fill="#e6ddcf" rx="4"/>
+<rect x="342" y="347" width="31" height="78" fill="#bcd9ea"/>
+<rect x="379" y="347" width="31" height="78" fill="#bcd9ea"/>
+<rect x="329" y="432" width="94" height="10" fill="#e6ddcf"/>
+<rect x="585" y="340" width="82" height="92" fill="#e6ddcf" rx="4"/>
+<rect x="592" y="347" width="31" height="78" fill="#bcd9ea"/>
+<rect x="629" y="347" width="31" height="78" fill="#bcd9ea"/>
+<rect x="579" y="432" width="94" height="10" fill="#e6ddcf"/>
+<rect x="455" y="370" width="90" height="150" fill="#e6ddcf" rx="4"/>
+<rect x="463" y="378" width="74" height="142" fill="#6d5a4a" rx="2"/>
+<rect x="475" y="392" width="50" height="44" fill="#bcd9ea"/>
+<circle cx="526" cy="460" r="5" fill="#f3e3b0"/>
+<path d="M455 520 H545 L600 640 H400Z" fill="#d8cfc0"/>
+<rect x="440" y="512" width="120" height="12" fill="#c3b8a6"/>
+<path d="M322 300 l38 6 -10 22 -30 -4Z" fill="#b99f86"/>
+<path d="M640 452 l44 -8 6 30 -36 6Z" fill="#b99f86"/>
+<path d="M560 306 l26 0 -4 26 -18 -6Z" fill="#b99f86"/>
+<path d="M430 300 l8 26 -10 22 12 30" fill="none" stroke="#7d6b5b" stroke-width="3"/>
+<path d="M380 232 l30 -20 10 14 -30 20Z" fill="#6b4a3d"/>
+<circle cx="720" cy="500" r="34" fill="#5f8f63"/>
+<circle cx="760" cy="512" r="26" fill="#6c9c6d"/>
+</svg>

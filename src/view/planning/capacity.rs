@@ -2,22 +2,22 @@
 //! causes of the selected period.
 
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
-use rune_kit::{Kit, glyphs};
+use rune_kit::Kit;
 
 use super::capacity_state::{CapacityEvent, CapacityMode, CapacityState};
 use super::capacity_table;
 use super::common::{
-    Emit, Entry, Link, ListAction, PAGE, amount, button_group, grouped_toolbar, handled, month_of,
-    rule, say, shell, sign_button, some_titles, task_list,
+    Emit, Entry, Link, ListAction, PAGE, amount, choice, handled, head_line, is_narrow, month_of,
+    rule, say, shell, some_titles, task_list, way, wide_choice,
 };
-use super::parts::{button, words};
+use super::parts::words;
 use super::resource::{COLUMN, NAMES};
 use super::text::Dates;
-use crate::model::base::Loadable;
+use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Cause, Figures, LineKey, Period};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
-use crate::view::patterns::loadable;
+use crate::view::patterns::{FoldedToolbar, ToolItem, loadable};
 use crate::view::render::{clip, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
@@ -330,91 +330,111 @@ fn wheel<S: 'static>(link: &Ties<S>, s: &mut S, dx: f32, dy: f32, tx: &mut Tx) {
     });
 }
 
-/// The groups of the toolbar: the periods, time, the over-allocations and the table.
-fn tools<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, live: bool) -> Vec<El> {
+/// The line above the figures: the periods, earlier and later and, as far as there is room, today,
+/// the over-allocations and the table.
+fn tools<S: 'static>(
+    link: &Ties<S>,
+    state: &CapacityState,
+    kit: &Kit,
+    live: bool,
+    layer: &mut Vec<El>,
+) -> El {
+    const PERIODS: [Period; 3] = [Period::Day, Period::Week, Period::Month];
     let messages = kit.ext::<Messages>();
+    let wide = NAMES + state.size[0];
+    let narrow = state.size[0] > 0.0 && is_narrow(wide, kit);
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let periods = [
-        (Period::Day, &messages.gantt_day, "day"),
-        (Period::Week, &messages.gantt_week, "week"),
-        (Period::Month, &messages.gantt_month, "month"),
-    ]
-    .map(|(period, label, name)| {
-        let link = link.clone();
-        let on = Some(state.period == period);
-        button(kit, label, key(name), on, live, move |s: &mut S, tx| {
-            set_period(&link, s, period, tx);
-        })
+    let chosen = PERIODS.iter().position(|&p| p == state.period).unwrap_or(0);
+    let labels = [
+        ("day", messages.gantt_day.as_str()),
+        ("week", &messages.gantt_week),
+        ("month", &messages.gantt_month),
+    ];
+    let picked = link.clone();
+    let pick = live.then_some(move |s: &mut S, at: usize, tx: &mut Tx| {
+        set_period(&picked, s, PERIODS[at], tx);
     });
-    let step = |sign, label: &str, name, by: i64| {
-        let link = link.clone();
-        sign_button(kit, sign, label, key(name), live, move |s: &mut S, tx| {
-            let columns = (link.get)(s).columns_shown().max(1) as i64;
-            pan(&link, s, by * columns, tx);
-        })
-    };
-    let today = link.today.map(|_| {
-        let link = link.clone();
-        let label = &messages.gantt_today;
-        button(
+    let periods = if narrow {
+        wide_choice(
             kit,
-            label,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| {
-                go_today(&link, s, tx);
-            },
+            &messages.gantt_zoom,
+            key,
+            &labels,
+            chosen,
+            (wide, pick),
         )
-    });
-    let mut time = vec![step(
-        &glyphs::CHEVRON_LEFT,
-        &messages.plan_previous,
-        "previous",
-        -1,
-    )];
-    time.extend(today);
-    time.push(step(&glyphs::CHEVRON_RIGHT, &messages.plan_next, "next", 1));
-    let overs = [
+    } else {
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick)
+    };
+    let paged = link.clone();
+    let page = move |s: &mut S, by: i8, tx: &mut Tx| {
+        let columns = (paged.get)(s).columns_shown().max(1) as i64;
+        pan(&paged, s, i64::from(by) * columns, tx);
+    };
+    let mut items = Vec::new();
+    let steps = if narrow {
+        for (label, name) in [
+            (&messages.plan_previous, "previous"),
+            (&messages.plan_next, "next"),
+        ] {
+            items.push(ToolItem::action(Id::new(name), label.clone()));
+        }
+        None
+    } else {
+        let today = None::<fn(&mut S, &mut Tx)>;
+        Some(way(kit, key, live, page.clone(), today))
+    };
+    if link.today.is_some() {
+        items.push(ToolItem::action(Id::new("today"), messages.gantt_today.clone()).keep(3));
+    }
+    for (forward, label, name) in [
         (false, &messages.capacity_previous_over, "previous-over"),
         (true, &messages.capacity_next_over, "next-over"),
-    ]
-    .map(|(forward, label, name)| {
-        let link = link.clone();
-        let on = live && state.next_over(forward, link.first).is_some();
-        button(kit, label, key(name), None, on, move |s: &mut S, tx| {
-            over(&link, s, forward, tx);
-            // The last one turns the button off; the keys must not end there with it.
-            let state = (link.get)(s);
-            if state.next_over(forward, link.first).is_none() {
-                tx.focus(format!("{}/grid", state.key), true);
-            }
-        })
-    });
+    ] {
+        let none = state.next_over(forward, link.first).is_none();
+        let item = ToolItem::action(Id::new(name), label.clone());
+        items.push(item.keep(1).disabled(none));
+    }
     let table = state.mode == CapacityMode::Table;
-    let link = link.clone();
-    let label = &messages.capacity_table;
-    let table = button(
-        kit,
-        label,
-        key("table"),
-        Some(table),
-        live,
-        move |s: &mut S, tx| {
-            let mode = if table {
-                CapacityMode::Histogram
-            } else {
-                CapacityMode::Table
-            };
-            set_mode(&link, s, mode, tx);
-        },
+    items.push(ToolItem::switch(Id::new("table"), messages.capacity_table.clone(), table).keep(2));
+    let (get, get_mut) = (link.get, link.get_mut);
+    let name = messages.plan_toolbar.clone();
+    let mut folded = FoldedToolbar::new(
+        name,
+        move |s: &S| &get(s).tools,
+        move |s: &mut S| &mut get_mut(s).tools,
     );
-    vec![
-        button_group(kit, periods.into()),
-        button_group(kit, time),
-        button_group(kit, overs.into()),
-        table,
-    ]
+    for item in items {
+        let item = if live { item } else { item.disabled(true) };
+        folded = folded.item(if narrow { item.in_menu() } else { item });
+    }
+    let link = link.clone();
+    let folded = folded.on_choose(move |s: &mut S, id, tx| {
+        match id.as_str() {
+            "today" => return go_today(&link, s, tx),
+            "previous" => return page(s, -1, tx),
+            "next" => return page(s, 1, tx),
+            "table" => {
+                let mode = match (link.get)(s).mode {
+                    CapacityMode::Table => CapacityMode::Histogram,
+                    CapacityMode::Histogram => CapacityMode::Table,
+                };
+                return set_mode(&link, s, mode, tx);
+            }
+            _ => {}
+        }
+        let forward = id.as_str() == "next-over";
+        over(&link, s, forward, tx);
+        // The last one turns the button off; the keys must not end there with it.
+        let state = (link.get)(s);
+        if state.next_over(forward, link.first).is_none() {
+            tx.focus(format!("{}/grid", state.key), true);
+        }
+    });
+    let folded = folded.build_of(&state.tools, kit, layer);
+    let folded = if narrow { folded } else { folded.grow(1.0) };
+    let parts = [Some(periods), steps, Some(folded)];
+    head_line(kit, narrow, parts.into_iter().flatten())
 }
 
 /// The dates above the columns.
@@ -438,8 +458,8 @@ fn heads<S>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -
         let [from, to] = state.bounds(from, link.first);
         // A week is named by its first day; the words for it do not fit a column.
         let seen = match state.period {
-            Period::Week => says.date(from),
-            _ => says.when(from),
+            Period::Day | Period::Week => link.short_date(from),
+            Period::Month => says.when(from),
         };
         let today = link.today.map(Date::day_number);
         if !today.is_some_and(|t| t >= from && t < to) {
@@ -803,10 +823,9 @@ impl<S: 'static> CapacityView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> CapacityView<S> {
-        let format: Dates = std::rc::Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 
@@ -820,12 +839,21 @@ impl<S: 'static> CapacityView<S> {
         self
     }
 
-    /// The element.
-    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+    /// The element. An open menu stands in it, so a part of the page that scrolls or clips may cut it
+    /// off; [`CapacityView::build_in`] avoids that.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// The element, with an open menu in `layer`, which the host puts over its window with
+    /// `rune_kit::root`.
+    pub fn build_in(mut self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let bar = grouped_toolbar(&state.key, kit, tools(&self.link, state, kit, ready));
+        let bar = tools(&self.link, state, kit, ready, layer);
         let space = measures(kit).space;
         let root = shell(&state.key, kit).gap(space.group).child(bar);
         if !ready {

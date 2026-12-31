@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::frame::{BAR_SHARE, BESIDE_POINTS, DAY_MS, or_no_data, wider};
+use super::frame::{BAR_SHARE, DAY_MS, or_no_data, wider};
 use super::spec::{ChartSpec, Mark, Series};
 use crate::model::base::{Id, ModelError};
 use crate::model::plot::{Along, Axis, Put, Sample, Samples, Viewport, Window};
@@ -12,6 +12,9 @@ use crate::model::plot::{Along, Axis, Put, Sample, Samples, Viewport, Window};
 const ROOM: f64 = 0.1;
 /// The least share of a y window that the values take before it moves (`LIV-021`).
 const LEAST_FILL: f64 = 0.5;
+/// The room beside the points of a live chart, as a part of the width. A chart that follows its data
+/// ends at the newest value, so it has no more.
+const BESIDE_POINTS: f64 = 0.02;
 /// The narrowest window of a time axis.
 const MINUTE_MS: f64 = 60_000.0;
 
@@ -104,7 +107,7 @@ impl Feed {
     /// [`ModelError::OutOfOrder`] for a series whose x decreases. Then nothing changes.
     pub(crate) fn new(spec: &mut ChartSpec, live: Live) -> Result<Feed, ModelError> {
         live.check()?;
-        if spec.categories().is_some() {
+        if spec.categories().is_some() || !spec.is_plain() {
             return Err(ModelError::InvalidDomain);
         }
         for series in spec.all_series() {

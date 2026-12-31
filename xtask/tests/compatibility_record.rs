@@ -13,7 +13,7 @@ use support::*;
 
 const ID: &str = "compatibility-record";
 const RECORD: &str = "compatibility.toml";
-const SPEC: &str = "docs/specs/compatibility-record/v2";
+const SPEC: &str = "docs/specs/compatibility-record/v3";
 const REV: &str = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a";
 
 /// A copy that passes. The function exists once its specification is frozen (`WSC-020`), so the
@@ -224,29 +224,29 @@ fn r4_revision() {
 
 #[test]
 fn r5_packages() {
-    let list = "packages = [\"rune\", \"rune-kit\"]";
+    let list = "packages = [\"rune\", \"rune-font\", \"rune-kit\", \"rune-markdown\"]";
     record_fails(
         "r5-lacks",
         list,
-        "packages = [\"rune\"]",
+        "packages = [\"rune\", \"rune-kit\"]",
         "rune.packages is",
     );
     record_fails(
         "r5-order",
         list,
-        "packages = [\"rune-kit\", \"rune\"]",
+        "packages = [\"rune-kit\", \"rune\", \"rune-font\", \"rune-markdown\"]",
         "rune.packages is",
     );
 }
 
 #[test]
 fn r6_features() {
-    let export = "export = { rune_kit = [] }\n";
-    record_fails("r6-lacks", export, "", "features lacks export");
+    let stories = "stories = { rune_kit = [] }\n";
+    record_fails("r6-lacks", stories, "", "features lacks stories");
     record_fails(
         "r6-more",
-        export,
-        &format!("{export}extra = {{ rune_kit = [] }}\n"),
+        stories,
+        &format!("{stories}extra = {{ rune_kit = [] }}\n"),
         "features.extra is not",
     );
     record_fails(
@@ -259,8 +259,8 @@ fn r6_features() {
     change(
         &copy,
         "Cargo.toml",
-        "export = []",
-        "export = []\nextra = []",
+        "stories = []",
+        "stories = []\nextra = []",
     );
     assert_fails_with(&run(&copy), ID, &format!("{RECORD}: features lacks extra"));
 }
@@ -397,7 +397,9 @@ fn r12_to_r14_claims() {
     assert_fails_with(
         &run(&phone),
         ID,
-        &format!("{RECORD}: platform aarch64-apple-ios (Metal) cannot be supported"),
+        &format!(
+            "{RECORD}: platform aarch64-apple-ios (Metal) is supported, but did not run on a device"
+        ),
     );
     entry_fails(
         "r14",
@@ -435,7 +437,7 @@ fn r15_and_r16_documents() {
 #[test]
 fn a_draft_specification_leaves_the_function_pending() {
     let copy = copy("draft");
-    for version in ["v1", "v2"] {
+    for version in ["v1", "v2", "v3"] {
         let folder = copy.join("docs/specs/compatibility-record").join(version);
         let spec = folder.join("SPEC.toml");
         write(&spec, &read(&spec).replace("\"frozen\"", "\"draft\""));

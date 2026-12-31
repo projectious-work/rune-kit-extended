@@ -1,0 +1,10 @@
+# Interface catalog of scene-trial (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[example]
+name = "scene-gallery, page Trial"
+run = "scripts/scene-gallery.sh run"
+web = "scripts/scene-gallery.sh web, then serve"
+result = "scene trial 1 | system | build | window; then one line for each scene"

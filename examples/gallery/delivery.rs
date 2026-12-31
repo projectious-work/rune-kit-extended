@@ -15,7 +15,7 @@ use rune_kit_extended::view::charts::{
 use rune_kit_extended::view::messages::Messages;
 
 use super::patterns::{note, words};
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 
 const HEIGHT: f32 = 380.0;
 
@@ -165,7 +165,9 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     if state.delivery.is_none() {
         return col();
     }
-    boxed(ChartView::new(get::<N>, get_mut::<N>).build(state, k))
+    let chart = ChartView::new(get::<N>, get_mut::<N>).build(state, k);
+    let key = format!("delivery/{N}");
+    boxed(export::on(state, k, &key, get::<N>, chart))
 }
 
 /// The burn-down with what its records left out.
@@ -198,6 +200,7 @@ pub fn flow(state: &Gallery, k: &Kit) -> El {
     let flow = FlowChart::new(|g| &own(g).flow, |g| &mut own_mut(g).flow)
         .on_event(flow_reported)
         .build(state, k);
+    let flow = export::on(state, k, "delivery/flow", |g| &own(g).flow, flow);
     col()
         .self_stretch()
         .gap(space::of(k).group)

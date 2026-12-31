@@ -24,7 +24,7 @@ case "$#:${1:-}" in
 esac
 
 # A page without its notices must not be published.
-for file in index.html app.js app_bg.wasm THIRD_PARTY_NOTICES.txt RUST_LIBRARY_NOTICES.html; do
+for file in index.html app.js app_bg.wasm chunk-loader.js split-manifest.json THIRD_PARTY_NOTICES.txt RUST_LIBRARY_NOTICES.html; do
   [[ -s "$web/$file" ]] || {
     echo "docs-gallery: $web/$file is missing. Run scripts/docs-gallery.sh without --built." >&2
     exit 1
@@ -49,7 +49,8 @@ def megabytes(size):
     return f"{size / 1e6:.1f}"
 
 
-# What a visitor loads before the first picture: not the clip, the full fonts and the notices.
+# What a visitor loads before the first picture: not the parts that follow, the clip, the full fonts
+# and the notices.
 first = [app / name for name in ("index.html", "app.js", "app_bg.wasm")]
 data = [path.read_bytes() for path in first]
 size = megabytes(sum(map(len, data)))

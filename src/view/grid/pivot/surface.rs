@@ -7,7 +7,8 @@ use std::rc::Rc;
 use rune::{El, KeyEvent, LiveRegion, ScrollPos, Tx, TxHandler, col, el, text};
 use rune_kit::Kit;
 
-use super::cells::{self, Format, Look, Sizes, boxed};
+use super::super::words::{Format, Words};
+use super::cells::{self, Look, Sizes, boxed};
 use super::keys::{self, Ask};
 use super::state::{PivotEvent, PivotState, Spot};
 use crate::model::base::Id;
@@ -15,7 +16,7 @@ use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PivotAggregate, PivotAxis, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{GridTokens, measures};
+use crate::view::tokens::{Design, GridTokens, measures};
 
 type Get<S> = Rc<dyn Fn(&S) -> &PivotState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut PivotState>;
@@ -75,6 +76,19 @@ fn window(offset: f32, view: f32, size: f32, count: usize) -> (usize, Range<usiz
     (first, first.saturating_sub(1)..last)
 }
 
+/// The width of the row headers, and how far each level stands to the right of the one above it.
+/// In a narrow view of a host that asked for it all share one column, so that the values keep
+/// their room.
+fn side_room(state: &PivotState, sizes: Sizes) -> (f32, f32) {
+    let sides = state.pivot().fields(PivotAxis::Rows).len().max(1) as f32;
+    let view = state.viewport[0];
+    if sides > 1.0 && view > 0.0 && view < sizes.shared_below {
+        (sizes.side, sizes.indent.min(sizes.side / (2.0 * sides)))
+    } else {
+        (sizes.side * sides, sizes.side)
+    }
+}
+
 /// The part of the table that is built.
 struct Part {
     lines: Range<usize>,
@@ -109,6 +123,7 @@ pub struct PivotView<S, R> {
     link: Link<S, R>,
     name: String,
     format: Option<Format>,
+    shared: bool,
     live: bool,
 }
 
@@ -121,7 +136,10 @@ struct Draw<'a> {
     part: Part,
     /// The width of the row headers and the height of the column headers.
     head: [f32; 2],
+    /// How far each level of the row headers stands to the right of the one above it.
+    step: f32,
     format: Option<Format>,
+    words: Words,
     /// What the texts of all boxes in view may cost.
     room: Room,
 }
@@ -139,7 +157,12 @@ impl Draw<'_> {
     }
 
     fn member(&self, column: &Id, value: &CellValue) -> String {
-        cells::member(&self.messages, self.format.as_ref(), column, value)
+        cells::member(
+            &self.messages,
+            (&self.words, self.format.as_ref()),
+            column,
+            value,
+        )
     }
 
     fn title(&self, column: &Id) -> &str {
@@ -187,6 +210,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             link: Link::new(get, get_mut, source),
             name: name.into(),
             format: None,
+            shared: false,
             live: true,
         }
     }
@@ -201,6 +225,14 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
     /// for counts.
     pub fn format(mut self, f: impl Fn(&Id, &CellValue) -> String + 'static) -> Self {
         self.format = Some(Rc::new(f));
+        self
+    }
+
+    /// Whether the fields of the rows share one column while the view is narrower than the first
+    /// breakpoint of the design layer; off unless turned on. Each level stands further in than the
+    /// one above it, and the values keep their room. State and events stay the same.
+    pub fn shared_rows(mut self, on: bool) -> Self {
+        self.shared = on;
         self
     }
 
@@ -238,11 +270,14 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
 
     fn table(self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
-        let sizes = cells::sizes(kit);
+        let mut sizes = cells::sizes(kit);
+        if self.shared {
+            sizes.shared_below = kit.ext::<Design>().breakpoint.small;
+        }
         let room = [measures(kit).size.content, measures(kit).size.reading];
-        let sides = state.pivot().fields(PivotAxis::Rows).len().max(1);
         let levels = state.pivot().fields(PivotAxis::Columns).len();
-        let head = [sizes.side * sides as f32, sizes.line * (levels + 1) as f32];
+        let (across, step) = side_room(state, sizes);
+        let head = [across, sizes.line * levels as f32 + sizes.title];
         let draw = Draw {
             state,
             kit,
@@ -250,7 +285,9 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             sizes,
             part: part(state, sizes, state.offset, state.viewport, room),
             head,
+            step,
             format: self.format.clone(),
+            words: Words::of(kit),
             room: Room::new(),
         };
         let size = [
@@ -304,11 +341,13 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             scroller = scroller.on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
                 let state = (link.get_mut)(s);
                 let before = part(state, sizes, state.offset, state.viewport, room);
+                let beside = side_room(state, sizes);
                 let now = part(state, sizes, at.offset, at.viewport, room);
                 state.offset = at.offset;
                 state.viewport = at.viewport;
                 let same = (before.lines, before.first_column, before.columns)
-                    == (now.lines, now.first_column, now.columns);
+                    == (now.lines, now.first_column, now.columns)
+                    && beside == side_room(state, sizes);
                 if same {
                     tx.live_only();
                 }
@@ -392,7 +431,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
         let (source, aggregate) = draw.measure(at)?;
         let value = state.pivot().value(node, across, at);
         let words = value.map_or_else(String::new, |v| {
-            cells::amount(draw.format.as_ref(), source, aggregate, v)
+            cells::amount((&draw.words, draw.format.as_ref()), source, aggregate, v)
         });
         let said = match value {
             None => draw.messages.pivot_empty_cell.as_str(),
@@ -438,7 +477,6 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
 
     fn row_headers(&self, draw: &Draw<'_>, height: f32) -> El {
         let state = draw.state;
-        let sides = state.pivot().fields(PivotAxis::Rows).len().max(1);
         let headers = draw.part.lines.clone().map(|line| {
             let node = state.rows.nodes[line];
             let depth = state.pivot().node(PivotAxis::Rows, node);
@@ -453,9 +491,9 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 end: false,
             };
             let at = [
-                draw.sizes.side * inner as f32,
+                draw.step * inner as f32,
                 draw.head[1] + draw.sizes.line * line as f32,
-                draw.sizes.side * (sides - inner) as f32,
+                draw.head[0] - draw.step * inner as f32,
                 draw.sizes.line,
             ];
             let header = boxed(draw.kit, &draw.room, words, look, at, folded)
@@ -483,19 +521,16 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             let (_, at) = state.column_at(column)?;
             let (source, aggregate) = draw.measure(at)?;
             let words = cells::measure_title(&draw.messages, draw.title(source), aggregate);
-            let look = Look {
-                header: true,
-                end: true,
-                ..Look::default()
-            };
             let place = [
                 draw.head[0] + draw.sizes.value * column as f32,
                 draw.sizes.line * levels as f32,
                 draw.sizes.value,
-                draw.sizes.line,
+                draw.sizes.title,
             ];
-            let title = boxed(draw.kit, &draw.room, words.clone(), look, place, None)
-                .key(format!("{}/measure/{column}", state.key))
+            let function = cells::capital(cells::summary(&draw.messages, aggregate));
+            let key = format!("{}/measure/{column}", state.key);
+            let parts = (draw.title(source).to_owned(), function);
+            let title = cells::measure_box(draw.kit, &draw.room, &key, parts, place)
                 .role("columnheader")
                 .label(words);
             Some(title)
@@ -577,23 +612,44 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
             ];
             title(id, format!("{}/field/column/{level}", state.key), at)
         });
+        if draw.step < draw.sizes.side {
+            // All levels share one column, so its title names them all.
+            let words: Vec<&str> = rows.iter().map(|id| draw.title(id)).collect();
+            let words = words.join(" / ");
+            let place = [
+                0.0,
+                draw.sizes.line * columns.len() as f32,
+                draw.head[0],
+                draw.sizes.title,
+            ];
+            let all = boxed(draw.kit, &draw.room, words.clone(), look, place, None)
+                .key(format!("{}/field/row/0", state.key))
+                .role("columnheader")
+                .label(words);
+            return corner_box(draw, above.chain([all]).collect());
+        }
         let below = rows.iter().enumerate().map(|(side, id)| {
             let at = [
                 draw.sizes.side * side as f32,
                 draw.sizes.line * columns.len() as f32,
                 draw.sizes.side,
-                draw.sizes.line,
+                draw.sizes.title,
             ];
             title(id, format!("{}/field/row/{side}", state.key), at)
         });
-        el().w(draw.head[0])
-            .h(draw.head[1])
-            .fill(draw.kit.ext::<GridTokens>().header_bg)
-            .children(above.chain(below).collect::<Vec<_>>())
-            .absolute(0.0, 0.0)
-            .sticky_top(0.0)
-            .sticky_left(0.0)
+        corner_box(draw, above.chain(below).collect())
     }
+}
+
+/// The place where the headers of both axes meet, which stays in view.
+fn corner_box(draw: &Draw<'_>, titles: Vec<El>) -> El {
+    el().w(draw.head[0])
+        .h(draw.head[1])
+        .fill(draw.kit.ext::<GridTokens>().header_bg)
+        .children(titles)
+        .absolute(0.0, 0.0)
+        .sticky_top(0.0)
+        .sticky_left(0.0)
 }
 
 /// The key of the box under the cursor, if it is built.
@@ -720,11 +776,11 @@ fn reveal(state: &mut PivotState, sizes: Sizes, tx: &mut Tx) {
     if state.viewport[0] <= 0.0 {
         return;
     }
-    let sides = state.pivot().fields(PivotAxis::Rows).len().max(1);
+    let (beside, _) = side_room(state, sizes);
     let levels = state.pivot().fields(PivotAxis::Columns).len();
     let room = [
-        state.viewport[0] - sizes.side * sides as f32,
-        state.viewport[1] - sizes.line * (levels + 1) as f32,
+        state.viewport[0] - beside,
+        state.viewport[1] - sizes.line * levels as f32 - sizes.title,
     ];
     let into = |offset: f32, start: f32, size: f32, room: f32| {
         offset.min(start).max(start + size - room.max(size))

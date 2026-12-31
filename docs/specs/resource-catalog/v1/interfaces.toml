@@ -1,0 +1,27 @@
+# Interface catalog of resource-catalog (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[resource]
+module = "view.operations"
+feature = "operations"
+type = "Resource { id: Id, name, kind, place, status: ResourceStatus, note, usage: Vec<Usage> }; new(id, name, kind, status).place(text).note(text).usage(Usage)"
+status = ["Failed", "Degraded", "Changing", "Unknown", "Healthy", "Stopped"]
+usage = "Usage { label, share: Option<f64>, value, limits: [f64; 2] }; new(label, share, value), unknown(label), limits(high, critical); level() -> Option<UsageLevel>"
+usage_level = ["Usual", "High", "Critical"]
+usage_limits = [0.75, 0.9]
+card_letters = 200
+kinds = 20
+
+[catalog]
+state = "ResourceState::new(key); set_resources(Vec<Resource>) -> Result<(), ModelError>; resources(); shown(); set_query(text); set_statuses(states), none means all; set_kind(Option<String>); chosen() -> Option<&Id>; choose(Option<Id>)"
+builder = "ResourceCatalog::new(fn(&S) -> &ResourceState, fn(&mut S) -> &mut ResourceState).on_event(Fn(&mut S, ResourceEvent, &mut Tx)).compact(bool).build(&S, &Kit)"
+event = "ResourceEvent::{Chosen(Option<Id>), Opened(Id), Filtered}, non-exhaustive"
+element_keys = ["{key}", "{key}/statuses", "{key}/controls", "{key}/count", "{key}/list", "{key}/resource/{id}"]
+key_parts = "in an identity, % and / are written as %25 and %2F"
+
+[status_card]
+builder = "StatusCard::new(key, label, value, ResourceStatus).note(text).chosen(bool).compact(bool).on_press(Fn(&mut S, &mut Tx)).build(&Kit)"
+
+[messages]
+type = "OperationsMessages in view.messages, read from the kit; its fields catalog*, state_* and usage*"

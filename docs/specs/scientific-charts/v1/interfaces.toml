@@ -1,0 +1,43 @@
+# Interface catalog of scientific-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.variables" = 12
+"special.records" = 2000
+"special.parts" = 100
+"special.field" = 20000
+"special.levels" = 30
+"special.samples" = 2000000
+"special.many" = 100000
+
+[model]
+module = "model.chart"
+records = ["Variable::new(title).unit(unit).scale(from, to)", "Record::new(id, title, values).group(usize)", "Records::new(Vec<Variable>, groups: Vec<String>, Vec<Record>) -> Result<Records, ModelError>; variables(), scales(), groups(), records(), along(record, variable), correlation(a, b) -> Option<f64>, inside(record, ranges)"]
+field = ["Field::new(x, y, values) -> Result<Field, ModelError>; levels(Vec<f64>), x(), y(), reading(column, row), scale(), contours() -> &[Contour], bands() -> &[FieldBand]", "spectrogram(samples, rate, window) -> Result<Field, ModelError>"]
+hexagons = ["Hexbin::new(&[[f64; 2]], across: 4..=60) -> Result<Hexbin, ModelError>; cells() -> &[HexCell], scale(), step(), counts(), most()"]
+spec = ["SpecialSpec::new(title, impl Into<SpecialData>).axes(x, y).unit(unit); title(), axis_titles(), unit_text(), data()",]
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "limit_exceeded", "invalid_domain", "non_finite", "out_of_order"]
+
+[view]
+module = "view.charts"
+chart = [
+  "SpecialState::new(key, SpecialSpec); spec(), set_spec(SpecialSpec), shape(), set_shape(usize), shows_table(), set_table(bool), is_shown(&Id), set_shown(&Id, bool), current() -> Option<SpecialItem>, ranges(), set_range(axis, Option<[f64; 2]>)",
+  "with the feature export: SpecialState::sheet(&Zone, &SpecialMessages) -> Sheet",
+  "SpecialChart::new(get, get_mut).data(Loadable<()>).title(bool).legend(bool).toolbar(bool).tooltip(bool).on_event(Fn(&mut S, SpecialEvent, &mut Tx)).build(&S, &Kit)",
+  "SpecialItem::{Entry(Id), Value { series, at }, Place { column, row }}",
+]
+events = ["Activated(SpecialItem)", "TableToggled(bool)", "ShapeChanged(usize)", "SeriesToggled { id, shown }", "RangesChanged"]
+messages = "SpecialMessages, an extension of the Kit: kit.with_ext(SpecialMessages { .. })"
+
+[stories]
+ids = ["charts.special.matrix"]
+
+[keys]
+chart = "Arrows previous/next item, Home/End first/last, Enter activate, Escape clear, T table, V next picture where there is one"
+table = "Up/Down, Left/Right, Page Up/Down, Home/End scroll"
+parallel = "Left/Right axis, Up/Down record, [ and ] set the start and end of the range at the current record, Backspace removes the range"

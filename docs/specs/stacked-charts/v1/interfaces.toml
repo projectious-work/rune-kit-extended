@@ -1,0 +1,12 @@
+# Interface catalog of stacked-charts (feature v1). Cargo feature `charts-core`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[model]
+items = [
+  "Stacking::{None, Values, Shares}",
+  "ChartSpec::{stacked(Stacking), horizontal(), stacking(), is_horizontal()}",
+]
+
+[messages]
+fields = "ChartMessages: share_axis, with_share and the texts of a stack"

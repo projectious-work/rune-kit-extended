@@ -5,13 +5,14 @@ use rune_kit::Kit;
 
 use crate::model::base::Id;
 use crate::model::chart::{Audit, Fault};
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{caption, measures};
 
 /// The most identities that one line names.
 const NAMED: usize = 10;
 
-fn named<'a>(ids: impl ExactSizeIterator<Item = &'a Id>, messages: &Messages) -> String {
+fn named<'a>(ids: impl ExactSizeIterator<Item = &'a Id>, messages: &Texts<Messages>) -> String {
     let count = ids.len();
     let shown: Vec<&str> = ids.take(NAMED).map(Id::as_str).collect();
     let shown = shown.join(", ");
@@ -19,13 +20,13 @@ fn named<'a>(ids: impl ExactSizeIterator<Item = &'a Id>, messages: &Messages) ->
         0 => shown,
         more => fill(
             &messages.stat_more,
-            &[("shown", &shown), ("count", &more.to_string())],
+            &[("shown", &shown), ("count", &messages.numbers.count(more))],
         ),
     }
 }
 
-fn lines(audit: &Audit, messages: &Messages) -> Vec<String> {
-    let count = |template: &str, n: usize| fill(template, &[("count", &n.to_string())]);
+fn lines(audit: &Audit, messages: &Texts<Messages>) -> Vec<String> {
+    let count = |template: &str, n: usize| fill(template, &[("count", &messages.numbers.count(n))]);
     let mut out = vec![count(&messages.delivery_counted, audit.counted)];
     if audit.later > 0 {
         out.push(count(&messages.delivery_later, audit.later));
@@ -79,7 +80,7 @@ fn lines(audit: &Audit, messages: &Messages) -> Vec<String> {
 /// under `key`.
 pub fn delivery_notes(key: impl Into<String>, audit: &Audit, kit: &Kit) -> El {
     let key = key.into();
-    let messages = kit.ext::<Messages>();
+    let messages = Texts::<Messages>::of(kit);
     let entries = (0..)
         .zip(lines(audit, &messages))
         .map(|(i, line): (usize, _)| {

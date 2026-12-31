@@ -1,0 +1,15 @@
+# Interface catalog of mind-map (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+stories = ["graph.drawing.mindmap"]
+
+[model_drawing]
+map = "Mindmap::new(Vec<TreeItem>) -> Result<_, ModelError>; quiet(id), concepts() -> &Tree; implements Picture"
+item = "TreeItem of tree-diagram@v1"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "dependency_cycle", "invalid_domain", "limit_exceeded"]
+
+[limits]
+concepts = "MOST_CONCEPTS = 500"

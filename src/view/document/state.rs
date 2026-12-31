@@ -1,20 +1,27 @@
 //! What a document viewer remembers.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
-use rune_kit::markdown::{Block, Dialect, Inline, Table, find_with, parse_cached_with, parse_with};
+use rune_kit::markdown::{Block, Dialect, Inline, find_with, parse_cached_with, parse_with};
 use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
+#[cfg(feature = "math")]
+use super::formulas::{Formulas, in_line, places};
+use super::references::{Drawn, resolve};
+use super::texts::cells;
 use crate::model::base::ModelError;
 use crate::model::base::effort::{Rows, Sum};
+use crate::model::references::{ReferenceRules, References};
+use crate::view::patterns;
 
 /// How a document is read: raw HTML is text (`DOC-024`).
-pub(super) fn dialect() -> Dialect {
+pub(in crate::view) fn dialect() -> Dialect {
     Dialect::new().html_as_text(true)
 }
 
@@ -64,14 +71,26 @@ pub struct Heading {
 /// The state of a [`DocumentView`](super::DocumentView), its outline and its search.
 pub struct DocumentState {
     pub(super) key: String,
-    /// Shared with the elements of each build, so that none copies the text.
+    /// As the author wrote it.
     source: Arc<str>,
+    /// What is drawn and searched: the same with its numbers and references, if there are any.
+    /// Shared with the elements of each build, so that none copies the text.
+    drawn: Arc<str>,
+    limits: DocumentLimits,
+    rules: Option<ReferenceRules>,
+    references: References,
+    /// The key of the block that each label stands in.
+    pub(super) labels: Rc<HashMap<String, String>>,
     pub(super) blocks: Blocks,
+    #[cfg(feature = "math")]
+    pub(super) formulas: Formulas,
     outline: Rc<[Heading]>,
     /// The highest level among the headings.
     pub(super) top: u8,
     pub(super) heading: Option<usize>,
     pub(super) query: TextEdit,
+    /// The buttons beside the search.
+    pub(super) tools: patterns::Fold,
     matches: Vec<Vec<Range<usize>>>,
     /// The top-level block of each match; empty where that is not certain.
     places: Vec<usize>,
@@ -111,10 +130,6 @@ fn many_links(blocks: &[Block], sum: &mut Sum) -> bool {
     })
 }
 
-fn cells(table: &Table) -> impl Iterator<Item = &Inline> {
-    table.head.iter().chain(table.rows.iter().flatten())
-}
-
 /// Whether drawing one of the blocks would stop the application.
 fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
     let is_slow = |inline: &Inline, sum: &mut Sum| sum.paragraph(&inline.text, inline.spans.len());
@@ -141,7 +156,7 @@ fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
 }
 
 /// Up to this many blocks and rows Rune lays out all of them, else those near the view.
-const WHOLE: usize = 64;
+pub(super) const WHOLE: usize = 64;
 
 /// Whether what Rune lays out together would stop the application.
 fn slow_together(blocks: &[Block]) -> bool {
@@ -231,21 +246,67 @@ fn crowded(blocks: &[Block]) -> bool {
 }
 
 /// Adds up what `hits` gives for each text of a block, in the way Rune searches.
-fn count(block: &Block, hidden: &impl Fn(&str) -> bool, hits: &impl Fn(&str) -> usize) -> usize {
-    let all = |blocks: &[Block]| blocks.iter().map(|b| count(b, hidden, hits)).sum::<usize>();
+fn count(
+    block: &Block,
+    hidden: &impl Fn(&str) -> bool,
+    hits: &impl Fn(&str) -> usize,
+    in_words: &impl Fn(&Inline) -> usize,
+) -> usize {
+    let all = |blocks: &[Block]| {
+        let all = blocks.iter().map(|b| count(b, hidden, hits, in_words));
+        all.sum::<usize>()
+    };
     match block {
         Block::Code(text) if hidden(text) => 0,
-        Block::Para(inline) | Block::Heading(_, inline) => hits(&inline.text),
+        Block::Para(inline) | Block::Heading(_, inline) => in_words(inline),
         Block::Code(text) | Block::Diff(text) | Block::Mermaid(text) => hits(text),
         Block::Image { alt, .. } => hits(alt),
         Block::List { items, .. } => items.iter().map(|item| all(item)).sum(),
         Block::Quote(inner) => all(inner),
         Block::Table(table) => {
             let cells = table.head.iter().chain(table.rows.iter().flatten());
-            cells.map(|cell| hits(&cell.text)).sum()
+            cells.map(in_words).sum()
         }
         Block::Rule => 0,
     }
+}
+
+/// Reads a source that is within the limits.
+fn check(source: &str, limits: &DocumentLimits) -> Result<Rc<Vec<Block>>, ModelError> {
+    if source.len() > limits.document_bytes {
+        return Err(ModelError::LimitExceeded {
+            limit: "document_bytes",
+        });
+    }
+    let effort = ModelError::LimitExceeded {
+        limit: "paragraph_effort",
+    };
+    if slow_source(source) {
+        return Err(effort);
+    }
+    // Web addresses are searched while Rune parses, so they are measured without that search.
+    if source.len() > QUICK_BYTES {
+        let blocks = parse_with(source, dialect().autolink(false));
+        if crowded(&blocks) || many_links(&blocks, &mut Sum::default()) {
+            return Err(effort);
+        }
+    }
+    let blocks = parse_cached_with(source, dialect());
+    if deeper(&blocks, limits.markdown_nesting) {
+        return Err(ModelError::LimitExceeded {
+            limit: "markdown_nesting",
+        });
+    }
+    // Without the feature a diagram is drawn as code, which costs no layout.
+    if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
+        return Err(ModelError::LimitExceeded {
+            limit: "diagram_bytes",
+        });
+    }
+    if slow(&blocks, &mut Sum::default()) || slow_together(&blocks) {
+        return Err(effort);
+    }
+    Ok(blocks)
 }
 
 impl DocumentState {
@@ -254,11 +315,19 @@ impl DocumentState {
         DocumentState {
             key: key.into(),
             source: Arc::from(""),
+            drawn: Arc::from(""),
+            limits: DocumentLimits::default(),
+            rules: None,
+            references: References::default(),
+            labels: Rc::default(),
             blocks: Blocks::default(),
+            #[cfg(feature = "math")]
+            formulas: Formulas::default(),
             outline: Rc::default(),
             top: 1,
             heading: None,
             query: TextEdit::new(""),
+            tools: patterns::Fold::default(),
             matches: Vec::new(),
             places: Vec::new(),
             current: 0,
@@ -276,40 +345,29 @@ impl DocumentState {
         source: impl Into<String>,
         limits: &DocumentLimits,
     ) -> Result<(), ModelError> {
-        let source = source.into();
-        if source.len() > limits.document_bytes {
-            return Err(ModelError::LimitExceeded {
-                limit: "document_bytes",
-            });
-        }
-        let effort = ModelError::LimitExceeded {
-            limit: "paragraph_effort",
+        let written = source.into();
+        let mut blocks = check(&written, limits)?;
+        let drawn = self
+            .rules
+            .as_ref()
+            .and_then(|rules| resolve(&written, rules));
+        // Numbers and names make a document longer. One that is too much with them is shown as it is
+        // written.
+        let drawn = drawn.and_then(|drawn| {
+            let with = check(&drawn.source, limits).ok();
+            let with = with.filter(|with| with.len() == blocks.len())?;
+            blocks = with;
+            Some(drawn)
+        });
+        let written: Arc<str> = written.into();
+        let (source, references, labels) = match drawn {
+            Some(Drawn {
+                source,
+                references,
+                labels,
+            }) => (Arc::from(source), references, labels),
+            None => (Arc::clone(&written), References::default(), HashMap::new()),
         };
-        if slow_source(&source) {
-            return Err(effort);
-        }
-        // Web addresses are searched while Rune parses, so they are measured without that search.
-        if source.len() > QUICK_BYTES {
-            let blocks = parse_with(&source, dialect().autolink(false));
-            if crowded(&blocks) || many_links(&blocks, &mut Sum::default()) {
-                return Err(effort);
-            }
-        }
-        let blocks = parse_cached_with(&source, dialect());
-        if deeper(&blocks, limits.markdown_nesting) {
-            return Err(ModelError::LimitExceeded {
-                limit: "markdown_nesting",
-            });
-        }
-        // Without the feature a diagram is drawn as code, which costs no layout.
-        if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
-            return Err(ModelError::LimitExceeded {
-                limit: "diagram_bytes",
-            });
-        }
-        if slow(&blocks, &mut Sum::default()) || slow_together(&blocks) {
-            return Err(effort);
-        }
         let headings = blocks
             .iter()
             .enumerate()
@@ -328,24 +386,67 @@ impl DocumentState {
             .and_then(|at| same_heading(&self.outline, at, &outline));
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
-        self.source = source.into();
+        #[cfg(feature = "math")]
+        self.formulas.set(&source, &blocks);
+        self.drawn = source;
+        self.source = written;
+        self.limits = *limits;
+        self.references = references;
+        self.labels = Rc::new(labels);
         self.reread(false);
         Ok(())
     }
 
+    /// Gives numbers to theorems, formulas, figures, tables and headings, and shows references to
+    /// them with the right word and number (`cross-references`). `None`, as at first, shows their
+    /// signs as they are written.
+    ///
+    /// ```
+    /// # use rune_kit_extended::model::references::ReferenceRules;
+    /// # use rune_kit_extended::view::document::{DocumentLimits, DocumentState};
+    /// # use rune_kit_extended::view::messages::ReferenceMessages;
+    /// let mut state = DocumentState::new("paper");
+    /// state.set_references(Some(ReferenceRules::new(ReferenceMessages::default().words())));
+    /// let source = "> [!theorem] Pythagoras {#thm:p}\n> In a right triangle ...\n\nSee @thm:p.";
+    /// state.set_source(source, &DocumentLimits::default())?;
+    /// assert_eq!(state.references().get("thm:p").unwrap().number, "1");
+    /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
+    /// ```
+    pub fn set_references(&mut self, rules: Option<ReferenceRules>) {
+        if self.rules == rules {
+            return;
+        }
+        self.rules = rules;
+        let (written, limits) = (Arc::clone(&self.source), self.limits);
+        // It was within the limits before, and stays as it is written if its numbers are too much.
+        let _ = self.set_source(&*written, &limits);
+    }
+
+    /// What has a label, with its number, and what the author should correct.
+    pub fn references(&self) -> &References {
+        &self.references
+    }
+
     /// Reads the blocks again, then finds the matches, which leave out their text.
     pub(super) fn reread(&mut self, fresh: bool) {
-        self.blocks.read(&self.source, &self.key, fresh);
+        self.blocks.read(&self.drawn, &self.key, fresh);
         self.search();
     }
 
-    /// The Markdown text.
+    /// Whether formulas are set, which they are at first; otherwise their source is shown.
+    #[cfg(feature = "math")]
+    pub fn set_formulas(&mut self, on: bool) {
+        self.formulas.off = !on;
+        self.search();
+    }
+
+    /// The Markdown text as it was set.
     pub fn source(&self) -> &str {
         &self.source
     }
 
-    pub(super) fn shared_source(&self) -> Arc<str> {
-        Arc::clone(&self.source)
+    pub(in crate::view) fn shared_source(&self) -> Arc<str> {
+        Arc::clone(&self.drawn)
     }
 
     /// The headings at the top level.
@@ -368,20 +469,32 @@ impl DocumentState {
     /// Finds the matches again and keeps the current one within them.
     fn search(&mut self) {
         let fold = Fold::default();
-        let query = &self.query.text;
-        self.matches = find_with(&self.source, query, Case::Folded(fold), dialect());
+        self.matches = find_with(&self.drawn, &self.query.text, Case::Folded(fold), dialect());
         // A drawn block cannot show a mark (`DBL-015`).
         let slots = &self.blocks.slots;
         self.matches.retain(|ranges| {
             let inside = |r: &Range<usize>| slots.iter().any(|s| s.span.contains(&r.start));
             !ranges.iter().any(inside)
         });
-        let hidden = |code: &str| slots.iter().any(|s| *s.source == *code);
+        #[cfg(feature = "math")]
+        let set = self.hide_formulas();
+        #[cfg(feature = "math")]
+        let slots = &self.blocks.slots;
+        let query = &self.query.text;
+        let hidden = |code: &str| {
+            #[cfg(feature = "math")]
+            if set.iter().any(|formula| formula == code) {
+                return true;
+            }
+            slots.iter().any(|s| *s.source == *code)
+        };
         self.places.clear();
         if !self.matches.is_empty() {
-            let blocks = parse_cached_with(&self.source, dialect());
+            let blocks = parse_cached_with(&self.drawn, dialect());
             for (at, block) in blocks.iter().enumerate() {
-                let count = count(block, &hidden, &|text| fold.find(text, query).len());
+                let hits = |text: &str| fold.find(text, query).len();
+                let in_words = |inline: &Inline| self.hits(inline, fold);
+                let count = count(block, &hidden, &hits, &in_words);
                 self.places.extend(std::iter::repeat_n(at, count));
             }
         }
@@ -390,6 +503,41 @@ impl DocumentState {
             self.places.clear();
         }
         self.current = self.current.min(self.matches.len().saturating_sub(1));
+    }
+
+    /// How often the query stands in a line outside the formulas that are set.
+    fn hits(&self, inline: &Inline, fold: Fold) -> usize {
+        let hits = fold.find(&inline.text, &self.query.text);
+        #[cfg(feature = "math")]
+        if self.formulas.shown() {
+            let set: Vec<_> = in_line(inline).collect();
+            let inside = |hit: &Range<usize>| {
+                let next = set.partition_point(|f| f.end <= hit.start);
+                set.get(next).is_some_and(|f| overlap(f, hit))
+            };
+            return hits.iter().filter(|hit| !inside(hit)).count();
+        }
+        hits.len()
+    }
+
+    /// Takes the matches in formulas away, because none can be marked in one that is set. Gives
+    /// those that stand by themselves.
+    #[cfg(feature = "math")]
+    fn hide_formulas(&mut self) -> Vec<String> {
+        if self.matches.is_empty() || !self.formulas.shown() {
+            return Vec::new();
+        }
+        let all = places(&self.drawn);
+        let hidden = |r: &Range<usize>| {
+            let next = all.partition_point(|place| place.range().end <= r.start);
+            all.get(next)
+                .is_some_and(|place| overlap(&place.range(), r))
+        };
+        self.matches.retain(|ranges| !ranges.iter().any(hidden));
+        let alone = all.iter().filter(|place| place.display);
+        alone
+            .map(|place| self.drawn[place.range()].to_owned())
+            .collect()
     }
 
     /// Searches for what the user typed.
@@ -455,6 +603,11 @@ impl DocumentState {
             tx.scroll_into_view_in(self.key.clone(), entry.key.clone());
         }
     }
+}
+
+#[cfg(feature = "math")]
+fn overlap(a: &Range<usize>, b: &Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
 }
 
 /// Where the heading at `at` is in the next outline: the one with the same level and text, the
@@ -563,7 +716,10 @@ mod tests {
             .set_source("# A title\n", &DocumentLimits::default())
             .unwrap();
         let (first, second) = (state.shared_source(), state.shared_source());
-        assert!(std::ptr::eq(first.as_ptr(), state.source().as_ptr()));
+        assert!(
+            std::ptr::eq(first.as_ptr(), state.source().as_ptr()),
+            "without references"
+        );
         assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 }
