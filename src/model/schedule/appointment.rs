@@ -126,6 +126,30 @@ impl When {
         }
     }
 
+    /// The same end with a start `by` milliseconds later on the wall clock of `zone`, but at least
+    /// `least` milliseconds before the end; whole days keep at least one day.
+    pub fn begun(&self, by: i64, least: i64, zone: &Zone) -> Option<When> {
+        match *self {
+            When::Days { start, end } => {
+                let first = start.day_number().checked_add(by.div_euclid(DAY_MS))?;
+                let start = Date::from_day_number(first.min(end.day_number() - 1))?;
+                Some(When::Days { start, end })
+            }
+            When::Times { start, end } => {
+                let moved = if by == 0 {
+                    start
+                } else {
+                    zone.instant_of_wall(zone.wall_millis(start).checked_add(by)?)?
+                };
+                let last = Instant::from_millis(end.millis().checked_sub(least)?)?;
+                Some(When::Times {
+                    start: moved.min(last),
+                    end,
+                })
+            }
+        }
+    }
+
     /// Whether the two share some time; one that ends where the other starts does not.
     pub fn overlaps(&self, other: &When, zone: &Zone) -> bool {
         let ([a, b], [c, d]) = (self.absolute(zone), other.absolute(zone));
@@ -180,6 +204,17 @@ impl Repeat {
         self
     }
 
+    /// The same rule for an appointment that begins on `first` now, with the exceptions of the dates
+    /// that are left, without that of `without`.
+    pub(crate) fn carried(&self, first: Date, without: Option<Date>) -> Repeat {
+        let mut out = self.clone();
+        out.exceptions.retain(|&date, _| {
+            let on = || self.rule.dates(first, date, 1);
+            date >= first && Some(date) != without && on().is_ok_and(|d| d.first() == Some(&date))
+        });
+        out
+    }
+
     /// The rule.
     pub fn rule(&self) -> &Rule {
         &self.rule
@@ -196,12 +231,85 @@ impl Repeat {
     }
 }
 
+/// How an appointment takes up the time of its owner, for people who look for a free one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Busy {
+    /// The time stays free.
+    Free,
+    /// At work, but somewhere else.
+    Elsewhere,
+    /// It may take place.
+    Tentative,
+    /// The time is taken.
+    #[default]
+    Busy,
+    /// Out of the office.
+    Away,
+}
+
+impl Busy {
+    /// All of them, from free to away.
+    pub const ALL: [Busy; 5] = [
+        Busy::Free,
+        Busy::Elsewhere,
+        Busy::Tentative,
+        Busy::Busy,
+        Busy::Away,
+    ];
+}
+
+/// What someone said to an invitation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Answer {
+    /// Nothing yet.
+    #[default]
+    Open,
+    /// Yes.
+    Accepted,
+    /// Perhaps.
+    Tentative,
+    /// No.
+    Declined,
+}
+
+/// Someone who is invited.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Guest {
+    /// The name or address.
+    pub name: String,
+    /// What they said.
+    pub answer: Answer,
+}
+
+impl Guest {
+    /// A guest who has not answered.
+    pub fn new(name: impl Into<String>) -> Guest {
+        Guest {
+            name: name.into(),
+            answer: Answer::Open,
+        }
+    }
+
+    /// With this answer.
+    #[must_use]
+    pub fn answered(mut self, answer: Answer) -> Guest {
+        self.answer = answer;
+        self
+    }
+}
+
 /// Something that takes place at a time: a meeting, a shift, the booking of a room.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Appointment {
     pub(super) id: Id,
     pub(super) title: String,
+    pub(super) place: Option<String>,
     pub(super) note: Option<String>,
+    pub(super) busy: Busy,
+    pub(super) private: bool,
+    pub(super) reminder: Option<u32>,
+    pub(super) guests: Vec<Guest>,
+    pub(super) answer: Option<Answer>,
     pub(super) when: When,
     pub(super) resources: Vec<Id>,
     pub(super) color: usize,
@@ -214,7 +322,13 @@ impl Appointment {
         Appointment {
             id: Id::new(id),
             title: title.into(),
+            place: None,
             note: None,
+            busy: Busy::default(),
+            private: false,
+            reminder: None,
+            guests: Vec::new(),
+            answer: None,
             when,
             resources: Vec::new(),
             color: 0,
@@ -222,10 +336,99 @@ impl Appointment {
         }
     }
 
-    /// A second line, such as the place.
+    /// What the user made of `base`, on top of what others made of it meanwhile (`now`). The time
+    /// and the repetition belong together.
+    pub(crate) fn merged(self, base: &Appointment, now: &Appointment) -> Appointment {
+        fn pick<T: PartialEq + Clone>(mine: T, base: &T, now: &T) -> T {
+            if mine == *base { now.clone() } else { mine }
+        }
+        let time = |a: &Appointment| (a.when, a.repeat.clone());
+        let (when, repeat) = pick(time(&self), &time(base), &time(now));
+        Appointment {
+            id: self.id,
+            title: pick(self.title, &base.title, &now.title),
+            place: pick(self.place, &base.place, &now.place),
+            note: pick(self.note, &base.note, &now.note),
+            busy: pick(self.busy, &base.busy, &now.busy),
+            private: pick(self.private, &base.private, &now.private),
+            reminder: pick(self.reminder, &base.reminder, &now.reminder),
+            guests: pick(self.guests, &base.guests, &now.guests),
+            answer: pick(self.answer, &base.answer, &now.answer),
+            resources: pick(self.resources, &base.resources, &now.resources),
+            color: pick(self.color, &base.color, &now.color),
+            when,
+            repeat,
+        }
+    }
+
+    /// With another identity, for a copy.
+    #[must_use]
+    pub fn named(mut self, id: impl Into<String>) -> Appointment {
+        self.id = Id::new(id);
+        self
+    }
+
+    /// With another title.
+    #[must_use]
+    pub fn titled(mut self, title: impl Into<String>) -> Appointment {
+        self.title = title.into();
+        self
+    }
+
+    /// At another time.
+    #[must_use]
+    pub fn at(mut self, when: When) -> Appointment {
+        self.when = when;
+        self
+    }
+
+    /// Where it takes place. An empty text takes the place away.
+    #[must_use]
+    pub fn place(mut self, place: impl Into<String>) -> Appointment {
+        self.place = Some(place.into()).filter(|p| !p.is_empty());
+        self
+    }
+
+    /// What else there is to say. An empty text takes the note away.
     #[must_use]
     pub fn note(mut self, note: impl Into<String>) -> Appointment {
-        self.note = Some(note.into());
+        self.note = Some(note.into()).filter(|n| !n.is_empty());
+        self
+    }
+
+    /// How it takes up the time; [`Busy::Busy`] unless set.
+    #[must_use]
+    pub fn busy(mut self, busy: Busy) -> Appointment {
+        self.busy = busy;
+        self
+    }
+
+    /// Whether only its owner may read it. The host keeps it from others; the views mark it.
+    #[must_use]
+    pub fn private(mut self, private: bool) -> Appointment {
+        self.private = private;
+        self
+    }
+
+    /// How many minutes before the start to remind of it, or `None` for no reminder. The host does
+    /// that: [`Schedule::reminders`](super::Schedule::reminders) says when.
+    #[must_use]
+    pub fn reminder(mut self, minutes: Option<u32>) -> Appointment {
+        self.reminder = minutes;
+        self
+    }
+
+    /// Who is invited.
+    #[must_use]
+    pub fn guests(mut self, guests: impl IntoIterator<Item = Guest>) -> Appointment {
+        self.guests = guests.into_iter().collect();
+        self
+    }
+
+    /// The answer of the user, if someone else invited them.
+    #[must_use]
+    pub fn answer(mut self, answer: Option<Answer>) -> Appointment {
+        self.answer = answer;
         self
     }
 
@@ -250,6 +453,13 @@ impl Appointment {
         self
     }
 
+    /// Takes place once.
+    #[must_use]
+    pub fn once(mut self) -> Appointment {
+        self.repeat = None;
+        self
+    }
+
     /// The identity.
     pub fn id(&self) -> &Id {
         &self.id
@@ -260,9 +470,39 @@ impl Appointment {
         &self.title
     }
 
-    /// The second line.
+    /// Where it takes place.
+    pub fn place_text(&self) -> Option<&str> {
+        self.place.as_deref()
+    }
+
+    /// What else there is to say.
     pub fn note_text(&self) -> Option<&str> {
         self.note.as_deref()
+    }
+
+    /// How it takes up the time.
+    pub fn busy_kind(&self) -> Busy {
+        self.busy
+    }
+
+    /// Whether only its owner may read it.
+    pub fn is_private(&self) -> bool {
+        self.private
+    }
+
+    /// How many minutes before the start to remind of it.
+    pub fn reminder_minutes(&self) -> Option<u32> {
+        self.reminder
+    }
+
+    /// Who is invited.
+    pub fn guest_list(&self) -> &[Guest] {
+        &self.guests
+    }
+
+    /// The answer of the user, if someone else invited them.
+    pub fn own_answer(&self) -> Option<Answer> {
+        self.answer
     }
 
     /// When it is, the first time if it repeats.

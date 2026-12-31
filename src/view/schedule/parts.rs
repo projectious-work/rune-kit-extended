@@ -10,7 +10,7 @@ use super::desk::{Notice, Part};
 use super::link::{Act, Link, Planner};
 use super::words::{Marks, name_of};
 use crate::model::base::Id;
-use crate::model::schedule::OccurrenceId;
+use crate::model::schedule::{Answer, Appointment, Busy, OccurrenceId};
 use crate::view::messages::fill;
 use crate::view::patterns::people;
 use crate::view::tokens::{
@@ -68,9 +68,9 @@ pub(super) fn ink(kit: &Kit, number: usize) -> Color {
 
 /// The box of an appointment: a tinted ground with a line around it in the same color. Signs and
 /// lines, not colors alone, tell a chosen, a waiting and a locked one (`CHR-041`).
-pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
+pub(super) fn face(kit: &Kit, item: &Appointment, marks: Marks) -> El {
     let layout = measures(kit);
-    let ink = ink(kit, color);
+    let ink = ink(kit, item.color_number());
     let edge = if marks.waiting {
         kit.ext::<PlanningTokens>().pending
     } else if marks.selected {
@@ -84,12 +84,17 @@ pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
     } else {
         layout.shape.line
     };
+    // A time that stays free is an outline, one out of the office has a stronger ground.
+    let ground = match item.busy_kind() {
+        Busy::Free | Busy::Elsewhere if !marks.selected => kit.c.bg_base,
+        busy => entry_ground(kit, ink, marks.selected || busy == Busy::Away),
+    };
     let mut out = row()
-        .fill(entry_ground(kit, ink, marks.selected))
+        .fill(ground)
         .radius(layout.shape.small)
         .border(width, edge)
         .pl(layout.space.hairline);
-    if marks.waiting {
+    if marks.waiting || item.busy_kind() == Busy::Tentative {
         out = out.border_dash(DASH[0], DASH[1]);
     }
     if marks.held {
@@ -98,13 +103,19 @@ pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
     out
 }
 
-/// The signs of an appointment that repeats, is locked or waits.
-pub(super) fn signs(kit: &Kit, marks: Marks, repeats: bool) -> Vec<El> {
+/// The signs of an appointment that repeats, may not take place, is private or is locked.
+pub(super) fn signs(kit: &Kit, marks: Marks, item: &Appointment) -> Vec<El> {
     let size = measures(kit).icon.small;
     let sign = |glyph| icon(glyph, size).color(kit.c.text_muted).a11y_hidden();
     let mut out = Vec::new();
-    if repeats {
+    if item.repeat().is_some() {
         out.push(quiet(kit, "↻"));
+    }
+    if item.busy_kind() == Busy::Tentative || item.own_answer() == Some(Answer::Open) {
+        out.push(quiet(kit, "?"));
+    }
+    if item.is_private() {
+        out.push(sign(&glyphs::EYE_OFF));
     }
     if marks.locked {
         out.push(sign(&glyphs::LOCK));
@@ -131,7 +142,7 @@ pub(super) fn ghost(kit: &Kit, taken: bool) -> El {
 }
 
 /// The part at which the end of an appointment is taken.
-pub(super) fn handle(kit: &Kit, across: bool) -> El {
+pub(super) fn handle(kit: &Kit, part: Part, across: bool) -> El {
     let layout = measures(kit);
     let long = layout.space.section;
     let grip = el().fill(kit.c.icon_muted).radius(layout.shape.full);
@@ -149,8 +160,13 @@ pub(super) fn handle(kit: &Kit, across: bool) -> El {
         // At the right, clear of the last line of the text.
         col().items_end().px(layout.space.control)
     };
+    // At the start it stays above the title.
+    let place = if part == Part::Start {
+        place.justify_start()
+    } else {
+        place.justify_center()
+    };
     place
-        .justify_center()
         .cursor(cursor)
         .focusable(false)
         .a11y_hidden()
@@ -291,6 +307,14 @@ impl<S: 'static, T: Planner> Link<S, T> {
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
                     press.press(s, &of, tx)
                 }));
+        let element = if self.layered {
+            let (menu, of) = (self.clone(), id.clone());
+            element.on_secondary_press(move |s: &mut S, press, tx| {
+                T::menu(&menu, s, &of, Some(press), tx);
+            })
+        } else {
+            element
+        };
         if !self.editable || (self.touch && !chosen) {
             return element;
         }
@@ -305,8 +329,19 @@ impl<S: 'static, T: Planner> Link<S, T> {
         &self,
         state: &T,
         kit: &Kit,
-        (id, row): (&OccurrenceId, Option<&Id>),
+        of: (&OccurrenceId, Option<&Id>),
         across: bool,
+    ) -> Option<El> {
+        self.side_of(state, kit, of, (Part::End, across))
+    }
+
+    /// The start or the end of an appointment, which a drag moves.
+    pub(super) fn side_of(
+        &self,
+        state: &T,
+        kit: &Kit,
+        (id, row): (&OccurrenceId, Option<&Id>),
+        (part, across): (Part, bool),
     ) -> Option<El> {
         let chosen = state.desk().selected.as_ref() == Some(id);
         if !self.live || !self.editable || !chosen {
@@ -314,8 +349,8 @@ impl<S: 'static, T: Planner> Link<S, T> {
         }
         let (link, id, row) = (self.clone(), id.clone(), row.cloned());
         Some(
-            handle(kit, across).on_drag(move |s: &mut S, drag: &mut Drag, tx| {
-                link.drag(s, (&id, Part::End, row.as_ref()), drag, tx);
+            handle(kit, part, across).on_drag(move |s: &mut S, drag: &mut Drag, tx| {
+                link.drag(s, (&id, part, row.as_ref()), drag, tx);
             }),
         )
     }
@@ -331,7 +366,8 @@ impl<S: 'static, T: Planner> Link<S, T> {
     ) -> Option<El> {
         let desk = state.desk();
         let held = desk.draft.is_some() && desk.grab.is_none();
-        if !self.editable || (desk.selected.is_none() && !held) {
+        let menus = self.layered && !held;
+        if !(self.editable || menus) || (desk.selected.is_none() && !held) {
             return None;
         }
         let own = &self.words.own;
@@ -342,16 +378,37 @@ impl<S: 'static, T: Planner> Link<S, T> {
             ];
             labels.iter().copied().chain(end).collect()
         } else {
-            vec![
-                ("move", &own.move_it, Act::Move),
-                ("end", &own.change_end, Act::End),
-            ]
+            let chosen = desk.selected.as_ref();
+            let edits = chosen.is_some_and(|id| self.edits(state, id));
+            let all = [
+                (menus, ("open", &own.open, Act::Open)),
+                (self.editable, ("move", &own.move_it, Act::Move)),
+                (
+                    self.editable && T::STARTS,
+                    ("start", &own.change_start, Act::Start),
+                ),
+                (self.editable, ("end", &own.change_end, Act::End)),
+                (edits, ("delete", &own.delete, Act::Delete)),
+                (menus, ("more", &own.more_actions, Act::More)),
+            ];
+            all.into_iter()
+                .filter(|(on, _)| *on)
+                .map(|(_, e)| e)
+                .collect()
         };
         let buttons = entries.into_iter().map(|(name, label, act)| {
             let (link, row) = (self.clone(), row_of.clone());
             let key = format!("{}/edit/{name}", state.key());
-            button(kit, label, key, self.live, move |s: &mut S, tx| {
+            let out = button(kit, label, key, self.live, move |s: &mut S, tx| {
                 link.act(s, act, row.clone(), tx);
+            });
+            if act != Act::More || !self.live {
+                return out;
+            }
+            let get_mut = self.get_mut;
+            out.on_layout_tx(move |s: &mut S, at, tx| {
+                get_mut(s).menu_stands(at);
+                tx.live_only();
             })
         });
         let said = if held {
@@ -416,6 +473,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
                 fill(&own.has_already, &values)
             }
             Notice::Changed => own.changed.clone(),
+            Notice::Refused(reason) => fill(&own.refused, &[("reason", reason)]),
         };
         let dismiss = self.clone();
         let dismiss = Button::new(own.dismiss.clone())

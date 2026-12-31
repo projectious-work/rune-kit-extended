@@ -5,7 +5,8 @@ use rune_kit::Kit;
 
 use super::words::MINUTE_MS;
 use super::{
-    BookingState, BookingView, BookingZoom, RepeatField, ScheduleMode, ScheduleState, ScheduleView,
+    BookingState, BookingView, BookingZoom, RepeatField, ScheduleMode, ScheduleSide, ScheduleState,
+    ScheduleView,
 };
 use crate::model::schedule::{Appointment, Bookable, Ends, Repeat, Repeats, Rule, Schedule, When};
 use crate::model::time::{DAY_MS, Date, Instant, Weekday, WorkCalendar, WorkInterval, Zone};
@@ -62,6 +63,18 @@ pub(in crate::view) fn story_schedule(kit: &Kit, mode: ScheduleMode) -> El {
     let view = time(1, 640).into_iter().fold(view, ScheduleView::now);
     let view = view.picture(&state, kit);
     col().w(SIZE[0]).h(SIZE[1] + BAR).child(view)
+}
+
+/// The column beside the calendar.
+pub(in crate::view) fn story_side(kit: &Kit) -> El {
+    let mut state = ScheduleState::new("schedule", schedule(), Zone::utc());
+    state.set_shown(1, false);
+    if let Some(date) = Date::from_day_number(MONDAY) {
+        state.show(date);
+    }
+    let side = ScheduleSide::new(|s: &ScheduleState| s, |s| s).categories(["Team", "Customers"]);
+    let side = time(1, 640).into_iter().fold(side, ScheduleSide::now);
+    side.picture(&state, kit)
 }
 
 /// The bookings of a day.

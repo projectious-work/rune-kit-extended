@@ -2,14 +2,20 @@
 //! place of the cursor (`CHR-010` to `CHR-019`).
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use rune::{PointerPress, TextEdit, Tx};
+
 use super::desk::{Desk, ScheduleProposal};
-use super::link::{Act, Planner};
+use super::link::{Act, Link, Planner};
+use super::over::{Over, Target, Then};
 use super::words::MINUTE_MS;
 use crate::model::base::{Applied, Spot};
 use crate::model::plan::week_start;
-use crate::model::schedule::{Found, Occurrence, OccurrenceId, Schedule, When};
+use crate::model::schedule::{
+    Appointment, Found, Occurrence, OccurrenceId, Schedule, ScheduleEdit, When,
+};
 use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
 use crate::view::patterns::people::with_presence;
 
@@ -19,11 +25,38 @@ pub(super) const AGENDA_DAYS: i64 = 28;
 const MORNING: u16 = 8 * 60;
 const DAY_MINUTES: u16 = 1_440;
 
+/// The minutes between two lines that can be chosen, from coarse to fine.
+pub(super) const SCALES: [u16; 6] = [60, 30, 15, 10, 6, 5];
+
+/// The time that the user draws over free slots of one day.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Span {
+    pub(super) day: i64,
+    /// The slot of the press, and the one that the pointer is over.
+    pub(super) from: u16,
+    pub(super) to: u16,
+    pub(super) slot: u16,
+    /// How far the hours were scrolled at the press.
+    pub(super) offset: f32,
+    pub(super) moved: bool,
+}
+
+impl Span {
+    /// Start and end on the wall clock.
+    pub(super) fn wall(&self) -> [i64; 2] {
+        let at = |minute: u16| self.day * DAY_MS + i64::from(minute) * MINUTE_MS;
+        let (from, to) = (self.from.min(self.to), self.from.max(self.to));
+        [at(from), at((to + self.slot).min(DAY_MINUTES))]
+    }
+}
+
 /// What a [`ScheduleView`](super::ScheduleView) shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScheduleMode {
     /// One day by hours.
     Day,
+    /// The working days of a week by hours, or as many as have room.
+    WorkWeek,
     /// A week by hours, or as many of its days as have room.
     #[default]
     Week,
@@ -37,8 +70,9 @@ pub enum ScheduleMode {
 
 impl ScheduleMode {
     /// All of them, in the order of the buttons.
-    pub const ALL: [ScheduleMode; 5] = [
+    pub const ALL: [ScheduleMode; 6] = [
         ScheduleMode::Day,
+        ScheduleMode::WorkWeek,
         ScheduleMode::Week,
         ScheduleMode::Month,
         ScheduleMode::Agenda,
@@ -64,8 +98,18 @@ pub enum ScheduleEvent {
     Activated(OccurrenceId),
     /// The user asks for a new appointment at this time.
     Requested(When),
-    /// The user asks for a change.
+    /// The user asks for a change of the time.
     Proposed(ScheduleProposal),
+    /// The user added, changed or deleted an appointment in the menu or the form. The host takes it
+    /// over with [`Schedule::edited`], or says why not with [`ScheduleState::refuse`].
+    Edited(ScheduleEdit),
+    /// The user chose something that the host has put into the menu.
+    Chosen {
+        /// The name that the host gave the entry.
+        entry: String,
+        /// The appointment.
+        occurrence: OccurrenceId,
+    },
 }
 
 /// What the last build found out about the room and the kit.
@@ -76,6 +120,10 @@ pub(super) struct Look {
     pub(super) day: f32,
     /// How many days a week shows.
     pub(super) days: i64,
+    /// Whether these are all, so that they begin with the same day of each week.
+    pub(super) full: bool,
+    /// The first of them, counted from the first day of the week.
+    pub(super) from: i64,
     /// The first day of the week.
     pub(super) first: u8,
     /// The minutes of a slot.
@@ -108,6 +156,23 @@ pub struct ScheduleState {
     /// Whether the view is built with all it holds, not only with what is in view, for a picture.
     pub(super) whole: Cell<bool>,
     pub(super) look: Cell<Look>,
+    /// The minutes between two lines, if the user or the host chose them.
+    pub(super) scale: Option<u16>,
+    /// What stands over the calendar.
+    pub(super) over: Over,
+    /// The start of the identities of new appointments.
+    pub(super) ids: String,
+    /// The time that the user draws for a new appointment.
+    pub(super) span: Option<Span>,
+    /// The minute that comes first after the scale changed.
+    pub(super) keep: Option<f32>,
+    /// The colors that are not shown, and the words that the others have to hold.
+    pub(super) hidden: BTreeSet<usize>,
+    pub(super) search: TextEdit,
+    /// Whether the last search found nothing further.
+    pub(super) missed: bool,
+    /// The month of the small calendar, where it is not that of the cursor.
+    pub(super) side: Option<i64>,
     found: RefCell<Option<([i64; 2], Rc<Found>)>>,
 }
 
@@ -125,8 +190,18 @@ impl ScheduleState {
     pub fn new(key: impl Into<String>, schedule: Schedule, zone: Zone) -> ScheduleState {
         let days = schedule.appointments().iter();
         let day = days.map(|a| a.when().days(&zone)[0]).min().unwrap_or(0);
+        let key = key.into();
         ScheduleState {
-            key: key.into(),
+            ids: key.clone(),
+            key,
+            scale: None,
+            over: Over::default(),
+            span: None,
+            keep: None,
+            hidden: BTreeSet::new(),
+            search: TextEdit::default(),
+            missed: false,
+            side: None,
             desk: Desk::new(schedule, zone),
             label: None,
             second: None,
@@ -145,6 +220,8 @@ impl ScheduleState {
                 hour: 56.0,
                 day: 0.0,
                 days: 7,
+                full: true,
+                from: 0,
                 first: 0,
                 slot: 30,
                 line: 44.0,
@@ -163,6 +240,22 @@ impl ScheduleState {
     pub fn set_schedule(&mut self, schedule: Schedule) {
         self.desk.set_schedule(schedule);
         self.found.replace(None);
+        self.forget_hidden();
+        // A menu, a question or a form for something that is gone goes with it.
+        let schedule = &self.desk.schedule;
+        let gone = |id: &OccurrenceId| schedule.occurrence(id).is_none();
+        let over = &mut self.over;
+        if matches!(&over.menu, Some((Target::Item(id), _)) if gone(id)) {
+            (over.menu, over.submenu) = (None, None);
+        }
+        if over.ask.as_ref().is_some_and(|(id, _)| gone(id)) {
+            over.ask = None;
+        }
+        let of = over.sheet.as_ref().and_then(|sheet| sheet.of.as_ref());
+        if of.is_some_and(|(id, _)| gone(id)) {
+            over.sheet = None;
+            self.desk.notice = Some(super::desk::Notice::Changed);
+        }
     }
 
     /// The time zone in which the days and times are shown.
@@ -193,6 +286,112 @@ impl ScheduleState {
         self.settled = false;
     }
 
+    /// The minutes between two lines of the hours: 5, 6, 10, 15, 30 or 60. Without a choice there is
+    /// a line each half hour, and each hour with touch controls. Other numbers are not taken over.
+    pub fn set_scale(&mut self, minutes: Option<u16>) {
+        if minutes.is_none_or(|m| SCALES.contains(&m)) && minutes != self.scale {
+            self.scale = minutes;
+            if self.settled && self.is_hours() {
+                let hour = self.look.get().hour.max(1.0);
+                self.keep = Some(self.offset / hour * 60.0);
+            }
+            self.settled = false;
+        }
+    }
+
+    /// Whether the appointments of a color are shown.
+    pub fn is_shown(&self, color: usize) -> bool {
+        !self.hidden.contains(&color)
+    }
+
+    /// Shows or hides the appointments of a color.
+    pub fn set_shown(&mut self, color: usize, shown: bool) {
+        if shown {
+            self.hidden.remove(&color);
+        } else {
+            self.hidden.insert(color);
+        }
+        self.found.replace(None);
+        self.forget_hidden();
+    }
+
+    /// The words that the shown appointments hold.
+    pub fn search(&self) -> &str {
+        &self.search.text
+    }
+
+    /// Shows only the appointments whose title, place, note or guests hold these words. An empty
+    /// text shows all.
+    pub fn set_search(&mut self, words: impl Into<String>) {
+        self.search.replace_text(words.into());
+        self.searched();
+    }
+
+    pub(super) fn searched(&mut self) {
+        self.missed = false;
+        self.found.replace(None);
+        self.forget_hidden();
+    }
+
+    /// What takes place in some days and passes the colors and the search. Only that counts towards
+    /// the limit of what can be shown.
+    pub(super) fn look_for(&self, range: [i64; 2]) -> Found {
+        let shows = |item: &Appointment| self.shows(item);
+        self.desk
+            .schedule
+            .search(range, &self.desk.zone, shows, |_| true)
+    }
+
+    /// What is not shown must not be chosen: a key would change it unseen.
+    fn forget_hidden(&mut self) {
+        let chosen = self.desk.selected.as_ref();
+        let chosen = chosen.and_then(|id| self.desk.schedule.occurrence(id));
+        if chosen.is_some_and(|o| !self.passes(&o)) {
+            (self.desk.selected, self.desk.draft) = (None, None);
+        }
+    }
+
+    /// Whether an occurrence passes the colors and the search.
+    pub(super) fn passes(&self, occurrence: &Occurrence) -> bool {
+        self.shows(&self.desk.schedule.appointments()[occurrence.at])
+    }
+
+    /// Whether an appointment passes the colors and the search.
+    fn shows(&self, item: &Appointment) -> bool {
+        if self.hidden.contains(&item.color_number()) {
+            return false;
+        }
+        let words = self.search.text.trim().to_lowercase();
+        if words.is_empty() {
+            return true;
+        }
+        let guests = item.guest_list().iter().map(|g| g.name.as_str());
+        let texts = [Some(item.title()), item.place_text(), item.note_text()];
+        let mut texts = texts.into_iter().flatten().chain(guests);
+        texts.any(|text| text.to_lowercase().contains(&words))
+    }
+
+    /// The first working day of a week, counted from its first day, and how many days it is to the
+    /// last one. Monday to Friday without a calendar of work.
+    pub(super) fn work_days(&self, first: u8) -> [i64; 2] {
+        let start = week_start(self.day, first);
+        let works = |by: &i64| {
+            let Some(date) = Date::from_day_number(start + by) else {
+                return false;
+            };
+            match &self.calendar {
+                // A holiday does not take its day out of the week.
+                Some(calendar) => !calendar.intervals_of(date.weekday()).is_empty(),
+                None => (date.weekday() as u8) < 5,
+            }
+        };
+        let days: Vec<i64> = (0..7).filter(works).collect();
+        match (days.first(), days.last()) {
+            (Some(first), Some(last)) => [*first, last - first + 1],
+            _ => [0, 7],
+        }
+    }
+
     /// What is shown.
     pub fn mode(&self) -> ScheduleMode {
         self.mode
@@ -202,6 +401,7 @@ impl ScheduleState {
     pub fn set_mode(&mut self, mode: ScheduleMode) {
         self.desk.draft = None;
         self.mode = mode;
+        self.day = self.shown_day(self.day);
         self.left = self.day;
         self.settled = false;
         self.offset = 0.0;
@@ -239,6 +439,12 @@ impl ScheduleState {
         let Some(found) = self.desk.schedule.occurrence(id) else {
             return false;
         };
+        // One that the search or a category hides is shown again.
+        if !self.passes(&found) {
+            let color = self.desk.schedule.appointments()[found.at].color_number();
+            self.set_search("");
+            self.set_shown(color, true);
+        }
         self.desk.selected = Some(id.clone());
         self.cursor_to(&found);
         true
@@ -274,10 +480,17 @@ impl ScheduleState {
     pub(super) fn first_day(&self) -> i64 {
         let look = self.look.get();
         match self.mode {
-            ScheduleMode::Week if look.days == 7 => week_start(self.day, look.first),
-            ScheduleMode::Week if self.day < self.left => self.day,
-            ScheduleMode::Week if self.day >= self.left + look.days => self.day - look.days + 1,
-            ScheduleMode::Week => self.left,
+            ScheduleMode::Week | ScheduleMode::WorkWeek => {
+                if look.full {
+                    week_start(self.day, look.first) + look.from
+                } else if self.day < self.left {
+                    self.day
+                } else if self.day >= self.left + look.days {
+                    self.day - look.days + 1
+                } else {
+                    self.left
+                }
+            }
             _ => self.day,
         }
     }
@@ -287,7 +500,9 @@ impl ScheduleState {
         let look = self.look.get();
         match self.mode {
             ScheduleMode::Day => [self.day, self.day + 1],
-            ScheduleMode::Week => [self.first_day(), self.first_day() + look.days],
+            ScheduleMode::Week | ScheduleMode::WorkWeek => {
+                [self.first_day(), self.first_day() + look.days]
+            }
             ScheduleMode::Agenda => [self.left, self.left + AGENDA_DAYS],
             ScheduleMode::Month => {
                 let [from, to] = self.month_days();
@@ -318,7 +533,7 @@ impl ScheduleState {
         {
             return Rc::clone(found);
         }
-        let found = Rc::new(self.desk.schedule.within(range, &self.desk.zone));
+        let found = Rc::new(self.look_for(range));
         *kept = Some((range, Rc::clone(&found)));
         found
     }
@@ -326,6 +541,10 @@ impl ScheduleState {
     pub(super) fn leave_for(&mut self, day: i64) {
         if Date::from_day_number(day).is_none() {
             return;
+        }
+        let day = self.shown_day(day);
+        if day != self.day {
+            self.side = None;
         }
         // A day later or earlier stays in the days shown, if it can.
         let days = self.look.get().days;
@@ -342,10 +561,29 @@ impl ScheduleState {
         self.day = day;
     }
 
+    /// The nearest day that is shown: the week of working days leaves the others out.
+    fn shown_day(&self, day: i64) -> i64 {
+        let look = self.look.get();
+        if self.mode != ScheduleMode::WorkWeek || look.day <= 0.0 {
+            return day;
+        }
+        let [from, days] = self.work_days(look.first);
+        let start = week_start(day, look.first) + from;
+        day.clamp(start, start + days - 1)
+    }
+
     /// Puts the cursor where an appointment begins.
     pub(super) fn cursor_to(&mut self, occurrence: &Occurrence) {
         let when = occurrence.when;
         let [first, after] = when.days(&self.desk.zone);
+        // The week of the working days does not have the others.
+        if self.mode == ScheduleMode::WorkWeek && self.look.get().full {
+            let look = self.look.get();
+            let start = week_start(first, look.first) + look.from;
+            if first >= start + look.days || after <= start {
+                self.set_mode(ScheduleMode::Week);
+            }
+        }
         let [from, to] = self.range();
         // One that began before what is shown is still in view.
         let day = if first < from && after > from && after <= to {
@@ -394,7 +632,10 @@ impl ScheduleState {
 
     /// Whether the mode has hours.
     pub(super) fn is_hours(&self) -> bool {
-        matches!(self.mode, ScheduleMode::Day | ScheduleMode::Week)
+        matches!(
+            self.mode,
+            ScheduleMode::Day | ScheduleMode::WorkWeek | ScheduleMode::Week
+        )
     }
 
     /// Whether an appointment stands in the line above the hours.
@@ -444,6 +685,7 @@ pub(super) fn month_of(day: i64) -> [i64; 2] {
 impl Planner for ScheduleState {
     type Event = ScheduleEvent;
     const EXCLUSIVE: bool = false;
+    const STARTS: bool = true;
 
     fn key(&self) -> &str {
         &self.key
@@ -524,7 +766,9 @@ impl Planner for ScheduleState {
             return None;
         }
         let [start, end] = when.wall(&self.desk.zone);
-        let day = self.day * DAY_MS;
+        // The hours of its own day, which need not be that of the cursor.
+        let of = if ends { end - 1 } else { start };
+        let day = of.div_euclid(DAY_MS) * DAY_MS;
         let at = |wall: i64| (wall - day).clamp(0, DAY_MS) as f32 / 3_600_000.0 * look.hour;
         let (mut from, mut to) = (at(start), at(end));
         // A long one cannot be shown whole; the end that changes matters.
@@ -546,8 +790,45 @@ impl Planner for ScheduleState {
         ScheduleEvent::Activated(id)
     }
 
+    fn moves_on(&mut self) {
+        self.over.sent = None;
+    }
+
     fn proposed(proposal: ScheduleProposal) -> ScheduleEvent {
         ScheduleEvent::Proposed(proposal)
+    }
+
+    fn open<S: 'static>(
+        link: &Link<S, ScheduleState>,
+        s: &mut S,
+        id: &OccurrenceId,
+        tx: &mut Tx,
+    ) -> bool {
+        link.ask(s, id, Then::Open, tx);
+        true
+    }
+
+    fn delete<S: 'static>(
+        link: &Link<S, ScheduleState>,
+        s: &mut S,
+        id: &OccurrenceId,
+        tx: &mut Tx,
+    ) {
+        link.ask(s, id, Then::Delete, tx);
+    }
+
+    fn menu<S: 'static>(
+        link: &Link<S, ScheduleState>,
+        s: &mut S,
+        id: &OccurrenceId,
+        at: Option<PointerPress>,
+        tx: &mut Tx,
+    ) {
+        link.item_menu(s, id, at, tx);
+    }
+
+    fn menu_stands(&mut self, at: [f32; 4]) {
+        self.over.more = at;
     }
 }
 

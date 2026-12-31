@@ -1,0 +1,49 @@
+# Interface catalog of calendar-hours (feature v2). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "scheduling"
+
+[limits]
+found = 5000
+step_minutes = 15
+narrow_week_days = 4
+scales = [60, 30, 15, 10, 6, 5]
+new_minutes = 30
+marked_days = 14
+search_days = 400
+
+[model_schedule]
+when = "When::{Times { start: Instant, end: Instant }, Days { start: Date, end: Date }}: the last day is excluded"
+appointment = "Appointment::new(id, title, When) with note, resources, color, repeating; id, title, note_text, when, resource_ids, color_number, repeat. The other fields are in appointment-editing"
+schedule = "Schedule::new(Vec<Appointment>) -> Result<Schedule, ScheduleError>"
+schedule_methods = ["appointments()", "appointment(&Id)", "occurrence(&OccurrenceId)", "resources_of(&Occurrence)", "within([first_day, after], &Zone) -> Found { occurrences, cut }", "conflicts(resource, &When, Option<&OccurrenceId>, &Zone)", "applied(&ScheduleChange)", "applied_to_all(&ScheduleChange)"]
+change = "ScheduleChange { occurrence, before, after, from, to } with inverse()"
+errors = "ScheduleError::{Model(ModelError), Rule { id, error }, TooLong { id }, NamesDay { id }}"
+lanes = "pack(&[(start, end, what)], least, most) -> Packed { placed: Vec<Placed>, crowds: Vec<Crowd> }"
+constants = ["MOST_FOUND"]
+
+[view_schedule]
+state = "ScheduleState::new(key, Schedule, Zone)"
+state_methods = ["schedule()", "set_schedule(Schedule)", "zone()", "set_zone(Zone)", "set_zone_label(Option<String>)", "set_second_zone(Option<(Zone, String)>)", "set_calendar(Option<WorkCalendar>)", "mode()", "set_mode(ScheduleMode)", "date()", "minute()", "show(Date)", "shown() -> Option<[Date; 2]>", "selected()", "go_to(&OccurrenceId) -> bool", "clear_selection()", "set_scale(Option<u16>)", "is_shown(color) -> bool", "set_shown(color, bool)", "search()", "set_search(words)", "proposals()", "accept(u64) -> Applied", "reject(u64, reason) -> Applied", "is_changing()"]
+view = "ScheduleView::new(name, get, get_mut) with editable(bool), locked(ids), now(Instant), data(Loadable), format_date, format_time, categories(names), on_event, build(&S, &Kit)"
+side = "ScheduleSide::new(get, get_mut) with categories(names), now(Instant), width(f32), on_event, build(&S, &Kit)"
+modes = ["Day", "WorkWeek", "Week", "Month", "Agenda", "Year"]
+proposal = "ScheduleProposal { number, change, conflicts }"
+
+[events]
+type = "ScheduleEvent"
+variants = ["CursorMoved { date, minute }", "ModeChanged(ScheduleMode)", "Selected(Option<OccurrenceId>)", "Activated(OccurrenceId)", "Requested(When)", "Proposed(ScheduleProposal)"]
+
+[keys]
+calendar = "Left, Right: a day. Up, Down: a slot, in a month a week. Home, End: the start of work and the last slot, in a month the ends of the week. Page Up, Page Down: what is shown. T: now. N, P: next and previous appointment. Enter, Space: choose, open or ask for one. 1 to 6: day, work week, week, month, agenda, year. Escape: close the message, choose nothing"
+change = "M: move. S: change the start. E: change the end. Then the arrows: a day and 15 minutes. Enter: propose. Escape: give up. Tab leaves the grid; other keys do nothing"
+
+[stories]
+ids = ["scheduling.calendar.week", "scheduling.calendar.month", "scheduling.calendar.work-week", "scheduling.side.month"]
+
+[gallery]
+pages = ["appointments"]
+
+[message_fields]
+type = "ScheduleMessages"
+note = "read from the kit with KitExt; without it the English texts hold"

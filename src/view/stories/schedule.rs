@@ -5,7 +5,9 @@ use rune::El;
 use rune_kit::Kit;
 
 use super::{Story, page};
-use crate::view::schedule::{ScheduleMode, story_bookings, story_repeat, story_schedule};
+use crate::view::schedule::{
+    ScheduleMode, story_bookings, story_repeat, story_schedule, story_side,
+};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, component, variant, build: fn(&Kit) -> El| Story {
@@ -25,6 +27,19 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["overlapping", "whole days", "now"],
             ..story("scheduling.calendar.week", "ScheduleView", "week", |kit| {
                 page(kit, story_schedule(kit, ScheduleMode::Week))
+            })
+        },
+        story(
+            "scheduling.calendar.work-week",
+            "ScheduleView",
+            "work-week",
+            |kit| page(kit, story_schedule(kit, ScheduleMode::WorkWeek)),
+        ),
+        Story {
+            states: &["shown", "hidden", "today"],
+            expected: &[("group", "Months and categories")],
+            ..story("scheduling.side.month", "ScheduleSide", "month", |kit| {
+                page(kit, story_side(kit))
             })
         },
         story(

@@ -30,6 +30,11 @@ impl Zone {
             .map_err(|_| ModelError::UnknownZone)
     }
 
+    /// The name in the time zone database, such as `Europe/Berlin`.
+    pub fn name(&self) -> Option<&str> {
+        self.0.iana_name()
+    }
+
     /// The date and the time of day of an instant here, as wall-clock milliseconds since
     /// 1970-01-01 00:00: every day counts as 24 hours, also one with a change of the clock.
     pub fn wall_millis(&self, instant: Instant) -> i64 {

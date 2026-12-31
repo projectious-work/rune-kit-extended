@@ -7,7 +7,7 @@ use rune_kit::Kit;
 use super::agenda::entry;
 use super::hours::{bar, day_number, heading};
 use super::input::Ties;
-use super::parts::{ink, line, quiet, strong};
+use super::parts::{ink, line, quiet, signs, strong};
 use super::state::{ScheduleState, part};
 use super::view::nothing;
 use crate::model::plan::{WeekLayout, lay_week};
@@ -171,7 +171,8 @@ fn item<S: 'static>(
         .hover(kit.c.hover)
         .child(dot(kit, item.color_number()))
         .child(quiet(kit, start))
-        .child(line(kit, item.title()).grow(1.0));
+        .child(line(kit, item.title()).grow(1.0))
+        .children(signs(kit, marks, item));
     if marks.selected || marks.waiting {
         let tokens = kit.ext::<PlanningTokens>();
         let edge = if marks.waiting {
@@ -265,6 +266,12 @@ fn cell<S: 'static>(
         return out;
     }
     let (link, dots) = (link.clone(), draw.dots);
+    if link.layered {
+        let link = link.clone();
+        out = out.on_secondary_press(move |s: &mut S, at, tx| {
+            link.free_menu(s, (day, None), at, tx);
+        });
+    }
     out.focusable(false)
         .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
             link.keep_focus(s, tx);
