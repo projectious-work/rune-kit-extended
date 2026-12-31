@@ -163,14 +163,14 @@ fn held<T: Edited>(state: &T, carried: &Carried, viewport: [f32; 2], kit: &Kit) 
         }
     }
     let room = state.room(&Subject::Part(carried.id.clone()));
-    if carried.link {
-        if let Some([x, y, w, h]) = room.map(|room| on_pane(board, room)) {
-            let from = [x + w / 2.0, y + h / 2.0];
-            drawn.push(Mark::Line([from, pointer], layout.shape.line_strong, ink));
-            let dot = layout.space.related;
-            let end = [pointer[0] - dot / 2.0, pointer[1] - dot / 2.0, dot, dot];
-            drawn.push(Mark::Filled(end, dot / 2.0, ink));
-        }
+    if carried.link
+        && let Some([x, y, w, h]) = room.map(|room| on_pane(board, room))
+    {
+        let from = [x + w / 2.0, y + h / 2.0];
+        drawn.push(Mark::Line([from, pointer], layout.shape.line_strong, ink));
+        let dot = layout.space.related;
+        let end = [pointer[0] - dot / 2.0, pointer[1] - dot / 2.0, dot, dot];
+        drawn.push(Mark::Filled(end, dot / 2.0, ink));
     }
     let mut out = vec![marks(format!("{}/landing", state.key()), drawn)];
     let free = matches!(landing.map(|l| &l.spot), Some(Spot::At(_)));
