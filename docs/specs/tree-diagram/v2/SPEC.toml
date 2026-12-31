@@ -1,7 +1,7 @@
 slug = "tree-diagram"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "tree-diagram@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-151", "F-102"]
