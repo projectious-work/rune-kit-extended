@@ -64,6 +64,8 @@ pub(super) trait Planner: 'static {
     fn selected(id: Option<OccurrenceId>) -> Self::Event;
     fn activated(id: OccurrenceId) -> Self::Event;
     fn proposed(proposal: ScheduleProposal) -> Self::Event;
+    /// A move is about to be reported, so that an earlier form is over.
+    fn moves_on(&mut self) {}
 
     /// Opens the form of an appointment. `false` where the view has none.
     fn open<S: 'static>(_: &Link<S, Self>, _: &mut S, _: &OccurrenceId, _: &mut Tx) -> bool
@@ -318,6 +320,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
             let text = fill(&self.words.own.proposed, &[("value", &value)]);
             tx.announce(text, LiveRegion::Polite);
         }
+        (self.get_mut)(s).moves_on();
         self.send(s, T::proposed(proposal), tx);
     }
 

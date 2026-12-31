@@ -838,3 +838,51 @@ fn ape021_an_end_at_midnight_makes_one_whole_day() {
     click(&mut rt, "cal/form/save");
     assert_eq!(item(&rt, "lunch").when(), days(3, 3));
 }
+
+#[test]
+fn ape009_a_later_move_is_not_refused_in_the_form_before() {
+    let mut rt = run(WIDE, |_| {});
+    open(&mut rt, "lunch");
+    write(&mut rt, "cal/form/title", "!");
+    click(&mut rt, "cal/form/save");
+    drag(&mut rt, "cal/item/review", [0.0, 60.0]);
+    let moved = rt.state.events.last();
+    assert!(matches!(moved, Some(ScheduleEvent::Proposed(_))));
+    rt.state.calendar.refuse("The server is away");
+    settle(&mut rt);
+    assert!(!rt.state.calendar.is_editing());
+    assert!(spoken(&rt).contains("Not changed: The server is away"));
+}
+
+#[test]
+fn ape009_no_form_opens_for_what_is_gone() {
+    let mut rt = run(WIDE, |_| {});
+    open(&mut rt, "lunch");
+    write(&mut rt, "cal/form/title", "!");
+    click(&mut rt, "cal/form/save");
+    let all = rt.state.calendar.schedule().appointments().iter();
+    let rest = all.filter(|a| *a.id() != Id::new("lunch")).cloned();
+    let rest = Schedule::new(rest.collect()).unwrap();
+    rt.state.calendar.set_schedule(rest);
+    rt.state.calendar.refuse("It was deleted");
+    settle(&mut rt);
+    assert!(!rt.state.calendar.is_editing());
+    assert!(spoken(&rt).contains("Not changed: It was deleted"));
+}
+
+#[test]
+fn chr062_the_search_finds_one_behind_very_many() {
+    let mut rt = run(WIDE, |a| {
+        let at = |id: &str, title: &str, day| {
+            Appointment::new(id, title, times((day, 15, 0), (day, 16, 0)))
+        };
+        let many = (0..5_001).map(|n| at(&format!("n{n}"), "Filler", 3));
+        let all = many.chain([at("needle", "Quux", 6)]).collect();
+        a.calendar.set_schedule(Schedule::new(all).unwrap());
+        a.calendar.set_search("quux");
+    });
+    assert!(exists(&rt, "cal/item/needle"));
+    click(&mut rt, "cal/side/next");
+    let needle = OccurrenceId::single("needle");
+    assert_eq!(rt.state.calendar.selected(), Some(&needle));
+}

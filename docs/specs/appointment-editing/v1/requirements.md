@@ -25,7 +25,7 @@ a layer (`build_in`).
 - **APE-008** The host SHALL be able to add entries to the menu of an appointment; a choice SHALL be reported as `Chosen`.
 - **APE-009** Each edit SHALL be reported as one `Edited`, and the view SHALL show what the host's schedule holds. If the host
   refuses an edit with a reason, then the view SHALL show the reason until the user closes it. A refused form SHALL open again with
-  the reason and all that the user typed.
+  the reason and all that the user typed, unless its appointment is gone or a later change was reported meanwhile.
 
 ## Edits of the schedule
 

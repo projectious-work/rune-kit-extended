@@ -201,7 +201,7 @@ impl Schedule {
 
     /// As [`Schedule::within`], of the appointments that `wanted` picks and of their occurrences that
     /// `kept` picks. Only those count towards the limit.
-    pub(super) fn search(
+    pub(crate) fn search(
         &self,
         [from, to]: [i64; 2],
         zone: &Zone,

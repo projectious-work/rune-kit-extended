@@ -111,7 +111,13 @@ impl ScheduleState {
     /// Says why the host did not take the last edit over. An edit of the form opens it again with
     /// what the user typed; otherwise the reason stands above the calendar until the user closes it.
     pub fn refuse(&mut self, reason: impl Into<String>) {
-        if let (Some(mut sheet), None) = (self.over.sent.take(), &self.over.sheet) {
+        let schedule = &self.desk.schedule;
+        // A form for something that is gone would lead nowhere.
+        let sent = self.over.sent.take().filter(|sheet| {
+            let of = sheet.of.as_ref();
+            of.is_none_or(|(id, _)| schedule.occurrence(id).is_some())
+        });
+        if let (Some(mut sheet), None) = (sent, &self.over.sheet) {
             sheet.refused = Some(reason.into());
             self.over.sheet = Some(sheet);
             return;
@@ -519,9 +525,9 @@ pub(super) fn next_match(state: &ScheduleState) -> Option<Occurrence> {
     let start = |o: &Occurrence| o.when.wall(zone)[0];
     let from = chosen.as_ref().map_or(state.day * DAY_MS, start);
     let day = from.div_euclid(DAY_MS);
-    let found = state.desk.schedule.within([day, day + AHEAD], zone);
+    let found = state.look_for([day, day + AHEAD]);
     let all = found.occurrences.into_iter();
-    let mut all = all.filter(|o| start(o) >= from && state.passes(o));
+    let mut all = all.filter(|o| start(o) >= from);
     if let Some(chosen) = chosen {
         // Others may begin at the same time.
         all.find(|o| o.id == chosen.id)?;

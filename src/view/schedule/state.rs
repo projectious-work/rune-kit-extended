@@ -13,7 +13,9 @@ use super::over::{Over, Target, Then};
 use super::words::MINUTE_MS;
 use crate::model::base::{Applied, Spot};
 use crate::model::plan::week_start;
-use crate::model::schedule::{Found, Occurrence, OccurrenceId, Schedule, ScheduleEdit, When};
+use crate::model::schedule::{
+    Appointment, Found, Occurrence, OccurrenceId, Schedule, ScheduleEdit, When,
+};
 use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
 use crate::view::patterns::people::with_presence;
 
@@ -331,6 +333,15 @@ impl ScheduleState {
         self.forget_hidden();
     }
 
+    /// What takes place in some days and passes the colors and the search. Only that counts towards
+    /// the limit of what can be shown.
+    pub(super) fn look_for(&self, range: [i64; 2]) -> Found {
+        let shows = |item: &Appointment| self.shows(item);
+        self.desk
+            .schedule
+            .search(range, &self.desk.zone, shows, |_| true)
+    }
+
     /// What is not shown must not be chosen: a key would change it unseen.
     fn forget_hidden(&mut self) {
         let chosen = self.desk.selected.as_ref();
@@ -342,7 +353,11 @@ impl ScheduleState {
 
     /// Whether an occurrence passes the colors and the search.
     pub(super) fn passes(&self, occurrence: &Occurrence) -> bool {
-        let item = &self.desk.schedule.appointments()[occurrence.at];
+        self.shows(&self.desk.schedule.appointments()[occurrence.at])
+    }
+
+    /// Whether an appointment passes the colors and the search.
+    fn shows(&self, item: &Appointment) -> bool {
         if self.hidden.contains(&item.color_number()) {
             return false;
         }
@@ -518,11 +533,7 @@ impl ScheduleState {
         {
             return Rc::clone(found);
         }
-        let mut found = self.desk.schedule.within(range, &self.desk.zone);
-        if !self.hidden.is_empty() || !self.search.text.trim().is_empty() {
-            found.occurrences.retain(|o| self.passes(o));
-        }
-        let found = Rc::new(found);
+        let found = Rc::new(self.look_for(range));
         *kept = Some((range, Rc::clone(&found)));
         found
     }
@@ -777,6 +788,10 @@ impl Planner for ScheduleState {
 
     fn activated(id: OccurrenceId) -> ScheduleEvent {
         ScheduleEvent::Activated(id)
+    }
+
+    fn moves_on(&mut self) {
+        self.over.sent = None;
     }
 
     fn proposed(proposal: ScheduleProposal) -> ScheduleEvent {

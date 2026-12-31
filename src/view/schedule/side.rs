@@ -153,6 +153,7 @@ fn small<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit, width: f3
     let head = row()
         .self_stretch()
         .items_center()
+        .gap(layout.space.related)
         .child(strong(kit, name.clone()).grow(1.0))
         .child(arrow(
             "before",
@@ -210,7 +211,7 @@ fn categories<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> O
             .self_stretch()
             .role("group")
             .label(own.categories.clone())
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .child(strong(kit, own.categories.clone()))
             .children(boxes),
     )
