@@ -110,6 +110,7 @@ and a control for the density. How the documentation site offers the gallery is 
 | Own components first, Rune's below | Rune's first | this repository is about the own ones |
 | A mark with a sentence on each own page | headings of the two parts alone | an open page or a search result did not show where it comes from |
 | Three entries for the theme, light and dark apart | one entry for each appearance | light, dark and system stay one choice for every theme |
+| One contract with 89 requirements, where 80 are advised (`SPL-049`) | one for each part of the frame | pages, search and navigation share one state |
 
 ## Risks
 

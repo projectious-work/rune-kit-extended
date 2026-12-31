@@ -198,7 +198,7 @@ impl<S: 'static> Marks<'_, S> {
         el().key(face.key)
             .absolute(x, y - self.room)
             // It stays at its place while the drawing moves.
-            .reflow_motion(Anim::INSTANT)
+            .frame_motion(Anim::INSTANT)
             .size(self.room, self.room)
             .role("button")
             .focusable(true)

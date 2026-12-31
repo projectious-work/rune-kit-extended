@@ -34,10 +34,12 @@ Users draw and arrange freely on a ground without edges, and an application offe
 - **Strokes are found once for each element** and drawn again only when the element, the scale or the theme changes.
 - **Colors have names** that each theme fills, so that a drawing is readable in light and dark. Colors of files stay, moved
   towards that of text where they could not be seen.
-- **One specification for all parts**, although it has more requirements than the advised 80 (`SPL-049`). Notes, tables, boards,
-  mind maps, comments and sessions are elements of the same drawing and share its record, undo, file format, limits and
-  interfaces. In contracts of their own, each change of the record would need a new version of all of them. The sections of
-  `requirements.md` keep the parts apart, and a part that gets a record of its own moves to a specification of its own.
+- **One specification for all parts**, although it has 312 requirements and about 10,800 words where 80 and 8,000 are advised
+  (`SPL-049`). Notes, tables, boards and mind maps are elements of the same drawing and share its record, undo, file format and
+  limits; in contracts of their own, each change of the record would need a new version of all of them. Conversations, planning
+  poker, and voting with the timer have a state and a text of their own. They stay here because they point at elements of the
+  drawing and share its view, toolbar, keys and the rules for working together. They are the first to move to contracts of
+  their own when one of them changes; the next review under `SPL-050` decides it.
 - **An object takes input only after a double click or Enter**, so that a table can be moved like a shape.
 
 ## Risks

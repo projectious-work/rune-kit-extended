@@ -6,7 +6,8 @@
 //! What has no shape, such as a photo, becomes a piece of the pixels.
 //!
 //! This is the only place that reads the fields of [`El`]. Rune does not document them; they belong
-//! to the pinned revision (`RKA-009`, exception in `RKA-012`), and `tests/drawings.rs` compares the drawing with the pixels.
+//! to the pinned revision (`RKA-009`, first exception of `RKA-012`), and `tests/drawings.rs` compares the
+//! drawing with the pixels.
 
 mod letters;
 mod shapes;

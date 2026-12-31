@@ -47,7 +47,7 @@ Approving this version settles these questions as written:
 
 | Question | Decision |
 |---|---|
-| `Aggregate` of the grid has no distinct count, and adding a variant would break `data-grid@v3`. | Keep `PivotAggregate` of its own |
+| `Aggregate` of the grid has no distinct count, and adding a variant would break `data-grid@v5`. | Keep `PivotAggregate` of its own |
 | Means are floating numbers with many digits. | Show at most 2 decimals; a host that wants other text uses `format` |
 | Subtotals before or after their members? | Before, as the group rows of the grid; no option in v1 |
 | Should subtotals or grand totals be switched off? | Not in v1 |

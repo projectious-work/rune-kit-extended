@@ -4,7 +4,7 @@ version = 5
 status = "draft"
 supersedes = "design-layer@v4"
 basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-04"]
+roadmap = ["F-04", "F-60"]
 
 [answers]
 figures = false

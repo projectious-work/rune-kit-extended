@@ -33,7 +33,7 @@ Each journey is observable; the cited requirements make it testable.
 1. Set a new revision: the lock file holds one Rune source (`RKA-009`).
 2. Fix the build: the model layer is unchanged; drawing changes are in `view.render` (`RKA-006`,
    `RKA-001`).
-3. No hidden Rune item is used, except for the export, whose tests compare the drawing with the pixels again; a missing one is in the inventory, with a program that reproduces it
+3. No hidden Rune item is used beside the two exceptions, which are checked again; a missing one is in the inventory, with a program that reproduces it
    (`RKA-012`, `RKA-013`, `RKA-071`).
 4. The toolchain file names the Rust version of the new revision (`RKA-075`).
 5. Release: the minor version rises (before 1.0), the crate carries it, and it is a Git tag

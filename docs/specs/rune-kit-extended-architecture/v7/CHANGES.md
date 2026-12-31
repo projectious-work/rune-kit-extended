@@ -5,7 +5,7 @@ places before several people build them at once.
 
 **Added requirements:** `RKA-097` to `RKA-102`, `RKA-195`, `RKA-196`.
 
-**Changed requirements:** `RKA-012` (names the exception for the export), `RKA-082` (German beside English), `RKA-084` (names a second call of Rune), `RKA-087` (names the exception for adapters).
+**Changed requirements:** `RKA-012` (names two exceptions), `RKA-082` (German beside English), `RKA-084` (names a second call of Rune), `RKA-087` (names the exception for adapters).
 
 **Retired requirements:** none.
 

@@ -4,7 +4,7 @@ version = 5
 status = "draft"
 supersedes = "workspace-and-checks@v4"
 basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-02", "E6", "E7"]
+roadmap = ["F-02", "E6", "E7", "F-46"]
 
 [answers]
 figures = false

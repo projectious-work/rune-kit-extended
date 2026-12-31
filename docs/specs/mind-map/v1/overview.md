@@ -13,7 +13,7 @@ Users see one topic and everything that hangs on it at a glance (F-136), in the 
    drawings.
 
 **Non-goals:** changing the map by hand, closing branches (`tree-diagram@v1` does), links between branches, pictures in
-concepts, trees of species (`phylogenetic-tree@v1`).
+concepts, trees of species (`biological-notation@v1`).
 
 ## Success criteria
 

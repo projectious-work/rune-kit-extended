@@ -74,10 +74,17 @@ its modules `view.*` (under `src/view/`).
   revision by name.
 - **RKA-011** When the Rune revision changes, the release SHALL be treated as a breaking change:
   a new minor version before 1.0 and a new major version from 1.0.
-- **RKA-012** The product SHALL NOT call Rune items that are hidden from its documentation. One exception: the part of
-  `view.render` that makes a drawing of a finished element for the export (`chart-export@v1`) MAY read the hidden fields of
-  `El` and build the rows of a list, because Rune gives the pixels of an element but not its shapes. No other file SHALL do so,
-  a test SHALL compare such a drawing with the pixels of Rune, and the exception SHALL end when Rune offers the shapes.
+- **RKA-012** The product SHALL NOT call Rune items that are hidden from its documentation, with two exceptions, both in
+  `view.render`:
+  1. `src/view/render/still.rs` and its submodules make a drawing of an element for the export (`chart-export@v1`), because Rune
+     gives the pixels of an element but not its shapes. They MAY read the hidden items of `El`, change them in a copy that they
+     make, build the rows of a list, and add the button of the export to a toolbar of the view. A test SHALL compare the
+     drawing with the pixels of Rune.
+  2. `src/view/render/input.rs` MAY call `on_gesture_arena_handler_when`, because no documented item lets a finger scroll a view
+     and leaves the press of a mouse to the controls in it (`TCH-021`).
+
+  Nothing else SHALL call such items. An exception SHALL end when Rune offers a documented way, and each change of the Rune
+  revision SHALL check both.
 - **RKA-013** If a required Rune interface is missing, then the gap SHALL be isolated in
   `view.render`, recorded in the upstream inventory and reported upstream as an issue.
 - **RKA-071** Before a gap is recorded, a minimal program in the repository SHALL reproduce it at the

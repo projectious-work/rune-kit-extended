@@ -3,7 +3,7 @@
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
-use rune::{Drag, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx};
+use rune::{Drag, Key, KeyEvent, KeyPlatform, LiveRegion, Mods, Phase, TextEdit, Tx};
 
 use super::lines::{Lines, fitted, natural};
 use crate::model::canvas::{
@@ -646,7 +646,7 @@ impl<S: 'static> Act<S> {
             Key::Delete | Key::Backspace => {
                 self.run(s, TableCommand::Clear, tx);
             }
-            Key::Text(text) if !event.is_command_chord() && !text.is_empty() => {
+            Key::Text(text) if !commands(mods) && !text.is_empty() => {
                 self.write(s, Some(text), tx);
             }
             _ => return false,
@@ -824,4 +824,15 @@ pub(in crate::view) fn roomy(
 ) -> Option<(Table, [f32; 2])> {
     let (new, room) = fitted(table, size, fonts);
     (new != *table || room != size).then_some((new, room))
+}
+
+/// Whether text typed with these keys held is a command and no writing: with the main key for shortcuts or Control, and
+/// off macOS with Alt. Control and Alt together are AltGr there, which writes; Option writes on macOS.
+fn commands(mods: Mods) -> bool {
+    let shortcut = mods.cmd || mods.ctrl;
+    if matches!(KeyPlatform::current(), KeyPlatform::Mac) {
+        shortcut
+    } else {
+        shortcut != mods.alt
+    }
 }

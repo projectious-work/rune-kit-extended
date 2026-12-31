@@ -79,6 +79,8 @@ areas editors, files and media, canvas, drawings, notation, maps, assistant, ope
 The table under "Choices made in this concept" holds the choices with their reasons. Rejected: a separate mobile library, because two
 sets of components would drift apart; one crate for each area, for the reasons of `ADR-0002`.
 
+The concept keeps its 120 requirements, where 80 are advised (`SPL-049`): there is one concept for the product (`SPL-001`).
+
 ## Risks
 
 | Risk | Level | Response |

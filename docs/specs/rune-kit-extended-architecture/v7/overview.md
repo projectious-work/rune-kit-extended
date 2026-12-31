@@ -247,6 +247,8 @@ The decisions stand in section 9 and in the records it names. For this version: 
 `ADR-0002` decided. Rejected: one crate for each area, because shared tokens and drawing would become public interfaces. Adapters are
 companions, because `RKE-050` forbids the crate network and files.
 
+The contract keeps its 104 requirements, where 80 are advised (`SPL-049`): every feature specification builds on one architecture.
+
 ## 10. Evidence
 
 A trial crate outside the Rune repository was compiled against `834d403` on 2026-12-20 (Linux, aarch64,
