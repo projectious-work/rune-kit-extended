@@ -1,0 +1,9 @@
+The logo of RuneKit Extended (logo, mark, favicon and apple-touch-icon files) is original work for this
+project. It is not a logo of Rune, and it does not mean that the authors of Rune endorse this project.
+
+rune-kit-extended-social-preview.svg and .png also show the name and mark of projectious.work. These
+belong to projectious.work and are not under the MIT license of this repository:
+https://github.com/projectious-work/brand/blob/main/TRADEMARK.md
+
+The lettering is drawn as outlines from Plus Jakarta Sans and Source Sans 3 (SIL Open Font License 1.1).
+No font file is included.
