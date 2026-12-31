@@ -1,6 +1,11 @@
-# rune-kit-extended
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs-site/static/logo/rune-kit-extended-logo-dark.svg">
+    <img alt="RuneKit Extended" src="docs-site/static/logo/rune-kit-extended-logo-light.svg" width="420">
+  </picture>
+</h1>
 
-**Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
+**Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the [Rune](https://github.com/anomalyco/rune) UI framework.**
 
 [![Release: v0.2.0](https://img.shields.io/badge/release-v0.2.0-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.0)
 [![Documentation](https://img.shields.io/badge/docs-website-1d3352)](https://projectious-work.github.io/rune-kit-extended/)
@@ -22,6 +27,25 @@ integrated data grids, interactive charts, planning views and document viewers.
 who build data-intensive desktop applications. It builds on Rune Kit and does
 not fork or replace it.
 
+It draws natively with Rune, in your application's look:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/gallery-analytics-dark.webp">
+  <img alt="The Analytics page of the gallery: a table of orders beside two charts" src="docs/images/gallery-analytics.webp">
+</picture>
+
+*Analytics: a filter in the table reaches both charts.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/gallery-planning-dark.webp">
+  <img alt="The Plan page of the gallery: tasks with dates beside their bars, linked on a time axis" src="docs/images/gallery-planning.webp">
+</picture>
+
+*Plan: tasks, milestones and dependencies, changed by pointer or keyboard.*
+
+**[Open the gallery](https://projectious-work.github.io/rune-kit-extended/gallery/)** to try every component in your browser,
+without installing anything.
+
 ## Scope
 
 | Area | What it adds |
@@ -32,6 +56,8 @@ not fork or replace it.
 | Planning | Gantt, roadmap, board, network, portfolio, resource views, and a calendar by the hour with bookings |
 | Documents and editors | Document viewer with charts and plans, Markdown editor, block editor, print view |
 | Graphs and maps | Mermaid diagrams, networks, trees, systems, a node editor, and maps that work offline |
+| Free canvas | Shapes, arrows, notes, boards and mind maps on a ground without edges, for teams too |
+| Drawings and notation | Circuits, automata and geometry as in textbooks, formulas in TeX, chemistry, biology, chess, algorithms and chords |
 | Files and media | File manager, page view, image editor, carousel and comparison, JSON tree |
 | Workbench | Dashboards, docking, ribbon, a frame for phones |
 | Assistant and operations | A conversation with an AI service, approval of its actions, log view, catalog of services |
