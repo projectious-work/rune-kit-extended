@@ -252,11 +252,11 @@ texts! {
     /// A reminder when it starts.
     at_start: "At the start",
     /// A reminder some minutes before; knows `{count}`.
-    minutes_before: "{count} minutes before",
+    minutes_before: "{count} min before",
     /// A reminder some hours before; knows `{count}`.
-    hours_before: "Hours before: {count}",
+    hours_before: "{count} h before",
     /// A reminder some days before; knows `{count}`.
-    days_before: "Days before: {count}",
+    days_before: "{count} d before",
     /// Only its owner may read it.
     private: "Private",
     /// The label of the answer to an invitation.
@@ -329,6 +329,8 @@ texts! {
     no_date: "Enter the start and the end",
     /// The end is before the start.
     ends_early: "The end is before the start",
+    /// The appointment of the form cannot be changed now.
+    not_now: "This appointment is locked or waits for an answer",
     /// The repetition does not fit.
     bad_rule: "The repetition does not fit the date",
     /// The question which dates to open; knows `{title}`.

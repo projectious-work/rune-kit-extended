@@ -11,7 +11,7 @@ use super::over::next_match;
 use super::parts::{button, strong};
 use super::state::{ScheduleEvent, ScheduleState, month_of};
 use super::year::days;
-use crate::model::time::{DAY_MS, Date, Instant};
+use crate::model::time::{Date, Instant};
 use crate::view::tokens::{caption, measures};
 
 /// The width of the column, in points.
@@ -187,7 +187,7 @@ fn categories<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> O
     let own = &link.words.own;
     let layout = measures(kit);
     let boxes = link.categories.iter().enumerate().map(|(at, name)| {
-        let get_mut = link.get_mut;
+        let link = link.clone();
         let shown = state.is_shown(at);
         row()
             .self_stretch()
@@ -196,7 +196,9 @@ fn categories<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> O
             .child(
                 Checkbox::new(shown)
                     .label(name.clone())
-                    .on_toggle_tx(move |s: &mut S, _: &mut Tx| get_mut(s).set_shown(at, !shown))
+                    .on_toggle_tx(move |s: &mut S, tx: &mut Tx| {
+                        link.shows(s, tx, |state| state.set_shown(at, !shown));
+                    })
                     .build(kit)
                     .key(format!("{}/side/category/{at}", state.key))
                     .grow(1.0),
@@ -215,16 +217,18 @@ fn categories<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> O
 }
 
 impl<S: 'static> Ties<S> {
-    /// Goes to the next appointment that the search finds, after the chosen one or the cursor.
+    /// Shows other appointments, and reports it if the chosen one is hidden by that.
+    fn shows(&self, s: &mut S, tx: &mut Tx, change: impl Fn(&mut ScheduleState)) {
+        let was = (self.get)(s).selected().is_some();
+        change((self.get_mut)(s));
+        if was && (self.get)(s).selected().is_none() {
+            self.send(s, ScheduleEvent::Selected(None), tx);
+        }
+    }
+
+    /// Goes to the next appointment that the search finds.
     fn find_next(&self, s: &mut S, tx: &mut Tx) {
-        let state = (self.get)(s);
-        let chosen = state.selected();
-        let chosen = chosen.and_then(|id| state.schedule().occurrence(id));
-        let after = match chosen.filter(|o| state.passes(o)) {
-            Some(o) => o.when.wall(state.zone())[0],
-            None => state.day * DAY_MS - 1,
-        };
-        let found = next_match(state, after);
+        let found = next_match((self.get)(s));
         (self.get_mut)(s).missed = found.is_none();
         if let Some(found) = found {
             self.choose(s, &found, tx);

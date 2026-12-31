@@ -1,5 +1,5 @@
 //! The form of an appointment: what it is, when, how it repeats and who comes (`APE-020` to
-//! `APE-027`).
+//! `APE-028`).
 
 use rune::{El, TextEdit, Tx, TxHandler, col, el, row, text};
 use rune_kit::{
@@ -36,6 +36,8 @@ pub(super) enum Fault {
     Missing,
     EndsEarly,
     Rule,
+    /// It cannot be changed any more, or waits for an answer.
+    Locked,
 }
 
 /// One of the lists of the form.
@@ -62,6 +64,10 @@ pub(super) struct Sheet {
     pub(super) of: Option<(OccurrenceId, Scope)>,
     pub(super) base: Appointment,
     pub(super) fault: Option<Fault>,
+    /// Why the host did not take it over.
+    pub(super) refused: Option<String>,
+    /// The texts as the fields had them at first.
+    was: [String; 4],
     /// The wall clock of the times: that of the rule, or that of the view.
     zone: Zone,
     texts: [TextEdit; 4],
@@ -72,6 +78,8 @@ pub(super) struct Sheet {
     first: [Option<i64>; 2],
     /// The length, which stays when the start moves.
     long: i64,
+    /// The rule as the user chose it, and as it fits the start now.
+    wish: Option<Rule>,
     rule: Option<Rule>,
     busy: Busy,
     color: usize,
@@ -100,13 +108,13 @@ impl Sheet {
         // The last day is the one that a user means, not the one after it.
         let last = if whole { end - DAY_MS } else { end };
         let guests: Vec<&str> = base.guest_list().iter().map(|g| g.name.as_str()).collect();
-        let texts = [
+        let was = [
             base.title(),
             base.place_text().unwrap_or_default(),
             &guests.join(", "),
             base.note_text().unwrap_or_default(),
         ]
-        .map(written);
+        .map(str::to_owned);
         let days = [start, last].map(|wall| wall.div_euclid(DAY_MS));
         let times = if whole {
             MORNING.map(|hour| TimeValue::hm(hour, 0))
@@ -116,13 +124,16 @@ impl Sheet {
         let mut sheet = Sheet {
             of,
             fault: None,
+            refused: None,
             zone,
-            texts,
+            texts: [0, 1, 2, 3].map(|at| written(&was[at])),
+            was,
             whole,
             dates: days.map(|day| DateFieldState::new(to_field(day))),
             times: times.map(TimeFieldState::new),
             first: [None; 2],
             long: last - start,
+            wish: base.repeat().map(|r| r.rule().clone()),
             rule: base.repeat().map(|r| r.rule().clone()),
             busy: base.busy_kind(),
             color: base.color_number(),
@@ -137,6 +148,10 @@ impl Sheet {
 
     fn day(&self, at: usize) -> Option<i64> {
         self.dates[at].value().and_then(from_field)
+    }
+
+    fn days(&self) -> [Option<i64>; 2] {
+        [0, 1].map(|at| self.day(at))
     }
 
     /// Start and end on the wall clock as the fields say; whole days without the day after.
@@ -164,7 +179,8 @@ impl Sheet {
                 self.times[1] = TimeFieldState::new(time_value(end));
             }
             let date = Date::from_day_number(start.div_euclid(DAY_MS));
-            if let (Some(rule), Some(date)) = (&self.rule, date) {
+            // From the rule as chosen, so that a date on the way leaves nothing behind.
+            if let (Some(rule), Some(date)) = (&self.wish, date) {
                 self.rule = Some(rule.starting(date));
             }
         } else if let Some(end) = end.filter(|&end| end >= start) {
@@ -175,6 +191,18 @@ impl Sheet {
     fn set_whole(&mut self, whole: bool) {
         self.whole = whole;
         self.fault = None;
+        // An end at midnight belongs to the day before, which has it as its whole day.
+        let midnight = self.times[1]
+            .value()
+            .is_some_and(|t| t.hour() == 0 && t.minute() == 0);
+        if let ([Some(start), Some(end)], true) = (self.days(), midnight) {
+            let end = match whole {
+                true if end > start => end - 1,
+                false if end == start => end + 1,
+                _ => end,
+            };
+            self.dates[1] = DateFieldState::new(to_field(end));
+        }
         if let [Some(start), Some(end)] = self.walls() {
             self.long = (end - start).max(0);
         }
@@ -198,8 +226,17 @@ impl Sheet {
             let (start, end) = start.zip(end).ok_or(Fault::Missing)?;
             return Ok(When::Days { start, end });
         }
-        let at = |wall| self.zone.instant_of_wall(wall).ok_or(Fault::Missing);
-        let (start, end) = (at(start)?, at(end)?);
+        // Also the one of the two that was not touched.
+        let old = match self.base.when() {
+            When::Times { start, end } => [Some(start), Some(end)],
+            When::Days { .. } => [None, None],
+        };
+        let at = |at: usize, wall| {
+            let kept = old[at].filter(|_| walls[at] == self.first[at]);
+            let new = || self.zone.instant_of_wall(wall);
+            kept.or_else(new).ok_or(Fault::Missing)
+        };
+        let (start, end) = (at(0, start)?, at(1, end)?);
         Ok(When::Times {
             start,
             end: end.max(start),
@@ -210,9 +247,16 @@ impl Sheet {
         self.texts[line as usize].text.trim()
     }
 
+    fn typed(&self, line: Line) -> bool {
+        self.texts[line as usize].text != self.was[line as usize]
+    }
+
     /// The guests, with the answers of those who were there before.
     fn guests(&self) -> Vec<Guest> {
         let known = self.base.guest_list();
+        if !self.typed(Line::Guests) {
+            return known.to_vec();
+        }
         let mut out: Vec<Guest> = Vec::new();
         for name in self.text(Line::Guests).split([',', ';', '\n']) {
             let name = name.trim();
@@ -228,18 +272,22 @@ impl Sheet {
     /// The appointment as the form says.
     pub(super) fn record(&self, untitled: &str) -> Result<Appointment, Fault> {
         let when = self.when()?;
-        let title = match self.text(Line::Title) {
-            "" => untitled,
-            title => title,
-        };
-        let out = self
-            .base
-            .clone()
-            .titled(title)
+        let mut out = self.base.clone();
+        if self.typed(Line::Title) || self.text(Line::Title).is_empty() {
+            out = out.titled(match self.text(Line::Title) {
+                "" => untitled,
+                title => title,
+            });
+        }
+        if self.typed(Line::Place) {
+            out = out.place(self.text(Line::Place));
+        }
+        if self.typed(Line::Note) {
+            out = out.note(self.text(Line::Note));
+        }
+        let out = out
             .at(when)
-            .place(self.text(Line::Place))
             .guests(self.guests())
-            .note(self.text(Line::Note))
             .busy(self.busy)
             .color(self.color)
             .reminder(self.reminder)
@@ -250,15 +298,18 @@ impl Sheet {
         let first = |when: &When| when.wall(&self.zone)[0].div_euclid(DAY_MS);
         let date = Date::from_day_number(first(&when)).ok_or(Fault::Missing)?;
         rule.check(date).map_err(|_| Fault::Rule)?;
-        // Exceptions belong to the dates of the old rule.
-        let same = self
-            .base
-            .repeat()
-            .filter(|old| old.rule() == rule && first(&self.base.when()) == first(&when));
-        Ok(match same {
-            Some(_) => out,
-            None => out.repeating(Repeat::new(rule.clone(), self.zone.clone())),
-        })
+        let Some(old) = self.base.repeat().filter(|old| old.rule() == rule) else {
+            // Exceptions belong to the dates of the old rule.
+            return Ok(out.repeating(Repeat::new(rule.clone(), self.zone.clone())));
+        };
+        if when == self.base.when() {
+            return Ok(out);
+        }
+        // Another time for the following dates is one for the first of them too, also if that had
+        // a time of its own.
+        let following = matches!(self.of, Some((_, Scope::Following)));
+        let own = Date::from_day_number(first(&self.base.when())).filter(|_| following);
+        Ok(out.repeating(old.carried(date, own)))
     }
 }
 
@@ -496,6 +547,7 @@ impl<S: 'static> Form<'_, S> {
         let mut field = RepeatField::new(self.key("repeat"), self.sheet.rule.as_ref(), day)
             .on_change(move |s: &mut S, rule, _| {
                 if let Some(sheet) = &mut get_mut(s).over.sheet {
+                    sheet.wish.clone_from(&rule);
                     (sheet.rule, sheet.fault) = (rule, None);
                 }
             });
@@ -581,9 +633,12 @@ impl<S: 'static> Form<'_, S> {
             Fault::Missing => &own.no_date,
             Fault::EndsEarly => &own.ends_early,
             Fault::Rule => &own.bad_rule,
+            Fault::Locked => &own.not_now,
         });
-        let said = said.map(|said| {
-            text(said.clone())
+        let refused = self.sheet.refused.as_ref();
+        let refused = refused.map(|reason| fill(&own.refused, &[("reason", reason)]));
+        let said = said.cloned().or(refused).map(|said| {
+            text(said)
                 .key(self.key("fault"))
                 .role("alert")
                 .font(caption(self.kit))
@@ -652,6 +707,7 @@ fn open_sheet(state: &mut ScheduleState) -> &mut Sheet {
 
 impl<S: 'static> Ties<S> {
     fn leave_sheet(&self, s: &mut S, tx: &mut Tx) {
+        (self.get_mut)(s).over.sent = None;
         (self.get_mut)(s).over.sheet = None;
         self.keep_focus(s, tx);
     }

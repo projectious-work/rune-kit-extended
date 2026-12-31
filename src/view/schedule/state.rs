@@ -238,6 +238,7 @@ impl ScheduleState {
     pub fn set_schedule(&mut self, schedule: Schedule) {
         self.desk.set_schedule(schedule);
         self.found.replace(None);
+        self.forget_hidden();
         // A menu, a question or a form for something that is gone goes with it.
         let schedule = &self.desk.schedule;
         let gone = |id: &OccurrenceId| schedule.occurrence(id).is_none();
@@ -309,6 +310,7 @@ impl ScheduleState {
             self.hidden.insert(color);
         }
         self.found.replace(None);
+        self.forget_hidden();
     }
 
     /// The words that the shown appointments hold.
@@ -326,6 +328,16 @@ impl ScheduleState {
     pub(super) fn searched(&mut self) {
         self.missed = false;
         self.found.replace(None);
+        self.forget_hidden();
+    }
+
+    /// What is not shown must not be chosen: a key would change it unseen.
+    fn forget_hidden(&mut self) {
+        let chosen = self.desk.selected.as_ref();
+        let chosen = chosen.and_then(|id| self.desk.schedule.occurrence(id));
+        if chosen.is_some_and(|o| !self.passes(&o)) {
+            (self.desk.selected, self.desk.draft) = (None, None);
+        }
     }
 
     /// Whether an occurrence passes the colors and the search.
@@ -412,6 +424,12 @@ impl ScheduleState {
         let Some(found) = self.desk.schedule.occurrence(id) else {
             return false;
         };
+        // One that the search or a category hides is shown again.
+        if !self.passes(&found) {
+            let color = self.desk.schedule.appointments()[found.at].color_number();
+            self.set_search("");
+            self.set_shown(color, true);
+        }
         self.desk.selected = Some(id.clone());
         self.cursor_to(&found);
         true
@@ -547,6 +565,14 @@ impl ScheduleState {
     pub(super) fn cursor_to(&mut self, occurrence: &Occurrence) {
         let when = occurrence.when;
         let [first, after] = when.days(&self.desk.zone);
+        // The week of the working days does not have the others.
+        if self.mode == ScheduleMode::WorkWeek && self.look.get().full {
+            let look = self.look.get();
+            let start = week_start(first, look.first) + look.from;
+            if first >= start + look.days || after <= start {
+                self.set_mode(ScheduleMode::Week);
+            }
+        }
         let [from, to] = self.range();
         // One that began before what is shown is still in view.
         let day = if first < from && after > from && after <= to {

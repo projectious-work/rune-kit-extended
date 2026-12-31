@@ -60,6 +60,20 @@ fn day_before(date: Date) -> Option<Date> {
     Date::from_day_number(date.day_number() - 1)
 }
 
+/// Whether an appointment that repeats has a date that is not cancelled.
+fn has_dates(item: &Appointment) -> bool {
+    let Some(repeat) = &item.repeat else {
+        return true;
+    };
+    let cancelled = |date: &Date| repeat.exceptions.get(date) == Some(&Exception::Cancelled);
+    let count = repeat.exceptions.len() + 1;
+    // One more than there are exceptions: if they are all cancelled, there are no others.
+    first_date(&item.when, repeat).is_ok_and(|first| {
+        let dates = repeat.rule.dates(first, first, count);
+        dates.is_ok_and(|dates| dates.iter().any(|date| !cancelled(date)))
+    })
+}
+
 impl Schedule {
     /// An identity that no appointment has: `wanted`, or that with a number.
     pub fn free_id(&self, wanted: &str) -> String {
@@ -134,6 +148,9 @@ impl Schedule {
                 let at = self.known(occurrence)?.at;
                 if self.part_of(at, occurrence, *scope).is_some() {
                     self.leave(&mut all, at, occurrence, *scope)?;
+                    if !has_dates(&all[at]) {
+                        all.remove(at);
+                    }
                 } else {
                     all.remove(at);
                 }
@@ -232,6 +249,9 @@ impl Schedule {
         let mut own = record.clone();
         own.id = Id::new(self.free_id(&format!("{}@{date}", id.appointment)));
         all.insert(at + 1, own);
+        if !has_dates(&all[at]) {
+            all.remove(at);
+        }
         Ok(())
     }
 

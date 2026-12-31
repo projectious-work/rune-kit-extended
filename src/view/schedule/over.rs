@@ -2,11 +2,13 @@
 //! they do: the menu, the question which dates are meant, the form and the day to go to
 //! (`appointment-editing`).
 
+use std::collections::HashSet;
+
 use rune::{LiveRegion, PointerPress, Tx};
 use rune_kit::{DateFieldState, DateValue};
 
 use super::input::Ties;
-use super::sheet::Sheet;
+use super::sheet::{Fault, Sheet};
 use super::state::{ScheduleEvent, ScheduleState};
 use super::words::MINUTE_MS;
 use crate::model::base::Id;
@@ -79,6 +81,8 @@ pub(super) struct Over {
     /// The appointment that repeats, and what to do with some of its dates.
     pub(super) ask: Option<(OccurrenceId, Then)>,
     pub(super) sheet: Option<Box<Sheet>>,
+    /// The form as it was sent, in case the host refuses it.
+    pub(super) sent: Option<Box<Sheet>>,
     /// Takes what a field of a closed form still reports.
     pub(super) spare: Option<Box<Sheet>>,
     pub(super) jump: Option<DateFieldState>,
@@ -104,8 +108,14 @@ pub(super) fn from_field(date: DateValue) -> Option<i64> {
 }
 
 impl ScheduleState {
-    /// Says why the host did not take an edit over. It stays until the user closes it.
+    /// Says why the host did not take the last edit over. An edit of the form opens it again with
+    /// what the user typed; otherwise the reason stands above the calendar until the user closes it.
     pub fn refuse(&mut self, reason: impl Into<String>) {
+        if let (Some(mut sheet), None) = (self.over.sent.take(), &self.over.sheet) {
+            sheet.refused = Some(reason.into());
+            self.over.sheet = Some(sheet);
+            return;
+        }
         self.desk.notice = Some(super::desk::Notice::Refused(reason.into()));
     }
 
@@ -239,6 +249,7 @@ impl<S: 'static> Ties<S> {
                 self.show_sheet(s, sheet, tx);
             }
             Then::Change(quick) => {
+                self.over(s).sent = None;
                 let changed = quick.on(record.clone());
                 if changed != record {
                     let edit = ScheduleEdit::Replace {
@@ -249,37 +260,51 @@ impl<S: 'static> Ties<S> {
                     self.edit(s, edit, tx);
                 }
             }
-            Then::Delete => self.edit(s, ScheduleEdit::Remove { occurrence, scope }, tx),
+            Then::Delete => {
+                self.over(s).sent = None;
+                self.edit(s, ScheduleEdit::Remove { occurrence, scope }, tx);
+            }
         }
     }
 
     fn show_sheet(&self, s: &mut S, sheet: Sheet, tx: &mut Tx) {
         let state = (self.get_mut)(s);
+        state.over.sent = None;
         state.over.sheet = Some(Box::new(sheet));
         tx.focus(format!("{}/form/title", state.key), false);
     }
 
     /// Reports an edit. A message about an earlier one goes.
     fn edit(&self, s: &mut S, edit: ScheduleEdit, tx: &mut Tx) {
-        (self.get_mut)(s).desk.notice = None;
+        let state = (self.get_mut)(s);
+        state.desk.notice = None;
+        let replaced = matches!(edit, ScheduleEdit::Replace { .. });
+        let ids = |s: &S| {
+            let all = (self.get)(s).desk.schedule.appointments().iter();
+            all.map(|a| a.id().clone()).collect::<HashSet<_>>()
+        };
+        let before = if replaced { ids(s) } else { HashSet::new() };
         self.send(s, ScheduleEvent::Edited(edit), tx);
+        let state = (self.get)(s);
+        if !replaced || state.selected().is_some() {
+            return;
+        }
+        // A date that became an appointment of its own stays chosen.
+        let all = state.desk.schedule.appointments().iter();
+        let mut new = all.filter(|a| !before.contains(a.id()));
+        if let Some(found) = new.next().and_then(|a| first_of(state, a)) {
+            self.choose(s, &found, tx);
+        }
     }
 
     /// Adds an appointment and chooses it once the host has taken it over.
     fn add(&self, s: &mut S, record: &Appointment, tx: &mut Tx) {
         let id = (self.get_mut)(s).new_id();
-        let first = record.repeat().and_then(|repeat| {
-            let day = record.when().wall(repeat.zone())[0].div_euclid(DAY_MS);
-            Date::from_day_number(day)
-        });
         let named = record.clone().named(id.clone());
         self.edit(s, ScheduleEdit::Add(named), tx);
-        let new = OccurrenceId {
-            appointment: Id::new(id),
-            date: first,
-        };
-        let found = (self.get)(s).desk.schedule.occurrence(&new);
-        if let Some(found) = found {
+        let state = (self.get)(s);
+        let new = state.desk.schedule.appointment(&Id::new(id));
+        if let Some(found) = new.and_then(|a| first_of(state, a)) {
             self.choose(s, &found, tx);
         }
     }
@@ -317,20 +342,39 @@ impl<S: 'static> Ties<S> {
                 return;
             }
         };
-        let (of, same) = (sheet.of.clone(), record == sheet.base);
-        self.over(s).sheet = None;
-        self.keep_focus(s, tx);
-        match of {
-            None => self.add(s, &record, tx),
-            Some(_) if same => {}
+        let (of, base) = (sheet.of.clone(), sheet.base.clone());
+        let edit = match of {
+            None => None,
             Some((occurrence, scope)) => {
+                let state = (self.get)(s);
+                let now = state.desk.schedule.record(&occurrence, scope);
+                let Some(now) = now.filter(|_| self.edits(state, &occurrence)) else {
+                    if let Some(sheet) = &mut self.over(s).sheet {
+                        sheet.fault = Some(Fault::Locked);
+                    }
+                    return;
+                };
+                let merged = record.clone().merged(&base, &now);
                 let edit = ScheduleEdit::Replace {
                     occurrence,
                     scope,
-                    record,
+                    record: merged.clone(),
                 };
-                self.edit(s, edit, tx);
+                Some((merged != now).then_some(edit))
             }
+        };
+        let over = self.over(s);
+        over.sent = over.sheet.take();
+        self.keep_focus(s, tx);
+        match edit {
+            None => self.add(s, &record, tx),
+            Some(Some(edit)) => self.edit(s, edit, tx),
+            Some(None) => self.over(s).sent = None,
+        }
+        let state = (self.get)(s);
+        if state.over.sheet.is_some() {
+            // The host refused it.
+            tx.focus(format!("{}/form/save", state.key), false);
         }
     }
 
@@ -380,6 +424,7 @@ impl<S: 'static> Ties<S> {
             by = (to.div_euclid(DAY_MS) - from.div_euclid(DAY_MS)) * DAY_MS;
         }
         if let Some(when) = clip.when().moved(by, zone) {
+            self.over(s).sent = None;
             self.add(s, &clip.at(when), tx);
         }
     }
@@ -449,12 +494,37 @@ impl<S: 'static> Ties<S> {
     }
 }
 
-/// The first time after `after` whose appointment has the words, for the search.
-pub(super) fn next_match(state: &ScheduleState, after: i64) -> Option<Occurrence> {
+/// The first time of an appointment that can be seen.
+fn first_of(state: &ScheduleState, item: &Appointment) -> Option<Occurrence> {
+    let date = item.repeat().and_then(|repeat| {
+        let day = item.when().wall(repeat.zone())[0].div_euclid(DAY_MS);
+        Date::from_day_number(day)
+    });
+    let id = OccurrenceId {
+        appointment: item.id().clone(),
+        date,
+    };
+    let found = state.desk.schedule.occurrence(&id);
+    found.filter(|found| state.passes(found))
+}
+
+/// The next time that the search finds: after the chosen one, or from the day of the cursor on.
+pub(super) fn next_match(state: &ScheduleState) -> Option<Occurrence> {
     /// How many days are looked through.
     const AHEAD: i64 = 400;
-    let range = [after.div_euclid(DAY_MS), after.div_euclid(DAY_MS) + AHEAD];
-    let found = state.desk.schedule.within(range, &state.desk.zone);
-    let mut all = found.occurrences.into_iter();
-    all.find(|o| o.when.wall(&state.desk.zone)[0] > after && state.passes(o))
+    let zone = &state.desk.zone;
+    let chosen = state.selected();
+    let chosen = chosen.and_then(|id| state.desk.schedule.occurrence(id));
+    let chosen = chosen.filter(|o| state.passes(o));
+    let start = |o: &Occurrence| o.when.wall(zone)[0];
+    let from = chosen.as_ref().map_or(state.day * DAY_MS, start);
+    let day = from.div_euclid(DAY_MS);
+    let found = state.desk.schedule.within([day, day + AHEAD], zone);
+    let all = found.occurrences.into_iter();
+    let mut all = all.filter(|o| start(o) >= from && state.passes(o));
+    if let Some(chosen) = chosen {
+        // Others may begin at the same time.
+        all.find(|o| o.id == chosen.id)?;
+    }
+    all.next()
 }

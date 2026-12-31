@@ -18,7 +18,7 @@ schedule_methods = ["free_id(wanted) -> String", "record(&OccurrenceId, Scope) -
 
 [view_schedule]
 view = "ScheduleView with categories(names), entry(name, label), build_in(&S, &Kit, &mut Vec<El>); build gives the calendar without menus and forms"
-state_methods = ["refuse(reason)", "set_new_ids(start)", "is_editing()", "begin_new(&Appointment)"]
+state_methods = ["refuse(reason): of the last edit", "set_new_ids(start)", "is_editing()", "begin_new(&Appointment)"]
 
 [events]
 type = "ScheduleEvent"

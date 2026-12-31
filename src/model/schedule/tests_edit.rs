@@ -243,3 +243,10 @@ fn ape010_an_edit_of_what_is_not_there_is_refused() {
     };
     assert!(before.edited(&remove).is_err());
 }
+
+#[test]
+fn ape012_nothing_stays_of_a_rule_without_dates() {
+    let left = remove(&schedule(), team(0), Scope::This);
+    let rest = remove(&left, team(2), Scope::Following);
+    assert!(rest.appointment(&Id::new("team")).is_none());
+}

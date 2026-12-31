@@ -37,6 +37,7 @@ several calendars over each other, automatic planning.
 | Question | Decision |
 |---|---|
 | Does a press beside the form close it? | No; typed words must not be lost |
+| What does the form show for "this and following" from a moved date on? | The usual time of the rule, because it is for all that follow |
 | Does the calendar undo? | The host does, because it owns the data; `steps_to` gives the steps |
 
 ## Risks

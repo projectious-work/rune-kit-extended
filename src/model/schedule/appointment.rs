@@ -204,6 +204,17 @@ impl Repeat {
         self
     }
 
+    /// The same rule for an appointment that begins on `first` now, with the exceptions of the dates
+    /// that are left, without that of `without`.
+    pub(crate) fn carried(&self, first: Date, without: Option<Date>) -> Repeat {
+        let mut out = self.clone();
+        out.exceptions.retain(|&date, _| {
+            let on = || self.rule.dates(first, date, 1);
+            date >= first && Some(date) != without && on().is_ok_and(|d| d.first() == Some(&date))
+        });
+        out
+    }
+
     /// The rule.
     pub fn rule(&self) -> &Rule {
         &self.rule
@@ -322,6 +333,31 @@ impl Appointment {
             resources: Vec::new(),
             color: 0,
             repeat: None,
+        }
+    }
+
+    /// What the user made of `base`, on top of what others made of it meanwhile (`now`). The time
+    /// and the repetition belong together.
+    pub(crate) fn merged(self, base: &Appointment, now: &Appointment) -> Appointment {
+        fn pick<T: PartialEq + Clone>(mine: T, base: &T, now: &T) -> T {
+            if mine == *base { now.clone() } else { mine }
+        }
+        let time = |a: &Appointment| (a.when, a.repeat.clone());
+        let (when, repeat) = pick(time(&self), &time(base), &time(now));
+        Appointment {
+            id: self.id,
+            title: pick(self.title, &base.title, &now.title),
+            place: pick(self.place, &base.place, &now.place),
+            note: pick(self.note, &base.note, &now.note),
+            busy: pick(self.busy, &base.busy, &now.busy),
+            private: pick(self.private, &base.private, &now.private),
+            reminder: pick(self.reminder, &base.reminder, &now.reminder),
+            guests: pick(self.guests, &base.guests, &now.guests),
+            answer: pick(self.answer, &base.answer, &now.answer),
+            resources: pick(self.resources, &base.resources, &now.resources),
+            color: pick(self.color, &base.color, &now.color),
+            when,
+            repeat,
         }
     }
 

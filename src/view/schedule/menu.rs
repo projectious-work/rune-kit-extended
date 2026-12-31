@@ -60,6 +60,8 @@ impl<S: 'static> Entries<'_, S> {
         // Who uses a finger has no keys at hand.
         if keys.is_empty() || self.link.touch {
             item
+        } else if cfg!(target_os = "macos") {
+            item.shortcut(keys.replace("Ctrl+", "⌘"))
         } else {
             item.shortcut(keys.to_owned())
         }

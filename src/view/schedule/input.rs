@@ -151,7 +151,12 @@ impl<S: 'static> Ties<S> {
 
     /// Chooses an appointment, puts the cursor on it and says it.
     pub(super) fn choose(&self, s: &mut S, next: &Occurrence, tx: &mut Tx) {
+        let mode = (self.get)(s).mode;
         (self.get_mut)(s).cursor_to(next);
+        let now = (self.get)(s).mode;
+        if now != mode {
+            self.send(s, ScheduleEvent::ModeChanged(now), tx);
+        }
         self.select(s, Some(next.id.clone()), tx);
         let desk = &(self.get)(s).desk;
         let marks = desk.marks(&next.id, &self.locked);

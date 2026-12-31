@@ -3,8 +3,10 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::schedule::{
-    Answer, Appointment, Busy, Guest, OccurrenceId, Schedule, ScheduleEdit, Scope,
+    Answer, Appointment, Busy, Guest, OccurrenceId, Repeat, Repeats, Rule, Schedule, ScheduleEdit,
+    Scope, When,
 };
+use rune_kit_extended::model::time::{Instant, Weekday};
 use rune_kit_extended::rune::render::cpu_boot::attach_text;
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, row};
 use rune_kit_extended::rune_kit;
@@ -82,6 +84,10 @@ fn run(look: Look, change: impl FnOnce(&mut App)) -> Runtime<App> {
     attach_text(&mut rt.text.atlas);
     settle(&mut rt);
     rt
+}
+
+fn standup(day: i8) -> OccurrenceId {
+    OccurrenceId::repeated("standup", date(day))
 }
 
 /// Opens the menu of an element as the second button of the mouse does.
@@ -611,4 +617,224 @@ fn chr022_an_appointment_of_another_day_is_chosen_where_it_stands() {
     let before = place(&rt, "cal/item/lunch");
     click(&mut rt, "cal/item/standup@2026-03-04");
     assert_eq!(place(&rt, "cal/item/lunch"), before);
+}
+
+/// Changes one appointment of the schedule as another user does.
+fn with(calendar: &mut ScheduleState, id: &str, f: impl Fn(Appointment) -> Appointment) {
+    let all = calendar.schedule().appointments().iter().cloned();
+    let all = all.map(|a| if *a.id() == Id::new(id) { f(a) } else { a });
+    let all = Schedule::new(all.collect()).unwrap();
+    calendar.set_schedule(all);
+}
+
+fn open(rt: &mut Runtime<App>, id: &str) {
+    click(rt, &format!("cal/item/{id}"));
+    press(rt, Key::Enter);
+}
+
+#[test]
+fn chr061_what_is_hidden_is_not_chosen_and_not_deleted() {
+    let mut rt = run(WIDE, |_| {});
+    click(&mut rt, "cal/item/lunch");
+    click(&mut rt, "cal/side/category/2");
+    assert_eq!(rt.state.calendar.selected(), None);
+    assert!(rt.state.events.contains(&ScheduleEvent::Selected(None)));
+    focus(&mut rt, "cal/grid");
+    press(&mut rt, Key::Delete);
+    assert_eq!(edits(&mut rt), []);
+    // The host can still lead to it.
+    let lunch = OccurrenceId::single("lunch");
+    assert!(rt.state.calendar.go_to(&lunch));
+    settle(&mut rt);
+    assert!(exists(&rt, "cal/item/lunch"));
+    write(&mut rt, "cal/side/search", "review");
+    assert_eq!(rt.state.calendar.selected(), None);
+}
+
+#[test]
+fn chr062_the_search_finds_two_at_the_same_time_and_one_at_the_weekend() {
+    let mut rt = run(WIDE, |a| {
+        let mut all = appointments();
+        for (id, day) in [("one", 5), ("two", 5), ("three", 7)] {
+            let when = times((day, 15, 0), (day, 16, 0));
+            all.push(Appointment::new(id, "Quux", when));
+        }
+        a.calendar.set_schedule(Schedule::new(all).unwrap());
+    });
+    click(&mut rt, "cal/toolbar/work-week");
+    write(&mut rt, "cal/side/search", "quux");
+    let mut found = Vec::new();
+    for _ in 0..3 {
+        click(&mut rt, "cal/side/next");
+        let id = rt.state.calendar.selected().unwrap().to_string();
+        assert!(exists(&rt, &format!("cal/item/{id}")), "{id}");
+        found.push(id);
+    }
+    assert_eq!(found, ["one", "two", "three"]);
+    assert_eq!(rt.state.calendar.mode(), ScheduleMode::Week);
+}
+
+#[test]
+fn ape020_saving_an_untouched_form_changes_nothing() {
+    let mut rt = run(WIDE, |a| {
+        with(&mut a.calendar, "lunch", |a| {
+            a.titled("Lunch ")
+                .note("  - one\n")
+                .guests([Guest::new("Lind, Ada").answered(Answer::Accepted)])
+        });
+    });
+    open(&mut rt, "lunch");
+    click(&mut rt, "cal/form/save");
+    assert_eq!(edits(&mut rt), []);
+}
+
+#[test]
+fn ape020_the_time_that_was_not_touched_keeps_its_seconds() {
+    let plus = |at: Instant| Instant::from_millis(at.millis() + 30_000).unwrap();
+    let odd = |when: When| match when {
+        When::Times { start, end } => When::Times {
+            start: plus(start),
+            end: plus(end),
+        },
+        days => days,
+    };
+    let mut rt = run(WIDE, |a| {
+        with(&mut a.calendar, "lunch", |a| {
+            let when = odd(a.when());
+            a.at(when)
+        });
+    });
+    open(&mut rt, "lunch");
+    click(&mut rt, "cal/form/end/time-hour");
+    press(&mut rt, Key::Up);
+    click(&mut rt, "cal/form/save");
+    let When::Times { start, .. } = item(&rt, "lunch").when() else {
+        panic!()
+    };
+    assert_eq!(start, plus(at((3, 12, 0))));
+}
+
+#[test]
+fn ape024_a_date_on_the_way_leaves_nothing_in_the_rule() {
+    let rule = Rule::new(Repeats::Weekly(vec![Weekday::Tuesday, Weekday::Thursday]));
+    let mut rt = run(WIDE, |a| {
+        with(&mut a.calendar, "lunch", |a| {
+            a.repeating(Repeat::new(rule.clone(), berlin()))
+        });
+    });
+    open(&mut rt, "lunch@2026-03-03");
+    click(&mut rt, "cal/ask/all");
+    click(&mut rt, "cal/form/start/date-day");
+    press(&mut rt, Key::Up);
+    press(&mut rt, Key::Down);
+    click(&mut rt, "cal/form/save");
+    assert_eq!(edits(&mut rt), []);
+}
+
+#[test]
+fn ape013_a_later_first_day_keeps_the_dates_that_were_left_out() {
+    let mut rt = run(WIDE, |a| {
+        with(&mut a.calendar, "lunch", |a| {
+            let daily = Repeat::new(Rule::new(Repeats::Daily), berlin());
+            a.repeating(daily.without(date(6)))
+        });
+    });
+    open(&mut rt, "lunch@2026-03-03");
+    click(&mut rt, "cal/ask/all");
+    click(&mut rt, "cal/form/start/date-day");
+    press(&mut rt, Key::Up);
+    click(&mut rt, "cal/form/save");
+    assert!(!exists(&rt, "cal/item/lunch@2026-03-03"));
+    assert!(exists(&rt, "cal/item/lunch@2026-03-05"));
+    assert!(!exists(&rt, "cal/item/lunch@2026-03-06"));
+}
+
+#[test]
+fn ape012_another_time_from_a_moved_date_on_is_for_that_date_too() {
+    let mut rt = run(WIDE, |a| {
+        let id = standup(4);
+        let schedule = a.calendar.schedule();
+        let record = schedule.record(&id, Scope::This).unwrap();
+        let edit = ScheduleEdit::Replace {
+            occurrence: id,
+            scope: Scope::This,
+            record: record.at(times((4, 11, 0), (4, 11, 15))),
+        };
+        let next = schedule.edited(&edit).unwrap();
+        a.calendar.set_schedule(next);
+    });
+    assert!(spoken(&rt).contains("Stand-up, Wed 4 Mar 2026, 11:00"));
+    open(&mut rt, "standup@2026-03-04");
+    click(&mut rt, "cal/ask/following");
+    click(&mut rt, "cal/form/start/time-hour");
+    press(&mut rt, Key::Up);
+    click(&mut rt, "cal/form/save");
+    for day in ["Wed 4", "Thu 5"] {
+        let there = format!("Stand-up, {day} Mar 2026, 10:00");
+        assert!(spoken(&rt).contains(&there), "{day}");
+    }
+    assert!(spoken(&rt).contains("Stand-up, Tue 3 Mar 2026, 09:00"));
+}
+
+#[test]
+fn ape003_an_appointment_that_is_locked_meanwhile_is_not_saved() {
+    let mut rt = run(WIDE, |_| {});
+    open(&mut rt, "lunch");
+    write(&mut rt, "cal/form/title", "!");
+    rt.state.locked = vec![Id::new("lunch")];
+    settle(&mut rt);
+    click(&mut rt, "cal/form/save");
+    assert_eq!(edits(&mut rt), []);
+    assert!(rt.state.calendar.is_editing());
+    assert!(spoken(&rt).contains("locked or waits"));
+}
+
+#[test]
+fn ape028_saving_keeps_what_others_changed_meanwhile() {
+    let mut rt = run(WIDE, |_| {});
+    open(&mut rt, "lunch");
+    with(&mut rt.state.calendar, "lunch", |a| a.place("Canteen"));
+    settle(&mut rt);
+    write(&mut rt, "cal/form/title", "!");
+    click(&mut rt, "cal/form/save");
+    assert_eq!(item(&rt, "lunch").title(), "Lunch with Noor!");
+    assert_eq!(item(&rt, "lunch").place_text(), Some("Canteen"));
+}
+
+#[test]
+fn ape009_a_refused_form_opens_again_with_what_was_typed() {
+    let mut rt = run(WIDE, |a| a.refuse = true);
+    open(&mut rt, "lunch");
+    write(&mut rt, "cal/form/title", "!");
+    click(&mut rt, "cal/form/save");
+    assert!(rt.state.calendar.is_editing());
+    assert!(spoken(&rt).contains("Not changed: The server is away"));
+    rt.state.refuse = false;
+    click(&mut rt, "cal/form/save");
+    assert_eq!(item(&rt, "lunch").title(), "Lunch with Noor!");
+    assert!(!rt.state.calendar.is_editing());
+}
+
+#[test]
+fn ape004_a_date_of_its_own_stays_chosen() {
+    let mut rt = run(WIDE, |_| {});
+    open(&mut rt, "standup@2026-03-04");
+    click(&mut rt, "cal/ask/this");
+    write(&mut rt, "cal/form/title", "!");
+    click(&mut rt, "cal/form/save");
+    let chosen = rt.state.calendar.selected().unwrap().clone();
+    assert_eq!(chosen, OccurrenceId::single("standup@2026-03-04"));
+}
+
+#[test]
+fn ape021_an_end_at_midnight_makes_one_whole_day() {
+    let mut rt = run(WIDE, |a| {
+        with(&mut a.calendar, "lunch", |a| {
+            a.at(times((3, 12, 0), (4, 0, 0)))
+        });
+    });
+    open(&mut rt, "lunch");
+    click(&mut rt, "cal/form/whole-day");
+    click(&mut rt, "cal/form/save");
+    assert_eq!(item(&rt, "lunch").when(), days(3, 3));
 }

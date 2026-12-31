@@ -79,8 +79,10 @@ month.
 - **CHR-060** `ScheduleSide` SHALL show a small month in which the days shown are marked, up to `limits.marked_days`. A press on
   a day SHALL go there in the same mode, and two buttons SHALL show other months.
 - **CHR-061** Where the host names categories, a box for each SHALL show or hide its appointments in every mode.
+  An appointment that is hidden, also by the search, SHALL not stay chosen.
 - **CHR-062** While the search holds words, every mode SHALL show only the appointments whose title, place, note or guests have
   them, without regard to case. Enter SHALL choose the next match within `limits.search_days`; without one the view SHALL say so.
+  A match on a day that the work week leaves out SHALL be shown in the week.
 - **CHR-063** With Ctrl+G, or Cmd+G, or from the menu of `appointment-editing`, the user SHALL enter a date to go to.
 
 ## Accessibility and texts
