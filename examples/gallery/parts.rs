@@ -274,8 +274,9 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
                 group,
                 ..s.parts.grid.config().clone()
             };
-            if s.parts.grid.set_config(config).is_ok() {
-                let _ = s.parts.grid.refresh(&s.parts.orders);
+            let parts = &mut *s.parts;
+            if parts.grid.set_config(config).is_ok() {
+                let _ = parts.grid.refresh(&parts.orders);
             }
         })
         .build(k)
@@ -328,7 +329,7 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
         .child(DocumentSearch::new(document_mut).build_in(
             document,
             k,
-            &mut state.standard.layers.borrow_mut(),
+            &mut state.layers.borrow_mut(),
         ));
     let linked = layout::status(k, "document/linked", &state.parts.linked);
     let view = view.build(document, k);

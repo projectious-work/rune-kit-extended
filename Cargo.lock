@@ -933,6 +933,7 @@ dependencies = [
  "rune-runtime-paint",
  "rune-shape",
  "rune-shell",
+ "rune-split-macro",
  "rune-staging",
  "rune-text",
  "rune-transfer",
@@ -1522,6 +1523,11 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
 ]
+
+[[package]]
+name = "rune-split-macro"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
 
 [[package]]
 name = "rune-staging"

@@ -310,7 +310,7 @@ fn tries(done: [&'static str; 2], failed: [&'static str; 2]) -> FoldedToolbar<Ga
         "done" => g.news.add(NoticeLevel::Success, done[0], done[1], tx),
         "failed" => g.news.add(NoticeLevel::Error, failed[0], failed[1], tx),
         "undo" => g.news.undo(),
-        _ => g.news = News::new(),
+        _ => *g.news = News::new(),
     })
 }
 
@@ -366,7 +366,7 @@ pub fn notifications(state: &Gallery, k: &Kit) -> El {
             .build(k)
             .key("notices-undo"),
         button(k, "notices-reset", "Reset", |g| {
-            g.news = News::new();
+            *g.news = News::new();
         }),
         said(k, "notices/said", &news.said),
     ];

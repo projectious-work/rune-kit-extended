@@ -297,7 +297,7 @@ fn thread(id: Id, about: &str, comments: Vec<Comment>) -> CommentThread {
 /// The page; the menus of the editor go to `layer`.
 pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
     let talk = &state.editors.talk;
-    let narrow = state.editors.room.get() < space::NARROW;
+    let narrow = state.room.get() < space::NARROW;
     let editor = BlockEditor::new(
         |s: &Gallery| &s.editors.talk.editor,
         |s: &mut Gallery| &mut s.editors.talk.editor,

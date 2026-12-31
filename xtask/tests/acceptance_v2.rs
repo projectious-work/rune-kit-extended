@@ -366,7 +366,10 @@ fn wsc002_manifest_has_the_development_and_target_dependencies() {
         features_of(&of(MACOS)["rune"]),
         ["macos-media", "metal-backend"]
     );
-    assert_eq!(features_of(&of(WASM)["rune"]), ["web-browser", "web-video"]);
+    assert_eq!(
+        features_of(&of(WASM)["rune"]),
+        ["split", "web-browser", "web-video"]
+    );
     assert_eq!(of(WASM)["web-sys"]["version"].as_str(), Some("0.3"));
     assert_eq!(features_of(&of(WASM)["web-sys"]), ["Navigator", "Window"]);
     let rune = &manifest["dependencies"]["rune"];

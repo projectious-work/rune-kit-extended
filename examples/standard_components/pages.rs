@@ -10,7 +10,7 @@ use super::Standard;
 /// An example by its identity in the kitchen sink.
 macro_rules! example {
     ($id:literal, $title:literal) => {
-        Example::new($id, $title, |s, k| super::story($id, s, k))
+        Example::new($id, $title)
     };
 }
 

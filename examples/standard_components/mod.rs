@@ -71,7 +71,7 @@ impl DerefMut for G {
 }
 
 /// The example `id`; what it opens goes to the layers above the page.
-fn story(id: &str, s: &G, k: &Kit) -> El {
+pub fn story(id: &str, s: &G, k: &Kit) -> El {
     let found = stories::STORIES.iter().find(|(name, _)| *name == id);
     found.map_or_else(rune::el, |(_, build)| {
         build(s, k, &mut s.layers.borrow_mut())
@@ -103,7 +103,7 @@ pub fn opened(s: &mut G, id: &'static str) {
 
 /// What stands above the page: menus, dialogs and messages.
 pub fn layers(s: &G, k: &Kit) -> Vec<El> {
-    let mut layers = std::mem::take(&mut *s.layers.borrow_mut());
+    let mut layers = Vec::new();
     stories::field_menu::mount_live_field_menu(s, k, &mut layers);
     stories::popup_menu::mount_live_popup_menu(s, k, &mut layers);
     stories::notes::layer(s, k, &mut layers);
@@ -128,8 +128,18 @@ pub fn decode_pictures(s: &mut G) {
 #[allow(dead_code)] // Used by the window and some tests.
 pub fn hooks(app: App<G>) -> App<G> {
     app.on_field_menu(|s: &mut G, request, _| {
+        if s.standard.there().is_none() {
+            s.loading.field_menu = Some(request);
+            return;
+        }
         s.field_menu = Some(request);
         s.on.remove("fm-preview");
     })
-    .on_popup_menu(|s: &mut G, request, _| s.popup_menu = Some(request))
+    .on_popup_menu(|s: &mut G, request, _| {
+        if s.standard.there().is_none() {
+            s.loading.popup_menu = Some(request);
+            return;
+        }
+        s.popup_menu = Some(request);
+    })
 }

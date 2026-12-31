@@ -283,7 +283,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     )
     .today(today())
     .on_event(|s: &mut Gallery, _: CanvasEvent, _: &mut Tx| s.whiteboard.event());
-    let view = view.build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = view.build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "whiteboard", |g| &g.whiteboard.state, view);
     let plays = state.whiteboard.mates.is_some();
     let words = if plays {

@@ -434,7 +434,7 @@ fn manifest_has_target_dev_dependencies() {
         (
             "cfg(target_arch = \"wasm32\")",
             &["rune", "web-sys"],
-            &["web-browser", "web-video"],
+            &["split", "web-browser", "web-video"],
         ),
         ("cfg(not(target_arch = \"wasm32\"))", &["procwatch"], &[]),
     ];

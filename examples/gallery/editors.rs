@@ -1,8 +1,6 @@
 //! The pages of the editors: a made-up document in Markdown and as blocks. The gallery is the host: it keeps the saved
 //! text in memory and chooses a picture for the user.
 
-use std::cell::Cell;
-
 use rune::El;
 use rune::image::{Image, ImageCache};
 use rune_kit_extended::model::base::{Id, Loadable};
@@ -92,8 +90,6 @@ pub struct Editors {
     /// What the host says below the editor.
     said: String,
     picture: Image,
-    /// The width beside the navigation, as the last view had it.
-    pub(super) room: Cell<f32>,
 }
 
 /// The address of the picture that the gallery chooses.
@@ -133,7 +129,6 @@ impl Editors {
             both: together::Both::new(),
             said: String::from("Nothing saved in this session."),
             picture: plan(),
-            room: Cell::new(f32::MAX),
         }
     }
 
@@ -202,7 +197,7 @@ fn markdown(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         |s: &Gallery| &s.editors.markdown,
         |s: &mut Gallery| &mut s.editors.markdown,
     )
-    .stacked(phone::compact(k).on || editors.room.get() < space::NARROW)
+    .stacked(phone::compact(k).on || state.room.get() < space::NARROW)
     .image_button(true)
     .images(move |address| (address == PICTURE).then(|| picture.clone()))
     .on_event(|s, event, _| s.editors.event(event))
@@ -218,7 +213,7 @@ fn blocks(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         |s: &Gallery| &s.editors.blocks,
         |s: &mut Gallery| &mut s.editors.blocks,
     )
-    .stacked(phone::compact(k).on || editors.room.get() < space::NARROW)
+    .stacked(phone::compact(k).on || state.room.get() < space::NARROW)
     .image_button(true)
     .mentions(true)
     .images(move |address| (address == PICTURE).then(|| picture.clone()))

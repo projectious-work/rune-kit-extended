@@ -1,8 +1,6 @@
 //! The page `versions`: the earlier versions of a made-up document and of a made-up order. The gallery is
 //! the host: it keeps every version, compares the chosen one and makes a new version when one is restored.
 
-use std::cell::Cell;
-
 use rune::{El, col};
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::form::{RecordField, Version};
@@ -50,8 +48,6 @@ struct Kept {
 pub struct Versions {
     document: Kept,
     order: Kept,
-    /// The width beside the navigation, as the last view had it.
-    pub(super) room: Cell<f32>,
 }
 
 fn order(wanted: &str, amount: &str, last: Option<(&str, &str, &str)>) -> Content {
@@ -175,7 +171,6 @@ impl Versions {
                     Content::Gone,
                 ],
             ),
-            room: Cell::new(f32::MAX),
         };
         // Something to see before the first press.
         for kept in [&mut out.document, &mut out.order] {
@@ -188,7 +183,7 @@ impl Versions {
 }
 
 fn frame(state: &Gallery, k: &Kit, lead: &str, history: VersionHistory<Gallery>) -> El {
-    let narrow = state.versions.room.get() < space::NARROW;
+    let narrow = state.room.get() < space::NARROW;
     // The question goes to the window, see `question`.
     let history = history.stacked(narrow).build(state, k, &mut Vec::new());
     let place = col()

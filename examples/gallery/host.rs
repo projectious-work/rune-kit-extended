@@ -1,7 +1,7 @@
 //! The host of the gallery, the same for the example and for the apps of phones (`examples/mobile`):
 //! the window, the fonts and the measurements of each frame.
 
-use crate::app::{self, Frame, Gallery, Log, Outcome, Report};
+use crate::app::{self, Frame, Gallery, Log, Outcome, Report, loading};
 use rune::time::Instant;
 use rune::{AppSpec, FrameEncoded, FrameGate, FrameObservation, FrameOutcome};
 use rune_kit_extended::view::theme_projectious;
@@ -51,7 +51,7 @@ pub fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     spec.setup = Some(|state: &mut Gallery, waker| {
         let diagrams = waker.clone();
         rune_kit_extended::rune_kit::mermaid::set_web_waker(move || diagrams());
-        state.images.set_waker(waker.clone());
+        loading::set_waker(state, &waker);
         state.log().set_waker(waker);
     });
     let gate = FrameGate::new(log.running());

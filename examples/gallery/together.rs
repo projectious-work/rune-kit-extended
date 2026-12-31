@@ -341,7 +341,7 @@ pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
             .child(shown.w_full().h(PART))
             .child(layout::controls(k, items));
     }
-    let narrow = state.editors.room.get() < space::NARROW;
+    let narrow = state.room.get() < space::NARROW;
     let place = if narrow { col() } else { row() };
     let part = |window: El| {
         let window = window.self_stretch().grow(1.0);
