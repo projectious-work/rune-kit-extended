@@ -59,7 +59,6 @@ a layer (`build_in`).
 - **APE-026** If the appointment of an open form or menu goes from the schedule, then the form or menu SHALL close, and the view
   SHALL say that it changed.
 - **APE-027** A press beside the form SHALL not close it. Escape and Cancel SHALL close it without an edit.
-
 - **APE-028** When others change the appointment while its form is open, the form SHALL change only what the user changed. The time
   and the repetition count as one.
 
@@ -75,6 +74,12 @@ a layer (`build_in`).
   words, lines or signs and not by color alone.
 - **APE-041** Every text SHALL come from `ScheduleMessages`, `InputMessages` or `Messages`, and every color and distance from
   tokens.
+
+## Quality
+
+- **Functional suitability (correctness):** 100 % of the fields that the user did not change keep their value (`APE-020`, `APE-028`).
+- **Reliability (faultlessness):** 0 edits that are applied in part: each one gives a whole schedule or is refused (`APE-010`).
+- **Interaction capability (accessibility):** 100 % of the menu and the form can be used by keyboard (`APE-001`, `APE-007`).
 
 ## Security and data
 

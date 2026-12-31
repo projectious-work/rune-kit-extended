@@ -1,7 +1,7 @@
 slug = "calendar-hours"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "calendar-hours@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-75"]
@@ -36,13 +36,6 @@ title = "The same week on a phone"
 caption = "A narrow window shows three days, and buttons large enough for a finger."
 alt = "Three days from Tuesday to Thursday with the hours at the left and the buttons for the modes above."
 file = "design/week-phone.png"
-
-[[view]]
-kind = "screen"
-title = "An appointment on its way"
-caption = "The dashed box shows where it would go, and its time is written in it."
-alt = "Lunch with Noor stands pale at noon; a dashed box shows it an hour and a half later."
-file = "design/drag.png"
 
 [[view]]
 kind = "screen"

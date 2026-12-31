@@ -22,8 +22,6 @@ month share one component. A column beside it has a search, a small month and th
 
 ![The same week on a phone](design/week-phone.png)
 
-![An appointment on its way](design/drag.png)
-
 ![The column beside the calendar](design/side.png)
 
 ## What you decide
