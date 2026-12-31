@@ -131,6 +131,20 @@ impl<S: 'static> EntryEditor<S> {
         })
     }
 
+    /// Adds a row below the cursor and goes there, so that a new row at the end of a long table is seen.
+    fn add(&self) -> TxHandler {
+        let (get_mut, changed) = (Rc::clone(&self.get_mut), Rc::clone(&self.changed));
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            let state = get_mut(s);
+            let below = state.grid.cursor().map(|(row, _)| row);
+            if let Some(row) = state.table.add_row(below.as_ref()) {
+                state.refresh();
+                state.grid.go_to(&row, tx);
+                changed(s, tx);
+            }
+        })
+    }
+
     fn grid(&self) -> DataGrid<S, EntryTable> {
         let (get, get_mut) = (Rc::clone(&self.get), Rc::clone(&self.get_mut));
         let (rows, own) = (Rc::clone(&self.get), Rc::clone(&self.get_mut));
@@ -199,10 +213,7 @@ impl<S: 'static> EntryEditor<S> {
                 .min_h(layout.target)
                 .key(format!("{}/{id}", state.key))
         };
-        let add = self.act(|state| {
-            let below = state.grid.cursor().map(|(row, _)| row);
-            state.table.add_row(below.as_ref()).is_some()
-        });
+        let add = self.add();
         let here = state
             .grid
             .cursor()

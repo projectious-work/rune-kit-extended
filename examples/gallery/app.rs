@@ -88,6 +88,7 @@ mod task_list;
 mod themes;
 mod tours;
 mod trends;
+mod values;
 mod versions;
 mod video;
 mod video_view;
