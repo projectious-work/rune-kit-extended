@@ -311,6 +311,39 @@ fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
     }
 }
 
+/// Scrolls through a table whose three columns are this wide, with prepared texts in all cells.
+fn scrolls_quickly(part: &str, width: f32, pages: u32) {
+    let rows = Same::new(500, part.repeat(400 / part.chars().count()));
+    let wide = |column| ColumnSpec { width, ..column };
+    let mut grid = DataGridState::new("g", columns(3).into_iter().map(wide).collect());
+    grid.refresh(&rows).unwrap();
+    let pivot = PivotState::new("p", columns(3));
+    let app = Tables { rows, grid, pivot };
+    let mut rt = Runtime::new(app, draw_grid, (1200.0, 800.0), Env::new(false, 1.0));
+    rt.frame(0.0);
+    let begun = std::time::Instant::now();
+    for page in 1..=pages {
+        rt.wheel(300.0, 400.0, -700.0);
+        rt.frame(f64::from(page));
+    }
+    let took = begun.elapsed().as_secs();
+    assert!(took < 20, "{part:?} in {width} points took {took} s");
+}
+
+/// A wide cell has room for more marks, and few cells must not cost more than many narrow ones. The exact
+/// numbers are checked by `dgr050_a_wide_cell_shows_few_marks_that_count_much`.
+#[test]
+fn sec006_scrolling_over_marks_in_wide_cells_does_not_take_long() {
+    for part in [
+        "\u{f40}\u{f71}\u{f41}\u{f72}",
+        "\u{f40}\u{f77}\u{f40}",
+        "\u{abc0}\u{abe3}",
+        "\u{11a0b}\u{11a01}",
+    ] {
+        scrolls_quickly(part, 395.0, 1);
+    }
+}
+
 /// A view that scrolls draws its texts again on each step.
 #[test]
 fn sec006_scrolling_over_marks_does_not_take_long() {
@@ -320,20 +353,7 @@ fn sec006_scrolling_over_marks_does_not_take_long() {
         "\u{d9a}\u{ddd}\u{ddd}\u{ddd} ",
         "\u{1780}\u{17c5}\u{17c5}\u{17c5} ",
     ] {
-        let rows = Same::new(500, part.repeat(20));
-        let mut grid = DataGridState::new("g", columns(3));
-        grid.refresh(&rows).unwrap();
-        let pivot = PivotState::new("p", columns(3));
-        let app = Tables { rows, grid, pivot };
-        let mut rt = Runtime::new(app, draw_grid, (1200.0, 800.0), Env::new(false, 1.0));
-        rt.frame(0.0);
-        let begun = std::time::Instant::now();
-        for page in 1..=3 {
-            rt.wheel(300.0, 400.0, -700.0);
-            rt.frame(f64::from(page));
-        }
-        let took = begun.elapsed().as_secs();
-        assert!(took < 20, "{part:?} took {took} s");
+        scrolls_quickly(part, 80.0, 3);
 
         // Each paragraph is fine, but not those that are in view together, whatever stands beside the view
         // or takes no room.
