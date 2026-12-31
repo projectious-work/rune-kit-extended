@@ -10,6 +10,7 @@ use rune_kit::Kit;
 use super::desk::{Desk, Grab, Notice, Part, ScheduleProposal};
 use super::words::{Words, name_of};
 use crate::model::base::Id;
+use crate::model::base::effort::name;
 use crate::model::schedule::{Bookable, OccurrenceId};
 use crate::model::time::Instant;
 use crate::view::messages::{Locale, fill};
@@ -184,7 +185,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
         let own = &self.words.own;
         let mut said = match &draft.to {
             Some(to) => {
-                let resource = name_of(state.resources(), to);
+                let resource = &name(name_of(state.resources(), to));
                 let values = [
                     ("title", title.as_str()),
                     ("when", &when),

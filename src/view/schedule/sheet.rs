@@ -1,6 +1,8 @@
 //! The form of an appointment: what it is, when, how it repeats and who comes (`APE-020` to
 //! `APE-028`).
 
+use std::collections::{HashMap, HashSet};
+
 use rune::{El, TextEdit, Tx, TxHandler, col, el, row, text};
 use rune_kit::{
     Button, ButtonVariant, Checkbox, DateField, DateFieldState, Dialog, Field, HourCycle, Kit,
@@ -14,7 +16,7 @@ use super::menu::{REMINDERS, busy_text, covering, date_field};
 use super::over::{Then, from_field, to_field};
 use super::state::ScheduleState;
 use super::words::MINUTE_MS;
-use crate::model::base::effort::brief;
+use crate::model::base::effort::{Room, brief};
 use crate::model::schedule::{
     Answer, Appointment, Busy, Guest, OccurrenceId, Repeat, Rule, Scope, When,
 };
@@ -72,6 +74,8 @@ pub(super) struct Sheet {
     /// The wall clock of the times: that of the rule, or that of the view.
     zone: Zone,
     texts: [TextEdit; 4],
+    /// Which of them are too much work to show whole. They are shown in part and stay as they are.
+    cut: [bool; 4],
     whole: bool,
     dates: [DateFieldState; 2],
     times: [TimeFieldState; 2],
@@ -95,6 +99,15 @@ fn written(value: &str) -> TextEdit {
     edit
 }
 
+/// The text as a field shows it, and whether that is only a part.
+fn shown(room: &Room, text: String) -> (String, bool) {
+    if room.takes(&text) {
+        (text, false)
+    } else {
+        (brief(text), true)
+    }
+}
+
 fn time_value(wall: i64) -> Option<TimeValue> {
     let minute = wall.rem_euclid(DAY_MS) / MINUTE_MS;
     TimeValue::hm((minute / 60) as u8, (minute % 60) as u8)
@@ -114,8 +127,11 @@ impl Sheet {
             base.place_text().unwrap_or_default(),
             &guests.join(", "),
             base.note_text().unwrap_or_default(),
-        ]
-        .map(str::to_owned);
+        ];
+        let room = Room::new();
+        let was = was.map(|text| shown(&room, text.to_owned()));
+        let cut = [0, 1, 2, 3].map(|at| was[at].1);
+        let was = was.map(|(text, _)| text);
         let days = [start, last].map(|wall| wall.div_euclid(DAY_MS));
         let times = if whole {
             MORNING.map(|hour| TimeValue::hm(hour, 0))
@@ -129,6 +145,7 @@ impl Sheet {
             zone,
             texts: [0, 1, 2, 3].map(|at| written(&was[at])),
             was,
+            cut,
             whole,
             dates: days.map(|day| DateFieldState::new(to_field(day))),
             times: times.map(TimeFieldState::new),
@@ -248,6 +265,15 @@ impl Sheet {
         self.texts[line as usize].text.trim()
     }
 
+    /// Takes a change of a text back that would stop the application.
+    fn write(&mut self, line: Line) {
+        let room = Room::new();
+        let mut texts = self.texts.iter().zip(self.cut);
+        if texts.any(|(edit, cut)| !cut && !room.takes(&edit.text)) {
+            self.texts[line as usize].undo();
+        }
+    }
+
     fn typed(&self, line: Line) -> bool {
         self.texts[line as usize].text != self.was[line as usize]
     }
@@ -258,13 +284,18 @@ impl Sheet {
         if !self.typed(Line::Guests) {
             return known.to_vec();
         }
+        let mut before = HashMap::new();
+        for guest in known {
+            before.entry(guest.name.as_str()).or_insert(guest);
+        }
+        let mut there = HashSet::new();
         let mut out: Vec<Guest> = Vec::new();
         for name in self.text(Line::Guests).split([',', ';', '\n']) {
             let name = name.trim();
-            if name.is_empty() || out.iter().any(|g| g.name == name) {
+            if name.is_empty() || !there.insert(name) {
                 continue;
             }
-            let was = known.iter().find(|g| g.name == name);
+            let was = before.get(name).copied();
             out.push(was.cloned().unwrap_or_else(|| Guest::new(name)));
         }
         out
@@ -371,6 +402,24 @@ impl<S: 'static> Form<'_, S> {
         move |s: &mut S| of(spare(get_mut(s)), at)
     }
 
+    fn wrote(&self, line: Line) -> impl Fn(&mut S, &mut Tx) + 'static {
+        let get_mut = self.link.get_mut;
+        move |s: &mut S, _| open_sheet(get_mut(s)).write(line)
+    }
+
+    fn quiet(&self, value: String) -> El {
+        text(value)
+            .font(caption(self.kit))
+            .color(self.kit.c.text_muted)
+            .wrap()
+    }
+
+    /// Says that a field shows a part of its text only.
+    fn in_part(&self, part: &str, line: Line) -> Option<El> {
+        let said = || self.quiet(self.link.words.own.too_much.clone());
+        self.sheet.cut[line as usize].then(|| said().key(self.key(&format!("{part}/cut"))))
+    }
+
     fn labelled(&self, label: &str, control: El) -> El {
         col()
             .self_stretch()
@@ -382,9 +431,12 @@ impl<S: 'static> Form<'_, S> {
         let input = TextInput::new(&self.sheet.texts[line as usize])
             .label(label)
             .width(None)
+            .read_only(self.sheet.cut[line as usize])
             .on_edit(self.part(|sheet, at| &mut sheet.texts[at], open_sheet, line as usize))
+            .on_change(self.wrote(line))
             .on_submit(move |s: &mut S, tx: &mut Tx| save.save(s, tx));
         self.labelled(label, input.build(self.kit).key(self.key(part)))
+            .children(self.in_part(part, line))
     }
 
     fn pair(&self, one: El, two: El) -> El {
@@ -561,12 +613,6 @@ impl<S: 'static> Form<'_, S> {
 
     fn guests(&self) -> El {
         let own = &self.link.words.own;
-        let quiet = |value: String| {
-            text(value)
-                .font(caption(self.kit))
-                .color(self.kit.c.text_muted)
-                .wrap()
-        };
         let known = self.sheet.guests();
         let known = known.iter().map(|g| guest_text(own, g));
         let known = known.collect::<Vec<_>>().join(" · ");
@@ -579,7 +625,7 @@ impl<S: 'static> Form<'_, S> {
             .self_stretch()
             .gap(measures(self.kit).space.control)
             .child(self.line("guests", &own.guests, Line::Guests))
-            .child(quiet(help).key(self.key("guests/said")))
+            .child(self.quiet(help).key(self.key("guests/said")))
     }
 
     fn body(&self, view: &Zone, layer: &mut Vec<El>) -> El {
@@ -608,6 +654,8 @@ impl<S: 'static> Form<'_, S> {
             .width(None)
             .auto_grow(LINES.0, LINES.1)
             .return_inserts_newline(true)
+            .read_only(sheet.cut[Line::Note as usize])
+            .on_change(self.wrote(Line::Note))
             .on_edit(self.part(
                 |sheet, at| &mut sheet.texts[at],
                 open_sheet,
@@ -624,6 +672,7 @@ impl<S: 'static> Form<'_, S> {
             )
             .child(self.guests())
             .child(self.labelled(&own.note, area))
+            .children(self.in_part("note", Line::Note))
     }
 
     fn footer(&self) -> El {
@@ -637,7 +686,8 @@ impl<S: 'static> Form<'_, S> {
             Fault::Locked => &own.not_now,
         });
         let refused = self.sheet.refused.as_ref();
-        let refused = refused.map(|reason| fill(&own.refused, &[("reason", reason)]));
+        let refused =
+            refused.map(|reason| fill(&own.refused, &[("reason", &brief(reason.clone()))]));
         let said = said.cloned().or(refused).map(|said| {
             text(said)
                 .key(self.key("fault"))

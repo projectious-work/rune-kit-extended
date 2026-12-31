@@ -898,7 +898,7 @@ impl Room {
     }
 
     /// Whether a text still fits, which takes its room.
-    fn takes(&self, text: &str) -> bool {
+    pub(crate) fn takes(&self, text: &str) -> bool {
         self.holds(|piled| piled.add(text)) && self.lays_out(text)
     }
 

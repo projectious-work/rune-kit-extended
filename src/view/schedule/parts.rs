@@ -449,10 +449,11 @@ impl<S: 'static, T: Planner> Link<S, T> {
     pub(super) fn notice(&self, state: &T, kit: &Kit) -> Option<El> {
         let own = &self.words.own;
         let named = |template: &str, title: &str| fill(template, &[("title", title)]);
-        let name = |resource: &Id| name_of(state.resources(), resource).to_owned();
+        let name = |resource: &Id| effort::name(name_of(state.resources(), resource)).into_owned();
         let said = match state.desk().notice.as_ref()? {
             Notice::Rejected { title, reason } => {
-                fill(&own.rejected, &[("title", title), ("reason", reason)])
+                let reason = effort::brief(reason.clone());
+                fill(&own.rejected, &[("title", title), ("reason", &reason)])
             }
             Notice::Locked(title) => named(&own.is_locked, title),
             Notice::Waiting(title) => named(&own.is_waiting, title),
@@ -474,7 +475,9 @@ impl<S: 'static, T: Planner> Link<S, T> {
                 fill(&own.has_already, &values)
             }
             Notice::Changed => own.changed.clone(),
-            Notice::Refused(reason) => fill(&own.refused, &[("reason", reason)]),
+            Notice::Refused(reason) => {
+                fill(&own.refused, &[("reason", &effort::brief(reason.clone()))])
+            }
         };
         let dismiss = self.clone();
         let dismiss = Button::new(own.dismiss.clone())

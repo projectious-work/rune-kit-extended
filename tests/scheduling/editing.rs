@@ -1,4 +1,4 @@
-//! The menu, the form and what stands beside the calendar (`appointment-editing@v1`,
+//! The menu, the form and what stands beside the calendar (`appointment-editing@v2`,
 //! `calendar-hours@v2`). The host takes each edit over.
 
 use rune_kit_extended::model::base::Id;
@@ -343,6 +343,50 @@ fn ape020_the_form_changes_what_was_typed_and_keeps_the_rest() {
     press(&mut rt, Key::Enter);
     click(&mut rt, "cal/form/save");
     assert_eq!(edits(&mut rt), []);
+}
+
+#[test]
+fn ape029_a_text_that_takes_too_long_stays_as_it_is() {
+    let long = "->".repeat(20_000);
+    let names: Vec<_> = (0..200)
+        .map(|at| format!("{at} {}", "->".repeat(500)))
+        .collect();
+    let mut rt = run(WIDE, |a| {
+        let lunch = a.calendar.schedule().appointment(&Id::new("lunch"));
+        let guests = names.iter().map(|name| Guest::new(name.as_str()));
+        let lunch = lunch.unwrap().clone().titled(&long).note(&long);
+        let edit = ScheduleEdit::Replace {
+            occurrence: OccurrenceId::single("lunch"),
+            scope: Scope::All,
+            record: lunch.guests(guests),
+        };
+        let next = a.calendar.schedule().edited(&edit).unwrap();
+        a.calendar.set_schedule(next);
+    });
+    let before = item(&rt, "lunch").clone();
+    click(&mut rt, "cal/item/lunch");
+    press(&mut rt, Key::Enter);
+    assert!(exists(&rt, "cal/form/title/cut"));
+    assert!(!exists(&rt, "cal/form/place/cut"));
+    write(&mut rt, "cal/form/title", "x");
+    write(&mut rt, "cal/form/place", "Elbe");
+    let [x, y] = middle(&rt, "cal/form/place");
+    rt.pointer_move(x, y);
+    rt.wheel(x, y, -5_000.0);
+    settle(&mut rt);
+    for part in ["guests", "note"] {
+        assert!(exists(&rt, &format!("cal/form/{part}/cut")), "{part}");
+        write(&mut rt, &format!("cal/form/{part}"), "x");
+    }
+    click(&mut rt, "cal/form/save");
+    let after = item(&rt, "lunch");
+    assert!(
+        after
+            .place_text()
+            .is_some_and(|place| place.ends_with("Elbe"))
+    );
+    assert!(after.title() == long && after.note_text() == Some(long.as_str()));
+    assert!(after.guest_list() == before.guest_list());
 }
 
 #[test]

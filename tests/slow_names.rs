@@ -28,11 +28,11 @@ use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
 };
-use rune_kit_extended::model::schedule::{Appointment, Schedule, When};
+use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
@@ -81,6 +81,16 @@ fn view<S>(host: &Host<S>, _: &mut Cx<Host<S>>) -> El {
 
 /// The longest of the first frames and of those after the wheel was turned.
 fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
+    draw_with(name, state, page, None)
+}
+
+/// The same after a press on an element.
+fn draw_with<S: 'static>(
+    name: &str,
+    state: S,
+    page: Page<S>,
+    press: Option<&str>,
+) -> Option<String> {
     let host = Host {
         kit: Kit::neutral(false),
         state,
@@ -90,6 +100,13 @@ fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
     let begun = Clock::now();
     for _ in 0..2 {
         rt.frame(1.0 / 60.0);
+    }
+    if let Some(key) = press {
+        rt.click(key);
+        rt.frame(1.0 / 60.0);
+        let there = rt.elements();
+        let bar = there.iter().any(|e| e.key.as_deref() == Some("s/edit"));
+        assert!(bar, "{name}: {key} was not chosen");
     }
     let first = begun.elapsed().as_secs_f32();
     let begun = Clock::now();
@@ -193,6 +210,38 @@ fn planning(text: &str) -> Vec<Option<String>> {
 
 fn instant(at: usize) -> Instant {
     Instant::from_millis(1_780_000_000_000 + i64::try_from(at).unwrap() * 3_600_000).unwrap()
+}
+
+/// The form of an appointment, and the bar that names the chosen one.
+fn appointment(text: &str) -> [Option<String>; 2] {
+    let page = |h: &Host<ScheduleState>| {
+        let mut layers = Vec::new();
+        let view = ScheduleView::new(
+            "Plan",
+            |h: &Host<_>| &h.state,
+            |h: &mut Host<_>| &mut h.state,
+        )
+        .editable(true);
+        let view = view.build_in(h, &h.kit, &mut layers);
+        rune_kit::root(col().w_full().h_full().child(view), layers)
+    };
+    let when = When::Times {
+        start: instant(0),
+        end: instant(1),
+    };
+    let long = text.repeat(5);
+    let guests = (0..COUNT).map(|_| Guest::new(text));
+    let item = Appointment::new("a", &long, when).place(&long).note(&long);
+    let item = item.guests(guests);
+    let schedule = Schedule::new(vec![item.clone()]).unwrap();
+    let mut form = ScheduleState::new("s", Schedule::default(), Zone::utc());
+    form.begin_new(&item);
+    let mut bar = ScheduleState::new("s", schedule, Zone::utc());
+    bar.set_mode(ScheduleMode::Agenda);
+    [
+        draw("form of an appointment", form, page),
+        draw_with("bar of an appointment", bar, page, Some("s/item/a")),
+    ]
 }
 
 fn schedule(text: &str) -> [Option<String>; 2] {
@@ -455,6 +504,7 @@ fn sec006_no_drawing_of_others_stops_the_application() {
 fn all(text: &str) {
     let mut slow = planning(text);
     slow.extend(schedule(text));
+    slow.extend(appointment(text));
     slow.push(board(text));
     slow.extend(graphs(text));
     slow.extend(others(text));

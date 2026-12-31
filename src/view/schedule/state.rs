@@ -336,10 +336,8 @@ impl ScheduleState {
     /// What takes place in some days and passes the colors and the search. Only that counts towards
     /// the limit of what can be shown.
     pub(super) fn look_for(&self, range: [i64; 2]) -> Found {
-        let shows = |item: &Appointment| self.shows(item);
-        self.desk
-            .schedule
-            .search(range, &self.desk.zone, shows, |_| true)
+        let shows = |item: &Appointment| self.shows(item).then_some(range);
+        self.desk.schedule.search(&self.desk.zone, shows, |_| true)
     }
 
     /// What is not shown must not be chosen: a key would change it unseen.
