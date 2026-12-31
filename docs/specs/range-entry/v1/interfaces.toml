@@ -1,0 +1,24 @@
+# Interface catalog of range-entry (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+block = "CellBlock { from: (Id, Id), to: (Id, Id) }: row and column of two corners"
+fill = "fill(&source, rows, columns, seeds, Toward::{Down, Up, Right, Left}) -> Result<Vec<CellChange>, ModelError>"
+clear = "clear(&source, rows, columns) -> Result<Vec<CellChange>, ModelError>"
+paste = "paste_over(&source, rows, columns, [height, width] of the block, text, ReadLimits) -> Result<Vec<CellChange>, ModelError>"
+facts = "block_facts(&source, rows, columns) -> BlockFacts { filled, sum, mean }"
+
+[view_grid]
+state = "DataGridState::with_blocks(), block() -> Option<CellBlock>, select_block(&CellBlock) -> bool"
+check = "DataGrid::check(f: Fn(&S, row: &Id, column: &Id, &CellValue) -> Option<String>): the reason for a refusal"
+event = "DataGridEvent::BlockChanged(CellBlock)"
+keys = { shift_arrows = "move the other corner; with Ctrl or Cmd to the edge", fill_down = "Ctrl or Cmd with D", fill_right = "Ctrl or Cmd with R", empty = "Delete and Backspace", all = "Ctrl or Cmd with A", escape = "back to one cell", typing = "opens the editor", enter_tab = "commit and go down or right, with Shift back" }
+element_keys = "<key>/block, <key>/block/<extend | down | right | empty>, handle: fill"
+
+[limits]
+added = "sum and mean only up to 100,000 cells"
+
+[texts]
+fields = ["GridTexts: block, block_*, fill_down, fill_right, fill_clear, fill_extend, refused_*, not_loaded"]

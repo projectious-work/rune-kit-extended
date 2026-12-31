@@ -1,0 +1,30 @@
+slug = "bulk-actions"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-83"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The feature stands inside the two existing modules for tables."
+module = "Plain functions decide, and the table draws what they give."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "One step of the user is one event for the host."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The preview of an action"
+caption = "The user reads what will change and which rows stay, before anything happens."
+alt = "Six rows are selected. A box says: 4 of 6 rows change, 2 stay as they are because they have no amount, then each change, and the buttons Set to zero (4) and Cancel."
+file = "design/bulk.png"

@@ -725,3 +725,33 @@ fn settings_and_options_with_slashes_have_their_own_keys() {
     let rt = run(app);
     assert_eq!(doubled(&rt, "p/"), Vec::<String>::new());
 }
+
+/// The longer German word of the reset button stays clear of the label (`german-texts@v1`).
+#[test]
+fn a_longer_word_of_the_reset_button_goes_below_the_label() {
+    use rune_kit_extended::view::messages::german;
+
+    for (kit, below) in [
+        (Kit::neutral(false), false),
+        (german(Kit::neutral(false)), true),
+    ] {
+        let wide = object("a", "Header").value("width", text_value("90"));
+        let mut app = app_with(vec![wide]);
+        app.kit = kit;
+        let rt = run(app);
+        let rect = |start: &str| {
+            let all = rt.elements();
+            let found = all.iter().find(|e| {
+                e.key
+                    .as_deref()
+                    .is_some_and(|k| k.contains(start) && k.contains("width"))
+            });
+            found.unwrap().rect
+        };
+        let (label, button) = (rect("/label/"), rect("/reset/"));
+        let [x, y, w, h] = label;
+        let apart = button[0] >= x + w || button[1] >= y + h;
+        assert!(apart, "{label:?} {button:?}");
+        assert_eq!(button[1] >= y + h, below, "{label:?} {button:?}");
+    }
+}

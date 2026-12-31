@@ -1,0 +1,19 @@
+[package]
+name = "rune-kit-extended-adapter-http"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "Reads and writes the blocks of a remote table of rune-kit-extended over HTTP with JSON."
+
+[lints]
+workspace = true
+
+[dependencies]
+rune-kit-extended = { path = "../..", features = ["data-grid"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# Without TLS of its own: the host brings the agent and with it the TLS library and certificates.
+ureq = { version = "3.6", default-features = false }

@@ -1,0 +1,69 @@
+[[node]]
+id = "user"
+name = "User asks"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "field"
+name = "Conversation passes it on"
+column = 1
+row = 0
+new = true
+source = "AIC-030"
+
+[[node]]
+id = "host"
+name = "Application asks the service"
+column = 2
+row = 0
+source = "AIC-001"
+
+[[node]]
+id = "service"
+name = "AI service answers in parts"
+column = 3
+row = 0
+
+[[node]]
+id = "answer"
+name = "Answer grows on the screen"
+column = 3
+row = 1
+new = true
+source = "AIC-002"
+
+[[node]]
+id = "wish"
+name = "Stop, link or source is reported"
+column = 2
+row = 1
+new = true
+source = "AIC-040"
+
+[[link]]
+from = "user"
+to = "field"
+text = "question"
+
+[[link]]
+from = "field"
+to = "host"
+text = "event"
+
+[[link]]
+from = "host"
+to = "service"
+text = "request"
+
+[[link]]
+from = "service"
+to = "answer"
+text = "each part"
+
+[[link]]
+from = "answer"
+to = "wish"
+text = "user acts"

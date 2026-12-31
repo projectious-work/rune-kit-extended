@@ -1,5 +1,6 @@
 //! Fitness functions that scan source files (`scan` in the specification).
 
+use super::companion;
 use super::{Ctx, Failure, Outcome, SourceFile, Violation};
 use crate::catalog::Catalog;
 use crate::files::{self, FileText, LINK_MESSAGE};
@@ -208,17 +209,30 @@ fn each_path(
     }
 }
 
+/// Whether the identifier is a call of Rune's `canvas` or `canvas_with` or a use of its `Shape`. A module, a field, a
+/// variant or a value may have these names.
+fn draws(tokens: &[scan::Token], at: usize) -> bool {
+    let before = at.checked_sub(1).and_then(|i| tokens.get(i));
+    let part = before.is_some_and(|t| matches!(t.tok, scan::Tok::PathSep | scan::Tok::Punct('.')))
+        || before.and_then(scan::Token::ident) == Some("fn");
+    let next = tokens.get(at + 1).map(|t| &t.tok);
+    match tokens[at].ident() {
+        Some("canvas" | "canvas_with") => !part && next == Some(&scan::Tok::Punct('(')),
+        Some("Shape") => !part && next == Some(&scan::Tok::PathSep),
+        _ => false,
+    }
+}
+
 /// `render-boundary`.
 pub fn render_boundary(ctx: &Ctx) -> Outcome {
     let (files, mut out) = ctx.sources()?;
     let keep = |r: &str| outside(r, "src/view/render");
     for file in files.iter().filter(|s| keep(&s.rel)) {
-        for tok in &file.tokens {
+        for (at, tok) in file.tokens.iter().enumerate() {
             let Some(name) = tok.ident() else { continue };
-            let banned = matches!(
-                name,
-                "canvas" | "Shape" | "clip_rounded" | "on_wheel" | "wheel_event"
-            ) || name.starts_with("on_pointer");
+            let banned = matches!(name, "clip_rounded" | "on_wheel" | "wheel_event")
+                || name.starts_with("on_pointer")
+                || draws(&file.tokens, at);
             if banned {
                 out.push(Violation::at(
                     &file.rel,
@@ -229,6 +243,15 @@ pub fn render_boundary(ctx: &Ctx) -> Outcome {
         }
     }
     each_path(&files, keep, |rel, p| {
+        for name in ["canvas", "canvas_with", "Shape"] {
+            if has_pair(&p.segments, "rune", |b| b == name) {
+                out.push(Violation::at(
+                    rel,
+                    p.line,
+                    format!("{name} is allowed only in view.render"),
+                ));
+            }
+        }
         if has_pair(&p.segments, "text", |b| b == "measure") {
             out.push(Violation::at(
                 rel,
@@ -266,7 +289,14 @@ pub fn no_literal_color(ctx: &Ctx) -> Outcome {
 
 /// `no-ambient-access`: on the expanded paths, so that `use std::{fs, env};` counts.
 pub fn no_ambient_access(ctx: &Ctx) -> Outcome {
-    let (files, mut out) = ctx.sources()?;
+    let (mut files, mut out) = ctx.sources()?;
+    let (companions, problems) = companion::companions(ctx);
+    out.extend(problems);
+    for c in companions.iter().filter(|c| !c.is_adapter()) {
+        let (found, problems) = ctx.sources_of(&format!("{}/src", c.dir))?;
+        files.extend(found);
+        out.extend(problems);
+    }
     each_path(
         &files,
         |_| true,
@@ -338,30 +368,27 @@ pub fn no_glob_reexport(ctx: &Ctx) -> Outcome {
 
 /// `no-unsafe`.
 pub fn no_unsafe(ctx: &Ctx) -> Outcome {
-    let rel = "src/lib.rs";
-    let raw = match files::read_rel(&ctx.root, rel) {
-        FileText::Text(t) => t,
-        FileText::Unreadable(e) => {
-            return Ok(vec![Violation::in_file(
-                rel,
-                format!("cannot be read: {e}"),
-            )]);
-        }
-        FileText::Missing => return Ok(vec![Violation::in_file(rel, "the crate root is missing")]),
-        FileText::Link => return Ok(vec![Violation::in_file(rel, LINK_MESSAGE)]),
-    };
-    let compact: String = scan::strip(&raw)
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    Ok(if compact.contains("#![forbid(unsafe_code)]") {
-        Vec::new()
-    } else {
-        vec![Violation::in_file(
-            rel,
-            "#![forbid(unsafe_code)] is missing",
-        )]
-    })
+    let (companions, mut out) = companion::companions(ctx);
+    let roots = companions.iter().map(|c| format!("{}/src/lib.rs", c.dir));
+    for rel in ["src/lib.rs".to_string()].into_iter().chain(roots) {
+        let problem = match files::read_rel(&ctx.root, &rel) {
+            FileText::Text(raw) => {
+                let compact: String = scan::strip(&raw)
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if compact.contains("#![forbid(unsafe_code)]") {
+                    continue;
+                }
+                "#![forbid(unsafe_code)] is missing".to_string()
+            }
+            FileText::Unreadable(e) => format!("cannot be read: {e}"),
+            FileText::Missing => "the crate root is missing".to_string(),
+            FileText::Link => LINK_MESSAGE.to_string(),
+        };
+        out.push(Violation::in_file(&rel, problem));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

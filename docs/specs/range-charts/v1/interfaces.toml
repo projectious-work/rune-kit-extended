@@ -1,0 +1,37 @@
+# Interface catalog of range-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.parts" = 100
+"special.many" = 100000
+"special.values" = 20000
+
+[model]
+module = "model.chart"
+ranges = [
+  "Dumbbell::new(id, title, from: Option<f64>, to: Option<f64>); difference() -> Option<f64>",
+  "Dumbbells::new(Vec<Dumbbell>, names: [String; 2]) -> Result<Dumbbells, ModelError>; of_values(Vec<BoxGroup>, shares: [f64; 2], names) -> Result<Dumbbells, ModelError>",
+  "Dumbbells::scale(from, to) -> Result<Dumbbells, ModelError>, axis(bool), rows(), names(), ends(), has_axis(), beyond(f64)",
+]
+events = [
+  "EventRow::new(id, title, Vec<f64>)",
+  "Events::new(Vec<EventRow>, AxisKind) -> Result<Events, ModelError>; rows(), kind(), scale(), not_finite()",
+]
+spec = ["SpecialData::{Dumbbells, Events}"]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain"]
+
+[view]
+module = "view.charts"
+chart = ["SpecialChart, SpecialState and SpecialEvent of scientific-charts@v1"]
+messages = "SpecialMessages: difference, dumbbells_summary, events_summary"
+
+[stories]
+ids = ["charts.special.ranges"]
+
+[keys]
+chart = "Arrows previous/next row or event, Home/End first/last, Enter activate, Escape clear, T table"

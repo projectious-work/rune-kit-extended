@@ -1,5 +1,5 @@
 //! The page `diagrams`: two Mermaid diagrams, one that cannot be drawn and a graph whose node
-//! positions the gallery gives (`diagram-view@v1`). The gallery is the host.
+//! positions the gallery gives (`diagram-view@v2`). The gallery is the host.
 
 use rune::{El, col};
 use rune_kit_extended::rune_kit::Kit;
@@ -9,6 +9,7 @@ use rune_kit_extended::view::graph::{
 };
 
 use super::Gallery;
+use super::export;
 use super::patterns::{note, section};
 
 /// The height of a diagram, and of the graph with its list.
@@ -154,10 +155,10 @@ fn drawn(
     get: fn(&Gallery) -> &DiagramState,
     get_mut: fn(&mut Gallery) -> &mut DiagramState,
 ) -> El {
-    tall(
-        HEIGHT,
-        DiagramView::new(label, get, get_mut).build(state, k),
-    )
+    let layers = &state.layers;
+    let view = DiagramView::new(label, get, get_mut).build_in(state, k, &mut layers.borrow_mut());
+    let key = format!("diagrams/{label}");
+    tall(HEIGHT, export::on(state, k, &key, get, view))
 }
 
 /// The example `flow`.
@@ -201,7 +202,8 @@ pub(super) fn graph(state: &Gallery, k: &Kit) -> El {
         |g: &mut Gallery| &mut g.diagrams.graph,
     )
     .on_event(|g: &mut Gallery, event, _| g.diagrams.event(&event))
-    .build(state, k);
+    .build_in(state, k, &mut state.layers.borrow_mut());
+    let view = export::on(state, k, "diagrams/graph", |g| &g.diagrams.graph, view);
     section(
         k,
         vec![

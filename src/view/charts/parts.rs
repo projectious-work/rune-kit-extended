@@ -1,33 +1,41 @@
 //! The parts of a chart around and above its plot: toolbar, legend, tooltip, the labels of the
 //! reference marks and the markers (`CHT-020`, `CHT-030`, `CHT-042`).
 
-use rune::{El, Tx, TxHandler, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use std::rc::Rc;
 
-use super::head::{Tool, bar, tool};
+use rune::{Color, El, Tx, TxHandler, col, el, row, text};
+use rune_kit::{Button, ButtonMetrics, ButtonSkin, ButtonVariant, ControlSize, Kit};
+
+use super::free::free;
+use super::head::{Bar, Tool, tool};
 use super::link::{Link, ZOOM};
+use super::notes::{NoteMode, line as note_line};
 use super::state::ChartState;
 use crate::model::base::Id;
-use crate::model::chart::{Mark, Series, SeriesValue};
+use crate::model::chart::{ChartSpec, Mark, Series, SeriesValue};
 use crate::model::plot::{
-    Along, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
+    Along, LINE, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
 };
-use crate::view::messages::{Messages, fill};
-use crate::view::render::{clipped, measure, swatch};
-use crate::view::tokens::{Design, caption, measures};
+use crate::view::messages::{ChartMessages, Messages, fill};
+#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+use crate::view::render::right_room;
+use crate::view::render::{clipped, measure, swatch, text_width, top_room};
+use crate::view::tokens::{Design, caption, edged_as, measures};
 
 /// The width and height of the sign of a series.
-/// The size of the sign on a bar, and how far its middle stands from the end of the bar.
-const ON_BAR: f32 = 6.0;
 const SIGN: [f32; 2] = [16.0, 10.0];
 /// The least plot whose reference marks have room for their labels.
 const NOTED: [f32; 2] = [120.0, 80.0];
-/// The least width and height of a bar that carries a sign.
-const SIGNED_BAR: [f32; 2] = [9.0, 12.0];
 
 /// The sign of the series at `number`: its dash pattern or mark in its color (`CHT-020`).
-fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primitive> {
+fn sign(spec: &ChartSpec, number: usize, shown: bool, several_bars: bool) -> Vec<Primitive> {
     let (mut role, pattern, shape) = series_look(number);
+    let Some(series) = spec.all_series().get(number) else {
+        return Vec::new();
+    };
+    if let Some(other) = spec.color_of(series) {
+        role = series_look(other).0;
+    }
     if !shown {
         role = PaintRole::Axis;
     }
@@ -35,7 +43,7 @@ fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primit
     let middle = height / 2.0;
     let line = |pattern: StrokePattern| Primitive::Polyline {
         points: vec![[0.0, middle], [width, middle]],
-        width: 2.0,
+        width: LINE,
         pattern,
         role,
     };
@@ -45,7 +53,10 @@ fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primit
         shape,
         role,
     };
-    match mark {
+    match series.mark {
+        Mark::Line if series.is_marked() => {
+            vec![line(StrokePattern::Solid), marker(shape, 7.0, role)]
+        }
         Mark::Line | Mark::Step => vec![line(pattern)],
         Mark::Area => {
             let fill = match role {
@@ -59,77 +70,152 @@ fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primit
             vec![below, line(pattern)]
         }
         Mark::Points => vec![marker(shape, 8.0, role)],
+        Mark::Band => {
+            let fill = match role {
+                PaintRole::Series(n) => PaintRole::Area(n),
+                other => other,
+            };
+            let edge = |at: f32| Primitive::Polyline {
+                points: vec![[0.0, at], [width, at]],
+                width: BAR_EDGE,
+                pattern,
+                role,
+            };
+            let area = Primitive::Rect {
+                rect: [0.0, 0.0, width, height],
+                role: fill,
+            };
+            vec![area, edge(BAR_EDGE / 2.0), edge(height - BAR_EDGE / 2.0)]
+        }
+        Mark::Bubbles => {
+            let fill = match role {
+                PaintRole::Series(n) => PaintRole::Area(n),
+                other => other,
+            };
+            vec![marker(shape, height, fill), marker(shape, 4.0, role)]
+        }
         Mark::Bars => {
             let bar = Primitive::Rect {
                 rect: [(width - height) / 2.0, 0.0, height, height],
                 role,
             };
-            let inner = signed_bars.then(|| marker(shape, ON_BAR, PaintRole::Background));
-            std::iter::once(bar).chain(inner).collect()
+            let mut out = vec![bar];
+            if let (true, PaintRole::Series(n)) = (several_bars, role) {
+                // The look of the series whose color it has.
+                let rank = bar_rank(spec, usize::from(n));
+                let rect = [(width - height) / 2.0, 0.0, height, height];
+                out.extend(bar_look(rect, rank, n));
+            }
+            out
         }
     }
 }
 
-/// What the chart draws above its plot: the sign of each bar series on its bars, so that they
-/// differ by more than color, and the current item.
-pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
-    let plot = state.plot();
-    let (width, height) = plot.scene().size();
+/// How a bar of the `rank`-th series of bars looks, so that they differ by more than color: full,
+/// pale with an outline, or striped with an outline (`CHT-020`).
+fn bar_look(rect: [f32; 4], rank: usize, n: u8) -> Vec<Primitive> {
+    let [left, top, wide, high] = rect;
+    // An outline alone would fill a thin bar.
+    if rank.is_multiple_of(3) || wide.min(high) < 3.0 * BAR_EDGE {
+        return Vec::new();
+    }
+    let inner = [
+        left + BAR_EDGE,
+        top + BAR_EDGE,
+        wide - 2.0 * BAR_EDGE,
+        high - 2.0 * BAR_EDGE,
+    ];
+    let fill = |role| Primitive::Rect { rect: inner, role };
+    let mut out = vec![fill(PaintRole::Background), fill(PaintRole::Area(n))];
+    if rank % 3 == 2 {
+        out.extend(stripes(inner, PaintRole::Series(n)));
+    }
+    out
+}
+
+/// The outline of a bar that is not full.
+const BAR_EDGE: f32 = 1.5;
+/// The distance between stripes.
+const STRIPE: f32 = 6.0;
+
+/// Diagonal stripes across a rectangle.
+pub(in crate::view::charts) fn stripes([x, y, w, h]: [f32; 4], role: PaintRole) -> Vec<Primitive> {
+    // Each stripe is a line x + y = c, cut to the rectangle.
+    let count = ((w + h) / STRIPE).ceil().clamp(0.0, 1000.0) as usize;
+    (1..count)
+        .filter_map(|i| {
+            let c = i as f32 * STRIPE;
+            let (a, b) = ((c - h).max(0.0), c.min(w));
+            (a < b).then_some(Primitive::Segment {
+                from: [x + a, y + c - a],
+                to: [x + b, y + c - b],
+                width: BAR_EDGE,
+                role,
+            })
+        })
+        .collect()
+}
+
+/// How many series of bars come before the one at `number`.
+fn bar_rank(spec: &ChartSpec, number: usize) -> usize {
+    let before = spec.all_series().iter().take(number);
+    before.filter(|s| s.mark == Mark::Bars).count()
+}
+
+/// The looks of the bars in view, over the full ones of the plot.
+fn bar_looks(state: &ChartState, out: &mut Vec<Primitive>) {
     let spec = state.spec();
-    let view = plot.viewport();
-    let x = Scale::new(spec.x().plot_axis(), view.x);
-    let y = Scale::new(spec.y().plot_axis(), view.y);
-    let mut out = Vec::new();
-    if state.several_bars() {
-        let zero = (height - y.position(0.0, height)).clamp(0.0, height);
-        for primitive in plot.scene().primitives() {
-            let &Primitive::Rect {
-                rect: [left, top, w, h],
-                role: PaintRole::Series(n),
-            } = primitive
-            else {
-                continue;
-            };
+    for primitive in state.plot().scene().primitives() {
+        if let &Primitive::Rect {
+            rect,
+            role: PaintRole::Series(n),
+        } = primitive
+        {
             let number = usize::from(n);
-            let bars = spec.all_series().get(number).map(|s| s.mark) == Some(Mark::Bars);
-            let at_x = left + w / 2.0;
-            if !bars || w < SIGNED_BAR[0] || h < SIGNED_BAR[1] || !(0.0..=width).contains(&at_x) {
-                continue;
-            }
-            // At the end of the bar that shows the value.
-            let at_y = if top < zero - 0.5 {
-                top + ON_BAR
-            } else {
-                top + h - ON_BAR
-            };
-            if (0.0..=height).contains(&at_y) {
-                out.push(Primitive::Marker {
-                    at: [at_x, at_y],
-                    size: ON_BAR,
-                    shape: series_look(number).2,
-                    role: PaintRole::Background,
-                });
+            if spec.all_series().get(number).map(|s| s.mark) == Some(Mark::Bars) {
+                out.extend(bar_look(rect, bar_rank(spec, number), n));
             }
         }
     }
-    if let Some(item) = state.item() {
-        let (value_x, value_y) = state.drawn(item.series, item.sample);
-        let at = [
-            x.position(value_x, width),
-            height - y.position(value_y, height),
-        ];
-        if (0.0..=width).contains(&at[0]) && (0.0..=height).contains(&at[1]) {
-            let ring = |size, role| Primitive::Marker {
-                at,
-                size,
-                shape: MarkerShape::Circle,
-                role,
-            };
-            out.extend([
-                ring(12.0, PaintRole::Hover),
-                ring(5.0, PaintRole::Background),
-            ]);
+}
+
+/// What the chart draws above its plot: the signs of the bars and the current item.
+pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
+    let mut out = Vec::new();
+    if state.several_bars() {
+        bar_looks(state, &mut out);
+    }
+    if let Some(x) = state.shared {
+        let (width, height) = state.plot().scene().size();
+        let spec = state.spec();
+        let shift = if spec.categories().is_some() {
+            0.5
+        } else {
+            0.0
+        };
+        let view = state.plot().viewport().x;
+        let at = Scale::new(spec.x().plot_axis(), view).position(x + shift, width);
+        if (0.0..=width).contains(&at) {
+            out.push(Primitive::Segment {
+                from: [at, 0.0],
+                to: [at, height],
+                width: 1.0,
+                role: PaintRole::Crosshair,
+            });
         }
+    }
+    let item = state.item();
+    if let Some(at) = item.and_then(|i| state.point(i.number, i.index, i.sample)) {
+        let ring = |size, role| Primitive::Marker {
+            at,
+            size,
+            shape: MarkerShape::Circle,
+            role,
+        };
+        out.extend([
+            ring(12.0, PaintRole::Hover),
+            ring(5.0, PaintRole::Background),
+        ]);
     }
     out
 }
@@ -137,7 +223,7 @@ pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
 /// What the tooltip says and where it points, in points of the plot.
 pub(super) struct Told {
     pub(super) x: f64,
-    values: Vec<SeriesValue>,
+    values: Vec<(SeriesValue, Option<usize>)>,
     at: [f32; 2],
 }
 
@@ -155,15 +241,13 @@ pub(super) fn told(state: &ChartState) -> Option<Told> {
         }
         // While data arrive, the readout stays on its sample (`LIV-031`).
         let held = state.following.held;
-        let under = held.unwrap_or_else(|| x.value_at(at[0], width));
+        let under = held.unwrap_or_else(|| state.x_under(at));
         let at = [held.map_or(at[0], |v| x.position(v, width)), at[1]];
         if !(0.0..=width).contains(&at[0]) {
             return None;
         }
-        let categories = spec.categories().is_some();
-        let under = if categories { under.floor() } else { under };
-        let values = state.values_at(under);
-        let found = values.iter().filter_map(|v| v.sample);
+        let values = state.found_at(under);
+        let found = values.iter().filter_map(|(v, _)| v.sample);
         // The x of the host's own sample, not the one the pointer happens to be at.
         let x = found
             .map(|s| s.x)
@@ -171,19 +255,12 @@ pub(super) fn told(state: &ChartState) -> Option<Told> {
         return Some(Told { x, values, at });
     }
     let item = state.item()?;
-    let y = Scale::new(spec.y().plot_axis(), view.y);
-    let (value_x, value_y) = state.drawn(item.series, item.sample);
-    let at = [
-        x.position(value_x, width),
-        height - y.position(value_y, height),
-    ];
-    if !(0.0..=width).contains(&at[0]) || !(0.0..=height).contains(&at[1]) {
-        return None;
-    }
-    let mut values = state.values_at(item.sample.x);
+    let at = state.point(item.number, item.index, item.sample)?;
+    let mut values = state.found_at(item.sample.x);
     // Of several samples at one x, the current one.
-    if let Some(value) = values.iter_mut().find(|v| v.series == item.series.id) {
+    if let Some((value, index)) = values.iter_mut().find(|(v, _)| v.series == item.series.id) {
         value.sample = Some(item.sample);
+        *index = Some(item.index);
     }
     Some(Told {
         x: item.sample.x,
@@ -194,38 +271,60 @@ pub(super) fn told(state: &ChartState) -> Option<Told> {
 
 /// The tooltip beside its place, inside the box of the plot (`CHT-030`). It has no handlers, so
 /// it takes no pointer input.
-pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, told: Told) -> El {
+pub(super) fn tooltip<S: 'static>(
+    link: &Link<S>,
+    state: &ChartState,
+    kit: &Kit,
+    right: f32,
+    told: Told,
+) -> El {
     let messages = kit.ext::<Messages>();
     let spec = state.spec();
     let title = link.formats.x(spec, told.x);
-    let lines: Vec<Line> = told
+    let more = kit.ext::<ChartMessages>();
+    let mut lines: Vec<Line> = told
         .values
         .iter()
-        .filter_map(|v| {
-            let sample = v.sample?;
+        .filter_map(|(v, index)| {
             let number = spec.all_series().iter().position(|s| s.id == v.series)?;
             let series = &spec.all_series()[number];
-            let value = link.formats.sample(&messages, &v.series, sample.y);
+            let words = (&*messages, &*more);
+            let value = link
+                .formats
+                .full(words, spec, state.places(), [number, (*index)?]);
             let line = fill(
                 &messages.chart_value,
                 &[("series", &series.title), ("value", &value)],
             );
             let signed = state.several_bars();
-            Some((Some(sign(number, series.mark, true, signed)), line))
+            Some((Some(sign(spec, number, true, signed)), line))
         })
         .collect();
+    if state.stacks_up() {
+        // As they stand on each other.
+        lines.reverse();
+    }
+    let on = told
+        .values
+        .iter()
+        .filter_map(|(v, _)| Some((&v.series, v.sample?.x)));
+    let noted = on.flat_map(|(series, x)| state.notes_on(series, x));
+    lines.extend(noted.map(|(number, note)| (None, note_line(&more, number, note))));
+    let together = link.formats.together(&more, spec, state.places(), told.x);
+    lines.extend(together.into_iter().map(|line| (None, line)));
     card(kit, &state.key, title, lines, |size| {
         let plot = state.plot().scene().size().0;
-        beside(state.plot_box, plot, kit, told.at, size)
+        let start = start_beside(kit, state.plot_box[0], plot, right);
+        beside(state.plot_box, start, kit, told.at, size)
     })
 }
 
 /// A line of a tooltip, with the sign of what it speaks of, if it has one.
-pub(super) type Line = (Option<Vec<Primitive>>, String);
+pub(in crate::view) type Line = (Option<Vec<Primitive>>, String);
 
 /// The tooltip of the chart under `key`: a title and lines, where `place` puts a box of its
 /// size. It has no handlers, so it takes no pointer input.
-pub(super) fn card(
+pub(in crate::view) fn card(
     kit: &Kit,
     key: &str,
     title: String,
@@ -284,25 +383,37 @@ pub(super) fn card(
 }
 
 /// How far the plot stands from the left of its box: the ring and the labels of the y axis.
-pub(super) fn left_of_plot(box_wide: f32, plot_wide: f32, ring: f32) -> f32 {
-    (box_wide - ring - plot_wide).max(0.0)
+/// Right of it there is `right` room.
+pub(super) fn left_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32, right: f32) -> f32 {
+    (box_wide - measures(kit).ring() - right - plot_wide).max(0.0)
 }
 
-/// Where a box of `size` goes: right of the place, else left of it, never beyond the box of the
-/// plot.
-pub(super) fn beside(
+/// Where the plot stands in its box.
+#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+pub(super) fn start_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32) -> [f32; 2] {
+    start_beside(kit, box_wide, plot_wide, right_room(kit))
+}
+
+/// The same for a plot with `right` room at its right.
+pub(super) fn start_beside(kit: &Kit, box_wide: f32, plot_wide: f32, right: f32) -> [f32; 2] {
+    [
+        left_of_plot(kit, box_wide, plot_wide, right),
+        measures(kit).ring() + top_room(kit),
+    ]
+}
+
+/// Where a box of `size` goes: right of the place `at` in a plot that starts at `start`, else left
+/// of it, never beyond the box of the plot.
+pub(in crate::view) fn beside(
     [box_wide, box_high]: [f32; 2],
-    plot_wide: f32,
+    start: [f32; 2],
     kit: &Kit,
     at: [f32; 2],
     [wide, high]: [f32; 2],
 ) -> [f32; 2] {
     let layout = measures(kit);
-    let (ring, apart) = (layout.ring(), layout.space.group);
-    let (x, y) = (
-        left_of_plot(box_wide, plot_wide, ring) + at[0],
-        ring + at[1],
-    );
+    let apart = layout.space.group;
+    let (x, y) = (start[0] + at[0], start[1] + at[1]);
     let right = x + apart;
     let left = x - apart - wide;
     let along = if right + wide <= box_wide {
@@ -316,17 +427,21 @@ pub(super) fn beside(
     [along, down]
 }
 
-/// The labels of the reference marks that are in view (`CHT-021`): of a y value above its line
-/// or inside its band at the right, of an x value at the bottom beside it. A plot too small for
-/// them to stay apart shows none.
-pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
+/// So many places along a reference mark are tried for its label.
+const TRIED: usize = 7;
+
+/// The labels of the reference marks that are in view (`CHT-021`): beside a line or inside a band,
+/// at the right for a y value and at the bottom for an x value, or else at the next place along the
+/// mark where the label covers neither data nor another label. One without such a place is left
+/// out, as are all in a plot too small for them; the description of the chart names them.
+pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
     let plot = state.plot();
     let (width, height) = plot.scene().size();
     let spec = state.spec();
     let view = plot.viewport();
     let layout = measures(kit);
-    let (space, ring) = (layout.space, layout.ring());
-    let offset = left_of_plot(state.plot_box[0], width, ring);
+    let space = layout.space;
+    let [offset, above] = start_beside(kit, state.plot_box[0], width, right);
     let line = measure(kit, "0").1.ceil();
     if width < NOTED[0] || height < NOTED[1] {
         return Vec::new();
@@ -336,56 +451,70 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     } else {
         0.0
     };
-    let notes = spec.references().iter().filter_map(|r| {
-        let wide = measure(kit, &r.label).0;
-        let at = match r.along {
-            Along::Y => {
-                let scale = Scale::new(spec.y().plot_axis(), view.y);
-                let place = |v| height - scale.position(v, height);
-                let (top, bottom) = (place(r.to), place(r.from));
-                // Above a line, inside a band.
-                let at = if r.from == r.to {
-                    top - line - layout.shape.line
-                } else {
-                    top + layout.shape.line
-                };
-                (bottom >= 0.0 && top <= height).then(|| {
-                    [
-                        offset + width - wide - space.control,
-                        at.clamp(0.0, height - line),
-                    ]
-                })
-            }
-            Along::X => {
-                let scale = Scale::new(spec.x().plot_axis(), view.x);
-                let from = scale.position(r.from + shift, width);
-                let to = scale.position(r.to + shift, width);
-                let seen = to >= 0.0 && from <= width;
-                // Right of its start, or left of it at the right edge.
-                let start = from.max(0.0) + space.control;
-                let start = if start + wide > width {
-                    start - wide - 2.0 * space.control
-                } else {
-                    start
-                };
-                seen.then_some([offset + start, height - line - space.hairline])
-            }
+    let across = spec.is_horizontal();
+    let [x_axis, y_axis] = spec.plot_axes();
+    let mut taken = Vec::new();
+    let mut out = Vec::new();
+    for r in spec.references() {
+        let wide = measure(kit, &r.label).0.ceil() + 2.0 * space.hairline;
+        let shift = if r.along == Along::X { shift } else { 0.0 };
+        // Along which axis of the plot its values run.
+        let upright = (r.along == Along::X) != across;
+        let (axis, window, length) = if upright {
+            (x_axis, view.x, width)
+        } else {
+            (y_axis, view.y, height)
         };
-        let [left, top] = at?;
-        let label = text(r.label.clone())
-            .key(format!("{}/note/{}", state.key, r.id))
-            .font(caption(kit))
-            .color(kit.c.text_muted)
-            .single_line();
-        // On a surface of its own the text stays readable over bars and lines.
-        let holder = row()
-            .px(space.hairline)
-            .fill(kit.c.bg_base)
-            .radius(layout.shape.panel)
-            .child(label);
-        Some(holder.absolute((left - space.hairline).max(0.0), ring + top))
-    });
-    notes.collect()
+        let scale = Scale::new(axis, window);
+        let place = |v: f64| {
+            let at = scale.position(v + shift, length);
+            if upright || across { at } else { height - at }
+        };
+        let drawn = |v: f64| match r.along {
+            Along::X => v,
+            Along::Y => state.places().drawn_first(v),
+        };
+        let (a, b) = (place(drawn(r.from)), place(drawn(r.to)));
+        let (first, last) = (a.min(b), a.max(b));
+        if last < 0.0 || first > length {
+            continue;
+        }
+        // From one end of the mark to the other.
+        let share = |i: usize| 1.0 - i as f32 / (TRIED - 1) as f32;
+        let edge = layout.shape.line;
+        let places: Vec<[f32; 2]> = if upright {
+            let after = [last, first][usize::from(r.from != r.to)] + space.hairline;
+            let sides = [after, first - space.hairline - wide];
+            let sides = sides.map(|x| if x < 0.0 { space.hairline } else { x });
+            let down = |i| share(i) * (height - line - space.hairline);
+            let all = (0..TRIED).flat_map(|i| sides.map(|x| [x, down(i)]));
+            all.filter(|[x, _]| x + wide <= width).collect()
+        } else {
+            // Above a line and then below it; a band holds its label.
+            let sides = if r.from == r.to {
+                [first - line - edge, last + edge]
+            } else {
+                [first.max(0.0) + edge, last.min(height) - line - edge]
+            };
+            let along = |i| share(i) * (width - wide - space.hairline).max(0.0);
+            let all = (0..TRIED).flat_map(|i| sides.map(|y| [along(i), y]));
+            all.filter(|[_, y]| (0.0..=height - line).contains(y))
+                .collect()
+        };
+        let drawn = plot.scene().primitives();
+        let Some(rect) = free(places, [wide, line], drawn, &taken) else {
+            continue;
+        };
+        taken.push(rect);
+        // The edge keeps the text readable over grid lines and areas.
+        let key = format!("{}/note/{}", state.key, r.id);
+        let label = edged_as(key, kit.c.text_muted, kit.c.bg_base, |ink| {
+            let label = text(r.label.clone()).font(caption(kit)).color(ink);
+            label.single_line()
+        });
+        out.push(label.absolute(offset + rect[0] + space.hairline, above + rect[1]));
+    }
+    out
 }
 
 /// A small button of the chart; without `live` it does nothing.
@@ -407,8 +536,14 @@ pub(super) fn button<S: 'static>(
 }
 
 /// The toolbar: zoom, all data, selecting and the table.
-pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
+pub(super) fn toolbar<S: 'static>(
+    link: &Link<S>,
+    state: &ChartState,
+    kit: &Kit,
+    live: bool,
+) -> Bar {
     let (chart, table) = (state.key.as_str(), state.shows_table());
+    let whole = state.spec().is_horizontal();
     let links = [(); 5].map(|()| link.clone());
     let [zoom_in, zoom_out, all, select, show] = links;
     let mut buttons = vec![
@@ -454,21 +589,48 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
                 state.set_selecting(on);
             },
         ),
-        tool(
+    ];
+    let kept = tool(
+        kit,
+        chart,
+        Tool::Table,
+        [live, false],
+        Some(table),
+        move |s: &mut S, tx| {
+            show.toggle_table(s, tx);
+        },
+    );
+    if link.notes == NoteMode::Edit {
+        let begin = link.clone();
+        let full = !state.takes_note();
+        buttons.push(tool(
             kit,
             chart,
-            Tool::Table,
-            [live, false],
-            Some(table),
-            move |s: &mut S, tx| {
-                show.toggle_table(s, tx);
-            },
-        ),
-    ];
-    if state.is_live() {
-        buttons.push(follow_button(link, state, kit, live));
+            Tool::Note,
+            [live, table || full],
+            None,
+            move |s: &mut S, tx| begin.begin_note(s, tx),
+        ));
     }
-    bar(kit, chart, buttons)
+    if whole {
+        // Nothing zooms or selects in a chart that is always shown whole.
+        buttons.drain(..4);
+    }
+    let get_mut = Rc::clone(&link.get_mut);
+    let bar = Bar::new(vec![kept]).folding(buttons, state.tools, live, move |s: &mut S| {
+        let state = get_mut(s);
+        state.tools = !state.tools;
+    });
+    if !state.is_live() {
+        return bar;
+    }
+    let link = link.clone();
+    let press = move |s: &mut S, tx: &mut Tx| {
+        link.toggle_follow(s, tx);
+    };
+    let of = (chart, state.follows(), state.unseen());
+    let (follow, wide) = follow_button(kit, of, live, press);
+    bar.worded(follow, wide, kit)
 }
 
 /// What the toggle of a live chart reads (`LIV-013`).
@@ -480,56 +642,191 @@ pub(super) fn follow_label(messages: &Messages, follows: bool, unseen: usize) ->
     }
 }
 
-fn follow_button<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
-    let messages = kit.ext::<Messages>();
-    let follows = state.follows();
-    let label = follow_label(&messages, follows, state.unseen());
-    let link = link.clone();
-    let key = format!("{}/toolbar/follow", state.key);
-    let (button, key) = button(&label, key, live, move |s: &mut S, tx| {
-        link.toggle_follow(s, tx);
-    });
-    button.pressed(follows).build(kit).key(key)
+/// The toggle of the live chart `chart` that `follows` its end or not, with `unseen` new values
+/// beyond it, and how wide it is.
+pub(super) fn follow_button<S: 'static>(
+    kit: &Kit,
+    (chart, follows, unseen): (&str, bool, usize),
+    live: bool,
+    press: impl Fn(&mut S, &mut Tx) + 'static,
+) -> (El, f32) {
+    let label = follow_label(&kit.ext::<Messages>(), follows, unseen);
+    let (button, key) = button(&label, format!("{chart}/toolbar/follow"), live, press);
+    (
+        button.pressed(follows).build(kit).key(key),
+        button_width(kit, &label),
+    )
+}
+
+/// How wide a small button with these words is.
+pub(super) fn button_width(kit: &Kit, label: &str) -> f32 {
+    let own = kit.metrics.button;
+    let small = own.unwrap_or_else(|| ButtonMetrics::kit(kit)).small;
+    let words = text_width(label, kit.ty.small_medium);
+    (words.ceil() + 2.0 * small.padding_x).max(measures(kit).target)
+}
+
+/// The entry of a legend that shows and hides something: its sign and name without a ground, so
+/// that the data stay in front, and a line through the paler name when it is hidden. Its sign stands
+/// at its very edge, so that the legend begins where the title does; its focus ring lies inside.
+pub(super) fn entry<S: 'static>(
+    kit: &Kit,
+    key: String,
+    sign: El,
+    name: &str,
+    [shown, live]: [bool; 2],
+    press: impl Fn(&mut S, &mut Tx) + 'static,
+) -> El {
+    let layout = measures(kit);
+    let mut flush = kit.clone();
+    let mut metrics = kit
+        .metrics
+        .button
+        .unwrap_or_else(|| ButtonMetrics::kit(kit));
+    metrics.small.padding_x = 0.0;
+    flush.metrics.button = Some(metrics);
+    let (button, key) = button(name, key, live, press);
+    let ink = if shown {
+        kit.c.text_base
+    } else {
+        kit.c.text_muted
+    };
+    let words = name.to_owned();
+    button
+        .variant(ButtonVariant::Ghost)
+        .leading(sign)
+        .label_with(move |font, _| {
+            let long = words.len();
+            let name = text(words).font(font).color(ink).single_line();
+            if shown {
+                name
+            } else {
+                name.strike(0, long, None)
+            }
+        })
+        .pressed(shown)
+        .skin_with(|skin| ButtonSkin {
+            fill: Color::TRANSPARENT,
+            ..skin
+        })
+        .build(&flush)
+        .min_w(layout.target)
+        .focus_ring(layout.focus_width, -layout.focus_width, kit.c.border_focus)
+        .key(key)
 }
 
 /// The legend: a toggle button for each series (`CHT-042`).
 pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
     let messages = kit.ext::<Messages>();
     let signed = state.several_bars();
-    let entry = |(number, series): (usize, &Series)| {
+    let one = |(number, series): (usize, &Series)| {
         let shown = state.is_shown(&series.id);
         let link = link.clone();
         let id: Id = series.id.clone();
         let key = format!("{}/legend/{id}", state.key);
-        let (button, key) = button(&series.title, key, live, move |s: &mut S, tx| {
+        let sign = swatch(kit, SIGN, &sign(state.spec(), number, shown, signed));
+        let press = move |s: &mut S, tx: &mut Tx| {
             link.toggle_series(s, &id, tx);
-        });
-        button
-            .variant(ButtonVariant::Ghost)
-            .leading(swatch(kit, SIGN, &sign(number, series.mark, shown, signed)))
-            .pressed(shown)
-            .build(kit)
-            .key(key)
+        };
+        let name = match series.is_on_second_axis() {
+            true => fill(
+                &kit.ext::<ChartMessages>().second_axis,
+                &[("series", &series.title)],
+            ),
+            false => series.title.clone(),
+        };
+        entry(kit, key, sign, &name, [shown, live], press)
     };
-    let entries = state.spec().all_series().iter().enumerate().map(entry);
+    let entries = state.spec().all_series().iter().enumerate().map(one);
     row()
         .key(format!("{}/legend", state.key))
         .role("group")
         .label(messages.chart_legend.clone())
         .flex_wrap()
-        // The chart clips at its edge; the borders and focus rings of the buttons need room.
-        .padding(measures(kit).ring())
-        .gap(measures(kit).space.related)
+        .gap(measures(kit).space.group)
         .children(entries.collect::<Vec<_>>())
 }
 
-/// The title of an axis, a line of its own.
-pub(super) fn axis_title(kit: &Kit, title: &str, centred: bool) -> El {
-    let title = text(title.to_string())
-        .font(caption(kit))
-        .color(kit.c.text_muted)
-        .single_line();
-    let line = row().self_stretch();
-    let line = if centred { line.justify_center() } else { line };
-    line.child(title).child(el())
+/// A plot between the titles of its axes, each near the labels of its axis: the one at the side
+/// above the plot, the one below in the middle of the plot, which is `wide`,
+/// or of everything where that is not known and zero.
+#[cfg(feature = "charts-statistical")]
+pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32) -> El {
+    titled_both(kit, [beside, "", below], plot, wide, right_room(kit))
+}
+
+/// The same with a title for the axis at the right, whose labels take `right`.
+pub(super) fn titled_both(
+    kit: &Kit,
+    [beside, second, below]: [&str; 3],
+    plot: El,
+    wide: f32,
+    right: f32,
+) -> El {
+    let layout = measures(kit);
+    // The box of the plot keeps a ring of its own around it.
+    let gap = (layout.space.control - layout.ring()).max(0.0);
+    let words = |t: &str| {
+        text(t.to_owned())
+            .font(caption(kit))
+            .color(kit.c.text_muted)
+            .single_line()
+    };
+    let beside = (!beside.is_empty() || !second.is_empty()).then(|| {
+        let line = row().key("axis-title-beside").self_stretch();
+        let line = line.child(words(beside)).child(el().grow(1.0));
+        line.children((!second.is_empty()).then(|| words(second)))
+    });
+    let below = (!below.is_empty()).then(|| {
+        let line = row().key("axis-title-below").self_stretch();
+        // A title longer than the plot has the whole width.
+        if text_width(below, caption(kit)) > wide {
+            return line.justify_center().child(words(below)).child(el());
+        }
+        let middle = row().w(wide).justify_center().child(words(below));
+        line.justify_end().pr(layout.ring() + right).child(middle)
+    });
+    col()
+        .grow(1.0)
+        .flex_basis(0.0)
+        .self_stretch()
+        .min_w(0.0)
+        .min_h(0.0)
+        .gap(gap)
+        .children(beside)
+        .child(plot)
+        .children(below)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cht020_bars_differ_by_their_fill_and_carry_no_sign() {
+        let bar = [10.0, 20.0, 30.0, 80.0];
+        let looks: Vec<_> = (0..4).map(|rank| bar_look(bar, rank, 1)).collect();
+        assert!(looks[0].is_empty(), "the first is full");
+        assert_eq!(looks[1].len(), 2, "the second is pale with an outline");
+        assert!(looks[2].len() > 4, "the third is striped");
+        assert_eq!(looks[3], looks[0]);
+        for primitive in looks.iter().flatten() {
+            match *primitive {
+                Primitive::Rect {
+                    rect: [x, y, w, h], ..
+                } => {
+                    assert_eq!([x, y], [11.5, 21.5]);
+                    assert_eq!([w, h], [27.0, 77.0]);
+                }
+                Primitive::Segment { from, to, .. } => {
+                    for [x, y] in [from, to] {
+                        assert!((11.4..=38.6).contains(&x) && (21.4..=98.6).contains(&y));
+                    }
+                }
+                _ => panic!("a sign on a bar"),
+            }
+        }
+        // A thin bar would be nothing but outline.
+        assert!(bar_look([0.0, 0.0, 4.0, 80.0], 1, 1).is_empty());
+    }
 }

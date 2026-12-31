@@ -1,0 +1,20 @@
+# Interface catalog of chart-from-cells (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+function = "cell_chart(&source, rows, columns, names: Option<&ColumnSpec>) -> Result<CellChart, ChartRefusal>"
+chart = "CellChart { label, categories, series: Vec<CellSeries { id, title, values }>, left_out }"
+refusal = "ChartRefusal::{NoNumbers, Rows, Series}"
+
+[limits]
+rows = "CHART_ROWS: 1,000"
+series = "CHART_SERIES: 8"
+
+[view_grid]
+handler = "DataGrid::on_chart(f: Fn(&mut S, ChartSpec, &mut Tx)), with charts-core; the host makes a new ChartState for each"
+element_keys = "<key>/block/chart"
+
+[texts]
+fields = ["GridTexts: fill_chart, chart_*"]

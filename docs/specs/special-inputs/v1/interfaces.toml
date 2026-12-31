@@ -1,0 +1,30 @@
+# Interface catalog of special-inputs (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "special-inputs"
+Mask = "new(pattern) -> Result<Mask, MaskError>, complete_from(least), len(), is_empty(), is_numeric(), apply(text) -> String, typed(text) -> String, is_complete(text) -> bool"
+pattern = "9 a digit, A a letter, * both, a backslash before a sign that is meant as itself; all others are separators"
+MaskError = "NoPlace, TooLong, LooseEscape"
+Signature = "from_lines(Vec<Vec<[f32; 2]>>) -> Result<Signature, ModelError>, lines(), is_empty(), undo(), svg_path(width) -> String; places are shares of the width"
+limits = { MASK_LIMIT = 64, lines = 200, points = 10000 }
+
+[view]
+module = "view.patterns"
+all = "hint(text), required(), disabled(bool), error(Option<text>); without a handler the input is disabled"
+Rating = "Rating::new(key, label, Option<u8>).stars(2 to 10).on_change(handler(Option<u8>)).build(&Kit)"
+RatingValue = "RatingValue::new(f32).stars(2 to 10).count(usize).build(&Kit)"
+MaskedInput = "MaskedInput::new(key, label, &Mask, &MaskDraft).placeholder(text).on_event(draft accessor, handler(MaskEvent)).build(&Kit)"
+mask = ["MaskDraft: default(), text(), set(&Mask, value), clear()", "MaskEvent::{Changed { typed, complete }, Submitted}"]
+CodeInput = "CodeInput::new(key, label, signs, &CodeDraft).letters().on_event(draft accessor, handler(CodeEvent)).build(&Kit)"
+code = ["CodeDraft: default(), code(), clear()", "CodeEvent::{Changed, Completed(String)}"]
+SignaturePad = "SignaturePad::new(key, label, &SignatureDraft).on_change(draft accessor, handler).build(&Kit)"
+signature = ["SignatureDraft: default(), of(SignatureValue), value() -> Option<SignatureValue>", "SignatureValue::{Drawn(Signature), Typed(String)}"]
+
+[input_messages]
+fields = "mask_*, rating_* and signature_*"
+
+[stories]
+ids = ["patterns.rating.default", "patterns.masked-input.default", "patterns.signature.default"]

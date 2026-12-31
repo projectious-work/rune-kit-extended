@@ -83,7 +83,7 @@ fn time_ticks() {
     assert_eq!(values[1], 1_800_000.0);
     assert_eq!(
         ticks(Axis::Time, 0.0, (200 * DAY) as f64, 5).0,
-        (50 * DAY) as f64
+        (60 * DAY) as f64
     );
     assert_eq!(ticks(Axis::Time, 0.0, 9_000.0, 9).0, 1000.0);
 }

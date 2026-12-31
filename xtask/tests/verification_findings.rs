@@ -376,8 +376,8 @@ fn another_revision_in_every_dependency_passes() {
     let copy = fresh_copy("v-rev-changed");
     let old = revision(&copy);
     let new = "0123456789012345678901234567890123456789";
-    for file in ["Cargo.toml", "Cargo.lock"] {
-        let path = copy.join(file);
+    let own = ["Cargo.toml", "Cargo.lock"].map(|file| copy.join(file));
+    for path in own.into_iter().chain(companion_manifests(&copy)) {
         write(&path, &read(&path).replace(&old, new));
     }
     let run = fitness_in(&copy, &["one-rune-revision", "build-settings"]);

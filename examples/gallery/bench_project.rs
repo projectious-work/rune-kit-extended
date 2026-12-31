@@ -52,6 +52,8 @@ pub const PEOPLE: [(&str, &str, &str); 3] = [
     ("theo", "Theo Brandt", "Theo"),
 ];
 /// The working minutes of one person on one day.
+/// The height of a panel where the panels stand below each other, in a narrow window.
+const PANEL: f32 = 440.0;
 const CAPACITY: u32 = 480;
 const SHARES: [u32; 4] = [250, 500, 750, 1000];
 const PANELS: [(&str, &str); 3] = [
@@ -217,6 +219,10 @@ impl Data {
                     item.progress = *after;
                 }
             }
+            // The page does not offer these; see `GanttView::details`.
+            PlanChange::Pauses { .. }
+            | PlanChange::Deadline { .. }
+            | PlanChange::Constraint { .. } => {}
             PlanChange::Link(link) => self.links.push(link.clone()),
             PlanChange::Unlink(link) => self.links.retain(|l| l.id() != link.id()),
         }
@@ -664,7 +670,7 @@ fn line(k: &Kit, key: &str, words: String) -> El {
         .role("status")
         .font(k.ty.small)
         .color(k.c.text_muted)
-        .single_line()
+        .wrap()
 }
 
 /// The whole application.
@@ -708,6 +714,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
     for (id, title) in PANELS {
         board = board.title(Id::new(id), title);
     }
+    board = board.stacked(PANEL);
     col()
         .grow(1.0)
         .self_stretch()

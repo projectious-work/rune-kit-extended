@@ -1,4 +1,4 @@
-//! The pages of `standard_group` and `standard_page` (`gallery-application@v4`), with the names of their
+//! The pages of `standard_group` and `standard_page` (`gallery-application@v6`), with the names of their
 //! examples. A test compares them with the specification.
 
 use rune_kit_extended::view::theme_projectious::rune_theme_projectious::icons;
@@ -10,7 +10,7 @@ use super::Standard;
 /// An example by its identity in the kitchen sink.
 macro_rules! example {
     ($id:literal, $title:literal) => {
-        Example::new($id, $title, |s, k| super::story($id, s, k))
+        Example::new($id, $title)
     };
 }
 

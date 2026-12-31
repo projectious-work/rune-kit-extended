@@ -50,6 +50,7 @@ fn state() -> Result<GanttState, ModelError> {
         height: AXIS[1],
         scale: 1.0,
     });
+    state.wide = VIEW[0];
     Ok(state)
 }
 

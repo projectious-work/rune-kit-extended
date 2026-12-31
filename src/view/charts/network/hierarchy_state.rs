@@ -77,7 +77,7 @@ pub(super) type Sizes = [f32; 2];
 #[derive(Clone, Debug)]
 pub struct HierarchyState {
     pub(super) key: String,
-    pub(super) title: String,
+    pub(in crate::view::charts) title: String,
     data: Hierarchy,
     focus: Option<usize>,
     kind: HierarchyKind,
@@ -90,6 +90,8 @@ pub struct HierarchyState {
     pub(super) path_expanded: bool,
     /// The size of the chart and of the box of its plot, as last laid out.
     pub(super) size: [f32; 2],
+    /// Whether the tools that have no room beside the title are shown.
+    pub(super) tools: bool,
     pub(super) plot_box: [f32; 2],
     /// The size of the drawing.
     pub(super) area: [f32; 2],
@@ -126,6 +128,7 @@ impl HierarchyState {
             pressed: None,
             path_expanded: false,
             size: [0.0, 0.0],
+            tools: false,
             plot_box: [0.0, 0.0],
             area: [0.0, 0.0],
             sizes: [0.0, 0.0],

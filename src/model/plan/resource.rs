@@ -124,6 +124,16 @@ impl Assignment {
         self.units
     }
 
+    /// The same assignment with other identities of its own and of its task.
+    pub(super) fn within(&self, name: impl Fn(&Id) -> Id) -> Assignment {
+        Assignment {
+            id: name(&self.id),
+            task: name(&self.task),
+            resource: self.resource.clone(),
+            units: self.units,
+        }
+    }
+
     fn in_range(&self) -> bool {
         match self.units {
             Units::Work { minutes } => (1..=MOST_WORK).contains(&minutes),

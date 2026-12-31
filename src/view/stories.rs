@@ -4,31 +4,68 @@
 use rune::El;
 use rune_kit::Kit;
 
+#[cfg(feature = "algorithms")]
+mod algorithms;
+#[cfg(feature = "assistant")]
+mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
+#[cfg(feature = "biology")]
+mod biology;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
+#[cfg(feature = "drawings")]
+mod drawings;
+#[cfg(feature = "node-editor")]
+mod graphs;
+#[cfg(feature = "patterns")]
+mod inputs;
+#[cfg(feature = "notices")]
+mod notices;
+#[cfg(feature = "operations")]
+mod operations;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "scheduling")]
+mod schedule;
 #[cfg(feature = "patterns")]
 mod specimen;
 
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "data-grid")]
 mod grid;
-#[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+#[cfg(feature = "math")]
+mod math;
+#[cfg(feature = "viewers")]
+mod viewers;
+#[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
 mod views;
 
 /// The ground that a story stands on.
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-core",
-    feature = "workbench",
+    feature = "chess",
+    feature = "chords",
+    feature = "document-view",
+    feature = "math",
     feature = "planning",
-    feature = "document-view"
+    feature = "viewers",
+    feature = "workbench"
 ))]
 fn page(kit: &Kit, content: El) -> El {
     rune::col()
@@ -65,8 +102,9 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 11] = [
+const ORDER: &[&str] = &[
     "patterns",
+    "special-inputs",
     "workbench",
     "data-grid",
     "charts-core",
@@ -77,6 +115,28 @@ const ORDER: [&str; 11] = [
     "document-view",
     "diagrams",
     "embeds",
+    "export",
+    "charts-special",
+    "mobile",
+    "node-editor",
+    "maps",
+    "scheduling",
+    "exchange",
+    "print",
+    "editors",
+    "viewers",
+    "notices",
+    "assistant",
+    "operations",
+    "math",
+    "drawings",
+    "chemistry",
+    "biology",
+    "chess",
+    "algorithms",
+    "bibliography",
+    "chords",
+    "canvas",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -91,11 +151,37 @@ pub fn stories() -> Vec<Story> {
         all.extend(charts::stories());
         #[cfg(feature = "planning")]
         all.extend(planning::stories());
+        #[cfg(feature = "scheduling")]
+        all.extend(schedule::stories());
         all.extend(design::stories());
         #[cfg(feature = "diagrams")]
         all.extend(diagrams::stories());
-        #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+        #[cfg(feature = "assistant")]
+        all.extend(assistant::stories());
+        #[cfg(feature = "biology")]
+        all.extend(biology::stories());
+        #[cfg(feature = "operations")]
+        all.extend(operations::stories());
+        #[cfg(feature = "math")]
+        all.extend(math::stories());
+        #[cfg(feature = "algorithms")]
+        all.extend(algorithms::stories());
+        #[cfg(feature = "bibliography")]
+        all.extend(bibliography::stories());
+        #[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
         all.extend(views::stories());
+        #[cfg(feature = "notices")]
+        all.extend(notices::stories());
+        #[cfg(feature = "chess")]
+        all.extend(chess::stories());
+        #[cfg(feature = "chords")]
+        all.extend(chords::stories());
+        #[cfg(feature = "viewers")]
+        all.extend(viewers::stories());
+        #[cfg(feature = "chemistry")]
+        all.extend(chemistry::stories());
+        #[cfg(feature = "canvas")]
+        all.extend(canvas::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

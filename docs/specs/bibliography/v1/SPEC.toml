@@ -1,0 +1,37 @@
+slug = "bibliography"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-143"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = false
+architecture = "The document with citations is one more component inside the library."
+module = "It stands in two new modules, one for reading and one for showing."
+network = "The library opens no connection and reads no file."
+data = "Nothing is stored; the text and the works stay in the memory of the application."
+process = "One action, one result."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "The components are new; nothing that applications use today changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A citation and its work"
+caption = "The user pressed the first citation; its work is marked and leads back to the text."
+alt = "A text with citations in square brackets, such as [1] and [4, p. 377]. Below it stands the heading References with the buttons Copy list and Copy BibTeX. The first work, by Claude E. Shannon, is marked and has the buttons Back to the text and 2."
+file = "design/citation.png"
+
+[[view]]
+kind = "screen"
+title = "The same on a phone"
+caption = "The window is 360 points wide."
+alt = "The end of the text and the start of the list of works. The first work is marked. Its text runs over seven lines and nothing is cut off."
+file = "design/phone.png"

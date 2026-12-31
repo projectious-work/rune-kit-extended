@@ -17,6 +17,21 @@ pub struct Period {
     pub volume: Option<f64>,
 }
 
+impl Period {
+    /// A period whose opening is not known, for a chart that shows none
+    /// ([`FinancialSpec::high_low_close`]).
+    pub fn closing(t_ms: i64, [high, low, close]: [f64; 3], volume: Option<f64>) -> Period {
+        let candle = Candle {
+            t_ms,
+            open: close,
+            high,
+            low,
+            close,
+        };
+        Period { candle, volume }
+    }
+}
+
 /// How a moving average of the closes is computed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Average {
@@ -97,6 +112,10 @@ pub struct FinancialSpec {
     overlays: Vec<Overlay>,
     ohlc: bool,
     gaps: bool,
+    /// Whether the openings are left out.
+    closes: bool,
+    /// Whether the volumes are left out.
+    prices: bool,
 }
 
 impl FinancialSpec {
@@ -108,6 +127,8 @@ impl FinancialSpec {
             overlays: Vec::new(),
             ohlc: false,
             gaps: false,
+            closes: false,
+            prices: false,
         }
     }
 
@@ -122,6 +143,21 @@ impl FinancialSpec {
     #[must_use]
     pub fn ohlc_bars(mut self) -> Self {
         self.ohlc = true;
+        self
+    }
+
+    /// Draws the highest, the lowest and the closing price without the opening, and so without a
+    /// direction (`SPR-030`). See [`Period::closing`] for data without openings.
+    #[must_use]
+    pub fn high_low_close(mut self) -> Self {
+        self.closes = true;
+        self
+    }
+
+    /// Leaves out the volumes and their pane.
+    #[must_use]
+    pub fn prices_only(mut self) -> Self {
+        self.prices = true;
         self
     }
 
@@ -150,6 +186,16 @@ impl FinancialSpec {
     /// Whether the chart draws OHLC bars.
     pub fn is_ohlc(&self) -> bool {
         self.ohlc
+    }
+
+    /// Whether the chart shows the openings and the direction of the periods.
+    pub fn shows_openings(&self) -> bool {
+        !self.closes
+    }
+
+    /// Whether the chart shows the volumes.
+    pub fn shows_volumes(&self) -> bool {
+        !self.prices
     }
 
     /// Whether the periods stand at their times.
@@ -250,7 +296,7 @@ impl FinancialSpec {
         let mut mark = PeriodMark {
             first,
             last,
-            open: head.open,
+            open: if self.closes { tail.close } else { head.open },
             high: head.high,
             low: head.low,
             close: tail.close,
@@ -296,7 +342,7 @@ pub struct PeriodMark {
     pub first: usize,
     /// The position of its last period.
     pub last: usize,
-    /// The opening of the first.
+    /// The opening of the first; the close where the chart shows no openings.
     pub open: f64,
     /// The highest of all.
     pub high: f64,

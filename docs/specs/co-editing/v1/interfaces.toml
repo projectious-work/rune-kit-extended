@@ -1,0 +1,57 @@
+# Interface catalog of co-editing (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "none for the model and the people; each component has its own"
+
+[model_base]
+person = "Person::new(Id, name), tinted(usize), id(), name(), tint(count)"
+people = "People::new(me: Id, Vec<Person>) -> Result<People, ModelError>: me(), all(), others(), get(&Id); PEOPLE is the most"
+spot = "Spot { item: Id, part: Option<Id>, text: Option<[usize; 2]>, writing: bool }: at(Id), in_part(Id), in_text(anchor, caret), writing(bool), selection()"
+presence = "Presence::new(People): people(), set_people(People), set(&Id, Option<Spot>) -> Result<bool, ModelError>, spot(&Id), at(&Id), at_part(&Id, &Id), is_empty(), is_hidden(), set_hidden(bool), moved(Option<Spot>) -> bool"
+joint = "trait Joint { type Change; apply(&mut self, &Change) -> bool; inverse(&self, &Change) -> Option<Change>; after(&Change, &Change, later) -> Vec<Change>; same(&Change, &Change) -> bool; weight(&Change) -> usize; kept(&Change, &Change) -> Option<Change> }"
+shared = "Shared<T: Joint>::new(site: Id, T), join(site, Snapshot<T>), snapshot(), site(), data(), is_settled(), change(Change, joined) -> bool, undo(), redo(), steps(), settle(Change) -> bool, lost() -> bool, outgoing() -> Option<Sent<Change>>, again(), receive(Sent<Change>) -> Received<Change>"
+sent = "Sent<C> { site: Id, number: u64, base: u64, changes: Vec<C> }"
+received = "Received<C>::{Others(Vec<C>), Own, Known, Late, Gap}"
+snapshot = "Snapshot<T> { data, version, recent, numbers }"
+edit = "Edit<C, R>::{Change(C), Put { record, before }, Take(Id)}"
+rows = "JointRows<V>, RowChange<V>::{Put, Take, Move, Set}"
+
+[joint]
+types = "JointRows, Flow, Schedule, Plan, Board, PivotLayout, JointText, JointBlocks"
+
+[model_editor]
+text = "JointText::new(text, most), text(); TextDelta::{new, of, parts, apply, after, changes, map, is_empty}; TextPart::{Keep, Cut, Put}"
+rich = "RichDelta { words: TextDelta, styles: Vec<StyleChange> }: between, apply, inverse, after, is_empty; StyleChange { range, style, on }"
+blocks = "JointBlocks::new(BlockDocument, BlockLimits): document(), changes_to(&BlockDocument); BlockDocument::changes_to(&BlockDocument) -> Vec<BlockChange>"
+change = "BlockChange::{Insert, Remove, Split, Join, Move, Kind, Depth, Put, Write, Lines, Align}, non_exhaustive: block(), follow(BlockPlace) -> Option<BlockPlace>"
+
+[model_grid]
+pivot = "PivotLayout::changes_to(&PivotLayout) -> Vec<PivotChange>; PivotChange::{Field, Measure, Filters}"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+people = "PEOPLE"
+steps = "1,000 steps that a message may be behind, and 1,000 steps of undo"
+
+[view_patterns]
+bar = "PeopleBar::new(key, &Presence): open(bool), narrow(bool), on_event(..), build(&Kit, &mut Vec<El>) -> El"
+event = "PeopleEvent::{Opened(bool), Hidden(bool), Chosen(Id)}"
+wrapper = "attended(El, &Presence, &Id, &Kit) -> El"
+
+[states]
+all = "DataGridState, PivotState, BoardState, FormEdits, PropertyInspectorState, GanttState, ScheduleState, BookingState, NodeEditorState, DashboardState, FileManagerState, MarkdownEditorState, BlockEditorState: presence(), presence_mut()"
+spot = "spot() on each of them but DashboardState, whose host knows the panel"
+editors = "MarkdownEditorState and BlockEditorState: share(Shared<_>) -> Result<(), ModelError>, shared(), outgoing(), receive(Sent<_>)"
+events = "MarkdownEditorEvent and BlockEditorEvent: Moved"
+
+[tokens]
+PeopleTokens = "people: [Color; 8], selection: f32"
+
+[messages]
+PeopleMessages = "a type of its own, read with kit.ext; every text of the people"
+
+[element_keys]
+bar = "<key>, <key>/list, /people, /person/<id>, /show"
+editors = "<key>/people, /name/<id>, /person/<id>"

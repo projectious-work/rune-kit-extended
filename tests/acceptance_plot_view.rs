@@ -10,6 +10,8 @@
 //! | RTR-046 | `rtr046_*` |
 //! | RTR-047 | `rtr047_*` |
 //!
+//! The patterns of lines are those of `plot-engine@v2`, which replaced them.
+//!
 //! The other requirements are in `acceptance_plot_model.rs`.
 
 #![cfg(any(feature = "charts-core", feature = "planning"))]
@@ -361,17 +363,23 @@ fn rtr042_dashed_and_dotted_lines_follow_the_patterns() {
     for offset in [2.0, 8.0, 12.0] {
         shot.assert(40.0 + offset, 45.0, solid, "solid");
     }
-    for on in [2.0, 12.0, 22.0] {
-        shot.assert(40.0 + on, 150.0, dashed, "dash");
+    // `[pattern]` of `plot-engine@v2`: two units of the axis, 80 points, lie between two anchors,
+    // the first inside the lines at 80. Five dashes of 16 points and twelve dots fit between them.
+    for on in [80.0, 83.0, 96.0, 112.0, 160.0] {
+        shot.assert(on, 150.0, dashed, "dash");
     }
-    for off in [7.5, 17.5] {
-        shot.assert(40.0 + off, 150.0, background, "gap between dashes");
+    for off in [88.0, 104.0, 120.0] {
+        shot.assert(off, 150.0, background, "gap between dashes");
     }
-    for on in [0.5, 5.0, 9.5] {
-        shot.assert(40.0 + on, 255.0, dotted, "dot");
-    }
-    for off in [2.5, 7.0] {
-        shot.assert(40.0 + off, 255.0, background, "gap between dots");
+    let dot = 80.0 / 12.0;
+    for n in [0.0, 1.0, 2.0, 12.0] {
+        shot.assert(80.0 + n * dot, 255.0, dotted, "dot");
+        shot.assert(
+            80.0 + (n + 0.5) * dot,
+            255.0,
+            background,
+            "gap between dots",
+        );
     }
 }
 
@@ -646,12 +654,12 @@ fn rtr046_linear_labels_have_the_decimals_of_the_step() {
     assert_eq!(texts(&rt, 'y'), ["0", "2", "4", "6", "8"]);
     let rt = show((-0.05, 0.95), (-30.0, 70.0));
     assert_eq!(texts(&rt, 'x'), ["0.0", "0.2", "0.4", "0.6", "0.8"]);
-    assert_eq!(texts(&rt, 'y'), ["-20", "0", "20", "40", "60"]);
+    assert_eq!(texts(&rt, 'y'), ["\u{2212}20", "0", "20", "40", "60"]);
     let rt = show((-1e5, 9e5), (0.5, 10.5));
     assert_eq!(
         texts(&rt, 'x'),
-        ["0", "200000", "400000", "600000", "800000"],
-        "no grouping"
+        ["0", "200,000", "400,000", "600,000", "800,000"],
+        "groups (PLE-008)"
     );
 }
 
@@ -664,18 +672,39 @@ fn rtr046_time_labels_depend_on_the_step() {
     let rt = show(T0 - DAY / 2, T0 + 7 * DAY / 2);
     assert_eq!(
         texts(&rt, 'x'),
-        ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"]
+        ["1 Mar 2026", "2 Mar", "3 Mar", "4 Mar"],
+        "the year once (PLE-007)"
     );
+    // The year comes back where it changes, also at the start of months.
+    let rt = show(T0 - 62 * DAY, T0 - 57 * DAY);
+    assert_eq!(
+        texts(&rt, 'x'),
+        [
+            "29 Dec 2025",
+            "30 Dec",
+            "31 Dec",
+            "1 Jan 2026",
+            "2 Jan",
+            "3 Jan"
+        ]
+    );
+    let rt = show(T0 - 130 * DAY, T0 + 40 * DAY);
+    let found = texts(&rt, 'x');
+    assert_eq!(found[0], "Nov 2025", "{found:?}");
+    assert!(found.contains(&"Jan 2026".to_owned()), "{found:?}");
+    assert!(found.contains(&"Mar".to_owned()), "{found:?}");
     let noon = T0 + 12 * HOUR;
     let rt = show(noon + HOUR / 4, noon + HOUR / 4 + 5 * HOUR / 2);
     assert_eq!(
         texts(&rt, 'x'),
-        ["12:30", "13:00", "13:30", "14:00", "14:30"]
+        ["1 Mar 12:30", "13:00", "13:30", "14:00", "14:30"]
     );
     let rt = show(noon + 2_000, noon + 62_000);
     assert_eq!(
         texts(&rt, 'x'),
-        ["12:00:15", "12:00:30", "12:00:45", "12:01:00"]
+        [
+            "12:00:10", "12:00:20", "12:00:30", "12:00:40", "12:00:50", "12:01:00"
+        ]
     );
     // The year 10000 has no text.
     let rt = show(

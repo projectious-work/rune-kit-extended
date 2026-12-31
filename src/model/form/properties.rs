@@ -589,7 +589,8 @@ impl PropertySheet {
                 summary.resettable |= usize::from(*value != setting.default && !setting.read_only);
                 if summary.problem.is_none() {
                     summary.problem = if setting.spec.kind.takes(value) {
-                        rule_error(&setting.spec, value, &Values(&holders)).map(Problem::Invalid)
+                        rule_error(&setting.spec, value, &Values::of(&holders))
+                            .map(Problem::Invalid)
                     } else {
                         Some(Problem::Unreadable)
                     };
@@ -654,7 +655,7 @@ impl PropertySheet {
             if let Some(holder) = place.and_then(|at| holders.get_mut(at)) {
                 holder.hold(value.clone());
             }
-            if let Some(error) = rule_error(&found.spec, &value, &Values(&holders)) {
+            if let Some(error) = rule_error(&found.spec, &value, &Values::of(&holders)) {
                 return Err(error);
             }
         }

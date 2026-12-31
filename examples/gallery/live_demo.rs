@@ -9,7 +9,7 @@ use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
 
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 
 const HEIGHT: f32 = 380.0;
 /// The rates that the user chooses from, in samples of each series a second.
@@ -192,7 +192,8 @@ fn controls(demo: &LiveDemo, k: &Kit) -> El {
     let rate = SegmentedControl::new(&RATE_LABELS, Some(demo.rate))
         .label("Samples of each series")
         .key("live/rate")
-        .width(Some(330.0))
+        .fit()
+        .scrolls(true)
         .segment_key(0, "live/rate/10".to_owned())
         .segment_key(1, "live/rate/60".to_owned())
         .segment_key(2, "live/rate/600".to_owned())
@@ -209,7 +210,7 @@ fn controls(demo: &LiveDemo, k: &Kit) -> El {
         .items_center()
         .children([
             button(start, "live/start", k, LiveDemo::toggle),
-            rate,
+            row().max_w_full().child(rate),
             button("Send late sample", "live/late", k, LiveDemo::send_late),
             button("Break the line", "live/gap", k, LiveDemo::break_line),
         ])
@@ -224,10 +225,12 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
         |g: &Gallery| &get(g).chart,
         |g: &mut Gallery| &mut get_mut(g).chart,
     )
-    .format_x(|x| format!("{x:.2} s"))
+    .format_x(|x| format!("{} s", (x * 100.0).round() / 100.0))
     .format_value(|_, v| format!("{v:.1}"));
+    let chart = chart.build(state, k);
+    let chart = export::on(state, k, "live", |g| &get(g).chart, chart);
     col().gap(space::of(k).group).self_stretch().children([
         controls(get(state), k),
-        col().h(HEIGHT).self_stretch().child(chart.build(state, k)),
+        col().h(HEIGHT).self_stretch().child(chart),
     ])
 }

@@ -1,5 +1,5 @@
 //! Module `view.theme_projectious`: the projectious.work theme with values for what this library adds to
-//! the theming of Rune (`projectious-theme@v1`).
+//! the theming of Rune (`projectious-theme@v2`).
 //!
 //! The theme itself depends on Rune only and knows nothing of this library. Here its published numbers
 //! fill [`Design`], [`ChartTokens`] and
@@ -29,7 +29,7 @@
 //!         let (sans, mono) = if s.branded { projectious::FAMILIES } else { ("Inter", "ui-monospace") };
 //!         tx.set_font_families(sans, mono);
 //!     });
-//!     col().fill(k.c.bg_base).child(change.build(&k))
+//!     col().fill(k.c.page).child(change.build(&k))
 //! }
 //!
 //! let mut app = AppSpec::without_init("Example", (800.0, 600.0), view);
@@ -41,7 +41,7 @@ use crate::view::tokens::{
     Breakpoint, Design, Families, FontPurpose, Level, MotionRoles, Space, TextRoles, TypeStyle,
 };
 use rune::{Color, Shadow};
-use rune_kit::{Kit, KitEnv, KitExt as _, KitTheme};
+use rune_kit::{DialogMetrics, Kit, KitEnv, KitExt as _, KitTheme, MenuMetrics, PopupBackdrop};
 use rune_theme_projectious::ThemeOptions;
 use rune_theme_projectious::values::{self, BrandValues};
 
@@ -49,6 +49,9 @@ use rune_theme_projectious::values::{self, BrandValues};
 use crate::view::tokens::ChartTokens;
 #[cfg(feature = "planning")]
 use crate::view::tokens::PlanningTokens;
+
+#[cfg(feature = "data-grid")]
+use crate::view::tokens::{GridFormatTokens, GridTokens};
 
 pub use rune_theme_projectious;
 pub use rune_theme_projectious::{Appearance, AppearanceChoice, FAMILIES, FONTS};
@@ -58,13 +61,45 @@ pub use rune_theme_projectious::{Appearance, AppearanceChoice, FAMILIES, FONTS};
 #[must_use]
 pub fn kit(choice: AppearanceChoice, env: &KitEnv) -> Kit {
     let kit = ThemeOptions::new().with_appearance(choice).kit(env);
-    rune::theme::with_blend(env.srgb_blend, || attach(kit, choice.resolve(env.dark)))
+    rune::theme::with_blend(env.srgb_blend, || {
+        attach(surfaces(kit), choice.resolve(env.dark))
+    })
 }
 
 /// [`kit`] as a `KitTheme`, which follows the environment of the window.
 #[must_use]
 pub fn kit_theme(choice: AppearanceChoice) -> KitTheme {
     KitTheme::new(move |env| kit(choice, env))
+}
+
+/// `kit` with its surfaces in the order that the components of this library expect: cards, tables and
+/// fields on `bg_base`, quiet bands on `layer_01` and `layer_02`, the ground of the window on `page`.
+///
+/// The theme gives `bg_base` the color of the page and draws cards on `layer_01`, so without this a card
+/// would have no surface of its own, and headers and totals would be the brightest places of a table.
+/// What floats keeps the surface of a card.
+fn surfaces(mut kit: Kit) -> Kit {
+    let c = &mut kit.c;
+    let card = c.layer_01;
+    (c.bg_base, c.bg_deep) = (card, card);
+    (c.layer_01, c.layer_02) = (c.layer_02, c.layer_03);
+    let menu = kit.metrics.menu.unwrap_or_else(|| MenuMetrics::kit(&kit));
+    let dialog = kit.metrics.dialog;
+    let dialog = dialog.unwrap_or_else(|| DialogMetrics::kit(&kit));
+    let popup = kit.metrics.popup_backdrop.unwrap_or(PopupBackdrop::NONE);
+    kit.metrics.menu = Some(MenuMetrics {
+        fill: menu.fill.or(Some(card)),
+        ..menu
+    });
+    kit.metrics.dialog = Some(DialogMetrics {
+        fill: dialog.fill.or(Some(card)),
+        ..dialog
+    });
+    kit.metrics.popup_backdrop = Some(PopupBackdrop {
+        fill: popup.fill.or(Some(card)),
+        ..popup
+    });
+    kit
 }
 
 /// The finished `kit` of `appearance` with the brand's design layer and chart colours attached, and
@@ -77,7 +112,7 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
     let values = BrandValues::of(appearance);
     let design = Design {
         space: space(neutral.space, values.spacing),
-        text: text(neutral.text.families, values.text),
+        text: text(neutral.text.families, values.text, kit.text_scale()),
         level: levels(&kit, values.levels),
         breakpoint: Breakpoint {
             small: values.breakpoints.small,
@@ -97,24 +132,54 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
     };
     #[cfg(any(feature = "charts-core", feature = "planning"))]
     let kit = {
-        let chart = chart(&kit, values.charts);
+        let chart = chart(&kit, &values);
         kit.with_ext(chart)
     };
     #[cfg(feature = "planning")]
     let kit = {
         let neutral = PlanningTokens::derive(&kit);
-        let non_working = if appearance == Appearance::Light {
-            kit.c.layer_02
-        } else {
-            neutral.non_working
-        };
+        // The band of the neutral look is too close to the blue of the bars in the dark appearances.
+        // The brand's accent is close to the red of critical tasks and of too much work.
         let plan = PlanningTokens {
-            non_working,
+            task: kit.ext::<ChartTokens>().series[0],
+            non_working: if appearance == Appearance::Light {
+                neutral.non_working
+            } else {
+                kit.c.page
+            },
             ..neutral
         };
         kit.with_ext(plan)
     };
-    kit.with_ext(design)
+    let kit = kit.with_ext(design);
+    #[cfg(feature = "data-grid")]
+    let kit = {
+        let (grid, formats) = grid(&kit, values.charts.series[0]);
+        kit.with_ext(grid).with_ext(formats)
+    };
+    kit
+}
+
+/// The marks of a table in `mark` instead of the accent, which is too close to the red of a refused
+/// value: selected rows and cells, and the bars and color scales behind values. Each keeps the strength
+/// of the neutral look.
+#[cfg(feature = "data-grid")]
+fn grid(kit: &Kit, mark: Color) -> (GridTokens, GridFormatTokens) {
+    let (grid, formats) = (GridTokens::derive(kit), GridFormatTokens::derive(kit));
+    let like = |neutral: Color| mark.alpha(neutral.a);
+    (
+        GridTokens {
+            selection: like(grid.selection),
+            ..grid
+        },
+        GridFormatTokens {
+            scale: like(formats.scale),
+            bar: like(formats.bar),
+            block: like(formats.block),
+            block_fill: like(formats.block_fill),
+            ..formats
+        },
+    )
 }
 
 /// The brand's nine steps. It has no names for purposes, so those stay as they are.
@@ -141,12 +206,13 @@ fn space(purposes: Space, steps: [f32; 9]) -> Space {
 }
 
 /// The brand's text styles. The families for running text and code are those of the `Kit`, which the
-/// application fills with `FAMILIES`.
-fn text(families: Families, t: values::TextStyles) -> TextRoles {
+/// application fills with `FAMILIES`. They grow by `scale` like the other text of the `Kit`, which follows
+/// the text size of the system.
+fn text(families: Families, t: values::TextStyles, scale: f32) -> TextRoles {
     let style = |v: values::TextStyle, family| TypeStyle {
-        size: v.size,
+        size: v.size * scale,
         weight: v.weight,
-        line_height: v.size * v.line_height,
+        line_height: v.size * v.line_height * scale,
         letter_spacing: 0.0,
         family,
     };
@@ -184,13 +250,20 @@ fn levels(kit: &Kit, l: values::Levels) -> [Level; 4] {
     ]
 }
 
-/// Series, gains, losses and the coloured ends of ramps; axes, labels and the rest follow `kit`.
+/// Series, gains, losses and the ends of ramps; axes, labels and the rest follow `kit`. Ordered data runs
+/// from step 3 of the brand's primary color to its step 11, because the steps 6 to 8 are too close to a
+/// card in the dark appearances to stand out as the highest value.
 #[cfg(any(feature = "charts-core", feature = "planning"))]
-fn chart(kit: &Kit, c: values::ChartColours) -> ChartTokens {
+fn chart(kit: &Kit, values: &BrandValues) -> ChartTokens {
+    let c = values.charts;
     let series = c.series;
+    let [_, _, low, .., high, _] = values.scales.midnight;
     ChartTokens {
         series,
-        sequential_high: series[0],
+        // The neutral one is the ring of the focus, a dark blue that marks a row with grey.
+        selection: series[0],
+        sequential_low: low,
+        sequential_high: high,
         diverging_low: series[1],
         diverging_high: series[0],
         gain: c.gain,
@@ -208,4 +281,22 @@ fn rim(white: Color, opacity: f32) -> Vec<Shadow> {
         ..Shadow::default()
     };
     (opacity > 0.0).then_some(edge).into_iter().collect()
+}
+
+#[cfg(all(test, feature = "charts-statistical"))]
+mod tests {
+    use crate::view::theme_projectious::{AppearanceChoice, kit};
+    use crate::view::tokens::cells_hard_to_read;
+
+    #[test]
+    fn sta033_numbers_are_easily_read_on_every_cell() {
+        for choice in [
+            AppearanceChoice::Light,
+            AppearanceChoice::NavyDark,
+            AppearanceChoice::DeepDark,
+        ] {
+            let wrong = cells_hard_to_read(&kit(choice, &rune_kit::KitEnv::new(false)));
+            assert!(wrong.is_empty(), "{choice:?}: {wrong:?}");
+        }
+    }
 }

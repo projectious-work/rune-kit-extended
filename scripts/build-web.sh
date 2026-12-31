@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the browser gallery into target/gallery/web (gallery-application@v1), in the development
+# Build the browser gallery into target/gallery/web (gallery-application@v6), in the development
 # container. The folder holds static files only; scripts/build-macos.sh web serves them.
 set -euo pipefail
 
@@ -9,6 +9,8 @@ cd -- "$root"
 out="target/gallery/web"
 features="patterns,workbench,data-grid,charts-core,charts-financial,charts-statistical"
 features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde,theme-projectious,themes"
+features="$features,charts-special,special-inputs,mobile,node-editor,drawings,maps,scheduling,exchange,print"
+features="$features,editors,viewers,notices,assistant,operations,math,biology,chess,algorithms,bibliography,chemistry,canvas,chords"
 
 fail() {
   printf 'build-web: %s\n' "$1" >&2
@@ -36,11 +38,20 @@ packages = json.load(sys.stdin)["packages"]
 rune = next(p for p in packages if p["name"] == "rune")
 print(pathlib.Path(rune["manifest_path"]).parents[2] / "scripts" / "web-build.sh")')
 
-bash "$builder" rune-kit-extended --example gallery --features "$features" --out "$out"
+# The program is split: app_bg.wasm holds the frame of the gallery, and a file for each part of
+# examples/gallery/loading.rs follows when a page needs it. Rune's own tool does this; it is built once.
+rune=$(cd -- "$(dirname -- "$builder")/.." && pwd)
+cargo build --quiet --release --locked --manifest-path "$rune/Cargo.toml" -p rune-cli \
+  --target-dir "$root/target/gallery/rune-cli"
+export RUNE_CLI="$root/target/gallery/rune-cli/release/rune"
+# wasm-opt is left out: compressed, it saves nothing, and it brings the names of all functions back.
+# The attribute of a split point allows unsafe code for its own glue, which the lint of this workspace
+# forbids even there. Every other build keeps the lint; the glue exists in this one only.
+RUSTFLAGS="${RUSTFLAGS:-} --cap-lints=warn" \
+  bash "$builder" rune-kit-extended --example gallery --features "$features" --out "$out" --split --opt-level none
 
 # Rune draws Mermaid diagrams in a browser with a program of its own, which the page loads as mermaid.wasm.
 # Its script builds beside itself, so it runs in a folder of links: nothing is written into Cargo's checkout.
-rune=$(cd -- "$(dirname -- "$builder")/.." && pwd)
 links="target/gallery/mermaid"
 mkdir -p "$links"
 ln -sfn "$rune/scripts" "$links/scripts"
@@ -59,9 +70,16 @@ rev=$(sed -n 's/.*anomalyco\/rune?rev=\([0-9a-f]\{12\}\).*/\1/p' Cargo.lock | he
 python3 - "$out" "$rev" <<'PY'
 import gzip, pathlib, sys
 
+# The most that a visitor loads before the first picture, in MB with gzip. Almost all of it is Rune.
+FIRST = 7.0
+
 folder, rev = pathlib.Path(sys.argv[1]), sys.argv[2]
+first = sum(len(gzip.compress((folder / name).read_bytes(), 9)) for name in ("app.js", "app_bg.wasm")) / 1e6
+if first > FIRST:
+    sys.exit(f"build-web: the first files have {first:.1f} MB with gzip, more than {FIRST:.1f} MB. "
+             "Something outside examples/gallery/brought.rs names the view or the state of a page.")
 files = [p.read_bytes() for p in folder.rglob("*") if p.is_file()]
 size = sum(len(data) for data in files) / 1e6
 packed = sum(len(gzip.compress(data, 9)) for data in files) / 1e6
-print(f"web ok: {folder}, {size:.1f} MB ({packed:.1f} MB with gzip), Rune {rev}")
+print(f"web ok: {folder}, {size:.1f} MB ({packed:.1f} MB with gzip, {first:.1f} MB before the first picture), Rune {rev}")
 PY

@@ -1,0 +1,32 @@
+[[node]]
+id = "user"
+name = "User presses PNG"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "copy"
+name = "Chart is drawn beyond the window"
+column = 1
+row = 0
+new = true
+source = "CHE-030"
+
+[[node]]
+id = "host"
+name = "Application saves the picture"
+column = 2
+row = 0
+source = "CHE-031"
+
+[[link]]
+from = "user"
+to = "copy"
+text = "size and sharpness"
+
+[[link]]
+from = "copy"
+to = "host"
+text = "picture"

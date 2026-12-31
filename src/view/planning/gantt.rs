@@ -7,22 +7,35 @@ use rune::{El, Tx, col, el, row};
 use rune_kit::Kit;
 
 use super::bar;
+use super::common::is_narrow;
 use super::link::{Get, GetMut, Link};
-use super::parts::{self, THUMB};
+use super::parts;
 use super::state::{GanttEvent, GanttState};
-use super::text::{Dates, summary};
+use super::text::{summary, written};
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{Frame, Look, baseline_marks, draw};
+use crate::model::plan::{Frame, Look, detail_marks, draw};
 use crate::model::time::Date;
-use crate::view::messages::{Locale, Messages};
+use crate::view::messages::{GanttDetailMessages, Locale, Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{plan_input, plan_picture};
-use crate::view::tokens::{Density, PlanningTokens, measures};
+use crate::view::tokens::{Density, measures};
 
 /// The height of the two lines above the rows.
 const HEAD: f32 = 40.0;
 /// The width of the tree unless the host says otherwise.
 const TREE: f32 = 340.0;
+/// The least width of the tree, and its largest share of a narrow view.
+const LEAST_TREE: f32 = 120.0;
+const SHARE: f32 = 0.4;
+
+/// The width of the tree in a view of the width `wide`, which is zero before the first layout.
+fn narrow(tree: f32, wide: f32, kit: &Kit) -> f32 {
+    if is_narrow(wide, kit) {
+        tree.min((wide * SHARE).max(LEAST_TREE))
+    } else {
+        tree
+    }
+}
 
 /// A plan as a tree of tasks beside a calendar axis, to read and, where the host allows it, to
 /// propose changes of.
@@ -57,8 +70,8 @@ pub struct GanttView<S> {
     link: Link<S>,
     data: Loadable<()>,
     tree: f32,
-    /// Whether the axis takes its size and input; not in a story.
-    live: bool,
+    /// Whether the host says how dates are written.
+    dated: bool,
 }
 
 impl<S: 'static> GanttView<S> {
@@ -84,19 +97,24 @@ impl<S: 'static> GanttView<S> {
                 get_mut,
                 emit: None,
                 today: None,
-                dates: Rc::new(|date: Date| date.to_string()),
+                dates: Rc::new(|_| String::new()),
                 row: Density::default().row(),
                 fit: None,
                 pending: Rc::default(),
                 first_day: 0,
+                beside: 0.0,
                 bar_height: 0.0,
                 editable: false,
+                detailed: false,
+                outline: false,
                 locked: Rc::default(),
+                still: false,
                 messages: Rc::default(),
+                details: Rc::default(),
             },
             data: Loadable::Ready(()),
             tree: TREE,
-            live: true,
+            dated: false,
         }
     }
 
@@ -108,10 +126,10 @@ impl<S: 'static> GanttView<S> {
         self
     }
 
-    /// Leaves the axis without handlers, for the stories, whose host has no state.
+    /// Leaves the axis and the toolbars without handlers, for the stories, whose host has no state.
     #[cfg(feature = "stories")]
     pub(super) fn still(mut self) -> GanttView<S> {
-        self.live = false;
+        self.link.still = true;
         self
     }
 
@@ -134,6 +152,25 @@ impl<S: 'static> GanttView<S> {
         self
     }
 
+    /// Lets the user also split and join tasks and set their deadline and constraint, where the view
+    /// is [`GanttView::editable`]. Off unless turned on: a host turns it on when it stores
+    /// [`PlanChange::Pauses`], [`PlanChange::Deadline`] and [`PlanChange::Constraint`].
+    ///
+    /// [`PlanChange::Pauses`]: crate::model::plan::PlanChange::Pauses
+    /// [`PlanChange::Deadline`]: crate::model::plan::PlanChange::Deadline
+    /// [`PlanChange::Constraint`]: crate::model::plan::PlanChange::Constraint
+    pub fn details(mut self, details: bool) -> GanttView<S> {
+        self.link.detailed = details;
+        self
+    }
+
+    /// Shows the outline number of each task, such as `2.1`, before its title. Also by groups it is
+    /// the number in the plan of the host.
+    pub fn outline(mut self, outline: bool) -> GanttView<S> {
+        self.link.outline = outline;
+        self
+    }
+
     /// The tasks whose time, progress and incoming dependencies editing may not change. This is
     /// no authorization: the host checks each proposal.
     pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> GanttView<S> {
@@ -147,16 +184,17 @@ impl<S: 'static> GanttView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> GanttView<S> {
-        let format: Dates = Rc::new(format);
-        self.link.dates = format;
+        self.link.dates = Rc::new(format);
+        self.dated = true;
         self
     }
 
-    /// The width of the tree, 340 points unless said otherwise. Below 280 it shows no dates.
+    /// The width of the tree, 340 points unless said otherwise. Below 280 it shows no dates. In a
+    /// view narrower than the small breakpoint of the `Design` it takes 40 percent at most.
     pub fn tree_width(mut self, width: f32) -> GanttView<S> {
-        self.tree = width.max(120.0);
+        self.tree = width.max(LEAST_TREE);
         self
     }
 
@@ -166,24 +204,52 @@ impl<S: 'static> GanttView<S> {
         self
     }
 
-    /// The element, which takes the size its parent gives it.
+    /// The element, which takes the size its parent gives it. An open menu stands in it, so a part
+    /// of the page that scrolls or clips may cut it off; [`GanttView::build_in`] avoids that.
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let get = Rc::clone(&self.link.get);
         self.build_of(get(s), kit)
     }
 
+    /// The element, with an open menu in `layer`, which the host puts over its window with
+    /// `rune_kit::root`.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
+        let get = Rc::clone(&self.link.get);
+        self.drawn(get(s), kit, layer)
+    }
+
     /// The element of a state that the caller has at hand.
-    pub(in crate::view) fn build_of(mut self, state: &GanttState, kit: &Kit) -> El {
+    pub(in crate::view) fn build_of(self, state: &GanttState, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.drawn(state, kit, &mut layer);
+        view.children(layer)
+    }
+
+    fn drawn(mut self, state: &GanttState, kit: &Kit, layer: &mut Vec<El>) -> El {
         self.link.row = measures(kit).size.row;
-        self.link.bar_height = kit.ext::<PlanningTokens>().bar_height;
+        if !self.dated {
+            self.link.dates = written(kit);
+        }
+        self.tree = narrow(self.tree, state.wide, kit);
+        self.link.beside = self.tree + parts::thumb_width(kit);
+        self.link.bar_height = parts::bar_height(state, kit);
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
+        self.link.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
         self.link.first_day = kit.ext::<Locale>().first_day_of_week as u8;
         let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());
         let mut pending: BTreeSet<Id> = proposed.cloned().collect();
         pending.extend(self.link.pending.iter().cloned());
         self.link.pending = Rc::new(pending);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let toolbar = parts::toolbar(&self.link, state, kit, ready);
+        let toolbar = parts::toolbar(&self.link, state, kit, ready, layer);
+        let edit =
+            (ready && self.link.editable).then(|| bar::edit_line(&self.link, state, kit, layer));
+        // On a phone the plan begins high up and the actions are near the thumb.
+        let (above, below) = if is_narrow(state.wide, kit) {
+            (None, edit)
+        } else {
+            (edit, None)
+        };
         let body = match &self.data {
             Loadable::Ready(()) => self.plan(state, kit),
             other => {
@@ -192,6 +258,14 @@ impl<S: 'static> GanttView<S> {
             }
         };
         let layout = measures(kit);
+        let above = match (above, parts::legend(state, kit)) {
+            (Some(edit), Some(legend)) => {
+                let edit = edit.grow(1.0).min_w(0.0);
+                let line = row().self_stretch().items_center();
+                Some(line.gap(layout.space.group).child(edit).child(legend))
+            }
+            (edit, legend) => edit.or(legend),
+        };
         let root = col()
             .key(state.key.clone())
             .self_stretch()
@@ -200,12 +274,13 @@ impl<S: 'static> GanttView<S> {
             .gap(layout.space.related)
             // The plot surface and the rows stand on the ground of the Kit.
             .fill(kit.c.bg_base)
-            .px(layout.ring())
             .pb(layout.ring())
             .child(toolbar)
-            .children((ready && self.link.editable).then(|| bar::edit_line(&self.link, state, kit)))
+            .children(above)
+            .children(parts::no_critical(&self.link, state, kit))
             .children(bar::notice(&self.link, state, kit))
-            .children(body);
+            .children(body)
+            .children(below);
         match self.link.fit {
             Some(_) => root,
             None => root.grow(1.0),
@@ -221,7 +296,7 @@ impl<S: 'static> GanttView<S> {
             .self_stretch()
             .child(parts::column_heads(kit, self.tree))
             .child(parts::calendar_heads(state, kit, &frame))
-            .child(el().w(THUMB));
+            .child(el().w(parts::thumb_width(kit)));
         let pending = |id: &Id| self.link.pending.contains(id);
         let link = self.link.clone();
         let spoken = messages.clone().into_owned();
@@ -256,7 +331,7 @@ impl<S: 'static> GanttView<S> {
         if let Some(row) = current.filter(|row| frame.rows(state.rows().len()).contains(row))
             && let Some(&at) = state.rows().get(row)
         {
-            let id = state.plan().tasks()[at].id();
+            let id = state.drawn().tasks()[at].id();
             grid = grid.active_descendant(format!("{}/row/{id}", state.key));
         }
         let line = el()
@@ -264,13 +339,28 @@ impl<S: 'static> GanttView<S> {
             .self_stretch()
             .fill(kit.c.border_muted);
         let head = col().key(format!("{}/head", state.key)).self_stretch();
-        vec![head.child(heads).child(line), grid]
+        // No room between them, so that the days begin at their names.
+        let both = col()
+            .self_stretch()
+            .min_w(0.0)
+            .min_h(0.0)
+            .child(head.child(heads).child(line))
+            .child(grid);
+        vec![match self.link.fit {
+            Some(_) => both,
+            None => both.grow(1.0),
+        }]
     }
 
     fn description(&self, state: &GanttState, messages: &Messages) -> String {
-        let plan = summary(state, messages, &self.link.dates);
+        let mut plan = summary(state, messages, &self.link.dates);
+        if let Some(marks) = state.critical_marks() {
+            let count = marks.tasks.len().to_string();
+            let count = fill(&self.link.details.critical_count, &[("count", &count)]);
+            plan = format!("{plan}, {count}");
+        }
         if self.link.editable {
-            format!("{plan}. {}", messages.gantt_edit_keys)
+            format!("{plan}. {}", bar::keys(&self.link))
         } else {
             plan
         }
@@ -284,19 +374,28 @@ impl<S: 'static> GanttView<S> {
             today: self.link.today,
             current: state.current_row(),
             pending: &self.link.pending,
+            critical: state.critical_marks(),
+            latest: state.latest(),
+            pauses: state.pauses(),
+            planned: state.planned(),
         };
         let mut shapes = draw(
-            state.plan(),
+            state.drawn(),
             state.schedule(),
             state.rows(),
             state.row_of(),
             frame,
             &look,
         );
-        shapes.extend(baseline_marks(state.rows(), state.planned(), frame));
+        shapes.extend(detail_marks(
+            state.drawn(),
+            state.schedule(),
+            state.rows(),
+            frame,
+        ));
         shapes.extend(bar::marks(&self.link, state, frame));
         let picture = plan_picture(format!("{}/axis", state.key), kit, &shapes);
-        if !self.live {
+        if self.link.still {
             return picture;
         }
         let link = self.link.clone();

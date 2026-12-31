@@ -5,6 +5,132 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Workspaces: `Docking` holds panels in tabs that users split, float, close and move to windows of their own; `Ribbon`
+  shows the commands of an editor in tabs and groups that get smaller when room is short (`workbench`).
+- Notices (feature `notices`): a notification center with a bell, an activity history, guided tours and a quick start.
+- An AI conversation (`Conversation`, feature `assistant`): streamed answers with sources, steps, files and actions to
+  approve. The application talks to the service.
+- `LogView`, `ResourceCatalog` and `StatusCard` (feature `operations`): lines that arrive, to follow, filter and
+  search, and services with their state and use.
+- Data grid: trees, detail rows, column groups, pinned rows, colors and bars for values. Users join filters with and
+  and or, keep views under a name, change many rows after a preview, fill and paste blocks of cells, and draw a chart
+  from selected cells.
+- Forms take dates, lists, several lines and groups of fields that repeat. New inputs (`special-inputs`): a list with
+  columns, stars, texts of a fixed form, one-time codes, signatures, QR codes and barcodes.
+- All texts of the library in German with `german` and `german_label`.
+- Charts: stacked and horizontal bars and areas, bubbles, donut, slope chart, connected points, bands, differences,
+  error bars, trend lines, notes on values, an overview strip, one zoom for several charts, an index chart and a
+  calendar heatmap.
+- Charts have clearer axes: a mark at every label, the same distances on both axes, room beside the data and titles close
+  to their labels.
+- Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
+  Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
+  With `ChartBuilder` users put a chart together from the columns of a table.
+- Every flat chart kind of a spreadsheet, also in the chart builder: bars to the left, two axes, stacked and smooth
+  lines, curved trends, pies, rings, and prices without an opening.
+- `Dumbbells` compares two values of each row on one line, such as the median and a percentile; `Events` shows when things
+  happened; `Xy` draws points, lines and functions on axes that move and zoom, `Formula` reads a typed function, and
+  `Flow` shows directions as arrows and streamlines (`charts-special`).
+- `Tally` draws a ring with one segment for each counted thing. An `Xy` chart shows a part of itself larger (`Detail`), has a
+  magnifier that moves with the pointer, and colors a line by a value (`Shade`).
+- Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
+  (feature `math`). Users write them in TeX with a preview, marked mistakes and buttons for signs, also in the
+  Markdown and the block editor.
+- Documents, the block editor, the AI conversation and the print view set formulas in the notation of TeX (feature `math`).
+- Documents, the block editor and the print view number theorems, proofs, formulas, figures, tables and sections, and
+  references to them follow (`ReferenceRules`).
+- Songs with chords from ChordPro that move to another key, pictures of fingerings and tablature (feature `chords`).
+- Free canvas (feature `canvas`): draw shapes, arrows, texts and frames on a ground without edges, with tables, boards, time
+  lines, presentations and Excalidraw files. Teams draw together with the pointers of the others in sight, and work with
+  sticky notes, boards into which cards snap, mind maps, comments, voting, planning poker, a session timer, hidden writing
+  and 20 templates.
+- Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
+  computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
+  their values; entity diagrams in two notations, and process chains with branches; timing diagrams and the bit fields of
+  registers and packets, also from WaveJSON; syntax diagrams from EBNF text or from rules; commutative diagrams and proof
+  trees with formulas; mind maps around a concept in the middle; Feynman diagrams; and quantum circuits with controls and
+  measurements. Most of them arrange themselves.
+- Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
+  `algorithms`).
+- Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature
+  `bibliography`).
+- Chemistry (feature `chemistry`): formulas and reactions from mhchem, structures from SMILES or chemfig, and reaction schemes.
+- Chess (feature `chess`): diagrams, a board to play on, and games with comments and side lines, read and written as FEN and
+  PGN.
+- Biology (feature `biology`): sequence alignments with consensus and logo, membrane proteins with helical wheels, trees of
+  descent, angular and round, and pedigrees.
+- Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
+  They stay fluent while they are moved, because small shapes are drawn with less detail.
+- Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
+  that open and close, systems with groups and states, and an editor for graphs with ports and undo.
+- Editors (feature `editors`): `MarkdownEditor` with a toolbar and a live preview, and `BlockEditor` with tables,
+  pictures, mentions and a command menu. `Comments` and `CommentBadge` hold conversations on places in documents and
+  records.
+- Working together: every editor shows who else is there and where, and merges what several people change at the same time,
+  with undo of one's own steps (`Presence`, `Shared`, `PeopleBar`). The application passes the messages on.
+- Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
+  view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
+  draws pages.
+- Export (`export`): one button saves a chart, map, network, tree, plan, calendar or board as CSV, Excel, PNG, SVG or PDF,
+  and a grid as Excel, CSV or PNG. A host turns it off for each view with `Exporter::enabled`.
+- A print view with preview and PDF (`print`), and Microsoft Project XML with deadlines, constraints and pauses
+  (`exchange`).
+- Planning: the Gantt view shows the critical path, slack, outline numbers, deadlines, constraints, split tasks and
+  groups, and edits them. Boards can have lanes. Portfolio views compare projects, scenarios and shared capacity.
+- Calendars by the hour and views of bookings (feature `scheduling`), in any time zone, with appointments that repeat
+  by a rule with exceptions.
+- Phones: two fingers zoom charts, plans and maps, a held finger shows a value; tables become cards, dashboards a
+  stack, and toolbars fold. `MobileShell` (feature `mobile`) is the frame of an application for phones. The gallery
+  runs on them too, and as an app for iOS and Android.
+- Tools of a view that have no room stand in a menu at the end of their line. `FoldedToolbar` takes sentences, entries
+  for the menu only and keys (`ToolItem::note`, `in_menu`, `shortcut`), and `build_in` puts a menu above the window.
+- `Motion` in `Design`: durations and curves for movements that show what changed, which respect the wish for less
+  motion.
+- Packages of their own in `crates/`: adapters that read a table from SQLite or an HTTP service, simulation in fixed
+  steps with physics, and 2D and 3D scenes. The library does not depend on them.
+- Gallery: a page for each of these, smaller groups in the navigation, and a sign for each page.
+- The gallery in a browser loads in parts: the frame comes first, then the group of the page that is open, then the rest.
+
+### Changed
+
+- Pivot tables: fields float with the pointer to a visible place, a menu takes the place of the arrows, every function
+  can be chosen by name and stands below the name of a value, and the list of fields can be folded away. Tabs of the
+  docking and files show their name while they are dragged.
+- The neutral look has larger headings and more room in panels and around pages; `Design::look` gives any `Kit` the whole
+  look in one call. `docs/specs/design-layer/v5/CHANGES.md` says how to keep the old sizes.
+- Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
+  Totals and titles of groups are lighter, and a row that could not be loaded says so once.
+- Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
+  their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
+  flow draws straight lines from day to day. Connected points and slope charts have strong lines, and all numbers of a heatmap
+  have one readable color.
+- Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
+  `ArrowTip` the size of an arrow head.
+- The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.
+- In a color theme, cards, tables and fields stand out from the window: `c.page` is no longer the background of the theme,
+  `c.bg_base` is.
+- The dates first planned are gray bars behind the tasks of a plan, with a legend.
+- The plan is calmer: open work is pale inside its edge, finished work has the full color, summary bars are thin and gray,
+  and lines to later tasks have at most one bend.
+- A card on a board floats at the pointer while it is dragged, and the column below shows where it goes.
+  `KanbanBoard::closed` names columns that take no cards from others.
+- Charts say times and numbers as people read them, have a quiet legend, keep their tools beside the title on a phone,
+  and never put a label on top of data.
+- A Mermaid diagram opens at a size that can be read and at its beginning. *Fit* shows all of it.
+- A tree diagram grows downwards where there is little width; `TreeDiagramState::set_directions` sets both directions.
+- Calendars by the hour, bookings, repetitions and printed plans and tables write days, numbers and yes or no as people
+  read them. A format of the application still comes first.
+- `ViewConfig` and `Query` have a new field `condition`; a stored arrangement now has version 2, and version 1 is
+  still read.
+- `PlotInput` has the new value `Zoom`, `PlanChange` has `Pauses`, `Deadline` and `Constraint`, `BoardEvent` has
+  `LaneFolded`, and `Place` and `BoardCard` have a field `lane`. A `match` over all values, or a value built field by
+  field, needs one more line.
+- The look of projectious.work follows version 1.0.0 of its theme: links, selected rows and marks are blue, and buttons,
+  switches and option fields are flat. Heat maps and maps run through the brand's color steps, and text follows the text size
+  of the system. Cards, tables and fields stand on `c.bg_base`, a host fills its window with `c.page`.
+
 ## [0.2.1] - 2026-12-31
 
 For developers who build data-intensive applications with Rune. This release adds pivot tables, more charts, diagrams, planning

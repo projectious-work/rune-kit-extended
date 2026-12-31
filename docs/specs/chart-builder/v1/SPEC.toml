@@ -1,0 +1,44 @@
+slug = "chart-builder"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-105"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user only looks, reads and chooses."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Chart builder"
+caption = "The choices stand beside the chart."
+alt = "Five choices at the left and grouped bars at the right."
+file = "design/bars.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "The choices stand above the chart."
+alt = "Choices in two columns above the chart."
+file = "design/narrow.png"
+
+[[view]]
+kind = "screen"
+title = "A missing choice"
+caption = "The builder says what is missing."
+alt = "A sentence asks for a column for the values."
+file = "design/gap.png"

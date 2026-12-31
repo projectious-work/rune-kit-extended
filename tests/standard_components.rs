@@ -1,4 +1,4 @@
-//! Rune's standard components and the themes in the gallery (`gallery-application@v5`, GAL-066 to
+//! Rune's standard components and the themes in the gallery (`gallery-application@v6`, GAL-066 to
 //! GAL-071, GAL-074, and GAL-043 for each theme). Pictures of every standard page in each theme go to
 //! `target/gallery/snapshots/`.
 
@@ -25,7 +25,7 @@ use rune_kit_extended::view::theme_projectious::FONTS;
 use rune_kit_extended::view::themes::{ThemeAppearance, color_theme, color_themes, family_theme};
 use rune_kit_extended::view::tokens::{Density, Design};
 
-const CATALOG: &str = include_str!("../docs/specs/gallery-application/v5/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v6/interfaces.toml");
 const SIZE: (u32, u32) = (1200, 800);
 
 type Rt = Runtime<Gallery>;
@@ -228,13 +228,13 @@ fn gal066_the_header_offers_the_themes_and_keeps_the_state() {
             for appearance in Appearance::ALL {
                 rt.state.set_appearance(appearance);
                 rt.invalidate();
-                let ground = rt.state.kit().c.bg_base;
+                let ground = rt.state.kit().c.page;
                 open_themes(&mut rt);
                 click(&mut rt, &format!("theme-list-option-{}", theme.id()));
                 assert_eq!(rt.state.theme(), theme);
                 let kit = rt.state.kit();
                 assert_eq!(kit.dark, appearance == Appearance::Dark);
-                assert!(theme != Theme::Projectious || ground != kit.c.bg_base || kit.dark);
+                assert!(theme != Theme::Projectious || ground != kit.c.page || kit.dark);
                 assert_eq!(rt.state.address(), address, "the page stays");
                 assert!(rt.find("pat/orders/5").is_some(), "its state too");
                 rt.state.set_theme(Theme::Neutral);

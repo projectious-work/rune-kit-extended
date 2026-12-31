@@ -1,4 +1,4 @@
-//! The design layer (`design-layer@v4`) without a window, along the journeys J1 to J4; J5 is in
+//! The design layer (`design-layer@v5`) without a window, along the journeys J1 to J4; J5 is in
 //! `xtask/tests/no_literal_size.rs`.
 
 // Helpers of a test are test code too.
@@ -407,15 +407,15 @@ fn dsl004_steps_increase_and_density_rounds_to_whole_points() {
     };
     assert_eq!(
         spaced(Density::Compact),
-        [2.0, 3.0, 6.0, 12.0, 18.0, 6.0, 12.0]
+        [2.0, 3.0, 6.0, 12.0, 18.0, 12.0, 18.0]
     );
     assert_eq!(
         spaced(Density::Regular),
-        [2.0, 4.0, 8.0, 16.0, 24.0, 8.0, 16.0]
+        [2.0, 4.0, 8.0, 16.0, 24.0, 16.0, 24.0]
     );
     assert_eq!(
         spaced(Density::Comfortable),
-        [3.0, 5.0, 10.0, 20.0, 30.0, 10.0, 20.0]
+        [3.0, 5.0, 10.0, 20.0, 30.0, 20.0, 30.0]
     );
     let mut none = design.clone();
     none.space.hairline = 0.0;
@@ -621,6 +621,72 @@ fn dsl019_a_theme_of_colors_alone_keeps_the_neutral_measures() {
     assert_eq!(own.size, neutral.size);
     assert_eq!(own.icon, neutral.icon);
     assert_eq!(own.density, neutral.density);
+}
+
+#[test]
+fn dsl020_each_heading_is_clearly_larger_than_the_next_at_every_text_size() {
+    for scale in [1.0, 1.5] {
+        let kit = Kit::neutral(false).with_text_scale(scale);
+        let text = Design::derive(&kit).text;
+        let headings = [text.display, text.h1, text.h2, text.h3, text.h4, text.h5];
+        for pair in headings.windows(2) {
+            assert!(pair[0].size >= 1.15 * pair[1].size, "{pair:?}");
+        }
+        assert!(text.h5.size > text.body.size);
+        assert!(
+            (text.h5.size - 15.0 * scale).abs() < 0.01,
+            "{}",
+            text.h5.size
+        );
+        assert!(headings.iter().all(|h| h.line_height > h.size));
+    }
+}
+
+#[test]
+fn dsl021_the_look_is_applied_once_and_leaves_dividing_lines_quiet() {
+    for dark in [false, true] {
+        let plain = Kit::neutral(dark);
+        let kit = Design::look(plain.clone());
+        let design = kit.ext_override::<Design>().unwrap();
+        assert_eq!(kit.c.border_weak, design.state.control_edge);
+        assert_eq!(kit.c.border_muted, plain.c.border_muted);
+        assert_eq!(kit.c.border_base, plain.c.border_base);
+        assert_eq!(kit.c.bg_deep, kit.c.bg_base);
+        assert!(!kit.is_increased_contrast());
+        let boxes = kit.metrics.checkbox.unwrap();
+        assert_eq!(
+            (boxes.fill, boxes.mark),
+            (kit.c.bg_accent, kit.c.submit_icon)
+        );
+        for on in [kit.c.page, kit.c.bg_base] {
+            assert!(contrast(kit.c.text_accent, on) >= 4.5);
+            assert!(contrast(kit.c.border_weak, on) >= 3.0);
+        }
+        let [card, band] = [kit.c.bg_base, kit.c.layer_01].map(|c| c.to_oklab()[0]);
+        assert!(!dark || band > card, "a band is lighter than a card");
+        // A layer of the host's own stays, with its values.
+        let mut own = Design::derive(&plain);
+        own.space.panel = 6.0;
+        let kept = Design::look(own.apply(plain));
+        assert_eq!(kept.ext_override::<Design>().unwrap().space.panel, 6.0);
+    }
+}
+
+#[test]
+fn dsl021_more_contrast_makes_no_line_and_no_text_weaker() {
+    for dark in [false, true] {
+        let strong = Kit::neutral(dark).increased_contrast();
+        let kit = Design::look(strong.clone());
+        assert!(kit.is_increased_contrast());
+        assert_eq!(kit.c.border_muted, strong.c.border_muted);
+        assert_eq!(kit.c.border_base, strong.c.border_base);
+        assert_eq!(kit.c.border_strong, strong.c.border_strong);
+        let of = |c: Color| contrast(c, kit.c.bg_base);
+        assert!(of(kit.c.text_muted) >= of(strong.c.text_muted));
+        assert!(of(kit.c.text_accent) >= of(strong.c.text_accent));
+        let quiet = Design::look(Kit::neutral(dark));
+        assert!(of(kit.c.border_weak) >= of(quiet.c.border_weak));
+    }
 }
 
 #[test]

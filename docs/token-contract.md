@@ -41,9 +41,25 @@ Feature `data-grid`.
 | `pending` | Sign of a change the host has not decided yet | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `error` | Sign of a value that was refused | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `pinned_edge` | Edge between pinned and scrolling columns | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
-| `total_bg` | Total rows | `Color` | — | `c.layer_02` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `total_bg` | Total rows | `Color` | — | `c.layer_01` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 | `total_text` | Values of total rows | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 on `total_bg` | the neutral derivation applies |
 | `row_height` | Height of a row, in points; at least this on touch | `f32` | points | `size.row` of the design layer: `28.0` at the default density | light and dark alike | the neutral derivation applies |
+
+## GridFormatTokens
+
+Feature `data-grid`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `scale` | Below the largest value of a color scale; smaller values get less of it | `Color` | — | `c.bg_accent with alpha 0.42` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `scale_below` | Below the smallest value of a scale with a middle | `Color` | — | `c.warning.icon with alpha 0.42` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `bar` | Bar of a value | `Color` | — | `c.bg_accent with alpha 0.3` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `bar_below` | Bar of a value below zero | `Color` | — | `c.danger.icon with alpha 0.3` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `good` | Sign of a value that is as it should be | `Color` | — | `c.success.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `attention` | Sign of a value that is worth a look | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `bad` | Sign of a value that is wrong | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `block` | Cells of a selected block | `Color` | — | `c.bg_accent with alpha 0.16` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `block_fill` | Cells that a fill would reach | `Color` | — | `c.bg_accent with alpha 0.08` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 
 ## ChartTokens
 
@@ -52,7 +68,7 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
 | `background` | Plot area | `Color` | — | `c.bg_base` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
-| `axis` | Axis lines | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
+| `axis` | Axis lines | `Color` | — | `c.text_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `grid_line` | Grid lines | `Color` | — | `c.border_muted` at half its alpha | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `label` | Axis and legend text | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `series` | Series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040) | `[Color; 5]` | — | `c.text_accent`, then orange, teal, violet and magenta: `d25d35, 33a192, 6244ab, 970e62` in light, `d67529, 18aea2, 894acf, a65570` in dark | light and dark; needs 3:1 | the neutral derivation applies |
@@ -67,8 +83,13 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | `crosshair` | Crosshair | `Color` | — | `c.icon_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `selection` | Selected or hovered item | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `annotation` | Notes and reference lines | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
-| `line_width` | Width of a series line, in points | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
-| `marker_size` | Width of a marker, in points | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
+| `guide_width` | Width of a grid line or another guide, quiet by its color, in points | `f32` | points | `1.0` | light and dark alike | the neutral derivation applies |
+| `axis_width` | Width of an axis, its ticks, an arrow and a connection, in points | `f32` | points | `1.25` | light and dark alike | the neutral derivation applies |
+| `outline_width` | Width of the outline of a pale area, in points | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
+| `line_width` | Width of a series line, in points | `f32` | points | `2.25` | light and dark alike | the neutral derivation applies |
+| `strong_width` | Width of a line that stands out from the others, in points | `f32` | points | `3.0` | light and dark alike | the neutral derivation applies |
+| `marker_size` | Width of a marker, in points | `f32` | points | `7.0` | light and dark alike | the neutral derivation applies |
+| `area_share` | How much of its color the area below a line or inside an outline has | `f32` | — | `0.2` | light and dark alike | the neutral derivation applies |
 
 ## PlanningTokens
 
@@ -107,6 +128,44 @@ Feature `document-view`.
 | `embed_height` | Height of a drawn chart or plan, in points | `f32` | points | `360.0` | light and dark alike | the neutral derivation applies |
 | `content_width` | Largest width of the text, in points | `f32` | points | `720.0` | light and dark alike | the neutral derivation applies |
 
+## CanvasTokens
+
+Feature `canvas`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ground` | Ground of a drawing without a color of its own | `Color` | — | `c.bg_base` | light and dark; carries `ink` | the neutral derivation applies |
+| `grid` | Points of the grid | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `ink` | Lines and texts: ink, gray, red, orange, yellow, green, teal, blue, violet | `[Color; 9]` | — | `c.text_base` and eight fixed colors for each appearance | light and dark; needs 4.5:1 to `ground` | the neutral derivation applies |
+| `area` | Areas that are filled evenly, in the same order | `[Color; 9]` | — | `ground` with 30 % of the bright colors on a light ground, 20 % of the deep ones on a dark one | light and dark; `ink` of the same color on it needs 4.5:1 | the neutral derivation applies |
+| `hatch` | Lines that fill an area, in the same order | `[Color; 9]` | — | `ground` with 55 % of `ink` | light and dark; none needed: the edge of the shape is an `ink` | the neutral derivation applies |
+| `chosen` | Frame and handles of what is chosen | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
+| `guide` | Lines that show why something snapped | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `pointer` | Trail of the pointer to show things with | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `hand` | Font of texts that look written by hand; the library brings none | `Option<Family>` | — | `None`: the font of the application | light and dark alike | the neutral derivation applies |
+
+## EditorTokens
+
+Feature `editors`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `source_heading` | Headings in the source of a document | `Color` | — | `c.text_accent` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `source_marker` | Signs of lists, tasks and quotes in the source | `Color` | — | `c.text_accent` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `source_code` | Code in the source | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `divider` | Lines between toolbar, source, preview and the last line | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `place` | Behind words that a comment refers to | `Color` | — | `c.warning.icon` at 10 % | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
+| `place_active` | Behind the words of the comment that is open | `Color` | — | `c.warning.icon` at 19 % | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
+
+## PeopleTokens
+
+Always there.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `people` | Edges, signs and carets of the people who work on something together | `[Color; 8]` | — | eight colors of its own, none of them red | light and dark; needs 4.5:1, also for the letters on it | the neutral derivation applies |
+| `selection` | Share of that color behind words that someone else has chosen | `f32` | share | `0.22` | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
+
 ## GraphTokens
 
 Feature `diagrams`.
@@ -121,10 +180,12 @@ Feature `diagrams`.
 | `group_bg` | Group of nodes | `Color` | — | `c.layer_02` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 | `highlight` | Selected node or path | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `error` | Node or edge with an error | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `edge_width` | Width of a line between nodes, in points | `f32` | points | `1.25` | light and dark alike | the neutral derivation applies |
+| `edge_strong` | Width of a selected line or one with an error, in points | `f32` | points | `2.25` | light and dark alike | the neutral derivation applies |
 
 # The design layer
 
-The groups below make `Design` (`design-layer@v3`), which every feature compiles. It holds what several
+The groups below make `Design` (`design-layer@v5`), which every feature compiles. It holds what several
 components share. `Design::derive(&kit)` gives the neutral values; a theme sets some fields, derives the
 rest and calls `apply`:
 
@@ -143,6 +204,61 @@ The edges of radios, checked boxes and neutral buttons (`metrics.radio_look`, `c
 
 A theme that changes colors only needs no layer of its own: `derive` gives it the neutral distances,
 text styles, sizes and density.
+
+`Design::look(kit)` gives any `Kit` the finished look of this library in one call, that of the gallery: the
+layer applied, clearer quiet texts, filled checked boxes and quiet dividing lines. For a system that asks for
+more contrast, pass `kit.increased_contrast()`:
+
+```rust
+let kit = Design::look(Kit::neutral(dark));
+```
+
+## ChemistryTokens
+
+Feature `chemistry`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ink` | Bonds, arrows and letters | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `oxygen` | Letters of oxygen | `Color` | — | a red, moved toward `c.text_base` until it has 4.5:1 | light and dark; needs 4.5:1; the letter says the element, too | the neutral derivation applies |
+| `nitrogen` | Letters of nitrogen | `Color` | — | a blue, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `sulfur` | Letters of sulfur and selenium | `Color` | — | a dark yellow, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `phosphorus` | Letters of phosphorus and boron | `Color` | — | an orange, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `halogen` | Letters of fluorine, chlorine, bromine and iodine | `Color` | — | a green, moved in the same way | as `oxygen` | the neutral derivation applies |
+
+## MapTokens
+
+Feature `maps`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `sea` | Sea and everything that is no region | `Color` | — | `c.bg_base`, opaque | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `land` | Region without a value | `Color` | — | `c.layer_02` over the sea, or `c.layer_03` where that has less than 1.25:1 to the sea | light and dark; 1.25:1 to the sea; none needed for its information: border, legend and table say it, too | the neutral derivation applies |
+| `value_low` | Region with the lowest value | `Color` | — | the land with 30 percent of `value_high` | light and dark; none needed: legend, readout and table say the value, too | the neutral derivation applies |
+| `value_high` | Region with the highest value | `Color` | — | `ChartTokens::sequential_high` over the sea | light and dark; needs 3:1 | the neutral derivation applies |
+| `border` | Line between regions and around circles | `Color` | — | the sea | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `grid_line` | Meridians and parallels | `Color` | — | `ChartTokens::grid_line` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `place` | Circle of a place | `Color` | — | second color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
+| `place_size` | Diameter of the circle with the largest value | `f32` | points | `36.0` | light and dark alike | the neutral derivation applies |
+| `link` | Line of a connection | `Color` | — | fourth color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
+| `link_width` | Width of the line with the largest value | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
+
+## ChessTokens
+
+Feature `chess`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `light` | Light square | `Color` | — | white with 14 percent of `c.info.icon` | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `dark` | Dark square | `Color` | — | white with 62 to 34 percent of `c.info.icon`, the most that leaves `ink` 4.5:1 | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `print` | Ground of a printed board, and the lines that fill its dark squares | `[Color; 2]` | — | `paper`, and `paper` with 60 percent of `ink` | light and dark alike | the neutral derivation applies |
+| `paper` | White pieces, and the lines in black ones | `Color` | — | white | light and dark alike | the neutral derivation applies |
+| `ink` | Black pieces, outlines, and the edge of a printed board | `Color` | — | `c.black`, opaque | light and dark alike | the neutral derivation applies |
+| `last` | Squares of the last move | `Color` | — | `c.warning.icon` with 45 percent | light and dark; none needed: the moves say it, too | the neutral derivation applies |
+| `chosen` | Chosen piece and the squares that it can go to | `Color` | — | `c.success.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; frame, dot and ring tell it by form | the neutral derivation applies |
+| `check` | Frame around a king that is attacked | `Color` | — | `c.danger.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; the line below the board says it, too | the neutral derivation applies |
+| `marks` | Green, red, yellow and blue marks of the author | `[Color; 4]` | — | `c.success.icon`, `c.danger.icon`, `c.warning.icon`, `c.info.icon`, each with ink until it has 3:1 | light and dark; needs 3:1 to `light` | the neutral derivation applies |
+| `shown` | Ground of the shown move in the text | `Color` | — | the card with 5 to 50 percent of `c.info.icon`, or of white or black away from the text: the first with 1.35:1 to the card, else the one with most, where the text keeps 4.5:1 | light and dark; `c.text_base` on it needs 4.5:1; the move is underlined, too | the neutral derivation applies |
 
 ## Design
 
@@ -182,8 +298,8 @@ Distances as at the density `Regular`. `Design::spacing` gives them with the pur
 | `related` | Between separate controls, beside and below each other | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
 | `group` | Between groups of controls with a topic of their own | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
 | `section` | Between sections, and around an empty state | `f32` | points | `s5` | light and dark alike | the neutral derivation applies |
-| `panel` | Inside a panel or notice | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
-| `page` | Inside a page | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
+| `panel` | Inside a panel or notice | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
+| `page` | Inside a page | `f32` | points | `s5` | light and dark alike | the neutral derivation applies |
 
 ## TextRoles
 
@@ -191,12 +307,12 @@ The text styles. `TextRoles::style` gives Rune's style of one, with the family o
 
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
-| `display` | The largest title | `TypeStyle` | — | `ty.ui_medium` plus 19 points, heading family | light and dark | the neutral derivation applies |
-| `h1` | Heading of level 1 | `TypeStyle` | — | `ty.ui_medium` plus 11 points | light and dark | the neutral derivation applies |
-| `h2` | Heading of level 2 | `TypeStyle` | — | `ty.ui_medium` plus 7 points | light and dark | the neutral derivation applies |
-| `h3` | Heading of level 3 | `TypeStyle` | — | `ty.ui_medium` plus 4 points | light and dark | the neutral derivation applies |
-| `h4` | Heading of level 4 | `TypeStyle` | — | `ty.ui_medium` plus 2 points | light and dark | the neutral derivation applies |
-| `h5` | Heading of level 5, such as the title of a chart | `TypeStyle` | — | `ty.ui_medium` | light and dark | the neutral derivation applies |
+| `display` | The largest title | `TypeStyle` | — | 40 points, weight 700, heading family; all headings grow with `ty.ui_medium` | light and dark | the neutral derivation applies |
+| `h1` | Heading of level 1 | `TypeStyle` | — | 32 points, weight 700 | light and dark | the neutral derivation applies |
+| `h2` | Heading of level 2 | `TypeStyle` | — | 26 points, weight 600 | light and dark | the neutral derivation applies |
+| `h3` | Heading of level 3 | `TypeStyle` | — | 22 points, weight 600 | light and dark | the neutral derivation applies |
+| `h4` | Heading of level 4 | `TypeStyle` | — | 18 points, weight 600 | light and dark | the neutral derivation applies |
+| `h5` | Heading of level 5, such as the title of a chart | `TypeStyle` | — | 15 points, weight 600 | light and dark | the neutral derivation applies |
 | `body_large` | Large running text | `TypeStyle` | — | `ty.ui` plus 2 points, body family | light and dark | the neutral derivation applies |
 | `body` | Running text | `TypeStyle` | — | `ty.ui` | light and dark | the neutral derivation applies |
 | `caption` | Captions and small labels | `TypeStyle` | — | `ty.small`, at least 12 points on lines of 16 | light and dark | the neutral derivation applies |
@@ -292,7 +408,7 @@ Colors and widths of the states of controls. Contrast is against the page and `c
 
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
-| `control_edge` | Edge of a field or box | `Color` | — | the first of `c.border_strong`, `icon_faint`, `icon_muted`, `icon_base` that reaches 3:1 | light and dark; needs 3:1 | the neutral derivation applies |
+| `control_edge` | Edge of a field or box | `Color` | — | the quietest mix of `c.icon_muted` and `c.bg_base` that reaches 3:1, or 4.5:1 with increased contrast | light and dark; needs 3:1 | the neutral derivation applies |
 | `text_quiet` | Quiet text | `Color` | — | `c.text_muted`, moved toward `c.text_base` until it reaches 4.5:1 | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `focus` | Focus ring | `Color` | — | `c.border_focus`, moved toward `c.text_base` only if below 3:1 | light and dark; needs 3:1 | the neutral derivation applies |
 | `focus_width` | Width of the focus ring | `f32` | points | `2.0` | light and dark alike | the neutral derivation applies |
@@ -324,3 +440,29 @@ Icon sizes.
 | `large` | A sign of its own | `f32` | points | `24.0` | light and dark alike | the neutral derivation applies |
 | `sign` | Sign of an empty or failed state | `f32` | points | `28.0` | light and dark alike | the neutral derivation applies |
 | `stroke` | Stroke width of an outline icon, for hosts | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
+
+## CodeTokens
+
+Colors of barcodes. A scanner needs dark modules on a light ground, so both appearances have the same.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ink` | The dark modules | `Color` | — | black | light and dark alike; needs strong contrast to `paper` | the neutral derivation applies |
+| `paper` | The ground with the quiet zone | `Color` | — | white | light and dark alike | the neutral derivation applies |
+## ViewerTokens
+
+Files, structured data, images and paged documents (feature `viewers`).
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `data_name` | Names in structured data | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `data_text` | Texts in structured data | `Color` | — | `c.success.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `data_number` | Numbers in structured data | `Color` | — | `c.info.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `data_word` | `true`, `false` and `null` | `Color` | — | `c.warning.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `search_match` | Background of a search match | `Color` | — | `c.warning.bg` | light and dark | the neutral derivation applies |
+| `search_current` | Edge of the current match | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `stage` | Ground around pages and images | `Color` | — | `c.page` | light and dark | the neutral derivation applies |
+| `paper` | Paper of a page without a picture | `Color` | — | `c.white` | light and dark | the neutral derivation applies |
+| `paper_text` | Text on that paper | `Color` | — | `c.black` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `folder` | Sign of a folder | `Color` | — | `c.icon_muted` | light and dark; needs 3:1 | the neutral derivation applies |
+| `marks` | The colors to mark an image with, in the order in which they are offered | `[Color; 5]` | — | `c.danger.icon`, `c.warning.icon`, `c.info.icon`, `c.black`, `c.white` | light and dark; the color that was chosen stays in the image | the neutral derivation applies |

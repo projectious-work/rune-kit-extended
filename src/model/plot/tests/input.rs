@@ -300,7 +300,8 @@ fn the_overlay_is_crosshair_then_marker_then_preview() {
             | Primitive::Polyline { role, .. }
             | Primitive::Segment { role, .. }
             | Primitive::Marker { role, .. }
-            | Primitive::Area { role, .. } => *role,
+            | Primitive::Area { role, .. }
+            | Primitive::Ribbon { role, .. } => *role,
         })
         .collect();
     assert_eq!(

@@ -3,14 +3,20 @@
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
-#![cfg(all(feature = "embeds", feature = "data-grid", feature = "workbench"))]
+#![cfg(all(
+    feature = "embeds",
+    feature = "data-grid",
+    feature = "workbench",
+    feature = "charts-special"
+))]
 
 use rune_kit_extended::model::base::{BlockFault, Id};
+use rune_kit_extended::model::chart::{Formula, FormulaError, Xy, XySeries};
 use rune_kit_extended::model::embed::{ChartBlock, EmbedLimits, PlanBlock};
 use rune_kit_extended::model::export::{Delimiter, Field, ReadLimits, WriteOptions, read, write};
 use rune_kit_extended::model::grid::{
-    CellValue, ColumnSpec, Editor, Filter, FilterSpec, Measure, PivotAggregate, PivotField,
-    PivotLayout, RowSource, SortSpec, ViewConfig, plan,
+    CellValue, ColumnSpec, Condition, ConditionGroup, Editor, Filter, FilterSpec, Measure,
+    PivotAggregate, PivotField, PivotLayout, RowSource, SortSpec, ViewConfig, plan,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Runtime};
 use rune_kit_extended::rune_kit::Kit;
@@ -259,6 +265,16 @@ fn draw_grid(app: &Tables, _: &mut Cx<Tables>) -> El {
     grid.build(app, &Kit::neutral(false))
 }
 
+fn draw_cards(app: &Tables, _: &mut Cx<Tables>) -> El {
+    let grid = DataGrid::new(
+        "grid",
+        |a: &Tables| &a.grid,
+        |a: &mut Tables| &mut a.grid,
+        |a: &Tables| &a.rows,
+    );
+    grid.cards(true).build(app, &Kit::neutral(false))
+}
+
 fn draw_filters(app: &Tables, _: &mut Cx<Tables>) -> El {
     let bar = FilterBar::new(
         |a: &Tables| &a.grid,
@@ -285,7 +301,12 @@ fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
     let rare: String = ('\u{c80}'..='\u{cff}').cycle().take(600).collect();
     let leaning = "\u{11a86}\u{11a87}\u{11a88}\u{11a89} ".repeat(150);
     for text in ["<-".repeat(4_000), "\u{f76} ".repeat(1_000), rare, leaning] {
-        for view in [draw_grid, draw_filters, draw_pivot] {
+        for (view, width) in [
+            (draw_grid as fn(&Tables, &mut Cx<Tables>) -> El, 1200.0),
+            (draw_cards, 380.0),
+            (draw_filters, 1200.0),
+            (draw_pivot, 1200.0),
+        ] {
             let rows = Same::new(30, text.clone());
             let mut grid = DataGridState::new("g", columns(3));
             grid.refresh(&rows).unwrap();
@@ -302,8 +323,10 @@ fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
             pivot.set_layout(layout, &rows).unwrap();
             let app = Tables { rows, grid, pivot };
             let begun = std::time::Instant::now();
-            let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(false, 1.0));
+            let mut rt = Runtime::new(app, view, (width, 800.0), Env::new(false, 1.0));
             rt.frame(0.0);
+            // A narrow table turns into cards once it knows its width.
+            rt.frame(16.0);
             let took = begun.elapsed().as_secs();
             let start: String = text.chars().take(4).collect();
             assert!(took < 20, "{start:?} took {took} s");
@@ -314,8 +337,19 @@ fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
 /// Scrolls through a table whose three columns are this wide, with prepared texts in all cells.
 fn scrolls_quickly(part: &str, width: f32, pages: u32) {
     let rows = Same::new(500, part.repeat(400 / part.chars().count()));
-    let wide = |column| ColumnSpec { width, ..column };
-    let mut grid = DataGridState::new("g", columns(3).into_iter().map(wide).collect());
+    // An arrangement with other widths than those of the host keeps them, also where the columns leave
+    // room (`DGR-051`).
+    let host = |column| ColumnSpec {
+        width: width + 1.0,
+        ..column
+    };
+    let mut grid = DataGridState::new("g", columns(3).into_iter().map(host).collect());
+    let mut config = grid.config().clone();
+    config.columns = grid.views();
+    for view in &mut config.columns {
+        view.width = width;
+    }
+    grid.set_config(config).unwrap();
     grid.refresh(&rows).unwrap();
     let pivot = PivotState::new("p", columns(3));
     let app = Tables { rows, grid, pivot };
@@ -527,6 +561,16 @@ fn sec006_a_stored_arrangement_has_few_filters_and_is_applied_quickly() {
         ..ViewConfig::default()
     };
     assert!(refused(sort).contains("sort"));
+    // The tests of a condition count like filters.
+    let tested = |filter_of| ViewConfig {
+        condition: ConditionGroup::all([Condition::Test(filter(filter_of))]),
+        ..ViewConfig::default()
+    };
+    let Filter::Is(all) = many.clone() else {
+        unreachable!()
+    };
+    assert!(refused(tested(Filter::IsNot(all))).contains("filter_values"));
+    assert!(refused(tested(Filter::NotContains("<-".repeat(30_000)))).contains("effort"));
     let layout = PivotLayout {
         filters: vec![filter(many)],
         ..PivotLayout::default()
@@ -536,13 +580,13 @@ fn sec006_a_stored_arrangement_has_few_filters_and_is_applied_quickly() {
     assert!(error.unwrap_err().to_string().contains("filter_values"));
 
     // Rows times values would be two billion comparisons.
-    let config = with(vec![filter(Filter::Is(
-        (10_000..110_000).map(value).collect(),
-    ))]);
-    let begun = std::time::Instant::now();
-    assert_eq!(plan(&rows, &columns(1), &config).unwrap().count, 10_000);
-    let took = begun.elapsed().as_secs();
-    assert!(took < 10, "took {took} s");
+    let many = || Filter::Is((10_000..110_000).map(value).collect());
+    for config in [with(vec![filter(many())]), tested(many())] {
+        let begun = std::time::Instant::now();
+        assert_eq!(plan(&rows, &columns(1), &config).unwrap().count, 10_000);
+        let took = begun.elapsed().as_secs();
+        assert!(took < 10, "took {took} s");
+    }
 }
 
 #[test]
@@ -643,4 +687,81 @@ fn sec006_a_damaged_stored_arrangement_is_checked_or_refused() {
     let long = format!(r#"{{"schema_version":1,"nodes":[{part}{{"panel":"a"}}],"closed":[]}}"#);
     let long = serde_json::from_str::<DashboardLayout>(&long);
     assert!(long.is_err_and(|e| !e.to_string().contains("axis")));
+}
+
+#[test]
+fn sec006_any_formula_is_computed_or_refused_with_its_place() {
+    let parts = [
+        "x",
+        "hunter2",
+        "sin",
+        "sqrt(",
+        "min(",
+        "log ",
+        "(",
+        ")",
+        ",",
+        "+",
+        "-",
+        "*",
+        "/",
+        "^",
+        "1e308",
+        "1e",
+        "0",
+        ".",
+        "2",
+        "\u{b2}",
+        "\u{3c0}",
+        "e",
+        " ",
+        "\n",
+        "\u{202e}",
+        "\0",
+        "\u{1f600}",
+        "x x",
+        "=",
+        "$(",
+        "'",
+    ];
+    let mut dice = Dice(31);
+    let mut read = 0;
+    for _ in 0..20_000 {
+        let text = dice.text(&parts, 24);
+        match Formula::new(&text) {
+            Ok(formula) => {
+                read += 1;
+                for x in [0.0, -1.5, 1e300, f64::NAN, f64::INFINITY] {
+                    let _ = formula.at(x);
+                }
+                if read % 50 == 0 {
+                    // Whatever it computes, it can be drawn.
+                    let drawn = Xy::new(vec![XySeries::formula("own", formula)]);
+                    assert!(drawn.is_ok_and(|d| d.home().iter().flatten().all(|v| v.is_finite())));
+                }
+            }
+            Err(error) => {
+                assert!(!error.to_string().contains(SECRET));
+                if let FormulaError::UnknownName { at } | FormulaError::Unexpected { at } = error {
+                    assert!(at <= text.chars().count(), "{text:?} {at}");
+                }
+            }
+        }
+    }
+    assert!(read > 200, "{read}");
+}
+
+#[test]
+fn sec006_a_formula_keeps_its_limits() {
+    let deep = |n: usize| format!("{}x{}", "(".repeat(n), ")".repeat(n));
+    assert!(Formula::new(&deep(50)).is_ok());
+    assert_eq!(Formula::new(&deep(200)), Err(FormulaError::TooDeep));
+    assert!(Formula::new(&"-".repeat(400)).is_err());
+    assert!(Formula::new(&format!("{}x", "-".repeat(400))).is_ok_and(|f| f.at(1.0) == 1.0));
+    assert_eq!(Formula::new(&"x^".repeat(200)), Err(FormulaError::TooDeep));
+    assert_eq!(Formula::new(&"x".repeat(501)), Err(FormulaError::TooLong));
+    assert_eq!(
+        Formula::new(&"(".repeat(50_000_000)),
+        Err(FormulaError::TooLong)
+    );
 }

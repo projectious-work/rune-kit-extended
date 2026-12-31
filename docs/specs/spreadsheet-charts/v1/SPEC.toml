@@ -1,0 +1,58 @@
+slug = "spreadsheet-charts"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-149"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user looks, reads and chooses."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Bars to the left"
+caption = "Bars can grow up, to the right or to the left."
+alt = "Stacked bars that begin at a line on the right and grow to the left, with the names of four halls on the right."
+file = "design/left.png"
+
+[[view]]
+kind = "screen"
+title = "Two axes"
+caption = "Rain in millimeters on the left, the temperature in degrees on the right."
+alt = "Blue bars with a dashed orange line above them, and an axis on each side."
+file = "design/climate.png"
+
+[[view]]
+kind = "screen"
+title = "Small parts beside"
+caption = "What is gray in the circle stands larger beside it."
+alt = "A circle with a gray part from which two lines lead to a bar of four parts."
+file = "design/bar-of-pie.png"
+
+[[view]]
+kind = "screen"
+title = "Stacked lines"
+caption = "The last line is the sum of all."
+alt = "Three lines with signs, each above the other."
+file = "design/energy.png"
+
+[[view]]
+kind = "screen"
+title = "High, low and close"
+caption = "Prices without an opening."
+alt = "Vertical lines with a small stroke to the right at the close."
+file = "design/prices.png"

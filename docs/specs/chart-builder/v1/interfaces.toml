@@ -1,0 +1,52 @@
+# Interface catalog of chart-builder (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"builder.table" = "200 columns, 2000000 values"
+places = 60
+series = 12
+radar_axes_least = 3
+slope_ends = 2
+rings = 6
+slices = 24
+field_side = "2 to 400"
+calendar_days = 1830
+
+[model]
+module = "model.chart"
+table = ["BuilderColumn::{numbers, times, names}(id, title, values).unit(unit)", "BuilderTable::new(Vec<BuilderColumn>) -> Result<BuilderTable, ModelError>; columns(), rows(), column(&Id), fitting(ChartChoice, Role)"]
+recipe = [
+  "ChartChoice::{Line, StackedLines, ShareLines, Area, StackedAreas, ShareAreas, Bars, StackedBars, ShareBars, HorizontalBars, LeftwardBars, Combination, Points, Curves, ConnectedPoints, Slope, Pie, Donut, Rings, PieOfPie, BarOfPie, Treemap, Sunburst, Marimekko, Histogram, Pareto, Boxes, Violins, Hexagons, Waterfall, Funnel, Stock, Calendar, Radar, Contours, Map}; ALL, has(Role), needs(Role), has_total(), totals(), directions(), looks()",
+  "Role::{X, Y, Group, Size, Second, Height, High, Low, Open, Volume}", "BarsToward::{Up, Right, Left}", "LineLook::{Plain, Marked, Smooth, SmoothMarked}", "CombinedMark::{Bars, StackedBars, Lines, Areas, StackedAreas}; ALL, SECOND", "Total::{Sum, Mean, Least, Most, Count}",
+  "Recipe { chart, x, y, group, size, first_end, total, second, height, high, low, open, volume, toward, look, marks, second_axis }, new(chart), column(Role), set_column(Role, Option<Id>), fitted(&table), suggested(&table), build(title, &table) -> Result<Built, RecipeGap>",
+  "Built { chart: BuiltChart, left_out }", "BuiltChart::{Core(ChartSpec), Statistical(StatSpec), Special(SpecialSpec), Donut { title, parts: Vec<SharePart> }, Calendar { title, days: DayValues }, Slope { title, ends: [String; 2], changes: Vec<BuiltChange> }, Prices(FinancialSpec), Hierarchy { title, data: Hierarchy, sunburst }, Map { title, values: Vec<(String, f64)> }}",
+  "BuiltChange { id, title, before, after, marked }",
+  "RecipeGap::{Needs(Role), Unfit(Role), TooMany { role, count, limit }, TooFew { role, count, least }, TooLong { days, limit }, Empty, Refused(ModelError)}",
+]
+stored = "with the feature serde: Recipe as { version = 1, chart, x, y, group, size, first_end, total }; what is not chosen or as at first is left out"
+
+[model_map]
+module = "model.map"
+names = ["MapShapes::named(&str) -> Option<Id>", "MapSpec::named_values(title, values by name) -> (MapSpec, Vec<String>)"]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain"]
+
+[view]
+module = "view.charts"
+builder = [
+  "BuilderState::new(key, title, BuilderTable) -> Result<BuilderState, ModelError>; table(), set_table(BuilderTable), title(), set_title(title), recipe(), set_recipe(Recipe), with_maps(), chart() -> Result<&BuiltChart, &RecipeGap>, left_out()",
+  "ChartBuilder::new(get, get_mut).on_event(Fn(&mut S, BuilderEvent, &mut Tx)).map(Fn(&S, &Kit) -> El).build(&S, &Kit, &mut Vec<El>)",
+]
+events = ["Changed(Recipe)"]
+messages = "SpecialMessages, an extension of the Kit: kit.with_ext(SpecialMessages { .. })"
+
+[stories]
+ids = ["charts.special.gauge"]
+
+[keys]
+builder = "Tab from choice to choice, Enter or Down opens, arrows and Enter choose, Escape closes"
+chart = "as the chart shown"

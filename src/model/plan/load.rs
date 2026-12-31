@@ -2,7 +2,8 @@
 //! numbers in thousandths of a minute, so that they add up exactly.
 
 use super::{Plan, Spans, Units, days_of};
-use crate::model::time::{Date, WorkCalendar, Zone};
+use crate::model::plot::Span;
+use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
 
 /// The thousandths of a minute in a minute.
 const FINE: i64 = 1_000;
@@ -37,13 +38,15 @@ pub struct Cause {
 }
 
 /// One assignment on the days it loads.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Placed {
     first: i64,
     /// Whether every day of the task counts, because none of them is a working day.
     every: bool,
     /// How many days it loads.
     days: i64,
+    /// The days on which the task pauses from midnight to midnight: first day, day after the last.
+    pauses: Vec<[i64; 2]>,
 }
 
 /// The work of the resources of one plan.
@@ -61,6 +64,24 @@ pub struct Loads {
 /// The date of a day number that came from a date.
 fn date(day: i64) -> Option<Date> {
     Date::from_day_number(day)
+}
+
+/// The working days from day `from` up to and without day `to`.
+fn working_days(calendar: &WorkCalendar, from: i64, to: i64) -> i64 {
+    match (date(from), date(to)) {
+        (Some(a), Some(b)) => calendar.working_days(a, b),
+        _ => 0,
+    }
+}
+
+/// The days that the pauses of a task take whole, within its days. Not all of its days: a task
+/// works before and behind each pause.
+fn paused_days(pauses: &[Span], [first, end]: [i64; 2]) -> Vec<[i64; 2]> {
+    let whole = pauses.iter().map(|p| {
+        let from = p.start_ms.div_euclid(DAY_MS) + i64::from(p.start_ms.rem_euclid(DAY_MS) > 0);
+        [from.max(first), p.end_ms.div_euclid(DAY_MS).min(end)]
+    });
+    whole.filter(|[from, to]| from < to).collect()
 }
 
 impl Loads {
@@ -85,15 +106,20 @@ impl Loads {
                 without_days[resource] += 1;
                 continue;
             };
-            let working = match (date(first), date(end)) {
-                (Some(a), Some(b)) => calendars[resource].working_days(a, b),
-                _ => 0,
+            let calendar = &calendars[resource];
+            let pauses = paused_days(&plan.pauses_of(task, zone), [first, end]);
+            let paused = |count: &dyn Fn(i64, i64) -> i64| -> i64 {
+                pauses.iter().map(|&[from, to]| count(from, to)).sum()
             };
+            let days_in = |from, to| working_days(calendar, from, to);
+            let working = days_in(first, end) - paused(&days_in);
             let every = working == 0;
+            let all = end - first - paused(&|from, to| to - from);
             placed[at] = Some(Placed {
                 first,
                 every,
-                days: if every { end - first } else { working },
+                days: if every { all } else { working },
+                pauses,
             });
             items[resource].push((first, end, at));
         }
@@ -129,9 +155,12 @@ impl Loads {
 
     /// What an assignment puts on one day of its task.
     pub(super) fn on(&self, plan: &Plan, resource: usize, assignment: usize, day: i64) -> i64 {
-        let Some(placed) = self.placed[assignment] else {
+        let Some(placed) = &self.placed[assignment] else {
             return 0;
         };
+        if placed.pauses.iter().any(|p| (p[0]..p[1]).contains(&day)) {
+            return 0;
+        }
         if !placed.every && !self.working(resource, day) {
             return 0;
         }
@@ -140,14 +169,17 @@ impl Loads {
             Units::Share { .. } if placed.every => 0,
             Units::Share { permille } => i64::from(permille) * self.capacities[resource],
             Units::Work { minutes } => {
-                let before = if placed.every {
-                    day - placed.first
-                } else {
-                    match (date(placed.first), date(day)) {
-                        (Some(a), Some(b)) => self.calendars[resource].working_days(a, b),
-                        _ => return 0,
+                let count = |from: i64, to: i64| {
+                    if placed.every {
+                        to - from
+                    } else {
+                        working_days(&self.calendars[resource], from, to)
                     }
                 };
+                // Pauses that begin later end later too.
+                let gone = placed.pauses.iter().take_while(|p| p[1] <= day);
+                let gone: i64 = gone.map(|p| count(p[0], p[1])).sum();
+                let before = count(placed.first, day) - gone;
                 let total = i64::from(minutes) * FINE;
                 (before + 1) * total / placed.days - before * total / placed.days
             }

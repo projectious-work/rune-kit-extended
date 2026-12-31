@@ -6,9 +6,11 @@ use std::rc::Rc;
 use rune::{El, Key, KeyEvent, Tx, TxHandler};
 use rune_kit::Kit;
 
-use super::state::{DataGridEvent, DataGridState};
+use super::state::{DataGridEvent, DataGridState, Editing};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::grid::{CellChange, CellValue, ReadLimits, RowSource, ViewConfig, WriteOptions};
+use crate::view::messages::GridTexts;
 
 pub(super) type Get<S> = Rc<dyn Fn(&S) -> &DataGridState>;
 pub(super) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DataGridState>;
@@ -45,6 +47,13 @@ fn history_key(event: &KeyEvent) -> Option<DataGridEvent> {
     event.is_command('y').then_some(DataGridEvent::Redo)
 }
 
+/// Why the host does not accept a value for a cell: row, column and value; `None` accepts it.
+pub(super) type Check<S> = Rc<dyn Fn(&S, &Id, &Id, &CellValue) -> Option<String>>;
+
+/// Takes the chart of a block.
+#[cfg(feature = "charts-core")]
+pub(super) type Charts<S> = Rc<dyn Fn(&mut S, crate::model::chart::ChartSpec, &mut Tx)>;
+
 /// Draws the editor of the host for a value.
 pub(super) type Editors = BTreeMap<Id, Rc<dyn Fn(&CellValue, &Kit, CellEdit) -> El>>;
 
@@ -57,6 +66,14 @@ pub(super) struct Link<S, R> {
     pub(super) limits: ReadLimits,
     pub(super) editors: Rc<Editors>,
     pub(super) options: WriteOptions,
+    pub(super) check: Option<Check<S>>,
+    /// Whether rows have details.
+    pub(super) details: bool,
+    pub(super) texts: Rc<GridTexts>,
+    /// How counts are written; the grid sets it with the texts.
+    pub(super) words: Option<Rc<Words>>,
+    #[cfg(feature = "charts-core")]
+    pub(super) charts: Option<Charts<S>>,
 }
 
 impl<S, R> Clone for Link<S, R> {
@@ -69,6 +86,12 @@ impl<S, R> Clone for Link<S, R> {
             limits: self.limits,
             editors: Rc::clone(&self.editors),
             options: self.options,
+            check: self.check.clone(),
+            details: self.details,
+            texts: Rc::clone(&self.texts),
+            words: self.words.clone(),
+            #[cfg(feature = "charts-core")]
+            charts: self.charts.clone(),
         }
     }
 }
@@ -87,6 +110,12 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             limits: ReadLimits::default(),
             editors: Rc::default(),
             options: WriteOptions::default(),
+            check: None,
+            details: false,
+            texts: Rc::default(),
+            words: None,
+            #[cfg(feature = "charts-core")]
+            charts: None,
         }
     }
 
@@ -171,8 +200,22 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         if editing.is_none_or(|e| self.editors.contains_key(&e.column)) {
             return;
         }
+        self.commit(s, tx);
+    }
+
+    /// Proposes the text of the editor. An entry that is refused stays in the editor.
+    fn commit(&self, s: &mut S, tx: &mut Tx) {
+        let kept = (self.get)(s).editing.as_ref().map(Editing::refused);
         let change = self.with(s, DataGridState::commit);
-        self.edited(s, change.into_iter().collect(), tx);
+        let changes: Vec<CellChange> = change.into_iter().collect();
+        if self.accepts(s, &changes) {
+            self.propose(s, changes, tx);
+        } else {
+            self.with(s, |state, source| {
+                state.editing = kept;
+                state.keep_row(source);
+            });
+        }
     }
 
     /// Ends the editing when the table selected another cell than the edited one. Whether the
@@ -207,17 +250,42 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         });
     }
 
-    fn edited(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
+    /// Proposes changes that the check of the host accepts.
+    pub(super) fn edited(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
+        if !changes.is_empty() && self.accepts(s, &changes) {
+            self.propose(s, changes, tx);
+        }
+    }
+
+    fn propose(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
         if !changes.is_empty() {
             self.send(s, DataGridEvent::Edited(changes), tx);
         }
     }
 
-    /// Folds or opens the group of a line and reports it.
+    /// Folds or opens the group of a line, the rows below a row or its details, and reports it.
     pub(super) fn fold(&self, s: &mut S, key: &str, open: bool, tx: &mut Tx) {
+        if let Some(row) = (self.get)(s).row_of(key) {
+            if (self.get)(s).branch_open(&row).is_none() {
+                self.show_details(s, &row, open, tx);
+            } else if self.with(s, |state, source| state.close_row(source, &row, open)) {
+                let closed = (self.get)(s).closed_rows();
+                self.send(s, DataGridEvent::ClosedRowsChanged(closed), tx);
+                self.report_selection(s, tx);
+            }
+            return;
+        }
         if self.with(s, |state, source| state.fold(source, key, open)) {
             let folded = (self.get)(s).collapsed();
             self.send(s, DataGridEvent::CollapsedChanged(folded), tx);
+        }
+    }
+
+    /// Opens or closes the details of a row and reports it.
+    pub(super) fn show_details(&self, s: &mut S, row: &Id, open: bool, tx: &mut Tx) {
+        if self.details && self.with(s, |state, source| state.show_details(source, row, open)) {
+            let opened = (self.get)(s).opened_details();
+            self.send(s, DataGridEvent::DetailsChanged(opened), tx);
         }
     }
 
@@ -232,10 +300,29 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         }
         // The user may have scrolled the column of the cursor away.
         (self.get)(s).reveal_column(tx);
-        if self.with(s, |state, source| state.open_editor(source, &self.editors)) {
+        if self.open_with(s, None, tx) {
+            return;
+        }
+        // A cell without an editor opens what belongs to its row.
+        let state = (self.get)(s);
+        if let Some(row) = state.cursor_row() {
+            let open = state.branch_open(&row);
+            let open = open.unwrap_or_else(|| state.opened.contains(&row));
+            let key = state.row_key(&row);
+            self.fold(s, &key, !open, tx);
+        }
+    }
+
+    /// Opens the editor of the cursor, with a text that the user has typed. Whether there is one.
+    pub(super) fn open_with(&self, s: &mut S, typed: Option<&str>, tx: &mut Tx) -> bool {
+        let opened = self.with(s, |state, source| {
+            state.open_editor(source, &self.editors, typed)
+        });
+        if opened {
             let key = format!("{}/editor", (self.get)(s).key);
             tx.focus_when_shown(key, false);
         }
+        opened
     }
 
     /// The keys that the table does not know. `true` keeps the key from the table.
@@ -258,7 +345,43 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             return false;
         }
         state.pressed = None;
+        if let Some(taken) = self.block_key(s, event, tx) {
+            return taken;
+        }
+        let taken = self.grid_key(s, event, (plain, on_group), tx);
+        self.report_block(s, tx);
+        taken
+    }
+
+    /// The keys that move the cursor, open and select. `plain` is a key without others held.
+    fn grid_key(
+        &self,
+        s: &mut S,
+        event: &KeyEvent,
+        (plain, on_group): (bool, bool),
+        tx: &mut Tx,
+    ) -> bool {
+        let state = (self.get_mut)(s);
         match &event.key {
+            Key::Up | Key::Down if event.mods.alt && self.details => {
+                let Some(row) = state.cursor_row() else {
+                    return false;
+                };
+                self.show_details(s, &row, event.key == Key::Down, tx);
+            }
+            // The cursor does not stop on details.
+            Key::Up | Key::Down if plain => {
+                if !state.pass_details(event.key == Key::Down, tx) {
+                    return false;
+                }
+                self.report_selection(s, tx);
+            }
+            // The table opens and closes rows, and goes to the row above, from the first column.
+            Key::Left | Key::Right
+                if plain && !on_group && state.folds_with(event.key == Key::Right) =>
+            {
+                return false;
+            }
             // The table folds and opens the group of the cursor.
             Key::Left | Key::Right if plain && on_group => return false,
             Key::Left | Key::Right if plain => {
@@ -276,6 +399,12 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                 }
             }
             Key::Enter if plain => self.open(s, tx),
+            Key::Text(c) if plain && c == " " && state.ticks.on => {
+                let Some(row) = state.cursor_row() else {
+                    return false;
+                };
+                self.tick(s, &row, event.mods.shift, tx);
+            }
             Key::Text(c) if plain && c == " " => {
                 if !state.select_cursor() {
                     return false;
@@ -289,6 +418,10 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                 self.report_selection(s, tx);
             }
             // The table selects the rows after this and reports nothing (`DGR-040`).
+            _ if event.is_command('a') && !event.mods.alt && state.ticks.on => {
+                state.tick_all();
+                self.report_selection(s, tx);
+            }
             _ if event.is_command('a') && !event.mods.alt => {
                 let all = state.all_rows();
                 if !all.is_empty() && state.note_selection(&all) {
@@ -328,8 +461,13 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             // The controls of the host decide what these keys do.
             Key::Enter | Key::Tab if own => return false,
             Key::Enter | Key::Tab => {
-                let change = self.with(s, DataGridState::commit);
-                self.edited(s, change.into_iter().collect(), tx);
+                self.commit(s, tx);
+                let state = (self.get_mut)(s);
+                if state.editing.is_none() && state.block.on {
+                    state.next_cell(event.key == Key::Tab, event.mods.shift, tx);
+                    self.report_selection(s, tx);
+                    self.report_block(s, tx);
+                }
             }
             Key::Escape => self.close_editor(s),
             _ => return false,

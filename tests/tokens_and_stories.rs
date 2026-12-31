@@ -1,4 +1,4 @@
-//! The token groups and the story catalogue (`token-contract-and-stories@v2`). The tests also write a
+//! The token groups and the story catalogue (`token-contract-and-stories@v3`). The tests also write a
 //! picture of every story to `target/gallery/stories/`.
 
 // Helpers of a test are test code too.
@@ -24,7 +24,7 @@ use rune_kit_extended::view::tokens::{
 };
 use serde_json::Value;
 
-const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v2/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v3/interfaces.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 /// Group, field and value of every token; the items of an array one after the other.
@@ -55,7 +55,7 @@ group!(grid, GridTokens,
 group!(chart, ChartTokens,
     colors: background, axis, grid_line, label, sequential_low, sequential_high, diverging_low, diverging_middle, diverging_high, gain, loss, missing, crosshair, selection, annotation;
     arrays: series;
-    sizes: line_width, marker_size);
+    sizes: guide_width, axis_width, outline_width, line_width, strong_width, marker_size, area_share);
 group!(planning, PlanningTokens,
     colors: working, non_working, label, task, summary, milestone, baseline, open, dependency, today, conflict, preview, pending;
     arrays: ;
@@ -67,7 +67,7 @@ group!(document, DocumentTokens,
 group!(graph, GraphTokens,
     colors: node_bg, node_border, node_text, edge, edge_label, group_bg, highlight, error;
     arrays: ;
-    sizes: );
+    sizes: edge_width, edge_strong);
 
 fn values(kit: &Kit) -> Values {
     [patterns, grid, chart, planning, document, graph]
@@ -138,7 +138,7 @@ fn tcs001_the_groups_have_the_fields_of_the_catalog() {
         .collect();
     let want: BTreeSet<_> = catalog().iter().map(|c| (c.0, c.1)).collect();
     assert_eq!(have, want);
-    assert_eq!(want.len(), 69);
+    assert_eq!(want.len(), 76);
 }
 
 #[test]
@@ -502,6 +502,7 @@ fn plv_each_planning_view_has_a_story() {
 fn tcs014_the_list_is_in_the_order_of_the_features() {
     let order = [
         "patterns",
+        "special-inputs",
         "workbench",
         "data-grid",
         "charts-core",
@@ -512,6 +513,28 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "document-view",
         "diagrams",
         "embeds",
+        "export",
+        "charts-special",
+        "mobile",
+        "node-editor",
+        "maps",
+        "scheduling",
+        "exchange",
+        "print",
+        "editors",
+        "viewers",
+        "notices",
+        "assistant",
+        "operations",
+        "math",
+        "drawings",
+        "chemistry",
+        "biology",
+        "chess",
+        "algorithms",
+        "bibliography",
+        "chords",
+        "canvas",
     ];
     let ranks: Vec<_> = stories()
         .iter()
@@ -564,6 +587,8 @@ fn rka052_the_views_have_their_stories() {
     }
     if cfg!(feature = "workbench") {
         want.insert(0, "workbench.dashboard.columns");
+        want.insert(1, "workbench.docking.tabs");
+        want.insert(2, "workbench.ribbon.groups");
     }
     assert_eq!(ids, want);
 }

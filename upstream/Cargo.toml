@@ -1,4 +1,4 @@
-# Compiled evidence for docs/upstream-inventory.md (upstream-inventory@v1, UPI-010 and UPI-011).
+# Compiled evidence for docs/upstream-inventory.md (upstream-inventory@v2, UPI-010 and UPI-011).
 [package]
 name = "upstream-evidence"
 version = "0.0.0"

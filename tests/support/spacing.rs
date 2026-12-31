@@ -1,4 +1,4 @@
-//! Measures the distances between separate controls (`separate_controls` of `design-layer@v3`) in
+//! Measures the distances between separate controls (`separate_controls` of `design-layer@v5`) in
 //! a headless window, for the tests of the components and of the gallery.
 
 use rune_kit_extended::rune::{ElementInfo, Runtime};
@@ -62,7 +62,15 @@ fn family(key: &str) -> Option<&str> {
         let mut ends = key[from..].match_indices('/').map(|(at, _)| from + at);
         ends.nth(parts - 1).map(|at| &key[..at])
     };
+    // Year, month and day are the parts of one field.
+    let date = || {
+        let from = key.rfind("/date-")?;
+        ["year", "month", "day"]
+            .contains(&&key[from + 6..])
+            .then(|| &key[..from])
+    };
     end("/filter/", 1)
+        .or_else(date)
         .or_else(|| end("/columns/column/", 1))
         .or_else(|| end("/columns/groups/", 1))
 }
@@ -80,7 +88,8 @@ pub fn too_close<S: 'static>(
     let mut out = Vec::new();
     for (n, &a) in found.iter().enumerate() {
         for &b in &found[n + 1..] {
-            let (p, q) = (all[a].rect, all[b].rect);
+            // What a scrolled list cuts off is not there.
+            let (p, q) = (all[a].visible, all[b].visible);
             // The free distance on both axes; below zero where they overlap on it.
             let free = |at: usize| (q[at] - p[at] - p[at + 2]).max(p[at] - q[at] - q[at + 2]);
             let (beside, below) = (free(0), free(1));
@@ -89,6 +98,11 @@ pub fn too_close<S: 'static>(
             }
             let gap = beside.max(below);
             let (left, right) = (name(a), name(b));
+            // The names of the columns are the head of the list of files below them.
+            let head = |k: &str| k.find("/order/").map(|at| format!("{}/list", &k[..at]));
+            if head(&left).is_some_and(|list| list == right) {
+                continue;
+            }
             let list = family(&left).is_some() && family(&left) == family(&right);
             // The outline of a document is a list of links.
             let list = list || [&left, &right].iter().all(|k| k.contains("/outline/"));

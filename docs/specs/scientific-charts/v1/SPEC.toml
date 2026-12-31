@@ -1,0 +1,58 @@
+slug = "scientific-charts"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-29"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user only looks, reads and chooses."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Scatter matrix"
+caption = "Every property against every other."
+alt = "A grid of point clouds for four properties, histograms on the diagonal and correlations above it."
+file = "design/matrix.png"
+
+[[view]]
+kind = "screen"
+title = "Parallel axes"
+caption = "Each line is one trial."
+alt = "Four vertical axes with a line for each trial in the color of its material."
+file = "design/parallel.png"
+
+[[view]]
+kind = "screen"
+title = "Contours"
+caption = "Lines of the same temperature on a plate."
+alt = "Rings around two warm places with their levels."
+file = "design/contours.png"
+
+[[view]]
+kind = "screen"
+title = "Spectrogram"
+caption = "Which tones a sound has at each moment."
+alt = "A rising line and a short level tone over a quiet ground."
+file = "design/spectrogram.png"
+
+[[view]]
+kind = "screen"
+title = "Hexagons"
+caption = "Cells count the points."
+alt = "Hexagons that are darker where more points lie."
+file = "design/hexagons.png"

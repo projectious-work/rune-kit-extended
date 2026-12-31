@@ -1,0 +1,46 @@
+# Interface catalog of gauge-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.parts" = 100
+"special.bands" = 100
+"special.values" = 20000
+"special.places" = "one value for each axis"
+
+[model]
+module = "model.chart"
+goals = [
+  "Goal { id, title, value: Option<f64>, target: Option<f64>, limit: bool, scale: [f64; 2], bands }, new(id, title, value, scale).target(f64).limit(f64).bands(Vec<GoalBand>); band(), met() -> Option<bool>, reached(), beyond(), along(f64)",
+  "GoalBand::new(title, to, Quality)", "Quality::{Poor, Fair, Good}",
+  "Gauge::new(Goal) -> Result<Gauge, ModelError>; goal()", "Goals::new(Vec<Goal>) -> Result<Goals, ModelError>; goals()",
+]
+funnel = ["Stage { id, title, value: Option<f64> }, new(id, title, value)", "Funnel::new(Vec<Stage>) -> Result<Funnel, ModelError>; stages(), figures() -> &[StageFigures]"]
+radar = [
+  "SpecialSeries { id, title, values: Arc<[Option<f64>]> }, new(id, title, values)",
+  "RadarAxis::new(title).scale(from, to)", "Radar::new(Vec<RadarAxis>, Vec<SpecialSeries>) -> Result<Radar, ModelError>; axes(), scales(), series(), along(series, axis), beyond(series, axis)",
+]
+spec = ["SpecialSpec::new(title, impl Into<SpecialData>).axes(x, y).unit(unit); title(), axis_titles(), unit_text(), data()",]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain", "out_of_order"]
+
+[view]
+module = "view.charts"
+chart = [
+  "SpecialState::new(key, SpecialSpec); spec(), set_spec(SpecialSpec), shape(), set_shape(usize), shows_table(), set_table(bool), is_shown(&Id), set_shown(&Id, bool), current() -> Option<SpecialItem>, ranges(), set_range(axis, Option<[f64; 2]>)",
+  "with the feature export: SpecialState::sheet(&Zone, &SpecialMessages) -> Sheet",
+  "SpecialChart::new(get, get_mut).data(Loadable<()>).title(bool).legend(bool).toolbar(bool).tooltip(bool).on_event(Fn(&mut S, SpecialEvent, &mut Tx)).build(&S, &Kit)",
+  "SpecialItem::{Entry(Id), Value { series, at }, Place { column, row }}",
+]
+events = ["Activated(SpecialItem)", "TableToggled(bool)", "ShapeChanged(usize)", "SeriesToggled { id, shown }", "RangesChanged"]
+messages = "SpecialMessages, an extension of the Kit: kit.with_ext(SpecialMessages { .. })"
+
+[stories]
+ids = ["charts.special.gauge"]
+
+[keys]
+chart = "Arrows previous/next item, Home/End first/last, Enter activate, Escape clear, T table, V next picture where there is one"
+table = "Up/Down, Left/Right, Page Up/Down, Home/End scroll"

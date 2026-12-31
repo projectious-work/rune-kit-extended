@@ -1,0 +1,38 @@
+slug = "charts-3d"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-106"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A surface with its axes"
+caption = "Temperature over length and width, with a legend below."
+alt = "A blue surface with two hills over a floor with the axes Length in m and Width in m and the height Temperature in degrees. Below stands a legend from 15.0 to 32.0."
+file = "design/page-3d-charts-light.png"
+
+[[view]]
+kind = "screen"
+title = "A cloud of points"
+caption = "Two series in a box with three axes."
+alt = "Points in several colors in a box whose axes are Age in days, Effort in h and Size in lines, with a legend of the series."
+file = "design/cloud-light.png"

@@ -1,0 +1,38 @@
+slug = "scene-views"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-50", "F-51"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An office in three dimensions"
+caption = "Desks with names, buttons above the scene."
+alt = "A hall with walls on two sides, six desks in blue and green with their names, a column and a ball. Above are buttons for zoom, Show all, Objects, four directions and the tools Turn, Pan, Move, Measure and Section."
+file = "design/page-3d-scene-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same office as a plan"
+caption = "The same desks from above, on a grid."
+alt = "A light floor on a grid with six named desks in two rows and a round column."
+file = "design/page-2d-scene-light.png"

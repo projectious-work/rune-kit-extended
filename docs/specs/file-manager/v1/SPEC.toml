@@ -1,0 +1,37 @@
+slug = "file-manager"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-85"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = false
+architecture = "The file manager is one more component inside the library."
+module = "It stands in a new module of its own for files."
+network = "The library opens no connection and reads no file."
+data = "Nothing is stored; the application keeps the files."
+process = "The user asks, the application does it or refuses with a reason."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "The components are new; nothing that applications use today changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The files of a project"
+caption = "Folders come first; the headings change the order."
+alt = "The page File manager with the buttons New folder, Open, Rename, Move and Delete, a choice between list and tiles, and ten entries with name, size and date."
+file = "design/rows.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "Size and date stand below the name."
+alt = "The same entries in one column, each with its size and date below its name."
+file = "design/phone.png"

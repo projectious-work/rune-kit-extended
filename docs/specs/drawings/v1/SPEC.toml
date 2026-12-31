@@ -1,0 +1,44 @@
+slug = "drawings"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-129"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more part inside the library: a pen for drawings, and one view for all of them."
+module = "The architecture names the new part model.drawing."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An automaton reads a word"
+caption = "The state that is reached is filled, and the last step is blue."
+alt = "Three round states in a row with arrows named a and b. The last one has a double ring and is filled, because the word ab was read and accepted."
+file = "design/automaton.png"
+
+[[view]]
+kind = "screen"
+title = "Two processes share a key"
+caption = "Transitions that can fire are filled."
+alt = "Round places with black tokens and square transitions, joined by arrows. The key stands between two processes; both transitions that take it are orange."
+file = "design/petri.png"
+
+[[view]]
+kind = "flow"
+title = "From data to a drawing"
+caption = "Each kind of drawing only says what stands where."
+alt = "The application gives states and transitions. The kind of drawing places them with the pen. The view draws them in the colors of the theme and tells the application what the user selects."
+file = "diagrams/flow.toml"

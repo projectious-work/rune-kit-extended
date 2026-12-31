@@ -7,7 +7,7 @@
 
 /// How far outside the plot a line may reach. Far enough that a sample just beyond an edge keeps
 /// its own position, near enough that any stroke stays well within what Rune draws.
-const MARGIN: f64 = 1_000.0;
+pub(super) const MARGIN: f64 = 1_000.0;
 
 /// The point at `t` of the way from `a` to `b`.
 fn between(a: [f64; 2], b: [f64; 2], t: f64) -> [f64; 2] {

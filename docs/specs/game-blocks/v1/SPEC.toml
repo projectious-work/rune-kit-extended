@@ -1,0 +1,31 @@
+slug = "game-blocks"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-53"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-sim`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The game of the example"
+caption = "Player, platforms and stars, with the score on top and buttons for touch above."
+alt = "A small figure stands on a green floor. Before it are diamond-shaped stars, some above floating platforms. At the top left stands 0 of 6 stars. Above the scene are buttons for left, right, jump, New game and Replay."
+file = "design/page-game-light.png"

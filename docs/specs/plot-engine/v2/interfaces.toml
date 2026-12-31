@@ -1,0 +1,123 @@
+# Interface catalog of plot-engine (feature v2).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+trial_catalog = "docs/specs/rendering-trial/v2/interfaces.toml"
+
+# --- Module model.plot ---
+
+[axis]
+added = ["Axis::Log: positive numbers, by decimal logarithm"]
+narrowest = "a logarithmic window whose end is at least 1.000001 times its start"
+
+[log_ticks]
+target = "at most the number of ticks that the trial's rule gives for the length"
+whole_powers = "a power of ten each; where there are too many, every 2nd, 5th, 10th, 20th and so on"
+between = "2 and 5 times each power as well, where all of them fit the target"
+narrow = "a window that holds fewer than two of these gets the ticks of a linear axis"
+
+[time_ticks]
+short = "the steps of the trial up to 7 days, then 14 days; multiples of the step since 1970"
+months = "1, 2, 3 or 6 months, counted from January; the reported step is 30 days for each month"
+years = "1, 2 or 5 times a power of ten years, counted from the year 0; the reported step is 365 days for each year"
+choice = "the smallest step that is at least the window divided by the target; a month counts as 30.5 days there"
+target = "one tick for each 56 points along any x axis, two at least; along y the rule of the trial, one for each 40 points"
+
+[time_labels]
+below_a_minute = "13:05:20, and 2 Mar 13:05:20 where the day differs from that of the label before"
+below_a_day = "2 Mar 13:05 at the first label and after a change of the day, else 13:05; midnight is 2 Mar"
+days = "16 Feb 2026 at the first label and after a change of the year, else 16 Feb"
+months = "Feb 2026 in the same way, else Feb"
+years = "2026"
+
+[layer]
+constructors = ["Layer::area(id: Id, samples: Arc<[Sample]>, base: f64) -> Result<Layer, ModelError>"]
+methods = ["Layer::bridged(self) -> Layer: lines and areas only, no effect on others"]
+area_errors = "those of a line, and before them non_finite with index 0 for a base that is not finite"
+
+[plot_state]
+methods = [
+  "check(&self) -> Result<(), ModelError>",
+  "left_out(&self, layer: &Id) -> Option<usize>",
+  "extent(&self) -> Option<Viewport>",
+  "set_follow_latest(&mut self, on: bool)",
+  "follows_latest(&self) -> bool",
+  "set_x_window(&mut self, x: Window) -> bool",
+  "set_drag_mode(&mut self, mode: DragMode)",
+  "selection(&self) -> Option<Window>",
+  "set_selection(&mut self, x: Option<Window>)",
+  "step(&mut self, step: Step) -> Option<Hit>",
+  "current(&self) -> Option<&Hit>",
+  "clear_current(&mut self)",
+]
+extent_of_one_value = "half a unit on each side; on a time axis half a day; on a logarithmic axis from a half to twice the value"
+
+[drag_mode]
+variants = ["Pan (default)", "Select"]
+intervals = "in both modes a drag that starts on an interval moves it"
+
+[step]
+variants = ["Next", "Previous", "First", "Last", "NextLayer", "PreviousLayer"]
+start = "without a current item every step starts at the first present item inside the viewport, in the order of the layers; if none is inside, at the first present item"
+ends = "at the last item Next returns that item again; no wrapping"
+
+[plot_event]
+added = ["Range(Option<Window>): the selection after a drag; None when it was cleared"]
+
+[primitive]
+added = ["Area { points: Vec<[f32; 2]>, base: f32, role: PaintRole }: filled between the points and the horizontal line at base"]
+
+[paint_role_variants]
+added = ["Area(u8)", "Selection", "Annotation"]
+
+# --- Module view.render ---
+
+# The field of ChartTokens, or of PlanningTokens where named.
+[paint_role]
+Background = "background"
+Grid = "grid_line"
+Axis = "axis"
+Series = "series, repeated after the fifth"
+Area = "series, at area_share of its opacity"
+Gain = "gain"
+Loss = "loss"
+Task = "PlanningTokens.task"
+Crosshair = "crosshair"
+Hover = "selection"
+Selection = "selection, at a fifth of its opacity"
+Annotation = "annotation"
+Preview = "PlanningTokens.preview"
+labels = "label"
+
+# Takes the place of the widths in [scene] and of [strokes] patterns of rendering-trial@v2. The fields of ChartTokens hold the same numbers.
+[stroke]
+line = "2.25 points; a run of one sample is a circle of twice that"
+axis = "1.25 points inside the plot; also wicks and reference lines"
+grid = "1 point"
+marker = "7 points"
+connection = "the line between the points of a category: 5 points in 45 % of the axis; its points: 12 points"
+outline = "1.5 points: the edge of a pale area, whiskers"
+
+[pattern]
+dashed = "4 times the width on, 2.5 times off"
+dotted = "circles of 1.25 times the width, 3 times the width from middle to middle"
+anchors = "places along x at multiples of a power of two in the unit of the axis, 60 to 120 points apart; between two of them lies a whole number of periods, so that both ends have the middle of a dash or dot"
+dense = "between two anchors where the line is more than 3 times as long as its extent in x and y together, the pattern is counted along x"
+ends = "at an end of the line a rest of a dash shorter than the width is left out"
+alone = "a line without anchors, such as a sign of the legend, begins and ends with a whole dash and has at least two"
+
+[surface]
+methods = ["PlotSurface::labels(self, place: LabelPlace) -> Self"]
+label_place = ["Beside (default)", "Inside"]
+
+[label_room]
+left = "the widest label of the y ticks and space.related of the design layer, rounded up to a multiple of 8 points"
+bottom = "space.related and the height of one label"
+right = "space.group, for the half of the last x label"
+top = "half the height of a label, for the y label at the upper end"
+most = "left at most a third of the width; without room for a plot of 40 by 40 points the labels are left out"
+ends = "an x label at the edge of the surface is moved by at most space.control, else left out"
+
+[tick_mark]
+length = "space.control of the design layer, from the axis outward"
+gap = "from the mark to its label the rest of space.related"
+look = "1 point wide, in the color of the axis"

@@ -1,4 +1,4 @@
-//! The statistical charts of the page `charts`, from computed data (`statistical-charts@v1`).
+//! The statistical charts of the page `charts`, from computed data (`statistical-charts@v2`).
 
 use rune::{El, col};
 use rune_kit_extended::model::base::{Id, ModelError};
@@ -10,6 +10,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{StatisticalChart, StatisticalState};
 
 use super::Gallery;
+use super::export;
 
 const HEIGHT: f32 = 380.0;
 const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -134,5 +135,7 @@ fn get_mut<const N: usize>(g: &mut Gallery) -> &mut StatisticalState {
 /// The chart at `N` of the page.
 pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let chart = StatisticalChart::new(get::<N>, get_mut::<N>);
-    col().h(HEIGHT).self_stretch().child(chart.build(state, k))
+    let key = format!("statistics/{N}");
+    let chart = export::on(state, k, &key, get::<N>, chart.build(state, k));
+    col().h(HEIGHT).self_stretch().child(chart)
 }

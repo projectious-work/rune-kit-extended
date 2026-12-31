@@ -1,0 +1,55 @@
+# Interface catalog of xy-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.parts" = 100
+"special.values" = 20000
+"special.vectors" = 10000
+
+[limits_formula]
+characters = 500
+depth = 60
+
+[model]
+module = "model.chart"
+series = [
+  "XySeries::new(id, title, Vec<(f64, Option<f64>)>), function(id, title, Fn(f64) -> f64), formula(id, Formula), course(id, title, [from, to], Fn(f64) -> [f64; 2]), cumulative(id, title, &[Option<f64>])",
+  "XySeries::mark(XyMark), within(from, to), filled(from, to); drawn_as(), is_rule(), is_function(), area(), at(f64) -> Option<f64>",
+  "XyMark::{Points, Line, Both, Steps, Stems}",
+]
+axes = ["XyAxis::default().ends(from, to).log().in_pi(); is_in_pi(), kind()"]
+chart = ["Xy::new(Vec<XySeries>) -> Result<Xy, ModelError>; axes(x, y) -> Result, through_zero(), equal() -> Result; series(), x(), y(), is_through_zero(), is_equal(), home(), listed(series), shows(x, y)"]
+formula = ["Formula::new(&str) -> Result<Formula, FormulaError>, with(&str, variables: &[&str]) -> Result; text(), at(f64) -> f64, value(&[f64]) -> f64"]
+flow = [
+  "Flow::new(x, y, Vec<Option<[f64; 2]>>) -> Result<Flow, ModelError>, of(x: [f64; 2], y: [f64; 2], [columns, rows], Fn(f64, f64) -> [f64; 2]) -> Result",
+  "Flow::x(), y(), given(column, row), vector(column, row), strength([f64; 2]), angle([f64; 2]) -> Option<f64>, strongest(), lines(), between([f64; 2]) -> Option<[f64; 2]>",
+]
+spec = ["SpecialData::{Xy, Flow}"]
+
+[formula]
+numbers = "digits with a point, such as 0.5 or 2e-3"
+constants = ["pi", "π", "e"]
+functions = ["sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "exp", "ln", "log", "sqrt", "abs", "floor", "ceil", "round", "sign", "min", "max"]
+signs = ["+", "-", "*", "/", "^", "(", ")", ","]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain", "out_of_order"]
+formula = ["Empty", "TooLong", "TooDeep", "UnknownName { at }", "Unexpected { at }"]
+
+[view]
+module = "view.charts"
+chart = [
+  "SpecialChart, SpecialState and SpecialEvent of scientific-charts@v1",
+  "SpecialState::view() -> Option<[[f64; 2]; 2]>, set_view(Option<[[f64; 2]; 2]>) -> bool",
+]
+events = ["ViewChanged"]
+messages = "SpecialMessages: xy_summary, flow_summary, arrows, streams, strength, direction, longest_arrow, widest_line"
+
+[stories]
+ids = ["charts.special.functions"]
+
+[keys]
+chart = "Arrows previous/next point and series, Home/End first/last, Enter activate, Escape clear, T table, V arrows or streamlines, + and - zoom, 0 all data"

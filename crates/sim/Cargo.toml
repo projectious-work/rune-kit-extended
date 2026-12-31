@@ -1,0 +1,30 @@
+[package]
+name = "rune-kit-extended-sim"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "Simulation in fixed steps with pause, speed, snapshots and replay, without a window. Physics and game building blocks are options."
+repository = "https://github.com/projectious-work/rune-kit-extended"
+
+[lints]
+workspace = true
+
+# No crate of the Rune repository, and nothing optional by default (RKA-087).
+[features]
+default = []
+serde = ["dep:serde"]
+physics-2d = ["dep:rapier2d"]
+physics-3d = ["dep:rapier3d"]
+game = []
+
+[dependencies]
+serde = { version = "1", optional = true, features = ["derive"] }
+thiserror = "2"
+# `enhanced-determinism` replaces the platform's functions of mathematics by the same code everywhere.
+rapier2d = { version = "0.36", optional = true, default-features = false, features = ["dim2", "enhanced-determinism", "f32", "std"] }
+rapier3d = { version = "0.36", optional = true, default-features = false, features = ["dim3", "enhanced-determinism", "f32", "std"] }
+
+[dev-dependencies]
+serde_json = "1"

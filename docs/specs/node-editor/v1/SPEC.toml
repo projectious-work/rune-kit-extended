@@ -1,0 +1,37 @@
+slug = "node-editor"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-86"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more component inside the library."
+module = "It stands in the modules for graphs that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The steps that make a report"
+caption = "The last link is still missing; it can be drawn or set with buttons."
+alt = "Cards with named ports on both sides, joined by curved lines; the last one lies outside, as the overview map shows. Above them buttons for the zoom, undo, redo and arranging, and one button for each kind of node. A grid of dots lies behind the cards."
+file = "design/page.png"
+
+[[view]]
+kind = "flow"
+title = "How a change is made"
+caption = "The application decides; what it refuses disappears."
+alt = "The user draws a link. The editor proposes a change. The application accepts it, and it becomes a step that can be undone, or refuses it, and the view goes back."
+file = "diagrams/flow.toml"

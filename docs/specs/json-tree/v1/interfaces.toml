@@ -1,0 +1,29 @@
+# Interface catalog of json-tree (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "viewers"
+
+[model_viewers]
+document = "JsonDocument: parse(text, &JsonLimits) -> Result<JsonDocument, JsonError>, source(), len(), kind(value) -> Option<JsonKind>, count(value), raw(value), name(value), shown(value), path(value)"
+tree = "JsonTree::new(document): document(), len(), version(), row(at) -> Option<JsonRow>, cursor(), move_to(at), open_levels(n), set_open(at, bool), holder(at), search(text), query(), found(), at_match(), is_match(value), step_match(back)"
+kinds = ["Object", "List", "Text", "Number", "Bool", "Null"]
+
+[errors]
+json_error = "JsonError { fault: JsonFault, line, column }"
+faults = ["Syntax", "End", "Limit(name)"]
+
+[limits]
+json = "JsonLimits { bytes: 16_777_216, values: 500_000, depth: 256 }, set by the host"
+
+[view_viewers]
+state = "JsonTreeState::new(document): tree() -> &JsonTree, tree_mut() -> &mut JsonTree"
+view = "JsonTreeView::new(key, label, state, state_mut): build(&S, &Kit) -> El"
+messages = "ViewerMessages, an extension of the Kit; its fields that start with data_"
+tokens = "ViewerTokens: data_name, data_text, data_number, data_word, search_match, search_current"
+
+[view_stories]
+ids = ["viewers.json-tree.open"]
+
+[gallery]
+page = "json-tree"
+group = "data"

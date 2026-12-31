@@ -9,7 +9,7 @@ use super::helpers::flex;
 use super::{close, is_open, toggle};
 use rune_kit_extended::view::theme_projectious::rune_theme_projectious::icons as t;
 
-use super::super::G;
+use super::super::{G, looks};
 
 /// State of the screens.
 pub struct Screens {
@@ -96,6 +96,8 @@ fn choice(s: &G, k: &Kit, layer: &mut Vec<El>, key: &'static str, label: &str, o
         .label(label)
         .placeholder("Please choose")
         .appearance(SelectAppearance::Field)
+        // As high as the text fields beside it; Rune's own height is 28.
+        .control_size(ControlSize::Regular)
         .fill()
         .current(current.as_deref())
         .open(is_open(s, key))
@@ -401,7 +403,7 @@ pub(super) fn dashboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         panel(k)
             .w(0.0)
             .grow(1.0)
-            .min_w(190.0)
+            .min_w(172.0 * k.text_scale())
             .padding(20.0)
             .gap(8.0)
             .child(
@@ -415,15 +417,24 @@ pub(super) fn dashboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .child(text(value.to_owned()).font(heading(k, 30.0, 700.0)).color(k.c.text_strong))
             .child(row().child(Badge::new(change.to_owned()).colors(tone.bg, tone.fg, None).build(k)))
     };
+    // Two pairs: four beside each other, or two and two, but never three and one.
+    let two = |left: El, right: El| {
+        row().w(0.0).grow(1.0).min_w(360.0).gap(16.0).flex_wrap().items_stretch().child(left).child(right)
+    };
     let figures = row()
         .w_full()
         .gap(16.0)
         .flex_wrap()
-        .child(figure(&t::BRIEFCASE, "Open projects", "12", "2 more than in November", true))
-        .child(figure(&t::CIRCLE_CHECK, "Finished tasks", "348", "18% more", true))
-        .child(figure(&t::CLOCK, "Hours booked", "1,204", "4% more", true))
-        .child(figure(&t::ALERT_TRIANGLE, "Late", "1", "Data migration", false));
+        .child(two(
+            figure(&t::BRIEFCASE, "Open projects", "12", "2 more", true),
+            figure(&t::CIRCLE_CHECK, "Finished tasks", "348", "18% more", true),
+        ))
+        .child(two(
+            figure(&t::CLOCK, "Hours booked", "1,204", "4% more", true),
+            figure(&t::ALERT_TRIANGLE, "Late", "1", "Data migration", false),
+        ));
 
+    let charts = looks::chart(s, k);
     let load = LineChart::new("dash-load")
         .label("Finished tasks per week")
         .labels(["W 46", "W 47", "W 48", "W 49", "W 50", "W 51"])
@@ -432,7 +443,7 @@ pub(super) fn dashboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .format(|value| format!("{value:.0}"))
         .hovered(s.screens.hovered)
         .on_hover(|s: &mut G, i| s.screens.hovered = i)
-        .build(k);
+        .build(&charts);
     let teams = BarChart::new("dash-teams")
         .label("Hours by team")
         .bar("Development", 540.0)
@@ -440,7 +451,7 @@ pub(super) fn dashboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .bar("Research", 204.0)
         .bar("Management", 150.0)
         .horizontal()
-        .build(k);
+        .build(&charts);
     let half = |child: El| child.w(0.0).grow(1.0).min_w(320.0);
     let charts = row()
         .w_full()

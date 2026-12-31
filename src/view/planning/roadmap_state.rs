@@ -90,6 +90,12 @@ pub struct RoadmapState {
 }
 
 impl RoadmapState {
+    /// The time zone that the view shows times in.
+    #[cfg(feature = "export")]
+    pub(super) fn own_zone(&self) -> &Zone {
+        &self.zone
+    }
+
     /// The state of the view under the element key `key`, which shows `plan` in the time zone
     /// `zone`, with a lane for each top-level summary task.
     pub fn new(key: impl Into<String>, plan: Plan, zone: Zone) -> RoadmapState {

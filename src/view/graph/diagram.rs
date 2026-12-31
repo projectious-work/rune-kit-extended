@@ -4,16 +4,16 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::{El, GrowthSpec, ScrollSpec, Tx, TxHandler, col, el, icon, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::mermaid::{Drawing, MermaidError, try_drawing};
-use rune_kit::zoom_pan::{Canvas, ZoomPan};
 use rune_kit::{Kit, MarkdownStyle, glyphs};
 
-use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
+use super::look::{Look, begins};
+use super::pane::{self, Move};
 use crate::model::base::effort::Sum;
 use crate::model::base::{Loadable, ModelError};
 use crate::view::messages::Messages;
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{Act, Fold, StatePanel, loadable};
 use crate::view::tokens::{measures, text_roles};
 
 /// The characters of one shown line of a text that cannot be drawn.
@@ -80,22 +80,34 @@ impl DiagramProblem {
 #[derive(Debug)]
 pub struct DiagramState {
     key: String,
-    zoom: ZoomPan,
+    look: Look,
     /// The size of the drawing before and how it was looked at, until the new size is known.
-    before: Option<([f32; 2], ZoomPan)>,
+    before: Option<([f32; 2], Look)>,
     source: String,
     lines: Rc<[String]>,
-    title: Option<String>,
+    pub(super) title: Option<String>,
     description: Option<String>,
     // In a browser both are known only after the text was set.
     problem: Cell<Option<DiagramProblem>>,
     size: Cell<Option<[f32; 2]>>,
+    /// The line of buttons above the pane.
+    tools: Fold,
 }
 
 /// The drawing of `source` in the colors and fonts of `kit`.
 fn draw(source: &str, kit: &Kit) -> Result<Drawing, MermaidError> {
     let style = MarkdownStyle::from_kit(kit);
     try_drawing(source, &style, measures(kit).size.content)
+}
+
+/// Where the drawing of `source`, which has this size, begins. Rune draws what runs across from top to
+/// bottom where it is too wide; with all the room it does not.
+fn beginning(source: &str, size: [f32; 2]) -> [f32; 2] {
+    begins(source, || {
+        let style = MarkdownStyle::from_kit(&Kit::neutral(false));
+        // In a browser the second drawing may not be there yet.
+        try_drawing(source, &style, f32::MAX).map_or(true, |across| across.size != size)
+    })
 }
 
 /// The size of the drawing of `source`. Colors do not change it, so the neutral Kit tells it.
@@ -125,7 +137,7 @@ impl DiagramState {
     pub fn new(key: impl Into<String>) -> DiagramState {
         DiagramState {
             key: key.into(),
-            zoom: ZoomPan::new(),
+            look: Look::default(),
             before: None,
             source: String::new(),
             lines: Rc::from([]),
@@ -133,11 +145,13 @@ impl DiagramState {
             description: None,
             problem: Cell::new(None),
             size: Cell::new(None),
+            tools: Fold::default(),
         }
     }
 
     /// Shows another text. Above the limit nothing changes. The view stays where it was if the
-    /// new drawing has the same size, and fits otherwise.
+    /// new drawing has the same size. Otherwise the user gets a first look: all of the drawing, or its
+    /// beginning where all of it would be too small to read.
     pub fn set_source(
         &mut self,
         source: impl Into<String>,
@@ -166,15 +180,16 @@ impl DiagramState {
         let shown = self.size.take();
         let kept = self.before.take();
         let before = match (shown, kept) {
-            (Some(size), Some((old, zoom))) if size == old => Some((size, zoom)),
-            (Some(size), _) => Some((size, std::mem::take(&mut self.zoom))),
+            (Some(size), Some((old, look))) if size == old => Some((size, look)),
+            (Some(size), _) => Some((size, std::mem::take(&mut self.look))),
             (None, kept) => kept,
         };
-        self.zoom = ZoomPan::new();
+        self.look = Look::default();
         match measured {
             Some(Ok(size)) => {
                 self.size.set(Some(size));
                 self.problem.set(None);
+                self.look.begin(beginning(&source, size));
                 self.before = before;
             }
             Some(Err(problem)) => {
@@ -194,6 +209,7 @@ impl DiagramState {
                 Ok(size) => {
                     self.size.set(Some(size));
                     self.problem.set(None);
+                    self.look.begin(beginning(&self.source, size));
                 }
                 Err(problem) => self.problem.set(Some(problem)),
             }
@@ -201,17 +217,17 @@ impl DiagramState {
     }
 
     /// How the drawing is looked at: as the one before if it has the same size.
-    fn zoom(&self) -> &ZoomPan {
+    fn look(&self) -> &Look {
         match &self.before {
-            Some((size, zoom)) if self.size.get() == Some(*size) => zoom,
-            _ => &self.zoom,
+            Some((size, look)) if self.size.get() == Some(*size) => look,
+            _ => &self.look,
         }
     }
 
-    fn zoom_mut(&mut self) -> &mut ZoomPan {
+    fn look_mut(&mut self) -> &mut Look {
         match &mut self.before {
-            Some((size, zoom)) if self.size.get() == Some(*size) => zoom,
-            _ => &mut self.zoom,
+            Some((size, look)) if self.size.get() == Some(*size) => look,
+            _ => &mut self.look,
         }
     }
 
@@ -238,7 +254,7 @@ impl DiagramState {
 
     /// The scale of the view; 1 is the natural size.
     pub fn scale(&self) -> f32 {
-        self.zoom().scale()
+        self.look().scale()
     }
 
     fn alternative(&self) -> String {
@@ -273,11 +289,6 @@ pub struct DiagramView<S> {
     data: Loadable<()>,
 }
 
-/// `lens` with the signature that Rune's pane asks for.
-fn zoom_of<S: 'static>(get_mut: GetMut<S>) -> impl for<'a> Fn(&'a mut S) -> &'a mut ZoomPan {
-    move |s| get_mut(s).zoom_mut()
-}
-
 impl<S: 'static> DiagramView<S> {
     /// A view named `label` of the state that `get` and `get_mut` reach.
     pub fn new(
@@ -299,8 +310,16 @@ impl<S: 'static> DiagramView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let label = self.label.unwrap_or_default();
         let place = format!("{}/state", state.key);
@@ -312,7 +331,7 @@ impl<S: 'static> DiagramView<S> {
             match draw(&state.source, kit) {
                 Ok(drawing) => {
                     state.settle();
-                    drawn(state, drawing, &label, &self.get_mut, kit)
+                    drawn(state, drawing, &label, &self.get_mut, (kit, layer))
                 }
                 Err(error) => {
                     let text = source::<S>(state, kit);
@@ -351,35 +370,29 @@ fn drawn<S: 'static>(
     drawing: Drawing,
     label: &str,
     get_mut: &GetMut<S>,
-    kit: &Kit,
+    (kit, layer): (&Kit, &mut Vec<El>),
 ) -> El {
     let key = format!("{}/pane", state.key);
-    let press = |step: Move| {
+    let press = |step: Move| -> Act<S> {
         let get_mut = Rc::clone(get_mut);
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| pane::apply(get_mut(s).zoom_mut(), step, tx))
+        Rc::new(move |s: &mut S, tx: &mut Tx| get_mut(s).look_mut().step(step, tx))
     };
     let (size, surface) = (drawing.size, drawing.surface);
-    let view = Canvas::new(
-        zoom_of(Rc::clone(get_mut)),
-        size,
-        figure(state, drawing, kit),
-    )
-    .key(key.clone())
-    .label(label.to_owned())
-    .padding(measures(kit).space.group)
-    .min_scale(MIN_SCALE)
-    .max_scale(MAX_SCALE)
-    .build(state.zoom(), pane::viewport(&key, kit));
+    let reach = Rc::clone(get_mut);
+    let view = state
+        .look()
+        .pane(
+            (&key, label),
+            size,
+            figure(state, drawing, kit),
+            move |s: &mut S| reach(s).look_mut(),
+            kit,
+        )
+        .fill(surface);
     // The scale is read after the pane has measured.
-    let bar = pane::toolbar(&state.key, state.zoom().scale(), kit, &press);
-    let (get_mut, by) = (Rc::clone(get_mut), pane::pan_step(kit));
-    let view = view.fill(surface).on_key(move |s: &mut S, event, tx| {
-        let Some(step) = pane::step_of(event, by, false) else {
-            return false;
-        };
-        pane::apply(get_mut(s).zoom_mut(), step, tx);
-        true
-    });
+    let folds = Rc::clone(get_mut);
+    let bar = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).tools);
+    let bar = pane::zooms(bar, state.look().scale(), kit, &press).build(&state.tools, kit, layer);
     col()
         .grow(1.0)
         .min_h(0.0)
@@ -453,7 +466,6 @@ fn source<S: 'static>(state: &DiagramState, kit: &Kit) -> El {
 /// A drawing without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
 pub(in crate::view) fn story_diagram(state: &DiagramState, kit: &Kit) -> El {
-    let press = |_: Move| TxHandler::any(|_| {});
     let shown = match draw(&state.source, kit) {
         Ok(drawing) => figure(state, drawing, kit),
         Err(error) => unread(state, DiagramProblem::of(&error), kit),
@@ -461,7 +473,7 @@ pub(in crate::view) fn story_diagram(state: &DiagramState, kit: &Kit) -> El {
     col()
         .gap(measures(kit).space.related)
         .items_start()
-        .child(pane::toolbar(&state.key, 1.0, kit, &press))
+        .child(pane::story_toolbar(&state.key, kit))
         .child(shown)
 }
 
@@ -469,7 +481,6 @@ pub(in crate::view) fn story_diagram(state: &DiagramState, kit: &Kit) -> El {
 mod tests {
     use super::{DiagramLimits, DiagramProblem, DiagramState, LINE, lines_of};
     use crate::model::base::ModelError;
-    use rune_kit::zoom_pan::WheelMode;
 
     fn set(state: &mut DiagramState, source: &str) {
         state.set_source(source, &DiagramLimits::default()).unwrap();
@@ -511,8 +522,8 @@ mod tests {
         let mut state = DiagramState::new("d");
         set(&mut state, first);
         // A mark that only the first look has.
-        state.zoom_mut().set_wheel_mode(WheelMode::Zoom);
-        let kept = |state: &DiagramState| state.zoom().wheel_mode() == WheelMode::Zoom;
+        state.look_mut().begin([0.25; 2]);
+        let kept = |state: &DiagramState| state.look().begins() == [0.25; 2];
         for text in [same, first] {
             state.replace(text.to_owned(), late);
             assert!(!kept(&state), "the size is not known yet");

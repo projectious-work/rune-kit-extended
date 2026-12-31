@@ -1,0 +1,37 @@
+slug = "network-layouts"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-28"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more component inside the library."
+module = "It stands in the modules for graphs that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A network of 120 packages"
+caption = "Color and sign tell the area; the size tells how many packages need one."
+alt = "A drawing of linked dots in six colors, with the names of the most important ones. Above it a search field and buttons for the zoom, below it the areas and a list of packages."
+file = "design/page.png"
+
+[[view]]
+kind = "flow"
+title = "How a network comes to the screen"
+caption = "The application gives nodes and links; the library finds the places."
+alt = "The application hands over nodes and links. Data beyond the limits are refused with a reason. Otherwise the places are found in steps, and the user searches and follows links."
+file = "diagrams/flow.toml"

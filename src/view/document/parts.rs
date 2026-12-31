@@ -4,12 +4,14 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{Current, El, GrowthSpec, Key, KeyEvent, ScrollSpec, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, TextInput};
+use rune_kit::{Kit, TextInput, glyphs};
 
 use super::state::{DocumentState, Heading};
+use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
+use crate::view::patterns::{FoldedLine, ToolItem};
 use crate::view::tokens::DocumentTokens;
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::measures;
 
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DocumentState>;
 
@@ -140,6 +142,8 @@ impl<S: 'static> Entries<S> {
 #[must_use = "build gives the element"]
 pub struct DocumentSearch<S> {
     get_mut: GetMut<S>,
+    #[cfg(feature = "stories")]
+    still: bool,
 }
 
 impl<S: 'static> DocumentSearch<S> {
@@ -147,11 +151,29 @@ impl<S: 'static> DocumentSearch<S> {
     pub fn new(get_mut: impl Fn(&mut S) -> &mut DocumentState + 'static) -> DocumentSearch<S> {
         DocumentSearch {
             get_mut: Rc::new(get_mut),
+            #[cfg(feature = "stories")]
+            still: false,
         }
     }
 
+    /// A picture of the search, for a story, which has no host.
+    #[cfg(feature = "stories")]
+    pub(super) fn still(mut self) -> DocumentSearch<S> {
+        self.still = true;
+        self
+    }
+
     /// The element. Enter in the field goes to the next match, Shift and Enter to the previous one.
+    /// An open menu of its buttons is part of it, which a page that scrolls may cut off;
+    /// [`Self::build_in`] puts it above all.
     pub fn build(self, state: &DocumentState, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let search = self.build_in(state, kit, &mut layer);
+        search.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, state: &DocumentState, kit: &Kit, layer: &mut Vec<El>) -> El {
         let messages = kit.ext::<Messages>();
         let (edit, typed, keys) = (
             Rc::clone(&self.get_mut),
@@ -161,6 +183,7 @@ impl<S: 'static> DocumentSearch<S> {
         let field = TextInput::new(&state.query)
             .label(messages.document_search.clone())
             .placeholder(messages.document_search.clone())
+            .width(None)
             .on_edit(move |s: &mut S| &mut edit(s).query)
             .on_change(move |s: &mut S, tx: &mut Tx| typed(s).typed(tx))
             .build(kit)
@@ -175,56 +198,61 @@ impl<S: 'static> DocumentSearch<S> {
                 enter
             });
         let none = state.matches() == 0;
-        let step = |sign: &str, name: &str, part: &str, go: fn(&mut DocumentState, &mut Tx)| {
+        let searches = !state.query.text.is_empty();
+        let layout = measures(kit);
+        let folds = Rc::clone(&self.get_mut);
+        let mut line = FoldedLine::actions(&state.key, kit, move |s: &mut S| &mut folds(s).tools);
+        let mut step = |item: ToolItem, go: fn(&mut DocumentState, &mut Tx)| {
             let get_mut = Rc::clone(&self.get_mut);
-            Button::new(sign)
-                .variant(ButtonVariant::Ghost)
-                .press_on_return(true)
-                .disabled(none)
-                .on_press(move |s: &mut S, tx: &mut Tx| go(get_mut(s), tx))
-                .build(kit)
-                .key(format!("{}/{part}", state.key))
-                .label(name.to_owned())
+            let act = move |s: &mut S, tx: &mut Tx| go(get_mut(s), tx);
+            line.add(item.disabled(none), Rc::new(act));
         };
-        let place = state.current().map_or(0, |at| at + 1).to_string();
-        let count = state.matches().to_string();
-        let status = if state.query.text.is_empty() {
-            String::new()
-        } else {
-            fill(
+        // While the user searches, the way through the matches stays longest.
+        step(
+            ToolItem::action(Id::new("previous"), messages.document_previous.clone())
+                .icon_only(&glyphs::CHEVRON_UP)
+                .finds(searches, 2),
+            DocumentState::previous,
+        );
+        step(
+            ToolItem::action(Id::new("next"), messages.document_next.clone())
+                .icon_only(&glyphs::CHEVRON_DOWN)
+                .finds(searches, 3),
+            DocumentState::next,
+        );
+        if searches {
+            let place = state.current().map_or(0, |at| at + 1).to_string();
+            let count = state.matches().to_string();
+            let found = fill(
                 &messages.document_matches,
                 &[("place", &place), ("count", &count)],
-            )
-        };
+            );
+            let note = ToolItem::note(Id::new("count"), found).keep(4);
+            line.add(note, Rc::new(|_, _| {}));
+        }
         let copies = Rc::clone(&self.get_mut);
-        let copy = Button::new(messages.document_copy.clone())
-            .variant(ButtonVariant::Ghost)
-            .press_on_return(true)
-            .on_press(move |s: &mut S, tx: &mut Tx| tx.copy(copies(s).source().to_owned()))
-            .build(kit)
-            .key(format!("{}/copy", state.key));
+        let line = line.tool(
+            ToolItem::action(Id::new("copy"), messages.document_copy.clone()),
+            Rc::new(move |s: &mut S, tx: &mut Tx| tx.copy(copies(s).source().to_owned())),
+        );
+        #[cfg(feature = "stories")]
+        let line = if self.still { line.still() } else { line };
         row()
             .key(format!("{}/search", state.key))
             .role("search")
+            .self_stretch()
             // The frame and the focus ring of the field are drawn outside its box.
-            .padding(measures(kit).space.control.max(measures(kit).ring()))
-            .gap(measures(kit).space.related)
+            .padding(layout.space.control.max(layout.ring()))
+            .gap(layout.space.related)
             .items_center()
-            .children([
-                field,
-                step(
-                    "↑",
-                    &messages.document_previous,
-                    "previous",
-                    DocumentState::previous,
-                ),
-                step("↓", &messages.document_next, "next", DocumentState::next),
-                text(status)
-                    .role("status")
-                    .key(format!("{}/count", state.key))
-                    .font(caption(kit))
-                    .color(kit.c.text_muted),
-                copy,
-            ])
+            .child(
+                col()
+                    .w(0.0)
+                    // The way through the matches needs its half of a phone.
+                    .grow(if searches { 1.0 } else { 2.0 })
+                    .max_w(layout.size.touch * 6.0)
+                    .child(field),
+            )
+            .child(line.beside(&state.tools, kit, layer))
     }
 }

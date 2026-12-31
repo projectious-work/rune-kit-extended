@@ -1,4 +1,4 @@
-//! The stories of the diagram and graph views (`diagram-view@v1`).
+//! The stories of the diagram and graph views (`diagram-view@v2`).
 
 use rune::{El, col};
 use rune_kit::Kit;
@@ -67,6 +67,19 @@ const fn story(
 }
 
 pub(super) fn stories() -> Vec<Story> {
+    #[cfg_attr(
+        not(any(feature = "node-editor", feature = "drawings")),
+        expect(unused_mut)
+    )]
+    let mut all = own();
+    #[cfg(feature = "node-editor")]
+    all.extend(super::graphs::stories());
+    #[cfg(feature = "drawings")]
+    all.extend(super::drawings::stories());
+    all
+}
+
+fn own() -> Vec<Story> {
     vec![
         Story {
             states: &["drawn"],

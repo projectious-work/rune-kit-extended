@@ -1,4 +1,4 @@
-//! The color themes (`color-themes@v1`), each checked without a window. The tests also write a picture
+//! The color themes (`color-themes@v2`), each checked without a window. The tests also write a picture
 //! of every specimen with every theme to `target/gallery/themes/`.
 
 // Helpers of a test are test code too.
@@ -27,7 +27,7 @@ use rune_kit_extended::view::tokens::{
     ChartTokens, Design, DocumentTokens, GraphTokens, GridTokens, PatternTokens, PlanningTokens,
 };
 
-const CATALOG: &str = include_str!("../docs/specs/color-themes/v1/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/color-themes/v2/interfaces.toml");
 const CONTRACT: &str = include_str!("../docs/token-contract.md");
 const SIZE: (u32, u32) = (420, 620);
 const TEXT: f32 = 4.5;
@@ -298,6 +298,8 @@ fn cth011_every_theme_is_readable_also_with_more_contrast_and_the_design_layer()
         let variants = [
             ("plain", kit.clone()),
             ("more contrast", more.clone()),
+            ("look", Design::look(kit.clone())),
+            ("more contrast, look", Design::look(more.clone())),
             ("design", layered(kit)),
             ("more contrast, design", layered(more)),
         ];
@@ -354,6 +356,26 @@ fn cth010_and_cth012_a_color_that_is_readable_stays_as_it_is() {
     let kit = theme.kit();
     let chart = kit.ext::<ChartTokens>();
     assert_eq!(chart.series[0], theme.colors().accent);
+}
+
+#[test]
+fn cth022_cards_stand_out_from_the_window_which_stays_readable() {
+    for theme in color_themes() {
+        let (id, kit) = (theme.id(), theme.kit());
+        let c = &kit.c;
+        let [window, card] = [c.page, c.bg_base].map(|color| color.to_oklab()[0]);
+        assert!(window < card || card == 0.0, "{id}: {window} below {card}");
+        for (color, least) in [
+            (c.text_base, TEXT),
+            (c.text_muted, TEXT),
+            (c.text_accent, TEXT),
+            (c.icon_accent, MARK),
+            (c.border_focus, MARK),
+        ] {
+            let ratio = contrast(color, c.page);
+            assert!(ratio >= least, "{id}: {} has {ratio}", hex(color));
+        }
+    }
 }
 
 fn distance(a: Color, b: Color) -> f32 {

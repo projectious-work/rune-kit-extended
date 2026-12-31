@@ -1,0 +1,342 @@
+//! Pipelines, buffers and textures of the scenes on Rune's GPU device.
+//!
+//! A scene is painted into a texture of its own before Rune's pass, only when it changed, and
+//! placed into that pass at its slot.
+
+mod buffers;
+mod pipelines;
+
+use std::collections::HashMap;
+
+use rune::compose::PaintFrame;
+use rune::render::EffectSite;
+use rune::wgpu;
+
+use self::buffers::{Buffers, Uploads};
+use self::pipelines::Pipelines;
+use super::flat::Drawing2;
+use super::solid::{Drawing3, Run};
+use crate::stage::Drawing;
+
+/// The format of the pictures of scenes: sRGB as it is, multiplied by opacity.
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// Samples of each pixel.
+const SAMPLES: u32 = 4;
+
+/// One scene that a frame shows.
+pub(super) struct Wanted {
+    pub(super) slot: u32,
+    pub(super) drawing: Drawing,
+    pub(super) revision: u32,
+    pub(super) pixels: [u32; 2],
+}
+
+/// The picture of one scene and what it was painted from.
+struct Slot {
+    revision: Option<u32>,
+    pixels: [u32; 2],
+    view: wgpu::TextureView,
+    buffers: Buffers,
+    /// Where it is placed, once for each time it shows in a frame.
+    places: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    placed: usize,
+}
+
+/// Textures that scenes of one size share while they are painted.
+struct Targets {
+    color: wgpu::TextureView,
+    depth: wgpu::TextureView,
+}
+
+pub(super) struct Gpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipelines: Pipelines,
+    uploads: Uploads,
+    slots: HashMap<u32, Slot>,
+    targets: HashMap<[u32; 2], Targets>,
+    placing: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
+    most: u32,
+}
+
+impl Gpu {
+    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Gpu {
+        rune::gpu::register_wgsl_compiler();
+        let pipelines = Pipelines::new(device);
+        Gpu {
+            uploads: Uploads::new(device, queue, &pipelines),
+            pipelines,
+            slots: HashMap::new(),
+            targets: HashMap::new(),
+            placing: HashMap::new(),
+            most: device.limits().max_texture_dimension_2d,
+            device: device.clone(),
+            queue: queue.clone(),
+        }
+    }
+
+    /// Drops what the last frame did not use.
+    pub(super) fn trim(&mut self) -> bool {
+        self.uploads.trim()
+    }
+
+    fn texture(&self, size: [u32; 2], format: wgpu::TextureFormat, samples: u32) -> wgpu::Texture {
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("scene"),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: samples,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: if samples == 1 {
+                usage | wgpu::TextureUsages::TEXTURE_BINDING
+            } else {
+                usage
+            },
+            view_formats: &[],
+        })
+    }
+
+    /// Paints the scenes that changed and says how many.
+    pub(super) fn paint(&mut self, f: &mut PaintFrame<'_>, wanted: &[Wanted]) -> u64 {
+        self.uploads.begin();
+        let mut painted = 0;
+        for scene in wanted {
+            let pixels = scene.pixels.map(|n| n.min(self.most));
+            if pixels.contains(&0) {
+                continue;
+            }
+            let fits = |slot: &Slot| slot.pixels == pixels;
+            if !self.slots.get(&scene.slot).is_some_and(fits) {
+                let texture = self.texture(pixels, FORMAT, 1);
+                let slot = Slot {
+                    revision: None,
+                    pixels,
+                    view: texture.create_view(&Default::default()),
+                    buffers: Buffers::new(&self.device, &self.pipelines),
+                    places: Vec::new(),
+                    placed: 0,
+                };
+                self.slots.insert(scene.slot, slot);
+            }
+            if !self.targets.contains_key(&pixels) {
+                let view = |format| {
+                    let texture = self.texture(pixels, format, SAMPLES);
+                    texture.create_view(&Default::default())
+                };
+                let (color, depth) = (view(FORMAT), view(DEPTH));
+                self.targets.insert(pixels, Targets { color, depth });
+            }
+            let Some(slot) = self.slots.get_mut(&scene.slot) else {
+                continue;
+            };
+            slot.placed = 0;
+            self.uploads.keep(&scene.drawing);
+            if slot.revision == Some(scene.revision) {
+                continue;
+            }
+            slot.revision = Some(scene.revision);
+            painted += 1;
+            self.uploads.load(f, &self.pipelines, &scene.drawing);
+            slot.buffers.write(f, &scene.drawing);
+            let Some(targets) = self.targets.get(&pixels) else {
+                continue;
+            };
+            let mut pass = begin(f.encoder, targets, &slot.view, &scene.drawing);
+            pass.set_bind_group(0, slot.buffers.view(), &[]);
+            match &scene.drawing {
+                Drawing::Flat(drawing) => {
+                    flat(
+                        &mut pass,
+                        &self.pipelines,
+                        &self.uploads,
+                        &slot.buffers,
+                        drawing,
+                    );
+                }
+                Drawing::Solid(drawing) => {
+                    solid(
+                        &mut pass,
+                        &self.pipelines,
+                        &self.uploads,
+                        &slot.buffers,
+                        drawing,
+                    );
+                }
+            }
+        }
+        let shown = |number: &u32| wanted.iter().any(|scene| scene.slot == *number);
+        self.slots.retain(|number, _| shown(number));
+        let slots = &self.slots;
+        let used = |size: &[u32; 2]| slots.values().any(|slot| slot.pixels == *size);
+        self.targets.retain(|size, _| used(size));
+        painted
+    }
+
+    /// Places the picture of a scene at its slot in Rune's pass.
+    pub(super) fn place(&mut self, pass: &mut wgpu::RenderPass<'_>, site: &EffectSite<'_>) {
+        let Some(slot) = self.slots.get_mut(&site.data[0].to_bits()) else {
+            return;
+        };
+        if slot.revision.is_none() {
+            return;
+        }
+        if slot.placed == slot.places.len() {
+            let place = self.pipelines.place(&self.device, &slot.view);
+            slot.places.push(place);
+        }
+        let Some((buffer, group)) = slot.places.get(slot.placed) else {
+            return;
+        };
+        slot.placed += 1;
+        let [x, y, wide, high] = site.instance.rect;
+        let place = [
+            x - site.origin[0],
+            y - site.origin[1],
+            wide,
+            high,
+            site.size[0] as f32,
+            site.size[1] as f32,
+            site.opacity,
+            if site.srgb_blend { 1.0 } else { 0.0 },
+            // All corners of a scene are alike.
+            site.instance.radii[0],
+            0.0,
+            0.0,
+            0.0,
+        ];
+        self.queue
+            .write_buffer(buffer, 0, bytemuck::cast_slice(&place));
+        let pipeline = self
+            .placing
+            .entry(site.format)
+            .or_insert_with(|| self.pipelines.placing(&self.device, site.format));
+        let [sx, sy, sw, sh] = site.scissor;
+        pass.set_scissor_rect(sx, sy, sw, sh);
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, group, &[]);
+        pass.draw(0..4, 0..1);
+    }
+}
+
+fn begin<'a>(
+    encoder: &'a mut wgpu::CommandEncoder,
+    targets: &Targets,
+    view: &wgpu::TextureView,
+    drawing: &Drawing,
+) -> wgpu::RenderPass<'a> {
+    let [r, g, b, a] = match drawing {
+        Drawing::Flat(drawing) => drawing.background,
+        Drawing::Solid(drawing) => drawing.background,
+    }
+    .map(f64::from);
+    let clear = wgpu::Color {
+        r: r * a,
+        g: g * a,
+        b: b * a,
+        a,
+    };
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("scene"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: &targets.color,
+            depth_slice: None,
+            resolve_target: Some(view),
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(clear),
+                store: wgpu::StoreOp::Discard,
+            },
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &targets.depth,
+            depth_ops: Some(wgpu::Operations {
+                // The largest distance is 0.
+                load: wgpu::LoadOp::Clear(0.0),
+                store: wgpu::StoreOp::Discard,
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
+fn flat(
+    pass: &mut wgpu::RenderPass<'_>,
+    pipelines: &Pipelines,
+    uploads: &Uploads,
+    buffers: &Buffers,
+    drawing: &Drawing2,
+) {
+    let (Some(vertices), Some(corners)) = (buffers.first(), buffers.second()) else {
+        return;
+    };
+    pass.set_pipeline(&pipelines.flat);
+    pass.set_vertex_buffer(0, vertices);
+    pass.set_index_buffer(corners, wgpu::IndexFormat::Uint32);
+    for batch in &drawing.batches {
+        pass.set_bind_group(1, uploads.picture(batch.picture.as_deref()), &[]);
+        pass.draw_indexed(batch.corners.clone(), 0, 0..1);
+    }
+}
+
+fn solid(
+    pass: &mut wgpu::RenderPass<'_>,
+    pipelines: &Pipelines,
+    uploads: &Uploads,
+    buffers: &Buffers,
+    drawing: &Drawing3,
+) {
+    let runs = |pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, runs: &[Run]| {
+        let Some(instances) = buffers.first() else {
+            return;
+        };
+        pass.set_pipeline(pipeline);
+        pass.set_vertex_buffer(1, instances);
+        for run in runs {
+            if let Some(mesh) = uploads.mesh(run.mesh.number()) {
+                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_index_buffer(mesh.corners.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..mesh.count, 0, run.first..run.first + run.count);
+            }
+        }
+    };
+    let strokes = |pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, from, to| {
+        if let Some(lines) = buffers.second()
+            && from < to
+        {
+            pass.set_pipeline(pipeline);
+            pass.set_vertex_buffer(0, lines);
+            pass.draw(0..6, from..to);
+        }
+    };
+    runs(pass, &pipelines.solid, &drawing.solid);
+    for (at, (points, _)) in drawing.clouds.iter().enumerate() {
+        let ball = uploads.ball(points.places().len());
+        if let (Some(group), Some((places, count)), Some(ball)) =
+            (buffers.cloud(at), uploads.points(points.number()), ball)
+        {
+            pass.set_pipeline(&pipelines.points);
+            pass.set_bind_group(1, group, &[]);
+            pass.set_vertex_buffer(0, ball.vertices.slice(..));
+            pass.set_vertex_buffer(1, places.slice(..));
+            pass.set_index_buffer(ball.corners.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..ball.count, 0, 0..count);
+        }
+    }
+    runs(pass, &pipelines.ring, &drawing.rings);
+    let (within, all) = (
+        drawing.lines.len() as u32,
+        (drawing.lines.len() + drawing.above.len()) as u32,
+    );
+    strokes(pass, &pipelines.lines, 0, within);
+    runs(pass, &pipelines.clear, &drawing.clear);
+    strokes(pass, &pipelines.above, within, all);
+}

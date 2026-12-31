@@ -1,0 +1,27 @@
+# Interface catalog of syntax-diagrams (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing]
+part = "Syntax::{Nothing, Literal(String), Rule(String), Described(String), Sequence(Vec), Choice(Vec), Optional(Box), Repeat { body, between }, Times { times, body }}"
+made = "Syntax::{literal, rule, described}(text), sequence(parts), choice(parts); optional(), repeated(), repeated_with(between), times(u32); Display writes EBNF"
+rule = "SyntaxRule::new(name, Syntax): name(), body(); Display writes EBNF"
+grammar = "Grammar::new(Vec<SyntaxRule>) -> Result<_, ModelError>; Grammar::parse(&str) -> Result<_, GrammarError>; rules(), rule(name), has(name), unknown() -> Vec<&str>, places(room: Option<f64>, measure: Fn(&str, SyntaxBoxKind) -> f64) -> SyntaxPlaces; Display writes EBNF"
+places = "SyntaxPlaces { boxes: Vec<SyntaxBox { kind: SyntaxBoxKind::{Literal, Rule, Described}, text, rule, area }>, tracks: Vec<SyntaxTrack { points, arrow }>, notes: Vec<(SyntaxNote::{Name(rule), Times(u32)}, point)>, rules: Vec<area> }: size(), CORNER"
+diagram = "SyntaxDiagram::new(Grammar): room(points), on_one_line(), grammar(), rule_at(&Id) -> Option<&str>, part_of(rule) -> Option<Id>; implements Picture"
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded"]
+grammar = "GrammarError::{Empty, Unexpected { at }, Unclosed { at }, SecondRule { at }, TooDeep { at }, LongText { at }, TooLarge}; at: GrammarSpot { line, column }, both from 1"
+
+[limits]
+rules = "MOST_SYNTAX_RULES = 1_000"
+parts = "MOST_SYNTAX_PARTS = 7_000"
+depth = "MOST_SYNTAX_DEPTH = 64"
+letters = "MOST_SYNTAX_LETTERS = 200"
+bytes = "MOST_GRAMMAR_BYTES = 500_000"
+
+[part_ids]
+name = "<rule>, the index of the rule from 0"
+box = "<rule>.<box>, the index of the box in the direction of reading, from 0"

@@ -1,4 +1,4 @@
-//! The Gantt view (`gantt-view@v1`) without a window, along the journeys.
+//! The Gantt view (`gantt-view@v2`) without a window, along the journeys.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -248,16 +248,16 @@ fn gnt020_gnt040_gnt041_the_rows_say_the_plan() {
     // The phase spans its tasks; five days done, five at 60 %, the milestone weighs nothing.
     assert_eq!(
         all[0],
-        "Design, summary task, 2026-03-02 to 2026-03-16, 80% done"
+        "Design, summary task, 2 Mar 2026 to 16 Mar 2026, 80% done"
     );
     assert_eq!(
         all[2],
-        "Mockups, task, 2026-03-09 to 2026-03-13, 60% done, \
+        "Mockups, task, 9 Mar 2026 to 13 Mar 2026, 60% done, \
          depends on Research (finish to start)"
     );
     assert_eq!(
         all[3],
-        "Sign-off, milestone, 2026-03-16, 100% done, depends on Mockups (finish to start)"
+        "Sign-off, milestone, 16 Mar 2026, 100% done, depends on Mockups (finish to start)"
     );
     assert!(
         all[6].ends_with("depends on Interface (start to start, lag 2 days)"),
@@ -269,7 +269,7 @@ fn gnt020_gnt040_gnt041_the_rows_say_the_plan() {
     assert_eq!(
         tree[0]["description"],
         // The last day is that of the milestone "Release".
-        "9 tasks from 2026-03-02 to 2026-04-13"
+        "9 tasks from 2 Mar 2026 to 13 Apr 2026"
     );
     assert_eq!(nodes(&rt, "column-header").len(), 3);
     let first = &nodes(&rt, "row")[0];
@@ -300,8 +300,8 @@ fn gnt009_gnt044_a_timed_plan_reads_in_its_zone() {
     assert_eq!(
         rows(&rt),
         [
-            "Freeze, task, 2026-03-02 09:00 to 2026-03-02 17:30, 0% done",
-            "Deploy, task, 2026-03-03 09:00 to 2026-03-04 09:00, 0% done, \
+            "Freeze, task, 2 Mar 2026 09:00 to 2 Mar 2026 17:30, 0% done",
+            "Deploy, task, 3 Mar 2026 09:00 to 4 Mar 2026 09:00, 0% done, \
              depends on Freeze (finish to start, lag -90 min)",
         ]
     );
@@ -421,14 +421,17 @@ fn gnt025_gnt026_gnt031_the_keys_zoom_pan_and_go() {
 #[test]
 fn gnt031_the_buttons_do_what_the_keys_do() {
     let mut rt = run(app());
-    assert!(rt.find("gantt/toolbar/today").is_none(), "no today given");
+    assert!(
+        rt.find("gantt/toolbar/item/today").is_none(),
+        "no today given"
+    );
     click(&mut rt, "gantt/toolbar/month");
     assert_eq!(rt.state.gantt.zoom(), Zoom::Month);
     click(&mut rt, "gantt/toolbar/day");
     let [_, top, _, _] = rect(&rt, "gantt/row/research");
     tap(&mut rt, 120.0, top + 10.0);
     events(&mut rt);
-    click(&mut rt, "gantt/toolbar/go");
+    click(&mut rt, "gantt/toolbar/item/go");
     let [at, _, width, _] = rect(&rt, "gantt/axis");
     assert!((at..at + width).contains(&x_of(&rt, march(2))));
     assert!(matches!(
@@ -742,10 +745,10 @@ fn gnt052_a_row_says_the_planned_dates_and_the_deviation() {
     rt.state.gantt.set_baseline(Some(planned()));
     settle(&mut rt);
     let api = row_label(&rt, "Interface");
-    let said = "First plan: 2026-03-15 to 2026-03-24, deviation in days: start +2, end +3";
+    let said = "First plan: 15 Mar 2026 to 24 Mar 2026, deviation in days: start +2, end +3";
     assert!(api.ends_with(said), "{api}");
     let release = row_label(&rt, "Release");
-    assert!(release.contains("First plan: 2026-04-10, deviation in days: start +3, end +3"));
+    assert!(release.contains("First plan: 10 Apr 2026, deviation in days: start +3, end +3"));
     assert!(row_label(&rt, "Research").contains("start 0, end 0"));
     // A task that the baseline does not date says nothing of it.
     assert!(!row_label(&rt, "Screens").contains("First plan"));
@@ -755,7 +758,7 @@ fn gnt052_a_row_says_the_planned_dates_and_the_deviation() {
 fn gnt031_gnt051_the_button_shows_and_hides_the_baseline() {
     let mut rt = run(app());
     assert!(
-        rt.find("gantt/toolbar/baseline").is_none(),
+        rt.find("gantt/toolbar/item/baseline").is_none(),
         "no baseline, no button"
     );
     let without = picture(&mut rt);
@@ -763,11 +766,13 @@ fn gnt031_gnt051_the_button_shows_and_hides_the_baseline() {
     settle(&mut rt);
     let with = picture(&mut rt);
     assert!(without != with, "the planned marks are drawn");
-    click(&mut rt, "gantt/toolbar/baseline");
+    assert!(rt.find("gantt/legend").is_some(), "a legend names them");
+    click(&mut rt, "gantt/toolbar/item/baseline");
     assert_eq!(events(&mut rt), [GanttEvent::BaselineShown(false)]);
     assert!(!rt.state.gantt.baseline_shown());
+    assert!(rt.find("gantt/legend").is_none());
     assert!(!row_label(&rt, "Interface").contains("First plan"));
-    click(&mut rt, "gantt/toolbar/baseline");
+    click(&mut rt, "gantt/toolbar/item/baseline");
     assert_eq!(events(&mut rt), [GanttEvent::BaselineShown(true)]);
     assert!(row_label(&rt, "Interface").contains("First plan"));
 }
@@ -801,7 +806,11 @@ fn gnt050_pictures_with_a_baseline_in_light_and_dark() {
         let mut app = app();
         app.dark = dark;
         app.today = Some(march(19));
-        app.gantt.set_baseline(Some(planned()));
+        // A summary with planned dates, too.
+        let build = Planned::days(id("build"), march(15), march(30));
+        let entries = [planned().planned(), &[build]].concat();
+        let baseline = Baseline::new("First plan", entries).unwrap();
+        app.gantt.set_baseline(Some(baseline));
         let mut rt = run(app);
         // Past the fading in of the rows.
         for _ in 0..40 {

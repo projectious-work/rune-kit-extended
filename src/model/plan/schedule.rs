@@ -107,7 +107,8 @@ impl Sum {
                 (Some(span), end.millis() - start.millis(), true)
             }
         };
-        let weight = duration as f64;
+        // The pauses of a task are no work.
+        let weight = task.parts().map_or(duration, |p| p.worked_ms()) as f64;
         Sum {
             span,
             timed,

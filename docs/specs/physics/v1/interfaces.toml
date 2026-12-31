@@ -1,0 +1,23 @@
+# Interface catalog of physics (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "physics-2d, physics-3d"
+
+[body]
+Shape = "Ball { radius }, Box { half }, Capsule"
+Body = "fixed(Shape), moved(Shape), dynamic(Shape); at, turned, velocity, density, friction, bounce, zone(), upright(), fast()"
+Placement = "{ at, turn, velocity, resting }"
+Turn = "d2: angle in radians; d3: quaternion x, y, z, w"
+
+[world]
+World = "new(gravity, step) -> Result<World<K>, SimError>, insert(K, Body), remove(&K), len(), is_empty(), placement(&K) -> Option<Placement>, placements(), push(&K, impulse), set_velocity(&K, velocity), move_to(&K, at), step() -> Vec<Contact<K>>, cast_ray(from, direction, reach) -> Option<RayHit<K>>, touching(Shape, at) -> Result<Vec<K>, SimError>, digest(&mut Digest)"
+Contact = "{ bodies: (K, K), touching: bool, zone: bool }"
+RayHit = "{ body: K, at, distance, normal }"
+
+[limits]
+MAX_BODIES = 20000
+MAX_NUMBER = 1000000.0
+
+[errors]
+codes = ["invalid_number", "limit_exceeded", "duplicate_id", "unknown_id", "invalid_step"]

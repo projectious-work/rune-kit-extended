@@ -1,15 +1,17 @@
 //! What a board looks like: a column, its header and a card. Built from a `Kit` and plain values,
 //! so that the stories draw the same parts.
 
-use rune::{El, col, el, icon, row, text};
+use rune::{Color, El, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::model::{BoardCard, BoardColumn, Geometry};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{Design, caption, measures};
 
-/// The width of a column, in points.
-const COLUMN: f32 = 272.0;
+/// The width of a column that has no room to follow, in points.
+pub(super) const COLUMN: f32 = 272.0;
+/// The narrowest and the widest column of a board that shows all its columns.
+pub(super) const COLUMNS: [f32; 2] = [216.0, 360.0];
 
 /// The sizes of a board in a kit.
 pub(super) fn geometry(kit: &Kit) -> Geometry {
@@ -25,6 +27,7 @@ pub(super) fn geometry(kit: &Kit) -> Geometry {
         card: (2.0 * title + 2.0 * layout.space.related + 2.0 * small + 2.0 * inside)
             .max(layout.target),
         slot: layout.space.related,
+        lane: layout.size.row.max(layout.target) + layout.space.group,
     }
 }
 
@@ -49,8 +52,95 @@ pub(super) fn count_text(messages: &Messages, count: usize, limit: Option<u32>) 
     (said, count > limit as usize)
 }
 
-/// The title of a column and, at the right, its count.
-pub(super) fn header(kit: &Kit, messages: &Messages, column: &BoardColumn, count: usize) -> El {
+/// How a column stands to the held card.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Stand {
+    /// No card is held, or it would go elsewhere.
+    #[default]
+    Idle,
+    /// The held card would go here.
+    Target,
+    /// It takes no card while one is held.
+    Closed,
+    /// The same with the pointer over it.
+    Barred,
+}
+
+/// How much of the accent the ground of the target has.
+const TARGET_TINT: f32 = 0.12;
+
+impl Stand {
+    /// The ground of the column.
+    pub(super) fn ground(self, kit: &Kit) -> Color {
+        match self {
+            Stand::Target => tinted(kit, band(kit)),
+            _ => band(kit),
+        }
+    }
+
+    /// The opacity of its cards: a closed column steps back while a card is held.
+    pub(super) fn opacity(self, kit: &Kit) -> f32 {
+        match self {
+            Stand::Closed | Stand::Barred => kit.ext::<Design>().state.disabled_opacity,
+            _ => 1.0,
+        }
+    }
+}
+
+/// How far the ground of a column goes from the ground of the window at most, in OKLab lightness.
+const BAND: f32 = 0.05;
+
+/// The quiet ground of a column. It stands on the ground of the window, which some looks give the color
+/// of the first layer; then it goes toward the second one, which can be as strong as a control.
+fn band(kit: &Kit) -> Color {
+    let (page, second) = (kit.c.page, kit.c.layer_02);
+    if kit.c.layer_01 != page {
+        return kit.c.layer_01;
+    }
+    let far = (page.to_oklab()[0] - second.to_oklab()[0]).abs();
+    page.mix(second, (BAND / far.max(BAND)).min(1.0))
+}
+
+/// The color of what says that a card can go somewhere. Not the accent: that of a brand may be red,
+/// which would say the opposite.
+fn target_ink(kit: &Kit) -> Color {
+    kit.c.info.icon
+}
+
+/// A ground with some of that color; less on a dark one, where the same share looks much brighter.
+fn tinted(kit: &Kit, ground: Color) -> Color {
+    let ink = target_ink(kit);
+    let bright = |c: Color| c.r + c.g + c.b;
+    let share = if bright(ground) < bright(ink) {
+        TARGET_TINT / 2.0
+    } else {
+        TARGET_TINT
+    };
+    ground.mix(ink, share)
+}
+
+/// The room in front of a card where a dragged one would go, as large as a card.
+pub(super) fn room(kit: &Kit) -> El {
+    let layout = measures(kit);
+    let geometry = geometry(kit);
+    let place = el()
+        .w_full()
+        .h(geometry.card)
+        .radius(layout.shape.control)
+        .fill(tinted(kit, kit.c.layer_02))
+        .border(layout.shape.line, target_ink(kit));
+    col().w_full().child(slot(kit, false)).child(place)
+}
+
+/// The title of a column and, at the right, its count. A closed column has a lock before it; with
+/// `closed` that text takes the place of the count.
+pub(super) fn header(
+    kit: &Kit,
+    messages: &Messages,
+    column: &BoardColumn,
+    count: usize,
+    (lock, closed): (bool, Option<&str>),
+) -> El {
     let (said, over) = count_text(messages, count, column.limit);
     let ink = if over {
         kit.c.danger.fg
@@ -58,6 +148,8 @@ pub(super) fn header(kit: &Kit, messages: &Messages, column: &BoardColumn, count
         kit.c.text_muted
     };
     let layout = measures(kit);
+    let said = closed.map_or(said, str::to_owned);
+    let lock = lock.then(|| icon(&glyphs::LOCK, layout.icon.small).color(kit.c.icon_muted));
     let sign = over.then(|| icon(&glyphs::WARNING, layout.icon.small).color(kit.c.danger.icon));
     row()
         .h(geometry(kit).header)
@@ -79,29 +171,31 @@ pub(super) fn header(kit: &Kit, messages: &Messages, column: &BoardColumn, count
             row()
                 .items_center()
                 .gap(layout.space.control)
+                .children(lock)
                 .children(sign)
                 .child(text(said).font(caption(kit)).color(ink).single_line()),
         )
 }
 
 /// The box of a column around its header and list. Its ground alone sets it off; an edge says that
-/// it holds too many cards.
-pub(super) fn column_box(kit: &Kit, over: bool) -> El {
+/// it holds too many cards, that the held card would go there or that it cannot.
+pub(super) fn column_box(kit: &Kit, wide: f32, over: bool, stand: Stand) -> El {
     let layout = measures(kit);
-    let edge = if over {
-        kit.c.danger.icon
-    } else {
-        kit.c.layer_01
+    let (width, edge) = match stand {
+        Stand::Target => (layout.shape.line_strong, target_ink(kit)),
+        Stand::Barred => (layout.shape.line_strong, kit.c.icon_muted),
+        _ if over => (layout.shape.line, kit.c.danger.icon),
+        _ => (layout.shape.line, band(kit)),
     };
     col()
-        .w(COLUMN)
-        .min_w(COLUMN)
+        .w(wide)
+        .min_w(wide)
         .self_stretch()
         .min_h(0.0)
         .padding(layout.space.panel)
         .radius(layout.shape.panel)
-        .fill(kit.c.layer_01)
-        .border(layout.shape.line, edge)
+        .fill(stand.ground(kit))
+        .border(width, edge)
 }
 
 /// The room above a card, with the insertion mark in it if a held card would go there.
@@ -113,8 +207,9 @@ pub(super) fn slot(kit: &Kit, marked: bool) -> El {
     }
     room.child(
         el().w_full()
-            .h(layout.shape.line_strong)
-            .fill(kit.c.icon_accent),
+            .h(2.0 * layout.shape.line_strong)
+            .radius(layout.shape.line_strong)
+            .fill(target_ink(kit)),
     )
 }
 
@@ -134,6 +229,8 @@ pub(super) struct Marks<'a> {
     pub(super) locked: bool,
     /// The title of the column that an open proposal goes to.
     pub(super) waiting: Option<&'a str>,
+    /// What is said about the others who are at it.
+    pub(super) others: Option<&'a str>,
 }
 
 /// The assignee and the due text.
@@ -193,6 +290,7 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         Some(facts.clone()),
         Some(labels.clone()),
         state.as_ref().map(|s| s.0.clone()),
+        marks.others.map(str::to_owned),
     ];
     let said: Vec<_> = said
         .into_iter()
@@ -248,6 +346,27 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
     face
 }
 
+/// The card that a pointer drags, above the board with its corner at `at`. The place that it came
+/// from still names it, so assistive technology does not meet it twice.
+pub(super) fn floating(
+    kit: &Kit,
+    geometry: Geometry,
+    messages: &Messages,
+    of: &BoardCard,
+    at: [f32; 2],
+) -> El {
+    let edge = measures(kit).shape.line_strong;
+    let shadow = &kit.ext::<Design>().level[2].shadow;
+    let face = card(kit, messages, of, Marks::default()).border(edge, target_ink(kit));
+    let face = kit.elevate(face, shadow);
+    let width = geometry.column - 2.0 * geometry.inside;
+    el().w(width)
+        .h(geometry.card)
+        .a11y_hidden()
+        .child(face)
+        .absolute(at[0], at[1])
+}
+
 /// A board that takes no input, for the stories.
 #[cfg(feature = "stories")]
 pub(in crate::view) fn story_board(kit: &Kit, board: &super::model::Board) -> El {
@@ -270,8 +389,8 @@ pub(in crate::view) fn story_board(kit: &Kit, board: &super::model::Board) -> El
             .label(format!("{}, {said}", column.title))
             .children(cards.collect::<Vec<_>>());
         let empty = (count == 0).then(|| no_cards(kit, &messages));
-        column_box(kit, over)
-            .child(header(kit, &messages, column, count))
+        column_box(kit, COLUMN, over, Stand::Idle)
+            .child(header(kit, &messages, column, count, (false, None)))
             .child(list)
             .children(empty)
     });

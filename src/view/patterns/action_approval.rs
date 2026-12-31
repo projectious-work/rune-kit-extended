@@ -326,6 +326,7 @@ impl<'a> ActionApproval<'a> {
             .gap(space.related)
             .padding(space.panel)
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .child(
                 self.choice(kit, open, action, name, included)
@@ -482,12 +483,23 @@ fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &CheckedField) 
             text(label.to_owned())
                 .wrap()
                 .w(kit.ext::<PatternTokens>().label_width)
+                // In a narrow width the value keeps the larger part.
+                .shrink_by(LABEL_YIELDS)
+                .min_w(measures(kit).size.touch * 1.5)
                 .font(kit.ty.body)
                 .color(kit.c.text_muted)
                 .a11y_hidden(),
         )
-        .child(value.font(kit.ty.body).a11y_hidden())
+        .child(
+            value
+                .min_w(measures(kit).size.touch * 3.0)
+                .font(kit.ty.body)
+                .a11y_hidden(),
+        )
 }
+
+/// How much more the column of labels gives up than the values, where both have too little.
+const LABEL_YIELDS: f32 = 20.0;
 
 /// The list of the story. It is built here because `view.stories` may not use `model.form`.
 #[cfg(feature = "stories")]

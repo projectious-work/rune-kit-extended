@@ -1,4 +1,4 @@
-//! The document viewer (`document-viewer@v1`) without a window.
+//! The document viewer (`document-viewer@v4`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

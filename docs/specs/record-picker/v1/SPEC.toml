@@ -1,0 +1,37 @@
+slug = "record-picker"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-117"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The components are part of the library, which gets no new part."
+module = "They stand in the existing modules for forms, patterns and texts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "Each step is one action of the user that the host answers."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Choosing a customer"
+caption = "The search finds words in every column."
+alt = "A field Customer with an open list: search text oak graz, columns Name, City and Number, seven customers and the count 36 of 2000."
+file = "design/records.png"
+
+[[view]]
+kind = "screen"
+title = "The same on a phone"
+caption = "The list stays inside the window."
+alt = "The open list in 390 points with the same columns."
+file = "design/records-phone.png"

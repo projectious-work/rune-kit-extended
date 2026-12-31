@@ -1,0 +1,60 @@
+[[node]]
+id = "old"
+name = "Grids, charts, plans"
+type = "modules"
+text = "gain touch and narrow layouts"
+column = 1
+row = 0
+role = "main"
+source = "RKA-099"
+
+[[node]]
+id = "new"
+name = "New areas"
+type = "modules, optional"
+text = "maps, schedules, editors, files, assistant, operations"
+column = 1
+row = 1
+role = "main"
+new = true
+source = "RKA-007"
+
+[[node]]
+id = "tokens"
+name = "Design tokens"
+type = "module"
+text = "which value has which purpose"
+column = 0
+row = 0
+role = "main"
+source = "RKA-092"
+
+[[node]]
+id = "render"
+name = "Drawing"
+type = "module"
+text = "shapes, mouse and fingers"
+column = 2
+row = 1
+role = "main"
+source = "RKA-098"
+
+[[link]]
+from = "old"
+to = "tokens"
+text = "take values"
+
+[[link]]
+from = "old"
+to = "render"
+text = "draw with"
+
+[[link]]
+from = "new"
+to = "tokens"
+text = "take values"
+
+[[link]]
+from = "new"
+to = "render"
+text = "draw with"

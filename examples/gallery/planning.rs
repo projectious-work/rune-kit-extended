@@ -1,18 +1,21 @@
 //! The pages of the group "Planning": a made-up project as a plan, a roadmap, a calendar and a resource view
-//! (`gantt-view@v1`, `gantt-editing@v1`, `planning-views@v1`). The gallery is the host: it accepts
+//! (`gantt-view@v2`, `gantt-editing@v2`, `planning-views@v1`). The gallery is the host: it accepts
 //! or refuses each change that the Gantt view proposes, shows the accepted plan in all four views
 //! and keeps the selected task when the view changes.
 
+use std::collections::HashSet;
+
 use super::pages::Page;
 use super::patterns::button;
-use super::{Gallery, layout, space};
+use super::{Gallery, export, layout, phone, space};
 use rune::{El, col, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
-    Assignment, Baseline, Dependency, DependencyKind, Plan, PlanChange, Planned, Resource, Task,
+    Assignment, Baseline, Constraint, ConstraintKind, Dependency, DependencyKind, Plan, PlanChange,
+    Planned, Resource, SlackRules, Task, TaskGroup, Timing,
 };
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
-use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
+use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::planning::{
     CalendarEvent, CalendarState, CalendarView, GanttEvent, GanttState, GanttView, PlanProposal,
     ResourceEvent, ResourceState, ResourceView, RoadmapEvent, RoadmapState, RoadmapView,
@@ -73,12 +76,19 @@ fn plan() -> Option<Plan> {
     let tasks = vec![
         Task::group(id("design"), "Design"),
         task("research", "Research", 0, 5, "design", 1.0)?,
-        task("sketches", "Sketches", 7, 12, "design", 0.6)?,
+        task("sketches", "Sketches", 7, 12, "design", 0.6)?.deadline(day(9)?),
         Task::milestone(id("approval"), "Approval", day(14)?).parent(id("design")),
         Task::group(id("build"), "Build"),
         task("interface", "Interface", 15, 26, "build", 0.3)?,
-        task("screens", "Screens", 17, 33, "build", 0.1)?,
-        task("manual", "Manual", 28, 38, "build", 0.0)?,
+        // The interface comes first for a week.
+        task("screens", "Screens", 17, 40, "build", 0.1)?.pauses([Timing::Days {
+            start: day(19)?,
+            end: day(23)?,
+        }]),
+        task("manual", "Manual", 28, 40, "build", 0.0)?.constraint(Constraint {
+            kind: ConstraintKind::StartNoEarlier,
+            date: day(28)?,
+        }),
         Task::milestone(id("release"), "Release", day(42)?),
     ];
     let link = |n: &str, from: &str, to: &str| Dependency::new(id(n), id(from), id(to));
@@ -111,7 +121,7 @@ fn baseline() -> Option<Baseline> {
         days("screens", 17, 33)?,
         Planned::milestone(id("release"), day(39)?),
     ];
-    Baseline::new("Baseline of March", planned).ok()
+    Baseline::new("Dates first planned", planned).ok()
 }
 
 /// Three made-up people.
@@ -140,12 +150,31 @@ fn work() -> Vec<Assignment> {
     ]
 }
 
+/// Every person with the tasks that they work on; a task of two stands with the first.
+fn by_person(plan: &Plan) -> Vec<TaskGroup> {
+    let mut taken = HashSet::new();
+    let group = |person: &Resource| {
+        let own = plan.assignments().iter();
+        let own = own.filter(|a| a.resource() == person.id());
+        let tasks: Vec<Id> = own
+            .map(|a| a.task().clone())
+            .filter(|task| taken.insert(task.clone()))
+            .collect();
+        TaskGroup::new(Id::new(format!("by-{}", person.id())), person.name(), tasks)
+    };
+    plan.resources().iter().map(group).collect()
+}
+
 impl Planning {
     pub fn new() -> Planning {
         let plan = plan().unwrap_or_default();
         let mut gantt = GanttState::new("gantt", plan.clone(), Zone::utc());
         gantt.set_calendar(Some(WorkCalendar::default()));
         gantt.set_baseline(baseline());
+        gantt.set_slack_rules(Some(SlackRules::default()));
+        // The page starts with the plan alone; its switches add one comparison at a time.
+        gantt.set_baseline_shown(false);
+        gantt.set_critical_shown(false);
         let mut resources = ResourceState::new("resources", plan.clone(), Zone::utc());
         // The weeks in which the over-allocation is.
         if let Some(monday) = day(14) {
@@ -159,7 +188,7 @@ impl Planning {
             shown: Shown::Plan,
             chosen: None,
             today: day(18),
-            said: "Finished work is solid, open work is hollow.".to_owned(),
+            said: String::new(),
             answer: Answer::Accept,
             done: Vec::new(),
         }
@@ -199,6 +228,15 @@ impl Planning {
         };
     }
 
+    /// What happened last, or before that how to read the shown view.
+    fn words(&self) -> &str {
+        match self.shown {
+            _ if !self.said.is_empty() => &self.said,
+            Shown::Plan => "Finished work has the full color, open work is pale.",
+            _ => "Choose a task: the other views of the plan go to it too.",
+        }
+    }
+
     fn choose(&mut self, task: &Id) {
         self.chosen = Some(task.clone());
         self.said = format!("Current: {task}");
@@ -235,6 +273,17 @@ impl Planning {
         }
     }
 
+    /// Groups the tasks by who works on them, or as the plan does. The plan stays the same.
+    fn by_person(&mut self) {
+        let groups = if self.gantt.groups().is_empty() {
+            by_person(self.gantt.plan())
+        } else {
+            Vec::new()
+        };
+        // Made from the plan itself, so its tasks are there.
+        let _ = self.gantt.set_groups(groups);
+    }
+
     /// Answers the oldest open proposal.
     fn decide(&mut self, accept: bool) {
         let Some(proposal) = self.gantt.proposals().first().cloned() else {
@@ -264,7 +313,9 @@ impl Planning {
             GanttEvent::Folded { task, folded: true } => format!("Folded: {task}"),
             GanttEvent::Folded { task, .. } => format!("Opened: {task}"),
             GanttEvent::Activated(task) => format!("Went to: {task}"),
-            GanttEvent::BaselineShown(true) => "Baseline shown".into(),
+            GanttEvent::BaselineShown(true) => {
+                "The gray bars behind the others are the dates first planned.".into()
+            }
             GanttEvent::BaselineShown(false) => "Baseline hidden".into(),
             GanttEvent::Proposed(proposal) => {
                 self.proposed(proposal);
@@ -287,11 +338,17 @@ fn view(state: &Gallery, k: &Kit) -> El {
                 |g: &mut Gallery| &mut g.planning.gantt,
             )
             .editable(true)
+            .details(true)
+            .outline(true)
             .on_event(|g: &mut Gallery, event, _| g.planning.event(&event));
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            if phone::compact(k).on {
+                view = view.tree_width(space::TREE);
+            }
+            let view = view.build(state, k);
+            export::on(state, k, "planning-plan", |g| &g.planning.gantt, view)
         }
         Shown::Roadmap => {
             let mut view = RoadmapView::new(
@@ -307,7 +364,8 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(state, k, "planning-roadmap", |g| &g.planning.roadmap, view)
         }
         Shown::Calendar => {
             let mut view = CalendarView::new(
@@ -323,7 +381,14 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(
+                state,
+                k,
+                "planning-calendar",
+                |g| &g.planning.calendar,
+                view,
+            )
         }
         Shown::Resources => {
             let mut view = ResourceView::new(
@@ -339,7 +404,14 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
-            view.build(state, k)
+            let view = view.build(state, k);
+            export::on(
+                state,
+                k,
+                "planning-resources",
+                |g| &g.planning.resources,
+                view,
+            )
         }
     }
 }
@@ -348,10 +420,10 @@ fn view(state: &Gallery, k: &Kit) -> El {
 fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
     let titles = ANSWERS.map(|a| a.2);
     let selected = ANSWERS.iter().position(|a| a.0 == planning.answer);
-    let mut control = SegmentedControl::new(&titles, selected)
+    let control = SegmentedControl::new(&titles, selected)
         .label("Changes of the plan")
-        .key("planning/answer")
-        .width(Some(320.0));
+        .key("planning/answer");
+    let mut control = layout::choice(k, control, 320.0);
     for (i, (_, id, _)) in ANSWERS.iter().enumerate() {
         control = control.segment_key(i, format!("planning/{id}"));
     }
@@ -365,6 +437,12 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
     let mut parts = vec![
         text("Host:").font(k.ty.small).color(k.c.text_muted),
         control,
+        Button::new("Group by person")
+            .control_size(ControlSize::Small)
+            .pressed(!planning.gantt.groups().is_empty())
+            .on_press(|g: &mut Gallery| g.planning.by_person())
+            .build(k)
+            .key("planning/by-person"),
     ];
     if !planning.gantt.proposals().is_empty() {
         parts.push(button(k, "planning/yes", "Accept change", |g| {
@@ -389,12 +467,19 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     if planning.shown == Shown::Plan {
         items = tools(planning, k);
     }
-    items.push(layout::status(k, "planning/said", &planning.said));
+    items.push(layout::status(k, "planning/said", planning.words()));
+    let mut parts = [
+        layout::controls(k, items),
+        layout::panel(k, view(state, k).grow(1.0).min_h(0.0).self_stretch()),
+    ];
+    if phone::compact(k).on {
+        // The plan first: what the host does with it can wait.
+        parts.reverse();
+    }
     col()
         .gap(space::of(k).group)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
-        .child(layout::controls(k, items))
-        .child(view(state, k).grow(1.0).min_h(0.0).self_stretch())
+        .children(parts)
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and show the rune-kit-extended gallery on a Mac (gallery-application@v1).
+# Build and show the rune-kit-extended gallery on a Mac (gallery-application@v6).
 #
 # Run it on the Mac, in Terminal. It installs nothing, changes no setting of the Mac and writes
 # only under target/. It works with the bash 3.2 that macOS ships.
@@ -10,6 +10,8 @@ cd -- "$root" || exit 1
 
 features="patterns,workbench,data-grid,charts-core,charts-financial,charts-statistical"
 features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde,theme-projectious,themes"
+features="$features,charts-special,special-inputs,mobile,node-editor,drawings,maps,scheduling,exchange,print"
+features="$features,editors,viewers,notices,assistant,operations,math,biology,chess,algorithms,bibliography,chemistry,canvas,chords"
 min_free_gb=15
 web_folder="target/gallery/web"
 address="http://localhost:8000"

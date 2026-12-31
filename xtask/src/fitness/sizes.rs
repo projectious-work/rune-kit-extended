@@ -1,4 +1,4 @@
-//! `no-literal-size` (`design-layer@v3`, `DSL-011`): the view layer outside `view.tokens` writes no
+//! `no-literal-size` (`design-layer@v5`, `DSL-011`): the view layer outside `view.tokens` writes no
 //! number as a distance, corner, line width, text size or duration, and the gallery none as a distance.
 
 use super::{Ctx, Outcome, SourceFile, Violation};

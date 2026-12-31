@@ -1,5 +1,7 @@
 //! The table of all items in the place of the plot (`STA-072`).
 
+use std::rc::Rc;
+
 use rune::El;
 use rune_kit::Kit;
 
@@ -27,7 +29,7 @@ pub(super) fn table<S: 'static>(link: &Link<S>, state: &StatisticalState, kit: &
         formats: &link.formats,
         messages: &messages,
     };
-    let get = link.get;
+    let get = Rc::clone(&link.get);
     let (of_rows, kit_of_rows) = (link.clone(), kit.clone());
     frame(
         &state.key,

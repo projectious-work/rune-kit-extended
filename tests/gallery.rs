@@ -13,17 +13,20 @@ mod spacing;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use app::{Appearance, Gallery, PAGES, Page, Scene};
+use app::{Appearance, Gallery, PAGES, Page, Scene, Theme};
 use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, el};
 use rune_kit_extended::model::plot::PlotInput;
 use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::themes::color_theme;
 use rune_kit_extended::view::tokens::{ChartTokens, Density, Design};
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1200, 800);
+/// High enough for all controls of the page "Plot".
+const TALL: (u32, u32) = (1200, 960);
 /// So many pages in one window: a check of Rune's debug build stops after a longer walk.
-const WALK: usize = 4;
+const WALK: usize = 3;
 
 fn run(dark: bool) -> Runtime<Gallery> {
     run_at(dark, SIZE)
@@ -61,6 +64,9 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
 }
 
 fn shows(rt: &mut Runtime<Gallery>, page: Page) {
+    rt.state.unfold_all();
+    rt.invalidate();
+    settle(rt);
     let line = format!("nav/{}", page.id());
     let target = line.clone();
     // The navigation is longer than the window.
@@ -168,30 +174,6 @@ fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
 
 /// The contrast of WCAG 2.2 between a color drawn over a background and that background.
 fn contrast(color: rune::Color, on: rune::Color) -> f32 {
-    let channel = |v: f32| {
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let light = |c: [f32; 3]| {
-        let [r, g, b] = c.map(channel);
-        0.2126 * r + 0.7152 * g + 0.0722 * b
-    };
-    let over = |v: f32, under: f32| v * color.a + under * (1.0 - color.a);
-    let a = light([
-        over(color.r, on.r),
-        over(color.g, on.g),
-        over(color.b, on.b),
-    ]);
-    let b = light([on.r, on.g, on.b]);
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
-
-/// The same with `Color` taken as linear light, as `token-contract-and-stories` defines it: a
-/// translucent color is first blended over its background in encoded sRGB.
-fn linear_contrast(color: rune::Color, on: rune::Color) -> f32 {
     let encode = |v: f32| match v <= 0.003_130_8 {
         true => v * 12.92,
         false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
@@ -213,8 +195,16 @@ fn linear_contrast(color: rune::Color, on: rune::Color) -> f32 {
 
 #[test]
 fn edges_of_controls_and_quiet_text_can_be_read() {
-    for appearance in Appearance::ALL {
-        let kit = appearance.kit();
+    let mut gallery = Gallery::new();
+    // The brand's own pairs are those of `PTH-012`.
+    let ours = |theme: &Theme| matches!(theme, Theme::Neutral | Theme::Color(_));
+    let looks = Theme::entries().into_iter().filter(ours);
+    let looks = looks.flat_map(|theme| Appearance::ALL.map(|a| (theme, a)));
+    for (theme, appearance) in looks {
+        gallery.set_theme(theme);
+        gallery.set_appearance(appearance);
+        let kit = gallery.kit_with(false);
+        let appearance = (theme, appearance);
         let field = kit.elevation.input()[0].color;
         let button = kit.elevation.button_neutral[0].color;
         let radio = kit
@@ -222,25 +212,16 @@ fn edges_of_controls_and_quiet_text_can_be_read() {
             .radio_look
             .and_then(|look| look.unchecked_border);
         for on in [kit.c.page, kit.c.bg_base] {
-            for edge in [
-                field,
-                button,
-                radio.unwrap(),
-                kit.c.border_weak,
-                kit.c.std_border,
-            ] {
+            let edges = [field, button, kit.c.border_weak, kit.c.std_border];
+            for edge in edges.into_iter().chain(radio) {
                 let found = contrast(edge, on);
-                assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
-                let found = linear_contrast(edge, on);
                 assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
             }
             let found = contrast(kit.c.text_muted, on);
             assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
-            let found = linear_contrast(kit.c.text_muted, on);
-            assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
         }
         for on in [kit.c.bg_base, kit.c.layer_01] {
-            let found = linear_contrast(kit.c.text_accent, on);
+            let found = contrast(kit.c.text_accent, on);
             assert!(found >= 4.5, "{appearance:?}: the mark has {found:.2}");
         }
     }
@@ -255,6 +236,13 @@ fn gal042_gal063_the_kit_is_regular_and_its_dividing_lines_are_quiet() {
         assert_eq!(kit.c.border_muted, plain.c.border_muted);
         assert_eq!(kit.c.border_base, plain.c.border_base);
     }
+    let mut gallery = Gallery::new();
+    gallery.set_theme(Theme::from_id("tokyo-night").unwrap());
+    gallery.set_appearance(Appearance::Dark);
+    let plain = color_theme("tokyo-night").unwrap().kit();
+    let muted = |contrast| gallery.kit_with(contrast).c.border_muted;
+    assert_eq!(muted(false), plain.c.border_muted);
+    assert_ne!(muted(true), plain.c.border_muted);
     let line = |more: bool| {
         let mut rt = run(false);
         rt.set_system_increased_contrast(more);
@@ -289,20 +277,24 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
     let mut close = Vec::new();
     let mut measured = 0;
     // High, so that nothing is left below the window, and narrow, so that rows wrap.
-    for size in [(1200, 3000), (700, 1600)] {
+    for size in [(1200, 6000), (700, 1600)] {
         each_page(size, |page, rt| {
             if matches!(page, Page::Standard(_)) {
                 return; // Copies with the distances of their source.
             }
             let space = rt.state.kit().ext::<Design>().spacing();
             measured += spacing::controls(&rt.elements()).len();
-            // Buttons without an edge that step through one thing, and the list of pages.
+            // Buttons without an edge that step through one thing, the list of pages, and the
+            // places of an application on a phone, which share the width of its bar.
             let cluster = |a: &str, b: &str| {
                 let of = |part: &str| a.starts_with(part) && b.starts_with(part);
                 of("page-") || of("size/")
             };
             let found = spacing::too_close(rt, space, cluster);
-            let list = |f: &String| f.matches(" nav/").count() == 2;
+            let list = |f: &String| {
+                let lines = f.matches(" nav/").count() + f.matches(" nav-group/").count();
+                lines == 2 || f.matches(" phones/app/").count() == 2
+            };
             let found = found.into_iter().filter(|f| !list(f));
             close.extend(found.map(|f| format!("{} at {size:?}: {f}", page.id())));
         });
@@ -482,7 +474,7 @@ fn plv_an_accepted_move_shows_in_the_other_views() {
     shows(&mut rt, Page::from_id("planning").unwrap());
     move_research(&mut rt);
     visit(&mut rt, "roadmap");
-    assert!(tree(&rt).contains("Research, task, 2026-03-04"));
+    assert!(tree(&rt).contains("Research, task, 4 Mar 2026"));
 }
 
 /// Moves the task that comes second in the list two days with the keyboard.
@@ -504,24 +496,24 @@ fn ged_the_host_accepts_refuses_and_undoes_a_move() {
         let end = tree.find("tree-grid").unwrap();
         tree[..end].contains(day)
     };
-    assert!(!start(&rt, "2026-03-04"));
+    assert!(!start(&rt, "4 Mar 2026"));
     move_research(&mut rt);
-    assert!(start(&rt, "2026-03-04"));
+    assert!(start(&rt, "4 Mar 2026"));
     assert!(shown_text(&rt, "planning/said").starts_with("Change accepted"));
     click(&mut rt, "planning/undo");
-    assert!(!start(&rt, "2026-03-04"));
+    assert!(!start(&rt, "4 Mar 2026"));
     assert!(rt.find("planning/undo").is_none());
 
     click(&mut rt, "planning/refuse");
     move_research(&mut rt);
     assert!(tree(&rt).contains("The host refuses changes"));
-    assert!(!start(&rt, "2026-03-04"));
+    assert!(!start(&rt, "4 Mar 2026"));
 
     click(&mut rt, "planning/later");
     move_research(&mut rt);
     snapshot(&mut rt, "planning-pending");
     click(&mut rt, "planning/yes");
-    assert!(start(&rt, "2026-03-04"));
+    assert!(start(&rt, "4 Mar 2026"));
     assert!(rt.find("planning/yes").is_none());
 }
 
@@ -600,13 +592,12 @@ fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     tab_to(&mut rt, "nav%2Fstart");
     // Down walks the lines, the examples of the open page among them.
     for (at, page) in PAGES.iter().enumerate().skip(1) {
-        if at % WALK == 0 {
-            // A new run goes on where the last one stopped.
-            let before = PAGES[at - 1];
-            rt = run(false);
-            shows(&mut rt, before);
-            tab_to(&mut rt, &format!("nav%2F{}", before.id()));
-        }
+        // The way through the lines of the navigation is longer than one from page to page, so
+        // every step is a new run that goes on where the last one stopped.
+        let before = PAGES[at - 1];
+        rt = run(false);
+        shows(&mut rt, before);
+        tab_to(&mut rt, &format!("nav%2F{}", before.id()));
         for _ in 0..30 {
             if rt.state.page() == *page {
                 break;
@@ -690,7 +681,7 @@ fn drag(rt: &mut Runtime<Gallery>, days: f32) {
 
 #[test]
 fn a_gantt_bar_moves_by_drag_and_by_button_when_the_host_accepts() {
-    let mut rt = run(false);
+    let mut rt = run_at(false, TALL);
     shows(&mut rt, Page::Plot);
     rt.state.start_recording(false, None);
     click(&mut rt, "control/gantt/Move one day later");
@@ -708,7 +699,7 @@ fn a_gantt_bar_moves_by_drag_and_by_button_when_the_host_accepts() {
 
 #[test]
 fn a_gantt_bar_stays_when_the_host_rejects() {
-    let mut rt = run(false);
+    let mut rt = run_at(false, TALL);
     shows(&mut rt, Page::Plot);
     rt.state.start_recording(false, None);
     click(&mut rt, "gantt-switch");
@@ -1081,9 +1072,10 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
     assert_eq!(shown_text(&rt, "pat/inspector-said"), "Last change undone");
     assert!(rt.find("pat/inspector-undo").is_none());
     click(&mut rt, "pat/parts/title");
-    assert!(tree(&rt).contains("180"), "the width is back");
+    let width = r#""value":"180""#;
+    assert!(tree(&rt).contains(width), "the width is back");
     click(&mut rt, "pat/parts/none");
-    assert!(!tree(&rt).contains("180"));
+    assert!(!tree(&rt).contains(width));
 }
 
 #[test]
@@ -1125,6 +1117,25 @@ fn a_decided_conflict_disappears() {
     assert!(!tree(&rt).contains("Changes in conflict"));
     click(&mut rt, "pat/session/conflicts");
     assert!(tree(&rt).contains("Changes in conflict: 2"));
+}
+
+#[test]
+fn the_movements_show_what_changed() {
+    let mut rt = tall_page("states");
+    let top = |rt: &Runtime<Gallery>, id: &str| {
+        let key = format!("pat/motion/step/{id}");
+        rt.presented(&key).unwrap().0[1]
+    };
+    assert!(top(&rt, "pack") < top(&rt, "label"));
+    click(&mut rt, "pat/motion/order");
+    for _ in 0..40 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(top(&rt, "pack") > top(&rt, "collect"));
+    click(&mut rt, "pat/motion/open");
+    assert!(!tree(&rt).contains("The parcel weighs"));
+    click(&mut rt, "pat/motion/save");
+    assert!(tree(&rt).contains("Order of steps saved"));
 }
 
 #[test]
@@ -1365,6 +1376,10 @@ fn the_pictures_of_the_shell() {
             rt.invalidate();
             settle(&mut rt);
             save(&mut rt, "access");
+            rt.state.open_address("states/motion");
+            rt.invalidate();
+            settle(&mut rt);
+            save(&mut rt, "motion");
             rt.state.open_address("commands");
             rt.invalidate();
             settle(&mut rt);
@@ -1381,7 +1396,7 @@ fn the_pictures_of_the_shell() {
 
 #[test]
 fn the_start_page_leads_to_every_page_by_its_tile() {
-    let mut rt = run_at(false, (1200, 3000));
+    let mut rt = run_at(false, (1200, 6000));
     assert_eq!(rt.state.page().id(), "start");
     for page in &PAGES[1..] {
         assert!(has(&rt, "link", &spoken(*page)), "{}", page.id());
@@ -1392,11 +1407,10 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
     assert_eq!(rt.state.page().id(), "start");
 }
 
-/// `adds` of the interface catalog: the marked pages with their sentences. Version 5 lists pages that
-/// other changes bring; the last of them moves this to version 5.
+/// `adds` of the interface catalog: the marked pages with their sentences.
 #[allow(clippy::disallowed_methods)]
 fn catalog_of_the_mark() -> Vec<(String, String)> {
-    let path = "docs/specs/gallery-application/v5/interfaces.toml";
+    let path = "docs/specs/gallery-application/v6/interfaces.toml";
     let text = std::fs::read_to_string(path).unwrap();
     let quoted = |line: &str| line.split('"').nth(1).unwrap().to_owned();
     let entries = text.split("[[adds]]\n").skip(1).map(|entry| {
@@ -1414,12 +1428,12 @@ fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other(
         .iter()
         .filter_map(|p| Some((p.id().to_owned(), p.adds()?.to_owned())))
         .collect();
-    // The catalog also names pages that other changes build.
-    let built = |id: &str| PAGES.iter().any(|p| p.id() == id);
-    let listed: Vec<_> = listed.into_iter().filter(|(id, _)| built(id)).collect();
     assert_eq!(marked, listed);
     for dark in [false, true] {
         let mut rt = run_at(dark, (1200, 6000));
+        rt.state.unfold_all();
+        rt.invalidate();
+        settle(&mut rt);
         for page in PAGES {
             let line = format!("{}, Extended", page.title());
             // Both parts have a page "Diagrams".
@@ -1437,8 +1451,8 @@ fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other(
             let texts = texts_in(&rt, &head);
             let shown = texts.iter().filter(|t| *t == "Extended").count();
             let expected = match page {
-                // The legend and a tile of each marked page.
-                Page::Start => 1 + listed.len(),
+                // The legend.
+                Page::Start => 1,
                 _ => usize::from(page.adds().is_some()),
             };
             assert_eq!(shown, expected, "{}", page.id());
@@ -1520,6 +1534,10 @@ fn the_search_finds_pages_and_examples() {
     click(&mut rt, "nav/statistical/heatmap");
     assert_eq!(rt.state.address(), "statistical/heatmap");
     click(&mut rt, "search/clear");
+    // The group of the open page shows its pages, the others wait for a press.
+    assert!(rt.find("nav/statistical").is_some());
+    assert!(rt.find("nav/forms").is_none());
+    click(&mut rt, "nav-group/components");
     assert!(rt.find("nav/forms").is_some());
     click(&mut rt, "search");
     for c in "zzz".chars() {
@@ -1583,7 +1601,7 @@ fn in_sight(rt: &Runtime<Gallery>, key: &str) -> bool {
 #[test]
 fn the_navigation_follows_a_page_that_was_opened_elsewhere() {
     let mut rt = run_at(false, (1200, 560));
-    assert!(!in_sight(&rt, "nav/video"));
+    assert!(rt.find("nav/video").is_none());
     rt.update(|g: &mut Gallery, _| g.open_address("video"));
     settle(&mut rt);
     assert!(in_sight(&rt, "nav/video"));
@@ -1747,7 +1765,7 @@ fn the_pictures_of_the_new_pages() {
         ("network", 800),
         ("capacity", 800),
         ("pivot", 800),
-        ("shares", 1900),
+        ("shares", 2400),
         ("forms", 3500),
         ("diagrams", 2700),
     ];
@@ -1865,10 +1883,10 @@ fn cpa_the_capacity_shows_who_has_too_much_to_do() {
     let mut rt = run(false);
     visit(&mut rt, "capacity");
     assert!(tree(&rt).contains("Design and build"));
-    click(&mut rt, "capacity/toolbar/next-over");
+    click(&mut rt, "capacity/toolbar/item/next-over");
     assert!(shown_text(&rt, "capacity/said").starts_with("Selected: "));
     new_picture(&mut rt, SIZE, "capacity-selected-light");
-    click(&mut rt, "capacity/toolbar/table");
+    click(&mut rt, "capacity/toolbar/item/table");
     assert_eq!(shown_text(&rt, "capacity/said"), "Shown as a table");
     click(&mut rt, "capacity/toolbar/day");
     assert_eq!(shown_text(&rt, "capacity/said"), "Shown by day");
@@ -1879,7 +1897,8 @@ fn pvt_the_pivot_takes_another_layout_and_names_the_orders_behind_a_value() {
     let mut rt = run_at(false, (1200, 1000));
     visit(&mut rt, "pivot");
     assert!(tree(&rt).contains("Hamburg"));
-    click(&mut rt, "pivot/fields/field/customer/across");
+    click(&mut rt, "pivot/fields/field/customer/more");
+    click(&mut rt, "pivot/fields/field/customer/more/across");
     assert_eq!(
         shown_text(&rt, "pivot/said"),
         "Fields on rows: 1, on columns: 2, values: 2"

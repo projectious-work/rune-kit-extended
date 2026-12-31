@@ -1,0 +1,32 @@
+# Interface catalog of resource-scheduler (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+calendar_catalog = "docs/specs/calendar-hours/v1/interfaces.toml"
+feature = "scheduling"
+
+[limits]
+step_minutes_day = 15
+step_minutes_week = 60
+
+[model_schedule]
+bookable = "Bookable::new(id, name) with detail, hours(WorkCalendar); id, name, detail_text, work_hours"
+
+[view_schedule]
+state = "BookingState::new(key, Schedule, Vec<Bookable>, Zone)"
+state_methods = ["schedule()", "set_schedule(Schedule)", "bookables()", "set_bookables(Vec<Bookable>)", "zone()", "set_zone(Zone)", "zoom()", "set_zoom(BookingZoom)", "date()", "show(Date)", "shown() -> Option<[Date; 2]>", "resource() -> Option<&Id>", "selected()", "go_to(&OccurrenceId) -> bool", "clear_selection()", "proposals()", "accept(u64) -> Applied", "reject(u64, reason) -> Applied", "is_changing()"]
+view = "BookingView::new(name, get, get_mut) with editable(bool), locked(ids), now(Instant), data(Loadable), format_date, format_time, on_event, build(&S, &Kit)"
+zooms = ["Day", "Week"]
+
+[events]
+type = "BookingEvent"
+variants = ["CursorMoved { resource, date, minute }", "ZoomChanged(BookingZoom)", "Selected(Option<OccurrenceId>)", "Activated(OccurrenceId)", "Requested { resource, when }", "Proposed(ScheduleProposal)"]
+
+[keys]
+bookings = "Left, Right: a slot. Up, Down: a resource. Home, End: the start of work and the last slot. Page Up, Page Down: a day or a week. T: now. N, P: next and previous booking. Enter, Space: choose, open or ask for one. 1, 2: day, week. Escape: close the message, choose nothing"
+change = "M: move. E: change the end. Then Left, Right: a step; Up, Down: another resource. Enter: propose. Escape: give up"
+
+[stories]
+ids = ["scheduling.bookings.day"]
+
+[gallery]
+pages = ["bookings"]

@@ -1,0 +1,60 @@
+[[node]]
+id = "author"
+name = "Author writes labels"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "count"
+name = "Library counts the parts"
+column = 1
+row = 0
+new = true
+source = "XRF-010"
+
+[[node]]
+id = "known"
+name = "Does the label exist?"
+column = 2
+row = 0
+role = "decision"
+new = true
+source = "XRF-022"
+
+[[node]]
+id = "shown"
+name = "Word and number as a link"
+column = 3
+row = 0
+new = true
+source = "XRF-020"
+
+[[node]]
+id = "told"
+name = "Text as written, and a hint"
+column = 2
+row = 1
+new = true
+source = "XRF-022"
+
+[[link]]
+from = "author"
+to = "count"
+text = "text"
+
+[[link]]
+from = "count"
+to = "known"
+text = "numbers"
+
+[[link]]
+from = "known"
+to = "shown"
+text = "yes"
+
+[[link]]
+from = "known"
+to = "told"
+text = "no"

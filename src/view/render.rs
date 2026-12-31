@@ -10,44 +10,165 @@
 
 #[cfg(feature = "planning")]
 mod arrows;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_stage;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chords")]
+mod chords;
+#[cfg(feature = "scheduling")]
+mod drag_scroll;
+#[cfg(feature = "drawings")]
+mod drawing;
+#[cfg(feature = "node-editor")]
+mod graph;
+#[cfg(feature = "special-inputs")]
+mod ink;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod input;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod labels;
+#[cfg(feature = "maps")]
+mod map;
+#[cfg(feature = "math")]
+mod math;
 #[cfg(feature = "charts-network")]
 mod network;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod paint;
 #[cfg(feature = "planning")]
 mod plan;
+#[cfg(any(feature = "biology", feature = "charts-special"))]
+mod special;
+#[cfg(feature = "export")]
+mod still;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod surface;
+#[cfg(any(feature = "node-editor", feature = "planning"))]
+mod tip;
+#[cfg(feature = "charts-core")]
+mod whole;
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
+mod words;
+#[cfg(feature = "diagrams")]
+mod zoom;
 
 #[cfg(test)]
+#[cfg(feature = "charts-core")]
 mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
-#[cfg(feature = "charts-network")]
+#[cfg(feature = "canvas")]
+pub(crate) use canvas::{
+    CanvasRoll, Inks, Over, Placing, canvas_rolled, dotted, over, stroked, written_size,
+};
+#[cfg(feature = "canvas")]
+pub(crate) use canvas_stage::{Small, miniature, pointed_at, trail};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use chart::measure_in;
+#[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
-pub(crate) use chart::{measure, sparkline_canvas, swatch};
+pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
+#[cfg(feature = "chemistry")]
+pub(crate) use chemistry::{letters, sketched};
+#[cfg(feature = "chess")]
+pub(crate) use chess::{ChessInk, ChessTouch, chess_drawing, chess_input};
+#[cfg(feature = "chords")]
+pub(crate) use chords::{letters_of, sheet};
+#[cfg(feature = "scheduling")]
+pub(crate) use drag_scroll::scroll_at_edges;
+#[cfg(feature = "drawings")]
+pub(crate) use drawing::{Drawn, Pen, drawing, text_size};
+#[cfg(feature = "node-editor")]
+pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
+#[cfg(feature = "special-inputs")]
+pub(crate) use ink::{digit_width, modules, pen_lines};
+#[cfg(feature = "planning")]
+pub(crate) use input::PinchSteps;
+#[cfg(feature = "charts-special")]
+pub(crate) use input::plane;
 #[cfg(any(
-    feature = "charts-financial",
+    feature = "biology",
     feature = "charts-network",
-    feature = "charts-statistical"
+    feature = "charts-special"
 ))]
-pub(crate) use labels::computed_text;
-#[cfg(feature = "charts-statistical")]
-pub(crate) use labels::tick_text;
+pub(crate) use input::pointed;
 #[cfg(feature = "charts-core")]
-pub(crate) use labels::{instant_text, number_text};
+pub(crate) use labels::Numbers;
+#[cfg(feature = "maps")]
+pub(crate) use map::{MapArea, MapMark, map_drawing, map_input};
+#[cfg(feature = "math")]
+pub(crate) use math::{Lately, formula_drawing, letter_size, text_with_boxes};
 #[cfg(feature = "charts-network")]
-pub(crate) use network::{Patch, patches, pointed};
+pub(crate) use network::{Patch, patches};
 #[cfg(feature = "planning")]
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
+#[cfg(feature = "charts-special")]
+pub(crate) use special::kept_figures;
+#[cfg(any(feature = "biology", feature = "charts-special"))]
+pub(crate) use special::{Figure, figures, width_of};
+#[cfg(feature = "export")]
+pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub use surface::{LabelPlace, PlotSurface};
+#[cfg(feature = "charts-core")]
+pub(crate) use surface::{right_room, top_room};
+#[cfg(feature = "node-editor")]
+pub(crate) use tip::before_tip;
+#[cfg(feature = "charts-statistical")]
+pub(crate) use whole::fills;
+#[cfg(feature = "charts-core")]
+pub(crate) use whole::{fits, listening};
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
+pub(crate) use words::text_width;
+#[cfg(feature = "diagrams")]
+pub(crate) use zoom::zoomed;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-core",
+    feature = "planning",
+    feature = "print"
+))]
 pub(crate) fn clipped(element: rune::El, radius: f32) -> rune::El {
     element.clip_rounded(radius)
 }

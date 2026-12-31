@@ -35,7 +35,15 @@ pub enum PlotInput {
         /// Points to move the content down; on a chart, how much to zoom in.
         dy: f32,
     },
-    /// A button went down.
+    /// Two fingers moved apart or together, on a screen or a trackpad, or the wheel turned with
+    /// Ctrl held.
+    Zoom {
+        /// The place between the fingers, which keeps what it shows.
+        at: [f32; 2],
+        /// How much larger the content gets; above 1 zooms in. A gesture begins with exactly 1.
+        factor: f32,
+    },
+    /// A button went down, or a finger.
     Press {
         /// Where.
         at: [f32; 2],
@@ -194,9 +202,18 @@ fn accepted(input: PlotInput) -> bool {
         }
         PlotInput::Hover { at } => at.is_none_or(|at| finite(&at)),
         PlotInput::Wheel { at, dx, dy } => finite(&at) && finite(&[dx, dy]),
+        PlotInput::Zoom { at, factor } => finite(&at) && factor.is_finite() && factor > 0.0,
         PlotInput::Press { at } | PlotInput::Drag { at } | PlotInput::Release { at } => finite(&at),
         PlotInput::Cancel => true,
     }
+}
+
+/// The window of x that is `factor` times closer. The value at the place `at` keeps its place; on a
+/// logarithmic axis the distances are between logarithms.
+fn zoomed(p: &Projection, at: f32, factor: f64) -> Option<Window> {
+    let about = p.x.transform(p.x.value_at(at, p.width));
+    let edge = |value: f64| p.x.inverse(about + (p.x.transform(value) - about) / factor);
+    Window::new(edge(p.view.x.start()), edge(p.view.x.end())).ok()
 }
 
 impl PlotState {
@@ -238,6 +255,7 @@ impl PlotState {
                 None
             }
             PlotInput::Wheel { at, dx, dy } => self.wheel(at, dx, dy),
+            PlotInput::Zoom { at, factor } => self.zoom(at, f64::from(factor)),
             PlotInput::Press { at } => {
                 self.press(at);
                 None
@@ -290,13 +308,18 @@ impl PlotState {
         if self.y_axis() == Axis::Band || dy == 0.0 {
             return self.scroll(x, dx, dy);
         }
-        // Zoom about the value under the pointer, which keeps its place; on a logarithmic axis
-        // the distances are between logarithms.
-        let factor = 2f64.powf(f64::from(dy) / 100.0);
-        let about = p.x.transform(p.x.value_at(at[0], p.width));
-        let edge = |value: f64| p.x.inverse(about + (p.x.transform(value) - about) / factor);
-        let zoomed = Window::new(edge(x.start()), edge(x.end())).ok()?;
+        let zoomed = zoomed(&p, at[0], 2f64.powf(f64::from(dy) / 100.0))?;
         self.scroll(zoomed, dx, 0.0)
+    }
+
+    /// Zooms x about a place. A plot of bands leaves it to the view, whose scale has fixed steps.
+    fn zoom(&mut self, at: [f32; 2], factor: f64) -> Option<PlotEvent> {
+        let p = self.projection();
+        if p.is_empty() || self.y_axis() == Axis::Band || factor == 1.0 {
+            return None;
+        }
+        let x = zoomed(&p, at[0], factor)?;
+        self.change(Some(x), Some(p.view.y))
     }
 
     /// A press ends a running drag and, inside the plot, starts the next one.

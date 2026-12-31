@@ -1,11 +1,13 @@
-//! `Design`, the design layer over Rune's `Kit` (`design-layer@v3`): type, spacing, shape, depth,
+//! `Design`, the design layer over Rune's `Kit` (`design-layer@v5`): type, spacing, shape, depth,
 //! sizes, motion, states, covers and icons. A theme sets what it wants and derives the rest.
 //!
 //! Components read the values without color through [`measures`], which computes no contrast, so
 //! that rows built in a loop stay cheap.
 
 use rune::{Color, Easing, Family, Shadow, TextStyle};
-use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
+use rune_kit::{CheckboxColors, FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
+#[cfg(feature = "patterns")]
+use rune_kit::{SegmentedControl, SegmentedLook, SegmentedMetrics};
 
 /// The design layer. Attach it with [`Design::apply`]; without one, `Kit::ext` derives the
 /// neutral layer.
@@ -157,7 +159,7 @@ impl TextRoles {
     }
 
     /// Body from the control text, caption from the small text but legible, code from the mono text, and
-    /// headings that step up from the medium control text.
+    /// headings that differ clearly and grow with the control text.
     fn derive(kit: &Kit) -> TextRoles {
         let ty = &kit.ty;
         let from = |s: TextStyle, family| TypeStyle {
@@ -168,21 +170,27 @@ impl TextRoles {
             family,
         };
         let medium = ty.ui_medium;
-        // Headings keep the line height of the medium text in proportion.
+        // Large text keeps the line height of the medium text in proportion.
         let ratio = if medium.line_height > 0.0 && medium.size > 0.0 {
             medium.line_height / medium.size
         } else {
             1.25
         };
-        let larger = |base: TextStyle, by: f32, family| {
-            let size = base.size + by;
+        let body_large = {
+            let size = ty.ui.size + 2.0;
             TypeStyle {
                 size,
                 line_height: (size * ratio.min(1.4)).round(),
-                ..from(base, family)
+                ..from(ty.ui, FontPurpose::Body)
             }
         };
-        let heading = |by| larger(medium, by, FontPurpose::Heading);
+        let scale = medium.size / CONTROL_TEXT;
+        let [display, h1, h2, h3, h4, h5] = HEADINGS.map(|[size, weight, line]| TypeStyle {
+            size: size * scale,
+            weight,
+            line_height: size * line * scale,
+            ..from(medium, FontPurpose::Heading)
+        });
         // Rune's neutral small text, 11 on 12 points, is too tight to read in lines.
         let legible = |small: TextStyle| TypeStyle {
             size: small.size.max(SMALL_SIZE),
@@ -190,13 +198,13 @@ impl TextRoles {
             ..from(small, FontPurpose::Body)
         };
         TextRoles {
-            display: heading(19.0),
-            h1: heading(11.0),
-            h2: heading(7.0),
-            h3: heading(4.0),
-            h4: heading(2.0),
-            h5: heading(0.0),
-            body_large: larger(ty.ui, 2.0, FontPurpose::Body),
+            display,
+            h1,
+            h2,
+            h3,
+            h4,
+            h5,
+            body_large,
             body: from(ty.ui, FontPurpose::Body),
             caption: legible(ty.small),
             overline: legible(ty.small_medium),
@@ -415,8 +423,8 @@ const SPACE: Space = Space {
     related: 8.0,
     group: 16.0,
     section: 24.0,
-    panel: 8.0,
-    page: 16.0,
+    panel: 16.0,
+    page: 24.0,
 };
 
 const ICON: IconRoles = IconRoles {
@@ -426,6 +434,19 @@ const ICON: IconRoles = IconRoles {
     sign: 28.0,
     stroke: 1.5,
 };
+
+/// Size, weight and line height of the headings from `display` to `h5`, for control text of
+/// [`CONTROL_TEXT`] points. Steps of a point or two would be too little to see what belongs under what.
+const HEADINGS: [[f32; 3]; 6] = [
+    [40.0, 700.0, 1.1],
+    [32.0, 700.0, 1.2],
+    [26.0, 600.0, 1.2],
+    [22.0, 600.0, 1.25],
+    [18.0, 600.0, 1.3],
+    [15.0, 600.0, 1.35],
+];
+/// The size of the control text in Rune's neutral `Kit`.
+const CONTROL_TEXT: f32 = 13.0;
 
 /// The least size and line height of the neutral small text.
 const SMALL_SIZE: f32 = 12.0;
@@ -497,6 +518,13 @@ impl Measures {
     pub(in crate::view) fn ring(&self) -> f32 {
         self.focus_width + self.shape.line
     }
+
+    /// Lets `list`, a child of a column that clips where it scrolls, reach `room` points out on both
+    /// sides. What it holds keeps in line with what stands above it, and its focus rings have room.
+    #[allow(dead_code, reason = "only some features have lists of controls")]
+    pub(in crate::view) fn reach_out(list: rune::El, room: f32) -> rune::El {
+        list.self_stretch().px(room).mx(-room)
+    }
 }
 
 /// The measures of the layer of `kit`.
@@ -521,6 +549,41 @@ pub(in crate::view) fn measures(kit: &Kit) -> Measures {
     }
 }
 
+/// The kit for a `SegmentedControl`, whose segments are as high as a finger needs on touch. Rune
+/// keeps their height there.
+#[cfg(feature = "patterns")]
+pub(in crate::view) fn segments(kit: &Kit) -> Kit {
+    let mut kit = kit.clone();
+    let own = kit.metrics.segmented;
+    let own = own.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
+    let (target, line) = (measures(&kit).target, measures(&kit).shape.line);
+    // The segments stand inside the edge of the control, which would cover that of the chosen one.
+    let inset = own.inset.max(line);
+    let height = if target > 0.0 {
+        own.height.max(target + 2.0 * inset)
+    } else {
+        own.height
+    };
+    kit.metrics.segmented = Some(SegmentedMetrics {
+        height,
+        inset,
+        ..own
+    });
+    kit
+}
+
+/// `control` as wide as its labels; where that does not fit it scrolls sideways, with signs at its ends.
+/// The edge of the chosen segment stands inside it, because the part that scrolls cuts what is outside.
+#[cfg(feature = "patterns")]
+#[allow(dead_code, reason = "not every feature has segments that scroll")]
+pub(in crate::view) fn scrolling(kit: &Kit, control: SegmentedControl) -> SegmentedControl {
+    let look = kit.metrics.segmented_look;
+    let look = look.unwrap_or_else(|| SegmentedLook::kit(kit));
+    control
+        .scrolls(true)
+        .look(SegmentedLook { flat: true, ..look })
+}
+
 /// The text styles of the layer of `kit`.
 #[cfg(feature = "patterns")]
 #[allow(dead_code, reason = "not every feature draws headings of its own")]
@@ -537,7 +600,13 @@ pub(in crate::view) fn caption(kit: &Kit) -> TextStyle {
 }
 
 /// The style of small text that stands out.
-#[cfg(any(feature = "charts-network", feature = "planning"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-network",
+    feature = "charts-special",
+    feature = "maps",
+    feature = "planning"
+))]
 pub(in crate::view) fn overline(kit: &Kit) -> TextStyle {
     let roles = text_roles(kit);
     roles.style(roles.overline)
@@ -560,7 +629,7 @@ fn decode(v: f32) -> f32 {
 }
 
 /// `top` over the opaque `below`, blended in encoded sRGB as windows blend by default.
-fn blend(top: Color, below: Color) -> Color {
+pub(in crate::view) fn blend(top: Color, below: Color) -> Color {
     let channel = |t: f32, b: f32| decode(encode(t) * top.a + encode(b) * (1.0 - top.a));
     Color {
         r: channel(top.r, below.r),
@@ -571,7 +640,7 @@ fn blend(top: Color, below: Color) -> Color {
 }
 
 /// The contrast of WCAG 2.2 of `color` on the opaque `below`; `Color` is linear light.
-fn contrast(color: Color, below: Color) -> f32 {
+pub(in crate::view) fn contrast(color: Color, below: Color) -> f32 {
     let light = |c: Color| c.luminance() + 0.05;
     let (a, b) = (light(blend(color, below)), light(below));
     a.max(b) / a.min(b)
@@ -595,11 +664,62 @@ fn readable(color: Color, toward: Color, on: [Color; 2], least: f32) -> Color {
         .unwrap_or(toward)
 }
 
+/// The edge of controls: the quietest one that still has 3 to 1 on both surfaces, or 4.5 to 1 in a `Kit`
+/// with increased contrast.
+fn control_edge(kit: &Kit, on: [Color; 2]) -> Color {
+    let c = &kit.c;
+    let least = if kit.is_increased_contrast() {
+        4.5
+    } else {
+        3.0
+    };
+    let edge = (0..=16_u8)
+        .rev()
+        .map(|step| c.icon_muted.mix(c.bg_base, f32::from(step) * 0.05))
+        .find(|&edge| reaches(edge, on, least));
+    edge.unwrap_or_else(|| readable(c.icon_base, c.text_base, on, least))
+}
+
+/// How much lighter each band is than a card where a dark `Kit` has none, in OKLab lightness.
+const BAND: f32 = 0.03;
+/// How far quiet texts, and the strong line, go toward the text.
+const QUIET_TEXT: f32 = 0.5;
+const STRONG_LINE: f32 = 1.0 / 3.0;
+
+/// The colors of [`Design::look`].
+fn look_colors(kit: &mut Kit) {
+    let strong = kit.is_increased_contrast();
+    let (dark, on) = (kit.dark, surfaces(kit));
+    let c = &mut kit.c;
+    // A band as dark as the card or darker would be a hole in it.
+    let [lightness, a, b, alpha] = c.bg_base.to_oklab();
+    if dark && c.layer_01.to_oklab()[0] <= lightness {
+        let step = |by: f32| Color::from_oklab([lightness + by, a, b, alpha]);
+        (c.layer_01, c.layer_02) = (step(BAND), step(2.0 * BAND));
+    }
+    if !strong {
+        for text in [&mut c.text_muted, &mut c.text_faint] {
+            *text = text.mix(c.text_base, QUIET_TEXT);
+        }
+        for icon in [&mut c.icon_muted, &mut c.icon_faint] {
+            *icon = icon.mix(c.icon_base, QUIET_TEXT);
+        }
+        c.border_strong = c.border_strong.mix(c.text_base, STRONG_LINE);
+    }
+    c.text_accent = readable(c.text_accent, c.text_base, on, 4.5);
+    // The bars of the window stand out from its ground like a card.
+    c.bg_deep = c.bg_base;
+}
+
+/// `color`, moved toward the color of text until it can be read as text on the page and on a card.
+#[cfg(feature = "chemistry")]
+pub(in crate::view) fn readable_text(kit: &Kit, color: Color) -> Color {
+    readable(color, kit.c.text_base, surfaces(kit), 4.5)
+}
+
 impl StateRoles {
     fn derive(kit: &Kit) -> StateRoles {
         let (c, on) = (&kit.c, surfaces(kit));
-        let edges = [c.border_strong, c.icon_faint, c.icon_muted, c.icon_base];
-        let edge = edges.into_iter().find(|&e| reaches(e, on, 3.0));
         let solid = |fill: Color| {
             let fill = blend(fill, on[1]);
             if contrast(c.white, fill) >= contrast(c.black, fill) {
@@ -609,7 +729,7 @@ impl StateRoles {
             }
         };
         StateRoles {
-            control_edge: edge.unwrap_or_else(|| readable(c.icon_base, c.text_base, on, 3.0)),
+            control_edge: control_edge(kit, on),
             text_quiet: readable(c.text_muted, c.text_base, on, 4.5),
             focus: readable(c.border_focus, c.text_base, on, 3.0),
             focus_width: FOCUS_WIDTH,
@@ -700,6 +820,47 @@ impl KitExt for Design {
 }
 
 impl Design {
+    /// The look of this library on `kit`: the layer that `kit` carries or the neutral one, applied, with
+    /// clearer quiet texts, filled checked boxes, bars of the window in the color of a card and, in the
+    /// dark, bands that are lighter than a card. Lines that only separate or frame stay as quiet as in
+    /// `kit`.
+    ///
+    /// For a system that asks for more contrast, pass `kit.increased_contrast()`; every line then keeps
+    /// its strength.
+    ///
+    /// ```
+    /// use rune_kit_extended::rune_kit::Kit;
+    /// use rune_kit_extended::view::tokens::Design;
+    ///
+    /// let kit = Design::look(Kit::neutral(false));
+    /// assert!(kit.ext_override::<Design>().is_some());
+    /// ```
+    #[must_use]
+    pub fn look(mut kit: Kit) -> Kit {
+        // Marks of charts keep the accent, which as text needs to be darker.
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
+        let series = kit
+            .ext_override::<super::ChartTokens>()
+            .is_none()
+            .then(|| super::ChartTokens::derive(&kit).series);
+        look_colors(&mut kit);
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
+        if let Some(series) = series {
+            let derived = super::ChartTokens::derive(&kit);
+            kit = kit.with_ext(super::ChartTokens { series, ..derived });
+        }
+        // A checked box is as clear as a switch that is on.
+        let boxes = kit.metrics.checkbox.unwrap_or(CheckboxColors {
+            fill: kit.c.bg_accent,
+            border: kit.c.bg_accent,
+            mark: kit.c.submit_icon,
+            ..CheckboxColors::kit(&kit)
+        });
+        kit.metrics.checkbox = Some(boxes);
+        let own = kit.ext_override::<Design>().cloned();
+        own.unwrap_or_else(|| Design::derive(&kit)).apply(kit)
+    }
+
     /// The distances that components use: the purposes scaled by the density.
     pub fn spacing(&self) -> Space {
         self.space.scaled(self.density)

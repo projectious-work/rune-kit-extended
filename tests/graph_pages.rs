@@ -1,0 +1,184 @@
+//! Headless tests of the gallery's pages for large networks, the tree diagram, the systems and the
+//! node editor. They write their pictures to `target/gallery/graph-pages/`.
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![cfg(all(feature = "charts-core", feature = "planning", feature = "node-editor"))]
+
+#[path = "../examples/gallery/app.rs"]
+mod app;
+
+use std::path::PathBuf;
+
+use app::{Appearance, Gallery, Page};
+use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
+use rune::{Env, Runtime};
+
+const WIDE: (u32, u32) = (1_200, 800);
+const NARROW: (u32, u32) = (390, 844);
+const PAGES: [&str; 4] = ["networks", "tree-diagram", "topology", "node-editor"];
+
+fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
+    let mut gallery = Gallery::new();
+    if dark {
+        gallery.set_appearance(Appearance::Dark);
+    }
+    gallery.set_page(Page::from_id(id).unwrap());
+    let size = (pixels.0 as f32, pixels.1 as f32);
+    let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
+    rt.set_srgb_blend(true);
+    attach_text(&mut rt.text.atlas);
+    settle(&mut rt);
+    rt
+}
+
+fn settle(rt: &mut Runtime<Gallery>) {
+    for dt in [1.0 / 60.0, 1.0 / 60.0, 1.0, 1.0, 1.0 / 60.0] {
+        rt.frame(dt);
+    }
+}
+
+fn click(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.click(key);
+    settle(rt);
+}
+
+fn said(rt: &Runtime<Gallery>, key: &str) -> String {
+    let details = rt.element_details(key).unwrap();
+    details.displayed_text().unwrap_or_default().to_owned()
+}
+
+fn tree(rt: &Runtime<Gallery>) -> String {
+    rt.accessibility_json().to_string()
+}
+
+fn picture(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
+    let mut painter = CpuPainter::new(2);
+    let _ = painter.fill_masks(&mut rt.text.atlas);
+    let clear = rt.clear_color();
+    let scene = Scene::new(&rt.instances, &rt.text.atlas, &rt.images, size, clear)
+        .srgb_blend(true)
+        .fade_stops(rt.fade_stops())
+        .spatial_nodes(rt.spatial_nodes());
+    let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/graph-pages");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
+}
+
+#[test]
+fn every_page_is_drawn_light_dark_and_narrow() {
+    for id in PAGES {
+        for (name, dark, size) in [
+            ("light", false, WIDE),
+            ("dark", true, WIDE),
+            ("narrow", false, NARROW),
+        ] {
+            let mut rt = open(id, dark, size);
+            picture(&mut rt, size, &format!("{id}-{name}"));
+        }
+    }
+}
+
+/// Cards open at a size that can be read, on a desk and on a phone.
+#[test]
+fn every_drawing_of_cards_opens_large_enough_to_read() {
+    for (id, key, card) in [
+        ("tree-diagram", "tree/scale", "tree/node/ada"),
+        ("topology", "topology/scale", "topology/node/orders"),
+        ("node-editor", "editor/scale", "editor/pane:node:orders"),
+    ] {
+        let wide = open(id, false, WIDE);
+        let shown = said(&wide, key);
+        let percent: f32 = shown.trim_end_matches('%').trim().parse().unwrap();
+        assert!(percent >= 85.0, "{id}: {shown}");
+        // A phone has no room for the scale, but shows the card at its natural size.
+        let width = |rt: &Runtime<Gallery>| {
+            let ([_, _, width, _], ..) = rt.presented(card).unwrap();
+            width
+        };
+        let at_desk = width(&wide);
+        // A window with the whole gallery is large; two at once are too much for the stack.
+        drop(wide);
+        let at_phone = width(&open(id, false, NARROW));
+        let natural = at_desk / percent * 100.0;
+        assert!(at_phone > natural * 0.98, "{id}: {at_phone} of {natural}");
+    }
+}
+
+/// Where a drawing begins that does not fit: a tree at its top, a graph of nodes at its upper left
+/// corner, and the title of a group that is cut at the left moves into view.
+#[test]
+fn drawings_begin_where_their_requirements_say() {
+    let rect = |rt: &Runtime<Gallery>, key: &str| rt.presented(key).unwrap().0;
+    let within = |inner: [f32; 4], pane: [f32; 4]| {
+        let low = inner[0] >= pane[0] && inner[1] >= pane[1];
+        let right = inner[0] + inner[2] <= pane[0] + pane[2];
+        low && right && inner[1] + inner[3] <= pane[1] + pane[3]
+    };
+    for size in [WIDE, NARROW] {
+        let rt = open("tree-diagram", false, size);
+        let (top, pane) = (rect(&rt, "tree/node/ada"), rect(&rt, "tree/pane"));
+        assert!(within(top, pane), "{top:?} in {pane:?}");
+        // One of the next level shows as a whole too, whatever the direction.
+        let next = rect(&rt, "tree/node/cleo");
+        assert!(within(next, pane), "{next:?} in {pane:?}");
+
+        let rt = open("node-editor", false, size);
+        let first = rect(&rt, "editor/pane:node:orders");
+        let pane = rect(&rt, "editor/pane");
+        assert!(within(first, pane), "{first:?} in {pane:?}");
+        assert!(first[0] - pane[0] < 48.0, "{first:?} in {pane:?}");
+
+        let rt = open("topology", false, size);
+        let (group, pane) = (rect(&rt, "topology/node/eu"), rect(&rt, "topology/pane"));
+        assert!(group[0] < pane[0], "the group is not cut: {group:?}");
+        let button = rect(&rt, "topology/fold/eu");
+        assert!(within(button, pane), "{button:?} in {pane:?}");
+        assert!(button[0] - pane[0] < 48.0, "{button:?} in {pane:?}");
+    }
+}
+
+#[test]
+fn a_network_takes_another_size_and_arrangement() {
+    let mut rt = open("networks", false, WIDE);
+    assert!(tree(&rt).contains("120"));
+    click(&mut rt, "networks/size/1");
+    click(&mut rt, "networks/way/1");
+    assert!(tree(&rt).contains("600"));
+    picture(&mut rt, WIDE, "networks-600-layers");
+}
+
+#[test]
+fn the_people_open_and_close() {
+    let mut rt = open("tree-diagram", false, WIDE);
+    assert!(!tree(&rt).contains("Mia Yilmaz"));
+    click(&mut rt, "tree/fold/eva");
+    assert!(tree(&rt).contains("Mia Yilmaz"));
+    assert_eq!(said(&rt, "tree/said"), "Opened: Eva Lind");
+    click(&mut rt, "tree/way/1");
+    picture(&mut rt, WIDE, "tree-diagram-right");
+}
+
+#[test]
+fn a_new_report_changes_the_systems() {
+    let mut rt = open("topology", false, WIDE);
+    assert!(tree(&rt).contains("Disk is full"));
+    click(&mut rt, "topology/report/0");
+    assert!(!tree(&rt).contains("Disk is full"));
+}
+
+#[test]
+fn a_step_is_added_and_taken_back() {
+    let mut rt = open("node-editor", false, WIDE);
+    click(&mut rt, "editor/add/text");
+    assert_eq!(said(&rt, "editor/said"), "Added 1 node");
+    picture(&mut rt, WIDE, "node-editor-added");
+    click(&mut rt, "editor/undo");
+    assert_eq!(said(&rt, "editor/said"), "Undone");
+}

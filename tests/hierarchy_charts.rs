@@ -237,7 +237,7 @@ fn j1_the_treemap_drills_by_keyboard_and_lists_every_value() {
         "column-header",
         "Europe / Germany / Operations",
         "180.5",
-        "negative: -12",
+        "negative: \u{2212}12",
         "Americas / Not reported",
         "not finite",
         "own value 700, parts 580.25",
@@ -366,7 +366,13 @@ fn j3_the_flow_is_read_by_keyboard_and_as_a_table() {
     press(&mut rt, text("t"));
     assert_eq!(rt.state.flows, [SankeyEvent::TableToggled(true)]);
     let table = tree(&mut rt);
-    for said in ["Income to Tools", "95.5", "negative: -5", "1010", "805.75"] {
+    for said in [
+        "Income to Tools",
+        "95.5",
+        "negative: \u{2212}5",
+        "1,010",
+        "805.75",
+    ] {
         assert!(table.contains(said), "{said}\n{table}");
     }
 }

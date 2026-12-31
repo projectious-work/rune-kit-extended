@@ -356,6 +356,7 @@ fn tree<S: 'static>(
         .h(shown)
         .self_stretch()
         .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_base)
         .scroll(ScrollSpec {
             stick_bottom: false,
@@ -550,7 +551,7 @@ fn toggle<S: 'static>(
     let sign = if open {
         kit.glyph.chevron_down
     } else {
-        kit.glyph.caret_right
+        &rune_kit::glyphs::CHEVRON_RIGHT
     };
     toggle = toggle
         .key(format!("{}/toggle/{}", link.key, node.id.key_part()))

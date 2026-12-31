@@ -3,10 +3,215 @@
 //! `Locale` holds the conventions of the host's locale; more of them come with the features that
 //! use them.
 
+#[cfg(feature = "drawings")]
+mod drawing;
+#[cfg(feature = "node-editor")]
+mod graph;
+
 use rune_kit::{Kit, KitExt};
+
+#[cfg(feature = "algorithms")]
+mod algorithm;
+#[cfg(feature = "algorithms")]
+pub use algorithm::AlgorithmMessages;
+#[cfg(feature = "assistant")]
+mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
+#[cfg(feature = "biology")]
+mod biology;
+#[cfg(feature = "bibliography")]
+pub use bibliography::BibliographyMessages;
+#[cfg(feature = "chords")]
+mod chords;
+#[cfg(feature = "operations")]
+mod operations;
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "canvas",
+    feature = "chords",
+    feature = "document-view",
+    feature = "operations",
+    feature = "print"
+))]
+mod set;
+
+#[cfg(any(feature = "document-view", feature = "print"))]
+pub use references::ReferenceMessages;
+
+#[cfg(feature = "assistant")]
+pub use assistant::AssistantMessages;
+#[cfg(feature = "biology")]
+pub use biology::BiologyMessages;
+#[cfg(feature = "chords")]
+pub use chords::ChordMessages;
+#[cfg(feature = "operations")]
+pub use operations::OperationsMessages;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chess")]
+pub use chess::ChessMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
+#[cfg(feature = "canvas")]
+mod canvas_remarks;
+#[cfg(feature = "canvas")]
+pub use canvas_remarks::CanvasRemarkMessages;
+#[cfg(feature = "canvas")]
+mod canvas_mind;
+#[cfg(feature = "canvas")]
+pub use canvas_mind::CanvasMindMessages;
+#[cfg(feature = "canvas")]
+mod canvas_slides;
+#[cfg(feature = "canvas")]
+pub use canvas_slides::CanvasSlidesMessages;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_notes;
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+pub use canvas_notes::CanvasNoteMessages;
+#[cfg(feature = "canvas")]
+mod canvas_table;
+#[cfg(feature = "canvas")]
+pub use canvas_table::CanvasTableMessages;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
+pub use canvas_poker::CanvasPokerMessages;
+#[cfg(feature = "canvas")]
+mod canvas_votes;
+#[cfg(feature = "canvas")]
+pub use canvas_votes::CanvasVoteMessages;
+#[cfg(feature = "canvas")]
+mod canvas_create;
+#[cfg(feature = "canvas")]
+pub use canvas_create::CanvasCreateMessages;
+#[cfg(feature = "canvas")]
+mod canvas_library;
+#[cfg(feature = "canvas")]
+pub use canvas_library::CanvasLibraryMessages;
+#[cfg(feature = "canvas")]
+mod canvas_look;
+#[cfg(feature = "canvas")]
+pub use canvas_look::CanvasLookMessages;
+#[cfg(feature = "canvas")]
+mod canvas_presence;
+#[cfg(feature = "canvas")]
+pub use canvas_presence::CanvasPresenceMessages;
+#[cfg(feature = "canvas")]
+mod canvas_records;
+#[cfg(feature = "canvas")]
+pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "math")]
+mod math_input;
+#[cfg(feature = "math")]
+pub use math_input::MathInputMessages;
+#[cfg(feature = "maps")]
+mod map;
+#[cfg(feature = "maps")]
+pub use map::MapMessages;
+#[cfg(feature = "math")]
+mod math;
+#[cfg(feature = "math")]
+pub use math::{MathMessages, SignNames};
+#[cfg(any(feature = "canvas", feature = "editors"))]
+mod comments;
+#[cfg(feature = "editors")]
+mod editor;
+#[cfg(any(feature = "canvas", feature = "editors"))]
+pub use comments::CommentMessages;
+#[cfg(feature = "editors")]
+pub use editor::EditorMessages;
+#[cfg(feature = "patterns")]
+mod mobile;
+#[cfg(feature = "patterns")]
+pub use mobile::MobileMessages;
+#[cfg(feature = "data-grid")]
+mod grid;
+#[cfg(feature = "data-grid")]
+pub use grid::GridTexts;
+#[cfg(feature = "viewers")]
+mod viewers;
+#[cfg(feature = "viewers")]
+pub use viewers::{FileManagerMessages, ViewerMessages};
+#[cfg(feature = "charts-core")]
+mod charts;
+
+#[cfg(feature = "charts-core")]
+pub use charts::ChartMessages;
+#[cfg(feature = "drawings")]
+pub use drawing::DrawingMessages;
+#[cfg(feature = "node-editor")]
+pub use graph::GraphMessages;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
+
+mod german;
+#[cfg(feature = "patterns")]
+mod inputs;
+#[cfg(feature = "charts-special")]
+mod special;
+#[cfg(feature = "patterns")]
+mod written;
+
+#[cfg(feature = "charts-special")]
+pub use special::SpecialMessages;
+#[cfg(feature = "export")]
+mod export;
+#[cfg(feature = "export")]
+pub use export::ExportMessages;
+#[cfg(feature = "print")]
+pub use export::PrintMessages;
+#[cfg(feature = "scheduling")]
+mod schedule;
+#[cfg(feature = "scheduling")]
+pub use schedule::ScheduleMessages;
+#[cfg(feature = "patterns")]
+mod board;
+#[cfg(feature = "patterns")]
+mod people;
+#[cfg(feature = "planning")]
+mod planning;
+#[cfg(feature = "planning")]
+mod portfolio;
+#[cfg(feature = "patterns")]
+mod texts;
+#[cfg(feature = "patterns")]
+pub use board::SwimlaneMessages;
+#[cfg(feature = "patterns")]
+pub use people::PeopleMessages;
+#[cfg(feature = "planning")]
+pub use planning::GanttDetailMessages;
+#[cfg(feature = "planning")]
+pub use portfolio::PortfolioMessages;
+#[cfg(feature = "notices")]
+mod notices;
+#[cfg(feature = "notices")]
+mod tour;
+#[cfg(feature = "workbench")]
+mod workbench;
+
+pub use german::{german, german_label};
+#[cfg(feature = "patterns")]
+pub use inputs::{DateStyle, InputMessages};
+#[cfg(feature = "notices")]
+pub use notices::NoticeMessages;
+#[cfg(feature = "notices")]
+pub use tour::TourMessages;
+#[cfg(feature = "workbench")]
+pub use workbench::WorkbenchMessages;
+#[cfg(feature = "patterns")]
+#[allow(unused_imports)] // The views take it over one after the other.
+pub(crate) use written::Written;
 
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.
@@ -822,6 +1027,8 @@ messages! {
     financial_rising_bar: "Rising: close tick higher",
     /// How the legend explains falling OHLC bars.
     financial_falling_bar: "Falling: close tick lower",
+    /// The legend of a line from high to low without the opening.
+    financial_close_bar: "Highest to lowest, tick at the close",
     /// Several periods in one mark; knows `{from}`, `{to}` and `{count}`.
     financial_span: "{from} to {to} ({count} periods)",
     /// That marks stand for several periods; knows `{count}`.
@@ -833,6 +1040,9 @@ messages! {
     /// The summary of prices; knows `{count}`, `{from}`, `{to}`, `{open}`, `{close}`, `{high}`,
     /// `{high_time}`, `{low}`, `{low_time}`, `{rising}`, `{falling}` and `{unchanged}`.
     financial_summary: "{count} periods from {from} to {to}. First open {open}, last close {close}. Highest {high} ({high_time}), lowest {low} ({low_time}). {rising} rising, {falling} falling, {unchanged} unchanged.",
+    /// The summary of prices without openings; knows the same but `{open}`, `{rising}`,
+    /// `{falling}` and `{unchanged}`, and `{first}`, the first close.
+    financial_summary_closes: "{count} periods from {from} to {to}. First close {first}, last close {close}. Highest {high} ({high_time}), lowest {low} ({low_time}).",
     /// The volumes of a summary; knows `{total}` and `{missing}`.
     financial_summary_volume: "Total volume {total}. Periods without volume: {missing}.",
     /// An overlay of a summary; knows `{title}`, `{value}` and `{without}`.
@@ -841,6 +1051,8 @@ messages! {
     financial_no_periods: "No periods.",
     /// The name of the toolbar of a Gantt view.
     gantt_toolbar: "Calendar",
+    /// The name of the choice of the zoom level of a Gantt view.
+    gantt_zoom: "Scale",
     /// A zoom level.
     gantt_day: "Day",
     /// A zoom level.
@@ -903,6 +1115,10 @@ messages! {
     gantt_plan: "{count} tasks from {start} to {end}",
     /// The name of the line of editing actions of a Gantt view.
     gantt_edit_bar: "Editing",
+    /// The key that deletes a dependency, as it stands on keyboards.
+    gantt_delete_key: "Del",
+    /// What stands in that line while no task is chosen.
+    gantt_choose: "Select a task to change it",
     /// The button that moves a task.
     gantt_move: "Move",
     /// The button that changes the start of a task.

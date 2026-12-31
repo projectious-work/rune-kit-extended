@@ -15,10 +15,13 @@ pub(super) const ZOOM: f64 = 2.0;
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, FinancialEvent, &mut Tx)>;
 
+pub(super) type Get<S> = Rc<dyn Fn(&S) -> &FinancialState>;
+pub(super) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut FinancialState>;
+
 /// How the handlers find the state and the host.
 pub(super) struct Link<S> {
-    pub(super) get: fn(&S) -> &FinancialState,
-    pub(super) get_mut: fn(&mut S) -> &mut FinancialState,
+    pub(super) get: Get<S>,
+    pub(super) get_mut: GetMut<S>,
     pub(super) emit: Option<Handler<S>>,
     pub(super) formats: Formats,
     /// The height of a row of the table, of the `Kit` of the last build.
@@ -30,8 +33,8 @@ pub(super) struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Self {
         Link {
-            get: self.get,
-            get_mut: self.get_mut,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
             formats: self.formats.clone(),
             row: self.row,
@@ -114,7 +117,8 @@ impl<S: 'static> Link<S> {
             _ => {
                 let changed = state.apply(pane, input);
                 // While a drag runs, and for a new size, there is nothing to report.
-                let report = state.dragging.is_none() && matches!(input, PlotInput::Wheel { .. });
+                let report = state.dragging.is_none()
+                    && matches!(input, PlotInput::Wheel { .. } | PlotInput::Zoom { .. });
                 self.viewport(s, changed && report, tx);
             }
         }

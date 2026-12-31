@@ -4,14 +4,15 @@
 use rune::{El, el, row, text};
 use rune_kit::Kit;
 
-use super::draw::{color, gap_sign, outline, segment, stripes};
+use super::draw::{color, gap_sign, outline, segment};
 use super::state::StatisticalState;
 use super::text::Words;
 use crate::model::chart::{ColorScale, Figures, Reading, StatData};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive};
+use crate::view::charts::parts::stripes;
 use crate::view::messages::fill;
 use crate::view::render::swatch;
-use crate::view::tokens::{ChartTokens, caption, measures};
+use crate::view::tokens::{ChartTokens, caption, measures, under_words};
 
 /// The width and height of a sign.
 const SIGN: [f32; 2] = [16.0, 12.0];
@@ -54,7 +55,7 @@ fn ramp(kit: &Kit, words: &Words<'_>, state: &StatisticalState) -> Option<El> {
         return None;
     };
     let (low, high) = h.ends(map.scale)?;
-    let tokens = kit.ext::<ChartTokens>();
+    let tokens = under_words(kit, &kit.ext::<ChartTokens>());
     let diverging = map.scale != ColorScale::Sequential;
     let steps = (0..RAMP).map(|i| {
         let share = i as f64 / (RAMP - 1) as f64;

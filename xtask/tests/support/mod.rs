@@ -11,14 +11,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
+pub const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml";
 
-const COPIED: [&str; 10] = [
+const COPIED: [&str; 11] = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "clippy.toml",
     ".cargo",
+    "crates",
     "src",
     "tests",
     "scripts",
@@ -95,6 +96,14 @@ pub fn xtask(args: &[&str]) -> Run {
         stderr: stderr.lines().map(str::to_string).collect(),
         text: format!("{stdout}{stderr}"),
     }
+}
+
+/// The manifests of the companion packages of a copy.
+pub fn companion_manifests(copy: &Path) -> Vec<PathBuf> {
+    fs::read_dir(copy.join("crates"))
+        .expect("the companion packages")
+        .map(|entry| entry.expect("an entry").path().join("Cargo.toml"))
+        .collect()
 }
 
 pub fn fitness_in(copy: &Path, ids: &[&str]) -> Run {

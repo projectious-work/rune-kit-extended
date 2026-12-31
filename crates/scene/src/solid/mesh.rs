@@ -1,0 +1,227 @@
+//! Triangles and clouds of points, checked once and then shared.
+
+use std::collections::HashMap;
+
+use glam::Vec3;
+
+use super::next_revision;
+use crate::error::{SceneError, check};
+
+/// The most corners of one mesh and the most points of one cloud.
+pub const MAX_VERTICES: usize = 2_000_000;
+/// The most triangles of one mesh.
+pub const MAX_TRIANGLES: usize = 4_000_000;
+
+/// The triangles of an object. Share it with an `Arc` between objects that look alike: they are
+/// drawn together.
+#[derive(Clone, PartialEq)]
+pub struct Mesh {
+    pub(crate) positions: Vec<[f32; 3]>,
+    /// The direction of the surface at each corner, for the light.
+    pub(crate) normals: Vec<[f32; 3]>,
+    /// The mean direction of all faces that meet at a place, for the outline.
+    pub(crate) outward: Vec<[f32; 3]>,
+    /// A value from 0 to 1 at each corner, for [`crate::Tone::Ramp`].
+    pub(crate) values: Vec<f32>,
+    pub(crate) triangles: Vec<[u32; 3]>,
+    bounds: [[f32; 3]; 2],
+    number: u64,
+}
+
+impl std::fmt::Debug for Mesh {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Mesh({} triangles)", self.triangles.len())
+    }
+}
+
+/// The smallest box around some places.
+fn bounds(places: &[[f32; 3]]) -> [[f32; 3]; 2] {
+    let (low, high) = places.iter().map(|p| Vec3::from(*p)).fold(
+        (Vec3::INFINITY, Vec3::NEG_INFINITY),
+        |(low, high), place| (low.min(place), high.max(place)),
+    );
+    [low.to_array(), high.to_array()]
+}
+
+/// The direction of a triangle, as long as twice its area.
+fn face(positions: &[[f32; 3]], triangle: [u32; 3]) -> Vec3 {
+    let at = |i: u32| Vec3::from(positions.get(i as usize).copied().unwrap_or_default());
+    let [a, b, c] = triangle.map(at);
+    (b - a).cross(c - a)
+}
+
+/// The sum of the directions of the faces at each place, whatever corner they use.
+fn outward(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Vec<[f32; 3]> {
+    let key = |p: &[f32; 3]| p.map(|n| (n + 0.0).to_bits());
+    let mut sums: HashMap<[u32; 3], Vec3> = HashMap::with_capacity(positions.len());
+    for &triangle in triangles {
+        // Each face counts the same, so that a cube split into triangles has even corners.
+        let direction = face(positions, triangle).normalize_or_zero();
+        for corner in triangle {
+            if let Some(position) = positions.get(corner as usize) {
+                *sums.entry(key(position)).or_default() += direction;
+            }
+        }
+    }
+    let direction = |p: &[f32; 3]| sums.get(&key(p)).copied().unwrap_or_default();
+    positions
+        .iter()
+        .map(|p| direction(p).normalize_or(Vec3::Y).to_array())
+        .collect()
+}
+
+impl Mesh {
+    /// A mesh from its corners and its triangles, whose front is where they run against the clock.
+    /// Without directions every triangle is flat. Values are for [`crate::Tone::Ramp`].
+    pub fn new(
+        positions: Vec<[f32; 3]>,
+        normals: Option<Vec<[f32; 3]>>,
+        values: Option<Vec<f32>>,
+        triangles: Vec<[u32; 3]>,
+    ) -> Result<Mesh, SceneError> {
+        if positions.len() > MAX_VERTICES {
+            let (what, limit) = ("corners of a mesh", MAX_VERTICES);
+            return Err(SceneError::TooMany { what, limit });
+        }
+        if triangles.len() > MAX_TRIANGLES {
+            let (what, limit) = ("triangles of a mesh", MAX_TRIANGLES);
+            return Err(SceneError::TooMany { what, limit });
+        }
+        if triangles.is_empty() {
+            let reason = "a mesh needs a triangle";
+            return Err(SceneError::BadShape { reason });
+        }
+        check(positions.as_flattened(), "a mesh")?;
+        let count = positions.len();
+        if triangles
+            .as_flattened()
+            .iter()
+            .any(|i| *i as usize >= count)
+        {
+            let reason = "a triangle names a corner that is not there";
+            return Err(SceneError::BadShape { reason });
+        }
+        let fits = normals.as_ref().is_none_or(|n| n.len() == count)
+            && values.as_ref().is_none_or(|v| v.len() == count);
+        if !fits {
+            let reason = "a mesh needs one direction and one value for each corner, or none";
+            return Err(SceneError::BadShape { reason });
+        }
+        check(
+            normals.as_deref().unwrap_or_default().as_flattened(),
+            "a mesh",
+        )?;
+        check(values.as_deref().unwrap_or_default(), "a mesh")?;
+        let mut mesh = Mesh {
+            bounds: bounds(&positions),
+            values: values.unwrap_or_else(|| vec![0.0; count]),
+            positions,
+            normals: Vec::new(),
+            outward: Vec::new(),
+            triangles,
+            number: next_revision(),
+        };
+        match normals {
+            Some(normals) => mesh.normals = normals,
+            None => mesh.flatten(),
+        }
+        mesh.outward = outward(&mesh.positions, &mesh.triangles);
+        Ok(mesh)
+    }
+
+    /// Gives every triangle corners of its own with the direction of its face.
+    fn flatten(&mut self) {
+        let corners = self.triangles.len() * 3;
+        let mut positions = Vec::with_capacity(corners);
+        let mut normals = Vec::with_capacity(corners);
+        let mut values = Vec::with_capacity(corners);
+        for &triangle in &self.triangles {
+            let direction = face(&self.positions, triangle)
+                .normalize_or(Vec3::Y)
+                .to_array();
+            for corner in triangle.map(|i| i as usize) {
+                positions.push(self.positions.get(corner).copied().unwrap_or_default());
+                values.push(self.values.get(corner).copied().unwrap_or_default());
+                normals.push(direction);
+            }
+        }
+        let count = self.triangles.len() as u32;
+        self.triangles = (0..count).map(|i| [i * 3, i * 3 + 1, i * 3 + 2]).collect();
+        (self.positions, self.normals, self.values) = (positions, normals, values);
+    }
+
+    /// The smallest box around it: its lowest and its highest corner.
+    pub fn bounds(&self) -> [[f32; 3]; 2] {
+        self.bounds
+    }
+
+    /// How many triangles it has.
+    pub fn triangle_count(&self) -> usize {
+        self.triangles.len()
+    }
+
+    pub(crate) fn number(&self) -> u64 {
+        self.number
+    }
+}
+
+/// Many places with a value each, drawn as small balls of one size.
+#[derive(Clone, PartialEq)]
+pub struct Points {
+    pub(crate) places: Vec<[f32; 3]>,
+    pub(crate) values: Vec<f32>,
+    pub(crate) radius: f32,
+    bounds: [[f32; 3]; 2],
+    number: u64,
+}
+
+impl std::fmt::Debug for Points {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Points({})", self.places.len())
+    }
+}
+
+impl Points {
+    /// Balls with this radius. `values` are from 0 to 1 for [`crate::Tone::Ramp`], one for each
+    /// place, or none.
+    pub fn new(
+        places: Vec<[f32; 3]>,
+        values: Option<Vec<f32>>,
+        radius: f32,
+    ) -> Result<Points, SceneError> {
+        if places.len() > MAX_VERTICES {
+            let (what, limit) = ("points", MAX_VERTICES);
+            return Err(SceneError::TooMany { what, limit });
+        }
+        check(places.as_flattened(), "points")?;
+        check(values.as_deref().unwrap_or_default(), "points")?;
+        check(&[radius], "points")?;
+        let fits = values.as_ref().is_none_or(|v| v.len() == places.len());
+        if places.is_empty() || radius <= 0.0 || !fits {
+            let reason = "points need a place, a radius above zero and one value each, or none";
+            return Err(SceneError::BadShape { reason });
+        }
+        let [low, high] = bounds(&places);
+        Ok(Points {
+            bounds: [low.map(|n| n - radius), high.map(|n| n + radius)],
+            values: values.unwrap_or_else(|| vec![0.0; places.len()]),
+            places,
+            radius,
+            number: next_revision(),
+        })
+    }
+
+    /// The smallest box around all balls.
+    pub fn bounds(&self) -> [[f32; 3]; 2] {
+        self.bounds
+    }
+
+    /// The places in the order in which they were given.
+    pub fn places(&self) -> &[[f32; 3]] {
+        &self.places
+    }
+
+    pub(crate) fn number(&self) -> u64 {
+        self.number
+    }
+}

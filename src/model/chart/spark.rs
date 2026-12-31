@@ -3,7 +3,8 @@
 use super::spec::Mark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Sample, StrokePattern};
 
-const LINE: f32 = 1.5;
+/// A little finer than in a chart, since the whole picture is as high as a line of text.
+const LINE: f32 = 1.75;
 /// The size of a point, and of the mark at the last value.
 const POINT: f32 = 3.0;
 const LAST: f32 = 5.0;
@@ -74,14 +75,14 @@ pub(crate) fn sparkline_primitives(
                 });
             }
         }
-        Mark::Points => {
+        Mark::Points | Mark::Bubbles => {
             out.extend(
                 samples
                     .iter()
                     .filter_map(|s| s.y.map(|v| dot([x(s.x), y(v)], POINT, role))),
             );
         }
-        Mark::Line | Mark::Step | Mark::Area => {
+        Mark::Line | Mark::Step | Mark::Area | Mark::Band => {
             for run in samples.split(|s| s.y.is_none()) {
                 let at = |s: &Sample| [x(s.x), y(s.y.unwrap_or(0.0))];
                 push_run(mark, role, run.iter().map(at), y(0.0), &mut out);

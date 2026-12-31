@@ -1,0 +1,58 @@
+slug = "point-charts"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v6"]
+roadmap = ["F-79"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library and use its existing charts."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A chart is computed and shown in one step."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Donut"
+caption = "A ring with its sum and a list of values and shares."
+alt = "A ring of six pieces with 794 in the middle; beside it a list with sign, name, value and share."
+file = "design/donut.png"
+
+[[view]]
+kind = "screen"
+title = "Donut in a narrow window"
+caption = "The list goes below the ring."
+alt = "The same ring above its list."
+file = "design/donut-narrow.png"
+
+[[view]]
+kind = "screen"
+title = "Slope chart"
+caption = "Two marked cities among gray ones."
+alt = "Lines from 2024 to 2026; one blue line rises, one dashed orange line falls."
+file = "design/slope.png"
+
+[[view]]
+kind = "screen"
+title = "Connected points"
+caption = "Two values of each team."
+alt = "Two signs for each team with a line between them."
+file = "design/dots.png"
+
+[[view]]
+kind = "screen"
+title = "Bubbles"
+caption = "Effort, gain and budget at once."
+alt = "Circles and squares of different size over two axes."
+file = "design/bubbles.png"

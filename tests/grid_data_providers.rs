@@ -8,8 +8,9 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, RequestId};
 use rune_kit_extended::model::grid::{
-    Block, BlockRequest, Capabilities, CellChange, CellValue, ColumnSpec, Editor, RemoteLimits,
-    RemoteRequests, RemoteRow, RemoteRows, RowSource,
+    Block, BlockRequest, Capabilities, CellChange, CellValue, ColumnSpec, Condition,
+    ConditionGroup, Editor, Filter, FilterSpec, RemoteLimits, RemoteRequests, RemoteRow,
+    RemoteRows, RowSource,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
@@ -309,6 +310,31 @@ fn j2_selection_survives_a_sort_and_late_answers_are_stale() {
     assert!(rows.iter().any(|n| n == "city 3"), "{rows:?}");
 }
 
+/// `DGR-010`: the query names the condition; a server that cannot filter never gets one.
+#[test]
+fn dgr010_a_condition_goes_to_the_server_or_is_dropped() {
+    let bonn = Filter::Is(vec![CellValue::Text("Bonn".into())]);
+    let condition = ConditionGroup::any([Condition::Test(FilterSpec {
+        column: Id::new("city"),
+        filter: bonn,
+    })]);
+    for (can, sent) in [
+        (Capabilities::ALL, condition.clone()),
+        (Capabilities::default(), ConditionGroup::default()),
+    ] {
+        let mut app = app_with(can);
+        let mut config = app.grid.config().clone();
+        config.condition = condition.clone();
+        app.grid.set_config(config).unwrap();
+        assert_eq!(app.grid.config().condition, sent);
+        app.rows.arrange(app.grid.config());
+        let mut rt = run(app);
+        settle(&mut rt);
+        let asked = &rt.state.waiting;
+        assert!(!asked.is_empty() && asked.iter().all(|r| r.query.condition == sent));
+    }
+}
+
 #[test]
 fn j2_only_what_the_server_can_do_is_offered() {
     let mut rt = run(app_with(Capabilities::default()));
@@ -362,6 +388,10 @@ fn j3_a_failed_block_is_retried_alone_by_keyboard() {
     settle(&mut rt);
     assert!(asked(&rt).is_empty(), "no retry without the user");
     assert!(shows(&mut rt, "Not loaded"));
+    // `DGR-047`: a row says it once, not in each of its cells.
+    let cells = nodes(&mut rt, "grid-cell");
+    let named = cells.iter().filter(|n| *n == "Not loaded").count();
+    assert!(named > 1 && named * 2 == cells.len(), "{cells:?}");
     let retry = "Try again: Rows 1 to 50 could not be loaded: no answer";
     assert!(nodes(&mut rt, "button").iter().any(|n| n == retry));
     for _ in 0..20 {

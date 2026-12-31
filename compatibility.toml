@@ -1,4 +1,4 @@
-# Compatibility record of rune-kit-extended (compatibility-record@v2). cargo xtask fitness
+# Compatibility record of rune-kit-extended (compatibility-record@v3). cargo xtask fitness
 # compatibility-record compares it with the manifests. A platform entry states the highest level that
 # was run; see docs/specs/compatibility-record/v2/interfaces.toml for the meaning of every key.
 schema = 1
@@ -9,13 +9,13 @@ msrv = "1.99.1"
 [rune]
 git = "https://github.com/anomalyco/rune"
 rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
-packages = ["rune", "rune-kit"]
+packages = ["rune", "rune-font", "rune-kit", "rune-markdown"]
 
-# The commit of the theme that the feature theme-projectious uses. It is the one of its tag v0.1.0.
+# The commit of the theme that the feature theme-projectious uses. It is the one of its tag v1.0.0.
 [theme]
 package = "rune-theme-projectious"
 git = "https://github.com/projectious-work/rune-theme-projectious"
-rev = "7049e5230636a8534384a70d686e9c144ef5b982"
+rev = "4b16202f08c9851eb5c7b571f197b0fe1545ee4e"
 
 [features]
 patterns = { rune_kit = ["menu"] }
@@ -29,7 +29,29 @@ planning = { rune_kit = ["menu", "table"] }
 document-view = { rune_kit = ["markdown", "menu"] }
 diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 embeds = { rune_kit = ["markdown", "menu", "table"] }
-export = { rune_kit = [] }
+export = { rune_kit = ["menu"] }
+charts-special = { rune_kit = ["menu"] }
+special-inputs = { rune_kit = ["menu"] }
+mobile = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
+node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+drawings = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+maps = { rune_kit = ["menu"] }
+chess = { rune_kit = ["menu"] }
+chemistry = { rune_kit = ["menu"] }
+scheduling = { rune_kit = ["menu", "table"] }
+exchange = { rune_kit = ["menu", "table"] }
+print = { rune_kit = ["menu"] }
+editors = { rune_kit = ["code-editor", "markdown", "menu"] }
+viewers = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+notices = { rune_kit = ["menu"] }
+assistant = { rune_kit = ["markdown", "menu"] }
+operations = { rune_kit = ["menu"] }
+canvas = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+math = { rune_kit = ["menu"] }
+algorithms = { rune_kit = ["menu"] }
+biology = { rune_kit = ["menu"] }
+bibliography = { rune_kit = ["markdown", "menu"] }
+chords = { rune_kit = ["menu"] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }
 themes = { rune_kit = [] }
@@ -136,3 +158,33 @@ date = 2026-12-31
 version = "0.2.1"
 host = "Linux cloud container, x86_64"
 note = "the gallery example was built; every page also opened in headless Chromium"
+
+[[platform]]
+target = "aarch64-apple-ios"
+os = "iOS"
+architecture = "aarch64"
+graphics = "Metal"
+rune_features = []
+tier = "investigated"
+level = "build"
+result = "passed"
+linked = false
+date = 2026-12-31
+version = "0.2.1"
+host = "Linux cloud container, x86_64"
+note = "type check only; never run on a device"
+
+[[platform]]
+target = "aarch64-linux-android"
+os = "Android"
+architecture = "aarch64"
+graphics = "Vulkan"
+rune_features = []
+tier = "investigated"
+level = "build"
+result = "passed"
+linked = false
+date = 2026-12-31
+version = "0.2.1"
+host = "Linux cloud container, x86_64"
+note = "type check only; never run on a device"

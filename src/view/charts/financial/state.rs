@@ -97,6 +97,8 @@ pub struct FinancialState {
     table_shown: bool,
     pub(super) pointer: Option<(Pane, [f32; 2])>,
     pub(super) size: [f32; 2],
+    /// Whether the tools that have no room beside the title are shown.
+    pub(super) tools: bool,
     pub(super) boxed: [f32; 2],
     /// Width, height and device scale of each plot.
     sizes: [[f32; 3]; 2],
@@ -221,6 +223,7 @@ impl FinancialState {
             table_shown: false,
             pointer: None,
             size: [0.0, 0.0],
+            tools: false,
             boxed: [0.0, 0.0],
             sizes: [[0.0; 3]; 2],
             dragging: None,
@@ -543,14 +546,17 @@ impl FinancialState {
             })
             .collect();
         let prices = Layer::candles(Id::new("price"), prices.into())?.spaced(spacing);
-        let prices = if self.spec.is_ohlc() {
-            prices.ohlc()
-        } else {
-            prices.hollow_rising()
+        let openings = self.spec.shows_openings();
+        let prices = match (openings, self.spec.is_ohlc()) {
+            (false, _) => prices.closes(),
+            (true, true) => prices.ohlc(),
+            (true, false) => prices.hollow_rising(),
         };
-        let volumes = Layer::candles(Id::new("volume"), volumes.into())?
-            .spaced(spacing)
-            .hollow_rising();
+        let volumes = Layer::candles(Id::new("volume"), volumes.into())?.spaced(spacing);
+        let volumes = match openings {
+            true => volumes.hollow_rising(),
+            false => volumes.plain(),
+        };
         let mut upper = vec![prices];
         for (number, overlay) in self.spec.overlays().iter().enumerate() {
             upper.push(self.line(number, &overlay.id)?);

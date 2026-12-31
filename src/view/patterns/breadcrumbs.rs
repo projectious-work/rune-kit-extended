@@ -36,7 +36,13 @@ pub struct Breadcrumbs<'a> {
     crumbs: &'a [Crumb],
     expanded: bool,
     emit: Option<Emit<BreadcrumbEvent>>,
+    #[cfg(feature = "viewers")]
+    each: Option<Each>,
 }
+
+/// Changes the element of a place that can be chosen.
+#[cfg(feature = "viewers")]
+type Each = Box<dyn Fn(El, &Id) -> El>;
 
 impl<'a> Breadcrumbs<'a> {
     /// The path `crumbs`.
@@ -46,7 +52,16 @@ impl<'a> Breadcrumbs<'a> {
             crumbs,
             expanded: false,
             emit: None,
+            #[cfg(feature = "viewers")]
+            each: None,
         }
+    }
+
+    /// Changes the element of each place that can be chosen, such as to let it take a drop.
+    #[cfg(feature = "viewers")]
+    pub(in crate::view) fn each(mut self, f: impl Fn(El, &Id) -> El + 'static) -> Self {
+        self.each = Some(Box::new(f));
+        self
     }
 
     /// Whether a long path is shown whole.
@@ -115,11 +130,16 @@ impl<'a> Breadcrumbs<'a> {
             None => link.disabled(true),
         };
         let target = measures(kit).target;
-        link.build(kit).min_w(target).min_h(target).key(format!(
+        let link = link.build(kit).min_w(target).min_h(target).key(format!(
             "{}/crumb/{}",
             self.key,
             crumb.id.key_part()
-        ))
+        ));
+        #[cfg(feature = "viewers")]
+        if let Some(each) = &self.each {
+            return each(link, &crumb.id);
+        }
+        link
     }
 
     fn here(&self, kit: &Kit, crumb: &Crumb) -> El {

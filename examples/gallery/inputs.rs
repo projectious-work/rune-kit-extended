@@ -268,13 +268,14 @@ pub(super) fn number(state: &Gallery, k: &Kit) -> El {
     let mut control = SegmentedControl::new(&titles, Some(usize::from(!price.german)))
         .label("Separators")
         .key("inputs/separators")
-        .width(Some(WIDTH.min(320.0)));
+        .fit();
     for (i, id) in ["german", "english"].iter().enumerate() {
         control = control.segment_key(i, format!("inputs/{id}"));
     }
     let control = control
         .on_pick(|s: &mut Gallery, i, _| s.inputs.set_german(i == 0))
         .build(k);
+    let control = row().max_w_full().child(control);
     let rules = NumberRules {
         min: Some(Number::ZERO),
         max: Some(Number::whole(100_000)),

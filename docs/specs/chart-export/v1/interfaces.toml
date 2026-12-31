@@ -1,0 +1,44 @@
+# Interface catalog of chart-export (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "export"
+
+[model_export]
+picture = "Picture: new(width, height, rgba: Vec<u8>) -> Result<_, ModelError>, width(), height(), pixels() -> &[u8], png(per_point: f32) -> Vec<u8>"
+
+drawing = "Drawing: size() -> [f32; 2], svg(name) -> Vec<u8>"
+pdf = "PdfWriter::add_drawing(&Drawing) -> Result<(), ModelError>, one page in the size of the drawing"
+
+[view_export]
+format = "ExportFormat::{Csv, Tsv, Excel, Png, Pdf, Svg}, non_exhaustive; extension() -> &str, media_type() -> &str"
+bar = "ExportBar::new(key, &[ExportFormat]): busy(bool), on_export(Fn(&mut S, ExportFormat, &mut Tx)), build(&Kit) -> El"
+state = "PictureState::new(key): request([f32; 2], per_point) -> Result<RequestId, ModelError>, request_drawing([f32; 2]) -> Result<RequestId, ModelError>, is_busy(), size(), cancel() -> Applied"
+stage = "PictureStage::new(state_mut): on_picture(..), build(&PictureState, &Kit, FnOnce([f32; 2]) -> El) -> Option<El>"
+event = "PictureEvent::{Ready { request, picture, per_point }, Drawn { request, drawing }, Failed { request }}, non_exhaustive"
+exporter = "Exporter::new(fn(&S) -> &ExportState, fn(&mut S) -> &mut ExportState): on_file(Fn(&mut S, Result<ExportFile, ExportFailure>, &mut Tx)), formats(&[ExportFormat]), title(..), zone(Zone), enabled(bool), attach(&S, &Kit, key, Fn(&S) -> &T, El) -> El where T: Exportable, layer(&S) -> Vec<El>"
+exportable = "trait Exportable: export_name(&self, &Kit) -> String, export_sheet(&self, &Zone, &Kit) -> Option<Sheet>, export_whole(&self, bool) with a default that does nothing; the state of every view named in CHE-046 has it, and a host can write it for its own"
+file = "ExportFile { name, format, bytes }"
+failure = "ExportFailure::{Drawing, Limit(ModelError)}, non_exhaustive"
+export_state = "ExportState::new(key), Default; is_busy(), cancel()"
+
+[view_charts]
+sheet = "ChartState::sheet(&Zone, &Messages), FinancialState::sheet(&Zone, &Messages), FlowState::sheet(&Messages), StatisticalState::sheet(&Messages), HierarchyState::sheet(&Messages), SankeyState::sheet(&Messages, &ExportMessages), DonutState::sheet(&ChartMessages), SlopeState::sheet(&ChartMessages), CalendarHeatmapState::sheet(&ChartMessages), each -> Sheet"
+picture = "ChartPicture::new(key, &ChartState): request(&ChartState, [f32; 2], per_point) -> Result<RequestId, ModelError>, is_busy()"
+view = "ChartView::picture(picture, picture_mut, on_picture, &S, &Kit) -> Option<El>"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+side_points = 10000
+sharpness = 8
+pixels = 50000000
+drawing_points = 4000000
+plan_rows = 200000
+
+[element_keys]
+keys = "<bar key>/csv, /tsv, /xlsx, /png, /pdf, /svg, /busy"
+exporter = "<key>/export-trigger; the items of the menu are the file extensions"
+
+[messages]
+type = "ExportMessages, a KitExt of its own, so that Messages keeps its fields"

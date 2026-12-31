@@ -3,10 +3,11 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
+use super::dash::Anchors;
+use super::primitive::{AXIS, MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
-use super::scale::{MOST_TICKS, Ticks};
-use super::types::{Axis, Window};
+use super::scale::{SHORT_LABEL, Ticks};
+use super::types::Axis;
 
 /// How often each step of the engine has run (`RKA-031`). The fifth step, paint, is in the view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,6 +34,7 @@ pub struct Scene {
     x_step: f64,
     y_step: f64,
     fingerprint: u64,
+    anchors: Option<Anchors>,
 }
 
 impl Scene {
@@ -57,17 +59,50 @@ impl Scene {
     }
 
     /// The primitives, shared, for a view that keeps them beyond the borrow of the plot.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn shared_primitives(&self) -> Arc<[Primitive]> {
         Arc::clone(&self.primitives)
     }
 
+    /// Where the patterns of its broken lines are tied to the data.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
+    pub(crate) fn anchors(&self) -> Option<Anchors> {
+        self.anchors
+    }
+
     /// The tick steps of the x and the y axis.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn steps(&self) -> (f64, f64) {
         (self.x_step, self.y_step)
     }
 
     /// A number that differs when the primitives do, so that a view can tell without keeping the
     /// old ones.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn fingerprint(&self) -> u64 {
         self.fingerprint
     }
@@ -88,7 +123,7 @@ impl Axes {
             return Axes::default();
         }
         let target = |length: f32, each: f32| ((length / each).floor() as u32).max(2);
-        let x: Ticks = p.x.ticks(target(p.width, 80.0));
+        let x: Ticks = p.x.ticks(target(p.width, SHORT_LABEL));
         let y: Ticks = p.y.ticks(target(p.height, 40.0));
         Axes {
             x: x.values.iter().map(|&v| (p.px(v), v)).collect(),
@@ -108,24 +143,35 @@ fn segment(from: [f32; 2], to: [f32; 2], role: PaintRole) -> Primitive {
     }
 }
 
-/// The length of the tick between two categories.
-const TICK: f32 = 4.0;
+/// Where the upright axis lines stand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Upright {
+    #[default]
+    Left,
+    /// At the right, for values that run from right to left.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Right,
+    /// At both edges, for a second value axis.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Both,
+}
 
-/// The borders between the categories of a band axis that lie inside its window.
-fn borders(window: Window) -> impl Iterator<Item = f64> {
-    // A band window spans at least one band; the bound keeps a huge one from making many ticks.
-    let first = window.start().floor() + 1.0;
-    (0..MOST_TICKS)
-        .map(move |i| first + f64::from(i))
-        .take_while(move |&v| v < window.end())
+impl Upright {
+    fn left(self) -> bool {
+        self != Upright::Right
+    }
+
+    fn right(self) -> bool {
+        self != Upright::Left
+    }
 }
 
 /// Builds the scene: ground and grid, then what `layers` appends, then the axis lines. A band
-/// axis has no grid line for each of its categories, only a tick between two of them, where no
-/// bar lies.
+/// axis has no grid line for its categories.
 pub(super) fn build(
     p: &Projection,
     axes: &Axes,
+    upright: Upright,
     layers: impl FnOnce(&mut Vec<Primitive>),
 ) -> Scene {
     if p.is_empty() {
@@ -151,18 +197,23 @@ pub(super) fn build(
             .map(|&(y, _)| segment([0.0, y], [w, y], PaintRole::Grid)),
     );
     layers(&mut out);
-    if band_x {
-        let ticks = borders(p.view.x).map(|v| p.px(v));
-        out.extend(ticks.map(|x| segment([x, h - TICK], [x, h], PaintRole::Axis)));
+    // They stand on the edges, and the plot shows their inner half.
+    let lines = [
+        (upright.left(), [0.0, 0.0], [0.0, h]),
+        (upright.right(), [w, 0.0], [w, h]),
+        (true, [0.0, h], [w, h]),
+    ];
+    for (_, from, to) in lines.into_iter().filter(|l| l.0) {
+        out.push(Primitive::Segment {
+            from,
+            to,
+            width: 2.0 * AXIS,
+            role: PaintRole::Axis,
+        });
     }
-    if band_y {
-        let ticks = borders(p.view.y).map(|v| p.py(v));
-        out.extend(ticks.map(|y| segment([0.0, y], [TICK, y], PaintRole::Axis)));
-    }
-    out.push(segment([0.0, 0.0], [0.0, h], PaintRole::Axis));
-    out.push(segment([0.0, h], [w, h], PaintRole::Axis));
     Scene {
         fingerprint: fingerprint(&out),
+        anchors: p.anchors(),
         primitives: out.into(),
         x_ticks: axes.x.clone(),
         y_ticks: axes.y.clone(),
@@ -221,6 +272,12 @@ fn fingerprint(primitives: &[Primitive]) -> u64 {
                 points.len().hash(h);
                 hash_points(points, h);
                 (base.to_bits(), role).hash(h);
+            }
+            Primitive::Ribbon { upper, lower, role } => {
+                upper.len().hash(h);
+                hash_points(upper, h);
+                hash_points(lower, h);
+                role.hash(h);
             }
         }
     }

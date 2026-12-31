@@ -1,0 +1,33 @@
+# Interface catalog of activity-history (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+module = "view.notices"
+feature = "notices"
+
+[activity]
+fields = ["id: Id", "actor: String", "what: String, the whole sentence", "detail: Option<String>", "at: Instant", "target: Option<String>"]
+new = "Activity::new(id, actor, what, at)"
+builder = ["detail", "target"]
+
+[history]
+new = "ActivityHistory::new(key, &[Activity], &NoticeClock, get_mut -> &mut ActivityState)"
+options = ["more(ActivityMore), default None", "on_event(|state, ActivityEvent, tx|)"]
+build = "build(state, kit, layer) -> El; fills the room that its parent gives it, and its list scrolls; the open choice goes to the layer"
+state = ["ActivityState::default(): everyone", "actor() -> Option<&str>", "set_actor(Option<String>)"]
+more = ["None", "Available", "Loading", "Failed"]
+events = ["Opened(Id)", "ActorChosen(Option<String>)", "More", "non_exhaustive"]
+element_keys = ["<key>/actor-trigger", "<key>/list", "<key>/activity/<id>", "<key>/activity/<id>/open", "<key>/more", "<key>/empty"]
+roles = { days = "heading", root = "region", day = "list, named after the day", activity = "listitem", loading = "status" }
+
+[clock]
+type = "NoticeClock of notification-center"
+
+[messages]
+type = "NoticeMessages of notification-center; its fields that start with activity"
+
+[view_stories]
+ids = ["notices.activity.days"]
+
+[gallery]
+page = "activity"
+group = "Application frame"

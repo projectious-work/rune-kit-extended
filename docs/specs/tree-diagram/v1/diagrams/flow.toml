@@ -1,0 +1,45 @@
+[[node]]
+id = "user"
+name = "User presses the sign"
+column = 0
+row = 0
+role = "person"
+type = "person"
+
+[[node]]
+id = "open"
+name = "Cards below appear"
+column = 1
+row = 0
+new = true
+source = "TRD-020"
+
+[[node]]
+id = "stay"
+name = "The pressed card keeps its place"
+column = 2
+row = 0
+new = true
+source = "TRD-020"
+
+[[node]]
+id = "host"
+name = "Application is told"
+column = 3
+row = 0
+source = "TRD-020"
+
+[[link]]
+from = "user"
+to = "open"
+text = "closed card"
+
+[[link]]
+from = "open"
+to = "stay"
+text = "arranged anew"
+
+[[link]]
+from = "stay"
+to = "host"
+text = "report"

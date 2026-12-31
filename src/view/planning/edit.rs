@@ -3,9 +3,10 @@
 
 use std::collections::BTreeSet;
 
+use super::detailing::Detail;
 use super::state::{GanttState, Zoom};
 use crate::model::base::{Applied, Id};
-use crate::model::plan::{Dependency, DependencyKind, Kind, Part, PlanChange, Timing, shift};
+use crate::model::plan::{Dependency, DependencyKind, Kind, Part, PlanChange, Timing};
 use crate::model::time::DAY_MS;
 
 const HOUR_MS: i64 = 3_600_000;
@@ -22,6 +23,9 @@ pub struct PlanProposal {
     pub change: PlanChange,
     /// The dependencies that the new values contradict. Nothing is rescheduled.
     pub contradicts: Vec<Id>,
+    /// The tasks that are later than their deadline or break their constraint with the new values:
+    /// the changed one and those above it. No task moves because of it.
+    pub breaks: Vec<Id>,
 }
 
 /// What the user can start on the current task.
@@ -33,6 +37,10 @@ pub(super) enum Action {
     Progress,
     Link,
     Unlink,
+    Split,
+    Join,
+    Deadline,
+    Constraint,
 }
 
 /// The preview of an action that is not finished.
@@ -61,6 +69,8 @@ pub(super) enum Draft {
         choices: Vec<Dependency>,
         at: usize,
     },
+    /// A detail of a task: a pause, its deadline or its constraint.
+    Detail(Detail),
 }
 
 /// A press that may become a drag of a grip.
@@ -86,6 +96,13 @@ pub(super) enum Refusal {
     Myself,
     Twice(Id, Id),
     NoLinks(Id),
+    /// A heading of the view, which the plan does not have.
+    Group(Id),
+    /// A task with too little work for one more pause.
+    Short(Id),
+    /// A task with as many pauses as one may have.
+    ManyPauses(Id),
+    NoPauses(Id),
 }
 
 /// A message that stays until dismissed or until the next action.
@@ -162,9 +179,14 @@ impl GanttState {
         task: &Id,
         locked: &BTreeSet<Id>,
     ) -> Option<Refusal> {
-        let at = self.plan().position(task)?;
+        let at = self.drawn().position(task)?;
         let kind = self.schedule().get(at)?.kind;
         let id = task.clone();
+        if self.plan().position(task).is_none() {
+            return Some(Refusal::Group(id));
+        }
+        // A deadline or a constraint may belong to a summary or an undated task too.
+        let dated = matches!(action, Action::Deadline | Action::Constraint);
         let changes = !matches!(action, Action::Link | Action::Unlink);
         if self.waiting(task) {
             return Some(Refusal::Waiting(id));
@@ -173,8 +195,9 @@ impl GanttState {
             return None;
         }
         match kind {
-            Kind::Summary => Some(Refusal::Summary(id)),
+            Kind::Summary if !dated => Some(Refusal::Summary(id)),
             _ if locked.contains(task) => Some(Refusal::Locked(id)),
+            _ if dated => None,
             Kind::Unscheduled if action != Action::Progress => Some(Refusal::Undated(id)),
             Kind::Milestone if action != Action::Move => Some(Refusal::Milestone(id)),
             _ => None,
@@ -222,7 +245,7 @@ impl GanttState {
                 tip: None,
             }),
             Action::Unlink => {
-                let all = self.plan().dependencies().iter();
+                let all = self.drawn().dependencies().iter();
                 // What this task depends on comes first.
                 let mut choices: Vec<Dependency> =
                     all.clone().filter(|d| d.to() == task).cloned().collect();
@@ -231,6 +254,9 @@ impl GanttState {
                     return Err(Refusal::NoLinks(id));
                 }
                 Ok(Draft::Unlink { choices, at: 0 })
+            }
+            Action::Split | Action::Join | Action::Deadline | Action::Constraint => {
+                self.detail_for(action, task).map(Draft::Detail)
             }
         }
     }
@@ -247,7 +273,9 @@ impl GanttState {
             return None;
         };
         let step = self.step_ms(*before);
-        let after = shift(*before, *part, (*delta, step), self.zone()).unwrap_or(*before);
+        let found = self.plan().task(task)?;
+        let after = found.shifted(*part, (*delta, step), self.zone());
+        let after = after.unwrap_or(*before);
         Some((task, after))
     }
 
@@ -303,6 +331,7 @@ impl GanttState {
                 ..
             }) => Some(PlanChange::Link(self.new_link(from, to, *kind, locked)?)),
             Some(Draft::Link { to: None, .. }) => None,
+            Some(Draft::Detail(detail)) => detail.change(),
             Some(Draft::Unlink { choices, at }) => match choices.get(*at) {
                 Some(d) => {
                     self.free(d.from(), d.to(), locked)?;
@@ -383,6 +412,7 @@ impl GanttState {
         let proposal = PlanProposal {
             number: self.made,
             contradicts: self.plan().contradicted(self.zone(), &change),
+            breaks: self.plan().broken_by(self.zone(), &change),
             change,
         };
         self.proposals.push(proposal.clone());
@@ -411,6 +441,7 @@ impl GanttState {
             Some(Draft::Unlink { choices, .. }) => {
                 choices.iter().all(|d| plan.dependencies().contains(d))
             }
+            Some(Draft::Detail(detail)) => detail.stands(plan),
         };
         let known = |p: &PlanProposal| p.change.tasks().into_iter().all(has);
         let lost: Vec<u64> = self

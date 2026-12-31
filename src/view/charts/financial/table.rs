@@ -1,6 +1,8 @@
 //! The table in the place of the panes: every period, of which only the rows in view are built
 //! (`FIN-032`).
 
+use std::rc::Rc;
+
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
 use rune_kit::Kit;
 
@@ -30,6 +32,16 @@ fn cell(kit: &Kit, role: &'static str, shown: String, first: bool) -> El {
     place.role(role).label(shown).child(content)
 }
 
+/// The columns for the opening, the direction and the volume, where the chart shows none.
+fn left_out(state: &FinancialState, column: usize) -> bool {
+    let spec = state.spec();
+    match column {
+        1 | 5 => !spec.shows_openings(),
+        6 => !spec.shows_volumes(),
+        _ => false,
+    }
+}
+
 fn header(state: &FinancialState, kit: &Kit) -> El {
     let layout = measures(kit);
     let m = kit.ext::<Messages>();
@@ -47,6 +59,7 @@ fn header(state: &FinancialState, kit: &Kit) -> El {
         .into_iter()
         .chain(overlays)
         .enumerate()
+        .filter(|(i, _)| !left_out(state, *i))
         .map(|(i, t)| cell(kit, "columnheader", t.clone(), i == 0));
     row()
         .key(format!("{}/table/header", state.key))
@@ -79,6 +92,7 @@ fn line<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit, at: usize
     let cells = shown
         .into_iter()
         .enumerate()
+        .filter(|(i, _)| !left_out(state, *i))
         .map(|(i, t)| cell(kit, "cell", t, i == 0));
     row()
         .key(format!("{}/table/row/{at}", state.key))
@@ -93,7 +107,7 @@ fn line<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit, at: usize
 pub(super) fn table<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit) -> El {
     let key = state.key.clone();
     let count = state.spec().periods().len();
-    let get = link.get;
+    let get = Rc::clone(&link.get);
     let (of_rows, kit_of_rows) = (link.clone(), kit.clone());
     let keys = key.clone();
     let rows = col()

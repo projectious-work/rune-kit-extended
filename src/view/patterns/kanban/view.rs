@@ -3,16 +3,16 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Drag, El, GrowthSpec, ScrollPos, ScrollSpec, Tx, TxHandler, col, row, text};
+use rune::{Cursor, Drag, El, GrowthSpec, ScrollPos, ScrollSpec, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::input::{Act, Link};
 use super::model::{BoardColumn, Geometry};
-use super::parts::{self, Marks};
+use super::parts::{self, Marks, Stand};
 use super::state::{BoardEvent, BoardState, Notice};
 use crate::model::base::Id;
-use crate::view::messages::{Messages, fill};
-use crate::view::patterns::StatePanel;
+use crate::view::messages::{Messages, SwimlaneMessages, fill};
+use crate::view::patterns::{StatePanel, people};
 use crate::view::tokens::{caption, measures};
 
 /// Cards in columns. The host owns the board; the handler gets what the user did.
@@ -34,8 +34,10 @@ impl<S: 'static> KanbanBoard<S> {
                 emit: None,
                 editable: false,
                 locked: Rc::default(),
+                closed: Rc::default(),
                 geometry: Geometry::default(),
                 messages: Rc::default(),
+                lanes: Rc::default(),
             },
         }
     }
@@ -52,6 +54,14 @@ impl<S: 'static> KanbanBoard<S> {
         self
     }
 
+    /// The columns that take no card from another one; their own cards can leave them and change
+    /// their order. A host whose answer depends on the card asks [`BoardState::holding`] which one
+    /// the user moves. This is no authorization: the host checks each proposal.
+    pub fn closed(mut self, columns: impl IntoIterator<Item = Id>) -> KanbanBoard<S> {
+        self.link.closed = Rc::new(columns.into_iter().collect::<BTreeSet<_>>());
+        self
+    }
+
     /// Reports what the user did, once for each action.
     pub fn on_event(mut self, f: impl Fn(&mut S, BoardEvent, &mut Tx) + 'static) -> KanbanBoard<S> {
         self.link.emit = Some(Rc::new(f));
@@ -62,7 +72,12 @@ impl<S: 'static> KanbanBoard<S> {
     pub fn build(mut self, s: &S, kit: &Kit) -> El {
         self.link.geometry = parts::geometry(kit);
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
+        self.link.lanes = Rc::new(kit.ext::<SwimlaneMessages>().into_owned());
         let state = (self.link.get)(s);
+        let count = state.board.columns().len();
+        self.link
+            .geometry
+            .fit(state.across[1], count, parts::COLUMNS);
         let toolbar = self.link.editable.then(|| self.toolbar(state, kit));
         col()
             .key(state.key.clone())
@@ -80,13 +95,18 @@ impl<S: 'static> KanbanBoard<S> {
     fn surface(&self, state: &BoardState, kit: &Kit) -> El {
         let board = &state.board;
         let messages = &self.link.messages;
-        let summary = fill(
+        let mut summary = fill(
             &messages.kanban_summary,
             &[
                 ("cards", &board.len().to_string()),
                 ("columns", &board.columns().len().to_string()),
             ],
         );
+        if !board.lanes().is_empty() {
+            let lanes = board.lanes().len().to_string();
+            let lanes = fill(&self.link.lanes.summary, &[("lanes", &lanes)]);
+            summary = format!("{summary}, {lanes}");
+        }
         let key = format!("{}/board", state.key);
         let surface = col()
             .key(key)
@@ -103,8 +123,13 @@ impl<S: 'static> KanbanBoard<S> {
             return surface.child(empty.build(kit));
         }
         let (keys, drags, scrolls) = (self.link.clone(), self.link.clone(), self.link.clone());
-        let columns = board.columns().iter().enumerate();
-        let columns = columns.map(|(number, column)| self.column(state, kit, number, column));
+        let columns: Vec<El> = if board.lanes().is_empty() {
+            let columns = board.columns().iter().enumerate();
+            let columns = columns.map(|(number, column)| self.column(state, kit, number, column));
+            columns.collect()
+        } else {
+            vec![self.link.lanes(state, kit)]
+        };
         let strip = row()
             .key(format!("{}/strip", state.key))
             .grow(1.0)
@@ -115,13 +140,18 @@ impl<S: 'static> KanbanBoard<S> {
             .gap(self.link.geometry.between)
             .scroll_x()
             .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
-                (scrolls.get_mut)(s).across = [at.offset[0], at.viewport[0]];
-                tx.live_only();
+                let across = &mut (scrolls.get_mut)(s).across;
+                // Another width gives the columns another one (`KAN-063`).
+                let same = (across[1] - at.viewport[0]).abs() < 0.5;
+                *across = [at.offset[0], at.viewport[0]];
+                if same {
+                    tx.live_only();
+                }
             })
-            .children(columns.collect::<Vec<_>>());
-        let selected = state
-            .selected
-            .as_ref()
+            .children(columns);
+        let selected = state.selected.as_ref();
+        let selected = selected
+            .filter(|id| !state.is_hidden(id))
             .map(|id| self.link.card_key(state, id));
         let mut surface = surface
             .focusable(true)
@@ -131,37 +161,56 @@ impl<S: 'static> KanbanBoard<S> {
         if let Some(selected) = selected {
             surface = surface.active_descendant(selected);
         }
+        let (Some(grab), Some(held)) = (&state.grab, &state.held) else {
+            return surface;
+        };
+        let Some(card) = board.card(&grab.card).filter(|_| grab.moved) else {
+            return surface;
+        };
+        let at = [grab.at[0] - grab.grip[0], grab.at[1] - grab.grip[1]];
+        let floating = parts::floating(kit, self.link.geometry, messages, card, at)
+            .key(format!("{}/held", state.key));
         surface
+            .cursor(if held.barred.is_some() {
+                Cursor::NotAllowed
+            } else {
+                Cursor::Grabbing
+            })
+            .child(floating)
     }
 
     fn column(&self, state: &BoardState, kit: &Kit, number: usize, column: &BoardColumn) -> El {
         let board = &state.board;
         let count = board.count(number);
-        // A held card counts where it would go (`KAN-023`).
-        let held = state.held.as_ref();
-        let here = held.is_some_and(|h| h.to.column == column.id);
-        let after = held.map_or(count, |h| {
-            count + usize::from(here && h.from != column.id)
-                - usize::from(!here && h.from == column.id)
-        });
+        let stand = self.link.stand(state, column);
+        let here = stand == Stand::Target;
+        let after = self.link.count_with_held(state, number);
         let (said, over) = parts::count_text(&self.link.messages, after, column.limit);
         let part = column.id.key_part();
-        let name = format!("{}, {said}", column.title);
+        let closed = self.link.closed.contains(&column.id);
+        let mut name = format!("{}, {said}", column.title);
+        if closed {
+            name = format!("{name}, {}", self.link.lanes.closed);
+        }
         let list = col()
             .key(format!("{}/list/{part}", state.key))
             .role("listbox")
             .label(name)
             .w_full();
         let list = if count == 0 {
-            list.child(parts::slot(kit, here))
-                .child(parts::no_cards(kit, &self.link.messages))
+            if state.room().is_some_and(|r| r.0 == number) {
+                list.child(parts::room(kit))
+            } else {
+                list.child(parts::slot(kit, here))
+                    .child(parts::no_cards(kit, &self.link.messages))
+            }
         } else {
             self.rows(state, kit, number, list)
         };
-        parts::column_box(kit, over)
+        parts::column_box(kit, self.link.geometry.column, over, stand)
             .key(format!("{}/column/{part}", state.key))
-            .child(parts::header(kit, &self.link.messages, column, after))
-            .child(list)
+            .child(self.link.header(state, kit, column, after))
+            .child(list.opacity(stand.opacity(kit)))
     }
 
     /// The scrolled list of a column: a row for each card and one for the end.
@@ -172,7 +221,8 @@ impl<S: 'static> KanbanBoard<S> {
         let (keys, rows, scrolls) = (self.link.clone(), self.link.clone(), self.link.clone());
         let (kit, tail) = (kit.clone(), format!("{}/tail/{part}", state.key));
         let geometry = self.link.geometry;
-        let content = col()
+        let room = state.room().filter(|r| r.0 == number).map(|r| r.1);
+        let mut content = col()
             .w_full()
             .growth(GrowthSpec::default())
             .virtual_rows_version(state.revision)
@@ -188,6 +238,16 @@ impl<S: 'static> KanbanBoard<S> {
                 },
                 move |s: &S, i| rows.row_of(s, &kit, number, i),
             );
+        if let Some(room) = room {
+            // The end of the column is already as high as the room.
+            let height = move |_: &S, i| {
+                let rows = if i == room && i < count { 2.0 } else { 1.0 };
+                Some(rows * geometry.row())
+            };
+            content = content
+                .virtual_row_heights(height)
+                .virtual_row_heights_version((state.revision, room));
+        }
         col()
             .key(format!("{}/scroll/{part}", state.key))
             .grow(1.0)
@@ -209,18 +269,24 @@ impl<S: 'static> KanbanBoard<S> {
         let messages = &self.link.messages;
         let holding = state.held.is_some() && state.grab.is_none();
         let entries: Vec<(&str, &String, Act)> = if holding {
-            vec![
+            let mut all = vec![
                 ("left", &messages.kanban_left, Act::Left),
                 ("up", &messages.kanban_up, Act::Up),
                 ("down", &messages.kanban_down, Act::Down),
                 ("right", &messages.kanban_right, Act::Right),
-                ("drop", &messages.kanban_drop, Act::Drop),
-                ("cancel", &messages.kanban_cancel, Act::Cancel),
-            ]
+            ];
+            if !state.board.lanes().is_empty() {
+                all.push(("lane-up", &self.link.lanes.lane_up, Act::LaneUp));
+                all.push(("lane-down", &self.link.lanes.lane_down, Act::LaneDown));
+            }
+            all.push(("drop", &messages.kanban_drop, Act::Drop));
+            all.push(("cancel", &messages.kanban_cancel, Act::Cancel));
+            all
         } else {
             vec![("move", &messages.kanban_move, Act::PickUp)]
         };
-        let live = holding || state.selected.is_some();
+        let selected = state.selected.as_ref();
+        let live = holding || selected.is_some_and(|card| !state.is_hidden(card));
         let buttons = entries.into_iter().map(|(name, label, act)| {
             let link = self.link.clone();
             let button = Button::new(label.clone())
@@ -276,6 +342,7 @@ impl<S: 'static> KanbanBoard<S> {
             ),
             Notice::Locked(card) => fill(&messages.kanban_is_locked, &[("title", &title(card))]),
             Notice::Waiting(card) => fill(&messages.kanban_is_waiting, &[("title", &title(card))]),
+            Notice::Closed { card, column } => self.link.closed_text(state, card, column),
             Notice::Changed => messages.kanban_changed.clone(),
         };
         let dismiss = self.link.clone();
@@ -314,29 +381,81 @@ impl<S: 'static> KanbanBoard<S> {
 }
 
 impl<S: 'static> Link<S> {
+    /// How many cards a column has; a held card counts where it would go (`KAN-023`).
+    pub(super) fn count_with_held(&self, state: &BoardState, number: usize) -> usize {
+        let count = state.board.total(number);
+        let Some(held) = &state.held else {
+            return count;
+        };
+        let column = &state.board.columns()[number].id;
+        let (from, to) = (held.from == *column, held.to.column == *column);
+        count + usize::from(to && !from) - usize::from(from && !to)
+    }
+
+    /// How a column stands to the held card.
+    pub(super) fn stand(&self, state: &BoardState, column: &BoardColumn) -> Stand {
+        match &state.held {
+            None => Stand::Idle,
+            Some(held) if held.barred.as_ref() == Some(&column.id) => Stand::Barred,
+            Some(held) if self.bars(held, &column.id) => Stand::Closed,
+            // Over a closed column the card has no target, only the place that it goes back to.
+            Some(held) if held.to.column == column.id && held.barred.is_none() => Stand::Target,
+            Some(_) => Stand::Idle,
+        }
+    }
+
+    /// The header of a column.
+    pub(super) fn header(
+        &self,
+        state: &BoardState,
+        kit: &Kit,
+        column: &BoardColumn,
+        count: usize,
+    ) -> El {
+        let lock = self.closed.contains(&column.id);
+        let bars = matches!(self.stand(state, column), Stand::Closed | Stand::Barred);
+        let closed = bars.then_some(self.lanes.closed.as_str());
+        parts::header(kit, &self.messages, column, count, (lock, closed))
+    }
+
     /// One row of a column, or the end of the column.
     fn row_of(&self, s: &S, kit: &Kit, number: usize, at: usize) -> El {
         let state = (self.get)(s);
         let board = &state.board;
         let held = state.held.as_ref();
         let marked = held.is_some_and(|h| {
-            board.column_position(&h.to.column) == Some(number) && board.row_of(&h.to) == Some(at)
+            h.barred.is_none()
+                && board.cell_of(&h.to) == Some(number)
+                && board.row_of(&h.to) == Some(at)
         });
-        let slot = parts::slot(kit, marked);
+        let slot = if state.room() == Some((number, at)) {
+            let room = parts::room(kit);
+            if at < board.count(number) {
+                room.child(parts::slot(kit, false))
+            } else {
+                room
+            }
+        } else {
+            parts::slot(kit, marked)
+        };
         let Some(card) = board.card_in(number, at) else {
             return col().w_full().child(slot);
         };
         let target = state.proposal_of(&card.id).and_then(|p| {
-            let at = board.column_position(&p.change.to.column)?;
+            let at = board.cell_of(&p.change.to)?;
             Some(board.columns()[at].title.as_str())
         });
+        let others = people::said(kit, state.presence.at(&card.id));
         let marks = Marks {
+            others: others.as_deref(),
             selected: state.selected.as_ref() == Some(&card.id),
             held: held.is_some_and(|h| h.card == card.id),
             locked: self.locked.contains(&card.id),
             waiting: target,
         };
+        let there = state.presence.at(&card.id);
         let face = parts::card(kit, &self.messages, card, marks)
+            .children(people::over(kit, there, measures(kit).shape.control))
             .key(self.card_key(state, &card.id))
             .position_in_set(at + 1, board.count(number));
         col().w_full().child(slot).child(face)

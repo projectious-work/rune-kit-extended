@@ -1,0 +1,44 @@
+slug = "block-editor"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-87", "F-130"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The editor is one more component inside the library."
+module = "It stands in the two modules of the editors, which the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; the document stays with the host."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "The editor is new; nothing that exists changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A document of blocks"
+caption = "The toolbar above, the document below it, and one line that says what is saved."
+alt = "A toolbar with undo, the kind of the block, bold, link, name, picture and table. Below it stand a heading, a sentence with bold words, two tasks with boxes, a table with two columns and a quote. The last line counts words and says that everything is saved."
+file = "design/document.png"
+
+[[view]]
+kind = "screen"
+title = "The command menu on a phone"
+caption = "A slash opens the list of blocks right below the line."
+alt = "A narrow window with the toolbar in one line. Behind a slash in the text a list is open: text, three headings, bulleted, numbered and task list, quote, code block, table and picture."
+file = "design/phone.png"
+
+[[view]]
+kind = "flow"
+title = "How a name comes into the text"
+caption = "The application finds the names; the document keeps who is meant."
+alt = "The user types an at sign and some letters. The application looks for names and answers. If it finds some the editor shows them in a list and puts the chosen one into the text. If it finds none the list says so, and the letters stay in the text."
+file = "diagrams/names.toml"

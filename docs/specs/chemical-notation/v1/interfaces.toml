@@ -1,0 +1,63 @@
+# Interface catalog of chemical-notation (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.chemistry"
+feature = "chemistry"
+Equation = "parse(source) -> Result<Equation, ChemistryError>, text(), sketch(size, Measure), sketch_within(width, size, Measure)"
+Structure = "from_smiles(source), from_chemfig(source) -> Result<Structure, ChemistryError>, atoms(), bonds(), formula(), formula_text(), unshown(), sketch(size, StructureLook, Measure)"
+Scheme = "new(), structure(Structure), named(Structure, name), formula(Equation), arrow(ArrowKind, above, below), is_empty(), structures(), unshown(), text(), sketch(..), sketch_within(..)"
+StructureLook = "carbons: Carbons (Hidden, Ends, All), aromatic: Aromatic (Bonds, Circle), colored: bool"
+ArrowKind = "Forward ->, Back <-, Resonance <->, Both <-->, Balance <=>, MostlyForward <=>>, MostlyBack <<=>"
+Sketch = "size, baseline, lines: Vec<Line>, patches: Vec<Patch>, words: Vec<Word>; in points from the upper left corner"
+Ink = "Text, Oxygen, Nitrogen, Sulfur, Phosphorus, Halogen"
+ChemistryError = "Empty, TooLarge{limit}, Character{index}, Bracket{index}, Element{index}, OpenRing{index}, Unsupported{index}, Aromatic; code(), index()"
+
+[model.codes]
+Empty = "empty"
+TooLarge = "limit_exceeded"
+Character = "character"
+Bracket = "bracket"
+Element = "element"
+OpenRing = "open_ring"
+Unsupported = "unsupported"
+Aromatic = "aromatic"
+
+[limits]
+characters = 4000
+atoms = 300
+rings = 60
+levels = 24
+
+# What each reader understands. Everything else is refused with its place.
+[notation]
+mhchem = "elements and numbers; charges with and without ^; ^ and _ with groups; isotopes; amounts, also 1/2 and (1/2); * for addition compounds; -, =, # as bonds; states such as (aq); v and ^ for precipitate and gas; the arrows of ArrowKind with [above][below]; names of greek letters and common signs; $...$ as slanted text"
+smiles = "OpenSMILES: organic subset and brackets, isotopes, charges, hydrogen, aromatic atoms, all bonds, branches, ring numbers, parts apart with a dot, @ and @@, / and \\"
+chemfig = "bonds - = ~ > < >: <: >| <| with [angle, length, start, end]; angles as steps of 45 degrees, [:absolute] and [::relative]; branches; rings *n( ) and **n( ), joined ones too; ?[name] as a hook between two atoms; groups of letters with lowered and raised parts"
+
+[view]
+module = "view.chemistry"
+ChemicalDrawing = "Equation, Structure, Scheme; From for each; text() -> Option<String>"
+ChemicalNotation = "new(drawing).label(name).size(points).width(points).look(StructureLook).build(&Kit)"
+ChemistryState = "new(key, title, drawing).look(StructureLook); set_drawing, set_title, title, drawing, shows_carbons, show_carbons; Exportable with the feature export"
+ChemistryView = "new(get, get_mut).size(points).title(bool).toolbar(bool).on_event(f).build(&S, &Kit)"
+ChemistryEvent = "Copied, CarbonsToggled(bool)"
+keys = "<key>, <key>/title, <key>/toolbar, <key>/toolbar/carbons, <key>/toolbar/copy, <key>/stage, <key>/unshown"
+
+[view.sizes]
+view_letters = "1.15 of the body text"
+least_share = 0.75
+least_share_structure = 0.6
+
+[tokens]
+module = "view.tokens"
+ChemistryTokens = "ink, oxygen, nitrogen, sulfur, phosphorus, halogen; of(Ink)"
+contrast = 4.5
+
+[messages]
+module = "view.messages"
+ChemistryMessages = "toolbar, copy, carbons, named, structure, unshown, column_kind, column_number, column_label, column_charge, column_hydrogen, column_from, column_to, column_order, column_structure, column_formula, atom, bond; in English and German"
+
+[stories]
+ids = ["chemistry.view.default"]

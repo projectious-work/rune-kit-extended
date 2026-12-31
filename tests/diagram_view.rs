@@ -1,4 +1,4 @@
-//! The diagram and graph views (`diagram-view@v1`) without a window.
+//! The diagram and graph views (`diagram-view@v2`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -8,7 +8,9 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, Loadable, ModelError};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, text};
+use rune_kit_extended::rune::{
+    Cx, El, Env, Key, KeyEvent, MagnifyEvent, Mods, Runtime, WheelEvent, col, text,
+};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{
     DiagramLimits, DiagramProblem, DiagramState, DiagramView, GraphEvent, GraphItem, GraphLink,
@@ -232,6 +234,234 @@ fn j1_the_view_stays_for_a_drawing_of_the_same_size_and_fits_another() {
     settle(&mut rt);
     settle(&mut rt);
     assert!(rt.state.diagram.scale() < held);
+}
+
+/// A flowchart that no phone shows at a size that can be read.
+const LONG: &str = "flowchart LR\n  a[Order received] --> b{In stock?}\n  b -- yes --> c[Pack]\n  \
+                    b -- no --> d[Order from supplier]\n  d --> c\n  c --> e[Send]\n  \
+                    e --> f[Invoice]\n";
+
+/// A window of this size with `source`.
+fn sized(source: &str, size: (f32, f32)) -> Runtime<App> {
+    let mut app = app(false);
+    app.diagram
+        .set_source(source, &DiagramLimits::default())
+        .unwrap();
+    let mut rt = Runtime::new(app, view, size, Env::new(false, 1.0));
+    settle(&mut rt);
+    settle(&mut rt);
+    rt
+}
+
+const PHONE: (f32, f32) = (390.0, 844.0);
+
+/// The drawing and the pane as `[left, top, right, bottom]`.
+fn places(rt: &Runtime<App>) -> ([f32; 4], [f32; 4]) {
+    let elements = rt.elements();
+    let ends = |[x, y, w, h]: [f32; 4]| [x, y, x + w, y + h];
+    let drawing = elements
+        .iter()
+        .find(|e| e.label.as_deref() == Some("Diagram"));
+    (ends(drawing.unwrap().rect), ends(rect(rt, "diagram/pane")))
+}
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1.0
+}
+
+#[test]
+fn j5_the_first_look_can_be_read_and_shows_where_the_drawing_begins() {
+    // The edge of the drawing that is in the pane, and how far it stands inside.
+    for (head, edge) in [("LR", 0), ("RL", 2)] {
+        let rt = sized(&LONG.replace("LR", head), PHONE);
+        assert!((rt.state.diagram.scale() - 1.0).abs() < 0.001, "{head}");
+        let (drawing, pane) = places(&rt);
+        let inside = (drawing[edge] - pane[edge]).abs();
+        assert!(
+            inside > 1.0 && inside < 40.0,
+            "{head}: {drawing:?} {pane:?}"
+        );
+        assert!(drawing[2] - drawing[0] > pane[2] - pane[0]);
+        // Across its way it stands in the middle.
+        assert!(near(drawing[1] + drawing[3], pane[1] + pane[3]), "{head}");
+    }
+    let rows: String = (0..20).map(|i| format!("n{i}-->n{}\n", i + 1)).collect();
+    for (head, edge) in [("TD", 1), ("BT", 3)] {
+        let rt = sized(&format!("flowchart {head}\n{rows}"), PHONE);
+        assert!((rt.state.diagram.scale() - 1.0).abs() < 0.001, "{head}");
+        let (drawing, pane) = places(&rt);
+        let inside = (drawing[edge] - pane[edge]).abs();
+        assert!(
+            inside > 1.0 && inside < 40.0,
+            "{head}: {drawing:?} {pane:?}"
+        );
+    }
+    // With more room a drawing may be a little smaller, and what fits is shown whole.
+    let rt = sized(LONG, (700.0, 700.0));
+    assert!((rt.state.diagram.scale() - 0.85).abs() < 0.001);
+    let rt = sized("flowchart TD\n a-->b", PHONE);
+    let (drawing, pane) = places(&rt);
+    assert!(drawing[1] > pane[1] && drawing[3] < pane[3]);
+    assert!(near(drawing[1] + drawing[3], pane[1] + pane[3]));
+}
+
+#[test]
+fn j5_the_beginning_is_found_as_rune_draws_it() {
+    let rows = |link: &str| -> String {
+        (0..20)
+            .map(|i| format!("n{i} {link} n{}\n", i + 1))
+            .collect()
+    };
+    let states = rows("-->");
+    let long = "a very long label of a box here";
+    let turned = format!(
+        "flowchart LR\n a[{long}]-->b1[{long} 1]\n a-->b2[{long} 2]\n a-->b3[{long} 3]\n \
+         a-->b4[{long} 4]\n b1-->c[{long}]\n c-->d[{long}]\n d-->e[{long}]\n e-->f[{long}]\n"
+    );
+    // The edge at which the drawing begins: 0 left, 1 top, 3 bottom.
+    for (name, source, edge) in [
+        ("semicolon", LONG.replace("LR\n  ", "LR;"), 0),
+        (
+            "inner direction",
+            format!("stateDiagram-v2\n{states}state x {{\n direction LR\n p --> q\n}}\n"),
+            1,
+        ),
+        (
+            "two directions",
+            format!("stateDiagram-v2\ndirection LR\ndirection TB\n{states}"),
+            1,
+        ),
+        (
+            "late direction",
+            format!("stateDiagram-v2\n{states}direction BT\n"),
+            1,
+        ),
+        (
+            "class direction",
+            format!("classDiagram\n{}direction BT\n", rows("<|--")),
+            1,
+        ),
+        ("turned and wide", turned, 1),
+        (
+            "commits",
+            format!("gitGraph BT:\n{}", " commit\n".repeat(40)),
+            3,
+        ),
+    ] {
+        let rt = sized(&source, PHONE);
+        assert_eq!(rt.state.diagram.problem(), None, "{name}");
+        let (drawing, pane) = places(&rt);
+        let along = edge % 2;
+        assert!(
+            drawing[along + 2] - drawing[along] > pane[along + 2] - pane[along]
+                || name.starts_with("turned"),
+            "{name} fits"
+        );
+        let inside = drawing[edge] - pane[edge];
+        let inside = if edge == 3 { -inside } else { inside };
+        assert!(inside > 1.0, "{name}: {drawing:?} {pane:?}");
+        if name.starts_with("turned") {
+            assert!(drawing[2] - drawing[0] > drawing[3] - drawing[1]);
+            assert!(near(drawing[0] + drawing[2], pane[0] + pane[2]), "{name}");
+        }
+    }
+}
+
+#[test]
+fn j5_the_actual_size_that_the_user_asks_for_stays() {
+    let mut rt = sized(LONG, PHONE);
+    drag(&mut rt, [100.0, 600.0], [0.0, 0.0]);
+    press(&mut rt, char_key("1"));
+    rt.set_viewport((700.0, 844.0), 1.0);
+    settle(&mut rt);
+    settle(&mut rt);
+    assert!((rt.state.diagram.scale() - 1.0).abs() < 0.001);
+}
+
+#[test]
+fn j5_fit_shows_all_and_stays() {
+    let whole = |rt: &Runtime<App>| {
+        let (drawing, pane) = places(rt);
+        assert!(rt.state.diagram.scale() < 0.5);
+        assert!(drawing[0] >= pane[0] && drawing[2] <= pane[2]);
+    };
+    let mut rt = sized(LONG, PHONE);
+    click(&mut rt, "diagram/fit");
+    whole(&rt);
+    // Another size of the window fits again, and no first look comes back.
+    rt.set_viewport((420.0, 844.0), 1.0);
+    settle(&mut rt);
+    settle(&mut rt);
+    whole(&rt);
+    // The key and the double click do the same as the button.
+    let mut rt = sized(LONG, PHONE);
+    let at = ground(&rt, "diagram/pane");
+    rt.pointer_down(at[0], at[1]);
+    rt.pointer_up(at[0], at[1]);
+    settle(&mut rt);
+    assert!(
+        (rt.state.diagram.scale() - 1.0).abs() < 0.001,
+        "a press is no zoom"
+    );
+    press(&mut rt, char_key("0"));
+    whole(&rt);
+    // From all of it, the user can zoom out less than the least of the first look.
+    click(&mut rt, "diagram/in");
+    assert!(rt.state.diagram.scale() < 0.6);
+}
+
+#[test]
+fn j5_the_first_look_moves_without_a_jump_and_a_chosen_look_stays() {
+    let mut rt = sized(LONG, PHONE);
+    let (first, _) = places(&rt);
+    let at = ground(&rt, "diagram/pane");
+    // Before its beginning there is nothing: the look stays the first one, which follows the pane.
+    drag(&mut rt, at, [60.0, 0.0]);
+    assert!(near(places(&rt).0[0], first[0]), "{first:?}");
+    drag(&mut rt, [at[0] + 200.0, at[1]], [-120.0, 0.0]);
+    let (moved, _) = places(&rt);
+    assert!(near(moved[0], first[0] - 120.0), "{first:?} {moved:?}");
+    assert!((rt.state.diagram.scale() - 1.0).abs() < 0.001);
+    // Text whose drawing has the same size keeps it.
+    let limits = DiagramLimits::default();
+    rt.state.diagram.set_source(LONG, &limits).unwrap();
+    settle(&mut rt);
+    assert!(near(places(&rt).0[0], moved[0]));
+    // Zooming out goes below the least of the first look.
+    let mut rt = sized(LONG, PHONE);
+    click(&mut rt, "diagram/out");
+    let scale = rt.state.diagram.scale();
+    assert!(scale > 0.6 && scale < 0.8, "{scale}");
+    // Arrows start from the first look too.
+    let mut rt = sized(LONG, PHONE);
+    drag(&mut rt, at, [0.0, 0.0]);
+    press(&mut rt, Key::Right);
+    let (moved, _) = places(&rt);
+    let by = first[0] - moved[0];
+    assert!(by > 20.0 && by < 100.0, "{first:?} {moved:?}");
+}
+
+#[test]
+fn j5_the_wheel_moves_on_from_the_first_look() {
+    let rows: String = (0..20).map(|i| format!("n{i}-->n{}\n", i + 1)).collect();
+    let mut rt = sized(&format!("flowchart TD\n{rows}"), PHONE);
+    let at = ground(&rt, "diagram/pane");
+    let (first, _) = places(&rt);
+    let by = |rt: &mut Runtime<App>, dy: f32| {
+        rt.wheel_event(WheelEvent::new(0.0, dy).at(at[0], at[1]));
+        settle(rt);
+        places(rt).0[1] - first[1]
+    };
+    let there = by(&mut rt, -60.0);
+    assert!(near(there, -60.0), "{there}");
+    let back = by(&mut rt, 60.0);
+    assert!(near(back, 0.0), "{back}");
+    // Two fingers that close go below the least scale of the first look, about where they are.
+    let mut rt = sized(LONG, PHONE);
+    rt.magnify_event(MagnifyEvent::new(-0.3).at(at[0], at[1]));
+    settle(&mut rt);
+    let scale = rt.state.diagram.scale();
+    assert!(scale > 0.6 && scale < 0.8, "{scale}");
 }
 
 #[test]
@@ -537,22 +767,22 @@ fn dgm014_without_data_the_views_show_the_presets() {
     }
 }
 
-fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
+fn picture(rt: &mut Runtime<App>, size: (u32, u32)) -> Vec<u8> {
     let mut painter = CpuPainter::new(2);
     let _ = painter.fill_masks(&mut rt.text.atlas);
     let scene = Scene::new(
         &rt.instances,
         &rt.text.atlas,
         &rt.images,
-        SIZE,
+        size,
         rt.clear_color(),
     )
     .srgb_blend(true)
     .fade_stops(rt.fade_stops())
     // Without these nothing that scrolls is clipped.
     .spatial_nodes(rt.spatial_nodes());
-    let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
-    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
+    let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
     for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
@@ -574,6 +804,8 @@ fn the_pictures_of_both_views() {
         ("diagram-dark", false, true),
         ("graph-light", true, false),
         ("graph-dark", true, true),
+        ("phone-across", false, false),
+        ("phone-down", false, false),
         ("fallback-light", false, false),
         ("fallback-dark", false, true),
     ] {
@@ -584,15 +816,27 @@ fn the_pictures_of_both_views() {
                 .set_source("kanban\n  todo\n    [Write]\n", &DiagramLimits::default())
                 .unwrap();
         }
+        let phone = name.starts_with("phone");
+        if phone {
+            let source = LONG.replace("LR", if name == "phone-down" { "TD" } else { "LR" });
+            let limits = DiagramLimits::default();
+            app.diagram.set_source(source, &limits).unwrap();
+        }
+        let size = if phone { (390, 700) } else { SIZE };
         let mut rt = run(app);
+        rt.set_viewport((size.0 as f32, size.1 as f32), 1.0);
+        settle(&mut rt);
         if graph {
             click(&mut rt, "graph/node/api");
         }
         for _ in 0..40 {
             rt.frame(1.0 / 60.0);
         }
-        let png =
-            rune_kit_extended::rune::image::encode_png_rgba8(SIZE.0, SIZE.1, &picture(&mut rt));
+        let png = rune_kit_extended::rune::image::encode_png_rgba8(
+            size.0,
+            size.1,
+            &picture(&mut rt, size),
+        );
         save(&folder, &format!("{name}.png"), &png.unwrap());
     }
 }
