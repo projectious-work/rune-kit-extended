@@ -37,7 +37,7 @@ pub fn choice(k: &Kit, control: SegmentedControl, width: f32) -> SegmentedContro
 }
 
 /// The button that shows `name`, what stands beside the component elsewhere, in its place.
-fn turn(k: &Kit, name: &str, aside: bool) -> El {
+pub fn turn(k: &Kit, name: &str, aside: bool) -> El {
     let words = if aside { "Back to the view" } else { name };
     let button = Button::new(words)
         .control_size(ControlSize::Small)

@@ -47,6 +47,8 @@ const PAGES: [(Page, &str); 10] = [
 /// The width of the column with the text of a drawing, and the lines that it shows at least and most.
 const SOURCE: f32 = 360.0;
 const SOURCE_ROWS: (usize, usize) = (8, 18);
+/// The button that shows the text of a drawing on a phone.
+const EDIT: &str = "Edit as text";
 
 /// A drawing of a page.
 struct Sample {
@@ -236,6 +238,12 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let key = PAGES[at].1;
     let samples = shown.shelf.samples();
     let mut controls = Vec::new();
+    let source = shown.shelf.source(shown.shown);
+    // On a phone the way to the text stands on the line of the choice, so that the drawing begins
+    // high enough.
+    let small = phone::compact(k);
+    let mut turn =
+        (small.on && !small.aside && source.is_some()).then(|| layout::turn(k, EDIT, false));
     if samples.len() > 1 {
         let names: Vec<_> = samples.iter().map(|sample| sample.name).collect();
         let mut choice = SegmentedControl::new(&names, Some(shown.shown))
@@ -250,8 +258,18 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
             let open = open_mut(g, at);
             open.shown = one.min(open.shelf.samples().len() - 1);
         });
-        controls.push(row().max_w_full().child(choice.build(k)));
+        let choice = choice.build(k);
+        controls.push(match turn.take() {
+            Some(turn) => row()
+                .w_full()
+                .gap(space::of(k).related)
+                .items_center()
+                .child(row().w(0.0).grow(1.0).min_w(0.0).child(choice))
+                .child(turn),
+            None => row().max_w_full().child(choice),
+        });
     }
+    controls.extend(turn);
     let mut buttons = Vec::new();
     for action in shown.shelf.actions(shown.shown) {
         let id = action.id.clone();
@@ -267,7 +285,6 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         buttons.push(button.build(k).key(format!("{key}/do/{}", action.id)));
     }
     let label = samples[shown.shown].name;
-    let source = shown.shelf.source(shown.shown);
     let view = DrawingView::new(label, move |g| own(g, at), move |g| own_mut(g, at))
         .editable(source.is_some())
         .on_event(move |g: &mut Gallery, told, _| event(open_mut(g, at), &told))
@@ -300,11 +317,10 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         return layout::told(k, controls, said, view, side);
     }
     // The text has the window to itself.
-    let aside = side.is_some() && phone::compact(k).aside;
-    let page = layout::work_with(k, "Edit as text", controls, view, side);
-    if aside {
-        return page;
+    if small.aside && side.is_some() {
+        return layout::work_with(k, EDIT, controls, view, side);
     }
+    let page = layout::work(k, controls, view, None);
     page.children(below).child(said)
 }
 

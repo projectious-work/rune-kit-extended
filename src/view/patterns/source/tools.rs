@@ -55,7 +55,7 @@ pub(in crate::view) fn head(
         .role("toolbar")
         .label(fill(&texts.tools, &[("label", label)]))
         .focus_group()
-        .gap(layout.space.hairline)
+        .gap(layout.space.related)
         .children(buttons.collect::<Vec<_>>());
     row()
         .self_stretch()

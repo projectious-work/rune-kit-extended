@@ -452,7 +452,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         // A single button in what scrolls would be as wide as it.
         let buttons = row()
             .items_center()
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .children(buttons.collect::<Vec<_>>());
         line.role("toolbar")
             .label(texts.next.clone())
@@ -508,6 +508,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .role("group")
             .label(texts.help.clone())
             .self_stretch()
+            .gap(layout.space.related)
             .padding(layout.space.related)
             .radius(layout.shape.control)
             .fill(kit.c.layer_01)
