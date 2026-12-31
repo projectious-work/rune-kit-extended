@@ -1,18 +1,20 @@
-//! The page `appointments`: the calendar of a made-up team (`calendar-hours`, `recurrence`). The
-//! gallery is the host: it takes each change over, for one date or for all, and can undo it.
+//! The page `appointments`: the calendar of a made-up team (`calendar-hours`, `recurrence`,
+//! `appointment-editing`). The gallery is the host: it takes each change over, for one date or for
+//! all, and can undo it.
 
-use rune::{El, Tx, col, row};
+use rune::{El, Tx, row};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::schedule::{
-    Appointment, Exception, Repeat, Repeats, Rule, Schedule, When,
+    Answer, Appointment, Busy, Exception, Guest, Repeat, Repeats, Rule, Schedule, ScheduleEdit,
+    When,
 };
 use rune_kit_extended::model::time::{Date, Instant, Weekday, WorkCalendar, WorkInterval, Zone};
 use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 use rune_kit_extended::view::schedule::{
-    RepeatField, ScheduleEvent, ScheduleProposal, ScheduleState, ScheduleView,
+    ScheduleEvent, ScheduleProposal, ScheduleSide, ScheduleState, ScheduleView,
 };
 
-use super::patterns::{button, words};
+use super::patterns::button;
 use super::{Gallery, export, layout, space};
 
 /// Monday, 2 March 2026.
@@ -27,16 +29,18 @@ const ZONES: [(&str, &str, &str); 3] = [
     ("tokyo", "Asia/Tokyo", "Tokyo"),
 ];
 
+/// The names of the colors.
+const CATEGORIES: [&str; 5] = ["Team", "Customers", "Private", "Planning", "Operations"];
+
 /// The state of the page.
 pub struct Diary {
     state: ScheduleState,
     zone: usize,
     /// Whether a change of a repeated appointment holds for all its dates.
     all: bool,
-    /// Whether the rule of the chosen appointment is shown.
-    repeats: bool,
+    /// Whether the search, the small month and the categories are shown.
+    side: bool,
     before: Vec<Schedule>,
-    made: usize,
     said: String,
 }
 
@@ -94,19 +98,35 @@ fn appointments() -> Vec<Appointment> {
         standup = standup.except(date, moved(start, end));
     }
     let monthly = Repeat::new(Rule::new(Repeats::MonthlyOnDay(5)), home());
+    let review = [
+        Guest::new("Noor").answered(Answer::Accepted),
+        Guest::new("Mira").answered(Answer::Declined),
+        Guest::new("Jonas"),
+    ];
     let all = [
-        at("standup", "Stand-up", 0, 540, 555).map(|a| a.repeating(standup)),
-        at("review", "Design review", 0, 600, 690).map(|a| a.note("Room Elbe")),
+        at("standup", "Stand-up", 0, 540, 555).map(|a| a.repeating(standup).reminder(Some(5))),
+        at("review", "Design review", 0, 600, 690)
+            .map(|a| a.place("Room Elbe").guests(review).reminder(Some(15))),
         at("supplier", "Call with the supplier", 0, 630, 660).map(|a| a.color(1)),
-        at("lunch", "Lunch with Noor", 1, 720, 780).map(|a| a.color(2)),
+        at("lunch", "Lunch with Noor", 1, 720, 780)
+            .map(|a| a.color(2).place("Canteen").busy(Busy::Free)),
+        at("dentist", "Dentist", 1, 930, 1_020)
+            .map(|a| a.color(2).private(true).busy(Busy::Away).reminder(Some(60))),
         at("planning", "Planning", 2, 780, 900).map(|a| a.color(3).note("Bring the roadmap")),
-        at("course", "Online course", 3, 840, 900)
-            .map(|a| a.color(2).repeating(weekly(&[Weekday::Thursday]))),
+        at("offer", "Offer for the harbour", 2, 930, 990).map(|a| {
+            let noor = Guest::new("Noor").answered(Answer::Accepted);
+            a.color(1).guests([noor]).answer(Some(Answer::Open))
+        }),
+        at("course", "Online course", 3, 840, 900).map(|a| {
+            a.color(2)
+                .busy(Busy::Tentative)
+                .repeating(weekly(&[Weekday::Thursday]))
+        }),
         at("release", "Release night", 3, 1320, 1530).map(|a| a.color(4)),
         at("invoices", "Pay the invoices", 3, 600, 630).map(|a| a.color(1).repeating(monthly)),
         at("retro", "Look back on the week", 4, 900, 960).map(|a| a.color(3)),
-        days("fair", "Trade fair", 2, 5).map(|a| a.color(1)),
-        days("holiday", "Holiday of Mira", 0, 1).map(|a| a.color(2)),
+        days("fair", "Trade fair", 2, 5).map(|a| a.color(1).busy(Busy::Elsewhere)),
+        days("holiday", "Holiday of Mira", 0, 1).map(|a| a.color(2).busy(Busy::Away)),
     ];
     all.into_iter().flatten().collect()
 }
@@ -125,10 +145,9 @@ impl Diary {
             state,
             zone: 0,
             all: false,
-            repeats: false,
+            side: false,
             before: Vec::new(),
-            made: 0,
-            said: "Drag an appointment to move it.".into(),
+            said: "Right-click an appointment or a free time.".into(),
         }
     }
 
@@ -182,41 +201,21 @@ impl Diary {
         }
     }
 
-    fn add(&mut self, when: When) {
-        self.made += 1;
-        let id = format!("new-{}", self.made);
-        let mut all = self.state.schedule().appointments().to_vec();
-        all.push(Appointment::new(id, "New appointment", when));
-        if let Ok(schedule) = Schedule::new(all) {
-            self.take(schedule);
-            self.said = "Added: New appointment".into();
-        }
-    }
-
-    /// Gives the chosen appointment another rule, or none.
-    fn repeat(&mut self, rule: Option<Rule>) {
-        let Some(chosen) = self.state.selected().map(|id| id.appointment.clone()) else {
-            return;
+    /// Takes over what the user did in the menu or the form.
+    fn edit(&mut self, edit: &ScheduleEdit) {
+        let (done, title) = match edit {
+            ScheduleEdit::Add(new) => ("Added", new.title().to_owned()),
+            ScheduleEdit::Replace { record, .. } => ("Changed", record.title().to_owned()),
+            ScheduleEdit::Remove { occurrence, .. } => {
+                ("Deleted", self.title(&occurrence.appointment))
+            }
         };
-        let changed = self.state.schedule().appointments().iter().map(|a| {
-            if *a.id() != chosen {
-                return a.clone();
-            }
-            let resources = a.resource_ids().iter().map(ToString::to_string);
-            let mut new = Appointment::new(a.id().to_string(), a.title(), a.when())
-                .color(a.color_number())
-                .resources(resources);
-            if let Some(note) = a.note_text() {
-                new = new.note(note);
-            }
-            match &rule {
-                Some(rule) => new.repeating(Repeat::new(rule.clone(), home())),
-                None => new,
-            }
-        });
-        if let Ok(schedule) = Schedule::new(changed.collect()) {
+        if let Ok(schedule) = self.state.schedule().edited(edit) {
             self.take(schedule);
-            self.said = format!("Repetition changed: {}", self.title(&chosen));
+            self.said = format!("{done}: {title}");
+        } else {
+            self.state.refuse("The calendar has changed");
+            self.said = format!("Refused: {title}");
         }
     }
 
@@ -226,10 +225,9 @@ impl Diary {
                 self.said = format!("Selected: {}", self.title(&id.appointment));
             }
             ScheduleEvent::Activated(id) => {
-                self.repeats = true;
                 self.said = format!("Opened: {}", self.title(&id.appointment));
             }
-            ScheduleEvent::Requested(when) => self.add(when),
+            ScheduleEvent::Edited(edit) => self.edit(&edit),
             ScheduleEvent::Proposed(proposal) => self.decide(&proposal),
             // Where the user goes and what is not chosen any more needs no word.
             _ => {}
@@ -277,38 +275,17 @@ fn choices(diary: &Diary, k: &Kit) -> [El; 2] {
     ]
 }
 
-/// How the chosen appointment repeats.
-fn repetition(diary: &Diary, k: &Kit) -> El {
-    let chosen = diary.state.selected();
-    let chosen = chosen.and_then(|id| diary.state.schedule().appointment(&id.appointment));
-    let zone = home();
-    let first = chosen.and_then(|a| Date::from_day_number(a.when().days(&zone)[0]));
-    let body = match (chosen, first) {
-        (Some(appointment), Some(date)) => col()
-            .self_stretch()
-            .gap(space::of(k).related)
-            .child(words(k, appointment.title()))
-            .child(
-                RepeatField::new("diary/rule", appointment.repeat().map(Repeat::rule), date)
-                    .on_change(|g: &mut Gallery, rule, _: &mut Tx| g.diary.repeat(rule))
-                    .build(k),
-            ),
-        _ => words(k, "Choose an appointment to see how it repeats."),
-    };
-    layout::block(k, "Repetition", body)
-}
-
 /// The page. `room` is the width beside the navigation.
 pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
     let diary = &state.diary;
     let mut items = choices(diary, k).to_vec();
-    let label = if diary.repeats {
-        "Hide repetition"
+    let label = if diary.side {
+        "Hide categories"
     } else {
-        "Repetition"
+        "Search and categories"
     };
-    items.push(button(k, "diary/repeat", label, |g| {
-        g.diary.repeats = !g.diary.repeats;
+    items.push(button(k, "diary/aside", label, |g| {
+        g.diary.side = !g.diary.side;
     }));
     if !diary.before.is_empty() {
         items.push(button(k, "diary/undo", "Undo last change", |g| {
@@ -317,10 +294,18 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
     }
     let said = layout::status(k, "diary/said", &diary.said);
     let controls = layout::controls(k, items);
-    let side = diary
-        .repeats
-        .then(|| layout::side(k, "diary/side", [repetition(diary, k)]));
-    // Without room for both the rule stands alone until it is hidden again.
+    let now = time(1, 10 * 60 + 40);
+    let side = diary.side.then(|| {
+        let mut side = ScheduleSide::new(|g: &Gallery| &g.diary.state, |g| &mut g.diary.state)
+            .categories(CATEGORIES)
+            .width(space::SIDE - 2.0 * space::ring(k))
+            .on_event(|g: &mut Gallery, event, _: &mut Tx| g.diary.event(event));
+        if let Some(now) = now {
+            side = side.now(now);
+        }
+        layout::side(k, "diary/column", [side.build(state, k)])
+    });
+    // Without room for both the column stands alone until it is hidden again.
     if let (Some(side), true) = (&side, room < space::COMPACT) {
         return layout::told(k, Some(controls), said, row().child(side.clone()), None);
     }
@@ -330,8 +315,9 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
         |g| &mut g.diary.state,
     )
     .editable(true)
+    .categories(CATEGORIES)
     .on_event(|g: &mut Gallery, event, _: &mut Tx| g.diary.event(event));
-    if let Some(now) = time(1, 10 * 60 + 40) {
+    if let Some(now) = now {
         view = view.now(now);
     }
     let view = export::on(
@@ -339,7 +325,7 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
         k,
         "appointments",
         |g| &g.diary.state,
-        view.build(state, k),
+        view.build_in(state, k, &mut state.layers.borrow_mut()),
     );
     layout::told(k, Some(controls), said, layout::panel(k, view), side)
 }

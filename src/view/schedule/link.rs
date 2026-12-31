@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Drag, Key, KeyEvent, LiveRegion, Phase, Tx};
+use rune::{Drag, Key, KeyEvent, LiveRegion, Phase, PointerPress, Tx};
 use rune_kit::Kit;
 
 use super::desk::{Desk, Grab, Notice, Part, ScheduleProposal};
@@ -22,7 +22,11 @@ const SLOP: f32 = 4.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Act {
     Move,
+    Start,
     End,
+    Open,
+    Delete,
+    More,
     Left,
     Right,
     Up,
@@ -37,6 +41,8 @@ pub(super) trait Planner: 'static {
     type Event;
     /// Whether an appointment may go only where its resource is free.
     const EXCLUSIVE: bool;
+    /// Whether the start of an appointment can be changed by itself.
+    const STARTS: bool = false;
 
     fn key(&self) -> &str;
     fn desk(&self) -> &Desk;
@@ -58,6 +64,33 @@ pub(super) trait Planner: 'static {
     fn selected(id: Option<OccurrenceId>) -> Self::Event;
     fn activated(id: OccurrenceId) -> Self::Event;
     fn proposed(proposal: ScheduleProposal) -> Self::Event;
+
+    /// Opens the form of an appointment. `false` where the view has none.
+    fn open<S: 'static>(_: &Link<S, Self>, _: &mut S, _: &OccurrenceId, _: &mut Tx) -> bool
+    where
+        Self: Sized,
+    {
+        false
+    }
+    /// Deletes an appointment.
+    fn delete<S: 'static>(_: &Link<S, Self>, _: &mut S, _: &OccurrenceId, _: &mut Tx)
+    where
+        Self: Sized,
+    {
+    }
+    /// Opens the menu of an appointment, at a point or else at the button for it.
+    fn menu<S: 'static>(
+        _: &Link<S, Self>,
+        _: &mut S,
+        _: &OccurrenceId,
+        _: Option<PointerPress>,
+        _: &mut Tx,
+    ) where
+        Self: Sized,
+    {
+    }
+    /// The button for the menu stands there.
+    fn menu_stands(&mut self, _: [f32; 4]) {}
 }
 
 type Handler<S, E> = Rc<dyn Fn(&mut S, E, &mut Tx)>;
@@ -76,6 +109,12 @@ pub(super) struct Link<S, T: Planner> {
     pub(super) touch: bool,
     /// Whether the elements get handlers. A picture in a story has none.
     pub(super) live: bool,
+    /// Whether the host gave a layer for menus and forms.
+    pub(super) layered: bool,
+    /// The names of the colors, by their number.
+    pub(super) categories: Rc<Vec<String>>,
+    /// What the host adds to the menu of an appointment: a name for the event and the text.
+    pub(super) entries: Rc<Vec<(String, String)>>,
 }
 
 impl<S, T: Planner> Clone for Link<S, T> {
@@ -84,6 +123,8 @@ impl<S, T: Planner> Clone for Link<S, T> {
             emit: self.emit.clone(),
             locked: Rc::clone(&self.locked),
             words: self.words.clone(),
+            categories: Rc::clone(&self.categories),
+            entries: Rc::clone(&self.entries),
             ..*self
         }
     }
@@ -102,6 +143,9 @@ impl<S: 'static, T: Planner> Link<S, T> {
             first: 0,
             touch: false,
             live: true,
+            layered: false,
+            categories: Rc::default(),
+            entries: Rc::default(),
         }
     }
 
@@ -173,11 +217,24 @@ impl<S: 'static, T: Planner> Link<S, T> {
         self.send(s, T::selected(id), tx);
     }
 
+    /// Whether the user can change this appointment in the menu and the form.
+    pub(super) fn edits(&self, state: &T, id: &OccurrenceId) -> bool {
+        let waits = state.desk().proposal_of(id).is_some();
+        self.layered && self.editable && !waits && !self.locked.contains(&id.appointment)
+    }
+
+    /// Opens the form of an appointment, or lets the host open it.
+    pub(super) fn activate(&self, s: &mut S, id: &OccurrenceId, tx: &mut Tx) {
+        if !self.edits((self.get)(s), id) || !T::open(self, s, id, tx) {
+            self.send(s, T::activated(id.clone()), tx);
+        }
+    }
+
     /// A press on an appointment chooses it; one on the chosen one opens it.
     pub(super) fn press(&self, s: &mut S, id: &OccurrenceId, tx: &mut Tx) {
         self.keep_focus(s, tx);
         if (self.get)(s).desk().selected.as_ref() == Some(id) {
-            self.send(s, T::activated(id.clone()), tx);
+            self.activate(s, id, tx);
         } else {
             self.select(s, Some(id.clone()), tx);
         }
@@ -285,11 +342,22 @@ impl<S: 'static, T: Planner> Link<S, T> {
     pub(super) fn act(&self, s: &mut S, act: Act, row: Option<Id>, tx: &mut Tx) {
         self.keep_focus(s, tx);
         match act {
-            Act::Move | Act::End => {
-                let part = if act == Act::End {
-                    Part::End
-                } else {
-                    Part::Whole
+            Act::Open | Act::Delete | Act::More => {
+                let Some(id) = (self.get)(s).desk().selected.clone() else {
+                    return;
+                };
+                match act {
+                    Act::Open => self.activate(s, &id, tx),
+                    Act::More => T::menu(self, s, &id, None, tx),
+                    _ if self.edits((self.get)(s), &id) => T::delete(self, s, &id, tx),
+                    _ => {}
+                }
+            }
+            Act::Move | Act::Start | Act::End => {
+                let part = match act {
+                    Act::Start => Part::Start,
+                    Act::End => Part::End,
+                    _ => Part::Whole,
                 };
                 let Some(id) = (self.get)(s).desk().selected.clone() else {
                     return;
@@ -342,9 +410,13 @@ impl<S: 'static, T: Planner> Link<S, T> {
             }
             Key::Text(c) if self.editable && c.eq_ignore_ascii_case("m") => Act::Move,
             Key::Text(c) if self.editable && c.eq_ignore_ascii_case("e") => Act::End,
+            Key::Text(c) if T::STARTS && self.editable && c.eq_ignore_ascii_case("s") => Act::Start,
+            Key::Delete | Key::Backspace if self.layered => Act::Delete,
             _ => return false,
         };
-        if matches!(act, Act::Move | Act::End) && state.desk().selected.is_none() {
+        if matches!(act, Act::Move | Act::Start | Act::End | Act::Delete)
+            && state.desk().selected.is_none()
+        {
             return false;
         }
         self.act(s, act, row, tx);
@@ -391,7 +463,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
                 let Some(grab) = desk.grab.take() else { return };
                 if !grab.moved {
                     // On the appointment itself Rune reports the press beside the drag.
-                    if grab.part == Part::End {
+                    if grab.part != Part::Whole {
                         self.press(s, &grab.id, tx);
                     }
                 } else if (self.get)(s).desk().draft.is_some() {

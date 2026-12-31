@@ -207,6 +207,162 @@ texts! {
     says_times: "{count} times",
     /// The end on a date; knows `{date}`.
     says_until: "until {date}",
+    /// The working days of a week by hours.
+    work_week: "Work week",
+    /// The days shown with the number of their week; knows `{days}` and `{number}`.
+    week_number: "{days}, week {number}",
+    /// The button that starts changing the start of the chosen appointment.
+    change_start: "Change start",
+    /// The name of the menu of an appointment; knows `{title}`.
+    menu: "Actions for {title}",
+    /// The name of the menu of a free time; knows `{when}`.
+    menu_time: "Actions for {when}",
+    /// Opens an appointment to read and change it.
+    open: "Open",
+    /// The button that opens the menu of the chosen appointment.
+    more_actions: "More actions",
+    /// Takes an appointment to another time.
+    cut_out: "Cut",
+    /// Copies an appointment.
+    copy: "Copy",
+    /// Puts the copied appointment here.
+    paste: "Paste",
+    /// A new appointment with the same contents.
+    duplicate: "Duplicate",
+    /// Takes an appointment away.
+    delete: "Delete",
+    /// How an appointment takes up the time.
+    show_as: "Show as",
+    /// The time stays free.
+    free: "Free",
+    /// At work, but somewhere else.
+    elsewhere: "Working elsewhere",
+    /// It may take place.
+    tentative: "Tentative",
+    /// The time is taken.
+    busy: "Busy",
+    /// Out of the office.
+    away: "Out of office",
+    /// The label of the choice of a category.
+    category: "Category",
+    /// The label of the choice of a reminder.
+    reminder: "Reminder",
+    /// No reminder.
+    no_reminder: "None",
+    /// A reminder when it starts.
+    at_start: "At the start",
+    /// A reminder some minutes before; knows `{count}`.
+    minutes_before: "{count} minutes before",
+    /// A reminder some hours before; knows `{count}`.
+    hours_before: "Hours before: {count}",
+    /// A reminder some days before; knows `{count}`.
+    days_before: "Days before: {count}",
+    /// Only its owner may read it.
+    private: "Private",
+    /// The label of the answer to an invitation.
+    answer: "Answer",
+    /// Says yes to an invitation.
+    accept: "Accept",
+    /// Says perhaps to an invitation.
+    perhaps: "Perhaps",
+    /// Says no to an invitation.
+    decline: "Decline",
+    /// A guest who has not answered; knows `{name}`.
+    answered_open: "{name}: no answer yet",
+    /// A guest who comes; knows `{name}`.
+    answered_yes: "{name}: accepted",
+    /// A guest who may come; knows `{name}`.
+    answered_perhaps: "{name}: perhaps",
+    /// A guest who does not come; knows `{name}`.
+    answered_no: "{name}: declined",
+    /// Said of an invitation without an answer of the user.
+    not_answered: "not answered",
+    /// Said of an invitation that the user accepted.
+    accepted: "accepted",
+    /// Said of an invitation that the user may follow.
+    perhaps_said: "perhaps",
+    /// Said of an invitation that the user declined.
+    declined: "declined",
+    /// Asks for a new appointment.
+    new: "New appointment",
+    /// Asks for a new appointment on a whole day.
+    new_all_day: "New all-day appointment",
+    /// Asks for a new appointment that repeats.
+    new_repeating: "New repeating appointment",
+    /// Asks for a day to show.
+    go_to: "Go to date",
+    /// Shows the day that was given.
+    show_day: "Show",
+    /// The label of the choice of the lines of an hour.
+    scale: "Time scale",
+    /// Lines that are so many minutes apart; knows `{count}`.
+    scale_minutes: "{count} minutes",
+    /// The title of the form of an appointment.
+    edit_title: "Appointment",
+    /// The label of the title.
+    title: "Title",
+    /// The label of the place.
+    place: "Place",
+    /// The box for whole days.
+    whole_day: "All day",
+    /// The label of the first day.
+    start_date: "Start date",
+    /// The label of the first time.
+    start_time: "Start time",
+    /// The label of the last day.
+    end_date: "End date",
+    /// The label of the last time.
+    end_time: "End time",
+    /// The label of the guests.
+    guests: "Guests",
+    /// How to write the guests.
+    guests_help: "Names or addresses, with commas between them",
+    /// The label of the note.
+    note: "Notes",
+    /// Takes the form over.
+    save: "Save",
+    /// The title of an appointment without one.
+    untitled: "No title",
+    /// In which time zone the times of the form are; knows `{zone}`.
+    zone_of: "Times of {zone}",
+    /// A date or time is missing.
+    no_date: "Enter the start and the end",
+    /// The end is before the start.
+    ends_early: "The end is before the start",
+    /// The repetition does not fit.
+    bad_rule: "The repetition does not fit the date",
+    /// The question which dates to open; knows `{title}`.
+    ask_open: "Open which dates? {title}",
+    /// The question which dates to change; knows `{title}`.
+    ask_change: "Change which dates? {title}",
+    /// The question which dates to delete; knows `{title}`.
+    ask_delete: "Delete which dates? {title}",
+    /// Why the question is asked.
+    ask_detail: "This appointment repeats.",
+    /// For one date.
+    this_date: "This date",
+    /// For a date and all later ones.
+    following: "This and following",
+    /// For all dates.
+    all_dates: "All dates",
+    /// Said when an appointment is copied; knows `{title}`.
+    copied: "Copied: {title}",
+    /// The host did not take an edit over; knows `{reason}`.
+    refused: "Not changed: {reason}",
+    /// Said of a time that is drawn for a new appointment; knows `{when}`.
+    drawn: "New appointment: {when}",
+    /// The name of the column beside the calendar.
+    side: "Months and categories",
+    /// The label of the search.
+    search: "Search appointments",
+    /// Nothing further matches the search.
+    found_none: "No further match",
+    /// The month before the small one.
+    month_before: "Month before",
+    /// The month after the small one.
+    month_after: "Month after",
+    /// The label of the categories to show.
+    categories: "Categories",
 }
 
 impl KitExt for ScheduleMessages {

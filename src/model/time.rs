@@ -79,6 +79,9 @@ impl fmt::Display for Date {
 pub struct Instant(jiff::Timestamp);
 
 impl Instant {
+    /// The start of 1970 in coordinated universal time.
+    pub const EPOCH: Instant = Instant(jiff::Timestamp::UNIX_EPOCH);
+
     /// The point `millis` milliseconds after the start of 1970 in UTC, or `None` outside the years
     /// that the calendar covers.
     pub fn from_millis(millis: i64) -> Option<Instant> {

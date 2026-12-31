@@ -11,6 +11,7 @@ use super::link::{Act, Link};
 use super::parts::{Bar, quiet};
 use super::state::{Look, ScheduleEvent, ScheduleMode, ScheduleState};
 use crate::model::base::{Id, Loadable};
+use crate::model::plan::week_start;
 use crate::model::time::{Date, Instant};
 use crate::view::messages::fill;
 use crate::view::patterns::loadable;
@@ -64,6 +65,23 @@ impl<S: 'static> ScheduleView<S> {
         self
     }
 
+    /// Names the categories, by the number of the color that the appointments have. The menu, the form
+    /// and the column beside the calendar offer them.
+    pub fn categories<T: Into<String>>(
+        mut self,
+        names: impl IntoIterator<Item = T>,
+    ) -> ScheduleView<S> {
+        self.link.categories = Rc::new(names.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// Adds an entry to the menu of an appointment, such as to send it. A choice of it is reported
+    /// with `name` as [`ScheduleEvent::Chosen`].
+    pub fn entry(mut self, name: impl Into<String>, label: impl Into<String>) -> ScheduleView<S> {
+        Rc::make_mut(&mut self.link.entries).push((name.into(), label.into()));
+        self
+    }
+
     /// Shows the preset of this state instead of the calendar.
     pub fn data(mut self, data: Loadable<()>) -> ScheduleView<S> {
         self.data = data;
@@ -92,11 +110,30 @@ impl<S: 'static> ScheduleView<S> {
         self
     }
 
-    /// The element.
+    /// The element without menus and forms: a press on a free time and on the chosen appointment is
+    /// reported, and the host does the rest.
     pub fn build(mut self, s: &S, kit: &Kit) -> El {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         self.whole(state, kit)
+    }
+
+    /// The element with a menu for the second button of the mouse and a form for new and chosen
+    /// appointments. They go into `layer`, which the host puts over its window with
+    /// `rune_kit::root`.
+    pub fn build_in(mut self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
+        self.link.dressed(kit);
+        self.link.layered = matches!(self.data, Loadable::Ready(()));
+        let state = (self.link.get)(s);
+        let whole = self.whole(state, kit);
+        if !self.link.layered {
+            return whole;
+        }
+        let whole = super::menu::around(whole, &self.link, state, kit, layer);
+        super::menu::question(&self.link, state, kit, layer);
+        super::menu::day_to_show(&self.link, state, kit, layer);
+        super::sheet::form(&self.link, state, kit, layer);
+        whole
     }
 
     /// Without handlers, for a story whose host has no state.
@@ -123,12 +160,11 @@ impl<S: 'static> ScheduleView<S> {
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
         let own = &self.link.words.own;
-        let ends = state.desk.draft.as_ref();
-        let ends = ends.is_some_and(|d| d.part == super::desk::Part::End);
-        let (up, down) = if ends {
-            (&own.shorter, &own.longer)
-        } else {
-            (&own.earlier, &own.later)
+        let part = state.desk.draft.as_ref().map(|d| d.part);
+        let (up, down) = match part {
+            Some(super::desk::Part::Start) => (&own.longer, &own.shorter),
+            Some(super::desk::Part::End) => (&own.shorter, &own.longer),
+            _ => (&own.earlier, &own.later),
         };
         let steps = [
             ("left", &own.day_before, Act::Left),
@@ -149,13 +185,7 @@ impl<S: 'static> ScheduleView<S> {
         let bar = Bar {
             name: &self.name,
             shown: self.shown(state),
-            modes: vec![
-                ("day", &own.day),
-                ("week", &own.week),
-                ("month", &own.month),
-                ("agenda", &own.agenda),
-                ("year", &own.year),
-            ],
+            modes: super::menu::modes(own),
             mode: ScheduleMode::ALL.iter().position(|m| *m == state.mode),
         };
         self.link.toolbar(
@@ -185,10 +215,20 @@ impl<S: 'static> ScheduleView<S> {
                 let month = state.date().map_or(1, Date::month);
                 format!("{} {}", words.month(month), year(state.day))
             }
-            _ => fill(
-                &words.own.days,
-                &[("from", &words.date(from)), ("to", &words.date(to - 1))],
-            ),
+            _ => {
+                let days = fill(
+                    &words.own.days,
+                    &[("from", &words.date(from)), ("to", &words.date(to - 1))],
+                );
+                if state.mode == ScheduleMode::Agenda {
+                    return days;
+                }
+                let number = week_number(from).to_string();
+                fill(
+                    &words.own.week_number,
+                    &[("days", &days), ("number", &number)],
+                )
+            }
         }
     }
 
@@ -198,7 +238,9 @@ impl<S: 'static> ScheduleView<S> {
         let known = state.size[0] > 0.0;
         let body = match state.mode {
             _ if !known => el(),
-            ScheduleMode::Day | ScheduleMode::Week => super::hours::body(link, state, kit),
+            ScheduleMode::Day | ScheduleMode::WorkWeek | ScheduleMode::Week => {
+                super::hours::body(link, state, kit)
+            }
             ScheduleMode::Month => super::month::body(link, state, kit),
             ScheduleMode::Agenda => super::agenda::body(link, state, kit),
             ScheduleMode::Year => super::year::body(link, state, kit),
@@ -230,7 +272,7 @@ impl<S: 'static> ScheduleView<S> {
                 (Some(id), mode) if mode != ScheduleMode::Year => {
                     format!("{}/item/{}", state.key, super::state::part(id))
                 }
-                (_, ScheduleMode::Day | ScheduleMode::Week) => {
+                (_, ScheduleMode::Day | ScheduleMode::WorkWeek | ScheduleMode::Week) => {
                     let minute = state.slot_of(state.minute);
                     format!("{}/slot/{}/{minute}", state.key, state.day)
                 }
@@ -251,25 +293,44 @@ impl<S: 'static> ScheduleView<S> {
 fn look<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) {
     let layout = measures(kit);
     let room = (state.size[0] - times(state)).max(1.0);
-    // Seven days or at most four: five or six would take the week apart.
+    // The whole week or at most four days: a part of five or six would take it apart.
+    let [from, all] = match state.mode {
+        ScheduleMode::WorkWeek => state.work_days(link.first),
+        _ => [0, 7],
+    };
+    let full = room >= (all - 1) as f32 * LEAST_DAY;
     let days = match state.mode {
         ScheduleMode::Day => 1,
-        _ if room >= 6.0 * LEAST_DAY => 7,
+        _ if full => all,
         _ => ((room / LEAST_DAY).floor() as i64).clamp(1, 4),
     };
     let small = caption(kit).line_height;
+    let slot = state.scale.unwrap_or(if link.touch { 60 } else { 30 });
+    let hour = if link.touch {
+        layout.size.touch + layout.space.group
+    } else {
+        2.0 * (small + layout.space.related)
+    };
+    // A finger or a line of text needs its room in each slot of a finer scale.
+    let least = (small + layout.space.hairline).max(layout.target);
     state.look.set(Look {
-        hour: if link.touch {
-            layout.size.touch + layout.space.group
-        } else {
-            2.0 * (small + layout.space.related)
-        },
+        hour: hour.max(least * 60.0 / f32::from(slot)),
         day: (room / days as f32).floor(),
         days,
+        full,
+        from,
         first: link.first,
-        slot: if link.touch { 60 } else { 30 },
+        slot,
         line: (kit.ty.ui.line_height + small + 2.0 * layout.space.related).max(layout.target),
     });
+}
+
+/// The number of the week of a day by ISO 8601: that of its Thursday.
+fn week_number(day: i64) -> i64 {
+    let thursday = week_start(day, 0) + 3;
+    let year = Date::from_day_number(thursday).map_or(1970, Date::year);
+    let first = Date::new(year, 1, 1).map_or(thursday, Date::day_number);
+    (thursday - first) / 7 + 1
 }
 
 /// The room of the times at the left, for one zone or two.
