@@ -1,7 +1,7 @@
 ---
 title: rune-kit-extended
 eyebrow: "Rust library · v0.2.1"
-tagline: "Higher-level, brand-independent UI components and data visualization for Rune, the native Rust UI framework."
+tagline: "Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the Rune UI framework."
 cta:
   - label: Getting started
     href: /docs/getting-started/
@@ -22,15 +22,23 @@ says what is complete, partial or planned.
 ## Capabilities
 
 {{< cards >}}
-{{< card title="Data grid" subtitle="Filter, sort, group and pivot on top of Rune's virtualized table and editable grid." link="/docs/scope/#capability-areas" icon="table" >}}
-{{< card title="Charts" subtitle="One native engine for scales, axes, marks and interaction, from sparklines to candlesticks and Sankey diagrams." link="/docs/scope/#capability-areas" icon="chart-line" >}}
-{{< card title="Planning" subtitle="Gantt, roadmap, calendar, resource and capacity views with calendar-aware time." link="/docs/scope/#capability-areas" icon="calendar" >}}
-{{< card title="Documents" subtitle="A document viewer with typed chart and plan blocks, and views for Mermaid diagrams and graphs." link="/docs/scope/#capability-areas" icon="file-text" >}}
-{{< card title="UI patterns and forms" subtitle="Validated forms, property inspector, a Kanban board, version history and a command palette." link="/docs/scope/#capability-areas" icon="forms" >}}
-{{< card title="Any theme" subtitle="Typed design tokens with neutral defaults. A theme overrides them without a fork." link="/docs/architecture/#design-tokens" icon="palette" >}}
+{{< card title="Tables" subtitle="Filter, group, edit and pivot on top of Rune's virtualized table." link="/docs/scope/#capability-areas" icon="table" >}}
+{{< card title="Charts and maps" subtitle="One native engine from sparklines to Smith charts, a chart builder and offline maps." link="/docs/scope/#capability-areas" icon="chart-line" >}}
+{{< card title="Planning" subtitle="Gantt, board, calendar, bookings, capacity and portfolio." link="/docs/scope/#capability-areas" icon="calendar" >}}
+{{< card title="Documents and editors" subtitle="A viewer, a Markdown and a block editor, comments and work in a team." link="/docs/scope/#capability-areas" icon="file-text" >}}
+{{< card title="Free canvas" subtitle="Shapes, notes, boards and mind maps on a ground without edges." link="/docs/scope/#capability-areas" icon="artboard" >}}
+{{< card title="Graphs and drawings" subtitle="Networks that arrange themselves, Mermaid, circuits and geometry." link="/docs/scope/#capability-areas" icon="sitemap" >}}
+{{< card title="Notation" subtitle="Formulas in TeX, chemistry, biology, algorithms and chess." link="/docs/scope/#capability-areas" icon="math-function" >}}
+{{< card title="Forms and frame" subtitle="Validated forms, docking, ribbon, notifications and a frame for phones." link="/docs/scope/#capability-areas" icon="forms" >}}
+{{< card title="Any theme" subtitle="75 color themes, or your own through design tokens, without a fork." link="/docs/color-themes/" icon="palette" >}}
 {{< /cards >}}
 
-The [gallery](gallery.md) shows them in your browser, without installing anything.
+## See it running
+
+![The Analytics page of the gallery: a table of orders beside two charts](/images/gallery-analytics.webp "Analytics: a filter in the table reaches both charts")
+
+[Open the gallery](gallery.md) in your browser, without installing anything. It has
+[a page for each component](gallery.md#all-pages).
 
 ## Built on Rune Kit, not instead of it
 
