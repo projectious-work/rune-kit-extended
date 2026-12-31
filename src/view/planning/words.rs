@@ -8,7 +8,7 @@ use super::edit::{Draft, Refusal};
 use super::state::GanttState;
 use super::text::{RowText, deadline, kept, kind_name, lag, when};
 use crate::model::base::Id;
-use crate::model::plan::{Kind, PlanChange, Scheduled, Timing, TreePlace, days_late};
+use crate::model::plan::{Kind, PlanChange, Scheduled, Task, Timing, TreePlace, days_late};
 use crate::model::plot::Span;
 use crate::model::time::{DAY_MS, Zone};
 use crate::view::messages::{Messages, fill};
@@ -78,19 +78,16 @@ fn detail(state: &GanttState, detail: &Detail, text: &RowText<'_>) -> Option<Str
 }
 
 /// The deadline and the constraint that a task would not keep with another time.
-fn off(state: &GanttState, task: &Id, after: Timing, text: &RowText<'_>) -> Vec<String> {
-    let Some((found, shown)) = state.plan().task(task).zip(previewed(state, task, after)) else {
-        return Vec::new();
-    };
+pub(super) fn off(found: &Task, shown: &Scheduled, text: &RowText<'_>) -> Vec<String> {
     let late = found
         .due()
-        .filter(|&day| days_late(&shown, day).is_some_and(|d| d > 0));
+        .filter(|&day| days_late(shown, day).is_some_and(|d| d > 0));
     let broken = found
         .constrained()
-        .filter(|c| c.holds(&shown) == Some(false));
-    let late = late.map(|day| deadline(day, &shown, text));
+        .filter(|c| c.holds(shown) == Some(false));
+    let late = late.map(|day| deadline(day, shown, text));
     late.into_iter()
-        .chain(broken.map(|c| kept(c, &shown, text)))
+        .chain(broken.map(|c| kept(c, shown, text)))
         .collect()
 }
 
@@ -102,8 +99,11 @@ pub(super) fn preview(state: &GanttState, text: &RowText<'_>) -> Option<String> 
         Draft::Detail(detail) => detail.parts().map(|parts| (detail.task(), parts.timing)),
         _ => None,
     };
-    if let Some((task, after)) = after {
-        for more in off(state, task, after, text) {
+    if let Some((task, after)) = after
+        && let Some(found) = state.plan().task(task)
+        && let Some(shown) = previewed(state, task, after)
+    {
+        for more in off(found, &shown, text) {
             said = format!("{said}, {more}");
         }
     }
@@ -214,8 +214,17 @@ pub(super) fn told(state: &GanttState, change: &PlanChange, text: &RowText<'_>) 
 
 /// Why an action is not possible.
 pub(super) fn refusal(state: &GanttState, refusal: &Refusal, text: &RowText<'_>) -> String {
+    refused(|task| title(state, task).to_owned(), refusal, text)
+}
+
+/// The same for any view, which gives the titles.
+pub(super) fn refused(
+    title: impl Fn(&Id) -> String,
+    refusal: &Refusal,
+    text: &RowText<'_>,
+) -> String {
     let (messages, details) = (text.messages, text.details);
-    let one = |text: &str, task: &Id| fill(text, &[("title", title(state, task))]);
+    let one = |text: &str, task: &Id| fill(text, &[("title", &title(task))]);
     match refusal {
         Refusal::Summary(task) => one(&messages.gantt_no_summary, task),
         Refusal::Milestone(task) => one(&messages.gantt_no_milestone, task),
@@ -232,15 +241,11 @@ pub(super) fn refusal(state: &GanttState, refusal: &Refusal, text: &RowText<'_>)
         Refusal::Myself => messages.gantt_no_self.clone(),
         Refusal::Twice(from, to) => fill(
             &messages.gantt_no_twice,
-            &[("from", title(state, from)), ("to", title(state, to))],
+            &[("from", &title(from)), ("to", &title(to))],
         ),
         Refusal::Cycle(tasks) => {
             // Back to the first, so that the circle shows.
-            let names: Vec<&str> = tasks
-                .iter()
-                .chain(tasks.first())
-                .map(|t| title(state, t))
-                .collect();
+            let names: Vec<String> = tasks.iter().chain(tasks.first()).map(&title).collect();
             fill(&messages.gantt_no_cycle, &[("tasks", &names.join(" → "))])
         }
     }

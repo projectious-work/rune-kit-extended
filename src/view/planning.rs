@@ -20,6 +20,8 @@ mod capacity;
 mod capacity_state;
 mod capacity_table;
 mod common;
+mod desk;
+mod desk_line;
 mod detailing;
 mod edit;
 mod editing;

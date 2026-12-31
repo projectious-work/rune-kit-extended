@@ -5,18 +5,21 @@ use rune_kit::Kit;
 
 use super::common::{
     Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way,
-    with_pending,
+    with_locked, with_pending,
 };
+use super::desk::{Moves, after, part_at, refuses};
+use super::desk_line::{FADED, GRIP_PLACE, ghost, grip};
 use super::parts::words;
 use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 use super::text::when;
+use super::words::span;
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{Kind, Mark, RoadRow};
+use crate::model::plan::{Kind, Mark, Part, RoadRow};
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date, ticks};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{clip, scroll_beside};
+use crate::view::render::{clip, pulled, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, edged, measures, overline};
 
 /// The width of the names of the lanes.
@@ -44,6 +47,11 @@ fn lane_title<'a>(state: &'a RoadmapState, lane: usize, messages: &'a Messages) 
     }
 }
 
+/// Whether a change of the task waits for the host.
+fn waits<S>(link: &Ties<S>, state: &RoadmapState, task: &Id) -> bool {
+    link.pending.contains(task) || state.desk.waiting(task)
+}
+
 /// The name of a mark.
 fn mark_name<S>(link: &Ties<S>, state: &RoadmapState, row: &RoadRow, mark: &Mark) -> String {
     let messages = &link.messages;
@@ -62,8 +70,9 @@ fn mark_name<S>(link: &Ties<S>, state: &RoadmapState, row: &RoadRow, mark: &Mark
             ("lane", lane_title(state, row.lane, messages)),
         ],
     );
-    let pending = link.pending.contains(state.plan().tasks()[mark.task].id());
-    with_pending(name, pending, messages)
+    let id = state.plan().tasks()[mark.task].id();
+    let name = with_pending(name, waits(link, state, id), messages);
+    with_locked(link, name, id)
 }
 
 /// Makes the mark there current, says it and reports it.
@@ -148,6 +157,9 @@ fn go_today<S: 'static>(link: &Ties<S>, s: &mut S, tx: &mut Tx) {
 
 /// The keys of the marks.
 fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if link.edit_key(s, event, "m", tx) {
+        return true;
+    }
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.alt {
         return false;
@@ -367,11 +379,40 @@ fn mark_el<S: 'static>(
         .a11y_hidden()
         .child(name.child(title));
     out = out.child(line_of_title).child(strip.a11y_hidden());
-    if link.pending.contains(task.id()) {
+    if waits(link, state, task.id()) {
         out = out.child(waiting_outline(kit));
+    }
+    if state
+        .desk
+        .shift
+        .as_ref()
+        .is_some_and(|m| m.task == *task.id())
+    {
+        out = out.opacity(FADED);
+    }
+    if link.live && link.editable && (current || !link.touch) {
+        let ends = refuses(state, task.id(), Part::Start, &link.locked).is_none();
+        if current && ends && state.desk.shift.is_none() {
+            // At the ends of the time, which may be shorter than the title.
+            let high = link.high.road - layout.space.control;
+            let strip = (high + link.high.title) / 2.0;
+            let long_sign = link.high.strip + 2.0 * layout.space.control;
+            let top = strip - long_sign / 2.0;
+            for end in [0.0, long] {
+                let left = end - GRIP_PLACE / 2.0;
+                out = out.child(grip(kit, long_sign).absolute(left, top));
+            }
+        }
+        let (link, id) = (link.clone(), task.id().clone());
+        let corner = [0.0, layout.space.hairline];
+        out = pulled(out, link.touch, move |s: &mut S, pull, tx| {
+            let part = |x| part_at(x, long, [ends; 2], link.touch);
+            link.pull(s, &id, (part, corner), pull, tx);
+        });
     }
     handled(link.live, out, |out| {
         out.on_press(TxHandler::new(move |s: &mut S, tx| {
+            press.finish(s, false, tx);
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             if state.current_at() == Some((row_at, mark_at)) {
@@ -407,6 +448,8 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
         );
     }
     let right = state.left + f64::from(state.size[0]) * state.ms_per_point();
+    // The mark that a pointer holds stays, also while the time scrolls under it.
+    let held = state.current_at().filter(|_| state.desk.grab.is_some());
     // The marks of a row do not overlap, so their ends are in order too.
     let first = line
         .marks
@@ -414,16 +457,20 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
     let marks = line.marks[first..]
         .iter()
         .take_while(|m| (m.start_ms as f64) < right)
-        .enumerate()
-        .map(|(i, mark)| {
-            mark_el(link, state, kit, (at, first + i))
-                .absolute(x(state, mark.start_ms), layout.space.hairline)
-        });
+        .count();
+    let shown = first..first + marks;
+    let held = held.filter(|&(row, mark)| row == at && !shown.contains(&mark));
+    let marks = shown.chain(held.map(|held| held.1)).map(|i| {
+        mark_el(link, state, kit, (at, i))
+            .absolute(x(state, line.marks[i].start_ms), layout.space.hairline)
+    });
+    let goes = goes(link, state, kit, at);
     let axis = clip(
         el().grow(1.0)
             .min_w(0.0)
             .h(link.high.road)
-            .children(marks.collect::<Vec<_>>()),
+            .children(marks.collect::<Vec<_>>())
+            .children(goes),
     );
     let lines = if line.number == 0 {
         layout.shape.line
@@ -438,6 +485,30 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
         .self_stretch()
         .child(el().h(lines).self_stretch().fill(kit.c.border_muted))
         .child(row().h(link.high.road - lines).child(name).child(axis))
+}
+
+/// Where the task that is being moved would stand, if that is in this row: at its new time, or in
+/// the first row of the lane that it goes to.
+fn goes<S>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize) -> Option<El> {
+    let (shift, after) = after(state)?;
+    let row = match shift.lane {
+        Some(lane) => state.rows().iter().position(|r| r.lane == lane)?,
+        None => state.current_at()?.0,
+    };
+    if row != at {
+        return None;
+    }
+    let layout = measures(kit);
+    let span = span(after, Moves::zone(state));
+    let left = x(state, span.start_ms);
+    let title = state.plan().task(&shift.task)?.title();
+    // As wide as its time; a short one has the room of its title beside it.
+    let wide = (x(state, span.end_ms) - left).max(layout.size.row);
+    let ghost = ghost(kit, title)
+        .key(format!("{}/ghost", state.key))
+        .w(wide)
+        .h(link.high.road - layout.space.control);
+    Some(ghost.absolute(left, layout.space.hairline))
 }
 
 /// What assistive technology reads of today.
@@ -538,6 +609,29 @@ impl<S: 'static> RoadmapView<S> {
         self
     }
 
+    /// Lets the user move tasks and their ends, by dragging, by keys and by buttons. Off unless
+    /// turned on: a host turns it on when it answers [`RoadmapEvent::Proposed`].
+    pub fn editable(mut self, editable: bool) -> RoadmapView<S> {
+        self.link.editable = editable;
+        self
+    }
+
+    /// Lets the user also move a task to another lane, where the view is
+    /// [`RoadmapView::editable`] and shows a lane for each top-level summary task: the task
+    /// becomes a part of that one, with [`PlanChange::Place`]. Lanes of the host stay as they are.
+    ///
+    /// [`PlanChange::Place`]: crate::model::plan::PlanChange::Place
+    pub fn structure(mut self, structure: bool) -> RoadmapView<S> {
+        self.link.structured = structure;
+        self
+    }
+
+    /// The tasks that the user cannot change.
+    pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> RoadmapView<S> {
+        self.link.locked = std::rc::Rc::new(tasks.into_iter().collect());
+        self
+    }
+
     /// Shows the preset of this state instead of the roadmap.
     pub fn data(mut self, data: Loadable<()>) -> RoadmapView<S> {
         self.data = data;
@@ -571,7 +665,10 @@ impl<S: 'static> RoadmapView<S> {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
-        root.child(self.grid(state, kit))
+        let (above, below) = self.link.around(state, kit, state.size[0] + LANES);
+        root.children(above)
+            .child(self.grid(state, kit))
+            .children(below)
     }
 
     /// The lanes alone, without handlers, for a story whose host has no state.
@@ -600,6 +697,9 @@ impl<S: 'static> RoadmapView<S> {
         let mut summary = fill(&link.messages.plan_lanes, &[("count", &count)]);
         if let Some(today) = link.today {
             summary = format!("{summary}, {}", today_name(&link, today));
+        }
+        if link.editable {
+            summary = format!("{summary}. {}", link.edit.roadmap_keys);
         }
         let mut grid = col()
             .key(format!("{}/grid", state.key))

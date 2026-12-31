@@ -59,6 +59,10 @@ texts! {
         no_tree: "Tasks are shown by groups. Show the plan itself to create or arrange tasks",
         /// The lane that a task moves to; knows `{title}` and `{lane}`.
         to_lane: "{title} to {lane}",
+        /// The button that takes the lane above.
+        lane_before: "Lane above",
+        /// The button that takes the lane below.
+        lane_after: "Lane below",
         /// The keys that move a task in the roadmap.
         roadmap_keys: "M move, S start, E end; then Left and Right change the days, Up and Down the lane, Enter proposes, Escape cancels",
         /// The keys that move a task in the calendar.

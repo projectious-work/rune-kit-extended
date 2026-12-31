@@ -284,6 +284,10 @@ pub(super) fn wheel<S: 'static>(
     })
 }
 
+/// How far a finger goes before it pulls.
+#[cfg(feature = "planning")]
+const FINGER_SLOP: f32 = 8.0;
+
 /// A pointer that pulls an element: where it is in it, how far it went since it was pressed, and
 /// how the pull goes on.
 #[cfg(feature = "planning")]
@@ -317,7 +321,7 @@ pub(crate) fn pulled<S: 'static>(
     // The innermost of those that know a pan wins, so the surface around it does not scroll.
     element.on_gesture_arena(
         |arena| {
-            arena.add(PanRecognizer::new());
+            arena.add(PanRecognizer::new().with_slop(FINGER_SLOP));
         },
         move |s: &mut S, out, tx: &mut Tx| {
             let RecognizerOutput::Pan {
@@ -331,10 +335,12 @@ pub(crate) fn pulled<S: 'static>(
             else {
                 return;
             };
+            let far = total_dx.hypot(total_dy).max(f32::EPSILON);
             let mut pull = Pull {
                 phase: Phase::Move,
                 at: [x, y],
-                by: [total_dx, total_dy],
+                // The pan leaves out what the finger went before it counted.
+                by: [total_dx, total_dy].map(|by| by * (1.0 + FINGER_SLOP / far)),
                 cancelled,
             };
             if phase == GesturePhase::Began {

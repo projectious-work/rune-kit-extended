@@ -8,15 +8,16 @@ use super::detailing::Detail;
 use super::state::{GanttState, Zoom};
 use super::words::title;
 use crate::model::base::{Applied, Id};
-use crate::model::plan::{Dependency, DependencyKind, Kind, Part, PlanChange, Timing};
-use crate::model::time::DAY_MS;
+use crate::model::plan::{Dependency, DependencyKind, Kind, Part, Plan, PlanChange, Timing};
+use crate::model::time::{DAY_MS, Zone};
 
 const HOUR_MS: i64 = 3_600_000;
 /// The share of a task by which its progress changes.
 pub(super) const PROGRESS_STEPS: f64 = 20.0;
 
-/// A change that the user asks for. The host accepts it with [`GanttState::accept`] or rejects it
-/// with [`GanttState::reject`]; the view draws the host's plan all along.
+/// A change that the user asks for. The host answers it on the state of the view that it came from,
+/// as with [`GanttState::accept`] and [`GanttState::reject`]; the view draws the host's plan all
+/// along.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlanProposal {
     /// Names this proposal in the answer.
@@ -28,6 +29,18 @@ pub struct PlanProposal {
     /// The tasks that are later than their deadline or break their constraint with the new values:
     /// the changed one and those above it. No task moves because of it.
     pub breaks: Vec<Id>,
+}
+
+impl PlanProposal {
+    /// The proposal of a change to `plan`, with what it contradicts.
+    pub(super) fn new(number: u64, change: PlanChange, plan: &Plan, zone: &Zone) -> PlanProposal {
+        PlanProposal {
+            number,
+            contradicts: plan.contradicted(zone, &change),
+            breaks: plan.broken_by(zone, &change),
+            change,
+        }
+    }
 }
 
 /// What the user can start on the current task.
@@ -497,12 +510,7 @@ impl GanttState {
     /// Keeps a change as an open proposal.
     pub(super) fn propose(&mut self, change: PlanChange) -> PlanProposal {
         self.made += 1;
-        let proposal = PlanProposal {
-            number: self.made,
-            contradicts: self.plan().contradicted(self.zone(), &change),
-            breaks: self.plan().broken_by(self.zone(), &change),
-            change,
-        };
+        let proposal = PlanProposal::new(self.made, change, self.plan(), self.zone());
         self.proposals.push(proposal.clone());
         if matches!(proposal.change, PlanChange::Add(_)) {
             self.redraw();

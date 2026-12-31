@@ -94,6 +94,8 @@ german_texts! {
         no_place: "{title} kann in dieser Richtung nicht weiter",
         no_tree: "Die Vorgänge stehen in Gruppen. Zum Anlegen und Einordnen den Plan selbst anzeigen",
         to_lane: "{title} nach {lane}",
+        lane_before: "Spur darüber",
+        lane_after: "Spur darunter",
         roadmap_keys: "M verschiebt, S ändert den Anfang, E das Ende; dann ändern Links und Rechts die Tage, Hoch und Runter die Zeile, die Eingabetaste schlägt vor, Escape bricht ab",
         calendar_keys: "V verschiebt, S ändert den Anfang, E das Ende; dann ändern die Pfeile die Tage, die Eingabetaste schlägt vor, Escape bricht ab",
     }

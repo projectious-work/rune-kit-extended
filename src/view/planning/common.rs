@@ -14,7 +14,7 @@ use super::parts::{button, month_name, words};
 use super::text::{Dates, written, written_short};
 use crate::model::base::Id;
 use crate::model::time::Date;
-use crate::view::messages::{Locale, Messages, fill};
+use crate::view::messages::{GanttDetailMessages, Locale, Messages, PlanEditMessages, fill};
 use crate::view::render::pending_outline;
 use crate::view::tokens::{Design, measures, scrolling, segments};
 
@@ -104,6 +104,14 @@ pub(super) struct Link<S, T, E> {
     pub(super) high: Heights,
     /// Whether the elements get handlers.
     pub(super) live: bool,
+    /// Whether the host lets the user move tasks, also to other lanes, and the tasks it locks.
+    pub(super) editable: bool,
+    pub(super) structured: bool,
+    pub(super) locked: Rc<BTreeSet<Id>>,
+    /// Whether fingers use the view, of the last build.
+    pub(super) touch: bool,
+    pub(super) details: Rc<GanttDetailMessages>,
+    pub(super) edit: Rc<PlanEditMessages>,
 }
 
 impl<S, T, E> Clone for Link<S, T, E> {
@@ -121,6 +129,12 @@ impl<S, T, E> Clone for Link<S, T, E> {
             first: self.first,
             high: self.high,
             live: self.live,
+            editable: self.editable,
+            structured: self.structured,
+            locked: self.locked.clone(),
+            touch: self.touch,
+            details: self.details.clone(),
+            edit: self.edit.clone(),
         }
     }
 }
@@ -140,6 +154,12 @@ impl<S, T, E> Link<S, T, E> {
             first: 0,
             high: Heights::default(),
             live: true,
+            editable: false,
+            structured: false,
+            locked: Rc::default(),
+            touch: false,
+            details: Rc::default(),
+            edit: Rc::default(),
         }
     }
 
@@ -148,6 +168,11 @@ impl<S, T, E> Link<S, T, E> {
         self.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.first = kit.ext::<Locale>().first_day_of_week as u8;
         self.high = Heights::of(kit);
+        self.touch = measures(kit).target > 0.0;
+        if self.editable {
+            self.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
+            self.edit = Rc::new(kit.ext::<PlanEditMessages>().into_owned());
+        }
         if !self.dated {
             self.dates = written(kit);
             self.short = written_short(kit);
@@ -173,6 +198,15 @@ impl<S, T, E> Link<S, T, E> {
 
     pub(super) fn date(&self, day: i64) -> String {
         Date::from_day_number(day).map_or_else(String::new, |d| (self.dates)(d))
+    }
+}
+
+/// The name of a task, with what editing adds to it.
+pub(super) fn with_locked<S, T, E>(link: &Link<S, T, E>, name: String, task: &Id) -> String {
+    if link.editable && link.locked.contains(task) {
+        format!("{name}, {}", link.messages.gantt_locked)
+    } else {
+        name
     }
 }
 
