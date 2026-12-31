@@ -3,6 +3,7 @@
 mod draw;
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use super::loose::{Loose, WaveError, WaveFault, read};
 use super::sketch::Tone;
@@ -186,6 +187,10 @@ impl BitFields {
     /// `{reg: [{bits: 7, name: 'opcode'}, ..]}`. The fields get the identities `field-1`,
     /// `field-2` and so on; one without a name is reserved.
     ///
+    /// Some names are read that WaveDrom does not know: `head: { text: 'Title' }`, and for a packet
+    /// `config: { packet: 32 }` with the bits of a row, `offsets: true` beside it, `bits: 'open'` for a field
+    /// whose length varies, and `groups: [[1, 4, 'Head']]` with the numbers of the first and the last field.
+    ///
     /// # Errors
     ///
     /// A [`WaveError`] with the place where the text cannot be read, or with the fault of its data.
@@ -195,16 +200,18 @@ impl BitFields {
         let all = all.ok_or(WaveFault::Missing("reg"))?;
         let mut fields = Vec::new();
         for (at, one) in all.iter().enumerate().take(MOST_FIELDS + 1) {
-            let bits = one.get("bits").and_then(Loose::number);
+            let bits = one.get("bits");
+            let open = matches!(bits, Some(Loose::Text(words)) if words == "open");
+            let bits = bits.and_then(Loose::number);
             let bits = bits.filter(|bits| bits.fract() == 0.0);
-            // A number beyond the limit is refused below.
-            let bits = bits.ok_or(WaveFault::Missing("bits"))? as u32;
             let name = one.get("name").map(Loose::words).unwrap_or_default();
             let id = format!("field-{}", at + 1);
-            let mut field = if name.is_empty() {
-                Field::reserved(id, bits)
-            } else {
-                Field::new(id, name, bits)
+            let mut field = match bits {
+                _ if open => Field::open(id, name),
+                // A number beyond the limit is refused below.
+                Some(bits) if name.is_empty() => Field::reserved(id, bits as u32),
+                Some(bits) => Field::new(id, name, bits as u32),
+                None => return Err(WaveFault::Missing("bits").into()),
             };
             let attributes = match one.get("attr") {
                 Some(Loose::List(all)) => all.as_slice(),
@@ -214,7 +221,7 @@ impl BitFields {
             let mut notes = Vec::new();
             for attribute in attributes {
                 match attribute {
-                    Loose::Whole(n) if field.value.is_none() => field.value = Some(*n),
+                    Loose::Whole(n, _) if field.value.is_none() => field.value = Some(*n),
                     // More than any field shows, or not exact.
                     Loose::Number(n) if *n >= EXACT => {
                         return Err(ModelError::InvalidDomain.into());
@@ -237,6 +244,23 @@ impl BitFields {
             let config = root.get("config").and_then(|c| c.get(name));
             config.and_then(Loose::number).filter(|n| *n >= 1.0)
         };
+        let title = root.get("head").and_then(|h| h.get("text"));
+        let title = title.map(Loose::words).unwrap_or_default();
+        if let Some(width) = config("packet") {
+            let mut packet = BitFields::packet(width as u32, fields)?.title(title);
+            let offsets = root.get("config").and_then(|c| c.get("offsets"));
+            packet.offsets = offsets.is_some_and(Loose::is_on);
+            for group in root.get("groups").and_then(Loose::list).unwrap_or_default() {
+                let part = |at: usize| group.list().and_then(|all| all.get(at));
+                let number = |at: usize| part(at).and_then(Loose::number);
+                let id = |n: f64| format!("field-{n}");
+                if let (Some(from), Some(to)) = (number(0), number(1)) {
+                    let name = part(2).map(Loose::words).unwrap_or_default();
+                    packet = packet.group(id(from), id(to), name)?;
+                }
+            }
+            return Ok(packet);
+        }
         let own = fields.iter().map(|f| match f.long {
             Long::Bits(bits) => u64::from(bits),
             Long::Open => 0,
@@ -245,7 +269,34 @@ impl BitFields {
         let lanes = config("lanes").map_or(1, |lanes| lanes as u64);
         let width = bits.div_ceil(lanes).max(1);
         let width = u32::try_from(width).unwrap_or(u32::MAX);
-        Ok(BitFields::register(width, fields)?)
+        Ok(BitFields::register(width, fields)?.title(title))
+    }
+
+    /// What to change in a text for [`from_wavejson`](BitFields::from_wavejson) so that a field has this
+    /// value: the bytes of its value now, and the new ones. `None` for a field that is not there or has no
+    /// value, and for a value that does not fit it.
+    pub fn valued(text: &str, field: &Id, value: u64) -> Option<(Range<usize>, String)> {
+        BitFields::from_wavejson(text)
+            .ok()?
+            .set_value(field, value)
+            .ok()?;
+        let at: usize = field.as_str().strip_prefix("field-")?.parse().ok()?;
+        let root = read(text).ok()?;
+        let one = root.get("reg")?.list()?.get(at.checked_sub(1)?)?;
+        let attribute = one.get("attr")?;
+        let own = attribute.list().unwrap_or(std::slice::from_ref(attribute));
+        own.iter().find_map(|one| match one {
+            Loose::Whole(_, bytes) => {
+                let hex = text[bytes.clone()].starts_with("0x");
+                let words = if hex {
+                    format!("0x{value:X}")
+                } else {
+                    value.to_string()
+                };
+                Some((bytes.clone(), words))
+            }
+            _ => None,
+        })
     }
 
     /// A title above the fields.

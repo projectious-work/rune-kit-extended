@@ -6,6 +6,7 @@
 
 use thiserror::Error;
 
+mod aid;
 mod arrange;
 mod chemfig;
 mod elements;
@@ -99,6 +100,20 @@ impl ChemistryError {
             ChemistryError::OpenRing { .. } => "open_ring",
             ChemistryError::Unsupported { .. } => "unsupported",
             ChemistryError::Aromatic => "aromatic",
+        }
+    }
+
+    /// The same error in a text in which the read one begins at this character.
+    fn moved(self, by: usize) -> ChemistryError {
+        match self {
+            ChemistryError::Character { index } => ChemistryError::Character { index: index + by },
+            ChemistryError::Bracket { index } => ChemistryError::Bracket { index: index + by },
+            ChemistryError::Element { index } => ChemistryError::Element { index: index + by },
+            ChemistryError::OpenRing { index } => ChemistryError::OpenRing { index: index + by },
+            ChemistryError::Unsupported { index } => {
+                ChemistryError::Unsupported { index: index + by }
+            }
+            error => error,
         }
     }
 

@@ -66,7 +66,7 @@ fn detail(name: &str) -> Option<Detail> {
 }
 
 /// The section that a directive begins.
-fn begins(name: &str) -> Option<SectionKind> {
+pub(super) fn begins(name: &str) -> Option<SectionKind> {
     Some(match name {
         "sov" | "start_of_verse" => SectionKind::Verse,
         "soc" | "start_of_chorus" => SectionKind::Chorus,

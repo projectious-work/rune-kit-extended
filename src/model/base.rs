@@ -7,6 +7,20 @@
 use std::borrow::Cow;
 use std::fmt;
 
+#[cfg(any(
+    feature = "algorithms",
+    feature = "bibliography",
+    feature = "biology",
+    feature = "chemistry",
+    feature = "chess",
+    feature = "chords",
+    feature = "diagrams",
+    feature = "document-view",
+    feature = "drawings",
+    feature = "math",
+    feature = "viewers",
+))]
+pub(crate) mod aid;
 mod block;
 #[cfg(any(
     feature = "data-grid",
@@ -17,6 +31,8 @@ mod block;
 pub(crate) mod effort;
 mod joint;
 mod link;
+#[cfg(any(feature = "drawings", feature = "viewers"))]
+pub(crate) mod nested;
 mod people;
 mod presence;
 mod rows;

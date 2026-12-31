@@ -3,6 +3,7 @@
 //!
 //! Everything is made here; nothing is fetched or guessed, and no engine rates a position.
 
+mod aid;
 mod board;
 mod game;
 mod line;

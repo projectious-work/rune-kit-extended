@@ -60,6 +60,11 @@ impl Person {
         }
     }
 
+    pub(super) fn with_sex(mut self, sex: Sex) -> Person {
+        self.sex = sex;
+        self
+    }
+
     /// The name below the symbol.
     pub fn named(mut self, name: impl AsRef<str>) -> Person {
         self.name = name_of(name.as_ref());

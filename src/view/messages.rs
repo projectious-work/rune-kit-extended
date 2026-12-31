@@ -111,6 +111,10 @@ mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
 #[cfg(feature = "patterns")]
+mod notation;
+#[cfg(feature = "patterns")]
+pub use notation::NotationMessages;
+#[cfg(feature = "patterns")]
 mod source;
 #[cfg(feature = "patterns")]
 pub use source::SourceMessages;

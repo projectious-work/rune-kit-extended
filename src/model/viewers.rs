@@ -5,6 +5,7 @@
 mod files;
 mod image;
 mod json;
+mod json_aid;
 mod json_tree;
 mod pages;
 
