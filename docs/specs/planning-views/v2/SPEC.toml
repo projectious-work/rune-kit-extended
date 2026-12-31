@@ -1,0 +1,38 @@
+slug = "planning-views"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "planning-views@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The views are part of the library."
+module = "They stand in the existing module for planning."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The view proposes, the application decides."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A task is being moved on the roadmap"
+caption = "The dashed box shows where the task would stand; the line above says its new days."
+alt = "The mark Interface is pale, and beside it a dashed box with the same title stands ten days later."
+file = "design/roadmap.png"
+
+[[view]]
+kind = "screen"
+title = "A task is being moved in the calendar"
+caption = "Dashed boxes show the new days across the weeks."
+alt = "A month in which the bar Interface is pale and dashed boxes with its title cover the days from 17 March to 1 April."
+file = "design/calendar.png"

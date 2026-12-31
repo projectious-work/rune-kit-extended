@@ -1,0 +1,38 @@
+slug = "gantt-editing"
+kind = "feature"
+version = 3
+status = "draft"
+supersedes = "gantt-editing@v2"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "Editing is part of a view inside the library."
+module = "It stands in the existing module for planning."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The view proposes, the application decides."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A row is being moved in the plan"
+caption = "The line shows between which tasks the row would stand; its title floats at the pointer."
+alt = "The row Documentation is pale, a blue line lies above the row Mockups within Design, and a small card with the title Documentation hangs below the pointer."
+file = "design/arrange.png"
+
+[[view]]
+kind = "screen"
+title = "A new task gets its title"
+caption = "The new row stands below the current one, with a field for its title and a first bar."
+alt = "Below Research stands a new row with a field in which Interviews is written; the buttons Apply and Cancel stand above the plan."
+file = "design/title.png"

@@ -27,6 +27,9 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
 
 - **Delivery charts** (group Charts, `#delivery`): burn-down with the records it left out, burn-up, cumulative flow,
   cycle time and throughput of a made-up team. One example alone: `#delivery/flow`.
+- **Plan** (group Planning, `#planning`): create, rename, delete and arrange tasks by drag, buttons or keys. On
+  **Roadmap** and **Calendar** move tasks and their ends. **Undo** takes steps back, **Reset** brings the plan of the
+  start back.
 - **Board** (group Planning, `#board`): move cards by drag, buttons or keys. The gallery refuses a move from **To do**
   straight to **Done** and says why; **Undo last move** takes accepted moves back.
 - **Network** (group Planning, `#network`): the plan of the **Project** workbench as a network of its dependencies,

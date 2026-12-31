@@ -1,4 +1,4 @@
-//! The details of a plan in the Gantt view (`gantt-view@v2`, `gantt-editing@v2`) without a window:
+//! The details of a plan in the Gantt view (`gantt-view@v2`, `gantt-editing@v3`) without a window:
 //! outline numbers, deadlines, constraints, split tasks and groups, along journeys J8 and J9.
 
 // Helpers of a test are test code too.

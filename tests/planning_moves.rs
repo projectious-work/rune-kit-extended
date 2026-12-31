@@ -396,10 +396,10 @@ fn plv065_what_cannot_move_says_why() {
     drag(&mut rt, from, [40.0, 0.0]);
     none(&rt);
     assert!(alert(&rt).contains("Interface"));
-    let cells = nodes(&rt, "cell");
-    let names: Vec<&str> = cells.iter().filter_map(|c| c["name"].as_str()).collect();
-    let locked = |n: &&str| n.starts_with("Interface") && n.contains("locked");
-    assert!(names.iter().any(locked), "{names:?}");
+    // The word stands in the name of the mark.
+    let tree = rt.accessibility_json().to_string();
+    let mut names = tree.split('"').filter(|n| n.starts_with("Interface, "));
+    assert!(names.any(|n| n.contains("locked")));
     choose(&mut rt, "release");
     typed(&mut rt, "s");
     assert!(alert(&rt).contains("Release"));
