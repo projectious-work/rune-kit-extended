@@ -35,6 +35,15 @@
    answer of a colleague shows (`CNV-065`, `CNV-068`, `CNV-311`).
 2. They estimate a task with hidden cards, which all show together (`CNV-361`, `CNV-363`, `CNV-369`).
 
+## CJ8 Work on one board together
+
+1. On the page `whiteboard` the user presses "Work with others". The row of people shows who is there, and pointers with
+   names move (`CNV-306`). The user hides them with the list of people (`CNV-307`) and goes along with one person
+   (`CNV-308`).
+2. They start a vote and the timer, give their votes and see the result with the votes of each (`CNV-340` to `CNV-353`).
+3. They put a Kanban board on the canvas and drag a card over it. A place opens in the column under the card; the card
+   snaps in there (`CNV-370` to `CNV-380`).
+
 ## Verification
 
 | Requirements | Method | Proof |

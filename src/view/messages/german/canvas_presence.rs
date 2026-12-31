@@ -12,6 +12,10 @@ impl CanvasPresenceMessages {
             following: "Du folgst {name}".into(),
             called: "{name} holt dich zum eigenen Ausschnitt".into(),
             stop: "Nicht mehr folgen".into(),
+            missed:
+                "Jemand anders hat dasselbe geändert. Deine letzte Änderung wurde nicht übernommen."
+                    .into(),
+            close: "Schließen".into(),
         }
     }
 }

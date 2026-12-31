@@ -49,6 +49,8 @@ pub(super) struct Others {
     pub(super) pointer: Option<[f32; 2]>,
     /// What the others know of the user.
     told: Option<CanvasSpot>,
+    /// Whether a change of the user was not kept, and they have not read so yet.
+    pub(super) missed: bool,
     /// Whether the list of the people is open.
     open: bool,
     /// The camera of the last picture: pointers glide only while the ground stands still.
@@ -311,12 +313,80 @@ pub(super) fn others(state: &CanvasState, camera: &Camera, kit: &Kit, key: &str)
     out
 }
 
-/// Says whom the user follows, with the button that ends it, at the top of the drawing.
-pub(super) fn following<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> Vec<El> {
+/// What the user has to know of the others, at the top of the drawing: whom they follow, and that a change
+/// of theirs was not kept.
+pub(super) fn notices<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> Vec<El> {
     let person = state.following().and_then(|id| state.people().get(id));
-    let Some(person) = person else {
+    let mut lines = Vec::new();
+    lines.extend(person.map(|person| following(link, state, person, kit)));
+    lines.extend(state.others.missed.then(|| missed(link, kit)));
+    if lines.is_empty() {
         return Vec::new();
-    };
+    }
+    let layout = measures(kit);
+    let space = layout.space.related;
+    let place = col()
+        .pin(Some(space), Some(space), Some(space), None)
+        .items_center()
+        .gap(space)
+        .children(lines);
+    let mut out: Vec<El> = person
+        .map(|person| el_edge(kit, person))
+        .into_iter()
+        .collect();
+    out.push(place);
+    out
+}
+
+/// Says that others changed the same thing, with the button that closes the notice.
+fn missed<S: 'static>(link: &Link<S>, kit: &Kit) -> El {
+    let layout = measures(kit);
+    let words = kit.ext::<CanvasPresenceMessages>();
+    let close = link.clone();
+    let button = Button::new(words.close.clone())
+        .variant(ButtonVariant::Outline)
+        .press_on_return(true)
+        .on_press(TxHandler::new(move |s: &mut S, tx| {
+            close.act(s, tx, |state| state.others.missed = false);
+            // The button is gone then.
+            tx.focus(close.stage(), false);
+        }));
+    line(
+        words.missed.clone(),
+        kit,
+        layout.shape.line,
+        kit.c.border_strong,
+    )
+    .child(
+        text(words.missed.clone())
+            .font(kit.ty.body)
+            .color(kit.c.text_base)
+            .wrap()
+            .min_w(0.0)
+            .shrink(),
+    )
+    .child(button.build(kit).key(format!("{}/close-missed", link.key)))
+}
+
+/// The box of a notice, which assistive technology says by itself.
+fn line(words: String, kit: &Kit, width: f32, color: rune::Color) -> El {
+    let layout = measures(kit);
+    row()
+        .role("status")
+        .live_region(LiveRegion::Polite)
+        .label(words)
+        .max_w_full()
+        .items_center()
+        .gap(layout.space.related)
+        .px(layout.space.related)
+        .py(layout.space.hairline)
+        .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
+        .border(width, color)
+}
+
+/// Says whom the user follows, with the button that ends it.
+fn following<S: 'static>(link: &Link<S>, state: &CanvasState, person: &Person, kit: &Kit) -> El {
     let layout = measures(kit);
     let words = kit.ext::<CanvasPresenceMessages>();
     let stop = link.clone();
@@ -334,37 +404,25 @@ pub(super) fn following<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &K
         &words.following
     };
     let words = fill(words, &[("name", person.name())]);
-    let line = row()
-        .role("status")
-        .live_region(LiveRegion::Polite)
-        .label(words.clone())
-        .items_center()
-        .gap(layout.space.related)
-        .px(layout.space.related)
-        .py(layout.space.hairline)
-        .radius(layout.shape.panel)
-        .fill(kit.c.bg_base)
-        .border(layout.shape.line_strong, color(kit, person))
-        .child(
-            text(words)
-                .font(kit.ty.body)
-                .color(kit.c.text_base)
-                .single_line()
-                .truncate()
-                .min_w(0.0),
-        )
-        .child(
-            button
-                .build(kit)
-                .key(format!("{}/stop-following", link.key)),
-        );
-    let edge = el_edge(kit, person);
-    let space = layout.space.related;
-    let place = row()
-        .pin(Some(space), Some(space), Some(space), None)
-        .justify_center()
-        .child(line);
-    vec![edge, place]
+    line(
+        words.clone(),
+        kit,
+        layout.shape.line_strong,
+        color(kit, person),
+    )
+    .child(
+        text(words)
+            .font(kit.ty.body)
+            .color(kit.c.text_base)
+            .single_line()
+            .truncate()
+            .min_w(0.0),
+    )
+    .child(
+        button
+            .build(kit)
+            .key(format!("{}/stop-following", link.key)),
+    )
 }
 
 /// An edge around the whole drawing in the color of someone.

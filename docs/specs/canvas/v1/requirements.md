@@ -597,7 +597,8 @@ which prevails for them.
 - **CNV-304** WHILE the user draws, drags or writes, the canvas SHALL take changes of others without ending what the
   user does.
 - **CNV-305** WHEN the user takes a step back, the canvas SHALL take back only a step of their own, and keep what
-  others have changed since.
+  others have changed since. IF a change of the user has no effect because others changed the same thing before, THEN
+  the canvas SHALL say so until the user closes the notice or changes something.
 - **CNV-306** WHERE others are there, the canvas SHALL show the pointer of each with their name, a frame in their
   color around what they have chosen, a sign at what they change, and all of them in the toolbar. Assistive technology
   SHALL learn who is at an element. The canvas SHALL tell the host that the user is somewhere else only while others

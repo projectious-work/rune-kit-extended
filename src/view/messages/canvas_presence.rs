@@ -21,5 +21,9 @@ texts! {
         called: "{name} brings you to their view",
         /// The button that ends it.
         stop: "Stop following",
+        /// A change of the user no longer fitted what others did meanwhile.
+        missed: "Someone else changed the same thing. Your last change was not kept.",
+        /// The button that closes this notice.
+        close: "Close",
     }
 }

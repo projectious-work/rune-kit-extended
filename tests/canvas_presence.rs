@@ -267,6 +267,42 @@ fn cnv304_a_text_is_written_on_while_changes_of_others_arrive() {
 }
 
 #[test]
+fn cnv305_the_user_is_told_when_a_change_was_not_kept() {
+    for (name, kit, size) in [
+        ("wide", Kit::neutral(false), WIDE),
+        (
+            "narrow",
+            german(Kit::neutral(true)).with_touch_controls(true),
+            PHONE,
+        ),
+    ] {
+        let mut rt = run(kit, size, true);
+        rt.update(|app, _| {
+            app.ann.edit(|canvas| {
+                let mut goals = canvas.get(&id("Goals")).unwrap().clone();
+                goals.area[0] = 40.0;
+                canvas.replace(goals).unwrap();
+            });
+            app.ben.edit(|canvas| {
+                canvas.remove(&[id("Goals")]);
+            });
+            // The change of Ben comes first in the order of everyone.
+            for message in [app.ben.outgoing(), app.ann.outgoing()] {
+                let message = message.unwrap();
+                app.ann.receive(message.clone());
+                app.ben.receive(message);
+            }
+            assert_eq!(app.ann.canvas(), app.ben.canvas());
+        });
+        settle(&mut rt);
+        assert!(there(&rt, "c/close-missed"));
+        save(&mut rt, size, "canvas-presence", &format!("missed-{name}"));
+        click(&mut rt, "c/close-missed");
+        assert!(!there(&rt, "c/close-missed"));
+    }
+}
+
+#[test]
 fn cnv306_the_others_have_a_pointer_a_frame_and_a_name() {
     let mut rt = window();
     assert!(there(&rt, "c/people"));

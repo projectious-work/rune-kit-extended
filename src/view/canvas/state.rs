@@ -453,6 +453,7 @@ impl CanvasState {
         };
         let old = joint.data().clone();
         let done = joint.receive(message);
+        self.others.missed |= joint.lost();
         let new = joint.data();
         let Some(change) = CanvasChange::between(&old, new) else {
             return done;
@@ -503,6 +504,7 @@ impl CanvasState {
             } else {
                 joint.change(change, false);
             }
+            self.others.missed = false;
             // Arrows find their way again, for everyone alike.
             if !joint.data().same(&self.canvas) {
                 self.canvas = joint.data().clone();

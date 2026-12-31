@@ -374,7 +374,7 @@ pub(super) fn beside<S: 'static>(
         .children(super::session::strip(link, state, kit))
         .child(drawing)
         .children(map)
-        .children(presence::following(link, state, kit))
+        .children(presence::notices(link, state, kit))
         .children(poker::invitation(link, state, kit));
     let [wide, high] = state.room.get();
     let narrow = wide < kit.ext::<Design>().breakpoint.small;
