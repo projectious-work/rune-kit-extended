@@ -40,11 +40,11 @@ impl Health {
 /// A system: an identity, a name, its state and where it belongs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct System {
-    id: Id,
-    name: String,
-    detail: Option<String>,
-    group: Option<Id>,
-    health: Health,
+    pub(super) id: Id,
+    pub(super) name: String,
+    pub(super) detail: Option<String>,
+    pub(super) group: Option<Id>,
+    pub(super) health: Health,
 }
 
 impl System {
@@ -57,6 +57,11 @@ impl System {
             group: None,
             health,
         }
+    }
+
+    /// Its identity.
+    pub fn id(&self) -> &Id {
+        &self.id
     }
 
     /// The group that it belongs to.
@@ -77,9 +82,9 @@ impl System {
 /// A group of systems, such as a zone, a cluster or a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SystemGroup {
-    id: Id,
-    name: String,
-    within: Option<Id>,
+    pub(super) id: Id,
+    pub(super) name: String,
+    pub(super) within: Option<Id>,
 }
 
 impl SystemGroup {
@@ -90,6 +95,11 @@ impl SystemGroup {
             name: name.into(),
             within: None,
         }
+    }
+
+    /// Its identity.
+    pub fn id(&self) -> &Id {
+        &self.id
     }
 
     /// The group that it is part of.
@@ -103,11 +113,11 @@ impl SystemGroup {
 /// A connection from one system or group to another.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connection {
-    id: Id,
-    from: Id,
-    to: Id,
-    name: Option<String>,
-    health: Health,
+    pub(super) id: Id,
+    pub(super) from: Id,
+    pub(super) to: Id,
+    pub(super) name: Option<String>,
+    pub(super) health: Health,
 }
 
 impl Connection {
@@ -169,7 +179,7 @@ pub struct Topology {
     health: Vec<Health>,
     /// How many systems of each state a part holds, in the order of [`Health::ALL`].
     counts: Vec<[usize; 4]>,
-    links: Vec<Connection>,
+    pub(super) links: Vec<Connection>,
     ends: Vec<[usize; 2]>,
 }
 
@@ -199,8 +209,10 @@ impl Topology {
         }
         let count = groups.len();
         let names: BTreeSet<&Id> = groups.iter().map(|g| &g.id).collect();
-        let foreign = systems.iter().filter_map(|s| s.group.as_ref());
-        if let Some(id) = foreign.into_iter().find(|id| !names.contains(id)) {
+        let around = groups.iter().map(|g| g.within.as_ref());
+        let around = around.chain(systems.iter().map(|s| s.group.as_ref()));
+        // A system is no group: nothing stands in it.
+        if let Some(id) = around.flatten().find(|id| !names.contains(id)) {
             return Err(ModelError::UnknownId { id: id.clone() });
         }
         let above = |item: TreeItem, id: Option<Id>| match id {

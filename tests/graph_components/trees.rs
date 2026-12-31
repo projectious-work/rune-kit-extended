@@ -1,4 +1,4 @@
-//! `tree-diagram@v1`: the view of a hierarchy.
+//! `tree-diagram@v2`: the view of a hierarchy.
 
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::graph::{Direction, Tree, TreeItem};
