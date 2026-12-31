@@ -115,8 +115,6 @@ pub(crate) use drawing::{Drawn, Pen, drawing, text_size};
 pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
 #[cfg(feature = "special-inputs")]
 pub(crate) use ink::{digit_width, modules, pen_lines};
-#[cfg(feature = "planning")]
-pub(crate) use input::PinchSteps;
 #[cfg(feature = "charts-special")]
 pub(crate) use input::plane;
 #[cfg(any(
@@ -125,6 +123,8 @@ pub(crate) use input::plane;
     feature = "charts-special"
 ))]
 pub(crate) use input::pointed;
+#[cfg(feature = "planning")]
+pub(crate) use input::{PinchSteps, Pull, pulled};
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::Numbers;
 #[cfg(feature = "maps")]

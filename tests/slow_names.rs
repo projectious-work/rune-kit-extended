@@ -213,6 +213,67 @@ fn instant(at: usize) -> Instant {
     Instant::from_millis(1_780_000_000_000 + i64::try_from(at).unwrap() * 3_600_000).unwrap()
 }
 
+/// A task that is being renamed or moved, in each view that lets the user do so.
+fn plan_edits(text: &str) -> Vec<Option<String>> {
+    let own = Id::new("t1");
+    let mut out = Vec::new();
+    for press in [
+        ["g/edit/item/rename", "g/title"],
+        ["g/edit/item/move", "g/preview"],
+    ] {
+        let mut state = GanttState::new("g", plan(text), Zone::utc());
+        state.go_to(&own);
+        out.push(draw_with(
+            press[0],
+            state,
+            |h| {
+                GanttView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .editable(true)
+                .structure(true)
+                .build(h, &h.kit)
+            },
+            Some(press),
+        ));
+    }
+    let mut roadmap = RoadmapState::new("r", plan(text), Zone::utc());
+    roadmap.go_to(&own);
+    out.push(draw_with(
+        "roadmap, moving",
+        roadmap,
+        |h| {
+            RoadmapView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .editable(true)
+            .build(h, &h.kit)
+        },
+        Some(["r/edit/move", "r/preview"]),
+    ));
+    let mut month = CalendarState::new("c", plan(text), Zone::utc());
+    month.go_to(&own);
+    out.push(draw_with(
+        "month, moving",
+        month,
+        |h| {
+            CalendarView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .editable(true)
+            .build(h, &h.kit)
+        },
+        Some(["c/edit/move", "c/preview"]),
+    ));
+    out
+}
+
 /// The form of an appointment, and the bar that names the chosen one.
 fn appointment(text: &str) -> [Option<String>; 2] {
     let page = |h: &Host<ScheduleState>| {
@@ -569,6 +630,7 @@ fn sec006_no_drawing_of_others_stops_the_application() {
 
 fn all(text: &str) {
     let mut slow = planning(text);
+    slow.extend(plan_edits(text));
     slow.extend(schedule(text));
     slow.extend(appointment(text));
     slow.push(board(text));

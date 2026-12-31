@@ -12,6 +12,7 @@
 //!
 //! [`Plan`]: crate::model::plan::Plan
 
+mod arranging;
 mod bar;
 mod calendar;
 mod calendar_state;
@@ -19,6 +20,8 @@ mod capacity;
 mod capacity_state;
 mod capacity_table;
 mod common;
+mod desk;
+mod desk_line;
 mod detailing;
 mod edit;
 mod editing;

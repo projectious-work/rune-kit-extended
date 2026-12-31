@@ -1,7 +1,10 @@
 //! The state of a roadmap view.
 
-use crate::model::base::Id;
-use crate::model::plan::{Lane, Plan, RoadRow, Scheduled, Spans, default_lanes, pack};
+use super::desk::{self, Desk, Grab, Moves};
+use super::edit::PlanProposal;
+use super::words;
+use crate::model::base::{Applied, Id};
+use crate::model::plan::{Lane, Part, Plan, RoadRow, Scheduled, Spans, default_lanes, pack};
 use crate::model::time::{DAY_MS, Unit, Zone};
 
 /// The least width of a mark, which holds the beginning of its title.
@@ -50,7 +53,7 @@ impl RoadmapLevel {
 }
 
 /// One thing the user did. The state holds the change already.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum RoadmapEvent {
     /// Another task is current.
@@ -61,6 +64,9 @@ pub enum RoadmapEvent {
     Scrolled,
     /// The user asked for the current task, with Enter or a second press.
     Activated(Id),
+    /// The user asks for a change. The host answers with [`RoadmapState::accept`] or
+    /// [`RoadmapState::reject`].
+    Proposed(PlanProposal),
 }
 
 /// What a [`RoadmapView`](super::RoadmapView) shows and where the user is in it.
@@ -87,6 +93,10 @@ pub struct RoadmapState {
     /// The row and mark of the current task: where the keys left it, for a task that is in
     /// several lanes. Found when the rows or the current task change, not while drawing.
     at: Option<(usize, usize)>,
+    /// The task that is being moved, and what waits for the host.
+    pub(super) desk: Desk,
+    /// Where the shown part was before a task was moved.
+    left_before: Option<f64>,
 }
 
 impl RoadmapState {
@@ -115,6 +125,8 @@ impl RoadmapState {
             row_height: 0.0,
             current: None,
             at: None,
+            desk: Desk::default(),
+            left_before: None,
         };
         state.refresh();
         let first = state.extent.map_or(0, |e| e[0]) as f64;
@@ -126,8 +138,25 @@ impl RoadmapState {
     pub fn set_plan(&mut self, plan: Plan) {
         self.schedule = plan.schedule(&self.zone);
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
+        self.desk.reconcile(&plan);
         self.plan = plan;
         self.refresh();
+    }
+
+    /// The proposals that the host has not answered, the oldest first.
+    pub fn proposals(&self) -> &[PlanProposal] {
+        self.desk.proposals()
+    }
+
+    /// Ends the pending state of a proposal that the host took over. The host sets the new plan
+    /// with [`RoadmapState::set_plan`].
+    pub fn accept(&mut self, number: u64) -> Applied {
+        self.desk.accept(number)
+    }
+
+    /// Ends the pending state of a proposal that the host refused, and shows `reason` with it.
+    pub fn reject(&mut self, number: u64, reason: impl Into<String>) -> Applied {
+        self.desk.reject(number, &self.plan, reason.into())
     }
 
     /// Groups the tasks in these lanes, or again by summary task for `None`.
@@ -285,5 +314,109 @@ impl RoadmapState {
         self.at = current
             .and_then(|id| self.plan.position(id))
             .and_then(|position| self.find(position));
+    }
+}
+
+impl Moves for RoadmapState {
+    type Event = RoadmapEvent;
+
+    fn desk(&self) -> &Desk {
+        &self.desk
+    }
+
+    fn desk_mut(&mut self) -> &mut Desk {
+        &mut self.desk
+    }
+
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn plan(&self) -> &Plan {
+        &self.plan
+    }
+
+    fn zone(&self) -> &Zone {
+        &self.zone
+    }
+
+    fn shown(&self) -> &[Scheduled] {
+        &self.schedule
+    }
+
+    fn current(&self) -> Option<&Id> {
+        self.current.as_ref()
+    }
+
+    fn hold(&mut self, task: &Id) {
+        self.current = Some(task.clone());
+        let position = self.plan.position(task);
+        self.at = position.and_then(|position| self.find(position));
+    }
+
+    fn steps(&self) -> [i64; 2] {
+        match self.level {
+            RoadmapLevel::Month => [1, 7],
+            RoadmapLevel::Quarter => [7, 28],
+            RoadmapLevel::Year => [28, 91],
+        }
+    }
+
+    fn row_days(&self) -> Option<i64> {
+        None
+    }
+
+    fn own_lanes(&self) -> bool {
+        self.given.is_none()
+    }
+
+    fn follow(&mut self) {
+        let Some((shift, after)) = desk::after(self) else {
+            return;
+        };
+        let (part, lane) = (shift.part, shift.lane);
+        let span = words::span(after, &self.zone);
+        let edge = if part == Part::End {
+            span.end_ms
+        } else {
+            span.start_ms
+        } as f64;
+        self.left_before.get_or_insert(self.left);
+        let width = f64::from(self.size[0]) * self.ms_per_point();
+        let lead = LEAD * self.ms_per_point();
+        if width > 0.0 && (edge < self.left + lead || edge > self.left + width - lead) {
+            self.left = edge - width / 2.0;
+        }
+        let row = lane.and_then(|lane| self.rows.iter().position(|r| r.lane == lane));
+        if let Some(row) = row {
+            let shown = self.rows_shown().max(1) as f64;
+            self.top = self.top.min(row as f64).max(row as f64 + 1.0 - shown);
+        }
+    }
+
+    fn settled(&mut self, _: bool) -> Option<RoadmapEvent> {
+        let before = self.left_before.take()?;
+        (before != self.left).then_some(RoadmapEvent::Scrolled)
+    }
+
+    fn travel(&mut self, grab: &Grab, to: [f32; 2]) -> (i64, Option<usize>) {
+        let [step, _] = self.steps();
+        let ms = f64::from(to[0] - grab.from[0]) * self.ms_per_point();
+        let steps = (ms / (step * DAY_MS) as f64).round() as i64;
+        // The row under the pointer, told from the row of the task.
+        let row = self.current_at().and_then(|(row, _)| {
+            let down = (grab.corner[1] + to[1]) / self.row_height.max(1.0);
+            row.checked_add_signed(down.floor() as isize)
+        });
+        let lane = row.and_then(|row| self.rows.get(row)).map(|r| r.lane);
+        (steps * step, lane)
+    }
+
+    fn chosen(task: Id) -> RoadmapEvent {
+        RoadmapEvent::CurrentChanged(task)
+    }
+
+    fn proposed(proposal: PlanProposal) -> RoadmapEvent {
+        RoadmapEvent::Proposed(proposal)
     }
 }

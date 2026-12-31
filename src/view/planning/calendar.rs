@@ -6,15 +6,19 @@ use rune_kit::Kit;
 use super::calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 use super::common::{
     Emit, Entry, Link, ListAction, PAGE, choice, grouped_toolbar, handled, month_of, say, shell,
-    some_titles, task_list, waiting_outline, way, weekday_name, with_pending, with_pending_count,
+    some_titles, task_list, waiting_outline, way, weekday_name, with_locked, with_pending,
+    with_pending_count,
 };
+use super::desk::{Moves, after, part_at, refuses};
+use super::desk_line::{FADED, GRIP_PLACE, ghost, grip};
 use super::parts::words;
+use super::words::span;
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{DayItem, Segment};
-use crate::model::time::Date;
+use crate::model::plan::{DayItem, Part, Segment};
+use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{clip, text_width};
+use crate::view::render::{clip, pulled, text_width};
 use crate::view::tokens::{PlanningTokens, caption, entry_ground, measures, overline};
 
 type Ties<S> = Link<S, CalendarState, CalendarEvent>;
@@ -40,6 +44,8 @@ struct Draw<'a> {
     width: f32,
     height: f32,
     lanes: usize,
+    /// The first day shown.
+    first: i64,
     /// The first day of the month shown; every day counts in a week.
     month: Option<[i64; 2]>,
 }
@@ -68,8 +74,16 @@ fn day_name<S>(link: &Ties<S>, state: &CalendarState, day: i64, all: &[usize]) -
         name = format!("{name}, {count}, {}", some_titles(titles, messages));
     }
     // Over the pending ones, which the host names, not over the tasks of the day.
-    let waiting = link.pending.iter().filter(|id| state.covers(id, day));
+    let own = state.proposals().iter().flat_map(|p| p.change.tasks());
+    let own = own.filter(|id| !link.pending.contains(id));
+    let waiting = link.pending.iter().chain(own);
+    let waiting = waiting.filter(|id| state.covers(id, day));
     with_pending_count(name, waiting.count(), messages)
+}
+
+/// Whether a change of the task waits for the host.
+fn waits<S>(link: &Ties<S>, state: &CalendarState, task: &Id) -> bool {
+    link.pending.contains(task) || state.desk.waiting(task)
 }
 
 /// Puts the cursor on a day, says it and reports it.
@@ -170,6 +184,9 @@ fn summary<S>(link: &Ties<S>, state: &CalendarState) -> String {
 
 /// The keys of the days.
 fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if link.edit_key(s, event, "v", tx) {
+        return true;
+    }
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.alt {
         return false;
@@ -327,6 +344,7 @@ fn cell<S: 'static>(
         .child(head);
     out = handled(link.live, out, |out| {
         out.on_press(TxHandler::new(move |s: &mut S, tx| {
+            press.finish(s, false, tx);
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             move_to(&press, s, day, tx);
@@ -411,23 +429,81 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
         .children(inside);
     out = handled(link.live, out, |out| {
         out.on_press(TxHandler::new(move |s: &mut S, tx| {
+            press.finish(s, false, tx);
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             choose(&press, s, id.clone(), tx);
         }))
     });
-    if link.pending.contains(task.id()) {
+    if waits(link, state, task.id()) {
         out = out.child(waiting_outline(kit));
+    }
+    if state
+        .desk
+        .shift
+        .as_ref()
+        .is_some_and(|m| m.task == *task.id())
+    {
+        out = out.opacity(FADED);
     }
     if current {
         out = out
             .fill(entry_ground(kit, ink, true))
             .border(layout.shape.line_strong, kit.c.border_focus);
     }
-    out.absolute(
-        f32::from(segment.column) * draw.width + inset,
-        link.high.title + segment.lane as f32 * link.high.lane,
-    )
+    let left = f32::from(segment.column) * draw.width + inset;
+    let top = link.high.title + segment.lane as f32 * link.high.lane;
+    if link.live && link.editable && (current || !link.touch) {
+        let whole = refuses(state, task.id(), Part::Start, &link.locked).is_none();
+        // An end moves only where the task has it, not where the week cuts it.
+        let ends = [whole && !segment.before, whole && !segment.after];
+        if current && state.desk.shift.is_none() {
+            let high = (link.high.lane - inset) / 2.0;
+            let places = [ends[0].then_some(0.0), ends[1].then_some(width)];
+            // On the edge, so that the title stays whole.
+            let places = places
+                .into_iter()
+                .flatten()
+                .map(|end| end - GRIP_PLACE / 2.0);
+            out = out.children(places.map(|left| grip(kit, high).absolute(left, high / 2.0)));
+        }
+        let (link, id) = (link.clone(), task.id().clone());
+        let cell = [draw.width, draw.height];
+        let row = (week - draw.first).div_euclid(7) as f32;
+        let corner = [left, row * draw.height + top];
+        out = pulled(out, link.touch, move |s: &mut S, pull, tx| {
+            (link.get_mut)(s).cell = cell;
+            let part = |x| part_at(x, width, ends, link.touch);
+            link.pull(s, &id, (part, corner), pull, tx);
+        });
+    }
+    out.absolute(left, top)
+}
+
+/// The days of this week that the task that is being moved would take.
+fn goes<S>(link: &Ties<S>, draw: &Draw<'_>, week: i64, bars: &[Segment]) -> Option<El> {
+    let (state, kit) = (draw.state, draw.kit);
+    let (shift, after) = after(state)?;
+    let span = span(after, Moves::zone(state));
+    let first = span.start_ms.div_euclid(DAY_MS);
+    // A milestone takes its day.
+    let last = (span.end_ms - 1).max(span.start_ms).div_euclid(DAY_MS);
+    let [from, to] = [first.max(week), last.min(week + 6)];
+    if from > to {
+        return None;
+    }
+    // In the line that it has now, so that it only goes aside.
+    let own = state.plan().position(&shift.task)?;
+    let lane = bars.iter().find(|b| b.what == own).map_or(0, |b| b.lane);
+    let inset = measures(kit).space.hairline;
+    let ghost = ghost(kit, title(state, own))
+        .key(format!("{}/ghost/{week}", state.key))
+        .w((to - from + 1) as f32 * draw.width - 2.0 * inset)
+        .h(link.high.lane - inset);
+    Some(ghost.absolute(
+        (from - week) as f32 * draw.width + inset,
+        link.high.title + lane as f32 * link.high.lane,
+    ))
 }
 
 /// One week: its days and the bars across them.
@@ -447,7 +523,8 @@ fn week<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, start: i64) -> El {
         el().w(draw.width * 7.0)
             .h(draw.height)
             .child(cells)
-            .children(bars.collect::<Vec<_>>()),
+            .children(bars.collect::<Vec<_>>())
+            .children(goes(link, draw, start, &laid.bars)),
     )
 }
 
@@ -462,10 +539,14 @@ fn list<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit) -> Option<
         let task = state.plan().tasks()[at].id().clone();
         Entry {
             current: state.current() == Some(&task),
-            text: with_pending(
-                title(state, at).to_owned(),
-                link.pending.contains(&task),
-                &link.messages,
+            text: with_locked(
+                link,
+                with_pending(
+                    title(state, at).to_owned(),
+                    waits(link, state, &task),
+                    &link.messages,
+                ),
+                &task,
             ),
             task,
         }
@@ -511,6 +592,20 @@ impl<S: 'static> CalendarView<S> {
         self
     }
 
+    /// Lets the user move tasks to other days and change their ends, by dragging, by keys and by
+    /// buttons. Off unless turned on: a host turns it on when it answers
+    /// [`CalendarEvent::Proposed`].
+    pub fn editable(mut self, editable: bool) -> CalendarView<S> {
+        self.link.editable = editable;
+        self
+    }
+
+    /// The tasks that the user cannot change.
+    pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> CalendarView<S> {
+        self.link.locked = std::rc::Rc::new(tasks.into_iter().collect());
+        self
+    }
+
     /// Shows the preset of this state instead of the calendar.
     pub fn data(mut self, data: Loadable<()>) -> CalendarView<S> {
         self.data = data;
@@ -545,15 +640,22 @@ impl<S: 'static> CalendarView<S> {
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
         let escape = self.link.clone();
+        let (above, below) = self.link.around(state, kit, state.size[0]);
         root.on_key(move |s: &mut S, event, tx| {
+            // From the list of a day too, where a task becomes current.
+            if escape.edit_key(s, event, "v", tx) {
+                return true;
+            }
             let take = event.key == Key::Escape && (escape.get)(s).open;
             if take {
                 close(&escape, s, tx);
             }
             take
         })
+        .children(above)
         .child(self.grid(state, kit))
         .children(list(&self.link, state, kit))
+        .children(below)
     }
 
     /// The days alone, without handlers, for a story whose host has no state.
@@ -578,6 +680,7 @@ impl<S: 'static> CalendarView<S> {
             width,
             height,
             lanes,
+            first: weeks.first().copied().unwrap_or_default(),
             month: state
                 .month()
                 .filter(|_| state.mode() == CalendarMode::Month),
@@ -603,7 +706,11 @@ impl<S: 'static> CalendarView<S> {
             .key(format!("{}/grid", state.key))
             .role("grid")
             .label(self.name.clone())
-            .description(summary(&link, state))
+            .description(if link.editable {
+                format!("{}. {}", summary(&link, state), link.edit.calendar_keys)
+            } else {
+                summary(&link, state)
+            })
             .row_count(weeks.len() + 1)
             .focusable(true)
             .grow(1.0)

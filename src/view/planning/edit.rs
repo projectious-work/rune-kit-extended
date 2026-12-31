@@ -3,18 +3,24 @@
 
 use std::collections::BTreeSet;
 
+use super::arranging::{Carried, Naming};
 use super::detailing::Detail;
 use super::state::{GanttState, Zoom};
+use super::words::title;
 use crate::model::base::{Applied, Id};
-use crate::model::plan::{Dependency, DependencyKind, Kind, Part, PlanChange, Timing};
-use crate::model::time::DAY_MS;
+use crate::model::plan::{Dependency, DependencyKind, Kind, Part, Plan, PlanChange, Timing};
+use crate::model::time::{DAY_MS, Zone};
 
 const HOUR_MS: i64 = 3_600_000;
 /// The share of a task by which its progress changes.
 pub(super) const PROGRESS_STEPS: f64 = 20.0;
 
-/// A change that the user asks for. The host accepts it with [`GanttState::accept`] or rejects it
-/// with [`GanttState::reject`]; the view draws the host's plan all along.
+/// A change that the user asks for. The host answers it on the state of the view that it came from,
+/// as with [`GanttState::accept`] and [`GanttState::reject`]; the view draws the host's plan all
+/// along.
+///
+/// The identity of a new task is free in the plan that the view shows. Where several people create
+/// tasks at the same time, two of them may propose the same one, so the host gives its own.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlanProposal {
     /// Names this proposal in the answer.
@@ -26,6 +32,18 @@ pub struct PlanProposal {
     /// The tasks that are later than their deadline or break their constraint with the new values:
     /// the changed one and those above it. No task moves because of it.
     pub breaks: Vec<Id>,
+}
+
+impl PlanProposal {
+    /// The proposal of a change to `plan`, with what it contradicts.
+    pub(super) fn new(number: u64, change: PlanChange, plan: &Plan, zone: &Zone) -> PlanProposal {
+        PlanProposal {
+            number,
+            contradicts: plan.contradicted(zone, &change),
+            breaks: plan.broken_by(zone, &change),
+            change,
+        }
+    }
 }
 
 /// What the user can start on the current task.
@@ -41,6 +59,34 @@ pub(super) enum Action {
     Join,
     Deadline,
     Constraint,
+    New,
+    NewMilestone,
+    Rename,
+    Delete,
+    Deeper,
+    Higher,
+    Earlier,
+    Later,
+    /// Any other place in the tree, by a drag.
+    Arrange,
+}
+
+impl Action {
+    /// Whether it changes which tasks there are, their titles or their tree.
+    pub(super) fn of_tree(self) -> bool {
+        matches!(
+            self,
+            Action::New
+                | Action::NewMilestone
+                | Action::Rename
+                | Action::Delete
+                | Action::Deeper
+                | Action::Higher
+                | Action::Earlier
+                | Action::Later
+                | Action::Arrange
+        )
+    }
 }
 
 /// The preview of an action that is not finished.
@@ -71,6 +117,10 @@ pub(super) enum Draft {
     },
     /// A detail of a task: a pause, its deadline or its constraint.
     Detail(Detail),
+    /// A title, of a new task or of one that is there.
+    Name(Box<Naming>),
+    /// A row that a pointer holds.
+    Carry(Carried),
 }
 
 /// A press that may become a drag of a grip.
@@ -103,12 +153,21 @@ pub(super) enum Refusal {
     /// A task with as many pauses as one may have.
     ManyPauses(Id),
     NoPauses(Id),
+    /// A task that is the first or last one, or on the top level.
+    NoPlace(Id),
+    /// Tasks shown by groups, whose tree is not that of the plan.
+    NoTree,
 }
 
 /// A message that stays until dismissed or until the next action.
 #[derive(Clone, Debug)]
 pub(super) enum Notice {
-    Rejected { task: Id, reason: String },
+    /// The task, unless it was never created, its title and the reason of the host.
+    Rejected {
+        task: Option<Id>,
+        title: String,
+        reason: String,
+    },
     Refused(Refusal),
 }
 
@@ -133,11 +192,32 @@ impl GanttState {
             return Applied::Stale;
         };
         // The dependent end of a dependency, else the task.
-        if let Some(&task) = proposal.change.tasks().last() {
+        let (task, title) = match &proposal.change {
+            PlanChange::Add(branch) => (None, branch.root().map(|t| t.title().to_owned())),
+            PlanChange::Remove(branch) => (
+                branch.root().map(|t| t.id().clone()),
+                branch.root().map(|t| t.title().to_owned()),
+            ),
+            change => {
+                let task = change.tasks().last().map(|&id| id.clone());
+                let title = task.as_ref().map(|id| title(self, id).into_owned());
+                (task, title)
+            }
+        };
+        if let Some(title) = title {
             self.notice = Some(Notice::Rejected {
-                task: task.clone(),
+                task,
+                title,
                 reason: reason.into(),
             });
+        }
+        if matches!(proposal.change, PlanChange::Add(_)) {
+            // The row goes; the one that takes its place is current, so that keys go on there.
+            let row = self.current_row();
+            self.redraw();
+            if let Some(row) = row.filter(|_| self.current().is_none()) {
+                self.select(row.min(self.rows().len().saturating_sub(1)));
+            }
         }
         Applied::Accepted
     }
@@ -182,15 +262,19 @@ impl GanttState {
         let at = self.drawn().position(task)?;
         let kind = self.schedule().get(at)?.kind;
         let id = task.clone();
+        // Also a task that is shown and not in the plan yet.
+        if self.waiting(task) {
+            return Some(Refusal::Waiting(id));
+        }
         if self.plan().position(task).is_none() {
             return Some(Refusal::Group(id));
+        }
+        if action.of_tree() {
+            return locked.contains(task).then_some(Refusal::Locked(id));
         }
         // A deadline or a constraint may belong to a summary or an undated task too.
         let dated = matches!(action, Action::Deadline | Action::Constraint);
         let changes = !matches!(action, Action::Link | Action::Unlink);
-        if self.waiting(task) {
-            return Some(Refusal::Waiting(id));
-        }
         if !changes {
             return None;
         }
@@ -258,6 +342,16 @@ impl GanttState {
             Action::Split | Action::Join | Action::Deadline | Action::Constraint => {
                 self.detail_for(action, task).map(Draft::Detail)
             }
+            // These have no preview that starts here.
+            Action::New
+            | Action::NewMilestone
+            | Action::Rename
+            | Action::Delete
+            | Action::Deeper
+            | Action::Higher
+            | Action::Earlier
+            | Action::Later
+            | Action::Arrange => Err(Refusal::NoPlace(id)),
         }
     }
 
@@ -332,6 +426,11 @@ impl GanttState {
             }) => Some(PlanChange::Link(self.new_link(from, to, *kind, locked)?)),
             Some(Draft::Link { to: None, .. }) => None,
             Some(Draft::Detail(detail)) => detail.change(),
+            Some(Draft::Name(naming)) => naming.change(),
+            Some(Draft::Carry(Carried {
+                task, to: Some(to), ..
+            })) => self.placed(task, to, locked)?,
+            Some(Draft::Carry(_)) => None,
             Some(Draft::Unlink { choices, at }) => match choices.get(*at) {
                 Some(d) => {
                     self.free(d.from(), d.to(), locked)?;
@@ -397,36 +496,45 @@ impl GanttState {
         Ok(Dependency::new(id, from.clone(), to.clone()).kind(kind))
     }
 
-    /// Finishes the action: clears the preview and keeps the change as an open proposal.
-    pub(super) fn commit(
-        &mut self,
-        locked: &BTreeSet<Id>,
-    ) -> Result<Option<PlanProposal>, Refusal> {
+    /// Finishes the action: clears the preview and gives the change that it stands for.
+    pub(super) fn finish(&mut self, locked: &BTreeSet<Id>) -> Result<Option<PlanChange>, Refusal> {
         let change = self.change(locked);
-        self.draft = None;
+        match &change {
+            // The new task stays in the rows, now as one that waits.
+            Ok(Some(PlanChange::Add(_))) => self.draft = None,
+            _ => {
+                self.cancel_draft();
+            }
+        }
         self.grab = None;
-        let Some(change) = change? else {
-            return Ok(None);
-        };
+        change
+    }
+
+    /// Keeps a change as an open proposal.
+    pub(super) fn propose(&mut self, change: PlanChange) -> PlanProposal {
         self.made += 1;
-        let proposal = PlanProposal {
-            number: self.made,
-            contradicts: self.plan().contradicted(self.zone(), &change),
-            breaks: self.plan().broken_by(self.zone(), &change),
-            change,
-        };
+        let proposal = PlanProposal::new(self.made, change, self.plan(), self.zone());
         self.proposals.push(proposal.clone());
-        Ok(Some(proposal))
+        if matches!(proposal.change, PlanChange::Add(_)) {
+            self.redraw();
+        }
+        proposal
     }
 
     /// Drops the preview. Returns whether there was one.
     pub(super) fn cancel_draft(&mut self) -> bool {
         self.grab = None;
-        self.draft.take().is_some()
+        let draft = self.draft.take();
+        let had = draft.is_some();
+        if let Some(Draft::Name(naming)) = draft {
+            self.forget_new(*naming);
+        }
+        had
     }
 
     /// Drops what a new plan no longer holds (`GED-022`).
     pub(super) fn reconcile(&mut self) {
+        self.keep_new_apart();
         let plan = self.plan();
         let has = |id: &Id| plan.task(id).is_some();
         let stands = match &self.draft {
@@ -442,15 +550,27 @@ impl GanttState {
                 choices.iter().all(|d| plan.dependencies().contains(d))
             }
             Some(Draft::Detail(detail)) => detail.stands(plan),
+            Some(Draft::Name(naming)) => match naming.branch() {
+                Some(new) => new.place.parent.as_ref().is_none_or(has) && !has(&naming.task),
+                None => plan.task(&naming.task).map(|t| t.title()) == Some(&naming.before),
+            },
+            Some(Draft::Carry(carried)) => has(&carried.task),
         };
-        let known = |p: &PlanProposal| p.change.tasks().into_iter().all(has);
+        // A task to create is not there yet; the one that it is to be part of has to be.
+        let known = |p: &PlanProposal| match &p.change {
+            PlanChange::Add(branch) => branch.place.parent.as_ref().is_none_or(has),
+            // One to delete is gone as soon as the host has done so.
+            PlanChange::Remove(_) => true,
+            change => change.tasks().into_iter().all(has),
+        };
         let lost: Vec<u64> = self
             .proposals
             .iter()
             .filter(|p| !known(p))
             .map(|p| p.number)
             .collect();
-        let gone = matches!(&self.notice, Some(Notice::Rejected { task, .. }) if !has(task));
+        let gone =
+            matches!(&self.notice, Some(Notice::Rejected { task: Some(task), .. }) if !has(task));
         if !stands {
             self.cancel_draft();
         }

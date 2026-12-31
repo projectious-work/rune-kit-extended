@@ -3,10 +3,11 @@
 
 use std::collections::BTreeSet;
 
+use super::arranging::{Naming, RowGrab};
 use super::edit::{Draft, Grab, Notice, PlanProposal};
 use super::slack::Shown;
 use crate::model::base::{Id, ModelError, Presence, Spot};
-use crate::model::plan::{Baseline, Plan, Scheduled, TaskGroup};
+use crate::model::plan::{Baseline, Plan, PlanChange, Scheduled, TaskGroup};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Span, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
 use crate::view::patterns::FoldedToolbarState;
@@ -100,7 +101,9 @@ pub struct GanttState {
     pub(super) edits: FoldedToolbarState,
     /// The plan of the host.
     plan: Plan,
-    /// The same plan by groups, while the host gives some that fit it.
+    /// The same plan with the tasks that are being created or wait for it, while there are some.
+    with_new: Option<Plan>,
+    /// That plan by groups, while the host gives some that fit it.
     grouped: Option<Plan>,
     groups: Vec<TaskGroup>,
     zone: Zone,
@@ -111,7 +114,7 @@ pub struct GanttState {
     /// The position of the task of each shown row, and the row of each task.
     rows: Vec<usize>,
     row_of: Vec<Option<usize>>,
-    current: Option<Id>,
+    pub(super) current: Option<Id>,
     zoom: Zoom,
     plot: PlotState,
     /// The size of the axis, zero until it is laid out.
@@ -138,6 +141,8 @@ pub struct GanttState {
     /// The preview of an unfinished edit, and the press that may drag it.
     pub(super) draft: Option<Draft>,
     pub(super) grab: Option<Grab>,
+    /// The press of a row that may move it in the tree.
+    pub(super) row_grab: Option<RowGrab>,
     /// The proposals without an answer, and how many there were.
     pub(super) proposals: Vec<PlanProposal>,
     pub(super) made: u64,
@@ -176,6 +181,7 @@ impl GanttState {
             schedule: plan.schedule(&zone),
             pauses: plan.pauses(&zone),
             plan,
+            with_new: None,
             grouped: None,
             groups: Vec::new(),
             zone,
@@ -199,6 +205,7 @@ impl GanttState {
             thumb_from: None,
             draft: None,
             grab: None,
+            row_grab: None,
             proposals: Vec::new(),
             made: 0,
             notice: None,
@@ -223,8 +230,6 @@ impl GanttState {
     /// still exist.
     pub fn set_plan(&mut self, plan: Plan) {
         self.plan = plan;
-        // Groups that the new plan does not allow, as one named like a new task, are not shown.
-        self.grouped = self.by_groups().unwrap_or(None);
         self.redraw();
     }
 
@@ -238,8 +243,7 @@ impl GanttState {
     pub fn set_groups(&mut self, groups: Vec<TaskGroup>) -> Result<(), ModelError> {
         let before = std::mem::replace(&mut self.groups, groups);
         match self.by_groups() {
-            Ok(grouped) => {
-                self.grouped = grouped;
+            Ok(_) => {
                 self.redraw();
                 Ok(())
             }
@@ -259,18 +263,47 @@ impl GanttState {
         if self.groups.is_empty() {
             return Ok(None);
         }
-        self.plan.grouped(&self.groups).map(Some)
+        self.own().grouped(&self.groups).map(Some)
     }
 
-    /// Follows another plan or other groups.
-    fn redraw(&mut self) {
+    /// The plan of the host with the tasks to create, in its own tree.
+    fn own(&self) -> &Plan {
+        self.with_new.as_ref().unwrap_or(&self.plan)
+    }
+
+    /// Adds the tasks that wait to be created and the one whose title is being written. One that
+    /// the plan has by now, or whose place is gone, is left out.
+    fn add_new(&self) -> Option<Plan> {
+        let mut out: Option<Plan> = None;
+        let mut add = |change: &PlanChange| {
+            if let Ok(next) = out.as_ref().unwrap_or(&self.plan).applied(change) {
+                out = Some(next);
+            }
+        };
+        for proposal in &self.proposals {
+            if matches!(proposal.change, PlanChange::Add(_)) {
+                add(&proposal.change);
+            }
+        }
+        if let Some(new) = self.naming().and_then(Naming::branch) {
+            add(&PlanChange::Add(Box::new(new)));
+        }
+        out
+    }
+
+    /// Follows another plan, other groups or other tasks to create.
+    pub(super) fn redraw(&mut self) {
+        self.reconcile();
+        self.with_new = self.add_new();
+        // Groups that the new plan does not allow, as one named like a new task, are not shown.
+        self.grouped = self.by_groups().unwrap_or(None);
         self.schedule = self.drawn().schedule(&self.zone);
         self.pauses = self.drawn().pauses(&self.zone);
         self.place_baseline();
         self.find_slack();
-        let plan = self.grouped.as_ref().unwrap_or(&self.plan);
+        let own = self.with_new.as_ref().unwrap_or(&self.plan);
+        let plan = self.grouped.as_ref().unwrap_or(own);
         // What is folded in the plan of the host stays so while groups are shown instead.
-        let own = &self.plan;
         self.folded.retain(|id| {
             [plan, own].into_iter().any(|plan| {
                 plan.position(id)
@@ -278,7 +311,6 @@ impl GanttState {
             })
         });
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
-        self.reconcile();
         self.refresh();
         self.show_current();
         self.scroll_to(self.left(), self.top());
@@ -343,7 +375,7 @@ impl GanttState {
 
     /// The plan as it is drawn: that of the host, or its tasks under the groups.
     pub(super) fn drawn(&self) -> &Plan {
-        self.grouped.as_ref().unwrap_or(&self.plan)
+        self.grouped.as_ref().unwrap_or_else(|| self.own())
     }
 
     /// The pauses of the drawn tasks, by their position.

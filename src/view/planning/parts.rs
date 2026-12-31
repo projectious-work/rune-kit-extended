@@ -2,10 +2,12 @@
 
 use std::rc::Rc;
 
-use rune::{El, TxHandler, col, el, icon, row, text};
+use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, icon, row, text, text_input};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
+use super::arranging::{Aim, Carried, Naming};
 use super::common::{choice, head_line, is_narrow, wide_choice};
+use super::edit::{Action, Draft};
 use super::link::Link;
 use super::state::{GanttState, Zoom};
 use super::text::{columns, number};
@@ -17,8 +19,8 @@ use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::patterns::{FoldedToolbar, ToolItem, people};
-use crate::view::render::{clip, plan_picture, scroll_beside};
-use crate::view::tokens::{ChartTokens, PlanningTokens};
+use crate::view::render::{clip, plan_picture, pulled, scroll_beside};
+use crate::view::tokens::{ChartTokens, Design, PlanningTokens};
 use crate::view::tokens::{caption, measures, overline};
 
 /// The width of the columns of the dates, and the room for a level of the tree.
@@ -34,6 +36,8 @@ const LEAST_THUMB: f32 = 24.0;
 const MAJOR: f32 = 68.0;
 /// The room a name of a month or quarter needs.
 const MINOR: f32 = 32.0;
+/// How much of its color a row keeps while a pointer holds it.
+const FADED: f32 = 0.45;
 
 pub(super) fn button<S: 'static>(
     kit: &Kit,
@@ -292,6 +296,87 @@ fn fold<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, at: usize) ->
         }))
 }
 
+/// The field in the row of a task whose title is being written.
+fn title_field<S: 'static>(link: &Link<S>, kit: &Kit, naming: &Naming, key: String) -> El {
+    let layout = measures(kit);
+    let (edits, keys) = (link.clone(), link.clone());
+    let field = text_input(&naming.edit, caption(kit))
+        .key(key)
+        .label(link.tree.title.clone())
+        .placeholder(link.tree.title.clone(), kit.c.text_muted)
+        .color(kit.c.text_base)
+        .grow(1.0)
+        .min_w(0.0)
+        .return_inserts_newline(false)
+        .indent_with_tab(false)
+        .on_edit_opt(move |s: &mut S| match &mut edits.state(s).draft {
+            Some(Draft::Name(naming)) => Some(&mut naming.edit),
+            _ => None,
+        })
+        .on_key_preview(move |s: &mut S, event: &KeyEvent, tx: &mut Tx| {
+            match event.key {
+                Key::Enter => keys.apply(s, tx),
+                Key::Escape => return keys.cancel(s, tx),
+                _ => return false,
+            }
+            true
+        });
+    // The edge shows that the row takes text.
+    row()
+        .grow(1.0)
+        .min_w(0.0)
+        .h(layout.size.row - 2.0 * layout.space.hairline)
+        .items_center()
+        .px(layout.space.related)
+        .fill(kit.c.bg_base)
+        .radius(layout.shape.small)
+        .border(layout.shape.line_strong, kit.c.border_focus)
+        .child(field)
+}
+
+/// Where a held row would be dropped: a line between two rows, or an edge around the task that it
+/// becomes a part of, and the title at the pointer.
+fn drop_marks(state: &GanttState, kit: &Kit, frame: &Frame, tree: f32, held: &Carried) -> Vec<El> {
+    let layout = measures(kit);
+    let ink = kit.ext::<PlanningTokens>().preview;
+    let strong = layout.shape.line_strong;
+    let mut out = Vec::new();
+    match held.aim {
+        Some(Aim::Above { row, depth }) => {
+            let (title, _) = widths(tree);
+            let left = (depth as f32 * layout.space.group).min(title / 2.0) + layout.space.control;
+            // The line begins at the level that the task would have.
+            let y = (frame.y(row) - strong / 2.0).max(0.0);
+            let line = el().w(tree - left).h(strong).fill(ink).a11y_hidden();
+            out.push(line.absolute(left, y));
+        }
+        Some(Aim::Into(row)) => {
+            let edge = el().w(tree).h(frame.row_height).a11y_hidden();
+            let edge = edge.radius(layout.shape.small).border(strong, ink);
+            out.push(edge.absolute(0.0, frame.y(row)));
+        }
+        None => {}
+    }
+    let title = super::words::title(state, &held.task).into_owned();
+    let name = words(kit, title).truncate().min_w(0.0);
+    let card = row()
+        .items_center()
+        .max_w(tree * 0.75)
+        .h(frame.row_height)
+        .px(layout.space.control)
+        .radius(layout.shape.small)
+        .fill(kit.ext::<Design>().level[2].surface)
+        .border(layout.shape.line, kit.c.border_muted)
+        .a11y_hidden()
+        .child(name);
+    let card = kit.elevate(card, &kit.ext::<Design>().level[2].shadow);
+    let [x, y] = held.at;
+    // Beside the pointer, so that the place under it stays to be seen.
+    let x = (x + layout.space.group).clamp(0.0, tree * 0.25);
+    out.push(card.absolute(x, y + layout.space.related));
+    out
+}
+
 /// One row of the tree.
 fn tree_row<S: 'static>(
     link: &Link<S>,
@@ -322,12 +407,16 @@ fn tree_row<S: 'static>(
         .items_center()
         .pl(indent)
         .pr(space.control)
-        .a11y_hidden()
-        .child(fold(link, state, kit, at))
-        .child(name)
-        .children(is_off(task, scheduled).then(|| {
-            icon(&glyphs::CLOCK, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
-        }));
+        .child(fold(link, state, kit, at));
+    let naming = state.naming().filter(|naming| naming.task == *task.id());
+    let head = match naming {
+        // The field has a name of its own; the words of a row are those of the row.
+        Some(naming) => head.child(title_field(link, kit, naming, link.field_of(state))),
+        None => head.a11y_hidden().child(name),
+    };
+    let head = head.children(is_off(task, scheduled).then(|| {
+        icon(&glyphs::CLOCK, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
+    }));
     let (signs, edge) = people::inline(kit, state.presence().at(task.id())).unzip();
     let mut cells = vec![head.children(signs)];
     if let Some(width) = date {
@@ -357,9 +446,25 @@ fn tree_row<S: 'static>(
         .level(u32::try_from(plan.depth_of(at) + 1).unwrap_or(u32::MAX))
         .focusable(false)
         .on_press(TxHandler::new(move |s: &mut S, tx| {
+            let twice = tx.press_clicks() == 2;
             link_row.press_row(s, &id, tx);
+            if twice && link_row.editable && link_row.structured {
+                link_row.begin(s, Action::Rename, tx);
+            }
         }))
         .children(cells);
+    let here = state.current() == Some(task.id());
+    // A finger scrolls the rows; it moves only the one that it chose before.
+    if link.editable && link.structured && naming.is_none() && (here || !link.touch) {
+        let (link, id) = (link.clone(), task.id().clone());
+        let finger = link.touch;
+        line = pulled(line, finger, move |s: &mut S, pull, tx| {
+            link.carry(s, &id, pull, tx)
+        });
+    }
+    if state.carried().is_some_and(|held| held.task == *task.id()) {
+        line = line.opacity(FADED);
+    }
     if let Some(edge) = edge {
         line = line.border(layout.shape.line_strong, edge);
     }
@@ -379,7 +484,10 @@ pub(super) fn tree<S: 'static>(
 ) -> El {
     let current = state.current_row();
     let selection = kit.ext::<ChartTokens>().selection;
-    let rows = frame.rows(state.rows().len()).filter_map(|number| {
+    let window = frame.rows(state.rows().len());
+    // A row that a pointer holds stays, also while the others scroll past it.
+    let held = state.held_row().filter(|row| !window.contains(row));
+    let rows = window.chain(held).filter_map(|number| {
         let &at = state.rows().get(number)?;
         let id = state.drawn().tasks()[at].id();
         let mut line = tree_row(link, state, kit, (at, tree), pending(id))
@@ -398,7 +506,13 @@ pub(super) fn tree<S: 'static>(
         let line = el().w(tree).h(width).fill(ink).a11y_hidden();
         line.absolute(0.0, frame.y(number + 1) - width)
     });
-    let shown: Vec<El> = rows.chain(lines).collect();
+    let drop = state
+        .carried()
+        .map(|held| drop_marks(state, kit, frame, tree, held));
+    let shown: Vec<El> = rows
+        .chain(lines)
+        .chain(drop.into_iter().flatten())
+        .collect();
     let body = clip(el().w(tree).h_full().children(shown));
     let link = link.clone();
     let within = link.fit.map(|_| state.key.clone());

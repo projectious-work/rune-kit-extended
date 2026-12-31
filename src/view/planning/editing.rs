@@ -73,12 +73,12 @@ impl<S: 'static> Link<S> {
     }
 
     /// Says why something is not possible, in a message that stays.
-    fn refuse(&self, s: &mut S, refusal: Refusal) {
+    pub(super) fn refuse(&self, s: &mut S, refusal: Refusal) {
         self.state(s).notice = Some(Notice::Refused(refusal));
     }
 
     /// The preview or the refusal of the state, said aloud.
-    fn say(&self, s: &mut S, text: &str, tx: &mut Tx) {
+    pub(super) fn say(&self, s: &mut S, text: &str, tx: &mut Tx) {
         let state = self.state(s);
         if let Some(value) = words::preview(state, &self.text(&self.messages)) {
             tx.announce(fill(text, &[("value", &value)]), LiveRegion::Polite);
@@ -87,13 +87,19 @@ impl<S: 'static> Link<S> {
 
     /// Starts an action on the current task, by a key or a button.
     pub(super) fn begin(&self, s: &mut S, action: Action, tx: &mut Tx) {
+        self.settle_title(s, tx);
         let state = self.state(s);
-        let Some(task) = state.current().cloned() else {
-            return;
-        };
+        let task = state.current().cloned();
         state.cancel_draft();
         state.notice = None;
         tx.focus(format!("{}/grid", state.key), false);
+        if action.of_tree() {
+            return self.arrange(s, action, tx);
+        }
+        let state = self.state(s);
+        let Some(task) = task else {
+            return;
+        };
         match state.draft_for(action, &task, &self.locked) {
             Ok(draft) => {
                 state.draft = Some(draft);
@@ -120,7 +126,7 @@ impl<S: 'static> Link<S> {
             Some(Draft::Detail(detail)) if columns => detail.step(by.saturating_mul(7)),
             Some(Draft::Detail(detail)) => detail.step(by),
             Some(Draft::Link { .. }) => return self.choose(s, by, tx),
-            None => return,
+            Some(Draft::Name(_) | Draft::Carry(_)) | None => return,
         }
         self.say(s, "{value}", tx);
     }
@@ -195,15 +201,8 @@ impl<S: 'static> Link<S> {
     pub(super) fn apply(&self, s: &mut S, tx: &mut Tx) {
         let state = self.state(s);
         tx.focus(format!("{}/grid", state.key), false);
-        let said = words::preview(state, &self.text(&self.messages));
-        match state.commit(&self.locked) {
-            Ok(Some(proposal)) => {
-                if let Some(value) = said {
-                    let text = fill(&self.messages.gantt_proposed, &[("value", &value)]);
-                    tx.announce(text, LiveRegion::Polite);
-                }
-                self.send(s, GanttEvent::Proposed(proposal), tx);
-            }
+        match state.finish(&self.locked) {
+            Ok(Some(change)) => self.propose(s, change, tx),
             Ok(None) => {}
             Err(refusal) => self.refuse(s, refusal),
         }
@@ -231,8 +230,15 @@ impl<S: 'static> Link<S> {
         }
         if state.draft.is_none() {
             let action = match &event.key {
+                Key::Delete | Key::Backspace if self.structured => Action::Delete,
                 Key::Delete | Key::Backspace => Action::Unlink,
+                Key::Function(2) if self.structured => Action::Rename,
+                Key::Insert if self.structured => Action::New,
                 Key::Text(c) => match c.to_ascii_lowercase().as_str() {
+                    "n" if self.structured && event.mods.shift => Action::NewMilestone,
+                    "n" if self.structured => Action::New,
+                    "r" if self.structured => Action::Rename,
+                    "u" => Action::Unlink,
                     "m" => Action::Move,
                     "s" => Action::Start,
                     "e" => Action::End,
@@ -254,6 +260,10 @@ impl<S: 'static> Link<S> {
 
     /// A key while an action is in progress. The rows do not move meanwhile.
     fn mode_key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> Option<bool> {
+        if matches!(self.state(s).draft, Some(Draft::Name(_) | Draft::Carry(_))) {
+            // The field has the keys while a title is written, and a drag has none.
+            return Some(false);
+        }
         let link = matches!(self.state(s).draft, Some(Draft::Link { .. }));
         let progress = matches!(self.state(s).draft, Some(Draft::Progress { .. }));
         let detail = matches!(self.state(s).draft, Some(Draft::Detail(_)));
@@ -271,6 +281,11 @@ impl<S: 'static> Link<S> {
             Key::Up if detail => self.turn(s, -1, tx),
             Key::Down if detail => self.turn(s, 1, tx),
             Key::Delete | Key::Backspace if detail => self.clear(s, tx),
+            Key::Delete | Key::Backspace
+                if matches!(self.state(s).draft, Some(Draft::Unlink { .. })) =>
+            {
+                self.apply(s, tx);
+            }
             Key::PageUp => self.step(s, -1, true, tx),
             Key::PageDown => self.step(s, 1, true, tx),
             Key::Home if progress => self.step(s, -(PROGRESS_STEPS as i64), false, tx),
@@ -375,6 +390,7 @@ impl<S: 'static> Link<S> {
         if self.take_target(s, at, tx) {
             return true;
         }
+        self.settle_title(s, tx);
         let state = self.state(s);
         state.cancel_draft();
         let Some((row, id, grip)) = self.grip_at(state, at) else {
@@ -458,7 +474,8 @@ impl<S: 'static> Link<S> {
                 }
             }
             Some(Draft::Link { .. }) => self.drag_link(state, at),
-            Some(Draft::Unlink { .. } | Draft::Detail(_)) | None => {}
+            Some(Draft::Unlink { .. } | Draft::Detail(_) | Draft::Name(_) | Draft::Carry(_))
+            | None => {}
         }
     }
 
