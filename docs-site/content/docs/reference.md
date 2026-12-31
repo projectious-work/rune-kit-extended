@@ -5,7 +5,8 @@ weight: 15
 icon: book
 ---
 
-This page describes the current version. To start with an example, see [Getting started](getting-started.md).
+This page describes the current state of the repository, which can be ahead of the last
+[release](../changelog/_index.md). To start with an example, see [Getting started](getting-started.md).
 The [gallery](../gallery.md) shows the components in your browser.
 
 ## Cargo features

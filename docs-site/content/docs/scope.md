@@ -8,7 +8,8 @@ icon: list
 This page follows the frozen concept,
 [`rune-kit-extended@v5`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v5).
 The [reference](reference.md) lists what each Cargo feature contains, and the
-[roadmap](roadmap.md) shows the order of work.
+[roadmap](roadmap.md) shows the order of work. Both can be ahead of the last
+[release](../changelog/_index.md).
 
 ## Who it is for
 
