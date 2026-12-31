@@ -6,6 +6,7 @@ use super::field::WIDTHS;
 use super::{FieldKind, FilterTest, Record, RecordChoice, RecordField, RecordValue, Records};
 use crate::model::base::{Id, ModelError};
 use crate::model::canvas::Hue;
+use crate::model::canvas::drawing::Mark;
 
 /// The colors that new choices get, one after the other.
 const COLORS: [Hue; 8] = [
@@ -65,7 +66,10 @@ impl Records {
             Some(after) => self.place(after)? + 1,
             None => self.records.len(),
         };
-        let id = free("record", self.records.iter().map(|record| &record.id));
+        let id = free(
+            &self.mark.start("record"),
+            self.records.iter().map(|record| &record.id),
+        );
         let mut values = BTreeMap::new();
         if !name.is_empty() {
             values.insert(first, RecordValue::Text(name.to_owned()));
@@ -108,7 +112,10 @@ impl Records {
     /// An unknown record, and more than the limits allow.
     pub fn duplicate(&mut self, record: &Id) -> Result<Id, ModelError> {
         let at = self.place(record)?;
-        let id = free("record", self.records.iter().map(|record| &record.id));
+        let id = free(
+            &self.mark.start("record"),
+            self.records.iter().map(|record| &record.id),
+        );
         let copy = Record {
             id: id.clone(),
             values: self.records[at].values.clone(),
@@ -188,7 +195,10 @@ impl Records {
         name: impl Into<String>,
         kind: FieldKind,
     ) -> Result<Id, ModelError> {
-        let id = free("field", self.fields.iter().map(|field| &field.id));
+        let id = free(
+            &self.mark.start("field"),
+            self.fields.iter().map(|field| &field.id),
+        );
         let field = RecordField::new(id.as_str(), name, kind);
         self.change(|list| {
             list.fields.push(field);
@@ -272,11 +282,12 @@ impl Records {
                 .map(|record| Some(old.write(record.values.get(field)?, '.')))
                 .collect();
             list.fields[at].kind = kind;
+            let mark = list.mark.clone();
             if let FieldKind::Choice(choices) = &mut list.fields[at].kind {
                 for text in texts.iter().flatten().map(|text| text.trim()) {
                     let same = |c: &RecordChoice| c.name.to_lowercase() == text.to_lowercase();
                     if !text.is_empty() && !choices.iter().any(same) {
-                        choices.push(new_choice(choices, text));
+                        choices.push(new_choice(choices, text, &mark));
                     }
                 }
             }
@@ -314,12 +325,13 @@ impl Records {
             return Err(ModelError::InvalidDomain);
         }
         self.change(|list| {
+            let mark = list.mark.clone();
             let choices = list.choices_mut(field)?;
             let same = |c: &&RecordChoice| c.name.to_lowercase() == name.to_lowercase();
             if let Some(found) = choices.iter().find(same) {
                 return Ok(found.id.clone());
             }
-            let choice = new_choice(choices, name);
+            let choice = new_choice(choices, name, &mark);
             let id = choice.id.clone();
             choices.push(choice);
             Ok(id)
@@ -383,7 +395,10 @@ impl Records {
     }
 }
 
-fn new_choice(choices: &[RecordChoice], name: &str) -> RecordChoice {
-    let id = free("choice", choices.iter().map(|choice| &choice.id));
+fn new_choice(choices: &[RecordChoice], name: &str, mark: &Mark) -> RecordChoice {
+    let id = free(
+        &mark.start("choice"),
+        choices.iter().map(|choice| &choice.id),
+    );
     RecordChoice::new(id.as_str(), name, COLORS[choices.len() % COLORS.len()])
 }

@@ -1,5 +1,7 @@
 //! Tables: texts in rows and columns.
 
+mod joint;
+
 use std::ops::RangeInclusive;
 
 use super::{CanvasColor, CanvasFont, TEXT, TextAlign};

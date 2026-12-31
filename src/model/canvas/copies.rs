@@ -112,7 +112,18 @@ fn add(
 /// copy of a part of a group stays in it. Arrows between the elements hold on to the copies, others let
 /// go. Empty where the canvas has no room for all of them.
 pub fn duplicate(canvas: &mut Canvas, ids: &[Id], by: [f32; 2]) -> Vec<Id> {
-    let all = with_framed(canvas, ids);
+    duplicate_of(canvas, ids, by, |_| true)
+}
+
+/// The same with those only that `may` be copied, also of what a frame holds.
+pub(crate) fn duplicate_of(
+    canvas: &mut Canvas,
+    ids: &[Id],
+    by: [f32; 2],
+    may: impl Fn(&Element) -> bool,
+) -> Vec<Id> {
+    let mut all = with_framed(canvas, ids);
+    all.retain(|id| canvas.get(id).is_some_and(&may));
     let chosen: HashSet<&Id> = all.iter().collect();
     let wholes = whole_groups(canvas, &chosen);
     // It shares its elements, so that this costs little.
@@ -127,7 +138,13 @@ pub fn duplicate(canvas: &mut Canvas, ids: &[Id], by: [f32; 2]) -> Vec<Id> {
 /// The elements as a drawing of their own, with their pictures, under the same names. A frame brings what
 /// it holds. Groups that are not chosen as a whole stay behind, and arrows let go of what does.
 pub fn copy_out(canvas: &Canvas, ids: &[Id]) -> Canvas {
-    let all = with_framed(canvas, ids);
+    copy_of(canvas, ids, |_| true)
+}
+
+/// The same with those only that `may` be copied, also of what a frame holds.
+pub(crate) fn copy_of(canvas: &Canvas, ids: &[Id], may: impl Fn(&Element) -> bool) -> Canvas {
+    let mut all = with_framed(canvas, ids);
+    all.retain(|id| canvas.get(id).is_some_and(&may));
     let chosen: HashSet<&Id> = all.iter().collect();
     let wholes = whole_groups(canvas, &chosen);
     let copy = |element: &Element| {

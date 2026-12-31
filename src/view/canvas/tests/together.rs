@@ -1,0 +1,323 @@
+//! Two people change the same drawing at the same time, and what is hidden stays so in copies.
+
+use super::*;
+use crate::model::canvas::{
+    Card, FieldKind, Mind, RecordValue, Records, Session, SessionChange, Table, TableAxis, Topic,
+    Words, read_message, read_snapshot, write_message, write_snapshot,
+};
+
+fn exchange(all: &mut [&mut CanvasState]) {
+    loop {
+        let messages: Vec<_> = all.iter_mut().filter_map(|s| s.outgoing()).collect();
+        if messages.is_empty() {
+            return;
+        }
+        for message in messages {
+            let text = write_message(&message);
+            for state in all.iter_mut() {
+                state.receive(read_message(&text).unwrap());
+            }
+        }
+    }
+}
+
+/// The names of the entries of the list, and of the notes and cards beside it.
+fn told(state: &CanvasState) -> [Vec<String>; 2] {
+    let [mut entries, mut beside] = [Vec::new(), Vec::new()];
+    for element in state.canvas().elements() {
+        let Form::Object(object) = &element.form else {
+            continue;
+        };
+        match &**object {
+            Object::Note(note) => beside.push(note.text.clone()),
+            Object::Card(card) => beside.push(card.title.clone()),
+            Object::Records(list) => {
+                let names = list.records().iter().map(|r| list.name_of(r).to_owned());
+                entries.extend(names);
+            }
+            _ => {}
+        }
+    }
+    entries.sort();
+    beside.sort();
+    [entries, beside]
+}
+
+fn list_of(state: &CanvasState) -> Records {
+    let element = state.canvas().get(&Id::new("list")).unwrap();
+    match &element.form {
+        Form::Object(object) => match &**object {
+            Object::Records(list) => list.clone(),
+            _ => panic!("no list"),
+        },
+        _ => panic!("no list"),
+    }
+}
+
+fn in_list(state: &mut CanvasState, f: impl Fn(&mut Records)) {
+    state.edit(|canvas| {
+        canvas.change(&[Id::new("list")], |element| {
+            if let Form::Object(object) = &mut element.form
+                && let Object::Records(list) = &mut **object
+            {
+                f(list);
+            }
+        });
+    });
+}
+
+fn two_beside_a_list() -> [CanvasState; 2] {
+    let mut ann = beside_a_list();
+    let form = Form::Object(Box::new(Object::Note(Note::new("Second"))));
+    let second = Element::new(Id::new("m"), form, [600.0, 150.0, 100.0, 100.0]);
+    ann.edit(|canvas| canvas.add(second).unwrap());
+    ann.share(Id::new("one"));
+    let mut ben = CanvasState::new(Canvas::new());
+    ben.join(Id::new("two"), ann.snapshot().unwrap());
+    ben.view.set([1_000.0, 600.0]);
+    ben.theme.set(ann.theme.get());
+    [ann, ben]
+}
+
+fn lands(state: &mut CanvasState, note: &str) {
+    state.choose([Id::new(note)]);
+    assert!(state.run(CanvasCommand::Land));
+    state.stop();
+}
+
+#[test]
+fn cnv301_two_land_in_one_list_at_the_same_time() {
+    let [mut ann, mut ben] = two_beside_a_list();
+    let before = told(&ann);
+    lands(&mut ann, "n");
+    lands(&mut ben, "m");
+    in_list(&mut ann, |list| drop(list.add("from Ann", None).unwrap()));
+    in_list(&mut ben, |list| drop(list.add("from Ben", None).unwrap()));
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(told(&ann), told(&ben));
+    let [entries, beside] = told(&ann);
+    assert_eq!(entries.len(), before[0].len() + 4, "{entries:?}");
+    assert!(beside.is_empty());
+    // Each takes back what they did, and only that.
+    assert!(ann.undo() && ann.undo());
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(told(&ann), told(&ben));
+    let [entries, beside] = told(&ann);
+    assert_eq!((entries.len(), beside.len()), (before[0].len() + 2, 1));
+}
+
+#[test]
+fn cnv301_a_note_goes_into_a_list_once_only() {
+    let [mut ann, mut ben] = two_beside_a_list();
+    let before = told(&ann)[0].len();
+    lands(&mut ann, "n");
+    lands(&mut ben, "n");
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(told(&ann), told(&ben));
+    assert_eq!(told(&ann)[0].len(), before + 1);
+    assert!(ben.others.missed || ann.others.missed);
+    // Where the list is gone, the note stays.
+    let [mut ann, mut ben] = two_beside_a_list();
+    ben.edit(|canvas| canvas.remove(&[Id::new("list")]));
+    lands(&mut ann, "n");
+    exchange(&mut [&mut ben, &mut ann]);
+    assert_eq!(told(&ann), told(&ben));
+    assert_eq!(told(&ann)[1].len(), 2);
+    assert!(ann.others.missed);
+}
+
+#[test]
+fn cnv305_an_entry_comes_back_with_its_step() {
+    for touched in [false, true] {
+        let [mut ann, mut ben] = two_beside_a_list();
+        lands(&mut ann, "n");
+        exchange(&mut [&mut ann, &mut ben]);
+        let whole = told(&ann);
+        let record = list_of(&ann).records().last().unwrap().id.clone();
+        ann.live = Some(Id::new("list"));
+        assert!(ann.carry(&crate::view::canvas::object::Carry::Aside(record)));
+        exchange(&mut [&mut ann, &mut ben]);
+        let out = told(&ann);
+        assert_eq!(out[1].len(), 2);
+        if touched {
+            // Then the step stays as a whole: the entry is a card now that someone else has changed.
+            let card = |e: &&Element| told_card(e).is_some();
+            let card = ben.canvas().elements().find(card).unwrap().id.clone();
+            ben.edit(|canvas| canvas.change(&[card], |card| card.area[0] += 10.0));
+        } else {
+            in_list(&mut ben, |list| drop(list.add("Theirs", None).unwrap()));
+        }
+        exchange(&mut [&mut ann, &mut ben]);
+        ann.undo();
+        exchange(&mut [&mut ann, &mut ben]);
+        assert_eq!(told(&ann), told(&ben));
+        if touched {
+            assert_eq!(told(&ann), out);
+        } else {
+            assert_eq!(told(&ann)[1], whole[1]);
+            assert_eq!(told(&ann)[0].len(), whole[0].len() + 1);
+        }
+    }
+}
+
+fn told_card(element: &Element) -> Option<&Card> {
+    match &element.form {
+        Form::Object(object) => match &**object {
+            Object::Card(card) => Some(card),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+#[test]
+fn cnv301_fields_of_one_entry_count_each_for_itself() {
+    let [mut ann, mut ben] = two_beside_a_list();
+    in_list(&mut ann, |list| drop(list.add("Entry", None).unwrap()));
+    exchange(&mut [&mut ann, &mut ben]);
+    let list = list_of(&ann);
+    let record = list.records().last().unwrap().id.clone();
+    let name = list.fields()[0].id.clone();
+    in_list(&mut ann, |list| {
+        let new = RecordValue::Text("Better".into());
+        list.set(&record, &name, Some(new)).unwrap();
+        list.add_field("Ann's", FieldKind::Number).unwrap();
+    });
+    in_list(&mut ben, |list| {
+        let field = list.add_field("Ben's", FieldKind::Check).unwrap();
+        list.set(&record, &field, Some(RecordValue::Check(true)))
+            .unwrap();
+    });
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(ann.canvas(), ben.canvas());
+    let now = list_of(&ann);
+    assert_eq!(now.fields().len(), list.fields().len() + 2);
+    let record = now.record(&record).unwrap();
+    assert_eq!(now.name_of(record), "Better");
+    assert_eq!(
+        record.values.len(),
+        list.records().last().unwrap().values.len() + 1
+    );
+}
+
+#[test]
+fn cnv301_a_table_and_a_mind_map_come_together() {
+    let table = Table::of_texts([["a", "b"], ["c", "d"]]).unwrap();
+    let mut root = Topic::new("middle");
+    root.topics = vec![Topic::new("one"), Topic::new("two")];
+    let mut ann = CanvasState::new(Canvas::new());
+    ann.share(Id::new("one"));
+    let mut ben = CanvasState::new(Canvas::new());
+    ben.share(Id::new("two"));
+    ann.edit(|canvas| {
+        for (name, object) in [
+            ("t", Object::Table(table)),
+            ("m", Object::Mind(Mind::new(root))),
+        ] {
+            let form = Form::Object(Box::new(object));
+            canvas
+                .add(Element::new(Id::new(name), form, [0.0, 0.0, 200.0, 100.0]))
+                .unwrap();
+        }
+    });
+    exchange(&mut [&mut ann, &mut ben]);
+    let work = |state: &mut CanvasState, f: &dyn Fn(&mut Table), g: &dyn Fn(&mut Mind)| {
+        state.edit(|canvas| {
+            canvas.change(&[Id::new("t"), Id::new("m")], |element| {
+                if let Form::Object(object) = &mut element.form {
+                    match &mut **object {
+                        Object::Table(table) => f(table),
+                        Object::Mind(mind) => g(mind),
+                        _ => {}
+                    }
+                }
+            });
+        });
+    };
+    work(
+        &mut ann,
+        &|table| {
+            table.insert(TableAxis::Rows, 1, 1);
+            table.write([1, 0], "new");
+        },
+        &|mind| mind.root.topics.push(Topic::new("Ann's")),
+    );
+    work(
+        &mut ben,
+        &|table| {
+            table.write([1, 1], "D");
+            table.insert(TableAxis::Columns, 2, 1);
+        },
+        &|mind| mind.root.topics[0].topics.push(Topic::new("Ben's")),
+    );
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(ann.canvas(), ben.canvas());
+    let object = |name: &str| match &ann.canvas().get(&Id::new(name)).unwrap().form {
+        Form::Object(object) => (**object).clone(),
+        _ => panic!("no object"),
+    };
+    let Object::Table(table) = object("t") else {
+        panic!("no table")
+    };
+    let texts: Vec<&str> = table
+        .all()
+        .cells()
+        .map(|at| &*table.cell(at).unwrap().text)
+        .collect();
+    assert_eq!(texts, ["a", "b", "", "new", "", "", "c", "D", ""]);
+    let Object::Mind(mind) = object("m") else {
+        panic!("no mind map")
+    };
+    assert_eq!(mind.root.count(), 5);
+    assert_eq!(mind.get(&[0, 0]).unwrap().text, "Ben's");
+    assert_eq!(mind.get(&[2]).unwrap().text, "Ann's");
+}
+
+#[test]
+fn cnv354_a_copy_does_not_show_a_hidden_note() {
+    let mut state = beside_a_list();
+    let ann = Id::new("ann");
+    let drawn = Session::default().veil.draw(&ann, []).unwrap();
+    assert!(state.apply_session(&SessionChange::Veil(drawn), &ann));
+    let count = state.canvas().elements().count();
+    let alt = |x, y| Pointer {
+        alt: true,
+        ..at(x, y)
+    };
+    state.press(alt(650.0, 50.0), [0.0; 2]);
+    state.drag(alt(650.0, 200.0), [0.0; 2], &FONTS);
+    state.release(alt(650.0, 350.0));
+    assert_eq!(state.canvas().elements().count(), count);
+    // Nor does one of a frame that holds it.
+    let frame = Id::new("frame");
+    let form = Form::Frame("All".into());
+    let element = Element::new(frame.clone(), form, [500.0, -50.0, 400.0, 400.0]);
+    state.edit(|canvas| {
+        canvas.add(element).unwrap();
+        canvas.change(&[Id::new("n")], |note| note.frame = Some(Id::new("frame")));
+    });
+    state.choose([frame]);
+    assert_eq!(state.copied().unwrap().elements().count(), 1);
+    assert!(state.run(CanvasCommand::Duplicate));
+    assert_eq!(state.canvas().elements().count(), count + 2);
+}
+
+#[test]
+fn cnv300_a_text_has_no_label_of_its_own() {
+    let mut ann = CanvasState::new(Canvas::new());
+    ann.share(Id::new("one"));
+    let mut ben = CanvasState::new(Canvas::new());
+    ben.share(Id::new("two"));
+    let shape = Id::new("r");
+    let element = Element::new(shape.clone(), Form::Rectangle, [0.0, 0.0, 100.0, 100.0]);
+    ann.edit(|canvas| canvas.add(element).unwrap());
+    exchange(&mut [&mut ann, &mut ben]);
+    let ids = [shape];
+    ann.edit(|c| c.change(&ids, |e| e.form = Form::Text(Words::new("text"))));
+    ben.edit(|c| c.change(&ids, |e| e.label = Some(Words::new("label"))));
+    exchange(&mut [&mut ann, &mut ben]);
+    assert_eq!(ann.canvas(), ben.canvas());
+    let start = ann.snapshot().unwrap();
+    let read = read_snapshot(&write_snapshot(&start)).unwrap();
+    assert_eq!(read.data, start.data);
+}

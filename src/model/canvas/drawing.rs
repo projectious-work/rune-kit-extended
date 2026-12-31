@@ -5,6 +5,8 @@ use std::fmt;
 use std::rc::Rc;
 
 use super::element::{CanvasColor, Element, Form};
+use super::object::Object;
+use super::records::Records;
 use super::slides::Deck;
 use crate::model::base::{Id, ModelError};
 
@@ -51,7 +53,17 @@ pub enum Order {
 /// What names of new elements hold, so that two people who draw at the same time never give the same one.
 /// It says nothing about the drawing, so all are equal.
 #[derive(Clone, Debug, Default)]
-struct Mark(Option<Rc<str>>);
+pub(super) struct Mark(Option<Rc<str>>);
+
+impl Mark {
+    /// The start of a new name.
+    pub(super) fn start(&self, start: &str) -> String {
+        match &self.0 {
+            Some(mark) => format!("{start}-{mark}"),
+            None => start.to_owned(),
+        }
+    }
+}
 
 impl PartialEq for Mark {
     fn eq(&self, _: &Mark) -> bool {
@@ -114,14 +126,31 @@ impl Canvas {
     /// Lets new names hold this mark.
     pub(crate) fn set_mark(&mut self, mark: Option<Rc<str>>) {
         self.mark = Mark(mark);
+        self.mark_lists();
+    }
+
+    /// Hands the mark on to the lists, which name their entries themselves.
+    pub(crate) fn mark_lists(&mut self) {
+        for shared in &mut self.elements {
+            let marked = |list: &Records| match (&list.mark().0, &self.mark.0) {
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            };
+            if !matches!(&shared.form, Form::Object(o) if matches!(&**o, Object::Records(l) if !marked(l)))
+            {
+                continue;
+            }
+            if let Form::Object(object) = &mut Rc::make_mut(shared).form
+                && let Object::Records(list) = &mut **object
+            {
+                list.set_mark(&self.mark);
+            }
+        }
     }
 
     /// The start of a new name, with the mark.
     pub(super) fn marked(&self, start: &str) -> String {
-        match &self.mark.0 {
-            Some(mark) => format!("{start}-{mark}"),
-            None => start.to_owned(),
-        }
+        self.mark.start(start)
     }
 
     fn place_of(&self, id: &Id) -> Option<usize> {

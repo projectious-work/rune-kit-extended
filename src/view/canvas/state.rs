@@ -498,6 +498,7 @@ impl CanvasState {
         let Some(joint) = &mut self.joint else {
             return;
         };
+        self.canvas.mark_lists();
         if let Some(change) = CanvasChange::between(joint.data(), &self.canvas) {
             if joined {
                 joint.settle(change);

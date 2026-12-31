@@ -410,3 +410,19 @@ fn cnv343_the_whole_state_is_taken_after_a_jump_too() {
     }
     assert_eq!(new, old);
 }
+
+#[test]
+fn cnv340_notes_may_come_before_the_beginning_of_hidden_writing() {
+    let [ann, ben, note] = ["ann", "ben", "x"].map(Id::new);
+    let [mut first, mut second, mut third] = [(); 3].map(|()| Session::default());
+    let drawn = SessionChange::Veil(first.veil.draw(&ann, []).unwrap());
+    assert!(first.apply(&drawn, &ann) && second.apply(&drawn, &ann));
+    let wrote = SessionChange::Veil(second.veil.write([note.clone()]).unwrap());
+    assert!(second.apply(&wrote, &ben) && first.apply(&wrote, &ben));
+    assert!(!third.apply(&wrote, &ben));
+    assert!(third.apply(&drawn, &ann));
+    assert_eq!(third, first);
+    let mut back = Session::default();
+    back.catch_up(&third.recap());
+    assert!(!back.veil.hides(&note, &ben) && back.veil.hides(&note, &ann));
+}

@@ -14,7 +14,7 @@ use super::{timer, votes};
 use crate::model::base::Id;
 use crate::model::base::effort::brief;
 use crate::model::canvas::{
-    Canvas, Element, Form, Note, Object, Session, SessionChange, VeilChange,
+    Canvas, Element, Form, Note, Object, Session, SessionChange, VeilChange, duplicate_of,
 };
 use crate::model::canvas::{Stamp, TimerRun, VoteChange};
 use crate::model::time::Instant;
@@ -166,10 +166,13 @@ impl CanvasState {
         Cow::Owned(canvas)
     }
 
-    /// Those of these elements that the user may read, and so copy.
-    pub(super) fn readable_ids(&self, ids: &[Id]) -> Vec<Id> {
-        let readable = |id: &&Id| self.canvas.get(id).is_none_or(|e| !self.hides(e));
-        ids.iter().filter(readable).cloned().collect()
+    /// Copies those of these elements that the user may read, with what is in frames, and gives the names of
+    /// the copies.
+    pub(super) fn double(&mut self, ids: &[Id], by: [f32; 2]) -> Vec<Id> {
+        let mut canvas = self.canvas.clone();
+        let new = duplicate_of(&mut canvas, ids, by, |e| !self.hides(e));
+        self.canvas = canvas;
+        new
     }
 
     /// What an element is called for this user.

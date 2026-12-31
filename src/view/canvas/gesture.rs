@@ -9,8 +9,8 @@ use super::writing::{Fonts, make_room};
 use crate::model::base::Id;
 use crate::model::canvas::{
     Course, Element, Form, Head, Look, POINTS, PenLine, Snapped, TextAlign, Words, around, attach,
-    bounds, duplicate, end_of, fitted, free_part, hit, inside, loop_out, move_part, outline,
-    remove_points, resize, rotate, settle, snap, turned, with_framed,
+    bounds, end_of, fitted, free_part, hit, inside, loop_out, move_part, outline, remove_points,
+    resize, rotate, settle, snap, turned, with_framed,
 };
 
 /// The least way of the pointer that is a drag and not a press, in points of the view.
@@ -752,7 +752,7 @@ impl CanvasState {
         }
         if p.alt {
             // The original stays, and its copy moves.
-            let new = duplicate(&mut self.canvas, &ids, by);
+            let new = self.double(&ids, by);
             settle(&mut self.canvas, &new);
             return new;
         }

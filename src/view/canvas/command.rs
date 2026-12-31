@@ -8,8 +8,8 @@ use super::tool::CanvasTool;
 use crate::model::base::Id;
 use crate::model::canvas::{
     Arrangement, Canvas, ClusterBy, Edge, Form, Kind, Object, Order, Side, Stop, align,
-    cluster_out, convert, copy_out, distribute, duplicate, flip, frame_around, group, grow, joined,
-    lay_out, notes_to_table, paste_in, table_to_notes, ungroup, with_framed,
+    cluster_out, convert, copy_of, distribute, flip, frame_around, group, grow, joined, lay_out,
+    notes_to_table, paste_in, table_to_notes, ungroup, with_framed,
 };
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
@@ -381,11 +381,11 @@ impl CanvasState {
                 self.chosen.clear();
             }
             C::Duplicate => {
-                let ids = self.readable_ids(&ids);
-                if ids.is_empty() {
+                let new = self.double(&ids, [BESIDE; 2]);
+                if new.is_empty() {
                     return false;
                 }
-                self.chosen = duplicate(&mut self.canvas, &ids, [BESIDE; 2]);
+                self.chosen = new;
             }
             C::Group => {
                 group(canvas, &ids);
@@ -605,8 +605,7 @@ impl CanvasState {
 
     /// What is chosen, as a drawing of its own to copy.
     pub fn copied(&self) -> Option<Canvas> {
-        let ids = self.readable_ids(&self.chosen);
-        let copy = copy_out(&self.canvas, &ids);
+        let copy = copy_of(&self.canvas, &self.chosen, |e| !self.hides(e));
         (!copy.is_empty()).then_some(copy)
     }
 

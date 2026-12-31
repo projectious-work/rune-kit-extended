@@ -5,33 +5,9 @@ use std::rc::Rc;
 
 use super::super::drawing::Canvas;
 use super::super::element::Element;
-use super::{ALL, CanvasChange, NEW, Part, Place, Step, differing};
+use super::super::merge::{alike, ascending};
+use super::{ALL, CanvasChange, FORM, NEW, Part, Parts, Place, Step, differing};
 use crate::model::base::Id;
-
-/// The places of a longest ascending run of numbers, all of which differ.
-fn ascending(numbers: &[usize]) -> Vec<usize> {
-    // The last place of the best run of each length, and what comes before each place.
-    let mut ends: Vec<usize> = Vec::new();
-    let mut before = vec![usize::MAX; numbers.len()];
-    for (at, number) in numbers.iter().enumerate() {
-        let length = ends.partition_point(|end| numbers[*end] < *number);
-        if length > 0 {
-            before[at] = ends[length - 1];
-        }
-        if length == ends.len() {
-            ends.push(at);
-        } else {
-            ends[length] = at;
-        }
-    }
-    let mut out = Vec::with_capacity(ends.len());
-    let mut at = ends.last().copied();
-    while let Some(place) = at {
-        out.push(place);
-        at = Some(before[place]).filter(|place| *place != usize::MAX);
-    }
-    out
-}
 
 /// The elements of `new` that keep their place in the order: as many as possible.
 fn staying<'a>(new: &'a Canvas, was: &HashMap<&Id, (usize, &Rc<Element>)>) -> HashSet<&'a Id> {
@@ -44,6 +20,11 @@ fn staying<'a>(new: &'a Canvas, was: &HashMap<&Id, (usize, &Rc<Element>)>) -> Ha
         return ids.into_iter().collect();
     }
     ascending(&from).into_iter().map(|at| ids[at]).collect()
+}
+
+/// The former element, where a change of its inside can be brought together with those of others.
+fn before(old: &Rc<Element>, new: &Element, parts: Parts) -> Option<Rc<Element>> {
+    (parts & FORM != 0 && alike(old, new)).then(|| Rc::clone(old))
 }
 
 impl CanvasChange {
@@ -65,6 +46,7 @@ impl CanvasChange {
                 if parts != 0 {
                     step.elements.push(Part {
                         element: Rc::clone(element),
+                        was: before(was, element, parts),
                         parts,
                         place: None,
                     });
@@ -107,8 +89,10 @@ impl Step {
                 above = Some(&element.id);
             }
             if parts != 0 || !stays {
+                let old = was.get(&element.id);
                 step.elements.push(Part {
                     element: Rc::clone(element),
+                    was: old.and_then(|(_, old)| before(old, element, parts)),
                     parts,
                     place: (!stays).then(|| Place {
                         above: above.cloned(),

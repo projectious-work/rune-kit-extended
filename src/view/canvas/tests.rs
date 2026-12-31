@@ -12,6 +12,8 @@ use super::writing::Fonts;
 use crate::model::base::Id;
 use crate::model::canvas::{Canvas, Course, Element, Form, Note, Object, Side};
 
+mod together;
+
 const FONTS: Fonts = Fonts {
     hand: Family::Sans,
     plain: Family::Sans,

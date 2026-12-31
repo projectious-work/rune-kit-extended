@@ -3,7 +3,9 @@
 //!
 //! A change names the elements and which of their parts it sets: the place, the look, the text and so on.
 //! So two people can move and color the same element at the same time, and both count. Where both set
-//! the same part, the later one in the common order counts for everyone.
+//! the same part, the later one in the common order counts for everyone. The inside of a list, a table and
+//! a mind map is no single part: there the entries and their fields, the cells and the topics count each
+//! for itself.
 
 mod diff;
 mod spot;
@@ -11,12 +13,13 @@ mod spot;
 mod tests;
 mod text;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use super::connect::settle;
 use super::drawing::{Canvas, CanvasImage, ELEMENTS};
 use super::element::{CanvasColor, Element, Form};
+use super::merge::{Wins, entries, merged};
 use crate::model::base::{Id, Joint};
 
 pub use spot::{CanvasSpot, read_spot, write_spot};
@@ -108,12 +111,53 @@ struct Place {
 struct Part {
     /// The element as a whole, also what the change does not set.
     element: Rc<Element>,
+    /// The element before the change, where the inside of its object changes.
+    was: Option<Rc<Element>>,
     parts: Parts,
     /// Its new place in the order. Elements with the same place follow each other as they stand here.
     place: Option<Place>,
 }
 
 impl Part {
+    /// Puts what it sets into an element, but for the parts of `own`, which the user has changed.
+    fn take(&self, into: &mut Element, own: Parts, wins: Wins) {
+        let mut parts = self.parts & ALL & !own;
+        if let Some(was) = self.was.as_ref().filter(|_| self.parts & FORM != 0) {
+            parts &= !FORM;
+            // Something else by now, or beyond a limit: then it stays as it is.
+            if let Some(form) = merged([was, &self.element, into], wins) {
+                into.form = form;
+            }
+        }
+        take(into, &self.element, parts);
+        if !into.takes_label() {
+            into.label = None;
+        }
+    }
+
+    /// What remains of it to take a step back, after someone else changed the inside of the same object.
+    fn rebase(&mut self, theirs: &Part) {
+        let both = self.was.as_ref().zip(theirs.was.as_ref());
+        let rebased = both.and_then(|(was, before)| {
+            let on = |own: &Element| {
+                let mut own = own.clone();
+                own.form = merged([before, &theirs.element, &own], Wins::Back)?;
+                Some(Rc::new(own))
+            };
+            on(was).zip(on(&self.element))
+        });
+        match rebased {
+            Some((was, new)) if was.form != new.form => {
+                self.was = Some(was);
+                self.element = new;
+            }
+            _ => {
+                self.was = None;
+                self.parts &= !FORM;
+            }
+        }
+    }
+
     /// The element, and those that it wants to stand beside.
     fn names(&self) -> impl Iterator<Item = &Id> {
         let beside = self
@@ -179,6 +223,54 @@ fn ends(element: &Element) -> impl Iterator<Item = &Id> {
     ends.map(|end| &end.to)
 }
 
+/// What a step takes away and what it brings: elements, and entries of lists with the element of the list.
+type Sides<'a> = [BTreeSet<(Option<&'a Id>, &'a Id)>; 2];
+
+impl Step {
+    fn sides(&self) -> Sides<'_> {
+        let mut gone: BTreeSet<_> = self.gone.iter().map(|id| (None, id)).collect();
+        let new = self.elements.iter().filter(|part| part.parts & NEW != 0);
+        let mut new: BTreeSet<_> = new.map(|part| (None, &part.element.id)).collect();
+        for part in &self.elements {
+            let Some(was) = part.was.as_ref().filter(|_| part.parts & FORM != 0) else {
+                continue;
+            };
+            let id = Some(&part.element.id);
+            let [old, now] = [was, &part.element].map(|e| entries(e).collect::<HashSet<_>>());
+            gone.extend(old.difference(&now).map(|entry| (id, *entry)));
+            new.extend(now.difference(&old).map(|entry| (id, *entry)));
+        }
+        [gone, new]
+    }
+
+    /// Whether it moves something, such as a note that becomes an entry of a list, and only one half of
+    /// that could be done here. The other half alone would lose it or have it twice.
+    fn is_torn(&self, canvas: &Canvas) -> bool {
+        let [gone, new] = self.sides();
+        if gone.is_empty() || new.is_empty() {
+            return false;
+        }
+        let here: HashMap<&Id, &Element> = canvas.elements().map(|e| (&e.id, e)).collect();
+        let from: HashSet<&Id> = gone.iter().filter_map(|(list, _)| *list).collect();
+        let mut there: HashSet<(Option<&Id>, &Id)> = here.keys().map(|id| (None, *id)).collect();
+        for list in from.iter().filter_map(|id| here.get(id)) {
+            there.extend(entries(list).map(|entry| (Some(&list.id), entry)));
+        }
+        if !gone.iter().all(|one| there.contains(one)) {
+            return true;
+        }
+        let added = new.iter().filter(|(list, _)| list.is_none()).count();
+        let brings: HashSet<&Id> = new.iter().filter_map(|(list, _)| *list).collect();
+        let mut lists = self.elements.iter();
+        let refuses = |part: &Part| {
+            let list = here.get(&part.element.id).zip(part.was.as_ref());
+            list.is_none_or(|(e, was)| merged([was, &part.element, e], Wins::Change).is_none())
+        };
+        here.len() + added > ELEMENTS + self.gone.len()
+            || lists.any(|part| brings.contains(&part.element.id) && refuses(part))
+    }
+}
+
 impl CanvasChange {
     /// The elements that it adds, changes or removes.
     pub fn elements(&self) -> impl Iterator<Item = &Id> {
@@ -198,6 +290,11 @@ impl CanvasChange {
         let own = |element: &Rc<Element>| match old.get(&element.id) {
             Some(old) if !Rc::ptr_eq(old, element) => differing(old, element),
             _ => 0,
+        };
+        let wins = if mine.is_some() {
+            Wins::Now
+        } else {
+            Wins::Change
         };
         let step = &*self.0;
         let gone: HashSet<&Id> = step.gone.iter().collect();
@@ -220,8 +317,7 @@ impl CanvasChange {
             let new = match here.get(id) {
                 Some(element) => {
                     let mut new = Rc::clone(element);
-                    let parts = part.parts & ALL & !own(element);
-                    take(Rc::make_mut(&mut new), &part.element, parts);
+                    part.take(Rc::make_mut(&mut new), own(element), wins);
                     // One and the same element is drawn once only.
                     if new == **element {
                         Rc::clone(element)
@@ -254,6 +350,10 @@ impl CanvasChange {
             changed |= placed.lay(canvas, &mut set);
             loosen(canvas, &step.elements);
             settle(canvas, &moved);
+            let objects = |part: &Part| matches!(part.element.form, Form::Object(_));
+            if step.elements.iter().any(objects) {
+                canvas.mark_lists();
+            }
         }
         self.put_rest(canvas, mine) || changed
     }
@@ -389,7 +489,7 @@ impl Joint for Canvas {
     type Change = CanvasChange;
 
     fn apply(&mut self, change: &CanvasChange) -> bool {
-        change.put(self, None)
+        !change.0.is_torn(self) && change.put(self, None)
     }
 
     fn weight(change: &CanvasChange) -> usize {
@@ -409,7 +509,7 @@ impl Joint for Canvas {
 
     fn inverse(&self, change: &CanvasChange) -> Option<CanvasChange> {
         let mut after = self.clone();
-        change.put(&mut after, None);
+        after.apply(change);
         CanvasChange::between(&after, self)
     }
 
@@ -439,7 +539,10 @@ impl Joint for Canvas {
                 return false;
             }
             if let Some(theirs) = theirs.get(&part.element.id) {
-                part.parts &= !theirs.parts;
+                if part.parts & theirs.parts & FORM != 0 {
+                    part.rebase(theirs);
+                }
+                part.parts &= !(theirs.parts & !FORM);
                 part.place.take_if(|_| theirs.place.is_some());
             }
             part.parts != 0 || part.place.is_some()
@@ -450,7 +553,11 @@ impl Joint for Canvas {
             .retain(|(id, _)| other.notes.iter().all(|(theirs, _)| theirs != id));
         own.left_out
             .retain(|(id, _)| other.left_out.iter().all(|(theirs, _)| theirs != id));
-        (!own.is_empty()).then(|| CanvasChange(Rc::new(own)))
+        // What belongs together, such as a card and the entry that it comes from, goes or stays as a whole.
+        let [before, now] = [change.0.sides(), own.sides()];
+        let moves = before.iter().all(|side| !side.is_empty());
+        let whole = !own.is_empty() && !(moves && before != now);
+        whole.then(|| CanvasChange(Rc::new(own)))
     }
 }
 

@@ -40,6 +40,8 @@ pub struct Veil {
     drawn: bool,
     open: BTreeSet<Id>,
     wrote: BTreeMap<Id, BTreeSet<Id>>,
+    /// Notes of a time of hidden writing that this person has not heard of yet, with their writers.
+    early: BTreeMap<Id, (Stamp, BTreeSet<Id>)>,
 }
 
 impl Veil {
@@ -109,7 +111,11 @@ impl Veil {
                 takes
             }
             VeilChange::Wrote { veil, notes } => {
-                if !self.drawn || self.last.as_ref() != Some(veil) || notes.len() > NOTES {
+                if notes.len() > NOTES {
+                    return false;
+                }
+                if !self.drawn || self.last.as_ref() != Some(veil) {
+                    self.wait(veil, notes, who, leap);
                     return false;
                 }
                 if !self.wrote.contains_key(who) && self.wrote.len() >= PEOPLE {
@@ -127,6 +133,24 @@ impl Veil {
         }
     }
 
+    /// Keeps what came before the beginning of its time: who began it may be farther away than the writer.
+    fn wait(&mut self, veil: &Stamp, notes: &[Id], who: &Id, leap: u64) {
+        let room = self.early.contains_key(who) || self.early.len() < PEOPLE;
+        if !room || !veil.follows(self.last.as_ref(), leap) {
+            return;
+        }
+        let new = || (veil.clone(), BTreeSet::new());
+        let (of, known) = self.early.entry(who.clone()).or_insert_with(new);
+        if *of < *veil {
+            *of = veil.clone();
+            known.clear();
+        }
+        if of == veil {
+            let left = NOTES.saturating_sub(known.len());
+            known.extend(notes.iter().take(left).cloned());
+        }
+    }
+
     fn takes(&self, stamp: &Stamp, who: &Id, leap: u64) -> bool {
         stamp.by == *who && stamp.follows(self.last.as_ref(), leap)
     }
@@ -136,6 +160,13 @@ impl Veil {
         self.drawn = drawn;
         self.open.clear();
         self.wrote.clear();
+        for (who, (of, notes)) in std::mem::take(&mut self.early) {
+            if of == *stamp && drawn {
+                self.wrote.insert(who, notes);
+            } else if of > *stamp {
+                self.early.insert(who, (of, notes));
+            }
+        }
     }
 
     pub(super) fn recap(&self) -> Vec<(Id, VeilChange)> {

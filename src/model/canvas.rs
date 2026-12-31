@@ -20,6 +20,7 @@ mod geometry;
 mod groups;
 mod heads;
 mod library;
+mod merge;
 mod mind;
 mod note;
 mod object;
@@ -47,6 +48,8 @@ pub use connect::{
     remove_points, settle,
 };
 pub use convert::{Kind, convert, converted};
+#[allow(unused_imports, reason = "only the view of the canvas needs them")]
+pub(crate) use copies::{copy_of, duplicate_of};
 pub use copies::{copy_out, duplicate, paste_in};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{

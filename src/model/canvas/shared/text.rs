@@ -12,6 +12,7 @@ use super::super::exchange::{
     color_of, color_text, drawing_of, drawing_value, elements_of, file_of, file_value, parse,
     values_of,
 };
+use super::super::merge::alike;
 use super::super::slides::Deck;
 use super::{CanvasChange, ELEMENTS, Part, Parts, Place, Step};
 use crate::model::base::{Id, Joint, ModelError, Sent, Snapshot};
@@ -229,6 +230,10 @@ fn write_part(part: &Part) -> Value {
         "parts": parts.map(|(_, name)| *name).collect::<Vec<_>>(),
         "element": values_of(std::slice::from_ref(&element)),
     });
+    if let Some(was) = &part.was {
+        let was = Element::new(was.id.clone(), was.form.clone(), was.area);
+        out["was"] = values_of(&[was]).into();
+    }
     if let Some(frame) = frame {
         out["frame"] = frame.as_str().into();
     }
@@ -299,17 +304,25 @@ fn ground(value: &Value) -> Read<Option<Option<CanvasColor>>> {
     }
 }
 
+fn read_element(value: &Value) -> Read<Element> {
+    // The element, and its label as another one.
+    let read = elements_of(list(value, 2)?)?;
+    let [element] = <[Element; 1]>::try_from(read).map_err(|_| ModelError::InvalidDomain)?;
+    Ok(element)
+}
+
 fn read_part(value: &Value) -> Read<Part> {
     let mut parts: Parts = 0;
     for part in list(&value["parts"], PARTS.len())? {
         let at = PARTS.iter().position(|name| part == name);
         parts |= 1 << at.ok_or(ModelError::InvalidDomain)?;
     }
-    // The element, and its label as another one.
-    let read = elements_of(list(&value["element"], 2)?)?;
-    let Ok([mut element]) = <[Element; 1]>::try_from(read) else {
+    let mut element = read_element(&value["element"])?;
+    let was = &value["was"];
+    let was = (!was.is_null()).then(|| read_element(was)).transpose()?;
+    if was.as_ref().is_some_and(|was| !alike(was, &element)) {
         return Err(ModelError::InvalidDomain);
-    };
+    }
     element.frame = maybe(&value["frame"])?;
     let ends = list(&value["ends"], 2)?;
     if let Form::Line(line) = &mut element.form {
@@ -318,6 +331,7 @@ fn read_part(value: &Value) -> Read<Part> {
         }
     }
     element.check()?;
+    was.iter().try_for_each(Element::check)?;
     let place = match list(&value["at"], 2)? {
         [] => None,
         [above, below] => Some(Place {
@@ -328,6 +342,7 @@ fn read_part(value: &Value) -> Read<Part> {
     };
     Ok(Part {
         element: Rc::new(element),
+        was: was.map(Rc::new),
         parts,
         place,
     })

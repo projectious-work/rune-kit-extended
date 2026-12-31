@@ -2,12 +2,14 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use super::drawing::Mark;
 use crate::model::base::{Id, ModelError};
 
 mod change;
 mod day;
 mod exchanged;
 mod field;
+mod joint;
 mod shown;
 mod span;
 #[cfg(test)]
@@ -102,6 +104,8 @@ pub struct Records {
     pub scale: TimeScale,
     fields: Vec<RecordField>,
     records: Vec<Record>,
+    /// What names of new entries hold where several people change the list.
+    mark: Mark,
 }
 
 /// Refuses a list in which an identity stands twice.
@@ -116,6 +120,15 @@ fn unique<'a>(ids: impl Iterator<Item = &'a Id>) -> Result<(), ModelError> {
 }
 
 impl Records {
+    pub(super) fn mark(&self) -> &Mark {
+        &self.mark
+    }
+
+    /// Lets the names of new entries, fields and choices hold what the canvas says.
+    pub(super) fn set_mark(&mut self, mark: &Mark) {
+        self.mark = mark.clone();
+    }
+
     /// The size that a new one has, in points of the drawing.
     pub const USUAL: [f32; 2] = [720.0, 420.0];
 
