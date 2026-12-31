@@ -11,7 +11,7 @@ use crate::model::plan::{
     plan_days,
 };
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::{GanttDetailMessages, Messages, Written, fill};
+use crate::view::messages::{GanttDetailMessages, Messages, PlanEditMessages, Written, fill};
 
 pub(super) type Dates = Rc<dyn Fn(Date) -> String>;
 
@@ -172,6 +172,7 @@ fn planned(state: &GanttState, at: usize, messages: &Messages, dates: &Dates) ->
 pub(super) struct RowText<'a> {
     pub(super) messages: &'a Messages,
     pub(super) details: &'a GanttDetailMessages,
+    pub(super) tree: &'a PlanEditMessages,
     pub(super) dates: &'a Dates,
     pub(super) outline: bool,
 }

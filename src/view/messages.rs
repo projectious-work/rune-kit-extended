@@ -184,6 +184,8 @@ mod board;
 #[cfg(feature = "patterns")]
 mod people;
 #[cfg(feature = "planning")]
+mod plan_edit;
+#[cfg(feature = "planning")]
 mod planning;
 #[cfg(feature = "planning")]
 mod portfolio;
@@ -193,6 +195,8 @@ mod texts;
 pub use board::SwimlaneMessages;
 #[cfg(feature = "patterns")]
 pub use people::PeopleMessages;
+#[cfg(feature = "planning")]
+pub use plan_edit::PlanEditMessages;
 #[cfg(feature = "planning")]
 pub use planning::GanttDetailMessages;
 #[cfg(feature = "planning")]

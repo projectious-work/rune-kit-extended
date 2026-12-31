@@ -15,7 +15,7 @@ use super::text::{summary, written};
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Frame, Look, detail_marks, draw};
 use crate::model::time::Date;
-use crate::view::messages::{GanttDetailMessages, Locale, Messages, fill};
+use crate::view::messages::{GanttDetailMessages, Locale, Messages, PlanEditMessages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{plan_input, plan_picture};
 use crate::view::tokens::{Density, measures};
@@ -107,10 +107,13 @@ impl<S: 'static> GanttView<S> {
                 editable: false,
                 detailed: false,
                 outline: false,
+                structured: false,
+                touch: false,
                 locked: Rc::default(),
                 still: false,
                 messages: Rc::default(),
                 details: Rc::default(),
+                tree: Rc::default(),
             },
             data: Loadable::Ready(()),
             tree: TREE,
@@ -161,6 +164,24 @@ impl<S: 'static> GanttView<S> {
     /// [`PlanChange::Constraint`]: crate::model::plan::PlanChange::Constraint
     pub fn details(mut self, details: bool) -> GanttView<S> {
         self.link.detailed = details;
+        self
+    }
+
+    /// Lets the user also create, rename, delete and arrange tasks, where the view is
+    /// [`GanttView::editable`]: by buttons, by keys, by a double click on a title and by dragging a
+    /// row. Off unless turned on: a host turns it on when it stores [`PlanChange::Add`],
+    /// [`PlanChange::Remove`], [`PlanChange::Rename`] and [`PlanChange::Place`]. The Delete key then
+    /// deletes the current task, and U a dependency.
+    ///
+    /// A new task has the identity `task-<number>`; the host may give another one, and has to where
+    /// several people create tasks at the same time.
+    ///
+    /// [`PlanChange::Add`]: crate::model::plan::PlanChange::Add
+    /// [`PlanChange::Remove`]: crate::model::plan::PlanChange::Remove
+    /// [`PlanChange::Rename`]: crate::model::plan::PlanChange::Rename
+    /// [`PlanChange::Place`]: crate::model::plan::PlanChange::Place
+    pub fn structure(mut self, structure: bool) -> GanttView<S> {
+        self.link.structured = structure;
         self
     }
 
@@ -235,6 +256,8 @@ impl<S: 'static> GanttView<S> {
         self.link.bar_height = parts::bar_height(state, kit);
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.link.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
+        self.link.tree = Rc::new(kit.ext::<PlanEditMessages>().into_owned());
+        self.link.touch = measures(kit).target > 0.0;
         self.link.first_day = kit.ext::<Locale>().first_day_of_week as u8;
         let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());
         let mut pending: BTreeSet<Id> = proposed.cloned().collect();

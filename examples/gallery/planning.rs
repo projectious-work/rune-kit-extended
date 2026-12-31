@@ -1,6 +1,6 @@
 //! The pages of the group "Planning": a made-up project as a plan, a roadmap, a calendar and a resource view
-//! (`gantt-view@v2`, `gantt-editing@v2`, `planning-views@v1`). The gallery is the host: it accepts
-//! or refuses each change that the Gantt view proposes, shows the accepted plan in all four views
+//! (`gantt-view@v2`, `gantt-editing@v3`, `planning-views@v2`). The gallery is the host: it accepts
+//! or refuses each change that the plan, the roadmap or the calendar proposes, shows the accepted plan in all four views
 //! and keeps the selected task when the view changes.
 
 use std::collections::HashSet;
@@ -59,6 +59,8 @@ pub struct Planning {
     answer: Answer,
     /// The accepted changes, for undo.
     done: Vec<PlanChange>,
+    /// Whether the plan may be another one than at the start.
+    touched: bool,
 }
 
 /// A day of 2026, counted from 2 March, a Monday.
@@ -165,9 +167,14 @@ fn by_person(plan: &Plan) -> Vec<TaskGroup> {
     plan.resources().iter().map(group).collect()
 }
 
+/// The plan that the pages start with and go back to.
+fn start() -> Plan {
+    plan().unwrap_or_default()
+}
+
 impl Planning {
     pub fn new() -> Planning {
-        let plan = plan().unwrap_or_default();
+        let plan = start();
         let mut gantt = GanttState::new("gantt", plan.clone(), Zone::utc());
         gantt.set_calendar(Some(WorkCalendar::default()));
         gantt.set_baseline(baseline());
@@ -191,6 +198,7 @@ impl Planning {
             said: String::new(),
             answer: Answer::Accept,
             done: Vec::new(),
+            touched: false,
         }
     }
 
@@ -199,11 +207,58 @@ impl Planning {
         let Ok(plan) = self.gantt.plan().applied(change) else {
             return false;
         };
+        self.set_plan(plan);
+        self.touched = true;
+        true
+    }
+
+    fn set_plan(&mut self, plan: Plan) {
         self.roadmap.set_plan(plan.clone());
         self.calendar.set_plan(plan.clone());
         self.resources.set_plan(plan.clone());
         self.gantt.set_plan(plan);
-        true
+    }
+
+    /// Shows the plan of the start again. What waits for an answer is answered with no.
+    fn reset(&mut self) {
+        let shown = self.shown;
+        for view in [Shown::Plan, Shown::Roadmap, Shown::Calendar] {
+            self.shown = view;
+            while let Some(proposal) = self.first_open() {
+                self.answered(&proposal, Some("The plan was reset"));
+            }
+        }
+        self.shown = shown;
+        self.set_plan(start());
+        self.done.clear();
+        self.touched = false;
+        self.said = "The plan is as at the start".into();
+    }
+
+    /// The oldest open proposal of the shown view.
+    fn first_open(&self) -> Option<PlanProposal> {
+        let open = match self.shown {
+            Shown::Plan => self.gantt.proposals(),
+            Shown::Roadmap => self.roadmap.proposals(),
+            Shown::Calendar => self.calendar.proposals(),
+            Shown::Resources => &[],
+        };
+        open.first().cloned()
+    }
+
+    /// Gives the shown view the answer: a reason where the change is refused.
+    fn answered(&mut self, proposal: &PlanProposal, refused: Option<&str>) {
+        let number = proposal.number;
+        // The proposal is one that the view holds open, so the answer cannot be late.
+        let _ = match (self.shown, refused) {
+            (Shown::Plan, None) => self.gantt.accept(number),
+            (Shown::Plan, Some(reason)) => self.gantt.reject(number, reason),
+            (Shown::Roadmap, None) => self.roadmap.accept(number),
+            (Shown::Roadmap, Some(reason)) => self.roadmap.reject(number, reason),
+            (Shown::Calendar, None) => self.calendar.accept(number),
+            (Shown::Calendar, Some(reason)) => self.calendar.reject(number, reason),
+            (Shown::Resources, _) => return,
+        };
     }
 
     /// Shows the view of a page, with the chosen task in it; other pages change nothing.
@@ -232,7 +287,11 @@ impl Planning {
     fn words(&self) -> &str {
         match self.shown {
             _ if !self.said.is_empty() => &self.said,
-            Shown::Plan => "Finished work has the full color, open work is pale.",
+            Shown::Plan => "Drag a row or a bar, or double-click a title to rename it.",
+            Shown::Roadmap => {
+                "Drag a task to other days or into another lane, and its ends to change its length."
+            }
+            Shown::Calendar => "Drag a task to another day, and its ends to change its length.",
             _ => "Choose a task: the other views of the plan go to it too.",
         }
     }
@@ -244,11 +303,10 @@ impl Planning {
 
     fn accept(&mut self, proposal: &PlanProposal) {
         if !self.apply(&proposal.change) {
-            let _ = self.gantt.reject(proposal.number, "The plan has changed");
+            self.answered(proposal, Some("The plan has changed"));
             return;
         }
-        // The proposal is one that the view holds open, so the answer cannot be late.
-        let _ = self.gantt.accept(proposal.number);
+        self.answered(proposal, None);
         self.done.push(proposal.change.clone());
         self.said = if proposal.contradicts.is_empty() {
             "Change accepted".into()
@@ -259,9 +317,7 @@ impl Planning {
     }
 
     fn refuse(&mut self, proposal: &PlanProposal) {
-        let _ = self
-            .gantt
-            .reject(proposal.number, "The host refuses changes");
+        self.answered(proposal, Some("The host refuses changes"));
         self.said = "Change refused".into();
     }
 
@@ -286,7 +342,7 @@ impl Planning {
 
     /// Answers the oldest open proposal.
     fn decide(&mut self, accept: bool) {
-        let Some(proposal) = self.gantt.proposals().first().cloned() else {
+        let Some(proposal) = self.first_open() else {
             return;
         };
         if accept {
@@ -339,6 +395,7 @@ fn view(state: &Gallery, k: &Kit) -> El {
             )
             .editable(true)
             .details(true)
+            .structure(true)
             .outline(true)
             .on_event(|g: &mut Gallery, event, _| g.planning.event(&event));
             if let Some(today) = today {
@@ -356,10 +413,12 @@ fn view(state: &Gallery, k: &Kit) -> El {
                 |g: &Gallery| &g.planning.roadmap,
                 |g| &mut g.planning.roadmap,
             )
-            .on_event(|g: &mut Gallery, event, _| {
-                if let RoadmapEvent::CurrentChanged(task) = event {
-                    g.planning.choose(&task);
-                }
+            .editable(true)
+            .structure(true)
+            .on_event(|g: &mut Gallery, event, _| match event {
+                RoadmapEvent::CurrentChanged(task) => g.planning.choose(&task),
+                RoadmapEvent::Proposed(proposal) => g.planning.proposed(&proposal),
+                _ => {}
             });
             if let Some(today) = today {
                 view = view.today(today);
@@ -373,10 +432,11 @@ fn view(state: &Gallery, k: &Kit) -> El {
                 |g: &Gallery| &g.planning.calendar,
                 |g| &mut g.planning.calendar,
             )
-            .on_event(|g: &mut Gallery, event, _| {
-                if let CalendarEvent::CurrentChanged(task) = event {
-                    g.planning.choose(&task);
-                }
+            .editable(true)
+            .on_event(|g: &mut Gallery, event, _| match event {
+                CalendarEvent::CurrentChanged(task) => g.planning.choose(&task),
+                CalendarEvent::Proposed(proposal) => g.planning.proposed(&proposal),
+                _ => {}
             });
             if let Some(today) = today {
                 view = view.today(today);
@@ -437,14 +497,18 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
     let mut parts = vec![
         text("Host:").font(k.ty.small).color(k.c.text_muted),
         control,
-        Button::new("Group by person")
-            .control_size(ControlSize::Small)
-            .pressed(!planning.gantt.groups().is_empty())
-            .on_press(|g: &mut Gallery| g.planning.by_person())
-            .build(k)
-            .key("planning/by-person"),
     ];
-    if !planning.gantt.proposals().is_empty() {
+    if planning.shown == Shown::Plan {
+        parts.push(
+            Button::new("Group by person")
+                .control_size(ControlSize::Small)
+                .pressed(!planning.gantt.groups().is_empty())
+                .on_press(|g: &mut Gallery| g.planning.by_person())
+                .build(k)
+                .key("planning/by-person"),
+        );
+    }
+    if planning.first_open().is_some() {
         parts.push(button(k, "planning/yes", "Accept change", |g| {
             g.planning.decide(true);
         }));
@@ -457,6 +521,11 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
             g.planning.undo();
         }));
     }
+    if planning.touched {
+        parts.push(button(k, "planning/reset", "Reset", |g| {
+            g.planning.reset();
+        }));
+    }
     parts
 }
 
@@ -464,7 +533,7 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let planning = &state.planning;
     let mut items = Vec::new();
-    if planning.shown == Shown::Plan {
+    if planning.shown != Shown::Resources {
         items = tools(planning, k);
     }
     items.push(layout::status(k, "planning/said", planning.words()));

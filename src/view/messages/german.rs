@@ -83,7 +83,7 @@ use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
 use super::{FileManagerMessages, ViewerMessages};
 #[cfg(feature = "planning")]
-use super::{GanttDetailMessages, PortfolioMessages};
+use super::{GanttDetailMessages, PlanEditMessages, PortfolioMessages};
 #[cfg(feature = "math")]
 use super::{MathInputMessages, MathMessages};
 #[cfg(feature = "notices")]
@@ -292,6 +292,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "planning")]
     let kit = kit
         .with_ext(GanttDetailMessages::german())
+        .with_ext(PlanEditMessages::german())
         .with_ext(PortfolioMessages::german());
     #[cfg(feature = "scheduling")]
     let kit = kit.with_ext(ScheduleMessages::german());

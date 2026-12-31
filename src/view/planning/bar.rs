@@ -6,6 +6,7 @@ use std::rc::Rc;
 use rune::{El, Icon, col, row, text};
 use rune_kit::{Kit, glyphs};
 
+use super::arranging::Aim;
 use super::common::{is_narrow, sign_button};
 use super::detailing::Detail;
 use super::edit::{Action, Draft, Notice};
@@ -34,40 +35,69 @@ type Press<S> = Box<dyn Fn(&Link<S>, &mut S, &mut rune::Tx)>;
 /// alone, and what it does.
 type Entry<S> = (&'static str, String, Option<&'static Icon>, Press<S>);
 
-/// An action that can start: its name in the key, its label and its key. The first ones are the
-/// frequent ones, which stand in the line.
-type Start<'a> = (&'static str, &'a str, &'a str, Action);
+/// An action that can start: its name in the key, its label and its key.
+type Start<'a> = (&'static str, &'a str, String, Action);
 
-/// How many of [`starts`] stand in the line.
-const FREQUENT: usize = 3;
-
-/// The actions that can start.
-fn starts<S>(link: &Link<S>) -> Vec<Start<'_>> {
-    let (messages, details) = (&link.messages, &link.details);
-    let mut out: Vec<Start<'_>> = vec![
-        ("move", &messages.gantt_move, "M", Action::Move),
-        (
+/// The actions that can start with the current task, or without one: the frequent ones, which stand
+/// in the line, and those in its menu.
+fn starts<S>(link: &Link<S>, any: bool) -> [Vec<Start<'_>>; 2] {
+    let (messages, details, tree) = (&link.messages, &link.details, &link.tree);
+    let own = |name, label, key: &str, action| -> Start<'_> { (name, label, key.into(), action) };
+    let milestone = own(
+        "milestone",
+        &tree.new_milestone,
+        &tree.milestone_key,
+        Action::NewMilestone,
+    );
+    let mut frequent = Vec::new();
+    if link.structured {
+        frequent.push(own("new", &tree.new_task, "N", Action::New));
+        if !any {
+            return [frequent, vec![milestone]];
+        }
+        frequent.push(own("rename", &tree.rename, "R", Action::Rename));
+    }
+    frequent.extend([
+        own("move", &messages.gantt_move, "M", Action::Move),
+        own(
             "progress",
             &messages.gantt_change_progress,
             "P",
             Action::Progress,
         ),
-        ("link", &messages.gantt_link, "L", Action::Link),
-        ("start", &messages.gantt_change_start, "S", Action::Start),
-        ("end", &messages.gantt_change_end, "E", Action::End),
-        (
-            "unlink",
-            &messages.gantt_unlink,
-            &messages.gantt_delete_key,
-            Action::Unlink,
-        ),
+        own("link", &messages.gantt_link, "L", Action::Link),
+    ]);
+    let mut rest = vec![
+        own("start", &messages.gantt_change_start, "S", Action::Start),
+        own("end", &messages.gantt_change_end, "E", Action::End),
     ];
+    let unlink = if link.structured {
+        "U"
+    } else {
+        &messages.gantt_delete_key
+    };
+    rest.push(own(
+        "unlink",
+        &messages.gantt_unlink,
+        unlink,
+        Action::Unlink,
+    ));
+    if link.structured {
+        let arrow = |arrow: &str| format!("{}{arrow}", tree.arrange_key);
+        rest.push(milestone);
+        rest.extend([
+            ("deeper", &*tree.deeper, arrow("→"), Action::Deeper),
+            ("higher", &*tree.higher, arrow("←"), Action::Higher),
+            ("earlier", &*tree.earlier, arrow("↑"), Action::Earlier),
+            ("later", &*tree.later, arrow("↓"), Action::Later),
+        ]);
+    }
     if link.detailed {
-        out.extend([
-            ("split", details.split.as_str(), "X", Action::Split),
-            ("join", &details.join, "J", Action::Join),
-            ("deadline", &details.set_deadline, "D", Action::Deadline),
-            (
+        rest.extend([
+            own("split", &details.split, "X", Action::Split),
+            own("join", &details.join, "J", Action::Join),
+            own("deadline", &details.set_deadline, "D", Action::Deadline),
+            own(
                 "constraint",
                 &details.set_constraint,
                 "C",
@@ -75,12 +105,20 @@ fn starts<S>(link: &Link<S>) -> Vec<Start<'_>> {
             ),
         ]);
     }
-    out
+    if link.structured {
+        let key = &messages.gantt_delete_key;
+        rest.push(own("delete", &tree.delete, key, Action::Delete));
+    }
+    [frequent, rest]
 }
 
 /// The keys of the actions that the view offers.
 pub(super) fn keys<S>(link: &Link<S>) -> String {
-    let keys = &link.messages.gantt_edit_keys;
+    let keys = if link.structured {
+        &link.tree.keys
+    } else {
+        &link.messages.gantt_edit_keys
+    };
     if link.detailed {
         format!("{keys}, {}", link.details.keys)
     } else {
@@ -146,6 +184,7 @@ fn steps<S: 'static>(draft: &Draft, link: &Link<S>) -> Vec<Entry<S>> {
             step("previous", &messages.gantt_previous, back, -1),
             step("next", &messages.gantt_next, on, 1),
         ],
+        Draft::Name(_) | Draft::Carry(_) => Vec::new(),
     };
     if matches!(draft, Draft::Link { .. }) {
         let press: Press<S> = Box::new(|link, s, tx| link.retype(s, 1, tx));
@@ -181,22 +220,34 @@ pub(super) fn edit_line<S: 'static>(
     };
     let said = words::preview(state, &link.text(messages));
     let Some(said) = said else {
-        return line().child(if state.current().is_some() {
-            actions(link, state, kit, layer).grow(1.0)
-        } else {
-            text(messages.gantt_choose.clone())
-                .key(format!("{}/edit/choose", state.key))
-                .font(caption(kit))
-                .color(kit.c.text_muted)
-                .wrap()
-        });
+        if state.current().is_some() {
+            return line().child(actions(link, state, kit, layer).grow(1.0));
+        }
+        let choose = text(messages.gantt_choose.clone())
+            .key(format!("{}/edit/choose", state.key))
+            .font(caption(kit))
+            .color(kit.c.text_muted)
+            .wrap();
+        if !link.structured {
+            return line().child(choose.grow(1.0).min_w(0.0));
+        }
+        // The first task of a plan has none before it.
+        let new = actions(link, state, kit, layer);
+        if is_narrow(state.wide, kit) {
+            // Beside the buttons there is no room for the words.
+            let both = col().gap(layout.space.related).grow(1.0).min_w(0.0);
+            return line().child(both.child(choose).child(new.self_stretch()));
+        }
+        let new = new.min_w(HINT_ROWS * layout.size.row);
+        return line().child(new).child(choose.grow(1.0).min_w(0.0));
     };
     let said = text(said)
         .key(format!("{}/preview", state.key))
         .font(caption(kit))
         .color(kit.c.text_base);
     // A drag has no buttons: nobody can press them.
-    let entries = match state.draft.as_ref().filter(|_| state.grab.is_none()) {
+    let held = state.grab.is_some() || state.carried().is_some();
+    let entries = match state.draft.as_ref().filter(|_| !held) {
         Some(draft) => steps(draft, link),
         None => return line().child(said.wrap().grow(1.0).min_w(0.0)),
     };
@@ -240,16 +291,25 @@ fn actions<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, layer: &mu
         move |s: &S| &get(s).edits,
         move |s: &mut S| &mut get_mut(s).edits,
     );
-    for (at, (name, label, key, _)) in starts(link).into_iter().enumerate() {
-        let item = ToolItem::action(Id::new(name), label).shortcut(key);
-        tools = tools.item(if at < FREQUENT { item } else { item.in_menu() });
+    let any = state.current().is_some();
+    let [frequent, rest] = starts(link, any);
+    for (name, label, key, _) in frequent {
+        tools = tools.item(ToolItem::action(Id::new(name), label).shortcut(key));
+    }
+    for (name, label, key, _) in rest {
+        tools = tools.item(
+            ToolItem::action(Id::new(name), label)
+                .shortcut(key)
+                .in_menu(),
+        );
     }
     let link = link.clone();
     #[cfg(feature = "stories")]
     let tools = if link.still { tools.still() } else { tools };
     let tools = tools.on_choose(move |s: &mut S, id, tx| {
-        let action = starts(&link)
+        let action = starts(&link, any)
             .into_iter()
+            .flatten()
             .find(|start| start.0 == id.as_str());
         if let Some((.., action)) = action {
             link.begin(s, action, tx);
@@ -262,9 +322,9 @@ fn actions<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, layer: &mu
 pub(super) fn notice<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -> Option<El> {
     let messages = &link.messages;
     let said = match state.notice.as_ref()? {
-        Notice::Rejected { task, reason } => fill(
+        Notice::Rejected { title, reason, .. } => fill(
             &messages.gantt_rejected,
-            &[("title", words::title(state, task)), ("reason", reason)],
+            &[("title", title), ("reason", reason)],
         ),
         Notice::Refused(refusal) => words::refusal(state, refusal, &link.text(messages)),
     };
@@ -389,7 +449,15 @@ fn preview(state: &GanttState, frame: &Frame, out: &mut Vec<Primitive>) {
         Some((at, frame.y(row)))
     };
     match &state.draft {
-        None => {}
+        // The title is written in its row.
+        None | Some(Draft::Name(_)) => {}
+        Some(Draft::Carry(carried)) => {
+            if let Some(Aim::Above { row, .. }) = carried.aim {
+                let y = frame.y(row);
+                let line = vec![[0.0, y], [frame.width, y]];
+                out.push(stroke(line, 2.0, StrokePattern::Solid, PaintRole::Preview));
+            }
+        }
         Some(Draft::Detail(changed)) => detail(state, changed, frame, out),
         Some(Draft::Time { .. }) => {
             if let Some((task, after)) = state.preview()

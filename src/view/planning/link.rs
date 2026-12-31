@@ -11,7 +11,7 @@ use super::text::{Dates, RowText, row_name};
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::{GanttDetailMessages, Messages};
+use crate::view::messages::{GanttDetailMessages, Messages, PlanEditMessages};
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, GanttEvent, &mut Tx)>;
 /// Finds the state of a Gantt view in the host's state, also one inside another state.
@@ -43,12 +43,17 @@ pub(super) struct Link<S> {
     /// Whether it also stores pauses, deadlines and constraints, and wants outline numbers.
     pub(super) detailed: bool,
     pub(super) outline: bool,
+    /// Whether it also stores new, renamed, deleted and arranged tasks.
+    pub(super) structured: bool,
+    /// Whether fingers use the view, of the last build.
+    pub(super) touch: bool,
     pub(super) locked: Rc<BTreeSet<Id>>,
     /// Whether the view takes no input, in a story.
     pub(super) still: bool,
     /// The texts of the `Kit` of the last build, for what the handlers say.
     pub(super) messages: Rc<Messages>,
     pub(super) details: Rc<GanttDetailMessages>,
+    pub(super) tree: Rc<PlanEditMessages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -68,10 +73,13 @@ impl<S> Clone for Link<S> {
             editable: self.editable,
             detailed: self.detailed,
             outline: self.outline,
+            structured: self.structured,
+            touch: self.touch,
             locked: self.locked.clone(),
             still: self.still,
             messages: self.messages.clone(),
             details: self.details.clone(),
+            tree: self.tree.clone(),
         }
     }
 }
@@ -144,6 +152,7 @@ impl<S: 'static> Link<S> {
         RowText {
             messages,
             details: &self.details,
+            tree: &self.tree,
             dates: &self.dates,
             outline: self.outline,
         }
@@ -336,6 +345,8 @@ impl<S: 'static> Link<S> {
     pub(super) fn press_row(&self, s: &mut S, task: &Id, tx: &mut Tx) {
         let state = self.state(s);
         tx.focus(format!("{}/grid", state.key), false);
+        self.settle_title(s, tx);
+        let state = self.state(s);
         state.cancel_draft();
         let row = state.shown().position(|id| id == task);
         if let Some(row) = row
@@ -404,6 +415,9 @@ impl<S: 'static> Link<S> {
         tx: &mut Tx,
     ) -> bool {
         let mods = event.mods;
+        if self.arrange_key(s, event, tx) {
+            return true;
+        }
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
         }
