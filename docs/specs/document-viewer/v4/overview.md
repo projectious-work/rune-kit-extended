@@ -27,7 +27,7 @@ formulas: what stands between dollar signs is set as in a printed paper.
 
 ## Assumptions and dependencies
 
-- `diagram-view@v1` uses the same limit for diagrams of its own.
+- `diagram-view@v2` uses the same limit for diagrams of its own.
 - Rune draws the diagrams and reads them for its search as well.
 - `view.math` reads and sets one formula, with limits of its own.
 - Hosts that need larger diagrams raise the limit themselves.

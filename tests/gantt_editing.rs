@@ -1,4 +1,4 @@
-//! Editing of the Gantt view (`gantt-editing@v1`) without a window, along the journeys.
+//! Editing of the Gantt view (`gantt-editing@v2`) without a window, along the journeys.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

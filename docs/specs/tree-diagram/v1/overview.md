@@ -23,7 +23,7 @@ opened, a table with levels (F-82).
 ## Assumptions and dependencies
 
 - The application holds the whole hierarchy in memory.
-- Zoom and pan work as in `diagram-view@v1`.
+- Zoom and pan work as in `diagram-view@v2`.
 
 ## Decisions and alternatives
 

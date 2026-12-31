@@ -4,7 +4,7 @@ version = 2
 status = "draft"
 supersedes = "kanban-board@v1"
 basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-39", "F-97"]
+roadmap = ["F-39", "F-97", "F-127"]
 
 [answers]
 figures = false

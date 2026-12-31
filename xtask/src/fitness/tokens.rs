@@ -9,7 +9,7 @@ use crate::scan::{Tok, Token};
 use std::collections::BTreeSet;
 
 const CONTRACT: &str = "docs/token-contract.md";
-/// The file of the design layer, whose structs are all token groups (`design-layer@v1`, `DSL-013`).
+/// The file of the design layer, whose structs are all token groups (`design-layer@v5`, `DSL-013`).
 const DESIGN: &str = "src/view/tokens/design.rs";
 /// The cells of a row (`contract.header`).
 const CELLS: usize = 7;

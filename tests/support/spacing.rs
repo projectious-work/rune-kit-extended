@@ -1,4 +1,4 @@
-//! Measures the distances between separate controls (`separate_controls` of `design-layer@v3`) in
+//! Measures the distances between separate controls (`separate_controls` of `design-layer@v5`) in
 //! a headless window, for the tests of the components and of the gallery.
 
 use rune_kit_extended::rune::{ElementInfo, Runtime};

@@ -3,8 +3,8 @@ kind = "feature"
 version = 2
 status = "draft"
 supersedes = "core-charts@v1"
-basis = ["rune-kit-extended-architecture@v6"]
-roadmap = ["F-11"]
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-11", "F-124", "F-128"]
 
 [answers]
 figures = false

@@ -1,5 +1,5 @@
 //! Compiled evidence for `docs/upstream-inventory.md`: one module per entry, named as its identity
-//! (upstream-inventory@v1, UPI-013). Each module uses the entry's Rune items and tests what they do
+//! (upstream-inventory@v2, UPI-013). Each module uses the entry's Rune items and tests what they do
 //! at the pinned revision. A removed item stops this build; a closed gap fails its test (UPI-018).
 //!
 //! The tests run without a window, a GPU or a theme and touch no network, process or file

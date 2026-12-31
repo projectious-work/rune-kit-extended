@@ -96,10 +96,10 @@ and a control for the density. How the documentation site offers the gallery is 
 
 ## Assumptions and dependencies
 
-- The features of the new pages are implemented as their own specifications say, and `color-themes@v1` too.
-- `projectious-theme@v1` is implemented, and the theme is there in a version without a dependency on this crate.
+- The features of the new pages are implemented as their own specifications say, and `color-themes@v2` too.
+- `projectious-theme@v2` is implemented, and the theme is there in a version without a dependency on this crate.
 - The examples of Rune's gallery at the pinned revision and those of the theme's kitchen sink, both under the MIT license.
-- The distances of `design-layer@v3` are implemented in the gallery.
+- The distances of `design-layer@v5` are implemented in the gallery.
 
 ## Decisions and alternatives
 

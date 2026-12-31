@@ -1,5 +1,5 @@
 //! The gallery: every part of rune-kit-extended that exists so far, in a window or a browser
-//! (`gallery-application@v1`, `docs/gallery.md`).
+//! (`gallery-application@v6`, `docs/gallery.md`).
 
 #[path = "app.rs"]
 mod app;

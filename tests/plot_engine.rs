@@ -1,4 +1,4 @@
-//! The plot engine (`plot-engine@v1`) without a window: journeys J1 to J5. It also writes
+//! The plot engine (`plot-engine@v2`) without a window: journeys J1 to J5. It also writes
 //! pictures to `target/gallery/plot-engine/`.
 
 // Helpers of a test are test code too.

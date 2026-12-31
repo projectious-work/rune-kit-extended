@@ -1,4 +1,4 @@
-//! The data grid (`data-grid@v1`) without a window.
+//! The data grid (`data-grid@v5`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

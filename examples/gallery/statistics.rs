@@ -1,4 +1,4 @@
-//! The statistical charts of the page `charts`, from computed data (`statistical-charts@v1`).
+//! The statistical charts of the page `charts`, from computed data (`statistical-charts@v2`).
 
 use rune::{El, col};
 use rune_kit_extended::model::base::{Id, ModelError};

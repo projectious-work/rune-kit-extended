@@ -1,4 +1,4 @@
-//! Statistical charts (`statistical-charts@v1`) without a window: journeys J1 to J4. It also
+//! Statistical charts (`statistical-charts@v2`) without a window: journeys J1 to J4. It also
 //! writes pictures to `target/gallery/statistical-charts/`.
 
 // Helpers of a test are test code too.

@@ -25,7 +25,7 @@ prevails for them.
 
 - **XLS-020** A grid SHALL give a sheet with the rows, the order and the columns that the host names, with the titles in the
   first row. That row SHALL stay in view when the sheet scrolls.
-- **XLS-021** The same sheet SHALL give delimited text by the rules of `data-grid@v2`, its protection against formulas
+- **XLS-021** The same sheet SHALL give delimited text by the rules of `data-grid@v5`, its protection against formulas
   included.
 
 ## Quality

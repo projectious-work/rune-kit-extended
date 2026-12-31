@@ -1,4 +1,4 @@
-//! Version history (`version-history@v1`), without a window.
+//! Version history (`version-history@v2`), without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

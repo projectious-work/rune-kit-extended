@@ -770,7 +770,7 @@ tiers = ["supported", "investigated"]
 
 # Code taken from Rune's own gallery and from the theme's kitchen sink, for the example gallery only (RKA-096).
 [upstream_examples]
-# Beside the gallery: the rules for its distances (design-layer@v3, no-literal-size) do not fit copied code.
+# Beside the gallery: the rules for its distances (design-layer@v5, no-literal-size) do not fit copied code.
 folder = "examples/standard_components/"
 source = "examples/kit-gallery/src/stories of the pinned Rune revision, MIT; demo/kitchen-sink/src/stories of the recorded version of rune-theme-projectious, MIT"
 files = ["LICENSE-RUNE", "LICENSE-THEME", "README.md (revisions and changes)"]

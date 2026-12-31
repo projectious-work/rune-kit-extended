@@ -54,7 +54,7 @@ contrast and drew one page of the gallery with each theme; the other components 
 - **One mapping, no code per theme.** A new theme is one row in the table.
 - **Surfaces keep the hue of the background.** Rune tints them with the more colorful of background and text, which gave
   Everforest Dark brown rows on green.
-- **No `Design` attached.** The design layer (`design-layer@v3`, `DSL-019`) gives a theme of colors alone the neutral
+- **No `Design` attached.** The design layer (`design-layer@v5`, `DSL-019`) gives a theme of colors alone the neutral
   measures. A host applies the layer to a theme as it does to the neutral `Kit`.
 - **The choice belongs to the host**, as all state does. It stores the identity, which is why that is stable.
 - **Code in documents** keeps the colors that Rune derives for code from the `Kit`; a mapping to the ten colors can follow.

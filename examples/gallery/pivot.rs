@@ -1,4 +1,4 @@
-//! The page `pivot` (`pivot-tables@v1`): made-up orders, totalled by the fields that the user puts
+//! The page `pivot` (`pivot-tables@v3`): made-up orders, totalled by the fields that the user puts
 //! on rows and columns, beside the lists of those fields.
 
 use rune::{El, Tx, col};

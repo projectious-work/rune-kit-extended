@@ -6,7 +6,7 @@ icon: list
 ---
 
 This page follows the frozen concept,
-[`rune-kit-extended@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v2).
+[`rune-kit-extended@v5`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v5).
 It describes the whole plan. Version 0.2.0 has a part of it: the
 [reference](reference.md) lists what each Cargo feature contains today, and the
 [roadmap](roadmap.md) shows the order of work.

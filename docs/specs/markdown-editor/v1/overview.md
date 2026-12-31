@@ -24,7 +24,7 @@ dictionary of our own, storing drafts, opening files.
 ## Assumptions and dependencies
 
 - Rune Kit's code editor holds the source; its undo, selection, clipboard and input methods are used as they are.
-- The preview is the document viewer (`document-viewer@v1`) with its rules for links, pictures and limits.
+- The preview is the document viewer (`document-viewer@v4`) with its rules for links, pictures and limits.
 
 ## Decisions and alternatives
 

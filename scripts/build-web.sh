@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the browser gallery into target/gallery/web (gallery-application@v1), in the development
+# Build the browser gallery into target/gallery/web (gallery-application@v6), in the development
 # container. The folder holds static files only; scripts/build-macos.sh web serves them.
 set -euo pipefail
 

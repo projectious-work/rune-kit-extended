@@ -62,7 +62,6 @@ Approving this version settles these questions as written:
 | Point | Who decides | By when |
 |---|---|---|
 | Trial with a real phone: whether one finger for the page and two for the map feel right | Bernhard | joint review before v1.0 |
-| German texts for `MapMessages` | the package for German texts | joint review before v1.0 |
 
 ## Release and rollback
 

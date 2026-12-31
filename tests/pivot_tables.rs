@@ -1,4 +1,4 @@
-//! The pivot (`pivot-tables@v1`) without a window.
+//! The pivot (`pivot-tables@v3`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

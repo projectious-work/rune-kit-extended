@@ -1,4 +1,4 @@
-//! The state of the gallery and its view (`gallery-application@v1`). `main.rs` runs it in a
+//! The state of the gallery and its view (`gallery-application@v6`). `main.rs` runs it in a
 //! window; the tests include this file with `#[path]` and drive it headless (`GAL-040`).
 
 // A test build uses a part of what `main.rs` uses.

@@ -1,4 +1,4 @@
-//! The Gantt view (`gantt-view@v1`) without a window, along the journeys.
+//! The Gantt view (`gantt-view@v2`) without a window, along the journeys.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

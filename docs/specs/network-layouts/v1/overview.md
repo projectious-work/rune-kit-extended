@@ -10,7 +10,7 @@ Users explore large graphs and task networks that are arranged automatically (F-
 ## Scope and non-goals
 
 1. **Model** (`model.graph`): five arrangements for any nodes with sizes, and `Network` for named nodes. Pure Rust.
-2. **View** (`view.graph`): `NetworkMapView` for up to 10,000 nodes. `GraphView` of `diagram-view@v1` can take its
+2. **View** (`view.graph`): `NetworkMapView` for up to 10,000 nodes. `GraphView` of `diagram-view@v2` can take its
    places from the same model, for example for a task network with cards.
 
 **Non-goals:** editing (see `node-editor@v1`), moving single nodes, live simulation of forces, graphs in three
@@ -24,7 +24,7 @@ dimensions, bundled lines.
 ## Assumptions and dependencies
 
 - The application holds the whole graph in memory.
-- Zoom and pan work as in `diagram-view@v1`.
+- Zoom and pan work as in `diagram-view@v2`.
 
 ## Decisions and alternatives
 

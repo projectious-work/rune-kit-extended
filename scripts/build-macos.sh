@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and show the rune-kit-extended gallery on a Mac (gallery-application@v1).
+# Build and show the rune-kit-extended gallery on a Mac (gallery-application@v6).
 #
 # Run it on the Mac, in Terminal. It installs nothing, changes no setting of the Mac and writes
 # only under target/. It works with the bash 3.2 that macOS ships.

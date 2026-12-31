@@ -1,4 +1,4 @@
-//! The design layer (`design-layer@v4`) without a window, along the journeys J1 to J4; J5 is in
+//! The design layer (`design-layer@v5`) without a window, along the journeys J1 to J4; J5 is in
 //! `xtask/tests/no_literal_size.rs`.
 
 // Helpers of a test are test code too.

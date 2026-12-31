@@ -1,4 +1,4 @@
-//! Advanced inputs (`advanced-inputs@v1`, draft), without a window. Each input stands in a page
+//! Advanced inputs (`advanced-inputs@v1`), without a window. Each input stands in a page
 //! beside other elements, as in an application.
 
 // Helpers of a test are test code too.

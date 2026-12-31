@@ -1,5 +1,5 @@
 //! The sparklines, the price chart and four core charts, from data that is computed,
-//! not measured (`core-charts@v1`, `financial-charts@v1`).
+//! not measured (`core-charts@v2`, `financial-charts@v1`).
 
 use super::statistics::{self, Statistics};
 use super::{Gallery, export, space};

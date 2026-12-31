@@ -1,6 +1,6 @@
 # Rune's own standard components
 
-The gallery shows these 214 examples on 38 pages below the heading "Rune" (`gallery-application@v4`, `GAL-067` to
+The gallery shows these 214 examples on 38 pages below the heading "Rune" (`gallery-application@v6`, `GAL-067` to
 `GAL-071`). The library contains none of this code (`RKA-096`).
 
 ## Where it comes from

@@ -14,7 +14,7 @@ the inputs that mouse and wheel already make (`RKA-098`), so views and hosts nee
 **Non-goals:** gestures with three fingers; turning by two fingers; a pen with pressure; holding a row of a table for a menu; a list
 that goes on by itself after a quick stroke of one finger in roadmap, resources and capacity.
 
-**Builds on:** `plot-engine@v1` and `gantt-editing@v1`, whose input and changes stay.
+**Builds on:** `plot-engine@v2` and `gantt-editing@v2`, whose input and changes stay.
 
 ## Success criteria
 

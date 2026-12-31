@@ -1,4 +1,4 @@
-//! Rune's own standard components (`gallery-application@v4`, GAL-067 to GAL-071): the examples of
+//! Rune's own standard components (`gallery-application@v6`, GAL-067 to GAL-071): the examples of
 //! Rune's gallery and of the kitchen sink of `rune-theme-projectious`, with the names, groups and order of
 //! the specification. `README.md` says where they come from and what differs.
 //!

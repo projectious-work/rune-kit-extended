@@ -81,7 +81,7 @@ scope: the values themselves, icons, a place where the choice of the user is sto
 
 - A version of `rune-theme-projectious` that depends on Rune only and publishes the values of `needs` for each appearance.
 - Both packages pin the same Rune revision.
-- `design-layer@v3` and the token groups of `groups` stay as they are.
+- `design-layer@v5` and the token groups of `groups` stay as they are.
 
 ## Decisions and alternatives
 
@@ -103,9 +103,7 @@ scope: the values themselves, icons, a place where the choice of the user is sto
 
 ## Open points
 
-| Point | Who decides | By when |
-|---|---|---|
-| Which tag of the theme is used; it changes no requirement | the owner, with the project of the theme | before the release of v0.2.0 |
+None.
 
 ## Release and rollback
 

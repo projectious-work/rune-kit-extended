@@ -3,7 +3,7 @@ kind = "feature"
 version = 1
 status = "draft"
 basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-30"]
+roadmap = ["F-30", "F-125"]
 
 [answers]
 figures = false

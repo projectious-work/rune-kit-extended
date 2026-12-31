@@ -4,7 +4,7 @@ version = 2
 status = "draft"
 supersedes = "gantt-view@v1"
 basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-13", "F-76", "F-89"]
+roadmap = ["F-13", "F-76", "F-89", "F-126"]
 
 [answers]
 figures = false

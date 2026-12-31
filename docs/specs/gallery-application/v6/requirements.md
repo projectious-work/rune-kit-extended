@@ -38,12 +38,12 @@ Mac** is the reference desktop (`RKA-048`).
   role and name of `accessibility`.
 - **GAL-010** The gallery SHALL take colors and fonts only from the `Kit` of the selected theme and appearance. The
   distances of its own frame and pages SHALL come from the design layer of that `Kit`, by the purposes of `space_use` in
-  `design-layer@v3` or, for the margins of a page, by its steps; the sizes of its own areas are constants of the
+  `design-layer@v5` or, for the margins of a page, by its steps; the sizes of its own areas are constants of the
   example.
 - **GAL-055** Every `Kit` that the gallery draws with SHALL come from one function, which a host of the gallery
   can replace (`test_entry`).
 - **GAL-042** The `Kit` of the theme `neutral` and of each color theme, in each appearance, SHALL carry the design layer
-  (`design-layer@v3`) at the density `Regular`, from which the components take their distances and row heights. A `Kit` that a
+  (`design-layer@v5`) at the density `Regular`, from which the components take their distances and row heights. A `Kit` that a
   host sets (`GAL-055`) and those of the other themes of `theme_choice` keep the layer and density that they carry. The gallery SHALL offer no choice of
   the density.
 - **GAL-043** In each theme and appearance, the edges of fields, boxes, radio buttons and neutral buttons SHALL have a
@@ -52,7 +52,7 @@ Mac** is the reference desktop (`RKA-048`).
   the navigation, SHALL have the colors that the `Kit` of the theme has without raised contrast, unless the
   system asks for more contrast.
 - **GAL-064** On the pages of the gallery, except inside the examples of `standard_page`, separate controls SHALL stand
-  at least `space.related` apart, as `DSL-016` of `design-layer@v3` defines and measures it.
+  at least `space.related` apart, as `DSL-016` of `design-layer@v5` defines and measures it.
 - **GAL-065** At the size of `example.window`, no control SHALL be cut off or reach into the margin of its page, except what
   a scrolling area holds.
 
