@@ -5,6 +5,7 @@ mod look;
 mod strokes;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use std::collections::BTreeMap;
 
