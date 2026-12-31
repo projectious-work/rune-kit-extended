@@ -92,7 +92,7 @@ fn title(rt: &Runtime<App<Own>>, id: &str) -> [f32; 2] {
 }
 
 #[test]
-fn ged_030_a_system_dropped_in_a_group_belongs_to_it() {
+fn gre_034_a_system_dropped_in_a_group_belongs_to_it() {
     let mut rt = start();
     let (from, to) = (middle(&rt, "map/node/mail"), title(&rt, "data"));
     drag(&mut rt, from, to);
@@ -113,7 +113,7 @@ fn ged_030_a_system_dropped_in_a_group_belongs_to_it() {
 }
 
 #[test]
-fn ged_031_a_connection_is_drawn_named_and_deleted() {
+fn gre_035_a_connection_is_drawn_named_and_deleted() {
     let mut rt = start();
     choose(&mut rt, "mail");
     let handle = middle(&rt, "map/link-handle");
@@ -133,7 +133,7 @@ fn ged_031_a_connection_is_drawn_named_and_deleted() {
 }
 
 #[test]
-fn ged_032_a_group_cannot_go_into_itself_or_into_a_system_it_is_linked_with() {
+fn gre_034_a_group_cannot_go_into_itself_or_into_a_system_it_is_linked_with() {
     let mut rt = start();
     choose(&mut rt, "apps");
     click(&mut rt, "map/edit/place");
@@ -153,7 +153,7 @@ fn ged_032_a_group_cannot_go_into_itself_or_into_a_system_it_is_linked_with() {
 }
 
 #[test]
-fn ged_033_groups_and_systems_are_added_and_a_report_keeps_them() {
+fn gre_036_groups_and_systems_are_added_and_a_report_keeps_them() {
     let mut rt = start();
     click(&mut rt, "map/edit/add-group");
     write(&mut rt, "Cloud");

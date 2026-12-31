@@ -77,7 +77,7 @@ fn id(id: &str) -> Id {
 }
 
 #[test]
-fn entries_of_a_tree_come_go_and_move() {
+fn gre_010_entries_of_a_tree_come_go_and_move() {
     let same = |a: &Tree, b: &Tree| a == b;
     let below = there_and_back(tree(), &tree().added("Finn", None, Some(&id("ben"))), same);
     assert_eq!(below.parent(5), Some(1));
@@ -103,7 +103,7 @@ fn entries_of_a_tree_come_go_and_move() {
 }
 
 #[test]
-fn a_tree_refuses_what_does_not_fit() {
+fn gre_011_a_tree_refuses_what_does_not_fit() {
     let mut now = tree();
     let circle = TreeChange::Place {
         id: id("ada"),
@@ -145,7 +145,7 @@ fn alike(a: &Network, b: &Network) -> bool {
 }
 
 #[test]
-fn nodes_of_a_network_come_go_and_move() {
+fn gre_010_nodes_of_a_network_come_go_and_move() {
     let start = network();
     let at = start.middle(0).expect("a place");
     let more = there_and_back(
@@ -178,7 +178,7 @@ fn nodes_of_a_network_come_go_and_move() {
 }
 
 #[test]
-fn groups_keep_their_colours() {
+fn gre_015_groups_keep_their_colours() {
     let mut now = network();
     for node in ["a", "b"] {
         let change = NetworkChange::Rename {
@@ -203,7 +203,7 @@ fn groups_keep_their_colours() {
 }
 
 #[test]
-fn a_network_refuses_what_does_not_fit() {
+fn gre_011_a_network_refuses_what_does_not_fit() {
     let mut now = network();
     let to = |place| NetworkChange::Move {
         nodes: vec![(id("a"), place)],
@@ -231,7 +231,7 @@ fn a_network_refuses_what_does_not_fit() {
 }
 
 #[test]
-fn systems_come_go_and_change_their_group() {
+fn gre_010_systems_come_go_and_change_their_group() {
     let same = |a: &Topology, b: &Topology| a == b;
     let start = topology();
     let more = there_and_back(
@@ -275,7 +275,7 @@ fn systems_come_go_and_change_their_group() {
 }
 
 #[test]
-fn a_topology_refuses_what_does_not_fit() {
+fn gre_011_a_topology_refuses_what_does_not_fit() {
     let mut now = topology();
     let place = |what: &str, within: &str| TopologyChange::Place {
         id: id(what),
@@ -300,7 +300,7 @@ fn a_topology_refuses_what_does_not_fit() {
 }
 
 #[test]
-fn a_report_changes_states_and_keeps_edits() {
+fn gre_013_a_report_changes_states_and_keeps_edits() {
     let mut history = EditHistory::new(topology());
     let name = TopologyChange::Rename {
         id: id("db"),
@@ -330,7 +330,7 @@ fn a_report_changes_states_and_keeps_edits() {
 }
 
 #[test]
-fn a_history_keeps_two_hundred_steps() {
+fn gre_012_a_history_keeps_two_hundred_steps() {
     let mut history = EditHistory::new(tree());
     for step in 0..205 {
         let change = TreeChange::Rename {

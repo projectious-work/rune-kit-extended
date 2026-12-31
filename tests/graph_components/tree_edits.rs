@@ -2,7 +2,7 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::graph::{EditHistory, Tree, TreeChange, TreeItem};
-use rune_kit_extended::rune::{El, Key, Mods, Runtime};
+use rune_kit_extended::rune::{El, Key, Mods, Runtime, TouchPhase};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{
     GraphEdit, TreeDiagramEvent, TreeDiagramState, TreeDiagramView,
@@ -95,7 +95,7 @@ fn choose(rt: &mut Runtime<App<Own>>, id: &str) {
 }
 
 #[test]
-fn ged_010_a_card_dropped_on_another_one_goes_below_it() {
+fn gre_030_a_card_dropped_on_another_one_goes_below_it() {
     let mut rt = start();
     let before = rect(&rt, "org/node/dan");
     let (from, to) = (middle(&rt, "org/node/eva"), middle(&rt, "org/node/dan"));
@@ -111,7 +111,7 @@ fn ged_010_a_card_dropped_on_another_one_goes_below_it() {
 }
 
 #[test]
-fn ged_011_a_card_dropped_beside_another_one_stands_beside_it() {
+fn gre_030_a_card_dropped_beside_another_one_stands_beside_it() {
     let mut rt = start();
     let from = middle(&rt, "org/node/dan");
     let [x, y, _, h] = rect(&rt, "org/node/ben");
@@ -124,7 +124,7 @@ fn ged_011_a_card_dropped_beside_another_one_stands_beside_it() {
 }
 
 #[test]
-fn ged_012_what_does_not_fit_changes_nothing() {
+fn gre_022_what_does_not_fit_changes_nothing() {
     let mut rt = start();
     let (from, to) = (middle(&rt, "org/node/ben"), middle(&rt, "org/node/eva"));
     hold(&mut rt, from, to);
@@ -138,13 +138,20 @@ fn ged_012_what_does_not_fit_changes_nothing() {
     assert!(!rt.state.own.history.can_undo());
     // The host has the last word.
     rt.state.own.refuses = true;
+    let _ = rt.take_announcements();
     let dan = middle(&rt, "org/node/dan");
     drag(&mut rt, to, dan);
     assert_eq!(below(&rt, "ben"), ["Eva"]);
+    let said = format!("{:?}", rt.take_announcements());
+    assert!(said.contains("Not possible"), "{said}");
+    rt.state.own.refuses = false;
+    drag(&mut rt, to, dan);
+    let said = format!("{:?}", rt.take_announcements());
+    assert!(said.contains("Eva moved"), "{said}");
 }
 
 #[test]
-fn ged_013_a_double_press_gives_a_name() {
+fn gre_025_a_double_press_gives_a_name() {
     let mut rt = start();
     let at = middle(&rt, "org/node/ben");
     tap(&mut rt, at, 2);
@@ -169,7 +176,7 @@ fn ged_013_a_double_press_gives_a_name() {
 }
 
 #[test]
-fn ged_014_entries_are_added_and_deleted() {
+fn gre_031_entries_are_added_and_deleted() {
     let mut rt = start();
     choose(&mut rt, "dan");
     click(&mut rt, "org/edit/add");
@@ -197,7 +204,7 @@ fn ged_014_entries_are_added_and_deleted() {
 }
 
 #[test]
-fn ged_015_the_keys_do_what_a_drag_does() {
+fn gre_024_the_keys_do_what_a_drag_does() {
     let mut rt = start();
     choose(&mut rt, "cleo");
     let alt = Mods {
@@ -218,7 +225,7 @@ fn ged_015_the_keys_do_what_a_drag_does() {
 }
 
 #[test]
-fn ged_016_a_target_is_chosen_from_a_list_or_in_the_drawing() {
+fn gre_024_a_target_is_chosen_from_a_list_or_in_the_drawing() {
     let mut rt = start();
     choose(&mut rt, "eva");
     click(&mut rt, "org/edit/place");
@@ -243,7 +250,7 @@ fn ged_016_a_target_is_chosen_from_a_list_or_in_the_drawing() {
 }
 
 #[test]
-fn ged_017_without_the_word_of_the_host_nothing_can_be_edited() {
+fn gre_020_without_the_word_of_the_host_nothing_can_be_edited() {
     let still = |app: &App<Own>, kit: &Kit| {
         TreeDiagramView::new(
             "Who works for whom",
@@ -261,6 +268,49 @@ fn ged_017_without_the_word_of_the_host_nothing_can_be_edited() {
     press(&mut rt, Key::Delete);
     assert!(!shows(&rt, "org/name"));
     assert_eq!(rt.state.own.history.now().items().len(), 6);
+}
+
+/// A finger pans the drawing; only the selected card goes with it.
+#[test]
+fn gre_023_a_finger_moves_only_the_selected_card() {
+    let mut rt = start();
+    rt.set_touch_controls(true);
+    settle(&mut rt);
+    let swipe = |rt: &mut Runtime<App<Own>>, from: [f32; 2], to: [f32; 2]| {
+        rt.touch(1, TouchPhase::Started, from[0], from[1], 0.0);
+        for step in 1..=10_u8 {
+            let part = f32::from(step) / 10.0;
+            let at = [0, 1].map(|i| from[i] + (to[i] - from[i]) * part);
+            rt.touch(1, TouchPhase::Moved, at[0], at[1], 0.02 * f64::from(step));
+            rt.frame(1.0 / 60.0);
+        }
+        rt.touch(1, TouchPhase::Moved, to[0], to[1], 0.6);
+        rt.touch(1, TouchPhase::Ended, to[0], to[1], 0.8);
+        settle(rt);
+    };
+    let (eva, dan) = (middle(&rt, "org/node/eva"), middle(&rt, "org/node/dan"));
+    swipe(&mut rt, eva, dan);
+    assert_eq!(below(&rt, "ben"), ["Eva"]);
+    choose(&mut rt, "eva");
+    let (eva, dan) = (middle(&rt, "org/node/eva"), middle(&rt, "org/node/dan"));
+    swipe(&mut rt, eva, dan);
+    assert_eq!(below(&rt, "dan"), ["Eva"]);
+}
+
+/// What is held near the edge lets the drawing follow, so that every place can be reached.
+#[test]
+fn gre_028_the_drawing_follows_at_the_edge() {
+    let mut rt = run(own(), build, false, PHONE);
+    let [x, y, w, h] = rect(&rt, "org/pane");
+    let from = middle(&rt, "org/node/ada");
+    let before = rect(&rt, "org/node/ada");
+    hold(&mut rt, from, [x + w - 4.0, y + h / 2.0]);
+    for step in 0..5_u8 {
+        rt.pointer_move(x + w - 4.0, y + h / 2.0 + f32::from(step));
+        rt.frame(1.0 / 60.0);
+    }
+    let after = rect(&rt, "org/node/ada");
+    assert!(after[0] < before[0] - 20.0, "{before:?} {after:?}");
 }
 
 /// The button for another place, or the one of the menu that holds it on a phone.

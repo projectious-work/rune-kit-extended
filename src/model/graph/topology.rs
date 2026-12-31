@@ -209,8 +209,10 @@ impl Topology {
         }
         let count = groups.len();
         let names: BTreeSet<&Id> = groups.iter().map(|g| &g.id).collect();
-        let foreign = systems.iter().filter_map(|s| s.group.as_ref());
-        if let Some(id) = foreign.into_iter().find(|id| !names.contains(id)) {
+        let around = groups.iter().map(|g| g.within.as_ref());
+        let around = around.chain(systems.iter().map(|s| s.group.as_ref()));
+        // A system is no group: nothing stands in it.
+        if let Some(id) = around.flatten().find(|id| !names.contains(id)) {
             return Err(ModelError::UnknownId { id: id.clone() });
         }
         let above = |item: TreeItem, id: Option<Id>| match id {

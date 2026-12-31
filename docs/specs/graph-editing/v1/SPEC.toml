@@ -1,0 +1,37 @@
+slug = "graph-editing"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The change stands inside the existing modules for graphs."
+module = "One history in the model and one way to edit in the views serve three components."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Eva is dragged to Dan"
+caption = "The card under the pointer takes the mark, and the words say what will happen."
+alt = "A hierarchy of cards. The card of Eva is pale at its old place and hangs at the pointer as a small label. The card of Dan has a blue frame, and beside it stand the words Below Dan. Above the drawing stand buttons to undo, redo, add, rename, move and delete."
+file = "design/drag.png"
+
+[[view]]
+kind = "flow"
+title = "How a change is made"
+caption = "The application decides; what it refuses changes nothing."
+alt = "The user drags something, presses a key or a button. The view proposes one change. The application accepts it, and it becomes a step that can be undone, or refuses it, and the drawing stays as it was."
+file = "diagrams/flow.toml"

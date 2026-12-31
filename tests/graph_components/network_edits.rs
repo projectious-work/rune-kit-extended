@@ -87,7 +87,7 @@ fn has(rt: &Runtime<App<Own>>, from: &str, to: &str) -> bool {
 }
 
 #[test]
-fn ged_020_a_node_follows_the_pointer_and_the_others_stay() {
+fn gre_032_a_node_follows_the_pointer_and_the_others_stay() {
     let mut rt = start();
     let (from, still) = (dot(&rt, "mail"), dot(&rt, "api"));
     let to = [from[0] + 60.0, from[1] + 90.0];
@@ -105,7 +105,7 @@ fn ged_020_a_node_follows_the_pointer_and_the_others_stay() {
 }
 
 #[test]
-fn ged_021_a_link_is_drawn_from_the_handle() {
+fn gre_033_a_link_is_drawn_from_the_handle() {
     let mut rt = start();
     // Only what is linked with the selected node keeps its name.
     let (own, to) = (dot(&rt, "web"), dot(&rt, "db"));
@@ -123,7 +123,7 @@ fn ged_021_a_link_is_drawn_from_the_handle() {
 }
 
 #[test]
-fn ged_022_links_come_and_go_from_a_list() {
+fn gre_033_links_come_and_go_from_a_list() {
     let mut rt = start();
     choose(&mut rt, "web");
     click(&mut rt, "net/edit/link");
@@ -145,7 +145,7 @@ fn ged_022_links_come_and_go_from_a_list() {
 }
 
 #[test]
-fn ged_023_nodes_are_named_added_moved_and_deleted_by_keys() {
+fn gre_024_nodes_are_named_added_moved_and_deleted_by_keys() {
     let mut rt = start();
     choose(&mut rt, "mail");
     press(&mut rt, Key::Function(2));

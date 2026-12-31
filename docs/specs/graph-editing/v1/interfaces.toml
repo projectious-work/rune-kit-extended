@@ -1,0 +1,35 @@
+# Interface catalog of graph-editing (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "node-editor"
+
+[model_graph]
+editable = "trait Editable { type Change; apply(&mut self, &Change) -> Result<Change, ModelError> }, for Tree, Network and Topology; the result is the change back"
+history = "EditHistory<G: Editable>::new(G): now() -> &G, apply(&G::Change) -> Result<(), ModelError>, revise(FnOnce(&mut G)), can_undo(), can_redo(), undo() -> bool, redo() -> bool; keeps 200 steps"
+tree_change = "TreeChange::{Add(Vec<(usize, TreeItem)>), Remove(Vec<Id>), Place { id, parent, before }, Rename { id, name, detail }}"
+network_change = "NetworkChange::{Add { nodes: Vec<PlacedNode>, links: Vec<PlacedLink> }, Remove { nodes, links }, Move { nodes, ways }, Rename { id, name, group }, Arrange(NetworkPlaces)}"
+placed = "PlacedNode { at, node, middle }, PlacedLink { at, from, to, way }"
+topology_change = "TopologyChange::{Add { groups, systems, connections }, Remove { parts, connections }, Place { id, within }, Rename { id, name }, Label { id, name }}"
+tree = "Tree::added(name, detail, parent: Option<&Id>) -> TreeChange"
+network = "Network: added(name, group, from: Option<&Id>, at) -> NetworkChange, linked(from, to) -> NetworkChange, links_between(a, b) -> Vec<usize>, places() -> NetworkPlaces, rearrange(Arrangement) -> Result<NetworkWork, ModelError>, origin() -> [f32; 2]"
+topology = "Topology: added_system(name, within), added_group(name, within), connected(from, to) -> TopologyChange, take_report(&Topology); System::id(), SystemGroup::id()"
+
+[errors]
+codes = ["those of tree-diagram@v2, network-layouts@v2 and topology-view@v2"]
+
+[limits]
+name = "MOST_GRAPH_NAME = 500 letters"
+
+[view_graph]
+edit = "GraphEdit<C>::{Proposed(C), Undo, Redo}, non_exhaustive"
+views = "TreeDiagramView, NetworkMapView and TopologyView: on_edit(Fn(&mut S, GraphEdit<TreeChange | NetworkChange | TopologyChange>, &mut Tx)); editing is off without it"
+states = "TreeDiagramState, NetworkMapState and TopologyState: show(&EditHistory<Tree | Network | Topology>)"
+
+[messages]
+graph = "GraphMessages: the texts for editing, in English and German"
+
+[element_keys]
+keys = "<key>/edit/<undo | redo | add | add-group | rename | link | unlink | place | earlier | later | delete | left | right | up | down>, /edit/tools/more, /edit/tools/menu/<id>, /name, /name/0, /name/1, /name/done, /name/cancel, /choice, /choice/find, /choice/to/<id>, /choice/top, /choice/cancel, /link-handle, /landing"
+
+[keyboard]
+keys = "F2 name, Insert add, Delete and Backspace delete, Command or Control with Z undo and with Shift and Z or with Y redo, Alt with an arrow another place, Escape ends"
