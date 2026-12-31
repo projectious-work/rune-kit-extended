@@ -7,6 +7,7 @@
 
 #[rustfmt::skip] // As in the source, so that the next copy shows what changed.
 mod icons;
+mod looks;
 mod pages;
 #[rustfmt::skip]
 #[allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)] // Copied code.
