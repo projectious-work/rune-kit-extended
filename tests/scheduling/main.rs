@@ -7,6 +7,7 @@
 
 mod bookings;
 mod calendar;
+mod editing;
 mod hostile;
 mod repeat;
 mod support;

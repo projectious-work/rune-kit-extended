@@ -114,13 +114,30 @@ pub(super) fn body<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit)
 fn month<S: 'static>(
     link: &Ties<S>,
     (state, kit): (&ScheduleState, &Kit),
-    [first, after]: [i64; 2],
+    span: [i64; 2],
     side: f32,
     count: &dyn Fn(i64) -> usize,
 ) -> El {
-    let layout = measures(kit);
-    let name = Date::from_day_number(first).map_or(1, Date::month);
+    let name = Date::from_day_number(span[0]).map_or(1, Date::month);
     let name = link.words.month(name);
+    col()
+        .role("group")
+        .label(name.clone())
+        .gap(measures(kit).space.control)
+        .child(strong(kit, name))
+        .child(days(link, (state, kit), span, side, (count, false)))
+}
+
+/// The days of one month. `beside` says that they stand beside the calendar, where a press goes to
+/// a day without opening it.
+pub(super) fn days<S: 'static>(
+    link: &Ties<S>,
+    (state, kit): (&ScheduleState, &Kit),
+    [first, after]: [i64; 2],
+    side: f32,
+    (count, beside): (&dyn Fn(i64) -> usize, bool),
+) -> El {
+    let layout = measures(kit);
     let names = (0..7).map(|day| {
         let name = link.words.weekday(link.first + day);
         // One letter is enough above a column of numbers; the days say their whole name.
@@ -137,15 +154,12 @@ fn month<S: 'static>(
             if day < first || day >= after {
                 return el().w(side).h(side);
             }
-            cell(link, (state, kit), day, side, count(day))
+            cell(link, (state, kit), day, side, (count(day), beside))
         });
         row().role("row").children(days.collect::<Vec<_>>())
     });
     col()
-        .role("group")
-        .label(name.clone())
         .gap(layout.space.control)
-        .child(strong(kit, name))
         .child(row().children(names.collect::<Vec<_>>()))
         .child(col().children(weeks.collect::<Vec<_>>()))
 }
@@ -155,7 +169,7 @@ fn cell<S: 'static>(
     (state, kit): (&ScheduleState, &Kit),
     day: i64,
     side: f32,
-    count: usize,
+    (count, beside): (usize, bool),
 ) -> El {
     let layout = measures(kit);
     let date = Date::from_day_number(day);
@@ -165,7 +179,7 @@ fn cell<S: 'static>(
     if today {
         name = format!("{name}, {}", link.words.base.gantt_today);
     }
-    if count > 0 {
+    if count > 0 && !beside {
         name = format!("{name}, {}", link.words.count(count));
     }
     let tint = TINTS[count.min(TINTS.len() - 1)];
@@ -192,7 +206,11 @@ fn cell<S: 'static>(
         face = face.border(layout.shape.line_strong, kit.c.border_focus);
     }
     let out = col()
-        .key(format!("{}/day/{day}", state.key))
+        .key(if beside {
+            format!("{}/side/day/{day}", state.key)
+        } else {
+            format!("{}/day/{day}", state.key)
+        })
         .role("gridcell")
         .label(name)
         .a11y_selected(state.day == day)
@@ -207,6 +225,11 @@ fn cell<S: 'static>(
     let link = link.clone();
     out.focusable(false)
         .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-            link.open_day(s, day, tx)
+            if beside {
+                let minute = (link.get)(s).minute;
+                link.go(s, day, minute, tx);
+            } else {
+                link.open_day(s, day, tx);
+            }
         }))
 }

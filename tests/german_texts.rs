@@ -433,6 +433,7 @@ fn ger010_each_component_shows_the_german_texts() {
             ],
         ),
         ("operations.catalog.mixed", &["Database"]),
+        ("patterns.form.invalid", &["Private"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),

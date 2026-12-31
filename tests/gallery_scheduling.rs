@@ -102,14 +102,80 @@ fn the_calendar_changes_one_date_or_all_and_goes_back() {
     assert!(says(&rt, "Stand-up, Thu 5 Mar 2026, 17:00"));
 }
 
+/// Opens the menu of an element as the second button of the mouse does.
+fn menu(rt: &mut Runtime<Gallery>, key: &str) {
+    let all = rt.elements();
+    let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+    let [x, y, w, h] = found.unwrap_or_else(|| panic!("no {key}")).rect;
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.secondary_down(x, y);
+    rt.secondary_up(x, y);
+    settle(rt);
+}
+
+fn write_in(rt: &mut Runtime<Gallery>, key: &str, words: &str) {
+    click(rt, key);
+    press(rt, Key::End);
+    for letter in words.chars() {
+        press(rt, Key::Text(letter.to_string()));
+    }
+}
+
 #[test]
-fn the_calendar_gives_an_appointment_a_rule() {
+fn the_menu_of_an_appointment_changes_it_and_the_form_takes_the_rest() {
     let mut rt = run("appointments", false, WIDE);
-    click(&mut rt, "diary/item/lunch");
+    menu(&mut rt, "diary/item/lunch");
+    picture(&mut rt, WIDE, "appointments-menu");
+    click(&mut rt, "diary/menu/busy");
+    picture(&mut rt, WIDE, "appointments-submenu");
+    click(&mut rt, "diary/menu/busy/4");
+    assert!(says(&rt, "Changed: Lunch with Noor"));
+    assert!(says(&rt, "Canteen, Out of office"));
+    menu(&mut rt, "diary/item/lunch");
+    click(&mut rt, "diary/menu/open");
+    picture(&mut rt, WIDE, "appointments-form");
+    write_in(&mut rt, "diary/form/title", " and Mira");
+    click(&mut rt, "diary/form/save");
+    assert!(says(&rt, "Changed: Lunch with Noor and Mira"));
+    menu(&mut rt, "diary/item/standup@2026-03-04");
+    click(&mut rt, "diary/menu/delete");
+    click(&mut rt, "diary/menu/delete/following");
+    assert!(says(&rt, "Deleted: Stand-up"));
+    assert!(exists(&rt, "diary/item/standup@2026-03-03"));
+    assert!(!exists(&rt, "diary/item/standup@2026-03-05"));
+    click(&mut rt, "diary/undo");
+    assert!(exists(&rt, "diary/item/standup@2026-03-05"));
+}
+
+#[test]
+fn a_free_time_gets_an_appointment_and_a_copy() {
+    let mut rt = run("appointments", false, WIDE);
+    menu(&mut rt, "diary/slot/20515/840");
+    picture(&mut rt, WIDE, "appointments-free");
+    click(&mut rt, "diary/menu/new");
+    write_in(&mut rt, "diary/form/title", "Tea");
     press(&mut rt, Key::Enter);
-    click(&mut rt, "diary/rule/often/daily");
-    assert!(says(&rt, "Repetition changed: Lunch with Noor"));
-    assert!(says(&rt, "Lunch with Noor, Thu 5 Mar 2026"));
+    picture(&mut rt, WIDE, "appointments-added");
+    assert!(says(&rt, "Added: Tea"));
+    assert!(says(&rt, "Tea, Tue 3 Mar 2026, 14:00"));
+    menu(&mut rt, "diary/item/lunch");
+    click(&mut rt, "diary/menu/copy");
+    menu(&mut rt, "diary/slot/20518/660");
+    click(&mut rt, "diary/menu/paste");
+    assert!(says(&rt, "Lunch with Noor, Fri 6 Mar 2026, 11:00"));
+}
+
+#[test]
+fn the_column_finds_and_hides() {
+    let mut rt = run("appointments", false, WIDE);
+    click(&mut rt, "diary/aside");
+    picture(&mut rt, WIDE, "appointments-side");
+    click(&mut rt, "diary/side/category/2");
+    assert!(!exists(&rt, "diary/item/lunch"));
+    write_in(&mut rt, "diary/side/search", "elbe");
+    assert!(exists(&rt, "diary/item/review"));
+    assert!(!exists(&rt, "diary/item/planning"));
 }
 
 #[test]
@@ -131,12 +197,19 @@ fn the_bookings_refuse_a_time_that_is_taken() {
 fn pictures(dark: bool, size: (u32, u32), name: &str) {
     let mut rt = run("appointments", dark, size);
     picture(&mut rt, size, &format!("appointments-{name}"));
-    click(&mut rt, "diary/item/standup@2026-03-03");
-    click(&mut rt, "diary/repeat");
-    picture(&mut rt, size, &format!("appointments-rule-{name}"));
-    click(&mut rt, "diary/repeat");
-    for mode in ["month", "agenda", "year"] {
-        click(&mut rt, &format!("diary/toolbar/{mode}"));
+    click(&mut rt, "diary/item/lunch");
+    click(&mut rt, "diary/edit/more");
+    picture(&mut rt, size, &format!("appointments-menu-{name}"));
+    click(&mut rt, "diary/menu/open");
+    picture(&mut rt, size, &format!("appointments-form-{name}"));
+    click(&mut rt, "diary/form/cancel");
+    for (key, mode) in [
+        ("2", "work-week"),
+        ("4", "month"),
+        ("5", "agenda"),
+        ("6", "year"),
+    ] {
+        press(&mut rt, Key::Text(key.into()));
         picture(&mut rt, size, &format!("appointments-{mode}-{name}"));
     }
     let mut rt = run("bookings", dark, size);

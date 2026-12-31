@@ -1,0 +1,39 @@
+# Interface catalog of appointment-editing (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "scheduling"
+
+[limits]
+reminders_minutes = [0, 5, 10, 15, 30, 60, 1440]
+
+[model_schedule]
+appointment = "Appointment with named(id), titled, at(When), place, busy(Busy), private(bool), reminder(Option<minutes>), guests, answer(Option<Answer>), once(); place_text, busy_kind, is_private, reminder_minutes, guest_list, own_answer"
+busy = "Busy::{Free, Elsewhere, Tentative, Busy, Away}; Busy is the default"
+answer = "Answer::{Open, Accepted, Tentative, Declined}"
+guest = "Guest { name, answer } with Guest::new(name), answered(Answer)"
+scope = "Scope::{This, Following, All}"
+edit = "ScheduleEdit::{Add(Appointment), Replace { occurrence, scope, record }, Remove { occurrence, scope }}"
+reminder = "Reminder { occurrence, due }"
+schedule_methods = ["free_id(wanted) -> String", "record(&OccurrenceId, Scope) -> Option<Appointment>", "edited(&ScheduleEdit) -> Result<Schedule, ScheduleError>", "steps_to(&Schedule) -> Vec<Edit<ScheduleChange, Appointment>>", "reminders([from, to], &Zone) -> Vec<Reminder>"]
+
+[view_schedule]
+view = "ScheduleView with categories(names), entry(name, label), build_in(&S, &Kit, &mut Vec<El>); build gives the calendar without menus and forms"
+state_methods = ["refuse(reason): of the last edit", "set_new_ids(start)", "is_editing()", "begin_new(&Appointment)"]
+
+[events]
+type = "ScheduleEvent"
+variants = ["Edited(ScheduleEdit)", "Chosen { entry, occurrence }"]
+
+[keys]
+calendar = "Delete, Backspace: delete. Ctrl or Cmd with C, X, V, D: copy, cut, paste, duplicate. Enter: open the chosen one, or a form at a free time. Menu key, Shift+F10: the menu"
+
+[stories]
+ids = []
+note = "The menu and the form are covered by tests and by pictures of the gallery, because a story takes no input"
+
+[gallery]
+pages = ["appointments"]
+
+[message_fields]
+type = "ScheduleMessages"
+note = "read from the kit with KitExt; without it the English texts hold"
