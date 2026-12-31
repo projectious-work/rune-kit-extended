@@ -13,12 +13,13 @@ use super::choice::{Choice, MentionChoice};
 use super::field::{Field, field_of, text_of};
 use super::read::read_blocks;
 use crate::model::base::effort::slow_code;
-use crate::model::base::{Applied, Id, Loadable, ModelError, RequestId};
+use crate::model::base::{Applied, Id, Loadable, ModelError, Presence, RequestId, Shared};
 use crate::model::editor::{
     BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, BlockReferences,
-    RichText, TextChange, TextCounts, TextPlace, count_text,
+    JointBlocks, RichText, TextChange, TextCounts, TextPlace, count_text,
 };
 use crate::model::references::{ReferenceRules, References};
+use crate::view::patterns::people::with_presence;
 
 /// The menu that is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,10 +71,17 @@ pub struct BlockEditorState {
     /// Rises when blocks come, go or move.
     pub(super) version: u64,
     pub(super) marks: Marks<BlockDocument>,
+    pub(super) presence: Presence,
+    /// The document that others write in too.
+    pub(super) shared: Option<Shared<JointBlocks>>,
+    /// The end of what was written last, for the steps of undo in a shared document.
+    pub(super) run: Option<BlockPlace>,
     pub(super) rules: Option<ReferenceRules>,
     /// The numbers of the document that they were counted for.
     counted: RefCell<Option<(BlockDocument, Rc<BlockReferences>)>>,
 }
+
+with_presence!(BlockEditorState);
 
 impl fmt::Debug for BlockEditorState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -157,6 +165,9 @@ impl BlockEditorState {
             next: 0,
             version: 0,
             marks: Marks::default(),
+            presence: Presence::default(),
+            shared: None,
+            run: None,
             rules: None,
             counted: RefCell::default(),
         };
@@ -205,6 +216,8 @@ impl BlockEditorState {
     /// application.
     pub fn open(&mut self, document: BlockDocument) -> Result<(), ModelError> {
         check(&document, &self.limits)?;
+        self.shared = None;
+        self.run = None;
         self.saved = document.clone();
         self.document = document;
         self.history = BlockHistory::default();
@@ -461,7 +474,8 @@ impl BlockEditorState {
 
     /// Whether there are steps to take back and to do again.
     pub(super) fn steps(&self) -> (bool, bool) {
-        (self.history.can_undo(), self.history.can_redo())
+        let own = (self.history.can_undo(), self.history.can_redo());
+        self.shared.as_ref().map_or(own, Shared::steps)
     }
 
     /// The text of a field as the document has it.
@@ -484,7 +498,9 @@ impl BlockEditorState {
     /// Takes a step back or forth; gives the place of the caret.
     pub(super) fn step(&mut self, back: bool) -> Option<BlockPlace> {
         let place = self.place();
-        let step = if back {
+        let step = if self.shared.is_some() {
+            self.shared_step(back)
+        } else if back {
             self.history.undo(&mut self.document, place)
         } else {
             self.history.redo(&mut self.document, place)
@@ -704,13 +720,15 @@ impl BlockEditorState {
         self.refresh();
     }
 
-    fn is_code(&self, field: Field) -> bool {
+    pub(super) fn is_code(&self, field: Field) -> bool {
         let block = self.document.get(field.block);
         block.is_some_and(|b| b.kind.is_plain())
     }
 
     /// Follows a change of the document.
-    fn refresh(&mut self) {
+    pub(super) fn refresh(&mut self) {
+        self.refused = false;
+        self.written();
         self.changed = self.saved != self.document;
         if let Some(known) = &mut self.marks.known
             && *known != self.document
@@ -721,7 +739,6 @@ impl BlockEditorState {
         if matches!(self.saving, Saving::Failed(_)) && !self.changed {
             self.saving = Saving::No;
         }
-        self.refused = false;
         let mut counts = TextCounts::default();
         let mut add = |text: &RichText| {
             let more = count_text(text.text());
@@ -742,7 +759,7 @@ impl BlockEditorState {
     }
 
     /// Gives every text of the document a field with the same text, and takes the others away.
-    fn sync(&mut self) {
+    pub(super) fn sync(&mut self) {
         let mut old = std::mem::take(&mut self.fields);
         let focused = old.iter().find(|(_, edit)| edit.focused);
         let focused = focused.map(|(field, _)| *field);

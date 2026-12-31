@@ -197,6 +197,9 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 - **RKE-105** The product SHALL provide an editor for documents made of blocks, with tables, images from the host's resolver,
   mentions and a command menu. A document SHALL survive the way to Markdown and back without loss where Markdown can hold it.
+- **RKE-120** Each component in which users edit SHALL show who else works on it and where, by a name that the host gives, and
+  the user SHALL be able to hide that. The product SHALL bring changes that several people make at the same time together, so
+  that everyone ends up with the same. It SHALL open no connection itself: the host passes the changes on.
 
 ## Product capabilities: files and media
 

@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 
 use super::edit::{Draft, Grab, Notice, PlanProposal};
 use super::slack::Shown;
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{Id, ModelError, Presence, Spot};
 use crate::model::plan::{Baseline, Plan, Scheduled, TaskGroup};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Span, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
 use crate::view::patterns::FoldedToolbarState;
+use crate::view::patterns::people::with_presence;
 use crate::view::render::PinchSteps;
 use crate::view::tokens::Density;
 
@@ -141,7 +142,10 @@ pub struct GanttState {
     pub(super) proposals: Vec<PlanProposal>,
     pub(super) made: u64,
     pub(super) notice: Option<Notice>,
+    presence: Presence,
 }
+
+with_presence!(GanttState);
 
 /// The window from `from` over `width`, which the callers keep positive.
 fn window(from: f64, width: f64) -> Option<Window> {
@@ -198,10 +202,21 @@ impl GanttState {
             proposals: Vec::new(),
             made: 0,
             notice: None,
+            presence: Presence::default(),
         };
         state.refresh();
         state.place(state.first_left(), 0.0);
         state
+    }
+
+    /// Where the user is, for the others: the task that they change, or the current one.
+    pub fn spot(&self) -> Option<Spot> {
+        let spot = Spot::at(self.current.clone()?);
+        Some(if self.draft.is_some() {
+            spot.writing(true)
+        } else {
+            spot
+        })
     }
 
     /// Shows another plan. Folded tasks, the current row and the shown part stay where the tasks

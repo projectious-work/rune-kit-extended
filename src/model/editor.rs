@@ -6,6 +6,7 @@
 
 mod blocks;
 mod change;
+mod delta;
 #[cfg(feature = "math")]
 mod formulas;
 mod inline;
@@ -15,16 +16,18 @@ mod markdown;
 mod places;
 mod references;
 mod rich;
+mod rich_delta;
 mod source;
 mod spans;
 #[cfg(test)]
 mod tests;
 
 pub use blocks::{
-    BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, BlockTable,
-    CellAlign, DEEPEST, DocumentBlock, MENTION,
+    BlockChange, BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace,
+    BlockTable, CellAlign, DEEPEST, DocumentBlock, JointBlocks, MENTION,
 };
 pub use change::TextChange;
+pub use delta::{JointText, TextDelta, TextPart};
 pub use markdown::{
     ActiveFormats, MarkdownFormat, active_formats, apply_format, continue_line, indent_lines,
     insert_block, insert_image, insert_link, insert_table,
@@ -33,4 +36,5 @@ pub use places::TextPlace;
 pub(crate) use places::TextPlaces;
 pub(crate) use references::BlockReferences;
 pub use rich::{RichText, StyledRange, TextStyle};
+pub use rich_delta::{RichDelta, StyleChange};
 pub use source::{SourceMark, SourceSign, TextCounts, count_text, source_signs};

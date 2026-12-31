@@ -12,6 +12,7 @@ use super::words::{Marks, name_of};
 use crate::model::base::Id;
 use crate::model::schedule::OccurrenceId;
 use crate::view::messages::fill;
+use crate::view::patterns::people;
 use crate::view::tokens::{
     ChartTokens, PlanningTokens, caption, entry_ground, measures, overline, scrolling, segments,
     text_roles,
@@ -273,9 +274,12 @@ impl<S: 'static, T: Planner> Link<S, T> {
     pub(super) fn item(
         &self,
         state: &T,
+        kit: &Kit,
         element: El,
         (id, row): (&OccurrenceId, Option<&Id>),
     ) -> El {
+        let others = state.desk().others(id);
+        let element = people::small_place(kit, element, others);
         if !self.live {
             return element;
         }

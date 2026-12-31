@@ -9,7 +9,7 @@ use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 
 use super::foot::{Foot, Saving};
 use super::state::{EditorLayout, MarkdownEditorState};
-use super::{source, tools};
+use super::{source, together, tools};
 use crate::model::base::{Id, RequestId};
 use crate::model::editor::{TextChange, TextPlace};
 use crate::view::document::{DocumentEvent, DocumentView, LINK_SCHEMES, LinkTarget};
@@ -42,6 +42,9 @@ pub enum MarkdownEditorEvent {
     CommentWanted(TextPlace),
     /// Put the caret into the words of this comment.
     PlaceReached(Id),
+    /// Put the caret somewhere else in a shared text, or left it; [`MarkdownEditorState::spot`] says
+    /// where they are.
+    Moved,
 }
 
 impl std::fmt::Debug for MarkdownEditorEvent {
@@ -65,6 +68,7 @@ impl std::fmt::Debug for MarkdownEditorEvent {
             MarkdownEditorEvent::PlaceReached(id) => {
                 f.debug_tuple("PlaceReached").field(id).finish()
             }
+            MarkdownEditorEvent::Moved => f.write_str("Moved"),
         }
     }
 }
@@ -144,6 +148,9 @@ impl<S: 'static> Link<S> {
         state.moved(tx);
         if let Some(id) = state.reached() {
             self.emit(s, MarkdownEditorEvent::PlaceReached(id), tx);
+        }
+        if (self.state)(s).shared.is_some() {
+            self.emit(s, MarkdownEditorEvent::Moved, tx);
         }
     }
 
@@ -426,6 +433,17 @@ impl<S: 'static> MarkdownEditor<S> {
         place().child(view.label(messages.preview.clone()))
     }
 
+    /// The names of the others. A press on one scrolls to their caret.
+    fn people(&self, state: &MarkdownEditorState, kit: &Kit) -> Option<El> {
+        together::names(&state.presence, &state.key, kit, |person, _| {
+            let [scroll, field] = [format!("{}/source-scroll", state.key), source::key(state)];
+            let caret = together::caret_key(&state.key, person.id());
+            self.link.press(move |_, tx| {
+                tx.scroll_center_highlight_in(scroll.clone(), field.clone(), caret.clone());
+            })
+        })
+    }
+
     /// The length of the text and how saving stands.
     fn foot(&self, state: &MarkdownEditorState, kit: &Kit) -> El {
         let messages = kit.ext::<EditorMessages>();
@@ -435,6 +453,7 @@ impl<S: 'static> MarkdownEditor<S> {
             refused: state.refused.then_some(&messages.too_long),
             saving: (self.save_button && self.link.writes())
                 .then(|| state.saving.words(state.changed, &messages)),
+            people: self.people(state, kit),
         }
         .build(kit)
     }

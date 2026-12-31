@@ -37,7 +37,7 @@ pub(super) fn bar<S: 'static>(
 ) -> El {
     let messages = kit.ext::<EditorMessages>();
     let bar = Bar { link, state, kit };
-    let (back, forth) = state.edit.history_len();
+    let (back, forth) = state.steps();
     let m = &*messages;
     let step = |key: &str, icon, name: &str, back, live: bool| {
         bar.button(key, icon, name, None, live, move |link, s, tx| {
@@ -71,8 +71,8 @@ pub(super) fn bar<S: 'static>(
     }
     let groups = [
         vec![
-            step("undo", &icons::UNDO, &m.undo, true, back > 0),
-            step("redo", &icons::REDO, &m.redo, false, forth > 0),
+            step("undo", &icons::UNDO, &m.undo, true, back),
+            step("redo", &icons::REDO, &m.redo, false, forth),
         ],
         vec![bar.headings(m, layer)],
         vec![

@@ -107,7 +107,7 @@ measured = "2026-12-20, Rune 834d403, three features, build folder on the contai
 
 [[module]]
 id = "model.base"
-provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter, selection and viewport)"]
+provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter, selection and viewport)", "People, Presence and Spot (who works where)", "Shared and Joint (changes made at the same time)"]
 depends_on = []
 
 [[module]]

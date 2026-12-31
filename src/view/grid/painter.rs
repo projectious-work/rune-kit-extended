@@ -16,6 +16,7 @@ use crate::model::base::Id;
 use crate::model::base::effort::{CellText, Room};
 use crate::model::grid::{CellValue, PlanRow, RowSource};
 use crate::view::messages::{GridTexts, Messages, fill};
+use crate::view::patterns::people;
 use crate::view::tokens::{GridTokens, caption, measures};
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
@@ -279,7 +280,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let pending = first && self.pending.contains(id);
         // What is there only for the rows below it stands back.
         let quiet = state.branch(line).is_some_and(|b| b.context);
-        if custom.is_none() && !here && !pending && !quiet {
+        let others = people::said(&self.kit, state.others_at(id, column));
+        if custom.is_none() && !here && !pending && !quiet && others.is_none() {
             return (None, label);
         }
         let tokens = self.kit.ext::<GridTokens>();
@@ -307,7 +309,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .border(layout.shape.line_strong, tokens.focus)
                 .radius(self.kit.radius.xs);
         }
-        (Some(content), label)
+        (Some(content), people::described(label, others))
     }
 
     /// The value of a row of the source as the host draws it, with its mark, and its name.

@@ -16,13 +16,14 @@ use super::link::Editors;
 use super::looks::Looks;
 use super::saved::Views;
 use super::ticks::{BOXES, Ticks};
-use crate::model::base::{Applied, Id, ModelError, RequestId};
+use crate::model::base::{Applied, Id, ModelError, Person, Presence, RequestId, Spot};
 use crate::model::grid::{
     COLUMN_WIDTHS, Capabilities, CellBlock, CellChange, CellValue, ColumnSpec, ColumnView,
     ConditionGroup, Delimiter, Editor, Facet, GroupPath, PlanRow, ReadLimits, RowPlan, RowSource,
     SortSpec, TreePlan, TreeRow, ViewConfig, WriteOptions, copy, facets, given, paste, paste_over,
     plan, plan_tree, shown, shown_rows, table,
 };
+use crate::view::patterns::people::with_presence;
 
 /// A completed action of the user.
 #[derive(Clone, Debug, PartialEq)]
@@ -211,7 +212,10 @@ pub struct DataGridState {
     requests: u64,
     /// Changes when rows that are still missing have to be asked for again.
     pub(super) round: u64,
+    presence: Presence,
 }
+
+with_presence!(DataGridState);
 
 impl DataGridState {
     /// The state of a grid with the element key `key` and these columns. It is empty until
@@ -271,6 +275,7 @@ impl DataGridState {
             open: None,
             requests: 0,
             round: 0,
+            presence: Presence::default(),
         }
     }
 
@@ -1028,6 +1033,37 @@ impl DataGridState {
             || self
                 .row_of(key)
                 .is_some_and(|id| self.places.contains_key(&id))
+    }
+
+    /// Where the user is, for the others: the cell that they change, or the one of the cursor. A
+    /// spot names the row, and the column as its part.
+    pub fn spot(&self) -> Option<Spot> {
+        if let Some(editing) = &self.editing {
+            return Some(
+                Spot::at(editing.row.clone())
+                    .in_part(editing.column.clone())
+                    .writing(true),
+            );
+        }
+        self.cursor()
+            .map(|(row, column)| Spot::at(row).in_part(column))
+    }
+
+    /// The others at a cell. Those at a whole row, or at a column that does not show, stand at its
+    /// first cell.
+    pub(super) fn others_at<'a>(
+        &'a self,
+        row: &'a Id,
+        column: &'a Id,
+    ) -> impl Iterator<Item = (&'a Person, &'a Spot)> {
+        let first = self.first_column() == Some(column);
+        self.presence.at(row).filter(move |(_, spot)| {
+            let own = spot.part.as_ref();
+            own == Some(column)
+                || first
+                    && own
+                        .is_none_or(|own| !self.arranged.iter().any(|v| v.visible && v.id == *own))
+        })
     }
 
     /// The row and column of the cursor.

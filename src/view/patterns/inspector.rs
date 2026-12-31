@@ -14,7 +14,8 @@ use rune_kit::{
 
 use super::StatePanel;
 use super::form::describe;
-use crate::model::base::Id;
+use super::people::{self, with_presence};
+use crate::model::base::{Id, Presence, Spot};
 use crate::model::form::{
     FieldError, FieldKind, FieldValue, Problem, PropertyChange, PropertySheet, Reading, Setting,
     SheetStamp,
@@ -111,7 +112,10 @@ pub struct PropertyInspectorState {
     /// Counts the changes of folding and search.
     version: u64,
     cache: RefCell<Option<Cache>>,
+    presence: Presence,
 }
+
+with_presence!(PropertyInspectorState);
 
 impl fmt::Debug for PropertyInspectorState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -134,7 +138,14 @@ impl PropertyInspectorState {
             drafts: BTreeMap::new(),
             version: 0,
             cache: RefCell::new(None),
+            presence: Presence::default(),
         }
+    }
+
+    /// Where the user is, for the others: the setting that they type in.
+    pub fn spot(&self) -> Option<Spot> {
+        let draft = self.drafts.iter().find(|(_, draft)| draft.edit.focused);
+        draft.map(|(id, _)| Spot::at(id.clone()).writing(true))
     }
 
     /// The searched text.
@@ -591,10 +602,14 @@ impl<S: 'static> Draw<'_, S> {
                 .w_full();
             body = body.child(line);
         }
-        self.row(id, depth, &layout)
-            .items_start()
-            .child(head)
-            .child(body)
+        let row = self.row(id, depth, &layout).items_start();
+        let row = match people::inline(self.kit, self.state.presence.at(id)) {
+            Some((_, edge)) => row
+                .radius(layout.shape.control)
+                .border(layout.shape.line_strong, edge),
+            None => row,
+        };
+        row.child(head).child(body)
     }
 
     /// The label column: the mark of a changed value, the label and the reset button.
@@ -630,6 +645,11 @@ impl<S: 'static> Draw<'_, S> {
             .key(format!("{}/label/{}", self.state.key, id.key_part()))
             .child(mark.a11y_hidden())
             .child(name);
+        let who = || self.state.presence.at(id);
+        let others = people::inline(self.kit, who()).map(|(signs, _)| {
+            let said = people::said(self.kit, who()).unwrap_or_default();
+            row().role("img").label(said).child(signs)
+        });
         // A longer word for the button goes below the label.
         let mut head = row()
             .w(width)
@@ -638,7 +658,8 @@ impl<S: 'static> Draw<'_, S> {
             .justify_between()
             .flex_wrap()
             .gap(layout.space.related)
-            .child(name);
+            .child(name)
+            .children(others);
         let resettable = changed && !shown.read_only;
         if resettable {
             head = head.child(self.reset_button(id, label, self.focus_after_reset(shown)));

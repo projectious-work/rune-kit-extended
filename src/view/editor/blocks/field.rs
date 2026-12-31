@@ -52,16 +52,21 @@ fn mark(style: &TextStyle) -> Option<Mark> {
     })
 }
 
+/// The styles of a text as Rune has them.
+pub(super) fn marks_of(text: &RichText) -> Vec<MarkRange> {
+    let marks = text.styles().iter().filter_map(|s| {
+        let mark = mark(&s.style)?;
+        Some(MarkRange::new(s.range.clone(), mark))
+    });
+    marks.collect()
+}
+
 /// A field that holds a text; without styles if it is code.
 pub(super) fn field_of(text: &RichText, code: bool) -> TextEdit {
     if code {
         return TextEdit::new(text.text());
     }
-    let marks = text.styles().iter().filter_map(|s| {
-        let mark = mark(&s.style)?;
-        Some(MarkRange::new(s.range.clone(), mark))
-    });
-    TextEdit::from_parts(text.text(), marks.collect(), Vec::new())
+    TextEdit::from_parts(text.text(), marks_of(text), Vec::new())
         .rich()
         .allow_marks([
             Mark::Bold,

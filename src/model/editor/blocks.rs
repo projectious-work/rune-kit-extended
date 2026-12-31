@@ -6,6 +6,7 @@ mod marks;
 mod table;
 #[cfg(test)]
 mod tests;
+mod together;
 mod write;
 
 use std::fmt;
@@ -16,6 +17,7 @@ use crate::model::base::ModelError;
 
 pub use history::BlockHistory;
 pub use table::{BlockTable, CellAlign};
+pub use together::{BlockChange, JointBlocks};
 pub use write::MENTION;
 
 /// The identity of a block within its document. It is never given again.

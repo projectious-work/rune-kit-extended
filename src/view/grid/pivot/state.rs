@@ -2,11 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{self, Id, ModelError, Person, Presence};
 use crate::model::grid::{
     CellValue, ColumnSpec, GroupPath, Measure, Pivot, PivotAxis, PivotLayout, PivotLimits,
     PivotPlace, RowSource,
 };
+use crate::view::patterns::people::with_presence;
 
 /// A value, header or total of a pivot: its members on rows and on columns, the outermost first,
 /// and its measure.
@@ -164,7 +165,14 @@ pub struct PivotState {
     pub(super) cursor: Spot,
     pub(super) offset: [f32; 2],
     pub(super) viewport: [f32; 2],
+    /// The others who change the same layout.
+    presence: Presence,
 }
+
+/// The part of a spot at a measure, because its column may stand on an axis too.
+const VALUES: &str = "values";
+
+with_presence!(PivotState);
 
 impl PivotState {
     /// The state of a pivot with the element key `key` over these columns, with an empty layout.
@@ -188,6 +196,7 @@ impl PivotState {
             cursor: Spot::Value { line: 0, column: 0 },
             offset: [0.0; 2],
             viewport: [0.0; 2],
+            presence: Presence::default(),
         }
     }
 
@@ -196,6 +205,43 @@ impl PivotState {
     pub fn limits(mut self, limits: PivotLimits) -> PivotState {
         self.limits = limits;
         self
+    }
+
+    /// Where the user is, for the others: the field that they carry or whose menu is open. A measure
+    /// has the part `values`, because its column may be a field of an axis too.
+    pub fn spot(&self) -> Option<base::Spot> {
+        let field = |id: &Id| base::Spot::at(id.clone()).writing(true);
+        let value = |of: &Measure| field(&of.column).in_part(Id::new(VALUES));
+        match &self.held {
+            Some(Held::Field(id)) => return Some(field(id)),
+            Some(Held::Measure(measure)) => return Some(value(measure)),
+            None => {}
+        }
+        // `<key>/fields/field/<column>/more`, or `<key>/fields/value/<number>/more`.
+        let (line, _) = self.menu.as_ref()?.rsplit_once('/')?;
+        let (kind, part) = line.rsplit_once('/')?;
+        if kind.ends_with("/value") {
+            return self
+                .layout
+                .measures
+                .get(part.parse::<usize>().ok()?)
+                .map(value);
+        }
+        let column = self.columns.iter().find(|c| c.id.key_part() == part)?;
+        Some(field(&column.id))
+    }
+
+    /// The others at a field, or at the measures of a column.
+    pub(super) fn others_at<'a>(
+        &'a self,
+        column: &'a Id,
+        measure: bool,
+    ) -> impl Iterator<Item = (&'a Person, &'a base::Spot)> {
+        let all = self.presence.at(column);
+        all.filter(move |(_, spot)| {
+            let part = spot.part.as_ref().map(Id::as_str);
+            (part == Some(VALUES)) == measure
+        })
     }
 
     /// Computes the pivot of this layout. On an error nothing changes.

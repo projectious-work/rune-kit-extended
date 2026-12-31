@@ -23,6 +23,7 @@ use crate::model::base::Id;
 use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PlanRow, RowSource};
 use crate::view::messages::{GridTexts, Messages, MobileMessages, fill};
+use crate::view::patterns::people;
 use crate::view::tokens::{GridTokens, caption, measures, text_roles};
 
 /// The part of a card's width that the titles of the columns take.
@@ -422,7 +423,10 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         } else {
             layout.space.control
         };
-        Cell::el(self.frame(state, line, gap, lines)).label(name)
+        let who = (at < source.len()).then(|| state.presence().at(source.id(at)));
+        let radius = layout.shape.panel;
+        let who = who.and_then(|who| people::over(kit, who, radius));
+        Cell::el(self.frame(state, line, gap, lines, who)).label(name)
     }
 
     /// The button that makes the values of a card large enough to change them, and small again.
@@ -493,7 +497,14 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     }
 
     /// The card around the lines of a row.
-    fn frame(&self, state: &DataGridState, line: usize, gap: f32, lines: Vec<El>) -> El {
+    fn frame(
+        &self,
+        state: &DataGridState,
+        line: usize,
+        gap: f32,
+        lines: Vec<El>,
+        over: Option<El>,
+    ) -> El {
         let (kit, layout) = (&self.kit, measures(&self.kit));
         let tokens = kit.ext::<GridTokens>();
         let selected = chosen(state, line);
@@ -511,7 +522,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 layout.shape.line,
                 if selected { tokens.focus } else { tokens.line },
             )
-            .children(lines);
+            .children(lines)
+            .children(over);
         // Rows below rows stand a little to the right, up to a level that leaves room.
         let depth = state.line(line).map_or(0, |l| l.depth);
         let step = if state.is_tree() {

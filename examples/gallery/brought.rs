@@ -171,6 +171,7 @@ pub static DOCUMENTS: Brought = Brought {
             Page::Documents => parts::document_page(g, k),
             Page::MarkdownEditor | Page::BlockEditor => editors::page(g, k),
             Page::Comments => editors::comments::page(g, k, &mut Vec::new()),
+            Page::Together => editors::together::page(g, k, &mut Vec::new()),
             Page::JsonTree => viewers::json_page(g, k),
             Page::ImageEditing => viewers::editor_page(g, k),
             Page::FileManager => file_manager::page(g, k),

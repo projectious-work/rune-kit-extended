@@ -159,6 +159,8 @@ pub enum Page {
     /// The block editor.
     BlockEditor,
     Comments,
+    /// Two windows of two people with the same document and the same board.
+    Together,
     /// A text with citations and its list of works.
     Bibliography,
     /// JSON as a tree.
@@ -365,6 +367,7 @@ const GROUPS: [Group; 10] = [
             Page::MarkdownEditor,
             Page::BlockEditor,
             Page::Comments,
+            Page::Together,
             Page::Diagrams,
             Page::JsonTree,
             Page::Paged,
@@ -566,6 +569,7 @@ impl Page {
             Page::Images => about("images", "Images", &signs::PICTURE, "Pictures one after the other, and two over each other to compare."),
             Page::ImageEditing => about("image-editing", "Image editing", &signs::CROP, "A picture to turn, cut and mark before it is sent on."),
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
+            Page::Together => about("working-together", "Working together", &signs::TWO, "Two people in one document or on one board."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
             Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
             Page::Whiteboard => about("whiteboard", "Whiteboard", &signs::STICKY, "Notes, a board of tasks, a table and a mind map side by side."),
@@ -632,6 +636,7 @@ impl Page {
     /// What the page adds to Rune (`adds`), or `None` where it shows no component of this library.
     /// A page with a sentence carries the mark (`GAL-072`).
     #[rustfmt::skip] // One page to a line reads as the table it is.
+    #[allow(clippy::too_many_lines, reason = "one line for each page")]
     pub fn adds(self) -> Option<&'static str> {
         Some(match self {
             Page::Customers => "Keeps grid, chart and note on the same customer, and throws away answers that come too late.",
@@ -671,6 +676,7 @@ impl Page {
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
             Page::BlockEditor => "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures.",
             Page::Bibliography => "Reads a BibTeX file, writes the citations of a text in the chosen style, and leads from each to its work and back.",
+            Page::Together => "Two people write in one document and move cards on one board at the same time. Everyone sees who else is where, and what both change comes together, also after one of them was offline.",
             Page::Comments => "Conversations about words in a document and about a record. The marks move along with the text, and the host stores what is said.",
             Page::Networks => "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with.",
             Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
@@ -786,6 +792,7 @@ impl Page {
                 | Page::MarkdownEditor
                 | Page::BlockEditor
                 | Page::Comments
+                | Page::Together
                 | Page::Bibliography
                 | Page::JsonTree
                 | Page::ImageEditing

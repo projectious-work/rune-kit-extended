@@ -50,6 +50,9 @@ pub enum BlockEditorEvent {
     CommentWanted(TextPlace),
     /// Put the caret into the words of this comment.
     PlaceReached(Id),
+    /// Put the caret somewhere else in a shared document, or left it; [`BlockEditorState::spot`]
+    /// says where they are.
+    Moved,
 }
 
 impl std::fmt::Debug for BlockEditorEvent {
@@ -67,6 +70,7 @@ impl std::fmt::Debug for BlockEditorEvent {
                 f.debug_tuple("CommentWanted").field(place).finish()
             }
             BlockEditorEvent::PlaceReached(id) => f.debug_tuple("PlaceReached").field(id).finish(),
+            BlockEditorEvent::Moved => f.write_str("Moved"),
         }
     }
 }
@@ -97,7 +101,7 @@ impl std::fmt::Debug for BlockEditorEvent {
 /// ```
 #[must_use = "build gives the element"]
 pub struct BlockEditor<S> {
-    link: Link<S>,
+    pub(super) link: Link<S>,
     stacked: bool,
     save_button: bool,
     pictures: Option<Pictures>,
@@ -208,6 +212,7 @@ impl<S: 'static> BlockEditor<S> {
         };
         let head = self.link.writes().then(|| self.head(state, kit, layer));
         let foot = Foot {
+            people: self.people(state, kit),
             key: &state.key,
             counts: state.counts,
             refused: state.refused.then_some(&messages.too_large),

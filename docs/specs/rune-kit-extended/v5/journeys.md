@@ -192,6 +192,7 @@ Each journey is observable; the cited requirements make it testable.
 2. Describe an automaton and a circuit in a few lines; both arrange themselves, and each part has a name (`RKE-117`).
 3. Read a chess game, a reaction and a song from their usual text; a mistake is told with its place (`RKE-119`).
 4. Put notes, a chart and a picture on a canvas, connect them, store it and open it again (`RKE-116`).
+5. Write the text together with a colleague: each sees where the other is, and no word of either is lost (`RKE-120`).
 
 `RKE-001`, `RKE-002`, `RKE-007`, `RKE-009` to `RKE-011`, `RKE-056`, `RKE-057` and `RKE-073` are checked by
 review of the scope.
@@ -224,5 +225,5 @@ A requirement stands at the first journey that shows it.
 | `RKE-104`, `RKE-108`, `RKE-109`, `RKE-110` | test | journey J20 |
 | `RKE-105`, `RKE-106` | test | journey J21 |
 | `RKE-111`, `RKE-112` | test | journey J22 |
-| `RKE-116`, `RKE-117`, `RKE-118`, `RKE-119` | test | journey J23 |
+| `RKE-116`, `RKE-117`, `RKE-118`, `RKE-119`, `RKE-120` | test | journey J23 |
 | `RKE-001`, `RKE-002`, `RKE-007`, `RKE-009`, `RKE-010`, `RKE-011`, `RKE-056`, `RKE-057`, `RKE-073` | inspection | review of the scope |

@@ -157,6 +157,15 @@ Feature `editors`.
 | `place` | Behind words that a comment refers to | `Color` | — | `c.warning.icon` at 10 % | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
 | `place_active` | Behind the words of the comment that is open | `Color` | — | `c.warning.icon` at 19 % | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
 
+## PeopleTokens
+
+Always there.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `people` | Edges, signs and carets of the people who work on something together | `[Color; 8]` | — | eight colors of its own, none of them red | light and dark; needs 4.5:1, also for the letters on it | the neutral derivation applies |
+| `selection` | Share of that color behind words that someone else has chosen | `f32` | share | `0.22` | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
+
 ## GraphTokens
 
 Feature `diagrams`.
