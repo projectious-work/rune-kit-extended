@@ -575,7 +575,7 @@ groups:
         summary: The tables, forms, charts and calendars that most applications need are complete.
         status: in_progress
         target: "v0.3.0"
-        specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v2, appointment-editing@v1, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
+        specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v2, appointment-editing@v2, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
         kind: phase
         dependencies: [E3, F-70, F-71, F-72, F-73, F-74, F-75, F-76, F-77, F-78, F-79, F-80, F-81]
       - id: F-70
@@ -618,7 +618,7 @@ groups:
         summary: Users can see and move appointments by time in a day or a week.
         status: in_progress
         target: "v0.3.0"
-        specs: [calendar-hours@v2, appointment-editing@v1]
+        specs: [calendar-hours@v2, appointment-editing@v2]
         dependencies: [F-19]
       - id: F-76
         title: Critical path in the Gantt view
