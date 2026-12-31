@@ -97,9 +97,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   month and categories beside it.
 - Tree diagrams, network maps and topologies can be edited: drag, link, rename, add, delete, undo and redo (`on_edit`,
   `EditHistory`).
+- The Gantt view creates, renames, deletes and arranges tasks (`structure`); the roadmap and the calendar move tasks and their
+  ends by dragging, keys or buttons (`editable`).
 
 ### Changed
 
+- **Breaking:** `PlanChange` has the variants `Rename`, `Place`, `Add` and `Remove`, so an exhaustive `match` needs arms for them.
+  They arrive only with `structure(true)`. `RoadmapEvent` and `CalendarEvent` are no longer `Eq`.
 - In the calendar the keys 2 to 6 choose work week, week, month, agenda and year.
 - Pivot tables: fields float with the pointer to a visible place, a menu takes the place of the arrows, every function
   can be chosen by name and stands below the name of a value, and the list of fields can be folded away. Tabs of the
