@@ -40,6 +40,8 @@ pub(super) struct Board {
     shift: Cell<[f32; 2]>,
     /// The point of the content at its top left corner.
     origin: Cell<[f32; 2]>,
+    /// How far a change of the content moved the look beyond where Rune lets it pan.
+    slip: [f32; 2],
     /// The size of the pane for which the user chose the look; none where all of it shows.
     anchor: Option<[f32; 2]>,
     /// The line of buttons above the pane.
@@ -77,6 +79,7 @@ impl Board {
         self.zoom = ZoomPan::new();
         self.touched = false;
         self.shift.set([0.0; 2]);
+        self.slip = [0.0; 2];
         self.anchor = None;
     }
 
@@ -108,7 +111,14 @@ impl Board {
 
     pub(super) fn step(&mut self, step: Move, tx: &mut Tx) {
         self.take(tx);
-        pane::apply(&mut self.zoom, step, tx);
+        match step {
+            // The content moves against the look.
+            Move::Pan(by) => self.pan(by.map(|v| -v), tx),
+            _ => pane::apply(&mut self.zoom, step, tx),
+        }
+        if step == Move::Fit {
+            self.slip = [0.0; 2];
+        }
         self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
     }
 
@@ -156,14 +166,21 @@ impl Board {
     pub(super) fn place(&self, at: [f32; 2]) -> [f32; 2] {
         let ([x, y], [left, top]) = (self.shift.get(), self.origin.get());
         let at = self.zoom.to_viewport([at[0] - left, at[1] - top]);
-        [at[0] + x, at[1] + y]
+        [at[0] + x + self.slip[0], at[1] + y + self.slip[1]]
     }
 
     /// Which point of the content is there in the pane.
     pub(super) fn content(&self, at: [f32; 2]) -> [f32; 2] {
         let ([x, y], [left, top]) = (self.shift.get(), self.origin.get());
-        let at = self.zoom.to_content([at[0] - x, at[1] - y]);
+        let at = self
+            .zoom
+            .to_content([at[0] - x - self.slip[0], at[1] - y - self.slip[1]]);
         [at[0] + left, at[1] + top]
+    }
+
+    /// The size of the pane.
+    pub(super) fn viewport(&self) -> [f32; 2] {
+        self.zoom.geom().viewport
     }
 
     /// The point of the content in the middle of the pane.
@@ -198,7 +215,7 @@ impl Board {
         });
         if delta != [0.0; 2] {
             self.take(tx);
-            self.zoom.pan_by(delta, tx);
+            self.pan(delta, tx);
         }
     }
 
@@ -208,7 +225,7 @@ impl Board {
         let viewport = self.zoom.geom().viewport;
         let here = self.place(at);
         let delta = [0, 1].map(|i| viewport[i] / 2.0 - here[i]);
-        self.zoom.pan_by(delta, tx);
+        self.pan(delta, tx);
     }
 
     /// Keeps the scale and what is in the pane, also where the content changes its size.
@@ -235,21 +252,40 @@ impl Board {
         let here = self.place(at);
         self.zoom
             .pan_by([there[0] - here[0], there[1] - here[1]], tx);
+        // Rune keeps content that fits in the middle; the rest of the way is ours.
+        let here = self.place(at);
+        self.slip = [0, 1].map(|i| self.slip[i] + there[i] - here[i]);
     }
 
     /// Pans by points of the pane.
     pub(super) fn nudge(&mut self, by: [f32; 2], tx: &mut Tx) {
         self.take(tx);
+        self.pan(by, tx);
+    }
+
+    /// Pans. What Rune does not go takes back what a change moved, so that every side can be reached.
+    fn pan(&mut self, by: [f32; 2], tx: &mut Tx) {
+        let before = self.place([0.0; 2]);
         self.zoom.pan_by(by, tx);
+        let after = self.place([0.0; 2]);
+        for i in 0..2 {
+            let rest = by[i] - (after[i] - before[i]);
+            if rest * self.slip[i] < 0.0 {
+                self.slip[i] += rest.clamp(-self.slip[i].abs(), self.slip[i].abs());
+            }
+        }
     }
 
     fn roll(&mut self, roll: Roll, tx: &mut Tx) {
         self.take(tx);
         match roll {
             Roll::Pan(by) => {
-                self.zoom.pan_by(by, tx);
+                self.pan(by, tx);
             }
-            Roll::Zoom(factor, at) => self.zoom.zoom_at(self.zoom.scale() * factor, at, tx),
+            Roll::Zoom(factor, at) => {
+                let at = [at[0] - self.slip[0], at[1] - self.slip[1]];
+                self.zoom.zoom_at(self.zoom.scale() * factor, at, tx);
+            }
         }
     }
 
@@ -263,7 +299,7 @@ impl Board {
                 if panning || travel[0].hypot(travel[1]) >= DRAG_THRESHOLD {
                     self.take(tx);
                     let by = [travel[0] - last[0], travel[1] - last[1]];
-                    self.zoom.pan_by(by, tx);
+                    self.pan(by, tx);
                     self.drag = Some((from, travel, true));
                 }
             }

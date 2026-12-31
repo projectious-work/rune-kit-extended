@@ -59,6 +59,11 @@ impl System {
         }
     }
 
+    /// Its identity.
+    pub fn id(&self) -> &Id {
+        &self.id
+    }
+
     /// The group that it belongs to.
     #[must_use]
     pub fn within(mut self, group: impl Into<String>) -> System {
@@ -90,6 +95,11 @@ impl SystemGroup {
             name: name.into(),
             within: None,
         }
+    }
+
+    /// Its identity.
+    pub fn id(&self) -> &Id {
+        &self.id
     }
 
     /// The group that it is part of.

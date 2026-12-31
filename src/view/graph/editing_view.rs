@@ -56,7 +56,11 @@ pub(super) fn line<S: 'static, H: Hand<S>>(
         keep,
     } in state.tools(&words)
     {
-        let item = ToolItem::action(Id::new(part), label).keep(keep);
+        let item = ToolItem::action(Id::new(part), label);
+        let item = match keep {
+            Some(keep) => item.keep(keep),
+            None => item.in_menu(),
+        };
         let item = if part.starts_with("add") {
             item.icon(&glyphs::PLUS)
         } else {
@@ -369,7 +373,7 @@ pub(super) fn choice<S: 'static, H: Hand<S>>(
     let wanted = choosing.find.text.trim().to_lowercase();
     let named = state.targets(choosing.purpose, &choosing.from).into_iter();
     let named = named.map(|to| {
-        let name = to.as_ref().map(|to| state.name_of(to));
+        let name = to.as_ref().map(|to| state.full_name(to, &words));
         let name = name.unwrap_or_else(|| words.top_level.clone());
         (to, name)
     });

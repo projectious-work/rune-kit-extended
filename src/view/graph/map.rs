@@ -1,4 +1,6 @@
-//! [`NetworkMapView`]: a large network whose nodes are arranged automatically (`network-layouts@v1`).
+//! [`NetworkMapView`]: a large network whose nodes are arranged automatically (`network-layouts@v2`).
+
+mod editing;
 
 use std::rc::Rc;
 
@@ -7,10 +9,12 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 
 use super::board::{self, Board, Reach, Tap};
 use super::dots::{self, Dots};
+use super::editing::{Edited, Edits, GraphEdit, Hand, slack as slack_of};
+use super::editing_view;
 use super::listing::{PAGE, columns, pages, quiet};
 use super::pane;
 use crate::model::base::{Id, Loadable};
-use crate::model::graph::Network;
+use crate::model::graph::{EditHistory, Network, NetworkChange};
 use crate::view::messages::{GraphMessages, Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::render::hovered;
@@ -43,6 +47,7 @@ pub struct NetworkMapState {
     /// The nodes that the search finds.
     found: Vec<usize>,
     page: usize,
+    edits: Edits,
 }
 
 impl NetworkMapState {
@@ -58,17 +63,46 @@ impl NetworkMapState {
             query: TextEdit::new(""),
             found: Vec::new(),
             page: 0,
+            edits: Edits::default(),
         }
     }
 
     /// Shows this network and fits it to the pane. The selection stays on a node that is still
     /// there.
     pub fn set_network(&mut self, network: Network) {
+        self.edits.steps = [false; 2];
+        self.replace(network);
+        self.board.forget();
+        self.group = None;
+    }
+
+    /// Shows the network of this history, and whether there are steps to undo and redo. Unlike with
+    /// [`Self::set_network`], the view stays where it is, other than where most nodes have another
+    /// place, as after another arrangement.
+    pub fn show(&mut self, history: &EditHistory<Network>) {
+        self.edits.steps = [history.can_undo(), history.can_redo()];
+        let new = history.now();
+        if self.network == *new {
+            return;
+        }
+        let nodes = self.network.nodes().iter().enumerate();
+        let moved = nodes.filter(|(at, node)| {
+            let there = new.position(node.id()).and_then(|at| new.middle(at));
+            there.is_some_and(|there| Some(there) != self.network.middle(*at))
+        });
+        let moved = moved.count();
+        if moved > 1 && 2 * moved > new.nodes().len() {
+            self.board.forget();
+        }
+        self.replace(new.clone());
+    }
+
+    fn replace(&mut self, network: Network) {
         let selected = self.selected().cloned();
         self.network = network;
-        self.board.forget();
+        let there = |id: &Id| self.network.position(id).is_some();
+        self.edits.clean(there);
         self.hovered = None;
-        self.group = None;
         self.search();
         self.select(selected.as_ref());
     }
@@ -161,12 +195,15 @@ impl NetworkMapState {
 type Get<S> = Rc<dyn Fn(&S) -> &NetworkMapState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut NetworkMapState>;
 type Report<S> = Rc<dyn Fn(&mut S, NetworkMapEvent, &mut Tx)>;
+type Edit<S> = Rc<dyn Fn(&mut S, GraphEdit<NetworkChange>, &mut Tx)>;
 
 /// What the handlers of one build share.
 struct Hands<S> {
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    edit: Option<Edit<S>>,
     words: Rc<GraphMessages>,
+    kit: Rc<Kit>,
 }
 
 impl<S> Clone for Hands<S> {
@@ -174,7 +211,9 @@ impl<S> Clone for Hands<S> {
         Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
+            edit: self.edit.clone(),
             words: Rc::clone(&self.words),
+            kit: Rc::clone(&self.kit),
         }
     }
 }
@@ -219,16 +258,29 @@ impl<S: 'static> Hands<S> {
     }
 
     fn tap(&self, s: &mut S, tap: Tap, slack: f32, tx: &mut Tx) {
+        if self.choose_at(s, tap.at, tx) {
+            return;
+        }
         let state = (self.get_mut)(s);
         let hit = state.network.at(tap.at, slack / state.scale());
         if tap.twice && hit.is_some() && hit == state.selected {
-            self.open(s, tx);
+            match state.subject().filter(|_| self.edit.is_some()) {
+                Some(subject) => self.start_naming(s, subject, tx),
+                None => {
+                    self.open(s, tx);
+                }
+            }
         } else {
             self.choose(s, hit, tx);
         }
     }
 
     fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
+        if self.edit.is_some()
+            && let Some(done) = self.edit_key(s, event, tx)
+        {
+            return done;
+        }
         let state = (self.get_mut)(s);
         if let Some(step) = pane::step_of(event, by, true) {
             state.board.step(step, tx);
@@ -288,6 +340,7 @@ pub struct NetworkMapView<S> {
     get: Get<S>,
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    edit: Option<Edit<S>>,
     list: bool,
     data: Loadable<()>,
 }
@@ -304,6 +357,7 @@ impl<S: 'static> NetworkMapView<S> {
             get: Rc::new(get),
             get_mut: Rc::new(get_mut),
             report: None,
+            edit: None,
             list: true,
             data: Loadable::Ready(()),
         }
@@ -312,6 +366,17 @@ impl<S: 'static> NetworkMapView<S> {
     /// What the host does with the user's actions.
     pub fn on_event(mut self, f: impl Fn(&mut S, NetworkMapEvent, &mut Tx) + 'static) -> Self {
         self.report = Some(Rc::new(f));
+        self
+    }
+
+    /// Lets the user edit the network. The host gives each change that it accepts to an [`EditHistory`]
+    /// and shows that again with [`NetworkMapState::show`]. A double press gives a node another name
+    /// then, while Enter still opens it.
+    pub fn on_edit(
+        mut self,
+        f: impl Fn(&mut S, GraphEdit<NetworkChange>, &mut Tx) + 'static,
+    ) -> Self {
+        self.edit = Some(Rc::new(f));
         self
     }
 
@@ -352,21 +417,29 @@ impl<S: 'static> NetworkMapView<S> {
         if !matches!(self.data, Loadable::Ready(())) {
             return frame.child(loadable(place, &self.data, kit, |()| col()));
         }
-        if state.network.nodes().is_empty() {
+        let edits = self.edit.is_some();
+        if state.network.nodes().is_empty() && !edits {
             return frame.child(StatePanel::empty(place).build(kit));
         }
         let hands = Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
+            edit: self.edit.clone(),
             words: Rc::new(kit.ext::<GraphMessages>().into_owned()),
+            kit: Rc::new(kit.clone()),
         };
         let picture = self.pane(state, &hands, kit);
         // The scale is read after the pane has measured.
-        let mut frame = frame.child(bar(state, &hands, kit, layer)).child(picture);
-        if !state.network.groups().is_empty() {
+        let mut frame = frame
+            .child(bar(state, &hands, kit, layer))
+            .children(edits.then(|| editing_view::line(state, &hands, kit, layer)))
+            .child(picture);
+        if (0..state.network.nodes().len()).any(|at| state.network.group_of(at).is_some()) {
             frame = frame.child(legend(state, &hands, kit));
         }
-        if self.list {
+        if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| edits) {
+            frame = frame.child(editing_view::choice(state, choosing, &hands, kit));
+        } else if self.list {
             frame = frame.child(list(state, &hands, kit));
         }
         frame
@@ -376,24 +449,22 @@ impl<S: 'static> NetworkMapView<S> {
         let key = format!("{}/pane", state.key);
         let layout = measures(kit);
         let viewport = pane::viewport(&key, kit);
+        state.board.begin_at(state.network.origin());
         state
             .board
             .measure(state.network.size(), viewport, layout.space.section, None);
         let reach = hands.reach();
-        // A finger is wide, a pointer is not.
-        let slack = if kit.touch_controls() {
-            layout.size.touch / 2.0
-        } else {
-            layout.space.related
-        };
+        let slack = slack_of(kit, layout.space.related);
         let label = format!("{}: {}", self.label, state.summary(&hands.words));
         let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
+        let edits = self.edit.is_some();
+        let grab = edits.then(|| hands.grabs());
         let view = board::pane(
             &key,
             label,
             &state.board,
             &reach,
-            None,
+            grab,
             move |s, tap, tx| {
                 taps.tap(s, tap, slack, tx);
             },
@@ -413,23 +484,28 @@ impl<S: 'static> NetworkMapView<S> {
             viewport,
             selected: state.selected,
             hovered: state.hovered,
+            held: state.held(),
+            all_bright: state.edits.seeks(),
             group: state.group,
             found: state.searches().then_some(state.found.as_slice()),
             widest: state.network.widest(),
             kit,
         };
-        let view = view.children(dots.build());
-        if !state.board.overview_shows(kit) {
-            return view;
+        let mut view = view.children(dots.build());
+        if state.board.overview_shows(kit) {
+            view = view.child(board::overview(
+                &state.key,
+                &state.board,
+                state.network.size(),
+                dots.all().into_iter(),
+                &reach,
+                kit,
+            ));
         }
-        view.child(board::overview(
-            &state.key,
-            &state.board,
-            state.network.size(),
-            dots.all().into_iter(),
-            &reach,
-            kit,
-        ))
+        if edits {
+            view = view.children(editing_view::over(state, hands, viewport, kit));
+        }
+        view
     }
 }
 
@@ -481,8 +557,15 @@ fn bar<S: 'static>(
 /// The groups with their signs; a press lets one stand out.
 fn legend<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El {
     let layout = measures(kit);
-    let groups = state.network.groups();
-    let entries = groups.iter().enumerate().take(GROUPS).map(|(at, name)| {
+    // A group that lost its last node to a change keeps its color, but shows no more.
+    let mut used = vec![false; state.network.groups().len()];
+    let nodes = 0..state.network.nodes().len();
+    for group in nodes.filter_map(|at| state.network.group_of(at)) {
+        used[group] = true;
+    }
+    let groups = state.network.groups().iter().enumerate();
+    let groups: Vec<_> = groups.filter(|(at, _)| used[*at]).collect();
+    let entries = groups.iter().take(GROUPS).map(|&(at, name)| {
         let on = state.group == Some(at);
         Button::new(name.clone())
             .variant(ButtonVariant::Ghost)
@@ -600,6 +683,8 @@ pub(super) fn story_map(state: &NetworkMapState, viewport: [f32; 2], kit: &Kit) 
         viewport,
         selected: state.selected,
         hovered: None,
+        held: None,
+        all_bright: false,
         group: None,
         found: None,
         widest: state.network.widest(),

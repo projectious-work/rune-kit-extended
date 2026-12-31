@@ -15,6 +15,9 @@ use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::Fold;
 use crate::view::tokens::measures;
 
+/// How far beside a dot the end of a link still finds it, in points of the pane.
+pub(super) const LINK_SLACK: f32 = 12.0;
+
 /// What a user wants from the host while editing a hierarchy, a network or a topology. The host gives a
 /// change to its [`EditHistory`] and shows that again; otherwise nothing changes.
 ///
@@ -123,6 +126,12 @@ impl Edits {
         self.carried.as_ref().filter(|c| c.moved && !c.link)
     }
 
+    /// Whether the user looks for the other end of a link, so that nothing may step back.
+    pub(super) fn seeks(&self) -> bool {
+        let draws = self.carried.as_ref().is_some_and(|c| c.moved && c.link);
+        draws || self.choosing.is_some()
+    }
+
     /// Drops what refers to parts that are gone.
     pub(super) fn clean(&mut self, there: impl Fn(&Id) -> bool) {
         self.carried = None;
@@ -151,8 +160,8 @@ pub(super) struct Tool<C> {
     pub(super) part: &'static str,
     pub(super) label: String,
     pub(super) doing: Option<Doing<C>>,
-    /// How long it stays in the line.
-    pub(super) keep: u8,
+    /// How long it stays in the line; without a number it stands in the menu.
+    pub(super) keep: Option<u8>,
 }
 
 /// The change of a view.
@@ -181,6 +190,8 @@ pub(super) trait Edited: 'static {
     /// The box of a part or connection that shows.
     fn room(&self, subject: &Subject) -> Option<[f32; 4]>;
     fn name_of(&self, id: &Id) -> String;
+    /// The name in a list, with what tells two of the same name apart.
+    fn full_name(&self, id: &Id, words: &GraphMessages) -> String;
     /// The name of something, and its second line or group, as they are.
     fn texts(&self, subject: &Subject, words: &GraphMessages) -> [String; 2];
     /// What the second field is called; none where there is no such field.
@@ -188,7 +199,7 @@ pub(super) trait Edited: 'static {
     /// The change that gives these texts; none where they are the same.
     fn named(&self, subject: &Subject, name: &str, second: Option<&str>) -> Option<ChangeOf<Self>>;
     /// The change that deletes what is selected, and what that is called.
-    fn removed(&self) -> Option<(ChangeOf<Self>, String)>;
+    fn removed(&self, words: &GraphMessages) -> Option<(ChangeOf<Self>, String)>;
     /// What can be chosen; `None` in the list is the top.
     fn targets(&self, purpose: Purpose, from: &Id) -> Vec<Option<Id>>;
     /// The change of a drop or a choice.
@@ -219,8 +230,19 @@ pub(super) fn handle<T: Edited>(state: &T, kit: &Kit) -> Option<[f32; 2]> {
         return None;
     }
     let [x, y, w, h] = state.room(&Subject::Part(state.chosen()?))?;
-    let at = state.board().place([x + w, y + h / 2.0]);
-    Some([at[0] + reach(kit), at[1]])
+    let board = state.board();
+    let (left, right) = (
+        board.place([x, y + h / 2.0]),
+        board.place([x + w, y + h / 2.0]),
+    );
+    let side = reach(kit);
+    // Without room at the right it stands at the left.
+    let turned = right[0] + 2.0 * side > board.viewport()[0] && left[0] >= 2.0 * side;
+    Some(if turned {
+        [left[0] - side, left[1]]
+    } else {
+        [right[0] + side, right[1]]
+    })
 }
 
 /// How far around its middle the handle takes a press.
@@ -439,10 +461,11 @@ pub(super) trait Hand<S: 'static>: Clone + 'static {
     }
 
     fn delete(&self, s: &mut S, tx: &mut Tx) -> bool {
-        let Some((change, name)) = self.state(s).removed() else {
+        let words = self.words();
+        let Some((change, name)) = self.state(s).removed(&words) else {
             return false;
         };
-        let said = fill(&self.words().removed, &[("name", &name)]);
+        let said = fill(&words.removed, &[("name", &name)]);
         self.propose(s, change, said, tx);
         true
     }
@@ -680,5 +703,14 @@ pub(super) trait Hand<S: 'static>: Clone + 'static {
     fn grabs(&self) -> super::board::Grab<S> {
         let hand = self.clone();
         Rc::new(move |s: &mut S, drag: &Drag, tx: &mut Tx| hand.grab(s, drag, tx))
+    }
+}
+
+/// How far beside a dot or line a press still means it: a finger is wide, a pointer is not.
+pub(super) fn slack(kit: &Kit, pointer: f32) -> f32 {
+    if kit.touch_controls() {
+        measures(kit).size.touch / 2.0
+    } else {
+        pointer
     }
 }

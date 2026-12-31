@@ -8,11 +8,17 @@
 #[path = "graph_components/editors.rs"]
 mod editors;
 
+#[path = "graph_components/network_edits.rs"]
+mod network_edits;
+
 #[path = "graph_components/networks.rs"]
 mod networks;
 
 #[path = "graph_components/topologies.rs"]
 mod topologies;
+
+#[path = "graph_components/topology_edits.rs"]
+mod topology_edits;
 
 #[path = "graph_components/tree_edits.rs"]
 mod tree_edits;

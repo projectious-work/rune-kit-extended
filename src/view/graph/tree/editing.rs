@@ -157,6 +157,15 @@ impl Edited for TreeDiagramState {
         at.map_or_else(String::new, |at| self.tree.items()[at].name().to_owned())
     }
 
+    fn full_name(&self, id: &Id, words: &GraphMessages) -> String {
+        let name = self.name_of(id);
+        let at = self.tree.position(id);
+        match at.and_then(|at| self.tree.items()[at].second_line()) {
+            Some(second) => fill(&words.in_group, &[("name", &name), ("group", second)]),
+            None => name,
+        }
+    }
+
     fn texts(&self, subject: &Subject, words: &GraphMessages) -> [String; 2] {
         let Subject::Part(id) = subject else {
             return [words.new_entry.clone(), String::new()];
@@ -190,7 +199,7 @@ impl Edited for TreeDiagramState {
         }
     }
 
-    fn removed(&self) -> Option<(TreeChange, String)> {
+    fn removed(&self, _: &GraphMessages) -> Option<(TreeChange, String)> {
         let id = self.chosen()?;
         let name = self.name_of(&id);
         Some((TreeChange::Remove(vec![id]), name))
@@ -336,7 +345,7 @@ impl Edited for TreeDiagramState {
             part,
             label: label.to_owned(),
             doing,
-            keep,
+            keep: Some(keep),
         };
         let add = if chosen.is_some() {
             &words.add_below
@@ -344,7 +353,7 @@ impl Edited for TreeDiagramState {
             &words.add_entry
         };
         let delete = self
-            .removed()
+            .removed(words)
             .map(|(change, name)| Doing::Change(change, fill(&words.removed, &[("name", &name)])));
         let near = chosen.clone();
         vec![
