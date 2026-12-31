@@ -7,7 +7,7 @@ icon: list
 
 This page follows the frozen concept,
 [`rune-kit-extended@v5`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v5).
-It describes the whole plan. Version 0.2.0 has a part of it: the
+It describes the whole plan. Version 0.2.1 has a part of it: the
 [reference](reference.md) lists what each Cargo feature contains today, and the
 [roadmap](roadmap.md) shows the order of work.
 
@@ -31,7 +31,7 @@ It describes the whole plan. Version 0.2.0 has a part of it: the
 | Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks | {{< gallery-link "documents" "Documents" >}} |
 | Diagrams and graphs | A diagram view with pan and zoom, and a read-only graph view | {{< gallery-link "diagrams" "Diagrams" >}} |
 | Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views | {{< gallery-link "workbench" "Customers" >}}, {{< gallery-link "analytics" "Analytics" >}}, {{< gallery-link "project" "Project" >}}, {{< gallery-link "report" "Report" >}} |
-| Scenes and simulation (not in v0.2.0) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them | not yet |
+| Scenes and simulation (not in v0.2.1) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them | not yet |
 
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
@@ -54,7 +54,7 @@ do the job.
 
 | Tier | Platforms | What it means |
 |---|---|---|
-| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.2.0 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
+| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.2.1 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
 | Investigated | iOS, Android, mobile browsers | A trial shows whether it builds and what breaks. No support is claimed. |
 
 No WebView is needed on the desktop. In a browser, the library uses only Rune's
