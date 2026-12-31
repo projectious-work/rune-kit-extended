@@ -21,6 +21,10 @@ says what is complete, partial or planned.
 
 ## Capabilities
 
+The cards describe the development version, which is ahead of v0.2.1. The
+[changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists under
+"Unreleased" what is not released yet.
+
 {{< cards >}}
 {{< card title="Tables" subtitle="Filter, group, edit and pivot on top of Rune's virtualized table." link="/docs/scope/#capability-areas" icon="table" >}}
 {{< card title="Charts and maps" subtitle="One native engine from sparklines to Smith charts, a chart builder and offline maps." link="/docs/scope/#capability-areas" icon="chart-line" >}}
