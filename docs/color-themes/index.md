@@ -3,7 +3,7 @@
 > 75 color themes such as Tokyo Night, Catppuccin and Nord, and how an application offers them.
 
 
-The library contains 75 color themes in 35 families, from v0.2.0 on. Every component
+The library contains 75 color themes in 35 families. Every component
 follows the theme that you choose: grids, charts, plans, documents and forms. Without a
 theme the look stays neutral.
 

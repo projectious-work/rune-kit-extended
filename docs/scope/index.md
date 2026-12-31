@@ -5,7 +5,7 @@
 
 This page follows the frozen concept,
 [`rune-kit-extended@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v2).
-It describes the whole plan. Version 0.1.0 has a part of it: the
+It describes the whole plan. Version 0.2.1 has a part of it: the
 [reference](reference.md) lists what each Cargo feature contains today, and the
 [roadmap](roadmap.md) shows the order of work.
 
@@ -27,9 +27,9 @@ It describes the whole plan. Version 0.1.0 has a part of it: the
 | Charts | One engine for linear, time, logarithmic and category scales; lines, areas, bars, points and candlesticks; tooltips, zoom, pan, linked views; streaming data; a text summary and keyboard access to the data | {{< gallery-link "charts" "Charts" >}}, {{< gallery-link "sparklines" "Sparklines" >}}, {{< gallery-link "live" "Live" >}}, {{< gallery-link "price" "Price" >}}, {{< gallery-link "statistical" "Statistical" >}}, {{< gallery-link "delivery" "Delivery" >}}, {{< gallery-link "shares" "Shares and flows" >}} |
 | Planning | Gantt, roadmap, calendar and resource views with work calendars and dependencies, on the same time axis as the charts | {{< gallery-link "planning" "Gantt" >}}, {{< gallery-link "roadmap" "Roadmap" >}}, {{< gallery-link "calendar" "Calendar" >}}, {{< gallery-link "resources" "Resources" >}}, {{< gallery-link "board" "Board" >}}, {{< gallery-link "network" "Network" >}}, {{< gallery-link "capacity" "Capacity" >}} |
 | Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks | {{< gallery-link "documents" "Documents" >}} |
-| Diagrams and graphs (not in v0.1.0) | A diagram view with pan and zoom, and a read-only graph view | {{< gallery-link "diagrams" "Diagrams" >}} |
+| Diagrams and graphs | A diagram view with pan and zoom, and a read-only graph view | {{< gallery-link "diagrams" "Diagrams" >}} |
 | Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views | {{< gallery-link "workbench" "Customers" >}}, {{< gallery-link "analytics" "Analytics" >}}, {{< gallery-link "project" "Project" >}}, {{< gallery-link "report" "Report" >}} |
-| Scenes and simulation (not in v0.1.0) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them | not yet |
+| Scenes and simulation (not in v0.2.1) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them | not yet |
 
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
@@ -52,7 +52,7 @@ do the job.
 
 | Tier | Platforms | What it means |
 |---|---|---|
-| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.1.0 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
+| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.2.1 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
 | Investigated | iOS, Android, mobile browsers | A trial shows whether it builds and what breaks. No support is claimed. |
 
 No WebView is needed on the desktop. In a browser, the library uses only Rune's
@@ -63,8 +63,8 @@ missing.
 
 - Replacing or forking Rune or Rune Kit.
 - Shipping a brand. The projectious.work look lives in
-  [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious),
-  which depends on this library, not the other way round.
+  [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious).
+  This library offers it as one theme behind the feature `theme-projectious`.
 - Requiring a WebView, a browser DOM or a JavaScript runtime.
 - Providing a database, file transport or a spreadsheet engine with formulas.
 - Copying the appearance or code of other component libraries.

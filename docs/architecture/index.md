@@ -6,7 +6,7 @@
 This page follows the frozen architecture,
 [`rune-kit-extended-architecture@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v2),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
-Version 0.1.0 fills most modules. `view::graph` and `view::export` are still empty.
+Version 0.2.1 fills most modules. `view::export` is still empty.
 
 ## Dependency direction
 
