@@ -343,6 +343,16 @@ fn ged076_the_first_task_of_an_empty_plan() {
 }
 
 #[test]
+fn ged061_without_a_task_a_phone_shows_the_hint_and_the_buttons() {
+    let mut rt = run_in(app(), (360, 640));
+    rest(&mut rt);
+    let [left, top, wide, high] = rect(&rt, "gantt/edit/choose");
+    assert!(left >= 0.0 && wide > 100.0 && left + wide <= 360.0);
+    let [x, y, w, _] = rect(&rt, "gantt/edit/item/new");
+    assert!(x >= 0.0 && x + w <= 360.0 && y >= top + high);
+}
+
+#[test]
 fn ged077_escape_or_no_title_creates_nothing() {
     let mut rt = run(app());
     choose(&mut rt, "research");

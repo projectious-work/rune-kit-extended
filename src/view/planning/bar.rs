@@ -228,12 +228,18 @@ pub(super) fn edit_line<S: 'static>(
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap();
+        if !link.structured {
+            return line().child(choose.grow(1.0).min_w(0.0));
+        }
         // The first task of a plan has none before it.
-        let new = link.structured.then(|| {
-            let room = HINT_ROWS * layout.size.row;
-            actions(link, state, kit, layer).min_w(room)
-        });
-        return line().children(new).child(choose.grow(1.0).min_w(0.0));
+        let new = actions(link, state, kit, layer);
+        if is_narrow(state.wide, kit) {
+            // Beside the buttons there is no room for the words.
+            let both = col().gap(layout.space.related).grow(1.0).min_w(0.0);
+            return line().child(both.child(choose).child(new.self_stretch()));
+        }
+        let new = new.min_w(HINT_ROWS * layout.size.row);
+        return line().child(new).child(choose.grow(1.0).min_w(0.0));
     };
     let said = text(said)
         .key(format!("{}/preview", state.key))
