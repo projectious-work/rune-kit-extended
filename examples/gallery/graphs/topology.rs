@@ -1,15 +1,18 @@
-//! The page `topology`: the systems of a made-up shop. The host decides what a new report says.
+//! The page `topology`: the systems of a made-up shop. The host decides what a new report says,
+//! and the user what there is and what is connected.
 
 use rune::El;
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::graph::{Connection, Health, System, SystemGroup, Topology};
+use rune_kit_extended::model::graph::{
+    Connection, EditHistory, Health, System, SystemGroup, Topology, TopologyChange,
+};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{
-    TopologyEvent, TopologySelection, TopologyState, TopologyView,
+    GraphEdit, TopologyEvent, TopologySelection, TopologyState, TopologyView,
 };
 
 use super::super::{Gallery, export, layout};
-use super::choice;
+use super::{changed, choice, edit, reset, some};
 
 const REPORTS: [&str; 3] = ["All well", "Full disk", "No contact"];
 
@@ -53,6 +56,7 @@ const LINKS: [(&str, &str, &str); 12] = [
 
 /// The state of the page.
 pub struct Systems {
+    history: EditHistory<Topology>,
     state: TopologyState,
     report: usize,
     said: String,
@@ -102,17 +106,72 @@ fn shop(report: usize) -> Option<Topology> {
 impl Systems {
     /// The shop on the day when its database failed.
     pub fn new() -> Option<Systems> {
+        let shop = shop(1)?;
         let mut state = TopologyState::new("topology");
-        state.set_topology(shop(1)?);
+        state.set_topology(shop.clone());
         // The overview comes first: the group with the failure is open, those beside it are closed.
         for group in ["edge", "apps", "us"] {
             state.set_folded(&Id::new(group), true);
         }
         Some(Systems {
+            history: EditHistory::new(shop),
             state,
             report: 1,
-            said: "A new report changes the states and leaves the view as it is.".into(),
+            said: "A new report changes the states and leaves what you changed as it is.".into(),
         })
+    }
+
+    /// New states for what is still there.
+    fn report(&mut self, report: usize) {
+        if let Some(shop) = shop(report) {
+            self.report = report;
+            self.history.revise(|now| now.take_report(&shop));
+            self.state.show(&self.history);
+        }
+    }
+
+    fn reset(&mut self) {
+        if let Some(shop) = shop(self.report) {
+            self.state.set_topology(shop.clone());
+            self.state.select(None);
+            self.history = EditHistory::new(shop);
+            self.said = "As at the start".into();
+        }
+    }
+
+    fn edit(&mut self, change: &GraphEdit<TopologyChange>) {
+        let said = edit(&mut self.history, change, |change| {
+            let links = |count| some(count, "connection", "connections");
+            match change {
+                TopologyChange::Add {
+                    groups,
+                    systems,
+                    connections,
+                } => match (groups.len(), systems.len()) {
+                    (0, 0) => format!("Added {}", links(connections.len())),
+                    (0, count) => format!("Added {}", some(count, "system", "systems")),
+                    (count, _) => format!("Added {}", some(count, "group", "groups")),
+                },
+                TopologyChange::Remove { parts, connections } if parts.is_empty() => {
+                    format!("Deleted {}", links(connections.len()))
+                }
+                TopologyChange::Remove { parts, .. } => {
+                    format!("Deleted {}", some(parts.len(), "part", "parts"))
+                }
+                TopologyChange::Place { within: None, .. } => "Moved out of the groups".into(),
+                TopologyChange::Place { .. } => "Moved into another group".into(),
+                TopologyChange::Rename { name, .. } => format!("Renamed to {name}"),
+                TopologyChange::Label { .. } => "Renamed the connection".into(),
+            }
+        });
+        if let Some(said) = said {
+            self.said = said;
+        }
+        // What comes back may have been away during a report.
+        if let Some(shop) = shop(self.report) {
+            self.history.revise(|now| now.take_report(&shop));
+        }
+        self.state.show(&self.history);
     }
 
     fn name(&self, selection: &TopologySelection) -> String {
@@ -134,8 +193,6 @@ impl Systems {
 
     fn event(&mut self, event: &TopologyEvent) {
         self.said = match event {
-            TopologyEvent::Selected(Some(what)) => format!("Selected: {}", self.name(what)),
-            TopologyEvent::Selected(None) => "Nothing selected".into(),
             TopologyEvent::Activated(what) => format!("Went to: {}", self.name(what)),
             TopologyEvent::Folded { id, folded } => {
                 let name = self.name(&TopologySelection::Part(id.clone()));
@@ -145,7 +202,7 @@ impl Systems {
             TopologyEvent::FoldedAll(false) => "All groups opened".into(),
             TopologyEvent::OnlyProblems(true) => "Only what does not work is shown".into(),
             TopologyEvent::OnlyProblems(false) => "Everything is shown".into(),
-            // Also what a later version adds.
+            // The view shows what is selected. Also what a later version adds.
             _ => return,
         };
     }
@@ -171,19 +228,23 @@ fn own_mut(g: &mut Gallery) -> &mut TopologyState {
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
     let systems = state.graphs.topology.as_ref()?;
-    let controls = [choice(
+    let report = choice(
         k,
         "topology/report",
         ("Report", 115.0),
         &REPORTS,
         systems.report,
         |g, at| {
-            if let (Some(systems), Some(shop)) = (&mut g.graphs.topology, shop(at)) {
-                systems.report = at;
-                systems.state.set_topology(shop);
+            if let Some(systems) = &mut g.graphs.topology {
+                systems.report(at);
             }
         },
-    )];
+    );
+    let reset = reset(k, "topology/reset", &systems.history, |g| {
+        if let Some(systems) = &mut g.graphs.topology {
+            systems.reset();
+        }
+    });
     let said = layout::status(k, "topology/said", &systems.said);
     let view = TopologyView::new("The systems of the shop", own, own_mut)
         .on_event(|g: &mut Gallery, event, _| {
@@ -191,13 +252,12 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
                 systems.event(&event);
             }
         })
+        .on_edit(|g: &mut Gallery, change, _| {
+            if let Some(systems) = &mut g.graphs.topology {
+                systems.edit(&change);
+            }
+        })
         .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "topology", own, view);
-    Some(layout::told(
-        k,
-        Some(layout::controls(k, controls)),
-        said,
-        layout::panel(k, view),
-        None,
-    ))
+    Some(changed(k, [report], reset, said, view))
 }

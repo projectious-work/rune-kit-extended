@@ -5,6 +5,7 @@ use rune::{Color, El, Icon, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::board::{Board, scaled, touch};
+use super::editing_view::LEFT_BEHIND;
 use super::topology::Pick;
 use crate::model::graph::{BoxLine, BoxSizes, Boxes, Health, Topology};
 use crate::view::messages::{GraphMessages, fill};
@@ -67,6 +68,8 @@ pub(super) struct Systems<'a> {
     pub(super) say: &'a dyn Fn(usize) -> String,
     /// What the button of a group does; none for a story.
     pub(super) turn: Option<&'a dyn Fn(usize) -> TxHandler>,
+    /// The part that the pointer holds.
+    pub(super) held: Option<usize>,
     pub(super) kit: &'a Kit,
 }
 
@@ -173,6 +176,12 @@ impl Systems<'_> {
             .size(w, h)
             .radius(layout.shape.control)
             .border(width, border);
+        let holds = |held: usize| held == at || self.topology.holds(held, at);
+        let part = if self.held.is_some_and(holds) {
+            part.opacity(LEFT_BEHIND)
+        } else {
+            part
+        };
         if tree.below(at) == 0 {
             part
         } else {

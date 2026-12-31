@@ -546,12 +546,12 @@ impl<S: 'static> DrawingView<S> {
         let label = format!("{}: {}", self.label, aloud(&drawing, &said, kit));
         let (grabs, taps) = (hands.clone(), hands.clone());
         let (keys, by) = (hands, pane::pan_step(kit));
-        let mut view = board::grabbing(
+        let mut view = board::pane(
             &key,
             label,
             &state.board,
             &reach,
-            move |s, drag, tx| grabs.grab(s, drag, tx),
+            Some(Rc::new(move |s, drag, tx| grabs.grab(s, drag, tx))),
             move |s, tap, tx| taps.tap(s, tap, tx),
         )
         .role("listbox")

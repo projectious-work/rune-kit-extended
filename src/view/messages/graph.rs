@@ -147,6 +147,82 @@ texts! {
     undone: "Undone", "Rückgängig gemacht";
     /// The step was made again.
     redone: "Done again", "Wiederholt";
+    /// The buttons that change a drawing.
+    edit: "Edit", "Bearbeiten";
+    /// The button that gives another name.
+    rename: "Rename", "Umbenennen";
+    /// The field with the name.
+    name: "Name", "Name";
+    /// The field with the second line of an entry, such as a role.
+    second_line: "Second line", "Zweite Zeile";
+    /// The field with the group of a node.
+    group: "Group", "Gruppe";
+    /// The button that takes what was typed.
+    done: "Done", "Fertig";
+    /// The button that adds an entry at the top of a hierarchy.
+    add_entry: "Add entry", "Eintrag hinzufügen";
+    /// The button that adds an entry below the selected one.
+    add_below: "Add below", "Darunter hinzufügen";
+    /// The button that adds a node.
+    add_node: "Add node", "Knoten hinzufügen";
+    /// The button that adds a node with a link from the selected one.
+    add_linked: "Add linked node", "Verbundenen Knoten hinzufügen";
+    /// The button that adds a system.
+    add_system: "Add system", "System hinzufügen";
+    /// The button that adds a group of systems.
+    add_group: "Add group", "Gruppe hinzufügen";
+    /// The name of a new entry until the user gives one.
+    new_entry: "New entry", "Neuer Eintrag";
+    /// The name of a new node until the user gives one.
+    new_node: "New node", "Neuer Knoten";
+    /// The name of a new system until the user gives one.
+    new_system: "New system", "Neues System";
+    /// The name of a new group until the user gives one.
+    new_group: "New group", "Neue Gruppe";
+    /// The button that starts the choice of what to link with.
+    link_to: "Link with…", "Verbinden mit…";
+    /// The button that starts the choice of a link to remove.
+    unlink: "Remove link…", "Verbindung lösen…";
+    /// The button that starts the choice of the entry to move below.
+    move_below: "Move below…", "Verschieben unter…";
+    /// The button that starts the choice of the group to move into.
+    move_into: "Move into…", "Verschieben in…";
+    /// The button that moves an entry before the one before it.
+    earlier: "Move forward", "Weiter nach vorn";
+    /// The button that moves an entry behind the one after it.
+    later: "Move back", "Weiter nach hinten";
+    /// The choice of what to link something with.
+    link_name_with: "Link {name} with", "{name} verbinden mit";
+    /// The choice of the link that goes.
+    unlink_name_from: "Remove the link of {name} with", "{name} lösen von";
+    /// The choice of the entry that something moves below.
+    move_name_below: "Move {name} below", "{name} verschieben unter";
+    /// The choice of the group that something moves into.
+    move_name_into: "Move {name} into", "{name} verschieben in";
+    /// No entry above, or no group around.
+    top_level: "Top level", "Oberste Ebene";
+    /// There is nothing that fits a choice.
+    nothing_fits: "Nothing fits", "Nichts passt";
+    /// Where a dragged entry goes: below another one.
+    goes_below: "Below {name}", "Unter {name}";
+    /// Where a dragged entry goes: before another one.
+    goes_before: "Before {name}", "Vor {name}";
+    /// Where a dragged entry goes: after another one.
+    goes_after: "After {name}", "Nach {name}";
+    /// Where a dragged system goes: into a group.
+    goes_into: "Into {name}", "In {name}";
+    /// Something has another place now.
+    moved: "{name} moved", "{name} verschoben";
+    /// Something has another name now.
+    renamed: "{name} renamed", "{name} umbenannt";
+    /// Something was added.
+    added: "{name} added", "{name} hinzugefügt";
+    /// Something is gone.
+    removed: "{name} deleted", "{name} gelöscht";
+    /// Two parts have a link now.
+    linked: "{from} linked with {to}", "{from} mit {to} verbunden";
+    /// Two parts have no link any more.
+    unlinked: "Link of {from} with {to} removed", "Verbindung von {from} mit {to} gelöst";
 }
 
 impl Default for GraphMessages {

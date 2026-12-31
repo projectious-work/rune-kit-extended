@@ -4,6 +4,7 @@ use rune::{Color, El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::board::{Board, scaled, touch};
+use super::editing_view::LEFT_BEHIND;
 use crate::model::base::Id;
 use crate::model::graph::{Direction, Tree, TreePlaces};
 use crate::view::messages::{GraphMessages, fill};
@@ -49,6 +50,8 @@ pub(super) struct Branches<'a> {
     pub(super) content: Option<&'a dyn Fn(&Id) -> El>,
     /// What the button of a card does; none for a story.
     pub(super) turn: Option<&'a dyn Fn(usize) -> TxHandler>,
+    /// The entry that the pointer holds.
+    pub(super) held: Option<usize>,
     pub(super) kit: &'a Kit,
 }
 
@@ -176,6 +179,12 @@ impl Branches<'_> {
         out.append(&mut above);
     }
 
+    /// Whether the pointer holds an entry or one above it.
+    fn is_held(&self, at: usize) -> bool {
+        let up = std::iter::successors(Some(at), |at| self.tree.parent(*at));
+        self.held.is_some() && up.into_iter().any(|at| self.held == Some(at))
+    }
+
     fn card(&self, at: usize, [x, y]: [f32; 2], layout: &Measures, tokens: &GraphTokens) -> El {
         let item = &self.tree.items()[at];
         let selected = self.selected == Some(at);
@@ -211,6 +220,11 @@ impl Branches<'_> {
             .fill(tokens.node_bg)
             .border(width, border)
             .children(inside);
+        let card = if self.is_held(at) {
+            card.opacity(LEFT_BEHIND)
+        } else {
+            card
+        };
         if self.tree.below(at) == 0 {
             card
         } else {

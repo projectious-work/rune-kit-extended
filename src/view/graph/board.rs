@@ -35,9 +35,15 @@ pub(super) struct Board {
     overview: Option<bool>,
     /// Whether the user has zoomed or moved, or asked for all of it.
     touched: bool,
+    /// Whether the look starts again with the next build.
+    fresh: Cell<bool>,
     /// How far the look is moved: the first one until the user moves it, and later ones where the pane
     /// has another size.
     shift: Cell<[f32; 2]>,
+    /// The point of the content at its top left corner.
+    origin: Cell<[f32; 2]>,
+    /// How far a change of the content moved the look beyond where Rune lets it pan.
+    slip: [f32; 2],
     /// The size of the pane for which the user chose the look; none where all of it shows.
     anchor: Option<[f32; 2]>,
     /// Whether the content stays where it is although it would fit into the middle of the pane: after a
@@ -69,12 +75,17 @@ pub(super) struct Tap {
 /// How handlers reach the board in the state of the host.
 pub(super) type Reach<S> = Rc<dyn Fn(&mut S) -> &mut Board>;
 
+/// What takes a drag on the pane before the board does; `true` where the board does not get it.
+pub(super) type Grab<S> = Rc<dyn Fn(&mut S, &Drag, &mut Tx) -> bool>;
+
 impl Board {
     /// Forgets how the drawing was looked at: it starts again.
     pub(super) fn forget(&mut self) {
         self.zoom = ZoomPan::new();
         self.touched = false;
+        self.fresh.set(true);
         self.shift.set([0.0; 2]);
+        self.slip = [0.0; 2];
         self.anchor = None;
         self.loose = false;
     }
@@ -82,6 +93,11 @@ impl Board {
     /// Whether the user has zoomed or moved.
     pub(super) fn touched(&self) -> bool {
         self.touched
+    }
+
+    /// Whether the look starts again, so that there is nothing to keep in its place.
+    pub(super) fn fresh(&self) -> bool {
+        self.fresh.get()
     }
 
     pub(super) fn scale(&self) -> f32 {
@@ -112,8 +128,20 @@ impl Board {
             let geom = self.zoom.geom();
             self.measure(geom.content, geom.viewport, geom.padding, None);
         }
-        pane::apply(&mut self.zoom, step, tx);
+        match step {
+            // The content moves against the look.
+            Move::Pan(by) => self.pan(by.map(|v| -v), tx),
+            _ => pane::apply(&mut self.zoom, step, tx),
+        }
+        if step == Move::Fit {
+            self.slip = [0.0; 2];
+        }
         self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
+    }
+
+    /// Says where the content begins, for one that does not begin at 0, 0.
+    pub(super) fn begin_at(&self, origin: [f32; 2]) {
+        self.origin.set(origin);
     }
 
     /// Takes the sizes of this build.
@@ -124,6 +152,7 @@ impl Board {
         padding: f32,
         start: Option<Start>,
     ) {
+        self.fresh.set(false);
         let grows = start.map_or(self.zoom.geom().grows, |s| s.grows);
         let start = start.filter(|_| !self.touched);
         let content = content.map(|v| v.max(1.0));
@@ -146,7 +175,8 @@ impl Board {
         });
         self.shift.set(moved);
         if let Some(start) = start {
-            let here = self.zoom.to_viewport(start.toward);
+            self.shift.set([0.0; 2]);
+            let here = self.place(start.toward);
             self.shift.set([0, 1].map(|i| {
                 let most = (content[i] * scale + 2.0 * padding - viewport[i]).max(0.0) / 2.0;
                 (viewport[i] / 2.0 - here[i]).clamp(-most, most)
@@ -156,15 +186,23 @@ impl Board {
 
     /// Where a point of the content is in the pane.
     pub(super) fn place(&self, at: [f32; 2]) -> [f32; 2] {
-        let [x, y] = self.shift.get();
-        let at = self.zoom.to_viewport(at);
-        [at[0] + x, at[1] + y]
+        let ([x, y], [left, top]) = (self.shift.get(), self.origin.get());
+        let at = self.zoom.to_viewport([at[0] - left, at[1] - top]);
+        [at[0] + x + self.slip[0], at[1] + y + self.slip[1]]
     }
 
     /// Which point of the content is there in the pane.
     pub(super) fn content(&self, at: [f32; 2]) -> [f32; 2] {
-        let [x, y] = self.shift.get();
-        self.zoom.to_content([at[0] - x, at[1] - y])
+        let ([x, y], [left, top]) = (self.shift.get(), self.origin.get());
+        let at = self
+            .zoom
+            .to_content([at[0] - x - self.slip[0], at[1] - y - self.slip[1]]);
+        [at[0] + left, at[1] + top]
+    }
+
+    /// The size of the pane.
+    pub(super) fn viewport(&self) -> [f32; 2] {
+        self.zoom.geom().viewport
     }
 
     /// The point of the content in the middle of the pane.
@@ -199,7 +237,7 @@ impl Board {
         });
         if delta != [0.0; 2] {
             self.take(tx);
-            self.zoom.pan_by(delta, tx);
+            self.pan(delta, tx);
         }
     }
 
@@ -209,7 +247,7 @@ impl Board {
         let viewport = self.zoom.geom().viewport;
         let here = self.place(at);
         let delta = [0, 1].map(|i| viewport[i] / 2.0 - here[i]);
-        self.zoom.pan_by(delta, tx);
+        self.pan(delta, tx);
     }
 
     /// Keeps the scale and what is in the pane, also where the content changes its size.
@@ -236,6 +274,28 @@ impl Board {
         let here = self.place(at);
         self.zoom
             .pan_by([there[0] - here[0], there[1] - here[1]], tx);
+        // Rune keeps content that fits in the middle; the rest of the way is ours.
+        let here = self.place(at);
+        self.slip = [0, 1].map(|i| self.slip[i] + there[i] - here[i]);
+    }
+
+    /// Pans by points of the pane.
+    pub(super) fn nudge(&mut self, by: [f32; 2], tx: &mut Tx) {
+        self.take(tx);
+        self.pan(by, tx);
+    }
+
+    /// Pans. What Rune does not go takes back what a change moved, so that every side can be reached.
+    fn pan(&mut self, by: [f32; 2], tx: &mut Tx) {
+        let before = self.place([0.0; 2]);
+        self.zoom.pan_by(by, tx);
+        let after = self.place([0.0; 2]);
+        for i in 0..2 {
+            let rest = by[i] - (after[i] - before[i]);
+            if rest * self.slip[i] < 0.0 {
+                self.slip[i] += rest.clamp(-self.slip[i].abs(), self.slip[i].abs());
+            }
+        }
     }
 
     /// Lets the content stay out of the middle of the pane from now on.
@@ -248,9 +308,12 @@ impl Board {
         self.take(tx);
         match roll {
             Roll::Pan(by) => {
-                self.zoom.pan_by(by, tx);
+                self.pan(by, tx);
             }
-            Roll::Zoom(factor, at) => self.zoom.zoom_at(self.zoom.scale() * factor, at, tx),
+            Roll::Zoom(factor, at) => {
+                let at = [at[0] - self.slip[0], at[1] - self.slip[1]];
+                self.zoom.zoom_at(self.zoom.scale() * factor, at, tx);
+            }
         }
     }
 
@@ -264,7 +327,7 @@ impl Board {
                 if panning || travel[0].hypot(travel[1]) >= DRAG_THRESHOLD {
                     self.take(tx);
                     let by = [travel[0] - last[0], travel[1] - last[1]];
-                    self.zoom.pan_by(by, tx);
+                    self.pan(by, tx);
                     self.drag = Some((from, travel, true));
                 }
             }
@@ -306,19 +369,7 @@ pub(super) fn pane<S: 'static>(
     label: String,
     board: &Board,
     reach: &Reach<S>,
-    tapped: impl Fn(&mut S, Tap, &mut Tx) + 'static,
-) -> El {
-    grabbing(key, label, board, reach, |_, _, _| false, tapped)
-}
-
-/// Like [`pane`], but `grabbed` sees each drag first and keeps it from the pane with `true`, such as
-/// when it moves something in the drawing.
-pub(super) fn grabbing<S: 'static>(
-    key: &str,
-    label: String,
-    board: &Board,
-    reach: &Reach<S>,
-    grabbed: impl Fn(&mut S, &Drag, &mut Tx) -> bool + 'static,
+    grab: Option<Grab<S>>,
     tapped: impl Fn(&mut S, Tap, &mut Tx) + 'static,
 ) -> El {
     let (drags, rolls, own) = (Rc::clone(reach), Rc::clone(reach), key.to_owned());
@@ -341,7 +392,7 @@ pub(super) fn grabbing<S: 'static>(
             if drag.phase == Phase::Down {
                 tx.focus(own.clone(), false);
             }
-            if grabbed(s, drag, tx) {
+            if grab.as_ref().is_some_and(|grab| grab(s, drag, tx)) {
                 return;
             }
             if let Some(tap) = drags(s).drag(drag, tx) {
@@ -408,7 +459,10 @@ pub(super) fn overview<S: 'static>(
     let look = Overview {
         viewport: board.zoom.geom().viewport,
         visible: board.visible(),
-        content: [0.0, 0.0, content[0], content[1]],
+        content: {
+            let [left, top] = board.origin.get();
+            [left, top, content[0], content[1]]
+        },
     };
     let reach = Rc::clone(reach);
     let center = move |s: &mut S, at, tx: &mut Tx| reach(s).center(at, tx);

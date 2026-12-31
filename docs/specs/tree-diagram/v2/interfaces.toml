@@ -1,0 +1,27 @@
+# Interface catalog of tree-diagram (feature v2). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "node-editor"
+
+[model_graph]
+item = "TreeItem::new(id, name): below(parent id), detail(text), id(), parent(), name(), second_line()"
+tree = "Tree::new(Vec<TreeItem>) -> Result<_, ModelError>; items(), position(&Id), parent(at), children(at), roots(), level(at), below(at) -> usize"
+arranged = "Tree::arranged(folded: impl Fn(usize) -> bool, Direction, card: [f32; 2], gap: [f32; 2]) -> TreePlaces: cards() -> &[(usize, [f32; 2])], size()"
+direction = "Direction of network-layouts@v1"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "dependency_cycle", "non_finite", "invalid_domain", "limit_exceeded"]
+
+[limits]
+items = "MOST_TREE_ITEMS = 10_000"
+
+[view_graph]
+state = "TreeDiagramState::new(key): set_tree(Tree), tree(), direction(), set_direction(Direction), set_directions(wide, narrow), fold_from(level), set_folded(&Id, bool), is_folded(&Id), selected(), select(Option<&Id>), scale(), set_overview(Option<bool>)"
+view = "TreeDiagramView::new(label, fn(&S) -> &TreeDiagramState, fn(&mut S) -> &mut TreeDiagramState): on_event(..), card(fn(&S, &Id, &Kit) -> El), card_size([f32; 2]), data(Loadable<()>), build(&S, &Kit) -> El"
+event = "TreeDiagramEvent::{Selected(Option<Id>), Activated(Id), Folded { id, folded }, FoldedAll(bool)}, non_exhaustive"
+
+[editing]
+items = "TreeDiagramState::show and TreeDiagramView::on_edit of graph-editing@v1"
+
+[element_keys]
+keys = "<key>/node/<id>, /fold/<id>, /zoom, /scale, /overview, /overview-toggle, /summary"
