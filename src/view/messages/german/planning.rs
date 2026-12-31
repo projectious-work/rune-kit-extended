@@ -1,6 +1,6 @@
-//! The German texts of [`GanttDetailMessages`] and [`PortfolioMessages`].
+//! The German texts of [`GanttDetailMessages`], [`PortfolioMessages`] and [`PlanEditMessages`].
 
-use crate::view::messages::{GanttDetailMessages, PortfolioMessages};
+use crate::view::messages::{GanttDetailMessages, PlanEditMessages, PortfolioMessages};
 
 german_texts! {
     GanttDetailMessages {
@@ -64,5 +64,37 @@ german_texts! {
         choose: "Wählen Sie eine Zeile, um zu sehen, wo die Projekte eine Ressource überlasten",
         no_projects: "Keine Projekte",
         no_resources: "Keine Ressourcen",
+    }
+}
+
+german_texts! {
+    PlanEditMessages {
+        new_task: "Neuer Vorgang",
+        new_milestone: "Neuer Meilenstein",
+        rename: "Umbenennen",
+        delete: "Vorgang löschen",
+        deeper: "Einrücken",
+        higher: "Ausrücken",
+        earlier: "Nach oben",
+        later: "Nach unten",
+        milestone_key: "Umschalt+N",
+        arrange_key: "Alt+Umschalt+",
+        keys: "N neuer Vorgang, R benennt um, Entf löscht den Vorgang, Alt und Umschalt mit einem Pfeil ordnen ihn ein, M verschiebt, S ändert den Anfang, E das Ende, P den Fortschritt, L verknüpft, U löscht eine Verknüpfung",
+        title: "Titel des Vorgangs",
+        naming_new: "Titel des neuen Vorgangs",
+        naming: "Neuer Titel für {title}",
+        renamed: "{before} heißt {after}",
+        created: "{title} ist neu",
+        deleted: "{title} ist gelöscht",
+        deleted_parts: "{title} ist gelöscht, mit Teilen: {count}",
+        placed_in: "{title} in {parent}",
+        placed_top: "{title} auf der obersten Ebene",
+        placed_before: "{place}, vor {next}",
+        placing: "{title}: auf oder zwischen Vorgängen ablegen",
+        no_place: "{title} kann in dieser Richtung nicht weiter",
+        no_tree: "Die Vorgänge stehen in Gruppen. Zum Anlegen und Einordnen den Plan selbst anzeigen",
+        to_lane: "{title} nach {lane}",
+        roadmap_keys: "M verschiebt, S ändert den Anfang, E das Ende; dann ändern Links und Rechts die Tage, Hoch und Runter die Zeile, die Eingabetaste schlägt vor, Escape bricht ab",
+        calendar_keys: "V verschiebt, S ändert den Anfang, E das Ende; dann ändern die Pfeile die Tage, die Eingabetaste schlägt vor, Escape bricht ab",
     }
 }

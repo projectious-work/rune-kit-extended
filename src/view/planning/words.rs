@@ -2,12 +2,13 @@
 
 use std::collections::BTreeSet;
 
+use super::arranging::Naming;
 use super::detailing::Detail;
 use super::edit::{Draft, Refusal};
 use super::state::GanttState;
 use super::text::{RowText, deadline, kept, kind_name, lag, when};
 use crate::model::base::Id;
-use crate::model::plan::{Kind, Scheduled, Timing, days_late};
+use crate::model::plan::{Kind, PlanChange, Scheduled, Timing, TreePlace, days_late};
 use crate::model::plot::Span;
 use crate::model::time::{DAY_MS, Zone};
 use crate::view::messages::{Messages, fill};
@@ -142,6 +143,17 @@ fn change(state: &GanttState, text: &RowText<'_>) -> Option<String> {
             ),
         },
         Draft::Detail(changed) => detail(state, changed, text)?,
+        Draft::Name(Naming { before, new, .. }) => match new {
+            Some(_) => text.tree.naming_new.clone(),
+            None => fill(&text.tree.naming, &[("title", before)]),
+        },
+        Draft::Carry(carried) => match &carried.to {
+            Some(to) => placed(state, &carried.task, to, text),
+            None => fill(
+                &text.tree.placing,
+                &[("title", title(state, &carried.task))],
+            ),
+        },
         Draft::Unlink { choices, at } => {
             let d = choices.get(*at)?;
             let lag = lag(d.lag(), messages);
@@ -155,6 +167,48 @@ fn change(state: &GanttState, text: &RowText<'_>) -> Option<String> {
                 ],
             )
         }
+    })
+}
+
+/// Where a task would stand.
+fn placed(state: &GanttState, task: &Id, to: &TreePlace, text: &RowText<'_>) -> String {
+    let own = ("title", title(state, task));
+    let place = match &to.parent {
+        Some(parent) => fill(
+            &text.tree.placed_in,
+            &[own, ("parent", title(state, parent))],
+        ),
+        None => fill(&text.tree.placed_top, &[own]),
+    };
+    match &to.before {
+        Some(next) => fill(
+            &text.tree.placed_before,
+            &[("place", &place), ("next", title(state, next))],
+        ),
+        None => place,
+    }
+}
+
+/// A change that is about to be proposed, in words: those of its preview where it has one.
+pub(super) fn told(state: &GanttState, change: &PlanChange, text: &RowText<'_>) -> Option<String> {
+    let tree = text.tree;
+    Some(match change {
+        PlanChange::Rename { before, after, .. } => {
+            fill(&tree.renamed, &[("before", before), ("after", after)])
+        }
+        PlanChange::Place { task, after, .. } => placed(state, task, after, text),
+        PlanChange::Add(branch) => fill(&tree.created, &[("title", branch.root()?.title())]),
+        PlanChange::Remove(branch) => {
+            let own = ("title", branch.root()?.title());
+            match branch.tasks.len() {
+                1 => fill(&tree.deleted, &[own]),
+                all => {
+                    let count = (all - 1).to_string();
+                    fill(&tree.deleted_parts, &[own, ("count", &count)])
+                }
+            }
+        }
+        _ => return None,
     })
 }
 
@@ -173,6 +227,8 @@ pub(super) fn refusal(state: &GanttState, refusal: &Refusal, text: &RowText<'_>)
         Refusal::Short(task) => one(&details.no_split, task),
         Refusal::ManyPauses(task) => one(&details.many_pauses, task),
         Refusal::NoPauses(task) => one(&details.no_pauses, task),
+        Refusal::NoPlace(task) => one(&text.tree.no_place, task),
+        Refusal::NoTree => text.tree.no_tree.clone(),
         Refusal::Myself => messages.gantt_no_self.clone(),
         Refusal::Twice(from, to) => fill(
             &messages.gantt_no_twice,

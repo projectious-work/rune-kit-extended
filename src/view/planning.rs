@@ -12,6 +12,7 @@
 //!
 //! [`Plan`]: crate::model::plan::Plan
 
+mod arranging;
 mod bar;
 mod calendar;
 mod calendar_state;
