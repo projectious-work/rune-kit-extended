@@ -187,7 +187,7 @@ impl GanttState {
         let days = if milestone { 0 } else { self.new_days() };
         let end = Date::from_day_number(start.day_number() + days).unwrap_or(start);
         let task = self.new_id();
-        self.draft = Some(Draft::Name(Naming {
+        self.draft = Some(Draft::Name(Box::new(Naming {
             task: task.clone(),
             before: String::new(),
             edit: TextEdit::new(""),
@@ -197,7 +197,7 @@ impl GanttState {
                 end,
                 from: self.current().cloned(),
             }),
-        }));
+        })));
         self.redraw();
         self.go_to(&task);
         Ok(())
@@ -566,12 +566,12 @@ impl GanttState {
         let mut edit = TextEdit::new(title.clone());
         // Writing replaces the title; an arrow keeps it.
         edit.set_selection(0, title.len());
-        self.draft = Some(Draft::Name(Naming {
+        self.draft = Some(Draft::Name(Box::new(Naming {
             task,
             before: title,
             edit,
             new: None,
-        }));
+        })));
         Ok(true)
     }
 }

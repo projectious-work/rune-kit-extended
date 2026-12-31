@@ -115,7 +115,7 @@ pub(super) enum Draft {
     /// A detail of a task: a pause, its deadline or its constraint.
     Detail(Detail),
     /// A title, of a new task or of one that is there.
-    Name(Naming),
+    Name(Box<Naming>),
     /// A row that a pointer holds.
     Carry(Carried),
 }
@@ -424,10 +424,10 @@ impl GanttState {
             Some(Draft::Link { to: None, .. }) => None,
             Some(Draft::Detail(detail)) => detail.change(),
             Some(Draft::Name(naming)) => naming.change(),
-            Some(Draft::Carry(Carried { task, to, .. })) => match to {
-                Some(to) => self.placed(task, to, locked)?,
-                None => None,
-            },
+            Some(Draft::Carry(Carried {
+                task, to: Some(to), ..
+            })) => self.placed(task, to, locked)?,
+            Some(Draft::Carry(_)) => None,
             Some(Draft::Unlink { choices, at }) => match choices.get(*at) {
                 Some(d) => {
                     self.free(d.from(), d.to(), locked)?;
@@ -524,7 +524,7 @@ impl GanttState {
         let draft = self.draft.take();
         let had = draft.is_some();
         if let Some(Draft::Name(naming)) = draft {
-            self.forget_new(naming);
+            self.forget_new(*naming);
         }
         had
     }

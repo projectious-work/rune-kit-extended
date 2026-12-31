@@ -1,7 +1,7 @@
 //! What moving tasks adds to the roadmap and the calendar: the line of buttons, the message, the
 //! box where a task would go and the grips at the ends of the current one.
 
-use rune::{Cursor, El, Tx, col, el, row, text};
+use rune::{Cursor, El, Icon, Tx, col, el, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::common::{Link, is_narrow, sign_button};
@@ -85,17 +85,6 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             let choose = small(messages.gantt_choose.clone()).color(kit.c.text_muted);
             return line.child(choose.key(format!("{}/edit/choose", state.key())));
         }
-        let key = |name: &str| format!("{}/edit/{name}", state.key());
-        let plain = |name: &str, label: &str, strong: Option<bool>, press: Press<S, T>| {
-            let link = self.clone();
-            let press = move |s: &mut S, tx: &mut Tx| press(&link, s, tx);
-            button(kit, label, key(name), strong, true, press)
-        };
-        let sign = |name: &str, label: &str, icon, press: Press<S, T>| {
-            let link = self.clone();
-            let press = move |s: &mut S, tx: &mut Tx| press(&link, s, tx);
-            sign_button(kit, icon, label, key(name), true, press)
-        };
         let buttons = |all: Vec<El>| {
             row()
                 .key(format!("{}/edit", state.key()))
@@ -108,10 +97,19 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         };
         let Some(said) = self.preview(state) else {
             return line.child(buttons(vec![
-                plain("move", &messages.gantt_move, None, |link, s, tx| {
-                    link.begin(s, Part::Move, tx);
-                }),
-                plain(
+                self.plain(
+                    state,
+                    kit,
+                    "move",
+                    &messages.gantt_move,
+                    None,
+                    |link, s, tx| {
+                        link.begin(s, Part::Move, tx);
+                    },
+                ),
+                self.plain(
+                    state,
+                    kit,
                     "start",
                     &messages.gantt_change_start,
                     None,
@@ -119,9 +117,16 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                         link.begin(s, Part::Start, tx);
                     },
                 ),
-                plain("end", &messages.gantt_change_end, None, |link, s, tx| {
-                    link.begin(s, Part::End, tx);
-                }),
+                self.plain(
+                    state,
+                    kit,
+                    "end",
+                    &messages.gantt_change_end,
+                    None,
+                    |link, s, tx| {
+                        link.begin(s, Part::End, tx);
+                    },
+                ),
             ]));
         };
         let said = small(said)
@@ -132,8 +137,53 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             // A drag has no buttons: nobody can press them.
             return line.child(said.grow(1.0));
         }
+        let escape = self.clone();
+        let all = buttons(self.steps_of(state, kit)).on_key(move |s: &mut S, event, tx| {
+            event.key == rune::Key::Escape && escape.finish(s, false, tx)
+        });
+        if narrow {
+            let both = col().gap(layout.space.related).grow(1.0).min_w(0.0);
+            line.child(both.child(said).child(all))
+        } else {
+            line.child(all).child(said.grow(1.0))
+        }
+    }
+
+    fn plain(
+        &self,
+        state: &T,
+        kit: &Kit,
+        name: &str,
+        label: &str,
+        strong: Option<bool>,
+        press: Press<S, T>,
+    ) -> El {
+        let (link, key) = (self.clone(), format!("{}/edit/{name}", state.key()));
+        let press = move |s: &mut S, tx: &mut Tx| press(&link, s, tx);
+        button(kit, label, key, strong, true, press)
+    }
+
+    fn sign(
+        &self,
+        state: &T,
+        kit: &Kit,
+        name: &str,
+        label: &str,
+        icon: &'static Icon,
+        press: Press<S, T>,
+    ) -> El {
+        let (link, key) = (self.clone(), format!("{}/edit/{name}", state.key()));
+        let press = move |s: &mut S, tx: &mut Tx| press(&link, s, tx);
+        sign_button(kit, icon, label, key, true, press)
+    }
+
+    /// The buttons of an action that is being done with keys or buttons.
+    fn steps_of(&self, state: &T, kit: &Kit) -> Vec<El> {
+        let messages = &self.messages;
         let mut all = vec![
-            sign(
+            self.sign(
+                state,
+                kit,
                 "less",
                 &messages.gantt_earlier,
                 &glyphs::CHEVRON_LEFT,
@@ -142,7 +192,9 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                     link.step(s, -step, tx);
                 },
             ),
-            sign(
+            self.sign(
+                state,
+                kit,
                 "more",
                 &messages.gantt_later,
                 &glyphs::CHEVRON_RIGHT,
@@ -154,20 +206,26 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         ];
         let moves = state.desk().shift.as_ref().map(|shift| shift.part) == Some(Part::Move);
         if moves && self.lanes(state) {
-            all.push(sign(
+            all.push(self.sign(
+                state,
+                kit,
                 "up",
                 &self.edit.lane_before,
                 &glyphs::CHEVRON_UP,
                 |link, s, tx| link.change_lane(s, -1, tx),
             ));
-            all.push(sign(
+            all.push(self.sign(
+                state,
+                kit,
                 "down",
                 &self.edit.lane_after,
                 &glyphs::CHEVRON_DOWN,
                 |link, s, tx| link.change_lane(s, 1, tx),
             ));
         }
-        all.push(plain(
+        all.push(self.plain(
+            state,
+            kit,
             "apply",
             &messages.gantt_apply,
             Some(true),
@@ -175,7 +233,9 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                 link.finish(s, true, tx);
             },
         ));
-        all.push(plain(
+        all.push(self.plain(
+            state,
+            kit,
             "cancel",
             &messages.gantt_cancel,
             None,
@@ -183,16 +243,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                 link.finish(s, false, tx);
             },
         ));
-        let escape = self.clone();
-        let all = buttons(all).on_key(move |s: &mut S, event, tx| {
-            event.key == rune::Key::Escape && escape.finish(s, false, tx)
-        });
-        if narrow {
-            let both = col().gap(layout.space.related).grow(1.0).min_w(0.0);
-            line.child(both.child(said).child(all))
-        } else {
-            line.child(all).child(said.grow(1.0))
-        }
+        all
     }
 
     /// Why a change was not made, until it is dismissed.

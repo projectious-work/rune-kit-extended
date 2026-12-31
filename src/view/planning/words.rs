@@ -2,7 +2,6 @@
 
 use std::collections::BTreeSet;
 
-use super::arranging::Naming;
 use super::detailing::Detail;
 use super::edit::{Draft, Refusal};
 use super::state::GanttState;
@@ -143,9 +142,9 @@ fn change(state: &GanttState, text: &RowText<'_>) -> Option<String> {
             ),
         },
         Draft::Detail(changed) => detail(state, changed, text)?,
-        Draft::Name(Naming { before, new, .. }) => match new {
+        Draft::Name(naming) => match &naming.new {
             Some(_) => text.tree.naming_new.clone(),
-            None => fill(&text.tree.naming, &[("title", before)]),
+            None => fill(&text.tree.naming, &[("title", &naming.before)]),
         },
         Draft::Carry(carried) => match &carried.to {
             Some(to) => placed(state, &carried.task, to, text),

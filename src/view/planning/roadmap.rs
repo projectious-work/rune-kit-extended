@@ -14,7 +14,7 @@ use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 use super::text::when;
 use super::words::span;
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{Kind, Mark, Part, RoadRow};
+use crate::model::plan::{Kind, Mark, Part, RoadRow, Scheduled};
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date, ticks};
 use crate::view::messages::{Messages, fill};
@@ -299,6 +299,43 @@ fn heads<S>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
         .child(axis)
 }
 
+/// The time that a task takes, with its open part.
+fn strip_el<S: 'static>(link: &Ties<S>, kit: &Kit, scheduled: &Scheduled, long: f32) -> El {
+    let layout = measures(kit);
+    let high = link.high.strip;
+    if scheduled.kind == Kind::Milestone {
+        return el().h(high);
+    }
+    let wide = long.max(layout.shape.line_strong);
+    let strip = el()
+        .w(wide)
+        .h(high)
+        .radius(layout.shape.small)
+        .fill(kit.ext::<PlanningTokens>().task);
+    // The open part is hollow, as in the portfolio.
+    let inset = layout.shape.line;
+    let left = (wide * scheduled.progress as f32).max(inset);
+    let open = wide - inset - left;
+    if open > inset {
+        let hollow = el().w(open).h(high - 2.0 * inset).fill(kit.c.bg_base);
+        strip.child(hollow.absolute(left, inset))
+    } else {
+        strip
+    }
+}
+
+/// `mark` with the grips at the ends of its time, which may be shorter than the title.
+fn with_grips<S: 'static>(link: &Ties<S>, kit: &Kit, mark: El, long: f32) -> El {
+    let layout = measures(kit);
+    let high = link.high.road - layout.space.control;
+    let strip = (high + link.high.title) / 2.0;
+    let long_sign = link.high.strip + 2.0 * layout.space.control;
+    let top = strip - long_sign / 2.0;
+    [0.0, long].into_iter().fold(mark, |mark, end| {
+        mark.child(grip(kit, long_sign).absolute(end - GRIP_PLACE / 2.0, top))
+    })
+}
+
 /// One mark: its title and, below it, the time it takes.
 fn mark_el<S: 'static>(
     link: &Ties<S>,
@@ -307,7 +344,6 @@ fn mark_el<S: 'static>(
     (row_at, mark_at): (usize, usize),
 ) -> El {
     let layout = measures(kit);
-    let tokens = kit.ext::<PlanningTokens>();
     let line = &state.rows()[row_at];
     let mark = &line.marks[mark_at];
     let task = &state.plan().tasks()[mark.task];
@@ -324,27 +360,7 @@ fn mark_el<S: 'static>(
     } else {
         task.title().to_owned()
     };
-    let strip = if milestone {
-        el().h(link.high.strip)
-    } else {
-        let wide = long.max(layout.shape.line_strong);
-        let high = link.high.strip;
-        let strip = el()
-            .w(wide)
-            .h(high)
-            .radius(layout.shape.small)
-            .fill(tokens.task);
-        // The open part is hollow, as in the portfolio.
-        let inset = layout.shape.line;
-        let left = (wide * scheduled.progress as f32).max(inset);
-        let open = wide - inset - left;
-        if open > inset {
-            let hollow = el().w(open).h(high - 2.0 * inset).fill(kit.c.bg_base);
-            strip.child(hollow.absolute(left, inset))
-        } else {
-            strip
-        }
-    };
+    let strip = strip_el(link, kit, scheduled, long);
     let press = link.clone();
     let mut out = col()
         .key(format!("{}/mark/{row_at}/{}", state.key, task.id()))
@@ -393,15 +409,7 @@ fn mark_el<S: 'static>(
     if link.live && link.editable && (current || !link.touch) {
         let ends = refuses(state, task.id(), Part::Start, &link.locked).is_none();
         if current && ends && state.desk.shift.is_none() {
-            // At the ends of the time, which may be shorter than the title.
-            let high = link.high.road - layout.space.control;
-            let strip = (high + link.high.title) / 2.0;
-            let long_sign = link.high.strip + 2.0 * layout.space.control;
-            let top = strip - long_sign / 2.0;
-            for end in [0.0, long] {
-                let left = end - GRIP_PLACE / 2.0;
-                out = out.child(grip(kit, long_sign).absolute(left, top));
-            }
+            out = with_grips(link, kit, out, long);
         }
         let (link, id) = (link.clone(), task.id().clone());
         let corner = [0.0, layout.space.hairline];

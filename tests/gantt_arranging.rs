@@ -116,7 +116,7 @@ fn press(rt: &mut Runtime<App>, key: Key) {
 
 fn typed(rt: &mut Runtime<App>, text: &str) {
     for letter in text.chars() {
-        press(rt, Key::Text(letter.to_string().into()));
+        press(rt, Key::Text(letter.to_string()));
     }
 }
 

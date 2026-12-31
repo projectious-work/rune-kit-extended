@@ -41,7 +41,7 @@ fn press(rt: &mut Runtime<Gallery>, key: Key) {
 
 fn typed(rt: &mut Runtime<Gallery>, text: &str) {
     for letter in text.chars() {
-        press(rt, Key::Text(letter.to_string().into()));
+        press(rt, Key::Text(letter.to_string()));
     }
 }
 
