@@ -131,8 +131,8 @@ fn a_new_requirement_of_the_concept_needs_a_row() {
     let (copy, _) = copy_with_matrix("concept");
     replace_once(
         &copy.join(CONCEPT),
-        "requirements = [\"RKE-105\"]",
-        "requirements = [\"RKE-105\", \"RKE-900\"]",
+        "requirements = [\"RKE-105\", \"RKE-120\"]",
+        "requirements = [\"RKE-105\", \"RKE-120\", \"RKE-900\"]",
     );
     let run = run(&copy);
     assert_fails_with(&run, ID, &format!("{MATRIX}: "));

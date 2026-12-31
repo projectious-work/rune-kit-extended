@@ -67,6 +67,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Editors (feature `editors`): `MarkdownEditor` with a toolbar and a live preview, and `BlockEditor` with tables,
   pictures, mentions and a command menu. `Comments` and `CommentBadge` hold conversations on places in documents and
   records.
+- Working together: every editor shows who else is there and where, and merges what several people change at the same time,
+  with undo of one's own steps (`Presence`, `Shared`, `PeopleBar`). The application passes the messages on.
 - Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
   view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
   draws pages.

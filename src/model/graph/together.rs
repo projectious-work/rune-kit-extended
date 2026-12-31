@@ -1,6 +1,6 @@
 //! A [`Flow`] that several people change at the same time (`co-editing`).
 
-use super::{Flow, FlowChange, FlowLink, FlowNode};
+use super::{Flow, FlowChange};
 use crate::model::base::{Id, Joint};
 
 /// Of a change of several things, what has gone meanwhile is left out: the rest still counts.
@@ -33,6 +33,24 @@ impl Joint for Flow {
     }
 }
 
+/// The things that `add` takes, as if it got one after the other. It gets all of them at once and
+/// halves only what it refuses, because each call copies the graph.
+fn taken<T: Clone>(all: &[T], add: &mut impl FnMut(&[T]) -> bool) -> Vec<T> {
+    if all.is_empty() {
+        return Vec::new();
+    }
+    if add(all) {
+        return all.to_vec();
+    }
+    if all.len() == 1 {
+        return Vec::new();
+    }
+    let (first, second) = all.split_at(all.len() / 2);
+    let mut out = taken(first, add);
+    out.extend(taken(second, add));
+    out
+}
+
 /// The part of a change that this graph can take; `None` if there is none.
 fn fitting(flow: &Flow, change: &FlowChange) -> Option<FlowChange> {
     let some = |ids: &[Id], there: &dyn Fn(&Id) -> bool| -> Vec<Id> {
@@ -41,17 +59,14 @@ fn fitting(flow: &Flow, change: &FlowChange) -> Option<FlowChange> {
     match change {
         FlowChange::Add { nodes, links } => {
             let mut next = flow.clone();
-            let mut add = |nodes: Vec<FlowNode>, links: Vec<FlowLink>| {
+            let nodes = taken(nodes, &mut |nodes| {
+                let (nodes, links) = (nodes.to_vec(), Vec::new());
                 Flow::apply(&mut next, &FlowChange::Add { nodes, links }).is_ok()
-            };
-            let nodes = nodes
-                .iter()
-                .filter(|node| add(vec![(*node).clone()], Vec::new()));
-            let nodes: Vec<FlowNode> = nodes.cloned().collect();
-            let links = links
-                .iter()
-                .filter(|link| add(Vec::new(), vec![(*link).clone()]));
-            let links: Vec<FlowLink> = links.cloned().collect();
+            });
+            let links = taken(links, &mut |links| {
+                let (nodes, links) = (Vec::new(), links.to_vec());
+                Flow::apply(&mut next, &FlowChange::Add { nodes, links }).is_ok()
+            });
             (!nodes.is_empty() || !links.is_empty()).then_some(FlowChange::Add { nodes, links })
         }
         FlowChange::Remove { nodes, links } => {
@@ -72,7 +87,7 @@ fn fitting(flow: &Flow, change: &FlowChange) -> Option<FlowChange> {
 mod tests {
     use super::*;
     use crate::model::base::Shared;
-    use crate::model::graph::{FlowKind, FlowPort, PortRef};
+    use crate::model::graph::{FlowKind, FlowLink, FlowNode, FlowPort, PortRef};
 
     fn node(id: &str, x: f32) -> FlowNode {
         FlowNode::new(id, "step", id, [x, 0.0])
@@ -89,6 +104,27 @@ mod tests {
         let links = vec![link("ab", "a", "b")];
         Flow::apply(&mut flow, &FlowChange::Add { nodes, links }).unwrap();
         flow
+    }
+
+    #[test]
+    fn coe015_many_nodes_come_without_the_few_that_do_not_fit() {
+        let mut flow = flow();
+        let name = |at: usize| match at {
+            700 => "a".to_owned(),
+            at => format!("n{at}"),
+        };
+        let nodes = (0..2_000).map(|at| node(&name(at), 0.0)).collect();
+        let links = vec![link("cn", "c", "n1"), link("cx", "c", "gone")];
+        let mut calls = 0;
+        let kept = taken(&[1, 2, 3, 4, 5, 6, 7, 8], &mut |some: &[i32]| {
+            calls += 1;
+            !some.contains(&3)
+        });
+        assert_eq!((kept, calls), (vec![1, 2, 4, 5, 6, 7, 8], 7));
+        assert!(Joint::apply(&mut flow, &FlowChange::Add { nodes, links }));
+        assert_eq!(flow.nodes().count(), 3 + 1_999);
+        assert!(flow.link(&Id::new("cn")).is_some());
+        assert!(flow.link(&Id::new("cx")).is_none());
     }
 
     #[test]

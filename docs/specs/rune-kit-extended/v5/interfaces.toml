@@ -106,7 +106,7 @@ requirements = ["RKE-078", "RKE-079", "RKE-080", "RKE-081"]
 [[area]]
 id = "editors"
 name = "Editors"
-requirements = ["RKE-105"]
+requirements = ["RKE-105", "RKE-120"]
 
 [[area]]
 id = "files-media"
