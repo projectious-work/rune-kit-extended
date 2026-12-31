@@ -251,6 +251,32 @@ fn a_report_keeps_a_deleted_system() {
     assert!(!is_gone(&rt, "topology/node/search"));
 }
 
+/// The graph of the page with diagrams is edited and comes back.
+#[test]
+fn a_service_goes_with_its_links_and_the_graph_comes_back() {
+    let tall = (1_200, 2_700);
+    let mut rt = open("diagrams", false, tall);
+    click(&mut rt, "diagrams/graph/node/orders");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    assert_eq!(
+        said(&rt, "diagrams/graph-said"),
+        "Reported: deleted 1 service"
+    );
+    assert!(is_gone(&rt, "diagrams/graph/node/orders"));
+    assert!(is_gone(&rt, "diagrams/graph/link/orders-billing"));
+    click(&mut rt, "diagrams/graph/edit/undo");
+    assert!(!is_gone(&rt, "diagrams/graph/link/orders-billing"));
+    click(&mut rt, "diagrams/graph/node/orders");
+    picture(&mut rt, tall, "diagrams-selected");
+    click(&mut rt, "diagrams/graph/edit/redo");
+    click(&mut rt, "diagrams/graph/reset");
+    assert!(!is_gone(&rt, "diagrams/graph/node/orders"));
+    assert!(tree(&rt).contains("Nothing selected"));
+    let phone = (390, 3_600);
+    let mut rt = open("diagrams", true, phone);
+    picture(&mut rt, phone, "diagrams-phone");
+}
+
 fn is_gone(rt: &Runtime<Gallery>, key: &str) -> bool {
     rt.element_details(key).is_none()
 }

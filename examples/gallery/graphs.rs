@@ -54,7 +54,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
 }
 
 /// Does what the user wants with a history, and says what happened; `None` where nothing did.
-fn edit<G: Editable>(
+pub(super) fn edit<G: Editable>(
     history: &mut EditHistory<G>,
     edit: &GraphEdit<G::Change>,
     said: impl Fn(&G::Change) -> String,
@@ -72,12 +72,12 @@ fn edit<G: Editable>(
 }
 
 /// So many of something.
-fn some(count: usize, one: &str, many: &str) -> String {
+pub(super) fn some(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
 /// The button that brings the example back as it was, once something was changed.
-fn reset<G: Editable>(
+pub(super) fn reset<G: Editable>(
     k: &Kit,
     key: &str,
     history: &EditHistory<G>,

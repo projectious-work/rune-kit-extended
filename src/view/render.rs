@@ -112,7 +112,7 @@ pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(feature = "drawings")]
 pub(crate) use drawing::{Drawn, Pen, drawing, text_size};
 #[cfg(feature = "node-editor")]
-pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
+pub(crate) use graph::{Mark, hovered, marks};
 #[cfg(feature = "special-inputs")]
 pub(crate) use ink::{digit_width, modules, pen_lines};
 #[cfg(feature = "charts-special")]
@@ -160,7 +160,7 @@ pub(crate) use whole::{fits, listening};
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
 pub(crate) use words::text_width;
 #[cfg(feature = "diagrams")]
-pub(crate) use zoom::zoomed;
+pub(crate) use zoom::{Roll, rolled, zoomed};
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
 #[cfg(any(

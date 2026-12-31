@@ -8,6 +8,9 @@
 #[path = "graph_components/editors.rs"]
 mod editors;
 
+#[path = "graph_components/graph_edits.rs"]
+mod graph_edits;
+
 #[path = "graph_components/network_edits.rs"]
 mod network_edits;
 

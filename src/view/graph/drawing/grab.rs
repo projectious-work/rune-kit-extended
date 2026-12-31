@@ -155,7 +155,6 @@ impl<S: 'static> Hands<S> {
         if !Rc::ptr_eq(&before, &after) {
             let (a, b) = (before.origin(), after.origin());
             let at = [a[0] - b[0], a[1] - b[1]];
-            state.board.loosen();
             state.board.pin(after.size(), at, there, tx);
         }
         tx.instant();

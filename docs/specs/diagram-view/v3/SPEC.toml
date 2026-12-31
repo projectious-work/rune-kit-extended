@@ -1,0 +1,31 @@
+slug = "diagram-view"
+kind = "feature"
+version = 3
+status = "draft"
+supersedes = "diagram-view@v2"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-23", "F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The change stands inside one existing module."
+module = "The graph view takes the shared way to edit; nothing is added around it."
+network = "No new connection. In a browser Rune already loads its diagram renderer from an address that the application sets."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "How a change is made stands in graph-editing@v1."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A node is moved"
+caption = "The lines follow while the node is held."
+alt = "Five boxes with names, joined by lines with arrows. The box Order API is held below its old place, and its four lines lead there around the other boxes. Above the drawing stand buttons to zoom, undo, redo, add, rename, link and delete."
+file = "design/edit.png"

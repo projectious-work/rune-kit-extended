@@ -33,8 +33,10 @@ pub(super) struct Picture<'a> {
     pub(super) scale: f32,
     pub(super) kit: &'a Kit,
     pub(super) messages: &'a Messages,
-    /// What a press on an item does; none for a story.
+    /// What a press on an item does; none for a story and while the user edits.
     pub(super) press: Option<&'a dyn Fn(GraphItem) -> TxHandler>,
+    /// Whether the pane takes the presses and drags, because the user edits.
+    pub(super) edits: bool,
 }
 
 /// The content of the pane, and whether something near it was left out.
@@ -58,8 +60,7 @@ pub(super) fn draw(p: &Picture<'_>) -> Drawn {
     // A node whose corner lies left of or above the part can still reach into it.
     let (nodes, links) = p.graph.near([x0 - p.node[0], y0 - p.node[1], x1, y1]);
     let left_out = nodes.len() > MAX_NODES || links.len() > MAX_LINKS;
-    let step = look.layout.space.related + look.layout.space.control;
-    let routes = p.graph.lines(p.node, step);
+    let routes = p.graph.lines(p.node, step(p.kit));
     let mut lines = Vec::new();
     let mut marks = Vec::new();
     for &at in links.iter().take(MAX_LINKS) {
@@ -87,10 +88,16 @@ pub(super) fn draw(p: &Picture<'_>) -> Drawn {
     Drawn { el, left_out }
 }
 
+/// How far apart lines run that go the same way.
+pub(super) fn step(kit: &Kit) -> f32 {
+    let space = measures(kit).space;
+    space.related + space.control
+}
+
 fn pressable(p: &Picture<'_>, element: El, item: GraphItem) -> El {
     let selected = p.selected == Some(&item);
     let element = element
-        .role("button")
+        .role(if p.edits { "img" } else { "button" })
         .label(item_text(p.graph, &item, p.messages))
         .a11y_selected(selected)
         .focusable(false);
@@ -274,7 +281,7 @@ fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool,
 }
 
 /// The middle of the longest part of a line, and how long that part is where it is level.
-fn longest(points: &[[f32; 2]]) -> ([f32; 2], Option<f32>) {
+pub(super) fn longest(points: &[[f32; 2]]) -> ([f32; 2], Option<f32>) {
     let long = |w: &[[f32; 2]]| (w[1][0] - w[0][0]).abs() + (w[1][1] - w[0][1]).abs();
     let part = points
         .windows(2)

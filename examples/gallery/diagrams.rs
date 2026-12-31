@@ -1,15 +1,17 @@
-//! The page `diagrams`: two Mermaid diagrams, one that cannot be drawn and a graph whose node
-//! positions the gallery gives (`diagram-view@v2`). The gallery is the host.
+//! The page `diagrams`: two Mermaid diagrams, one that cannot be drawn and a graph to move,
+//! link, rename, add and delete (`diagram-view@v3`). The gallery is the host.
 
 use rune::{El, col};
+use rune_kit_extended::model::graph::EditHistory;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{
-    DiagramLimits, DiagramState, DiagramView, GraphEvent, GraphItem, GraphLink, GraphNode,
-    GraphState, GraphView,
+    DiagramLimits, DiagramState, DiagramView, GraphChange, GraphData, GraphEdit, GraphEvent,
+    GraphItem, GraphLink, GraphNode, GraphState, GraphView,
 };
 
 use super::Gallery;
 use super::export;
+use super::graphs::{edit, reset, some};
 use super::patterns::{note, section};
 
 /// The height of a diagram, and of the graph with its list.
@@ -80,6 +82,7 @@ pub struct Diagrams {
     sequence: DiagramState,
     source: DiagramState,
     graph: GraphState,
+    services: EditHistory<GraphData>,
     said: String,
 }
 
@@ -91,7 +94,7 @@ fn diagram(key: &str, title: &str, source: &str) -> DiagramState {
     state
 }
 
-fn services() -> GraphState {
+fn services() -> GraphData {
     let nodes = SERVICES.iter().map(|&(id, name, kind, column, row)| {
         let at = [f32::from(column) * APART[0], f32::from(row) * APART[1]];
         GraphNode::new(id, name, at).detail(kind)
@@ -99,20 +102,22 @@ fn services() -> GraphState {
     let links = LINKS
         .iter()
         .map(|&(from, to)| GraphLink::new(format!("{from}-{to}"), from, to));
-    let mut graph = GraphState::new("diagrams/graph");
     // The nodes and links above agree with each other.
-    let _ = graph.set_data(nodes.collect(), links.collect());
-    graph
+    GraphData::new(nodes.collect(), links.collect()).unwrap_or_default()
 }
 
 impl Diagrams {
     /// The diagrams and the graph as the page opens them.
     pub fn new() -> Diagrams {
+        let services = EditHistory::new(services());
+        let mut graph = GraphState::new("diagrams/graph");
+        graph.show(&services);
         Diagrams {
             flow: diagram("diagrams/flow", "From order to invoice", FLOW),
             sequence: diagram("diagrams/sequence", "Saving a note", SEQUENCE),
             source: diagram("diagrams/source", "A board", UNDRAWN),
-            graph: services(),
+            graph,
+            services,
             said: "Reported: nothing yet".into(),
         }
     }
@@ -133,9 +138,44 @@ impl Diagrams {
         }
     }
 
+    /// Begins again with the services as they come.
+    fn start(&mut self) {
+        let start = Diagrams::new();
+        (self.graph, self.services) = (start.graph, start.services);
+        self.said = "Reported: as at the start".into();
+    }
+
+    fn edit(&mut self, change: &GraphEdit<GraphChange>) {
+        let said = edit(&mut self.services, change, |change| {
+            let services = |count| some(count, "service", "services");
+            let links = |count| some(count, "link", "links");
+            match change {
+                GraphChange::Add { nodes, links: new } if nodes.is_empty() => {
+                    format!("added {}", links(new.len()))
+                }
+                GraphChange::Add { nodes, .. } => format!("added {}", services(nodes.len())),
+                GraphChange::Remove { nodes, links: old } if nodes.is_empty() => {
+                    format!("deleted {}", links(old.len()))
+                }
+                GraphChange::Remove { nodes, .. } => format!("deleted {}", services(nodes.len())),
+                GraphChange::Move(nodes) => format!("moved {}", services(nodes.len())),
+                GraphChange::Rename { name, .. } => format!("renamed to {name}"),
+                GraphChange::Label { .. } => "named a link".into(),
+                // What a later version adds.
+                _ => "changed".into(),
+            }
+        });
+        if let Some(said) = said {
+            self.said = format!("Reported: {said}");
+        }
+        self.graph.show(&self.services);
+    }
+
     fn event(&mut self, event: &GraphEvent) {
         self.said = match event {
             GraphEvent::Selected(Some(item)) => format!("Reported: selected {}", self.name(item)),
+            // It went with what was deleted, which says more.
+            GraphEvent::Selected(None) if self.said.starts_with("Reported: deleted") => return,
             GraphEvent::Selected(None) => "Reported: selection cleared".into(),
             GraphEvent::Activated(item) => format!("Reported: opened {}", self.name(item)),
             // What a later version adds.
@@ -202,12 +242,16 @@ pub(super) fn graph(state: &Gallery, k: &Kit) -> El {
         |g: &mut Gallery| &mut g.diagrams.graph,
     )
     .on_event(|g: &mut Gallery, event, _| g.diagrams.event(&event))
+    .on_edit(|g: &mut Gallery, edit, _| g.diagrams.edit(&edit))
     .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "diagrams/graph", |g| &g.diagrams.graph, view);
     section(
         k,
         vec![
             tall(GRAPH_HEIGHT, view),
+            reset(k, "diagrams/graph/reset", &state.diagrams.services, |g| {
+                g.diagrams.start();
+            }),
             note(k, "diagrams/graph-said", &state.diagrams.said),
         ],
     )

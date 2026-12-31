@@ -1,4 +1,4 @@
-//! The diagram and graph views (`diagram-view@v2`) without a window.
+//! The diagram and graph views (`diagram-view@v3`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
