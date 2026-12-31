@@ -229,6 +229,8 @@ impl Edited for NetworkMapState {
 
     fn settle(&mut self, steady: Option<(Id, [f32; 2])>, _: &Kit, tx: &mut Tx) {
         self.board.begin_at(self.network.origin());
+        // After another arrangement all of it shows again.
+        let steady = steady.filter(|_| !self.board.fresh());
         let corner = steady.and_then(|(id, there)| {
             let [x, y, ..] = self.room(&Subject::Part(id))?;
             Some(([x, y], there))

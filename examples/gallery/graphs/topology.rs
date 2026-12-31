@@ -167,6 +167,10 @@ impl Systems {
         if let Some(said) = said {
             self.said = said;
         }
+        // What comes back may have been away during a report.
+        if let Some(shop) = shop(self.report) {
+            self.history.revise(|now| now.take_report(&shop));
+        }
         self.state.show(&self.history);
     }
 

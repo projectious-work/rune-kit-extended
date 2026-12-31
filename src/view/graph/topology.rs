@@ -842,6 +842,9 @@ impl<S: 'static> TopologyView<S> {
     /// Lets the user edit the topology. The host gives each change that it accepts to an
     /// [`EditHistory`] and shows that again with [`TopologyState::show`]. A double press gives
     /// something another name then, while Enter still opens it.
+    ///
+    /// The host answers at once, by showing its history again. A change that does not show when the
+    /// handler ends counts as refused.
     pub fn on_edit(
         mut self,
         f: impl Fn(&mut S, GraphEdit<TopologyChange>, &mut Tx) + 'static,

@@ -171,6 +171,49 @@ fn gre_024_nodes_are_named_added_moved_and_deleted_by_keys() {
     assert_eq!(rt.state.own.map.selected(), None);
 }
 
+/// A group that lost its last node is not picked out any more: nothing stays pale because of it, also
+/// when a node of that group comes back.
+#[test]
+fn gre_015_a_group_without_nodes_is_not_picked_out_any_more() {
+    let mut rt = start();
+    click(&mut rt, "net/group/2");
+    choose(&mut rt, "mail");
+    click(&mut rt, "net/edit/delete");
+    assert!(!shows(&rt, "net/group/2"));
+    let picked = |rt: &Runtime<App<Own>>, at: usize| {
+        let all = spoken(rt);
+        let (_, entry) = all.split_once(&format!("\"net/group/{at}\"")).unwrap();
+        entry.split('}').next().unwrap().contains("\"checked\"")
+    };
+    assert!(!picked(&rt, 0) && !picked(&rt, 1));
+    // One that is still there stays picked out.
+    click(&mut rt, "net/group/1");
+    choose(&mut rt, "db");
+    click(&mut rt, "net/edit/delete");
+    assert!(picked(&rt, 1));
+}
+
+/// Undoing an arrangement shows all of the network again, like the arrangement itself.
+#[test]
+fn gre_032_an_arrangement_that_is_undone_fits_the_pane() {
+    let mut rt = start();
+    let before = dot(&rt, "web");
+    let own = &mut rt.state.own;
+    let rings = own.history.now().rearrange(Arrangement::Rings).unwrap();
+    let change = NetworkChange::Arrange(rings.finish().places());
+    own.history.apply(&change).unwrap();
+    own.map.show(&own.history);
+    settle(&mut rt);
+    choose(&mut rt, "api");
+    click(&mut rt, "net/in");
+    rt.state.own.map.select(None);
+    settle(&mut rt);
+    click(&mut rt, "net/edit/undo");
+    let after = dot(&rt, "web");
+    let near = |i: usize| (before[i] - after[i]).abs() < 2.0;
+    assert!(near(0) && near(1), "{before:?} {after:?}");
+}
+
 #[test]
 fn the_pictures_of_editing_a_network() {
     let select = |rt: &mut Runtime<App<Own>>, id: &str| {

@@ -236,6 +236,15 @@ fn a_report_keeps_a_deleted_system() {
     assert_eq!(said(&rt, "topology/said"), "Deleted 1 part");
     click(&mut rt, "topology/report/0");
     assert!(is_gone(&rt, "topology/node/search"));
+    // Back again it has the state of the last report, not the one from before.
+    click(&mut rt, "topology/edit/undo");
+    click(&mut rt, "topology/report/1");
+    assert!(tree(&rt).contains("Disk is full"));
+    click(&mut rt, "topology/node/orders");
+    click(&mut rt, "topology/edit/delete");
+    click(&mut rt, "topology/report/0");
+    click(&mut rt, "topology/edit/undo");
+    assert!(!tree(&rt).contains("Disk is full"));
     click(&mut rt, "topology/report/1");
     click(&mut rt, "topology/reset");
     picture(&mut rt, WIDE, "topology-reset");

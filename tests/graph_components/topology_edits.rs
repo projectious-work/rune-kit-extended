@@ -145,6 +145,9 @@ fn gre_034_a_group_cannot_go_into_itself_or_into_a_system_it_is_linked_with() {
     choose(&mut rt, "mail");
     click(&mut rt, "map/edit/link");
     click(&mut rt, "map/choice/to/data");
+    click(&mut rt, "map/edit/place");
+    assert!(!shows(&rt, "map/choice/to/apps") && !shows(&rt, "map/choice/to/data"));
+    press(&mut rt, Key::Escape);
     let (from, to) = (middle(&rt, "map/node/mail"), title(&rt, "data"));
     hold(&mut rt, from, to);
     rt.pointer_up(to[0], to[1]);

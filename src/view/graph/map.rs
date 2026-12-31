@@ -99,6 +99,15 @@ impl NetworkMapState {
 
     fn replace(&mut self, network: Network) {
         let selected = self.selected().cloned();
+        let group = self.group.and_then(|at| self.network.groups().get(at));
+        let group = group.and_then(|name| {
+            let nodes = network.nodes().iter();
+            let mut own = nodes
+                .enumerate()
+                .filter(|(_, n)| n.group_name() == Some(name));
+            own.next().and_then(|(at, _)| network.group_of(at))
+        });
+        self.group = group;
         self.network = network;
         let there = |id: &Id| self.network.position(id).is_some();
         self.edits.clean(there);
@@ -372,6 +381,9 @@ impl<S: 'static> NetworkMapView<S> {
     /// Lets the user edit the network. The host gives each change that it accepts to an [`EditHistory`]
     /// and shows that again with [`NetworkMapState::show`]. A double press gives a node another name
     /// then, while Enter still opens it.
+    ///
+    /// The host answers at once, by showing its history again. A change that does not show when the
+    /// handler ends counts as refused.
     pub fn on_edit(
         mut self,
         f: impl Fn(&mut S, GraphEdit<NetworkChange>, &mut Tx) + 'static,

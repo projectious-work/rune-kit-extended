@@ -96,12 +96,14 @@ impl<G: Editable> EditHistory<G> {
         !self.redo.is_empty()
     }
 
-    /// Takes the last step back; `false` where there is none.
+    /// Takes the last step back; `false` where there is none, or where it does not fit any more
+    /// after [`EditHistory::revise`].
     pub fn undo(&mut self) -> bool {
         step(&mut self.now, &mut self.undo, &mut self.redo)
     }
 
-    /// Makes the step again that was last undone; `false` where there is none.
+    /// Makes the step again that was last undone; `false` where there is none, or where it
+    /// does not fit any more after [`EditHistory::revise`].
     pub fn redo(&mut self) -> bool {
         step(&mut self.now, &mut self.redo, &mut self.undo)
     }
@@ -112,6 +114,8 @@ fn step<G: Editable>(now: &mut G, from: &mut Vec<G::Change>, to: &mut Vec<G::Cha
         return false;
     };
     let Ok(back) = now.apply(&change) else {
+        // The host changed what the step names; it stays for the time when it fits again.
+        from.push(change);
         return false;
     };
     to.push(back);

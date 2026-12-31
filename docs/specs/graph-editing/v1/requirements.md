@@ -11,7 +11,8 @@ prevails for them. A *part* is an entry of a hierarchy, a node of a network, or 
   SHALL stay as it was. The limits of the three models SHALL hold for changes too, and a name SHALL have a limit.
 - **GRE-012** `NED-015` SHALL hold for the history of these three models too.
 - **GRE-013** WHEN the application takes a new report into a topology, the states SHALL change, the changes of the
-  user SHALL stay, and it SHALL be no step.
+  user SHALL stay, and it SHALL be no step. WHEN an undo brings a system back, the application SHALL be able to take
+  the last report again, so that the state of the system is not an old one.
 - **GRE-015** WHILE a network is edited, the groups that were there SHALL keep their colors.
 
 ## Editing in the views

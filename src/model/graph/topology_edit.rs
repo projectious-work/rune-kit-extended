@@ -90,6 +90,9 @@ impl Topology {
     /// Takes the states and second lines of a new report for the systems and connections that both
     /// have. What a user changed stays, and it is no step to undo: see [`EditHistory::revise`].
     ///
+    /// A system that an undo or a redo brings back has the state that it had when it went. A host that
+    /// got reports meanwhile takes the last one again then.
+    ///
     /// [`EditHistory::revise`]: super::EditHistory::revise
     pub fn take_report(&mut self, report: &Topology) {
         let (groups, mut systems, mut connections) = self.taken_apart();

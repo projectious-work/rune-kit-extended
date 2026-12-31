@@ -199,7 +199,8 @@ fn gre_015_groups_keep_their_colours() {
         };
         now.apply(&change).expect("another group");
     }
-    assert!(now.groups().len() <= 101);
+    assert!(now.groups().len() <= 100);
+    assert_eq!(now.group_of(2), Some(1), "the others keep their positions");
 }
 
 #[test]

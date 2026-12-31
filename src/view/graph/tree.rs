@@ -561,6 +561,9 @@ impl<S: 'static> TreeDiagramView<S> {
     /// Lets the user edit the hierarchy. The host gives each change that it accepts to an
     /// [`EditHistory`] and shows that again with [`TreeDiagramState::show`]. A double press gives an
     /// entry another name then, while Enter still opens it.
+    ///
+    /// The host answers at once, by showing its history again. A change that does not show when the
+    /// handler ends counts as refused.
     pub fn on_edit(mut self, f: impl Fn(&mut S, GraphEdit<TreeChange>, &mut Tx) + 'static) -> Self {
         self.edit = Some(Rc::new(f));
         self

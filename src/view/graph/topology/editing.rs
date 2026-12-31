@@ -209,12 +209,26 @@ impl Edited for TopologyState {
             return Vec::new();
         };
         let around = parts.parent(own);
+        // What the part or something in it is connected with cannot hold it.
+        let mut linked = vec![false; parts.items().len()];
+        for link in 0..self.topology.connections().len() {
+            let [a, b] = self.topology.ends(link).unwrap_or([own; 2]);
+            for (end, other) in [(a, b), (b, a)] {
+                if end == own || self.topology.holds(own, end) {
+                    linked[other] = true;
+                }
+            }
+        }
+        let open = |at: usize| {
+            let mut around = std::iter::successors(Some(at), |at| parts.parent(*at));
+            !around.any(|at| linked[at])
+        };
         let apart = |at: &usize| *at != own && !self.topology.holds(own, *at);
         let fits = (0..parts.items().len()).filter(apart).filter(|at| {
             if purpose == Purpose::Link {
                 !self.topology.holds(*at, own)
             } else {
-                self.topology.is_group(*at) && Some(*at) != around
+                self.topology.is_group(*at) && Some(*at) != around && open(*at)
             }
         });
         let top = around.filter(|_| purpose == Purpose::Place).map(|_| None);

@@ -35,6 +35,8 @@ pub(super) struct Board {
     overview: Option<bool>,
     /// Whether the user has zoomed or moved, or asked for all of it.
     touched: bool,
+    /// Whether the look starts again with the next build.
+    fresh: Cell<bool>,
     /// How far the look is moved: the first one until the user moves it, and later ones where the pane
     /// has another size.
     shift: Cell<[f32; 2]>,
@@ -78,6 +80,7 @@ impl Board {
     pub(super) fn forget(&mut self) {
         self.zoom = ZoomPan::new();
         self.touched = false;
+        self.fresh.set(true);
         self.shift.set([0.0; 2]);
         self.slip = [0.0; 2];
         self.anchor = None;
@@ -86,6 +89,11 @@ impl Board {
     /// Whether the user has zoomed or moved.
     pub(super) fn touched(&self) -> bool {
         self.touched
+    }
+
+    /// Whether the look starts again, so that there is nothing to keep in its place.
+    pub(super) fn fresh(&self) -> bool {
+        self.fresh.get()
     }
 
     pub(super) fn scale(&self) -> f32 {
@@ -135,6 +143,7 @@ impl Board {
         padding: f32,
         start: Option<Start>,
     ) {
+        self.fresh.set(false);
         let grows = start.map_or(self.zoom.geom().grows, |s| s.grows);
         let start = start.filter(|_| !self.touched);
         let content = content.map(|v| v.max(1.0));

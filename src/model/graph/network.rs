@@ -166,9 +166,19 @@ impl Network {
         mut groups: Vec<String>,
     ) -> Result<Network, ModelError> {
         let mut by_id = BTreeMap::new();
-        if groups.len() >= GROUPS {
-            let used: BTreeSet<&str> = nodes.iter().filter_map(NetworkNode::group_name).collect();
-            groups.retain(|name| used.contains(name.as_str()));
+        // Where there is no room for one more, a new group takes the position of one without nodes, so
+        // that the others keep theirs.
+        let mut free = Vec::new();
+        let used: BTreeSet<&str> = nodes.iter().filter_map(NetworkNode::group_name).collect();
+        if groups.len() + used.len() > GROUPS {
+            let unused = groups.iter().enumerate();
+            let unused = unused.filter(|(_, name)| !used.contains(name.as_str()));
+            free = unused.map(|(at, _)| at).rev().collect::<Vec<_>>();
+            // As long as there is room for all, a group that comes back finds its position again.
+            let there: BTreeSet<&str> = groups.iter().map(String::as_str).collect();
+            let fresh = used.difference(&there).count();
+            let needed = (groups.len() + fresh).saturating_sub(GROUPS);
+            free.drain(..free.len().saturating_sub(needed));
         }
         let known = groups.iter().cloned().enumerate();
         let mut names: BTreeMap<String, usize> = known.map(|(at, name)| (name, at)).collect();
@@ -185,6 +195,10 @@ impl Network {
             }
             group_of.push(node.group.as_deref().map(|name| {
                 *names.entry(name.to_owned()).or_insert_with(|| {
+                    if let Some(at) = free.pop() {
+                        name.clone_into(&mut groups[at]);
+                        return at;
+                    }
                     groups.push(name.to_owned());
                     groups.len() - 1
                 })
