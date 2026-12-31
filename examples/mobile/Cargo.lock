@@ -798,8 +798,8 @@ dependencies = [
 
 [[package]]
 name = "rune-theme-projectious"
-version = "0.3.0"
-source = "git+https://github.com/projectious-work/rune-theme-projectious?rev=fb70725deb84fc89a9b5e062ed175b844c9c4615#fb70725deb84fc89a9b5e062ed175b844c9c4615"
+version = "1.0.0"
+source = "git+https://github.com/projectious-work/rune-theme-projectious?rev=c67cadbdc5e85b0987cf5874647fe3ba512ff10e#c67cadbdc5e85b0987cf5874647fe3ba512ff10e"
 dependencies = [
  "rune",
  "rune-kit",

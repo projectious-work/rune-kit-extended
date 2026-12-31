@@ -12,7 +12,7 @@ name = "rune-theme-projectious"
 repository = "https://github.com/projectious-work/rune-theme-projectious"
 # The tag, or before the release of this crate the commit, that compatibility.toml records. RKA-095 says what it has to meet.
 version = "the one that compatibility.toml names"
-# As in the theme's release v0.3.0. The names inside of the theme are those of its own contract.
+# As in the theme's release v1.0.0-rc.2. The names inside of the theme are those of its own contract.
 values_path = "rune_theme_projectious::values, BrandValues::of(appearance)"
 requirements = ["PTH-003", "PTH-004"]
 
