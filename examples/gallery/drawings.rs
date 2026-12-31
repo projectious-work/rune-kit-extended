@@ -22,9 +22,11 @@ mod syntax;
 #[path = "drawings/timing.rs"]
 mod timing;
 
-use rune::{El, TextEdit, Tx, col, row};
-use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl, TextArea};
+use rune::{El, Tx, col, row};
+use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};
+use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
+use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
 use super::{Gallery, Page, export, layout, phone, space};
 
@@ -42,9 +44,11 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Quantum, "quantum"),
 ];
 
-/// The width of the column with the text of a drawing, and the lines that it shows.
+/// The width of the column with the text of a drawing, and the lines that it shows at least and most.
 const SOURCE: f32 = 360.0;
-const SOURCE_ROWS: usize = 18;
+const SOURCE_ROWS: (usize, usize) = (8, 18);
+/// The button that shows the text of a drawing on a phone.
+const EDIT: &str = "Edit as text";
 
 /// A drawing of a page.
 struct Sample {
@@ -94,28 +98,31 @@ trait Shelf {
         part.to_owned()
     }
 
-    /// The text that the drawing at this position is made from, for a field beside it.
+    /// The text that the drawing at this position is made from, for the editor beside it.
     fn source(&self, _shown: usize) -> Option<Source<'_>> {
         None
     }
 
-    /// The same text for the field to change.
-    fn source_mut(&mut self, _shown: usize) -> Option<&mut TextEdit> {
+    /// The same text for the editor to change.
+    fn source_mut(&mut self, _shown: usize) -> Option<&mut SourceDraft> {
         None
     }
 
-    /// Draws the changed text, and tells it.
+    /// Draws the changed text, and tells it. A text with a mistake leaves the last drawing.
     fn typed(&mut self, _shown: usize) -> Option<String> {
         None
     }
+
+    /// Writes into the text where the user dragged a part to; the change of the text is drawn then.
+    fn moved(&mut self, _shown: usize, _part: &Id, _by: [f32; 2]) {}
 }
 
-/// A text that a drawing is made from.
+/// A text that a drawing is made from, with what helps to write it.
 struct Source<'a> {
     label: &'static str,
-    text: &'a TextEdit,
-    /// What is wrong with it.
-    mistake: Option<&'a str>,
+    draft: &'a SourceDraft,
+    suggest: fn(&str, usize) -> Vec<SourceOption>,
+    guide: Vec<SourceHint>,
 }
 
 /// A page that was open.
@@ -155,7 +162,7 @@ impl Drawings {
         self.pages[at] = shelf.map(|shelf| Open {
             shelf,
             shown: 0,
-            said: "Click a part, or walk through the parts with the arrow keys.".into(),
+            said: "Click a part, or use the arrow keys.".into(),
         });
     }
 }
@@ -195,8 +202,27 @@ fn event(open: &mut Open, event: &DrawingEvent) {
                 open.said = said;
             }
         }
+        DrawingEvent::Moved { id, by } => {
+            // The drawing shows an earlier text then: the part would jump back.
+            let draft = open.shelf.source_mut(open.shown);
+            if draft.is_some_and(|draft| draft.mistake().is_some()) {
+                open.said = "Correct the text first".into();
+                return;
+            }
+            open.shelf.moved(open.shown, id, by.get());
+            let name = open.shelf.named(open.shown, id.as_str());
+            typed(open);
+            open.said = format!("Moved: {name}");
+        }
         // Also what a later version adds.
         _ => {}
+    }
+}
+
+/// Draws a text that changed.
+fn typed(open: &mut Open) {
+    if let Some(said) = open.shelf.typed(open.shown) {
+        open.said = said;
     }
 }
 
@@ -212,6 +238,12 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let key = PAGES[at].1;
     let samples = shown.shelf.samples();
     let mut controls = Vec::new();
+    let source = shown.shelf.source(shown.shown);
+    // On a phone the way to the text stands on the line of the choice, so that the drawing begins
+    // high enough.
+    let small = phone::compact(k);
+    let mut turn =
+        (small.on && !small.aside && source.is_some()).then(|| layout::turn(k, EDIT, false));
     if samples.len() > 1 {
         let names: Vec<_> = samples.iter().map(|sample| sample.name).collect();
         let mut choice = SegmentedControl::new(&names, Some(shown.shown))
@@ -226,8 +258,18 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
             let open = open_mut(g, at);
             open.shown = one.min(open.shelf.samples().len() - 1);
         });
-        controls.push(row().max_w_full().child(choice.build(k)));
+        let choice = choice.build(k);
+        controls.push(match turn.take() {
+            Some(turn) => row()
+                .w_full()
+                .gap(space::of(k).related)
+                .items_center()
+                .child(row().w(0.0).grow(1.0).min_w(0.0).child(choice))
+                .child(turn),
+            None => row().max_w_full().child(choice),
+        });
     }
+    controls.extend(turn);
     let mut buttons = Vec::new();
     for action in shown.shelf.actions(shown.shown) {
         let id = action.id.clone();
@@ -244,10 +286,17 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     }
     let label = samples[shown.shown].name;
     let view = DrawingView::new(label, move |g| own(g, at), move |g| own_mut(g, at))
+        .editable(source.is_some())
         .on_event(move |g: &mut Gallery, told, _| event(open_mut(g, at), &told))
         .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, key, move |g| own(g, at), view);
     let said = layout::status(k, &format!("{key}/said"), &shown.said);
+    // The same width for each text: a drawing that is being dragged must not move with the line.
+    let said = if phone::compact(k).on {
+        said
+    } else {
+        said.w(space::SAID).grow(1.0)
+    };
     // On a phone the buttons stand below the drawing, so that it begins high enough.
     let below = if phone::compact(k).on && !buttons.is_empty() {
         Some(layout::controls(k, buttons).key(format!("{key}/below")))
@@ -262,38 +311,36 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     };
     let controls = (!controls.is_empty()).then(|| layout::controls(k, controls));
     let view = layout::panel(k, view);
-    let source = shown.shelf.source(shown.shown);
-    let side = source.map(|source| field(k, key, at, &source));
-    match below {
-        Some(below) => layout::work(k, controls, view, side)
-            .child(below)
-            .child(said),
-        None => layout::told(k, controls, said, view, side),
+    let layer = &mut state.layers.borrow_mut();
+    let side = source.map(|source| field(k, key, at, source, layer));
+    if !phone::compact(k).on {
+        return layout::told(k, controls, said, view, side);
     }
+    // The text has the window to itself.
+    if small.aside && side.is_some() {
+        return layout::work_with(k, EDIT, controls, view, side);
+    }
+    let page = layout::work(k, controls, view, None);
+    page.children(below).child(said)
 }
 
 /// The column with the text of a drawing.
-fn field(k: &Kit, key: &str, at: usize, source: &Source<'_>) -> El {
-    let mut area = TextArea::new(source.text)
-        .label(source.label)
-        .width(None)
-        .rows(SOURCE_ROWS)
-        .return_inserts_newline(true)
-        .on_edit(move |g: &mut Gallery| {
-            let open = open_mut(g, at);
-            let text = open.shelf.source_mut(open.shown);
-            // Only a drawing with a text has the field.
-            text.unwrap_or_else(|| unreachable!())
-        })
-        .on_change(move |g: &mut Gallery, _: &mut Tx| {
-            let open = open_mut(g, at);
-            if let Some(said) = open.shelf.typed(open.shown) {
-                open.said = said;
-            }
-        });
-    if let Some(mistake) = source.mistake {
-        area = area.invalid(true).description(mistake.to_owned());
+fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>) -> El {
+    let editor = SourceEditor::new(format!("{key}/text"), source.label, source.draft)
+        .rows(SOURCE_ROWS.0, SOURCE_ROWS.1)
+        .suggest(source.suggest)
+        .guide(source.guide)
+        .on_change(
+            move |g: &mut Gallery| {
+                let open = open_mut(g, at);
+                open.shelf.source_mut(open.shown)
+            },
+            move |g: &mut Gallery, _: &mut Tx| typed(open_mut(g, at)),
+        )
+        .build_in(k, layer);
+    if phone::compact(k).on {
+        // The page scrolls there, so that the text is as long as it is.
+        return col().key(format!("{key}/source")).w_full().child(editor);
     }
-    let area = area.build(k).self_stretch().key(format!("{key}/text"));
-    layout::side(k, &format!("{key}/source"), [area]).w(SOURCE)
+    layout::side(k, &format!("{key}/source"), [editor]).w(SOURCE)
 }

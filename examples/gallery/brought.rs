@@ -270,6 +270,11 @@ pub static CHARTS: Brought = Brought {
         Some(view(g, k))
     },
     layers: menus,
+    paste: |g, text, tx| {
+        if g.page() == Page::Charts {
+            charts::paste(g, text, tx);
+        }
+    },
     frame: Gallery::live_frame,
     ..Brought::NOTHING
 };

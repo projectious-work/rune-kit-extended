@@ -10,7 +10,7 @@ const MOST_RANGE: usize = MOST_SYNTAX_LETTERS * 4;
 
 /// What a sign of the text is.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(in super::super) enum Kind {
     Name(String),
     /// A name in `< >`.
     Angled(String),
@@ -36,16 +36,16 @@ pub(super) enum Kind {
 
 /// A sign and the bytes it takes.
 #[derive(Clone, Debug)]
-pub(super) struct Sign {
-    pub(super) kind: Kind,
-    pub(super) from: usize,
-    pub(super) to: usize,
+pub(in super::super) struct Sign {
+    pub(in super::super) kind: Kind,
+    pub(in super::super) from: usize,
+    pub(in super::super) to: usize,
     /// Whether it is the first one of its line.
-    pub(super) first: bool,
+    pub(in super::super) first: bool,
 }
 
 impl Sign {
-    pub(super) fn name(&self) -> Option<&str> {
+    pub(in super::super) fn name(&self) -> Option<&str> {
         match &self.kind {
             Kind::Name(name) | Kind::Angled(name) => Some(name),
             _ => None,
@@ -62,7 +62,7 @@ impl Sign {
     }
 }
 
-pub(super) fn read(text: &str) -> Result<Vec<Sign>, Fault> {
+pub(in super::super) fn read(text: &str) -> Result<Vec<Sign>, Fault> {
     let mut lexer = Lexer {
         text,
         at: 0,
@@ -103,7 +103,7 @@ fn names(text: &str) -> BTreeSet<&str> {
     before.collect()
 }
 
-fn in_name(c: char) -> bool {
+pub(in super::super) fn in_name(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '-'
 }
 

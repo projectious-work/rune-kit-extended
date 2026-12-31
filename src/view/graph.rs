@@ -50,7 +50,7 @@ mod tree;
 pub use data::{GraphItem, GraphLink, GraphNode};
 pub use diagram::{DiagramLimits, DiagramProblem, DiagramState, DiagramView};
 #[cfg(feature = "drawings")]
-pub use drawing::{DrawingEvent, DrawingState, DrawingView};
+pub use drawing::{DrawingEvent, DrawingState, DrawingView, PartShift};
 #[cfg(feature = "node-editor")]
 pub use editing::GraphEdit;
 #[cfg(feature = "node-editor")]
