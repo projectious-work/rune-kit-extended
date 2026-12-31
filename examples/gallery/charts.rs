@@ -66,9 +66,9 @@ fn series<const N: usize>(
 
 fn daily_values() -> Result<EntryState, ModelError> {
     let columns = vec![
-        column("day", "Day", 110.0, Editor::Date),
-        column("revenue", "Revenue", 95.0, Editor::Decimal),
-        column("costs", "Costs", 95.0, Editor::Decimal),
+        column("day", "Day", 104.0, Editor::Date),
+        column("revenue", "Revenue", 86.0, Editor::Decimal),
+        column("costs", "Costs", 86.0, Editor::Decimal),
     ];
     let row = |i| {
         let gap = (300..330).contains(&i);
@@ -235,8 +235,11 @@ fn above_zero(_: &Gallery, _: &Id, column: &Id, value: &CellValue) -> Option<Str
     low.then(|| "A logarithmic axis shows only numbers above 0".into())
 }
 
-/// What makes each chart from its table, in the order of the page.
-const DRAWN: [fn(&EntryTable) -> Result<ChartSpec, String>; 4] = [daily, regions, points, growth];
+/// What makes a chart from its table, or says why it cannot.
+type Drawn = fn(&EntryTable) -> Result<ChartSpec, String>;
+
+/// Those of the page, in its order.
+const DRAWN: [Drawn; 4] = [daily, regions, points, growth];
 const KEYS: [&str; 4] = [
     "chart-daily",
     "chart-regions",

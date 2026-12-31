@@ -25,9 +25,9 @@ pub struct Prices {
 
 /// Weekdays of a made-up share; one day's volume is missing.
 fn price_values() -> Result<EntryState, ModelError> {
-    let price = |id, title| column(id, title, 75.0, Editor::Decimal);
+    let price = |id, title| column(id, title, 68.0, Editor::Decimal);
     let columns = vec![
-        column("day", "Day", 110.0, Editor::Date),
+        column("day", "Day", 104.0, Editor::Date),
         price("open", "Open"),
         price("high", "High"),
         price("low", "Low"),

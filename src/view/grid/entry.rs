@@ -15,6 +15,8 @@ use crate::view::tokens::measures;
 
 /// The most rows that show without scrolling.
 const ROWS: usize = 12;
+/// The line for the chosen cells, in rows.
+const CELLS: usize = 3;
 /// The title and the line around it, in rows.
 const TITLE: f32 = 1.5;
 
@@ -140,6 +142,10 @@ impl<S: 'static> EntryEditor<S> {
             if let Some(row) = state.table.add_row(below.as_ref()) {
                 state.refresh();
                 state.grid.go_to(&row, tx);
+                if !tx.by_keys() {
+                    // Whoever pressed with a pointer goes on typing (`EDB-051`).
+                    tx.focus(format!("{}/grid", state.key), false);
+                }
                 changed(s, tx);
             }
         })
@@ -230,7 +236,13 @@ impl<S: 'static> EntryEditor<S> {
             .gap(layout.space.related)
             .child(button("add-row", &texts.add_row, Some(add)))
             .child(button("remove-row", &texts.remove_row, remove));
-        let rows = state.table.rows().len().clamp(3, ROWS);
+        // The line for the chosen cells stands below the rows and shall not cover a small table.
+        let line = if state.grid.cursor().is_some() {
+            CELLS
+        } else {
+            0
+        };
+        let rows = (state.table.rows().len() + line).clamp(3, ROWS);
         let height = (rows as f32 + TITLE) * layout.size.row;
         let grid = col()
             .self_stretch()

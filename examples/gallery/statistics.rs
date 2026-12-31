@@ -31,9 +31,10 @@ pub struct Statistic {
 /// Histogram, box plot, heatmap, waterfall and Pareto chart.
 pub type Statistics = [Statistic; 5];
 
-/// What makes each chart from its table.
-const DRAWN: [fn(&EntryTable) -> Result<StatSpec, String>; 5] =
-    [histogram, boxes, heatmap, waterfall, pareto];
+/// What makes a chart from its table, or says why it cannot.
+type Drawn = fn(&EntryTable) -> Result<StatSpec, String>;
+
+const DRAWN: [Drawn; 5] = [histogram, boxes, heatmap, waterfall, pareto];
 
 /// A part of 1 that looks random and is the same on every run.
 fn noise(i: u32, factor: f64) -> f64 {
@@ -57,7 +58,7 @@ fn answer_values() -> Result<EntryState, ModelError> {
         column("time", "Milliseconds", 130.0, Editor::Decimal),
     ];
     let row = |i: u32| {
-        let time = (i % 151 != 0).then(|| answer(i));
+        let time = (!i.is_multiple_of(151)).then(|| answer(i));
         vec![CellValue::Integer(i64::from(i) + 1), cell(time, number)]
     };
     table(
@@ -111,8 +112,8 @@ fn boxes(values: &EntryTable) -> Result<StatSpec, String> {
 }
 
 fn heat_values() -> Result<EntryState, ModelError> {
-    let mut columns = vec![column("region", "Region", 90.0, Editor::Text)];
-    columns.extend(DAYS.map(|day| column(day, day, 62.0, Editor::Decimal)));
+    let mut columns = vec![column("region", "Region", 84.0, Editor::Text)];
+    columns.extend(DAYS.map(|day| column(day, day, 56.0, Editor::Decimal)));
     let row = |(row, name): (usize, &'static str)| {
         let days = (0..DAYS.len()).map(move |column| {
             let at = u32::try_from(row * 7 + column).unwrap_or_default();

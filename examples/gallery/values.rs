@@ -85,6 +85,7 @@ impl<'a> Row<'a> {
     /// column.
     pub fn fault(self, words: &str) -> String {
         match self.cells.first() {
+            Some(CellValue::Date(date)) => format!("{}: {words}", written(*date)),
             Some(first) if !first.is_missing() => {
                 format!("{}: {words}", short(&first.to_string()))
             }
@@ -96,6 +97,16 @@ impl<'a> Row<'a> {
     pub fn needs<T>(self, value: Option<T>, what: &str) -> Result<T, String> {
         value.ok_or_else(|| self.fault(&format!("{what} is missing")))
     }
+}
+
+/// A day as the table writes it.
+fn written(date: Date) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let month = usize::try_from(date.month() - 1).ok();
+    let month = month.and_then(|at| MONTHS.get(at)).unwrap_or(&"");
+    format!("{} {month} {}", date.day(), date.year())
 }
 
 /// The most letters of a name in a sentence.

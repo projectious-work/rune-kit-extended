@@ -108,9 +108,9 @@ const SPRINT: [i64; 3] = [56, 67, 65];
 const QUARTER: [i64; 3] = [0, 67, 67];
 
 fn table(key: &str, items: &[WorkItem]) -> Result<EntryState, ModelError> {
-    let date = |id, title| column(id, title, 110.0, Editor::Date);
+    let date = |id, title| column(id, title, 104.0, Editor::Date);
     let columns = vec![
-        column("item", "Item", 80.0, Editor::Text),
+        column("item", "Item", 70.0, Editor::Text),
         date("created", "Created"),
         date("started", "Started"),
         date("finished", "Finished"),
@@ -287,27 +287,32 @@ pub fn paste(g: &mut Gallery, text: &str, tx: &mut Tx) {
     }
 }
 
-/// The chart at `N`: burn-down, burn-up, cycle time or throughput, with its table.
-pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
+/// The chart at `N`: burn-down, burn-up, cycle time or throughput.
+fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
+    let chart = ChartView::new(get::<N>, get_mut::<N>).build(state, k);
+    let key = format!("delivery/{N}");
+    boxed(export::on(state, k, &key, get::<N>, chart))
+}
+
+/// The same with its table.
+pub fn with_values<const N: usize>(state: &Gallery, k: &Kit) -> El {
     if state.delivery.is_none() {
         return col();
     }
-    let chart = ChartView::new(get::<N>, get_mut::<N>).build(state, k);
-    let key = format!("delivery/{N}");
-    let chart = boxed(export::on(state, k, &key, get::<N>, chart));
-    layout::with_values(k, chart, editor::<N>().build(state, k))
+    layout::with_values(k, chart::<N>(state, k), editor::<N>().build(state, k))
 }
 
-/// The burn-down with what its records left out.
+/// The burn-down with its table and what its records left out.
 pub fn burn_down(state: &Gallery, k: &Kit) -> El {
     let Some(charts) = &state.delivery else {
         return col();
     };
-    col()
+    let chart = col()
         .self_stretch()
         .gap(space::of(k).group)
         .child(chart::<0>(state, k))
-        .child(delivery_notes("delivery/notes", &charts.audit, k))
+        .child(delivery_notes("delivery/notes", &charts.audit, k));
+    layout::with_values(k, chart, editor::<0>().build(state, k))
 }
 
 fn flow_reported(s: &mut Gallery, event: FlowEvent, _: &mut Tx) {

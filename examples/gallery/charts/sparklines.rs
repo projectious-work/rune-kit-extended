@@ -47,7 +47,10 @@ fn days(values: &EntryTable) -> Result<Vec<Day>, String> {
 
 fn spark_values() -> Result<EntryState, ModelError> {
     let mut columns = vec![column("day", "Day", 60.0, Editor::Integer)];
-    columns.extend(SPARKLINES.map(|(name, ..)| column(name, name, 90.0, Editor::Decimal)));
+    columns.extend(SPARKLINES.map(|(name, ..)| {
+        let width = if name.len() > 8 { 112.0 } else { 76.0 };
+        column(name, name, width, Editor::Decimal)
+    }));
     let value = |i: u32, base: f64| (i != 11).then(|| wave(i * 9, base, base / 2.0));
     let row = |i: u32| {
         let day = CellValue::Integer(i64::from(i) + 1);
