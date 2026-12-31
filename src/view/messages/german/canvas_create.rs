@@ -85,10 +85,18 @@ german_texts! {
         story_map: "User Story Map",
         customer_journey: "Kundenreise",
         swot: "SWOT-Analyse",
-        business_model: "Geschäftsmodell",
         week_plan: "Wochenplan",
         decision_matrix: "Entscheidungsmatrix",
         org_chart: "Organigramm",
+        sprint_board: "Sprint-Board",
+        sprint_planning: "Sprint-Planung",
+        daily: "Daily",
+        start_stop: "Start, Stop, Weiter",
+        four_ls: "4L-Retrospektive",
+        sailboat: "Segelboot",
+        estimate_wall: "Schätzwand",
+        risk_board: "Risiko-Board",
+        eisenhower: "Eisenhower-Matrix",
     }
 }
 
@@ -116,8 +124,20 @@ german_words! {
         "Was wir tun werden", "Ein Gedanke je Notiz",
     ];
     kanban: [
-        "Kanban", "Zu tun", "In Arbeit", "In Prüfung", "Fertig", "Erste Aufgabe",
-        "Zweite Aufgabe", "Dritte Aufgabe",
+        "Kanban",
+        "Zu tun",
+        "In Arbeit",
+        "In Prüfung",
+        "Fertig",
+        "Erste Aufgabe",
+        "Zweite Aufgabe",
+        "Dritte Aufgabe",
+        "Klasse",
+        "Dringend",
+        "Alles andere",
+        "Heute arbeitet jemand daran",
+        "Jemand anderes sieht es sich an",
+        "Niemand muss mehr etwas tun",
     ];
     flowchart: [
         "Flussdiagramm", "Start", "Arbeit erledigen", "Prüfen", "Stimmt es?", "Ja", "Nein",
@@ -127,8 +147,14 @@ german_words! {
         "Mindmap", "Hauptthema", "Wer", "Was", "Wann", "Warum", "Punkt",
     ];
     story_map: [
-        "User Story Map", "Aktivität", "Schritt", "Story", "Erste Version", "Zweite Version",
+        "User Story Map",
+        "Aktivität",
+        "Schritt",
+        "Story",
+        "Erste Version",
+        "Zweite Version",
         "Später",
+        "Version",
     ];
     journey: [
         "Kundenreise", "Entdecken", "Vergleichen", "Kaufen", "Nutzen", "Empfehlen", "Was sie tun",
@@ -136,10 +162,6 @@ german_words! {
     ];
     swot: [
         "SWOT-Analyse", "Stärken", "Schwächen", "Chancen", "Risiken",
-    ];
-    business_model: [
-        "Geschäftsmodell", "Partner", "Aktivitäten", "Ressourcen", "Wert für Kunden",
-        "Kundenbeziehungen", "Kanäle", "Kundengruppen", "Kosten", "Einnahmen",
     ];
     week: [
         "Wochenplan", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag",
@@ -151,5 +173,124 @@ german_words! {
     ];
     org_chart: [
         "Organigramm", "Leitung", "Vertrieb", "Entwicklung", "Betrieb", "Name",
+    ];
+    fields: [
+        "Aufgabe",
+        "Notizen",
+        "Person",
+        "Fällig",
+        "Schätzung",
+        "Schritte",
+        "Spalte",
+        "Notiz beschreiben und auf einer Spalte ablegen",
+    ];
+    sprint_board: [
+        "Sprint-Board",
+        "Sprint-Ziel: Was können Nutzende danach?",
+        "Status",
+        "Zu tun",
+        "In Arbeit",
+        "In Prüfung",
+        "Fertig",
+        "Klar, klein genug und geschätzt",
+        "Tests laufen, jemand anderes liest es",
+        "Geprüft, getestet und gezeigt",
+        "Anmelden mit einem Link",
+        "Liste exportieren",
+        "Schneller starten",
+        "Test schreiben",
+        "Umsetzen",
+    ];
+    sprint_planning: [
+        "Sprint-Planung",
+        "Sprint-Ziel: Was können Nutzende danach?",
+        "Planung",
+        "Backlog",
+        "Dieser Sprint",
+        "Nicht jetzt",
+        "Nicht mehr, als wir zuletzt geschafft haben",
+        "Anmelden mit einem Link",
+        "Liste exportieren",
+        "Dunkle Ansicht anbieten",
+        "Nutzende nach dem neuen Start fragen",
+        "Wer da ist",
+        "Tage",
+        "Person 1",
+        "Person 2",
+        "Person 3",
+    ];
+    daily: [
+        "Daily",
+        "Wann",
+        "Seit gestern",
+        "Bis morgen",
+        "Im Weg",
+        "Person 1",
+        "Person 2",
+        "Person 3",
+        "Eine Zeile genügt",
+        "Später besprechen",
+    ];
+    start_stop: [
+        "Start, Stop, Weiter",
+        "Anfangen",
+        "Aufhören",
+        "Weitermachen",
+        "Ein Gedanke je Notiz",
+    ];
+    four_ls: [
+        "4L",
+        "Gefallen",
+        "Gelernt",
+        "Gefehlt",
+        "Gewünscht",
+        "Ein Gedanke je Notiz",
+    ];
+    sailboat: [
+        "Segelboot",
+        "Unser Ziel",
+        "Wind: Was treibt uns an?",
+        "Anker: Was hält uns auf?",
+        "Felsen: Was könnte schiefgehen?",
+        "Was wir als Nächstes tun",
+        "Zu tun",
+        "Fertig",
+        "Ein Gedanke je Notiz",
+    ];
+    estimate_wall: [
+        "Schätzwand",
+        "Größe",
+        "Jede Story neben eine legen, die gleich groß ist. Kleine stehen links.",
+        "Anmelden mit einem Link",
+        "Liste exportieren",
+        "Dunkle Ansicht anbieten",
+        "Schneller starten",
+    ];
+    risk_board: [
+        "Risiko-Board",
+        "Schaden",
+        "Gering",
+        "Spürbar",
+        "Schwer",
+        "Wahrscheinlichkeit",
+        "Wahrscheinlich",
+        "Möglich",
+        "Unwahrscheinlich",
+        "Ein Lieferant fällt aus",
+        "Zwei Personen sind zugleich krank",
+        "Der Raum ist belegt",
+    ];
+    eisenhower: [
+        "Eisenhower-Matrix",
+        "Dringlichkeit",
+        "Dringend",
+        "Nicht dringend",
+        "Wichtigkeit",
+        "Wichtig",
+        "Nicht wichtig",
+        "Sofort tun",
+        "Einen Tag im Kalender dafür festlegen",
+        "Weitergeben",
+        "Bleiben lassen",
     ];
 }

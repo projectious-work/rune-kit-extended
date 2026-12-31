@@ -202,6 +202,7 @@ pub static DOCUMENTS: Brought = Brought {
         layers.extend(printing::layer(g, k));
         layers
     },
+    frame: Gallery::canvas_frame,
     ..Brought::NOTHING
 };
 

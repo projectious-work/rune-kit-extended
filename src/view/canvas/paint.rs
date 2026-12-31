@@ -138,8 +138,11 @@ impl Colors {
     }
 }
 
-/// What an element is called.
-pub(super) fn named(element: &Element, messages: &CanvasMessages) -> String {
+/// What an element is, and its text if it has one.
+pub(super) fn kind_and_text<'a>(
+    element: &Element,
+    messages: &'a CanvasMessages,
+) -> (&'a String, Option<String>) {
     let (kind, own) = match &element.form {
         Form::Rectangle => (&messages.rectangle, None),
         Form::Diamond => (&messages.diamond, None),
@@ -167,7 +170,15 @@ pub(super) fn named(element: &Element, messages: &CanvasMessages) -> String {
             Object::Slot(slot) => (&messages.slot, Some(slot.name.clone())),
         },
     };
-    let own = own.or_else(|| element.words().map(|words| words.text.clone()));
+    (
+        kind,
+        own.or_else(|| element.words().map(|words| words.text.clone())),
+    )
+}
+
+/// What an element is called.
+pub(super) fn named(element: &Element, messages: &CanvasMessages) -> String {
+    let (kind, own) = kind_and_text(element, messages);
     match own.filter(|own| !own.trim().is_empty()) {
         Some(own) => fill(&messages.named, &[("kind", kind), ("text", &own)]),
         None => kind.clone(),
@@ -200,13 +211,54 @@ impl<S: 'static> Painter<'_, S> {
             .borrow_mut()
             .tidy(self.state.canvas.elements().len());
         let shown = self.camera.shown(view);
-        self.state.seen(shown).map(|e| self.element(e)).collect()
+        let above = self.above();
+        let below = self.state.seen(shown).filter(|e| above != Some(&e.id));
+        below.map(|e| self.element(e)).collect()
+    }
+
+    /// The list whose panel is open. It is drawn above everything, so that nothing covers the panel.
+    fn above(&self) -> Option<&Id> {
+        let live = self.state.live.as_ref().filter(|_| !self.still);
+        live.filter(|_| object::is_open(&self.state.inner.records))
+    }
+
+    /// The element for [`Self::above`].
+    pub(super) fn raised(&self) -> Option<El> {
+        let above = self.above()?;
+        let mut all = self.state.canvas.shared().iter();
+        Some(self.element(all.find(|e| e.id == *above)?))
+    }
+
+    /// What the pointer holds as cards of a list.
+    pub(super) fn floating(&self) -> Option<El> {
+        let landing = self.state.landing.as_ref().filter(|_| !self.still)?;
+        let Form::Object(object) = &self.state.canvas.get(&landing.looks)?.form else {
+            return None;
+        };
+        let Object::Records(list) = &**object else {
+            return None;
+        };
+        let [x, y, w, h] = landing.area;
+        let [left, top] = self.camera.place([x, y]);
+        let cards = object::floating(list, &landing.records, self.kit, [w, h]);
+        let scale = self.camera.scale;
+        Some(
+            el().absolute(left, top).size(w * scale, h * scale).child(
+                cards
+                    .absolute(0.0, 0.0)
+                    .origin(0.0, 0.0)
+                    .scale(scale)
+                    .scale_motion(Anim::INSTANT),
+            ),
+        )
     }
 
     /// What assistive technology says of an element.
     fn told(&self, element: &Element) -> String {
-        let mut words = vec![named(element, self.messages)];
-        if let Form::Object(object) = &element.form {
+        let mut words = vec![self.state.called(element, self.messages)];
+        if !self.state.hides(element)
+            && let Form::Object(object) = &element.form
+        {
             words.extend(object::told(object, self.kit));
         }
         words.join(", ")
@@ -216,12 +268,17 @@ impl<S: 'static> Painter<'_, S> {
         let [x, y, w, h] = bounds(element);
         let [left, top] = self.camera.place([x, y]);
         // Assistive technology learns where the element is; what draws it says nothing itself.
-        let said = el()
+        let mut said = el()
             .key(format!("{}/element/{}", self.key, element.id.key_part()))
             .role("img")
             .label(self.told(element))
             .absolute(left, top)
             .size(w * self.camera.scale, h * self.camera.scale);
+        if !self.still
+            && let Some(who) = self.state.said_at(&element.id, &self.kit.ext())
+        {
+            said = said.description(who);
+        }
         let mut parts = vec![said];
         let place = self.camera.place([element.area[0], element.area[1]]);
         match &element.form {
@@ -359,6 +416,10 @@ impl<S: 'static> Painter<'_, S> {
         let size = [element.area[2], element.area[3]];
         let live = !self.still && self.state.live.as_ref() == Some(&element.id);
         let key = format!("{}/object/{}", self.key, element.id.key_part());
+        let landing = self.state.landing.as_ref().filter(|_| !self.still);
+        let landing = landing.and_then(|landing| landing.target.as_ref());
+        let landing = landing.filter(|(list, _)| *list == element.id);
+        let landing = landing.map(|(_, records)| records.as_slice());
         let setting = Setting {
             key: &key,
             kit: self.kit,
@@ -371,6 +432,7 @@ impl<S: 'static> Painter<'_, S> {
             }),
             live,
             today: self.today,
+            landing: landing.unwrap_or_default(),
             state: if live { &self.state.inner } else { &self.idle },
         };
         setting.state.stand.set(Stand {
@@ -378,7 +440,10 @@ impl<S: 'static> Painter<'_, S> {
             zoom: self.camera.scale,
             view: self.state.view.get(),
         });
-        let own = object::view(object, &setting, &self.link).or_else(|| match object {
+        let hidden = self.state.hides(element);
+        let own = hidden.then(|| object::veiled(object, &setting)).flatten();
+        let own = own.or_else(|| object::view(object, &setting, &self.link));
+        let own = own.or_else(|| match object {
             Object::Slot(slot) => {
                 let build = self.slot?;
                 Some(build(self.host, slot, size, self.kit))

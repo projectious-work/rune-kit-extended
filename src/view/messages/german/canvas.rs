@@ -52,6 +52,7 @@ german_texts! {
         flip_down: "Vertikal spiegeln",
         lock: "Sperren",
         unlock: "Entsperren",
+        land: "In die nächste Liste einfügen",
         unlock_all: "Alles entsperren",
         edit: "Bearbeiten",
         grow: "Verbundene Form anfügen",
@@ -91,5 +92,6 @@ german_texts! {
         paste_mind: "Als Mindmap einfügen",
         no_lines: "Es gibt keinen Text zum Einfügen oder zu viel davon.",
         full: "Die Zeichnung hat keinen Platz für weitere Elemente.",
+        hidden_note: "Verdeckte Notiz",
     }
 }

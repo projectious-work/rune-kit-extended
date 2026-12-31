@@ -46,7 +46,7 @@ english! {
         /// How many records show; knows `{shown}` and `{count}`.
         shown: "{shown} of {count}",
         /// How a list is used, for those who do not see it; knows `{count}`.
-        help: "{count} entries. Arrow keys go from entry to entry, Enter edits, Alt with an arrow key moves the entry, Delete removes it.",
+        help: "{count} entries. Arrow keys go from entry to entry, Enter edits, Alt with an arrow key moves the entry, Alt with Enter puts it on the canvas, Delete removes it.",
         /// The button that adds a record.
         add: "New entry",
         /// The button that adds a field.
@@ -115,6 +115,40 @@ english! {
         kind_person: "Person",
         /// A field with yes or no.
         kind_check: "Check box",
+        /// A field with steps.
+        kind_tasks: "Steps",
+        /// How full a column with a limit is; knows `{count}` and `{limit}`.
+        full: "{count} of {limit}",
+        /// Said of a column that holds more than its limit; knows `{column}`, `{count}` and `{limit}`.
+        over: "{column} is over its limit: {count} of {limit}",
+        /// The most entries that a column should hold.
+        limit: "At most",
+        /// Stands for a limit that is missing.
+        no_limit: "No limit",
+        /// What has to be true before an entry stands in a column.
+        rule: "Rule",
+        /// Stands for a rule that is missing.
+        no_rule: "What has to be true here",
+        /// The heading of the limits and rules of the columns.
+        column_rules: "Limits and rules",
+        /// The button that shows all columns.
+        all_columns: "All columns",
+        /// Which field says how much work an entry is.
+        estimate: "Estimate",
+        /// The estimates of a column together; knows `{sum}`.
+        sum: "Sum of the estimates: {sum}",
+        /// How many steps are done; knows `{done}` and `{count}`.
+        steps: "{done} of {count}",
+        /// The button that adds a step.
+        new_step: "New step",
+        /// The button that ticks a step; knows `{name}`.
+        tick: "Done: {name}",
+        /// The button that takes an entry out of the list and makes it a card on the canvas.
+        take_out: "Put on the canvas",
+        /// Said after something became an entry of a list; knows `{name}` and `{list}`.
+        landed: "{name} is now in {list}",
+        /// Said after an entry became a card on the canvas; knows `{name}`.
+        taken_out: "{name} is now a card on the canvas",
         /// The name of a field, a choice or a list.
         name: "Name",
         /// The values that a field offers.

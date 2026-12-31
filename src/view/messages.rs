@@ -87,6 +87,10 @@ mod canvas_poker;
 #[cfg(feature = "canvas")]
 pub use canvas_poker::CanvasPokerMessages;
 #[cfg(feature = "canvas")]
+mod canvas_votes;
+#[cfg(feature = "canvas")]
+pub use canvas_votes::CanvasVoteMessages;
+#[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]
 pub use canvas_create::CanvasCreateMessages;
@@ -98,6 +102,10 @@ pub use canvas_library::CanvasLibraryMessages;
 mod canvas_look;
 #[cfg(feature = "canvas")]
 pub use canvas_look::CanvasLookMessages;
+#[cfg(feature = "canvas")]
+mod canvas_presence;
+#[cfg(feature = "canvas")]
+pub use canvas_presence::CanvasPresenceMessages;
 #[cfg(feature = "canvas")]
 mod canvas_records;
 #[cfg(feature = "canvas")]

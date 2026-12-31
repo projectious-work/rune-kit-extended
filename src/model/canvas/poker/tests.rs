@@ -300,6 +300,9 @@ fn cnv364_an_estimate_goes_into_a_field_of_a_list() {
         (new.name.as_str(), &values[&new.id]),
         ("Estimate", &RecordValue::Number(8.0))
     );
+    // The list sums the new field up, and offers it first from now on.
+    assert_eq!(list.estimate.as_ref(), Some(&new.id));
+    assert_eq!(of(&canvas, "5"), ["Estimate", "Points"]);
 }
 
 #[test]

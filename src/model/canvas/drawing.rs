@@ -1,15 +1,18 @@
 //! The canvas: its elements in their order, and its pictures.
 
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
 
 use super::element::{CanvasColor, Element, Form};
+use super::object::Object;
+use super::records::Records;
 use super::slides::Deck;
 use crate::model::base::{Id, ModelError};
 
 /// The most elements on one canvas.
-const ELEMENTS: usize = 20_000;
+pub(super) const ELEMENTS: usize = 20_000;
 /// The most bytes of all pictures together.
 pub const IMAGES: usize = 64_000_000;
 /// The most pictures.
@@ -48,6 +51,47 @@ pub enum Order {
     Back,
 }
 
+/// What names of new elements hold, so that two people who draw at the same time never give the same one.
+/// It says nothing about the drawing, so all are equal.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Mark(Option<Rc<Given>>);
+
+/// The names that a window has given. A name never comes twice, even if what had it is gone: someone else
+/// may still be changing that.
+#[derive(Debug)]
+struct Given {
+    mark: RefCell<String>,
+    /// The number of the last one, and what it was when a gesture began.
+    last: Cell<[u64; 2]>,
+}
+
+impl Mark {
+    /// A name that nothing has: `start` with a number, of `count` things that have some.
+    pub(super) fn name(&self, start: &str, count: usize, taken: impl Fn(&str) -> bool) -> Id {
+        let Some(given) = &self.0 else {
+            let mut number = count + 1;
+            while taken(&format!("{start}-{number}")) {
+                number += 1;
+            }
+            return Id::new(format!("{start}-{number}"));
+        };
+        loop {
+            let [last, kept] = given.last.get();
+            given.last.set([last + 1, kept]);
+            let name = format!("{start}-{}-{}", given.mark.borrow(), last + 1);
+            if !taken(&name) {
+                return Id::new(name);
+            }
+        }
+    }
+}
+
+impl PartialEq for Mark {
+    fn eq(&self, _: &Mark) -> bool {
+        true
+    }
+}
+
 /// A free drawing. A copy costs little, because copies share their elements; that is how steps to
 /// undo are kept.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -58,6 +102,7 @@ pub struct Canvas {
     pub ground: Option<CanvasColor>,
     /// The order and the notes of its frames as slides.
     pub deck: Deck,
+    mark: Mark,
 }
 
 impl Canvas {
@@ -82,6 +127,78 @@ impl Canvas {
         &self.elements
     }
 
+    /// Puts these elements in the place of all others. They are those of a canvas, so they are not looked
+    /// at again.
+    pub(super) fn set_shared(&mut self, elements: Vec<Rc<Element>>) {
+        self.elements = elements;
+    }
+
+    /// The same elements as this one, many of which it shares: much faster than to compare them all.
+    pub(crate) fn same(&self, other: &Canvas) -> bool {
+        let mut pairs = self.elements.iter().zip(&other.elements);
+        self.elements.len() == other.elements.len()
+            && pairs.all(|(a, b)| Rc::ptr_eq(a, b) || a == b)
+            && self.ground == other.ground
+            && self.deck == other.deck
+            && self.images.len() == other.images.len()
+            && self.images.keys().eq(other.images.keys())
+    }
+
+    /// Lets new names hold this mark.
+    pub(crate) fn set_mark(&mut self, mark: Option<String>) {
+        let given = |mark| Given {
+            mark: RefCell::new(mark),
+            last: Cell::default(),
+        };
+        self.mark = Mark(mark.map(|mark| Rc::new(given(mark))));
+        self.mark_lists();
+    }
+
+    /// Hands the mark on to the lists, which name their entries themselves.
+    pub(crate) fn mark_lists(&mut self) {
+        for shared in &mut self.elements {
+            let marked = |list: &Records| match (&list.mark().0, &self.mark.0) {
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            };
+            if !matches!(&shared.form, Form::Object(o) if matches!(&**o, Object::Records(l) if !marked(l)))
+            {
+                continue;
+            }
+            if let Form::Object(object) = &mut Rc::make_mut(shared).form
+                && let Object::Records(list) = &mut **object
+            {
+                list.set_mark(&self.mark);
+            }
+        }
+    }
+
+    /// What gives new names.
+    pub(super) fn names(&self) -> &Mark {
+        &self.mark
+    }
+
+    /// New names hold another mark from now on, also in the copies of this canvas.
+    pub(crate) fn change_mark(&self, mark: String) {
+        if let Some(given) = &self.mark.0 {
+            given.mark.replace(mark);
+        }
+    }
+
+    /// A gesture begins. Nobody else hears of the names in it before it ends.
+    pub(crate) fn hold_names(&self) {
+        if let Some(given) = &self.mark.0 {
+            given.last.set([given.last.get()[0]; 2]);
+        }
+    }
+
+    /// The gesture is done anew, with the same names.
+    pub(crate) fn renew_names(&self) {
+        if let Some(given) = &self.mark.0 {
+            given.last.set([given.last.get()[1]; 2]);
+        }
+    }
+
     fn place_of(&self, id: &Id) -> Option<usize> {
         self.elements.iter().position(|element| element.id == *id)
     }
@@ -99,11 +216,8 @@ impl Canvas {
             .chain(self.images.keys())
             .map(Id::as_str)
             .collect();
-        let mut number = self.elements.len() + 1;
-        while taken.contains(format!("{start}-{number}").as_str()) {
-            number += 1;
-        }
-        Id::new(format!("{start}-{number}"))
+        let is = |name: &str| taken.contains(name);
+        self.mark.name(start, self.elements.len(), is)
     }
 
     /// Puts an element on top of the others.

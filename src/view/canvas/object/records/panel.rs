@@ -7,14 +7,14 @@ use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, SegmentedControl, glyphs,
 };
 
-use super::act::{Act, Open, RecordsState, Spot, What, by_text, test_of};
+use super::act::{Act, Open, RecordsState, Spot, What, by_text, steps_of, test_of};
 use super::draw::Face;
 use super::plan::Part;
 use super::pointer::{Wire, group_name};
 use crate::model::base::Id;
 use crate::model::canvas::{
-    FieldKind, FilterTest, Layout, RecordField, RecordValue, TimeScale, date_of, day_of,
-    month_from, weekday_of,
+    FieldKind, FilterTest, Layout, RecordChoice, RecordField, RecordValue, TimeScale, date_of,
+    day_of, month_from, weekday_of,
 };
 use crate::view::messages::{InputMessages, fill};
 use crate::view::tokens::{Design, caption, segments};
@@ -294,15 +294,23 @@ impl<S: 'static> Panels<'_, S> {
         let place = |part: &Part| {
             let [x, y, _, h] = plan.place(part)?.area;
             let [left, up, ..] = self.state.scroll;
-            let fixed = matches!(part, Part::Field(_));
+            let fixed = matches!(part, Part::Field(_) | Part::Column(_));
             let y = if fixed { y } else { y - up };
             Some([x - left, top + y + h])
         };
-        let (name, at, inner) = match &self.state.open {
+        let (name, at, mut inner) = match &self.state.open {
             Some(Open::View) => ("settings", [right, top], self.settings()),
             Some(Open::Field(field)) => {
                 let at = place(&Part::Field(field.clone())).unwrap_or([right, top]);
                 ("field-menu", at, self.about(face.list.field(field)?))
+            }
+            Some(Open::Column(field, choice)) => {
+                let field = face.list.field(field)?;
+                let own = Some(RecordValue::Choice(choice.clone()));
+                let column = plan.columns.iter().position(|group| group.value == own);
+                let at = column.and_then(|column| place(&Part::Column(column)));
+                let inner = self.column(field, field.choice(choice)?);
+                ("column-menu", at.unwrap_or([right, top]), inner)
             }
             Some(Open::Sheet(record)) => ("sheet", [right, top], self.sheet(record)?),
             None => {
@@ -311,11 +319,13 @@ impl<S: 'static> Panels<'_, S> {
                 ("pick", place(&part)?, self.pick(spot)?)
             }
         };
+        // What can be done with an entry stays in view.
+        let last = (name == "sheet").then(|| inner.pop()).flatten();
         // It may reach over the lower edge of the list, but not over its sides.
         let left = at[0].clamp(0.0, (width - WIDE).max(0.0));
         let design = face.kit.ext::<Design>();
         let level = &design.level[2];
-        let panel = el()
+        let panel = col()
             .key(self.key(name))
             .role("group")
             .absolute(left, at[1])
@@ -339,7 +349,15 @@ impl<S: 'static> Panels<'_, S> {
                             .gap(face.sizes.pad)
                             .children(inner),
                     ),
-            );
+            )
+            .children(last.map(|row| {
+                let line = face.layout.shape.line;
+                let row = row.px(face.sizes.pad).py(face.sizes.pad);
+                col()
+                    .w_full()
+                    .child(el().w_full().h(line).fill(face.kit.c.border_muted))
+                    .child(row)
+            }));
         Some(face.kit.elevate(panel, &level.shadow))
     }
 
@@ -383,6 +401,16 @@ impl<S: 'static> Panels<'_, S> {
                 self.button(&field.name, &part, on, Act::Columns(field.id.clone()))
             };
             out.push(self.setting(&messages.columns, groups().map(of).collect()));
+            let field = list.column_field().filter(|f| !f.choices().is_empty());
+            out.extend(field.map(|field| {
+                let of = |(at, choice): (usize, &RecordChoice)| {
+                    let open = Open::Column(field.id.clone(), choice.id.clone());
+                    let part = format!("rules/{at}");
+                    self.button(&choice.name, &part, None, Act::Open(Some(open)))
+                };
+                let all = field.choices().iter().enumerate().map(of);
+                self.setting(&messages.column_rules, all.collect())
+            }));
         }
         if list.layout == Layout::Timeline {
             out.extend(self.time_settings());
@@ -412,6 +440,7 @@ impl<S: 'static> Panels<'_, S> {
             &messages.sections,
             [none].into_iter().chain(sections).collect(),
         ));
+        out.extend(self.estimates());
         let sorts = list.fields().iter().map(|field| {
             let sort = list.sorts.iter().find(|sort| sort.field == field.id);
             let label = match sort {
@@ -430,6 +459,130 @@ impl<S: 'static> Panels<'_, S> {
         out.push(self.setting(&messages.sort, sorts.collect()));
         out.push(self.filters());
         out
+    }
+
+    /// Which number says how much work an entry is, where there is one.
+    fn estimates(&self) -> Option<El> {
+        let list = self.face.list;
+        let messages = self.face.messages;
+        let used = list.estimate_field().map(|field| &field.id);
+        let numbers = list.fields().iter().filter(|f| f.kind == FieldKind::Number);
+        let numbers = numbers.map(|field| {
+            let part = format!("estimate/{}", field.id.key_part());
+            let on = Some(used == Some(&field.id));
+            let act = Act::Estimate(Some(field.id.clone()));
+            self.button(&field.name, &part, on, act)
+        });
+        let mut parts: Vec<El> = numbers.collect();
+        if parts.is_empty() {
+            return None;
+        }
+        let on = Some(used.is_none());
+        let none = self.button(&messages.none, "estimate/none", on, Act::Estimate(None));
+        parts.insert(0, none);
+        Some(self.setting(&messages.estimate, parts))
+    }
+
+    /// A column of cards: its name, its color, its limit and its rule.
+    fn column(&self, field: &RecordField, choice: &RecordChoice) -> Vec<El> {
+        let face = self.face;
+        let messages = face.messages;
+        let both = || (field.id.clone(), choice.id.clone());
+        let line = |parts: [El; 2]| row().w_full().items_center().children(parts);
+        let (of, id) = both();
+        let name = self.text(
+            What::Choice(of, id),
+            "column-name",
+            &format!("{}: {}", messages.name, choice.name),
+            self.words_or(&choice.name, &messages.name),
+        );
+        let name = line([self.color(field, choice, "column-color"), name]);
+        let (of, id) = both();
+        let limit = choice
+            .limit
+            .map_or_else(String::new, |limit| limit.to_string());
+        let said = if limit.is_empty() {
+            &messages.no_limit
+        } else {
+            &limit
+        };
+        let limit = self.text(
+            What::Limit(of, id),
+            "column-limit",
+            &format!("{}: {said}", messages.limit),
+            self.words_or(&limit, &messages.no_limit),
+        );
+        let (of, id) = both();
+        let rule = choice.rule.replace('\n', " ");
+        let rule = self.text(
+            What::Rule(of, id),
+            "column-rule",
+            &format!("{}: {rule}", messages.rule),
+            self.words_or(&rule, &messages.no_rule),
+        );
+        let open = |open| Act::Open(open);
+        let all = open(Some(Open::Field(field.id.clone())));
+        vec![
+            self.setting(&messages.name, vec![name]),
+            self.setting(&messages.limit, vec![limit]),
+            self.setting(&messages.rule, vec![rule]),
+            row()
+                .w_full()
+                .gap(face.sizes.gap)
+                .child(self.button(&messages.all_columns, "all-columns", None, all))
+                .child(el().grow(1.0))
+                .child(self.button(&messages.close, "close", None, open(None))),
+        ]
+    }
+
+    /// The steps of a record, to tick, write, add and remove them.
+    fn steps(&self, spot: &Spot) -> El {
+        let face = self.face;
+        let messages = face.messages;
+        let steps = steps_of(face.list, spot);
+        let lines = steps.iter().enumerate().map(|(at, step)| {
+            let known = [("name", step.text.as_str())];
+            let side = face.sizes.row;
+            let wire = self.wire.clone();
+            let act = Act::Tick(spot.clone(), at);
+            let tick = row()
+                .key(self.key(&format!("step/{at}/tick")))
+                .role("checkbox")
+                .label(fill(&messages.tick, &known))
+                .checked(step.done)
+                .focusable(true)
+                .size(side, side)
+                .items_center()
+                .justify_center()
+                .cursor(rune::Cursor::Pointer)
+                .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                    wire.act(s, act.clone(), tx);
+                }))
+                .child(face.check(step.done));
+            let shown = self.words_or(&step.text, &messages.new_step);
+            let part = format!("step/{at}/text");
+            row()
+                .w_full()
+                .items_center()
+                .child(tick)
+                .child(self.text(What::Step(spot.clone(), at), &part, &step.text, shown))
+                .child(self.sign(
+                    &glyphs::CLOSE,
+                    &fill(&messages.remove, &known),
+                    &format!("step/{at}/remove"),
+                    Act::RemoveStep(spot.clone(), at),
+                ))
+        });
+        let mut lines: Vec<El> = lines.collect();
+        let new = What::Step(spot.clone(), steps.len());
+        let words = &messages.new_step;
+        let shown = self.words_or("", words);
+        lines.push(
+            row()
+                .w_full()
+                .child(self.text(new, "new-step", words, shown)),
+        );
+        col().w_full().gap(face.sizes.small).children(lines)
     }
 
     fn time_settings(&self) -> Vec<El> {
@@ -563,6 +716,7 @@ impl<S: 'static> Panels<'_, S> {
                 ),
                 (&messages.kind_person, FieldKind::Person),
                 (&messages.kind_check, FieldKind::Check),
+                (&messages.kind_tasks, FieldKind::Tasks),
             ];
             let kinds = kinds.into_iter().enumerate().map(|(at, (name, kind))| {
                 let on = std::mem::discriminant(&kind) == std::mem::discriminant(&field.kind);
@@ -606,6 +760,32 @@ impl<S: 'static> Panels<'_, S> {
         out
     }
 
+    /// The button that gives a choice its next color.
+    fn color(&self, field: &RecordField, choice: &RecordChoice, part: &str) -> El {
+        let face = self.face;
+        let wire = self.wire.clone();
+        let next = Act::Color(field.id.clone(), choice.id.clone());
+        let side = face.sizes.row;
+        row()
+            .key(self.key(part))
+            .role("button")
+            .label(fill(&face.messages.color, &[("name", &choice.name)]))
+            .focusable(true)
+            .size(side, side)
+            .items_center()
+            .justify_center()
+            .cursor(rune::Cursor::Pointer)
+            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                wire.act(s, next.clone(), tx);
+            }))
+            .child(
+                el().size(face.layout.icon.regular, face.layout.icon.regular)
+                    .radius(face.layout.shape.small)
+                    .fill(face.area(choice.color))
+                    .border(face.layout.shape.line, face.ink(choice.color)),
+            )
+    }
+
     /// The choices of a field, to name, color, move and remove them.
     fn choices(&self, field: &RecordField) -> El {
         let face = self.face;
@@ -613,27 +793,7 @@ impl<S: 'static> Panels<'_, S> {
         let lines = field.choices().iter().enumerate().map(|(at, choice)| {
             let known = [("name", choice.name.as_str())];
             let (of, id) = (field.id.clone(), choice.id.clone());
-            let wire = self.wire.clone();
-            let next = Act::Color(of.clone(), id.clone());
-            let side = face.sizes.row;
-            let color = row()
-                .key(self.key(&format!("choice/{at}/color")))
-                .role("button")
-                .label(fill(&messages.color, &known))
-                .focusable(true)
-                .size(side, side)
-                .items_center()
-                .justify_center()
-                .cursor(rune::Cursor::Pointer)
-                .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                    wire.act(s, next.clone(), tx);
-                }))
-                .child(
-                    el().size(face.layout.icon.regular, face.layout.icon.regular)
-                        .radius(face.layout.shape.small)
-                        .fill(face.area(choice.color))
-                        .border(face.layout.shape.line, face.ink(choice.color)),
-                );
+            let color = self.color(field, choice, &format!("choice/{at}/color"));
             let what = What::Choice(of.clone(), id.clone());
             let shown = self.words_or(&choice.name, &messages.name);
             let part = format!("choice/{at}/name");
@@ -680,6 +840,10 @@ impl<S: 'static> Panels<'_, S> {
                 record: record.clone(),
                 field: field.id.clone(),
             };
+            if field.kind == FieldKind::Tasks {
+                out.push(self.setting(&field.name, vec![self.steps(&spot)]));
+                continue;
+            }
             let value = of.values.get(&field.id);
             let shown = match (&field.kind, value) {
                 (FieldKind::Check, value) => face.value(field, value),
@@ -709,6 +873,7 @@ impl<S: 'static> Panels<'_, S> {
                     None,
                     Act::Duplicate(record.clone()),
                 ))
+                .child(self.take_out(record))
                 .child(self.button(
                     &messages.remove_entry,
                     "remove-entry",
@@ -719,6 +884,20 @@ impl<S: 'static> Panels<'_, S> {
                 .child(self.button(&messages.close, "close", None, Act::Open(None))),
         );
         Some(out)
+    }
+
+    /// The button that makes a card on the canvas of a record.
+    fn take_out(&self, record: &Id) -> El {
+        let wire = self.wire.clone();
+        let record = record.clone();
+        Button::new(self.face.messages.take_out.as_str())
+            .control_size(ControlSize::Small)
+            .press_on_return(true)
+            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                wire.take_out(s, &record, tx);
+            }))
+            .build(self.face.kit)
+            .key(self.key("take-out"))
     }
 
     fn sheet_line(&self, spot: &Spot, part: &str, label: &str, shown: El) -> El {
@@ -750,6 +929,7 @@ impl<S: 'static> Panels<'_, S> {
         Some(match field.kind {
             FieldKind::Choice(_) => self.pick_choice(field, spot, value),
             FieldKind::Date => self.pick_day(field, spot, value),
+            FieldKind::Tasks => vec![self.steps(spot)],
             _ => return None,
         })
     }

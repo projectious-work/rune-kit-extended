@@ -129,7 +129,8 @@ fn all() -> Canvas {
 /// A list in which each kind of field, value and test stands.
 fn records() -> Records {
     let field = |name: &str, kind| RecordField::new(name, name.to_uppercase(), kind);
-    let states = ["open", "done"].map(|name| RecordChoice::new(name, name, Hue::Teal));
+    let mut states = ["open", "done"].map(|name| RecordChoice::new(name, name, Hue::Teal));
+    states[0] = states[0].clone().limited(3).ruled("Clear \"and\" small");
     let fields = vec![
         field("name", FieldKind::Text),
         field("cost", FieldKind::Number),
@@ -137,11 +138,16 @@ fn records() -> Records {
         field("state", FieldKind::Choice(states.to_vec())),
         field("who", FieldKind::Person),
         field("paid", FieldKind::Check),
+        field("steps", FieldKind::Tasks),
     ];
     let mut list = Records::new("Work", fields).unwrap();
     let first = list.add("Pack \"all\"", None).unwrap();
     list.add("Move", None).unwrap();
     let open = Some(RecordValue::Choice(id("open")));
+    let step = CardTask {
+        text: "Ask [x]".into(),
+        done: true,
+    };
     for (field, value) in [
         // The shortest decimal and one that needs all its places.
         ("cost", RecordValue::Number(0.1 + 0.2)),
@@ -149,6 +155,7 @@ fn records() -> Records {
         ("state", open.clone().unwrap()),
         ("who", RecordValue::Person("Mia".into())),
         ("paid", RecordValue::Check(true)),
+        ("steps", RecordValue::Tasks(vec![step])),
     ] {
         list.set(&first, &id(field), Some(value)).unwrap();
     }
@@ -158,6 +165,7 @@ fn records() -> Records {
     list.columns = Some(id("who"));
     list.sections = Some(id("state"));
     list.span = [None, Some(id("from"))];
+    list.estimate = Some(id("cost"));
     list.sorts = vec![RecordSort {
         field: id("cost"),
         falling: true,
@@ -198,11 +206,29 @@ fn cnv140_a_list_of_records_comes_back_or_is_refused() {
         ("/filters/2/between", json!([null])),
         ("/filters/1/one", json!(vec![Value::Null; 5_002])),
         ("/scale", json!("years")),
+        ("/fields/3/choices/0/limit", json!(0)),
+        ("/fields/3/choices/0/limit", json!(-1)),
+        ("/fields/3/choices/0/limit", json!(2.5)),
+        ("/fields/3/choices/0/rule", json!("x".repeat(2_001))),
+        ("/records/0/values/steps/tasks", json!([{ "text": 3 }])),
     ] {
         let mut value = whole.clone();
         *value.pointer_mut(place).unwrap() = broken;
         assert_eq!(read(&value), None, "{place}");
     }
+    // A file from before columns had limits and rules is a list too.
+    let mut older = whole.clone();
+    older.as_object_mut().unwrap().remove("estimate");
+    let first = older.pointer_mut("/fields/3/choices/0").unwrap();
+    first
+        .as_object_mut()
+        .unwrap()
+        .retain(|key, _| key != "limit" && key != "rule");
+    let older = read(&older).unwrap();
+    assert_eq!(
+        (older.estimate.clone(), older.fields()[3].choices()[0].limit),
+        (None, None)
+    );
     let mut many = whole.clone();
     let one = json!({ "id": "x", "values": {} });
     many["records"] = json!(vec![one; 5_001]);

@@ -8,8 +8,8 @@ use super::tool::CanvasTool;
 use crate::model::base::Id;
 use crate::model::canvas::{
     Arrangement, Canvas, ClusterBy, Edge, Form, Kind, Object, Order, Side, Stop, align,
-    cluster_out, convert, copy_out, distribute, duplicate, flip, frame_around, group, grow, joined,
-    lay_out, notes_to_table, paste_in, table_to_notes, ungroup, with_framed,
+    cluster_out, convert, copy_of, distribute, flip, frame_around, group, grow, joined, lay_out,
+    notes_to_table, paste_in, table_to_notes, ungroup, with_framed,
 };
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
@@ -113,8 +113,14 @@ pub enum CanvasCommand {
     Find,
     /// Shows the small map of the whole drawing, or hides it.
     Map,
+    /// Hides the pointers of the others and what they have chosen, or shows them.
+    Others,
+    /// Calls everyone to the part of the drawing that the user sees.
+    Gather,
     /// Shows the list of keys, or hides it.
     Help,
+    /// Puts the chosen notes and cards into the nearest list.
+    Land,
 }
 
 /// A new place in the order.
@@ -167,6 +173,7 @@ pub(super) fn command_of(event: &KeyEvent) -> Option<CanvasCommand> {
     match &event.key {
         Key::Escape => Some(C::Stop),
         Key::Delete | Key::Backspace => Some(C::Remove),
+        Key::Enter if mods.alt => Some(C::Land),
         Key::Enter if !command => Some(C::Write),
         Key::PageDown => Some(C::Next),
         Key::PageUp => Some(C::Previous),
@@ -214,7 +221,9 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('m', false, false, false) => C::Map,
         ('c', false, false, false) => C::Comment,
         ('c', false, true, false) => C::ShowComments,
+        ('t', false, true, _) => C::Panel(CanvasPanel::Session),
         ('q', false, false, false) => C::KeepTool,
+        ('u', false, false, false) => C::Others,
         (letter, false, false, false) => C::Take(CanvasTool::of_key(letter)?),
         _ => return None,
     })
@@ -232,6 +241,8 @@ impl CanvasCommand {
                 | CanvasCommand::ShowAll
                 | CanvasCommand::Nudge(..)
                 | CanvasCommand::Help
+                | CanvasCommand::Others
+                | CanvasCommand::Gather
                 | CanvasCommand::Map
                 | CanvasCommand::Find
                 | CanvasCommand::Next
@@ -242,6 +253,7 @@ impl CanvasCommand {
                         | CanvasPanel::Slides
                         | CanvasPanel::Remarks
                         | CanvasPanel::Poker
+                        | CanvasPanel::Session
                 )
                 | CanvasCommand::Comment
                 | CanvasCommand::ShowComments
@@ -256,6 +268,7 @@ impl CanvasState {
         use CanvasCommand as C;
         let count = self.chosen.len();
         let free = !self.picked().iter().any(|e| e.locked);
+        let known = !self.picked().iter().any(|e| self.hides(e));
         if self.reads && !command.looks() {
             return false;
         }
@@ -270,19 +283,21 @@ impl CanvasState {
             C::SpreadAcross | C::SpreadDown => count > 2 && free,
             C::Turn(to) => {
                 let other = |kind: Option<Kind>| kind.is_some_and(|kind| kind != to);
-                free && self.picked().iter().any(|e| other(Kind::of(e)))
+                free && known && self.picked().iter().any(|e| other(Kind::of(e)))
             }
             C::Arrange(_) | C::Sort(_) => count > 1 && free,
             C::FrameAround => count > 0 && self.frames_around(),
-            C::ToTable => free && self.holds(|object| matches!(object, Object::Note(_))),
+            C::ToTable => free && known && self.holds(|object| matches!(object, Object::Note(_))),
             C::ToNotes => {
                 count == 1 && free && self.holds(|object| matches!(object, Object::Table(_)))
             }
             C::Ungroup => free && self.picked().iter().any(|e| !e.groups.is_empty()),
-            C::Write | C::Grow(_) => count == 1 && free,
-            C::Follow(_) => count == 1,
+            C::Write | C::Grow(_) => count == 1 && free && known,
+            C::Follow(_) => count == 1 && known,
+            C::Land => self.can_land(),
             C::UnlockAll => self.canvas.elements().any(|e| e.locked),
             C::ChooseAll | C::Next | C::Previous => !self.canvas.is_empty(),
+            C::Others | C::Gather => self.people().others().next().is_some(),
             _ => true,
         }
     }
@@ -309,6 +324,7 @@ impl CanvasState {
                 self.chosen = free.map(|e| e.id.clone()).collect();
                 self.tool = CanvasTool::Select;
             }
+            C::Land => return self.land(),
             C::Next => return self.walk(false),
             C::Previous => return self.walk(true),
             C::Write => {
@@ -336,11 +352,13 @@ impl CanvasState {
             C::Snap => self.snaps = !self.snaps,
             C::Take(tool) => self.set_tool(tool),
             C::KeepTool => self.keeps = !self.keeps,
+            C::Others if self.can(command) => self.hide_others(!self.others_are_hidden()),
+            C::Gather => return self.gather(),
             C::Help => self.help = !self.help,
             C::Find => self.set_panel(CanvasPanel::Contents, true),
             C::Map => self.panels.map = !self.panels.map,
             C::Panel(panel) => self.set_panel(panel, !self.panel_is_open(panel)),
-            C::Follow(side) => return self.follow(side),
+            C::Follow(side) => return self.follow_arrow(side),
             _ if !self.can(command) => return false,
             _ => return self.change(command),
         }
@@ -363,7 +381,11 @@ impl CanvasState {
                 self.chosen.clear();
             }
             C::Duplicate => {
-                self.chosen = duplicate(canvas, &ids, [BESIDE; 2]);
+                let new = self.double(&ids, [BESIDE; 2]);
+                if new.is_empty() {
+                    return false;
+                }
+                self.chosen = new;
             }
             C::Group => {
                 group(canvas, &ids);
@@ -455,7 +477,7 @@ impl CanvasState {
         if self.cancel() || self.finish_writing() || self.leave() {
             return true;
         }
-        if self.inside.take().is_some() {
+        if self.inside.take().is_some() || self.stop_following() {
             return true;
         }
         if !self.chosen.is_empty() {
@@ -493,7 +515,7 @@ impl CanvasState {
         false
     }
 
-    fn follow(&mut self, side: Side) -> bool {
+    fn follow_arrow(&mut self, side: Side) -> bool {
         let next = match self.chosen.as_slice() {
             [only] => joined(&self.canvas, only, side),
             _ => None,
@@ -583,7 +605,7 @@ impl CanvasState {
 
     /// What is chosen, as a drawing of its own to copy.
     pub fn copied(&self) -> Option<Canvas> {
-        let copy = copy_out(&self.canvas, &self.chosen);
+        let copy = copy_of(&self.canvas, &self.chosen, |e| !self.hides(e));
         (!copy.is_empty()).then_some(copy)
     }
 

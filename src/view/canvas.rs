@@ -12,6 +12,7 @@ mod export;
 mod frame;
 mod gesture;
 mod grip;
+mod landing;
 mod library_panel;
 mod look_panel;
 mod menu;
@@ -20,15 +21,19 @@ mod overview;
 mod paint;
 mod panel;
 mod poker;
+mod presence;
 mod remarks;
+mod session;
 mod slides;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
 #[cfg(test)]
 mod tests;
+mod timer;
 mod tool;
 mod view;
+mod votes;
 mod writing;
 
 pub use command::{CanvasCommand, Reorder};

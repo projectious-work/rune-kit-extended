@@ -868,6 +868,24 @@ impl Gallery {
         self.logs.frame(clock)
     }
 
+    /// Plays the others on the canvas that is shown, like [`Self::live_frame`].
+    fn canvas_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        match self.page {
+            Page::Canvas => {
+                let (news, next) = self.sketch.frame(clock);
+                if let Some(next) = next {
+                    tx.wake_after(next);
+                }
+                news
+            }
+            Page::Whiteboard => self.whiteboard.frame(clock).is_some_and(|(new, wait)| {
+                tx.wake_after(Duration::from_secs_f64(wait));
+                new
+            }),
+            _ => false,
+        }
+    }
+
     /// What has to happen with time: called once per frame and at each wake.
     pub fn tick(&mut self) -> Tick {
         self.log.tick();

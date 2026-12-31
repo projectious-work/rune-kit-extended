@@ -35,6 +35,15 @@
    answer of a colleague shows (`CNV-065`, `CNV-068`, `CNV-311`).
 2. They estimate a task with hidden cards, which all show together (`CNV-361`, `CNV-363`, `CNV-369`).
 
+## CJ8 Work on one board together
+
+1. On the page `whiteboard` the user presses "Work with others". The row of people shows who is there, and pointers with
+   names move (`CNV-306`). The user hides them with the list of people (`CNV-307`) and goes along with one person
+   (`CNV-308`).
+2. They start a vote and the timer, give their votes and see the result with the votes of each (`CNV-340` to `CNV-353`).
+3. They put a Kanban board on the canvas and drag a card over it. A place opens in the column under the card; the card
+   snaps in there (`CNV-370` to `CNV-380`).
+
 ## Verification
 
 | Requirements | Method | Proof |
@@ -51,5 +60,5 @@
 | `CNV-117` | test | 1,000 mixed elements in a release build |
 | `CNV-056` to `CNV-059` | test | CJ5 in the gallery, wide and 360 points wide |
 | `CNV-064` to `CNV-069`, `CNV-073` to `CNV-075` | test | CJ7, tests with the number in their names |
-| `CNV-120` to `CNV-369` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
+| `CNV-120` to `CNV-389` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
 | `CNV-140`, `CNV-141`, `CNV-143` | test | CJ6: Excalidraw 0.18.1 opens what was written |

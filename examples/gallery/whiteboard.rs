@@ -2,7 +2,7 @@
 //! tasks, a table and a mind map on one canvas.
 
 use rune::{El, Tx};
-use rune_kit_extended::model::base::{Id, ModelError};
+use rune_kit_extended::model::base::{Id, ModelError, People};
 use rune_kit_extended::model::canvas::{
     Canvas, CanvasColor, Element, FieldKind, Form, Hatch, Hue, Layout, Look, Mind, MindFlow, Note,
     NoteReaction, Object, ReactionSign, RecordChoice, RecordField, RecordValue, Records, Table,
@@ -11,6 +11,10 @@ use rune_kit_extended::model::canvas::{
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::canvas::{CanvasEvent, CanvasState, CanvasView};
 
+mod mates;
+use mates::Mates;
+
+use super::patterns::button;
 use super::{Gallery, export, layout};
 
 /// The side of a note.
@@ -228,19 +232,44 @@ fn drawing() -> Result<Canvas, ModelError> {
 /// The state of the page.
 pub struct Whiteboard {
     state: CanvasState,
+    /// The others, while they draw along.
+    mates: Option<Mates>,
 }
 
 impl Whiteboard {
     /// The page as it is first shown.
     pub fn new() -> Whiteboard {
-        Whiteboard {
-            state: CanvasState::new(drawing().unwrap_or_default()),
-        }
+        let mut state = CanvasState::new(drawing().unwrap_or_default());
+        // From here on, others can come.
+        state.share(Id::new("you"));
+        Whiteboard { state, mates: None }
     }
 
     #[allow(dead_code)] // Used by the tests.
     pub(super) fn state_mut(&mut self) -> &mut CanvasState {
         &mut self.state
+    }
+
+    /// Lets the others come or go.
+    fn invite(&mut self, come: bool) {
+        self.mates = come.then(|| Mates::come(&mut self.state)).flatten();
+        if self.mates.is_none() {
+            self.state.set_people(People::default());
+        }
+    }
+
+    /// Goes on with what the others do. Gives whether something is new, and in how many seconds the page
+    /// asks again.
+    pub(super) fn frame(&mut self, now: f64) -> Option<(bool, f64)> {
+        let mates = self.mates.as_mut()?;
+        Some(mates.play(&mut self.state, now))
+    }
+
+    /// An application saves after a change, and gives it to the others.
+    fn event(&mut self) {
+        if let Some(mates) = &mut self.mates {
+            mates.exchange(&mut self.state);
+        }
     }
 }
 
@@ -253,9 +282,18 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         |s: &mut Gallery| &mut s.whiteboard.state,
     )
     .today(today())
-    // An application saves after a change, and gives it to the others.
-    .on_event(|_: &mut Gallery, _: CanvasEvent, _: &mut Tx| {});
+    .on_event(|s: &mut Gallery, _: CanvasEvent, _: &mut Tx| s.whiteboard.event());
     let view = view.build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "whiteboard", |g| &g.whiteboard.state, view);
-    layout::work(k, None, layout::panel(k, view), None)
+    let plays = state.whiteboard.mates.is_some();
+    let words = if plays {
+        "Work alone"
+    } else {
+        "Let two others work along"
+    };
+    let invite = button(k, "whiteboard-mates", words, move |s| {
+        s.whiteboard.invite(!plays);
+    });
+    let controls = layout::controls(k, [invite]);
+    layout::work(k, Some(controls), layout::panel(k, view), None)
 }

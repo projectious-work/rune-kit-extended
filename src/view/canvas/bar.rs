@@ -2,21 +2,24 @@
 
 use std::rc::Rc;
 
-use rune::{El, Icon};
+use rune::{El, Icon, row};
 use rune_kit::Kit;
 
 use super::command::CanvasCommand;
 use super::panel::CanvasPanel;
+use super::presence;
 use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
 use crate::view::messages::{
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasPokerMessages, CanvasRemarkMessages, CanvasSlidesMessages, CommentMessages,
+    CanvasPokerMessages, CanvasPresenceMessages, CanvasRemarkMessages, CanvasSlidesMessages,
+    CanvasVoteMessages, CommentMessages,
 };
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
+use crate::view::tokens::measures;
 
 static CLOSER: Icon = Icon {
     name: "canvas-zoom-in",
@@ -66,6 +69,40 @@ fn habits(state: &CanvasState, messages: &CanvasMessages) -> Vec<(ToolItem, Canv
     let all = ToolItem::action(Id::new("choose-all"), messages.choose_all.clone());
     items.push((all.shortcut("Ctrl+A"), C::ChooseAll));
     items
+}
+
+/// The tools with the people at their end, if others are there.
+fn beside_people<S: 'static>(
+    line: El,
+    link: &Link<S>,
+    state: &CanvasState,
+    kit: &Kit,
+    layer: &mut Vec<El>,
+) -> El {
+    match presence::bar(link, state, kit, layer) {
+        None => line,
+        Some(people) => row()
+            .w_full()
+            .items_center()
+            .gap(measures(kit).space.related)
+            .child(line.grow(1.0).min_w(0.0))
+            .child(people),
+    }
+}
+
+/// What there is to do with the others, while some are there.
+fn together(state: &CanvasState, kit: &Kit) -> Vec<(ToolItem, CanvasCommand)> {
+    if state.people().others().next().is_none() {
+        return Vec::new();
+    }
+    let words = kit.ext::<CanvasPresenceMessages>();
+    let id = |part: &str| Id::new(part);
+    let shows = ToolItem::switch(id("others"), words.show.clone(), !state.others_are_hidden());
+    let gather = ToolItem::action(id("gather"), words.gather.clone());
+    vec![
+        (shows.shortcut("U"), CanvasCommand::Others),
+        (gather, CanvasCommand::Gather),
+    ]
 }
 
 pub(super) fn toolbar<S: 'static>(
@@ -160,9 +197,19 @@ pub(super) fn toolbar<S: 'static>(
     let poker = &kit.ext::<CanvasPokerMessages>().title;
     let poker = panel("show-poker", poker, CanvasPanel::Poker);
     add(poker.in_menu(), C::Panel(CanvasPanel::Poker));
+    let name = &kit.ext::<CanvasVoteMessages>().session;
+    let session = panel("show-session", name, CanvasPanel::Session).icon_only(&super::timer::CLOCK);
+    add(
+        session.keep(4).group(2).shortcut("Shift+T"),
+        C::Panel(CanvasPanel::Session),
+    );
     let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());
     add(keys.in_menu().shortcut("?"), C::Help);
-    line.build(&state.tools, kit, layer)
+    for (item, command) in together(state, kit) {
+        add(item.in_menu(), command);
+    }
+    let line = line.build(&state.tools, kit, layer);
+    beside_people(line, link, state, kit, layer)
 }

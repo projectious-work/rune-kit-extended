@@ -20,6 +20,7 @@ mod geometry;
 mod groups;
 mod heads;
 mod library;
+mod merge;
 mod mind;
 mod note;
 mod object;
@@ -28,7 +29,9 @@ mod records;
 mod remarks;
 mod restyle;
 mod rough;
+mod session;
 mod shape;
+mod shared;
 mod slides;
 mod snap;
 mod table;
@@ -45,6 +48,8 @@ pub use connect::{
     remove_points, settle,
 };
 pub use convert::{Kind, convert, converted};
+#[allow(unused_imports, reason = "only the view of the canvas needs them")]
+pub(crate) use copies::{copy_of, duplicate_of};
 pub use copies::{copy_out, duplicate, paste_in};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{
@@ -75,7 +80,7 @@ pub use poker::{
 pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
-    RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+    RecordLoad, RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
 };
 pub use remarks::{
     REMARK_NOTES, REMARK_TEXT, REMARKS, Remark, RemarkAct, RemarkChange, RemarkNote, RemarkSpot,
@@ -83,7 +88,17 @@ pub use remarks::{
 };
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};
+pub use session::{
+    Ballot, Choice, Session, SessionChange, Stamp, TIMER, Timer, TimerChange, TimerRun, VOTED,
+    VOTES, Veil, VeilChange, VoteChange, Votes, Voting,
+};
 pub use shape::{Outline, OutlineGroup};
+#[allow(unused_imports, reason = "only the view of the canvas needs it")]
+pub(crate) use shared::mark;
+pub use shared::{
+    CanvasChange, CanvasSpot, read_message, read_snapshot, read_spot, write_message,
+    write_snapshot, write_spot,
+};
 pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
 pub use table::{

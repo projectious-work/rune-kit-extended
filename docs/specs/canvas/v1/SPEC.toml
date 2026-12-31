@@ -70,3 +70,24 @@ title = "A board from the panel"
 caption = "A board, a table or a time line begins with some tasks and is filled in on the canvas."
 alt = "The panel Insert with six kinds of objects, and a board with three columns and three tasks beside it."
 file = "design/board.png"
+
+[[view]]
+kind = "screen"
+title = "Together on one board"
+caption = "The others have a pointer with their name and a frame around what they have chosen."
+alt = "The page Whiteboard with four round signs of people at the upper right. Two notes have a colored frame with the names Ada Lind and Ben Okafor, and beside them two pointers with the same names."
+file = "design/together.png"
+
+[[view]]
+kind = "screen"
+title = "A vote"
+caption = "The panel shows how many votes each note has and who gave them."
+alt = "The page Canvas with a panel for the vote and the timer, and marks with votes on the notes."
+file = "design/votes.png"
+
+[[view]]
+kind = "screen"
+title = "A card over a column"
+caption = "The place opens where the card snaps in."
+alt = "A board with four columns. A card floats over the column In review, whose edge is marked, and a free place shows below it."
+file = "design/landing.png"

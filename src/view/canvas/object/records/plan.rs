@@ -10,7 +10,7 @@ use crate::model::canvas::{
 use crate::view::tokens::{caption, measures};
 
 /// The least and the greatest width of a column of cards.
-const COLUMN: [f32; 2] = [216.0, 360.0];
+pub(super) const COLUMN: [f32; 2] = [216.0, 360.0];
 /// The width of the names beside a time line, and the most of the view that they take.
 const NAMES: (f32, f32) = (200.0, 0.4);
 /// The day at which a time line without any day starts, unless the canvas says what day it is:
@@ -23,7 +23,7 @@ const EDGE: f32 = 5.0;
 
 /// The heights and distances of this theme.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Sizes {
+pub(in crate::view::canvas) struct Sizes {
     /// A line of a table or a time line.
     pub(super) row: f32,
     /// The room between the edge and what stands inside.
@@ -41,7 +41,7 @@ pub(super) struct Sizes {
 }
 
 impl Sizes {
-    pub(super) fn of(kit: &Kit) -> Sizes {
+    pub(in crate::view::canvas) fn of(kit: &Kit) -> Sizes {
         let layout = measures(kit);
         Sizes {
             row: layout.size.row,
@@ -57,6 +57,16 @@ impl Sizes {
     /// The height of the line with the title and the buttons.
     pub(super) fn head(&self) -> f32 {
         self.row + 2.0 * self.gap
+    }
+
+    /// The height of the heads of the columns of cards, with room for two lines of a rule.
+    pub(super) fn heads(&self, rules: bool) -> f32 {
+        let rules = if rules {
+            2.0 * self.caption + self.gap
+        } else {
+            0.0
+        };
+        self.row + rules
     }
 
     /// The room inside a card.
@@ -303,6 +313,26 @@ impl<'a> Plan<'a> {
         self.size = [wide.max(view.room[0]), (top + sizes.gap).max(view.room[1])];
     }
 
+    /// The cards of each lane by column, and how much room they and what adds one need.
+    fn lanes(&self, list: &Records, sizes: Sizes, high: f32) -> Vec<(Vec<Vec<Id>>, f32)> {
+        let Some(field) = list.column_field() else {
+            return Vec::new();
+        };
+        let lane = |section: &Section<'_>| {
+            let of = |group: &RecordGroup| -> Vec<Id> {
+                (section.members.iter())
+                    .filter(|record| list.belongs(record, field, group))
+                    .map(|record| record.id.clone())
+                    .collect()
+            };
+            let cells: Vec<Vec<Id>> = self.columns.iter().map(of).collect();
+            let most = cells.iter().map(Vec::len).max().unwrap_or(0) as f32;
+            let tall = most * (high + sizes.gap) + sizes.row + 2.0 * sizes.gap;
+            (cells, tall)
+        };
+        self.sections.iter().map(lane).collect()
+    }
+
     fn board(&mut self, list: &Records, view: &View) {
         let Some(field) = list.column_field() else {
             return;
@@ -316,24 +346,21 @@ impl<'a> Plan<'a> {
         let step = wide + between;
         let high = sizes.card(facts(list).next().is_some());
         let full = between + count * step;
-        let mut top = sizes.row;
-        for at in 0..self.sections.len() {
+        let head = sizes.heads(field.choices().iter().any(|choice| !choice.rule.is_empty()));
+        let mut top = head;
+        let lanes = self.lanes(list, sizes, high);
+        // What is left of the room goes to all lanes alike, so that there is more to aim at.
+        let used: f32 = lanes.iter().map(|(_, tall)| tall + sizes.gap).sum();
+        let titled = self.sections.iter().filter(|s| s.group.is_some()).count() as f32;
+        let used = top + used + titled * sizes.row - sizes.gap + between;
+        // Whole points, so that no rounding makes the board higher than its room.
+        let spare = ((view.room[1] - used).max(0.0) / lanes.len().max(1) as f32).floor();
+        for (at, (cells, tall)) in lanes.into_iter().enumerate() {
+            let tall = tall + spare;
             if self.sections[at].group.is_some() {
                 let area = [0.0, top, full, sizes.row];
                 self.put(Part::Section(at), Layer::Base, area);
                 top += sizes.row;
-            }
-            let of = |group: &RecordGroup| -> Vec<Id> {
-                (self.sections[at].members.iter())
-                    .filter(|record| list.belongs(record, field, group))
-                    .map(|record| record.id.clone())
-                    .collect()
-            };
-            let cells: Vec<Vec<Id>> = self.columns.iter().map(of).collect();
-            let most = cells.iter().map(Vec::len).max().unwrap_or(0) as f32;
-            let mut tall = most * (high + sizes.gap) + sizes.row + 2.0 * sizes.gap;
-            if self.sections[at].group.is_none() {
-                tall = tall.max(view.room[1] - top - between);
             }
             for (column, cards) in cells.into_iter().enumerate() {
                 let left = between + column as f32 * step;
@@ -359,12 +386,18 @@ impl<'a> Plan<'a> {
             top += tall + sizes.gap;
         }
         for column in 0..self.columns.len() {
-            let area = [between + column as f32 * step, 0.0, wide, sizes.row];
+            let area = [between + column as f32 * step, 0.0, wide, head];
             self.put(Part::Column(column), Layer::Head, area);
         }
-        self.fixed = [sizes.row, 0.0];
+        self.fixed = [head, 0.0];
+        // Columns that share the room fill it, whatever rounding makes of their sum.
+        let shared = each >= COLUMN[0];
         self.size = [
-            full.max(view.room[0]),
+            if shared {
+                view.room[0]
+            } else {
+                full.max(view.room[0])
+            },
             (top - sizes.gap + between).max(view.room[1]),
         ];
     }
@@ -468,7 +501,11 @@ impl<'a> Plan<'a> {
 
     /// Where a card goes that is held with its middle at a place: the section, the column and the card
     /// that it comes before.
-    pub(super) fn slot(&self, at: [f32; 2], held: &Id) -> Option<(usize, usize, Option<Id>)> {
+    pub(super) fn slot(
+        &self,
+        at: [f32; 2],
+        held: Option<&Id>,
+    ) -> Option<(usize, usize, Option<Id>)> {
         let far = |area: [f32; 4]| {
             let beside = |i: usize| {
                 (area[i] - at[i])
@@ -489,7 +526,7 @@ impl<'a> Plan<'a> {
                     && x + w <= ground[0] + ground[2]
                     && y >= ground[1]
                     && y + h <= ground[1] + ground[3];
-                (card != held && inside && at[1] < y + h / 2.0).then(|| card.clone())
+                (Some(card) != held && inside && at[1] < y + h / 2.0).then(|| card.clone())
             }
             _ => None,
         });
@@ -498,14 +535,14 @@ impl<'a> Plan<'a> {
 
     /// Where a line of a table goes that is held at a height: the section and the record that it comes
     /// before.
-    pub(super) fn gap(&self, y: f32, held: &Id, row: f32) -> Option<(usize, Option<Id>)> {
+    pub(super) fn gap(&self, y: f32, held: Option<&Id>, row: f32) -> Option<(usize, Option<Id>)> {
         let mut top = row;
         for (at, section) in self.sections.iter().enumerate() {
             if section.group.is_some() {
                 top += row;
             }
             for record in &section.members {
-                if y < top + row / 2.0 && record.id != *held {
+                if y < top + row / 2.0 && Some(&record.id) != held {
                     return Some((at, Some(record.id.clone())));
                 }
                 top += row;

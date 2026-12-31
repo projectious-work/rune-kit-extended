@@ -37,85 +37,6 @@ pub(super) fn brainstorming(words: &TemplateWords) -> Sheet {
     sheet
 }
 
-pub(super) fn retrospective(words: &TemplateWords) -> Sheet {
-    let [title, good, bad, learned, next, hint] = &words.retrospective;
-    let mut sheet = Sheet::new(title);
-    let wide = 2.0 * NOTE + 3.0 * GAP;
-    let high = BELOW + 3.0 * NOTE + 3.0 * GAP;
-    let columns = [
-        (good, Hue::Green),
-        (bad, Hue::Red),
-        (learned, Hue::Blue),
-        (next, Hue::Yellow),
-    ];
-    for (i, (heading, color)) in columns.into_iter().enumerate() {
-        let x = at(i, EDGE, wide, GAP);
-        sheet.area([x, TOP, wide, high], heading, Hue::Ink);
-        for note in 0..4 {
-            let place = [
-                at(note % 2, x + GAP, NOTE, GAP),
-                at(note / 2, TOP + BELOW, NOTE, GAP),
-            ];
-            let text = if i + note == 0 { hint.as_str() } else { "" };
-            sheet.note(text, place, NOTE, color);
-        }
-    }
-    sheet
-}
-
-pub(super) fn kanban(words: &TemplateWords) -> Sheet {
-    let [title, columns @ .., first, second, third] = &words.kanban;
-    let mut sheet = Sheet::new(title);
-    let card = [260.0, 100.0];
-    let wide = card[0] + 2.0 * GAP;
-    let tasks: [&[&String]; 4] = [&[first, second], &[third], &[], &[]];
-    for (i, (column, tasks)) in columns.iter().zip(tasks).enumerate() {
-        let x = at(i, EDGE, wide, GAP);
-        sheet.area([x, TOP, wide, 520.0], column, Hue::Ink);
-        for (row, task) in tasks.iter().enumerate() {
-            let y = at(row, TOP + BELOW, card[1], GAP);
-            sheet.card(task, [x + GAP, y, card[0], card[1]]);
-        }
-    }
-    sheet
-}
-
-pub(super) fn story_map(words: &TemplateWords) -> Sheet {
-    let [title, activity, step, story, releases @ ..] = &words.story_map;
-    let mut sheet = Sheet::new(title);
-    let (side, steps) = (120.0, 6);
-    let left = EDGE;
-    let wide = steps as f32 * (side + GAP) + GAP;
-    // An activity spans two steps.
-    for i in 0..steps / 2 {
-        let area = [
-            at(i, left + GAP, 2.0 * side + GAP, GAP),
-            TOP,
-            2.0 * side + GAP,
-            60.0,
-        ];
-        sheet.shape(Form::Rectangle, area, activity, Hue::Blue);
-    }
-    let below = TOP + 60.0 + GAP;
-    for i in 0..steps {
-        let area = [at(i, left + GAP, side, GAP), below, side, 60.0];
-        sheet.shape(Form::Rectangle, area, step, Hue::Teal);
-    }
-    let first = below + 60.0 + EDGE;
-    let high = BELOW + side + GAP;
-    for (row, release) in releases.iter().enumerate() {
-        let y = at(row, first, high, GAP);
-        sheet.area([left, y, wide, high], release, Hue::Ink);
-        // Fewer stories for what comes later.
-        for i in 0..steps - 2 * row {
-            let place = [at(i, left + GAP, side, GAP), y + BELOW];
-            let text = if row == 0 { story.as_str() } else { "" };
-            sheet.note(text, place, side, Hue::Yellow);
-        }
-    }
-    sheet
-}
-
 pub(super) fn journey(words: &TemplateWords) -> Sheet {
     let [title, rest @ ..] = &words.journey;
     let (phases, questions) = rest.split_at(5);
@@ -156,42 +77,6 @@ pub(super) fn swot(words: &TemplateWords) -> Sheet {
     for (i, (field, color)) in fields.iter().zip(colors).enumerate() {
         let (x, y) = (at(i % 2, EDGE, wide, GAP), at(i / 2, TOP, high, GAP));
         sheet.area([x, y, wide, high], field, color);
-    }
-    sheet
-}
-
-pub(super) fn business_model(words: &TemplateWords) -> Sheet {
-    let [
-        title,
-        partners,
-        activities,
-        resources,
-        value,
-        relations,
-        channels,
-        segments,
-        costs,
-        revenue,
-    ] = &words.business_model;
-    let mut sheet = Sheet::new(title);
-    // Five columns of two rows, and a third row of two halves.
-    let (wide, high) = (260.0, 240.0);
-    let x = |i| at(i, EDGE, wide, 0.0);
-    let y = |i| at(i, TOP, high, 0.0);
-    let half = 2.5 * wide;
-    let fields = [
-        (partners, [x(0), y(0), wide, 2.0 * high], Hue::Violet),
-        (activities, [x(1), y(0), wide, high], Hue::Violet),
-        (resources, [x(1), y(1), wide, high], Hue::Violet),
-        (value, [x(2), y(0), wide, 2.0 * high], Hue::Yellow),
-        (relations, [x(3), y(0), wide, high], Hue::Blue),
-        (channels, [x(3), y(1), wide, high], Hue::Blue),
-        (segments, [x(4), y(0), wide, 2.0 * high], Hue::Blue),
-        (costs, [x(0), y(2), half, 200.0], Hue::Red),
-        (revenue, [x(0) + half, y(2), half, 200.0], Hue::Green),
-    ];
-    for (heading, area, color) in fields {
-        sheet.area(area, heading, color);
     }
     sheet
 }

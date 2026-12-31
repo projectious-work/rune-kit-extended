@@ -3,6 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::colors;
+use super::objects::{read_task, task};
 use super::write::number;
 use crate::model::base::Id;
 use crate::model::canvas::{
@@ -65,6 +66,9 @@ fn value(value: &RecordValue) -> Value {
         RecordValue::Choice(id) => json!({ "choice": id.as_str() }),
         RecordValue::Person(name) => json!({ "person": name }),
         RecordValue::Check(yes) => json!({ "check": yes }),
+        RecordValue::Tasks(tasks) => {
+            json!({ "tasks": tasks.iter().map(task).collect::<Vec<_>>() })
+        }
     }
 }
 
@@ -81,6 +85,11 @@ fn read_value(value: &Value) -> Option<RecordValue> {
         "choice" => RecordValue::Choice(Id::new(text()?)),
         "person" => RecordValue::Person(text()?),
         "check" => RecordValue::Check(own.as_bool()?),
+        "tasks" => {
+            let tasks = own.as_array()?.iter();
+            let tasks = tasks.map(|task| read_task(task.as_object()?));
+            RecordValue::Tasks(tasks.collect::<Option<_>>()?)
+        }
         _ => return None,
     })
 }
@@ -104,13 +113,26 @@ fn field(field: &RecordField) -> Value {
         FieldKind::Choice(_) => "choice",
         FieldKind::Person => "person",
         FieldKind::Check => "check",
+        FieldKind::Tasks => "tasks",
     }
     .into();
     if let FieldKind::Choice(choices) = kind {
         let choice = |choice: &RecordChoice| {
-            let RecordChoice { id, name, color } = choice;
+            let RecordChoice {
+                id,
+                name,
+                color,
+                limit,
+                rule,
+            } = choice;
             let color = colors::own(CanvasColor::Named(*color));
-            json!({ "id": id.as_str(), "name": name, "color": color })
+            json!({
+                "id": id.as_str(),
+                "name": name,
+                "color": color,
+                "limit": limit,
+                "rule": rule,
+            })
         };
         out["choices"] = choices.iter().map(choice).collect();
     }
@@ -131,6 +153,15 @@ fn read_field(value: &Value) -> Option<RecordField> {
             id: Id::new(text(choice, "id")?),
             name: text(choice, "name")?,
             color,
+            // Files from before columns had limits and rules do without.
+            limit: match choice.get("limit") {
+                None | Some(Value::Null) => None,
+                Some(limit) => Some(u32::try_from(limit.as_u64()?).ok()?),
+            },
+            rule: match choice.get("rule") {
+                None => String::new(),
+                Some(rule) => rule.as_str()?.to_owned(),
+            },
         })
     };
     let kind = match value.get("kind")?.as_str()? {
@@ -143,6 +174,7 @@ fn read_field(value: &Value) -> Option<RecordField> {
         }
         "person" => FieldKind::Person,
         "check" => FieldKind::Check,
+        "tasks" => FieldKind::Tasks,
         _ => return None,
     };
     Some(RecordField {
@@ -213,6 +245,7 @@ pub(super) fn write(list: &Records) -> Value {
         "scale": name(&SCALES, list.scale),
         "columns": id(&list.columns),
         "sections": id(&list.sections),
+        "estimate": id(&list.estimate),
         "span": list.span.each_ref().map(id),
         "sorts": list.sorts.iter().map(sort).collect::<Vec<_>>(),
         "filters": list.filters.iter().map(filter).collect::<Vec<_>>(),
@@ -251,6 +284,7 @@ pub(super) fn read(value: &Fields) -> Option<Records> {
     list.scale = named(&SCALES, value.get("scale"))?;
     list.columns = id(value.get("columns")?)?;
     list.sections = id(value.get("sections")?)?;
+    list.estimate = value.get("estimate").map_or(Some(None), id)?;
     list.span = all(value, "span", id)?.try_into().ok()?;
     list.sorts = all(value, "sorts", sort)?;
     list.filters = all(value, "filters", read_filter)?;

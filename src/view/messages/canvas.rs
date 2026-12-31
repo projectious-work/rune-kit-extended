@@ -102,6 +102,8 @@ pub struct CanvasMessages {
     pub lock: String,
     /// Unlocks what is chosen.
     pub unlock: String,
+    /// Puts notes and cards into the nearest list.
+    pub land: String,
     /// Unlocks all.
     pub unlock_all: String,
     /// Edits the text or the content.
@@ -142,6 +144,8 @@ pub struct CanvasMessages {
     pub follow: String,
     /// Said when the drawing has no room for more.
     pub full: String,
+    /// Stands for a note that the user must not read yet.
+    pub hidden_note: String,
     /// Said when something pasted from elsewhere was simplified.
     pub simplified: String,
     /// The search on the canvas.
@@ -233,6 +237,7 @@ impl Default for CanvasMessages {
             flip_down: "Flip vertically".into(),
             lock: "Lock".into(),
             unlock: "Unlock".into(),
+            land: "Put into the nearest list".into(),
             unlock_all: "Unlock all".into(),
             edit: "Edit".into(),
             grow: "Add a connected shape".into(),
@@ -272,6 +277,7 @@ impl Default for CanvasMessages {
             paste_mind: "Paste as mind map".into(),
             no_lines: "There is no text to paste, or too much of it.".into(),
             full: "The drawing has no room for more elements.".into(),
+            hidden_note: "Hidden note".into(),
         }
     }
 }

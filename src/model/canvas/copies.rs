@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::drawing::Canvas;
+use super::drawing::{Canvas, Mark};
 use super::element::{Element, Form};
 use super::frames::{refit, with_framed};
 use super::groups::whole_groups;
@@ -11,7 +11,8 @@ use crate::model::base::{Id, ModelError};
 /// Gives new identities: always the same one for the same old one of a kind.
 struct Names {
     taken: HashSet<Id>,
-    next: usize,
+    count: usize,
+    mark: Mark,
 }
 
 impl Names {
@@ -21,18 +22,17 @@ impl Names {
         let taken = taken.chain(canvas.images().map(|(id, _)| id));
         Names {
             taken: taken.cloned().collect(),
-            next: canvas.elements().len(),
+            count: canvas.elements().len(),
+            mark: canvas.names().clone(),
         }
     }
 
     fn fresh(&mut self) -> Id {
-        loop {
-            self.next += 1;
-            let id = Id::new(format!("copy-{}", self.next));
-            if self.taken.insert(id.clone()) {
-                return id;
-            }
-        }
+        let taken = |name: &str| self.taken.contains(&Id::new(name));
+        let id = self.mark.name("copy", self.count, taken);
+        self.count += 1;
+        self.taken.insert(id.clone());
+        id
     }
 
     fn all<'a>(&mut self, ids: impl Iterator<Item = &'a Id>) -> HashMap<Id, Id> {
@@ -110,7 +110,18 @@ fn add(
 /// copy of a part of a group stays in it. Arrows between the elements hold on to the copies, others let
 /// go. Empty where the canvas has no room for all of them.
 pub fn duplicate(canvas: &mut Canvas, ids: &[Id], by: [f32; 2]) -> Vec<Id> {
-    let all = with_framed(canvas, ids);
+    duplicate_of(canvas, ids, by, |_| true)
+}
+
+/// The same with those only that `may` be copied, also of what a frame holds.
+pub(crate) fn duplicate_of(
+    canvas: &mut Canvas,
+    ids: &[Id],
+    by: [f32; 2],
+    may: impl Fn(&Element) -> bool,
+) -> Vec<Id> {
+    let mut all = with_framed(canvas, ids);
+    all.retain(|id| canvas.get(id).is_some_and(&may));
     let chosen: HashSet<&Id> = all.iter().collect();
     let wholes = whole_groups(canvas, &chosen);
     // It shares its elements, so that this costs little.
@@ -125,7 +136,13 @@ pub fn duplicate(canvas: &mut Canvas, ids: &[Id], by: [f32; 2]) -> Vec<Id> {
 /// The elements as a drawing of their own, with their pictures, under the same names. A frame brings what
 /// it holds. Groups that are not chosen as a whole stay behind, and arrows let go of what does.
 pub fn copy_out(canvas: &Canvas, ids: &[Id]) -> Canvas {
-    let all = with_framed(canvas, ids);
+    copy_of(canvas, ids, |_| true)
+}
+
+/// The same with those only that `may` be copied, also of what a frame holds.
+pub(crate) fn copy_of(canvas: &Canvas, ids: &[Id], may: impl Fn(&Element) -> bool) -> Canvas {
+    let mut all = with_framed(canvas, ids);
+    all.retain(|id| canvas.get(id).is_some_and(&may));
     let chosen: HashSet<&Id> = all.iter().collect();
     let wholes = whole_groups(canvas, &chosen);
     let copy = |element: &Element| {
