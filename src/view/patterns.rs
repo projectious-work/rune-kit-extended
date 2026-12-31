@@ -3,7 +3,8 @@
 //! (`command-palette`), the property inspector (`property-inspector`), the version history
 //! (`version-history`), the overview of accesses (`access-overview`), the Kanban board
 //! (`kanban-board`), the inputs for numbers, tags, two lists, trees and files (`advanced-inputs`),
-//! the approval of agent actions (`action-approval`) and the movements (`purposeful-motion`).
+//! the approval of agent actions (`action-approval`), a source text with help to write it
+//! (`edit-beside`) and the movements (`purposeful-motion`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -34,13 +35,8 @@ pub(in crate::view) mod people;
 mod permission;
 mod save;
 mod session;
-#[cfg(any(
-    feature = "canvas",
-    feature = "data-grid",
-    feature = "editors",
-    feature = "viewers"
-))]
 pub(super) mod signs;
+mod source;
 mod state_panel;
 mod stepper;
 mod tag_input;
@@ -108,6 +104,9 @@ pub use people::{PeopleBar, PeopleEvent, attended};
 pub use permission::PermissionNotice;
 pub use save::{SaveState, SaveStatus};
 pub use session::SessionExpired;
+#[cfg(feature = "data-grid")]
+pub(super) use source::tools as source_tools;
+pub use source::{SourceDraft, SourceEditor};
 pub use state_panel::{StatePanel, loadable};
 pub use stepper::{Step, StepState, Stepper};
 #[cfg(feature = "stories")]

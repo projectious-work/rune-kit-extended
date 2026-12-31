@@ -1,0 +1,44 @@
+slug = "edit-beside"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two more components inside the library, and one more thing that a drawing can do."
+module = "They stand in the modules for patterns, tables and drawings that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; texts and values stay with the application."
+process = "Each step is one action of the user, whose result shows at once."
+messages = "Only the application and the components talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Rules of a grammar while they are written"
+caption = "The list at the caret offers the names that fit; below the field stand what can follow and how the text is written."
+alt = "Three diagrams at the left. At the right a text field with rules, over it a list with two names of rules, below it small buttons for what can stand here and a help with examples."
+file = "design/suggestions.png"
+
+[[view]]
+kind = "screen"
+title = "A state is dragged"
+caption = "The outline shows where the state will stand. Its place in the text changes when it is dropped."
+alt = "An automaton with three states in a row and the outline of a circle below them. At the right the text with the states and transitions."
+file = "design/drag.png"
+
+[[view]]
+kind = "screen"
+title = "The values of a chart"
+caption = "Each change in the table redraws the bars."
+alt = "A bar chart with four regions and an empty place for a fifth. At its right a table with the same values, and the buttons Add row and Remove row."
+file = "design/table.png"

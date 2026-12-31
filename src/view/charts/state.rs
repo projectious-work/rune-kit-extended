@@ -335,7 +335,7 @@ impl ChartState {
     }
 
     /// Whether the x window is the one that the chart chose to show all data.
-    pub(super) fn shows_all(&self) -> bool {
+    pub fn shows_all(&self) -> bool {
         self.plot.viewport().x == self.own_view.x
     }
 

@@ -1,6 +1,7 @@
 //! What a drawing is made of, and the pen that puts it on the sheet.
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 
 use crate::model::base::Id;
 
@@ -392,6 +393,18 @@ pub enum Area {
 }
 
 impl Area {
+    /// The same area at another place.
+    pub(crate) fn moved(&self, by: [f32; 2]) -> Area {
+        let shift = |[x, y]: [f32; 2]| [x + by[0], y + by[1]];
+        let line = |points: &Vec<[f32; 2]>| points.iter().copied().map(shift).collect();
+        match self {
+            Area::Rect([x, y, w, h]) => Area::Rect([x + by[0], y + by[1], *w, *h]),
+            Area::Disc(at, radius) => Area::Disc(shift(*at), *radius),
+            Area::Region(rings) => Area::Region(rings.iter().map(line).collect()),
+            Area::Along(points) => Area::Along(line(points)),
+        }
+    }
+
     /// The box around it, as left, top, width and height.
     pub fn bounds(&self) -> [f32; 4] {
         match self {
@@ -543,6 +556,16 @@ pub struct Sketch<'a> {
     /// Whether the kind asked for the room, so that it draws anew when this changes.
     follows: Cell<bool>,
     cut: bool,
+    grips: BTreeMap<Id, Grip>,
+}
+
+/// How far a part goes when the user drags it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Grip {
+    /// How many points one unit of its place has across and down.
+    pub(crate) unit: [f32; 2],
+    /// The part of a unit in which it moves.
+    pub(crate) step: f32,
 }
 
 impl<'a> Sketch<'a> {
@@ -562,6 +585,7 @@ impl<'a> Sketch<'a> {
             room: None,
             follows: Cell::new(false),
             cut: false,
+            grips: BTreeMap::new(),
         }
     }
 
@@ -803,6 +827,17 @@ impl<'a> Sketch<'a> {
         });
     }
 
+    /// Says that the user can drag this part where the view allows it (`edit-beside`). `unit` is how
+    /// many points one unit of its place has across and down, such as the width of a column, and
+    /// `step` the part of a unit in which it moves. The view tells the host how far it went, in units.
+    /// A size that is no number above 0 leaves it where it is.
+    pub fn movable(&mut self, id: &Id, unit: [f32; 2], step: f32) {
+        let good = |v: f32| v.is_finite() && v > 0.0;
+        if unit.into_iter().all(good) && good(step) {
+            self.grips.insert(id.clone(), Grip { unit, step });
+        }
+    }
+
     /// The finished drawing, moved so that it begins at 0 in both directions.
     pub fn finish(mut self) -> Drawing {
         let mut bounds: Option<[f32; 4]> = None;
@@ -852,6 +887,8 @@ impl<'a> Sketch<'a> {
             summary: self.summary,
             follows: self.follows.get(),
             size: [x1 - x0, y1 - y0],
+            origin: [x0, y0],
+            grips: self.grips,
             cut: self.cut,
             named: self.named,
         }
@@ -866,6 +903,9 @@ pub struct Drawing {
     summary: String,
     follows: bool,
     size: [f32; 2],
+    /// Where the pen had the point that is 0 now.
+    origin: [f32; 2],
+    grips: BTreeMap<Id, Grip>,
     cut: bool,
     named: bool,
 }
@@ -894,6 +934,21 @@ impl Drawing {
     /// Its width and height.
     pub fn size(&self) -> [f32; 2] {
         self.size
+    }
+
+    /// Whether the user can drag this part.
+    pub fn is_movable(&self, id: &Id) -> bool {
+        self.grips.contains_key(id)
+    }
+
+    /// How a part moves, if it does.
+    pub(crate) fn grip(&self, id: &Id) -> Option<Grip> {
+        self.grips.get(id).copied()
+    }
+
+    /// Where the pen had the point that is 0 in the drawing.
+    pub(crate) fn origin(&self) -> [f32; 2] {
+        self.origin
     }
 
     /// Whether something was left out, because there was too much of it or its place was not a

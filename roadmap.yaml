@@ -1196,5 +1196,5 @@ groups:
         summary: Users change what a view shows in the view itself, by dragging, with keys or in its source text beside it.
         status: in_progress
         target: "v0.6.0"
-        specs: [graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2, gantt-editing@v3, planning-views@v2]
+        specs: [edit-beside@v1, graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2, gantt-editing@v3, planning-views@v2]
         dependencies: [F-131, F-150]

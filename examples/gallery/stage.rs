@@ -427,20 +427,21 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
     );
     let region = if page.fills() && phone::compact(k).on && !scrolls {
         // Little room is left below the controls: the page scrolls, the component stays usable.
+        let least = match page {
+            Page::Networks | Page::Topology => space::LISTED,
+            _ => space::USABLE,
+        };
+        let body = col().w_full().child(whole(state, cx, k, page, room));
         region
             .gap(space.group)
             .scroll(ScrollSpec::default())
             .child(head)
-            .child(
-                col()
-                    .w_full()
-                    .grow(1.0)
-                    .min_h(match page {
-                        Page::Networks | Page::Topology => space::LISTED,
-                        _ => space::USABLE,
-                    })
-                    .child(whole(state, cx, k, page, room)),
-            )
+            .child(if phone::compact(k).aside {
+                // What belongs to the component is as long as it is.
+                body
+            } else {
+                body.grow(1.0).min_h(least)
+            })
     } else if page.fills() {
         region
             .gap(space.group)

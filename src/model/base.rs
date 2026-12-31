@@ -20,6 +20,8 @@ mod link;
 mod people;
 mod presence;
 mod rows;
+#[cfg(feature = "patterns")]
+mod source;
 #[cfg(any(feature = "canvas", feature = "document-view"))]
 pub(crate) mod target;
 pub(crate) mod unseen;
@@ -32,6 +34,8 @@ pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};
 pub use people::{PEOPLE, People, Person};
 pub use presence::{Presence, Spot};
 pub use rows::{JointRows, RowChange};
+#[cfg(feature = "patterns")]
+pub use source::{MOST_AIDED, SourceHint, SourceMistake, SourceOption, fitting};
 
 /// The identity of a layer, an item or another member of a collection: an opaque string
 /// (`RKA-023`).

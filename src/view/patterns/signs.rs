@@ -3,7 +3,6 @@
 use rune::Icon;
 
 /// An arrow back.
-#[cfg(any(feature = "canvas", feature = "editors", feature = "viewers"))]
 pub(in crate::view) static UNDO: Icon = Icon {
     name: "undo",
     view: 16.0,
@@ -11,11 +10,24 @@ pub(in crate::view) static UNDO: Icon = Icon {
 };
 
 /// An arrow forth.
-#[cfg(any(feature = "canvas", feature = "editors", feature = "viewers"))]
 pub(in crate::view) static REDO: Icon = Icon {
     name: "redo",
     view: 16.0,
     body: r#"<path d="M10.5 3L13.5 6L10.5 9M13.2 6H6.5A3.7 3.7 0 0 0 6.5 13H9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};
+
+/// An arrow that goes around to its start: as it was at first.
+pub(in crate::view) static RESET: Icon = Icon {
+    name: "reset",
+    view: 16.0,
+    body: r#"<path d="M3.2 6.2A5.2 5.2 0 1 1 2.8 8.6M3 2.8V6.3H6.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};
+
+/// A question mark in a circle.
+pub(in crate::view) static HELP: Icon = Icon {
+    name: "help",
+    view: 16.0,
+    body: r#"<circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M6.4 6.4A1.7 1.7 0 1 1 8.6 8.1C8.2 8.3 8 8.6 8 9.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/><circle cx="8" cy="11.2" r="0.8" fill="currentColor"/>"#,
 };
 
 /// An arrow upwards, to go one place up.

@@ -11,6 +11,7 @@ mod cards;
 mod chart;
 mod conditions;
 mod controls;
+mod entry;
 mod failures;
 mod filter_builder;
 mod link;
@@ -26,6 +27,7 @@ mod words;
 
 pub use bulk::{BulkAction, BulkBar};
 pub use controls::{ColumnManager, FilterBar};
+pub use entry::{EntryEditor, EntryState};
 pub use failures::LoadFailures;
 #[cfg(feature = "stories")]
 pub(in crate::view) use failures::story_failures;

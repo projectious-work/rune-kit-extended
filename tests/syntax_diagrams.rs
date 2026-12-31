@@ -69,12 +69,20 @@ fn a_box_leads_to_its_rule() {
 #[test]
 fn a_mistake_is_told_with_its_place_and_keeps_the_drawing() {
     let mut rt = open(WIDE);
-    let field = "syntax/text";
+    let field = "syntax/text/text";
     click(&mut rt, field);
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    rt.key(KeyEvent {
+        key: Key::Home,
+        mods: ctrl,
+    });
     press(&mut rt, Key::Text("a = (b ;".into()));
     let told = tree(&rt);
     assert!(
-        told.contains("Nothing closes what begins at line"),
+        told.contains("Line 1, column 5: Nothing closes this."),
         "{told}"
     );
     assert_eq!(said(&rt, "syntax-diagrams/summary"), "Rules: 3");

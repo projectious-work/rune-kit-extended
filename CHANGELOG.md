@@ -52,6 +52,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   registers and packets, also from WaveJSON; syntax diagrams from EBNF text or from rules; commutative diagrams and proof
   trees with formulas; mind maps around a concept in the middle; Feynman diagrams; and quantum circuits with controls and
   measurements. Most of them arrange themselves.
+- `SourceEditor`, a text beside a drawing, with suggestions at the caret, a help and marked mistakes. Automata are written and
+  read as text, and users drag their states (`DrawingView::editable`). `EntryEditor` holds the values of a chart in a table
+  beside it.
 - Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
   `algorithms`).
 - Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature

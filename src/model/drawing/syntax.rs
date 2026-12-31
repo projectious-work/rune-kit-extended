@@ -1,6 +1,7 @@
 //! Rules of a language and their syntax diagrams (`syntax-diagrams`): what a rule is made of, the reader
 //! of EBNF and where the boxes and tracks of a diagram stand.
 
+mod aid;
 mod draw;
 mod place;
 #[cfg(test)]

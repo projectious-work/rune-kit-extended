@@ -321,7 +321,7 @@ examples! {
 examples! {
     charts, CHARTS: [
     example("daily", "Lines and area", chart!(charts::chart::<0>)),
-    example("regions", "Bars", chart!(charts::chart::<1>)),
+    example("regions", "Bars", chart!(charts::region_chart)),
     example("points", "Points", chart!(charts::chart::<2>)),
     example("growth", "Logarithmic", chart!(charts::chart::<3>)),
 ]
