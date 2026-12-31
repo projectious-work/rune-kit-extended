@@ -113,9 +113,10 @@ pub(super) fn entry<S: 'static>(
             .gap(layout.space.control)
             .min_w(0.0)
             .child(title)
-            .children(signs(kit, marks, item.repeat().is_some())),
+            .children(signs(kit, marks, item)),
     );
-    words = words.children(item.note_text().map(|note| quiet(kit, note)));
+    let below = item.place_text().or(item.note_text());
+    words = words.children(below.map(|below| quiet(kit, below)));
     let [first, after] = occurrence.when.days(state.zone());
     // More than one day needs its last day, not two times that seem to be on one.
     let time = if after - first > 1 && occurrence.when.is_days() {
@@ -157,6 +158,12 @@ pub(super) fn entry<S: 'static>(
     if link.live {
         // A list has no place to drag to: a press only.
         let (link, id) = (link.clone(), occurrence.id.clone());
+        if link.layered {
+            let (link, id) = (link.clone(), id.clone());
+            press = press.on_secondary_press(move |s: &mut S, at, tx| {
+                link.item_menu(s, &id, Some(at), tx);
+            });
+        }
         press = press.focusable(false).on_press(rune::TxHandler::new(
             move |s: &mut S, tx: &mut rune::Tx| link.press(s, &id, tx),
         ));

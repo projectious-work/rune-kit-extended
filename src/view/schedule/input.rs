@@ -102,7 +102,10 @@ impl<S: 'static> Ties<S> {
         let state = (self.get_mut)(s);
         let step = match state.mode {
             ScheduleMode::Day => by,
-            ScheduleMode::Week => by * state.look.get().days,
+            ScheduleMode::Week | ScheduleMode::WorkWeek => {
+                let look = state.look.get();
+                by * if look.full { 7 } else { look.days }
+            }
             ScheduleMode::Agenda => by * AGENDA_DAYS,
             ScheduleMode::Month => state.months_later(by) - state.day,
             ScheduleMode::Year => state.months_later(12 * by) - state.day,
@@ -112,7 +115,10 @@ impl<S: 'static> Ties<S> {
         }
         let (day, left) = (state.day + step, state.left + step);
         if Date::from_day_number(day).is_some() && Date::from_day_number(left).is_some() {
-            if matches!(state.mode, ScheduleMode::Week | ScheduleMode::Agenda) {
+            if matches!(
+                state.mode,
+                ScheduleMode::Week | ScheduleMode::WorkWeek | ScheduleMode::Agenda
+            ) {
                 state.left = left;
             }
             let minute = state.minute;
@@ -145,7 +151,12 @@ impl<S: 'static> Ties<S> {
 
     /// Chooses an appointment, puts the cursor on it and says it.
     pub(super) fn choose(&self, s: &mut S, next: &Occurrence, tx: &mut Tx) {
+        let mode = (self.get)(s).mode;
         (self.get_mut)(s).cursor_to(next);
+        let now = (self.get)(s).mode;
+        if now != mode {
+            self.send(s, ScheduleEvent::ModeChanged(now), tx);
+        }
         self.select(s, Some(next.id.clone()), tx);
         let desk = &(self.get)(s).desk;
         let marks = desk.marks(&next.id, &self.locked);
@@ -159,7 +170,7 @@ impl<S: 'static> Ties<S> {
     pub(super) fn enter(&self, s: &mut S, tx: &mut Tx) {
         let state = (self.get)(s);
         if let Some(id) = state.selected().cloned() {
-            self.send(s, ScheduleEvent::Activated(id), tx);
+            self.activate(s, &id, tx);
             return;
         }
         match state.mode {
@@ -183,15 +194,26 @@ impl<S: 'static> Ties<S> {
         let state = (self.get)(s);
         let when = state.desk.time_of(state.slot());
         if let Some(when) = when.filter(|_| self.editable) {
-            self.send(s, ScheduleEvent::Requested(when), tx);
+            let when = if self.layered {
+                self.new_time(s, when)
+            } else {
+                when
+            };
+            self.begin_new(s, when, false, tx);
         }
     }
 
     /// The keys of the calendar. `false` leaves a key to what is around it.
     pub(super) fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
         let mods = event.mods;
-        if mods.cmd || mods.ctrl || mods.alt {
+        if mods.alt {
             return false;
+        }
+        if mods.cmd || mods.ctrl {
+            return match &event.key {
+                Key::Text(letter) => self.command(s, letter, tx),
+                _ => false,
+            };
         }
         if self.edit_key(s, event, None, tx) {
             return true;
@@ -207,8 +229,8 @@ impl<S: 'static> Ties<S> {
         match &event.key {
             Key::Up if list => self.beside(s, -1, tx),
             Key::Down if list => self.beside(s, 1, tx),
-            Key::Left => self.go(s, day - 1, minute, tx),
-            Key::Right => self.go(s, day + 1, minute, tx),
+            Key::Left => self.go(s, state.beside_day(-1), minute, tx),
+            Key::Right => self.go(s, state.beside_day(1), minute, tx),
             Key::Up if hours => self.go(s, day, later(-slot), tx),
             Key::Down if hours => self.go(s, day, later(slot), tx),
             Key::Up => self.go(s, day - 7, minute, tx),
@@ -236,10 +258,11 @@ impl<S: 'static> Ties<S> {
             "p" => self.beside(s, -1, tx),
             "t" => self.go_today(s, tx),
             "1" => self.set_mode(s, ScheduleMode::Day, tx),
-            "2" => self.set_mode(s, ScheduleMode::Week, tx),
-            "3" => self.set_mode(s, ScheduleMode::Month, tx),
-            "4" => self.set_mode(s, ScheduleMode::Agenda, tx),
-            "5" => self.set_mode(s, ScheduleMode::Year, tx),
+            "2" => self.set_mode(s, ScheduleMode::WorkWeek, tx),
+            "3" => self.set_mode(s, ScheduleMode::Week, tx),
+            "4" => self.set_mode(s, ScheduleMode::Month, tx),
+            "5" => self.set_mode(s, ScheduleMode::Agenda, tx),
+            "6" => self.set_mode(s, ScheduleMode::Year, tx),
             _ => return false,
         }
         true
@@ -269,6 +292,21 @@ impl ScheduleState {
             a < end && b.max(a + 1) > start
         });
         here.cloned().collect()
+    }
+
+    /// The day before or after the cursor. In a week of working days the others are left out.
+    fn beside_day(&self, by: i64) -> i64 {
+        let look = self.look.get();
+        let next = self.day + by;
+        if self.mode != ScheduleMode::WorkWeek || !look.full {
+            return next;
+        }
+        let place = (next - crate::model::plan::week_start(next, look.first)) - look.from;
+        if (0..look.days).contains(&place) {
+            next
+        } else {
+            next + by * (7 - look.days)
+        }
     }
 
     /// Whether a slot is one of work.

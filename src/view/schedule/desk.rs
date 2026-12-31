@@ -28,6 +28,7 @@ pub struct ScheduleProposal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Part {
     Whole,
+    Start,
     End,
 }
 
@@ -74,6 +75,8 @@ pub(super) enum Notice {
         resource: Id,
     },
     Changed,
+    /// The host did not take an edit over, for this reason.
+    Refused(String),
 }
 
 #[derive(Clone, Debug)]
@@ -234,6 +237,7 @@ impl Desk {
         };
         let after = match draft.part {
             Part::Whole => when.moved(by, &self.zone),
+            Part::Start => when.begun(by, least, &self.zone),
             Part::End => when.stretched(by, least, &self.zone),
         };
         if let (Some(after), Some(draft)) = (after, &mut self.draft) {
@@ -249,9 +253,13 @@ impl Desk {
         let total = draft.by.saturating_add(by);
         let after = match draft.part {
             Part::Whole => before.moved(total, &self.zone),
-            Part::End => {
+            part => {
                 let least = if before.is_days() { DAY_MS } else { STEP_MS };
-                let after = before.stretched(total, least, &self.zone);
+                let after = if part == Part::Start {
+                    before.begun(total, least, &self.zone)
+                } else {
+                    before.stretched(total, least, &self.zone)
+                };
                 // At the shortest length more steps down must not have to be taken back.
                 after.filter(|a| *a != draft.after)
             }

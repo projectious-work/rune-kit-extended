@@ -427,7 +427,7 @@ fn booking<S: 'static>(
                 .items_center()
                 .gap(layout.space.control)
                 .child(strong(kit, title))
-                .children(signs(kit, marks, item.repeat().is_some()))
+                .children(signs(kit, marks, item))
                 .children(after.then(|| line(kit, "›"))),
         );
         if high >= 2.0 * small && width >= TIMED {
@@ -456,7 +456,7 @@ fn booking<S: 'static>(
         let row = resource.id().key_part();
         format!("{}/{name}/{row}/{}", state.key, part(&occurrence.id))
     };
-    let mut out = face(kit, item.color_number(), marks)
+    let mut out = face(kit, item, marks)
         .key(key("item"))
         .role("gridcell")
         .label(label)
