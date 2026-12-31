@@ -1,7 +1,8 @@
 //! What the texts of the drawings share: lines of names, signs and texts in quotes (`edit-beside`).
 //!
 //! Each line says one part. `#` begins a comment. A name with other letters stands in quotes, in which
-//! `\"` is a quote, `\\` a backslash and `\n` the end of a line.
+//! `\"` is a quote, `\\` a backslash and `\n` the end of a line. A formula between two dollar signs stands
+//! there as it is, such as `"$\nu_e$"`; a dollar sign that begins none is `\$`.
 
 use std::ops::Range;
 
@@ -142,26 +143,44 @@ fn plain(rest: &str) -> usize {
 fn quoted(line: &str, at: &mut usize, from: usize) -> Result<String, NotationError> {
     let begin = *at;
     let mut text = String::new();
-    let mut letters = line[begin + 1..].char_indices();
-    while let Some((byte, c)) = letters.next() {
+    let mut next = begin + 1;
+    while let Some(c) = line[next..].chars().next() {
+        if let Some(formula) = formula(&line[next..]) {
+            text.push_str(formula);
+            next += formula.len();
+            continue;
+        }
+        next += c.len_utf8();
         match c {
             '"' => {
-                *at = begin + 1 + byte + 1;
+                *at = next;
                 return Ok(text);
             }
             '\n' => break,
-            '\\' => match letters.next() {
-                Some((_, 'n')) => text.push('\n'),
-                Some((_, 'r')) => text.push('\r'),
-                Some((_, c)) if c != '\n' => text.push(c),
-                _ => break,
-            },
+            '\\' => {
+                let Some(sign) = line[next..].chars().next().filter(|c| *c != '\n') else {
+                    break;
+                };
+                next += sign.len_utf8();
+                text.push(match sign {
+                    'n' => '\n',
+                    'r' => '\r',
+                    _ => sign,
+                });
+            }
             _ => text.push(c),
         }
     }
     let end = begin + line[begin..].trim_end().len();
     let at = from + begin..from + end;
     Err(NotationError::new(at, "Nothing closes this quote."))
+}
+
+/// The formula with both dollar signs that begins here. It holds no quote and no end of a line.
+fn formula(text: &str) -> Option<&str> {
+    let inside = text.strip_prefix('$')?;
+    let end = inside.find(['$', '"', '\n', '\r'])?;
+    inside[end..].starts_with('$').then(|| &text[..end + 2])
 }
 
 /// A name as it is written: in quotes where it could be read as something else.
@@ -176,9 +195,16 @@ pub(super) fn written(name: &str) -> String {
 /// A text in quotes.
 pub(super) fn quotes(text: &str) -> String {
     let mut out = String::from("\"");
-    for c in text.chars() {
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if let Some(formula) = formula(rest) {
+            out.push_str(formula);
+            rest = &rest[formula.len()..];
+            continue;
+        }
+        rest = &rest[c.len_utf8()..];
         match c {
-            '"' | '\\' => out.extend(['\\', c]),
+            '"' | '\\' | '$' => out.extend(['\\', c]),
             // A text stands in one line.
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
@@ -259,11 +285,26 @@ mod tests {
             "",
             "é",
             "#1",
+            r"$\nu_e$ and $\\$",
+            "$5",
+            "$a\n$ \\ $",
+            "$ \" $x$",
+            "$$",
+            "\\$x$",
         ] {
             let line = written(name);
             let words = &lines(&line).unwrap()[0].words;
             assert_eq!((words.len(), words[0].text.as_str()), (1, name), "{line}");
         }
+    }
+
+    #[test]
+    fn a_formula_in_quotes_stands_as_it_is() {
+        let text = r#""$\bar\nu_e$ \\ \$""#;
+        let words = &lines(text).unwrap()[0].words;
+        assert_eq!(words[0].text, r"$\bar\nu_e$ \ $");
+        assert_eq!(quotes(&words[0].text), text);
+        assert!(lines(r#""$\nu"#).is_err());
     }
 
     #[test]
