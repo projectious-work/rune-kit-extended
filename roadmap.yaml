@@ -575,7 +575,7 @@ groups:
         summary: The tables, forms, charts and calendars that most applications need are complete.
         status: in_progress
         target: "v0.3.0"
-        specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v1, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
+        specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v2, appointment-editing@v1, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
         kind: phase
         dependencies: [E3, F-70, F-71, F-72, F-73, F-74, F-75, F-76, F-77, F-78, F-79, F-80, F-81]
       - id: F-70
@@ -618,7 +618,7 @@ groups:
         summary: Users can see and move appointments by time in a day or a week.
         status: in_progress
         target: "v0.3.0"
-        specs: [calendar-hours@v1]
+        specs: [calendar-hours@v2, appointment-editing@v1]
         dependencies: [F-19]
       - id: F-76
         title: Critical path in the Gantt view
@@ -1027,7 +1027,7 @@ groups:
         summary: Charts and diagrams look like the figures of a good textbook, and formulas, notations and free drawings have views of their own.
         status: in_progress
         target: "v0.6.0"
-        specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v1, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v1]
+        specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v2, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v2]
         kind: phase
         dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150]
       - id: F-128
@@ -1056,7 +1056,7 @@ groups:
         summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, with a timer, votes and planning poker, after the patterns of Excalidraw and Miro.
         status: in_progress
         target: "v0.6.0"
-        specs: [canvas@v1]
+        specs: [canvas@v2]
         dependencies: [F-86, F-111]
       - id: F-132
         title: Chess
@@ -1189,5 +1189,5 @@ groups:
         summary: Users see who else works on a text, table, plan or form and at which place, by user name or pseudonym.
         status: in_progress
         target: "v0.6.0"
-        specs: [co-editing@v1]
+        specs: [co-editing@v2]
         dependencies: [F-131]

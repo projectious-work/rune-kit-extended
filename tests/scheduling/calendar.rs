@@ -1,4 +1,4 @@
-//! The calendar (`calendar-hours@v1`, `recurrence@v1`).
+//! The calendar (`calendar-hours@v2`, `recurrence@v1`).
 
 use rune_kit_extended::model::base::{Applied, Id};
 use rune_kit_extended::model::schedule::{
@@ -597,7 +597,7 @@ fn chr024_the_modes_change_by_key_and_by_button() {
     let mut rt = run(app(WIDE));
     focus(&mut rt, GRID);
     let modes = ScheduleMode::ALL;
-    let names = ["day", "week", "month", "agenda", "year"];
+    let names = ["day", "work-week", "week", "month", "agenda", "year"];
     for (at, name) in names.into_iter().enumerate() {
         letter(&mut rt, "1");
         letter(&mut rt, &(at + 1).to_string());

@@ -60,11 +60,11 @@ pub struct Schedule {
     /// The position of each identity.
     places: BTreeMap<Id, usize>,
     /// The last day of each rule that has an end.
-    last: Vec<Option<i64>>,
+    pub(super) last: Vec<Option<i64>>,
 }
 
 /// The date of the first time in the zone of the repetition.
-fn first_date(when: &When, repeat: &Repeat) -> Result<Date, ScheduleError> {
+pub(super) fn first_date(when: &When, repeat: &Repeat) -> Result<Date, ScheduleError> {
     let day = when.wall(&repeat.zone)[0].div_euclid(DAY_MS);
     Ok(Date::from_day_number(day).ok_or(ModelError::Overflow)?)
 }
@@ -135,7 +135,7 @@ impl Schedule {
     }
 
     /// The time that the rule of a repeated appointment gives for a date, apart from exceptions.
-    fn usual(item: &Appointment, repeat: &Repeat, date: Date) -> Option<When> {
+    pub(super) fn usual(item: &Appointment, repeat: &Repeat, date: Date) -> Option<When> {
         let first = item.when.wall(&repeat.zone)[0].div_euclid(DAY_MS);
         item.when
             .moved((date.day_number() - first) * DAY_MS, &repeat.zone)
@@ -201,7 +201,7 @@ impl Schedule {
 
     /// As [`Schedule::within`], of the appointments that `wanted` picks and of their occurrences that
     /// `kept` picks. Only those count towards the limit.
-    fn search(
+    pub(crate) fn search(
         &self,
         [from, to]: [i64; 2],
         zone: &Zone,

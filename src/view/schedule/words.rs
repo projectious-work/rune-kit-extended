@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune_kit::Kit;
 
 use crate::model::base::Id;
-use crate::model::schedule::{Ends, Occurrence, Repeats, Rule, Schedule, When};
+use crate::model::schedule::{Answer, Busy, Ends, Occurrence, Repeats, Rule, Schedule, When};
 use crate::model::time::{DAY_MS, Date, Weekday, Zone};
 use crate::view::messages::{Messages, ScheduleMessages, Written, fill};
 
@@ -164,13 +164,30 @@ impl Words {
     ) -> String {
         let item = &schedule.appointments()[occurrence.at];
         let mut parts = vec![item.title().to_owned(), self.when(&occurrence.when, zone)];
+        parts.extend(item.place_text().map(str::to_owned));
         parts.extend(item.note_text().map(str::to_owned));
         if occurrence.moved {
             parts.push(self.own.moved.clone());
         } else if item.repeat().is_some() {
             parts.push(self.own.repeats.clone());
         }
+        let own = &self.own;
+        // That a time is taken is what everyone expects of an appointment.
+        parts.extend(match item.busy_kind() {
+            Busy::Busy => None,
+            busy => Some(super::menu::busy_text(own, busy).clone()),
+        });
+        parts.extend(item.own_answer().map(|answer| {
+            let said = match answer {
+                Answer::Open => &own.not_answered,
+                Answer::Accepted => &own.accepted,
+                Answer::Tentative => &own.perhaps_said,
+                Answer::Declined => &own.declined,
+            };
+            said.clone()
+        }));
         for (on, text) in [
+            (item.is_private(), &self.own.private),
             (marks.waiting, &self.own.waiting),
             (marks.locked, &self.own.locked),
         ] {

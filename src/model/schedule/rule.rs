@@ -287,6 +287,36 @@ impl Rule {
         Ok(days.into_iter().filter_map(Date::from_day_number).collect())
     }
 
+    /// The same rule where it falls on `start` already, or else the nearest one that does: with that
+    /// day of the week or that day of the month. The end stays unless it would be before the start.
+    pub fn starting(&self, start: Date) -> Rule {
+        let mut rule = self.clone();
+        if matches!(self.ends, Ends::On(last) if last < start) {
+            rule.ends = Ends::On(start);
+        }
+        if rule.check(start).is_ok() {
+            return rule;
+        }
+        rule.repeats = match &self.repeats {
+            Repeats::Weekly(days) => {
+                let mut days = days.clone();
+                if days.len() == 1 {
+                    days.clear();
+                }
+                days.push(start.weekday());
+                days.sort_unstable();
+                Repeats::Weekly(days)
+            }
+            Repeats::MonthlyOnDay(_) => Repeats::MonthlyOnDay(start.day().unsigned_abs()),
+            Repeats::MonthlyOn { .. } => Repeats::MonthlyOn {
+                nth: (start.day() - 1) / 7 + 1,
+                weekday: start.weekday(),
+            },
+            other => other.clone(),
+        };
+        rule
+    }
+
     /// The same rule for a first time that is `by` days later. `None` where a rule that names a day of
     /// the month or year would have to name another one.
     pub(super) fn shifted(&self, by: i64) -> Option<Rule> {

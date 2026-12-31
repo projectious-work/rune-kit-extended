@@ -1,12 +1,13 @@
 //! Days by hours: the times at the left, the line of whole days above and the appointments beside
 //! each other (`CHR-010` to `CHR-016`).
 
-use rune::{Align, El, ScrollPos, ScrollSpec, Tx, TxHandler, col, el, row};
+use rune::{Align, Drag, El, Phase, ScrollPos, ScrollSpec, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
+use super::desk::Part;
 use super::input::Ties;
 use super::parts::{face, ghost, handle_depth, line, quiet, signs, strong};
-use super::state::{Look, ScheduleMode, ScheduleState, part};
+use super::state::{Look, ScheduleMode, ScheduleState, Span, part as key_of};
 use super::view::{TIMES, times};
 use super::words::MINUTE_MS;
 use crate::model::plan::lay_week;
@@ -27,6 +28,8 @@ const BEYOND: f32 = 120.0;
 /// Where a drag scrolls the hours by itself, and how fast.
 const EDGE: f32 = 36.0;
 const SPEED: f32 = 480.0;
+/// How far a pointer moves before a press is a drag.
+const SLOP: f32 = 4.0;
 
 /// What a build draws from.
 struct Draw<'a> {
@@ -109,7 +112,7 @@ fn heads<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
             .gap(layout.space.control)
             .child(quiet(kit, name));
         head = head.child(day_number(kit, number, is_today, false));
-        if link.live && state.mode == ScheduleMode::Week {
+        if link.live && state.mode != ScheduleMode::Day {
             let link = link.clone();
             head = head
                 .focusable(false)
@@ -243,6 +246,12 @@ fn all_day_cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, day: i64, height: f
             [0.0, 0.0, 0.0, measures(kit).shape.line],
             kit.c.border_muted,
         );
+    if link.live && link.layered {
+        let link = link.clone();
+        cell = cell.on_secondary_press(move |s: &mut S, at, tx| {
+            link.free_menu(s, (day, None), at, tx);
+        });
+    }
     if link.live && link.editable {
         let link = link.clone();
         cell = cell
@@ -250,7 +259,7 @@ fn all_day_cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, day: i64, height: f
             .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
                 link.keep_focus(s, tx);
                 if let Some(when) = Date::from_day_number(day).and_then(When::day) {
-                    link.send(s, super::ScheduleEvent::Requested(when), tx);
+                    link.begin_new(s, when, false, tx);
                 }
             }));
     }
@@ -277,7 +286,7 @@ pub(super) fn bar<S: 'static>(
         .words
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
     let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
-    let out = face(kit, item.color_number(), marks)
+    let out = face(kit, item, marks)
         .role("gridcell")
         .label(label)
         .a11y_selected(marks.selected)
@@ -285,7 +294,7 @@ pub(super) fn bar<S: 'static>(
         .px(layout.space.control)
         .gap(layout.space.control)
         .child(line(kit, title).grow(1.0))
-        .children(signs(kit, marks, item.repeat().is_some()))
+        .children(signs(kit, marks, item))
         .children(after.then(|| line(kit, "›")));
     link.item(state, kit, out, (&occurrence.id, None))
 }
@@ -300,7 +309,7 @@ fn long_item<S: 'static>(
     bar(link, state, draw.kit, occurrence, beyond).key(format!(
         "{}/item/{}",
         state.key,
-        part(&occurrence.id)
+        key_of(&occurrence.id)
     ))
 }
 
@@ -345,7 +354,10 @@ fn hours<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
     for day in draw.days() {
         sheet = sheet.children(day_items(link, draw, day));
     }
-    sheet = sheet.children(draft(link, draw)).children(now(link, draw));
+    sheet = sheet
+        .children(draft(link, draw))
+        .children(drawn(link, draw))
+        .children(now(link, draw));
     let mut out = col()
         .key(format!("{}/scroll", state.key))
         .grow(1.0)
@@ -374,7 +386,8 @@ fn hours<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
             }
             // The day begins with its work, not at midnight.
             state.settled = true;
-            let top = (f32::from(state.morning()) / 60.0 - 0.5) * hour;
+            let first = f32::from(state.morning()) - 30.0;
+            let top = state.keep.take().unwrap_or(first) / 60.0 * hour;
             state.offset = top.clamp(0.0, at.max[1].max(0.0));
             tx.scroll_to_instant(format!("{}/scroll", state.key), 0.0, state.offset);
         });
@@ -434,6 +447,7 @@ fn slots<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> Vec<El> {
                 return cell;
             }
             let link = link.clone();
+            let cell = pointed(&link, cell, (day, minute));
             cell.focusable(false)
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
                     link.keep_focus(s, tx);
@@ -456,6 +470,70 @@ fn slots<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> Vec<El> {
             .absolute(draw.left, f32::from(at) * high)
     });
     rows.collect()
+}
+
+/// What the second button and a drag do on a free slot. With a finger a drag scrolls.
+fn pointed<S: 'static>(link: &Ties<S>, mut cell: El, (day, minute): (i64, u16)) -> El {
+    if link.layered {
+        let link = link.clone();
+        cell = cell.on_secondary_press(move |s: &mut S, at, tx| {
+            link.free_menu(s, (day, Some(minute)), at, tx);
+        });
+    }
+    if !link.editable || link.touch {
+        return cell;
+    }
+    let link = link.clone();
+    cell.on_drag(move |s: &mut S, drag: &mut Drag, tx| {
+        let state = (link.get_mut)(s);
+        let look = state.look.get();
+        if drag.phase == Phase::Down {
+            state.span = Some(Span {
+                day,
+                from: minute,
+                to: minute,
+                slot: look.slot,
+                offset: state.offset,
+                moved: false,
+            });
+            return;
+        }
+        let offset = state.offset;
+        let Some(span) = &mut state.span else { return };
+        span.moved |= drag.dy.abs() > SLOP;
+        let high = f32::from(span.slot) / 60.0 * look.hour.max(1.0);
+        let by = ((drag.dy + offset - span.offset) / high).round() as i32;
+        let last = i32::from((24 * 60 - 1) / span.slot);
+        let at = (i32::from(span.from / span.slot) + by).clamp(0, last);
+        span.to = at.unsigned_abs() as u16 * span.slot;
+        if drag.phase == Phase::Up {
+            // The press beside an unmoved one does the rest.
+            if drag.cancelled() || !span.moved {
+                state.span = None;
+            } else {
+                link.drawn(s, tx);
+            }
+        }
+    })
+}
+
+/// The time that the user draws for a new appointment.
+fn drawn<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> Option<El> {
+    let (state, kit) = (draw.state, draw.kit);
+    let span = state.span.as_ref().filter(|span| span.moved)?;
+    if !draw.days().contains(&span.day) {
+        return None;
+    }
+    let layout = measures(kit);
+    let [start, end] = span.wall();
+    let when = state.desk.time_of([start, end])?;
+    let (top, bottom) = (draw.y(start, span.day), draw.y(end, span.day));
+    let words = strong(kit, link.words.short(&when, state.zone()));
+    let out = clip(ghost(kit, false).child(words))
+        .key(format!("{}/drawn", state.key))
+        .w(draw.look.day - layout.space.control)
+        .h((bottom - top).max(least_height(kit)));
+    Some(out.absolute(draw.x(span.day), top))
 }
 
 /// The times at the left, in one zone or two. Each stands beside its line.
@@ -565,34 +643,41 @@ fn block<S: 'static>(
     let time = link.words.short(&occurrence.when, state.zone());
     let mut words = col().grow(1.0).min_w(0.0).px(layout.space.control);
     if lines > 1 {
-        // The time keeps a line; the title gets the others, up to three.
+        // The time keeps a line, and what is said of it where there is room; the title gets the
+        // others, up to three.
+        let below: Vec<&str> = [item.place_text(), item.note_text()]
+            .into_iter()
+            .flatten()
+            .take(lines.saturating_sub(2))
+            .collect();
+        let title = lines.saturating_sub(1 + below.len()).clamp(1, 3);
         words = words
             .pt(layout.space.hairline)
-            .child(
-                strong(kit, item.title())
-                    .wrap()
-                    .max_lines((lines - 1).min(3)),
-            )
+            .child(strong(kit, item.title()).wrap().max_lines(title))
             .child(
                 row()
                     .gap(layout.space.control)
                     .min_w(0.0)
                     .child(quiet(kit, time).color(kit.c.text_base))
-                    .children(signs(kit, marks, item.repeat().is_some())),
+                    .children(signs(kit, marks, item)),
             );
-        if let Some(note) = item.note_text().filter(|_| lines > 4) {
-            words = words.child(quiet(kit, note));
-        }
+        words = words.children(below.into_iter().map(|more| quiet(kit, more)));
     } else {
-        words = words.child(strong(kit, item.title()));
+        words = words.child(
+            row()
+                .gap(layout.space.control)
+                .min_w(0.0)
+                .child(strong(kit, item.title()))
+                .children(signs(kit, marks, item)),
+        );
     }
-    let id = part(&occurrence.id);
+    let id = key_of(&occurrence.id);
     let key = if first {
         format!("{}/item/{id}", state.key)
     } else {
         format!("{}/item/{id}/{day}", state.key)
     };
-    let mut out = face(kit, item.color_number(), marks)
+    let mut out = face(kit, item, marks)
         .key(key)
         .w(width - layout.space.hairline)
         .h(height)
@@ -609,12 +694,24 @@ fn block<S: 'static>(
         out.a11y_hidden()
     };
     out = link.item(state, kit, clip(out), (&occurrence.id, None));
+    let part = |part| link.side_of(state, kit, (&occurrence.id, None), (part, false));
+    let depth = handle_depth(kit).min(height / 3.0);
+    let wide = width - layout.space.hairline;
+    if first
+        && occurrence.when.wall(state.zone())[0] >= day * DAY_MS
+        && let Some(handle) = part(Part::Start)
+    {
+        let handle = handle
+            .key(format!("{}/start/{id}", state.key))
+            .w(wide)
+            .h(depth);
+        out = out.child(handle.absolute(0.0, 0.0));
+    }
     let ends_here = occurrence.when.wall(state.zone())[1] <= (day + 1) * DAY_MS;
-    if ends_here && let Some(handle) = link.end_of(state, kit, (&occurrence.id, None), false) {
-        let depth = handle_depth(kit).min(height / 2.0);
+    if ends_here && let Some(handle) = part(Part::End) {
         let handle = handle
             .key(format!("{}/end/{id}", state.key))
-            .w(width - layout.space.hairline)
+            .w(wide)
             .h(depth);
         out = out.child(handle.absolute(0.0, height - depth));
     }
