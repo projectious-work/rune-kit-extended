@@ -182,6 +182,14 @@ fn ged073_a_new_task_and_a_new_title_are_changes_with_a_way_back() {
         ..Branch::new(task("n", 20, 21), place(None, None))
     };
     assert!(plan.applied(&PlanChange::Add(Box::new(nothing))).is_err());
+    // One to stand before that is gone leaves the place behind the last part.
+    let gone = Branch::new(task("n", 20, 21), place(Some("p"), Some("x")));
+    let last = plan.applied(&PlanChange::Add(Box::new(gone))).unwrap();
+    assert_eq!(tree(&last), "p(a b(c) n) q(d) e");
+    let last = moving(&plan, "a", place(Some("p"), Some("x")));
+    assert_eq!(tree(&plan.applied(&last).unwrap()), "p(b(c) a) q(d) e");
+    let below = moving(&plan, "a", place(Some("x"), None));
+    assert!(plan.applied(&below).is_err());
     let nowhere = Branch::new(task("n", 20, 21), place(Some("x"), None));
     assert!(plan.applied(&PlanChange::Add(Box::new(nowhere))).is_err());
 }

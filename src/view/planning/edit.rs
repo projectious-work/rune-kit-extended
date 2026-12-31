@@ -18,6 +18,9 @@ pub(super) const PROGRESS_STEPS: f64 = 20.0;
 /// A change that the user asks for. The host answers it on the state of the view that it came from,
 /// as with [`GanttState::accept`] and [`GanttState::reject`]; the view draws the host's plan all
 /// along.
+///
+/// The identity of a new task is free in the plan that the view shows. Where several people create
+/// tasks at the same time, two of them may propose the same one, so the host gives its own.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlanProposal {
     /// Names this proposal in the answer.
@@ -531,6 +534,7 @@ impl GanttState {
 
     /// Drops what a new plan no longer holds (`GED-022`).
     pub(super) fn reconcile(&mut self) {
+        self.keep_new_apart();
         let plan = self.plan();
         let has = |id: &Id| plan.task(id).is_some();
         let stands = match &self.draft {

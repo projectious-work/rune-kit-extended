@@ -372,6 +372,47 @@ fn ged077_escape_or_no_title_creates_nothing() {
 }
 
 #[test]
+fn ged077_a_task_of_somebody_else_leaves_what_is_written() {
+    let mut rt = run(app());
+    choose(&mut rt, "docs");
+    typed(&mut rt, "n");
+    let mine = current(&rt);
+    typed(&mut rt, "Inter");
+    // Somebody else creates a task that gets the same identity.
+    let mut tasks = rt.state.gantt.plan().tasks().to_vec();
+    tasks.push(task(&mine, "Theirs", 2, 4));
+    let links = rt.state.gantt.plan().dependencies().to_vec();
+    rt.state.gantt.set_plan(Plan::new(tasks, links).unwrap());
+    settle(&mut rt);
+    typed(&mut rt, "views");
+    press(&mut rt, Key::Enter);
+    let proposal = one(&mut rt);
+    let PlanChange::Add(branch) = &proposal.change else {
+        panic!("{proposal:?}");
+    };
+    let root = branch.root().unwrap();
+    assert_eq!(root.title(), "Interviews");
+    assert_ne!(root.id(), &id(&mine));
+    assert_eq!(current(&rt), root.id().to_string());
+    accept(&mut rt, &proposal);
+    assert!(shown(&rt).contains("Theirs") && shown(&rt).contains("Interviews"));
+}
+
+#[test]
+fn ged078_an_unchanged_title_stays_as_it_is() {
+    for title in ["Two  spaces", " Around ", &"x".repeat(600)] {
+        let mut app = app();
+        let plan = Plan::new(vec![task("a", title, 2, 5)], Vec::new()).unwrap();
+        app.gantt.set_plan(plan);
+        let mut rt = run(app);
+        choose(&mut rt, "a");
+        press(&mut rt, Key::Function(2));
+        press(&mut rt, Key::Enter);
+        none(&mut rt);
+    }
+}
+
+#[test]
 fn ged078_a_title_changes_in_its_row() {
     let mut rt = run(app());
     choose(&mut rt, "docs");

@@ -32,8 +32,8 @@ which prevails for them.
   such place.
 - **GED-072** The deletion of a task SHALL name all that goes with it: its parts, and the dependencies and assignments
   of all of them. Its inverse SHALL bring all of it back to the same places.
-- **GED-073** A new task whose identity exists already, a place within the task itself and a place beside a task that is
-  not there SHALL be typed errors; the old plan stays.
+- **GED-073** A new task whose identity exists already, a place within the task itself and a place below a task that is
+  not there SHALL be typed errors; the old plan stays. A next task that is not there any more SHALL count as none.
 - **GED-074** A proposal of a new place or a new task SHALL name what it contradicts and breaks as `GED-005` and `GED-057` say.
 - **GED-075** A change of the tree made while others change the plan too SHALL be adapted so that taking it back does not
   undo the changes of the others.
@@ -88,7 +88,8 @@ which prevails for them.
   that one ends and last one column of the zoom level; a milestone has no length. The user SHALL write its title in its
   row. Until the host answers, the row SHALL be shown as pending.
 - **GED-077** Escape or an empty title SHALL create nothing and make the task from before current again. If the host
-  rejects the new task, its row SHALL go and the message SHALL name its title.
+  rejects the new task, its row SHALL go and the message SHALL name its title. If a new plan has the identity of the task whose title is
+  being written, the title SHALL stay and the task SHALL get another identity.
 - **GED-078** The title of a task SHALL change in its row, by a key, a button or two presses. Enter, a press elsewhere in
   the view and another action SHALL propose what was written; an empty or unchanged title SHALL propose nothing. The
   title SHALL have at most 500 letters.

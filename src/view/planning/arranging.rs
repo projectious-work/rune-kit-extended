@@ -57,6 +57,10 @@ pub(super) struct Naming {
 impl Naming {
     /// The change that the title stands for; `None` for the same title and for none.
     pub(super) fn change(&self) -> Option<PlanChange> {
+        // Also one that could not be written here, with more letters or other spaces.
+        if self.new.is_none() && self.edit.text == self.before {
+            return None;
+        }
         let title = self.edit.text.split_whitespace();
         let title = title.collect::<Vec<_>>().join(" ");
         let title: String = title.chars().take(MOST_TITLE).collect();
@@ -167,6 +171,23 @@ impl GanttState {
             .map(|number| Id::new(format!("task-{number}")))
             .find(|id| !taken(id))
             .unwrap_or_else(|| Id::new("task"))
+    }
+
+    /// Gives the task that is being named another identity where the plan has its own by now, so that
+    /// what is written stays when somebody else creates a task too.
+    pub(super) fn keep_new_apart(&mut self) {
+        let taken = self.naming().filter(|naming| naming.new.is_some());
+        let taken = taken.filter(|naming| self.plan().task(&naming.task).is_some());
+        let Some(old) = taken.map(|naming| naming.task.clone()) else {
+            return;
+        };
+        let id = self.new_id();
+        if self.current.as_ref() == Some(&old) {
+            self.current = Some(id.clone());
+        }
+        if let Some(Draft::Name(naming)) = &mut self.draft {
+            naming.task = id;
+        }
     }
 
     /// Starts to create a task right below the current one, or as the last one without one.

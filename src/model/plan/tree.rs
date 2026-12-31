@@ -11,7 +11,8 @@ use crate::model::base::{Id, ModelError};
 pub struct TreePlace {
     /// The task that it is part of; `None` at the top.
     pub parent: Option<Id>,
-    /// The part of `parent` that it stands before; `None` behind the last one.
+    /// The part of `parent` that it stands before; `None` behind the last one. One that is not
+    /// there any more counts as none, because somebody else may have deleted or moved it.
     pub before: Option<Id>,
 }
 
