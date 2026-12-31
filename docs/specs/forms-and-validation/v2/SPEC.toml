@@ -1,7 +1,7 @@
 slug = "forms-and-validation"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "forms-and-validation@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-74", "F-05"]
