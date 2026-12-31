@@ -1,5 +1,6 @@
 //! What a document viewer remembers.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -23,6 +24,23 @@ use crate::view::patterns;
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(in crate::view) fn dialect() -> Dialect {
     Dialect::new().html_as_text(true)
+}
+
+/// The source with one kind of line break: a carriage return alone becomes a line feed. Both end a line
+/// of Markdown, and every byte keeps its place. All Markdown goes through this before Rune reads it.
+pub(in crate::view) fn line_breaks(source: &str) -> Cow<'_, str> {
+    let bytes = source.as_bytes();
+    let alone = |at: usize| bytes[at] == b'\r' && bytes.get(at + 1) != Some(&b'\n');
+    if !(0..bytes.len()).any(alone) {
+        return Cow::Borrowed(source);
+    }
+    let mut letters = source.chars().peekable();
+    let mut out = String::with_capacity(source.len());
+    while let Some(letter) = letters.next() {
+        let ends = letter == '\r' && letters.peek() != Some(&'\n');
+        out.push(if ends { '\n' } else { letter });
+    }
+    Cow::Owned(out)
 }
 
 /// The largest document that a viewer takes.
@@ -73,7 +91,8 @@ pub struct DocumentState {
     pub(super) key: String,
     /// As the author wrote it.
     source: Arc<str>,
-    /// What is drawn and searched: the same with its numbers and references, if there are any.
+    /// What is drawn and searched: the same with one kind of line break, and with its numbers and
+    /// references, if there are any.
     /// Shared with the elements of each build, so that none copies the text.
     drawn: Arc<str>,
     limits: DocumentLimits,
@@ -346,11 +365,9 @@ impl DocumentState {
         limits: &DocumentLimits,
     ) -> Result<(), ModelError> {
         let written = source.into();
-        let mut blocks = check(&written, limits)?;
-        let drawn = self
-            .rules
-            .as_ref()
-            .and_then(|rules| resolve(&written, rules));
+        let read = line_breaks(&written);
+        let mut blocks = check(&read, limits)?;
+        let drawn = self.rules.as_ref().and_then(|rules| resolve(&read, rules));
         // Numbers and names make a document longer. One that is too much with them is shown as it is
         // written.
         let drawn = drawn.and_then(|drawn| {
@@ -359,6 +376,10 @@ impl DocumentState {
             blocks = with;
             Some(drawn)
         });
+        let read = match read {
+            Cow::Owned(read) => Some(Arc::from(read)),
+            Cow::Borrowed(_) => None,
+        };
         let written: Arc<str> = written.into();
         let (source, references, labels) = match drawn {
             Some(Drawn {
@@ -366,7 +387,10 @@ impl DocumentState {
                 references,
                 labels,
             }) => (Arc::from(source), references, labels),
-            None => (Arc::clone(&written), References::default(), HashMap::new()),
+            None => {
+                let read = read.unwrap_or_else(|| Arc::clone(&written));
+                (read, References::default(), HashMap::new())
+            }
         };
         let headings = blocks
             .iter()

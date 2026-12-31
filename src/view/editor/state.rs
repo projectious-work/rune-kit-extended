@@ -14,7 +14,7 @@ use crate::model::editor::{
     ActiveFormats, JointText, TextChange, TextCounts, TextPlace, active_formats, count_text,
     insert_image,
 };
-use crate::view::document::{DocumentLimits, DocumentState, dialect};
+use crate::view::document::{DocumentLimits, DocumentState, dialect, line_breaks};
 use crate::view::patterns::people::with_presence;
 
 /// What of the editor shows.
@@ -467,7 +467,7 @@ impl MarkdownEditorState {
         let text = &self.edit.text;
         let end = text[start..].find('\n').map_or(text.len(), |i| start + i);
         // The last block of the text up to here is the one of this line.
-        let blocks = parse_with(&text[..end], dialect().autolink(false)).len();
+        let blocks = parse_with(&line_breaks(&text[..end]), dialect().autolink(false)).len();
         if let Some(block) = blocks.checked_sub(1) {
             tx.scroll_into_view_in(self.preview_key(), format!("b{block}"));
         }
