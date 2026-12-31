@@ -125,7 +125,7 @@ impl<V: Clone> JointRows<V> {
     }
 }
 
-impl<V: Clone> Joint for JointRows<V> {
+impl<V: Clone + PartialEq> Joint for JointRows<V> {
     type Change = RowChange<V>;
 
     fn apply(&mut self, change: &RowChange<V>) -> bool {

@@ -169,8 +169,7 @@ which prevails for them.
   consist of finite numbers.
 - **CNV-284** The box of an open shape SHALL be its whole box, not only that of its line. WHERE an open shape has a
   label, a press anywhere in its box SHALL hit it.
-- **CNV-285** The canvas SHALL offer twelve templates: brainstorming, retrospective, Kanban, flow chart, mind map,
-  user story map, customer journey, SWOT analysis, business model, week plan, decision matrix and organization chart.
+- **CNV-285** The canvas SHALL offer the templates of `CNV-380`, each made of elements that the user can change.
   All elements of a template SHALL stand in one frame whose left top corner is the origin and whose name is the title
   of the template.
 - **CNV-286** Each line of a template SHALL hold on to the two elements that it joins and end at their edges.
@@ -553,44 +552,6 @@ which prevails for them.
   able to comment, unless the host closes the conversations. Without a person that the host names as the user there
   SHALL be no comments.
 
-## Voting, timer and hidden writing
-
-- **CNV-340** The session SHALL come to the same state for everyone who took the same changes, in whatever order the
-  changes of different people arrive. A change that comes twice or too late SHALL have no effect.
-- **CNV-341** The session SHALL take a change only from the person who made it, and only within its limits: 1,000
-  elements and 99 votes for each person in a voting, 500 people, 24 hours, 20,000 notes, 4,000,000 bytes of text.
-- **CNV-342** The system SHALL write a change as text and read it again. IF a text is broken, THEN the system SHALL
-  refuse it and not repeat a part of it.
-- **CNV-343** WHEN someone joins, the host SHALL get changes that bring them to the state of now.
-- **CNV-344** The timer SHALL start with 1, 3, 5, 10 or 15 minutes, stop, pause, go on, and get one more minute, also
-  after its end. The time that is left SHALL come from the time that the host gives.
-- **CNV-345** WHILE the timer is on, everyone SHALL see the time that is left above the drawing, also with the panel
-  closed.
-- **CNV-346** WHEN the time is up, the system SHALL show it with a sign and words, and announce it once.
-- **CNV-347** WHERE the host gives no time, the system SHALL offer neither the timer nor an end of votings by time.
-- **CNV-348** WHEN someone starts a voting, it SHALL be about what they chose, or about all notes without a choice,
-  with 1 to 99 votes for each person, with or without an end by time, open or secret.
-- **CNV-349** WHILE a voting runs, each person SHALL be able to give several votes to one element and take them back,
-  at the element and in the panel, and SHALL not be able to give more than they have.
-- **CNV-350** WHILE a voting runs, everyone SHALL see how many votes each person has given. WHERE it is open, they
-  SHALL also see who voted for what and the sums; WHERE it is secret, only their own votes.
-- **CNV-351** WHEN the one who started the voting ends it, or its time is up, the votes that they have SHALL count for
-  all.
-- **CNV-352** WHEN a voting is over, the panel SHALL list the elements by their votes, the same rank for the same
-  number, and each element SHALL show its number until the user hides the result. WHERE it was secret, the names stay
-  hidden.
-- **CNV-353** Votings SHALL not change the drawing nor its steps to undo, and SHALL work where it can only be read.
-- **CNV-354** WHILE notes are written hidden, each person SHALL see the text, tags, author and reactions only of notes
-  that were there before and of their own. The notes of others SHALL show gray lines.
-- **CNV-355** WHILE a note is hidden, neither assistive technology, the list of contents, the export, copying nor
-  going into it SHALL give its text.
-- **CNV-356** WHEN someone shows the notes, all SHALL be readable to everyone.
-- **CNV-357** WHILE notes are written hidden, everyone SHALL see how many notes each person has written.
-- **CNV-358** All acts SHALL work with the keyboard, and with a finger on targets of at least 44 by 44 points. What
-  others start or end SHALL be announced.
-- **CNV-359** Everything SHALL show in light and dark themes, in the theme projectious, with German texts and at a
-  width of 360 points.
-
 ## Planning poker
 
 - **CNV-360** The system SHALL offer the decks Fibonacci, Fibonacci with ½ and round numbers, T-shirt sizes and powers
@@ -619,6 +580,120 @@ which prevails for them.
 - **CNV-369** The panel SHALL show who has chosen, name the lowest and the highest estimate, and say why own cards
   cannot be used. WHILE the panel is closed and somebody else began a round, the canvas SHALL ask the user once
   whether they join. On touch, each target SHALL be at least 44 points high and wide.
+
+## Draw together
+
+- **CNV-300** WHEN a step changes the drawing, the canvas SHALL give the change as one value: elements that are new,
+  changed or gone, their order, the ground, the slides and the pictures. WHEN the change is applied to the drawing of
+  another window, then only the parts of an element that the step changed SHALL change there.
+- **CNV-301** The canvas SHALL write changes, spots and the state for someone who joins as text and read them again
+  without loss. IF a text is broken, too long or from a later version, THEN the canvas SHALL refuse it with an error
+  and stay as it is.
+- **CNV-302** WHEN every window has received the same messages in the common order, every window SHALL have the same
+  drawing, whatever was changed at the same time. WHERE two people changed the same part of an element, the later
+  message SHALL count.
+- **CNV-303** Elements that are added in two windows at the same time SHALL have different names. IF an arrow holds on
+  to an element that someone else has deleted, THEN the canvas SHALL loosen that end.
+- **CNV-304** WHILE the user draws, drags or writes, the canvas SHALL take changes of others without ending what the
+  user does.
+- **CNV-305** WHEN the user takes a step back, the canvas SHALL take back only a step of their own, and keep what
+  others have changed since.
+- **CNV-306** WHERE others are there, the canvas SHALL show the pointer of each with their name, a frame in their
+  color around what they have chosen, a sign at what they change, and all of them in the toolbar. Assistive technology
+  SHALL learn who is at an element. The canvas SHALL tell the host that the user is somewhere else only while others
+  are there.
+- **CNV-307** WHEN a pointer has not moved for 8 seconds, the canvas SHALL hide it until it moves. A pointer SHALL
+  glide to its new place, but not where the user wants less motion. WHEN the user hides the others with the menu, the
+  key U or the list of the people, their pointers, frames and signs SHALL go; the others SHALL still see the user.
+- **CNV-308** WHEN the user follows someone, the canvas SHALL show the part that they see and go along, say whom it
+  follows, and stop when the user moves the drawing, presses Escape or presses the button for it.
+- **CNV-309** WHEN someone calls everyone, each other canvas SHALL follow them, but not while its user draws or
+  writes; a call from before someone joined SHALL not count. All of this SHALL show in light and dark themes, with
+  German texts and at a width of 360 points, with targets of at least 44 by 44 points for fingers.
+
+## Voting, timer and hidden writing
+
+- **CNV-340** The session SHALL come to the same state for everyone who took the same changes, in whatever order the
+  changes of different people arrive. A change that comes twice or too late SHALL have no effect.
+- **CNV-341** The session SHALL take a change only from the person who made it, and only within its limits: 1,000
+  elements and 99 votes for each person in a voting, 500 people, 24 hours, 20,000 notes, 4,000,000 bytes of text. IF
+  the number of a single change is more than 2^32 ahead of what is known, THEN it SHALL have no effect, so that nobody
+  can shut out the later ones.
+- **CNV-342** The system SHALL write a change as text and read it again. IF a text is broken, THEN the system SHALL
+  refuse it and not repeat a part of it.
+- **CNV-343** WHEN someone joins, the host SHALL get changes that bring them to the state of now. `catch_up` SHALL
+  take them from a trusted source however far ahead they are, within the fixed limits.
+- **CNV-344** The timer SHALL start with 1, 3, 5, 10 or 15 minutes, stop, pause, go on, and get one more minute, also
+  after its end. The time that is left SHALL come from the time that the host gives.
+- **CNV-345** WHILE the timer is on, everyone SHALL see the time that is left above the drawing, also with the panel
+  closed.
+- **CNV-346** WHEN the time is up, the system SHALL show it with a sign and words, and announce it once.
+- **CNV-347** WHERE the host gives no time, the system SHALL offer neither the timer nor an end of votings by time.
+- **CNV-348** WHEN someone starts a voting, it SHALL be about what they chose, or about all notes without a choice,
+  with 1 to 99 votes for each person, with or without an end by time, open or secret.
+- **CNV-349** WHILE a voting runs, each person SHALL be able to give several votes to one element and take them back,
+  in the panel and at the element, there only WHILE it is shown large enough for the buttons, and SHALL not be able to
+  give more than they have.
+- **CNV-350** WHILE a voting runs, everyone SHALL see how many votes each person has given. WHERE it is open, they
+  SHALL also see who voted for what and the sums; WHERE it is secret, only their own votes.
+- **CNV-351** WHEN the one who started the voting ends it, or its time is up, the votes that they have SHALL count for
+  all.
+- **CNV-352** WHEN a voting is over, the panel SHALL list the elements by their votes, the same rank for the same
+  number, and each element SHALL show its number until the user hides the result. WHERE it was secret, the names stay
+  hidden.
+- **CNV-353** Votings SHALL not change the drawing nor its steps to undo, and SHALL work where it can only be read.
+- **CNV-354** WHILE notes are written hidden, each person SHALL see the text, tags, author and reactions only of notes
+  that were there before and of their own. The notes of others SHALL show gray lines.
+- **CNV-355** WHILE a note is hidden, neither assistive technology, the list of contents, the export, copying nor
+  going into it SHALL give its text.
+- **CNV-356** WHEN someone shows the notes, all SHALL be readable to everyone.
+- **CNV-357** WHILE notes are written hidden, everyone SHALL see how many notes each person has written.
+- **CNV-358** All acts SHALL work with the keyboard, and with a finger on targets of at least 44 by 44 points. What
+  others start or end SHALL be announced.
+- **CNV-359** Everything SHALL show in light and dark themes, in the theme projectious, with German texts and at a
+  width of 360 points.
+
+## Boards with cards that snap in, and templates for teams
+
+- **CNV-370** WHILE the user drags things over a list, the list SHALL show itself with them: the gap at their place,
+  the edge of the target column in its color, and the things as cards of the list at the pointer. WHEN the user lets
+  go, the things SHALL become entries at that place, as one step to undo.
+- **CNV-371** Several notes and cards SHALL land together, in their order from top to bottom. WHERE anything else is
+  chosen with them, or the list is locked, nothing SHALL land. WHILE Ctrl, Command or Alt is held, things SHALL stay
+  free. Escape SHALL take the whole drag back.
+- **CNV-372** WHEN the user drags an entry out of its list, it SHALL go into another list at the place under the
+  pointer, or become a card on the canvas where it is let go, as one step to undo. Until then nothing SHALL change.
+- **CNV-373** Alt+Enter SHALL put the chosen things into the nearest list and lead the user to the new entry; in a
+  list it SHALL put the chosen entry on the canvas as a card. A second Alt+Enter on that card SHALL lead on to another
+  list, if there is one. Assistive technology SHALL hear where something landed and that it was taken out.
+- **CNV-374** The head of a column SHALL show the number of its entries, also of those that a filter hides, its limit,
+  and the sum of the estimates where there are any. IF there are more entries than the limit, THEN the column SHALL
+  show it with a sign, a color and words, and still take entries.
+- **CNV-375** A column MAY have a limit from 1 to 5,000 and a rule of at most 2,000 bytes. Two lines of the rule SHALL
+  show below the head.
+- **CNV-376** A press on the head of a column SHALL open its name, color, limit and rule. IF a limit is no whole
+  number in its range, THEN the field SHALL stay open and say so.
+- **CNV-377** The settings of a list SHALL lead to every column, and choose the field with the estimate or none.
+- **CNV-378** A field MAY hold steps. The sheet of an entry SHALL tick, write, add and remove them; Enter SHALL go on
+  with the next new step. A card SHALL show how many are done.
+- **CNV-379** WHEN a thing or an entry changes between canvas and list, or between lists, its text, person, day,
+  state, estimate, tags and steps SHALL go to the fields that can hold them, choices by their names. What has no field
+  SHALL stay in the text, but for the author of a note.
+- **CNV-380** The canvas SHALL offer 20 templates: Kanban, sprint board, sprint planning, daily, retrospective,
+  start-stop-continue, four Ls, sailboat, user story map, estimation wall, risk board, Eisenhower matrix,
+  brainstorming, flow chart, mind map, customer journey, SWOT analysis, week plan, decision matrix and organization
+  chart.
+- **CNV-381** Boards in templates SHALL be real lists and what lies beside them real notes and cards, not drawn boxes.
+- **CNV-382** The Kanban template and the sprint board SHALL have limits and rules, and the Kanban template lanes.
+- **CNV-385** The picture of a template SHALL show its real columns, lanes and cards.
+- **CNV-386** A board of a template SHALL show all of its cards without scrolling, in English and in German. Lanes
+  SHALL share the room of their board.
+- **CNV-387** Files SHALL keep limits, rules, the estimate and steps. Files from before SHALL still open. IF a value
+  is outside its range, THEN the list SHALL be refused.
+- **CNV-388** All of this SHALL work in the neutral and the projectious theme, light and dark, at a width of 360
+  points, and with targets of 44 points on touch at full size.
+- **CNV-389** What is open over a list SHALL lie above all other elements, and the actions for an entry SHALL stay in
+  view.
 
 ## Links
 

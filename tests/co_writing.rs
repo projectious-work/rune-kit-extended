@@ -493,3 +493,78 @@ fn coe033_a_formula_whose_block_goes_stays() {
     let text = rt.state.document.document().to_markdown();
     assert!(text.ends_with("The end\n\n$$\na+z\n$$\n"), "{text}");
 }
+
+/// Three editors with a text that is nearly full: words go and may fit again before they have
+/// their place. The editor always shows what is shared, and all end alike.
+#[test]
+fn coe010_a_text_at_its_limit_stays_the_same_for_everyone() {
+    let mut seed = 7_u64;
+    let mut below = move |most: usize| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(seed >> 33).unwrap() % most.max(1)
+    };
+    for round in 0..600 {
+        let mut windows = ["ann", "heron", "theo"].map(|site| {
+            let mut state = MarkdownEditorState::new(site);
+            let start = JointText::new("0123456789", 24);
+            state.share(Shared::new(id(site), start)).unwrap();
+            state
+        });
+        let mut order: Vec<Sent<TextDelta>> = Vec::new();
+        let mut read = [0; 3];
+        let shows_what_is_shared = |window: &MarkdownEditorState| {
+            let shared = window.shared().unwrap().data().text();
+            assert_eq!(window.text(), shared, "round {round}");
+        };
+        for _ in 0..50 {
+            let at = below(3);
+            let window = &mut windows[at];
+            match below(6) {
+                0 | 1 => {
+                    let size = window.text().len();
+                    let start = below(size + 1);
+                    let end = (start + below(8) * below(2)).min(size);
+                    let words = if end > start + 3 {
+                        ""
+                    } else {
+                        ["aaaa", "bbb", "cc"][at]
+                    };
+                    window.apply(&TextChange {
+                        range: start..end,
+                        insert: words.into(),
+                        select: 0..0,
+                    });
+                }
+                2 | 3 => order.extend(window.outgoing()),
+                4 => {
+                    if let Some(message) = order.get(read[at]) {
+                        read[at] += 1;
+                        window.receive(message.clone());
+                    }
+                }
+                _ => {
+                    window.undo();
+                }
+            }
+            shows_what_is_shared(window);
+        }
+        loop {
+            for (window, read) in windows.iter_mut().zip(&mut read) {
+                for message in &order[*read..] {
+                    window.receive(message.clone());
+                    shows_what_is_shared(window);
+                }
+                *read = order.len();
+            }
+            let sent = order.len();
+            order.extend(windows.iter_mut().filter_map(MarkdownEditorState::outgoing));
+            if order.len() == sent {
+                break;
+            }
+        }
+        assert_eq!(windows[0].text(), windows[1].text(), "round {round}");
+        assert_eq!(windows[0].text(), windows[2].text(), "round {round}");
+    }
+}

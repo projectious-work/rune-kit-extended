@@ -22,7 +22,7 @@ const WEIGHT: usize = 50_000;
 /// Whatever it does, it must depend on nothing but its arguments: then everyone gets the same.
 pub trait Joint: Clone {
     /// One change.
-    type Change: Clone;
+    type Change: Clone + PartialEq;
 
     /// Makes a change. `false`, and nothing is different, if it does not fit: it comes from others
     /// and may be wrong or too late.
@@ -98,7 +98,8 @@ pub struct Sent<C> {
 pub enum Received<C> {
     /// Others changed this. The changes fit what the user sees, with their own newer changes in it.
     Others(Vec<C>),
-    /// The user's own changes have a place in the common order now.
+    /// The user's own changes have a place in the common order now. If they came out a little
+    /// different from what the user saw, it is [`Received::Others`] instead.
     Own,
     /// It was there before; nothing happened.
     Known,
@@ -122,9 +123,36 @@ pub struct Snapshot<T: Joint> {
     pub numbers: BTreeMap<Id, u64>,
 }
 
-/// The message on its way: its number, its base, its changes as they were sent, and as they fit what
-/// everyone has now.
-type OnItsWay<C> = (u64, u64, Vec<C>, Vec<C>);
+/// The message that is on its way.
+#[derive(Clone, Debug)]
+struct OnItsWay<C> {
+    number: u64,
+    base: u64,
+    /// The changes as they were sent.
+    original: Vec<C>,
+    /// The same as they are now, and whether each one fits. One that does not, such as above a limit, is
+    /// for a state without it. It may fit again, because the others may make room before the message has
+    /// its place.
+    changes: Vec<(C, bool)>,
+    /// Whether one of them did not fit at some time.
+    odd: bool,
+}
+
+impl<C: Clone> OnItsWay<C> {
+    /// Moves changes of others past those that fit, and all of them past the others.
+    fn pass<T: Joint<Change = C>>(&mut self, mut others: Vec<C>) -> Vec<C> {
+        let mut left = Vec::with_capacity(self.changes.len());
+        for (change, fits) in std::mem::take(&mut self.changes) {
+            let (own, rest) = cross::<T>(&[change], &others);
+            left.extend(own.into_iter().map(|change| (change, fits)));
+            if fits {
+                others = rest;
+            }
+        }
+        self.changes = left;
+        others
+    }
+}
 
 /// Something that several people change, as one of them sees it.
 ///
@@ -201,6 +229,25 @@ fn cross<T: Joint>(later: &[T::Change], earlier: &[T::Change]) -> (Vec<T::Change
             (out, earlier)
         }
     }
+}
+
+/// What leads from a state with the changes `had` to one with `has`.
+fn difference<T: Joint>(mut state: T, had: Vec<T::Change>, has: Vec<T::Change>) -> Vec<T::Change> {
+    let same = had.iter().zip(&has).take_while(|(a, b)| a == b).count();
+    for change in &had[..same] {
+        state.apply(change);
+    }
+    let mut out = VecDeque::new();
+    for change in &had[same..] {
+        let back = state.inverse(change);
+        if state.apply(change)
+            && let Some(back) = back
+        {
+            out.push_front(back);
+        }
+    }
+    out.extend(has.into_iter().skip(same));
+    out.into()
 }
 
 /// Makes changes and gives those that fit, whether some did not, and what takes these back from a
@@ -384,19 +431,25 @@ impl<T: Joint> Shared<T> {
         let count = fits.count().max(1);
         let rest = self.waiting.split_off(count);
         let changes = std::mem::replace(&mut self.waiting, rest);
-        self.sent = Some((number, self.version, changes.clone(), changes));
+        self.sent = Some(OnItsWay {
+            number,
+            base: self.version,
+            original: changes.clone(),
+            changes: changes.into_iter().map(|change| (change, true)).collect(),
+            odd: false,
+        });
         self.again()
     }
 
     /// The message that is on its way, to send it once more after the network was gone. One that
     /// comes twice counts once.
     pub fn again(&self) -> Option<Sent<T::Change>> {
-        let (number, base, original, _) = self.sent.as_ref()?;
+        let sent = self.sent.as_ref()?;
         Some(Sent {
             site: self.site.clone(),
-            number: *number,
-            base: *base,
-            changes: original.clone(),
+            number: sent.number,
+            base: sent.base,
+            changes: sent.original.clone(),
         })
     }
 
@@ -420,8 +473,9 @@ impl<T: Joint> Shared<T> {
             if self.recent.len() < BEHIND {
                 return Received::Gap;
             }
-            if own && let Some((_, _, _, changes)) = self.sent.take() {
-                self.waiting.splice(0..0, changes);
+            if own && let Some(sent) = self.sent.take() {
+                let fit = sent.changes.into_iter().filter(|(_, fits)| *fits);
+                self.waiting.splice(0..0, fit.map(|(change, _)| change));
             }
             return Received::Late;
         }
@@ -429,6 +483,8 @@ impl<T: Joint> Shared<T> {
         for step in self.recent.iter().skip(self.recent.len() - behind) {
             changes = cross::<T>(&changes, step).0;
         }
+        let odd = self.sent.as_ref().is_some_and(|sent| own && sent.odd);
+        let before = odd.then(|| self.common.clone());
         let mut changes = make(&mut self.common, changes).0;
         self.version += 1;
         self.numbers.insert(message.site, message.number);
@@ -437,12 +493,21 @@ impl<T: Joint> Shared<T> {
             self.recent.pop_front();
         }
         if own {
-            self.sent = None;
-            self.replay();
-            return Received::Own;
+            let sent = self.sent.take();
+            // With changes that did not fit for a while, everyone may have them a little different.
+            let shift = before.zip(sent).map(|(state, sent)| {
+                let had = sent.changes.into_iter().filter(|(_, fits)| *fits);
+                difference(state, had.map(|(change, _)| change).collect(), changes)
+            });
+            let shift = self.replay(shift.unwrap_or_default());
+            return if shift.is_empty() {
+                Received::Own
+            } else {
+                Received::Others(shift)
+            };
         }
-        if let Some((_, _, _, sent)) = &mut self.sent {
-            (*sent, changes) = cross::<T>(sent, &changes);
+        if let Some(sent) = &mut self.sent {
+            changes = sent.pass::<T>(changes);
         }
         (self.waiting, changes) = cross::<T>(&self.waiting, &changes);
         for steps in [&mut self.undo, &mut self.redo] {
@@ -457,35 +522,59 @@ impl<T: Joint> Shared<T> {
             }
             steps.retain(|step| !step.is_empty());
         }
-        self.replay();
+        changes.append(&mut self.replay(Vec::new()));
         Received::Others(changes)
     }
 
-    /// The user's changes that nobody has, on what everyone has.
-    fn replay(&mut self) {
+    /// The user's changes that nobody has, on what everyone has. Gives what is different for the user
+    /// because some do not fit any more, or fit again. `shift` is what is different already, for a state
+    /// with all that fitted in the message on its way.
+    fn replay(&mut self, mut shift: Vec<T::Change>) -> Vec<T::Change> {
         self.now = self.common.clone();
-        // What does not fit any more, such as above a limit, must not move the changes of others.
-        let mut gone = Vec::new();
-        if let Some((_, _, _, sent)) = &mut self.sent {
-            let lost;
-            (*sent, lost, gone) = make(&mut self.now, std::mem::take(sent));
-            self.lost |= lost;
+        if let Some(sent) = &mut self.sent {
+            let mut left = Vec::with_capacity(sent.changes.len());
+            for (change, fitted) in std::mem::take(&mut sent.changes) {
+                let (own, rest) = cross::<T>(&[change], &shift);
+                if fitted {
+                    shift = rest;
+                }
+                let mut own: VecDeque<_> = own.into();
+                while let Some(change) = own.pop_front() {
+                    let back = self.now.inverse(&change);
+                    let fits = self.now.apply(&change);
+                    left.push((change.clone(), fits));
+                    // The parts behind it are for a state with it.
+                    if !fits && let Some(back) = back {
+                        let (parts, mut back) = cross::<T>(own.make_contiguous(), &[back]);
+                        own = parts.into();
+                        if fitted {
+                            shift.append(&mut back);
+                        }
+                    }
+                    if fits && !fitted {
+                        shift.push(change);
+                    }
+                    self.lost |= fitted && !fits;
+                    sent.odd |= !fits;
+                }
+            }
+            sent.changes = left;
         }
-        (self.waiting, gone) = cross::<T>(&self.waiting, &gone);
-        let (made, lost, mut more) = make(&mut self.now, std::mem::take(&mut self.waiting));
+        (self.waiting, shift) = cross::<T>(&self.waiting, &shift);
+        let (made, lost, mut gone) = make(&mut self.now, std::mem::take(&mut self.waiting));
         self.waiting = made;
         self.lost |= lost;
-        gone.append(&mut more);
-        if gone.is_empty() {
-            return;
-        }
-        for steps in [&mut self.undo, &mut self.redo] {
-            let mut gone = gone.clone();
-            for step in steps.iter_mut() {
-                (*step, gone) = cross::<T>(step, &gone);
+        shift.append(&mut gone);
+        if !shift.is_empty() {
+            for steps in [&mut self.undo, &mut self.redo] {
+                let mut shift = shift.clone();
+                for step in steps.iter_mut() {
+                    (*step, shift) = cross::<T>(step, &shift);
+                }
+                steps.retain(|step| !step.is_empty());
             }
-            steps.retain(|step| !step.is_empty());
         }
+        shift
     }
 }
 

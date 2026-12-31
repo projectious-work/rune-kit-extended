@@ -228,7 +228,6 @@ fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
 /// The key of the element that a page is about, or why it may begin in the lower half of a phone.
 /// The other pages are lists of examples, each with its own words above it.
 #[rustfmt::skip] // One page to a line, and those without content together.
-#[allow(clippy::too_many_lines, reason = "one line for each page")]
 fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
     // Without a rule for the rest, so that a new page has to be named here.
     Some(match page {

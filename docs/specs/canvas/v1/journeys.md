@@ -51,5 +51,5 @@
 | `CNV-117` | test | 1,000 mixed elements in a release build |
 | `CNV-056` to `CNV-059` | test | CJ5 in the gallery, wide and 360 points wide |
 | `CNV-064` to `CNV-069`, `CNV-073` to `CNV-075` | test | CJ7, tests with the number in their names |
-| `CNV-120` to `CNV-369` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
+| `CNV-120` to `CNV-389` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
 | `CNV-140`, `CNV-141`, `CNV-143` | test | CJ6: Excalidraw 0.18.1 opens what was written |
