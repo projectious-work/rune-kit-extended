@@ -1,12 +1,12 @@
 # Upstream inventory
 
-What Rune and Rune Kit provide for roadmap phases E0 and E1, and for the later 3D and video slots, at
-the pinned revision. Format: `upstream-inventory@v2`. Each entry has a tested module
+What Rune and Rune Kit provide for roadmap phases E0 and E1, for the later 3D and video slots, and for the
+export and touch, at the pinned revision. Format: `upstream-inventory@v2`. Each entry has a tested module
 `upstream/src/<id>.rs`; run them from the repository root with
 `cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream`.
 
 Rune revision: `6e57ad774e94b3409cd24ba138678b43e7e9ff5a`
-Reviewed: 2026-12-23
+Reviewed: 2026-12-31
 
 Classes: `R` reuse, `E` extend, `N` new, `V` verify (the result needs a GPU, a window or a media
 decoder and was not observed).
@@ -26,6 +26,8 @@ decoder and was not observed).
 | `kit_menu` | menus | `rune_kit::Menu`, `rune_kit::MenuState` | `rune-kit/menu` | `R` | — | `F-08` |
 | `effect_slot` | a slot in the view that the application paints with its own GPU pass | `rune::effect`, `rune::Compositor`, `rune::App::compositor` | — | `V` | — | `F-58`, `F-51` |
 | `video_player` | video playback inside an element | `rune::Player`, `rune::El::video` | `rune/media` | `V` | — | — |
+| `element_shapes` | the lines, areas and texts of an element as data | — | — | `N` | An element gives its pixels only, not what it draws | `F-70`, `F-121` |
+| `finger_drag` | dragging a view with a finger, while the press of a mouse belongs to its controls | `rune::El::on_gesture_arena`, `rune::GestureArena`, `rune::PanRecognizer` | — | `E` | A recognizer cannot be for fingers only | `F-66` |
 
 ## Notes
 
@@ -88,4 +90,20 @@ Expected: when the rows change while a cell is edited, the commit names the row 
 edit is cancelled.
 Actual: the commit carries the old row's previous value and the position that another row now holds; an
 application that applies it by position overwrites the wrong record.
+Filed: no
+
+### element_shapes: The shapes of an element as data
+
+Reproducer: `element_shapes`, the `compile_fail` doc test of the module
+Expected: a mounted element gives the lines, areas, texts and pictures that it draws, with their places, so that an application
+can save it as SVG or PDF.
+Actual: there are only the pixels, from `Runtime::paint_subtree_at_scale`.
+Filed: no
+
+### finger_drag: Recognizers for fingers only
+
+Reproducer: `finger_drag`, the `compile_fail` doc test of the module and the test `gap_a_mouse_drags_like_a_finger`
+Expected: the function that adds recognizers to the arena learns whether a finger or a mouse began the gesture, so that a
+finger scrolls a view and a mouse presses the controls in it.
+Actual: a recognizer takes part in the gestures of both.
 Filed: no

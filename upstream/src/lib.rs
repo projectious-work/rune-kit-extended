@@ -11,6 +11,8 @@
 mod a11y_tree;
 mod canvas_shapes;
 mod effect_slot;
+mod element_shapes;
+mod finger_drag;
 mod headless_render;
 mod kit_editable_grid;
 mod kit_ext;
