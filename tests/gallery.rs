@@ -447,9 +447,10 @@ fn plv051_the_planning_views_switch_and_keep_the_selection() {
         ] {
             visit(&mut rt, view);
             assert!(has(&rt, "grid", grid), "{view}");
-            assert!(
-                rt.find("planning/refuse").is_none(),
-                "the answers are of the plan"
+            assert_eq!(
+                rt.find("planning/refuse").is_some(),
+                view != "resources",
+                "the answers are where something can change"
             );
             snapshot(&mut rt, &format!("planning-{view}-{look}"));
         }

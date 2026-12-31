@@ -219,8 +219,12 @@ impl Data {
                     item.progress = *after;
                 }
             }
-            // The page does not offer these; see `GanttView::details`.
+            // The page does not offer these; see `GanttView::details` and `GanttView::structure`.
             PlanChange::Pauses { .. }
+            | PlanChange::Rename { .. }
+            | PlanChange::Place { .. }
+            | PlanChange::Add(_)
+            | PlanChange::Remove(_)
             | PlanChange::Deadline { .. }
             | PlanChange::Constraint { .. } => {}
             PlanChange::Link(link) => self.links.push(link.clone()),

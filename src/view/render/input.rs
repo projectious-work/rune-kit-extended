@@ -284,6 +284,82 @@ pub(super) fn wheel<S: 'static>(
     })
 }
 
+/// How far a finger goes before it pulls.
+#[cfg(feature = "planning")]
+const FINGER_SLOP: f32 = 8.0;
+
+/// A pointer that pulls an element: where it is in it, how far it went since it was pressed, and
+/// how the pull goes on.
+#[cfg(feature = "planning")]
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Pull {
+    pub(crate) phase: Phase,
+    pub(crate) at: [f32; 2],
+    pub(crate) by: [f32; 2],
+    pub(crate) cancelled: bool,
+}
+
+/// Makes a pointer pull `element`. With `finger` it stands in a surface that one finger scrolls,
+/// and a finger on it pulls it instead.
+#[cfg(feature = "planning")]
+pub(crate) fn pulled<S: 'static>(
+    element: El,
+    finger: bool,
+    handler: impl Fn(&mut S, Pull, &mut Tx) + 'static,
+) -> El {
+    if !finger {
+        return element.on_drag(move |s: &mut S, d: &mut Drag, tx| {
+            let pull = Pull {
+                phase: d.phase,
+                at: [d.x, d.y],
+                by: [d.dx, d.dy],
+                cancelled: d.cancelled(),
+            };
+            handler(s, pull, tx);
+        });
+    }
+    // The innermost of those that know a pan wins, so the surface around it does not scroll.
+    element.on_gesture_arena(
+        |arena| {
+            arena.add(PanRecognizer::new().with_slop(FINGER_SLOP));
+        },
+        move |s: &mut S, out, tx: &mut Tx| {
+            let RecognizerOutput::Pan {
+                phase,
+                pos: (x, y),
+                total_dx,
+                total_dy,
+                cancelled,
+                ..
+            } = out.output
+            else {
+                return;
+            };
+            let far = total_dx.hypot(total_dy).max(f32::EPSILON);
+            let mut pull = Pull {
+                phase: Phase::Move,
+                at: [x, y],
+                // The pan leaves out what the finger went before it counted.
+                by: [total_dx, total_dy].map(|by| by * (1.0 + FINGER_SLOP / far)),
+                cancelled,
+            };
+            if phase == GesturePhase::Began {
+                handler(
+                    s,
+                    Pull {
+                        phase: Phase::Down,
+                        ..pull
+                    },
+                    tx,
+                );
+            } else if phase == GesturePhase::Ended {
+                pull.phase = Phase::Up;
+            }
+            handler(s, pull, tx);
+        },
+    )
+}
+
 /// Makes one finger scroll `element` as the wheel does. A press of a mouse is left alone.
 #[cfg(feature = "planning")]
 fn finger_scrolls<S: 'static>(

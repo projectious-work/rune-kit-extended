@@ -48,8 +48,11 @@ mod tests_network;
 #[cfg(test)]
 mod tests_props;
 #[cfg(test)]
+mod tests_tree;
+#[cfg(test)]
 mod tests_views;
 mod together;
+mod tree;
 mod ways;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
@@ -81,6 +84,7 @@ pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
 pub use schedule::{Kind, Scheduled};
 pub use spans::{Spans, days_of, plan_days};
+pub use tree::{Branch, TreePlace};
 
 /// The longest lag of a dependency in either direction, in minutes: 3,650 days.
 const MOST_LAG: i64 = 3_650 * 24 * 60;

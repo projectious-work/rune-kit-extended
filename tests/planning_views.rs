@@ -1,4 +1,4 @@
-//! The resource, calendar and roadmap views (`planning-views@v1`) without a window, along the
+//! The resource, calendar and roadmap views (`planning-views@v2`) without a window, along the
 //! journeys.
 
 // Helpers of a test are test code too.
