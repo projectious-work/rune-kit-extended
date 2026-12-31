@@ -5,7 +5,7 @@ use crate::model::base::{Edit, Id, Joint, ModelError};
 
 impl Plan {
     /// The plan with other tasks. Its dependencies, resources and assignments stay.
-    fn with_tasks(&self, tasks: Vec<Task>) -> Result<Plan, ModelError> {
+    pub(super) fn with_tasks(&self, tasks: Vec<Task>) -> Result<Plan, ModelError> {
         let plan = Plan::new(tasks, self.dependencies().to_vec())?;
         plan.with_resources(self.resources().to_vec(), self.assignments().to_vec())
     }
@@ -26,7 +26,11 @@ impl Plan {
             }
             PlanChange::Deadline { task, after, .. } => *after = of(task)?.deadline,
             PlanChange::Constraint { task, after, .. } => *after = of(task)?.constraint,
-            PlanChange::Link(_) | PlanChange::Unlink(_) => {}
+            PlanChange::Rename { task, after, .. } => after.clone_from(&of(task)?.title),
+            PlanChange::Place { task, after, .. } => *after = self.place_of(task)?,
+            // What is deleted comes back as it is now.
+            PlanChange::Add(branch) => **branch = self.branch_of(branch.root()?.id())?,
+            PlanChange::Link(_) | PlanChange::Unlink(_) | PlanChange::Remove(_) => {}
         }
         Some(back)
     }
@@ -34,7 +38,8 @@ impl Plan {
 
 /// A task that is put again gets another title and parent; what a [`PlanChange`] sets stays as it
 /// is. A task goes only when no other one hangs on it, by its tree, a dependency or an assignment:
-/// so nobody loses a link that they make at the same time.
+/// so nobody loses a link that they make at the same time. [`PlanChange::Remove`] names what goes with a task, and does not
+/// fit once someone else has put more on it.
 impl Joint for Plan {
     type Change = Edit<PlanChange, Task>;
 
@@ -93,7 +98,7 @@ impl Joint for Plan {
     }
 
     fn same(change: &Self::Change, other: &Self::Change) -> bool {
-        use PlanChange::{Constraint, Deadline, Pauses, Progress, Time};
+        use PlanChange::{Constraint, Deadline, Pauses, Place, Progress, Rename, Time};
         match (change, other) {
             (Edit::Put { record, .. }, Edit::Put { record: other, .. }) => {
                 record.id() == other.id()
@@ -105,7 +110,13 @@ impl Joint for Plan {
                 )
                 | (Progress { task, .. }, Progress { task: other, .. })
                 | (Deadline { task, .. }, Deadline { task: other, .. })
-                | (Constraint { task, .. }, Constraint { task: other, .. }) => task == other,
+                | (Constraint { task, .. }, Constraint { task: other, .. })
+                | (Rename { task, .. }, Rename { task: other, .. })
+                | (Place { task, .. }, Place { task: other, .. }) => task == other,
+                (PlanChange::Remove(own), theirs) if !matches!(theirs, PlanChange::Link(_)) => {
+                    let theirs = theirs.tasks();
+                    own.tasks.iter().any(|task| theirs.contains(&task.id()))
+                }
                 _ => false,
             },
             (Edit::Take(own), Edit::Put { record, .. }) => own == record.id(),
@@ -116,9 +127,16 @@ impl Joint for Plan {
                     | Pauses { task, .. }
                     | Progress { task, .. }
                     | Deadline { task, .. }
-                    | Constraint { task, .. },
+                    | Constraint { task, .. }
+                    | Rename { task, .. }
+                    | Place { task, .. },
                 ),
             ) => own == task,
+            // Both set the title and the place of a task.
+            (Edit::Put { record, .. }, Edit::Change(Rename { task, .. } | Place { task, .. }))
+            | (Edit::Change(Rename { task, .. } | Place { task, .. }), Edit::Put { record, .. }) => {
+                task == record.id()
+            }
             _ => false,
         }
     }
