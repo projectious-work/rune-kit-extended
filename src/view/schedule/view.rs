@@ -19,6 +19,8 @@ use crate::view::tokens::{caption, measures};
 
 /// The least width of a day by hours, so that a title keeps some words.
 const LEAST_DAY: f32 = 88.0;
+/// The least width of a view that says the number of the week.
+const NUMBERED: f32 = 480.0;
 /// The room of the times at the left.
 pub(super) const TIMES: f32 = 52.0;
 
@@ -220,7 +222,8 @@ impl<S: 'static> ScheduleView<S> {
                     &words.own.days,
                     &[("from", &words.date(from)), ("to", &words.date(to - 1))],
                 );
-                if state.mode == ScheduleMode::Agenda {
+                // A phone has no room for the number of the week.
+                if state.mode == ScheduleMode::Agenda || state.size[0] < NUMBERED {
                     return days;
                 }
                 let number = week_number(from).to_string();

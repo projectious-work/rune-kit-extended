@@ -1,5 +1,5 @@
 //! The column beside a calendar: the search, a small month and the categories (`CHR-060` to
-//! `CHR-065`).
+//! `CHR-062`).
 
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, TextInput, glyphs};
@@ -74,14 +74,16 @@ impl<S: 'static> ScheduleSide<S> {
         self.link.dressed(kit);
         let (link, state) = (&self.link, (self.link.get)(s));
         let key = |part: &str| format!("{}/side{part}", state.key);
+        // A finger needs its room on each day.
+        let width = self.width.max(7.0 * measures(kit).target);
         col()
             .key(key(""))
             .role("group")
             .label(link.words.own.side.clone())
-            .w(self.width)
+            .w(width)
             .gap(measures(kit).space.section)
             .child(search(link, state, kit))
-            .child(small(link, state, kit, self.width))
+            .child(small(link, state, kit, width))
             .children(categories(link, state, kit))
     }
 }

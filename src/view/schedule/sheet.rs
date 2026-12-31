@@ -1,5 +1,5 @@
 //! The form of an appointment: what it is, when, how it repeats and who comes (`APE-020` to
-//! `APE-029`).
+//! `APE-027`).
 
 use rune::{El, TextEdit, Tx, TxHandler, col, el, row, text};
 use rune_kit::{
@@ -684,6 +684,7 @@ pub(super) fn form<S: 'static>(
     Dialog::new(form.key.clone(), title.clone())
         .open(true)
         .width(WIDTH)
+        .fit()
         .body_padded(true)
         .body_scrollable(true)
         // Typed words must not be lost to a press beside the form.

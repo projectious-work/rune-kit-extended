@@ -30,7 +30,7 @@ const ZONES: [(&str, &str, &str); 3] = [
 ];
 
 /// The names of the colors.
-const CATEGORIES: [&str; 5] = ["Team", "Customers", "Private", "Planning", "Operations"];
+const CATEGORIES: [&str; 5] = ["Team", "Customers", "Personal", "Planning", "Operations"];
 
 /// The state of the page.
 pub struct Diary {
@@ -147,7 +147,7 @@ impl Diary {
             all: false,
             side: false,
             before: Vec::new(),
-            said: "Right-click an appointment or a free time.".into(),
+            said: "Right-click or hold an appointment or a free time.".into(),
         }
     }
 
@@ -222,7 +222,11 @@ impl Diary {
     fn event(&mut self, event: ScheduleEvent) {
         match event {
             ScheduleEvent::Selected(Some(id)) => {
-                self.said = format!("Selected: {}", self.title(&id.appointment));
+                let title = self.title(&id.appointment);
+                // What was just added or changed is chosen too, which needs no word of its own.
+                if !self.said.ends_with(&title) {
+                    self.said = format!("Selected: {title}");
+                }
             }
             ScheduleEvent::Activated(id) => {
                 self.said = format!("Opened: {}", self.title(&id.appointment));

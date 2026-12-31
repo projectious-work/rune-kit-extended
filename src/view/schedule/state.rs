@@ -729,7 +729,9 @@ impl Planner for ScheduleState {
             return None;
         }
         let [start, end] = when.wall(&self.desk.zone);
-        let day = self.day * DAY_MS;
+        // The hours of its own day, which need not be that of the cursor.
+        let of = if ends { end - 1 } else { start };
+        let day = of.div_euclid(DAY_MS) * DAY_MS;
         let at = |wall: i64| (wall - day).clamp(0, DAY_MS) as f32 / 3_600_000.0 * look.hour;
         let (mut from, mut to) = (at(start), at(end));
         // A long one cannot be shown whole; the end that changes matters.

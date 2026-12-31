@@ -1,5 +1,5 @@
 //! The menu of an appointment and of a free time, and the question which dates of one that repeats
-//! are meant (`APE-001` to `APE-014`).
+//! are meant (`APE-001` to `APE-009`).
 
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{
@@ -57,7 +57,8 @@ struct Entries<'a, S> {
 impl<S: 'static> Entries<'_, S> {
     fn item(&self, part: &str, name: &str, keys: &str) -> MenuItem {
         let item = MenuItem::new(name.to_owned()).key(format!("{}/menu/{part}", self.state.key));
-        if keys.is_empty() {
+        // Who uses a finger has no keys at hand.
+        if keys.is_empty() || self.link.touch {
             item
         } else {
             item.shortcut(keys.to_owned())

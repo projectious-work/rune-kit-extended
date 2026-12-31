@@ -68,7 +68,7 @@ fn remove(from: &Schedule, occurrence: OccurrenceId, scope: Scope) -> Schedule {
 }
 
 #[test]
-fn ape010_an_edit_is_for_one_date_the_following_ones_or_all() {
+fn ape011_an_edit_is_for_one_date_the_following_ones_or_all() {
     let all = schedule();
     assert_eq!(days_of(&all, "Team"), [0, 2, 7, 9, 14, 16]);
 
@@ -89,7 +89,7 @@ fn ape010_an_edit_is_for_one_date_the_following_ones_or_all() {
 }
 
 #[test]
-fn ape011_deleting_leaves_the_other_dates() {
+fn ape012_deleting_leaves_the_other_dates() {
     let all = schedule();
     let one = remove(&all, team(7), Scope::This);
     assert_eq!(days_of(&one, "Team"), [0, 2, 9, 14, 16]);
@@ -109,7 +109,7 @@ fn ape011_deleting_leaves_the_other_dates() {
 }
 
 #[test]
-fn ape012_exceptions_stay_where_they_are() {
+fn ape013_exceptions_stay_where_they_are() {
     let all = remove(&schedule(), team(2), Scope::This);
     let all = remove(&all, team(14), Scope::This);
     let rest = replace(&all, 7, Scope::Following, "Other");
@@ -120,7 +120,7 @@ fn ape012_exceptions_stay_where_they_are() {
 }
 
 #[test]
-fn ape013_another_time_of_one_date_is_an_exception_and_can_go_back() {
+fn ape011_another_time_of_one_date_is_an_exception_and_can_go_back() {
     let all = schedule();
     let record = all.record(&team(7), Scope::This).unwrap();
     let edit = |record| ScheduleEdit::Replace {
@@ -137,7 +137,7 @@ fn ape013_another_time_of_one_date_is_an_exception_and_can_go_back() {
 }
 
 #[test]
-fn ape014_new_identities_never_meet_old_ones() {
+fn ape015_new_identities_never_meet_old_ones() {
     let one = replace(&schedule(), 7, Scope::This, "Other");
     let named = |s: &Schedule, id: &str| s.appointment(&Id::new(id)).is_some();
     let id = format!("team@{}", date(7));
@@ -149,7 +149,7 @@ fn ape014_new_identities_never_meet_old_ones() {
 }
 
 #[test]
-fn ape015_steps_lead_to_the_edited_schedule() {
+fn ape016_steps_lead_to_the_edited_schedule() {
     let all = schedule();
     let next = remove(
         &replace(&all, 7, Scope::Following, "Other"),
@@ -188,7 +188,7 @@ fn ape030_reminders_fall_due_once() {
 }
 
 #[test]
-fn ape016_a_rule_follows_its_first_date() {
+fn ape014_a_rule_follows_its_first_date() {
     let weekly = |days: &[Weekday]| Rule::new(Repeats::Weekly(days.to_vec()));
     let one = weekly(&[Weekday::Monday]).starting(date(3));
     assert_eq!(one, weekly(&[Weekday::Thursday]));
@@ -231,4 +231,15 @@ fn chr038_the_start_moves_up_to_the_end() {
     };
     let last = When::day(date(1));
     assert_eq!(days.begun(9 * 86_400_000, quarter, &zone), last);
+}
+
+#[test]
+fn ape010_an_edit_of_what_is_not_there_is_refused() {
+    let before = schedule();
+    let gone = OccurrenceId::single("nobody");
+    let remove = ScheduleEdit::Remove {
+        occurrence: gone,
+        scope: Scope::All,
+    };
+    assert!(before.edited(&remove).is_err());
 }

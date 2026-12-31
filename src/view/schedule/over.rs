@@ -172,8 +172,9 @@ impl<S: 'static> Ties<S> {
         self.keep_focus(s, tx);
         self.select(s, Some(id.clone()), tx);
         let over = self.over(s);
-        let [x, y, _, height] = over.more;
-        let at = at.unwrap_or(PointerPress { x, y: y + height });
+        // Beside the button, so that a second press on it meets no entry.
+        let [x, y, width, _] = over.more;
+        let at = at.unwrap_or(PointerPress { x: x + width, y });
         (over.menu, over.submenu) = (Some((Target::Item(id.clone()), at)), None);
     }
 

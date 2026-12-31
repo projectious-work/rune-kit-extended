@@ -37,6 +37,6 @@ pub use repeat::RepeatField;
 pub use side::ScheduleSide;
 pub use state::{ScheduleEvent, ScheduleMode, ScheduleState};
 #[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_bookings, story_repeat, story_schedule};
+pub(in crate::view) use story::{story_bookings, story_repeat, story_schedule, story_side};
 pub use view::ScheduleView;
 pub use words::rule_text;
