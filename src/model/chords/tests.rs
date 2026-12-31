@@ -693,3 +693,25 @@ fn crd032_a_hint_names_the_line_of_the_whole_text() {
     let error = ChordError::UnknownSign { line: 4, sign: '?' };
     assert_eq!(song.hints()[0].kind, HintKind::Tab(error));
 }
+
+#[test]
+fn sec006_long_words_over_the_strings_are_not_measured_letter_by_letter() {
+    let words = "x".repeat(30_000);
+    let tab = Tab::parse(&format!("   {words}\ne|--3--5--|\nB|--1--1--|")).unwrap();
+    assert!(tab.beats().any(|(_, beat)| beat.words().len() > 20_000));
+    let measured = std::cell::Cell::new(0);
+    let letters = |words: &str, size: f32| {
+        measured.set(measured.get() + words.len());
+        words.chars().count() as f32 * size * 0.6
+    };
+    let m = Metrics {
+        size: 13.0,
+        small: 11.0,
+        fine: 1.0,
+        line: 1.25,
+        strong: 3.0,
+    };
+    let lines = systems(&tab, 300.0, m, &letters, None);
+    assert!(lines.len() <= 2);
+    assert!(measured.get() < 10_000, "{}", measured.get());
+}

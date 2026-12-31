@@ -174,6 +174,11 @@ impl BlockTable {
     }
 
     /// Bytes of all cells.
+    /// All cells, row by row.
+    pub(super) fn cells(&self) -> impl Iterator<Item = &RichText> {
+        self.rows.iter().flatten()
+    }
+
     pub(super) fn bytes(&self) -> usize {
         self.rows.iter().flatten().map(RichText::bytes).sum()
     }

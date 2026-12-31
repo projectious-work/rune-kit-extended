@@ -6,20 +6,21 @@ use rune_kit::Kit;
 use super::draw::{circle, class_color};
 use super::state::MapState;
 use super::text::Words;
+use crate::model::base::effort::name;
 use crate::view::tokens::{MapTokens, caption, measures, overline};
 
 /// The width and height of a sign.
 const SIGN: [f32; 2] = [16.0, 12.0];
 
 fn words_of(kit: &Kit, said: String) -> El {
-    text(said)
+    text(name(&said))
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()
 }
 
 fn heading(kit: &Kit, said: &str) -> El {
-    text(said.to_owned())
+    text(name(said))
         .font(overline(kit))
         .color(kit.c.text_base)
         .single_line()

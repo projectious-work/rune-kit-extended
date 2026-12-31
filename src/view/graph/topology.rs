@@ -10,7 +10,7 @@ use super::board::{self, Board, Reach, Start, Tap};
 use super::listing::{PAGE, columns, pages};
 use super::pane;
 use super::systems::{self, Systems, sign, word};
-use crate::model::base::{Id, Loadable};
+use crate::model::base::{Id, Loadable, effort};
 use crate::model::graph::{Boxes, Health, Topology};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::{Act, FoldedLine, StatePanel, ToolItem, loadable};
@@ -964,7 +964,7 @@ fn list<S: 'static>(state: &TopologyState, hands: &Hands<S>, kit: &Kit) -> El {
             Pick::Part(at) => format!("part/{at}"),
             Pick::Link(at) => format!("link/{at}"),
         };
-        Button::new(state.describe(pick, &words))
+        Button::new(effort::name(&state.describe(pick, &words)).into_owned())
             .variant(ButtonVariant::Ghost)
             .leading(sign(state.health_of(pick), layout.icon.small, kit))
             .press_on_return(true)
@@ -974,7 +974,11 @@ fn list<S: 'static>(state: &TopologyState, hands: &Hands<S>, kit: &Kit) -> El {
     });
     let entries: Vec<El> = entries.collect();
     let turn = |page| hands.change(move |state| state.page = page);
-    let line = |words: String| text(words).font(caption(kit)).color(kit.c.text_base);
+    let line = |words: String| {
+        text(effort::name(&words))
+            .font(caption(kit))
+            .color(kit.c.text_base)
+    };
     let room = pane::viewport(&format!("{}/pane", state.key), kit)[0];
     col()
         .key(format!("{}/list", state.key))

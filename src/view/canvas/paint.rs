@@ -7,6 +7,7 @@ use rune::{Align, Anim, Color, El, SurfaceFit, el, memo, text};
 use rune_kit::Kit;
 
 use super::camera::Camera;
+use super::detail::Plain;
 use super::gesture::Doing;
 use super::grip::ROOM;
 use super::object::{self, ObjectLink, ObjectState, Setting, Stand};
@@ -14,6 +15,7 @@ use super::state::CanvasState;
 use super::view::SlotView;
 use super::writing::{Fonts, text_box};
 use crate::model::base::Id;
+use crate::model::base::effort::{Room, name as name_of};
 use crate::model::canvas::{
     CanvasColor, Element, Form, Hue, Object, Stroke, TextAlign, Words, bounds, strokes, turned,
 };
@@ -127,7 +129,7 @@ impl Colors {
         }
     }
 
-    fn inks(&self, element: &Element) -> Inks {
+    pub(super) fn inks(&self, element: &Element) -> Inks {
         let look = element.look;
         let fill = look.fill.unwrap_or_default();
         Inks {
@@ -201,6 +203,8 @@ pub(super) struct Painter<'a, S> {
     pub(super) today: Option<i64>,
     /// Whether it draws a slide: without what the user is doing, and without the edges of frames.
     pub(super) still: bool,
+    /// What the texts in view may cost together.
+    pub(super) room: Room,
 }
 
 impl<S: 'static> Painter<'_, S> {
@@ -213,7 +217,9 @@ impl<S: 'static> Painter<'_, S> {
         let shown = self.camera.shown(view);
         let above = self.above();
         let below = self.state.seen(shown).filter(|e| above != Some(&e.id));
-        below.map(|e| self.element(e)).collect()
+        let below: Vec<_> = below.collect();
+        let plain = Plain::among(below.iter().map(|e| &***e), self.camera.scale);
+        below.iter().map(|e| self.element(e, &plain)).collect()
     }
 
     /// The list whose panel is open. It is drawn above everything, so that nothing covers the panel.
@@ -226,7 +232,7 @@ impl<S: 'static> Painter<'_, S> {
     pub(super) fn raised(&self) -> Option<El> {
         let above = self.above()?;
         let mut all = self.state.canvas.shared().iter();
-        Some(self.element(all.find(|e| e.id == *above)?))
+        Some(self.element(all.find(|e| e.id == *above)?, &Plain::default()))
     }
 
     /// What the pointer holds as cards of a list.
@@ -264,7 +270,37 @@ impl<S: 'static> Painter<'_, S> {
         words.join(", ")
     }
 
-    fn element(&self, element: &Rc<Element>) -> El {
+    /// A shape of which very many are in view: one box that also says what it is.
+    fn plain_shape(&self, element: &Element, plain: &Plain) -> Option<El> {
+        let words = element.words().is_some_and(|words| !words.text.is_empty());
+        let line = matches!(element.form, Form::Line(_) | Form::Pen(_));
+        let gone = matches!(&self.state.doing, Some(Doing::Erase { gone, .. }) if gone.contains(&element.id));
+        if words || line || gone || !plain.has(element) {
+            return None;
+        }
+        let place = |at| self.camera.place(at);
+        let inks = self.colors.inks(element);
+        let drawn = plain.draw(element, place, self.camera.scale, inks);
+        let mut drawn = drawn
+            .key(format!("{}/element/{}", self.key, element.id.key_part()))
+            .role("img")
+            .label(self.told(element));
+        if !self.still
+            && let Some(who) = self.state.said_at(&element.id, &self.kit.ext())
+        {
+            drawn = drawn.description(who);
+        }
+        Some(if element.look.opacity < 1.0 {
+            drawn.opacity(element.look.opacity)
+        } else {
+            drawn
+        })
+    }
+
+    fn element(&self, element: &Rc<Element>, plain: &Plain) -> El {
+        if let Some(drawn) = self.plain_shape(element, plain) {
+            return drawn;
+        }
         let [x, y, w, h] = bounds(element);
         let [left, top] = self.camera.place([x, y]);
         // Assistive technology learns where the element is; what draws it says nothing itself.
@@ -287,6 +323,15 @@ impl<S: 'static> Painter<'_, S> {
             Form::Image(id) => parts.push(self.image(element, id)),
             Form::Object(object) => parts.push(self.object(element, object)),
             Form::Text(_) => {}
+            _ if plain.has(element) => {
+                let place = |at| self.camera.place(at);
+                let inks = self.colors.inks(element);
+                parts.push(
+                    plain
+                        .draw(element, place, self.camera.scale, inks)
+                        .a11y_hidden(),
+                );
+            }
             _ => parts.push(self.strokes(element, place)),
         }
         let writes = self.state.writing.as_ref().filter(|_| !self.still);
@@ -332,6 +377,13 @@ impl<S: 'static> Painter<'_, S> {
         if words.size * scale < LEGIBLE || words.text.is_empty() {
             return None;
         }
+        // A text that is too much work with the others in view ends early.
+        let short = match self.room.text(words.text.clone()) {
+            shown if shown == words.text => None,
+            shown => Some(element.with_text(shown)),
+        };
+        let element = short.as_ref().unwrap_or(element);
+        let words = element.words()?;
         let (area, wraps) = text_box(element, &self.fonts)?;
         let ink = self.colors.ink(element.look.ink);
         let written = self.written(words, area, element, wraps).color(ink);
@@ -401,7 +453,7 @@ impl<S: 'static> Painter<'_, S> {
                 .size(w, h)
                 .radius(layout.shape.small)
                 .border(layout.shape.line, self.kit.c.border_strong),
-            text(name.to_owned())
+            text(name_of(name))
                 .font(style)
                 .color(self.kit.c.text_muted)
                 .absolute(x, y - high)

@@ -10,6 +10,7 @@ use super::desk::{Notice, Part};
 use super::link::{Act, Link, Planner};
 use super::words::{Marks, name_of};
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::schedule::OccurrenceId;
 use crate::view::messages::fill;
 use crate::view::patterns::people;
@@ -43,7 +44,7 @@ pub(super) fn button<S: 'static>(
 
 /// A line of small text that the element around it says.
 pub(super) fn line(kit: &Kit, value: impl Into<String>) -> El {
-    text(value.into())
+    text(effort::name(&value.into()))
         .font(caption(kit))
         .color(kit.c.text_base)
         .single_line()
@@ -230,7 +231,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
             .child(arrow(-1, &own.previous, &glyphs::CHEVRON_LEFT, "previous"))
             .child(arrow(1, &own.next, &glyphs::CHEVRON_RIGHT, "next"))
             .children(today);
-        let shown = text(bar.shown.clone())
+        let shown = text(effort::name(&bar.shown))
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
             .single_line()

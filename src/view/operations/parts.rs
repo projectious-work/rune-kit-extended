@@ -67,16 +67,9 @@ pub(super) fn usage_color(kit: &Kit, level: UsageLevel) -> Color {
     }
 }
 
-/// The most letters of a word or line on a card.
-const BRIEF: usize = 200;
-
 /// The start of a text for one line of a card, with a sign if it goes on.
-pub(super) fn brief(mut words: String) -> String {
-    if let Some((end, _)) = words.char_indices().nth(BRIEF) {
-        words.truncate(end);
-        words.push('…');
-    }
-    effort::brief(words)
+pub(super) fn brief(words: String) -> String {
+    effort::name(&words).into_owned()
 }
 
 /// Small quiet text.

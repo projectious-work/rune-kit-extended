@@ -9,6 +9,7 @@ use super::board::{self, Board, Reach, Tap};
 use super::dots::{self, Dots};
 use super::listing::{PAGE, columns, pages, quiet};
 use super::pane;
+use crate::model::base::effort;
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::Network;
 use crate::view::messages::{GraphMessages, Messages, fill};
@@ -543,7 +544,7 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
         let gap = layout.space.group;
         Button::new(name.clone())
             .label_with(move |font, color| {
-                let name = text(shown).font(font).color(color);
+                let name = text(effort::name(&shown)).font(font).color(color);
                 row()
                     .grow(1.0)
                     .min_w(0.0)

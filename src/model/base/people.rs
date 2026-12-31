@@ -1,6 +1,7 @@
 //! Who works on the same thing together. The host knows the people, by the names with which they are
 //! signed in or by others that they chose, and their network; this only holds what it says.
 
+use super::unseen::revealed_name;
 use super::{Id, ModelError};
 
 /// The most people at one thing.
@@ -13,6 +14,8 @@ const NAME: usize = 200;
 pub struct Person {
     id: Id,
     name: String,
+    /// The bytes of the name that the host gave.
+    bytes: usize,
     tint: usize,
 }
 
@@ -22,9 +25,11 @@ impl Person {
     pub fn new(id: Id, name: impl Into<String>) -> Person {
         let bytes = id.as_str().bytes();
         let tint = bytes.fold(0_usize, |sum, byte| (sum * 31 + usize::from(byte)) % 8_191);
+        let name = name.into();
         Person {
             tint,
-            name: name.into(),
+            bytes: name.len(),
+            name: revealed_name(&name).into_owned(),
             id,
         }
     }
@@ -41,7 +46,8 @@ impl Person {
         &self.id
     }
 
-    /// Their name.
+    /// Their name. What cannot be seen in it, and could make it look like that of someone else, stands there
+    /// as a code.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -66,7 +72,7 @@ impl People {
     ///
     /// More than [`PEOPLE`], a name that is too long, or the same identity twice.
     pub fn new(me: Id, all: Vec<Person>) -> Result<People, ModelError> {
-        let long = all.iter().any(|person| person.name.len() > NAME);
+        let long = all.iter().any(|person| person.bytes > NAME);
         if all.len() > PEOPLE || long {
             return Err(ModelError::LimitExceeded { limit: "people" });
         }

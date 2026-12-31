@@ -394,6 +394,10 @@ impl Joint for JointText {
         true
     }
 
+    fn weight(change: &TextDelta) -> usize {
+        change.parts.len()
+    }
+
     fn inverse(&self, change: &TextDelta) -> Option<TextDelta> {
         change.inverse(&self.text)
     }

@@ -11,6 +11,7 @@ use super::state::{GanttState, Zoom};
 use super::text::{columns, number};
 use super::words::locked_name;
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::plan::{Frame, Kind, is_off};
 use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
@@ -153,7 +154,7 @@ pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> O
 
 /// A line of text in the small style.
 pub(super) fn words(kit: &Kit, value: impl Into<String>) -> El {
-    text(value.into())
+    text(effort::name(&value.into()))
         .font(caption(kit))
         .color(kit.ext::<PlanningTokens>().label)
         .single_line()
@@ -473,7 +474,7 @@ pub(super) fn legend(state: &GanttState, kit: &Kit) -> Option<El> {
     };
     let sign = format!("{}/legend/sign", state.key);
     let sign = el().w(wide).h(high).child(plan_picture(sign, kit, &[bar]));
-    let name = text(baseline.name().to_owned())
+    let name = text(effort::name(baseline.name()))
         .font(caption(kit))
         .color(kit.c.text_muted)
         .truncate();

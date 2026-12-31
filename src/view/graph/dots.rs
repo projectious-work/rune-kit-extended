@@ -4,6 +4,7 @@ use rune::{Color, El, col, el, text};
 use rune_kit::Kit;
 
 use super::board::Board;
+use crate::model::base::effort;
 use crate::model::graph::Network;
 use crate::view::render::{Mark, before_tip, marks};
 use crate::view::tokens::{ArrowTip, ChartTokens, GraphTokens, caption, edged, measures};
@@ -335,7 +336,7 @@ impl Dots<'_> {
             if out.len() >= NAMES {
                 break;
             }
-            let name = self.network.nodes()[at].name();
+            let name = &*effort::name(self.network.nodes()[at].name());
             let wide = (name.chars().count() as f32 * font.size * LETTER).min(most);
             // Below its dot, or above it, clear of the cells of the dot.
             let clear = width / 2.0 + layout.space.control;

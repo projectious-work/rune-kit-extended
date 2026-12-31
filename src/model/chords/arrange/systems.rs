@@ -58,19 +58,36 @@ impl Piece<'_> {
     }
 }
 
+/// The most letters of the words over a beat. More have no room in any line.
+const WORDS: usize = 200;
+
+fn first_words(words: &str) -> &str {
+    let end = words.char_indices().nth(WORDS).map(|(at, _)| at);
+    end.map_or(words, |end| &words[..end])
+}
+
 /// The words, or as much of them as has room.
-fn fitting(words: &str, width: f32, size: f32, letters: Letters<'_>) -> String {
-    if letters(words, size) <= width {
+fn fitting(all: &str, width: f32, size: f32, letters: Letters<'_>) -> String {
+    let words = first_words(all);
+    if words.len() == all.len() && letters(words, size) <= width {
         return words.to_owned();
     }
-    let mut short = words.to_owned();
-    while short.pop().is_some() {
-        let shown = format!("{}…", short.trim_end());
-        if letters(&shown, size) <= width {
-            return shown;
+    let ends: Vec<usize> = words.char_indices().map(|(at, _)| at).collect();
+    let cut = |count: usize| format!("{}…", words[..ends[count]].trim_end());
+    // The most letters that still fit.
+    let (mut fits, mut over) = (0, ends.len());
+    while over - fits > 1 {
+        let middle = usize::midpoint(fits, over);
+        if letters(&cut(middle), size) <= width {
+            fits = middle;
+        } else {
+            over = middle;
         }
     }
-    String::new()
+    if fits == 0 && (ends.is_empty() || letters("…", size) > width) {
+        return String::new();
+    }
+    cut(fits)
 }
 
 /// How much room a beat needs up to the next one, and how much it gets if there is enough.
@@ -92,7 +109,7 @@ fn room(beat: &Beat, m: &Metrics, letters: Letters<'_>) -> f32 {
     let over = if beat.over.is_empty() {
         0.0
     } else {
-        letters(&beat.over, size) + 0.6 * size
+        letters(first_words(&beat.over), size) + 0.6 * size
     };
     // Four times the length gets twice the room: long notes would leave holes else.
     (1.6 * size * beat.length.sqrt()).max(widest).max(over)

@@ -6,8 +6,8 @@ use rune::{El, Image, ScrollSpec, Tx, col};
 use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MarkdownStyle, MissingImage};
 
 use super::block_view::{BlockViews, Report, renderers};
-use super::link::{LINK_SCHEMES, LinkTarget};
 use super::state::{DocumentLimits, DocumentState, dialect};
+use super::{LINK_SCHEMES, LinkTarget};
 use crate::model::base::Loadable;
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::{DocumentTokens, measures, text_roles};

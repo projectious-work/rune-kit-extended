@@ -123,8 +123,11 @@ pub fn load(
         return bad("it is not glTF 2.0");
     }
     if let Some(name) = list(&root, "extensionsRequired").first() {
-        let name = name.as_str().unwrap_or("an extension");
-        return unsupported(name.chars().take(MAX_NAME).collect::<String>());
+        // The names of extensions hold no other characters; anything else stays out of the error.
+        let known = |name: &&str| {
+            name.len() <= 64 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        };
+        return unsupported(name.as_str().filter(known).unwrap_or("an extension"));
     }
     let mut left = limits.bytes - bytes.len();
     let mut buffers = Vec::new();

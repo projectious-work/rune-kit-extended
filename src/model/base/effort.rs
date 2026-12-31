@@ -5,6 +5,8 @@
 //! texts below a limit can be too much as well as one above it.
 
 #[cfg(feature = "patterns")]
+use std::borrow::Cow;
+#[cfg(feature = "patterns")]
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 #[cfg(feature = "document-view")]
@@ -29,6 +31,15 @@ const LITTLE: usize = 100_000;
 /// The most letters that are shown of a text over the limit, or that one piece of it holds.
 #[cfg(feature = "patterns")]
 const SHOWN: usize = 1_000;
+
+/// The most letters of a name on one line, those of them that make room for marks, and how many such names are
+/// in view at the same time.
+#[cfg(feature = "patterns")]
+const NAME: usize = 200;
+#[cfg(feature = "patterns")]
+const NAME_PLACES: usize = 60;
+#[cfg(feature = "patterns")]
+const NAMES: usize = 50;
 
 /// The most marks that cost much each in a text that ends early.
 #[cfg(feature = "patterns")]
@@ -837,6 +848,38 @@ pub(crate) fn brief(mut text: String) -> String {
     text
 }
 
+/// A name on one line, such as the title of a task. It ends where no line shows more of it, and one with
+/// more marks than letters have room for earlier. As many as a view has lines are no work together,
+/// so a view needs no [`Room`] for them.
+#[cfg(feature = "patterns")]
+pub(crate) fn name(text: &str) -> Cow<'_, str> {
+    let (mut measure, mut piled, mut rare, mut wide) = (Measure::new(), Piled::default(), 0, 0);
+    let fits = text.chars().take_while(|&c| {
+        measure.add(c);
+        piled.over += above_units(c);
+        piled.pile(c);
+        if takes_room(c) || is_spacing(c) {
+            wide += 1;
+            if wide <= NAME_PLACES {
+                piled.make_room([c].into_iter());
+            }
+        }
+        rare += usize::from(is_rare(c));
+        measure.long <= NAME
+            && rare + measure.alone / RARE_WORK <= MARKS
+            && measure.work().saturating_sub(measure.alone) <= LITTLE
+            && piled.over <= PILED / NAMES
+            && piled.all() <= PILED_ALL / NAMES
+    });
+    let letters = fits.count();
+    if text.chars().nth(letters).is_none() {
+        return Cow::Borrowed(text);
+    }
+    let mut text: String = text.chars().take(letters).collect();
+    text.push('…');
+    Cow::Owned(text)
+}
+
 /// What the texts that one view shows at the same time may cost together.
 #[cfg(feature = "patterns")]
 pub(crate) struct Room(Cell<usize>, RefCell<Rare>, Cell<Piled>);
@@ -1060,6 +1103,67 @@ pub(crate) fn slow_code(text: &str) -> bool {
     }
     false
 }
+
+/// Whether a text has a line with so many invisible characters and marks that reading it takes long. How
+/// many are drawn together does not count.
+#[cfg(feature = "editors")]
+pub(crate) fn slow_line(text: &str) -> bool {
+    text.lines().any(|line| code_work(line) > MOST)
+}
+
+/// Whether blocks of texts that break into lines, each text with the number of its styles, are too much
+/// work. The blocks near the view are laid out together.
+#[cfg(feature = "editors")]
+pub(crate) fn slow_prose<'a, T>(blocks: impl Iterator<Item = T>) -> bool
+where
+    T: IntoIterator<Item = (&'a str, usize)>,
+{
+    let mut sum = Sum::default();
+    let mut last = VecDeque::with_capacity(LINES);
+    let (mut work, mut letters) = (0, 0);
+    for block in blocks {
+        let mut own = (0, 0);
+        for (text, styles) in block {
+            let signs = text.bytes().filter(|b| matches!(b, b'$' | b'\\')).count();
+            own.0 = joined_work(text).saturating_add(own.0);
+            own.1 = letters_work(text, 2_000).saturating_add(own.1);
+            if signs > FORMULA_SIGNS || sum.paragraph(text, styles) || own.0 > MOST || own.1 > MOST
+            {
+                return true;
+            }
+        }
+        if last.len() == LINES
+            && let Some(first) = last.pop_front()
+        {
+            let (first_work, first_letters): (usize, usize) = first;
+            work -= first_work;
+            letters -= first_letters;
+        }
+        work += own.0;
+        letters += own.1;
+        last.push_back(own);
+        if work > MOST || letters > MOST {
+            return true;
+        }
+    }
+    false
+}
+
+/// The work of the signs that join in a paragraph. Its marks count in `Piled`, for all paragraphs together.
+#[cfg(feature = "editors")]
+fn joined_work(text: &str) -> usize {
+    let (mut long, mut joined, mut last) = (0_usize, 0_usize, ' ');
+    for c in text.chars() {
+        long += 1;
+        joined += usize::from(joins(last, c));
+        last = c;
+    }
+    long.saturating_mul(joined)
+}
+
+/// The most dollar signs and backslashes of one text, which bound the time to find its formulas.
+#[cfg(feature = "editors")]
+const FORMULA_SIGNS: usize = 4_000;
 
 #[cfg(feature = "patterns")]
 fn pieces(text: &str) -> Vec<&str> {

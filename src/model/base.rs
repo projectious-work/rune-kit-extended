@@ -20,16 +20,13 @@ mod link;
 mod people;
 mod presence;
 mod rows;
-#[cfg(any(
-    feature = "data-grid",
-    feature = "diagrams",
-    feature = "document-view",
-    feature = "export",
-    feature = "patterns"
-))]
+#[cfg(any(feature = "canvas", feature = "document-view"))]
+pub(crate) mod target;
 pub(crate) mod unseen;
 
 pub use block::{BlockError, BlockFault};
+#[cfg(feature = "canvas")]
+pub(crate) use joint::CHANGES;
 pub use joint::{Edit, Joint, Received, Sent, Shared, Snapshot};
 pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};
 pub use people::{PEOPLE, People, Person};
