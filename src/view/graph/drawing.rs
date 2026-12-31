@@ -494,9 +494,16 @@ impl<S: 'static> DrawingView<S> {
         let said = state.said();
         let label = format!("{}: {}", self.label, aloud(&drawing, &said, kit));
         let (taps, keys, by) = (hands.clone(), hands, pane::pan_step(kit));
-        let mut view = board::pane(&key, label, &state.board, &reach, move |s, tap, tx| {
-            taps.tap(s, tap, tx);
-        })
+        let mut view = board::pane(
+            &key,
+            label,
+            &state.board,
+            &reach,
+            None,
+            move |s, tap, tx| {
+                taps.tap(s, tap, tx);
+            },
+        )
         .role("listbox")
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx))
         .children(contents(state, &drawing, kit));

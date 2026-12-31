@@ -182,3 +182,75 @@ fn a_step_is_added_and_taken_back() {
     click(&mut rt, "editor/undo");
     assert_eq!(said(&rt, "editor/said"), "Undone");
 }
+
+#[test]
+fn a_person_goes_and_the_company_comes_back() {
+    let mut rt = open("tree-diagram", false, WIDE);
+    click(&mut rt, "tree/node/hana");
+    picture(&mut rt, WIDE, "tree-diagram-selected");
+    click(&mut rt, "tree/edit/delete");
+    assert_eq!(said(&rt, "tree/said"), "Deleted Hana Ito");
+    assert!(is_gone(&rt, "tree/node/hana"));
+    click(&mut rt, "tree/edit/undo");
+    assert!(!is_gone(&rt, "tree/node/hana"));
+    click(&mut rt, "tree/edit/redo");
+    click(&mut rt, "tree/reset");
+    assert!(!is_gone(&rt, "tree/node/hana"));
+    assert_eq!(said(&rt, "tree/said"), "As at the start");
+}
+
+/// Another arrangement keeps what the user changed, and undo brings back the one before.
+#[test]
+fn an_arrangement_keeps_a_new_package() {
+    let mut rt = open("networks", false, WIDE);
+    let chosen = |rt: &Runtime<Gallery>, name: &str| {
+        fn find(node: &serde_json::Value, name: &str) -> Option<String> {
+            if node["name"] == name && node["role"] != "group" {
+                return Some(node.to_string());
+            }
+            let mut children = node["children"].as_array()?.iter();
+            children.find_map(|child| find(child, name))
+        }
+        let found = find(&serde_json::from_str(&tree(rt)).unwrap(), name).unwrap();
+        found.contains("\"checked\"")
+    };
+    click(&mut rt, "networks/edit/add");
+    click(&mut rt, "networks/name/done");
+    assert_eq!(said(&rt, "networks/said"), "Added 1 package");
+    click(&mut rt, "networks/way/2");
+    assert!(tree(&rt).contains("New node"));
+    assert!(chosen(&rt, "Down"));
+    picture(&mut rt, WIDE, "networks-added");
+    click(&mut rt, "networks/edit/undo");
+    assert!(chosen(&rt, "Forces"));
+    click(&mut rt, "networks/edit/undo");
+    assert!(!tree(&rt).contains("New node"));
+}
+
+/// A new report leaves what the user changed.
+#[test]
+fn a_report_keeps_a_deleted_system() {
+    let mut rt = open("topology", false, WIDE);
+    click(&mut rt, "topology/node/search");
+    click(&mut rt, "topology/edit/delete");
+    assert_eq!(said(&rt, "topology/said"), "Deleted 1 part");
+    click(&mut rt, "topology/report/0");
+    assert!(is_gone(&rt, "topology/node/search"));
+    // Back again it has the state of the last report, not the one from before.
+    click(&mut rt, "topology/edit/undo");
+    click(&mut rt, "topology/report/1");
+    assert!(tree(&rt).contains("Disk is full"));
+    click(&mut rt, "topology/node/orders");
+    click(&mut rt, "topology/edit/delete");
+    click(&mut rt, "topology/report/0");
+    click(&mut rt, "topology/edit/undo");
+    assert!(!tree(&rt).contains("Disk is full"));
+    click(&mut rt, "topology/report/1");
+    click(&mut rt, "topology/reset");
+    picture(&mut rt, WIDE, "topology-reset");
+    assert!(!is_gone(&rt, "topology/node/search"));
+}
+
+fn is_gone(rt: &Runtime<Gallery>, key: &str) -> bool {
+    rt.element_details(key).is_none()
+}

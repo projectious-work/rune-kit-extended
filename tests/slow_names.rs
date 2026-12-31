@@ -38,7 +38,8 @@ use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
-    NetworkMapState, NetworkMapView, TopologyState, TopologyView, TreeDiagramState, TreeDiagramView,
+    NetworkMapState, NetworkMapView, TopologySelection, TopologyState, TopologyView,
+    TreeDiagramState, TreeDiagramView,
 };
 use rune_kit_extended::view::map::{MapState, MapView};
 use rune_kit_extended::view::notices::{
@@ -84,12 +85,12 @@ fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
     draw_with(name, state, page, None)
 }
 
-/// The same after a press on an element.
+/// The same after a press on an element, which has to show another one.
 fn draw_with<S: 'static>(
     name: &str,
     state: S,
     page: Page<S>,
-    press: Option<&str>,
+    press: Option<[&str; 2]>,
 ) -> Option<String> {
     let host = Host {
         kit: Kit::neutral(false),
@@ -101,12 +102,12 @@ fn draw_with<S: 'static>(
     for _ in 0..2 {
         rt.frame(1.0 / 60.0);
     }
-    if let Some(key) = press {
+    if let Some([key, shown]) = press {
         rt.click(key);
         rt.frame(1.0 / 60.0);
         let there = rt.elements();
-        let bar = there.iter().any(|e| e.key.as_deref() == Some("s/edit"));
-        assert!(bar, "{name}: {key} was not chosen");
+        let shows = there.iter().any(|e| e.key.as_deref() == Some(shown));
+        assert!(shows, "{name}: {key} does not show {shown}");
     }
     let first = begun.elapsed().as_secs_f32();
     let begun = Clock::now();
@@ -240,7 +241,12 @@ fn appointment(text: &str) -> [Option<String>; 2] {
     bar.set_mode(ScheduleMode::Agenda);
     [
         draw("form of an appointment", form, page),
-        draw_with("bar of an appointment", bar, page, Some("s/item/a")),
+        draw_with(
+            "bar of an appointment",
+            bar,
+            page,
+            Some(["s/item/a", "s/edit"]),
+        ),
     ]
 }
 
@@ -281,7 +287,7 @@ fn board(text: &str) -> Option<String> {
     })
 }
 
-fn graphs(text: &str) -> Vec<Option<String>> {
+fn tree(text: &str) -> TreeDiagramState {
     let id = |at: usize| format!("i{at}");
     let items = (0..COUNT).map(|at| {
         let item = TreeItem::new(id(at), text).detail(text);
@@ -293,20 +299,80 @@ fn graphs(text: &str) -> Vec<Option<String>> {
     });
     let mut tree = TreeDiagramState::new("t");
     tree.set_tree(Tree::new(items.collect()).unwrap());
+    tree.select(Some(&Id::new("i1")));
+    tree
+}
+
+fn network(text: &str) -> NetworkMapState {
+    let id = |at: usize| format!("i{at}");
     let nodes = (0..COUNT)
         .map(|at| NetworkNode::new(id(at), text))
         .collect();
-    let links: Vec<_> = (1..COUNT)
+    let links: Vec<_> = (2..COUNT)
         .map(|at| (Id::new(id(0)), Id::new(id(at))))
         .collect();
     let mut network = NetworkMapState::new("n");
     network.set_network(Network::new(nodes, &links, Arrangement::Forces).unwrap());
-    let groups = vec![SystemGroup::new("g", text)];
+    network.select(Some(&Id::new("i1")));
+    network
+}
+
+fn topology(text: &str) -> TopologyState {
+    let id = |at: usize| format!("i{at}");
+    let groups = vec![SystemGroup::new("g", text), SystemGroup::new("h", text)];
     let systems = (0..COUNT).map(|at| System::new(id(at), text, Health::default()).within("g"));
     let ways = (1..COUNT)
         .map(|at| Connection::new(format!("c{at}"), id(0), id(at), Health::default()).name(text));
     let mut topology = TopologyState::new("y");
     topology.set_topology(Topology::new(groups, systems.collect(), ways.collect()).unwrap());
+    topology.select(Some(&TopologySelection::Part(Id::new("i1"))));
+    topology
+}
+
+/// The box for a name and the choice of a target.
+fn graph_edits(text: &str) -> Vec<Option<String>> {
+    let mut out = Vec::new();
+    for press in [["t/edit/rename", "t/name/0"], ["t/edit/place", "t/choice"]] {
+        let page = |h: &Host<TreeDiagramState>| {
+            TreeDiagramView::new(
+                "Tree",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .on_edit(|_, _, _| {})
+            .build(h, &h.kit)
+        };
+        out.push(draw_with(press[0], tree(text), page, Some(press)));
+    }
+    for press in [["n/edit/rename", "n/name/0"], ["n/edit/link", "n/choice"]] {
+        let page = |h: &Host<NetworkMapState>| {
+            NetworkMapView::new(
+                "Net",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .on_edit(|_, _, _| {})
+            .build(h, &h.kit)
+        };
+        out.push(draw_with(press[0], network(text), page, Some(press)));
+    }
+    for press in [["y/edit/rename", "y/name/0"], ["y/edit/place", "y/choice"]] {
+        let page = |h: &Host<TopologyState>| {
+            TopologyView::new(
+                "Systems",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .on_edit(|_, _, _| {})
+            .build(h, &h.kit)
+        };
+        out.push(draw_with(press[0], topology(text), page, Some(press)));
+    }
+    out
+}
+
+fn graphs(text: &str) -> Vec<Option<String>> {
+    let (tree, network, topology) = (tree(text), network(text), topology(text));
     vec![
         draw("tree", tree, |h| {
             TreeDiagramView::new(
@@ -507,6 +573,7 @@ fn all(text: &str) {
     slow.extend(appointment(text));
     slow.push(board(text));
     slow.extend(graphs(text));
+    slow.extend(graph_edits(text));
     slow.extend(others(text));
     slow.extend(drawings(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();

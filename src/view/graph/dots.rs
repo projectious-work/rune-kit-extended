@@ -121,6 +121,10 @@ pub(super) struct Dots<'a> {
     pub(super) viewport: [f32; 2],
     pub(super) selected: Option<usize>,
     pub(super) hovered: Option<usize>,
+    /// Whether every node keeps its color and name, also beside a selected one.
+    pub(super) all_bright: bool,
+    /// A node that the pointer holds, with the place of its middle.
+    pub(super) held: Option<(usize, [f32; 2])>,
     /// The group that stands out.
     pub(super) group: Option<usize>,
     /// What the search found, while there is one.
@@ -133,6 +137,9 @@ pub(super) struct Dots<'a> {
 impl Dots<'_> {
     /// The nodes that stand out; `None` where all do.
     fn bright(&self) -> Option<Vec<bool>> {
+        if self.all_bright {
+            return None;
+        }
         let mut bright = vec![false; self.network.nodes().len()];
         let mut mark = |at: usize| {
             if let Some(b) = bright.get_mut(at) {
@@ -158,9 +165,17 @@ impl Dots<'_> {
         Some(bright)
     }
 
+    /// The middle of a node, or where the pointer holds it.
+    fn middle(&self, at: usize) -> Option<[f32; 2]> {
+        match self.held {
+            Some((held, middle)) if held == at => Some(middle),
+            _ => self.network.middle(at),
+        }
+    }
+
     /// The middle of a node in the pane and its width there.
     fn node(&self, at: usize) -> Option<([f32; 2], f32)> {
-        let middle = self.board.place(self.network.middle(at)?);
+        let middle = self.board.place(self.middle(at)?);
         let shape = measures(self.kit);
         let least = [shape.shape.line_strong, shape.space.related];
         let count = self.network.nodes().len();
@@ -174,7 +189,7 @@ impl Dots<'_> {
         let bright = self.bright();
         (0..self.network.nodes().len())
             .filter_map(|at| {
-                let [x, y] = self.network.middle(at)?;
+                let [x, y] = self.middle(at)?;
                 let w = self.network.width(at)?;
                 let (color, _) = look(self.network.group_of(at), self.kit);
                 let on = bright.as_ref().is_none_or(|b| b[at]);
@@ -198,9 +213,12 @@ impl Dots<'_> {
             .filter(|(_, [a, b])| a != b)
             .filter_map(|(at, &[a, b])| {
                 let mut points = Vec::with_capacity(2);
-                points.push(self.board.place(self.network.middle(a)?));
-                points.extend(self.network.way(at).iter().map(|p| self.board.place(*p)));
-                points.push(self.board.place(self.network.middle(b)?));
+                points.push(self.board.place(self.middle(a)?));
+                // A link of a node that moves leads directly.
+                if !self.held.is_some_and(|(held, _)| held == a || held == b) {
+                    points.extend(self.network.way(at).iter().map(|p| self.board.place(*p)));
+                }
+                points.push(self.board.place(self.middle(b)?));
                 within(&points).then_some((at, points))
             })
             .collect()

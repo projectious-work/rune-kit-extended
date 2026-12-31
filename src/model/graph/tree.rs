@@ -12,10 +12,10 @@ pub const MOST_TREE_ITEMS: usize = 10_000;
 /// One entry of a [`Tree`]: an identity, a name and the entry above it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeItem {
-    id: Id,
-    parent: Option<Id>,
-    name: String,
-    detail: Option<String>,
+    pub(super) id: Id,
+    pub(super) parent: Option<Id>,
+    pub(super) name: String,
+    pub(super) detail: Option<String>,
 }
 
 impl TreeItem {
@@ -152,6 +152,18 @@ impl Tree {
     /// The entries, in the host's order.
     pub fn items(&self) -> &[TreeItem] {
         &self.items
+    }
+
+    /// Gives an entry another name and second line, and what it had.
+    pub(super) fn rename(
+        &mut self,
+        at: usize,
+        name: String,
+        detail: Option<String>,
+    ) -> (String, Option<String>) {
+        let item = &mut self.items[at];
+        let name = std::mem::replace(&mut item.name, name);
+        (name, std::mem::replace(&mut item.detail, detail))
     }
 
     /// The position of an entry.

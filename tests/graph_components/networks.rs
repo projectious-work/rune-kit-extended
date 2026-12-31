@@ -1,4 +1,4 @@
-//! `network-layouts@v1`: the view of a large network.
+//! `network-layouts@v2`: the view of a large network.
 
 use rune_kit_extended::model::base::{Id, Loadable, ModelError};
 use rune_kit_extended::model::graph::{Arrangement, Direction, Network, NetworkNode};

@@ -1,0 +1,45 @@
+[[node]]
+id = "user"
+name = "User changes something"
+column = 0
+row = 0
+role = "person"
+type = "person"
+
+[[node]]
+id = "host"
+name = "Application accepts it?"
+column = 1
+row = 0
+role = "decision"
+source = "GRE-021"
+
+[[node]]
+id = "step"
+name = "A step that can be undone"
+column = 2
+row = 0
+new = true
+source = "GRE-010"
+
+[[node]]
+id = "back"
+name = "The drawing stays as it was"
+column = 1
+row = 1
+source = "GRE-021"
+
+[[link]]
+from = "user"
+to = "host"
+text = "one change"
+
+[[link]]
+from = "host"
+to = "step"
+text = "yes"
+
+[[link]]
+from = "host"
+to = "back"
+text = "no"

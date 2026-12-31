@@ -1,4 +1,6 @@
-//! [`TopologyView`]: systems, their groups, connections and states (`topology-view@v1`).
+//! [`TopologyView`]: systems, their groups, connections and states (`topology-view@v2`).
+
+mod editing;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -7,11 +9,13 @@ use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
 use super::board::{self, Board, Reach, Start, Tap};
+use super::editing::{Edited, Edits, GraphEdit, Hand, slack as slack_of};
+use super::editing_view;
 use super::listing::{PAGE, columns, pages};
 use super::pane;
 use super::systems::{self, Systems, sign, word};
 use crate::model::base::{Id, Loadable, effort};
-use crate::model::graph::{Boxes, Health, Topology};
+use crate::model::graph::{Boxes, EditHistory, Health, Topology, TopologyChange};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::{Act, FoldedLine, StatePanel, ToolItem, loadable};
 use crate::view::tokens::{caption, measures};
@@ -67,6 +71,7 @@ pub struct TopologyState {
     page: usize,
     /// The places as last computed, with the height of a system that they are for.
     boxes: RefCell<Option<(f32, Rc<Boxes>)>>,
+    edits: Edits,
 }
 
 impl TopologyState {
@@ -82,31 +87,50 @@ impl TopologyState {
             aim: None,
             page: 0,
             boxes: RefCell::new(None),
+            edits: Edits::default(),
         }
     }
 
     /// Shows this topology, for example with the states of the last report. What is still there stays
     /// selected and open or closed, and the view stays where it is unless parts came or went.
     pub fn set_topology(&mut self, topology: Topology) {
-        let selected = self.selected();
-        let old = std::mem::replace(&mut self.topology, topology);
-        let new = &self.topology;
         let ids = |t: &Topology| -> Vec<(Id, Option<Id>)> {
             let items = t.parts().items().iter();
             let items = items.map(|i| (i.id().clone(), i.parent().cloned()));
             items.collect()
         };
-        let was = |id: &Id| old.parts().position(id).is_some_and(|at| self.folded[at]);
-        let folded = new.parts().items().iter().map(|item| was(item.id()));
-        let folded: Vec<bool> = folded.collect();
-        if ids(&old) != ids(new) {
+        if ids(&self.topology) != ids(&topology) {
             self.board.forget();
         }
+        self.edits.steps = [false; 2];
+        self.replace(topology);
+        self.page = 0;
+    }
+
+    /// Shows the topology of this history, and whether there are steps to undo and redo. Unlike with
+    /// [`Self::set_topology`], the view stays where it is also where parts came or went. A new report
+    /// goes into the history first, with [`EditHistory::revise`] and [`Topology::take_report`].
+    pub fn show(&mut self, history: &EditHistory<Topology>) {
+        self.edits.steps = [history.can_undo(), history.can_redo()];
+        if self.topology != *history.now() {
+            self.replace(history.now().clone());
+        }
+    }
+
+    fn replace(&mut self, topology: Topology) {
+        let selected = self.selected();
+        let old = std::mem::replace(&mut self.topology, topology);
+        let parts = self.topology.parts();
+        let was = |id: &Id| old.parts().position(id).is_some_and(|at| self.folded[at]);
+        let folded = parts.items().iter().map(|item| was(item.id()));
+        let folded: Vec<bool> = folded.collect();
         self.folded = folded;
         self.boxes.replace(None);
+        self.edits
+            .clean(|id| self.topology.parts().position(id).is_some());
         self.selected = selected.and_then(|s| self.find(&s));
         self.aim = self.aim.and(self.selected);
-        self.page = 0;
+        self.page = self.page.min(self.listed().len().saturating_sub(1) / PAGE);
     }
 
     /// The topology that shows.
@@ -556,11 +580,13 @@ fn distance([x, y]: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
 type Get<S> = Rc<dyn Fn(&S) -> &TopologyState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut TopologyState>;
 type Report<S> = Rc<dyn Fn(&mut S, TopologyEvent, &mut Tx)>;
+type Edit<S> = Rc<dyn Fn(&mut S, GraphEdit<TopologyChange>, &mut Tx)>;
 
 /// What the handlers of one build share.
 struct Hands<S> {
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    edit: Option<Edit<S>>,
     kit: Rc<Kit>,
 }
 
@@ -569,6 +595,7 @@ impl<S> Clone for Hands<S> {
         Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
+            edit: self.edit.clone(),
             kit: Rc::clone(&self.kit),
         }
     }
@@ -639,16 +666,29 @@ impl<S: 'static> Hands<S> {
     }
 
     fn tap(&self, s: &mut S, tap: Tap, slack: f32, tx: &mut Tx) {
+        if self.choose_at(s, tap.at, tx) {
+            return;
+        }
         let state = (self.get_mut)(s);
         let hit = state.hit(tap.at, slack / state.scale());
         if tap.twice && hit.is_some() && hit == state.selected {
-            self.open(s, tx);
+            match state.subject().filter(|_| self.edit.is_some()) {
+                Some(subject) => self.start_naming(s, subject, tx),
+                None => {
+                    self.open(s, tx);
+                }
+            }
         } else {
             self.choose(s, hit, tx);
         }
     }
 
     fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
+        if self.edit.is_some()
+            && let Some(done) = self.edit_key(s, event, tx)
+        {
+            return done;
+        }
         let state = (self.get_mut)(s);
         if let Some(step) = pane::step_of(event, by, true) {
             state.board.step(step, tx);
@@ -770,6 +810,7 @@ pub struct TopologyView<S> {
     get: Get<S>,
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    edit: Option<Edit<S>>,
     list: bool,
     data: Loadable<()>,
 }
@@ -786,6 +827,7 @@ impl<S: 'static> TopologyView<S> {
             get: Rc::new(get),
             get_mut: Rc::new(get_mut),
             report: None,
+            edit: None,
             list: true,
             data: Loadable::Ready(()),
         }
@@ -794,6 +836,20 @@ impl<S: 'static> TopologyView<S> {
     /// What the host does with the user's actions.
     pub fn on_event(mut self, f: impl Fn(&mut S, TopologyEvent, &mut Tx) + 'static) -> Self {
         self.report = Some(Rc::new(f));
+        self
+    }
+
+    /// Lets the user edit the topology. The host gives each change that it accepts to an
+    /// [`EditHistory`] and shows that again with [`TopologyState::show`]. A double press gives
+    /// something another name then, while Enter still opens it.
+    ///
+    /// The host answers at once, by showing its history again. A change that does not show when the
+    /// handler ends counts as refused.
+    pub fn on_edit(
+        mut self,
+        f: impl Fn(&mut S, GraphEdit<TopologyChange>, &mut Tx) + 'static,
+    ) -> Self {
+        self.edit = Some(Rc::new(f));
         self
     }
 
@@ -833,12 +889,14 @@ impl<S: 'static> TopologyView<S> {
         if !matches!(self.data, Loadable::Ready(())) {
             return frame.child(loadable(place, &self.data, kit, |()| col()));
         }
-        if state.topology.parts().items().is_empty() {
+        let edits = self.edit.is_some();
+        if state.topology.parts().items().is_empty() && !edits {
             return frame.child(StatePanel::empty(place).build(kit));
         }
         let hands = Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
+            edit: self.edit.clone(),
             kit: Rc::new(kit.clone()),
         };
         let get_mut = Rc::clone(&self.get_mut);
@@ -846,8 +904,11 @@ impl<S: 'static> TopologyView<S> {
         let pane = self.pane(state, &hands, &reach, kit);
         // The scale is read after the pane has measured.
         let bar = bar(state, &hands, &reach, kit).build(&state.board.tools, kit, layer);
-        let frame = frame.child(bar).child(pane);
-        if self.list {
+        let line = edits.then(|| editing_view::line(state, &hands, kit, layer));
+        let frame = editing_view::framed(frame.child(bar), line, pane, &state.key, kit);
+        if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| edits) {
+            frame.child(editing_view::choice(state, choosing, &hands, kit))
+        } else if self.list {
             frame.child(list(state, &hands, kit))
         } else {
             frame
@@ -860,20 +921,24 @@ impl<S: 'static> TopologyView<S> {
         let viewport = pane::viewport(&key, kit);
         state.look(&boxes, viewport, kit);
         let layout = measures(kit);
-        // A finger is wide, a pointer is not.
-        let slack = if kit.touch_controls() {
-            layout.size.touch / 2.0
-        } else {
-            layout.space.control
-        };
+        let slack = slack_of(kit, layout.space.control);
         let words = kit.ext::<GraphMessages>();
         let label = format!("{}: {}", self.label, state.summary(&words));
         let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
-        let view = board::pane(&key, label, &state.board, reach, move |s, tap, tx| {
+        let edits = self.edit.is_some();
+        let grab = edits.then(|| hands.grabs());
+        let view = board::pane(&key, label, &state.board, reach, grab, move |s, tap, tx| {
             taps.tap(s, tap, slack, tx);
         })
         .role("tree")
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx));
+        let over = |view: El| match edits {
+            true => view.children(editing_view::over(state, hands, viewport, kit)),
+            false => view,
+        };
+        if boxes.boxes().is_empty() && edits && !state.only_problems {
+            return over(view);
+        }
         if boxes.boxes().is_empty() {
             return view.items_center().justify_center().child(
                 row()
@@ -899,15 +964,16 @@ impl<S: 'static> TopologyView<S> {
             words: &words,
             say: &|at| state.say(at, &words),
             turn: Some(&turn),
+            held: state.held(),
             kit,
         };
         let view = view.children(systems.build());
         if !state.board.overview_shows(kit) {
-            return view;
+            return over(view);
         }
         let all = systems.all().into_iter();
         let map = board::overview(&state.key, &state.board, boxes.size(), all, reach, kit);
-        view.child(map)
+        over(view.child(map))
     }
 }
 
@@ -1014,6 +1080,7 @@ pub(super) fn story_topology(state: &TopologyState, viewport: [f32; 2], kit: &Ki
         words: &words,
         say: &|at| state.say(at, &words),
         turn: None,
+        held: None,
         kit,
     };
     rune::el()
