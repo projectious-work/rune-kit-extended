@@ -4,9 +4,8 @@
 
 
 This page follows the frozen architecture,
-[`rune-kit-extended-architecture@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v2),
+[`rune-kit-extended-architecture@v7`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v7),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
-Version 0.2.1 fills most modules. `view::export` is still empty.
 
 ## Dependency direction
 
@@ -39,6 +38,9 @@ The library is one crate, released as Git tags, with two layers:
   and drawing. Only `view::render` talks to Rune's drawing and input functions, so
   a change in Rune stays in one place.
 
+Four packages in `crates/` build on it: adapters for SQLite and HTTP, simulation, and scenes. The
+library does not depend on them.
+
 `cargo xtask check` enforces these rules on every change, together with
 formatting, Clippy, documentation and tests. Feature specifications can add
 rules of their own to it.
@@ -68,7 +70,7 @@ style. Undo is a matter of keeping the proposals.
 
 Charts and planning views share one engine for scales, ticks, viewports and hit
 testing, drawn with Rune's own shapes. It follows ideas from D3 and Vega-Lite but
-uses no code from them. It draws lines, areas, points, bars, candles and Gantt bars.
+uses no code from them. It draws everything from lines, bars and candles to contours and Gantt bars.
 Its [speed is measured](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/performance.md)
 on a named computer.
 

@@ -23,6 +23,15 @@ theme the look stays neutral.
    let kit = color_theme("tokyo-night").map(|theme| theme.kit()).unwrap_or(kit);
    ```
 
+3. Give Rune's own controls the look of this library too, such as filled checked boxes and
+   edges that can be seen:
+
+   ```rust
+   use rune_kit_extended::view::tokens::Design;
+
+   let kit = Design::look(kit);
+   ```
+
 `kit()` calculates the colors on each call, so keep the result while the theme is in use.
 
 ## Follow light and dark
@@ -51,8 +60,7 @@ library does not remember the choice.
 ## Change a theme further
 
 A theme sets colors only. Distances, fonts and motion stay neutral. You can go on from its
-`Kit`, for example with `Kit::increased_contrast()` or with
-`Design::derive(&kit).apply(kit)`.
+`Kit`, for example with `Kit::increased_contrast()`. Do this before `Design::look`.
 
 Some colors differ from the original theme. Where a text, a sign or a chart color would be
 too hard to read, the library moves it until it reaches a contrast of 4.5 to 1 for text

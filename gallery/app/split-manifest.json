@@ -1,70 +1,70 @@
 {
-  "build_id": "714c4e453d2dcbbc",
+  "build_id": "0a65bce82d96f93e",
   "chunks": [
     {
-      "brotli_bytes": 407709,
-      "file": "charts.3decb174b3f4.wasm",
-      "hash": "3decb174b3f40c87eb3aafdbe8b597598896fb75447a65954dcb26d0e8d440f0",
+      "brotli_bytes": 408125,
+      "file": "charts.956cff571b46.wasm",
+      "hash": "956cff571b4612e3156e70da72240671dfe47ea0c7c5a93de798ecb407b6828e",
       "imports": [
         "main",
         "shared"
       ],
       "name": "charts",
-      "raw_bytes": 1456427,
+      "raw_bytes": 1456425,
       "split_points": [
         "__rune_split_impl_charts_load_charts_fa528231"
       ],
-      "sha256": "d0a3502bb97e8d98163b77bb479c82693e98b393b1513eb74dbd62043f960883"
+      "sha256": "865482762edc056bf6e93054949ebb14bbb421e2a80bf5079501e5a737a20b2a"
     },
     {
-      "brotli_bytes": 182902,
-      "file": "components.c3a6c374f38b.wasm",
-      "hash": "c3a6c374f38bf42f2bf637660c483aa7548f1d59b22c57fa7ec94b6126cdf3fc",
+      "brotli_bytes": 182652,
+      "file": "components.ea24d1b6e67a.wasm",
+      "hash": "ea24d1b6e67a16a748163e08b042248febca229eb3a1ad2132ef2fc3d27ee1e5",
       "imports": [
         "main",
         "shared"
       ],
       "name": "components",
-      "raw_bytes": 629795,
+      "raw_bytes": 629796,
       "split_points": [
         "__rune_split_impl_components_load_components_04a1c257"
       ],
-      "sha256": "aa6c4a23bb6b61f68bcc540815b658396d77e1a555aacecb28571d42abc0ef1e"
+      "sha256": "db8bc7cbd5685ddcb53e26c30780fc49bdad9192f4b7fee470a5bcc8af019b85"
     },
     {
-      "brotli_bytes": 145520,
-      "file": "data.0d26b3997203.wasm",
-      "hash": "0d26b3997203ffc97433a851bb6c2333c55e80eb08a15094f803a9ced214cd8c",
+      "brotli_bytes": 145704,
+      "file": "data.4b7936645e37.wasm",
+      "hash": "4b7936645e3730192d2334f9613d990e5e59a06254e98342f7086ea46182a248",
       "imports": [
         "main",
         "shared"
       ],
       "name": "data",
-      "raw_bytes": 542844,
+      "raw_bytes": 542837,
       "split_points": [
         "__rune_split_impl_data_load_data_3356bfca"
       ],
-      "sha256": "a5767e166fe945c7faed2e6aaa0ac78053aec772ef1e9eb33141a992e356d2e0"
+      "sha256": "b35caf1515dd99063b63b887b117c7e2700f8f64b02d6e5031a05e501994afe2"
     },
     {
-      "brotli_bytes": 857769,
-      "file": "documents.8f6c293b41b8.wasm",
-      "hash": "8f6c293b41b852650542138cc0a45efb8fbd31d76e03276e8fb80dafeb15cfe7",
+      "brotli_bytes": 856971,
+      "file": "documents.a458bdfb814d.wasm",
+      "hash": "a458bdfb814d037fbaddffb8bd55629a520a28ec8272e2fde2ec2677ceeef0ac",
       "imports": [
         "main",
         "shared"
       ],
       "name": "documents",
-      "raw_bytes": 2715347,
+      "raw_bytes": 2715271,
       "split_points": [
         "__rune_split_impl_documents_load_documents_f2322b87"
       ],
-      "sha256": "21dd1b21f06f878e08732f27c0e9f4361a862994789301bbd7fa5754c0e97311"
+      "sha256": "6346bb52edb35a508bd6a38931a7c305a0cb0d286b88de0af53ccdf7f5ba95a0"
     },
     {
-      "brotli_bytes": 335,
-      "file": "drawings.cda213118977.wasm",
-      "hash": "cda213118977ce1d036c151b96f20586773c3c17ac3d4169cb9b12153809099d",
+      "brotli_bytes": 351,
+      "file": "drawings.03feff0f52f7.wasm",
+      "hash": "03feff0f52f70de306269e0647fd51c55a9245b3e2f3d15bd3c18e3e1f1575b9",
       "imports": [
         "main",
         "shared"
@@ -74,27 +74,27 @@
       "split_points": [
         "__rune_split_impl_drawings_load_drawings_fd463948"
       ],
-      "sha256": "47b7acf830fa3a5a4bc921636830692f64b9b51c074929372a7f03e3cb405153"
+      "sha256": "10daa74ec6cc2190c4d932a997892f148c24e38a656495f87cdfa2032042dbef"
     },
     {
-      "brotli_bytes": 77710,
-      "file": "frame.96e053dcb700.wasm",
-      "hash": "96e053dcb7007f1442dab0c8b3b68a491d950184b4b8f26e105789d6f39e49ba",
+      "brotli_bytes": 77822,
+      "file": "frame.3a7fa406550b.wasm",
+      "hash": "3a7fa406550b7a3a9b0f4b9bde92926305a1fffaa16cec3a8f9ff57fb0ca82bb",
       "imports": [
         "main",
         "shared"
       ],
       "name": "frame",
-      "raw_bytes": 240904,
+      "raw_bytes": 241278,
       "split_points": [
         "__rune_split_impl_frame_load_frame_001a37e0"
       ],
-      "sha256": "6de1c4b107b42100d6b70cb2942538930351c4104044bba5eb53d9dc543172db"
+      "sha256": "9bc7056bc15982907103f03fabff3f6e2d41afb9b9d3f058c2a813e84351e1bb"
     },
     {
       "brotli_bytes": 13182,
-      "file": "internals.f7a02f02b920.wasm",
-      "hash": "f7a02f02b920bb8a1b2ef0a954d1e19bc4446da95009057a2fb15679ecb2d043",
+      "file": "internals.c5cfacaad060.wasm",
+      "hash": "c5cfacaad060d699115842882af834d7d9c1d7731f95b7e453ca7ca8709edead",
       "imports": [
         "main",
         "shared"
@@ -104,72 +104,72 @@
       "split_points": [
         "__rune_split_impl_internals_load_internals_94121837"
       ],
-      "sha256": "6493670acf1f743c99a4a5d6d4cab66b34ab0c416284b69120e719850b8c8e52"
+      "sha256": "751fd2ea82eef6dc028ebac48ee2d0acb88ff0ef90eb210e849da0b826cda60a"
     },
     {
-      "brotli_bytes": 278055,
-      "file": "notation.81aeda374858.wasm",
-      "hash": "81aeda3748582e2bcb3d916b295ef1e66a17602092ef3e5e0948040dfe122533",
+      "brotli_bytes": 277975,
+      "file": "notation.9fd1fff58f95.wasm",
+      "hash": "9fd1fff58f957a16eb99c4dcb239d74e2022d84fc485ee52ab84b352de5e07a9",
       "imports": [
         "main",
         "shared"
       ],
       "name": "notation",
-      "raw_bytes": 853855,
+      "raw_bytes": 853852,
       "split_points": [
         "__rune_split_impl_notation_load_notation_715081d6"
       ],
-      "sha256": "5dc9b5467b30fe0e7ce8959b5d3ccfd4020063e31098d553a5a827f88fbce6d5"
+      "sha256": "1c1837a7e04d3a0881e2b718cb2e36f8405cdab3fc8f06bc3867bb25d3fa80ca"
     },
     {
-      "brotli_bytes": 283464,
-      "file": "planning.ac5f1631b7f6.wasm",
-      "hash": "ac5f1631b7f66bb4f99a65ccfb832286e79ff7cec6faf90188b1c1cc5374dba6",
+      "brotli_bytes": 283517,
+      "file": "planning.00ff960bf934.wasm",
+      "hash": "00ff960bf934effb2c5ecdb44874045de9ae3b65b007b3a9a7b6c793de6d9a1d",
       "imports": [
         "main",
         "shared"
       ],
       "name": "planning",
-      "raw_bytes": 978029,
+      "raw_bytes": 978032,
       "split_points": [
         "__rune_split_impl_planning_load_planning_2e50bd8b"
       ],
-      "sha256": "97f3535579544dc33fe57845b9360a066f4a8bd5f534770cbbc49222058f779e"
+      "sha256": "b6cd3f797783b84b11922dd777fa47f7dbc1b1d585d063a88bcaffdcd9895c77"
     },
     {
-      "brotli_bytes": 300254,
-      "file": "rune.6cb6a35c3249.wasm",
-      "hash": "6cb6a35c32495c779dfbe19f5285457005a590b4a55666130bad5f58f9daa99b",
+      "brotli_bytes": 301173,
+      "file": "rune.a1011b01e779.wasm",
+      "hash": "a1011b01e779b0381d22636f8b0f5d4b5bec535469c4a83ba73836d7e8781ac1",
       "imports": [
         "main",
         "shared"
       ],
       "name": "rune",
-      "raw_bytes": 1104537,
+      "raw_bytes": 1107029,
       "split_points": [
         "__rune_split_impl_rune_load_rune_76d4aa86"
       ],
-      "sha256": "328ec679db3e446600c018b9d837423756de15dfa5b92644f895b55d55a05073"
+      "sha256": "57772c6f89e5be5c2781adfd089855633a4ce90ace66ac43eae85c543f80cbc0"
     },
     {
-      "brotli_bytes": 178912,
-      "file": "systems.1bce7776566a.wasm",
-      "hash": "1bce7776566a5fb447a8bd5c8c07b0dc90a3cf5854ccacf3a91822d660baf675",
+      "brotli_bytes": 178884,
+      "file": "systems.ae197f6b113f.wasm",
+      "hash": "ae197f6b113f37266ac4c888250f47c3d1beb1f7c26a703786a5d37d8cd7a265",
       "imports": [
         "main",
         "shared"
       ],
       "name": "systems",
-      "raw_bytes": 546322,
+      "raw_bytes": 546313,
       "split_points": [
         "__rune_split_impl_systems_load_systems_cdbd8798"
       ],
-      "sha256": "24b5a0c2f262e8f82b029a2cc5f31ac4ee8ed3d1555479f1fad8d3ba7b905257"
+      "sha256": "8136e91a89f5377d57fb9f779d78976025dfbb06ab9beee83f17fa898b731da6"
     },
     {
-      "brotli_bytes": 66240,
-      "file": "workbenches.bcf860419066.wasm",
-      "hash": "bcf8604190661866863558798dca90399e12674f6de64417fcf5a5fcce132589",
+      "brotli_bytes": 66358,
+      "file": "workbenches.b7f0c6753eeb.wasm",
+      "hash": "b7f0c6753eeb6479f3cedc51111753900d9d572a296ad7559656733d5f9adba7",
       "imports": [
         "main",
         "shared"
@@ -179,26 +179,26 @@
       "split_points": [
         "__rune_split_impl_workbenches_load_workbenches_f49c91ec"
       ],
-      "sha256": "6247afd84b71fc2ca9ca75d14d58f38f1a95b8b8bb8b51c0c80890fe45790e6c"
+      "sha256": "6ad6b6b227ccc296c2a36b264f8dda9f633bf2d83475e74522777ccb5db1d88b"
     }
   ],
   "main": {
-    "brotli_bytes": 4931894,
+    "brotli_bytes": 4931979,
     "file": "app_bg.wasm",
-    "hash": "c450e260ddf1313f79823aaa333331a205043db3260ab117b596cca25bef54a4",
-    "raw_bytes": 15099285,
-    "sha256": "183082e93513e1529cf9640b1f848991c14c00bf68703594a07a5a49326899fa"
+    "hash": "fb7644ce3590f23dee354bf1781120a0341b2de07ae08115fad33cba8ade0af7",
+    "raw_bytes": 15099971,
+    "sha256": "0e07f9517cd9d4b4196bb7c058081e2cda37a558a5859afce528a4b3f2553a3b"
   },
   "shared": {
-    "brotli_bytes": 2222179,
-    "file": "shared.5b0ffef9b57c.wasm",
-    "hash": "5b0ffef9b57c28f25e40a333939705b525a652d07b0985d23ad98eb683840e2b",
+    "brotli_bytes": 2223090,
+    "file": "shared.22bcb3e53b60.wasm",
+    "hash": "22bcb3e53b60f83a80393fa28121259f21aeff914d1ea6795e9d92873a439246",
     "imports": [
       "main"
     ],
     "name": "shared",
-    "raw_bytes": 7660329,
+    "raw_bytes": 7659960,
     "split_points": [],
-    "sha256": "4ae9863cf31be5943697bfd224874daeff5adda662a869463e691ce08ef5f239"
+    "sha256": "ae5115259c8a07c194f7a3f01cd7e820b71677196a2a78ae7b1cd4e3a20f920c"
   }
 }

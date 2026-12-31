@@ -3,31 +3,66 @@
 > Cargo features, API documentation, compatibility and files of the library.
 
 
-This page describes v0.2.1. To start with an example, see [Getting started](getting-started.md).
+To start with an example, see [Getting started](getting-started.md).
 The [gallery](../gallery.md) shows the components in your browser.
 
 ## Cargo features
 
+{{< callout type="info" title="Ahead of v0.2.1" >}}
+This table describes the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
+under "Unreleased" what is not in v0.2.1.
+{{< /callout >}}
+
 No feature is on by default. Each one turns on the features it needs.
 
-| Feature | Contains in v0.2.1 | Modules |
+| Feature | Contains | Modules |
 |---|---|---|
+| **Forms, frame and phones** | | |
 | `patterns` | forms and validation, property inspector, pagination, breadcrumbs, stepper, command palette, data and connection states, overview of accesses, approval of agent actions, version history, Kanban board, inputs for numbers, tags, lists, trees and files | `model::form`, `view::patterns` |
-| `workbench` | dashboard layouts and recipes for application layouts | `view::workbench` |
-| `data-grid` | the data grid, with sorting, filters, groups, editing, remote data, copy and paste, CSV and TSV; pivot tables | `model::grid`, `model::export`, `view::grid` |
-| `charts-core` | line, step, area, bar and scatter charts, live charts and sparklines | `model::chart`, `model::plot`, `view::charts` |
+| `special-inputs` | dates, lists with columns, stars, masked texts, one-time codes, signatures, QR codes and barcodes | `view::patterns` |
+| `workbench` | dashboards, docking, ribbon and recipes for application layouts | `view::workbench` |
+| `notices` | notification center, activity history, guided tours and first tasks | `view::notices` |
+| `mobile` | the frame of an application for phones | `view::mobile` |
+| **Tables** | | |
+| `data-grid` | the data grid, with sorting, filters, groups, trees, saved views, editing, remote data, copy and paste, CSV and TSV; pivot tables | `model::grid`, `model::export`, `view::grid` |
+| **Charts and maps** | | |
+| `charts-core` | line, step, area, bar and scatter charts, stacked and compared values, trends and forecasts, live charts and sparklines | `model::chart`, `model::plot`, `view::charts` |
 | `charts-financial` | candle and OHLC charts with volume | `view::charts` |
 | `charts-statistical` | histogram, box plot, heatmap, waterfall and Pareto charts; delivery charts such as burn-down and cumulative flow | `view::charts` |
-| `planning` | Gantt, roadmap, calendar and resource views, task network, critical path, capacity | `model::plan`, `view::planning` |
-| `document-view` | the Markdown document viewer | `view::document` |
+| `charts-network` | treemap, sunburst and Sankey diagram | `view::charts` |
+| `charts-special` | gauges, violins, contours, polar, ternary and Smith charts, functions, flow fields and the chart builder | `view::charts` |
+| `maps` | offline maps from GeoJSON | `model::map`, `view::map` |
+| **Planning** | | |
+| `planning` | Gantt, roadmap, calendar, resource and portfolio views, task network, critical path, capacity | `model::plan`, `view::planning` |
+| `scheduling` | calendars by the hour, repeated appointments and bookings | `model::schedule`, `view::schedule` |
+| `exchange` | plans from and to the XML format of Microsoft Project | `model::exchange` |
+| **Documents and editors** | | |
+| `document-view` | the Markdown document viewer, with numbered parts and references | `view::document`, `model::references` |
 | `embeds` | chart and plan blocks inside documents | `model::embed`, `view::embed` |
-| `stories` | specimens of the design tokens for galleries | `view::stories` |
+| `editors` | the Markdown editor, the block editor and comments | `model::editor`, `view::editor`, `view::comments` |
+| `canvas` | the free canvas | `model::canvas`, `view::canvas` |
+| `viewers` | file manager, paged documents, image editor, carousel, comparison and JSON tree | `model::viewers`, `view::viewers`, `view::files` |
+| `export` | tables and drawings as CSV, Excel, PNG, SVG or PDF | `model::export`, `view::export` |
+| `print` | pages of reports, tables and plans, with a preview and PDF | `view::print` |
+| **Graphs, drawings and notation** | | |
+| `diagrams` | views for Mermaid diagrams and for graphs of nodes and links | `view::graph` |
+| `node-editor` | large networks, trees, systems and an editor for graphs | `model::graph`, `view::graph` |
+| `drawings` | automata, syntax diagrams, mind maps, entities, circuits, geometry, timing, proofs, Feynman diagrams and quantum circuits | `model::drawing`, `view::graph` |
+| `math` | formulas in the notation of TeX, and a field to write them | `model::math`, `view::math` |
+| `algorithms` | algorithms in pseudocode | `model::algorithm`, `view::algorithm` |
+| `bibliography` | citations and a list of works from BibTeX | `model::bibliography`, `view::bibliography` |
+| `biology` | alignments, membrane proteins, trees of descent and pedigrees | `model::biology`, `view::biology` |
+| `chemistry` | formulas, reactions and structures | `model::chemistry`, `view::chemistry` |
+| `chess` | diagrams, a board and games | `model::chess`, `view::chess` |
+| `chords` | songs with chords, tablature and fingerings | `model::chords`, `view::chords` |
+| **Assistant and operations** | | |
+| `assistant` | a conversation with an AI service | `view::assistant` |
+| `operations` | log, catalog of services and status cards | `model::log`, `view::operations` |
+| **Look and storage** | | |
 | `themes` | the [color themes](color-themes/index.md), such as Tokyo Night and Catppuccin | `view::themes` |
 | `theme-projectious` | the [look of projectious.work](themes.md), with its fonts | `view::theme_projectious` |
+| `stories` | specimens of the design tokens for galleries | `view::stories` |
 | `serde` | stored table arrangements and dashboard layouts | `model::grid`, `view::workbench` |
-| `charts-network` | treemap, sunburst and Sankey diagram | `view::charts` |
-| `diagrams` | views for Mermaid diagrams and for graphs of nodes and links | `view::graph` |
-| `export` | the delimited text of the data grid without its view; no picture export yet | `model::export` |
 
 The [capability matrix](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/capability-matrix.md)
 says for each capability whether it is complete, partial or planned.

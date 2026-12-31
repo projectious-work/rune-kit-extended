@@ -40,13 +40,14 @@ On Debian or Ubuntu, a window also needs the packages
    use rune_kit_extended::model::plot::Sample;
    use rune_kit_extended::rune_kit::Kit;
    use rune_kit_extended::view::charts::{ChartState, ChartView};
+   use rune_kit_extended::view::tokens::Design;
 
    struct App {
        chart: ChartState,
    }
 
    fn view(app: &App, _: &mut Cx<App>) -> El {
-       let kit = Kit::neutral(false);
+       let kit = Design::look(Kit::neutral(false));
        let chart = ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart);
        col().w_full().h_full().padding(16.0).fill(kit.c.bg_base).child(chart.build(app, &kit))
    }
