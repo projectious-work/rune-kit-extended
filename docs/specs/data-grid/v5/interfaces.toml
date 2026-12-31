@@ -1,4 +1,4 @@
-# Interface catalog of data-grid (feature v3).
+# Interface catalog of data-grid (feature v5).
 catalog_version = 1
 architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
 
@@ -81,6 +81,7 @@ alignment = "numbers stand at the end of the cell; for a column without an edito
 host_parts = ["render(column, value, kit) -> Option<El>", "format(column, value) -> String", "editor(column, f(value, kit, CellEdit) -> El); CellEdit gives the handlers commit(value) and cancel()"]
 data = "data(Loadable<()>) shows the preset for anything but Ready"
 slow_text = "a cell whose text has the effort of paragraph_effort in document-viewer@v3, alone or with the others in view, shows its first 1,000 characters and an ellipsis; a total or filter shows its beginning"
+shown_marks = "in a cell beyond the marks of document-viewer@v3 the marks count together at most 48, or 12 for every four letters of 6 points that have a place in the cell if that is more; each counts its weight, but at least 12 for each part it is drawn as and at least 24 for a mark of one script outside U+0000-06FF, U+0780-07FF, U+0900-0BFF, U+0E00-0E7F, U+1720-173F, U+1A00-1A1F and U+A900-A92F"
 requests = "one request covers the missing rows within 100 rows of the first one that comes into view; DataGridState::answer(RequestId) -> Applied"
 column_manager = "show, freeze, move and sort each column with buttons and check boxes; one press on sort goes from none to ascending, descending and none; the last visible column cannot be hidden"
 clear_filters = "clear removes the condition too"

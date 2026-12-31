@@ -1,4 +1,4 @@
-# data-grid: requirements (feature, v4)
+# data-grid: requirements (feature, v5)
 
 Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused. Names, order and formats are in
 `interfaces.toml`, which prevails for them.
@@ -20,7 +20,7 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-007** If an identity of rows or columns occurs twice, then `plan` SHALL return `duplicate_id`; if the
   configuration names a column that does not exist, `unknown_id`.
 - **DGR-008** Applying an answer whose request identity is not current SHALL return `Stale` and change nothing.
-- **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read, also one that `data-grid@v2` or `data-grid@v3` stored; reading an unknown
+- **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read, also one that `data-grid@v2` to `data-grid@v4` stored; reading an unknown
   `schema_version` SHALL fail with an error that names `unsupported_version` and that number, and leave the state
   unchanged. `Custom` filters are not stored.
   A stored width outside `column_widths` SHALL become the nearest one inside.
@@ -65,7 +65,7 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
   event. An unknown row SHALL change nothing. The user SHALL be able to empty the selection by keyboard.
 - **DGR-044** Numbers SHALL stand at the end of their cell, also in a column without an editor.
 - **DGR-045** A grid whose host uses none of the additions of `added_types`, `tree-table`, `detail-rows`, `range-entry` and
-  `grid-formats` SHALL look and work as in `data-grid@v3`, except for `DGR-044`, `DGR-046`, `DGR-047`,
+  `grid-formats` SHALL look and work as in `data-grid@v4`, except for `DGR-044`, `DGR-046`, `DGR-047`,
   `DGR-048` and `DGR-051`.
 - **DGR-046** Where the host formats no value, the grid and the pivot SHALL write values for people, in the language of the texts:
   "Yes" and "No" for Boolean values, numbers with groups, and days with the name of their month. A whole number SHALL get groups from
@@ -88,9 +88,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
   SHALL be the whole text, unless `DGR-043` applies. A total, a filter or the head of a
   group SHALL show at most 1,000 characters.
 - **DGR-050** If the cells in view hold more marks on letters than `marks` of `document-viewer@v3` allows, then the
-  further ones SHALL show the text up to the fourth such mark, in a wide cell up to one mark for every three letters that
-  have a place in it, and an ellipsis. The same SHALL hold for rare and invisible characters that cost as much, and for cells that
-  exceed the measure of `DGR-043` only together. A vowel sign that Unicode takes apart SHALL count once for each part.
+  further ones SHALL show the text only as far as its marks stay within `data_grid.shown_marks`, and an ellipsis. The same SHALL
+  hold for rare and invisible characters that cost as much, and for cells that exceed the measure of `DGR-043` only together.
 
 ## Quality
 

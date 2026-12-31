@@ -1,4 +1,4 @@
-# data-grid: overview (feature, v4)
+# data-grid: overview (feature, v5)
 
 Non-normative. Requirements (`DGR-NNN`) are in `requirements.md`; names, order and formats in `interfaces.toml`.
 Basis: `rune-kit-extended-architecture@v7`. Roadmap: F-08, F-42, F-71, F-72, F-73,
@@ -7,7 +7,7 @@ F-82, F-83, F-93, F-94.
 ## Goal
 
 Users sort, filter, select, edit, arrange and export large tables. Selection follows the row, and exact numbers
-stay exact (`RKE-026` to `RKE-032`, `RKE-059`). Version 4 gives the grid the places where its eight
+stay exact (`RKE-026` to `RKE-032`, `RKE-059`). Version 5 gives the grid the places where its eight
 additions join it, and conditions in the arrangement.
 
 ## Parts
@@ -34,7 +34,7 @@ Aggregates of the host stay out: `Aggregate` is a closed set. The extension poin
 ## Success criteria
 
 - An arrangement that version 0.1.0 stored is read (journey J2, step 5).
-- The tests of version 3 pass; one of them names another unknown version, because 2 is known now (journey J5, step 5).
+- The tests of version 4 pass; one of them names another unknown version, because 2 is known now (journey J5, step 5).
 
 ## Assumptions and dependencies
 
@@ -72,6 +72,7 @@ Approving this version settles these questions as written:
 | Does an empty cell match `Contains("")`? | No; missing never matches a text |
 | Copied text that looks like a formula also gets a leading `'`, so a copy pasted back into the grid shows it | Kept: the safe choice for spreadsheets; the host can turn it off |
 | The grid has no story, against `RKA-052` | Accepted: a story is built from a `Kit` alone, and Rune's table builds its rows from the state of the app. The pictures of the acceptance tests and the workbench example (F-45) show the grid |
+| Should wide cells beyond the measure show as many marks as narrow ones? | No. They have more room, so four would look broken; but they get one for every four letters instead of three, and heavy marks count more |
 | Can the host change the limits of an arrangement? | No. 256 filters are more than a table has columns in use |
 | A file with semicolons instead of the apostrophe inside a text? | Not now: then a spreadsheet set to commas has the same gap |
 
@@ -89,4 +90,4 @@ None. The questions of earlier versions are settled above.
 ## Release and rollback
 
 Hosts that build `ViewConfig` or `Query` field by field add `condition`, and a server passes it on. The change is taken back by a
-release with version 3; arrangements that were stored meanwhile are refused then, and the host starts with the default.
+release with version 4; arrangements that were stored meanwhile are refused then, and the host starts with the default.

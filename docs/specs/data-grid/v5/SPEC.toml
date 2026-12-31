@@ -1,8 +1,8 @@
 slug = "data-grid"
 kind = "feature"
-version = 4
+version = 5
 status = "draft"
-supersedes = "data-grid@v3"
+supersedes = "data-grid@v4"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-08", "F-42", "F-71", "F-72", "F-73", "F-82", "F-83", "F-93", "F-94"]
 

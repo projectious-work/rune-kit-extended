@@ -1,4 +1,4 @@
-# data-grid: changes from v3 to v4
+# data-grid: changes from v4 to v5
 
 **Rationale:** eight additions of the roadmap join the grid: rows below rows, details, conditions, saved views, actions on many
 rows, entry into blocks, formats and charts from cells. Each has its own specification; this version names what the grid itself gets.
@@ -15,4 +15,4 @@ rows), `DGR-032` and `DGR-040` (new events beside the old ones), `DGR-042` (seve
 
 **Retired requirements:** none.
 
-**Files that differ from v3:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`, `summary.md`. New: `design/task-list.png`. `FREEZE.sha256` of v3 is not copied.
+**Files that differ from v4:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`, `summary.md`. New: `design/task-list.png`. `FREEZE.sha256` of v4 is not copied.
