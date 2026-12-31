@@ -1,4 +1,6 @@
-//! [`TreeDiagramView`]: a hierarchy as cards that open and close (`tree-diagram@v1`).
+//! [`TreeDiagramView`]: a hierarchy as cards that open and close (`tree-diagram@v2`).
+
+mod editing;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -8,9 +10,11 @@ use rune_kit::Kit;
 
 use super::board::{self, Board, Reach, Start, Tap};
 use super::branches::{self, Branches};
+use super::editing::{Edits, GraphEdit, Hand};
+use super::editing_view;
 use super::pane;
 use crate::model::base::{Id, Loadable};
-use crate::model::graph::{Direction, Tree, TreePlaces};
+use crate::model::graph::{Direction, EditHistory, Tree, TreeChange, TreePlaces};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::{Act, StatePanel, ToolItem, loadable};
 use crate::view::tokens::{caption, measures};
@@ -50,6 +54,11 @@ pub struct TreeDiagramState {
     aim: Option<usize>,
     /// The places as last computed, with the size of the cards that they are for.
     places: RefCell<Option<([f32; 2], Rc<TreePlaces>)>>,
+    /// The size of a card as last built.
+    card: Cell<[f32; 2]>,
+    /// The room between two cards of one level, as last built.
+    gap: Cell<f32>,
+    edits: Edits,
 }
 
 impl TreeDiagramState {
@@ -65,18 +74,37 @@ impl TreeDiagramState {
             selected: None,
             aim: None,
             places: RefCell::new(None),
+            card: Cell::new([0.0; 2]),
+            gap: Cell::new(0.0),
+            edits: Edits::default(),
         }
     }
 
     /// Shows this hierarchy. Entries that are still there stay open or closed and selected; new ones
     /// are open.
     pub fn set_tree(&mut self, tree: Tree) {
+        self.edits.steps = [false; 2];
+        self.replace(tree);
+        self.board.forget();
+    }
+
+    /// Shows the hierarchy of this history, and whether there are steps to undo and redo. Unlike
+    /// [`Self::set_tree`], the view stays where it is.
+    pub fn show(&mut self, history: &EditHistory<Tree>) {
+        self.edits.steps = [history.can_undo(), history.can_redo()];
+        if self.tree != *history.now() {
+            self.replace(history.now().clone());
+        }
+    }
+
+    fn replace(&mut self, tree: Tree) {
         let selected = self.selected().cloned();
         let was = |id: &Id| self.tree.position(id).is_some_and(|at| self.folded[at]);
         self.folded = tree.items().iter().map(|item| was(item.id())).collect();
         self.tree = tree;
+        self.edits.clean(|id| self.tree.position(id).is_some());
         self.selected = None;
-        self.forget();
+        self.places.replace(None);
         self.select(selected.as_ref());
     }
 
@@ -148,7 +176,7 @@ impl TreeDiagramState {
         let mut above = self.selected.and_then(|at| self.tree.parent(at));
         while let Some(at) = above {
             if std::mem::take(&mut self.folded[at]) {
-                self.forget();
+                self.places.replace(None);
             }
             above = self.tree.parent(at);
         }
@@ -187,7 +215,9 @@ impl TreeDiagramState {
         {
             return Rc::clone(places);
         }
+        self.card.set(card);
         let gap = branches::gap(self.direction(), kit);
+        self.gap.set(gap[1 - self.direction().along()]);
         let folded = |at: usize| self.folded[at];
         let places = Rc::new(self.tree.arranged(folded, self.direction(), card, gap));
         self.places.replace(Some((card, Rc::clone(&places))));
@@ -219,6 +249,16 @@ impl TreeDiagramState {
         let (card, places) = places.as_ref()?;
         let found = places.cards().iter().find(|(n, _)| *n == at)?;
         Some((found.1, *card))
+    }
+
+    /// The entry whose card is at a point of the content.
+    fn card_at(&self, at: [f32; 2]) -> Option<usize> {
+        let places = self.places.borrow();
+        let (card, places) = places.as_ref()?;
+        let within =
+            |place: &[f32; 2]| (0..2).all(|i| at[i] >= place[i] && at[i] <= place[i] + card[i]);
+        let found = places.cards().iter().find(|(_, place)| within(place));
+        found.map(|(at, _)| *at)
     }
 
     fn reveal(&mut self, tx: &mut Tx) {
@@ -311,12 +351,14 @@ impl TreeDiagramState {
 type Get<S> = Rc<dyn Fn(&S) -> &TreeDiagramState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut TreeDiagramState>;
 type Report<S> = Rc<dyn Fn(&mut S, TreeDiagramEvent, &mut Tx)>;
+type Edit<S> = Rc<dyn Fn(&mut S, GraphEdit<TreeChange>, &mut Tx)>;
 type CardOf<S> = Rc<dyn Fn(&S, &Id, &Kit) -> El>;
 
 /// What the handlers of one build share.
 struct Hands<S> {
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    edit: Option<Edit<S>>,
     kit: Rc<Kit>,
 }
 
@@ -325,6 +367,7 @@ impl<S> Clone for Hands<S> {
         Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
+            edit: self.edit.clone(),
             kit: Rc::clone(&self.kit),
         }
     }
@@ -393,22 +436,24 @@ impl<S: 'static> Hands<S> {
     }
 
     fn tap(&self, s: &mut S, tap: Tap, tx: &mut Tx) {
+        if self.choose_at(s, tap.at, tx) {
+            return;
+        }
         let state = (self.get_mut)(s);
-        let hit = state.places.borrow().as_ref().and_then(|(card, places)| {
-            let within = |place: &[f32; 2]| {
-                (0..2).all(|i| tap.at[i] >= place[i] && tap.at[i] <= place[i] + card[i])
-            };
-            let found = places.cards().iter().find(|(_, place)| within(place));
-            found.map(|(at, _)| *at)
-        });
+        let hit = state.card_at(tap.at);
         if tap.twice && hit.is_some() && hit == state.selected {
-            self.open(s, tx);
+            self.open_or_name(s, tx);
         } else {
             self.choose(s, hit, tx);
         }
     }
 
     fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
+        if self.edit.is_some()
+            && let Some(done) = self.edit_key(s, event, tx)
+        {
+            return done;
+        }
         let state = (self.get_mut)(s);
         if let Some(step) = pane::step_of(event, by, true) {
             state.board.step(step, tx);
@@ -482,6 +527,7 @@ pub struct TreeDiagramView<S> {
     get: Get<S>,
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    edit: Option<Edit<S>>,
     card: Option<CardOf<S>>,
     card_size: Option<[f32; 2]>,
     data: Loadable<()>,
@@ -499,6 +545,7 @@ impl<S: 'static> TreeDiagramView<S> {
             get: Rc::new(get),
             get_mut: Rc::new(get_mut),
             report: None,
+            edit: None,
             card: None,
             card_size: None,
             data: Loadable::Ready(()),
@@ -508,6 +555,14 @@ impl<S: 'static> TreeDiagramView<S> {
     /// What the host does with the user's actions.
     pub fn on_event(mut self, f: impl Fn(&mut S, TreeDiagramEvent, &mut Tx) + 'static) -> Self {
         self.report = Some(Rc::new(f));
+        self
+    }
+
+    /// Lets the user edit the hierarchy. The host gives each change that it accepts to an
+    /// [`EditHistory`] and shows that again with [`TreeDiagramState::show`]. A double press gives an
+    /// entry another name then, while Enter still opens it.
+    pub fn on_edit(mut self, f: impl Fn(&mut S, GraphEdit<TreeChange>, &mut Tx) + 'static) -> Self {
+        self.edit = Some(Rc::new(f));
         self
     }
 
@@ -554,12 +609,14 @@ impl<S: 'static> TreeDiagramView<S> {
         if !matches!(self.data, Loadable::Ready(())) {
             return frame.child(loadable(place, &self.data, kit, |()| col()));
         }
-        if state.tree.items().is_empty() {
+        let edits = self.edit.is_some();
+        if state.tree.items().is_empty() && !edits {
             return frame.child(StatePanel::empty(place).build(kit));
         }
         let hands = Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
+            edit: self.edit.clone(),
             kit: Rc::new(kit.clone()),
         };
         let words = kit.ext::<GraphMessages>();
@@ -580,7 +637,13 @@ impl<S: 'static> TreeDiagramView<S> {
             .tool(unfold.keep(1), opens)
             .tool(fold, closes)
             .build(&state.board.tools, kit, layer);
-        frame.child(bar).child(pane).child(
+        let frame = frame.child(bar);
+        let frame = frame.children(edits.then(|| editing_view::line(state, &hands, kit, layer)));
+        if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| edits) {
+            let choice = editing_view::choice(state, choosing, &hands, kit);
+            return frame.child(pane).child(choice);
+        }
+        frame.child(pane).child(
             text(state.summary(&words))
                 .key(format!("{}/summary", state.key))
                 .role("status")
@@ -611,7 +674,9 @@ impl<S: 'static> TreeDiagramView<S> {
             hands.clone(),
             pane::pan_step(kit),
         );
-        let view = board::pane(&key, label, &state.board, reach, move |s, tap, tx| {
+        let edits = self.edit.is_some();
+        let grab = edits.then(|| hands.grabs());
+        let view = board::pane(&key, label, &state.board, reach, grab, move |s, tap, tx| {
             taps.tap(s, tap, tx);
         })
         .role("tree")
@@ -636,15 +701,19 @@ impl<S: 'static> TreeDiagramView<S> {
             say: &|at| state.say(at, &words),
             content: content.as_ref().map(|c| c as &dyn Fn(&Id) -> El),
             turn: Some(&turn),
+            held: state.held(),
             kit,
         };
-        let view = view.children(branches.build());
-        if !state.board.overview_shows(kit) {
-            return view;
+        let mut view = view.children(branches.build());
+        if state.board.overview_shows(kit) {
+            let all = branches.all();
+            let map = board::overview(&state.key, &state.board, places.size(), all, reach, kit);
+            view = view.child(map);
         }
-        let all = branches.all();
-        let map = board::overview(&state.key, &state.board, places.size(), all, reach, kit);
-        view.child(map)
+        if edits {
+            view = view.children(editing_view::over(state, hands, viewport, kit));
+        }
+        view
     }
 }
 
@@ -670,6 +739,7 @@ pub(super) fn story_tree(state: &TreeDiagramState, viewport: [f32; 2], kit: &Kit
         say: &|at| state.say(at, &words),
         content: None,
         turn: None,
+        held: None,
         kit,
     };
     rune::el()

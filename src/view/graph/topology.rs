@@ -869,7 +869,7 @@ impl<S: 'static> TopologyView<S> {
         let words = kit.ext::<GraphMessages>();
         let label = format!("{}: {}", self.label, state.summary(&words));
         let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
-        let view = board::pane(&key, label, &state.board, reach, move |s, tap, tx| {
+        let view = board::pane(&key, label, &state.board, reach, None, move |s, tap, tx| {
             taps.tap(s, tap, slack, tx);
         })
         .role("tree")

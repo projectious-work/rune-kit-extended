@@ -38,6 +38,8 @@ pub(super) struct Board {
     /// How far the look is moved: the first one until the user moves it, and later ones where the pane
     /// has another size.
     shift: Cell<[f32; 2]>,
+    /// The point of the content at its top left corner.
+    origin: Cell<[f32; 2]>,
     /// The size of the pane for which the user chose the look; none where all of it shows.
     anchor: Option<[f32; 2]>,
     /// The line of buttons above the pane.
@@ -65,6 +67,9 @@ pub(super) struct Tap {
 
 /// How handlers reach the board in the state of the host.
 pub(super) type Reach<S> = Rc<dyn Fn(&mut S) -> &mut Board>;
+
+/// What takes a drag on the pane before the board does; `true` where the board does not get it.
+pub(super) type Grab<S> = Rc<dyn Fn(&mut S, &Drag, &mut Tx) -> bool>;
 
 impl Board {
     /// Forgets how the drawing was looked at: it starts again.
@@ -107,6 +112,11 @@ impl Board {
         self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
     }
 
+    /// Says where the content begins, for one that does not begin at 0, 0.
+    pub(super) fn begin_at(&self, origin: [f32; 2]) {
+        self.origin.set(origin);
+    }
+
     /// Takes the sizes of this build.
     pub(super) fn measure(
         &self,
@@ -133,7 +143,8 @@ impl Board {
         });
         self.shift.set(moved);
         if let Some(start) = start {
-            let here = self.zoom.to_viewport(start.toward);
+            self.shift.set([0.0; 2]);
+            let here = self.place(start.toward);
             self.shift.set([0, 1].map(|i| {
                 let most = (content[i] * scale + 2.0 * padding - viewport[i]).max(0.0) / 2.0;
                 (viewport[i] / 2.0 - here[i]).clamp(-most, most)
@@ -143,15 +154,16 @@ impl Board {
 
     /// Where a point of the content is in the pane.
     pub(super) fn place(&self, at: [f32; 2]) -> [f32; 2] {
-        let [x, y] = self.shift.get();
-        let at = self.zoom.to_viewport(at);
+        let ([x, y], [left, top]) = (self.shift.get(), self.origin.get());
+        let at = self.zoom.to_viewport([at[0] - left, at[1] - top]);
         [at[0] + x, at[1] + y]
     }
 
     /// Which point of the content is there in the pane.
     pub(super) fn content(&self, at: [f32; 2]) -> [f32; 2] {
-        let [x, y] = self.shift.get();
-        self.zoom.to_content([at[0] - x, at[1] - y])
+        let ([x, y], [left, top]) = (self.shift.get(), self.origin.get());
+        let at = self.zoom.to_content([at[0] - x, at[1] - y]);
+        [at[0] + left, at[1] + top]
     }
 
     /// The point of the content in the middle of the pane.
@@ -225,6 +237,12 @@ impl Board {
             .pan_by([there[0] - here[0], there[1] - here[1]], tx);
     }
 
+    /// Pans by points of the pane.
+    pub(super) fn nudge(&mut self, by: [f32; 2], tx: &mut Tx) {
+        self.take(tx);
+        self.zoom.pan_by(by, tx);
+    }
+
     fn roll(&mut self, roll: Roll, tx: &mut Tx) {
         self.take(tx);
         match roll {
@@ -287,6 +305,7 @@ pub(super) fn pane<S: 'static>(
     label: String,
     board: &Board,
     reach: &Reach<S>,
+    grab: Option<Grab<S>>,
     tapped: impl Fn(&mut S, Tap, &mut Tx) + 'static,
 ) -> El {
     let (drags, rolls, own) = (Rc::clone(reach), Rc::clone(reach), key.to_owned());
@@ -308,6 +327,9 @@ pub(super) fn pane<S: 'static>(
         .on_drag(move |s: &mut S, drag, tx| {
             if drag.phase == Phase::Down {
                 tx.focus(own.clone(), false);
+            }
+            if grab.as_ref().is_some_and(|grab| grab(s, drag, tx)) {
+                return;
             }
             if let Some(tap) = drags(s).drag(drag, tx) {
                 tapped(s, tap, tx);
@@ -373,7 +395,10 @@ pub(super) fn overview<S: 'static>(
     let look = Overview {
         viewport: board.zoom.geom().viewport,
         visible: board.visible(),
-        content: [0.0, 0.0, content[0], content[1]],
+        content: {
+            let [left, top] = board.origin.get();
+            [left, top, content[0], content[1]]
+        },
     };
     let reach = Rc::clone(reach);
     let center = move |s: &mut S, at, tx: &mut Tx| reach(s).center(at, tx);

@@ -388,9 +388,16 @@ impl<S: 'static> NetworkMapView<S> {
         };
         let label = format!("{}: {}", self.label, state.summary(&hands.words));
         let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
-        let view = board::pane(&key, label, &state.board, &reach, move |s, tap, tx| {
-            taps.tap(s, tap, slack, tx);
-        })
+        let view = board::pane(
+            &key,
+            label,
+            &state.board,
+            &reach,
+            None,
+            move |s, tap, tx| {
+                taps.tap(s, tap, slack, tx);
+            },
+        )
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx));
         let get_mut = Rc::clone(&self.get_mut);
         let view = hovered(view, move |s: &mut S, at, _: &mut Tx| {
