@@ -5,11 +5,15 @@ weight: 15
 icon: book
 ---
 
-This page describes the current state of the repository, which can be ahead of the last
-[release](../changelog/_index.md). To start with an example, see [Getting started](getting-started.md).
+To start with an example, see [Getting started](getting-started.md).
 The [gallery](../gallery.md) shows the components in your browser.
 
 ## Cargo features
+
+{{< callout type="info" title="Ahead of v0.2.1" >}}
+This table describes the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
+under "Unreleased" what is not in v0.2.1.
+{{< /callout >}}
 
 No feature is on by default. Each one turns on the features it needs.
 

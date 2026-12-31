@@ -13,8 +13,8 @@
 
 > [!IMPORTANT]
 > **Project status: early, v0.2.1.** The components of the table below are built
-> and tested headless on Linux and macOS, and the [gallery](docs/gallery.md) shows them. Their
-> interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
+> and tested headless on Linux, those of v0.2.1 on macOS too, and the [gallery](docs/gallery.md)
+> shows them. Their interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
 > the [reference desktop](docs/performance.md). Nothing is published on crates.io. The
 > [capability matrix](docs/capability-matrix.md) says what is complete and what is partial.
 
@@ -44,9 +44,12 @@ It draws natively with Rune, in your application's look:
 *Plan: tasks, milestones and dependencies, changed by pointer or keyboard.*
 
 **[Open the gallery](https://projectious-work.github.io/rune-kit-extended/gallery/)** to try every component in your browser,
-without installing anything.
+without installing anything. It shows the `main` branch too.
 
 ## Scope
+
+This table describes the `main` branch, which is ahead of v0.2.1. The
+[changelog](CHANGELOG.md) lists under "Unreleased" what the next version adds.
 
 | Area | What it adds |
 | --- | --- |

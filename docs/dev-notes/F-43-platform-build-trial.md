@@ -94,3 +94,22 @@ target is only checked from Linux.
 After the correction, `cargo test --lib --tests --all-features --locked --target aarch64-apple-darwin --no-fail-fast` ran
 on the same Mac at `6c87a17`: all 840 tests of the library passed. The record therefore lists `aarch64-apple-darwin` at
 level `headless`.
+
+## 2026-12-31 Results for v0.2.1
+
+**Roadmap item:** F-43, specification `platform-build-trial@v1`. **Reader:** whoever prepares the next release.
+
+`cargo xtask platform` ran for the release v0.2.1 in a cloud container (Linux, x86_64) and on the owner's Mac (Apple silicon):
+10 steps passed and 8 were skipped in the container, 5 passed and 13 were skipped on the Mac, none failed. The released commit
+differs from the tested one only in the compatibility record. Parts came from the build cache, so the times are no measurements.
+
+| Date | Commit | Host | Target | Check | Build | Headless | Level | Note |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-31 | 38298389 | x86_64-unknown-linux-gnu | x86_64-unknown-linux-gnu | ok 73.5 s | ok 100.2 s | ok 1296.2 s | headless | — |
+| 2026-12-31 | 38298389 | x86_64-unknown-linux-gnu | aarch64-unknown-linux-gnu | ok 68.7 s | ok 102.6 s | skip | build | headless: this host cannot run it |
+| 2026-12-31 | 38298389 | x86_64-unknown-linux-gnu | aarch64-apple-darwin | ok 77.9 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-31 | 38298389 | x86_64-unknown-linux-gnu | x86_64-apple-darwin | ok 66.3 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-31 | 38298389 | x86_64-unknown-linux-gnu | x86_64-pc-windows-msvc | ok 14.1 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-31 | 38298389 | x86_64-unknown-linux-gnu | wasm32-unknown-unknown | ok 77.1 s | ok 105.6 s | skip | build | headless: no web test runner |
+| 2026-12-31 | 38298389 | aarch64-apple-darwin | aarch64-apple-darwin | ok 0.1 s | ok 0.1 s | ok 998.5 s | headless | check and build from the cache of an earlier run |
+| 2026-12-31 | 38298389 | aarch64-apple-darwin | wasm32-unknown-unknown | ok 7.2 s | ok 22.4 s | skip | build | headless: no web test runner |

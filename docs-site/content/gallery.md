@@ -9,6 +9,11 @@ The [list of all pages](#all-pages) leads straight to each one.
 
 {{< gallery-build >}}
 
+{{< callout type="info" title="Ahead of v0.2.1" >}}
+This gallery shows the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
+under "Unreleased" what is not in v0.2.1.
+{{< /callout >}}
+
 ## Where to start
 
 | Page | What you can try |

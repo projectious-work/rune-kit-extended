@@ -8,8 +8,7 @@ icon: list
 This page follows the frozen concept,
 [`rune-kit-extended@v5`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v5).
 The [reference](reference.md) lists what each Cargo feature contains, and the
-[roadmap](roadmap.md) shows the order of work. Both can be ahead of the last
-[release](../changelog/_index.md).
+[roadmap](roadmap.md) shows the order of work.
 
 ## Who it is for
 
@@ -21,6 +20,11 @@ The [reference](reference.md) lists what each Cargo feature contains, and the
 - **Reviewers**, who check each component in a gallery, in light and dark.
 
 ## Capability areas
+
+{{< callout type="info" title="Ahead of v0.2.1" >}}
+These areas describe the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
+under "Unreleased" what is not in v0.2.1.
+{{< /callout >}}
 
 | Area | What it adds to Rune Kit | Try it |
 |---|---|---|

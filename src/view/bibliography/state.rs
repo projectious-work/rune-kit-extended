@@ -9,7 +9,7 @@ use rune_kit::markdown::{Block, Inline, parse_cached_with};
 use crate::model::base::ModelError;
 use crate::model::base::effort::brief;
 use crate::model::bibliography::{Bibliography, CitationStyle, CitationWords, Cited};
-use crate::view::document::{DocumentLimits, DocumentState, dialect};
+use crate::view::document::{DocumentLimits, DocumentState, dialect, line_breaks};
 
 /// How many works the list builds at first, and how many more with each press.
 pub(super) const SHOWN: usize = 200;
@@ -61,7 +61,7 @@ fn blocks(cited: &Cited) -> Vec<usize> {
         }
     }
     let mut out = vec![0; cited.places().len()];
-    let parsed = parse_cached_with(cited.markdown(), dialect());
+    let parsed = parse_cached_with(&line_breaks(cited.markdown()), dialect());
     for (at, block) in parsed.iter().enumerate() {
         walk(std::slice::from_ref(block), &mut |target| {
             let place = target.strip_prefix('#').and_then(|own| cited.target(own));
