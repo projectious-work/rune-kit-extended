@@ -1,6 +1,7 @@
-//! The pages of the feature `node-editor`: large networks (`network-layouts@v1`), a hierarchy
-//! (`tree-diagram@v1`), systems (`topology-view@v1`) and the node editor (`node-editor@v1`). Each one is
-//! made when it is opened first.
+//! The pages of the feature `node-editor`: large networks (`network-layouts@v2`), a hierarchy
+//! (`tree-diagram@v2`), systems (`topology-view@v2`) and the node editor (`node-editor@v1`). Each one is
+//! made when it is opened first. The host keeps the history of what the user changes, accepts what the
+//! model allows, and can begin again.
 
 #[path = "graphs/editor.rs"]
 mod editor;
@@ -12,7 +13,9 @@ mod topology;
 mod tree;
 
 use rune::{El, col, row};
-use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
+use rune_kit_extended::model::graph::{EditHistory, Editable};
+use rune_kit_extended::rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
+use rune_kit_extended::view::graph::GraphEdit;
 
 use super::{Gallery, Page, phone};
 
@@ -48,6 +51,45 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     };
     // Fixed data without a fault is never refused.
     shown.unwrap_or_else(col)
+}
+
+/// Does what the user wants with a history, and says what happened; `None` where nothing did.
+fn edit<G: Editable>(
+    history: &mut EditHistory<G>,
+    edit: &GraphEdit<G::Change>,
+    said: impl Fn(&G::Change) -> String,
+) -> Option<String> {
+    match edit {
+        GraphEdit::Proposed(change) => Some(match history.apply(change) {
+            Ok(()) => said(change),
+            Err(error) => format!("Refused: {error}"),
+        }),
+        GraphEdit::Undo => history.undo().then(|| "Undone".into()),
+        GraphEdit::Redo => history.redo().then(|| "Done again".into()),
+        // Also what a later version adds.
+        _ => None,
+    }
+}
+
+/// So many of something.
+fn some(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
+/// The button that brings the example back as it was, once something was changed.
+fn reset<G: Editable>(
+    k: &Kit,
+    key: &str,
+    history: &EditHistory<G>,
+    f: impl Fn(&mut Gallery) + 'static,
+) -> El {
+    let button = Button::new("Reset")
+        .variant(ButtonVariant::Neutral)
+        .disabled(!history.can_undo() && !history.can_redo())
+        .on_press(f)
+        .build(k)
+        .key(key.to_owned());
+    row().child(button)
 }
 
 /// A choice between a few named things, with the width of each.
