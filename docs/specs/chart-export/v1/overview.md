@@ -38,7 +38,7 @@ PDF that can be selected.
 
 - **The finished element is copied**, not the state behind it. So one exporter serves every view, also those of a host, and
   the picture is what the user sees.
-- **The drawing is read from the elements of Rune**, whose fields are public but not documented. Rune is pinned (`RKA-009`),
+- **The drawing is read from the elements of Rune**, whose fields are public but not documented. Rune is pinned (`RKA-009`), `RKA-012` allows it,
   only `view.render` reads them, and tests compare drawing and pixels.
 - **Letters are outlines.** So no font goes into a file, and the picture looks the same on every computer.
 

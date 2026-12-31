@@ -74,7 +74,10 @@ its modules `view.*` (under `src/view/`).
   revision by name.
 - **RKA-011** When the Rune revision changes, the release SHALL be treated as a breaking change:
   a new minor version before 1.0 and a new major version from 1.0.
-- **RKA-012** The product SHALL NOT call Rune items that are hidden from its documentation.
+- **RKA-012** The product SHALL NOT call Rune items that are hidden from its documentation. One exception: the part of
+  `view.render` that makes a drawing of a finished element for the export (`chart-export@v1`) MAY read the hidden fields of
+  `El` and build the rows of a list, because Rune gives the pixels of an element but not its shapes. No other file SHALL do so,
+  a test SHALL compare such a drawing with the pixels of Rune, and the exception SHALL end when Rune offers the shapes.
 - **RKA-013** If a required Rune interface is missing, then the gap SHALL be isolated in
   `view.render`, recorded in the upstream inventory and reported upstream as an issue.
 - **RKA-071** Before a gap is recorded, a minimal program in the repository SHALL reproduce it at the
