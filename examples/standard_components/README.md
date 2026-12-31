@@ -8,7 +8,7 @@ The gallery shows these 214 examples on 38 pages below the heading "Rune" (`gall
 | Files | Source | License |
 |---|---|---|
 | `stories.rs`, `stories/`, `state.rs`, `fixtures/` | `examples/kit-gallery` of [Rune](https://github.com/anomalyco/rune) at `6e57ad774e94b3409cd24ba138678b43e7e9ff5a` | MIT, [`LICENSE-RUNE`](LICENSE-RUNE) |
-| the examples whose identity begins with `projectious-`, those listed in `theme_example` of the specification, and all adaptations of Rune's examples to a single page | `demo/kitchen-sink` of [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious) at `d0fb9c730d000f69705e21849de0fe6a7ffda4a8`; the charts, the height of select fields and the figures of the dashboard as in v1.0.0-rc.2 (`c67cadbdc5e85b0987cf5874647fe3ba512ff10e`) | MIT, [`LICENSE-THEME`](LICENSE-THEME) |
+| the examples whose identity begins with `projectious-`, those listed in `theme_example` of the specification, and all adaptations of Rune's examples to a single page | `demo/kitchen-sink` of [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious) at `d0fb9c730d000f69705e21849de0fe6a7ffda4a8`; the charts, the height of select fields and the figures of the dashboard as in v1.0.0 (`4b16202f08c9851eb5c7b571f197b0fe1545ee4e`) | MIT, [`LICENSE-THEME`](LICENSE-THEME) |
 | `mod.rs`, `pages.rs`, `icons.rs`, `looks.rs` | written here; the list of pages follows `standard_page` of the specification | MIT, that of this repository |
 
 ## What differs from the source

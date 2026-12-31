@@ -90,7 +90,7 @@ ratex-layout = { version = "=0.1.16", optional = true }
 ratex-parser = { version = "=0.1.16", optional = true, features = ["mhchem"] }
 ratex-types = { version = "=0.1.16", optional = true }
 roxmltree = { version = "0.21", optional = true }
-rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "c67cadbdc5e85b0987cf5874647fe3ba512ff10e", optional = true, default-features = false }
+rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "4b16202f08c9851eb5c7b571f197b0fe1545ee4e", optional = true, default-features = false }
 
 [dev-dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg"] }

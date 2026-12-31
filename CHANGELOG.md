@@ -127,7 +127,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `PlotInput` has the new value `Zoom`, `PlanChange` has `Pauses`, `Deadline` and `Constraint`, `BoardEvent` has
   `LaneFolded`, and `Place` and `BoardCard` have a field `lane`. A `match` over all values, or a value built field by
   field, needs one more line.
-- The look of projectious.work follows version 1.0.0-rc.2 of its theme: links, selected rows and marks are blue, and buttons,
+- The look of projectious.work follows version 1.0.0 of its theme: links, selected rows and marks are blue, and buttons,
   switches and option fields are flat. Heat maps and maps run through the brand's color steps, and text follows the text size
   of the system. Cards, tables and fields stand on `c.bg_base`, a host fills its window with `c.page`.
 
