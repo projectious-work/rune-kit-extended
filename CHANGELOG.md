@@ -131,11 +131,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   switches and option fields are flat. Heat maps and maps run through the brand's color steps, and text follows the text size
   of the system. Cards, tables and fields stand on `c.bg_base`, a host fills its window with `c.page`.
 
-## [0.2.0] - 2026-12-31
+## [0.2.1] - 2026-12-31
 
 For developers who build data-intensive applications with Rune. This release adds pivot tables, more charts, diagrams, planning
 with capacity and critical path, and themes to choose from, and it gives all components a calmer look. It is built for the same
 Rune as 0.1.0, `6e57ad774e94`, and needs Rust 1.99.1. Most applications only change the version; see "Breaking changes".
+There is no 0.2.0: that number was never published.
 
 ### Highlights
 
@@ -372,6 +373,6 @@ before version 1.0.
   compiled from Linux.
 - Some capabilities are partial; the [capability matrix](docs/capability-matrix.md) names them.
 
-[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.0...main
-[0.2.0]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.0
+[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.1...main
+[0.2.1]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1
 [0.1.0]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0
