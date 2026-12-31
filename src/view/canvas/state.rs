@@ -453,7 +453,14 @@ impl CanvasState {
             return Received::Gap;
         };
         let old = joint.data().clone();
+        let known = joint.again().map(|sent| sent.number);
+        let earlier = message.site == *joint.site() && known != Some(message.number);
+        let number = message.number;
         let done = joint.receive(message);
+        if earlier && matches!(done, Received::Own | Received::Others(_)) {
+            // This window sent it before it was opened again, and gave names then that must not come twice.
+            old.change_mark(mark(joint.site(), number));
+        }
         self.others.missed |= joint.lost();
         let new = joint.data();
         let Some(change) = CanvasChange::between(&old, new) else {

@@ -445,3 +445,38 @@ fn cnv305_a_note_that_someone_else_writes_on_keeps_its_text() {
     assert!(told(&ann)[1].contains(&"More of it".to_owned()));
     assert!(ann.others.missed && !ben.others.missed);
 }
+
+#[test]
+fn cnv303_a_window_that_is_opened_again_gives_other_names() {
+    let [mut ann, mut ben] = two_beside_a_list();
+    let start = ann.snapshot().unwrap();
+    let last = |state: &CanvasState| list_of(state).records().last().unwrap().id.clone();
+    let mut log = Vec::new();
+    let mut tell = |ann: &mut CanvasState, ben: &mut CanvasState| {
+        let message = ben.outgoing().unwrap();
+        ann.receive(message.clone());
+        ben.receive(message.clone());
+        log.push(message);
+    };
+    lands(&mut ben, "n");
+    let first = last(&ben);
+    tell(&mut ann, &mut ben);
+    ben.live = Some(Id::new("list"));
+    assert!(ben.carry(&Carry::Aside(first.clone())));
+    tell(&mut ann, &mut ben);
+    // With an old state and what came after it, or with the newest one.
+    for (start, log) in [(start, log), (ann.snapshot().unwrap(), Vec::new())] {
+        let mut again = CanvasState::new(Canvas::new());
+        again.join(Id::new("two"), start);
+        again.view.set([1_000.0, 600.0]);
+        again.theme.set(ann.theme.get());
+        for message in log {
+            again.receive(message);
+        }
+        assert_eq!(again.canvas(), ann.canvas());
+        let note = again.canvas().elements().find(|e| told_card(e).is_some());
+        let note = note.unwrap().id.clone();
+        lands(&mut again, note.as_str());
+        assert_ne!(last(&again), first);
+    }
+}

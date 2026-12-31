@@ -1,6 +1,6 @@
 //! The canvas: its elements in their order, and its pictures.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
@@ -60,7 +60,7 @@ pub(super) struct Mark(Option<Rc<Given>>);
 /// may still be changing that.
 #[derive(Debug)]
 struct Given {
-    mark: String,
+    mark: RefCell<String>,
     /// The number of the last one, and what it was when a gesture began.
     last: Cell<[u64; 2]>,
 }
@@ -78,7 +78,7 @@ impl Mark {
         loop {
             let [last, kept] = given.last.get();
             given.last.set([last + 1, kept]);
-            let name = format!("{start}-{}-{}", given.mark, last + 1);
+            let name = format!("{start}-{}-{}", given.mark.borrow(), last + 1);
             if !taken(&name) {
                 return Id::new(name);
             }
@@ -146,8 +146,11 @@ impl Canvas {
 
     /// Lets new names hold this mark.
     pub(crate) fn set_mark(&mut self, mark: Option<String>) {
-        let last = Cell::default();
-        self.mark = Mark(mark.map(|mark| Rc::new(Given { mark, last })));
+        let given = |mark| Given {
+            mark: RefCell::new(mark),
+            last: Cell::default(),
+        };
+        self.mark = Mark(mark.map(|mark| Rc::new(given(mark))));
         self.mark_lists();
     }
 
@@ -173,6 +176,13 @@ impl Canvas {
     /// What gives new names.
     pub(super) fn names(&self) -> &Mark {
         &self.mark
+    }
+
+    /// New names hold another mark from now on, also in the copies of this canvas.
+    pub(crate) fn change_mark(&self, mark: String) {
+        if let Some(given) = &self.mark.0 {
+            given.mark.replace(mark);
+        }
     }
 
     /// A gesture begins. Nobody else hears of the names in it before it ends.
