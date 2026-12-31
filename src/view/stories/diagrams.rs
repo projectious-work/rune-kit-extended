@@ -67,6 +67,10 @@ const fn story(
 }
 
 pub(super) fn stories() -> Vec<Story> {
+    #[cfg_attr(
+        not(any(feature = "node-editor", feature = "drawings")),
+        expect(unused_mut)
+    )]
     let mut all = own();
     #[cfg(feature = "node-editor")]
     all.extend(super::graphs::stories());

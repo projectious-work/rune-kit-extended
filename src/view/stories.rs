@@ -50,12 +50,7 @@ mod chords;
 mod grid;
 #[cfg(feature = "math")]
 mod math;
-#[cfg(any(
-    feature = "document-view",
-    feature = "planning",
-    feature = "viewers",
-    feature = "workbench"
-))]
+#[cfg(feature = "viewers")]
 mod viewers;
 #[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
 mod views;
