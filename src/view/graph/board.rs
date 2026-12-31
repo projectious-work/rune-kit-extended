@@ -139,7 +139,6 @@ impl Board {
             } else {
                 CanvasBounds::Bounded
             },
-            ..ZoomPanGeom::default()
         });
         // Rune holds the middle of the pane. When a list below it grows, the drawing must not move.
         let moved = self.anchor.map_or([0.0; 2], |before| {
