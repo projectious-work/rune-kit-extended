@@ -14,7 +14,7 @@ use rune_kit::Kit;
 
 use super::board::{self, Board, Reach, Start, Tap, scaled, touch};
 use super::pane;
-use crate::model::base::effort::Room;
+use crate::model::base::effort::{Room, brief};
 use crate::model::base::{Id, Loadable};
 use crate::model::drawing::{Area, Drawing, Mark, Part, Picture, Sketch, Spacing, Type};
 use crate::view::messages::{DrawingMessages, Written};
@@ -532,7 +532,7 @@ impl<S: 'static> DrawingView<S> {
             if drawing.has_formulas_in_names() {
                 formulas::line(&said, caption(kit), kit.c.text_base, kit).wrap()
             } else {
-                text(said).font(caption(kit)).color(kit.c.text_base)
+                text(brief(said)).font(caption(kit)).color(kit.c.text_base)
             }
             .key(format!("{}/summary", state.key))
             .role("status"),

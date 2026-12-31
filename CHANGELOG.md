@@ -95,6 +95,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Appointments have a menu and a form: open, copy, delete, repeat, answer an invitation (`appointment-editing`). The calendar
   shows a work week, week numbers and a time scale, takes a new time by a drag, and has `ScheduleSide` with search, a small
   month and categories beside it.
+- Tree diagrams, network maps and topologies can be edited: drag, link, rename, add, delete, undo and redo (`on_edit`,
+  `EditHistory`).
 
 ### Changed
 

@@ -13,7 +13,7 @@ use super::link::Link;
 use super::parts::button;
 use super::state::GanttState;
 use super::words;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::plan::{
     Dependency, DependencyKind, Frame, Kind, PlanChange, constraint_mark, deadline_mark, line_of,
 };
@@ -264,10 +264,14 @@ pub(super) fn notice<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) 
     let said = match state.notice.as_ref()? {
         Notice::Rejected { task, reason } => fill(
             &messages.gantt_rejected,
-            &[("title", words::title(state, task)), ("reason", reason)],
+            &[
+                ("title", &effort::name(words::title(state, task))),
+                ("reason", reason),
+            ],
         ),
         Notice::Refused(refusal) => words::refusal(state, refusal, &link.text(messages)),
     };
+    let said = effort::brief(said);
     let layout = measures(kit);
     let dismiss = link.clone();
     let dismiss = button(

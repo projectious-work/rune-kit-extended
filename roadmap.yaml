@@ -295,7 +295,7 @@ groups:
         summary: Users can explore large graphs and task networks that are arranged automatically.
         status: in_progress
         target: "v0.5.0"
-        specs: [network-layouts@v1]
+        specs: [network-layouts@v2]
         dependencies: [F-10, F-23]
       - id: F-29
         title: Multidimensional and scientific charts
@@ -723,7 +723,7 @@ groups:
         summary: Teams can schedule people and rooms, plan in detail and watch systems.
         status: in_progress
         target: "v0.5.0"
-        specs: [resource-scheduler@v1, gantt-editing@v2, gantt-view@v2, range-overview@v1, topology-view@v1, log-view@v1]
+        specs: [resource-scheduler@v1, gantt-editing@v2, gantt-view@v2, range-overview@v1, topology-view@v2, log-view@v1]
         kind: phase
         dependencies: [E9, F-88, F-89, F-90, F-91, F-92]
       - id: F-88
@@ -752,7 +752,7 @@ groups:
         summary: Operators can see systems, their groups, connections and states.
         status: in_progress
         target: "v0.5.0"
-        specs: [topology-view@v1]
+        specs: [topology-view@v2]
         dependencies: [F-28]
       - id: F-92
         title: Log view
@@ -769,7 +769,7 @@ groups:
         summary: Components for special cases are available, each with a verified example.
         status: in_progress
         target: "v0.6.0"
-        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v1, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v6, purposeful-motion@v1]
+        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v2, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v6, purposeful-motion@v1]
         kind: phase
         dependencies: [E10, F-93, F-94, F-95, F-96, F-97, F-98, F-99, F-100, F-101, F-102, F-103, F-104, F-105, F-106, F-107, F-108, F-109, F-110, F-111, F-112, F-113, F-114, F-115, F-116, F-117, F-118, F-119]
       - id: F-93
@@ -840,7 +840,7 @@ groups:
         summary: Users can open and close a hierarchy, such as an organization chart.
         status: in_progress
         target: "v0.6.0"
-        specs: [tree-diagram@v1]
+        specs: [tree-diagram@v2]
         dependencies: [F-28]
       - id: F-103
         title: Index, distribution, Marimekko and horizon charts
@@ -1029,7 +1029,7 @@ groups:
         target: "v0.6.0"
         specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v2, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v2]
         kind: phase
-        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150]
+        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150, F-151]
       - id: F-128
         title: Strong and even chart design
         summary: Users read charts whose lines, points, labels and axes have even weights, after the patterns of the TikZ and PGFPlots manual.
@@ -1191,3 +1191,10 @@ groups:
         target: "v0.6.0"
         specs: [co-editing@v2]
         dependencies: [F-131]
+      - id: F-151
+        title: Editing in every view of the gallery
+        summary: Users change what a view shows in the view itself, by dragging, with keys or in its source text beside it.
+        status: in_progress
+        target: "v0.6.0"
+        specs: [graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2]
+        dependencies: [F-131, F-150]
