@@ -1,5 +1,6 @@
 //! What a document viewer remembers.
 
+use std::borrow::Cow;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -16,6 +17,23 @@ use crate::model::base::effort::{Rows, Sum};
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(super) fn dialect() -> Dialect {
     Dialect::new().html_as_text(true)
+}
+
+/// The source with one kind of line break: a carriage return alone becomes a line feed. Both end a line
+/// of Markdown, and every byte keeps its place. All Markdown goes through this before Rune reads it.
+fn line_breaks(source: &str) -> Cow<'_, str> {
+    let bytes = source.as_bytes();
+    let alone = |at: usize| bytes[at] == b'\r' && bytes.get(at + 1) != Some(&b'\n');
+    if !(0..bytes.len()).any(alone) {
+        return Cow::Borrowed(source);
+    }
+    let mut letters = source.chars().peekable();
+    let mut out = String::with_capacity(source.len());
+    while let Some(letter) = letters.next() {
+        let ends = letter == '\r' && letters.peek() != Some(&'\n');
+        out.push(if ends { '\n' } else { letter });
+    }
+    Cow::Owned(out)
 }
 
 /// The largest document that a viewer takes.
@@ -64,8 +82,11 @@ pub struct Heading {
 /// The state of a [`DocumentView`](super::DocumentView), its outline and its search.
 pub struct DocumentState {
     pub(super) key: String,
-    /// Shared with the elements of each build, so that none copies the text.
+    /// As the author wrote it.
     source: Arc<str>,
+    /// What is drawn and searched: the same with one kind of line break.
+    /// Shared with the elements of each build, so that none copies the text.
+    drawn: Arc<str>,
     pub(super) blocks: Blocks,
     outline: Rc<[Heading]>,
     /// The highest level among the headings.
@@ -254,6 +275,7 @@ impl DocumentState {
         DocumentState {
             key: key.into(),
             source: Arc::from(""),
+            drawn: Arc::from(""),
             blocks: Blocks::default(),
             outline: Rc::default(),
             top: 1,
@@ -276,7 +298,8 @@ impl DocumentState {
         source: impl Into<String>,
         limits: &DocumentLimits,
     ) -> Result<(), ModelError> {
-        let source = source.into();
+        let written = source.into();
+        let source = line_breaks(&written);
         if source.len() > limits.document_bytes {
             return Err(ModelError::LimitExceeded {
                 limit: "document_bytes",
@@ -328,14 +351,19 @@ impl DocumentState {
             .and_then(|at| same_heading(&self.outline, at, &outline));
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
-        self.source = source.into();
+        let read = match source {
+            Cow::Owned(read) => Some(Arc::from(read)),
+            Cow::Borrowed(_) => None,
+        };
+        self.source = written.into();
+        self.drawn = read.unwrap_or_else(|| Arc::clone(&self.source));
         self.reread(false);
         Ok(())
     }
 
     /// Reads the blocks again, then finds the matches, which leave out their text.
     pub(super) fn reread(&mut self, fresh: bool) {
-        self.blocks.read(&self.source, &self.key, fresh);
+        self.blocks.read(&self.drawn, &self.key, fresh);
         self.search();
     }
 
@@ -345,7 +373,7 @@ impl DocumentState {
     }
 
     pub(super) fn shared_source(&self) -> Arc<str> {
-        Arc::clone(&self.source)
+        Arc::clone(&self.drawn)
     }
 
     /// The headings at the top level.
@@ -369,7 +397,7 @@ impl DocumentState {
     fn search(&mut self) {
         let fold = Fold::default();
         let query = &self.query.text;
-        self.matches = find_with(&self.source, query, Case::Folded(fold), dialect());
+        self.matches = find_with(&self.drawn, query, Case::Folded(fold), dialect());
         // A drawn block cannot show a mark (`DBL-015`).
         let slots = &self.blocks.slots;
         self.matches.retain(|ranges| {
@@ -379,7 +407,7 @@ impl DocumentState {
         let hidden = |code: &str| slots.iter().any(|s| *s.source == *code);
         self.places.clear();
         if !self.matches.is_empty() {
-            let blocks = parse_cached_with(&self.source, dialect());
+            let blocks = parse_cached_with(&self.drawn, dialect());
             for (at, block) in blocks.iter().enumerate() {
                 let count = count(block, &hidden, &|text| fold.find(text, query).len());
                 self.places.extend(std::iter::repeat_n(at, count));

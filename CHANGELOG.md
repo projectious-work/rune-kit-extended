@@ -5,6 +5,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Documents whose lines end with a carriage return alone, as in old files, are read like all others.
+
 ## [0.2.1] - 2026-12-31
 
 For developers who build data-intensive applications with Rune. This release adds pivot tables, more charts, diagrams, planning
