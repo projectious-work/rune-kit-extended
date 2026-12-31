@@ -127,6 +127,25 @@ fn a_drag_ends_with_escape() {
     assert_eq!(text(&mut rt, "States and transitions"), before);
 }
 
+/// One list can hold options for the typed word and others for what follows it.
+#[test]
+fn what_follows_a_name_is_taken_from_the_list() {
+    let mut rt = open("state-machines", false, WIDE);
+    click(&mut rt, "machines/text/text");
+    end(&mut rt);
+    type_text(&mut rt, "q");
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    press_with(&mut rt, Key::Text(" ".into()), ctrl);
+    // The last one is the arrow, the first ones begin with a known state.
+    press(&mut rt, Key::Up);
+    press(&mut rt, Key::Enter);
+    let now = text(&mut rt, "States and transitions");
+    assert!(now.ends_with("\nq -> "), "{now}");
+}
+
 /// `EDB-035`: a drag while the text cannot be read changes nothing.
 #[test]
 fn a_drag_waits_for_a_text_without_a_mistake() {

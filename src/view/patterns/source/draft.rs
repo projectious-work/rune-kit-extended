@@ -17,14 +17,24 @@ pub(super) struct Choice {
     /// The chosen entry. A list that opened by itself has none until the user goes into it, so that Enter
     /// writes what it writes without a list.
     pub(super) active: Option<usize>,
-    /// What is typed of the options.
-    pub(super) typed: String,
+    /// The text before the caret when the options were offered.
+    before: String,
     /// The caret that the options are for.
     pub(super) caret: usize,
     /// Whether the user asked for it, so that it also shows what can follow without a letter typed.
     asked: bool,
     /// The line of the caret in the window.
     pub(super) spot: Option<[f32; 4]>,
+}
+
+impl Choice {
+    /// An option with the letters that it replaces: one list can hold some for the typed word and some
+    /// for what follows it.
+    pub(super) fn option(&self, at: usize) -> Option<(SourceOption, String)> {
+        let option = self.options.get(at)?;
+        let typed = option.typed(&self.before)?;
+        Some((option.clone(), typed.to_owned()))
+    }
 }
 
 /// The most entries of the list. More are found by typing.
@@ -204,12 +214,11 @@ impl SourceDraft {
         let open = self.choice.take();
         let open = open.filter(|c| start(&c.options) == start(&options));
         let spot = open.map_or(self.spot, |c| c.spot);
-        let typed = options.first().and_then(|o| o.typed(self.text()));
-        let typed = typed.unwrap_or_default().to_owned();
+        let before = self.text()[..self.caret()].to_owned();
         self.choice = (!options.is_empty()).then(|| Choice {
             options,
             active: asked.then_some(0),
-            typed,
+            before,
             caret: self.caret(),
             asked,
             spot,

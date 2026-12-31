@@ -122,9 +122,8 @@ impl<S: 'static> Link<S> {
                 return false;
             }
             Key::Enter | Key::Tab => {
-                let option = choice.options.get(active.unwrap_or(0)).cloned();
-                let typed = choice.typed.clone();
-                if option.is_some_and(|option| draft.take(&option, &typed)) {
+                let taken = choice.option(active.unwrap_or(0));
+                if taken.is_some_and(|(option, typed)| draft.take(&option, &typed)) {
                     (self.changed)(s, tx);
                 }
                 return true;
@@ -555,10 +554,8 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 let Some(draft) = (chooses.draft)(s) else {
                     return;
                 };
-                let taken = draft.open_choice().and_then(|c| {
-                    let option = c.options.get(id.parse::<usize>().ok()?)?;
-                    Some((option.clone(), c.typed.clone()))
-                });
+                let choice = draft.open_choice();
+                let taken = choice.and_then(|c| c.option(id.parse().ok()?));
                 if taken.is_some_and(|(option, typed)| draft.take(&option, &typed)) {
                     (chooses.changed)(s, tx);
                 }
