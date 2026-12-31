@@ -313,6 +313,16 @@ fn gre_028_the_drawing_follows_at_the_edge() {
     assert!(after[0] < before[0] - 20.0, "{before:?} {after:?}");
 }
 
+/// On a phone the buttons are near the thumb, and the drawing begins higher.
+#[test]
+fn gre_040_the_buttons_stand_below_the_drawing_on_a_phone() {
+    let rt = run(own(), build, false, PHONE);
+    let [_, y, _, h] = rect(&rt, "org/pane");
+    assert!(rect(&rt, "org/edit/undo")[1] >= y + h);
+    let rt = run(own(), build, false, WINDOW);
+    assert!(rect(&rt, "org/edit/undo")[1] < rect(&rt, "org/pane")[1]);
+}
+
 /// The button for another place, or the one of the menu that holds it on a phone.
 fn open(rt: &Runtime<App<Own>>) -> &'static str {
     if shows(rt, "org/edit/place") {

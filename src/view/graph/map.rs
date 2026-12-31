@@ -442,10 +442,9 @@ impl<S: 'static> NetworkMapView<S> {
         };
         let picture = self.pane(state, &hands, kit);
         // The scale is read after the pane has measured.
-        let mut frame = frame
-            .child(bar(state, &hands, kit, layer))
-            .children(edits.then(|| editing_view::line(state, &hands, kit, layer)))
-            .child(picture);
+        let frame = frame.child(bar(state, &hands, kit, layer));
+        let line = edits.then(|| editing_view::line(state, &hands, kit, layer));
+        let mut frame = editing_view::framed(frame, line, picture, &state.key, kit);
         if (0..state.network.nodes().len()).any(|at| state.network.group_of(at).is_some()) {
             frame = frame.child(legend(state, &hands, kit));
         }

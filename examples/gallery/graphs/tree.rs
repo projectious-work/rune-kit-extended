@@ -9,7 +9,7 @@ use rune_kit_extended::view::graph::{
 };
 
 use super::super::{Gallery, export, layout};
-use super::{choice, edit, reset, some};
+use super::{changed, choice, edit, reset, some};
 
 /// Identity, name, role and the person above.
 const PEOPLE: [(&str, &str, &str, &str); 24] = [
@@ -186,11 +186,5 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
         }
     });
     let said = layout::status(k, "tree/said", &tree.said);
-    Some(layout::told(
-        k,
-        Some(layout::controls(k, [way, reset])),
-        said,
-        layout::panel(k, view),
-        None,
-    ))
+    Some(changed(k, [way], reset, said, view))
 }

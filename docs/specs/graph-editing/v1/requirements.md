@@ -69,7 +69,7 @@ prevails for them. A *part* is an entry of a hierarchy, a node of a network, or 
   (`GRE-011`).
 
 - **GRE-040** The line of buttons SHALL put into a menu what does not fit, and the boxes for a name and a target SHALL
-  stay in the pane.
+  stay in the pane. In a narrow view the line SHALL stand below the drawing.
 
 ## Security and data
 

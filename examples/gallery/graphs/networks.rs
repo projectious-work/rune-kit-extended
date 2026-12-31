@@ -10,7 +10,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{GraphEdit, NetworkMapEvent, NetworkMapState, NetworkMapView};
 
 use super::super::{Gallery, export, layout};
-use super::{choice, edit, reset, some};
+use super::{changed, choice, edit, reset, some};
 
 const WAYS: [(&str, Arrangement); 5] = [
     ("Forces", Arrangement::Forces),
@@ -95,7 +95,7 @@ impl Networks {
             ways: vec![0],
             step: 0,
             size: 0,
-            said: "Drag a dot to move it.".into(),
+            said: "The larger a dot, the more packages need it. Drag one to move it.".into(),
         })
     }
 
@@ -239,10 +239,10 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
                 change(g, |n| n.start(at));
             },
         ),
-        reset(k, "networks/reset", &networks.history, |g| {
-            change(g, |n| n.start(n.size));
-        }),
     ];
+    let reset = reset(k, "networks/reset", &networks.history, |g| {
+        change(g, |n| n.start(n.size));
+    });
     let said = layout::status(k, "networks/said", &networks.said);
     let view = NetworkMapView::new("Packages and what they need", own, own_mut)
         .on_event(|g: &mut Gallery, event, _| {
@@ -253,11 +253,5 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
         .on_edit(|g: &mut Gallery, edit, _| change(g, |n| n.edit(&edit)))
         .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "networks", own, view);
-    Some(layout::told(
-        k,
-        Some(layout::controls(k, controls)),
-        said,
-        layout::panel(k, view),
-        None,
-    ))
+    Some(changed(k, controls, reset, said, view))
 }

@@ -640,13 +640,13 @@ impl<S: 'static> TreeDiagramView<S> {
             .tool(unfold.keep(1), opens)
             .tool(fold, closes)
             .build(&state.board.tools, kit, layer);
-        let frame = frame.child(bar);
-        let frame = frame.children(edits.then(|| editing_view::line(state, &hands, kit, layer)));
+        let line = edits.then(|| editing_view::line(state, &hands, kit, layer));
+        let frame = editing_view::framed(frame.child(bar), line, pane, &state.key, kit);
         if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| edits) {
             let choice = editing_view::choice(state, choosing, &hands, kit);
-            return frame.child(pane).child(choice);
+            return frame.child(choice);
         }
-        frame.child(pane).child(
+        frame.child(
             text(state.summary(&words))
                 .key(format!("{}/summary", state.key))
                 .role("status")

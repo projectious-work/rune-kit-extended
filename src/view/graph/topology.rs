@@ -904,10 +904,8 @@ impl<S: 'static> TopologyView<S> {
         let pane = self.pane(state, &hands, &reach, kit);
         // The scale is read after the pane has measured.
         let bar = bar(state, &hands, &reach, kit).build(&state.board.tools, kit, layer);
-        let frame = frame
-            .child(bar)
-            .children(edits.then(|| editing_view::line(state, &hands, kit, layer)))
-            .child(pane);
+        let line = edits.then(|| editing_view::line(state, &hands, kit, layer));
+        let frame = editing_view::framed(frame.child(bar), line, pane, &state.key, kit);
         if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| edits) {
             frame.child(editing_view::choice(state, choosing, &hands, kit))
         } else if self.list {

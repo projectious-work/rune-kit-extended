@@ -89,6 +89,16 @@ pub(super) fn line<S: 'static, H: Hand<S>>(
     })
 }
 
+/// Puts the drawing into `frame`, with the line of buttons where editing is on: above it, or on a phone
+/// below it, near the thumb, so that the drawing begins higher.
+pub(super) fn framed(frame: El, line: Option<El>, pane: El, key: &str, kit: &Kit) -> El {
+    if pane::narrow(&format!("{key}/pane"), kit) {
+        frame.child(pane).children(line)
+    } else {
+        frame.children(line).child(pane)
+    }
+}
+
 /// What lies over the drawing: the handle for a link, what is held, and the box for a name.
 pub(super) fn over<S: 'static, H: Hand<S>>(
     state: &H::State,

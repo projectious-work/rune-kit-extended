@@ -12,7 +12,7 @@ use rune_kit_extended::view::graph::{
 };
 
 use super::super::{Gallery, export, layout};
-use super::{choice, edit, reset, some};
+use super::{changed, choice, edit, reset, some};
 
 const REPORTS: [&str; 3] = ["All well", "Full disk", "No contact"];
 
@@ -259,11 +259,5 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
         })
         .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "topology", own, view);
-    Some(layout::told(
-        k,
-        Some(layout::controls(k, [report, reset])),
-        said,
-        layout::panel(k, view),
-        None,
-    ))
+    Some(changed(k, [report], reset, said, view))
 }

@@ -17,7 +17,7 @@ use rune_kit_extended::model::graph::{EditHistory, Editable};
 use rune_kit_extended::rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::GraphEdit;
 
-use super::{Gallery, Page, phone};
+use super::{Gallery, Page, layout, phone};
 
 /// The states of the pages that were open.
 #[derive(Default)]
@@ -90,6 +90,18 @@ fn reset<G: Editable>(
         .build(k)
         .key(key.to_owned());
     row().child(button)
+}
+
+/// A page with its controls, the button to begin again and what happened last. On a phone these two
+/// stand below the drawing, so that it begins higher.
+fn changed(k: &Kit, controls: impl IntoIterator<Item = El>, reset: El, said: El, view: El) -> El {
+    let view = layout::panel(k, view);
+    if phone::compact(k).on {
+        let end = layout::controls(k, [reset, said]);
+        return layout::told(k, Some(layout::controls(k, controls)), end, view, None);
+    }
+    let controls = controls.into_iter().chain([reset]);
+    layout::told(k, Some(layout::controls(k, controls)), said, view, None)
 }
 
 /// A choice between a few named things, with the width of each.
