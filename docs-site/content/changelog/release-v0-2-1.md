@@ -1,13 +1,14 @@
 ---
-title: "v0.2.0: Pivot tables, diagrams, capacity and themes"
+title: "v0.2.1: Pivot tables, diagrams, capacity and themes"
 description: "New views for data, charts, plans and diagrams, themes to choose from, and a reworked design."
 date: 2026-12-31T00:00:00Z
 author: projectious.work
 tags: [release]
 ---
 
-v0.2.0 is for developers who build data-intensive applications with Rune. It is built
-for the same Rune as v0.1.0, `6e57ad774e94`, and needs Rust 1.99.1.
+v0.2.1 is for developers who build data-intensive applications with Rune. It is built
+for the same Rune as v0.1.0, `6e57ad774e94`, and needs Rust 1.99.1. There is no v0.2.0:
+that number was never published.
 
 ## Highlights
 
@@ -41,7 +42,7 @@ for the same Rune as v0.1.0, `6e57ad774e94`, and needs Rust 1.99.1.
 ## Install
 
 Follow [Getting started](../docs/getting-started.md). The
-[GitHub release](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.0)
+[GitHub release](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1)
 has the software bill of materials, and the
-[changelog](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.0/CHANGELOG.md)
+[changelog](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.1/CHANGELOG.md)
 lists every change.
