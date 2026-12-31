@@ -32,7 +32,7 @@ pub(super) fn stories() -> Vec<Story> {
         story(
             "scheduling.calendar.work-week",
             "ScheduleView",
-            "work week",
+            "work-week",
             |kit| page(kit, story_schedule(kit, ScheduleMode::WorkWeek)),
         ),
         Story {

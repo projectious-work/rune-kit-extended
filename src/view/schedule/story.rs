@@ -74,7 +74,7 @@ pub(in crate::view) fn story_side(kit: &Kit) -> El {
     }
     let side = ScheduleSide::new(|s: &ScheduleState| s, |s| s).categories(["Team", "Customers"]);
     let side = time(1, 640).into_iter().fold(side, ScheduleSide::now);
-    side.build(&state, kit)
+    side.picture(&state, kit)
 }
 
 /// The bookings of a day.

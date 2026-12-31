@@ -70,9 +70,21 @@ impl<S: 'static> ScheduleSide<S> {
     }
 
     /// The element.
-    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let state = (self.link.get)(s);
+        self.whole(state, kit)
+    }
+
+    /// Without handlers, for a story whose host has no state.
+    #[cfg(feature = "stories")]
+    pub(super) fn picture(mut self, state: &ScheduleState, kit: &Kit) -> El {
+        self.link.live = false;
+        self.whole(state, kit)
+    }
+
+    fn whole(mut self, state: &ScheduleState, kit: &Kit) -> El {
         self.link.dressed(kit);
-        let (link, state) = (&self.link, (self.link.get)(s));
+        let link = &self.link;
         let key = |part: &str| format!("{}/side{part}", state.key);
         // A finger needs its room on each day.
         let width = self.width.max(7.0 * measures(kit).target);
@@ -97,6 +109,7 @@ fn search<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> El {
         .label(own.search.clone())
         .placeholder(own.search.clone())
         .width(None)
+        .disabled(!link.live)
         .on_edit(move |s: &mut S| &mut get_mut(s).search)
         .on_change(move |s: &mut S, _| get_mut(s).searched())
         .on_submit(move |s: &mut S, tx: &mut Tx| next.find_next(s, tx))
@@ -111,7 +124,7 @@ fn search<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> El {
         kit,
         &own.next,
         format!("{}/side/next", state.key),
-        true,
+        link.live,
         move |s: &mut S, tx| next.find_next(s, tx),
     )));
     if state.missed {
@@ -142,7 +155,7 @@ fn small<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit, width: f3
             .variant(IconButtonVariant::Ghost)
             .control_size(ControlSize::Small)
             .press_on_return(true)
-            .disabled(Date::from_day_number(to).is_none())
+            .disabled(!link.live || Date::from_day_number(to).is_none())
             .on_press(TxHandler::new(move |s: &mut S, _: &mut Tx| {
                 get_mut(s).side = Some(to);
             }))
@@ -197,6 +210,7 @@ fn categories<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> O
             .child(
                 Checkbox::new(shown)
                     .label(name.clone())
+                    .disabled(!link.live)
                     .on_toggle_tx(move |s: &mut S, tx: &mut Tx| {
                         link.shows(s, tx, |state| state.set_shown(at, !shown));
                     })
