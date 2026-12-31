@@ -1,84 +1,240 @@
 //! The page `entities`: the data of a shop in two notations, and its work as chains of steps
-//! (`relations-and-chains@v1`).
+//! (`relations-and-chains@v1`). Each is drawn from the text beside it, which the buttons change too.
 
-use std::cmp::Ordering;
+use std::ops::Range;
 
-use rune_kit_extended::model::base::ModelError;
-use rune_kit_extended::model::drawing::{
-    Attribute, Cardinality, Chain, ChainBranch, ChainStep, Course, Entity, EntityDiagram,
-    EntityNotation, Relation, StepShape, StepState,
-};
-use rune_kit_extended::model::graph::Direction;
-use rune_kit_extended::view::graph::DrawingState;
+use rune_kit_extended::model::drawing::{Chain, EntityDiagram};
+use rune_kit_extended::view::patterns::SourceDraft;
 
-use super::{Action, Sample, Shelf};
+use super::written::{Notation, Written};
+use super::{Action, Sample, Shelf, Source};
 
-/// The position of the stages of a sale and of the circle among the samples.
+const TABLES: &str = "direction LR
+
+customer {
+  uuid id PK
+  text name
+  text email
+  date created
+}
+address {
+  uuid id PK
+  uuid customer FK
+  text city
+}
+order {
+  uuid id PK
+  uuid customer FK
+  uuid address FK
+  timestamp placed
+}
+weak line[\"order_line\"] {
+  uuid order PK FK
+  int position PK
+  text product
+  int quantity
+}
+invoice {
+  int number PK
+  uuid order FK
+}
+
+customer ||..o{ order : places
+customer ||..|{ address : \"lives at\"
+address ||..o{ order : \"delivered to\"
+order ||--|{ line : contains
+order ||..o| invoice : \"billed by\"
+";
+
+const SHOP: &str = "direction LR
+notation chen
+
+customer[\"Customer\"] {
+  number PK
+  name
+  phone many
+  age derived
+}
+employee[\"Employee\"] {
+  name
+}
+order[\"Order\"] {
+  number PK
+  date
+}
+product[\"Product\"] {
+  code PK
+  price
+  name
+}
+weak parcel[\"Parcel\"] {
+  day PK
+}
+
+customer ||..o{ order : places
+employee \"manager\" |o..o{ \"team\" employee : leads
+employee ||..o{ order : handles
+order }o..|{ product : contains {
+  quantity
+}
+order ||--|{ parcel : \"is sent as\"
+";
+
+const PROCESS: &str = "course right
+
+start \"Order received\" round
+stock \"In stock?\" diamond
+pack \"Pack goods\" via \"yes\" detail \"Warehouse\"
+note \"Delivery note\" document
+ship \"Ship\" detail \"Carrier\"
+end \"Order closed\" round
+
+branch stock -> pack
+buy \"Order from supplier\" via \"no\" detail \"Purchasing\"
+arrive \"Goods arrive\" hexagon
+
+branch start opposite
+mail \"Confirm by mail\" series 1
+told \"Customer knows\" hexagon series 1
+
+branch pack
+records \"Stock records\" cylinder series 2
+";
+
+const STAGES: &str = "course right
+
+request \"Request\" signal done
+offer \"Offer\" signal done
+contract \"Contract\" signal current
+delivery \"Delivery\" signal ahead
+invoice \"Invoice\" signal ahead
+";
+
+const CIRCLE: &str = "course circle
+
+plan \"Plan\" detail \"What shall change\"
+do \"Do\" detail \"Try it on a small scale\"
+check \"Check\" detail \"Compare the numbers\"
+act \"Act\" detail \"Keep it or drop it\"
+";
+
+/// Numbers on their way to a report.
+const REPORT: &str = "course right
+
+raw \"Raw data\" cylinder
+clean arrow series 1
+table \"Table\"
+draw arrow series 1
+report \"Report\" document
+";
+
+/// The position of the stages of a sale among the samples.
 const SALE: usize = 3;
-const CIRCLE: usize = 4;
-
-const STAGES: [(&str, &str); 5] = [
-    ("request", "Request"),
-    ("offer", "Offer"),
-    ("contract", "Contract"),
-    ("delivery", "Delivery"),
-    ("invoice", "Invoice"),
-];
 
 struct Shop {
     samples: [Sample; 6],
-    /// Where each one leads.
-    ways: [Direction; 6],
-    /// The stage that is worked on.
-    now: usize,
+    texts: [Written; 6],
 }
 
 /// The drawings of the page.
 pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
-    let right = Direction::Right;
-    let now = 2;
-    let state = |key: &str| format!("entities-{key}");
-    let samples = [
-        Sample::new(
-            "Tables",
-            DrawingState::new(state("tables"), tables(right).ok()?),
-        ),
-        Sample::new("Chen", DrawingState::new(state("chen"), shop(right).ok()?)),
-        Sample::new(
-            "Process",
-            DrawingState::new(state("process"), process(right).ok()?),
-        ),
-        Sample::new(
-            "Stages",
-            DrawingState::new(state("stages"), stages(right, now).ok()?),
-        ),
-        Sample::new("Circle", DrawingState::new(state("circle"), cycle().ok()?)),
-        Sample::new(
-            "Arrows",
-            DrawingState::new(state("arrows"), report(right).ok()?),
-        ),
-    ];
+    fn one<T: Notation>(name: &'static str, key: &str, text: &str) -> Option<(Sample, Written)> {
+        let (written, state) = Written::new::<T>(&format!("entities-{key}"), text)?;
+        Some((Sample::new(name, state), written))
+    }
+    let (tables, mut first) = one::<EntityDiagram>("Tables", "tables", TABLES)?;
+    first.draft = first.draft.with_help();
+    let (chen, second) = one::<EntityDiagram>("Chen", "chen", SHOP)?;
+    let (process, mut third) = one::<Chain>("Process", "process", PROCESS)?;
+    third.draft = third.draft.with_help();
+    let (stages, fourth) = one::<Chain>("Stages", "stages", STAGES)?;
+    let (circle, fifth) = one::<Chain>("Circle", "circle", CIRCLE)?;
+    let (arrows, sixth) = one::<Chain>("Arrows", "arrows", REPORT)?;
     Some(Box::new(Shop {
-        samples,
-        ways: [right; 6],
-        now,
+        samples: [tables, chen, process, stages, circle, arrows],
+        texts: [first, second, third, fourth, fifth, sixth],
     }))
 }
 
+/// The two words for a direction, and the word before them.
+struct Turn {
+    key: &'static str,
+    right: &'static str,
+    down: &'static str,
+}
+
+impl Turn {
+    fn of(shown: usize) -> Turn {
+        let (key, right, down) = if shown < 2 {
+            ("direction", "LR", "TB")
+        } else {
+            ("course", "right", "down")
+        };
+        Turn { key, right, down }
+    }
+
+    /// The place of the word for the direction in a text, if it has one.
+    fn place(&self, text: &str) -> Option<Range<usize>> {
+        lines(text).find_map(|(from, line)| {
+            let begin = line.len() - line.trim_start().len();
+            let rest = line[begin..].strip_prefix(self.key)?;
+            let word = rest.trim_start();
+            let at = from + line.len() - word.len();
+            let end = word.find(char::is_whitespace).unwrap_or(word.len());
+            (word.len() < rest.len()).then_some(at..at + end)
+        })
+    }
+
+    /// Whether the drawing leads downwards; none for a circle or rows.
+    fn is_down(&self, text: &str) -> Option<bool> {
+        let word = self.place(text).map_or(self.right, |at| &text[at]);
+        (word == self.right || word == self.down).then_some(word == self.down)
+    }
+}
+
+/// The lines of a text, each with its first byte.
+fn lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut from = 0;
+    text.split_inclusive('\n').map(move |line| {
+        let begin = from;
+        from += line.len();
+        (begin, line.trim_end())
+    })
+}
+
+/// The stages of a sale, which are the lines that end with how far they are: the place of that word, and
+/// what the stage is called.
+fn stages(text: &str) -> Vec<(Range<usize>, &str)> {
+    let stages = lines(text).filter_map(|(from, line)| {
+        let at = line.rfind(' ')? + 1;
+        let is = ["done", "current", "ahead"].contains(&&line[at..]);
+        let named = line.split('"').nth(1);
+        let named = named.or_else(|| line.split_whitespace().next());
+        is.then_some((from + at..from + line.len(), named?))
+    });
+    stages.collect()
+}
+
 impl Shop {
-    /// Draws a sample anew.
-    fn draw(&mut self, shown: usize) -> Result<(), ModelError> {
-        let way = self.ways[shown];
-        let state = &mut self.samples[shown].state;
-        match shown {
-            0 => state.set_picture(tables(way)?),
-            1 => state.set_picture(shop(way)?),
-            2 => state.set_picture(process(way)?),
-            SALE => state.set_picture(stages(way, self.now)?),
-            CIRCLE => state.set_picture(cycle()?),
-            _ => state.set_picture(report(way)?),
+    fn text(&self, shown: usize) -> &str {
+        self.texts[shown].draft.text()
+    }
+
+    /// Says how far each stage is, as one step of undo.
+    fn mark(&mut self, words: &[&str]) {
+        let text = self.text(SALE);
+        let stages = stages(text);
+        let (Some(first), Some(last)) = (stages.first(), stages.last()) else {
+            return;
+        };
+        let whole = first.0.start..last.0.end;
+        let (mut out, mut from) = (String::new(), whole.start);
+        for ((at, _), word) in stages.iter().zip(words) {
+            out.push_str(&text[from..at.start]);
+            out.push_str(word);
+            from = at.end;
         }
-        Ok(())
+        self.texts[SALE].draft.replace(whole, &out);
     }
 }
 
@@ -92,21 +248,25 @@ impl Shelf for Shop {
     }
 
     fn actions(&self, shown: usize) -> Vec<Action> {
+        // The buttons change the text, so they wait until it can be read.
+        let good = self.texts[shown].draft.mistake().is_none();
         let action = |id: &str, label: &str, enabled| Action {
             id: id.into(),
             label: label.into(),
-            enabled,
+            enabled: enabled && good,
         };
+        let text = self.text(shown);
         let mut actions = Vec::new();
         if shown == SALE {
-            actions.push(action("next", "Finish stage", self.now < STAGES.len()));
-            actions.push(action("again", "Start again", self.now > 0));
+            let stages = stages(text);
+            let some = |word: &str| stages.iter().any(|(at, _)| &text[at.clone()] == word);
+            actions.push(action("next", "Finish stage", some("current")));
+            actions.push(action("again", "Start again", some("done")));
         }
-        // A circle has no direction.
-        match self.ways[shown] {
-            _ if shown == CIRCLE => {}
-            Direction::Right => actions.push(action("turn", "Show downwards", true)),
-            Direction::Down => actions.push(action("turn", "Show to the right", true)),
+        match Turn::of(shown).is_down(text) {
+            Some(false) => actions.push(action("turn", "Show downwards", true)),
+            Some(true) => actions.push(action("turn", "Show to the right", true)),
+            None => {}
         }
         actions
     }
@@ -114,199 +274,58 @@ impl Shelf for Shop {
     fn act(&mut self, shown: usize, id: &str) -> Option<String> {
         let said = match id {
             "next" => {
-                let done = STAGES.get(self.now)?.1;
-                self.now += 1;
-                format!("{done} is done.")
+                let text = self.text(shown);
+                let stages = stages(text);
+                let now = stages
+                    .iter()
+                    .position(|(at, _)| &text[at.clone()] == "current")?;
+                let words = stages.iter().enumerate().map(|(at, (place, _))| match at {
+                    _ if at == now => "done",
+                    _ if at == now + 1 => "current",
+                    _ => &text[place.clone()],
+                });
+                let words: Vec<String> = words.map(str::to_owned).collect();
+                let said = format!("{} is done.", stages[now].1);
+                let words: Vec<_> = words.iter().map(String::as_str).collect();
+                self.mark(&words);
+                said
             }
             "again" => {
-                self.now = 0;
+                let mut words = vec!["ahead"; stages(self.text(shown)).len()];
+                *words.first_mut()? = "current";
+                self.mark(&words);
                 "The sale begins.".into()
             }
             _ => {
-                let (way, said) = match self.ways[shown] {
-                    Direction::Right => (Direction::Down, "Drawn downwards"),
-                    Direction::Down => (Direction::Right, "Drawn to the right"),
+                let turn = Turn::of(shown);
+                let text = self.text(shown);
+                let (word, said) = if turn.is_down(text)? {
+                    (turn.right, "Drawn to the right")
+                } else {
+                    (turn.down, "Drawn downwards")
                 };
-                self.ways[shown] = way;
+                let (place, word) = match turn.place(text) {
+                    Some(place) => (place, word.to_owned()),
+                    None => (0..0, format!("{} {word}\n", turn.key)),
+                };
+                self.texts[shown].draft.replace(place, &word);
                 said.into()
             }
         };
-        self.draw(shown).ok()?;
+        self.typed(shown)?;
         Some(said)
     }
-}
 
-fn tables(way: Direction) -> Result<EntityDiagram, ModelError> {
-    use Cardinality::{One, OneOrMore, ZeroOrMore, ZeroOrOne};
-    let column = |name: &str, kind: &str| Attribute::new(name).of(kind);
-    let entities = vec![
-        Entity::new("customer", "customer")
-            .with(column("id", "uuid").key())
-            .with(column("name", "text"))
-            .with(column("email", "text"))
-            .with(column("created", "date")),
-        Entity::new("address", "address")
-            .with(column("id", "uuid").key())
-            .with(column("customer", "uuid").foreign())
-            .with(column("city", "text")),
-        Entity::new("order", "order")
-            .with(column("id", "uuid").key())
-            .with(column("customer", "uuid").foreign())
-            .with(column("address", "uuid").foreign())
-            .with(column("placed", "timestamp")),
-        Entity::new("line", "order_line")
-            .weak()
-            .with(column("order", "uuid").key().foreign())
-            .with(column("position", "int").key())
-            .with(column("product", "text"))
-            .with(column("quantity", "int")),
-        Entity::new("invoice", "invoice")
-            .with(column("number", "int").key())
-            .with(column("order", "uuid").foreign()),
-    ];
-    let relation = |id: &str, name: &str, from: (&str, Cardinality), to: (&str, Cardinality)| {
-        Relation::new(id, name).end(from.0, from.1).end(to.0, to.1)
-    };
-    let relations = vec![
-        relation("places", "places", ("customer", One), ("order", ZeroOrMore)),
-        relation(
-            "lives",
-            "lives at",
-            ("customer", One),
-            ("address", OneOrMore),
-        ),
-        relation(
-            "sent",
-            "delivered to",
-            ("address", One),
-            ("order", ZeroOrMore),
-        ),
-        relation("contains", "contains", ("order", One), ("line", OneOrMore)).identifying(),
-        relation(
-            "billed",
-            "billed by",
-            ("order", One),
-            ("invoice", ZeroOrOne),
-        ),
-    ];
-    Ok(EntityDiagram::new(entities, relations)?.direction(way))
-}
+    fn source(&self, shown: usize) -> Option<Source<'_>> {
+        Some(self.texts.get(shown)?.source())
+    }
 
-fn shop(way: Direction) -> Result<EntityDiagram, ModelError> {
-    use Cardinality::{One, OneOrMore, ZeroOrMore, ZeroOrOne};
-    let entities = vec![
-        Entity::new("customer", "Customer")
-            .with(Attribute::new("number").key())
-            .with(Attribute::new("name"))
-            .with(Attribute::new("phone").many())
-            .with(Attribute::new("age").derived()),
-        Entity::new("employee", "Employee").with(Attribute::new("name")),
-        Entity::new("order", "Order")
-            .with(Attribute::new("number").key())
-            .with(Attribute::new("date")),
-        Entity::new("product", "Product")
-            .with(Attribute::new("code").key())
-            .with(Attribute::new("price"))
-            .with(Attribute::new("name")),
-        Entity::new("parcel", "Parcel")
-            .weak()
-            .with(Attribute::new("day").key()),
-    ];
-    let relations = vec![
-        Relation::new("places", "places")
-            .end("customer", One)
-            .end("order", ZeroOrMore),
-        Relation::new("leads", "leads")
-            .end("employee", ZeroOrOne)
-            .role("manager")
-            .end("employee", ZeroOrMore)
-            .role("team"),
-        Relation::new("handles", "handles")
-            .end("employee", One)
-            .end("order", ZeroOrMore),
-        Relation::new("contains", "contains")
-            .end("order", ZeroOrMore)
-            .end("product", OneOrMore)
-            .with(Attribute::new("quantity")),
-        Relation::new("sent", "is sent as")
-            .end("order", One)
-            .end("parcel", OneOrMore)
-            .identifying(),
-    ];
-    let diagram = EntityDiagram::new(entities, relations)?;
-    Ok(diagram.notation(EntityNotation::Chen).direction(way))
-}
+    fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
+        Some(&mut self.texts.get_mut(shown)?.draft)
+    }
 
-fn process(way: Direction) -> Result<Chain, ModelError> {
-    let steps = vec![
-        ChainStep::new("start", "Order received").shape(StepShape::Round),
-        ChainStep::new("stock", "In stock?").shape(StepShape::Diamond),
-        ChainStep::new("pack", "Pack goods")
-            .detail("Warehouse")
-            .via("yes"),
-        ChainStep::new("note", "Delivery note").shape(StepShape::Document),
-        ChainStep::new("ship", "Ship").detail("Carrier"),
-        ChainStep::new("end", "Order closed").shape(StepShape::Round),
-    ];
-    let supplier = vec![
-        ChainStep::new("buy", "Order from supplier")
-            .detail("Purchasing")
-            .via("no"),
-        ChainStep::new("arrive", "Goods arrive").shape(StepShape::Hexagon),
-    ];
-    let mail = vec![
-        ChainStep::new("mail", "Confirm by mail").series(1),
-        ChainStep::new("told", "Customer knows")
-            .shape(StepShape::Hexagon)
-            .series(1),
-    ];
-    let records = vec![
-        ChainStep::new("records", "Stock records")
-            .shape(StepShape::Cylinder)
-            .series(2),
-    ];
-    let branches = vec![
-        ChainBranch::new("stock", supplier).into("pack"),
-        ChainBranch::new("start", mail).other_side(),
-        ChainBranch::new("pack", records),
-    ];
-    Chain::new(Course::Line(way), steps, branches)
-}
-
-/// The stages of a sale. Those before `now` are done, and all are once `now` is past the last one.
-fn stages(way: Direction, now: usize) -> Result<Chain, ModelError> {
-    let steps = STAGES.iter().enumerate().map(|(at, (id, name))| {
-        let state = match at.cmp(&now) {
-            Ordering::Less => StepState::Done,
-            Ordering::Equal => StepState::Current,
-            Ordering::Greater => StepState::Ahead,
-        };
-        let step = ChainStep::new(*id, *name).shape(StepShape::Signal);
-        step.state(state)
-    });
-    Chain::new(Course::Line(way), steps.collect(), Vec::new())
-}
-
-fn cycle() -> Result<Chain, ModelError> {
-    let steps = [
-        ("plan", "Plan", "What shall change"),
-        ("do", "Do", "Try it on a small scale"),
-        ("check", "Check", "Compare the numbers"),
-        ("act", "Act", "Keep it or drop it"),
-    ];
-    let steps = steps.map(|(id, name, detail)| ChainStep::new(id, name).detail(detail));
-    Chain::new(Course::Circle, steps.into(), Vec::new())
-}
-
-/// Numbers on their way to a report.
-fn report(way: Direction) -> Result<Chain, ModelError> {
-    let step = |id: &str, name: &str, shape| ChainStep::new(id, name).shape(shape);
-    let steps = vec![
-        step("raw", "Raw data", StepShape::Cylinder),
-        step("clean", "clean", StepShape::Arrow).series(1),
-        step("table", "Table", StepShape::Box),
-        step("draw", "draw", StepShape::Arrow).series(1),
-        step("report", "Report", StepShape::Document),
-    ];
-    Chain::new(Course::Line(way), steps, Vec::new())
+    fn typed(&mut self, shown: usize) -> Option<String> {
+        let drawn = self.texts[shown].draw(&mut self.samples[shown].state);
+        drawn.then(|| super::HOW.into())
+    }
 }

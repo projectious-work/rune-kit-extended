@@ -10,6 +10,8 @@ use super::{Anchor, Area, Paint, Picture, Sketch, Tone, Type};
 use crate::model::base::{Id, ModelError};
 use crate::model::graph::{Tree, TreeItem};
 
+mod text;
+
 /// The most concepts that a mind map has. With more, nobody finds the one they look for.
 pub const MOST_CONCEPTS: usize = 500;
 

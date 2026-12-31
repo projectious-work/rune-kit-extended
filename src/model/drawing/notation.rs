@@ -140,7 +140,7 @@ fn plain(rest: &str) -> usize {
     end
 }
 
-fn quoted(line: &str, at: &mut usize, from: usize) -> Result<String, NotationError> {
+pub(super) fn quoted(line: &str, at: &mut usize, from: usize) -> Result<String, NotationError> {
     let begin = *at;
     let mut text = String::new();
     let mut next = begin + 1;

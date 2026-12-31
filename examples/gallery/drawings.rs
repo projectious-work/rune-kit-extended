@@ -21,6 +21,8 @@ mod quantum;
 mod syntax;
 #[path = "drawings/timing.rs"]
 mod timing;
+#[path = "drawings/written.rs"]
+mod written;
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};
@@ -47,6 +49,8 @@ const PAGES: [(Page, &str); 10] = [
 /// The width of the column with the text of a drawing, and the lines that it shows at least and most.
 const SOURCE: f32 = 360.0;
 const SOURCE_ROWS: (usize, usize) = (8, 18);
+/// What the line beside the buttons says until something happened.
+const HOW: &str = "Click a part, or use the arrow keys.";
 /// The button that shows the text of a drawing on a phone.
 const EDIT: &str = "Edit as text";
 
@@ -162,7 +166,7 @@ impl Drawings {
         self.pages[at] = shelf.map(|shelf| Open {
             shelf,
             shown: 0,
-            said: "Click a part, or use the arrow keys.".into(),
+            said: HOW.into(),
         });
     }
 }

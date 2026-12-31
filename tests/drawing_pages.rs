@@ -126,10 +126,10 @@ fn a_word_is_read_and_a_net_fires() {
     assert_eq!(said(&rt, "machines/said"), "Read: ab. Accepted.");
     picture(&mut rt, WIDE, "state-machines-read");
     click(&mut rt, "machines/pick/2");
-    click(&mut rt, "machines/do/take1");
+    click(&mut rt, "machines/do/fire/take1");
     assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     // The key is gone, so that the second process cannot begin.
-    click(&mut rt, "machines/do/take2");
+    click(&mut rt, "machines/do/fire/take2");
     assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     picture(&mut rt, WIDE, "state-machines-fired");
 }
