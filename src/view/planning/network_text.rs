@@ -82,6 +82,9 @@ pub(super) fn task_name(
     if state.critical().tasks.contains(task.id()) {
         add(messages.network_critical.clone());
     }
+    if state.edit.desk.waiting(task.id()) {
+        add(messages.gantt_pending.clone());
+    }
     if let Some(parent) = plan.parent_of(at) {
         let title = plan.tasks()[parent].title();
         add(fill(&messages.network_part_of, &[("title", title)]));

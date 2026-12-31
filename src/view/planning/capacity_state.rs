@@ -1,8 +1,16 @@
 //! The state of a capacity view.
 
-use crate::model::base::{Id, ModelError};
-use crate::model::plan::{Capacity, CapacityRules, LineKey, Period, Plan, days_of};
-use crate::model::time::{Date, Zone};
+use rune::Tx;
+
+use super::common::Link;
+use super::desk::{self, Act, Desk, Grab, Moves};
+use super::staff::{self, WorkProposal};
+use super::words;
+use crate::model::base::{Applied, Id, ModelError};
+use crate::model::plan::{
+    Capacity, CapacityRules, LineKey, Part, Period, Plan, Scheduled, days_of,
+};
+use crate::model::time::{DAY_MS, Date, Zone};
 use crate::view::patterns::FoldedToolbarState;
 
 /// Whether the analysis is drawn or listed.
@@ -71,6 +79,24 @@ pub struct CapacityState {
     pub(super) current: Option<Id>,
     /// Which page of the causes is shown.
     pub(super) page: usize,
+    schedule: Vec<Scheduled>,
+    pub(super) desk: Desk<WorkProposal>,
+    /// The plan and its analysis with what a preview changes.
+    preview: Option<Box<(Plan, Capacity)>>,
+    /// The cursor, whether it is selected, and the first shown day and row before a preview.
+    before: Option<Shown>,
+    /// The first day of the week, of the last build.
+    pub(super) first: u8,
+}
+
+/// Where the user is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shown {
+    row: usize,
+    day: i64,
+    selected: bool,
+    left: i64,
+    top: f64,
 }
 
 /// The over-allocated days of the resource rows.
@@ -111,6 +137,7 @@ impl CapacityState {
             tools: FoldedToolbarState::new(format!("{key}/toolbar")),
             key,
             over: over_days(&capacity),
+            schedule: plan.schedule(&zone),
             plan,
             zone,
             rules,
@@ -127,7 +154,56 @@ impl CapacityState {
             row_height: 0.0,
             current: None,
             page: 0,
+            desk: Desk::default(),
+            preview: None,
+            before: None,
+            first: 0,
         })
+    }
+
+    /// The proposals that the host has not answered, the oldest first.
+    pub fn proposals(&self) -> &[WorkProposal] {
+        self.desk.proposals()
+    }
+
+    /// Ends the pending state of a proposal that the host took over. The host sets the new plan with
+    /// [`CapacityState::set_data`].
+    pub fn accept(&mut self, number: u64) -> Applied {
+        self.desk.accept(number)
+    }
+
+    /// Ends the pending state of a proposal that the host refused, and shows `reason`.
+    pub fn reject(&mut self, number: u64, reason: impl Into<String>) -> Applied {
+        self.desk.reject(number, &self.plan, reason.into())
+    }
+
+    /// The plan and its analysis as they are drawn: with what a preview changes.
+    pub(super) fn drawn(&self) -> (&Plan, &Capacity) {
+        let own = (&self.plan, &self.capacity);
+        self.preview
+            .as_deref()
+            .map_or(own, |(plan, capacity)| (plan, capacity))
+    }
+
+    fn place(&self) -> Shown {
+        Shown {
+            row: self.row,
+            day: self.day,
+            selected: self.selected,
+            left: self.left,
+            top: self.top,
+        }
+    }
+
+    /// The resource of a row; a group has none of its own.
+    pub(super) fn hand_at(&self, row: usize) -> Option<usize> {
+        let line = self.capacity.lines().get(row)?;
+        line.members.first().copied().filter(|_| !line.is_group())
+    }
+
+    fn row_of(&self, resource: usize) -> Option<usize> {
+        let id = self.plan.resources().get(resource)?.id().clone();
+        self.capacity.line_of(&LineKey::Resource(id))
     }
 
     /// Shows another plan under other rules; the cursor, its selection and the shown time stay.
@@ -150,6 +226,9 @@ impl CapacityState {
         self.capacity = capacity;
         self.top = self.top.min(last as f64);
         self.page = 0;
+        self.schedule = self.plan.schedule(&self.zone);
+        self.desk.reconcile(&self.plan);
+        self.redraw();
         Ok(())
     }
 
@@ -324,5 +403,162 @@ impl CapacityState {
         } else if self.row >= top + rows {
             self.top = (self.row + 1 - rows) as f64;
         }
+    }
+}
+
+impl Moves for CapacityState {
+    type Event = CapacityEvent;
+    type Asks = WorkProposal;
+
+    fn desk(&self) -> &Desk<WorkProposal> {
+        &self.desk
+    }
+
+    fn desk_mut(&mut self) -> &mut Desk<WorkProposal> {
+        &mut self.desk
+    }
+
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn plan(&self) -> &Plan {
+        &self.plan
+    }
+
+    fn zone(&self) -> &Zone {
+        &self.zone
+    }
+
+    fn shown(&self) -> &[Scheduled] {
+        &self.schedule
+    }
+
+    fn current(&self) -> Option<&Id> {
+        self.current.as_ref()
+    }
+
+    fn hold(&mut self, task: &Id) {
+        self.current = Some(task.clone());
+    }
+
+    fn steps(&self) -> [i64; 2] {
+        match self.period {
+            Period::Day | Period::Week => [1, 7],
+            Period::Month => [7, 28],
+        }
+    }
+
+    fn row_days(&self) -> Option<i64> {
+        None
+    }
+
+    fn own_lanes(&self) -> bool {
+        true
+    }
+
+    fn staff(&self) -> bool {
+        true
+    }
+
+    fn hand(&self) -> Option<usize> {
+        self.hand_at(self.row)
+    }
+
+    fn strained(&self, resource: usize) -> u32 {
+        let (plan, capacity) = self.drawn();
+        let task = self.desk.shift.as_ref().map(|shift| &shift.task);
+        let days = task.and_then(|task| staff::days(plan, task, &self.zone));
+        match (days, self.row_of(resource)) {
+            (Some([from, to]), Some(row)) => capacity.figures(row, from, to).over_days,
+            _ => 0,
+        }
+    }
+
+    fn redraw(&mut self) {
+        let change = desk::change(self);
+        let plan = change.and_then(|change| self.plan.worked(&change).ok());
+        self.preview = plan.and_then(|plan| {
+            let capacity = Capacity::new(&plan, &self.zone, &self.rules).ok()?;
+            Some(Box::new((plan, capacity)))
+        });
+    }
+
+    fn follow(&mut self) {
+        let Some(shift) = self.desk.shift.as_ref() else {
+            return;
+        };
+        let moves = shift.act == Act::Time && shift.lane.is_none();
+        let end = shift.part == Part::End;
+        let hand = shift
+            .work
+            .as_ref()
+            .and_then(|w| staff::hand_of(&self.plan, w));
+        let row = shift.lane.or(hand).and_then(|hand| self.row_of(hand));
+        let span = desk::after(self).map(|(_, after)| words::span(after, &self.zone));
+        let place = self.place();
+        self.before.get_or_insert(place);
+        self.selected = true;
+        self.row = row.unwrap_or(self.row);
+        if let Some(span) = span {
+            let ms = if end { span.end_ms - 1 } else { span.start_ms };
+            let [from, to] = self.bounds(self.day, self.first);
+            let inside = from * DAY_MS < span.end_ms && span.start_ms < to * DAY_MS;
+            if moves || !inside {
+                self.day = ms.div_euclid(DAY_MS);
+            }
+        }
+        self.keep_dated();
+        self.reveal(self.first);
+    }
+
+    fn settled(&mut self, applied: bool) -> Option<CapacityEvent> {
+        if applied {
+            // After a drag the cursor goes where the work went.
+            self.follow();
+        }
+        let before = self.before.take()?;
+        if !applied {
+            (self.row, self.day, self.selected) = (before.row, before.day, before.selected);
+            (self.left, self.top) = (before.left, before.top);
+            return None;
+        }
+        let [from, to] = self.bounds(self.day, self.first);
+        let was = self.bounds(before.day, self.first);
+        if before.selected && before.row == self.row && was == [from, to] {
+            return None;
+        }
+        self.page = 0;
+        Some(CapacityEvent::Selected {
+            line: self.capacity.lines().get(self.row)?.key.clone(),
+            from: Date::from_day_number(from)?,
+            to: Date::from_day_number(to)?,
+        })
+    }
+
+    fn travel(&mut self, grab: &Grab, to: [f32; 2]) -> (i64, Option<usize>) {
+        let days = f64::from((to[0] - grab.from[0]) / super::resource::COLUMN);
+        let days = match self.period {
+            Period::Day => days.round() as i64,
+            Period::Week => (days * 7.0).round() as i64,
+            // About a month; whole weeks keep the days of the week.
+            Period::Month => (days * 30.4 / 7.0).round() as i64 * 7,
+        };
+        let down = (grab.corner[1] + to[1]) / self.row_height.max(1.0);
+        let row = (self.top.floor() as usize).checked_add_signed(down.floor() as isize);
+        (days, row.and_then(|row| self.hand_at(row)))
+    }
+
+    fn chosen(task: Id) -> CapacityEvent {
+        CapacityEvent::CurrentChanged(task)
+    }
+
+    fn propose<S>(
+        link: &Link<S, Self, CapacityEvent>,
+        s: &mut S,
+        proposal: WorkProposal,
+        tx: &mut Tx,
+    ) {
+        link.ask(s, proposal, tx);
     }
 }

@@ -16,9 +16,9 @@ use super::{
     bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
     formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
-    patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services, shares,
-    space, special, spreadsheet, standard_components, tables, task_list, tours, trends, versions,
-    viewers, whiteboard, workbench, workload, works,
+    patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
+    shared_plan, shares, space, special, spreadsheet, standard_components, tables, task_list,
+    tours, trends, versions, viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -148,6 +148,7 @@ pub static DATA: Brought = Brought {
     layers: menus,
     paste: |g, text, tx| match g.page() {
         Page::DataGrid => parts::paste(g, text, tx),
+        Page::RemoteGrid => super::remote::paste(g, text, tx),
         Page::Budget => budget::paste(g, text, tx),
         _ => {}
     },
@@ -306,18 +307,8 @@ pub static PLANNING: Brought = Brought {
     opened: |g, _| {
         let page = g.page();
         g.planning.show(page);
-        match (page, g.benches.project()) {
-            (Page::Network, Some(project)) => {
-                if let Some(network) = &mut g.network {
-                    network.show(project.plan());
-                }
-            }
-            (Page::Capacity, Some(project)) => {
-                if let Some(workload) = &mut g.workload {
-                    workload.show(project.plan());
-                }
-            }
-            _ => {}
+        if matches!(page, Page::Network | Page::Capacity) {
+            shared_plan::show(g);
         }
     },
     layers: menus,

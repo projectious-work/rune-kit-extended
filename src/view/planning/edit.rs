@@ -155,6 +155,9 @@ pub(super) enum Refusal {
     NoPauses(Id),
     /// A task that is the first or last one, or on the top level.
     NoPlace(Id),
+    /// A task that no resource works on, and one that every resource works on.
+    NoWork(Id),
+    AllWork(Id),
     /// Tasks shown by groups, whose tree is not that of the plan.
     NoTree,
 }
@@ -169,6 +172,64 @@ pub(super) enum Notice {
         reason: String,
     },
     Refused(Refusal),
+}
+
+/// Why no dependency may go from one task to another: the second would change, and a proposal about
+/// one of them is open.
+fn free(
+    proposals: &[PlanProposal],
+    from: &Id,
+    to: &Id,
+    locked: &BTreeSet<Id>,
+) -> Result<(), Refusal> {
+    if locked.contains(to) {
+        return Err(Refusal::Locked(to.clone()));
+    }
+    let waits = |task: &&Id| {
+        let mut open = proposals.iter();
+        open.any(|p| p.change.tasks().contains(task))
+    };
+    match [from, to].into_iter().find(waits) {
+        Some(task) => Err(Refusal::Waiting(task.clone())),
+        None => Ok(()),
+    }
+}
+
+/// A new dependency, with an identity that neither the plan nor an open proposal has.
+pub(super) fn link_between(
+    plan: &Plan,
+    proposals: &[PlanProposal],
+    (from, to, kind): (&Id, &Id, DependencyKind),
+    locked: &BTreeSet<Id>,
+) -> Result<Dependency, Refusal> {
+    if from == to {
+        return Err(Refusal::Myself);
+    }
+    let proposed = proposals.iter().filter_map(|p| match &p.change {
+        PlanChange::Link(d) => Some(d),
+        _ => None,
+    });
+    let all = plan.dependencies().iter().chain(proposed.clone());
+    let same = |d: &Dependency| d.from() == from && d.to() == to && d.dependency_kind() == kind;
+    if all.clone().any(same) {
+        return Err(Refusal::Twice(from.clone(), to.clone()));
+    }
+    // Open proposals count too: the host may accept all of them.
+    let extra: Vec<(Id, Id)> = proposed
+        .map(|d| (d.from().clone(), d.to().clone()))
+        .collect();
+    if let Some(cycle) = plan.cycle_with(&extra, from, to) {
+        return Err(Refusal::Cycle(cycle));
+    }
+    free(proposals, from, to, locked)?;
+    let name = format!("{from}-{to}");
+    let mut id = Id::new(name.clone());
+    let mut number = 1;
+    while all.clone().any(|d| *d.id() == id) {
+        number += 1;
+        id = Id::new(format!("{name}-{number}"));
+    }
+    Ok(Dependency::new(id, from.clone(), to.clone()).kind(kind))
 }
 
 impl GanttState {
@@ -423,7 +484,12 @@ impl GanttState {
                 to: Some(to),
                 kind,
                 ..
-            }) => Some(PlanChange::Link(self.new_link(from, to, *kind, locked)?)),
+            }) => Some(PlanChange::Link(link_between(
+                self.plan(),
+                self.proposals(),
+                (from, to, *kind),
+                locked,
+            )?)),
             Some(Draft::Link { to: None, .. }) => None,
             Some(Draft::Detail(detail)) => detail.change(),
             Some(Draft::Name(naming)) => naming.change(),
@@ -433,67 +499,12 @@ impl GanttState {
             Some(Draft::Carry(_)) => None,
             Some(Draft::Unlink { choices, at }) => match choices.get(*at) {
                 Some(d) => {
-                    self.free(d.from(), d.to(), locked)?;
+                    free(self.proposals(), d.from(), d.to(), locked)?;
                     Some(PlanChange::Unlink(d.clone()))
                 }
                 None => None,
             },
         })
-    }
-
-    /// Whether a dependency between these two may be created or deleted.
-    fn free(&self, from: &Id, to: &Id, locked: &BTreeSet<Id>) -> Result<(), Refusal> {
-        if locked.contains(to) {
-            return Err(Refusal::Locked(to.clone()));
-        }
-        match [from, to].into_iter().find(|t| self.waiting(t)) {
-            Some(task) => Err(Refusal::Waiting(task.clone())),
-            None => Ok(()),
-        }
-    }
-
-    /// The dependencies that the plan has and those that are proposed.
-    fn links_and_proposed(&self) -> impl Iterator<Item = &Dependency> {
-        let proposed = self.proposals.iter().filter_map(|p| match &p.change {
-            PlanChange::Link(d) => Some(d),
-            _ => None,
-        });
-        self.plan().dependencies().iter().chain(proposed)
-    }
-
-    fn new_link(
-        &self,
-        from: &Id,
-        to: &Id,
-        kind: DependencyKind,
-        locked: &BTreeSet<Id>,
-    ) -> Result<Dependency, Refusal> {
-        if from == to {
-            return Err(Refusal::Myself);
-        }
-        let same = |d: &Dependency| d.from() == from && d.to() == to && d.dependency_kind() == kind;
-        if self.links_and_proposed().any(same) {
-            return Err(Refusal::Twice(from.clone(), to.clone()));
-        }
-        // Open proposals count too: the host may accept all of them.
-        let extra: Vec<(Id, Id)> = self
-            .links_and_proposed()
-            .skip(self.plan().dependencies().len())
-            .map(|d| (d.from().clone(), d.to().clone()))
-            .collect();
-        if let Some(cycle) = self.plan().cycle_with(&extra, from, to) {
-            return Err(Refusal::Cycle(cycle));
-        }
-        self.free(from, to, locked)?;
-        let taken: BTreeSet<&Id> = self.links_and_proposed().map(Dependency::id).collect();
-        let name = format!("{from}-{to}");
-        let mut id = Id::new(name.clone());
-        let mut number = 1;
-        while taken.contains(&id) {
-            number += 1;
-            id = Id::new(format!("{name}-{number}"));
-        }
-        Ok(Dependency::new(id, from.clone(), to.clone()).kind(kind))
     }
 
     /// Finishes the action: clears the preview and gives the change that it stands for.

@@ -72,6 +72,7 @@ mod references;
 mod remote;
 mod ribbon;
 mod services;
+mod shared_plan;
 mod shares;
 mod shell;
 mod signs;
@@ -108,7 +109,7 @@ use std::time::Duration;
 #[allow(unused_imports)]
 pub use bench_analytics::Analytics;
 #[allow(unused_imports)]
-pub use bench_project::{Item, Project};
+pub use bench_project::Project;
 #[allow(unused_imports)]
 pub use benches::Benches;
 #[allow(unused_imports)]

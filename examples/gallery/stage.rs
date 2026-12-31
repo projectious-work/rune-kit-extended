@@ -437,6 +437,7 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
                     .grow(1.0)
                     .min_h(match page {
                         Page::Networks | Page::Topology => space::LISTED,
+                        Page::Network | Page::Portfolio => space::DRAWN,
                         _ => space::USABLE,
                     })
                     .child(whole(state, cx, k, page, room)),

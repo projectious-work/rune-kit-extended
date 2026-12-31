@@ -7,14 +7,17 @@ use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
 use super::common::Link;
 use super::edit::{Notice, PlanProposal, Refusal};
+use super::staff::{self, Asked};
 use super::text::{RowText, when};
 use super::words;
 use crate::model::base::{Applied, Id};
 use crate::model::plan::{
-    Kind, Part, Plan, PlanChange, Scheduled, Timing, TreePlace, default_lanes,
+    Assignment, Kind, Part, Plan, PlanChange, Scheduled, Timing, TreePlace, Units, WorkChange,
+    default_lanes,
 };
 use crate::model::time::{DAY_MS, Zone};
 use crate::view::messages::fill;
+use crate::view::patterns::Fold;
 use crate::view::render::Pull;
 
 /// How far a pointer moves before a press is a drag.
@@ -28,11 +31,26 @@ const FINGER_END: f32 = 22.0;
 pub(super) struct Shift {
     pub(super) task: Id,
     pub(super) part: Part,
-    before: Timing,
+    /// Its time before; none only where its work is changed.
+    before: Option<Timing>,
     /// Wall-clock milliseconds that the part moved.
     delta: i64,
-    /// Another lane that it goes to; its time stays then.
+    /// Another lane or resource that it goes to; its time stays then.
     pub(super) lane: Option<usize>,
+    /// What is changed, and the work that it is about where resources are shown.
+    pub(super) act: Act,
+    pub(super) work: Option<Assignment>,
+}
+
+/// What an action changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Act {
+    /// The days, or by a lane where the task belongs.
+    Time,
+    /// How much a resource works on the task.
+    Amount(Units),
+    /// Who else works on the task.
+    Join,
 }
 
 /// A press that may become a drag.
@@ -45,25 +63,44 @@ pub(super) struct Grab {
     /// Where that corner is in the room of the view, where it stays during a drag.
     pub(super) corner: [f32; 2],
     moved: bool,
+    /// The resource whose work it is about, where the element shows one.
+    pub(super) hand: Option<usize>,
 }
 
 /// What a view keeps of moving tasks.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Desk {
+#[derive(Clone, Debug)]
+pub(super) struct Desk<P = PlanProposal> {
     pub(super) shift: Option<Shift>,
     pub(super) grab: Option<Grab>,
     pub(super) notice: Option<Notice>,
-    proposals: Vec<PlanProposal>,
+    proposals: Vec<P>,
     made: u64,
+    /// What has room in the line of buttons.
+    pub(super) tools: Fold,
+}
+
+impl<P> Default for Desk<P> {
+    fn default() -> Desk<P> {
+        Desk {
+            shift: None,
+            grab: None,
+            notice: None,
+            proposals: Vec::new(),
+            made: 0,
+            tools: Fold::default(),
+        }
+    }
 }
 
 /// The state of a view on which tasks move.
 pub(super) trait Moves: 'static {
     /// What the view tells its host.
     type Event;
+    /// What it asks the host for.
+    type Asks: Asked;
 
-    fn desk(&self) -> &Desk;
-    fn desk_mut(&mut self) -> &mut Desk;
+    fn desk(&self) -> &Desk<Self::Asks>;
+    fn desk_mut(&mut self) -> &mut Desk<Self::Asks>;
     fn key(&self) -> &str;
     fn plan(&self) -> &Plan;
     fn zone(&self) -> &Zone;
@@ -77,6 +114,20 @@ pub(super) trait Moves: 'static {
     fn row_days(&self) -> Option<i64>;
     /// Whether the lanes are those of the plan.
     fn own_lanes(&self) -> bool;
+    /// Whether the lanes are the resources that work on the tasks.
+    fn staff(&self) -> bool {
+        false
+    }
+    /// The resource whose work the actions are about.
+    fn hand(&self) -> Option<usize> {
+        None
+    }
+    /// On how many days the resource has too much work in the preview, while the task runs.
+    fn strained(&self, _: usize) -> u32 {
+        0
+    }
+    /// Takes over what the preview changes, where the view shows more than its box.
+    fn redraw(&mut self) {}
     /// Shows the time that the preview has now.
     fn follow(&mut self);
     /// Ends the preview: what else changed for the host to know.
@@ -85,7 +136,10 @@ pub(super) trait Moves: 'static {
     /// that lane.
     fn travel(&mut self, grab: &Grab, to: [f32; 2]) -> (i64, Option<usize>);
     fn chosen(task: Id) -> Self::Event;
-    fn proposed(proposal: PlanProposal) -> Self::Event;
+    /// Hands a proposal to the host.
+    fn propose<S>(link: &Link<S, Self, Self::Event>, s: &mut S, proposal: Self::Asks, tx: &mut Tx)
+    where
+        Self: Sized;
 }
 
 /// The top-level summary task of a lane, or `None` for the lane of the tasks below none. The outer
@@ -116,18 +170,26 @@ fn lane_of(plan: &Plan, task: &Id) -> Option<usize> {
     }))
 }
 
-impl Desk {
-    pub(super) fn proposals(&self) -> &[PlanProposal] {
+impl<P: Asked> Desk<P> {
+    pub(super) fn proposals(&self) -> &[P] {
         &self.proposals
+    }
+
+    /// Keeps a change as an open proposal.
+    pub(super) fn ask(&mut self, change: WorkChange, plan: &Plan, zone: &Zone) -> Option<P> {
+        self.made += 1;
+        let proposal = P::of(self.made, change, plan, zone)?;
+        self.proposals.push(proposal.clone());
+        Some(proposal)
     }
 
     pub(super) fn waiting(&self, task: &Id) -> bool {
         let mut open = self.proposals.iter();
-        open.any(|p| p.change.tasks().contains(&task))
+        open.any(|p| p.tasks().contains(&task))
     }
 
-    fn take(&mut self, number: u64) -> Option<PlanProposal> {
-        let at = self.proposals.iter().position(|p| p.number == number)?;
+    fn take(&mut self, number: u64) -> Option<P> {
+        let at = self.proposals.iter().position(|p| p.number() == number)?;
         Some(self.proposals.remove(at))
     }
 
@@ -142,7 +204,7 @@ impl Desk {
         let Some(proposal) = self.take(number) else {
             return Applied::Stale;
         };
-        if let Some(task) = proposal.change.tasks().last().map(|&id| id.clone()) {
+        if let Some(task) = proposal.tasks().last().map(|&id| id.clone()) {
             self.notice = Some(Notice::Rejected {
                 title: title(plan, &task).to_owned(),
                 task: Some(task),
@@ -157,15 +219,16 @@ impl Desk {
     pub(super) fn reconcile(&mut self, plan: &Plan) {
         let stands = |shift: &Shift| {
             let task = plan.task(&shift.task);
-            task.and_then(|t| t.timing()) == Some(shift.before)
+            let works = shift.work.as_ref();
+            let works = works.is_none_or(|work| plan.assignment(work.id()) == Some(work));
+            works && task.is_some_and(|t| t.timing() == shift.before)
         };
         if self.shift.as_ref().is_some_and(|shift| !stands(shift)) {
             self.shift = None;
             self.grab = None;
         }
         let has = |id: &Id| plan.task(id).is_some();
-        self.proposals
-            .retain(|p| p.change.tasks().into_iter().all(has));
+        self.proposals.retain(|p| p.tasks().into_iter().all(has));
         let gone =
             matches!(&self.notice, Some(Notice::Rejected { task: Some(task), .. }) if !has(task));
         if gone {
@@ -174,7 +237,7 @@ impl Desk {
     }
 }
 
-fn title<'a>(plan: &'a Plan, task: &'a Id) -> &'a str {
+pub(super) fn title<'a>(plan: &'a Plan, task: &'a Id) -> &'a str {
     plan.task(task).map_or(task.as_str(), |t| t.title())
 }
 
@@ -219,11 +282,15 @@ pub(super) fn after<T: Moves>(state: &T) -> Option<(&Shift, Timing)> {
     let shift = state.desk().shift.as_ref()?;
     let task = state.plan().task(&shift.task)?;
     let after = task.shifted(shift.part, (shift.delta, DAY_MS), state.zone());
-    Some((shift, after.unwrap_or(shift.before)))
+    Some((shift, after.or(shift.before)?))
 }
 
 /// The change that the preview stands for; `None` while it changes nothing.
-fn change<T: Moves>(state: &T) -> Option<PlanChange> {
+pub(super) fn change<T: Moves>(state: &T) -> Option<WorkChange> {
+    let shift = state.desk().shift.as_ref()?;
+    if state.staff() && (shift.lane.is_some() || shift.act != Act::Time) {
+        return staff::change(state.plan(), shift);
+    }
     let (shift, after) = after(state)?;
     let task = shift.task.clone();
     if let Some(lane) = shift.lane {
@@ -233,30 +300,49 @@ fn change<T: Moves>(state: &T) -> Option<PlanChange> {
         };
         let before = state.plan().place_of(&task)?;
         let may = state.plan().can_place(&task, &after);
-        return may.then_some(PlanChange::Place {
+        let change = PlanChange::Place {
             task,
             before,
             after,
-        });
+        };
+        return may.then_some(change.into());
     }
-    (after != shift.before).then_some(PlanChange::Time {
+    let before = shift.before?;
+    let change = PlanChange::Time {
         task,
-        before: shift.before,
+        before,
         after,
-    })
+    };
+    (after != before).then_some(change.into())
 }
 
-impl<S: 'static, T: Moves> Link<S, T, T::Event> {
-    fn words(&self) -> RowText<'_> {
+impl<S, T, E> Link<S, T, E> {
+    pub(super) fn row_text(&self) -> RowText<'_> {
         RowText {
             messages: &self.messages,
             details: &self.details,
             tree: &self.edit,
+            work: &self.work,
             dates: &self.dates,
             outline: false,
         }
     }
 
+    /// A message in words.
+    pub(super) fn notice_said(&self, plan: &Plan, notice: &Notice) -> String {
+        match notice {
+            Notice::Rejected { title, reason, .. } => fill(
+                &self.messages.gantt_rejected,
+                &[("title", title), ("reason", reason)],
+            ),
+            Notice::Refused(refusal) => {
+                words::refused(|id| title(plan, id).to_owned(), refusal, &self.row_text())
+            }
+        }
+    }
+}
+
+impl<S: 'static, T: Moves> Link<S, T, T::Event> {
     /// Whether a task goes to another lane by a drag or a key.
     pub(super) fn lanes(&self, state: &T) -> bool {
         self.structured && state.own_lanes()
@@ -264,6 +350,10 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
 
     /// What the preview would do, and which deadline or constraint it would break.
     pub(super) fn preview(&self, state: &T) -> Option<String> {
+        let shift = state.desk().shift.as_ref()?;
+        if state.staff() && (shift.lane.is_some() || shift.act != Act::Time) {
+            return self.staffed(state, shift);
+        }
         let (shift, after) = after(state)?;
         let plan = state.plan();
         let own = ("title", title(plan, &shift.task));
@@ -280,49 +370,59 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         };
         let when = when(&shown, &self.messages, &self.dates);
         let mut said = fill(&self.messages.gantt_preview_time, &[own, ("when", &when)]);
-        for more in words::off(plan.task(&shift.task)?, &shown, &self.words()) {
+        for more in words::off(plan.task(&shift.task)?, &shown, &self.row_text()) {
             said = format!("{said}, {more}");
+        }
+        let who = shift.work.as_ref().and_then(|w| staff::hand_of(plan, w));
+        if let Some(who) = who.filter(|_| state.staff()) {
+            said = self.strain(state, who, said);
         }
         Some(said)
     }
 
     /// The message of the state in words.
     pub(super) fn told(&self, state: &T) -> Option<String> {
-        let plan = state.plan();
-        Some(match state.desk().notice.as_ref()? {
-            Notice::Rejected { title, reason, .. } => fill(
-                &self.messages.gantt_rejected,
-                &[("title", title), ("reason", reason)],
-            ),
-            Notice::Refused(refusal) => {
-                words::refused(|id| title(plan, id).to_owned(), refusal, &self.words())
-            }
-        })
+        let notice = state.desk().notice.as_ref()?;
+        Some(self.notice_said(state.plan(), notice))
     }
 
-    fn speak(&self, s: &S, text: &str, tx: &mut Tx) {
+    pub(super) fn speak(&self, s: &S, text: &str, tx: &mut Tx) {
         if let Some(value) = self.preview((self.get)(s)) {
             tx.announce(fill(text, &[("value", &value)]), LiveRegion::Polite);
         }
     }
 
     /// Starts to move a part of a task. Returns whether it can.
-    fn take(&self, s: &mut S, task: &Id, part: Part) -> bool {
+    pub(super) fn take(&self, s: &mut S, task: &Id, part: Part, act: Act) -> bool {
         let state = (self.get_mut)(s);
         state.desk_mut().notice = None;
-        if let Some(refusal) = refuses(state, task, part, &self.locked) {
+        let hand = state.desk().grab.as_ref().and_then(|grab| grab.hand);
+        let hand = hand.or(state.hand());
+        let work = staff::work_of(state.plan(), task, hand).filter(|_| state.staff());
+        let refusal = match act {
+            Act::Time => refuses(state, task, part, &self.locked),
+            Act::Amount(_) => self.work_refused(state, task, work.is_some()),
+            Act::Join => {
+                let full = Self::all_work(state, task).then(|| Refusal::AllWork(task.clone()));
+                self.work_refused(state, task, true).or(full)
+            }
+        };
+        if let Some(refusal) = refusal {
             state.desk_mut().notice = Some(Notice::Refused(refusal));
             return false;
         }
-        let Some(before) = state.plan().task(task).and_then(|t| t.timing()) else {
+        let before = state.plan().task(task).and_then(|t| t.timing());
+        if before.is_none() && act == Act::Time {
             return false;
-        };
+        }
         state.desk_mut().shift = Some(Shift {
             task: task.clone(),
             part,
             before,
             delta: 0,
             lane: None,
+            act,
+            work,
         });
         true
     }
@@ -335,7 +435,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         let Some(task) = state.current().cloned() else {
             return;
         };
-        if self.take(s, &task, part) {
+        if self.take(s, &task, part, Act::Time) {
             (self.get_mut)(s).follow();
             self.speak(s, &self.messages.gantt_mode, tx);
         }
@@ -350,13 +450,16 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             return;
         };
         let add = days.saturating_mul(DAY_MS);
-        shift.lane = None;
+        let lane = shift.lane.take();
         shift.delta = shift.delta.saturating_add(add);
         if after(state).map(|a| a.1) == old
             && let Some(shift) = &mut state.desk_mut().shift
         {
             shift.delta = shift.delta.saturating_sub(add);
+            // Nothing else to do that way.
+            shift.lane = lane;
         }
+        state.redraw();
         state.follow();
         self.speak(s, "{value}", tx);
     }
@@ -370,6 +473,22 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         let Some(shift) = state.desk().shift.clone() else {
             return;
         };
+        if state.staff() {
+            if matches!(shift.act, Act::Amount(_)) {
+                return;
+            }
+            let own = shift.work.as_ref();
+            let own = own.and_then(|work| staff::hand_of(state.plan(), work));
+            let to = self.next_hand(state, &shift, by);
+            if let (Some(to), Some(shift)) = (to, &mut state.desk_mut().shift) {
+                shift.delta = 0;
+                shift.lane = Some(to).filter(|&to| shift.act == Act::Join || Some(to) != own);
+            }
+            state.redraw();
+            state.follow();
+            self.speak(s, "{value}", tx);
+            return;
+        }
         let last = default_lanes(state.plan()).len().saturating_sub(1);
         let Some(own) = lane_of(state.plan(), &shift.task) else {
             return;
@@ -397,29 +516,41 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         let desk = state.desk_mut();
         desk.shift = None;
         desk.grab = None;
-        let proposal = change.map(|change| {
-            state.desk_mut().made += 1;
-            let number = state.desk().made;
-            let proposal = PlanProposal::new(number, change, state.plan(), state.zone());
-            state.desk_mut().proposals.push(proposal.clone());
-            proposal
-        });
+        state.redraw();
         if let Some(more) = more {
             self.send(s, more, tx);
         }
-        match proposal {
-            Some(proposal) => {
-                let value = said.unwrap_or_default();
-                let text = fill(&self.messages.gantt_proposed, &[("value", &value)]);
-                tx.announce(text, LiveRegion::Polite);
-                self.send(s, T::proposed(proposal), tx);
-            }
+        match change {
+            Some(change) => self.propose(s, change, said.unwrap_or_default(), tx),
             None if !apply => {
                 tx.announce(self.messages.gantt_cancelled.clone(), LiveRegion::Polite);
             }
             None => {}
         }
         true
+    }
+
+    /// Asks the host for a change.
+    pub(super) fn propose(&self, s: &mut S, change: WorkChange, value: String, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let (plan, zone) = (state.plan().clone(), state.zone().clone());
+        let Some(proposal) = state.desk_mut().ask(change, &plan, &zone) else {
+            return;
+        };
+        let text = fill(&self.messages.gantt_proposed, &[("value", &value)]);
+        tx.announce(text, LiveRegion::Polite);
+        T::propose(self, s, proposal, tx);
+    }
+
+    /// Takes steps forwards or backwards: of days, or of an amount.
+    pub(super) fn turn(&self, s: &mut S, by: i64, page: bool, tx: &mut Tx) {
+        let state = (self.get)(s);
+        let steps = state.steps();
+        match state.desk().shift.as_ref().map(|shift| shift.act) {
+            Some(Act::Amount(_)) => self.turn_amount(s, by, page, tx),
+            Some(Act::Time) => self.step(s, by * steps[usize::from(page)], tx),
+            _ => {}
+        }
     }
 
     /// Whether a key moves a task. The keys of the view come after it.
@@ -436,6 +567,23 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         }
         let state = (self.get_mut)(s);
         if state.desk().shift.is_none() {
+            if state.staff() {
+                match &event.key {
+                    Key::Text(c) if c.eq_ignore_ascii_case("a") => {
+                        self.begin_work(s, false, tx);
+                        return true;
+                    }
+                    Key::Text(c) if c.eq_ignore_ascii_case("g") => {
+                        self.begin_work(s, true, tx);
+                        return true;
+                    }
+                    Key::Delete | Key::Backspace => {
+                        self.leave(s, tx);
+                        return true;
+                    }
+                    _ => {}
+                }
+            }
             let part = match &event.key {
                 Key::Escape => return state.desk_mut().notice.take().is_some(),
                 Key::Text(c) if c.eq_ignore_ascii_case(move_key) => Part::Move,
@@ -450,8 +598,9 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             // The pointer has it.
             return true;
         }
-        let [step, page] = state.steps();
         let row = state.row_days();
+        let amount =
+            matches!(&state.desk().shift, Some(shift) if matches!(shift.act, Act::Amount(_)));
         match (&event.key, row) {
             // Shift with an arrow still pans.
             (Key::Left | Key::Right, _) if mods.shift => return false,
@@ -461,10 +610,12 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             (Key::Enter, _) => {
                 self.finish(s, true, tx);
             }
-            (Key::Left, _) => self.step(s, -step, tx),
-            (Key::Right, _) => self.step(s, step, tx),
-            (Key::PageUp, _) => self.step(s, -page, tx),
-            (Key::PageDown, _) => self.step(s, page, tx),
+            (Key::Left, _) => self.turn(s, -1, false, tx),
+            (Key::Right, _) => self.turn(s, 1, false, tx),
+            (Key::PageUp, _) => self.turn(s, -1, true, tx),
+            (Key::PageDown, _) => self.turn(s, 1, true, tx),
+            (Key::Up, _) if amount => self.turn(s, 1, false, tx),
+            (Key::Down, _) if amount => self.turn(s, -1, false, tx),
             (Key::Up, Some(days)) => self.step(s, -days, tx),
             (Key::Down, Some(days)) => self.step(s, days, tx),
             (Key::Up, None) => self.change_lane(s, -1, tx),
@@ -474,6 +625,33 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             _ => {}
         }
         true
+    }
+
+    /// Makes the task that a pressed cell offers the current one, so that the buttons are about it.
+    pub(super) fn choose(&self, s: &mut S, task: Option<&Id>, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let free = self.editable && state.desk().shift.is_none();
+        if let Some(task) = task.filter(|&task| free && state.current() != Some(task)) {
+            state.hold(task);
+            self.send(s, T::chosen(task.clone()), tx);
+        }
+    }
+
+    /// A drag of a cell with the work of a resource on a task.
+    pub(super) fn pull_work(
+        &self,
+        s: &mut S,
+        task: &Id,
+        (hand, corner): (usize, [f32; 2]),
+        pull: Pull,
+        tx: &mut Tx,
+    ) {
+        self.pull(s, task, (|_| Part::Move, corner), pull, tx);
+        if pull.phase == Phase::Down
+            && let Some(grab) = &mut (self.get_mut)(s).desk_mut().grab
+        {
+            grab.hand = Some(hand);
+        }
     }
 
     /// A drag of the element of a task: the part at a distance from its left edge, and the corner of
@@ -495,6 +673,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                     from: pull.at,
                     corner,
                     moved: false,
+                    hand: None,
                 });
             }
             Phase::Move => {
@@ -516,7 +695,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                         state.hold(&task);
                         self.send(s, T::chosen(task.clone()), tx);
                     }
-                    if !self.take(s, &task, part) {
+                    if !self.take(s, &task, part, Act::Time) {
                         (self.get_mut)(s).desk_mut().grab = None;
                         return;
                     }
@@ -527,15 +706,24 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                 };
                 let (days, lane) = state.travel(&grab, pull.at);
                 let lanes = self.lanes(state) && grab.part == Part::Move;
-                let own = lane_of(state.plan(), &grab.task);
+                let own = if state.staff() {
+                    let work = state.desk().shift.as_ref().and_then(|s| s.work.as_ref());
+                    work.and_then(|work| staff::hand_of(state.plan(), work))
+                } else {
+                    lane_of(state.plan(), &grab.task)
+                };
                 let lane = lane.filter(|&lane| lanes && Some(lane) != own);
                 if let Some(shift) = &mut state.desk_mut().shift {
+                    let before = (shift.lane, shift.delta);
                     shift.lane = lane;
                     shift.delta = if lane.is_some() {
                         0
                     } else {
                         days.saturating_mul(DAY_MS)
                     };
+                    if before != (shift.lane, shift.delta) {
+                        state.redraw();
+                    }
                 }
             }
             Phase::Up => {

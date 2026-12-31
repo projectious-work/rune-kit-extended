@@ -1,5 +1,6 @@
 //! The state of a network view: what it shows, what is selected and where the view stands.
 
+use super::network_edit::NetworkEdit;
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Critical, Network, NetworkFrame, NetworkStep, Plan, Scheduled};
 use crate::model::time::Zone;
@@ -101,6 +102,8 @@ pub struct NetworkState {
     pinch: PinchSteps,
     /// The line of buttons.
     pub(super) tools: Fold,
+    /// What the user is changing.
+    pub(super) edit: NetworkEdit,
 }
 
 impl NetworkState {
@@ -135,6 +138,7 @@ impl NetworkState {
             unit: 0.0,
             listed: false,
             tools: Fold::default(),
+            edit: NetworkEdit::default(),
             page: 0,
             grab: None,
             pinch: PinchSteps::default(),
@@ -148,6 +152,8 @@ impl NetworkState {
     /// As for [`NetworkState::new`]; the state keeps what it showed then.
     pub fn set_plan(&mut self, plan: Plan) -> Result<(), ModelError> {
         self.all = Network::new(&plan)?;
+        let next = self.edit.next.as_ref();
+        let fresh = next.is_some_and(|id| self.plan.task(id).is_none());
         self.schedule = plan.schedule(&self.zone);
         self.leaving = leaving(&plan);
         self.plan = plan;
@@ -158,7 +164,16 @@ impl NetworkState {
             NetworkItem::Task(id) => self.plan.task(id).is_some(),
             NetworkItem::Link(id) => links.contains(id),
         });
+        self.edit.reconcile(&self.plan);
         self.filter(self.part.is_some());
+        let next = self.edit.next.clone();
+        if let Some(next) = next.filter(|id| tasks.contains(id)) {
+            // A new task that the plan has now, or the one beside what is gone.
+            if fresh || self.selected.is_none() {
+                self.edit.next = None;
+                self.go_to(&next);
+            }
+        }
         Ok(())
     }
 
@@ -244,6 +259,10 @@ impl NetworkState {
 
     pub(super) fn net(&self) -> &Network {
         self.part.as_ref().unwrap_or(&self.all)
+    }
+
+    pub(super) fn zone(&self) -> &Zone {
+        &self.zone
     }
 
     pub(super) fn schedule(&self) -> &[Scheduled] {
@@ -536,9 +555,6 @@ impl NetworkState {
 
     /// Scrolls so that the selected box, or the first box of a selected link, is shown.
     fn reveal(&mut self) {
-        if self.size[0] <= 0.0 {
-            return;
-        }
         let Some(step) = self.selected_step() else {
             return;
         };
@@ -548,6 +564,22 @@ impl NetworkState {
             NetworkStep::Link(l) if self.by_target => net.links()[l].from,
             NetworkStep::Link(l) => net.links()[l].to,
         };
+        self.reveal_node(node);
+    }
+
+    /// Scrolls so that the box of a task is shown.
+    pub(super) fn show_task(&mut self, task: &Id) {
+        let position = self.plan.position(task);
+        if let Some(node) = position.and_then(|task| self.net().node_of(task)) {
+            self.reveal_node(node);
+        }
+    }
+
+    fn reveal_node(&mut self, node: usize) {
+        if self.size[0] <= 0.0 {
+            return;
+        }
+        let net = self.net();
         let frame = self.frame();
         let [x, y, w, h] = net.rect(node, &frame);
         let (start, extent) = ([x, y], [w, h]);

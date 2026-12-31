@@ -673,10 +673,14 @@ impl<S: 'static> RoadmapView<S> {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
-        let (above, below) = self.link.around(state, kit, state.size[0] + LANES);
+        let mut layer = Vec::new();
+        let (above, below) = self
+            .link
+            .around(state, kit, state.size[0] + LANES, &mut layer);
         root.children(above)
             .child(self.grid(state, kit))
             .children(below)
+            .children(layer)
     }
 
     /// The lanes alone, without handlers, for a story whose host has no state.

@@ -1,5 +1,6 @@
 //! What a portfolio view shows and where the user is in it (`portfolio-views`).
 
+use super::portfolio_edit::PortfolioEdit;
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{CapacityRules, Overview, Portfolio, ProjectFigures, Scenario};
 use crate::model::time::Zone;
@@ -58,6 +59,8 @@ pub struct PortfolioState {
     current: Option<PortfolioItem>,
     /// The projects of all scenarios, those of the first one first.
     projects: Vec<Id>,
+    /// The project that is being moved, and the open proposals.
+    pub(super) edit: PortfolioEdit,
     /// Changes with what the lines show.
     pub(super) revision: u64,
     /// The width of the view, zero until it is laid out.
@@ -114,6 +117,7 @@ impl PortfolioState {
             mode: PortfolioMode::default(),
             current: None,
             projects,
+            edit: PortfolioEdit::default(),
             revision: 0,
             wide: 0.0,
             down: [0.0; 2],
@@ -139,10 +143,19 @@ impl PortfolioState {
     /// What follows from other lines.
     fn changed(&mut self) {
         self.revision += 1;
+        self.drop_edits();
         self.current = self
             .current
             .take()
             .filter(|item| self.row_of(item).is_some());
+    }
+
+    pub(super) fn zone(&self) -> &Zone {
+        &self.zone
+    }
+
+    pub(super) fn rules(&self) -> &CapacityRules {
+        &self.rules
     }
 
     /// The scenarios in order.
@@ -186,6 +199,13 @@ impl PortfolioState {
     /// The figures of each scenario, in their order.
     pub fn overviews(&self) -> &[Overview] {
         &self.overviews
+    }
+
+    /// The figures to show of the scenario at a position: with a project that is being moved, those
+    /// that follow from it.
+    pub(super) fn seen(&self, scenario: usize) -> Option<&Overview> {
+        let moved = self.previewed().filter(|_| scenario == self.at);
+        moved.or(self.overviews.get(scenario))
     }
 
     /// What the lines are.
@@ -270,13 +290,14 @@ impl PortfolioState {
         // The figures stand in the order of the projects.
         let all = at.portfolio.projects().iter();
         let row = all.enumerate().find(|(_, p)| p.id == *project)?.0;
-        self.overviews.get(scenario)?.projects().get(row)
+        self.seen(scenario)?.projects().get(row)
     }
 
     /// The first day of all scenarios and the day after the last one, so that a bar keeps its
     /// place when another scenario is shown.
     pub(super) fn extent(&self) -> Option<[i64; 2]> {
         let all = self.overviews.iter().filter_map(Overview::days);
+        let all = all.chain(self.away());
         all.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
     }
 }

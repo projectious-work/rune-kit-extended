@@ -157,6 +157,25 @@ impl Portfolio {
         Some((project, own.map(Task::id)))
     }
 }
+impl Portfolio {
+    /// The portfolio with a project whose tasks with their pauses are all `days` later, or earlier
+    /// for a number below zero, by the calendar of `zone`. Deadlines, constraints and the other
+    /// projects stay. A host uses it to accept a move or to undo it.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::UnknownId`] for a project that the portfolio does not have, and
+    /// [`ModelError::LimitExceeded`] where a task would leave the calendar.
+    pub fn moved(&self, project: &Id, days: i64, zone: &Zone) -> Result<Portfolio, ModelError> {
+        let at = self.projects.iter().position(|p| p.id == *project);
+        let at = at.ok_or_else(|| ModelError::UnknownId {
+            id: project.clone(),
+        })?;
+        let mut projects = self.projects.clone();
+        projects[at].plan = projects[at].plan.later(days, zone)?;
+        Portfolio::new(projects)
+    }
+}
 
 /// What a project comes to.
 #[derive(Clone, Debug, PartialEq)]

@@ -29,12 +29,15 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
   cycle time and throughput of a made-up team. One example alone: `#delivery/flow`.
 - **Plan** (group Planning, `#planning`): create, rename, delete and arrange tasks by drag, buttons or keys. On
   **Roadmap** and **Calendar** move tasks and their ends. **Undo** takes steps back, **Reset** brings the plan of the
-  start back.
+  start back. On **Resources** and **Capacity** (`#resources`, `#capacity`) drag work to other days or to someone else,
+  change its amount, add and remove people. On **Portfolio** (`#portfolio`) drag a project to another time.
 - **Board** (group Planning, `#board`): move cards by drag, buttons or keys. The gallery refuses a move from **To do**
   straight to **Done** and says why; **Undo last move** takes accepted moves back.
 - **Network** (group Planning, `#network`): the plan of the **Project** workbench as a network of its dependencies,
   with some tasks and links marked critical. It opens fitted into the window, or at its start where fitting would
-  leave no titles.
+  leave no titles. Drag from one box to another to link them; create, rename and delete tasks with buttons or keys.
+- **Remote rows** (group Tables, `#data-grid-remote`): change cells and paste; the page holds each edit until you let the
+  server store or refuse it.
 - **Diagrams** (group Data and documents, `#diagrams`): a flowchart and a sequence from Mermaid text, a text of a kind
   that is not drawn, shown with the reason, and a graph of made-up services whose selected node or link is named above
   it. One example alone: `#diagrams/graph`.
