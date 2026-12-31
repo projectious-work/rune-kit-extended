@@ -2,7 +2,7 @@
 
 ## EJ1 Write a rule
 
-1. The user types the start of a name; the list shows what fits, and Enter completes it (`EDB-001`, `EDB-010`, `EDB-012`, `EDB-013`).
+1. The user types the start of a name; the list shows what fits, and Tab completes it (`EDB-001`, `EDB-010`, `EDB-012`, `EDB-013`).
 2. The drawing shows the new rule. A wrong sign is marked and named, and the drawing stays (`EDB-002`).
 3. The user goes back step by step, and to the first text with one press (`EDB-003`).
 
@@ -26,10 +26,11 @@
 |---|---|---|
 | `EDB-001` to `EDB-003`, `EDB-010`, `EDB-013` | test | EJ1 |
 | `EDB-004` | test | An editor without a handler |
-| `EDB-011`, `EDB-012`, `EDB-015`, `EDB-051` | test | EJ2 |
+| `EDB-011`, `EDB-012`, `EDB-015`, `EDB-017`, `EDB-051` | test | EJ2, a new name that is the start of a known one |
 | `EDB-014`, `EDB-050`, `EDB-053` | demonstration | The pages `syntax-diagrams` and `state-machines` of the gallery, wide, dark and at 360 points |
-| `EDB-016`, `EDB-020` to `EDB-022` | test | Unit tests of the notations, also with broken and long texts |
+| `EDB-016`, `EDB-020` to `EDB-023` | test | Unit tests of the notations, also with broken and long texts |
 | `EDB-030`, `EDB-031`, `EDB-033`, `EDB-034` | test | EJ3 |
+| `EDB-035` | test | A drag while a line cannot be read |
 | `EDB-032` | test | A drag with a finger on a part that is not selected, and on the selected one |
 | `EDB-040` to `EDB-043` | test | EJ4, unit tests of the table |
 | `EDB-052` | test | The accessibility tree in EJ1 |

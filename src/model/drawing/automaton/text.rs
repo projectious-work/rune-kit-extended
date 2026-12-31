@@ -2,8 +2,9 @@
 
 use std::ops::Range;
 
+use super::super::links::completed;
 use super::super::notation::{
-    self, Kind, NotationError, Word, before_caret, lines, number, option, quotes, written,
+    self, Kind, NotationError, Word, before_caret, exact, lines, number, option, quotes, written,
 };
 use super::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
 use crate::model::base::{Id, MOST_AIDED, SourceHint, SourceOption};
@@ -94,7 +95,9 @@ impl Automaton {
             .map_err(|_| NotationError::new(0..0, "This cannot be drawn."))
     }
 
-    /// The automaton as text, which [`Automaton::parse`] reads as the same one.
+    /// The automaton as text, which [`Automaton::parse`] reads as the same one. It refuses the text of an
+    /// automaton without a state, with a state whose name is empty, with a place farther out than 1,000,
+    /// or that is longer than [`MOST_NOTATION_BYTES`](crate::model::drawing::MOST_NOTATION_BYTES).
     pub fn write(&self) -> String {
         let mut out = String::new();
         for state in &self.states {
@@ -110,7 +113,7 @@ impl Automaton {
                 out.push_str(" accepting");
             }
             if let Some([column, row]) = state.place {
-                out.push_str(&format!(" at {}, {}", number(column), number(row)));
+                out.push_str(&format!(" at {}, {}", exact(column), exact(row)));
             }
             out.push('\n');
         }
@@ -126,7 +129,8 @@ impl Automaton {
     }
 
     /// The change of a text that moves the state `id` by columns and rows, after the user dragged it:
-    /// the bytes to replace, and by what. `None` if the text gives no place for it.
+    /// the bytes to replace, and by what. A state without a place gets one if others have one. `None` if
+    /// the library arranges all of them.
     pub fn moved(text: &str, id: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)> {
         let lines = lines(text).ok()?;
         let own = lines
@@ -135,20 +139,24 @@ impl Automaton {
             .find(|words| {
                 words[0].name() == Some(id.as_str()) && !words.iter().any(|w| w.is("->"))
             })?;
-        let at = own
-            .iter()
-            .skip(1)
-            .position(|w| w.kind == Kind::Plain && w.is("at"))?
-            + 1;
-        let [x, _, y] = own.get(at + 1..at + 4)? else {
-            return None;
-        };
-        let place = |word: &Word, by: f32| {
-            let value = word.text.parse::<f32>().ok()? + by;
-            let value = value.clamp(-FARTHEST, FARTHEST);
+        let place = |from: f32, by: f32| {
+            let value = (from + by).clamp(-FARTHEST, FARTHEST);
             value.is_finite().then(|| number(value))
         };
-        let place = format!("{}, {}", place(x, by[0])?, place(y, by[1])?);
+        let mut words = own.iter().skip(1);
+        let Some(at) = words.position(|w| w.kind == Kind::Plain && w.is("at")) else {
+            let states = Automaton::parse(text).ok()?.states;
+            let own_at = states.iter().position(|s| s.id == *id)?;
+            let [x, y] = completed(states.iter().map(|s| s.place))[own_at]?;
+            let end = own.last()?.at.end;
+            let words = format!(" at {}, {}", place(x, by[0])?, place(y, by[1])?);
+            return Some((end..end, words));
+        };
+        let [x, _, y] = own.get(at + 2..at + 5)? else {
+            return None;
+        };
+        let read = |word: &Word| word.text.parse::<f32>().ok();
+        let place = format!("{}, {}", place(read(x)?, by[0])?, place(read(y)?, by[1])?);
         Some((x.at.start..y.at.end, place))
     }
 
@@ -295,6 +303,11 @@ fn state(words: &[Word], end: usize) -> Result<State, NotationError> {
         match word.text.as_str() {
             "start" if word.kind == Kind::Plain => state.start = true,
             "accepting" if word.kind == Kind::Plain => state.accepting = true,
+            // A drag changes the one place that there is.
+            "at" if word.kind == Kind::Plain && state.place.is_some() => {
+                let words = "This state has a place already.";
+                return Err(NotationError::new(word.at.clone(), words));
+            }
             "at" if word.kind == Kind::Plain => {
                 let place = "Write a column and a row, such as: at 1, 0";
                 let column = coordinate(rest.next(), end, place)?;
@@ -374,10 +387,26 @@ mod tests {
     }
 
     #[test]
+    fn names_and_places_come_back_as_they_were() {
+        let states = vec![
+            State::new("a\nb", "one\r\ntwo").at(1.0 / 3.0, -0.1),
+            State::new("a b", "a b").at(1e-7, 1_000.0),
+            State::new("at", "start").start(),
+        ];
+        let links = [Transition::new("a\nb", "at", "->").or("")];
+        let automaton = Automaton::new(states, &links).unwrap();
+        assert_eq!(Automaton::parse(&automaton.write()).unwrap(), automaton);
+    }
+
+    #[test]
     fn a_dragged_state_gets_its_new_place_in_the_text() {
         let (range, place) = Automaton::moved(TEXT, &Id::new("q2"), [-0.5, 1.25]).unwrap();
         assert_eq!((&TEXT[range], place.as_str()), ("2, 0.5", "1.5, 1.75"));
         assert_eq!(Automaton::moved("q0", &Id::new("q0"), [1.0, 0.0]), None);
+        // A state without a place stands below the others, and gets its own by the drag.
+        let text = "a at 1, 0\nb \"B\" # new\nc at 2, 1.5";
+        let (range, place) = Automaton::moved(text, &Id::new("b"), [0.5, 0.0]).unwrap();
+        assert_eq!((range, place.as_str()), (15..15, " at 1.5, 2.5"));
         assert_eq!(Automaton::moved(TEXT, &Id::new("q9"), [1.0, 0.0]), None);
     }
 
@@ -391,6 +420,8 @@ mod tests {
             ("q0 at x, 2", "x"),
             ("q0 at 1, 2000", "2000"),
             ("q0 at 1, NaN", "NaN"),
+            ("q0 at 1, 2 at 3, 4", "at"),
+            ("q0 \"a\" \"b\"", "\"b\""),
             ("q0\nq0 -> q7: a", "q7"),
             ("q0\nq0 -> q0", ""),
             ("q0\nq0 -> q0: a b", "b"),

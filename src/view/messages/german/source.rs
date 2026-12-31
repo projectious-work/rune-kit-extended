@@ -14,7 +14,7 @@ german_texts! {
         next: "Hier kann stehen",
         nothing: "Hier steht freier Text",
         options: "Vorschläge",
-        keys: "Strg+Leertaste oder Alt+Pfeil nach unten zeigt alle Vorschläge an der Schreibmarke.",
+        keys: "Strg+Leertaste oder Alt+Pfeil nach unten zeigt alle Vorschläge an der Schreibmarke, Tab übernimmt den ersten.",
         fine: "Gezeichnet wie geschrieben",
         mistake: "Zeile {line}, Spalte {column}: {words}",
         kept: "Die Zeichnung zeigt den letzten Text ohne Fehler.",

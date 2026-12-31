@@ -36,7 +36,7 @@ dragged where that makes sense.
 - **Notation:** the way in which a drawing is written as text, such as `q0 -> q1: a` for a transition.
 - **Caret:** the place in the text where the next letter appears.
 
-Example: Mia types `uns` in a rule. A list offers "unsigned number" and "unsigned integer". She presses Enter, and the new box appears in
+Example: Mia types `uns` in a rule. A list offers "unsigned number" and "unsigned integer". She presses Tab, and the new box appears in
 the diagram.
 
 ## Status

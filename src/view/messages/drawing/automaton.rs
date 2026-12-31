@@ -63,6 +63,10 @@ pub(super) const GERMAN: super::Texts = &[
         "Einen Zustand mit diesem Namen gibt es schon.",
     ),
     (
+        "This state has a place already.",
+        "Dieser Zustand hat schon einen Ort.",
+    ),
+    (
         "There is no state with this name. Give it a line of its own.",
         "Einen Zustand mit diesem Namen gibt es nicht. Geben Sie ihm eine eigene Zeile.",
     ),

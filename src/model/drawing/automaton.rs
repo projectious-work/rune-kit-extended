@@ -4,7 +4,7 @@ mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::links::{Form, Link, Ways, draw, pitch, places};
+use super::links::{Form, Link, Ways, completed, draw, pitch, places};
 use super::sketch::{Anchor, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 use crate::model::base::{Id, ModelError};
 
@@ -280,7 +280,7 @@ impl Picture for Automaton {
             }
         });
         let links: Vec<Link> = links.collect();
-        let given: Vec<_> = self.states.iter().map(|s| s.place).collect();
+        let given = completed(self.states.iter().map(|s| s.place));
         let forms = vec![Form::Disc(radius); self.states.len()];
         // The input was checked, and its limits are below those of the arrangement.
         let Ok(nodes) = places(&given, &forms, &links, pen) else {

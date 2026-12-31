@@ -64,6 +64,7 @@ fn a_rule_is_completed_and_drawn_while_it_is_typed() {
     assert!(has(&mut rt, "Suggestions"));
     save(&mut rt, WIDE, "editing", "syntax-list");
     press(&mut rt, Key::Down);
+    press(&mut rt, Key::Down);
     press(&mut rt, Key::Enter);
     assert_eq!(shown(&rt, "syntax/text/status"), "Drawn as written");
     assert_eq!(shown(&rt, "syntax-diagrams/summary"), "Rules: 4");
@@ -124,6 +125,29 @@ fn a_drag_ends_with_escape() {
     rt.pointer_up(x, y + 90.0);
     settle(&mut rt);
     assert_eq!(text(&mut rt, "States and transitions"), before);
+}
+
+/// `EDB-035`: a drag while the text cannot be read changes nothing.
+#[test]
+fn a_drag_waits_for_a_text_without_a_mistake() {
+    let mut rt = open("state-machines", false, WIDE);
+    click(&mut rt, "machines/text/text");
+    end(&mut rt);
+    type_text(&mut rt, "q9 ->");
+    save(&mut rt, WIDE, "editing", "machine-mistake");
+    let before = text(&mut rt, "States and transitions");
+    let [x, y, w, h] = rect(&rt, "machine-words/part/q1");
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    rt.pointer_down(x, y);
+    settle(&mut rt);
+    rt.pointer_move(x, y + 50.0);
+    settle(&mut rt);
+    rt.pointer_move(x, y + 90.0);
+    settle(&mut rt);
+    rt.pointer_up(x, y + 90.0);
+    settle(&mut rt);
+    assert_eq!(text(&mut rt, "States and transitions"), before);
+    assert_eq!(shown(&rt, "machines/said"), "Correct the text first");
 }
 
 /// `EDB-032`: a finger moves only the selected state.

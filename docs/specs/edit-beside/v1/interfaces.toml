@@ -29,7 +29,7 @@ feature = "drawings"
 movable = "Sketch::movable(&Id, unit: [f32; 2], step: f32); Drawing::is_movable(&Id) -> bool"
 grammar = "Grammar::suggest(text, caret, say) -> Vec<SourceOption>, Grammar::hints(text, say) -> Vec<SourceHint>, GrammarError::mistake(text, say) -> SourceMistake"
 automaton = "Automaton::parse(&str) -> Result<_, NotationError>, write() -> String, moved(text, &Id, by) -> Option<(Range<usize>, String)>, suggest(text, caret, say), hints(say), symbols()"
-notation_error = "NotationError { at: Option<Range<usize>>, words }: mistake(say) -> SourceMistake"
+notation_error = "NotationError { at: Range<usize>, words }: mistake(say) -> SourceMistake"
 
 [view_graph]
 feature = "drawings"

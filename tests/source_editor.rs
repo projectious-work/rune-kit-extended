@@ -126,12 +126,31 @@ fn a_word_is_completed_with_the_keys() {
     let top = list["bounds"][1].as_f64().unwrap() as f32;
     assert!(y < top && top < y + h, "It stands at the caret: {list}");
     press(&mut rt, Key::Down);
+    press(&mut rt, Key::Down);
     press(&mut rt, Key::Enter);
     assert_eq!(text(&rt), "greenish blue");
     assert!(!has(&mut rt, "Suggestions"));
     // One step back is what was typed.
     press_with(&mut rt, Key::Text("z".into()), CTRL);
     assert_eq!(text(&rt), "gr");
+}
+
+/// `EDB-017`
+#[test]
+fn a_new_name_is_not_replaced() {
+    let mut rt = run("", true);
+    click(&mut rt, "s/text");
+    // Nothing is chosen in the list yet.
+    type_text(&mut rt, "gree");
+    press(&mut rt, Key::Enter);
+    assert_eq!(text(&rt), "gree\n");
+    // "green" is a color, and the start of another one.
+    type_text(&mut rt, "green");
+    assert!(!has(&mut rt, "Suggestions"));
+    press(&mut rt, Key::Enter);
+    type_text(&mut rt, "re");
+    press(&mut rt, Key::Tab);
+    assert_eq!(text(&rt), "gree\ngreen\nred");
 }
 
 #[test]

@@ -201,6 +201,12 @@ fn event(open: &mut Open, event: &DrawingEvent) {
             }
         }
         DrawingEvent::Moved { id, by } => {
+            // The drawing shows an earlier text then: the part would jump back.
+            let draft = open.shelf.source_mut(open.shown);
+            if draft.is_some_and(|draft| draft.mistake().is_some()) {
+                open.said = "Correct the text first".into();
+                return;
+            }
             open.shelf.moved(open.shown, id, by.get());
             let name = open.shelf.named(open.shown, id.as_str());
             typed(open);

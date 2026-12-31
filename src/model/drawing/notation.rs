@@ -1,7 +1,7 @@
 //! What the texts of the drawings share: lines of names, signs and texts in quotes (`edit-beside`).
 //!
 //! Each line says one part. `#` begins a comment. A name with other letters stands in quotes, in which
-//! `\"` is a quote and `\\` a backslash.
+//! `\"` is a quote, `\\` a backslash and `\n` the end of a line.
 
 use std::ops::Range;
 
@@ -150,7 +150,12 @@ fn quoted(line: &str, at: &mut usize, from: usize) -> Result<String, NotationErr
                 return Ok(text);
             }
             '\n' => break,
-            '\\' => text.extend(letters.next().map(|(_, c)| c).filter(|c| *c != '\n')),
+            '\\' => match letters.next() {
+                Some((_, 'n')) => text.push('\n'),
+                Some((_, 'r')) => text.push('\r'),
+                Some((_, c)) if c != '\n' => text.push(c),
+                _ => break,
+            },
             _ => text.push(c),
         }
     }
@@ -175,7 +180,8 @@ pub(super) fn quotes(text: &str) -> String {
         match c {
             '"' | '\\' => out.extend(['\\', c]),
             // A text stands in one line.
-            '\n' | '\r' => out.push(' '),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
             _ => out.push(c),
         }
     }
@@ -183,7 +189,13 @@ pub(super) fn quotes(text: &str) -> String {
     out
 }
 
-/// A number as it is written, without zeros at its end.
+/// A number with all digits that it needs to be read as the same one.
+pub(super) fn exact(value: f32) -> String {
+    // No minus before a zero.
+    format!("{}", value + 0.0)
+}
+
+/// A number with at most two digits after the point, for what a drag gives.
 pub(super) fn number(value: f32) -> String {
     let text = format!("{value:.2}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
@@ -239,6 +251,8 @@ mod tests {
             "a b",
             "say \"x\"",
             "back\\slash",
+            "two\nlines\r",
+            "\\n",
             "->",
             "a->b",
             "x:1",
@@ -270,5 +284,8 @@ mod tests {
             [1.0, 0.25, -0.001, 1.5].map(number),
             ["1", "0.25", "0", "1.5"]
         );
+        for value in [1.0 / 3.0, -0.0, 1e-9, 999.999_94] {
+            assert_eq!(exact(value).parse::<f32>().unwrap(), value);
+        }
     }
 }

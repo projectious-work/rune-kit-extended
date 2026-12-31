@@ -53,6 +53,12 @@ impl SourceOption {
     pub fn typed<'t>(&self, text: &'t str) -> Option<&'t str> {
         text.get(self.replace.clone())
     }
+
+    /// Whether the text holds all of it already.
+    pub(crate) fn is_there(&self, text: &str) -> bool {
+        let typed = self.typed(text).filter(|typed| !typed.is_empty());
+        typed.is_some_and(|typed| typed == self.insert.trim() || typed == self.label)
+    }
 }
 
 /// The options that fit what is typed: those that begin with it first, then those that hold it.
@@ -65,7 +71,7 @@ pub fn fitting(text: &str, options: Vec<SourceOption>) -> Vec<SourceOption> {
             if typed.is_empty() {
                 return Some((false, option));
             }
-            if typed == option.insert.trim() || typed == option.label {
+            if option.is_there(text) {
                 return None;
             }
             let (typed, label) = (typed.to_lowercase(), option.label.to_lowercase());

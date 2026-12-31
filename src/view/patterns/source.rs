@@ -114,11 +114,17 @@ impl<S: 'static> Link<S> {
         }
         let (count, active) = (choice.options.len(), choice.active);
         let to = match event.key {
-            Key::Down => (active + 1) % count,
-            Key::Up => (active + count - 1) % count,
+            Key::Down => active.map_or(0, |at| (at + 1) % count),
+            Key::Up => active.map_or(count - 1, |at| (at + count - 1) % count),
+            // Without a choice Enter ends the line, and Tab takes the first one.
+            Key::Enter if active.is_none() => {
+                draft.choice = None;
+                return false;
+            }
             Key::Enter | Key::Tab => {
-                let option = choice.options.get(active).cloned();
-                if option.is_some_and(|option| draft.take(&option)) {
+                let option = choice.options.get(active.unwrap_or(0)).cloned();
+                let typed = choice.typed.clone();
+                if option.is_some_and(|option| draft.take(&option, &typed)) {
                     (self.changed)(s, tx);
                 }
                 return true;
@@ -130,7 +136,7 @@ impl<S: 'static> Link<S> {
             _ => return false,
         };
         if let Some(choice) = &mut draft.choice {
-            choice.active = to;
+            choice.active = Some(to);
         }
         self.announce(s, tx);
         true
@@ -139,7 +145,7 @@ impl<S: 'static> Link<S> {
     /// Says which entry of the list is chosen.
     fn announce(&self, s: &mut S, tx: &mut Tx) {
         let choice = (self.draft)(s).and_then(|draft| draft.choice.as_ref());
-        if let Some(option) = choice.and_then(|choice| choice.options.get(choice.active)) {
+        if let Some(option) = choice.and_then(|choice| choice.options.get(choice.active?)) {
             tx.announce(said(option), LiveRegion::Polite);
         }
     }
@@ -355,9 +361,9 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 .underline(danger)
         });
         let open = self.draft.open_choice();
-        let active = open.map(|choice| {
-            let id = choice.active;
-            format!("{}/choice-option-{id}", self.key)
+        let active = open.and_then(|choice| {
+            let id = choice.active?;
+            Some(format!("{}/choice-option-{id}", self.key))
         });
         let mut area = TextArea::new(&self.draft.edit)
             .label(self.label.clone())
@@ -429,7 +435,11 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         }
         let buttons = options.into_iter().enumerate().map(|(at, option)| {
             let (said, label) = (said(&option), option.label.clone());
-            let press = link.put(move |draft| draft.take(&option));
+            let typed = option
+                .typed(self.draft.text())
+                .unwrap_or_default()
+                .to_owned();
+            let press = link.put(move |draft| draft.take(&option, &typed));
             Button::new(label)
                 .variant(ButtonVariant::Outline)
                 .control_size(ControlSize::Small)
@@ -440,12 +450,17 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 .key(format!("{}/next/{at}", self.key))
                 .label(said)
         });
+        // A single button in what scrolls would be as wide as it.
+        let buttons = row()
+            .items_center()
+            .gap(layout.space.control)
+            .children(buttons.collect::<Vec<_>>());
         line.role("toolbar")
             .label(texts.next.clone())
             .focus_group()
             .scroll_x()
             .padding(layout.ring())
-            .children(buttons.collect::<Vec<_>>())
+            .child(row().child(buttons))
     }
 
     /// The lines of the help. A press puts what is written there at the caret.
@@ -530,7 +545,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         let (chooses, closes) = (link.clone(), link.clone());
         let mut list = PopupList::new(format!("{}/choice", self.key), link.field.clone())
             .items(items)
-            .active(Some(choice.active))
+            .active(choice.active)
             .open(true)
             .width(WIDTH)
             .max_height(HEIGHT)
@@ -540,9 +555,11 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 let Some(draft) = (chooses.draft)(s) else {
                     return;
                 };
-                let choice = draft.open_choice();
-                let option = choice.and_then(|c| c.options.get(id.parse::<usize>().ok()?));
-                if option.cloned().is_some_and(|option| draft.take(&option)) {
+                let taken = draft.open_choice().and_then(|c| {
+                    let option = c.options.get(id.parse::<usize>().ok()?)?;
+                    Some((option.clone(), c.typed.clone()))
+                });
+                if taken.is_some_and(|(option, typed)| draft.take(&option, &typed)) {
                     (chooses.changed)(s, tx);
                 }
                 tx.focus(chooses.field.clone(), false);

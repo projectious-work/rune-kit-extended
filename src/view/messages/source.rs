@@ -29,7 +29,7 @@ texts! {
         /// The list at the caret.
         options: "Suggestions",
         /// The key that opens it, below the help.
-        keys: "Ctrl+Space or Alt+Down shows all suggestions at the caret.",
+        keys: "Ctrl+Space or Alt+Down shows all suggestions at the caret, Tab takes the first one.",
         /// The line below a text without a mistake.
         fine: "Drawn as written",
         /// A mistake with its place; `{line}` and `{column}` count from one.

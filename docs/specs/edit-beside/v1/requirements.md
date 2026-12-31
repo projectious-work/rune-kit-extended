@@ -22,6 +22,8 @@ prevails for them.
   letter typed.
 - **EDB-012** WHILE the list is open, Up and Down SHALL choose, Enter and Tab SHALL take the choice, and Escape SHALL
   close the list. Without a list these keys SHALL do what they do in every text field.
+- **EDB-017** A list that opened by itself SHALL have no choice until the user goes into it: Enter SHALL then end the line and Tab
+  SHALL take the first option. It SHALL NOT open for a word that is an option in full. So nobody gets a name that they did not write.
 - **EDB-013** The list SHALL stand at the caret and SHALL keep its place while the same word goes on.
 - **EDB-014** Below the text the editor SHALL show what can stand at the caret as buttons, so that nobody has to know a key.
 - **EDB-015** The help SHALL show each form of the notation with an example and its meaning. A press on a line SHALL put
@@ -33,9 +35,12 @@ prevails for them.
 - **EDB-020** For the rules of a grammar the library SHALL offer the names of the rules, names that are used and have no
   rule yet, letters in quotes, and the signs that can follow. Its help SHALL be in the form that the text uses.
 - **EDB-021** An automaton SHALL be written with one state or transition on each line. What `write` gives SHALL be read as the
-  same automaton again.
+  same automaton again. Refused are only an automaton without a state, a state without a name, a place farther out than 1,000,
+  and a text above `notation`.
 - **EDB-022** IF a text of states and transitions cannot be read, THEN the reader SHALL refuse it with the place and the
   cause. Texts above `notation` SHALL be refused.
+- **EDB-023** Where some states have a place and others have none, those SHALL stand in a row below them, so that a new line
+  does not move what is drawn.
 
 ## Dragging in a drawing
 
@@ -46,7 +51,9 @@ prevails for them.
 - **EDB-032** A finger SHALL move only the part that is selected, so that it can pan everywhere else.
 - **EDB-033** WHEN a part was moved, all other parts SHALL stay where they are in the window until the user asks for the whole
   drawing.
-- **EDB-034** An automaton SHALL let its states be moved if each has a place. `moved` SHALL change only the place in the text and
+- **EDB-035** WHILE the text cannot be read, a drag SHALL change nothing in the gallery, because the drawing does not show the text
+  then.
+- **EDB-034** An automaton SHALL let its states be moved if one of them has a place. `moved` SHALL change only the place in the text and
   leave all other characters as they are.
 
 ## The values of a drawing

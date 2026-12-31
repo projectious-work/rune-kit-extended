@@ -121,8 +121,8 @@ fn every_drawing_is_drawn_narrow() {
 #[test]
 fn a_word_is_read_and_a_net_fires() {
     let mut rt = open("state-machines", false, WIDE);
-    click(&mut rt, "machines/do/a");
-    click(&mut rt, "machines/do/b");
+    click(&mut rt, "machines/do/read/a");
+    click(&mut rt, "machines/do/read/b");
     assert_eq!(said(&rt, "machines/said"), "Read: ab. Accepted.");
     picture(&mut rt, WIDE, "state-machines-read");
     click(&mut rt, "machines/pick/2");

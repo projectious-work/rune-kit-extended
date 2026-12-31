@@ -38,6 +38,9 @@ new -> off: cancel
 paid -> off: cancel
 ";
 
+/// What the identities of the buttons for symbols begin with. A symbol can have any name.
+const READ: &str = "read/";
+
 /// An automaton with its text and the word that it has read.
 struct Machine {
     draft: SourceDraft,
@@ -184,7 +187,7 @@ impl Shelf for Machines {
                 .symbols()
                 .into_iter()
                 .map(|symbol| Action {
-                    id: symbol.into(),
+                    id: format!("{READ}{symbol}"),
                     label: format!("Read {symbol}"),
                     enabled: machine.automaton.clone().step(symbol),
                 });
@@ -225,9 +228,9 @@ impl Shelf for Machines {
         if id == "again" {
             machine.automaton.restart();
             machine.read.clear();
-        } else {
-            machine.automaton.step(id);
-            machine.read.push(id.to_owned());
+        } else if let Some(symbol) = id.strip_prefix(READ) {
+            machine.automaton.step(symbol);
+            machine.read.push(symbol.to_owned());
         }
         let picture = machine.automaton.clone();
         let said = machine.said();

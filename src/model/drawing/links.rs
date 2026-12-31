@@ -102,6 +102,22 @@ pub(super) fn pitch(forms: &[Form], links: &[Link], pen: &Sketch<'_>) -> [f32; 2
     [most(0) + gap[0], most(1) + gap[1]]
 }
 
+/// The places in columns and rows where some nodes have one: the others stand in a row below them, so
+/// that a node that is new in a text does not move all of them. Without any, all are arranged.
+pub(super) fn completed(given: impl Iterator<Item = Option<[f32; 2]>>) -> Vec<Option<[f32; 2]>> {
+    let mut given: Vec<_> = given.collect();
+    let set = given.iter().flatten();
+    let low = set.clone().map(|[_, row]| *row).reduce(f32::max);
+    let first = set.map(|[column, _]| *column).reduce(f32::min);
+    if let (Some(low), Some(mut column)) = (low, first) {
+        for place in given.iter_mut().filter(|place| place.is_none()) {
+            *place = Some([column, low + 1.0]);
+            column += 1.0;
+        }
+    }
+    given
+}
+
 /// Where the nodes stand: at the places that the host gives in columns and rows, or in layers from
 /// left to right if one has none.
 pub(super) fn places(

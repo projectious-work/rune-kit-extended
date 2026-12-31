@@ -14,7 +14,11 @@ pub(super) type Suggest = dyn Fn(&str, usize) -> Vec<SourceOption>;
 #[derive(Clone)]
 pub(super) struct Choice {
     pub(super) options: Vec<SourceOption>,
-    pub(super) active: usize,
+    /// The chosen entry. A list that opened by itself has none until the user goes into it, so that Enter
+    /// writes what it writes without a list.
+    pub(super) active: Option<usize>,
+    /// What is typed of the options.
+    pub(super) typed: String,
     /// The caret that the options are for.
     pub(super) caret: usize,
     /// Whether the user asked for it, so that it also shows what can follow without a letter typed.
@@ -152,9 +156,9 @@ impl SourceDraft {
         });
     }
 
-    /// Puts an option at the caret, if the text is still the one that it is for.
-    pub(super) fn take(&mut self, option: &SourceOption) -> bool {
-        if option.typed(&self.edit.text).is_none() {
+    /// Puts an option at the caret, if what was typed when it was offered still stands before the caret.
+    pub(super) fn take(&mut self, option: &SourceOption, typed: &str) -> bool {
+        if option.replace.end != self.caret() || option.typed(&self.edit.text) != Some(typed) {
             return false;
         }
         let caret = option.replace.start + option.caret;
@@ -170,6 +174,11 @@ impl SourceDraft {
 
     /// What can stand at the caret and fits what is typed.
     pub(super) fn offered(&self, suggest: &Suggest) -> Vec<SourceOption> {
+        fitting(self.text(), self.here(suggest))
+    }
+
+    /// What can stand at the caret, whatever is typed.
+    fn here(&self, suggest: &Suggest) -> Vec<SourceOption> {
         let (text, caret) = (self.text(), self.caret());
         let (from, to) = self.edit.range();
         if from != to || text.len() > MOST_AIDED {
@@ -178,23 +187,29 @@ impl SourceDraft {
         let options = suggest(text, caret);
         // What a notation gives for another place is not for this caret.
         let here = options.into_iter().filter(|o| o.replace.end == caret);
-        fitting(text, here.collect())
+        here.collect()
     }
 
     /// Opens the list if the user asks for it, or has typed a part of something that it knows.
     pub(super) fn look(&mut self, suggest: &Suggest, asked: bool) {
         let asked = asked || self.choice.as_ref().is_some_and(|c| c.asked);
-        let mut options = self.offered(suggest);
-        options.retain(|o| asked || !o.replace.is_empty());
+        let here = self.here(suggest);
+        // Who has written something in full is not asked whether something longer was meant.
+        let whole = here.iter().any(|o| o.is_there(self.text()));
+        let mut options = fitting(self.text(), here);
+        options.retain(|o| asked || !(whole || o.replace.is_empty()));
         options.truncate(MOST_SHOWN);
         // The list stays where it opened while the same word goes on.
         let start = |options: &[SourceOption]| options.first().map(|o| o.replace.start);
         let open = self.choice.take();
         let open = open.filter(|c| start(&c.options) == start(&options));
         let spot = open.map_or(self.spot, |c| c.spot);
+        let typed = options.first().and_then(|o| o.typed(self.text()));
+        let typed = typed.unwrap_or_default().to_owned();
         self.choice = (!options.is_empty()).then(|| Choice {
             options,
-            active: 0,
+            active: asked.then_some(0),
+            typed,
             caret: self.caret(),
             asked,
             spot,

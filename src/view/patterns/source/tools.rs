@@ -73,7 +73,15 @@ pub(in crate::view) fn status(
     kit: &Kit,
 ) -> El {
     let (line, color) = match mistake {
-        Some(mistake) => (format!("{mistake} {}", texts.kept), kit.c.danger.fg),
+        Some(mistake) => {
+            // Some words end with an example.
+            let end = if mistake.ends_with(['.', '!', '?']) {
+                ""
+            } else {
+                "."
+            };
+            (format!("{mistake}{end} {}", texts.kept), kit.c.danger.fg)
+        }
         None => (texts.fine.clone(), kit.c.text_muted),
     };
     col().self_stretch().child(
