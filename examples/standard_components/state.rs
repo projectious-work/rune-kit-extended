@@ -1,15 +1,12 @@
 //! The state of the copied examples: the `G` of their source without what belongs to its window.
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use rune::{El, TextEdit};
+use rune::TextEdit;
 
 use super::stories;
 
 pub struct State {
-    /// What the examples of the open page draw above the page. The view takes it once per frame.
-    pub layers: RefCell<Vec<El>>,
     pub story: &'static str,
     /// Toggled things by key (switches, checkboxes, expanded items).
     pub on: HashSet<String>,
@@ -107,7 +104,7 @@ impl State {
 /// The state at the start.
 pub fn state() -> State {
     State {
-        layers: RefCell::default(),        story: "index",
+        story: "index",
         on: HashSet::new(),
         pick: HashMap::new(),
         values: HashMap::new(),

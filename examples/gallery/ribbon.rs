@@ -305,7 +305,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         widths = widths.segment_key(at, format!("ribbon-width/{at}"));
     }
     let widths = widths.build(k);
-    let reset = button(k, "ribbon-reset", "Reset", |g| g.editor = Desk::new());
+    let reset = button(k, "ribbon-reset", "Reset", |g| *g.editor = Desk::new());
     let said = layout::status(k, "ribbon/said", &desk.said)
         .wrap()
         .shrink()

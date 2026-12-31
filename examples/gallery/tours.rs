@@ -196,7 +196,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         button(k, "tours-tour-start", "Start the tour", |g| {
             g.counter.tour.start()
         }),
-        button(k, "tours-reset", "Reset", |g| g.counter = Counter::new()),
+        button(k, "tours-reset", "Reset", |g| *g.counter = Counter::new()),
         layout::status(k, "tours/said", &counter.said)
             .wrap()
             .shrink()

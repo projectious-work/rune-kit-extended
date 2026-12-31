@@ -88,6 +88,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Packages of their own in `crates/`: adapters that read a table from SQLite or an HTTP service, simulation in fixed
   steps with physics, and 2D and 3D scenes. The library does not depend on them.
 - Gallery: a page for each of these, smaller groups in the navigation, and a sign for each page.
+- The gallery in a browser loads in parts: the frame comes first, then the group of the page that is open, then the rest.
 - Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
   Heat maps and maps run through the brand's color steps, and text follows the text size of the system. Cards,
   tables and fields stand on `c.bg_base`, a host fills its window with `c.page`.

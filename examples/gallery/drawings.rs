@@ -245,7 +245,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let label = samples[shown.shown].name;
     let view = DrawingView::new(label, move |g| own(g, at), move |g| own_mut(g, at))
         .on_event(move |g: &mut Gallery, told, _| event(open_mut(g, at), &told))
-        .build_in(state, k, &mut state.standard.layers.borrow_mut());
+        .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, key, move |g| own(g, at), view);
     let said = layout::status(k, &format!("{key}/said"), &shown.said);
     // On a phone the buttons stand below the drawing, so that it begins high enough.

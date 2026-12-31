@@ -180,7 +180,7 @@ pub(super) fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     macro_rules! shown {
         ($name:literal, $field:ident) => {{
             let view = NotationView::new($name, |g| &own(g).$field, |g| &mut own_mut(g).$field)
-                .build_in(state, k, &mut state.standard.layers.borrow_mut());
+                .build_in(state, k, &mut state.layers.borrow_mut());
             export::on(state, k, stringify!($field), |g| &own(g).$field, view)
         }};
     }

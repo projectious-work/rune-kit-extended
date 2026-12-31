@@ -121,7 +121,7 @@ fn frame(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         let badge = if name == "Messages" { 3 } else { 0 };
         shell = shell.destination(Destination::new(Id::new(name), name, icon).badge(badge));
     }
-    let mut layer = state.standard.layers.borrow_mut();
+    let mut layer = state.layers.borrow_mut();
     shell.build(state, k, cx, &mut layer)
 }
 
@@ -172,7 +172,7 @@ fn tools(state: &Gallery, k: &Kit, at: usize) -> El {
         }
         g.phones.said = format!("Pressed: {id}");
     });
-    let mut layer = state.standard.layers.borrow_mut();
+    let mut layer = state.layers.borrow_mut();
     bar.build(state, k, &mut layer)
 }
 

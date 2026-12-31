@@ -388,7 +388,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     )
     .on_event(|s: &mut Gallery, event, _: &mut Tx| s.sketch.event(event))
     .slots(slot);
-    let view = view.build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = view.build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "canvas", |g| &g.sketch.state, view);
     layout::work(k, None, layout::panel(k, view), None)
 }

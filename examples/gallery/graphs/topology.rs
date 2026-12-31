@@ -191,7 +191,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
                 systems.event(&event);
             }
         })
-        .build_in(state, k, &mut state.standard.layers.borrow_mut());
+        .build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "topology", own, view);
     Some(layout::told(
         k,

@@ -255,7 +255,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     .today(today())
     // An application saves after a change, and gives it to the others.
     .on_event(|_: &mut Gallery, _: CanvasEvent, _: &mut Tx| {});
-    let view = view.build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = view.build_in(state, k, &mut state.layers.borrow_mut());
     let view = export::on(state, k, "whiteboard", |g| &g.whiteboard.state, view);
     layout::work(k, None, layout::panel(k, view), None)
 }

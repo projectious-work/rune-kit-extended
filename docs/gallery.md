@@ -47,6 +47,43 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
 
 The folder `target/gallery/web` holds the notices of third parties. Pass them on with it.
 
+## Loaded in parts
+
+In a browser the gallery comes in parts. The first file, `app_bg.wasm`, holds Rune, the frame, the start page and the
+names of all pages. Each group of the navigation is a file of its own with the views and the state of its pages; what
+several groups use is in `shared`. The part of the page you open is loaded first. The others follow while the browser
+has nothing to do, unless it asks to save data. Until its part is there, a page says that it is loading; if the part
+does not come, it says why and offers **Try again**. The Mac application has everything from the start.
+
+If you add a page:
+
+1. Give it a view and a state as before. Hold a state that costs code in a `Later<…>` field of `Gallery`.
+2. Fill the state and name the view in `examples/gallery/brought.rs`, in the part of its group. Examples on a page of
+   examples stand in the lists of `examples/gallery/catalog.rs`.
+3. Do not name the view or the state's constructor anywhere else. A name in the frame brings the code into the first
+   file; `scripts/build-web.sh` stops if that file grows above its limit.
+4. Do not read the state of a page from another group, or fill it in both parts. `tests/gallery_loading.rs` opens each
+   page with its own part only.
+
+### In your own application
+
+Rune does the splitting, and nothing of it is particular to the gallery:
+
+1. Turn on the feature `split` of `rune` for `wasm32`.
+2. Write a function for each part: `#[rune::split("reports")] async fn load_reports() -> &'static Reports`, which
+   returns functions of the part, such as its view. Everything that only this function reaches goes into the part.
+3. Keep a `rune::split::SplitSlot` for each part in your state. Call `load` when the part is needed and `poll` once per
+   frame, and call `rune::split::prefetch_idle()` once the open page is there. `examples/gallery/loading.rs` is a
+   complete example.
+4. Build with Rune's `scripts/web-build.sh … --split --opt-level none`, with `RUNE_CLI` naming the built `rune-cli`.
+   It optimizes for size; with `CARGO_PROFILE_RELEASE_OPT_LEVEL=s` the gallery drew about a tenth faster and its
+   first file was a fifth larger.
+   If your workspace forbids unsafe code, add `RUSTFLAGS="--cap-lints=warn"` for this build only: the attribute
+   allows it for its own glue.
+
+Serve the folder as a whole, and compressed. The names of the parts change with their content, so publish all files of
+a build together.
+
 ## Run it as a Mac application
 
 1. Run `scripts/build-macos.sh gallery`. The first build takes several minutes.

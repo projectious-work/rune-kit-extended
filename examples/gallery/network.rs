@@ -105,7 +105,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
                 network.event(&event);
             }
         })
-        .build_in(state, k, &mut state.standard.layers.borrow_mut());
+        .build_in(state, k, &mut state.layers.borrow_mut());
     let said = layout::status(k, "network/said", &network.said);
     let view = export::on(state, k, "network", own, view);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
