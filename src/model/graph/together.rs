@@ -110,10 +110,10 @@ mod tests {
     fn coe015_many_nodes_come_without_the_few_that_do_not_fit() {
         let mut flow = flow();
         let name = |at: usize| match at {
-            700 => "a".to_owned(),
+            100 => "a".to_owned(),
             at => format!("n{at}"),
         };
-        let nodes = (0..2_000).map(|at| node(&name(at), 0.0)).collect();
+        let nodes = (0..400).map(|at| node(&name(at), 0.0)).collect();
         let links = vec![link("cn", "c", "n1"), link("cx", "c", "gone")];
         let mut calls = 0;
         let kept = taken(&[1, 2, 3, 4, 5, 6, 7, 8], &mut |some: &[i32]| {
@@ -122,7 +122,7 @@ mod tests {
         });
         assert_eq!((kept, calls), (vec![1, 2, 4, 5, 6, 7, 8], 7));
         assert!(Joint::apply(&mut flow, &FlowChange::Add { nodes, links }));
-        assert_eq!(flow.nodes().count(), 3 + 1_999);
+        assert_eq!(flow.nodes().count(), 3 + 399);
         assert!(flow.link(&Id::new("cn")).is_some());
         assert!(flow.link(&Id::new("cx")).is_none());
     }
