@@ -1,7 +1,7 @@
 slug = "design-layer"
 kind = "feature"
 version = 5
-status = "draft"
+status = "frozen"
 supersedes = "design-layer@v4"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-04", "F-60"]

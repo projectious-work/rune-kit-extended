@@ -1,7 +1,7 @@
 slug = "gantt-editing"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "gantt-editing@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-18", "F-89"]

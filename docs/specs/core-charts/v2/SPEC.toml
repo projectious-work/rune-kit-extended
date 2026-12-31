@@ -1,7 +1,7 @@
 slug = "core-charts"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "core-charts@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-11", "F-124", "F-128"]

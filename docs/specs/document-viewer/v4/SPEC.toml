@@ -1,7 +1,7 @@
 slug = "document-viewer"
 kind = "feature"
 version = 4
-status = "draft"
+status = "frozen"
 supersedes = "document-viewer@v3"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-09", "F-130"]

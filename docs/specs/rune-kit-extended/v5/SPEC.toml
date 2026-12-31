@@ -1,7 +1,7 @@
 slug = "rune-kit-extended"
 kind = "concept"
 version = 5
-status = "draft"
+status = "frozen"
 supersedes = "rune-kit-extended@v4"
 basis = []
 roadmap = ["E7", "E8", "E9", "E10", "E11", "E12", "E13"]

@@ -1,7 +1,7 @@
 slug = "plot-engine"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "plot-engine@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-10", "F-124", "F-128"]

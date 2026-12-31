@@ -1,7 +1,7 @@
 slug = "color-themes"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "color-themes@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-59"]

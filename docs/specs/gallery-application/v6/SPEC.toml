@@ -1,7 +1,7 @@
 slug = "gallery-application"
 kind = "feature"
 version = 6
-status = "draft"
+status = "frozen"
 supersedes = "gallery-application@v5"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-44", "F-118", "F-65"]
