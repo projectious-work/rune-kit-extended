@@ -1,4 +1,4 @@
-//! `tree-diagram@v1`: the arrangement of a hierarchy.
+//! `tree-diagram@v2`: the arrangement of a hierarchy.
 
 use super::{Direction, MOST_TREE_ITEMS, Tree, TreeItem, TreePlaces};
 use crate::model::base::{Id, ModelError};

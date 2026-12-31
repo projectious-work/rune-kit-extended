@@ -8,9 +8,10 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::graph::{
-    Arrangement, Connection, Direction, Flow, FlowChange, FlowHistory, FlowKind, FlowLink,
-    FlowNode, FlowPort, Health, Network, NetworkNode, PortRef, System, SystemGroup, Topology, Tree,
-    TreeItem,
+    Arrangement, Connection, Direction, EditHistory, Editable, Flow, FlowChange, FlowHistory,
+    FlowKind, FlowLink, FlowNode, FlowPort, Health, Network, NetworkChange, NetworkNode,
+    PlacedLink, PlacedNode, PortRef, System, SystemGroup, Topology, TopologyChange, Tree,
+    TreeChange, TreeItem,
 };
 
 /// Xorshift: the same numbers in every run.
@@ -227,4 +228,248 @@ fn any_row_of_changes_leaves_a_whole_flow_that_goes_back_to_its_start() {
         assert_eq!(*history.flow(), start);
     }
     assert!(done > 300, "{done}");
+}
+
+/// Gives a history rows of changes, and says how many of them it took. A refused change leaves no
+/// trace, and the way back ends at the start.
+fn wander<G: Editable + Clone + PartialEq + std::fmt::Debug>(
+    dice: &mut Dice,
+    start: &G,
+    change: impl Fn(&mut Dice) -> G::Change,
+    whole: impl Fn(&G),
+    same: impl Fn(&G, &G) -> bool,
+) -> usize
+where
+    G::Change: std::fmt::Debug,
+{
+    let mut taken = 0;
+    for _ in 0..150 {
+        let mut history = EditHistory::new(start.clone());
+        let mut steps = Vec::new();
+        for _ in 0..60 {
+            let before = history.now().clone();
+            let change = change(dice);
+            if history.apply(&change).is_ok() {
+                taken += 1;
+                let after = history.now().clone();
+                assert!(history.undo(), "{change:?}");
+                assert!(same(history.now(), &before), "{change:?} {before:?}");
+                assert!(history.redo() && same(history.now(), &after), "{change:?}");
+                steps.push(change);
+            } else {
+                assert_eq!(*history.now(), before, "a refused change changes nothing");
+            }
+            whole(history.now());
+        }
+        let end = history.now().clone();
+        assert!(steps.iter().all(|_| history.undo()));
+        assert!(same(history.now(), start), "{:?}", history.now());
+        assert!(steps.iter().all(|_| history.redo()));
+        assert!(same(history.now(), &end));
+    }
+    taken
+}
+
+/// Any position, also one beyond the end.
+fn any(dice: &mut Dice) -> usize {
+    match dice.below(6) {
+        0 => usize::MAX,
+        _ => dice.below(8),
+    }
+}
+
+/// One of a few identities, or none.
+fn maybe(dice: &mut Dice) -> Option<Id> {
+    (dice.below(3) > 0).then(|| dice.id(7))
+}
+
+fn long(dice: &mut Dice) -> String {
+    match dice.below(8) {
+        0 => "x".repeat(501),
+        1 => "\u{202e}\0".into(),
+        _ => "Other".into(),
+    }
+}
+
+#[test]
+fn any_row_of_changes_leaves_a_whole_tree_that_goes_back_to_its_start() {
+    let start = Tree::new(vec![
+        TreeItem::new("n0", "Top"),
+        TreeItem::new("n1", "Below").below("n0"),
+    ]);
+    let change = |dice: &mut Dice| match dice.below(5) {
+        0 | 1 => {
+            let items = (0..dice.below(3)).map(|_| {
+                let item = TreeItem::new(dice.id(7).to_string(), long(dice));
+                let item = match maybe(dice) {
+                    Some(above) => item.below(above.to_string()),
+                    None => item,
+                };
+                (any(dice), item)
+            });
+            TreeChange::Add(items.collect())
+        }
+        2 => TreeChange::Remove((0..dice.below(3)).map(|_| dice.id(7)).collect()),
+        3 => TreeChange::Place {
+            id: dice.id(7),
+            parent: maybe(dice),
+            before: maybe(dice),
+        },
+        _ => TreeChange::Rename {
+            id: dice.id(7),
+            name: long(dice),
+            detail: (dice.below(2) == 0).then(|| long(dice)),
+        },
+    };
+    let taken = wander(
+        &mut Dice(14),
+        &start.unwrap(),
+        change,
+        |tree| {
+            assert!(Tree::new(tree.items().to_vec()).is_ok());
+        },
+        Tree::eq,
+    );
+    assert!(taken > 300, "{taken}");
+}
+
+#[test]
+fn any_row_of_changes_leaves_a_whole_network_that_goes_back_to_its_start() {
+    let nodes = ["n0", "n1", "n2"].map(|id| NetworkNode::new(id, "Name"));
+    let links = [(Id::new("n0"), Id::new("n1"))];
+    let start = Network::new(nodes.to_vec(), &links, Arrangement::Circle).unwrap();
+    let places = [Arrangement::Forces, Arrangement::Layers(Direction::Down)];
+    let places = places.map(|how| start.rearrange(how).unwrap().finish().places());
+    let change = |dice: &mut Dice| match dice.below(6) {
+        0 | 1 => {
+            let nodes = (0..dice.below(3)).map(|_| PlacedNode {
+                at: any(dice),
+                node: NetworkNode::new(dice.id(7).to_string(), long(dice)).weight(dice.number()),
+                middle: [dice.number(), dice.number()],
+            });
+            let nodes = nodes.collect();
+            let links = (0..dice.below(3)).map(|_| PlacedLink {
+                at: any(dice),
+                from: dice.id(7),
+                to: dice.id(7),
+                way: (0..dice.below(3))
+                    .map(|_| [dice.number(), dice.number()])
+                    .collect(),
+            });
+            let links = links.collect();
+            NetworkChange::Add { nodes, links }
+        }
+        2 => NetworkChange::Remove {
+            nodes: (0..dice.below(2)).map(|_| dice.id(7)).collect(),
+            links: (0..dice.below(3)).map(|_| any(dice)).collect(),
+        },
+        3 => NetworkChange::Move {
+            nodes: (0..dice.below(3))
+                .map(|_| (dice.id(7), [dice.number(), dice.number()]))
+                .collect(),
+            ways: (0..dice.below(2))
+                .map(|_| (any(dice), vec![[dice.number(), dice.number()]]))
+                .collect(),
+        },
+        4 => NetworkChange::Rename {
+            id: dice.id(7),
+            name: long(dice),
+            group: (dice.below(2) == 0).then(|| long(dice)),
+        },
+        // Places of a network that may have other nodes by now.
+        _ => NetworkChange::Arrange(places[dice.below(2)].clone()),
+    };
+    let taken = wander(
+        &mut Dice(15),
+        &start,
+        change,
+        |network| {
+            assert!(finite(network.size()) && finite(network.origin()));
+            for at in 0..network.nodes().len() {
+                assert!(finite(network.middle(at).unwrap()));
+            }
+            for (at, ends) in network.links().iter().enumerate() {
+                assert!(ends.iter().all(|end| *end < network.nodes().len()));
+                assert!(network.way(at).iter().all(|point| finite(*point)));
+            }
+        },
+        |a, b| {
+            // The groups that were there keep their colors, so that list only grows.
+            a.nodes() == b.nodes() && a.links() == b.links() && a.places() == b.places()
+        },
+    );
+    assert!(taken > 300, "{taken}");
+}
+
+#[test]
+fn any_row_of_changes_leaves_whole_systems_that_go_back_to_their_start() {
+    let start = Topology::new(
+        vec![SystemGroup::new("n0", "Group")],
+        vec![
+            System::new("n1", "Name", Health::Ok).within("n0"),
+            System::new("n2", "Name", Health::Failed),
+        ],
+        vec![Connection::new("n3", "n1", "n2", Health::Ok)],
+    );
+    let change = |dice: &mut Dice| match dice.below(6) {
+        0 | 1 => {
+            let groups = (0..dice.below(2)).map(|_| {
+                let group = SystemGroup::new(dice.id(7).to_string(), long(dice));
+                let group = match maybe(dice) {
+                    Some(id) => group.within(id.to_string()),
+                    None => group,
+                };
+                (any(dice), group)
+            });
+            let groups = groups.collect();
+            let systems = (0..dice.below(2)).map(|_| {
+                let system = System::new(dice.id(7).to_string(), long(dice), Health::Unknown);
+                let system = match maybe(dice) {
+                    Some(id) => system.within(id.to_string()),
+                    None => system,
+                };
+                (any(dice), system)
+            });
+            let systems = systems.collect();
+            let connections = (0..dice.below(2)).map(|_| {
+                let [id, from, to] = [0; 3].map(|_| dice.id(7).to_string());
+                (any(dice), Connection::new(id, from, to, Health::Ok))
+            });
+            let connections = connections.collect();
+            TopologyChange::Add {
+                groups,
+                systems,
+                connections,
+            }
+        }
+        2 => TopologyChange::Remove {
+            parts: (0..dice.below(2)).map(|_| dice.id(7)).collect(),
+            connections: (0..dice.below(2)).map(|_| dice.id(7)).collect(),
+        },
+        3 => TopologyChange::Place {
+            id: dice.id(7),
+            within: maybe(dice),
+        },
+        4 => TopologyChange::Rename {
+            id: dice.id(7),
+            name: long(dice),
+        },
+        _ => TopologyChange::Label {
+            id: dice.id(7),
+            name: (dice.below(2) == 0).then(|| long(dice)),
+        },
+    };
+    let taken = wander(
+        &mut Dice(16),
+        &start.unwrap(),
+        change,
+        |topology| {
+            let total = topology.parts().items().len();
+            for at in 0..topology.connections().len() {
+                assert!(topology.ends(at).unwrap().iter().all(|end| *end < total));
+            }
+        },
+        Topology::eq,
+    );
+    assert!(taken > 300, "{taken}");
 }

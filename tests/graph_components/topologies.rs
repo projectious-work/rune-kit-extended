@@ -1,4 +1,4 @@
-//! `topology-view@v1`: the view of systems, their groups and connections.
+//! `topology-view@v2`: the view of systems, their groups and connections.
 
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::graph::{Connection, Health, System, SystemGroup, Topology};

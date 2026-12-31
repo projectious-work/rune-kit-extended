@@ -1,4 +1,4 @@
-//! `topology-view@v1`: groups within groups, their states and the lines between them.
+//! `topology-view@v2`: groups within groups, their states and the lines between them.
 
 use super::{BoxSizes, Boxes, Connection, Health, System, SystemGroup, Topology};
 use crate::model::base::{Id, ModelError};
@@ -182,6 +182,8 @@ fn tpv_013_bad_topologies_are_refused() {
     assert_eq!(twice, Some(ModelError::DuplicateId { id: id("a") }));
     // A system is no group.
     let inside = new(vec![], vec![system("a"), system("b").within("a")], vec![]);
+    assert_eq!(inside, Some(ModelError::UnknownId { id: id("a") }));
+    let inside = new(vec![group("g").within("a")], vec![system("a")], vec![]);
     assert_eq!(inside, Some(ModelError::UnknownId { id: id("a") }));
     let ring = new(
         vec![group("a").within("b"), group("b").within("a")],

@@ -8,11 +8,20 @@
 #[path = "graph_components/editors.rs"]
 mod editors;
 
+#[path = "graph_components/network_edits.rs"]
+mod network_edits;
+
 #[path = "graph_components/networks.rs"]
 mod networks;
 
 #[path = "graph_components/topologies.rs"]
 mod topologies;
+
+#[path = "graph_components/topology_edits.rs"]
+mod topology_edits;
+
+#[path = "graph_components/tree_edits.rs"]
+mod tree_edits;
 
 #[path = "graph_components/trees.rs"]
 mod trees;
@@ -120,6 +129,40 @@ fn drag<T: 'static>(rt: &mut Runtime<App<T>>, from: [f32; 2], to: [f32; 2]) {
     }
     rt.pointer_up(to[0], to[1]);
     settle(rt);
+}
+
+/// Presses, moves and holds: what shows while something is dragged.
+fn hold<T: 'static>(rt: &mut Runtime<App<T>>, from: [f32; 2], to: [f32; 2]) {
+    rt.pointer_down(from[0], from[1]);
+    for step in [0.3, 0.6, 1.0] {
+        let at = [0, 1].map(|i| from[i] + (to[i] - from[i]) * step);
+        rt.pointer_move(at[0], at[1]);
+    }
+    settle(rt);
+}
+
+/// The middle of an element.
+fn middle<T: 'static>(rt: &Runtime<App<T>>, key: &str) -> [f32; 2] {
+    let [x, y, w, h] = rect(rt, key);
+    [x + w / 2.0, y + h / 2.0]
+}
+
+/// Types into the field that has the focus, letter by letter.
+fn write<T: 'static>(rt: &mut Runtime<App<T>>, text: &str) {
+    for letter in text.chars() {
+        press(rt, typed(&letter.to_string()));
+    }
+}
+
+/// Presses a letter with Command or Control, whichever the platform uses.
+fn command<T: 'static>(rt: &mut Runtime<App<T>>, key: char, shift: bool) {
+    let mods = Mods {
+        cmd: cfg!(target_os = "macos"),
+        ctrl: !cfg!(target_os = "macos"),
+        shift,
+        ..Mods::default()
+    };
+    press_with(rt, Key::Command(key), mods);
 }
 
 /// The accessibility tree as text.
