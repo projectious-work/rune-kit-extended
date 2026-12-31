@@ -287,9 +287,7 @@ impl Planning {
     fn words(&self) -> &str {
         match self.shown {
             _ if !self.said.is_empty() => &self.said,
-            Shown::Plan => {
-                "Double-click a title to rename it, drag a row to arrange it, and drag a bar or its ends to change its days."
-            }
+            Shown::Plan => "Drag a row or a bar, or double-click a title to rename it.",
             Shown::Roadmap => {
                 "Drag a task to other days or into another lane, and its ends to change its length."
             }
