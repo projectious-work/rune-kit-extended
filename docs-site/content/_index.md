@@ -1,7 +1,7 @@
 ---
 title: rune-kit-extended
 eyebrow: "Rust library · v0.2.1"
-tagline: "Higher-level, brand-independent UI components and data visualization for Rune, the native Rust UI framework."
+tagline: "Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the Rune UI framework."
 cta:
   - label: Getting started
     href: /docs/getting-started/
@@ -30,7 +30,12 @@ says what is complete, partial or planned.
 {{< card title="Any theme" subtitle="Typed design tokens with neutral defaults. A theme overrides them without a fork." link="/docs/architecture/#design-tokens" icon="palette" >}}
 {{< /cards >}}
 
-The [gallery](gallery.md) shows them in your browser, without installing anything.
+## See it running
+
+![The Analytics page of the gallery: a table of orders beside two charts](/images/gallery-analytics.webp "Analytics: a filter in the table reaches both charts")
+
+[Open the gallery](gallery.md) in your browser, without installing anything. It also shows
+components that come after v0.2.1.
 
 ## Built on Rune Kit, not instead of it
 
