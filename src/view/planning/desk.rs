@@ -204,7 +204,14 @@ impl<P: Asked> Desk<P> {
         let Some(proposal) = self.take(number) else {
             return Applied::Stale;
         };
-        if let Some(task) = proposal.tasks().last().map(|&id| id.clone()) {
+        if let Some(new) = proposal.created() {
+            // The plan does not have it, so nothing but its title can name it.
+            self.notice = Some(Notice::Rejected {
+                title: new.title().to_owned(),
+                task: None,
+                reason,
+            });
+        } else if let Some(task) = proposal.tasks().last().map(|&id| id.clone()) {
             self.notice = Some(Notice::Rejected {
                 title: title(plan, &task).to_owned(),
                 task: Some(task),
@@ -215,26 +222,41 @@ impl<P: Asked> Desk<P> {
     }
 
     /// Drops what no longer fits the plan: a preview of another time, and what is about tasks
-    /// that are gone.
-    pub(super) fn reconcile(&mut self, plan: &Plan) {
+    /// that are gone. Tells whether a preview ended.
+    pub(super) fn reconcile(&mut self, was: &Plan, plan: &Plan) -> bool {
         let stands = |shift: &Shift| {
             let task = plan.task(&shift.task);
             let works = shift.work.as_ref();
             let works = works.is_none_or(|work| plan.assignment(work.id()) == Some(work));
-            works && task.is_some_and(|t| t.timing() == shift.before)
+            // The lane is a position, which other lanes or resources would give another meaning.
+            let lanes = shift.lane.is_none() || same_lanes(was, plan);
+            works && lanes && task.is_some_and(|t| t.timing() == shift.before)
         };
-        if self.shift.as_ref().is_some_and(|shift| !stands(shift)) {
+        let ended = self.shift.as_ref().is_some_and(|shift| !stands(shift));
+        if ended {
             self.shift = None;
             self.grab = None;
         }
         let has = |id: &Id| plan.task(id).is_some();
-        self.proposals.retain(|p| p.tasks().into_iter().all(has));
+        self.proposals.retain(|p| p.fits(plan));
         let gone =
             matches!(&self.notice, Some(Notice::Rejected { task: Some(task), .. }) if !has(task));
         if gone {
             self.notice = None;
         }
+        ended
     }
+}
+
+/// Whether two plans have the same resources and the same summary tasks on top, in one order.
+fn same_lanes(was: &Plan, plan: &Plan) -> bool {
+    let people = |plan: &Plan| plan.resources().iter().map(|r| r.id().clone()).collect();
+    let tops = |plan: &Plan| -> Vec<Option<Id>> {
+        let lanes = 0..default_lanes(plan).len();
+        lanes.filter_map(|lane| lane_parent(plan, lane)).collect()
+    };
+    let [before, after]: [Vec<Id>; 2] = [people(was), people(plan)];
+    before == after && tops(was) == tops(plan)
 }
 
 pub(super) fn title<'a>(plan: &'a Plan, task: &'a Id) -> &'a str {
@@ -289,7 +311,7 @@ pub(super) fn after<T: Moves>(state: &T) -> Option<(&Shift, Timing)> {
 pub(super) fn change<T: Moves>(state: &T) -> Option<WorkChange> {
     let shift = state.desk().shift.as_ref()?;
     if state.staff() && (shift.lane.is_some() || shift.act != Act::Time) {
-        return staff::change(state.plan(), shift);
+        return staff::change(state.plan(), shift, state.desk().proposals());
     }
     let (shift, after) = after(state)?;
     let task = shift.task.clone();
@@ -401,10 +423,13 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         let work = staff::work_of(state.plan(), task, hand).filter(|_| state.staff());
         let refusal = match act {
             Act::Time => refuses(state, task, part, &self.locked),
-            Act::Amount(_) => self.work_refused(state, task, work.is_some()),
+            Act::Amount(_) => {
+                let none = work.is_none().then(|| Refusal::NoWork(task.clone()));
+                self.work_refused(state, task).or(none)
+            }
             Act::Join => {
                 let full = Self::all_work(state, task).then(|| Refusal::AllWork(task.clone()));
-                self.work_refused(state, task, true).or(full)
+                self.work_refused(state, task).or(full)
             }
         };
         if let Some(refusal) = refusal {

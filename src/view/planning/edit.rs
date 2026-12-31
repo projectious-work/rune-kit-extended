@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use super::arranging::{Carried, Naming};
 use super::detailing::Detail;
+use super::staff::known;
 use super::state::{GanttState, Zoom};
 use super::words::title;
 use crate::model::base::{Applied, Id};
@@ -567,13 +568,7 @@ impl GanttState {
             },
             Some(Draft::Carry(carried)) => has(&carried.task),
         };
-        // A task to create is not there yet; the one that it is to be part of has to be.
-        let known = |p: &PlanProposal| match &p.change {
-            PlanChange::Add(branch) => branch.place.parent.as_ref().is_none_or(has),
-            // One to delete is gone as soon as the host has done so.
-            PlanChange::Remove(_) => true,
-            change => change.tasks().into_iter().all(has),
-        };
+        let known = |p: &PlanProposal| known(plan, &p.change);
         let lost: Vec<u64> = self
             .proposals
             .iter()

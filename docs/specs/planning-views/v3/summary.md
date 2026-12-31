@@ -65,6 +65,6 @@ Dragging it sideways moves the task by whole days. Dragging it into another row
 gives the work to that person, on the same days. While it is held, the old cells are pale, dashed boxes show the new place, and
 all sums already count the change. Buttons and keys do the same, and also change the amount, add a person and end their work.
 
-Until the application answers, the task is marked as waiting. A refusal shows the reason. Phases, locked tasks and tasks without
-dates do not change, nobody gets a task twice, and the view says why. Nothing is stored, and locks are no protection: the
+Until the application answers, the task is marked as waiting. A refusal shows the reason. Locked tasks do not change, phases and tasks
+without dates can only lose work that they have, nobody gets a task twice, and the view says why. Nothing is stored, and locks are no protection: the
 application checks each proposal.

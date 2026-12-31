@@ -148,7 +148,7 @@ impl ResourceState {
     /// Shows another plan; the cursor and the shown time stay.
     pub fn set_plan(&mut self, plan: Plan) {
         let cursor = self.plan.resources().get(self.row).map(|r| r.id().clone());
-        self.plan = plan;
+        let was = std::mem::replace(&mut self.plan, plan);
         let found = self
             .plan
             .resources()
@@ -161,7 +161,9 @@ impl ResourceState {
             .filter(|id| self.plan.task(id).is_some());
         self.loads = Loads::new(&self.plan, &self.zone, &self.calendar);
         self.schedule = self.plan.schedule(&self.zone);
-        self.desk.reconcile(&self.plan);
+        if self.desk.reconcile(&was, &self.plan) {
+            self.before = None;
+        }
         self.redraw();
         self.top = self.top.min(self.count().saturating_sub(1) as f64);
         self.page = 0;

@@ -156,7 +156,7 @@ impl NetworkState {
         let fresh = next.is_some_and(|id| self.plan.task(id).is_none());
         self.schedule = plan.schedule(&self.zone);
         self.leaving = leaving(&plan);
-        self.plan = plan;
+        let was = std::mem::replace(&mut self.plan, plan);
         let (tasks, links) = known(&self.plan);
         self.critical.tasks.retain(|id| tasks.contains(id));
         self.critical.links.retain(|id| links.contains(id));
@@ -164,7 +164,8 @@ impl NetworkState {
             NetworkItem::Task(id) => self.plan.task(id).is_some(),
             NetworkItem::Link(id) => links.contains(id),
         });
-        self.edit.reconcile(&self.plan);
+        self.edit.reconcile(&was, &self.plan);
+        self.keep_new_apart();
         self.filter(self.part.is_some());
         let next = self.edit.next.clone();
         if let Some(next) = next.filter(|id| tasks.contains(id)) {

@@ -405,6 +405,48 @@ fn tnw067_the_list_changes_the_plan_too() {
     assert_eq!(link(&one(&mut rt)), ("texts", "build", AFTER));
 }
 
+#[test]
+fn tnw060_a_drag_ends_a_dependency_that_keys_began() {
+    let mut rt = run(app());
+    choose(&mut rt, "texts");
+    typed(&mut rt, "c");
+    let (from, to) = (at(&rt, "build"), at(&rt, "research"));
+    drag(&mut rt, from, to);
+    // From Build to Research is a cycle, so nothing is asked, and nothing stays open.
+    none(&rt);
+    assert!(rt.find("net/preview").is_none());
+}
+
+#[test]
+fn tnw069_an_open_new_task_outlives_another_plan() {
+    let mut rt = run(app());
+    let create = |rt: &mut Runtime<App>| {
+        choose(rt, "texts");
+        typed(rt, "a");
+        write(rt, "Print");
+    };
+    create(&mut rt);
+    // Another task takes the identity while the title is typed.
+    let day = |day| Date::new(2026, 3, day).unwrap();
+    let new = Task::days(id("task-5"), "Other", day(2), day(3));
+    let taken = plan().tasks().iter().any(|t| t.id().as_str() == "task-5");
+    let mut tasks = plan().tasks().to_vec();
+    tasks.extend((!taken).then_some(new));
+    let next = Plan::new(tasks, plan().dependencies().to_vec()).unwrap();
+    rt.state.network.set_plan(next.clone()).unwrap();
+    settle(&mut rt);
+    press(&mut rt, Key::Enter);
+    let proposal = one(&mut rt);
+    assert!(next.applied(&proposal.change).is_ok(), "{proposal:?}");
+    rt.state.network.set_plan(next).unwrap();
+    assert_eq!(rt.state.network.proposals().len(), 1);
+    // A refusal names it by its title.
+    let answer = rt.state.network.reject(proposal.number, "Not now");
+    assert_eq!(answer, Applied::Accepted);
+    settle(&mut rt);
+    assert!(tree(&rt).contains("Not changed, Print: Not now"));
+}
+
 // --- Fingers ---
 
 fn swipe(rt: &mut Runtime<App>, from: [f32; 2], to: [f32; 2]) {

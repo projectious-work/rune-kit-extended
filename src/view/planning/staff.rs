@@ -9,7 +9,9 @@ use super::common::{Link, amount};
 use super::desk::{Act, Moves, Shift, title};
 use super::edit::{Notice, PlanProposal, Refusal};
 use crate::model::base::Id;
-use crate::model::plan::{Assignment, Part, Plan, PlanChange, Units, WorkChange, days_of};
+use crate::model::plan::{
+    Assignment, Kind, Part, Plan, PlanChange, Task, Units, WorkChange, days_of,
+};
 use crate::model::time::Zone;
 use crate::view::messages::{Messages, fill};
 
@@ -54,6 +56,40 @@ pub(super) trait Asked: Clone + 'static {
     fn of(number: u64, change: WorkChange, plan: &Plan, zone: &Zone) -> Option<Self>;
     fn number(&self) -> u64;
     fn tasks(&self) -> Vec<&Id>;
+    /// The change of the plan itself, if it is one.
+    fn planned(&self) -> Option<&PlanChange>;
+    /// The identity of a new assignment.
+    fn joined(&self) -> Option<&Id> {
+        None
+    }
+
+    /// The first task that it would create.
+    fn created(&self) -> Option<&Task> {
+        match self.planned()? {
+            PlanChange::Add(branch) => branch.root(),
+            _ => None,
+        }
+    }
+
+    /// Whether another plan still has what it is about.
+    fn fits(&self, plan: &Plan) -> bool {
+        let mut tasks = self.tasks().into_iter();
+        self.planned().map_or_else(
+            || tasks.all(|id| plan.task(id).is_some()),
+            |change| known(plan, change),
+        )
+    }
+}
+
+/// Whether a plan has what a change is about. A task to create is not there yet, but the one that it
+/// is to be part of has to be; one to delete is gone as soon as the host has done so.
+pub(super) fn known(plan: &Plan, change: &PlanChange) -> bool {
+    let has = |id: &Id| plan.task(id).is_some();
+    match change {
+        PlanChange::Add(branch) => branch.place.parent.as_ref().is_none_or(has),
+        PlanChange::Remove(_) => true,
+        change => change.tasks().into_iter().all(has),
+    }
 }
 
 impl Asked for PlanProposal {
@@ -70,6 +106,10 @@ impl Asked for PlanProposal {
 
     fn tasks(&self) -> Vec<&Id> {
         self.change.tasks()
+    }
+
+    fn planned(&self) -> Option<&PlanChange> {
+        Some(&self.change)
     }
 }
 
@@ -99,6 +139,20 @@ impl Asked for WorkProposal {
     fn tasks(&self) -> Vec<&Id> {
         self.change.tasks()
     }
+
+    fn planned(&self) -> Option<&PlanChange> {
+        match &self.change {
+            WorkChange::Plan(change) => Some(change),
+            _ => None,
+        }
+    }
+
+    fn joined(&self) -> Option<&Id> {
+        match &self.change {
+            WorkChange::Assign(new) => Some(new.id()),
+            _ => None,
+        }
+    }
 }
 
 /// The first day of a task and the day after its last one.
@@ -127,9 +181,11 @@ fn next(plan: &Plan, task: &Id, from: usize, by: isize, own: Option<usize>) -> O
     }
 }
 
-/// A name for a new assignment that the plan does not have.
-fn free(plan: &Plan) -> Id {
-    let names: BTreeSet<&str> = plan.assignments().iter().map(|a| a.id().as_str()).collect();
+/// A name for a new assignment that neither the plan nor an open proposal has.
+fn free<P: Asked>(plan: &Plan, open: &[P]) -> Id {
+    let own = plan.assignments().iter().map(|a| a.id().as_str());
+    let open = open.iter().filter_map(P::joined).map(Id::as_str);
+    let names: BTreeSet<&str> = own.chain(open).collect();
     let mut number = names.len() + 1;
     loop {
         let name = format!("assignment-{number}");
@@ -169,14 +225,15 @@ fn units_text(units: Units, messages: &Messages) -> String {
 }
 
 /// The change of who works on a task that a preview stands for.
-pub(super) fn change(plan: &Plan, shift: &Shift) -> Option<WorkChange> {
+pub(super) fn change<P: Asked>(plan: &Plan, shift: &Shift, open: &[P]) -> Option<WorkChange> {
     let given = |to: usize| {
         let resource = plan.resources().get(to)?.id().clone();
         (!works(plan, &shift.task, to)).then_some(resource)
     };
     match shift.act {
         Act::Join => {
-            let new = Assignment::share(free(plan), shift.task.clone(), given(shift.lane?)?, WHOLE);
+            let (name, to) = (free(plan, open), given(shift.lane?)?);
+            let new = Assignment::share(name, shift.task.clone(), to, WHOLE);
             Some(WorkChange::Assign(new))
         }
         Act::Amount(units) => {
@@ -275,7 +332,11 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             return;
         };
         let work = work_of(state.plan(), &task, state.hand());
-        let refusal = self.work_refused(state, &task, work.is_some());
+        // A summary task or one without a time can only lose the work that it has.
+        let refusal = self.closed(state, &task).or_else(|| {
+            let none = work.is_none();
+            none.then(|| Refusal::NoWork(task.clone()))
+        });
         state.desk_mut().notice = refusal.map(Notice::Refused);
         let Some(work) = work.filter(|_| state.desk().notice.is_none()) else {
             return;
@@ -289,15 +350,24 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         self.propose(s, WorkChange::Unassign(work), said, tx);
     }
 
-    /// Why nobody can be added to a task, or the work on it cannot be changed.
-    pub(super) fn work_refused(&self, state: &T, task: &Id, works: bool) -> Option<Refusal> {
+    /// Why nobody can be added to a task, or the amount of its work cannot be changed.
+    pub(super) fn work_refused(&self, state: &T, task: &Id) -> Option<Refusal> {
+        let kind = |at: usize| state.shown().get(at).map(|shown| shown.kind);
+        let kind = state.plan().position(task).and_then(kind);
+        self.closed(state, task).or_else(|| match kind? {
+            Kind::Summary => Some(Refusal::Summary(task.clone())),
+            Kind::Unscheduled => Some(Refusal::Undated(task.clone())),
+            _ => None,
+        })
+    }
+
+    /// Why nothing about a task can be changed now.
+    fn closed(&self, state: &T, task: &Id) -> Option<Refusal> {
         let id = task.clone();
         if state.desk().waiting(task) {
             Some(Refusal::Waiting(id))
-        } else if self.locked.contains(task) {
-            Some(Refusal::Locked(id))
         } else {
-            (!works).then_some(Refusal::NoWork(id))
+            self.locked.contains(task).then_some(Refusal::Locked(id))
         }
     }
 

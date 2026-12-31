@@ -141,7 +141,9 @@ impl RoadmapState {
     pub fn set_plan(&mut self, plan: Plan) {
         self.schedule = plan.schedule(&self.zone);
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
-        self.desk.reconcile(&plan);
+        if self.desk.reconcile(&self.plan, &plan) {
+            self.left_before = None;
+        }
         self.plan = plan;
         self.refresh();
     }

@@ -140,8 +140,8 @@ which prevails for them.
 - **PLV-076** The user SHALL be able to change the amount of an assignment, in steps of 10 % of a share or of an hour of work,
   never to nothing; to add a resource to the current task, with all of its capacity as its share; and to end its
   work. The preview SHALL say on how many days the resource would have too much, where there are any.
-- **PLV-077** A summary task, a task without a time, a locked and a pending task SHALL not change, a resource SHALL not get a task twice, and
-  the view SHALL say why.
+- **PLV-077** A summary task and a task without a time SHALL not move, get people or another amount; the work that they have can
+  only end. A locked and a pending task SHALL not change at all, a resource SHALL not get a task twice, and the view SHALL say why.
 - **PLV-078** Changing work SHALL be off unless the host turns it on; while it is off, the keys, drags and buttons of this section SHALL not
   be there.
 - **PLV-079** The days SHALL change in steps of 1 and 7 by keys and buttons. In columns of a week a drag SHALL count days too, by the part
@@ -150,7 +150,8 @@ which prevails for them.
   `small` of the `Design` the buttons SHALL stand below the view. What has no room in the line of buttons SHALL stand in a menu
   at its end; this holds for the roadmap and the calendar too.
 - **PLV-081** A completed action that changes something SHALL report exactly one `WorkProposal` to `on_proposal`; one that changes
-  nothing, Escape and a cancelled drag SHALL report none. The answers of the host follow `PLV-071`.
+  nothing, Escape and a cancelled drag SHALL report none. The answers of the host follow `PLV-071`. A new plan with other resources or in another order
+  SHALL end a preview that goes to a resource.
 
 ## Quality
 

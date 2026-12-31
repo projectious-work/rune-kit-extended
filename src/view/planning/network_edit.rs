@@ -11,7 +11,7 @@ use super::network_state::{NetworkItem, NetworkState};
 use super::staff::Asked;
 use super::words;
 use crate::model::base::{Applied, Id};
-use crate::model::plan::{Branch, Dependency, DependencyKind, NetworkStep, PlanChange, Task};
+use crate::model::plan::{Branch, Dependency, DependencyKind, NetworkStep, Plan, PlanChange, Task};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
 use crate::view::patterns::Fold;
@@ -65,15 +65,15 @@ pub(super) struct NetworkEdit {
 
 impl NetworkEdit {
     /// Drops what no longer fits the plan of the state.
-    pub(super) fn reconcile(&mut self, plan: &crate::model::plan::Plan) {
-        self.desk.reconcile(plan);
+    pub(super) fn reconcile(&mut self, was: &Plan, plan: &Plan) {
+        self.desk.reconcile(was, plan);
         let has = |id: &Id| plan.task(id).is_some();
         let fits = match &self.draft {
             None => true,
             Some(NetworkDraft::Connect { from, to, .. }) => {
                 has(from) && to.as_ref().is_none_or(has)
             }
-            Some(NetworkDraft::Name { task, new, .. }) => has(task) != new.is_some(),
+            Some(NetworkDraft::Name { task, new, .. }) => new.is_some() || has(task),
         };
         if !fits {
             self.draft = None;
@@ -158,6 +158,31 @@ impl NetworkState {
                 return id;
             }
             number += 1;
+        }
+    }
+
+    /// Keeps a title that is being typed while the plan changes: its task gets another identity
+    /// where the plan has that one now, and follows the selected task where its own is gone.
+    pub(super) fn keep_new_apart(&mut self) {
+        let Some(NetworkDraft::Name {
+            task,
+            new: Some(new),
+            ..
+        }) = &self.edit.draft
+        else {
+            return;
+        };
+        let has = |id: &Id| self.plan().task(id).is_some();
+        let around = new.place.parent.as_ref().is_none_or(has);
+        if !has(task) && around && new.dependencies.iter().all(|d| has(d.from())) {
+            return;
+        }
+        let branch = self.new_task("");
+        let Some(id) = branch.root().map(|task| task.id().clone()) else {
+            return;
+        };
+        if let Some(NetworkDraft::Name { task, new, .. }) = &mut self.edit.draft {
+            (*task, *new) = (id, Some(Box::new(branch)));
         }
     }
 
@@ -530,6 +555,8 @@ impl<S: 'static> Ties<S> {
                     }
                     state.edit.grab = Some((from.clone(), true));
                     state.edit.desk.notice = None;
+                    // The drag begins a dependency of its own.
+                    state.edit.draft = None;
                     pick(self, s, (NetworkStep::Node(node), false), tx);
                 }
                 tx.instant();

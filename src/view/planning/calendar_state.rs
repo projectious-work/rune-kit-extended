@@ -148,7 +148,9 @@ impl CalendarState {
         self.weeks.get_mut().clear();
         self.ranges.get_mut().clear();
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
-        self.desk.reconcile(&plan);
+        if self.desk.reconcile(&self.plan, &plan) {
+            self.day_before = None;
+        }
         self.plan = plan;
         self.page = 0;
     }

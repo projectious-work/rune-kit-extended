@@ -221,13 +221,15 @@ impl CapacityState {
         self.row = found.unwrap_or_else(|| self.row.min(last));
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
         self.over = over_days(&capacity);
-        self.plan = plan;
+        let was = std::mem::replace(&mut self.plan, plan);
         self.rules = rules;
         self.capacity = capacity;
         self.top = self.top.min(last as f64);
         self.page = 0;
         self.schedule = self.plan.schedule(&self.zone);
-        self.desk.reconcile(&self.plan);
+        if self.desk.reconcile(&was, &self.plan) {
+            self.before = None;
+        }
         self.redraw();
         Ok(())
     }

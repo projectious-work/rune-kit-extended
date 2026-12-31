@@ -508,6 +508,89 @@ fn plv079_cpa056_longer_columns_move_by_days() {
     assert_eq!(days(&task, &name), wanted);
 }
 
+// --- Plans that change meanwhile ---
+
+#[test]
+fn plv076_people_added_while_answers_are_open_stay_apart() {
+    let mut rt = run(app(false));
+    for (hand, day, task) in [("ana", 2, "drawings"), ("cem", 9, "texts")] {
+        choose(&mut rt, hand, day, task);
+        typed(&mut rt, "g");
+        press(&mut rt, Key::Enter);
+    }
+    let mut plan = rt.state.people.plan().clone();
+    assert_eq!(rt.state.proposals.len(), 2);
+    for proposal in &rt.state.proposals {
+        plan = plan.worked(&proposal.change).unwrap();
+    }
+}
+
+#[test]
+fn plv077_a_summary_task_and_one_without_a_time_can_only_lose_work() {
+    let tasks = vec![
+        Task::group(id("sum"), "Sum"),
+        Task::days(id("part"), "Part", march(2), march(5)).parent(id("sum")),
+        Task::group(id("idea"), "Idea"),
+    ];
+    let people = ["ana", "ben"].map(|name| Resource::new(id(name), name, 480));
+    let work = ["part", "sum"].map(|task| Assignment::share(id(task), id(task), id("ana"), 1_000));
+    let plan = Plan::new(tasks, vec![]).unwrap();
+    let plan = plan.with_resources(people.to_vec(), work.to_vec()).unwrap();
+    let mut start = app(false);
+    start.people = ResourceState::new("people", plan, Zone::utc());
+    let mut rt = run(start);
+    rt.click("people/cell/ana/20514");
+    rest(&mut rt);
+    for (task, keys) in [("sum", ["g", "a"]), ("idea", ["g", "a"])] {
+        rt.state.people.go_to(&id(task));
+        rest(&mut rt);
+        for key in keys {
+            typed(&mut rt, key);
+            // Nothing begins, and a line says why.
+            assert!(rt.find("people/notice").is_some(), "{task} {key}");
+            assert!(rt.find("people/preview").is_none(), "{task} {key}");
+        }
+    }
+    rt.state.people.go_to(&id("sum"));
+    rest(&mut rt);
+    press(&mut rt, Key::Delete);
+    assert!(matches!(one(&mut rt).change, WorkChange::Unassign(_)));
+}
+
+#[test]
+fn plv081_another_plan_ends_a_preview_without_a_trace() {
+    let mut rt = run(app(false));
+    choose(&mut rt, "ana", 2, "drawings");
+    typed(&mut rt, "m");
+    press(&mut rt, Key::Down);
+    // The order of the people changes: the preview would mean someone else.
+    let old = rt.state.people.plan().clone();
+    let mut people = old.resources().to_vec();
+    people.swap(1, 2);
+    let work = old.assignments().to_vec();
+    let next = old.with_resources(people, work).unwrap();
+    rt.state.people.set_plan(next);
+    rest(&mut rt);
+    press(&mut rt, Key::Enter);
+    none(&rt);
+    press(&mut rt, Key::Escape);
+    // A later preview goes back to where it began, not to the first one.
+    choose(&mut rt, "cem", 9, "texts");
+    let cursor = rt
+        .state
+        .people
+        .cursor()
+        .map(|(who, day)| (who.clone(), day));
+    typed(&mut rt, "m");
+    press(&mut rt, Key::Escape);
+    let now = rt
+        .state
+        .people
+        .cursor()
+        .map(|(who, day)| (who.clone(), day));
+    assert_eq!(now, cursor);
+}
+
 // --- Fingers ---
 
 fn swipe(rt: &mut Runtime<App>, from: [f32; 2], by: [f32; 2]) {
