@@ -1,0 +1,560 @@
+//! `SourceEditor`: a source text with what can stand at the caret, a help and the place of a mistake
+//! (`edit-beside`).
+
+mod draft;
+pub(in crate::view) mod tools;
+
+use std::rc::Rc;
+
+use rune::{
+    Align, El, Key, KeyEvent, LiveRegion, Side, Span, Tx, TxHandler, col, row, text as words,
+};
+use rune_kit::{
+    Button, ButtonVariant, ControlSize, Kit, PopupItem, PopupList, TextArea, TextAreaMetrics,
+};
+
+use super::signs;
+use crate::model::base::{SourceHint, SourceOption};
+use crate::view::messages::{SourceMessages, fill};
+use crate::view::tokens::{caption, measures, text_roles};
+pub use draft::SourceDraft;
+use draft::{Choice, Suggest};
+use tools::{Tool, head, status};
+
+/// The size of the list at the caret, in points; it fits a phone.
+const WIDTH: f32 = 260.0;
+const HEIGHT: f32 = 280.0;
+/// The key that Rune gives to the text within a field.
+const INPUT: &str = "input";
+/// The most buttons in the line of what can follow.
+const MOST_NEXT: usize = 12;
+/// The most bytes that can be typed unless the host says otherwise.
+const MOST_BYTES: usize = 500_000;
+/// How strong the color behind a mistake is.
+const MARKED: f32 = 0.12;
+
+type Reach<S> = Rc<dyn Fn(&mut S) -> Option<&mut SourceDraft>>;
+type Changed<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
+
+/// What the handlers of one build share.
+struct Link<S> {
+    draft: Reach<S>,
+    changed: Changed<S>,
+    suggest: Rc<Suggest>,
+    /// The key of the field.
+    field: String,
+}
+
+impl<S> Clone for Link<S> {
+    fn clone(&self) -> Link<S> {
+        Link {
+            draft: Rc::clone(&self.draft),
+            changed: Rc::clone(&self.changed),
+            suggest: Rc::clone(&self.suggest),
+            field: self.field.clone(),
+        }
+    }
+}
+
+impl<S: 'static> Link<S> {
+    /// The text changed by typing.
+    fn typed(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(draft) = (self.draft)(s) {
+            draft.look(&*self.suggest, false);
+            (self.changed)(s, tx);
+        }
+    }
+
+    /// Does something with the draft that changes the text, and goes back to the field for someone
+    /// with a pointer. With keys the focus stays on the button.
+    fn act(&self, f: impl Fn(&mut SourceDraft) -> bool + 'static) -> TxHandler {
+        let link = self.clone();
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            if (link.draft)(s).is_some_and(&f) {
+                (link.changed)(s, tx);
+            }
+            if !tx.by_keys() {
+                tx.focus(link.field.clone(), false);
+            }
+        })
+    }
+
+    /// Puts something into the text, where the user then goes on writing.
+    fn put(&self, f: impl Fn(&mut SourceDraft) -> bool + 'static) -> TxHandler {
+        let link = self.clone();
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            if (link.draft)(s).is_some_and(&f) {
+                (link.changed)(s, tx);
+            }
+            tx.focus(link.field.clone(), tx.by_keys());
+        })
+    }
+
+    fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+        let Some(draft) = (self.draft)(s) else {
+            return false;
+        };
+        if draft.edit.is_composing() {
+            return false;
+        }
+        // The focus is in the field, whose text is an element of its own within it.
+        draft.spot = tx.input_caret(INPUT);
+        let mods = event.mods;
+        let space = matches!(&event.key, Key::Text(t) if t == " ");
+        if (mods.ctrl && space) || (mods.alt && event.key == Key::Down) {
+            draft.look(&*self.suggest, true);
+            self.announce(s, tx);
+            return true;
+        }
+        let Some(choice) = draft.open_choice() else {
+            return false;
+        };
+        if mods.ctrl || mods.cmd || mods.alt || mods.shift {
+            return false;
+        }
+        let (count, active) = (choice.options.len(), choice.active);
+        let to = match event.key {
+            Key::Down => (active + 1) % count,
+            Key::Up => (active + count - 1) % count,
+            Key::Enter | Key::Tab => {
+                let option = choice.options.get(active).cloned();
+                if option.is_some_and(|option| draft.take(&option)) {
+                    (self.changed)(s, tx);
+                }
+                return true;
+            }
+            Key::Escape => {
+                draft.choice = None;
+                return true;
+            }
+            _ => return false,
+        };
+        if let Some(choice) = &mut draft.choice {
+            choice.active = to;
+        }
+        self.announce(s, tx);
+        true
+    }
+
+    /// Says which entry of the list is chosen.
+    fn announce(&self, s: &mut S, tx: &mut Tx) {
+        let choice = (self.draft)(s).and_then(|draft| draft.choice.as_ref());
+        if let Some(option) = choice.and_then(|choice| choice.options.get(choice.active)) {
+            tx.announce(said(option), LiveRegion::Polite);
+        }
+    }
+}
+
+/// An option in words.
+fn said(option: &SourceOption) -> String {
+    if option.detail.is_empty() {
+        option.label.clone()
+    } else {
+        format!("{}: {}", option.label, option.detail)
+    }
+}
+
+/// A text from which something is drawn, such as the rules of a grammar. It shows what can stand at the
+/// caret, completes what is typed, and has a help that says how the text is written. A mistake is marked
+/// in the text and said in words; the host keeps its last drawing then.
+///
+/// ```
+/// # use rune_kit_extended::model::base::{SourceHint, SourceMistake, SourceOption};
+/// # use rune_kit_extended::rune_kit::Kit;
+/// # use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
+/// struct App {
+///     color: SourceDraft,
+///     shown: String,
+/// }
+/// let app = App { color: SourceDraft::new("red"), shown: "red".into() };
+/// let known = ["red", "green", "blue"];
+/// let (kit, mut layer) = (Kit::neutral(false), Vec::new());
+/// let element = SourceEditor::new("color", "Color", &app.color)
+///     .suggest(move |_, caret| {
+///         known.map(|name| SourceOption::new(name, "a color", 0..caret, name)).into()
+///     })
+///     .guide(vec![SourceHint::new("red", "a color by its name")])
+///     .on_change(|app: &mut App| Some(&mut app.color), move |app, _| {
+///         let text = app.color.text().trim();
+///         let good = known.contains(&text);
+///         if good {
+///             app.shown = text.into();
+///         }
+///         let mistake = || SourceMistake::anywhere("This color is not known.");
+///         app.color.set_mistake((!good).then(mistake));
+///     })
+///     .build_in(&kit, &mut layer);
+/// ```
+#[must_use = "build_in gives the element"]
+pub struct SourceEditor<'a, S> {
+    key: String,
+    label: String,
+    draft: &'a SourceDraft,
+    rows: (usize, usize),
+    most: usize,
+    guide: Vec<SourceHint>,
+    suggest: Rc<Suggest>,
+    wire: Option<(Reach<S>, Changed<S>)>,
+}
+
+impl<'a, S: 'static> SourceEditor<'a, S> {
+    /// An editor with this name; `key` is unique in the window.
+    pub fn new(
+        key: impl Into<String>,
+        label: impl Into<String>,
+        draft: &'a SourceDraft,
+    ) -> SourceEditor<'a, S> {
+        SourceEditor {
+            key: key.into(),
+            label: label.into(),
+            draft,
+            rows: (6, 18),
+            most: MOST_BYTES,
+            guide: Vec::new(),
+            suggest: Rc::new(|_, _| Vec::new()),
+            wire: None,
+        }
+    }
+
+    /// How many lines the field shows, at least and at most. A longer text scrolls in it.
+    pub fn rows(mut self, least: usize, most: usize) -> Self {
+        self.rows = (least, most);
+        self
+    }
+
+    /// The most bytes that can be typed; 500,000 if nothing is said.
+    pub fn max_len(mut self, bytes: usize) -> Self {
+        self.most = bytes;
+        self
+    }
+
+    /// What can stand at the caret, from the text and the byte of the caret. The editor compares the
+    /// options with the typed letters, so that all of them can be given.
+    pub fn suggest(mut self, f: impl Fn(&str, usize) -> Vec<SourceOption> + 'static) -> Self {
+        self.suggest = Rc::new(f);
+        self
+    }
+
+    /// The lines of the help.
+    pub fn guide(mut self, lines: Vec<SourceHint>) -> Self {
+        self.guide = lines;
+        self
+    }
+
+    /// Reports each change of the text; `draft` finds the [`SourceDraft`] in the host. Without it the
+    /// text can only be read.
+    pub fn on_change(
+        mut self,
+        draft: impl Fn(&mut S) -> Option<&mut SourceDraft> + 'static,
+        handler: impl Fn(&mut S, &mut Tx) + 'static,
+    ) -> Self {
+        self.wire = Some((Rc::new(draft), Rc::new(handler)));
+        self
+    }
+
+    /// The key of the text field, for `Tx::focus`.
+    pub fn field_key(&self) -> String {
+        format!("{}/text", self.key)
+    }
+
+    /// The element, as wide as its parent. The list at the caret goes into `layer`, which the host
+    /// draws last.
+    pub fn build_in(mut self, kit: &Kit, layer: &mut Vec<El>) -> El {
+        let field = self.field_key();
+        let link = self.wire.take().map(|(draft, changed)| Link {
+            draft,
+            changed,
+            suggest: Rc::clone(&self.suggest),
+            field,
+        });
+        let texts = kit.ext::<SourceMessages>();
+        if let (Some(link), Some(choice)) = (&link, self.draft.open_choice())
+            && self.draft.edit.focused
+        {
+            self.list(link, choice, &texts, kit, layer);
+        }
+        let space = measures(kit).space;
+        let mut out = col()
+            .key(self.key.clone())
+            .w_full()
+            .gap(space.related)
+            .child(self.head(link.as_ref(), &texts, kit))
+            .child(self.area(link.as_ref(), &texts, kit));
+        if let Some(link) = &link {
+            out = out.child(self.next(link, &texts, kit));
+        }
+        out = out.child(status(&self.key, self.mistake(&texts), &texts, kit));
+        if self.draft.help && !self.guide.is_empty() {
+            out = out.child(self.help(link.as_ref(), &texts, kit));
+        }
+        out
+    }
+
+    /// The name of the text and the buttons beside it.
+    fn head(&self, link: Option<&Link<S>>, texts: &SourceMessages, kit: &Kit) -> El {
+        let Some(link) = link else {
+            return head(&self.key, &self.label, Vec::new(), texts, kit);
+        };
+        let tool = |id, sign, name: &String, press| Tool {
+            id,
+            sign,
+            name: name.clone(),
+            press,
+            open: None,
+        };
+        let (back, forth) = self.draft.edit.history_len();
+        let undo = (back > 0).then(|| link.act(SourceDraft::undo));
+        let redo = (forth > 0).then(|| link.act(SourceDraft::redo));
+        let changed = self.draft.is_changed();
+        let reset = changed.then(|| {
+            link.act(|draft| {
+                draft.reset();
+                true
+            })
+        });
+        let (own, copied) = (Rc::clone(&link.draft), texts.copied.clone());
+        let copy = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            if let Some(draft) = own(s) {
+                tx.copy(draft.text().to_owned());
+                tx.announce(copied.clone(), LiveRegion::Polite);
+            }
+        });
+        let mut tools = vec![
+            tool("undo", &signs::UNDO, &texts.undo, undo),
+            tool("redo", &signs::REDO, &texts.redo, redo),
+            tool("reset", &signs::RESET, &texts.reset, reset),
+            tool("copy", kit.glyph.copy, &texts.copy, Some(copy)),
+        ];
+        if !self.guide.is_empty() {
+            let own = Rc::clone(&link.draft);
+            let turn = TxHandler::new(move |s: &mut S, _: &mut Tx| {
+                if let Some(draft) = own(s) {
+                    draft.help = !draft.help;
+                }
+            });
+            tools.push(Tool {
+                open: Some(self.draft.help),
+                ..tool("help", &signs::HELP, &texts.help, Some(turn))
+            });
+        }
+        head(&self.key, &self.label, tools, texts, kit)
+    }
+
+    fn area(&self, link: Option<&Link<S>>, texts: &SourceMessages, kit: &Kit) -> El {
+        let roles = text_roles(kit);
+        let mut own = kit.clone();
+        own.metrics.text_area = Some(TextAreaMetrics {
+            style: roles.style(roles.code),
+            ..TextAreaMetrics::kit(kit)
+        });
+        let danger = kit.c.danger.fg;
+        let marks = self.draft.marked().map(|at| {
+            Span::new(at.start, at.end)
+                .color(danger)
+                .bg(kit.alpha(danger, MARKED), 0.0)
+                .underline(danger)
+        });
+        let open = self.draft.open_choice();
+        let active = open.map(|choice| {
+            let id = choice.active;
+            format!("{}/choice-option-{id}", self.key)
+        });
+        let mut area = TextArea::new(&self.draft.edit)
+            .label(self.label.clone())
+            .width(None)
+            .auto_grow(self.rows.0, self.rows.1)
+            .scroll_bar(true)
+            .return_inserts_newline(true)
+            .indent_with_tab(false)
+            .spellcheck(false)
+            .smart_quotes(false)
+            .smart_dashes(false)
+            .text_replacement(false)
+            .max_len(self.most)
+            .active_descendant(active)
+            .invalid(self.draft.mistake().is_some())
+            .spans(marks.into_iter().collect::<Vec<_>>());
+        if let Some(mistake) = self.mistake(texts) {
+            area = area.description(mistake);
+        }
+        let area = match link {
+            Some(link) => {
+                let (edits, types, keys) = (link.clone(), link.clone(), link.clone());
+                area.on_edit_opt(move |s: &mut S| (edits.draft)(s).map(|d| &mut d.edit))
+                    .on_change(move |s: &mut S, tx: &mut Tx| types.typed(s, tx))
+                    .on_key_preview(move |s: &mut S, event, tx| keys.key(s, event, tx))
+            }
+            None => area.read_only(true),
+        };
+        area.build(&own).self_stretch().key(self.field_key())
+    }
+
+    /// The mistake in words, with its place.
+    fn mistake(&self, texts: &SourceMessages) -> Option<String> {
+        let mistake = self.draft.mistake()?;
+        Some(match self.draft.place() {
+            Some([line, column]) => fill(
+                &texts.mistake,
+                &[
+                    ("line", &line.to_string()),
+                    ("column", &column.to_string()),
+                    ("words", &mistake.words),
+                ],
+            ),
+            None => mistake.words.clone(),
+        })
+    }
+
+    /// Buttons for what can stand at the caret, in a line that scrolls and keeps its height.
+    fn next(&self, link: &Link<S>, texts: &SourceMessages, kit: &Kit) -> El {
+        let layout = measures(kit);
+        let mut options = self.draft.offered(&*self.suggest);
+        options.truncate(MOST_NEXT);
+        let quiet = |line: &str| {
+            words(line.to_owned())
+                .font(caption(kit))
+                .color(kit.c.text_muted)
+                .single_line()
+        };
+        let height = layout.target.max(layout.size.row);
+        let line = row()
+            .key(format!("{}/next", self.key))
+            .self_stretch()
+            .min_w(0.0)
+            .h(height + 2.0 * layout.ring())
+            .items_center()
+            .gap(layout.space.control);
+        if options.is_empty() {
+            return line.child(quiet(&texts.nothing));
+        }
+        let buttons = options.into_iter().enumerate().map(|(at, option)| {
+            let (said, label) = (said(&option), option.label.clone());
+            let press = link.put(move |draft| draft.take(&option));
+            Button::new(label)
+                .variant(ButtonVariant::Outline)
+                .control_size(ControlSize::Small)
+                .press_on_return(true)
+                .on_press(press)
+                .build(kit)
+                .min_h(layout.target)
+                .key(format!("{}/next/{at}", self.key))
+                .label(said)
+        });
+        line.role("toolbar")
+            .label(texts.next.clone())
+            .focus_group()
+            .scroll_x()
+            .padding(layout.ring())
+            .children(buttons.collect::<Vec<_>>())
+    }
+
+    /// The lines of the help. A press puts what is written there at the caret.
+    fn help(&self, link: Option<&Link<S>>, texts: &SourceMessages, kit: &Kit) -> El {
+        let layout = measures(kit);
+        let roles = text_roles(kit);
+        let code = roles.style(roles.code);
+        let lines = self.guide.iter().enumerate().map(|(at, hint)| {
+            let line = col()
+                .key(format!("{}/help/{at}", self.key))
+                .self_stretch()
+                .min_h(layout.target)
+                .padding(layout.space.control)
+                .radius(layout.shape.control)
+                .child(
+                    words(hint.write.clone())
+                        .font(code)
+                        .color(kit.c.text_strong)
+                        .wrap(),
+                )
+                .child(
+                    words(hint.means.clone())
+                        .font(caption(kit))
+                        .color(kit.c.text_muted)
+                        .wrap(),
+                );
+            match (link, &hint.insert) {
+                (Some(link), Some(insert)) => {
+                    let insert = insert.clone();
+                    line.role("button")
+                        .label(format!("{}: {}", hint.write, hint.means))
+                        .focusable(true)
+                        .press_on_return()
+                        .hover_fill(kit.c.layer_02)
+                        .on_press(link.put(move |draft| {
+                            draft.put(&insert);
+                            true
+                        }))
+                }
+                _ => line,
+            }
+        });
+        let lines: Vec<El> = lines.collect();
+        col()
+            .key(format!("{}/help-lines", self.key))
+            .role("group")
+            .label(texts.help.clone())
+            .self_stretch()
+            .padding(layout.space.related)
+            .radius(layout.shape.control)
+            .fill(kit.c.layer_01)
+            .children(lines)
+            .child(
+                words(texts.keys.clone())
+                    .font(caption(kit))
+                    .color(kit.c.text_muted)
+                    .wrap()
+                    .padding(layout.space.control),
+            )
+    }
+
+    /// Draws the open list at the caret into `layer`.
+    fn list(
+        &self,
+        link: &Link<S>,
+        choice: &Choice,
+        texts: &SourceMessages,
+        kit: &Kit,
+        layer: &mut Vec<El>,
+    ) {
+        let layout = measures(kit);
+        let height = layout.target.max(layout.size.row);
+        let items = choice.options.iter().enumerate().map(|(at, option)| {
+            let item = PopupItem::new(at.to_string(), option.label.clone());
+            if option.detail.is_empty() {
+                item.height(height)
+            } else {
+                item.description(option.detail.clone())
+                    .height(height + layout.space.group)
+            }
+        });
+        let (chooses, closes) = (link.clone(), link.clone());
+        let mut list = PopupList::new(format!("{}/choice", self.key), link.field.clone())
+            .items(items)
+            .active(Some(choice.active))
+            .open(true)
+            .width(WIDTH)
+            .max_height(HEIGHT)
+            .label(texts.options.clone())
+            .non_blocking_dismiss(true)
+            .on_choose(move |s: &mut S, id, tx: &mut Tx| {
+                let Some(draft) = (chooses.draft)(s) else {
+                    return;
+                };
+                let choice = draft.open_choice();
+                let option = choice.and_then(|c| c.options.get(id.parse::<usize>().ok()?));
+                if option.cloned().is_some_and(|option| draft.take(&option)) {
+                    (chooses.changed)(s, tx);
+                }
+                tx.focus(chooses.field.clone(), false);
+            })
+            .on_close(move |s: &mut S| {
+                if let Some(draft) = (closes.draft)(s) {
+                    draft.choice = None;
+                }
+            });
+        if let Some(spot) = choice.spot {
+            list = list.anchored_rect(spot, Side::Bottom, Align::Start, layout.space.control);
+        }
+        list.build(kit, layer);
+    }
+}

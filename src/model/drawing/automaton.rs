@@ -1,8 +1,10 @@
 //! Finite automata: states, transitions and a run over a word, drawn as in textbooks (`drawings`).
 
+mod text;
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::links::{Form, Link, Ways, draw, places};
+use super::links::{Form, Link, Ways, draw, pitch, places};
 use super::sketch::{Anchor, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 use crate::model::base::{Id, ModelError};
 
@@ -12,6 +14,8 @@ pub const MOST_STATES: usize = 500;
 pub const MOST_TRANSITIONS: usize = 5_000;
 /// The room between the two rings of an accepting state.
 const RINGS: f32 = 3.5;
+/// The part of a column or row in which a state moves when the user drags it.
+const STEP: f32 = 0.25;
 /// How long the arrow of a start is.
 const START: f32 = 28.0;
 
@@ -176,6 +180,15 @@ impl Automaton {
         &self.states
     }
 
+    /// The symbols of its transitions, each once, in the order in which they come.
+    pub fn symbols(&self) -> Vec<&str> {
+        let mut seen = BTreeSet::new();
+        let all = self.links.iter().flat_map(|(_, symbols)| symbols);
+        all.map(String::as_str)
+            .filter(|s| seen.insert(*s))
+            .collect()
+    }
+
     /// Puts a run at its start.
     pub fn restart(&mut self) {
         let starts = self.states.iter().enumerate().filter(|(_, s)| s.start);
@@ -273,6 +286,12 @@ impl Picture for Automaton {
         let Ok(nodes) = places(&given, &forms, &links, pen) else {
             return;
         };
+        if given.iter().all(Option::is_some) {
+            let unit = pitch(&forms, &links, pen);
+            for state in &self.states {
+                pen.movable(&state.id, unit, STEP);
+            }
+        }
         let mut ways = Ways::new(&nodes);
         for (at, state) in self.states.iter().enumerate() {
             if state.start {

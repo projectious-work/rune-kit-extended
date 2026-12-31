@@ -83,13 +83,15 @@ pub fn side(k: &Kit, key: &str, blocks: impl IntoIterator<Item = El>) -> El {
 /// that is left, and the side column at its right. On a phone one of the two is shown, with a
 /// button for the other.
 pub fn work(k: &Kit, controls: Option<El>, main: El, side: Option<El>) -> El {
-    col()
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
+    work_with(k, "Options", controls, main, side)
+}
+
+/// Like [`work`], with another name for the button on a phone.
+pub fn work_with(k: &Kit, name: &str, controls: Option<El>, main: El, side: Option<El>) -> El {
+    room(phone::compact(k).aside && side.is_some())
         .gap(space::of(k).group)
         .children(controls)
-        .child(beside(k, "Options", main, side))
+        .child(beside(k, name, main, side))
 }
 
 /// Like [`work`], with what happened last. It stands at the end of the controls, on a phone below
@@ -100,6 +102,18 @@ pub fn told(k: &Kit, controls: Option<El>, said: El, main: El, side: Option<El>)
     }
     let line = controls.unwrap_or_else(|| self::controls(k, []));
     work(k, Some(line.child(said)), main, side)
+}
+
+/// A drawing with the table that it is drawn from at its right, on a phone below it.
+pub fn with_values(k: &Kit, drawing: El, values: El) -> El {
+    let phone = phone::compact(k).on;
+    let gap = space::of(k).group;
+    if phone {
+        return col().self_stretch().gap(gap).child(drawing).child(values);
+    }
+    let drawing = col().w(0.0).grow(1.0).min_w(0.0).child(drawing);
+    let values = col().w(space::VALUES).child(values);
+    row().self_stretch().gap(gap).child(drawing).child(values)
 }
 
 /// The surface below a component that has none of its own, such as a table: it reaches the edge, which
@@ -134,10 +148,20 @@ fn surface(k: &Kit) -> El {
         .border(k.ext::<Design>().shape.line, k.c.border_muted)
 }
 
+/// All the room that is left. What belongs to a component and has the window of a phone to itself is
+/// `long`: as high as it is, because the page scrolls there.
+fn room(long: bool) -> El {
+    let room = col().w_full();
+    if long {
+        return room;
+    }
+    room.grow(1.0).min_h(0.0)
+}
+
 /// A component and what belongs to it at its right.
 pub fn beside(k: &Kit, name: &str, main: El, side: Option<El>) -> El {
     let phone = phone::compact(k);
-    let body = col().w_full().grow(1.0).min_h(0.0);
+    let body = room(phone.aside && side.is_some());
     if phone.on {
         let Some(side) = side else {
             return body.child(main);

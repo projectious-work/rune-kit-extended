@@ -2,13 +2,14 @@
 //! not measured (`core-charts@v2`, `financial-charts@v1`).
 
 use super::statistics::{self, Statistics};
-use super::{Gallery, export, space};
-use rune::{El, col, row, text};
+use super::{Gallery, export, layout, space};
+use rune::{El, Tx, col, row, text};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
     Average, AxisKind, AxisSpec, ChartSpec, FinancialSpec, Mark, Overlay, Period, Reference, Series,
 };
 use rune_kit_extended::model::export::{Sheet, SheetCell, SheetColumn};
+use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
 use rune_kit_extended::model::plot::{Along, Candle, Sample};
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
@@ -16,6 +17,7 @@ use rune_kit_extended::view::charts::{
     ChartState, ChartView, FinancialChart, FinancialState, Sparkline, SparklineData,
 };
 use rune_kit_extended::view::export::Exportable;
+use rune_kit_extended::view::grid::{EntryEditor, EntryState};
 
 /// 2025-01-01 UTC in milliseconds.
 const START_MS: f64 = 1_735_689_600_000.0;
@@ -30,6 +32,8 @@ const PRICE_HEIGHT: f32 = 560.0;
 pub struct Charts {
     /// Daily, by region, points and logarithmic.
     states: [ChartState; 4],
+    /// The table beside the chart by region.
+    values: EntryState,
     prices: FinancialState,
     pub(super) statistics: Statistics,
 }
@@ -46,16 +50,6 @@ fn days(f: impl Fn(u32) -> Option<f64>) -> Vec<Sample> {
         .map(|i| Sample {
             x: START_MS + f64::from(i) * DAY_MS,
             y: f(i),
-        })
-        .collect()
-}
-
-fn at(values: &[f64]) -> Vec<Sample> {
-    (0..)
-        .zip(values)
-        .map(|(i, &y)| Sample {
-            x: f64::from(i),
-            y: Some(y),
         })
         .collect()
 }
@@ -90,26 +84,51 @@ fn daily() -> Result<ChartState, ModelError> {
     ChartState::new("chart-daily", spec)
 }
 
-fn regions() -> Result<ChartState, ModelError> {
-    let names: Vec<String> = ["North", "South", "West", "East"].map(Into::into).into();
-    let spec = ChartSpec::new(
+/// The years of the chart by region, which are the columns of its table.
+const YEARS: [(&str, &str); 2] = [("y2025", "2025"), ("y2026", "2026")];
+
+/// The values of the chart by region, which the user can change.
+fn region_values() -> Result<EntryState, ModelError> {
+    let column = |id: &str, title: &str, width, editor| ColumnSpec {
+        id: Id::new(id),
+        title: title.into(),
+        width,
+        editor: Some(editor),
+        aggregate: None,
+    };
+    let mut columns = vec![column("region", "Region", 130.0, Editor::Text)];
+    columns.extend(YEARS.map(|(id, title)| column(id, title, 80.0, Editor::Decimal)));
+    let table = EntryTable::read(
+        columns,
+        &[
+            &["North", "420", "470"],
+            &["South", "310", "290"],
+            &["West", "280", "350"],
+            &["East", "190", "260"],
+        ],
+    )?;
+    Ok(EntryState::new("chart-regions-values", table))
+}
+
+fn regions(values: &EntryTable) -> Result<ChartSpec, ModelError> {
+    let name = |cells: &[CellValue]| match cells.first() {
+        Some(CellValue::Text(name)) => name.clone(),
+        _ => String::new(),
+    };
+    let names: Vec<String> = values.rows().map(name).collect();
+    let mut spec = ChartSpec::new(
         "Orders by region",
         axis("Region", AxisKind::Categories(names.into())),
         axis("Orders", AxisKind::Linear),
-    )
-    .series(Series::new(
-        Id::new("y2025"),
-        "2025",
-        Mark::Bars,
-        at(&[420.0, 310.0, 280.0, 190.0]),
-    ))
-    .series(Series::new(
-        Id::new("y2026"),
-        "2026",
-        Mark::Bars,
-        at(&[470.0, 290.0, 350.0, 260.0]),
-    ));
-    ChartState::new("chart-regions", spec)
+    );
+    for (id, title) in YEARS {
+        let id = Id::new(id);
+        let samples = (0..).zip(values.numbers(&id).unwrap_or_default());
+        let samples = samples.map(|(i, y)| Sample { x: f64::from(i), y });
+        let samples: Vec<_> = samples.collect();
+        spec = spec.series(Series::new(id, title, Mark::Bars, samples));
+    }
+    Ok(spec)
 }
 
 /// Points in a fixed scatter: the parts of a multiple of the golden ratio look random.
@@ -218,13 +237,16 @@ impl Charts {
     /// The charts as the page first shows them. Their data are fixed; an error would be one of
     /// this file, which the tests of the page would show.
     pub fn new() -> Option<Charts> {
-        let states = [daily(), regions(), points(), growth()];
+        let values = region_values().ok()?;
+        let bars = ChartState::new("chart-regions", regions(values.table()).ok()?);
+        let states = [daily(), bars, points(), growth()];
         let states: Vec<ChartState> = states.into_iter().collect::<Result<_, _>>().ok()?;
         let states = states.try_into().ok()?;
         let prices = prices().ok()?;
         let statistics = statistics::statistics().ok()?;
         Some(Charts {
             states,
+            values,
             prices,
             statistics,
         })
@@ -245,6 +267,44 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let chart = ChartView::new(get::<N>, get_mut::<N>).build(state, k);
     let chart = export::on(state, k, &format!("charts/{N}"), get::<N>, chart);
     col().h(CHART_HEIGHT).self_stretch().child(chart)
+}
+
+/// Draws the values that the user changed, or says why they make no chart.
+fn typed(g: &mut Gallery) {
+    let Some(charts) = &mut g.charts else { return };
+    let chart = &mut charts.states[1];
+    let whole = chart.shows_all();
+    let drawn = regions(charts.values.table()).and_then(|spec| chart.set_spec(spec));
+    if drawn.is_ok() && whole {
+        // The axis follows the values unless the user looks at a part of them.
+        chart.reset_viewport();
+    }
+    let mistake = drawn.err().map(|_| "Each region needs a name of its own.");
+    charts.values.set_mistake(mistake.map(Into::into));
+}
+
+/// The table beside the chart by region.
+fn values() -> EntryEditor<Gallery> {
+    let get: fn(&Gallery) -> &EntryState =
+        |g| &g.charts.as_ref().unwrap_or_else(|| unreachable!()).values;
+    EntryEditor::new(
+        "Values",
+        get,
+        |g: &mut Gallery| &mut g.charts.as_mut().unwrap_or_else(|| unreachable!()).values,
+        |g: &mut Gallery, _| typed(g),
+    )
+}
+
+/// Hands a paste of the window to the table beside the chart.
+pub fn paste(state: &mut Gallery, text: &str, tx: &mut Tx) {
+    if state.charts.is_some() {
+        values().take_paste(state, text, tx);
+    }
+}
+
+/// The chart by region with the table that it is drawn from.
+pub fn region_chart(state: &Gallery, k: &Kit) -> El {
+    layout::with_values(k, chart::<1>(state, k), values().build(state, k))
 }
 
 /// The price chart.

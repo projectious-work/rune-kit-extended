@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rune::{Color, Cursor, Drag, El, Icon, Phase, Tx, el};
 use rune_kit::Kit;
-use rune_kit::zoom_pan::{DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
+use rune_kit::zoom_pan::{CanvasBounds, DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
 
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use crate::model::base::Id;
@@ -40,6 +40,9 @@ pub(super) struct Board {
     shift: Cell<[f32; 2]>,
     /// The size of the pane for which the user chose the look; none where all of it shows.
     anchor: Option<[f32; 2]>,
+    /// Whether the content stays where it is although it would fit into the middle of the pane: after a
+    /// part was moved, the others must not jump. It ends when all of it is asked for.
+    loose: bool,
     /// The line of buttons above the pane.
     pub(super) tools: Fold,
 }
@@ -73,6 +76,7 @@ impl Board {
         self.touched = false;
         self.shift.set([0.0; 2]);
         self.anchor = None;
+        self.loose = false;
     }
 
     /// Whether the user has zoomed or moved.
@@ -103,6 +107,11 @@ impl Board {
 
     pub(super) fn step(&mut self, step: Move, tx: &mut Tx) {
         self.take(tx);
+        if step == Move::Fit && self.loose {
+            self.loose = false;
+            let geom = self.zoom.geom();
+            self.measure(geom.content, geom.viewport, geom.padding, None);
+        }
         pane::apply(&mut self.zoom, step, tx);
         self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
     }
@@ -125,6 +134,11 @@ impl Board {
             min_scale: start.map_or(MIN_SCALE, |s| s.least),
             max_scale: MAX_SCALE,
             grows,
+            bounds: if self.loose {
+                CanvasBounds::Unbounded
+            } else {
+                CanvasBounds::Bounded
+            },
             ..ZoomPanGeom::default()
         });
         // Rune holds the middle of the pane. When a list below it grows, the drawing must not move.
@@ -225,6 +239,12 @@ impl Board {
             .pan_by([there[0] - here[0], there[1] - here[1]], tx);
     }
 
+    /// Lets the content stay out of the middle of the pane from now on.
+    #[cfg(feature = "drawings")]
+    pub(super) fn loosen(&mut self) {
+        self.loose = true;
+    }
+
     fn roll(&mut self, roll: Roll, tx: &mut Tx) {
         self.take(tx);
         match roll {
@@ -289,6 +309,19 @@ pub(super) fn pane<S: 'static>(
     reach: &Reach<S>,
     tapped: impl Fn(&mut S, Tap, &mut Tx) + 'static,
 ) -> El {
+    grabbing(key, label, board, reach, |_, _, _| false, tapped)
+}
+
+/// Like [`pane`], but `grabbed` sees each drag first and keeps it from the pane with `true`, such as
+/// when it moves something in the drawing.
+pub(super) fn grabbing<S: 'static>(
+    key: &str,
+    label: String,
+    board: &Board,
+    reach: &Reach<S>,
+    grabbed: impl Fn(&mut S, &Drag, &mut Tx) -> bool + 'static,
+    tapped: impl Fn(&mut S, Tap, &mut Tx) + 'static,
+) -> El {
     let (drags, rolls, own) = (Rc::clone(reach), Rc::clone(reach), key.to_owned());
     let pans = board.drag.is_some_and(|(_, _, panning)| panning);
     let pane = el()
@@ -308,6 +341,9 @@ pub(super) fn pane<S: 'static>(
         .on_drag(move |s: &mut S, drag, tx| {
             if drag.phase == Phase::Down {
                 tx.focus(own.clone(), false);
+            }
+            if grabbed(s, drag, tx) {
+                return;
             }
             if let Some(tap) = drags(s).drag(drag, tx) {
                 tapped(s, tap, tx);

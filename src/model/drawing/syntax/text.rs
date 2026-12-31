@@ -1,6 +1,6 @@
 //! Reads rules from the common forms of EBNF.
 
-mod signs;
+pub(super) mod signs;
 
 use std::collections::BTreeSet;
 
@@ -69,7 +69,7 @@ pub enum GrammarError {
 
 /// An error at a byte of the text, before its line and column are known.
 #[derive(Clone, Copy, Debug)]
-enum Fault {
+pub(super) enum Fault {
     Unexpected(usize),
     Unclosed(usize),
     TooDeep(usize),

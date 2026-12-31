@@ -89,7 +89,7 @@ use super::{MathInputMessages, MathMessages};
 #[cfg(feature = "notices")]
 use super::{NoticeMessages, TourMessages};
 #[cfg(feature = "patterns")]
-use super::{PeopleMessages, SwimlaneMessages};
+use super::{PeopleMessages, SourceMessages, SwimlaneMessages};
 
 /// Gives types of texts a function with the German ones. It lists each field and has no default to
 /// fall back to, so the compiler names each field that has no German text yet.
@@ -177,6 +177,8 @@ mod planning;
 mod references;
 #[cfg(feature = "scheduling")]
 mod schedule;
+#[cfg(feature = "patterns")]
+mod source;
 #[cfg(feature = "charts-special")]
 mod special;
 #[cfg(feature = "notices")]
@@ -234,6 +236,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "patterns")]
     let kit = kit
         .with_ext(PeopleMessages::german())
+        .with_ext(SourceMessages::german())
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]

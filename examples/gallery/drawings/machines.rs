@@ -1,33 +1,92 @@
 //! The page `state-machines`: finite automata that read a word, and Petri nets that fire.
 
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::drawing::{
-    Automaton, NetArc, NetPlace, NetTransition, PetriNet, State, Transition,
-};
+use rune_kit_extended::model::drawing::{Automaton, NetArc, NetPlace, NetTransition, PetriNet};
 use rune_kit_extended::view::graph::DrawingState;
+use rune_kit_extended::view::patterns::SourceDraft;
 
-use super::{Action, Sample, Shelf};
+use super::{Action, Sample, Shelf, Source};
+
+/// The most buttons for symbols.
+const MOST_SYMBOLS: usize = 12;
+
+/// Which words over a and b end in "ab".
+const WORDS: &str = "q0 \"q₀\" start at 0, 0
+q1 \"q₁\" at 1, 0
+q2 \"q₂\" accepting at 2, 0
+
+q0 -> q0: b
+q0 -> q1: a
+q1 -> q1: a
+q1 -> q2: b
+q2 -> q1: a
+q2 -> q0: b
+";
+
+/// The way of an order through a shop.
+const ORDER: &str = "new \"New\" start at 0, 0
+paid \"Paid\" at 1, 0
+sent \"Sent\" at 2, 0
+done \"Done\" accepting at 3, 0
+off \"Off\" accepting at 1, 1
+
+new -> paid: pay
+paid -> sent: send
+sent -> done: arrive
+sent -> paid: return
+new -> off: cancel
+paid -> off: cancel
+";
+
+/// An automaton with its text and the word that it has read.
+struct Machine {
+    draft: SourceDraft,
+    automaton: Automaton,
+    read: Vec<String>,
+}
+
+impl Machine {
+    fn new(text: &str) -> Option<Machine> {
+        Some(Machine {
+            draft: SourceDraft::new(text).with_help(),
+            automaton: Automaton::parse(text).ok()?,
+            read: Vec::new(),
+        })
+    }
+
+    fn said(&self) -> String {
+        // Single letters make a word, longer symbols a list.
+        let apart = self.read.iter().any(|symbol| symbol.chars().count() > 1);
+        let read = self.read.join(if apart { ", " } else { "" });
+        if read.is_empty() {
+            "Nothing read yet".into()
+        } else if self.automaton.accepts() {
+            format!("Read: {read}. Accepted.")
+        } else {
+            format!("Read: {read}. Not accepted yet.")
+        }
+    }
+}
 
 struct Machines {
     /// Beside each sample, what moves in it.
     samples: [Sample; 4],
-    /// Words that end in "ab", with their nondeterministic automaton, and an order.
-    automata: [(Automaton, String); 2],
+    automata: [Machine; 2],
     nets: [PetriNet; 2],
 }
 
 /// The drawings of the page.
 pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
-    let automata = [words()?, order()?];
+    let automata = [Machine::new(WORDS)?, Machine::new(ORDER)?];
     let nets = [readers()?, burning()?];
     let samples = [
         Sample::new(
             "Words",
-            DrawingState::new("machine-words", automata[0].clone()),
+            DrawingState::new("machine-words", automata[0].automaton.clone()),
         ),
         Sample::new(
             "Order",
-            DrawingState::new("machine-order", automata[1].clone()),
+            DrawingState::new("machine-order", automata[1].automaton.clone()),
         ),
         Sample::new(
             "Two processes",
@@ -37,47 +96,9 @@ pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
     ];
     Some(Box::new(Machines {
         samples,
-        automata: automata.map(|automaton| (automaton, String::new())),
+        automata,
         nets,
     }))
-}
-
-/// Which words over a and b end in "ab".
-fn words() -> Option<Automaton> {
-    let states = vec![
-        State::new("q0", "q₀").start().at(0.0, 0.0),
-        State::new("q1", "q₁").at(1.0, 0.0),
-        State::new("q2", "q₂").accepting().at(2.0, 0.0),
-    ];
-    let links = [
-        Transition::new("q0", "q0", "b"),
-        Transition::new("q0", "q1", "a"),
-        Transition::new("q1", "q1", "a"),
-        Transition::new("q1", "q2", "b"),
-        Transition::new("q2", "q1", "a"),
-        Transition::new("q2", "q0", "b"),
-    ];
-    Automaton::new(states, &links).ok()
-}
-
-/// The way of an order through a shop.
-fn order() -> Option<Automaton> {
-    let states = vec![
-        State::new("new", "New").start(),
-        State::new("paid", "Paid"),
-        State::new("sent", "Sent"),
-        State::new("done", "Done").accepting(),
-        State::new("off", "Off").accepting(),
-    ];
-    let links = [
-        Transition::new("new", "paid", "pay"),
-        Transition::new("paid", "sent", "send"),
-        Transition::new("sent", "done", "arrive"),
-        Transition::new("sent", "paid", "return"),
-        Transition::new("new", "off", "cancel"),
-        Transition::new("paid", "off", "cancel"),
-    ];
-    Automaton::new(states, &links).ok()
 }
 
 /// Two processes that share one key.
@@ -151,15 +172,25 @@ impl Shelf for Machines {
     }
 
     fn actions(&self, shown: usize) -> Vec<Action> {
+        let again = Action {
+            id: "again".into(),
+            label: "Start again".into(),
+            enabled: true,
+        };
+        if let Some(machine) = self.automata.get(shown) {
+            // The text may have other symbols by now.
+            let read = machine
+                .automaton
+                .symbols()
+                .into_iter()
+                .map(|symbol| Action {
+                    id: symbol.into(),
+                    label: format!("Read {symbol}"),
+                    enabled: machine.automaton.clone().step(symbol),
+                });
+            return read.take(MOST_SYMBOLS).chain([again]).collect();
+        }
         let named: &[(&str, &str)] = match shown {
-            0 => &[("a", "Read a"), ("b", "Read b")],
-            1 => &[
-                ("pay", "Pay"),
-                ("send", "Send"),
-                ("arrive", "Arrive"),
-                ("return", "Return"),
-                ("cancel", "Cancel"),
-            ],
             2 => &[
                 ("take1", "Take 1"),
                 ("give1", "Return 1"),
@@ -168,25 +199,15 @@ impl Shelf for Machines {
             ],
             _ => &[("burn", "Burn")],
         };
-        let enabled = |id: &str| match shown {
-            0 | 1 => {
-                let mut next = self.automata[shown].0.clone();
-                next.step(id)
-            }
-            _ => self.nets[shown - 2]
-                .enabled()
-                .any(|gate| gate.as_str() == id),
+        let enabled = |id: &str| {
+            let mut gates = self.nets[shown - 2].enabled();
+            gates.any(|gate| gate.as_str() == id)
         };
         let own = named.iter().map(|(id, label)| Action {
             id: (*id).into(),
             label: (*label).into(),
             enabled: enabled(id),
         });
-        let again = Action {
-            id: "again".into(),
-            label: "Start again".into(),
-            enabled: true,
-        };
         own.chain([again]).collect()
     }
 
@@ -200,25 +221,57 @@ impl Shelf for Machines {
             self.samples[shown].state.set_picture(net.clone());
             return Some("The tokens are back at their places.".into());
         }
-        let (automaton, read) = &mut self.automata[shown];
+        let machine = &mut self.automata[shown];
         if id == "again" {
-            automaton.restart();
-            read.clear();
+            machine.automaton.restart();
+            machine.read.clear();
         } else {
-            automaton.step(id);
-            if shown == 1 && !read.is_empty() {
-                read.push_str(", ");
-            }
-            read.push_str(id);
+            machine.automaton.step(id);
+            machine.read.push(id.to_owned());
         }
-        self.samples[shown].state.set_picture(automaton.clone());
-        Some(if read.is_empty() {
-            "Nothing read yet".into()
-        } else if automaton.accepts() {
-            format!("Read: {read}. Accepted.")
-        } else {
-            format!("Read: {read}. Not accepted yet.")
+        let picture = machine.automaton.clone();
+        let said = machine.said();
+        self.samples[shown].state.set_picture(picture);
+        Some(said)
+    }
+
+    fn source(&self, shown: usize) -> Option<Source<'_>> {
+        Some(Source {
+            label: "States and transitions",
+            draft: &self.automata.get(shown)?.draft,
+            suggest: |text, caret| Automaton::suggest(text, caret, &str::to_owned),
+            guide: Automaton::hints(&str::to_owned),
         })
+    }
+
+    fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
+        Some(&mut self.automata.get_mut(shown)?.draft)
+    }
+
+    /// The changed automaton reads the same word again, so that a run goes on.
+    fn typed(&mut self, shown: usize) -> Option<String> {
+        let machine = self.automata.get_mut(shown)?;
+        let read = Automaton::parse(machine.draft.text());
+        let mistake = read.as_ref().err();
+        let mistake = mistake.map(|error| error.mistake(&str::to_owned));
+        machine.draft.set_mistake(mistake);
+        machine.automaton = read.ok()?;
+        for symbol in &machine.read {
+            machine.automaton.step(symbol);
+        }
+        let picture = machine.automaton.clone();
+        let said = machine.said();
+        self.samples[shown].state.set_picture(picture);
+        Some(said)
+    }
+
+    fn moved(&mut self, shown: usize, part: &Id, by: [f32; 2]) {
+        let Some(machine) = self.automata.get_mut(shown) else {
+            return;
+        };
+        if let Some((place, words)) = Automaton::moved(machine.draft.text(), part, by) {
+            machine.draft.replace(place, &words);
+        }
     }
 
     fn activated(&mut self, shown: usize, part: &str) -> Option<String> {
