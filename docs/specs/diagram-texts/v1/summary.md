@@ -56,3 +56,15 @@ the line "Questions", and a new circle grows.
 | A mistake is named with its place. | `DGT-001` |
 | Nobody has to know a notation by heart. | `DGT-010`, `DGT-011` |
 | A new line does not move what is drawn. | `DGT-021` |
+
+## The contract in prose
+
+The application owns the text and gives it to the library, which answers with a drawing, or with the place and the cause of the first
+mistake. For a text and a caret the library says what can stand there, and for each kind it has a help with examples. The editor of
+`edit-beside` shows all of this; the library only needs the function that translates its words.
+
+A drawing that the application made in another way can be written as text, and that text gives the same drawing again. Only a few
+drawings have no such text, for example one without any part.
+
+Entities are written as Mermaid writes them, and a mind map as an indented list. The other kinds have one line for each part, with its
+name first. Long texts and very many parts are refused.
