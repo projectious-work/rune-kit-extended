@@ -312,7 +312,7 @@ pub(super) const HINTS: [(&str, &str); 17] = [
 ];
 
 #[cfg(test)]
-pub(super) const SAID: [&str; 15] = [
+const SAID: [&str; 15] = [
     POINTS, MARKS, VALUES, FORMULAS, LATER, NO_PLACE, FAR, ONE_PLACE, GAPS, NO_VALUE, WAY, AXES,
     TWICE, DISTORTED, WIDE,
 ];
@@ -676,6 +676,18 @@ fn written_mark(mark: &FigureMark) -> String {
 }
 
 #[cfg(test)]
+impl Figure {
+    /// Every text of the notation that a user can see, for a test of the translations.
+    pub(crate) fn said() -> Vec<&'static str> {
+        let mut all = SPEECH.said();
+        all.extend(SAID);
+        all.extend(HINTS.map(|(_, means)| means));
+        all.extend(super::formula::SAID);
+        all
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::drawing::phrase::tests::{Tried, offered, wrong};
@@ -712,7 +724,6 @@ path 0, 0 -> 1, 0.5 -> gap -> 2, 1e3
         let tried = Tried {
             speech: &SPEECH,
             hints: &HINTS,
-            said: &SAID,
             parse: Figure::parse,
             write: Figure::write,
             text: TEXT,
@@ -725,14 +736,6 @@ path 0, 0 -> 1, 0.5 -> gap -> 2, 1e3
             ..tried
         }
         .holds();
-    }
-
-    #[test]
-    fn the_formulas_speak_german() {
-        let german = crate::view::messages::DrawingMessages::german();
-        for text in super::super::formula::SAID {
-            assert_ne!(german.say(text), text);
-        }
     }
 
     #[test]

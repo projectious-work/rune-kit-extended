@@ -184,7 +184,7 @@ pub(super) const HINTS: [(&str, &str); 14] = [
 ];
 
 #[cfg(test)]
-pub(super) const SAID: [&str; 9] = [WIRES, STEPS, LINKS, TWO, SAME, BITS, NOTHING, FRAMES, FRAME];
+const SAID: [&str; 9] = [WIRES, STEPS, LINKS, TWO, SAME, BITS, NOTHING, FRAMES, FRAME];
 
 impl QuantumCircuit {
     /// Reads a circuit from a text with one line for each wire, step, frame and bracket. The steps stand
@@ -452,6 +452,17 @@ fn written_step(step: &QuantumStep) -> String {
 }
 
 #[cfg(test)]
+impl QuantumCircuit {
+    /// Every text of the notation that a user can see, for a test of the translations.
+    pub(crate) fn said() -> Vec<&'static str> {
+        let mut all = SPEECH.said();
+        all.extend(SAID);
+        all.extend(HINTS.map(|(_, means)| means));
+        all
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::drawing::phrase::tests::{Tried, offered, wrong};
@@ -488,7 +499,6 @@ bracket after q2 to more
         Tried {
             speech: &SPEECH,
             hints: &HINTS,
-            said: &SAID,
             parse: QuantumCircuit::parse,
             write: QuantumCircuit::write,
             text: TEXT,

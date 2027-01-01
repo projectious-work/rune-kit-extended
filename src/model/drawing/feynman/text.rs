@@ -147,7 +147,7 @@ pub(super) const HINTS: [(&str, &str); 10] = [
 ];
 
 #[cfg(test)]
-pub(super) const SAID: [&str; 4] = [VERTICES, LINES, ALONE, TAKEN];
+const SAID: [&str; 4] = [VERTICES, LINES, ALONE, TAKEN];
 
 impl FeynmanDiagram {
     /// Reads a diagram from a text with one line for each point and each particle:
@@ -351,6 +351,17 @@ fn written_line(line: &FeynmanLine, same: &mut Same) -> String {
 }
 
 #[cfg(test)]
+impl FeynmanDiagram {
+    /// Every text of the notation that a user can see, for a test of the translations.
+    pub(crate) fn said() -> Vec<&'static str> {
+        let mut all = SPEECH.said();
+        all.extend(SAID);
+        all.extend(HINTS.map(|(_, means)| means));
+        all
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::drawing::phrase::tests::{Tried, offered, wrong};
@@ -376,7 +387,6 @@ b -> out ghost
         Tried {
             speech: &SPEECH,
             hints: &HINTS,
-            said: &SAID,
             parse: FeynmanDiagram::parse,
             write: FeynmanDiagram::write,
             text: TEXT,

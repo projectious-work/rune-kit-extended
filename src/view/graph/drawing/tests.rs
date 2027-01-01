@@ -16,3 +16,19 @@ fn drw_012_a_new_text_makes_the_drawing_anew() {
     let drawing = state.drawing(&kit.with_ext(own));
     assert_eq!(drawing.summary(), "0 of them");
 }
+
+#[test]
+fn every_text_of_the_notations_is_german_too() {
+    use crate::model::drawing::{Circuit, FeynmanDiagram, Figure, Logic, QuantumCircuit, Sets};
+
+    let german = crate::view::messages::DrawingMessages::german();
+    let mut all = Circuit::said();
+    all.extend(Logic::said());
+    all.extend(FeynmanDiagram::said());
+    all.extend(QuantumCircuit::said());
+    all.extend(Figure::said());
+    all.extend(Sets::said());
+    assert!(all.len() > 300, "{}", all.len());
+    all.retain(|text| german.say(text) == *text);
+    assert!(all.is_empty(), "Without a German text: {all:#?}");
+}

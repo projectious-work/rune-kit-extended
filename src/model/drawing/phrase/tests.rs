@@ -5,13 +5,11 @@ use std::fmt::Debug;
 use super::Speech;
 use crate::model::base::{SourceOption, fitting};
 use crate::model::drawing::NotationError;
-use crate::view::messages::DrawingMessages;
 
 /// A notation with what it is tried with.
 pub(in crate::model::drawing) struct Tried<T> {
     pub speech: &'static Speech,
     pub hints: &'static [(&'static str, &'static str)],
-    pub said: &'static [&'static str],
     pub parse: fn(&str) -> Result<T, NotationError>,
     pub write: fn(&T) -> String,
     /// A text with much of what can be written.
@@ -22,7 +20,6 @@ impl<T: Debug + PartialEq> Tried<T> {
     /// Runs all of it.
     pub fn holds(&self) {
         self.reads_what_it_writes();
-        self.speaks_german();
         self.takes_its_help();
         self.offers_only_what_it_reads();
         self.takes_anything();
@@ -37,16 +34,6 @@ impl<T: Debug + PartialEq> Tried<T> {
         if !again.contains("gap") {
             assert_eq!(back, read, "{again}");
         }
-    }
-
-    fn speaks_german(&self) {
-        let german = DrawingMessages::german();
-        let mut all = self.speech.said();
-        all.extend(self.said);
-        all.extend(self.hints.iter().map(|(_, means)| *means));
-        all.retain(|text| german.say(text) == *text);
-        all.dedup();
-        assert!(all.is_empty(), "Without a German text: {all:#?}");
     }
 
     fn takes_its_help(&self) {

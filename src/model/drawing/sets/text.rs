@@ -70,7 +70,7 @@ pub(super) const HINTS: [(&str, &str); 9] = [
 ];
 
 #[cfg(test)]
-pub(super) const SAID: [&str; 6] = [NO_SET, SETS, ENTRIES, SAME, TWICE, AREAS];
+const SAID: [&str; 6] = [NO_SET, SETS, ENTRIES, SAME, TWICE, AREAS];
 
 impl Sets {
     /// Reads a diagram from a text with one line for each set and each region:
@@ -202,6 +202,17 @@ fn region(line: &Read, before: &[SetRegion]) -> Result<SetRegion, NotationError>
 }
 
 #[cfg(test)]
+impl Sets {
+    /// Every text of the notation that a user can see, for a test of the translations.
+    pub(crate) fn said() -> Vec<&'static str> {
+        let mut all = SPEECH.said();
+        all.extend(SAID);
+        all.extend(HINTS.map(|(_, means)| means));
+        all
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::drawing::phrase::tests::{Tried, offered, wrong};
@@ -222,7 +233,6 @@ outside value -3: Stone
         let tried = Tried {
             speech: &SPEECH,
             hints: &HINTS,
-            said: &SAID,
             parse: Sets::parse,
             write: Sets::write,
             text: TEXT,

@@ -86,7 +86,7 @@ pub(super) const HINTS: [(&str, &str); 9] = [
 ];
 
 #[cfg(test)]
-pub(super) const SAID: [&str; 6] = [PARTS, LINKS, ONE, NO_OUTPUT, NONE, TWICE];
+const SAID: [&str; 6] = [PARTS, LINKS, ONE, NO_OUTPUT, NONE, TWICE];
 
 impl Logic {
     /// Reads a logic diagram from a text with one line for each part:
@@ -307,6 +307,17 @@ fn line(part: &LogicPart) -> String {
 }
 
 #[cfg(test)]
+impl Logic {
+    /// Every text of the notation that a user can see, for a test of the translations.
+    pub(crate) fn said() -> Vec<&'static str> {
+        let mut all = SPEECH.said();
+        all.extend(SAID);
+        all.extend(HINTS.map(|(_, means)| means));
+        all
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::drawing::phrase::tests::{Tried, offered, wrong};
@@ -329,7 +340,6 @@ p output !ff:"Q x"
         Tried {
             speech: &SPEECH,
             hints: &HINTS,
-            said: &SAID,
             parse: Logic::parse,
             write: Logic::write,
             text: TEXT,

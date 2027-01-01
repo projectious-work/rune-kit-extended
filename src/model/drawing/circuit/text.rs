@@ -143,7 +143,7 @@ pub(super) const HINTS: [(&str, &str); 9] = [
 ];
 
 #[cfg(test)]
-pub(super) const SAID: [&str; 4] = [SHORT, FAR, PARTS, POINTS];
+const SAID: [&str; 4] = [SHORT, FAR, PARTS, POINTS];
 
 impl Circuit {
     /// Reads a circuit from a text with one line for each part and each wire:
@@ -320,6 +320,18 @@ fn written(part: &CircuitPart) -> String {
 }
 
 #[cfg(test)]
+impl Circuit {
+    /// Every text of the notation that a user can see, for a test of the translations.
+    pub(crate) fn said() -> Vec<&'static str> {
+        let mut all = SPEECH.said();
+        all.extend(SAID);
+        all.extend(HINTS.map(|(_, means)| means));
+        all.extend(crate::model::drawing::norms::SAID);
+        all
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::drawing::phrase::tests::{Tried, offered, wrong};
@@ -347,7 +359,6 @@ wire 0, 5 -> 9, 5
         Tried {
             speech: &SPEECH,
             hints: &HINTS,
-            said: &SAID,
             parse: Circuit::parse,
             write: Circuit::write,
             text: GOOD,
