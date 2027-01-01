@@ -35,7 +35,7 @@ texts! {
         /// A mistake with its place; `{line}` and `{column}` count from one.
         mistake: "Line {line}, column {column}: {words}",
         /// While there is a mistake.
-        kept: "The drawing shows the last text without a mistake.",
+        kept: "The drawing shows the last state without a mistake.",
         /// Adds a row to a table.
         add_row: "Add row",
         /// Removes the row of the cursor.
