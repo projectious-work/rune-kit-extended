@@ -56,16 +56,19 @@ match event {
 Ignoring an unknown *event* is right. Do not ignore an unknown *filter* or *change*: answer with an error or reject the
 proposal. Otherwise the user sees rows that the filter should hide, or a change that was never stored.
 
-**2. Build structs from a value that exists**, where there is one. A minor version can add fields to a struct that implements
-`Default`, to `Design` and its parts, and to the token groups.
+**2. Build a struct with its `new` or `default`**, where it has one, and set the other fields after that. A minor version can add
+fields to such a struct. The same holds for `Design` and its parts and for the token groups, which have `derive`.
 
 ```rust
+let card = BoardCard { due: Some("Friday".into()), ..BoardCard::new("7", "doing", "Write the offer") };
 let query = Query { sort, ..Query::default() };
 let tokens = GridTokens { focus: my_color, ..GridTokens::derive(&kit) };
 ```
 
-All other structs with public fields get new fields only in a major version, unless the documentation calls them
-non-exhaustive. Those come from the library, and you only read them.
+Where you take a struct apart, end the pattern with `..` for the same reason.
+
+All other structs with public fields, such as `Candle`, get new fields only in a major version, unless the documentation calls
+them non-exhaustive. Those come from the library, and you only read them.
 
 ## When something goes away
 

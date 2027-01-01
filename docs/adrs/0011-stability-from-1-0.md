@@ -21,10 +21,10 @@ Trial: the gallery of v0.2.1 compiles with the opened types after 13 added lines
 ## Decision
 
 - Enums that will grow are `#[non_exhaustive]`: events, changes, errors, filters, kinds and settings. Enums that are complete by
-  their nature stay closed, such as the days of the week, two sides, or a tree of conditions, where a part that is left out gives wrong rows.
+  their nature stay closed, such as the days of the week, two sides, or the tree of conditions of a table, where a part that is left out gives wrong rows.
 - Structs that only the library builds may be `#[non_exhaustive]`. Plain data that hosts build stays open.
-- A new field in a struct with `Default`, in the design layer or in a token group (`RKA-064`) is a minor change. Hosts end such a
-  value with `..`, and the documentation says so. This is the one place where `cargo semver-checks` is stricter than we are.
+- A new field in a struct with `new` or `Default`, in the design layer or in a token group (`RKA-064`) is a minor change. Hosts
+  end such a value with `..`, and the documentation says so. Structs that hosts build and that may grow have such a function. This is the one place where `cargo semver-checks` is stricter than we are.
 - An item is marked `#[deprecated]` in a minor version before a major version removes it.
 - The promise holds for the package `rune-kit-extended`. The packages in `crates/` stay at 0.x and make none.
 

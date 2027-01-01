@@ -335,6 +335,19 @@ pub struct Reference {
     pub to: f64,
 }
 
+impl Reference {
+    /// A line at one value of an axis.
+    pub fn new(id: Id, label: impl Into<String>, along: Along, at: f64) -> Reference {
+        Reference {
+            id,
+            label: label.into(),
+            along,
+            from: at,
+            to: at,
+        }
+    }
+}
+
 /// What a chart shows.
 #[derive(Clone, Debug)]
 pub struct ChartSpec {

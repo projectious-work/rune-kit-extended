@@ -728,7 +728,7 @@ fn connection_and_save(session: &Session, k: &Kit) -> Vec<El> {
                 s.patterns.session.connect(ConnectionState::Online);
             }));
         }
-        ConnectionState::Offline => {}
+        _ => {}
     }
     if matches!(session.save, SaveState::Saving { .. }) {
         actions.push(button(k, "pat/session/saved", "Host: save", |s| {

@@ -29,6 +29,17 @@ pub struct MentionChoice {
     pub detail: String,
 }
 
+impl MentionChoice {
+    /// A choice without a detail.
+    pub fn new(id: Id, name: impl Into<String>) -> MentionChoice {
+        MentionChoice {
+            id,
+            name: name.into(),
+            detail: String::new(),
+        }
+    }
+}
+
 /// An open list.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Choice {

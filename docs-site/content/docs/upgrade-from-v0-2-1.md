@@ -40,11 +40,11 @@ For filters and changes, refuse what you do not know; [Stability](stability.md#t
 
 | Area | Enums |
 |---|---|
-| Tables | `Aggregate`, `BlockError`, `CellValue`, `Editor`, `FailureReason`, `Filter`, `PivotAggregate` |
+| Tables | `Delimiter`, `PlanRow`, `Aggregate`, `BlockError`, `CellValue`, `Editor`, `FailureReason`, `Filter`, `PivotAggregate` |
 | Plans | `BucketSize`, `CalendarMode`, `CapacityMode`, `Grip`, `Kind`, `LineKey`, `PlanChange`, `RoadmapLevel`, `Zoom` |
-| Charts | `Average`, `AxisKind`, `Binning`, `ColorScale`, `Fault`, `Figures`, `HeatAxis`, `HeatData`, `HierarchyKind`, `Mark`, `Measure`, `StatData`, `StatItem` |
+| Charts | `Average`, `AxisKind`, `Binning`, `ColorScale`, `Fault`, `Figures`, `HeatAxis`, `HeatData`, `HierarchyKind`, `Mark`, `Measure`, `StatData`, `StatItem`, `Grain` |
 | Drawing of charts | `Axis`, `DragMode`, `HitValue`, `MarkerShape`, `PaintRole`, `PlotEvent`, `PlotInput`, `Primitive`, `Step`, `StrokePattern` |
-| Forms and patterns | `AccessState`, `ActionFieldKind`, `ActionValue`, `BoardEvent`, `BreadcrumbEvent`, `CommandPaletteEvent`, `Condition`, `FieldError`, `FieldKind`, `FieldValue`, `FileDropEvent`, `FileRefusal`, `FormEvent`, `FormOutput`, `NumberError`, `NumberEvent`, `Problem`, `Property`, `PropertyInspectorEvent`, `ProposedValue`, `Rule`, `SaveState`, `TagEvent`, `TagRefusal`, `TransferEvent`, `TreeEvent`, `TreeOutput` |
+| Forms and patterns | `AccessState`, `ActionFieldKind`, `ActionValue`, `BoardEvent`, `BreadcrumbEvent`, `CommandPaletteEvent`, `ConnectionState`, `Condition` of a form, `FieldError`, `FieldKind`, `FieldValue`, `FileDropEvent`, `FileRefusal`, `FormEvent`, `FormOutput`, `NumberError`, `NumberEvent`, `Problem`, `Property`, `PropertyInspectorEvent`, `ProposedValue`, `Rule`, `SaveState`, `StepState`, `TagEvent`, `TagRefusal`, `TransferEvent`, `TreeEvent`, `TreeOutput` |
 | Documents | `LinkTarget` |
 | Shared | `LinkChange`, `LinkFilter`, `ModelError` |
 
@@ -72,13 +72,14 @@ only after `structure(true)`. Until you turn these on, a plan proposes what it d
 
 | Struct | New fields | What to write |
 |---|---|---|
-| `Place`, `BoardCard` | `lane` | `lane: None` |
+| `Place` | `lane` | `..Place::new(column)` |
+| `BoardCard` | `lane` | `..BoardCard::new(id, column, title)` |
 | `Query`, `ViewConfig` | `condition` | `..Query::default()`, `..ViewConfig::default()` |
 | `Messages` | `financial_close_bar`, `financial_summary_closes`, `gantt_zoom`, `gantt_delete_key`, `gantt_choose` | `..Messages::default()` |
 | `ChartTokens` | `guide_width`, `axis_width`, `outline_width`, `strong_width`, `area_share` | `..ChartTokens::derive(&kit)` |
 | `GraphTokens` | `edge_width`, `edge_strong` | `..GraphTokens::derive(&kit)` |
 | `Series` | `computed` | build it with `Series::new` |
-| `Look` of a plan | `critical`, `latest`, `pauses`, `planned` | `critical: None`, and `&[]` for the others |
+| `Look` of a plan | `critical`, `latest`, `pauses`, `planned` | `..Look::new(grid, &pending)` |
 
 `PlanProposal` has the new field `breaks`, and applications cannot build it or `BoardProposal` themselves any more. Both come from the library.
 

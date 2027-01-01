@@ -48,6 +48,26 @@ pub struct Access {
     pub detail: Option<String>,
 }
 
+impl Access {
+    /// An access without a detail.
+    pub fn new(
+        id: Id,
+        kind: impl Into<String>,
+        name: impl Into<String>,
+        allows: impl Into<String>,
+        state: AccessState,
+    ) -> Access {
+        Access {
+            id,
+            kind: kind.into(),
+            name: name.into(),
+            allows: allows.into(),
+            state,
+            detail: None,
+        }
+    }
+}
+
 /// The names of the accesses that are active, and their count as a sentence.
 fn active(kit: &Kit, accesses: &[Access]) -> (String, Vec<String>) {
     let names: Vec<String> = accesses

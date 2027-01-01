@@ -11,6 +11,7 @@ use crate::view::tokens::{caption, measures};
 
 /// How far a step is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StepState {
     /// Finished.
     Done,
@@ -31,6 +32,17 @@ pub struct Step {
     pub label: String,
     /// How far it is.
     pub state: StepState,
+}
+
+impl Step {
+    /// A step in this state.
+    pub fn new(id: Id, label: impl Into<String>, state: StepState) -> Step {
+        Step {
+            id,
+            label: label.into(),
+            state,
+        }
+    }
 }
 
 /// The steps of a longer task in order. The host owns their states and decides whether the user may

@@ -95,7 +95,7 @@ in [`docs/dev-notes/F-43-platform-build-trial.md`](docs/dev-notes/F-43-platform-
 [ADR-0011](docs/adrs/0011-stability-from-1-0.md) has the reasons.
 
 - Mark a new public enum `#[non_exhaustive]`, unless it is complete by its nature, such as the days of the week.
-- Give a struct that hosts build and that may grow a `Default`.
+- Give a struct that hosts build and that may grow a `new` or a `Default`.
 - Do not remove or rename an item in a minor version. Mark it `#[deprecated]` and name what replaces it.
 
 Compare the interface with the last release before you open a pull request that changes it:
@@ -105,7 +105,8 @@ cargo install cargo-semver-checks --locked   # once
 cargo semver-checks -p rune-kit-extended --all-features --baseline-rev v0.2.1 --release-type minor
 ```
 
-Only one report may stay: `constructible_struct_adds_field` for a struct with `Default`, the design layer or a token group.
+Only one report may stay: `constructible_struct_adds_field` for a struct with `new` or `Default`, the design
+layer or a token group.
 
 ## Upgrade Rune
 
