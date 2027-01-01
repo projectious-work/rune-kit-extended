@@ -22,8 +22,8 @@ Normative, *EARS* style. IDs `SCL-NNN` are unique in this slug and never reused.
 - **SCL-032** Bytes, nodes and triangles SHALL be counted as often as they are used and SHALL be bounded by
   `FileLimits`; text, names, nesting and the number of bodies SHALL have fixed limits. A list SHALL be measured before
   it is read.
-- **SCL-033** A required extension and unknown kinds of numbers SHALL be refused by name. What is left out SHALL be
-  listed in `left_out`.
+- **SCL-033** A required extension and unknown kinds of numbers SHALL be refused by name; a name with other characters than
+  letters, digits and `_` SHALL stay out of the error. What is left out SHALL be listed in `left_out`.
 
 ## Quality
 

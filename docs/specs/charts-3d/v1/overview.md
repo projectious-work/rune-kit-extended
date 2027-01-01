@@ -36,7 +36,7 @@ The module `chart` with `Chart3`, and `SceneView3::chart`.
 
 ## Open points
 
-None beyond `scene-trial`.
+None.
 
 ## Release and rollback
 

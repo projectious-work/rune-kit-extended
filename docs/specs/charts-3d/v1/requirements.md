@@ -24,7 +24,8 @@ Normative, *EARS* style. IDs `CTD-NNN` are unique in this slug and never reused.
 ## Quality
 
 - **Interaction capability (accessibility):** every value can be read without a pointer (`CTD-011`).
-- **Performance efficiency (capacity):** 1,000,000 values (`CTD-003`); their speed is part of `scene-trial`.
+- **Performance efficiency (capacity):** 1,000,000 values (`CTD-003`). `scene-trial` measures the speed of a surface with 1,000,000
+  triangles and of 100,000 points; more points have no figure.
 
 ## Security and data
 
