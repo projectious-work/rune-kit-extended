@@ -6,6 +6,8 @@
 #![cfg(all(
     feature = "biology",
     feature = "canvas",
+    feature = "charts-special",
+    feature = "data-grid",
     feature = "document-view",
     feature = "maps",
     feature = "node-editor",
@@ -20,10 +22,17 @@ use std::time::Instant as Clock;
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
+use rune_kit_extended::model::chart::{
+    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, Funnel, Gauge, Goal,
+    GoalBand, Goals, Horizon, Marimekko, Pie, PieSlice, Polar, PolarMark, PolarSeries, Quality,
+    Radar, RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec,
+    Stage, Tally, TallyGroup, Ternary, TernaryPoint, Variable, Xy, XySeries,
+};
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
     TreeItem,
 };
+use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
 use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
@@ -35,12 +44,14 @@ use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
+use rune_kit_extended::view::charts::{SpecialChart, SpecialState};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
     NetworkMapState, NetworkMapView, TopologySelection, TopologyState, TopologyView,
     TreeDiagramState, TreeDiagramView,
 };
+use rune_kit_extended::view::grid::{EntryEditor, EntryState};
 use rune_kit_extended::view::map::{MapState, MapView};
 use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
@@ -112,6 +123,8 @@ fn draw_with<S: 'static>(
     }
     let first = begun.elapsed().as_secs_f32();
     let begun = Clock::now();
+    // A chart says more about what is below the pointer.
+    rt.pointer_move(SIZE.0 / 2.0, SIZE.1 / 2.0);
     rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -600.0);
     for _ in 0..2 {
         rt.frame(1.0 / 60.0);
@@ -629,6 +642,129 @@ fn sec006_no_drawing_of_others_stops_the_application() {
     assert!(slow.is_empty(), "{slow:#?}");
 }
 
+/// The data of each kind of special chart whose names come from a table.
+fn special_data(text: &str) -> Vec<(&'static str, SpecialSpec)> {
+    let id = |at: usize| format!("i{at}");
+    let value = |at: usize| f64::from(u16::try_from(at % 9 + 1).unwrap());
+    let all = || (0..COUNT).map(move |at| (id(at), value(at)));
+    let values = || all().map(|(_, v)| Some(v)).collect::<Vec<_>>();
+    let places = || all().map(|(id, v)| (id, v, [1.0, 2.0, 3.0].map(|p| p * v)));
+    let goal = |id: String, v: f64| {
+        let bands = [(5.0, Quality::Poor), (10.0, Quality::Good)];
+        let bands = bands.map(|(to, quality)| GoalBand::new(text, to, quality));
+        let goal = Goal::new(id, text, Some(v), [0.0, 10.0]).target(6.0);
+        goal.bands(bands.to_vec())
+    };
+    let series = || all().map(|(id, _)| SpecialSeries::new(id, text, values()));
+    let titles = || vec![text.to_owned(); COUNT];
+    let steps = || values().into_iter().enumerate();
+    let points = || steps().map(|(at, v)| (f64::from(u16::try_from(at).unwrap()), v));
+    let axes = vec![RadarAxis::new(text).scale(0.0, 10.0); COUNT];
+    let boxes = all().map(|(id, _)| BoxGroup {
+        id: Id::new(id),
+        title: text.into(),
+        values: values().into(),
+    });
+    let records = all().enumerate().map(|(at, (id, v))| {
+        let values = [v, v * v % 7.0, 10.0 - v, v * 3.0 % 8.0].map(Some);
+        Record::new(id, text, values.to_vec()).group(at)
+    });
+    let records = Records::new(vec![Variable::new(text); 4], titles(), records.collect());
+    let parts = [text, text, text].map(String::from);
+    let soils = places().enumerate().map(|(at, (id, v, parts))| {
+        TernaryPoint::new(id, text, [parts[0], parts[1], 20.0 - v]).group(at)
+    });
+    let sweep = |v: f64| vec![SmithPoint::new(Some(v), 10.0 * v, 5.0 * v); 2];
+    let smith = all().map(|(id, v)| SmithSeries::new(id, text, sweep(v)));
+    let polar = all().map(|(id, _)| {
+        let turned = points().map(|(at, v)| (at * 9.0, v)).collect();
+        PolarSeries::new(id, text, PolarMark::Line, turned)
+    });
+    let times: Vec<_> = points().map(|p| p.0).collect();
+    let slices = all().map(|(id, _)| PieSlice::new(id, text)).collect();
+    let stages = all().map(|(id, v)| Stage::new(id, text, Some(v)));
+    let rows = all().map(|(id, v)| Dumbbell::new(id, text, Some(v), Some(v + 1.0)));
+    let events = all().map(|(id, v)| EventRow::new(id, text, vec![v, v + 1.0]));
+    let groups = all().map(|(id, _)| TallyGroup::new(id, text, 3));
+    let lines = all().map(|(id, _)| XySeries::new(id, text, points().collect::<Vec<_>>()));
+    let gauge = Gauge::new(goal(id(0), 4.0)).unwrap();
+    let goals = Goals::new(all().map(|(id, v)| goal(id, v)).collect()).unwrap();
+    let horizon = Horizon::new(times, AxisKind::Linear, series().collect()).unwrap();
+    let whole = Marimekko::new(titles(), series().collect()).unwrap();
+    let ends = [text, text].map(String::from);
+    macro_rules! specs {
+        ($($name:literal: $data:expr),+ $(,)?) => {
+            vec![$(($name, SpecialSpec::new(text, $data).axes(text, text).unit("h"))),+]
+        };
+    }
+    specs![
+        "gauge": gauge,
+        "goals": goals,
+        "funnel": Funnel::new(stages.collect()).unwrap(),
+        "radar": Radar::new(axes, series().collect()).unwrap(),
+        "distribution": Distribution::new(boxes.collect()).unwrap(),
+        "marimekko": whole,
+        "horizon": horizon,
+        "records": records.unwrap(),
+        "polar": Polar::new(polar.collect()).unwrap(),
+        "ternary": Ternary::new(parts, titles(), soils.collect()).unwrap(),
+        "smith": Smith::new(50.0, smith.collect()).unwrap(),
+        "dumbbells": Dumbbells::new(rows.collect(), ends).unwrap(),
+        "events": Events::new(events.collect(), AxisKind::Linear).unwrap(),
+        "tally": Tally::new(groups.collect()).unwrap().of(text),
+        "pie": Pie::new(slices, values()).unwrap(),
+        "lines": Xy::new(lines.collect()).unwrap(),
+    ]
+}
+
+/// The special charts in each of their looks and as a table.
+fn special_charts(text: &str) -> Vec<Option<String>> {
+    let mut out = Vec::new();
+    for (name, spec) in special_data(text) {
+        for look in 0.. {
+            let mut state = SpecialState::new("s", spec.clone());
+            // A kind with one look only does not count it.
+            if look > 0 && !state.set_shape(look) {
+                break;
+            }
+            out.push(special(&format!("{name}, look {look}"), state));
+        }
+        let mut state = SpecialState::new("s", spec);
+        state.set_table(true);
+        out.push(special(&format!("{name}, table"), state));
+    }
+    out
+}
+
+fn special(name: &str, state: SpecialState) -> Option<String> {
+    draw(name, state, |h| {
+        SpecialChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    })
+}
+
+/// The table beside a chart, in which the names are written.
+fn entries(text: &str) -> Option<String> {
+    let columns = ["a", "b", "c"].map(|id| ColumnSpec {
+        id: Id::new(id),
+        title: id.into(),
+        width: 160.0,
+        editor: Some(Editor::Text),
+        aggregate: None,
+    });
+    let row = || vec![CellValue::Text(text.into()); 3];
+    let rows = (0..COUNT).map(|_| row()).collect();
+    let table = EntryTable::new(columns.to_vec(), rows).unwrap();
+    draw("table of entries", EntryState::new("e", table), |h| {
+        EntryEditor::new(
+            "Values",
+            |h: &Host<_>| &h.state,
+            |h: &mut Host<_>| &mut h.state,
+            |_, _| {},
+        )
+        .build(h, &h.kit)
+    })
+}
+
 fn all(text: &str) {
     let mut slow = planning(text);
     slow.extend(plan_edits(text));
@@ -639,6 +775,8 @@ fn all(text: &str) {
     slow.extend(graph_edits(text));
     slow.extend(others(text));
     slow.extend(drawings(text));
+    slow.extend(special_charts(text));
+    slow.push(entries(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
 }

@@ -8,6 +8,7 @@ use rune_kit::Kit;
 
 use super::link::Link;
 use super::state::ChartState;
+use crate::model::base::effort;
 use crate::model::chart::ChartCell;
 use crate::view::messages::{ChartMessages, Messages};
 use crate::view::tokens::{caption, measures};
@@ -38,10 +39,10 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
 /// The row of column headers.
 pub(in crate::view) fn header_row(kit: &Kit, key: &str, titles: Vec<String>) -> El {
     let layout = measures(kit);
-    let cells = titles
-        .into_iter()
-        .enumerate()
-        .map(|(i, t)| cell(kit, "columnheader", t.clone(), t, i == 0));
+    let cells = titles.into_iter().enumerate().map(|(i, t)| {
+        let shown = effort::name(&t).into_owned();
+        cell(kit, "columnheader", t, shown, i == 0)
+    });
     row()
         .key(format!("{key}/table/header"))
         .role("row")
@@ -60,10 +61,11 @@ pub(in crate::view) fn data_row(
     height: f32,
     values: Vec<(String, String)>,
 ) -> El {
-    let cells = values
-        .into_iter()
-        .enumerate()
-        .map(|(i, (name, shown))| cell(kit, "cell", name, shown, i == 0));
+    let cells = values.into_iter().enumerate().map(|(i, (name, shown))| {
+        // The name for assistive technology stays whole.
+        let shown = effort::name(&shown).into_owned();
+        cell(kit, "cell", name, shown, i == 0)
+    });
     row()
         .key(format!("{key}/table/row/{at}"))
         .role("row")
