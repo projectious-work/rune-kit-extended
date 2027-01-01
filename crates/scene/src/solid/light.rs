@@ -20,7 +20,8 @@ pub struct Sun {
     pub strength: f32,
     /// Whether objects cast shadows.
     pub shadows: bool,
-    /// How far from the camera shadows show, or nothing for as far as the scene goes.
+    /// How far from the camera shadows show, or nothing for as far as the scene goes. Shadows get
+    /// coarser with it: in a scene that is thousands of units deep set it, such as to 40 or 100.
     pub reach: Option<f32>,
 }
 

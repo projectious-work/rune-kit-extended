@@ -22,27 +22,27 @@ pub(super) enum Part {
     Shadow,
 }
 
+/// How a mesh is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) struct Body {
+    part: Part,
+    /// Whether the scene has light of its own.
+    lit: bool,
+    /// Whether its surface is read.
+    surface: bool,
+    posed: bool,
+    /// Whether it shows as in a mirror.
+    mirrored: bool,
+    /// Whether pixels are left out: by the section plane or a cut-out.
+    cuts: bool,
+}
+
 /// What a pipeline draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Want {
-    Body {
-        part: Part,
-        /// Whether the scene has light of its own.
-        lit: bool,
-        /// Whether its surface is read.
-        surface: bool,
-        posed: bool,
-        /// Whether pixels are left out: by the section plane or a cut-out.
-        cuts: bool,
-    },
-    Cloud {
-        lit: bool,
-        cuts: bool,
-    },
-    Sprites {
-        picture: bool,
-        glow: bool,
-    },
+    Body(Body),
+    Cloud { lit: bool, cuts: bool },
+    Sprites { picture: bool, glow: bool },
     Sky,
 }
 
@@ -55,26 +55,34 @@ impl Want {
     /// The pipeline for a run of meshes.
     pub(super) fn body(part: Part, lit: bool, run: &Run, is_cut: bool) -> Want {
         let has_gaps = part != Part::Ring && has_gaps(run);
-        Want::Body {
+        Want::Body(Body {
             part,
             lit: lit && part != Part::Ring,
             surface: part != Part::Ring && (lit || run.material.is_some()),
             posed: run.posed,
+            mirrored: run.mirrored,
             cuts: is_cut || has_gaps,
-        }
+        })
+    }
+
+    /// Whether it reads the surface of a mesh.
+    pub(super) fn reads_surface(self) -> bool {
+        matches!(self, Want::Body(own) if own.surface)
     }
 
     /// The pipeline for the shadow of a run of meshes.
     pub(super) fn shadow(run: &Run, is_cut: bool) -> Want {
         let cuts = is_cut || has_gaps(run);
-        Want::Body {
+        Want::Body(Body {
             part: Part::Shadow,
             lit: false,
             // Only a shadow with gaps looks at the surface.
             surface: cuts,
             posed: run.posed,
+            // Both sides cast a shadow.
+            mirrored: false,
             cuts,
-        }
+        })
     }
 
     /// Everything that a drawing needs.
@@ -246,13 +254,7 @@ impl Bodies {
 
     fn make(&mut self, device: &wgpu::Device, want: Want) -> wgpu::RenderPipeline {
         match want {
-            Want::Body {
-                part,
-                lit,
-                surface,
-                posed,
-                cuts,
-            } => self.body(device, part, lit, surface, posed, cuts),
+            Want::Body(own) => self.body(device, own),
             Want::Cloud { lit, cuts } => self.cloud(device, lit, cuts),
             Want::Sprites { picture, glow } => self.dots(device, picture, glow),
             Want::Sky => {
@@ -269,15 +271,15 @@ impl Bodies {
         }
     }
 
-    fn body(
-        &mut self,
-        device: &wgpu::Device,
-        part: Part,
-        lit: bool,
-        surface: bool,
-        posed: bool,
-        cuts: bool,
-    ) -> wgpu::RenderPipeline {
+    fn body(&mut self, device: &wgpu::Device, want: Body) -> wgpu::RenderPipeline {
+        let Body {
+            part,
+            lit,
+            surface,
+            posed,
+            mirrored,
+            cuts,
+        } = want;
         let module = if lit {
             made(&mut self.modules.lit, device, wgsl::lit, cuts)
         } else {
@@ -321,6 +323,7 @@ impl Bodies {
                 vertex,
                 buffers: &buffers,
                 cull,
+                mirrored,
                 depth,
                 is_shadow: part == Part::Shadow,
                 // Only a shadow with gaps looks at the surface.

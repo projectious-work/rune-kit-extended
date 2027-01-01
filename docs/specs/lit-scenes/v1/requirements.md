@@ -12,7 +12,7 @@ Normative, *EARS* style. IDs `LSC-NNN` are unique in this slug and never reused.
 ## Surfaces
 
 - **LSC-010** The color of a surface SHALL be the color of the object times the color at the corner times the color of
-  the material times its picture.
+  the material times its picture. A body that is mirrored by its scale or its joints SHALL be lit as any other.
 - **LSC-011** A mesh with a picture SHALL show the pixel of the picture that its corners name, with the origin at the
   upper left as in glTF. A picture SHALL repeat beyond its edge.
 - **LSC-012** Pictures SHALL be drawn from smaller copies at a distance, so that they do not flicker.

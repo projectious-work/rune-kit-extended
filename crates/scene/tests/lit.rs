@@ -802,3 +802,94 @@ fn lsc035_shadows_are_computed_anew_only_when_something_changed() {
     });
     assert_eq!(painted(&shot).1, before.1 + 6);
 }
+
+/// How many pixels of two pictures are not alike.
+fn unlike(a: &[u8], b: &[u8]) -> usize {
+    let pairs = a.chunks(4).zip(b.chunks(4));
+    let far = |(a, b): &(&[u8], &[u8])| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 6);
+    pairs.filter(far).count()
+}
+
+#[test]
+fn lsc001_a_scene_whose_light_was_taken_away_looks_as_one_that_never_had_any() {
+    let objects = || {
+        let own = object("box", Mesh::cuboid([2.0; 3]).unwrap()).at([0.0, 1.0, 0.0]);
+        vec![floor(), own]
+    };
+    let camera = from([5.0, 5.0, 7.0], [0.0; 3]);
+    let plain = Scene3::new(objects()).unwrap();
+    let Some(never) = Shot::new(plain, camera, "never-lit") else {
+        return;
+    };
+    let scene = lit(objects(), Lighting::new());
+    let mut shot = Shot::new(scene, camera, "no-longer-lit").unwrap();
+    assert!(unlike(&never.pixels, &shot.pixels) > 1000, "light shows");
+    shot.again(|app| app.scene.set_lighting(None).unwrap());
+    assert!(never.pixels == shot.pixels);
+    // The even light of `scene-views@v1`: a face gets brighter the more it looks to the lamp, and
+    // none of them is black.
+    let sides = [[0.0, 2.0, 0.0], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]].map(|at| never.bright(at));
+    assert!(
+        sides.iter().all(|side| (90..=255).contains(side)),
+        "{sides:?}"
+    );
+    assert!(sides[0] > sides[1] && sides[0] > sides[2], "{sides:?}");
+}
+
+#[test]
+fn lsc010_a_mirrored_body_looks_like_the_same_body() {
+    let (mesh, rig, skin) = bar();
+    let (figure, cube) = (Arc::new(mesh), Arc::new(Mesh::cuboid([1.5; 3]).unwrap()));
+    let posture = |mirrored: bool| {
+        let Pose(mut places) = rig.rest();
+        places[0].scale[0] = if mirrored { -1.0 } else { 1.0 };
+        skin.posture(&rig, &Pose(places)).unwrap()
+    };
+    // Both meshes look the same in a mirror.
+    let scene = |scale: [f32; 3], joints: bool, light: bool| {
+        let own = |name: &str, x: f32, mesh: &Arc<Mesh>| {
+            let mut own = Object3::new(Id::new(name), name, Arc::clone(mesh));
+            (own.at, own.scale) = ([x, 1.0, 0.0], scale);
+            own.white()
+        };
+        let mut clear = own("clear", 2.5, &cube);
+        clear.opacity = 0.5;
+        let mut stiff = own("figure", -2.5, &figure).posture(posture(joints));
+        stiff.at[1] = 0.0;
+        let objects = vec![own("box", 0.0, &cube), clear, stiff];
+        let scene = Scene3::new(objects).unwrap();
+        if light {
+            scene.lit(Lighting::new()).unwrap()
+        } else {
+            scene
+        }
+    };
+    let camera = from([2.0, 4.0, 8.0], [0.0, 1.0, 0.0]);
+    let Some(mut shot) = Shot::new(scene([1.0; 3], false, false), camera, "straight") else {
+        return;
+    };
+    for light in [false, true] {
+        for selected in [false, true] {
+            let mut show = |scale: [f32; 3], joints: bool, name: &str| {
+                shot.again(|app| {
+                    app.scene = scene(scale, joints, light);
+                    let all = ["box", "figure"].map(Id::new);
+                    app.state.select(all.into_iter().filter(|_| selected));
+                });
+                let name = format!("{name}-{light}-{selected}");
+                shot.window.save(&shot.pixels, &name);
+                shot.pixels.clone()
+            };
+            let right = show([1.0; 3], false, "straight");
+            let scaled = show([-1.0, 1.0, 1.0], false, "mirrored");
+            let bent = show([1.0; 3], true, "mirrored-joints");
+            for (what, other) in [("scale", scaled), ("joints", bent)] {
+                let count = unlike(&right, &other);
+                // The line around a body differs at its edge, as other triangles make it; a line
+                // that covered the bodies would take some 8,000 pixels.
+                let most = if selected { 600 } else { 30 };
+                assert!(count < most, "{what}, {light}, {selected}: {count}");
+            }
+        }
+    }
+}

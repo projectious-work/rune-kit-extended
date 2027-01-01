@@ -256,3 +256,35 @@ fn lsc050_input_that_does_not_fit_is_refused_and_the_scene_stays() {
     let object = Object3::new(Id::new("a"), "a", cube()).material(rough);
     assert!(Scene3::new(vec![object]).is_err());
 }
+
+#[test]
+fn mvf001_turns_of_any_length_are_mixed_evenly() {
+    let half = std::f32::consts::FRAC_PI_4;
+    let quarter = [0.0, 0.0, half.sin(), half.cos()];
+    let short = Place3 {
+        turn: [0.0, 0.0, 0.0, 0.5],
+        ..Place3::default()
+    };
+    let turned = Place3 {
+        turn: quarter,
+        ..Place3::default()
+    };
+    let [.., z, w] = short.mix(&turned, 0.5).turn;
+    assert!((2.0 * z.atan2(w) - half).abs() < 1e-4, "{z} {w}");
+    let (_, rig, skin) = bar();
+    let none = Pose(vec![
+        Place3 {
+            turn: [0.0; 4],
+            ..Place3::default()
+        };
+        2
+    ]);
+    assert!(
+        rig.places(&none)
+            .as_flattened()
+            .as_flattened()
+            .iter()
+            .all(|n| n.is_finite())
+    );
+    assert!(skin.posture(&rig, &none).is_ok());
+}

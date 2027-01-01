@@ -288,9 +288,16 @@ impl Object3 {
             let material = object.material.as_ref().map(|own| own.number());
             let shows = (object.opacity > 0.0, object.opacity < 1.0);
             let posed = object.posture.is_some();
-            (object.shape.number(), material, posed, shows)
+            let mirrored = object.is_mirrored();
+            (object.shape.number(), material, posed, mirrored, shows)
         };
         kind(self) == kind(other)
+    }
+
+    /// Whether it shows its mesh as a mirror does, so that the corners of a front run with the clock.
+    pub(crate) fn is_mirrored(&self) -> bool {
+        let own = self.scale.iter().filter(|scale| **scale < 0.0).count() % 2 == 1;
+        own != self.posture.as_ref().is_some_and(|own| own.is_mirrored())
     }
 
     /// From its own coordinates to those of the scene.

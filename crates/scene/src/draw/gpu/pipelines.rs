@@ -59,6 +59,8 @@ pub(super) struct Recipe<'a> {
     pub(super) layout: &'a wgpu::PipelineLayout,
     pub(super) buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
     pub(super) cull: Option<wgpu::Face>,
+    /// Whether the corners of a front run with the clock.
+    pub(super) mirrored: bool,
     pub(super) depth: Depth,
     /// Whether it adds its light instead of covering what is behind it.
     pub(super) adds: bool,
@@ -83,6 +85,7 @@ impl<'a> Recipe<'a> {
             layout,
             buffers: &[],
             cull: None,
+            mirrored: false,
             depth: Depth::BODY,
             adds: false,
             is_shadow: false,
@@ -197,6 +200,11 @@ pub(super) fn pipeline(device: &wgpu::Device, recipe: &Recipe<'_>) -> wgpu::Rend
         }),
         primitive: wgpu::PrimitiveState {
             cull_mode: recipe.cull,
+            front_face: if recipe.mirrored {
+                wgpu::FrontFace::Cw
+            } else {
+                wgpu::FrontFace::Ccw
+            },
             ..Default::default()
         },
         depth_stencil: (!recipe.is_light).then_some(wgpu::DepthStencilState {

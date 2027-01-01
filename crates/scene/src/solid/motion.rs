@@ -223,7 +223,7 @@ pub struct Player {
     now: Option<Running>,
     /// The pose from which it goes over, and how many seconds of how many have passed.
     from: Option<(Pose, f32, f32)>,
-    /// How many seconds of motion pass in a second.
+    /// How many seconds of motion pass in a second; below zero it plays backwards.
     pub speed: f32,
 }
 
@@ -242,11 +242,9 @@ impl Player {
     /// `again` repeats it; otherwise it stops at its end.
     pub fn play(&mut self, clip: Arc<Clip>, again: bool, over: f32) {
         let before = self.pose();
-        self.now = Some(Running {
-            clip,
-            time: 0.0,
-            again,
-        });
+        // Backwards it starts at the end.
+        let time = if self.speed < 0.0 { clip.length } else { 0.0 };
+        self.now = Some(Running { clip, time, again });
         self.from = (over > 0.0 && over.is_finite()).then_some((before, 0.0, over));
     }
 
@@ -281,7 +279,11 @@ impl Player {
 
     /// Whether a clip that does not repeat has come to its end.
     pub fn is_done(&self) -> bool {
-        let ended = |now: &Running| !now.again && now.time >= now.clip.length;
+        let at_end = |now: &Running| match self.speed < 0.0 {
+            true => now.time <= 0.0,
+            false => now.time >= now.clip.length,
+        };
+        let ended = |now: &Running| !now.again && at_end(now);
         self.now.as_ref().is_none_or(ended)
     }
 

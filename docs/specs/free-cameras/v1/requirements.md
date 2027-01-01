@@ -23,8 +23,8 @@ Normative, *EARS* style. IDs `FCM-NNN` are unique in this slug and never reused.
 
 - **FCM-020** A `Flight` SHALL go in a wished direction with a speed, and SHALL start and stop softly. A `Chase` SHALL
   follow a place and a direction softly from behind.
-- **FCM-021** Both SHALL end at the same place for the same time, whatever the number of steps, within 1 percent of the
-  way.
+- **FCM-021** For the same wish, or the same even movement of what they follow, both SHALL end at the same place after the
+  same time, whatever the number of steps, within 1 percent of the way.
 
 ## Quality
 

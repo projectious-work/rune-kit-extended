@@ -70,6 +70,8 @@ pub(crate) struct Run {
     pub(crate) material: Option<Arc<Material>>,
     /// Whether the mesh follows joints.
     pub(crate) posed: bool,
+    /// Whether it shows as in a mirror, which turns its front to the back.
+    pub(crate) mirrored: bool,
     pub(crate) first: u32,
     pub(crate) count: u32,
 }
@@ -80,15 +82,16 @@ impl Run {
             mesh: Arc::clone(mesh),
             material: object.material.clone(),
             posed: object.posture.is_some(),
+            mirrored: object.is_mirrored(),
             first: 0,
             count: 0,
         }
     }
 
     /// What sets it apart from others.
-    pub(crate) fn kind(&self) -> (u64, u64, bool) {
+    pub(crate) fn kind(&self) -> (u64, u64, [bool; 2]) {
         let material = self.material.as_ref().map_or(0, |own| own.number());
-        (self.mesh.number(), material, self.posed)
+        (self.mesh.number(), material, [self.posed, self.mirrored])
     }
 
     /// Whether both can be drawn together.
