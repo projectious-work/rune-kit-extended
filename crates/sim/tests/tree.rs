@@ -4,9 +4,10 @@
 
 use std::time::Duration;
 
+#[cfg(feature = "serde")]
+use rune_kit_extended_sim::tree;
 use rune_kit_extended_sim::tree::{
-    Branch, MAX_DEPTH, Matrix2, Matrix3, NO_PARENT, Node, NodeId, Place2, Place3, Placing, Tree,
-    TreeFrame,
+    MAX_DEPTH, Matrix2, Matrix3, NO_PARENT, Node, NodeId, Place2, Place3, Placing, Tree, TreeFrame,
 };
 use rune_kit_extended_sim::{Digest, Model, Random, Settings, Simulation, Step};
 
@@ -266,7 +267,7 @@ fn stg022_a_branch_is_set_up_again() {
 fn stg030_a_stored_branch_is_checked() {
     let (mut tree, [crane, ..]) = yard();
     let text = serde_json::to_string(&tree.copy(crane).unwrap()).unwrap();
-    let read: Branch<u8> = serde_json::from_str(&text).unwrap();
+    let read: tree::Branch<u8> = serde_json::from_str(&text).unwrap();
     assert!(tree.paste(None, &read).is_ok());
     let count = tree.len();
     for (from, to, code) in [
@@ -277,10 +278,10 @@ fn stg030_a_stored_branch_is_checked() {
     ] {
         let wrong = text.replacen(from, to, 1);
         assert_ne!(wrong, text);
-        let read: Branch<u8> = serde_json::from_str(&wrong).unwrap();
+        let read: tree::Branch<u8> = serde_json::from_str(&wrong).unwrap();
         assert_eq!(tree.paste(None, &read).unwrap_err().code(), code);
     }
-    let empty: Branch<u8> = serde_json::from_str("{\"nodes\":[]}").unwrap();
+    let empty: tree::Branch<u8> = serde_json::from_str("{\"nodes\":[]}").unwrap();
     assert_eq!(
         tree.paste(None, &empty).unwrap_err().code(),
         "invalid_shape"

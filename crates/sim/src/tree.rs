@@ -8,7 +8,7 @@
 //! IEEE 754. Nothing is kept that a host has to refresh: what it reads is always current.
 //!
 //! ```
-//! use rune_kit_extended_sim::tree::{Node, Tree};
+//! use rune_kit_extended_sim::tree::{Node, Placing, Tree};
 //!
 //! let mut tree: Tree<&str> = Tree::new();
 //! let crane = tree.insert(None, Node::new("crane").at([10.0, 0.0, 0.0]))?;

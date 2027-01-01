@@ -17,6 +17,8 @@ default = []
 serde = ["dep:serde"]
 physics-2d = ["dep:rapier2d"]
 physics-3d = ["dep:rapier3d"]
+# Steps of the physics on several processor cores, with the same result.
+physics-threads = ["rapier2d?/parallel", "rapier3d?/parallel"]
 game = []
 tree = ["dep:libm"]
 
