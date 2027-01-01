@@ -69,6 +69,7 @@ the application. One box has a shadow in the paper. The library does not know it
 | The reader and its tests | done | None |
 | A page in the gallery with five pictures | done | None |
 | Check against the examples of the TikZ manual | done | Many use libraries that are left out here |
+| Comparison of about 160 pictures with a real TeX | done | What differs is listed |
 | Trial on a real phone | not started | None |
 
 ## Promises

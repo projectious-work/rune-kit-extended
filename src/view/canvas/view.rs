@@ -24,6 +24,7 @@ use super::tool::CanvasTool;
 use super::votes;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::canvas::{
     Element, Form, Loss, Mind, Note, Object, PokerChange, RemarkChange, SessionChange, Slot, Words,
     add_notes, note_texts, read_excalidraw, write_clipboard,
@@ -50,7 +51,8 @@ pub enum CanvasEvent {
     /// The user wants to put a picture here, a point of the drawing. The host lets them choose a file
     /// and calls [`CanvasState::put_image`].
     PictureWanted([f32; 2]),
-    /// The user opens the address of an element. The host decides whether it follows it.
+    /// The user opens the address of an element: `https`, `http` or `mailto`, without characters that hide
+    /// something. The host decides whether it follows it.
     Opened(String),
     /// The user is somewhere else: their pointer, what they have chosen, or the part that they see. The
     /// host asks [`CanvasState::moved`] and tells the others. It comes only where others are there.
@@ -681,6 +683,7 @@ pub(super) fn painter<'a, S: 'static>(
         idle: ObjectState::default(),
         today: link.today,
         still: false,
+        room: Room::new(),
     }
 }
 

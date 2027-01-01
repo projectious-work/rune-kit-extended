@@ -218,7 +218,7 @@ fn whole(blocks: &[Block], sum: &mut Sum) -> bool {
 const SIGNS: usize = 400_000;
 
 /// Whether reading the source would stop the application.
-fn slow_source(source: &str) -> bool {
+pub(in crate::view) fn slow_source(source: &str) -> bool {
     let (mut lines, mut signs) = (0, 0);
     for byte in source.bytes() {
         lines += usize::from(byte == b'\n');
@@ -229,7 +229,38 @@ fn slow_source(source: &str) -> bool {
             _ => 0,
         };
     }
-    lines > LINES || signs > SIGNS
+    lines > LINES || signs > SIGNS || many_pairs(source)
+}
+
+/// The most pairs of a formula and another part of the source, each of which is looked at together.
+const PAIRS: usize = 600_000_000;
+
+/// Whether very many formulas stand among very many links, stressed words or paragraphs.
+fn many_pairs(source: &str) -> bool {
+    let (mut signs, mut others) = (0_usize, 0_usize);
+    let mut before = b'\n';
+    for byte in source.bytes() {
+        match (before, byte) {
+            // A formula has two of each.
+            (_, b'$') | (b'\\', b'(' | b'[' | b')' | b']') => signs += 1,
+            (_, b'[' | b'<' | b'`' | b'*' | b'_' | b'~') | (b'\n', b'\n') => others += 1,
+            _ => {}
+        }
+        // Spaces do not make a line full.
+        if !matches!(byte, b' ' | b'\t' | b'\r') || before != b'\n' {
+            before = byte;
+        }
+    }
+    (signs / 2).saturating_mul(others) > PAIRS
+}
+
+/// Whether a source has too many elements or web addresses. These are searched while Rune parses, so they
+/// are measured without that search.
+pub(super) fn slow_links(source: &str) -> bool {
+    source.len() > QUICK_BYTES && {
+        let blocks = parse_with(source, dialect().autolink(false));
+        crowded(&blocks) || many_links(&blocks, &mut Sum::default())
+    }
 }
 
 /// The most lines of a source, which bound the time to read it.
@@ -303,12 +334,8 @@ fn check(source: &str, limits: &DocumentLimits) -> Result<Rc<Vec<Block>>, ModelE
     if slow_source(source) {
         return Err(effort);
     }
-    // Web addresses are searched while Rune parses, so they are measured without that search.
-    if source.len() > QUICK_BYTES {
-        let blocks = parse_with(source, dialect().autolink(false));
-        if crowded(&blocks) || many_links(&blocks, &mut Sum::default()) {
-            return Err(effort);
-        }
+    if slow_links(source) {
+        return Err(effort);
     }
     let blocks = parse_cached_with(source, dialect());
     if deeper(&blocks, limits.markdown_nesting) {

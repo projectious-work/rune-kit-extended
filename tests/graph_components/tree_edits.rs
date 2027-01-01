@@ -176,6 +176,26 @@ fn gre_025_a_double_press_gives_a_name() {
 }
 
 #[test]
+fn gre_025_a_very_long_name_stays_until_it_is_typed() {
+    let long = "->".repeat(20_000);
+    let mut own = own();
+    let mut items = own.history.now().items().to_vec();
+    items[1] = TreeItem::new("ben", &long).below("ada");
+    own.history = EditHistory::new(Tree::new(items).unwrap());
+    own.tree.show(&own.history);
+    let mut rt = run(own, build, false, WINDOW);
+    let at = middle(&rt, "org/node/ben");
+    tap(&mut rt, at, 2);
+    press(&mut rt, Key::Enter);
+    assert!(!shows(&rt, "org/name/0"));
+    assert_eq!(below(&rt, "ada"), [&long, "Cleo", "Dan"]);
+    tap(&mut rt, at, 2);
+    write(&mut rt, "Bea");
+    press(&mut rt, Key::Enter);
+    assert_eq!(below(&rt, "ada"), ["Bea", "Cleo", "Dan"]);
+}
+
+#[test]
 fn gre_031_entries_are_added_and_deleted() {
     let mut rt = start();
     choose(&mut rt, "dan");

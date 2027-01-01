@@ -12,6 +12,8 @@ use super::Report;
 use super::center::{Days, edge, pressed, quiet};
 use super::clock::NoticeClock;
 use crate::model::base::Id;
+use crate::model::base::effort::{Room, name};
+use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
@@ -176,8 +178,14 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         let mut shown: Vec<&Activity> = self.activities.iter().filter(wanted).collect();
         shown.sort_by_key(|a| std::cmp::Reverse(a.at));
         let mut days = Days::default();
+        let room = Room::new();
         for activity in &shown {
-            days.add(kit, self.clock, activity.at, self.entry(kit, activity));
+            days.add(
+                kit,
+                self.clock,
+                activity.at,
+                self.entry(kit, activity, &room),
+            );
         }
         let mut rows = days.build(kit);
         if rows.is_empty() && self.more == ActivityMore::None {
@@ -241,13 +249,13 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
             .build(kit, layer)
     }
 
-    fn entry(&self, kit: &Kit, activity: &Activity) -> El {
+    fn entry(&self, kit: &Kit, activity: &Activity, room: &Room) -> El {
         let messages = kit.ext::<NoticeMessages>();
         let space = measures(kit).space;
         let key = format!("{}/activity/{}", self.key, activity.id.key_part());
         let time = self.clock.time(activity.at, kit);
         let roles = text_roles(kit);
-        let what = text(activity.what.clone())
+        let what = text(room.text(activity.what.clone()))
             .font(roles.style(roles.body))
             .color(kit.c.text_base)
             .wrap()
@@ -258,11 +266,19 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
             .min_w(0.0)
             .gap(space.hairline)
             .child(what)
-            .children(activity.detail.clone().map(|words| quiet(kit, words)))
+            .children(
+                activity
+                    .detail
+                    .clone()
+                    .map(|words| quiet(kit, room.text(words))),
+            )
             .child(quiet(kit, time.clone()));
         let open = activity.target.as_ref().map(|target| {
             let (report, id) = (self.report.clone(), activity.id.clone());
-            let label = fill(&messages.activity_open, &[("target", target)]);
+            let label = fill(
+                &messages.activity_open,
+                &[("target", &name(&revealed_name(target)))],
+            );
             let button = Button::new(label)
                 .variant(ButtonVariant::Ghost)
                 .control_size(ControlSize::Small)

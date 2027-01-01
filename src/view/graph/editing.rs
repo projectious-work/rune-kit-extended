@@ -10,6 +10,7 @@ use rune_kit::zoom_pan::DRAG_THRESHOLD;
 
 use super::board::{Board, Tap};
 use crate::model::base::Id;
+use crate::model::base::effort::{Room, brief};
 use crate::model::graph::Editable;
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::Fold;
@@ -52,6 +53,53 @@ pub(super) struct Naming {
     pub(super) subject: Subject,
     /// The name, and the second line or the group.
     pub(super) texts: [TextEdit; 2],
+    /// Those of which the fields show only the beginning: what they show, and the whole text.
+    whole: [Option<[String; 2]>; 2],
+}
+
+impl Naming {
+    fn new(subject: Subject, texts: [String; 2]) -> Naming {
+        let room = Room::new();
+        let mut whole = [None, None];
+        let mut at = 0;
+        let texts = texts.map(|text| {
+            let shown = if room.takes(&text) {
+                text
+            } else {
+                let shown = brief(text.clone());
+                whole[at] = Some([shown.clone(), text]);
+                shown
+            };
+            at += 1;
+            let mut edit = TextEdit::new(shown);
+            let end = edit.text.len();
+            edit.set_selection(0, end);
+            edit
+        });
+        Naming {
+            subject,
+            texts,
+            whole,
+        }
+    }
+
+    /// The texts as typed. One that shows only its beginning stays whole until the user changes it.
+    fn typed(self) -> (Subject, [String; 2]) {
+        let mut whole = self.whole.into_iter();
+        let texts = self.texts.map(|edit| match whole.next().flatten() {
+            Some([shown, all]) if shown == edit.text => all,
+            _ => edit.text.clone(),
+        });
+        (self.subject, texts)
+    }
+
+    /// Takes a change of a field back that would stop the application.
+    pub(super) fn write(&mut self, at: usize) {
+        let room = Room::new();
+        if self.texts.iter().any(|edit| !room.takes(&edit.text)) {
+            self.texts[at].undo();
+        }
+    }
 }
 
 /// What a target is chosen for.
@@ -352,16 +400,11 @@ pub(super) trait Hand<S: 'static>: Clone + 'static {
         let words = self.words();
         let state = self.state(s);
         state.board_mut().still(tx);
-        let texts = state.texts(&subject, &words).map(|text| {
-            let mut edit = TextEdit::new(text);
-            let end = edit.text.len();
-            edit.set_selection(0, end);
-            edit
-        });
+        let texts = state.texts(&subject, &words);
         let key = format!("{}/name/0", state.key());
         let edits = state.edits_mut();
         edits.choosing = None;
-        edits.naming = Some(Naming { subject, texts });
+        edits.naming = Some(Naming::new(subject, texts));
         tx.focus(key, false);
     }
 
@@ -373,13 +416,14 @@ pub(super) trait Hand<S: 'static>: Clone + 'static {
             return;
         };
         tx.instant();
-        let [name, second] = naming.texts.map(|edit| edit.text.trim().to_owned());
-        let has_second = state.second(&naming.subject, &words).is_some();
+        let (subject, texts) = naming.typed();
+        let [name, second] = texts.map(|text| text.trim().to_owned());
+        let has_second = state.second(&subject, &words).is_some();
         let second = has_second.then_some(second.as_str());
-        let change = state.named(&naming.subject, &name, second);
+        let change = state.named(&subject, &name, second);
         self.to_pane(s, tx);
         if let Some(change) = change {
-            let said = match naming.subject {
+            let said = match subject {
                 Subject::Part(_) | Subject::Link(_) => words.renamed,
                 Subject::New(_) | Subject::NewGroup(_) => words.added,
             };

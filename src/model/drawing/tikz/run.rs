@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use std::rc::Rc;
 
 use super::bit::{Bit, Values, Walk, letters, next};
 use super::calc;
@@ -18,6 +19,9 @@ const SURROUNDING: &str = "This environment is not known here and was left out."
 const NO_END: &str = "Nothing ends this environment.";
 const SEMICOLON: &str = "A path ends with a semicolon.";
 const DEEP: &str = "Loops and scopes lie too deep within each other.";
+/// How deep places, options and nodes may lie within each other.
+const NESTED: usize = 24;
+const LAYER: &str = "Only the layer background is known here.";
 const LOOP: &str = "Write a loop as: \\foreach \\x in {1,...,5} { .. }";
 const MACRO: &str = "Only a macro without values is known here, such as: \\def\\r{2}";
 const SECOND: &str = "Only what stands in the first picture is drawn.";
@@ -27,7 +31,20 @@ const STRAY: &str = "This belongs to no command and was left out.";
 #[derive(Clone)]
 struct Scope {
     style: Style,
-    values: Values,
+    values: Rc<Values>,
+}
+
+impl Scope {
+    /// Sets a value. Shared values are copied before they change.
+    fn set(&mut self, name: String, value: String, work: &mut Work, at: &Bit) -> Result<(), Fault> {
+        let shared = Rc::strong_count(&self.values) > 1;
+        let held = self.values.iter().filter(|_| shared);
+        let held: usize = held.map(|(k, v)| k.len() + v.len() + 16).sum();
+        let cost = 16 + name.len() + value.len() + held;
+        work.spend(cost, || at.place())?;
+        Rc::make_mut(&mut self.values).insert(name, value);
+        Ok(())
+    }
 }
 
 /// The head of a loop.
@@ -43,12 +60,34 @@ pub(super) struct Machine<'m> {
     pub(super) items: Vec<Item>,
     pub(super) nodes: BTreeMap<String, Frame>,
     pub(super) colors: BTreeMap<String, Hue>,
+    /// What `\xdef` and `\gdef` set, for the scopes around them too.
+    pub(super) exported: Vec<(String, String)>,
+    /// How many items stand on the layer behind.
+    pub(super) behind: usize,
+    /// How many places, options and nodes are being read within each other.
+    pub(super) nested: usize,
     pub(super) left_out: Vec<NotationError>,
     /// The places that are named already: a loop comes to them again and again.
     pub(super) known: BTreeSet<(usize, usize)>,
 }
 
 impl Machine<'_> {
+    /// Reads something that can lie within itself.
+    pub(super) fn deeper<T>(
+        &mut self,
+        bit: &Bit,
+        read: impl FnOnce(&mut Self) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        self.nested += 1;
+        let out = if self.nested > NESTED {
+            Err(Fault::ends(bit.place(), DEEP))
+        } else {
+            read(self)
+        };
+        self.nested -= 1;
+        out
+    }
+
     /// Names what is left out. What ends the drawing comes back.
     pub(super) fn leave_out(&mut self, fault: Fault) -> Result<(), Fault> {
         if fault.ends {
@@ -65,7 +104,7 @@ impl Machine<'_> {
     pub(super) fn all(&mut self, code: &Bit) -> Result<(), Fault> {
         let mut scope = Scope {
             style: Style::new(),
-            values: Values::new(),
+            values: Rc::default(),
         };
         let Some(picture) = code.text().find(PICTURE) else {
             return self.block(code, &mut scope, 0);
@@ -139,7 +178,9 @@ impl Machine<'_> {
                 ';' => walk.at += 1,
                 '{' => {
                     if let Some(inside) = walk.group('{')? {
+                        let mark = self.exported.len();
                         self.block(&inside, &mut scope.clone(), depth + 1)?;
+                        self.import(scope, mark, &inside)?;
                     }
                 }
                 _ => {
@@ -192,7 +233,9 @@ impl Machine<'_> {
                     self.options(&mut own, &options)?;
                 }
                 let body = body(walk, depth)?;
-                self.block(&body, &mut own, depth + 1)
+                let mark = self.exported.len();
+                self.block(&body, &mut own, depth + 1)?;
+                self.import(scope, mark, &body)
             }
             "tikzset" => {
                 let options = walk.group('{')?.ok_or_else(|| walk.wrong(COMMAND))?;
@@ -223,6 +266,7 @@ impl Machine<'_> {
             | "pgfmathsetlengthmacro"
             | "let"
             | "edef"
+            | "gdef"
             | "xdef" => self.macro_of(walk, scope, &name),
             _ if scope.values.contains_key(&name) => {
                 let own = walk.bit.part(walk.at - name.len() - 1..walk.at);
@@ -251,13 +295,26 @@ impl Machine<'_> {
         }
     }
 
+    /// Takes what an inner scope set for all.
+    fn import(&mut self, scope: &mut Scope, mark: usize, bit: &Bit) -> Result<(), Fault> {
+        for (name, value) in &self.exported[mark..] {
+            scope.set(name.clone(), value.clone(), &mut self.work, bit)?;
+        }
+        Ok(())
+    }
+
     fn options(&mut self, scope: &mut Scope, options: &Bit) -> Result<(), Fault> {
         let options = options.filled(&scope.values, &mut self.work)?;
         self.apply(&mut scope.style, &options, 0)
     }
 
     /// `\begin{..}` up to its `\end{..}`.
-    fn surrounding(&mut self, walk: &mut Walk, scope: &Scope, depth: usize) -> Result<(), Fault> {
+    fn surrounding(
+        &mut self,
+        walk: &mut Walk,
+        scope: &mut Scope,
+        depth: usize,
+    ) -> Result<(), Fault> {
         let name = walk.group('{')?.ok_or_else(|| walk.wrong(COMMAND))?;
         let place = name.place();
         let (begins, ends) = (
@@ -286,6 +343,7 @@ impl Machine<'_> {
         let mut inside = Walk::new(walk.bit.part(walk.at..end));
         walk.at = end + ends.len();
         let mut own = scope.clone();
+        let (mark, first, mut behind) = (self.exported.len(), self.items.len(), false);
         match name.text().trim() {
             kind @ ("tikzpicture" | "scope") => {
                 let every = if kind == "scope" {
@@ -298,11 +356,28 @@ impl Machine<'_> {
                     self.options(&mut own, &options)?;
                 }
             }
-            "document" | "figure" | "center" | "pgfonlayer" => arguments(&mut inside)?,
+            "pgfonlayer" => {
+                let layer = inside.group('{')?;
+                let layer = layer.ok_or_else(|| inside.wrong(LAYER))?;
+                match layer.text().trim() {
+                    "background" => behind = true,
+                    "main" => {}
+                    _ => self.leave_out(Fault::new(layer.place(), LAYER))?,
+                }
+            }
+            "document" | "figure" | "center" => arguments(&mut inside)?,
             _ => return Err(Fault::new(place, SURROUNDING)),
         }
         let inside = inside.bit.part(inside.at..inside.bit.text().len());
-        self.block(&inside, &mut own, depth + 1)
+        self.block(&inside, &mut own, depth + 1)?;
+        if behind {
+            // It stands behind all that is drawn, but before what is there already.
+            let count = self.items.len() - first;
+            self.work.spend(self.items.len(), || inside.place())?;
+            self.items[self.behind..].rotate_right(count);
+            self.behind += count;
+        }
+        self.import(scope, mark, &inside)
     }
 
     /// `\def\r{2}`, `\newcommand{\r}{2}` and `\pgfmathsetmacro{\r}{1+1}`.
@@ -330,7 +405,13 @@ impl Machine<'_> {
         if value.text().contains('#') {
             return Err(wrong());
         }
-        let value = value.filled(&scope.values, &mut self.work)?;
+        // As in TeX, the macros within a macro get their values where it is used.
+        let late = !matches!(how, "edef" | "xdef") && !how.starts_with("pgfmath");
+        let value = if late {
+            value
+        } else {
+            value.filled(&scope.values, &mut self.work)?
+        };
         let text = match how {
             "pgfmathsetmacro" => calc::written(self.number(&value)?),
             "pgfmathtruncatemacro" => calc::written(self.number(&value)?.trunc()),
@@ -339,32 +420,34 @@ impl Machine<'_> {
             }
             _ => value.text().to_owned(),
         };
-        scope.values.insert(name, text);
-        Ok(())
+        if matches!(how, "gdef" | "xdef") {
+            self.work
+                .spend(name.len() + text.len() + 16, || value.place())?;
+            self.exported.push((name.clone(), text.clone()));
+        }
+        scope.set(name, text, &mut self.work, &value)
     }
 
-    fn repeat(&mut self, walk: &mut Walk, scope: &Scope, depth: usize) -> Result<(), Fault> {
+    fn repeat(&mut self, walk: &mut Walk, outer: &mut Scope, depth: usize) -> Result<(), Fault> {
         let Head {
             names,
             options,
             list,
         } = head(walk)?;
         let body = body(walk, depth)?;
-        let list = list.filled(&scope.values, &mut self.work)?.bare();
+        let list = list.filled(&outer.values, &mut self.work)?.bare();
         let all = self.values_of(&list)?;
         for (count, own) in all.into_iter().enumerate() {
-            // What a copy of the scope costs.
-            let held = scope.values.iter().map(|(k, v)| k.len() + v.len() + 16);
-            let cost = 100 + held.sum::<usize>();
-            self.work.spend(cost, || list.place())?;
-            let mut scope = scope.clone();
+            self.work.spend(100, || list.place())?;
+            let mark = self.exported.len();
+            let mut scope = outer.clone();
             let mut parts = own.split('/').map(str::trim);
             let mut last = "";
             for name in &names {
                 last = parts.next().unwrap_or(last);
                 let value = last.strip_prefix('{').and_then(|v| v.strip_suffix('}'));
                 let value = value.unwrap_or(last).to_owned();
-                scope.values.insert(name.clone(), value);
+                scope.set(name.clone(), value, &mut self.work, &list)?;
             }
             if let Some(options) = &options {
                 for option in options.split(',') {
@@ -374,6 +457,7 @@ impl Machine<'_> {
                 }
             }
             self.block(&body, &mut scope, depth + 1)?;
+            self.import(outer, mark, &list)?;
         }
         Ok(())
     }
@@ -394,9 +478,12 @@ impl Machine<'_> {
                     None => (value, 1.0),
                 };
                 let name = name_of(&name).ok_or_else(wrong)?;
-                scope
-                    .values
-                    .insert(name, calc::written(from + count as f64));
+                scope.set(
+                    name,
+                    calc::written(from + count as f64),
+                    &mut self.work,
+                    option,
+                )?;
             }
             "evaluate" => {
                 let (from, rest) = match value.cut(" as ") {
@@ -407,7 +494,7 @@ impl Machine<'_> {
                 let how = how.filled(&scope.values, &mut self.work)?;
                 let number = self.number(&how)?;
                 let name = name_of(&name).ok_or_else(wrong)?;
-                scope.values.insert(name, calc::written(number));
+                scope.set(name, calc::written(number), &mut self.work, option)?;
             }
             _ => return Err(wrong()),
         }
@@ -418,14 +505,20 @@ impl Machine<'_> {
     fn values_of(&mut self, list: &Bit) -> Result<Vec<String>, Fault> {
         let parts: Vec<Bit> = list.split(',').iter().map(Bit::trim).collect();
         let mut out: Vec<String> = Vec::new();
+        // The value behind the dots comes only if a step leads there.
+        let mut dots = false;
         for (at, part) in parts.iter().enumerate() {
             self.work.spend(part.text().len() + 1, || part.place())?;
+            if part.text() != "..." && std::mem::take(&mut dots) {
+                continue;
+            }
             if part.text() != "..." {
                 if !(part.is_empty() && parts.len() == 1) {
                     out.push(part.text().to_owned());
                 }
                 continue;
             }
+            dots = true;
             let wrong = || Fault::new(part.place(), LOOP);
             let end = parts.get(at + 1).ok_or_else(wrong)?;
             let last = out.last().ok_or_else(wrong)?;
@@ -436,19 +529,14 @@ impl Machine<'_> {
             };
             if let (Some(a), Some(b)) = (one(last), one(end.text())) {
                 let between: Vec<char> = if a < b {
-                    (a..b).skip(1).collect()
+                    (a..=b).skip(1).collect()
                 } else {
-                    (b..a)
-                        .skip(1)
-                        .collect::<Vec<_>>()
-                        .into_iter()
-                        .rev()
-                        .collect()
+                    (b..a).rev().collect()
                 };
                 out.extend(between.into_iter().map(String::from));
                 continue;
             }
-            let b = self.number(&end.bare())?;
+            let (own, b) = (end.text().to_owned(), self.number(&end.bare())?);
             let read = |text: &str| calc::plain(text).map_err(|_| wrong());
             let a = read(last)?;
             // Two values before the dots say how large a step is.
@@ -457,6 +545,9 @@ impl Machine<'_> {
                 Some(before) => a - read(before)?,
                 None => (b - a).signum(),
             };
+            if a == b {
+                continue;
+            }
             let count = ((b - a) / step + 1e-6).floor();
             if step == 0.0 || !count.is_finite() {
                 return Err(wrong());
@@ -466,10 +557,10 @@ impl Machine<'_> {
             let mut more: Vec<_> = (1..=count)
                 .map(|n| calc::written(a + step * n as f64))
                 .collect();
-            // The value behind the dots comes by itself.
-            let same = more.last().is_some_and(|m| calc::plain(m) == Ok(b));
-            if same {
-                more.pop();
+            if let Some(more) = more.last_mut()
+                && calc::plain(more) == Ok(b)
+            {
+                *more = own;
             }
             out.extend(more);
         }

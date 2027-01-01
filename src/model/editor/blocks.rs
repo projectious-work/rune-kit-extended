@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use super::rich::RichText;
 use crate::model::base::ModelError;
+use crate::model::base::effort::{slow_code, slow_prose};
 
 pub use history::BlockHistory;
 pub use table::{BlockTable, CellAlign};
@@ -113,6 +114,25 @@ pub struct DocumentBlock {
     pub depth: u8,
     /// Its words; empty for a divider and a table.
     pub text: RichText,
+}
+
+/// Whether drawing blocks that follow each other would stop the application. Code keeps its lines, and all
+/// other texts break into lines.
+fn slow(blocks: &[Arc<DocumentBlock>]) -> bool {
+    let is_code = |block: &DocumentBlock| matches!(block.kind, BlockKind::Code { .. });
+    let sizes = |text: &RichText| text.styles().len();
+    blocks
+        .iter()
+        .any(|b| is_code(b) && slow_code(b.text.text()))
+        || slow_prose(blocks.iter().map(|block| {
+            let cells = match &block.kind {
+                BlockKind::Table(table) => table.cells().collect(),
+                BlockKind::Code { .. } => Vec::new(),
+                _ => vec![&block.text],
+            };
+            let texts = cells.into_iter();
+            texts.map(move |text| (text.text(), sizes(text)))
+        }))
 }
 
 /// The largest document of blocks.
@@ -265,25 +285,47 @@ impl BlockDocument {
         if self.blocks.len() > limits.blocks {
             return limit("blocks");
         }
-        let mut bytes = 0;
         for block in &self.blocks {
-            bytes += block.text.bytes();
-            if let BlockKind::Code { language: name } | BlockKind::Image { address: name } =
-                &block.kind
+            if let BlockKind::Table(table) = &block.kind
+                && table.rows() * table.columns() > limits.table_cells
             {
-                bytes += name.len();
-            }
-            if let BlockKind::Table(table) = &block.kind {
-                if table.rows() * table.columns() > limits.table_cells {
-                    return limit("table_cells");
-                }
-                bytes += table.bytes();
+                return limit("table_cells");
             }
         }
-        if bytes > limits.text_bytes {
+        if self.bytes() > limits.text_bytes {
             return limit("text_bytes");
         }
         Ok(())
+    }
+
+    /// The bytes of all texts, with languages and addresses.
+    pub(crate) fn bytes(&self) -> usize {
+        let of = |block: &DocumentBlock| {
+            let more = match &block.kind {
+                BlockKind::Code { language: name } | BlockKind::Image { address: name } => {
+                    name.len()
+                }
+                BlockKind::Table(table) => table.bytes(),
+                _ => 0,
+            };
+            block.text.bytes() + more
+        };
+        self.blocks.iter().map(|block| of(block)).sum()
+    }
+
+    /// Whether drawing it would stop the application.
+    pub(crate) fn is_slow(&self) -> bool {
+        slow(&self.blocks)
+    }
+
+    /// The same for a block and those that can be near the view together with it.
+    fn is_slow_at(&self, id: BlockId) -> bool {
+        const NEAR: usize = 63;
+        let Some(at) = self.position(id) else {
+            return false;
+        };
+        let to = (at + NEAR + 1).min(self.blocks.len());
+        slow(&self.blocks[at.saturating_sub(NEAR)..to])
     }
 
     /// Keeps at least one block, and no level deeper than the item above gives.

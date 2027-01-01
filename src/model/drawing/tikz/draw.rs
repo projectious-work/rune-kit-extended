@@ -5,6 +5,7 @@ use super::style::{Hue, Style};
 use super::words::Words;
 use super::{Tikz, run};
 use crate::model::base::Id;
+use crate::model::base::effort::name;
 use crate::model::drawing::lines::arc;
 use crate::model::drawing::{Area, Ink, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 
@@ -19,6 +20,8 @@ pub(super) struct PathItem {
     pub(super) stroke: Option<Stroke>,
     pub(super) fill: Option<Ink>,
     pub(super) even_odd: bool,
+    /// Whether the line has a gap along its middle.
+    pub(super) double: bool,
     /// Whether it only helps the eye, so that nobody has to select it.
     pub(super) help: bool,
     /// The names of the nodes where it begins and ends.
@@ -28,7 +31,9 @@ pub(super) struct PathItem {
 impl PathItem {
     /// The line that a style gives.
     pub(super) fn stroke(style: &Style, color: Option<Hue>) -> Stroke {
-        let tone = color.unwrap_or(style.color).strong();
+        let hue = color.or(style.line).unwrap_or(style.color);
+        let share = hue.share * style.opacity[0];
+        let tone = Hue { share, ..hue }.strong();
         let [tail, tip] = style.tips;
         Stroke::new(tone, style.weight)
             .dash(style.dash)
@@ -49,8 +54,9 @@ pub(super) struct NodeItem {
     pub(super) outline: Option<Stroke>,
     pub(super) rounded: f64,
     pub(super) double: bool,
+    /// How its lines stand to each other, and how wide the block of them is if not as its longest one.
     pub(super) align: i8,
-    pub(super) inner: f64,
+    pub(super) wide: Option<f64>,
 }
 
 #[derive(Debug)]
@@ -131,14 +137,14 @@ impl NodeItem {
                 }
             }
         }
-        self.write(at, w, pen);
+        self.write(at, pen);
         match self.frame.shape {
             Form::Circle => Area::Disc(at, w),
             _ => Area::Rect(rect(0.0)),
         }
     }
 
-    fn write(&self, [x, y]: [f32; 2], w: f32, pen: &mut Sketch<'_>) {
+    fn write(&self, [x, y]: [f32; 2], pen: &mut Sketch<'_>) {
         let sizes = self.lines.iter().map(|line| {
             if line.formula {
                 pen.measure_formula(&line.text, self.font)
@@ -148,12 +154,13 @@ impl NodeItem {
         });
         let sizes: Vec<_> = sizes.collect();
         let high: f32 = sizes.iter().map(|[_, above, below]| above + below).sum();
+        let longest = sizes.iter().map(|[wide, ..]| *wide).fold(0.0, f32::max);
+        let block = self.wide.map_or(longest, |wide| wide as f32);
         let mut top = y - high / 2.0;
         for (line, [wide, above, below]) in self.lines.iter().zip(sizes) {
-            let edge = w - self.inner as f32;
             let left = match self.align {
-                -1 => x - edge,
-                1 => x + edge - wide,
+                -1 => x - block / 2.0,
+                1 => x + block / 2.0 - wide,
                 _ => x - wide / 2.0,
             };
             if line.formula {
@@ -190,12 +197,29 @@ impl PathItem {
         if let Some(stroke) = self.stroke {
             let last = lines.len() - 1;
             let plain = stroke.tail(Tip::None).tip(Tip::None);
+            let (stroke, plain) = if self.double {
+                let wide = |own: Stroke| Stroke {
+                    weight: Weight::Strong,
+                    ..own
+                };
+                (wide(stroke), wide(plain))
+            } else {
+                (stroke, plain)
+            };
             for (at, (line, closed)) in lines.iter().enumerate() {
                 if *closed {
                     pen.shape(line.clone(), Paint::outline(plain));
                 } else {
                     let own = if at == last { stroke } else { plain };
                     pen.line(line.clone(), own);
+                }
+                if self.double {
+                    let gap = Stroke::new(Tone::Ground, Weight::Line);
+                    if *closed {
+                        pen.shape(line.clone(), Paint::outline(gap));
+                    } else {
+                        pen.line(line.clone(), gap);
+                    }
                 }
             }
         }
@@ -237,7 +261,8 @@ impl Picture for Tikz {
             pen.formulas_in_names();
         }
         let called = nodes.filter(|node| !node.name.is_empty());
-        let called = called.map(|node| (node.name.clone(), node.said(formulas)));
+        let called =
+            called.map(|node| (node.name.clone(), name(&node.said(formulas)).into_owned()));
         let called: std::collections::BTreeMap<_, _> = called.collect();
         let (mut count, mut lines) = ([0_usize; 2], 0_usize);
         for item in found.items {

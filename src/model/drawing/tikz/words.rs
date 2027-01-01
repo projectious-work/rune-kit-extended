@@ -47,6 +47,11 @@ impl Font {
         self.size = -1;
     }
 
+    /// Larger than the letters around it.
+    pub(super) fn grow(&mut self) {
+        self.size = 1;
+    }
+
     pub(super) fn style(self) -> Type {
         match self {
             Font { code: true, .. } => Type::Code,
@@ -79,7 +84,7 @@ fn sign(name: &str) -> Option<&'static str> {
 fn accented(accent: char, letter: char) -> Option<char> {
     const PAIRS: [(char, &str, &str); 5] = [
         ('"', "aouAOUeiy", "äöüÄÖÜëïÿ"),
-        ('\'', "aeiouAEIOUcnsz", "áéíóúÁÉÍÓÚćńśź"),
+        ('\'', "aeiouAEIOUcnszyY", "áéíóúÁÉÍÓÚćńśźýÝ"),
         ('`', "aeiouAEIOU", "àèìòùÀÈÌÒÙ"),
         ('^', "aeiouAEIOU", "âêîôûÂÊÎÔÛ"),
         ('~', "anoANO", "ãñõÃÑÕ"),
@@ -118,7 +123,15 @@ impl Machine<'_> {
                             at = end.flatten().map_or(at, |end| end + 1);
                             lines.push(std::mem::take(&mut line));
                         } else {
-                            at = line.escaped(bit, at)?;
+                            match line.escaped(bit, at) {
+                                Ok(behind) => at = behind,
+                                // Without its accent the letter still says what is meant.
+                                Err(fault) if rest.starts_with(['"', '\'', '`', '^', '~']) => {
+                                    self.leave_out(fault)?;
+                                    at = next(text, at);
+                                }
+                                Err(fault) => return Err(fault),
+                            }
                         }
                         continue;
                     }
@@ -210,10 +223,12 @@ impl Words {
                 let held = rest.strip_prefix('{').unwrap_or(rest);
                 let letter = held.chars().next();
                 let made = letter.and_then(|letter| accented(sign, letter));
-                if let Some(made) = made {
-                    self.put(made.encode_utf8(&mut [0; 4]));
-                    at = next(text, at + rest.len() - held.len());
-                }
+                let made = made.ok_or_else(|| {
+                    let place = bit.place_of(begin..at);
+                    Fault::new(place, "This letter has no such accent here.")
+                })?;
+                self.put(made.encode_utf8(&mut [0; 4]));
+                at = next(text, at + rest.len() - held.len());
             }
             _ => self.put(sign.encode_utf8(&mut [0; 4])),
         }

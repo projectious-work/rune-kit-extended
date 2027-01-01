@@ -1,0 +1,58 @@
+[[node]]
+id = "user"
+name = "User changes something"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "shown"
+name = "It shows at once"
+column = 1
+row = 0
+new = true
+source = "COE-010"
+
+[[node]]
+id = "host"
+name = "Application passes it on in order"
+column = 2
+row = 0
+source = "COE-012"
+
+[[node]]
+id = "fits"
+name = "Each window fits it to the others"
+column = 3
+row = 0
+new = true
+source = "COE-010"
+
+[[node]]
+id = "same"
+name = "Everyone has the same"
+column = 4
+row = 0
+new = true
+source = "COE-010"
+
+[[link]]
+from = "user"
+to = "shown"
+text = "types"
+
+[[link]]
+from = "shown"
+to = "host"
+text = "message"
+
+[[link]]
+from = "host"
+to = "fits"
+text = "to all"
+
+[[link]]
+from = "fits"
+to = "same"
+text = "merges"

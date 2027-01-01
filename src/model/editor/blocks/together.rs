@@ -10,7 +10,6 @@ use super::{
     BlockDocument, BlockId, BlockKind, BlockLimits, BlockPlace, BlockTable, CellAlign,
     DocumentBlock,
 };
-use crate::model::base::effort::slow_code;
 use crate::model::base::{Id, Joint};
 
 /// One change of a document of blocks. Its debug output does not contain the text.
@@ -1098,31 +1097,13 @@ impl JointBlocks {
     }
 }
 
-/// Whether a text of a change would stop the application.
+/// Whether drawing the document near a change would stop the application.
 fn slow(change: &BlockChange, document: &BlockDocument) -> bool {
-    let slow = |text: &RichText| slow_code(text.text());
-    match change {
-        BlockChange::Insert { block, .. } | BlockChange::Put(block) => {
-            let cells = match &block.kind {
-                BlockKind::Table(table) => table.lines(false).iter().flatten().any(slow),
-                _ => false,
-            };
-            cells || slow(&block.text)
-        }
-        BlockChange::Join { into: block, .. } => {
-            document.get(*block).is_some_and(|b| slow(&b.text))
-        }
-        BlockChange::Write { block, cell, .. } => {
-            document.get(*block).is_some_and(|b| match (&b.kind, cell) {
-                (BlockKind::Table(table), Some((row, column))) => {
-                    table.cell(*row, *column).is_some_and(slow)
-                }
-                _ => slow(&b.text),
-            })
-        }
-        BlockChange::Lines { new, .. } => new.iter().flatten().any(slow),
-        _ => false,
-    }
+    let block = match change {
+        BlockChange::Join { into, .. } => *into,
+        _ => change.block(),
+    };
+    document.is_slow_at(block)
 }
 
 impl Joint for JointBlocks {
@@ -1145,11 +1126,32 @@ impl Joint for JointBlocks {
             }
             _ => true,
         };
-        if grows && (next.check(&self.limits).is_err() || slow(change, &next)) {
+        if grows && next.check(&self.limits).is_err() {
+            return false;
+        }
+        // Blocks that move can come together with others.
+        let moves = matches!(change, BlockChange::Move { .. });
+        if (grows || moves) && slow(change, &next) {
             return false;
         }
         self.document = next;
         true
+    }
+
+    fn weight(change: &BlockChange) -> usize {
+        match change {
+            BlockChange::Write { change, .. } => {
+                1 + change.words.parts().len() + change.styles.len()
+            }
+            BlockChange::Lines { new, .. } => 1 + new.iter().map(Vec::len).sum::<usize>(),
+            _ => 1,
+        }
+    }
+
+    /// Each change measures what is near it, which can be all of the document.
+    fn cost(&self, changes: &[BlockChange]) -> usize {
+        let most = self.document.bytes().max(self.limits.text_bytes / 50);
+        most.saturating_mul(changes.len())
     }
 
     fn inverse(&self, change: &BlockChange) -> Option<BlockChange> {
@@ -1553,6 +1555,24 @@ mod tests {
             .map(|change| shared.change(change, false))
             .collect();
         assert_eq!(made, [true, false]);
+    }
+
+    #[test]
+    fn coe030_blocks_that_are_too_much_together_do_not_come() {
+        let dense = || (BlockKind::Paragraph, 0, RichText::new("->".repeat(6_000)));
+        let one = BlockDocument::new([dense()]);
+        let mut many = one.clone();
+        let place = BlockPlace::new(one.blocks()[0].id, 12_000);
+        let more = BlockDocument::new((0..40).map(|_| dense()));
+        many.paste(place.block, place.at, place.at, &more);
+        let mut shared = window("a", &one);
+        let changes = shared.data().changes_to(&many);
+        let made: Vec<bool> = changes
+            .into_iter()
+            .map(|change| shared.change(change, false))
+            .collect();
+        assert!(made.contains(&true) && made.contains(&false), "{made:?}");
+        assert!(!shared.data().document().is_slow());
     }
 
     fn window(site: &str, document: &BlockDocument) -> Shared<JointBlocks> {

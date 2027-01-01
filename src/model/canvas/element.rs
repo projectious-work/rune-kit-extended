@@ -402,6 +402,20 @@ impl Element {
         }
     }
 
+    /// The same element with another text.
+    pub(crate) fn with_text(&self, text: String) -> Element {
+        let mut out = self.clone();
+        match &mut out.form {
+            Form::Text(words) => words.text = text,
+            _ => {
+                if let Some(label) = &mut out.label {
+                    label.text = text;
+                }
+            }
+        }
+        out
+    }
+
     /// Whether it can have a label.
     pub fn takes_label(&self) -> bool {
         matches!(

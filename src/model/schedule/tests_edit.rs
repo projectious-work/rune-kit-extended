@@ -185,6 +185,18 @@ fn ape030_reminders_fall_due_once() {
     let early = Appointment::new("fair", "Fair", when(9, 0, 60)).reminder(Some(7 * 1_440));
     let all = Schedule::new(vec![early]).unwrap();
     assert_eq!(all.reminders([at(1, 0), at(2, 0)], &Zone::utc()).len(), 1);
+    // Very early ones leave the others as they are, and whole days begin in the zone of the view.
+    let days = When::Days {
+        start: date(400),
+        end: date(401),
+    };
+    let year = Appointment::new("year", "Year", days).reminder(Some(400 * 1_440 - 5));
+    let far = Appointment::new("far", "Far", when(9, 0, 60)).reminder(Some(u32::MAX));
+    let near = Appointment::new("near", "Near", when(0, 20, 60)).reminder(Some(15));
+    let all = Schedule::new(vec![far, year, near]).unwrap();
+    let due = all.reminders([at(0, 0), at(0, 60)], &Zone::utc());
+    let names = due.iter().map(|r| r.occurrence.id.appointment.as_str());
+    assert_eq!(names.collect::<Vec<_>>(), ["near", "year"]);
 }
 
 #[test]

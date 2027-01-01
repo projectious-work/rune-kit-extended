@@ -12,13 +12,14 @@ use super::super::places::{Marks, key as place_key};
 use super::choice::{Choice, MentionChoice};
 use super::field::{Field, field_of, text_of};
 use super::read::read_blocks;
-use crate::model::base::effort::slow_code;
+use crate::model::base::effort::slow_line;
 use crate::model::base::{Applied, Id, Loadable, ModelError, Presence, RequestId, Shared};
 use crate::model::editor::{
     BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, BlockReferences,
     JointBlocks, RichText, TextChange, TextCounts, TextPlace, count_text,
 };
 use crate::model::references::{ReferenceRules, References};
+use crate::view::document::{line_breaks, slow_source};
 use crate::view::patterns::people::with_presence;
 
 /// The menu that is open.
@@ -96,18 +97,25 @@ impl fmt::Debug for BlockEditorState {
 /// Every text of a document must be one that can be drawn.
 fn check(document: &BlockDocument, limits: &BlockLimits) -> Result<(), ModelError> {
     document.check(limits)?;
-    let slow = |text: &RichText| slow_code(text.text());
-    let any = document.blocks().iter().any(|block| match &block.kind {
-        BlockKind::Table(table) => (0..table.rows())
-            .any(|row| (0..table.columns()).any(|c| table.cell(row, c).is_some_and(slow))),
-        _ => slow(&block.text),
-    });
-    if any {
+    if document.is_slow() {
         return Err(ModelError::LimitExceeded {
             limit: "paragraph_effort",
         });
     }
     Ok(())
+}
+
+/// A Markdown text must be one that can be read.
+fn check_source(markdown: &str, limits: &BlockLimits) -> Result<(), ModelError> {
+    let limit = if markdown.len() > limits.text_bytes {
+        "text_bytes"
+    // Rune's reader needs long for some texts of invisible characters too.
+    } else if slow_source(markdown) || slow_line(markdown) {
+        "paragraph_effort"
+    } else {
+        return Ok(());
+    };
+    Err(ModelError::LimitExceeded { limit })
 }
 
 /// The kind of block that a sign at the start of a text asks for.
@@ -247,17 +255,8 @@ impl BlockEditorState {
     /// Reads Markdown and opens it as [`BlockEditorState::open`]. What blocks cannot say is
     /// simplified, and the editor tells the user so.
     pub fn open_markdown(&mut self, markdown: &str) -> Result<(), ModelError> {
-        if markdown.len() > self.limits.text_bytes {
-            return Err(ModelError::LimitExceeded {
-                limit: "text_bytes",
-            });
-        }
-        // Rune's reader needs long for some texts of invisible characters too.
-        if slow_code(markdown) {
-            return Err(ModelError::LimitExceeded {
-                limit: "paragraph_effort",
-            });
-        }
+        let markdown = &*line_breaks(markdown);
+        check_source(markdown, &self.limits)?;
         let read = read_blocks(markdown);
         self.open(read.document)?;
         self.simplified = read.simplified;
@@ -517,6 +516,13 @@ impl BlockEditorState {
         place
     }
 
+    /// Whether the document may become this one. One that others made too large may always get smaller.
+    fn allows(&self, next: &BlockDocument) -> bool {
+        check(next, &self.limits).is_ok()
+            || (next.bytes() < self.document.bytes()
+                && check(&self.document, &self.limits).is_err())
+    }
+
     /// Changes the blocks as one step of undo; gives the place of the caret. Above a limit nothing
     /// changes, and the editor tells the user.
     pub(super) fn act(
@@ -525,7 +531,7 @@ impl BlockEditorState {
     ) -> Option<BlockPlace> {
         let mut next = self.document.clone();
         let place = change(&mut next)?;
-        if check(&next, &self.limits).is_err() {
+        if !self.allows(&next) {
             self.refused = true;
             return None;
         }
@@ -595,7 +601,7 @@ impl BlockEditorState {
         }
         let mut next = self.document.clone();
         set_text(&mut next, field, after);
-        if check(&next, &self.limits).is_err() {
+        if !self.allows(&next) {
             return self.take_back(field, &before, change.range.end);
         }
         let place = field.at(change.range.end);
@@ -610,6 +616,10 @@ impl BlockEditorState {
     fn pasted(&mut self, field: Field, after: &RichText, change: &TextChange) -> Typed {
         let start = change.range.start;
         let new = after.slice(start..start + change.insert.len());
+        if check_source(new.text(), &self.limits).is_err() {
+            let before = self.text(field).cloned().unwrap_or_default();
+            return self.take_back(field, &before, change.range.end);
+        }
         // Words with styles come from another document; others may be Markdown.
         let new = if new.styles().is_empty() {
             read_blocks(new.text()).document
@@ -643,7 +653,7 @@ impl BlockEditorState {
         let mut next = self.document.clone();
         set_text(&mut next, field, after.clone());
         let before = self.text(field).cloned().unwrap_or_default();
-        if self.refused || check(&next, &self.limits).is_err() {
+        if self.refused || !self.allows(&next) {
             return self.take_back(field, &before, change.range.end);
         }
         self.history.before(&self.document, self.place());

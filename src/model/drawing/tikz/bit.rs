@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::rc::Rc;
 
-use super::{Fault, Work};
+use super::{DEEPEST, Fault, Work};
+
+const MACROS: &str = "These macros lie too deep within each other.";
 
 /// A run of letters of a text that was put together, and the bytes of the first text that it comes from.
 struct Stretch {
@@ -113,8 +115,20 @@ impl Bit {
         begin..stop.max(begin)
     }
 
-    /// The same with the values of the variables in place of their names.
+    /// The same with the values of the variables in place of their names, and with those in the values.
     pub(super) fn filled(&self, values: &Values, work: &mut Work) -> Result<Bit, Fault> {
+        let mut own = self.clone();
+        for _ in 0..DEEPEST {
+            let next = own.filled_once(values, work)?;
+            if Rc::ptr_eq(&next.source, &own.source) {
+                return Ok(next);
+            }
+            own = next;
+        }
+        Err(Fault::ends(self.place(), MACROS))
+    }
+
+    fn filled_once(&self, values: &Values, work: &mut Work) -> Result<Bit, Fault> {
         let text = self.text();
         work.spend(text.len(), || self.place())?;
         if values.is_empty() || !text.contains('\\') {

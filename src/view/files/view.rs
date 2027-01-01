@@ -11,7 +11,8 @@ use rune_kit::{Kit, SegmentedControl, glyphs};
 
 use super::dialogs;
 use super::state::{Asking, FileManagerEvent, FileManagerState};
-use crate::model::base::effort::brief;
+use crate::model::base::effort::{brief, name};
+use crate::model::base::unseen::revealed_name;
 use crate::model::base::{Id, Loadable};
 use crate::model::viewers::{FileEntry, FileList, FileOrder};
 use crate::view::messages::{FileManagerMessages, Locale, fill};
@@ -730,7 +731,7 @@ fn cell<S: 'static>(
     } else {
         let (own, get, id) = (link.key.to_string(), link.get, entry.id.clone());
         element
-            .drag_preview_label(entry.name.clone())
+            .drag_preview_label(shown_name(entry))
             .on_drag_payload(move |s: &S| {
                 Some(DragPayload::new(Dragged {
                     manager: own.clone(),
@@ -784,6 +785,11 @@ struct Look<'a> {
     picture: Option<&'a Pixels>,
 }
 
+/// The name of an entry for one line, with a code for what cannot be seen in it.
+fn shown_name(entry: &FileEntry) -> String {
+    name(&revealed_name(&entry.name)).into_owned()
+}
+
 fn drawn(
     key: &str,
     entry: &FileEntry,
@@ -800,13 +806,12 @@ fn drawn(
     let changed = entry.changed.as_ref().map(|(_, text)| brief(text.clone()));
     let kind = entry.folder.then(|| messages.folder.clone());
     let locked = entry.read_only.then(|| messages.read_only.clone());
-    let said = [Some(brief(entry.name.clone())), kind].into_iter().chain([
-        size.clone(),
-        changed.clone(),
-        locked,
-    ]);
+    let said =
+        [Some(shown_name(entry)), kind]
+            .into_iter()
+            .chain([size.clone(), changed.clone(), locked]);
     let said: Vec<String> = said.flatten().collect();
-    let name = text(brief(entry.name.clone()))
+    let name = text(shown_name(entry))
         .font(kit.ty.body)
         .color(kit.c.text_base)
         .truncate()

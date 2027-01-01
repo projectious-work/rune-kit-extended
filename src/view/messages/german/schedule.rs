@@ -152,6 +152,7 @@ german_texts! {
         guests: "Gäste",
         guests_help: "Namen oder Adressen, durch Kommas getrennt",
         note: "Notizen",
+        too_much: "Dieser Text ist zu lang, um ihn hier ganz zu zeigen. Er bleibt, wie er ist.",
         save: "Speichern",
         untitled: "Ohne Titel",
         zone_of: "Zeiten von {zone}",

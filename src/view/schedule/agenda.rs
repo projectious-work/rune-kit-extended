@@ -8,6 +8,7 @@ use super::month::dot;
 use super::parts::{quiet, signs, strong};
 use super::state::{ScheduleState, part};
 use super::view::nothing;
+use crate::model::base::effort;
 use crate::model::schedule::Occurrence;
 use crate::model::time::Date;
 use crate::view::patterns::people;
@@ -101,7 +102,7 @@ pub(super) fn entry<S: 'static>(
         .words
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
     let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
-    let title = text(item.title().to_owned())
+    let title = text(effort::name(item.title()))
         .font(kit.ty.ui)
         .color(kit.c.text_base)
         .single_line()

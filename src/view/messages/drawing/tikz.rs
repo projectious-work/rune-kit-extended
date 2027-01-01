@@ -3,6 +3,31 @@
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[
     (
+        "All corners of a path are alike here.",
+        "Alle Ecken eines Pfads sind hier gleich.",
+    ),
+    (
+        "Nodes are not turned here.",
+        "Knoten werden hier nicht gedreht.",
+    ),
+    (
+        "Only the layer background is known here.",
+        "Nur die Ebene background ist hier bekannt.",
+    ),
+    (
+        "A node takes no more labels than 20.",
+        "Ein Knoten nimmt nicht mehr als 20 Beschriftungen.",
+    ),
+    ("This number is too large.", "Diese Zahl ist zu groß."),
+    (
+        "These macros lie too deep within each other.",
+        "Diese Makros liegen zu tief ineinander.",
+    ),
+    (
+        "This letter has no such accent here.",
+        "Diesen Akzent gibt es hier bei diesem Buchstaben nicht.",
+    ),
+    (
         "A node has no place with this name.",
         "Eine Stelle mit diesem Namen hat ein Knoten nicht.",
     ),

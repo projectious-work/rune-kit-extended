@@ -501,6 +501,7 @@ fn cnv144_what_is_unknown_is_named_and_the_rest_stays() {
         { "type": "rectangle", "id": "a", "x": 5, "width": 10, "height": 10,
           "customData": { "other": 1 } },
         { "type": "embeddable", "id": "video", "link": "https://example.org", "width": 9 },
+        { "type": "ellipse", "id": "opens", "link": "file:///etc/passwd", "width": 9, "height": 9 },
         { "type": "hologram", "id": "h" },
         { "type": "hunter2 is a secret", "id": "s" },
         { "type": "ellipse", "id": "gone", "isDeleted": true },
@@ -527,11 +528,13 @@ fn cnv144_what_is_unknown_is_named_and_the_rest_stays() {
             ("embeddable", 1),
             ("files", 1),
             ("hologram", 1),
+            ("link", 1),
             ("scale", 1),
         ]
     );
     let canvas = opened.canvas;
-    assert_eq!(canvas.elements().len(), 6);
+    assert_eq!(canvas.elements().len(), 7);
+    assert_eq!(canvas.get(&id("opens")).unwrap().link, None);
     let video = canvas.get(&id("video")).unwrap();
     assert_eq!(video.link.as_deref(), Some("https://example.org"));
     assert!(matches!(&canvas.get(&id("t")).unwrap().form, Form::Text(w) if w.text == "alone"));

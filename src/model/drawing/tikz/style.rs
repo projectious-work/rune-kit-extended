@@ -16,6 +16,22 @@ const SHAPE: &str = "This shape is not known here; a rectangle stands for it.";
 const TURNED: &str = "Texts are not turned here.";
 const COLOR: &str = "This color is not known here.";
 const STYLES: &str = "These styles lie too deep within each other.";
+/// The styles that the reader applies by itself.
+const EVERY: [&str; 10] = [
+    "every picture",
+    "every scope",
+    "every path",
+    "every node",
+    "every edge",
+    "every loop",
+    "every label",
+    "every state",
+    "every place",
+    "every transition",
+];
+/// The most labels of one node.
+const MOST_LABELS: usize = 20;
+const LABELS: &str = "A node takes no more labels than 20.";
 const WITH_VALUES: &str = "Styles with values are not known here.";
 
 /// The line of the code that says how wide a line is, in points of TeX, to the steps of the library.
@@ -224,23 +240,30 @@ pub(super) struct Style {
     pub(super) rounded: f64,
     pub(super) even_odd: bool,
     pub(super) help: bool,
-    pub(super) radius: Point,
+    /// Where the radius to the right and the one upwards lead.
+    pub(super) radius: [Point; 2],
     pub(super) arc: [Option<f64>; 3],
     pub(super) step: Point,
+    /// The color of lines, if `draw` named one.
+    pub(super) line: Option<Hue>,
     pub(super) domain: [f64; 2],
     pub(super) samples: usize,
     pub(super) variable: String,
     pub(super) smooth: bool,
     pub(super) lead: Lead,
     pub(super) distance: Point,
+    /// Whether the distance says both ways by itself.
+    pub(super) both: bool,
     pub(super) on_grid: bool,
     // What only nodes have.
     pub(super) shape: Form,
     pub(super) least: Point,
     pub(super) inner: Point,
     pub(super) wide: Option<f64>,
-    /// -1 for texts that begin at the left, 1 for those that end at the right.
-    pub(super) align: i8,
+    /// How its lines stand to each other: -1 for the same left edge, 1 for the same right one.
+    pub(super) align: Option<i8>,
+    /// Whether it grows and turns with its path.
+    pub(super) turns: bool,
     pub(super) font: Font,
     pub(super) anchor: Option<Point>,
     pub(super) placing: Option<Placing>,
@@ -274,7 +297,8 @@ impl Style {
             rounded: 0.0,
             even_odd: false,
             help: false,
-            radius: [CM; 2],
+            radius: [[CM, 0.0], [0.0, CM]],
+            line: None,
             arc: [None; 3],
             step: [CM; 2],
             domain: [-5.0, 5.0],
@@ -288,12 +312,14 @@ impl Style {
                 looped: false,
             },
             distance: [CM; 2],
+            both: false,
             on_grid: false,
             shape: Form::Rectangle,
             least: [0.0; 2],
             inner: [3.333 * SIZE; 2],
             wide: None,
-            align: 0,
+            align: None,
+            turns: false,
             font: Font::default(),
             anchor: None,
             placing: None,
@@ -310,15 +336,19 @@ impl Style {
         }
     }
 
-    /// What a node of a path with this style begins with.
+    /// What a node of a path with this style begins with. It takes the side on which it stands too.
     pub(super) fn for_node(&self) -> Style {
         Style {
             draw: None,
             fill: None,
-            dash: Dash::Solid,
-            matrix: Matrix::SAME,
-            anchor: None,
-            placing: None,
+            matrix: if self.turns {
+                Matrix {
+                    shift: [0.0; 2],
+                    ..self.matrix
+                }
+            } else {
+                Matrix::SAME
+            },
             share: None,
             double: false,
             initial: None,
@@ -401,6 +431,54 @@ fn tips(text: &str) -> Option<[Tip; 2]> {
 }
 
 /// Bends a line to its left by so many degrees.
+/// Keeps a label; each node and each pass of a loop copies them.
+fn kept(all: &mut Vec<Bit>, own: &Bit) -> Result<(), Fault> {
+    if all.len() >= MOST_LABELS {
+        return Err(Fault::new(own.place(), LABELS));
+    }
+    all.push(own.clone());
+    Ok(())
+}
+
+/// Takes a color for all, also for what had its own one before.
+fn colored(style: &mut Style, hue: Hue) {
+    (style.color, style.line) = (hue, None);
+    style.draw = style.draw.map(|_| None);
+    style.fill = style.fill.map(|_| None);
+}
+
+/// Lets nodes stand beside lines, and no longer where a word such as `above` said.
+fn beside(style: &mut Style, beside: bool, swap: bool) {
+    (style.beside, style.swap) = (beside, swap);
+    if beside {
+        (style.anchor, style.placing) = (None, None);
+    }
+}
+
+/// Leads a line back to where it begins.
+fn looped(style: &mut Style, name: &str) {
+    let (middle, way) = match name {
+        "loop below" => (270.0, [0.0, -1.0]),
+        "loop left" => (180.0, [-1.0, 0.0]),
+        "loop right" => (0.0, [1.0, 0.0]),
+        _ => (90.0, [0.0, 1.0]),
+    };
+    if name != "loop" {
+        // Its names stand on the same side.
+        style.anchor = None;
+        style.placing = Some(Placing {
+            way,
+            far: Some([0.0; 2]),
+            of: None,
+            middles: false,
+        });
+    }
+    style.lead.looped = true;
+    style.lead.relative = false;
+    style.lead.ends = [Some(middle + 15.0), Some(middle - 15.0)];
+    style.tips = [Tip::None, Tip::Arrow];
+}
+
 fn bent(style: &mut Style, turn: f64) {
     style.lead.relative = true;
     style.lead.ends = [Some(turn), Some(180.0 - turn)];
@@ -486,7 +564,8 @@ impl Machine<'_> {
             if option.is_empty() {
                 continue;
             }
-            if let Err(fault) = self.option(style, &option, depth) {
+            let taken = self.deeper(&option, |own| own.option(style, &option, depth));
+            if let Err(fault) = taken {
                 self.leave_out(fault)?;
             }
         }
@@ -517,6 +596,7 @@ impl Machine<'_> {
         options: Bit,
         more: bool,
     ) -> Result<(), Fault> {
+        let place = options.place();
         // Shared styles are copied before they change.
         let shared = Rc::strong_count(&style.styles) > 1;
         let cost = if shared { 32 * style.styles.len() } else { 1 };
@@ -527,13 +607,15 @@ impl Machine<'_> {
             own.clear();
         }
         own.push(options);
+        if name.starts_with("every ") && !EVERY.contains(&name) {
+            return Err(Fault::new(place, OPTION));
+        }
         Ok(())
     }
 
     fn option(&mut self, style: &mut Style, option: &Bit, depth: usize) -> Result<(), Fault> {
         if option.text().starts_with('"') {
-            style.quotes.push(option.clone());
-            return Ok(());
+            return kept(&mut style.quotes, option);
         }
         let (key, value) = match option.cut("=") {
             Some((key, value)) => (key.trim(), Some(value.bare())),
@@ -573,6 +655,7 @@ impl Machine<'_> {
         depth: usize,
     ) -> Result<(), Fault> {
         if let Some(way) = direction(name) {
+            style.anchor = None;
             style.placing = Some(Placing {
                 way,
                 far: Some([0.0; 2]),
@@ -611,7 +694,7 @@ impl Machine<'_> {
             | "circular sector" => {
                 return Err(Fault::new(option.place(), SHAPE));
             }
-            "auto" => (style.beside, style.swap) = (true, false),
+            "auto" => beside(style, true, false),
             "swap" | "'" => style.swap = !style.swap,
             "centered" => style.anchor = Some([0.0; 2]),
             "sloped" => return Err(Fault::new(option.place(), TURNED)),
@@ -619,18 +702,10 @@ impl Machine<'_> {
                 bent(style, if name == "bend left" { 30.0 } else { -30.0 });
             }
             "loop" | "loop above" | "loop below" | "loop left" | "loop right" => {
-                let middle = match name {
-                    "loop below" => 270.0,
-                    "loop left" => 180.0,
-                    "loop right" => 0.0,
-                    _ => 90.0,
-                };
-                style.lead.looped = true;
-                style.lead.relative = false;
-                style.lead.ends = [Some(middle + 15.0), Some(middle - 15.0)];
-                style.tips = [Tip::None, Tip::Arrow];
+                looped(style, name);
                 self.apply_named(style, "every loop", depth)?;
             }
+            "transform shape" => style.turns = true,
             "smooth" => style.smooth = true,
             "sharp plot" => style.smooth = false,
             "on grid" => style.on_grid = true,
@@ -654,13 +729,13 @@ impl Machine<'_> {
             "initial above" => style.initial = Some([0.0, 1.0]),
             "initial below" => style.initial = Some([0.0, -1.0]),
             // They change nothing here: the library rounds ends, and a page has its own line.
-            "transform shape" | "overlay" | "remember picture" | "baseline" | "line cap"
-            | "every edge" | "behind path" => {}
+            "overlay" | "remember picture" | "baseline" | "line cap" | "every edge"
+            | "behind path" => {}
             _ => {
                 if let Some(ends) = tips(name) {
                     style.tips = ends;
                 } else if let Some(hue) = self.color(name) {
-                    style.color = hue;
+                    colored(style, hue);
                 } else if name.starts_with("->") || name.contains('!') {
                     return Err(Fault::new(option.place(), COLOR));
                 } else {
@@ -683,6 +758,7 @@ impl Machine<'_> {
             return self.placed(style, way, value);
         }
         if let Some(way) = name.strip_suffix(" of").and_then(direction) {
+            style.anchor = None;
             style.placing = Some(Placing {
                 way,
                 far: None,
@@ -696,11 +772,22 @@ impl Machine<'_> {
         }
         let text = value.text();
         match name {
-            "draw" => style.draw = (text != "none").then_some(Some(self.hue(value)?)),
-            "fill" | "top color" | "left color" | "ball color" | "inner color" => {
-                style.fill = (text != "none").then_some(Some(self.hue(value)?));
+            "draw" | "fill" if text == "none" => {
+                let own = if name == "draw" {
+                    &mut style.draw
+                } else {
+                    &mut style.fill
+                };
+                *own = None;
             }
-            "color" => style.color = self.hue(value)?,
+            "draw" => {
+                style.line = Some(self.hue(value)?);
+                style.draw = Some(style.line);
+            }
+            "fill" | "top color" | "left color" | "ball color" | "inner color" => {
+                style.fill = Some(Some(self.hue(value)?));
+            }
+            "color" => colored(style, self.hue(value)?),
             "text" => style.text = Some(self.hue(value)?),
             "line width" => style.weight = weight(self.long(value, SIZE)? / SIZE),
             "opacity" => style.opacity = [self.number(value)?.clamp(0.0, 1.0); 2],
@@ -718,16 +805,8 @@ impl Machine<'_> {
             "shorten >" => style.shorten[1] = self.long(value, SIZE)?,
             "shorten <" => style.shorten[0] = self.long(value, SIZE)?,
             "x" | "y" => {
-                let own = value
-                    .text()
-                    .strip_prefix('(')
-                    .and_then(|t| t.strip_suffix(')'));
                 let axis = usize::from(name == "y");
-                style.units[axis] = match own {
-                    Some(own) => self.local(&value.part(1..1 + own.len()), style)?,
-                    None if axis == 0 => [self.long(value, SIZE)?, 0.0],
-                    None => [0.0, self.long(value, SIZE)?],
-                };
+                style.units[axis] = self.unit(value, style, axis)?;
             }
             "scale" | "xscale" | "yscale" => {
                 let by = self.number(value)?;
@@ -772,6 +851,16 @@ impl Machine<'_> {
         Ok(())
     }
 
+    /// Where one step along an axis leads.
+    fn unit(&mut self, value: &Bit, style: &Style, axis: usize) -> Result<Point, Fault> {
+        let inner = value.text().strip_prefix('(');
+        if let Some(inner) = inner.and_then(|t| t.strip_suffix(')')) {
+            return self.local(&value.part(1..1 + inner.len()), style);
+        }
+        let long = self.long(value, SIZE)?;
+        Ok(if axis == 0 { [long, 0.0] } else { [0.0, long] })
+    }
+
     /// Takes what only nodes have.
     fn of_node(
         &mut self,
@@ -795,9 +884,10 @@ impl Machine<'_> {
             }
             "align" => {
                 style.align = match text {
-                    "left" | "flush left" | "justify" => -1,
-                    "right" | "flush right" => 1,
-                    _ => 0,
+                    "left" | "flush left" | "justify" => Some(-1),
+                    "right" | "flush right" => Some(1),
+                    "none" => None,
+                    _ => Some(0),
                 }
             }
             "font" | "node font" => {
@@ -819,11 +909,14 @@ impl Machine<'_> {
                 style.anchor = Some(way.ok_or_else(|| Fault::new(option.place(), OPTION))?);
             }
             "pos" => style.share = Some(self.number(value)?.clamp(0.0, 1.0)),
-            "auto" => (style.beside, style.swap) = (text != "false", text == "right"),
-            "label" => style.labels.push(value.clone()),
+            "auto" => beside(style, text != "false", text == "right"),
+            "label" => kept(&mut style.labels, value)?,
             "name" => style.name = Some(value.clone()),
             "at" => style.at = Some(value.clone()),
-            "node distance" => style.distance = self.pair(value, CM)?,
+            "node distance" => {
+                style.distance = self.far(value, style)?;
+                style.both = value.cut(" and ").is_some();
+            }
             "on grid" => style.on_grid = text != "false",
             "initial text" => style.initial_text = Some(value.clone()),
             "initial where" => style.initial = direction(text),
@@ -836,15 +929,18 @@ impl Machine<'_> {
     fn of_way(&mut self, style: &mut Style, name: &str, value: &Bit) -> Result<bool, Fault> {
         let text = value.text();
         match name {
-            "radius" => style.radius = [self.long(value, CM)?; 2],
-            "x radius" => style.radius[0] = self.long(value, CM)?,
-            "y radius" => style.radius[1] = self.long(value, CM)?,
+            "radius" => style.radius = self.pair_along(value, style, [0, 1])?,
+            "x radius" => style.radius[0] = self.along(value, style, 0)?,
+            "y radius" => style.radius[1] = self.along(value, style, 1)?,
             "start angle" => style.arc[0] = Some(self.number(value)?),
             "end angle" => style.arc[1] = Some(self.number(value)?),
             "delta angle" => style.arc[2] = Some(self.number(value)?),
-            "step" => style.step = [self.long(value, CM)?; 2],
-            "xstep" => style.step[0] = self.long(value, CM)?,
-            "ystep" => style.step[1] = self.long(value, CM)?,
+            "step" => {
+                let [x, y] = self.pair_along(value, style, [0, 1])?;
+                style.step = [x[0], y[1]];
+            }
+            "xstep" => style.step[0] = self.along(value, style, 0)?[0],
+            "ystep" => style.step[1] = self.along(value, style, 1)?[1],
             "domain" => {
                 let (a, b) = value
                     .cut(":")
@@ -856,9 +952,13 @@ impl Machine<'_> {
                 self.check_number(value, (1.0..=2_000.0).contains(&count))?;
                 style.samples = count as usize;
             }
-            "variable" => text
-                .trim_start_matches('\\')
-                .clone_into(&mut style.variable),
+            "variable" => {
+                let name = text.trim_start_matches('\\');
+                if name.len() > 40 {
+                    return Err(Fault::new(value.place(), OPTION));
+                }
+                name.clone_into(&mut style.variable);
+            }
             "bend left" | "bend right" => {
                 let turn = self.number(value)?;
                 bent(style, if name == "bend left" { turn } else { -turn });
@@ -879,6 +979,12 @@ impl Machine<'_> {
         Ok(true)
     }
 
+    /// A distance upwards and one to the side.
+    fn far(&mut self, bit: &Bit, style: &Style) -> Result<Point, Fault> {
+        let [up, side] = self.pair_along(bit, style, [1, 0])?;
+        Ok([up[1], side[0]])
+    }
+
     /// `right=1cm of a`, `above=2pt` and the like.
     fn placed(&mut self, style: &mut Style, way: Point, value: &Bit) -> Result<(), Fault> {
         let text = value.text();
@@ -894,12 +1000,13 @@ impl Machine<'_> {
         let far = match far {
             // One length on a slant is the length of the slant.
             Some(far) if far.cut(" and ").is_none() && way[0] != 0.0 && way[1] != 0.0 => {
-                let long = self.long(&far, CM)? * std::f64::consts::FRAC_1_SQRT_2;
-                Some([long; 2])
+                let far = self.far(&far, style)?;
+                Some(far.map(|long| long * std::f64::consts::FRAC_1_SQRT_2))
             }
-            Some(far) => Some(self.pair(&far, CM)?),
+            Some(far) => Some(self.far(&far, style)?),
             None => None,
         };
+        style.anchor = None;
         style.placing = Some(Placing {
             way,
             far,

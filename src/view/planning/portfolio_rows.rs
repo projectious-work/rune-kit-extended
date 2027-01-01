@@ -10,6 +10,7 @@ use super::portfolio::pick;
 use super::portfolio_axis::Axis;
 use super::portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::plan::{Conflict, Period, ProjectFigures, end_shift};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, PortfolioMessages, fill};
@@ -257,7 +258,7 @@ impl<S: 'static> Says<'_, S> {
     }
 
     fn names(&self, title: &str, under: Option<String>) -> El {
-        let title = text(title.to_owned())
+        let title = text(effort::name(title))
             .font(self.kit.ty.ui_medium)
             .color(self.kit.c.text_base)
             .single_line()

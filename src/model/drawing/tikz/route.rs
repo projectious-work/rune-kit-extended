@@ -14,6 +14,8 @@ use crate::model::drawing::lines::{bezier, corners};
 use crate::model::drawing::{Tip, Tone};
 
 const PATH: &str = "This part of a path is not known here; the whole path was left out.";
+const CORNERS: &str = "All corners of a path are alike here.";
+const TURNED: &str = "Nodes are not turned here.";
 const TEXT: &str = "Write the text of the node in braces, such as: {A}";
 /// How far the leads of a curve reach, as a share of the way, as in TikZ.
 const PULL: f64 = 0.3915;
@@ -36,6 +38,8 @@ struct Route {
     style: Style,
     subs: Vec<Sub>,
     at: Spot,
+    /// The node that was written last here, where edges begin.
+    from: Option<Spot>,
     /// From where `+` counts.
     base: Point,
     start: Spot,
@@ -52,6 +56,8 @@ struct Raw {
     at: Option<Point>,
     text: Option<Bit>,
     point: bool,
+    /// Whether it is the label of another node.
+    label: bool,
     /// The side that touches its place, for what the library puts beside a node.
     side: Option<Point>,
 }
@@ -118,13 +124,13 @@ fn along(points: &[Point], share: f64) -> (Point, Point) {
     (place, way)
 }
 
-/// Part of an ellipse around `middle`.
-fn arc(middle: Point, [x, y]: Point, [from, to]: [f64; 2]) -> Vec<Point> {
+/// Part of an ellipse around `middle`, with where its two radii lead.
+fn arc(middle: Point, [x, y]: [Point; 2], [from, to]: [f64; 2]) -> Vec<Point> {
     let count = ((to - from).abs() / 4.0).ceil().clamp(4.0, 360.0);
     let point = |step: usize| {
         let turn = from + (to - from) * step as f64 / count;
         let [a, b] = polar(turn, 1.0);
-        plus(middle, [a * x, b * y])
+        plus(middle, plus(times(x, a), times(y, b)))
     };
     (0..=count as usize).map(point).collect()
 }
@@ -183,7 +189,19 @@ impl Route {
         self.arrive(to);
     }
 
+    /// Lets the edges behind a node begin at its outline.
+    fn begins_at(&mut self, (name, frame): (String, Frame)) {
+        if frame.shape != Form::Point {
+            let at = frame.at;
+            self.from = Some(Spot {
+                at,
+                node: Some((name, frame)),
+            });
+        }
+    }
+
     fn arrive(&mut self, to: Spot) {
+        self.from = None;
         let name = to.node.as_ref().map(|(name, _)| name.clone());
         if self.subs.is_empty() {
             self.first.clone_from(&name);
@@ -218,6 +236,7 @@ impl Machine<'_> {
             base: origin.at,
             start: origin.clone(),
             at: origin,
+            from: None,
             style,
             subs: Vec::new(),
             part: Vec::new(),
@@ -229,7 +248,8 @@ impl Machine<'_> {
         let place = self.items.len();
         if let Some(first) = first {
             let raw = self.raw(&mut walk, first == "coordinate", &route)?;
-            self.node(&raw, &route, bit, false)?;
+            let node = self.node(&raw, &route, bit, false)?;
+            route.begins_at(node);
         }
         while let Some(next) = walk.peek() {
             self.work.spend(1, || bit.place())?;
@@ -246,7 +266,12 @@ impl Machine<'_> {
         match next {
             '[' => {
                 if let Some(options) = walk.group('[')? {
+                    let rounded = route.style.rounded;
                     self.apply(&mut route.style, &options, 0)?;
+                    if route.style.rounded != rounded && !route.subs.is_empty() {
+                        route.style.rounded = rounded;
+                        self.leave_out(Fault::new(options.place(), CORNERS))?;
+                    }
                 }
                 return Ok(());
             }
@@ -287,7 +312,9 @@ impl Machine<'_> {
             "node" | "coordinate" => {
                 let raw = self.raw(walk, word == "coordinate", route)?;
                 let bit = walk.bit.clone();
-                self.node(&raw, route, &bit, false)
+                let node = self.node(&raw, route, &bit, false)?;
+                route.begins_at(node);
+                Ok(())
             }
             "cycle" => {
                 route.jump(route.start.clone());
@@ -329,6 +356,9 @@ impl Machine<'_> {
         let closes = walk.takes_word("cycle");
         let to = if closes {
             route.start.clone()
+        } else if walk.takes("()") {
+            // The same node again, as in a loop.
+            route.at.clone()
         } else {
             self.spot(walk, &mut route.base, &route.style)?
         };
@@ -397,14 +427,16 @@ impl Machine<'_> {
                 at: None,
                 text: Some(text),
                 point: false,
+                label: false,
                 side: None,
             };
-            let outer = (route.style.beside, route.style.swap);
+            let outer = route.style.clone();
             let placed = raw.options.iter().any(|o| direction(o.text()).is_some());
             route.style.beside = !placed;
             route.style.swap ^= swap;
+            (route.style.anchor, route.style.placing) = (None, None);
             self.node(&raw, route, &walk.bit, true)?;
-            (route.style.beside, route.style.swap) = outer;
+            route.style = outer;
         }
         Ok(())
     }
@@ -416,14 +448,16 @@ impl Machine<'_> {
         if let Some(options) = walk.group('[')? {
             self.apply(&mut style, &options, 0)?;
         }
+        let at = route.from.clone().unwrap_or_else(|| route.at.clone());
         let mut own = Route {
             style,
             subs: Vec::new(),
-            at: route.at.clone(),
+            at: at.clone(),
+            from: None,
             base: route.base,
-            start: route.at.clone(),
+            start: at.clone(),
             part: Vec::new(),
-            first: route.at.node.as_ref().map(|(name, _)| name.clone()),
+            first: at.node.as_ref().map(|(name, _)| name.clone()),
             last: None,
         };
         let place = self.items.len();
@@ -463,7 +497,7 @@ impl Machine<'_> {
         if let Some(options) = walk.group('[')? {
             self.apply(style, &options, 0)?;
         } else if let Some(size) = walk.group('(')? {
-            style.radius = self.pair(&size, CM)?;
+            style.radius = self.pair_along(&size, style, [0, 1])?;
         }
         Ok(())
     }
@@ -496,7 +530,7 @@ impl Machine<'_> {
                 Some(self.number(&end.bare())?),
                 None,
             ];
-            style.radius = self.pair(&radius.bare(), CM)?;
+            style.radius = self.pair_along(&radius.bare(), &style, [0, 1])?;
         } else {
             self.radii(walk, &mut style)?;
         }
@@ -505,7 +539,8 @@ impl Machine<'_> {
         let start = start.unwrap_or(0.0);
         let end = end.or(by.map(|by| start + by)).unwrap_or(start);
         let [x, y] = polar(start, 1.0);
-        let middle = [-x * style.radius[0], -y * style.radius[1]];
+        let [a, b] = style.radius;
+        let middle = plus(times(a, -x), times(b, -y));
         let points = arc(middle, style.radius, [start, end]);
         self.points(points.len(), &walk.bit)?;
         let from = route.at.at;
@@ -605,6 +640,9 @@ impl Machine<'_> {
                 let from = route.at.at;
                 route.add(vec![from, first], true);
             }
+            if !joins && at == 0 {
+                route.start = Spot::free(first);
+            }
             if line.len() > 1 {
                 route.add(line, !style.smooth);
             }
@@ -635,6 +673,7 @@ impl Machine<'_> {
             at: None,
             text: None,
             point,
+            label: false,
             side: None,
         };
         loop {
@@ -658,7 +697,23 @@ impl Machine<'_> {
 
     /// Places a node and everything around it. `between` says that it stands on the last part of the
     /// path and not at its end.
-    fn node(&mut self, raw: &Raw, route: &Route, bit: &Bit, between: bool) -> Result<(), Fault> {
+    fn node(
+        &mut self,
+        raw: &Raw,
+        route: &Route,
+        bit: &Bit,
+        between: bool,
+    ) -> Result<(String, Frame), Fault> {
+        self.deeper(bit, |own| own.placed_node(raw, route, bit, between))
+    }
+
+    fn placed_node(
+        &mut self,
+        raw: &Raw,
+        route: &Route,
+        bit: &Bit,
+        between: bool,
+    ) -> Result<(String, Frame), Fault> {
         let outer = &route.style;
         let mut style = outer.for_node();
         if raw.point {
@@ -666,13 +721,15 @@ impl Machine<'_> {
         } else {
             self.apply_named(&mut style, "every node", 0)?;
         }
+        if raw.label {
+            (style.draw, style.fill) = (None, None);
+            self.apply_named(&mut style, "every label", 0)?;
+        }
         for options in &raw.options {
             self.apply(&mut style, options, 0)?;
         }
-        let axes = style.matrix.axes;
-        let scale = axes[0][0].hypot(axes[0][1]);
-        if scale < 0.85 {
-            style.font.shrink();
+        if style.shape != Form::Point {
+            self.scaled(&mut style, raw, bit)?;
         }
         let text = raw.text.as_ref().filter(|_| style.shape != Form::Point);
         let mut lines = match text {
@@ -682,6 +739,9 @@ impl Machine<'_> {
         if let Some(wide) = style.wide {
             lines = self.wrapped(&lines, wide, &style)?;
         }
+        // Each line of a text is laid out on its own.
+        let more = lines.len().saturating_sub(1);
+        Work::take(&mut self.work.items, more, || bit.place())?;
         let half = self.size(&lines, &style);
         let mut frame = Frame {
             at: [0.0; 2],
@@ -708,7 +768,7 @@ impl Machine<'_> {
             if let Some(of) = &placing.of {
                 let beside = self.frame_of(of, outer)?;
                 let middles = placing.middles || style.on_grid;
-                if middles && slant && placing.middles {
+                if middles && slant && placing.far.is_none() && (placing.middles || !style.both) {
                     by = times(by, std::f64::consts::FRAC_1_SQRT_2);
                 }
                 at = if middles {
@@ -718,7 +778,7 @@ impl Machine<'_> {
                     beside.side(placing.way)
                 };
             } else {
-                way = Some(times(placing.way, -1.0));
+                way = way.or(Some(times(placing.way, -1.0)));
             }
             at = plus(at, by);
         } else if let (Some((_, run)), None, true) = (on, way, style.beside) {
@@ -732,30 +792,42 @@ impl Machine<'_> {
         frame.at = minus(plus(at, style.matrix.shift), corner);
         let name = raw.name.as_ref().or(style.name.as_ref());
         let name = name.map(|name| name.text().trim().to_owned());
-        if let Some(name) = name.clone().filter(|name| !name.is_empty()) {
+        let name = name.unwrap_or_default();
+        if !name.is_empty() {
             self.work.spend(name.len(), || bit.place())?;
-            self.nodes.insert(name, frame);
+            self.nodes.insert(name.clone(), frame);
         }
+        let here = (name.clone(), frame);
         if style.shape == Form::Point {
-            return Ok(());
+            self.around(&style, outer, frame, bit)?;
+            return Ok(here);
         }
-        let drawn = NodeItem {
-            frame,
-            name: name.unwrap_or_default(),
-            lines,
-            font: style.font.style(),
-            tone: style.text.unwrap_or(style.color).strong(),
-            fill: style
-                .fill
-                .map(|own| own.unwrap_or(style.color).ink(style.opacity[1])),
-            outline: style.draw.map(|own| PathItem::stroke(&style, own)),
-            rounded: style.rounded,
-            double: style.double,
-            align: style.align,
-            inner: style.inner[0],
-        };
+        let drawn = shown(&style, frame, name, lines);
         self.item(Item::Node(drawn), bit)?;
-        self.around(&style, frame, bit)
+        self.around(&style, outer, frame, bit)?;
+        Ok(here)
+    }
+
+    /// Makes a node and its letters larger or smaller. Turned ones are only named.
+    fn scaled(&mut self, style: &mut Style, raw: &Raw, bit: &Bit) -> Result<(), Fault> {
+        let [[a, b], [c, d]] = style.matrix.axes;
+        if b.abs() > 1e-6 || c.abs() > 1e-6 || a < 0.0 || d < 0.0 {
+            let place = raw.options.first().unwrap_or(bit).place();
+            self.leave_out(Fault::new(place, TURNED))?;
+        }
+        let by = [a.hypot(b), c.hypot(d)];
+        if by[0] < 0.85 {
+            style.font.shrink();
+        } else if by[0] > 1.2 {
+            style.font.grow();
+        }
+        for axis in [0, 1] {
+            style.inner[axis] *= by[axis];
+            style.least[axis] *= by[axis];
+        }
+        style.wide = style.wide.map(|wide| wide * by[0]);
+        style.rounded *= by[0];
+        Ok(())
     }
 
     /// The node or place beside which another one stands.
@@ -779,7 +851,19 @@ impl Machine<'_> {
     }
 
     /// The labels of a node, and the arrow to a first state.
-    fn around(&mut self, style: &Style, frame: Frame, bit: &Bit) -> Result<(), Fault> {
+    fn around(
+        &mut self,
+        style: &Style,
+        outer: &Style,
+        frame: Frame,
+        bit: &Bit,
+    ) -> Result<(), Fault> {
+        if style.labels.is_empty() && style.quotes.is_empty() && style.initial.is_none() {
+            return Ok(());
+        }
+        // What belongs to a node has the style of its path, not that of the node.
+        let mut beside = outer.for_node();
+        (beside.anchor, beside.placing) = (None, None);
         let mut labels = Vec::new();
         for label in &style.labels {
             let mut walk = Walk::new(label.clone());
@@ -807,17 +891,14 @@ impl Machine<'_> {
                 }
                 (None, None) => (frame.side([0.0, 1.0]), [0.0, 1.0]),
             };
-            let mut own = style.for_node();
-            own.styles = Default::default();
-            own.shape = Form::Rectangle;
-            own.least = [0.0; 2];
-            own.wide = None;
+            let own = beside.clone();
             let raw = Raw {
                 options: options.into_iter().collect(),
                 name: None,
                 at: Some(at),
                 text: Some(text),
                 point: false,
+                label: true,
                 side: Some(times(side, -1.0)),
             };
             self.node(&raw, &still(own), bit, false)?;
@@ -825,10 +906,7 @@ impl Machine<'_> {
         if let Some(way) = style.initial {
             let end = frame.side(way);
             let start = plus(end, times(way, INITIAL));
-            let mut own = style.for_node();
-            own.styles = Default::default();
-            own.shape = Form::Rectangle;
-            own.least = [0.0; 2];
+            let mut own = beside;
             own.draw = Some(None);
             own.tips = [Tip::None, Tip::Arrow];
             own.shorten = [0.0, SIZE];
@@ -845,6 +923,7 @@ impl Machine<'_> {
                 at: Some(start),
                 text: Some(text.unwrap_or_else(|| Bit::new("start".into()))),
                 point: false,
+                label: false,
                 side: Some(times(way, -1.0)),
             };
             self.node(&raw, &still(own), bit, false)?;
@@ -933,6 +1012,31 @@ impl Machine<'_> {
     }
 }
 
+/// A node as it is drawn.
+fn shown(style: &Style, frame: Frame, name: String, mut lines: Vec<Words>) -> NodeItem {
+    let seen = style.opacity.map(|v| v > 0.0);
+    if !seen[0] {
+        lines.clear();
+    }
+    NodeItem {
+        frame,
+        name,
+        lines,
+        font: style.font.style(),
+        tone: style.text.unwrap_or(style.color).strong(),
+        fill: style
+            .fill
+            .filter(|_| seen[1])
+            .map(|own| own.unwrap_or(style.color).ink(style.opacity[1])),
+        outline: (style.draw.filter(|_| seen[0])).map(|own| PathItem::stroke(style, own)),
+        rounded: style.rounded,
+        double: style.double,
+        // A text with a width begins at the left, as in TeX.
+        align: style.align.unwrap_or(-i8::from(style.wide.is_some())),
+        wide: style.wide,
+    }
+}
+
 /// A path that stands at the origin, for what belongs to a node.
 fn still(style: Style) -> Route {
     let origin = Spot::free([0.0; 2]);
@@ -940,6 +1044,7 @@ fn still(style: Style) -> Route {
         style,
         subs: Vec::new(),
         at: origin.clone(),
+        from: None,
         base: [0.0; 2],
         start: origin,
         part: Vec::new(),
@@ -990,7 +1095,8 @@ fn finished(route: Route) -> Option<PathItem> {
         style, mut subs, ..
     } = route;
     subs.retain(|sub| sub.points.len() > 1);
-    let (draws, fills) = (style.draw, style.fill);
+    let draws = style.draw.filter(|_| style.opacity[0] > 0.0);
+    let fills = style.fill.filter(|_| style.opacity[1] > 0.0);
     if subs.is_empty() || (draws.is_none() && fills.is_none()) {
         return None;
     }
@@ -1030,6 +1136,7 @@ fn finished(route: Route) -> Option<PathItem> {
         stroke,
         fill: fills.map(|own| own.unwrap_or(style.color).ink(style.opacity[1])),
         even_odd: style.even_odd,
+        double: style.double,
         help: style.help || stroke.is_some_and(|s| s.tone == Tone::Faint),
         ends: [route.first, route.last],
     })

@@ -1,6 +1,8 @@
 //! A [`Flow`] that several people change at the same time (`co-editing`).
 
-use super::{Flow, FlowChange};
+use std::collections::HashSet;
+
+use super::{Flow, FlowChange, MOST_FLOW_LINKS};
 use crate::model::base::{Id, Joint};
 
 /// Of a change of several things, what has gone meanwhile is left out: the rest still counts.
@@ -11,44 +13,51 @@ impl Joint for Flow {
         fitting(self, change).is_some_and(|change| Flow::apply(self, &change).is_ok())
     }
 
+    fn weight(change: &FlowChange) -> usize {
+        1 + match change {
+            FlowChange::Add { nodes, links } => nodes.len() + links.len(),
+            FlowChange::Remove { nodes, links } => nodes.len() + links.len(),
+            FlowChange::Move(all) => all.len(),
+            _ => 0,
+        }
+    }
+
+    /// Each change copies the graph some times, and each link of it looks through all others.
+    fn cost(&self, changes: &[FlowChange]) -> usize {
+        let brought = changes.iter().map(|change| match change {
+            FlowChange::Add { links, .. } => links.len().min(MOST_FLOW_LINKS),
+            _ => 0,
+        });
+        let brought: usize = brought.sum();
+        let links = (self.links().count() + brought).min(MOST_FLOW_LINKS);
+        let copies = 50 * (self.nodes().count() + links) * changes.len();
+        copies + 20 * brought * links
+    }
+
     fn inverse(&self, change: &FlowChange) -> Option<FlowChange> {
         Flow::apply(&mut self.clone(), &fitting(self, change)?).ok()
     }
 
     fn same(change: &FlowChange, other: &FlowChange) -> bool {
         match (change, other) {
-            (FlowChange::Move(own), FlowChange::Move(theirs)) => own
-                .iter()
-                .any(|(id, _)| theirs.iter().any(|(other, _)| id == other)),
+            (FlowChange::Move(own), FlowChange::Move(theirs)) => {
+                let theirs: HashSet<&Id> = theirs.iter().map(|(id, _)| id).collect();
+                own.iter().any(|(id, _)| theirs.contains(id))
+            }
             (FlowChange::Rename { id, .. }, FlowChange::Rename { id: other, .. }) => id == other,
             (FlowChange::Remove { nodes, .. }, FlowChange::Rename { id, .. }) => nodes.contains(id),
             (FlowChange::Remove { nodes, .. }, FlowChange::Move(theirs)) => {
+                let nodes: HashSet<&Id> = nodes.iter().collect();
                 theirs.iter().any(|(id, _)| nodes.contains(id))
             }
-            (FlowChange::Remove { nodes, .. }, FlowChange::Add { links, .. }) => links
-                .iter()
-                .any(|link| nodes.contains(&link.from().node) || nodes.contains(&link.to().node)),
+            (FlowChange::Remove { nodes, .. }, FlowChange::Add { links, .. }) => {
+                let nodes: HashSet<&Id> = nodes.iter().collect();
+                let mut ends = links.iter().flat_map(|link| [link.from(), link.to()]);
+                ends.any(|end| nodes.contains(&end.node))
+            }
             _ => false,
         }
     }
-}
-
-/// The things that `add` takes, as if it got one after the other. It gets all of them at once and
-/// halves only what it refuses, because each call copies the graph.
-fn taken<T: Clone>(all: &[T], add: &mut impl FnMut(&[T]) -> bool) -> Vec<T> {
-    if all.is_empty() {
-        return Vec::new();
-    }
-    if add(all) {
-        return all.to_vec();
-    }
-    if all.len() == 1 {
-        return Vec::new();
-    }
-    let (first, second) = all.split_at(all.len() / 2);
-    let mut out = taken(first, add);
-    out.extend(taken(second, add));
-    out
 }
 
 /// The part of a change that this graph can take; `None` if there is none.
@@ -58,15 +67,7 @@ fn fitting(flow: &Flow, change: &FlowChange) -> Option<FlowChange> {
     };
     match change {
         FlowChange::Add { nodes, links } => {
-            let mut next = flow.clone();
-            let nodes = taken(nodes, &mut |nodes| {
-                let (nodes, links) = (nodes.to_vec(), Vec::new());
-                Flow::apply(&mut next, &FlowChange::Add { nodes, links }).is_ok()
-            });
-            let links = taken(links, &mut |links| {
-                let (nodes, links) = (Vec::new(), links.to_vec());
-                Flow::apply(&mut next, &FlowChange::Add { nodes, links }).is_ok()
-            });
+            let (nodes, links) = flow.fitting(nodes, links);
             (!nodes.is_empty() || !links.is_empty()).then_some(FlowChange::Add { nodes, links })
         }
         FlowChange::Remove { nodes, links } => {
@@ -115,12 +116,6 @@ mod tests {
         };
         let nodes = (0..400).map(|at| node(&name(at), 0.0)).collect();
         let links = vec![link("cn", "c", "n1"), link("cx", "c", "gone")];
-        let mut calls = 0;
-        let kept = taken(&[1, 2, 3, 4, 5, 6, 7, 8], &mut |some: &[i32]| {
-            calls += 1;
-            !some.contains(&3)
-        });
-        assert_eq!((kept, calls), (vec![1, 2, 4, 5, 6, 7, 8], 7));
         assert!(Joint::apply(&mut flow, &FlowChange::Add { nodes, links }));
         assert_eq!(flow.nodes().count(), 3 + 399);
         assert!(flow.link(&Id::new("cn")).is_some());

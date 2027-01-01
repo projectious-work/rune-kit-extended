@@ -20,7 +20,8 @@ prevails for them.
 ## Drawing
 
 - **TKZ-010** Lines SHALL end at the outline of the nodes that they join, unless the code names an anchor.
-- **TKZ-011** Colors SHALL become those of the theme, mixed with the ground as the code says, and the widths of lines its steps. Text on a
+- **TKZ-011** Colors SHALL become those of the theme, and the widths of lines its steps. Grounds SHALL be mixed as the code says;
+  lines and texts SHALL keep their full color. Text on a
   filled node SHALL be readable in the light and in the dark.
 - **TKZ-012** Formulas in texts SHALL be set as in the other drawings.
 - **TKZ-013** Nodes with a text SHALL be parts of the drawing that keys and assistive technology reach.

@@ -46,7 +46,7 @@ clipping, decorations, patterns, pictures in pictures, three dimensions, turned 
 
 | Risk | Level | Response |
 |---|---|---|
-| A text means something else than in TeX, and nobody notices | medium | What is not known is named; places and loops have tests against the rules of the manual |
+| A text means something else than in TeX, and nobody notices | medium | What is not known is named; sizes are compared with those of a real TeX in tests |
 | Code of others is made to need very long | medium | Limits for length, depth, work, points and parts |
 | People expect all of TikZ | medium | The help and the page say what is read |
 

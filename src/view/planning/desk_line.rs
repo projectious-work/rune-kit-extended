@@ -9,7 +9,7 @@ use rune_kit::{Kit, glyphs};
 use super::common::{Link, is_narrow, sign_button};
 use super::desk::{Act, Moves};
 use super::parts::{button, words};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::plan::Part;
 use crate::view::patterns::{FoldedLine, ToolItem};
 use crate::view::tokens::{PlanningTokens, caption, measures};
@@ -284,6 +284,7 @@ impl<S: 'static, T, E> Link<S, T, E> {
         kit: &Kit,
         dismiss: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
+        let said = effort::brief(said);
         let layout = measures(kit);
         let label = &self.messages.gantt_dismiss;
         let dismiss = button(

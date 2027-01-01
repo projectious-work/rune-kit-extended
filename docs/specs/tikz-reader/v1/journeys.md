@@ -16,7 +16,7 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `TKZ-001` to `TKZ-004` | test | Unit tests in `src/model/drawing/tikz/tests.rs`, with places and loops from the rules of the manual |
+| `TKZ-001` to `TKZ-004` | test | Unit tests in `src/model/drawing/tikz/tests.rs`, with sizes of 40 pictures as `pdflatex` gives them |
 | `TKZ-005`, `TKZ-006` | test | Changed texts and greedy texts there, `tests/hostile_input.rs` |
 | `TKZ-007` | test | `tests/hostile_input.rs` |
 | `TKZ-010` to `TKZ-013` | test | Unit tests, `tests/tikz_reader.rs`; pictures in the light and in the dark |

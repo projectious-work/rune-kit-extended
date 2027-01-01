@@ -1,0 +1,94 @@
+slug = "canvas"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "canvas@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-131"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = false
+architecture = "The canvas is one more component inside the library."
+module = "It stands in the new modules model.canvas and view.canvas."
+network = "The library opens no connection and reads no file."
+data = "Nothing is stored; the drawing stays in the memory of the application, which saves it."
+process = "The user draws, the application saves the drawing and gives pictures and views of its own."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "The component is new; nothing that applications use today changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A drawing with a chart and a picture"
+caption = "The tools are above the ground. A chart of the application stands beside the drawing."
+alt = "The page Canvas. A frame with an ellipse, a diamond and three boxes in five colors, lines between them, a title that is underlined by hand, a bar chart and a picture of a garden."
+file = "design/canvas.png"
+
+[[view]]
+kind = "screen"
+title = "A whiteboard for a team"
+caption = "Notes with reactions, a board of tasks, a table and a mind map stand in frames on one canvas."
+alt = "The page Whiteboard. Twelve notes in three colors under three headings, below them a board with four columns of tasks, at the right a mind map and a table."
+file = "design/whiteboard.png"
+
+[[view]]
+kind = "screen"
+title = "Planning poker"
+caption = "All cards show together; the group agrees on an estimate."
+alt = "The canvas with the panel Planning poker: median 8, three bars with the names of four people, and the cards from 0 to 89. Two marks on the drawing are comments."
+file = "design/poker.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "The most used tools are in the row, the others in its menu."
+alt = "The same drawing, small, in a narrow window below seven tools."
+file = "design/phone.png"
+
+[[view]]
+kind = "screen"
+title = "Contents and map"
+caption = "A panel lists what stands on the canvas; the map in the corner shows which part one sees."
+alt = "The canvas with a list of 17 elements at the left, a chosen frame, and a small map at the lower right."
+file = "design/panels.png"
+
+[[view]]
+kind = "screen"
+title = "The look of a shape"
+caption = "The panel offers only what fits the chosen element."
+alt = "The canvas with a chosen triangle and a panel at the right with colors of lines and areas, widths, dashes, styles, corners and opacity."
+file = "design/look.png"
+
+[[view]]
+kind = "screen"
+title = "A board from the panel"
+caption = "A board, a table or a time line begins with some tasks and is filled in on the canvas."
+alt = "The panel Insert with six kinds of objects, and a board with three columns and three tasks beside it."
+file = "design/board.png"
+
+[[view]]
+kind = "screen"
+title = "Together on one board"
+caption = "The others have a pointer with their name and a frame around what they have chosen."
+alt = "The page Whiteboard with four round signs of people at the upper right. Two notes have a colored frame with the names Ada Lind and Ben Okafor, and beside them two pointers with the same names."
+file = "design/together.png"
+
+[[view]]
+kind = "screen"
+title = "A vote"
+caption = "The panel shows how many votes each note has and who gave them."
+alt = "The page Canvas with a panel for the vote and the timer, and marks with votes on the notes."
+file = "design/votes.png"
+
+[[view]]
+kind = "screen"
+title = "A card over a column"
+caption = "The place opens where the card snaps in."
+alt = "A board with four columns. A card floats over the column In review, whose edge is marked, and a free place shows below it."
+file = "design/landing.png"

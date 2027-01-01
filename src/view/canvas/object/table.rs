@@ -12,6 +12,7 @@ use crate::model::canvas::{CellRange, Table, TableAxis};
 use crate::view::canvas::paint::{Colors, aligned};
 use crate::view::canvas::writing::Fonts;
 use crate::view::messages::{CanvasTableMessages, fill};
+use crate::view::render::writable;
 use crate::view::tokens::{measures, text_roles};
 
 mod act;
@@ -209,7 +210,7 @@ impl Painter<'_> {
         }
         let align = cell.map(|cell| cell.align).unwrap_or_default();
         out.child(
-            text(words.to_owned())
+            text(writable(words))
                 .font(style(self.table, at, &self.fonts))
                 .color(self.colors.ink(self.setting.look.ink))
                 .align(aligned(align))

@@ -111,6 +111,9 @@ fn run(text: &str, measure: Measure<'_>) -> Result<Found, NotationError> {
         items: Vec::new(),
         nodes: std::collections::BTreeMap::new(),
         colors: std::collections::BTreeMap::new(),
+        exported: Vec::new(),
+        behind: 0,
+        nested: 0,
         left_out: Vec::new(),
         known: BTreeSet::new(),
     };

@@ -223,6 +223,31 @@ fn sec006_a_document_is_read_with_any_line_break() {
     assert!(begun.elapsed().as_secs() < 10);
 }
 
+/// Formulas among very many other parts, and as many as everyday documents have.
+#[test]
+fn sec006_formulas_among_many_other_parts_do_not_take_long() {
+    for part in [
+        "[a](b) $x$\n",
+        "*a* $x$ ",
+        "$$x$$\n\na\n\n",
+        "\\(x\\) `a` ",
+        "a $x$ b\n",
+        "a $x$ b\n\n",
+    ] {
+        let begun = std::time::Instant::now();
+        let mut document = DocumentState::new("d");
+        let long = part.repeat(1_000_000 / part.len());
+        let read = document.set_source(long, &DocumentLimits::default());
+        let took = begun.elapsed().as_secs_f32();
+        println!("{part:?}: {took:.1} s, {}", read.is_ok());
+        assert!(took < 5.0, "{part:?} took {took} s");
+    }
+    let page = "See [the plan](https://example.org) for *all* values of $x$ and $y$.\n\n";
+    let mut document = DocumentState::new("d");
+    let limits = DocumentLimits::default();
+    document.set_source(page.repeat(2_000), &limits).unwrap();
+}
+
 /// A table whose cells all hold the same text, after their place.
 struct Same {
     ids: Vec<Id>,

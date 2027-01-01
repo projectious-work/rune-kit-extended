@@ -1,0 +1,674 @@
+//! Names and texts of others in every view that shows many of them: none is so long or so dense with marks
+//! that a view takes long. A view that is new belongs here.
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![cfg(all(
+    feature = "biology",
+    feature = "canvas",
+    feature = "document-view",
+    feature = "drawings",
+    feature = "maps",
+    feature = "node-editor",
+    feature = "notices",
+    feature = "operations",
+    feature = "scheduling",
+    feature = "viewers"
+))]
+
+use std::time::Instant as Clock;
+
+use rune_kit_extended::model::base::{Id, Loadable};
+use rune_kit_extended::model::biology::Phylogeny;
+use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
+use rune_kit_extended::model::drawing::Tikz;
+use rune_kit_extended::model::graph::{
+    Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
+    TreeItem,
+};
+use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
+use rune_kit_extended::model::plan::{
+    Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
+};
+use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
+use rune_kit_extended::model::time::{Date, Instant, Zone};
+use rune_kit_extended::model::viewers::FileEntry;
+use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
+use rune_kit_extended::rune_kit::{self, Kit};
+use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
+use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
+use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
+use rune_kit_extended::view::files::{FileManager, FileManagerState};
+use rune_kit_extended::view::graph::{
+    DrawingState, DrawingView, NetworkMapState, NetworkMapView, TopologySelection, TopologyState,
+    TopologyView, TreeDiagramState, TreeDiagramView,
+};
+use rune_kit_extended::view::map::{MapState, MapView};
+use rune_kit_extended::view::notices::{
+    Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
+};
+use rune_kit_extended::view::operations::{
+    Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
+};
+use rune_kit_extended::view::patterns::{
+    Board, BoardCard, BoardColumn, BoardState, Crumb, KanbanBoard,
+};
+use rune_kit_extended::view::planning::{
+    CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
+    NetworkView, PortfolioState, PortfolioView, ResourceState, ResourceView, RoadmapState,
+    RoadmapView,
+};
+use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
+
+const SIZE: (f32, f32) = (1_100.0, 700.0);
+/// Far more than it takes, because the tests of other programs run beside this one. Without
+/// optimization everything takes about ten times as long.
+const SECONDS: f32 = if cfg!(debug_assertions) { 15.0 } else { 1.5 };
+/// Everyday names, very long ones, and as many as fill a view of the densest that others could send.
+const COUNT: usize = 40;
+
+struct Host<S> {
+    kit: Kit,
+    state: S,
+    page: Page<S>,
+}
+
+type Page<S> = fn(&Host<S>) -> El;
+
+fn view<S>(host: &Host<S>, _: &mut Cx<Host<S>>) -> El {
+    let page = col().w_full().grow(1.0).min_h(0.0);
+    col()
+        .size(SIZE.0, SIZE.1)
+        .fill(host.kit.c.page)
+        .child(page.child((host.page)(host)))
+}
+
+/// The longest of the first frames and of those after the wheel was turned.
+fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
+    draw_with(name, state, page, None)
+}
+
+/// The same after a press on an element, which has to show another one.
+fn draw_with<S: 'static>(
+    name: &str,
+    state: S,
+    page: Page<S>,
+    press: Option<[&str; 2]>,
+) -> Option<String> {
+    let host = Host {
+        kit: Kit::neutral(false),
+        state,
+        page,
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+    let begun = Clock::now();
+    for _ in 0..2 {
+        rt.frame(1.0 / 60.0);
+    }
+    if let Some([key, shown]) = press {
+        rt.click(key);
+        rt.frame(1.0 / 60.0);
+        let there = rt.elements();
+        let shows = there.iter().any(|e| e.key.as_deref() == Some(shown));
+        assert!(shows, "{name}: {key} does not show {shown}");
+    }
+    let first = begun.elapsed().as_secs_f32();
+    let begun = Clock::now();
+    rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -600.0);
+    for _ in 0..2 {
+        rt.frame(1.0 / 60.0);
+    }
+    let next = begun.elapsed().as_secs_f32();
+    println!("{name}: {first:.2} s, {next:.2} s");
+    (first.max(next) > SECONDS).then(|| format!("{name}: {first:.2} s, {next:.2} s"))
+}
+
+fn plan(text: &str) -> Plan {
+    let day = |at: usize| Date::from_day_number(20_600 + i64::try_from(at).unwrap()).unwrap();
+    let id = |kind: &str, at: usize| Id::new(format!("{kind}{at}"));
+    let tasks = (0..COUNT).map(|at| Task::days(id("t", at), text, day(at % 9), day(at % 9 + 3)));
+    let plan = Plan::new(tasks.collect(), Vec::new()).unwrap();
+    let workers = (0..COUNT).map(|at| Worker::new(id("w", at), text, 480));
+    let work = (0..COUNT).map(|at| Assignment::share(id("a", at), id("t", at), id("w", at), 1_500));
+    plan.with_resources(workers.collect(), work.collect())
+        .unwrap()
+}
+
+fn planning(text: &str) -> Vec<Option<String>> {
+    let zone = Zone::utc;
+    let project = Project::new(Id::new("p"), text, plan(text));
+    let portfolio = Portfolio::new(vec![project]).unwrap();
+    let scenario = Scenario::new(Id::new("s"), text, portfolio);
+    let rules = CapacityRules::default;
+    vec![
+        draw("gantt", GanttState::new("g", plan(text), zone()), |h| {
+            GanttView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw("roadmap", RoadmapState::new("r", plan(text), zone()), |h| {
+            RoadmapView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw("month", CalendarState::new("c", plan(text), zone()), |h| {
+            CalendarView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw("people", ResourceState::new("w", plan(text), zone()), |h| {
+            ResourceView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw(
+            "tasks",
+            NetworkState::new("n", plan(text), zone()).unwrap(),
+            |h| {
+                NetworkView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .build(h, &h.kit)
+            },
+        ),
+        draw(
+            "capacity",
+            CapacityState::new("k", plan(text), zone(), rules()).unwrap(),
+            |h| {
+                CapacityView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .build(h, &h.kit)
+            },
+        ),
+        draw(
+            "portfolio",
+            PortfolioState::new("o", vec![scenario], zone(), rules()).unwrap(),
+            |h| {
+                PortfolioView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .build(h, &h.kit)
+            },
+        ),
+    ]
+}
+
+fn instant(at: usize) -> Instant {
+    Instant::from_millis(1_780_000_000_000 + i64::try_from(at).unwrap() * 3_600_000).unwrap()
+}
+
+/// A task that is being renamed or moved, in each view that lets the user do so.
+fn plan_edits(text: &str) -> Vec<Option<String>> {
+    let own = Id::new("t1");
+    let mut out = Vec::new();
+    for press in [
+        ["g/edit/item/rename", "g/title"],
+        ["g/edit/item/move", "g/preview"],
+    ] {
+        let mut state = GanttState::new("g", plan(text), Zone::utc());
+        state.go_to(&own);
+        out.push(draw_with(
+            press[0],
+            state,
+            |h| {
+                GanttView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .editable(true)
+                .structure(true)
+                .build(h, &h.kit)
+            },
+            Some(press),
+        ));
+    }
+    let mut roadmap = RoadmapState::new("r", plan(text), Zone::utc());
+    roadmap.go_to(&own);
+    out.push(draw_with(
+        "roadmap, moving",
+        roadmap,
+        |h| {
+            RoadmapView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .editable(true)
+            .build(h, &h.kit)
+        },
+        Some(["r/edit/move", "r/preview"]),
+    ));
+    let mut month = CalendarState::new("c", plan(text), Zone::utc());
+    month.go_to(&own);
+    out.push(draw_with(
+        "month, moving",
+        month,
+        |h| {
+            CalendarView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .editable(true)
+            .build(h, &h.kit)
+        },
+        Some(["c/edit/move", "c/preview"]),
+    ));
+    out
+}
+
+/// The form of an appointment, and the bar that names the chosen one.
+fn appointment(text: &str) -> [Option<String>; 2] {
+    let page = |h: &Host<ScheduleState>| {
+        let mut layers = Vec::new();
+        let view = ScheduleView::new(
+            "Plan",
+            |h: &Host<_>| &h.state,
+            |h: &mut Host<_>| &mut h.state,
+        )
+        .editable(true);
+        let view = view.build_in(h, &h.kit, &mut layers);
+        rune_kit::root(col().w_full().h_full().child(view), layers)
+    };
+    let when = When::Times {
+        start: instant(0),
+        end: instant(1),
+    };
+    let long = text.repeat(5);
+    let guests = (0..COUNT).map(|_| Guest::new(text));
+    let item = Appointment::new("a", &long, when).place(&long).note(&long);
+    let item = item.guests(guests);
+    let schedule = Schedule::new(vec![item.clone()]).unwrap();
+    let mut form = ScheduleState::new("s", Schedule::default(), Zone::utc());
+    form.begin_new(&item);
+    let mut bar = ScheduleState::new("s", schedule, Zone::utc());
+    bar.set_mode(ScheduleMode::Agenda);
+    [
+        draw("form of an appointment", form, page),
+        draw_with(
+            "bar of an appointment",
+            bar,
+            page,
+            Some(["s/item/a", "s/edit"]),
+        ),
+    ]
+}
+
+fn schedule(text: &str) -> [Option<String>; 2] {
+    let all = (0..COUNT).map(|at| {
+        let when = When::Times {
+            start: instant(at),
+            end: instant(at + 1),
+        };
+        Appointment::new(format!("a{at}"), text, when).note(text)
+    });
+    let schedule = Schedule::new(all.collect()).unwrap();
+    [ScheduleMode::Agenda, ScheduleMode::Week].map(|range| {
+        let mut state = ScheduleState::new("s", schedule.clone(), Zone::utc());
+        state.set_mode(range);
+        draw(&format!("schedule {range:?}"), state, |h| {
+            ScheduleView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        })
+    })
+}
+
+fn board(text: &str) -> Option<String> {
+    let columns = ["a", "b", "c"].map(|id| BoardColumn::new(id, text));
+    let cards = (0..COUNT).map(|at| {
+        BoardCard::new(format!("c{at}"), ["a", "b", "c"][at % 3], text)
+            .assignee(text)
+            .labels([text])
+    });
+    let mut state = BoardState::new("b");
+    state.set_board(Board::new(columns.to_vec(), cards.collect()).unwrap());
+    draw("board", state, |h| {
+        KanbanBoard::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    })
+}
+
+fn tree(text: &str) -> TreeDiagramState {
+    let id = |at: usize| format!("i{at}");
+    let items = (0..COUNT).map(|at| {
+        let item = TreeItem::new(id(at), text).detail(text);
+        if at == 0 {
+            item
+        } else {
+            item.below(id((at - 1) / 3))
+        }
+    });
+    let mut tree = TreeDiagramState::new("t");
+    tree.set_tree(Tree::new(items.collect()).unwrap());
+    tree.select(Some(&Id::new("i1")));
+    tree
+}
+
+fn network(text: &str) -> NetworkMapState {
+    let id = |at: usize| format!("i{at}");
+    let nodes = (0..COUNT)
+        .map(|at| NetworkNode::new(id(at), text))
+        .collect();
+    let links: Vec<_> = (2..COUNT)
+        .map(|at| (Id::new(id(0)), Id::new(id(at))))
+        .collect();
+    let mut network = NetworkMapState::new("n");
+    network.set_network(Network::new(nodes, &links, Arrangement::Forces).unwrap());
+    network.select(Some(&Id::new("i1")));
+    network
+}
+
+fn topology(text: &str) -> TopologyState {
+    let id = |at: usize| format!("i{at}");
+    let groups = vec![SystemGroup::new("g", text), SystemGroup::new("h", text)];
+    let systems = (0..COUNT).map(|at| System::new(id(at), text, Health::default()).within("g"));
+    let ways = (1..COUNT)
+        .map(|at| Connection::new(format!("c{at}"), id(0), id(at), Health::default()).name(text));
+    let mut topology = TopologyState::new("y");
+    topology.set_topology(Topology::new(groups, systems.collect(), ways.collect()).unwrap());
+    topology.select(Some(&TopologySelection::Part(Id::new("i1"))));
+    topology
+}
+
+/// The box for a name and the choice of a target.
+fn graph_edits(text: &str) -> Vec<Option<String>> {
+    let mut out = Vec::new();
+    for press in [["t/edit/rename", "t/name/0"], ["t/edit/place", "t/choice"]] {
+        let page = |h: &Host<TreeDiagramState>| {
+            TreeDiagramView::new(
+                "Tree",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .on_edit(|_, _, _| {})
+            .build(h, &h.kit)
+        };
+        out.push(draw_with(press[0], tree(text), page, Some(press)));
+    }
+    for press in [["n/edit/rename", "n/name/0"], ["n/edit/link", "n/choice"]] {
+        let page = |h: &Host<NetworkMapState>| {
+            NetworkMapView::new(
+                "Net",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .on_edit(|_, _, _| {})
+            .build(h, &h.kit)
+        };
+        out.push(draw_with(press[0], network(text), page, Some(press)));
+    }
+    for press in [["y/edit/rename", "y/name/0"], ["y/edit/place", "y/choice"]] {
+        let page = |h: &Host<TopologyState>| {
+            TopologyView::new(
+                "Systems",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .on_edit(|_, _, _| {})
+            .build(h, &h.kit)
+        };
+        out.push(draw_with(press[0], topology(text), page, Some(press)));
+    }
+    out
+}
+
+fn graphs(text: &str) -> Vec<Option<String>> {
+    let (tree, network, topology) = (tree(text), network(text), topology(text));
+    vec![
+        draw("tree", tree, |h| {
+            TreeDiagramView::new(
+                "Tree",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw("network", network, |h| {
+            NetworkMapView::new(
+                "Net",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw("topology", topology, |h| {
+            TopologyView::new(
+                "Systems",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+    ]
+}
+
+fn others(text: &str) -> Vec<Option<String>> {
+    let clock = || NoticeClock::new(instant(COUNT), Zone::utc());
+    let notices =
+        (0..COUNT).map(|at| Notice::new(format!("n{at}"), text, instant(at)).detail(text));
+    let activities =
+        (0..COUNT).map(|at| Activity::new(format!("a{at}"), text, text, instant(at)).target(text));
+    let most = &text[..text.floor_char_boundary(10_000)];
+    let threads = (0..COUNT).map(|at| CommentThread {
+        id: Id::new(format!("t{at}")),
+        about: most.to_owned(),
+        lost: false,
+        resolved: false,
+        comments: vec![Comment {
+            id: Id::new(format!("c{at}")),
+            author: most.to_owned(),
+            when: "today".into(),
+            text: most.to_owned(),
+            edited: false,
+            own: false,
+        }],
+    });
+    let mut comments = CommentsState::new("c");
+    let limited = comments.set_threads(threads.collect());
+    assert!(limited.is_ok(), "{limited:?}");
+    let entries = (0..COUNT).map(|at| FileEntry::file(format!("f{at}"), text, 48_000));
+    let root = Crumb {
+        id: Id::new("root"),
+        label: "Project".into(),
+    };
+    let files = FileManagerState::new(root, Loadable::Ready(entries.collect())).unwrap();
+    let mut catalog = CatalogState::new("r");
+    let resources = (0..COUNT)
+        .map(|at| Resource::new(format!("r{at}"), text, "Database", ResourceStatus::Healthy));
+    catalog.set_resources(resources.collect()).unwrap();
+    vec![
+        draw("notices", (clock(), notices.collect::<Vec<_>>()), |h| {
+            NoticeCenter::<Host<(NoticeClock, Vec<Notice>)>>::new("n", &h.state.1, &h.state.0)
+                .build(&h.kit)
+        }),
+        draw(
+            "activities",
+            (
+                clock(),
+                activities.collect::<Vec<_>>(),
+                ActivityState::default(),
+            ),
+            |h| {
+                let (clock, all, state) = &h.state;
+                ActivityHistory::<Host<(NoticeClock, Vec<Activity>, ActivityState)>>::new(
+                    "a",
+                    all,
+                    clock,
+                    |h| &mut h.state.2,
+                )
+                .build(state, &h.kit, &mut Vec::new())
+            },
+        ),
+        draw("comments", comments, |h| {
+            Comments::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+        }),
+        draw("files", files, |h| {
+            FileManager::new(
+                "f",
+                "Files",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit, &mut Vec::new())
+        }),
+        draw("catalog", catalog, |h| {
+            ResourceCatalog::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+                .build(h, &h.kit)
+        }),
+    ]
+}
+
+fn drawings(text: &str) -> Vec<Option<String>> {
+    // Neither a bracket nor a comma may stand in a name of the Newick format without quotes.
+    let taxa = vec![format!("'{text}'"); COUNT].join(",");
+    let phylogeny = Phylogeny::parse(&format!("({taxa});")).unwrap();
+    let place = |at: usize| {
+        let (x, y) = (at % 5, at / 5);
+        [x, y].map(|v| u16::try_from(v).map(f32::from).unwrap())
+    };
+    let mut canvas = Canvas::new();
+    let short: String = text.chars().take(6_000).collect();
+    for at in 0..COUNT {
+        let [x, y] = place(at);
+        let area = [x * 210.0, y * 85.0, 200.0, 80.0];
+        let form = match at % 3 {
+            0 => Form::Text(Words::new(short.clone())),
+            1 => Form::Rectangle,
+            _ => Form::Frame(text.to_owned()),
+        };
+        let mut element = Element::new(Id::new(format!("e{at}")), form, area);
+        if at % 3 == 1 {
+            element.label = Some(Words::new(short.clone()));
+        }
+        canvas.add(element).unwrap();
+    }
+    let places = (0..5_u8).map(|at| {
+        let place = [20.0 * f64::from(at), 10.0 * f64::from(at)];
+        MapPlace::new(format!("p{at}"), text, place)
+    });
+    let spec = MapSpec::new(text, MapShapes::world()).places(text, places.collect());
+    // The names of a picture from code of others; no sign in them means anything to TikZ.
+    let short: String = text.chars().take(700).collect();
+    let node = |at: usize| format!("\\node at ({},{}) {{{short}}};", at % 5, at / 5);
+    let code: String = (0..COUNT).map(node).collect();
+    let code = Tikz::parse(&code).unwrap();
+    vec![
+        draw("tikz", DrawingState::new("t", code), |h| {
+            DrawingView::new(
+                "Code",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        draw("phylogeny", PhylogenyState::new("p", phylogeny), |h| {
+            NotationView::new(
+                "Tree",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
+        sketch("canvas", canvas),
+        draw("map", MapState::new("m", spec).unwrap(), |h| {
+            MapView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+        }),
+    ]
+}
+
+fn sketch(name: &str, canvas: Canvas) -> Option<String> {
+    draw(name, CanvasState::new(canvas), |h| {
+        CanvasView::new(
+            "c",
+            "Sketch",
+            |h: &Host<_>| &h.state,
+            |h: &mut Host<_>| &mut h.state,
+        )
+        .build(h, &h.kit)
+    })
+}
+
+#[test]
+fn sec006_no_drawing_of_others_stops_the_application() {
+    let mut slow = Vec::new();
+    for (name, count) in [("dotted shapes", 19_000_usize), ("jagged lines", 400)] {
+        let mut canvas = Canvas::new();
+        let mut seed = 7_u32;
+        let mut any = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            f32::from(u16::try_from(seed >> 16).unwrap()) / 65_536.0
+        };
+        let all = (0..count).map(|at| {
+            let (form, side) = if count > 1_000 {
+                (Form::Ellipse, 60.0)
+            } else {
+                let points = (0..1_000).map(|_| [any() * 900.0, any() * 500.0]);
+                let line = PenLine {
+                    points: points.collect(),
+                    pressures: Vec::new(),
+                };
+                (Form::Pen(line), 500.0)
+            };
+            let place = [any() * 1_000.0, any() * 600.0];
+            let area = [place[0], place[1], side, side];
+            let mut element = Element::new(Id::new(format!("e{at}")), form, area);
+            element.look.dashes = Dashes::Dotted;
+            element
+        });
+        canvas.add_all(all.collect::<Vec<_>>()).unwrap();
+        slow.extend(sketch(name, canvas));
+    }
+    assert!(slow.is_empty(), "{slow:#?}");
+}
+
+fn all(text: &str) {
+    let mut slow = planning(text);
+    slow.extend(plan_edits(text));
+    slow.extend(schedule(text));
+    slow.extend(appointment(text));
+    slow.push(board(text));
+    slow.extend(graphs(text));
+    slow.extend(graph_edits(text));
+    slow.extend(others(text));
+    slow.extend(drawings(text));
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:#?}");
+}
+
+#[test]
+fn sec006_no_view_takes_long_for_signs_that_join() {
+    all(&"->".repeat(10_000));
+}
+
+#[test]
+fn sec006_no_view_takes_long_for_telugu() {
+    all(&"క్ష్మ్యై".repeat(400));
+}
+
+#[test]
+fn sec006_no_view_takes_long_for_burmese() {
+    all(&"ကြွေ့ှို့".repeat(400));
+}

@@ -3,13 +3,17 @@
 use super::SIZE;
 
 /// The points of TeX in a centimeter.
-pub(super) const CM: f64 = 28.452_74 * SIZE;
+const CENTIMETER: f64 = 28.452_74;
+/// The points of the drawing in a centimeter.
+pub(super) const CM: f64 = CENTIMETER * SIZE;
 const DEEPEST: usize = 40;
+/// No picture has larger numbers.
+const MOST: f64 = 1e9;
 
 pub(super) const NUMBER: &str = "Write a number or a calculation, such as: 2*sin(30)";
 const UNKNOWN: &str = "This function is not known here.";
 
-/// A number, and whether it is a length with a unit. Lengths are in points of the drawing.
+/// A number, and whether it is a length with a unit. Lengths are in points of TeX.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Value {
     pub(super) number: f64,
@@ -17,10 +21,10 @@ pub(super) struct Value {
 }
 
 impl Value {
-    /// A length; a number without a unit counts as so many of `one`.
+    /// A length in points of the drawing; a number without a unit counts as so many of `one`.
     pub(super) fn long(self, one: f64) -> f64 {
         if self.unit {
-            self.number
+            self.number * SIZE
         } else {
             self.number * one
         }
@@ -44,6 +48,9 @@ pub(super) fn value(text: &str) -> Result<Value, &'static str> {
     };
     let number = reader.sum()?;
     reader.skip();
+    if number.abs() > MOST {
+        return Err("This number is too large.");
+    }
     if reader.rest.is_empty() && number.is_finite() {
         Ok(Value {
             number,
@@ -62,12 +69,13 @@ pub(super) fn plain(text: &str) -> Number {
 /// How long a unit is.
 fn unit(name: &str) -> Option<f64> {
     Some(match name {
-        "pt" | "bp" | "px" => SIZE,
-        "cm" => CM,
-        "mm" => CM / 10.0,
-        "in" => CM * 2.54,
-        "em" => 10.0 * SIZE,
-        "ex" => 4.3 * SIZE,
+        "pt" | "px" => 1.0,
+        "bp" => 1.003_75,
+        "cm" => CENTIMETER,
+        "mm" => CENTIMETER / 10.0,
+        "in" => 72.27,
+        "em" => 10.0,
+        "ex" => 4.3,
         _ => return None,
     })
 }
@@ -263,13 +271,17 @@ mod tests {
         same("pi r", 180.0);
         same(".5", 0.5);
         same("Mod(-1,3)", 2.0);
-        assert_eq!(value("1cm").unwrap().number, CM);
+        assert_eq!(value("1cm").unwrap().long(1.0), CM);
+        // As in TeX, a number beside a length counts as points.
+        same("1cm + 20", CENTIMETER + 20.0);
+        same("2cm/1cm", 2.0);
         assert!(value("2*3mm").unwrap().unit);
         for wrong in [
             "", "1+", "(1", "foo(2)", "1/0", "3 apples", "pow(2)", "ln(-1)", "é",
         ] {
             assert!(value(wrong).is_err(), "{wrong}");
         }
+        assert!(value("10^300").is_err() && value("1e9*2").is_err());
         assert!(value(&"(".repeat(100_000)).is_err());
         assert_eq!([0.1 + 0.2, -0.0, 3.0].map(written), ["0.3", "0", "3"]);
     }

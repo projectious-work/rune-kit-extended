@@ -5,6 +5,7 @@ use rune::{Color, El, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::model::{BoardCard, BoardColumn, Geometry};
+use crate::model::base::effort;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{Design, caption, measures};
 
@@ -159,7 +160,7 @@ pub(super) fn header(
         .gap(layout.space.related)
         .a11y_hidden()
         .child(
-            text(column.title.clone())
+            text(effort::name(&column.title))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .single_line()
@@ -256,7 +257,7 @@ fn tags(kit: &Kit, labels: &[String]) -> El {
             .fill(kit.c.layer_02)
             .min_w(0.0)
             .child(
-                text(label.clone())
+                text(effort::name(label))
                     .font(style)
                     .color(kit.c.text_muted)
                     .single_line()
@@ -298,7 +299,10 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         .filter(|s| !s.is_empty())
         .collect();
     let line = |value: String, color| {
-        let line = text(value).font(caption(kit)).color(color).single_line();
+        let line = text(effort::name(&value))
+            .font(caption(kit))
+            .color(color)
+            .single_line();
         line.truncate().min_w(0.0)
     };
     let last = match state {
@@ -325,7 +329,7 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         .description(said.join(", "))
         .focus_selected(marks.selected)
         .child(
-            text(card.title.clone())
+            text(effort::name(&card.title))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap()

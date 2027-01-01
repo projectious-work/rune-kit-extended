@@ -3,7 +3,7 @@
 
 use super::Fault;
 use super::bit::{Bit, Walk, close, letters};
-use super::calc::{self, CM, NUMBER, Value};
+use super::calc::{self, NUMBER, Value};
 use super::run::Machine;
 use super::style::{Style, direction};
 
@@ -187,6 +187,17 @@ impl Spot {
     }
 }
 
+/// Numbers without a unit count along the axes of the style, and lengths on the sheet.
+fn along(value: Value, style: &Style, axis: usize) -> Point {
+    if value.unit {
+        let mut way = [0.0, 0.0];
+        way[axis] = value.long(1.0);
+        way
+    } else {
+        times(style.units[axis], value.number)
+    }
+}
+
 impl Machine<'_> {
     pub(super) fn value(&mut self, bit: &Bit) -> Result<Value, Fault> {
         self.work.spend(bit.text().len() + 1, || bit.place())?;
@@ -203,12 +214,23 @@ impl Machine<'_> {
         self.value(bit).map(|value| value.long(one))
     }
 
-    /// One length, or two with `and` between them.
-    pub(super) fn pair(&mut self, bit: &Bit, one: f64) -> Result<Point, Fault> {
-        match bit.cut(" and ") {
-            Some((a, b)) => Ok([self.long(&a, one)?, self.long(&b, one)?]),
-            None => self.long(bit, one).map(|both| [both, both]),
-        }
+    /// What a length is to the right (0) or upwards (1).
+    pub(super) fn along(&mut self, bit: &Bit, style: &Style, axis: usize) -> Result<Point, Fault> {
+        self.value(bit).map(|value| along(value, style, axis))
+    }
+
+    /// The same for one length, which counts for both axes, or for two with `and` between them.
+    pub(super) fn pair_along(
+        &mut self,
+        bit: &Bit,
+        style: &Style,
+        axes: [usize; 2],
+    ) -> Result<[Point; 2], Fault> {
+        let (a, b) = match bit.cut(" and ") {
+            Some((a, b)) => (self.value(&a)?, self.value(&b)?),
+            None => self.value(bit).map(|both| (both, both))?,
+        };
+        Ok([along(a, style, axes[0]), along(b, style, axes[1])])
     }
 
     /// The place at which a path goes on: `(..)`, `+(..)` or `++(..)`.
@@ -248,6 +270,10 @@ impl Machine<'_> {
 
     /// A place before the shift and scale of the path.
     pub(super) fn local(&mut self, inside: &Bit, style: &Style) -> Result<Point, Fault> {
+        self.deeper(inside, |own| own.local_place(inside, style))
+    }
+
+    fn local_place(&mut self, inside: &Bit, style: &Style) -> Result<Point, Fault> {
         self.work
             .spend(inside.text().len() + 1, || inside.place())?;
         let inside = inside.trim();
@@ -282,17 +308,7 @@ impl Machine<'_> {
         let parts = inside.split(',');
         if let [x, y] = parts.as_slice() {
             let (x, y) = (self.value(&x.bare())?, self.value(&y.bare())?);
-            // Numbers without a unit count along the axes.
-            let along = |value: Value, axis: usize| {
-                if value.unit {
-                    let mut way = [0.0, 0.0];
-                    way[axis] = value.number;
-                    way
-                } else {
-                    times(style.units[axis], value.number)
-                }
-            };
-            return Ok(plus(along(x, 0), along(y, 1)));
+            return Ok(plus(along(x, style, 0), along(y, style, 1)));
         }
         if parts.len() > 2 {
             return Err(Fault::new(inside.place(), DEEP));
@@ -303,9 +319,9 @@ impl Machine<'_> {
                 Some(degrees) => degrees,
                 None => self.number(&turn.bare())?,
             };
-            let [x, y] = self.pair(&far, CM)?;
+            let [x, y] = self.pair_along(&far, style, [0, 1])?;
             let way = polar(degrees, 1.0);
-            return Ok([way[0] * x, way[1] * y]);
+            return Ok(plus(times(x, way[0]), times(y, way[1])));
         }
         if let Some(dot) = text.rfind('.') {
             let frame = self.nodes.get(text[..dot].trim()).copied();
@@ -396,7 +412,7 @@ impl Machine<'_> {
         } else {
             let value = self.value(&share)?;
             if value.unit {
-                value.number / far.max(f64::MIN_POSITIVE)
+                value.long(1.0) / far.max(f64::MIN_POSITIVE)
             } else {
                 value.number
             }

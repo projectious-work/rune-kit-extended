@@ -73,8 +73,7 @@ fn left_out(text: &str) -> Vec<&str> {
 
 #[test]
 fn a_document_shows_its_first_picture() {
-    let text = AUTOMATON.replace("node {1} ()", "node {1} (q1)");
-    let drawing = good(&text);
+    let drawing = good(AUTOMATON);
     let names = names(&drawing);
     for name in [
         "$q_0$",
@@ -309,6 +308,60 @@ pub(super) fn greedy() -> Vec<String> {
     ]
 }
 
+/// Each of these lies in itself as often as it is asked to.
+fn deep(times: usize) -> Vec<String> {
+    let own = |a: &str, m: &str, b: &str| a.repeat(times) + m + &b.repeat(times);
+    vec![
+        format!(r"\node{} {{x}};", own("[label={", "y", "}]")),
+        format!(r"\node[label={}] {{x}};", own("{[label=", "y", "]z}")),
+        format!(r"\draw (0,0) -- ({}0,0);", "0,0|-".repeat(times)),
+        format!(r"\draw (0,0) -- ({}1,1);", "[]".repeat(times)),
+        format!(r"\draw (0,0) -- ({}1,1);", own("[shift={(", "1,1", ")}]")),
+        format!(r"\draw (0,0) -- ({});", own("$(", "1,1", ")$")),
+        format!(r"\draw[{}] (0,0) -- (1,1);", own("style={", "red", "}")),
+        format!(r"\draw[{}] (0,0) -- (1,1);", own("x={([", "red", "]1,1)}")),
+        format!(r"\draw[{}circle] (0,0) -- (1,1);", "shape=".repeat(times)),
+        format!(
+            r"{}\draw (0,0) -- (1,1);{}",
+            "{".repeat(times),
+            "}".repeat(times)
+        ),
+        r"\node[label=a] {b};".replace("label=a", &"label=a,".repeat(times)),
+    ]
+}
+
+/// A small stack is enough for whatever lies within each other.
+#[test]
+fn deep_code_needs_little_stack() {
+    let run = || {
+        for text in [3, 400, 5_000].into_iter().flat_map(deep) {
+            if let Ok(tikz) = Tikz::parse(&text) {
+                let _ = drawn(&tikz);
+            }
+        }
+        for text in deep(3) {
+            assert!(Tikz::parse(&text).is_ok(), "{text}");
+        }
+    };
+    let small = std::thread::Builder::new().stack_size(1 << 20);
+    small.spawn(run).unwrap().join().unwrap();
+}
+
+#[test]
+fn what_is_copied_or_laid_out_counts() {
+    let refused = |text: &str| assert!(Tikz::parse(text).is_err(), "{}", &text[..40]);
+    let lines = r"a\".repeat(20);
+    refused(&format!(r"\foreach \x in {{1,...,60}} \node {{{lines}}};"));
+    let value = "x".repeat(50_000);
+    refused(&format!(
+        r"\def\a{{{value}}} {} \draw (0,0) -- (1,1);",
+        r"{\def\b{}}".repeat(100)
+    ));
+    let quotes = r#""","#.repeat(1_000);
+    let text = format!(r"\begin{{scope}}[{quotes}] \draw (0,0) -- (1,1); \end{{scope}}");
+    assert!(!left_out(&text).is_empty());
+}
+
 /// Without limits none of them would end.
 #[test]
 fn greedy_code_ends_soon() {
@@ -430,4 +483,228 @@ fn the_caret_gets_what_fits_there() {
     assert_eq!(offered("\\node (one) {A}; \\node[right=of ¦"), ["one"]);
     assert!(offered("\\node {A ¦").is_empty());
     assert!(offered("% \\dr¦").is_empty());
+}
+
+/// Width and height in points of TeX, as `pdflatex` with TikZ of TeX Live 2023 gives them.
+const SIZES: &[(&str, [f64; 2])] = &[
+    (r"\draw[x=2cm,y=2cm] (0,0) circle (1);", [114.2, 114.2]),
+    (r"\draw[x=2cm,y=2cm] (0,0) -- (0:1);", [57.3, 0.4]),
+    (r"\draw[x=2cm,y=2cm] (1,0) arc (0:90:1);", [57.3, 57.3]),
+    (r"\draw[x=2cm,y=2cm] (0,0) grid (2,2);", [114.2, 114.2]),
+    (
+        r"\fill[blue] plot[domain=1:2] (\x,{\x}) -- (2,0) -- cycle;",
+        [28.5, 56.9],
+    ),
+    (
+        r"\foreach \x in {1,3,...,8} \draw (\x,0) -- (\x,1);",
+        [171.1, 28.9],
+    ),
+    (
+        r"\foreach \x in {0.5,...,3} \draw (\x,0) -- (\x,1);",
+        [57.3, 28.9],
+    ),
+    (
+        r"\foreach \x in {2,3,...,1} \draw (\x,0) -- (\x,1);",
+        [28.9, 28.9],
+    ),
+    (
+        r"\def\p{0} \foreach \x in {1,2,3} { \draw (\p,0) -- (\x,1); \xdef\p{\x} }",
+        [85.8, 28.9],
+    ),
+    (
+        r"\def\p{1} { \xdef\p{3} } \draw (0,0) -- (\p,0);",
+        [85.8, 0.4],
+    ),
+    (
+        r"\pgfmathsetmacro{\r}{1cm} \draw (0,0) -- (\r pt,0);",
+        [28.9, 0.4],
+    ),
+    (r"\draw (0,0) -- (1cm+20,0);", [48.9, 0.4]),
+    (
+        r"\def\f{\x*\x} \draw plot[domain=0:2,samples=3] (\x,{\f});",
+        [57.3, 114.2],
+    ),
+    (
+        r"\def\x{1} \def\y{\x} \def\x{3} \draw (0,0) -- (\y,0);",
+        [85.8, 0.4],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,above right=of a] {};",
+        [86.2, 86.2],
+    ),
+    (
+        r"\begin{scope}[on grid,node distance=2cm] \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,above right=of a] {}; \end{scope}",
+        [69.1, 69.1],
+    ),
+    (
+        r"\begin{scope}[on grid,node distance=1cm and 2cm] \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,above right=of a] {}; \end{scope}",
+        [85.8, 57.3],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,above right=1cm of a] {};",
+        [77.8, 77.8],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,on grid,above right=2cm of a] {};",
+        [69.1, 69.1],
+    ),
+    (
+        r"\node[draw,minimum size=1cm,above right=1cm] {}; \fill (0,0) circle (1pt);",
+        [50.0, 50.0],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,on grid,above right=1cm and 2cm of a] {};",
+        [85.8, 57.3],
+    ),
+    (
+        r"\begin{scope}[x=2cm,y=2cm] \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,right=1 of a] {}; \end{scope}",
+        [114.6, 28.9],
+    ),
+    (
+        r"\begin{scope}[x=2cm,y=2cm,node distance=1] \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,right=of a] {}; \end{scope}",
+        [114.6, 28.9],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,above=1 of a] {};",
+        [28.9, 86.2],
+    ),
+    (
+        r"\draw (1,1) -- +(1,0) -- +(0,1) -- ++(2,2) -- +(1,0);",
+        [85.8, 57.3],
+    ),
+    (r"\draw[scale=2,xshift=1cm] (0,0) -- (1,0);", [57.3, 0.4]),
+    (
+        r"\path (0,0) node[draw,minimum size=1cm] (a) {} edge[draw] (2,0);",
+        [71.5, 28.9],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {} edge (2,0) edge (0,2);",
+        [71.5, 71.5],
+    ),
+    (
+        r"\draw (0,0) -- (0,1); \node[draw,minimum size=1cm,anchor=west,above=2cm] {};",
+        [28.9, 86.0],
+    ),
+    (
+        r"\draw (0,0) -- (0,1); \node[draw,minimum size=1cm,above=2cm,anchor=west] {};",
+        [29.1, 71.5],
+    ),
+    (
+        r"\draw[above] (0,0) -- node[auto,draw,minimum size=1cm] {} (4,0);",
+        [114.2, 29.1],
+    ),
+    (
+        r"\begin{scope}[auto] \draw (0,0) -- node[below,draw,minimum size=1cm] {} (4,0); \end{scope}",
+        [114.2, 29.1],
+    ),
+    (
+        r"\foreach \x in {5,...,1} \draw (\x,0) -- (\x,1);",
+        [114.2, 28.9],
+    ),
+    (
+        r"\foreach \x [count=\i] in {d,...,a} \draw (\i,0) -- (\i,1);",
+        [85.8, 28.9],
+    ),
+    (
+        r"\node[draw,scale=2,minimum size=1cm,inner sep=0pt] {};",
+        [57.3, 57.3],
+    ),
+    (
+        r"\node[draw,scale=0.5,text width=4cm,inner sep=0pt,minimum height=1cm] {};",
+        [57.3, 14.6],
+    ),
+    (
+        r"\draw[x=2cm] (0,0) circle [x radius=1, y radius=2];",
+        [114.2, 114.2],
+    ),
+    (r"\draw[y=2cm] (0,0) -- (45:1 and 2);", [20.5, 80.9]),
+    (
+        r"\draw plot coordinates {(1,0) (2,1)} -- (3,0) -- cycle;",
+        [57.3, 28.9],
+    ),
+    (
+        r"\node[draw,minimum size=1cm] (a) {}; \draw (a) -- (2,0) edge (3,0);",
+        [100.0, 28.9],
+    ),
+    (
+        r"\begin{scope}[scale=2,transform shape] \node[draw,minimum size=1cm,label={[draw,minimum size=1cm]above:{}}] {}; \end{scope}",
+        [57.3, 115.0],
+    ),
+    (
+        r"\pgfmathsetlengthmacro{\r}{1cm+2pt} \draw (0,0) -- (\r,0);",
+        [30.9, 0.4],
+    ),
+    (
+        r"\node[draw,circle,minimum size=1cm] (a) {}; \path (a) edge[loop below] node[draw,minimum size=1cm] {} ();",
+        [28.9, 74.1],
+    ),
+    (
+        r"\coordinate[label={[draw,minimum size=1cm]above:{}}] (A) at (0,0); \draw (A) -- (1,0);",
+        [43.1, 29.1],
+    ),
+];
+
+#[test]
+fn drawings_are_as_large_as_those_of_tex() {
+    for (text, want) in SIZES {
+        let size = good(text).size().map(|v| f64::from(v) / SIZE);
+        // TeX counts the width of a line too, and the bends of a loop differ a little.
+        let near = [0, 1].map(|i| (size[i] - want[i]).abs() < 2.0);
+        assert_eq!(near, [true; 2], "{text}: {size:?}, in TeX {want:?}");
+    }
+}
+
+/// Each is a case that an early version drew in another way than TikZ without a word.
+#[test]
+fn what_options_mean_is_as_in_tikz() {
+    let paints = |text: &str| {
+        let boxes = good(text).marks().to_vec().into_iter();
+        boxes
+            .filter_map(|mark| match mark {
+                Mark::Box { paint, .. } => Some((paint.fill.is_some(), paint.outline)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let text = r"\tikzset{b/.style={draw, fill=red}} \node[b, draw=none] {A}; \node[b, fill=none] at (2,0) {B};";
+    let seen: Vec<_> = paints(text)
+        .iter()
+        .map(|(f, o)| (*f, o.is_some()))
+        .collect();
+    assert_eq!(seen, [(true, false), (false, true)]);
+    // The last color wins, and a node on a path takes color and dashes of its line.
+    let text = r"\draw[draw=blue, red, dashed] (0,0) -- (1,0) node[draw] {A};";
+    let outline = paints(text)[0].1.unwrap();
+    assert_eq!((outline.tone, outline.dash), (Tone::Bad, Dash::Dashed));
+    assert!(
+        names(&good(
+            r"\coordinate[label=above:$A$] (A) at (0,0); \draw (A) -- (1,0);"
+        ))
+        .contains(&"$A$")
+    );
+    // What is invisible is not drawn, and a double line has a gap.
+    let count = |text: &str| good(text).marks().len();
+    assert_eq!(
+        count(r"\draw (0,0) -- (1,0); \draw[opacity=0] (0,1) -- (1,1);"),
+        1
+    );
+    assert_eq!(count(r"\draw[double] (0,0) -- (1,0);"), 2);
+    // The layer behind comes first.
+    let text = r"\node[draw] {A}; \begin{pgfonlayer}{background} \fill (-1,-1) rectangle (1,1); \end{pgfonlayer}";
+    assert!(matches!(good(text).marks()[0], Mark::Outline { .. }));
+    for (text, place) in [
+        (r"\node[rotate=90] {A};", "rotate=90"),
+        (
+            r"\tikzset{every pin/.style={red}} \node {A};",
+            "every pin/.style={red}",
+        ),
+        (
+            r"\draw[rounded corners] (0,0) -- (1,0) [sharp corners] -- (1,1);",
+            "sharp corners",
+        ),
+    ] {
+        let found = left_out(text);
+        assert_eq!(found.len(), 1, "{text}: {found:?}");
+        assert!(place.contains(found[0]), "{text}: {found:?}");
+    }
 }

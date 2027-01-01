@@ -8,7 +8,8 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextArea};
 use super::state::{Comment, CommentThread, CommentsState, Work};
 use super::view::{CommentEvent, Link};
 use crate::model::base::Id;
-use crate::model::base::effort::{Room, brief};
+use crate::model::base::effort::{Room, brief, name};
+use crate::model::base::unseen::revealed_name;
 use crate::view::messages::{CommentMessages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 
@@ -68,7 +69,7 @@ impl<S: 'static> Cards<S> {
                     .fill(self.kit.c.border_base),
             )
             .child(
-                text(brief(words.to_owned()))
+                text(name(words))
                     .font(caption(&self.kit))
                     .color(self.kit.c.text_muted)
                     .wrap()
@@ -89,7 +90,7 @@ impl<S: 'static> Cards<S> {
             .about(&thread.about)
             .key(key)
             .role("button")
-            .label(brief(thread.about.clone()))
+            .label(name(&thread.about))
             .min_h(layout.target)
             .items_center()
             .radius(layout.shape.small)
@@ -149,7 +150,8 @@ impl<S: 'static> Cards<S> {
         let key = state.thread_key(&thread.id);
         let first = thread.comments.first();
         let author = first.map(|c| c.author.clone()).unwrap_or_default();
-        let name = brief(fill(&messages.conversation, &[("name", &author)]));
+        let author = revealed_name(&author);
+        let name = fill(&messages.conversation, &[("name", &name(&author))]);
         let about = self.opener(thread, format!("{key}/open"));
         let lost = thread.lost.then(|| {
             text(messages.lost.clone())
@@ -267,14 +269,14 @@ impl<S: 'static> Cards<S> {
             .items_center()
             .gap(layout.space.related)
             .child(
-                text(brief(comment.author.clone()))
+                text(name(&revealed_name(&comment.author)))
                     .font(strong)
                     .color(kit.c.text_base)
                     .wrap()
                     .min_w(0.0),
             )
             .child(
-                text(brief(when))
+                text(name(&when))
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()
@@ -297,7 +299,14 @@ impl<S: 'static> Cards<S> {
             };
             return out.children(self.form(state, form));
         }
-        let pieces_of = self.room.whole(&comment.text).into_iter().map(|piece| {
+        // One that is too much work with the others ends early; it is all there once it is open.
+        let active = state.active.as_ref() == Some(&thread.id);
+        let shown = if active {
+            self.room.coded(comment.text.clone())
+        } else {
+            self.room.text(comment.text.clone())
+        };
+        let pieces_of = self.room.whole(&shown).into_iter().map(|piece| {
             text(piece.to_owned())
                 .font(roles.style(roles.body))
                 .color(kit.c.text_base)
@@ -306,7 +315,6 @@ impl<S: 'static> Cards<S> {
         });
         let words = col().key(format!("{key}/words")).self_stretch();
         let out = out.child(words.children(pieces_of));
-        let active = state.active.as_ref() == Some(&thread.id);
         if !active || !comment.own || !self.link.writes() {
             return out;
         }
