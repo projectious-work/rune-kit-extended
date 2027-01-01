@@ -87,15 +87,16 @@ on the computer, or with `scripts/scene-gallery.sh serve` in a browser. The user
 | 2027-01-01 | browser | 2D, 1,000 moving objects | 60.0 | 18.00 | 5.00 | - | yes |
 
 Session 2027-01-01, macOS: release build of `main` from that day on the owner's Mac, Rune `6e57ad774e94`, window
-1200 x 800, [result as copied](performance/scene-trial-2027-01-01-macos.txt).
+1200 x 800, [result as copied](performance/scene-trial-2027-01-01-macos.txt). The commit was not noted.
 
 Session 2027-01-01, browser: release build on the same Mac, window 1659 x 1032,
 [result as copied](performance/scene-trial-2027-01-01-browser.txt). A browser gives no time of the graphics card, and here
 all times are whole milliseconds. The result does not name the browser.
 
 Verdict 2027-01-01: all eight scenes are fast enough on macOS and in the browser. The frames come at the pace of a 60 Hz
-screen, so the figures do not show how much faster the scenes could be drawn. Not measured: more than 10,000
-objects, 100,000 points or 1,000,000 triangles, a screen with 120 Hz, other computers and phones.
+screen, so the figures do not show how much faster the scenes could be drawn. The surface has 999,698 triangles. Not
+measured: 3D charts with their axes and list, more than 10,000 objects, 100,000 points or 1,000,000 triangles, a screen
+with 120 Hz, other computers and phones.
 
 ## Build budget
 

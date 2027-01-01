@@ -30,7 +30,8 @@ Some data have three axes: temperature over length and width, or effort over age
 | Step | State | Deviation |
 |---|---|---|
 | Code and its tests | done | None |
-| Trial on the Mac and in a browser | not started | None |
+| Speed of scenes on the Mac and in a browser | done | None; `scene-trial@v1` (2027-01-01) |
+| Trial of this part by people | not started | None |
 
 ## What you or others have to do
 
@@ -51,4 +52,4 @@ Some data have three axes: temperature over length and width, or effort over age
 
 The application gives the axes with name, range and way of writing numbers, and either heights over two lists of places or series of points. The chart is a scene: it turns, zooms and shows everything as other scenes do. Axes with numbers stand at the edges that do not cover the data.
 
-Pressing a surface or a point marks it and shows its three numbers below. The list holds the same numbers. A surface has a legend with its lowest and highest value, a cloud one with its series.
+Pressing a surface or a point marks it and shows its three numbers below. The list holds the same numbers. A surface has a legend with its lowest and highest value, also a cloud with one series. A cloud with several names its series.
