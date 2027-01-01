@@ -25,6 +25,15 @@ pub struct Mesh {
     /// A value from 0 to 1 at each corner, for [`crate::Tone::Ramp`].
     pub(crate) values: Vec<f32>,
     pub(crate) triangles: Vec<[u32; 3]>,
+    /// The place of each corner in a picture, or nothing.
+    pub(crate) uvs: Vec<[f32; 2]>,
+    /// A color at each corner in sRGB with its opacity, or nothing.
+    pub(crate) colors: Vec<[u8; 4]>,
+    pub(crate) skin: Option<Skinned>,
+    /// From the corners to those that were given, where flat triangles got corners of their own.
+    given: Option<Vec<u32>>,
+    /// How many corners were given.
+    count: usize,
     bounds: [[f32; 3]; 2],
     /// Coarser meshes of the same body, each with how far it is off at most, from the finest on.
     levels: Vec<(f32, Arc<Mesh>)>,
@@ -33,6 +42,15 @@ pub struct Mesh {
 
 /// How many points of the view a coarser mesh may differ from the real one.
 const OFF: f32 = 0.25;
+
+/// What moves the corners of a mesh.
+#[derive(Clone, PartialEq)]
+pub(crate) struct Skinned {
+    pub(crate) joints: Vec<[u16; 4]>,
+    pub(crate) weights: Vec<[f32; 4]>,
+    /// The box around the corners that follow each joint; `None` for a joint without corners.
+    pub(crate) boxes: Vec<Option<[[f32; 3]; 2]>>,
+}
 
 impl std::fmt::Debug for Mesh {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -126,6 +144,11 @@ impl Mesh {
             outward: Vec::new(),
             triangles,
             levels: Vec::new(),
+            uvs: Vec::new(),
+            colors: Vec::new(),
+            skin: None,
+            given: None,
+            count,
             number: next_revision(),
         };
         match normals {
@@ -152,14 +175,102 @@ impl Mesh {
                 normals.push(direction);
             }
         }
+        self.given = Some(self.triangles.as_flattened().to_vec());
         let count = self.triangles.len() as u32;
         self.triangles = (0..count).map(|i| [i * 3, i * 3 + 1, i * 3 + 2]).collect();
         (self.positions, self.normals, self.values) = (positions, normals, values);
     }
 
+    /// One item for each corner that is drawn from one for each corner that was given.
+    fn spread<T: Copy>(&self, items: Vec<T>) -> Result<Vec<T>, SceneError> {
+        if items.len() != self.count {
+            let reason = "a mesh needs one entry for each of its corners";
+            return Err(SceneError::BadShape { reason });
+        }
+        let Some(given) = &self.given else {
+            return Ok(items);
+        };
+        let all = given.iter().filter_map(|at| items.get(*at as usize));
+        Ok(all.copied().collect())
+    }
+
+    /// Gives every corner its place in a picture, from 0 to 1: first to the right and then down.
+    /// The list has the order of the positions that [`Mesh::new`] got.
+    pub fn with_uvs(mut self, uvs: Vec<[f32; 2]>) -> Result<Mesh, SceneError> {
+        check(uvs.as_flattened(), "a mesh")?;
+        self.uvs = self.spread(uvs)?;
+        self.number = next_revision();
+        Ok(self)
+    }
+
+    /// Gives every corner a color in sRGB with its opacity. The color of the object is multiplied
+    /// by it, so an object in white ([`super::Object3::white`]) shows it as it is. The opacity does
+    /// not count yet.
+    pub fn with_colors(mut self, colors: Vec<[u8; 4]>) -> Result<Mesh, SceneError> {
+        self.colors = self.spread(colors)?;
+        self.number = next_revision();
+        Ok(self)
+    }
+
+    /// Lets every corner follow up to four joints of a [`super::Skin`] by their weights.
+    pub fn with_skin(
+        mut self,
+        joints: Vec<[u16; 4]>,
+        mut weights: Vec<[f32; 4]>,
+    ) -> Result<Mesh, SceneError> {
+        check(weights.as_flattened(), "a mesh")?;
+        let most = joints.as_flattened().iter().max().copied().unwrap_or(0);
+        if usize::from(most) >= super::MAX_JOINTS {
+            let (what, limit) = ("joints", super::MAX_JOINTS);
+            return Err(SceneError::TooMany { what, limit });
+        }
+        for weights in &mut weights {
+            let sum: f32 = weights.iter().map(|weight| weight.max(0.0)).sum();
+            *weights = if sum > 1e-6 {
+                weights.map(|weight| weight.max(0.0) / sum)
+            } else {
+                [1.0, 0.0, 0.0, 0.0]
+            };
+        }
+        let (joints, weights) = (self.spread(joints)?, self.spread(weights)?);
+        let mut boxes: Vec<Option<[[f32; 3]; 2]>> = Vec::new();
+        for ((joints, weights), position) in joints.iter().zip(&weights).zip(&self.positions) {
+            for (joint, _) in joints.iter().zip(weights).filter(|(_, w)| **w > 0.0) {
+                let joint = usize::from(*joint);
+                if boxes.len() <= joint {
+                    boxes.resize(joint + 1, None);
+                }
+                if let Some(own) = boxes.get_mut(joint) {
+                    *own = Some(own.map_or([*position; 2], |[low, high]| {
+                        let at = Vec3::from(*position);
+                        let (low, high) = (Vec3::from(low), Vec3::from(high));
+                        [low.min(at).to_array(), high.max(at).to_array()]
+                    }));
+                }
+            }
+        }
+        self.skin = Some(Skinned {
+            joints,
+            weights,
+            boxes,
+        });
+        self.number = next_revision();
+        Ok(self)
+    }
+
     /// The smallest box around it: its lowest and its highest corner.
     pub fn bounds(&self) -> [[f32; 3]; 2] {
         self.bounds
+    }
+
+    /// Whether its corners follow joints.
+    pub fn has_skin(&self) -> bool {
+        self.skin.is_some()
+    }
+
+    /// How many joints of a skin it needs.
+    pub(crate) fn joint_count(&self) -> usize {
+        self.skin.as_ref().map_or(0, |skin| skin.boxes.len())
     }
 
     /// How many triangles it has.

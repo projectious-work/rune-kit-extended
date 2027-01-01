@@ -3,6 +3,7 @@
 //! They lie in blocks: objects with the same mesh that are near to each other. A picture needs a
 //! look at the blocks only, and a change touches only the objects that changed.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -10,7 +11,7 @@ use glam::{Affine3A, Vec3, Vec4, Vec4Swizzles};
 
 use super::bytes;
 use super::solid::{Instance3, Run};
-use crate::solid::{Mesh, Object3, Scene3, Shape, next_revision};
+use crate::solid::{Object3, Scene3, Shape, next_revision};
 use crate::tone::{SceneTokens, Tone, srgb};
 
 /// How many objects a block has at most.
@@ -28,14 +29,41 @@ pub(crate) struct Hull {
 }
 
 impl Hull {
-    /// The box around a box that is placed in the scene.
-    pub(crate) fn placed([low, high]: [[f32; 3]; 2], placement: &Affine3A) -> Hull {
-        let (low, high) = (Vec3::from(low), Vec3::from(high));
-        let half = (high - low) / 2.0;
-        let axes = placement.matrix3.abs();
+    const NOTHING: Hull = Hull {
+        middle: Vec3::ZERO,
+        half: Vec3::ZERO,
+    };
+
+    /// The box around both.
+    pub(crate) fn with(&self, other: &Hull) -> Hull {
+        let low = (self.middle - self.half).min(other.middle - other.half);
+        let high = (self.middle + self.half).max(other.middle + other.half);
         Hull {
-            middle: placement.transform_point3(low + half),
-            half: Vec3::from(axes * glam::Vec3A::from(half)),
+            middle: (low + high) / 2.0,
+            half: (high - low) / 2.0,
+        }
+    }
+
+    /// Its lowest and its highest corner.
+    pub(crate) fn corners(&self) -> [[f32; 3]; 2] {
+        [self.middle - self.half, self.middle + self.half].map(Vec3::into)
+    }
+
+    /// The box between two corners.
+    pub(crate) fn of([low, high]: [[f32; 3]; 2]) -> Hull {
+        let (low, high) = (Vec3::from(low), Vec3::from(high));
+        Hull {
+            middle: (low + high) / 2.0,
+            half: (high - low) / 2.0,
+        }
+    }
+
+    /// The box around a box that is placed in the scene.
+    pub(crate) fn placed(corners: [[f32; 3]; 2], placement: &Affine3A) -> Hull {
+        let Hull { middle, half } = Hull::of(corners);
+        Hull {
+            middle: placement.transform_point3(middle),
+            half: Vec3::from(placement.matrix3.abs() * glam::Vec3A::from(half)),
         }
     }
 
@@ -97,17 +125,15 @@ impl Detail {
 struct Block {
     first: u32,
     count: u32,
-    /// The box around its mesh.
-    mesh: [[f32; 3]; 2],
     hull: Hull,
     /// The most that one of them is larger than its mesh.
     scale: f32,
 }
 
-/// The blocks with one mesh.
+/// The blocks with one mesh and one surface.
 #[derive(Clone, Debug)]
 struct Group {
-    mesh: Arc<Mesh>,
+    run: Run,
     blocks: Range<usize>,
 }
 
@@ -154,6 +180,41 @@ impl Palette {
     }
 }
 
+/// The joints of all postures in a scene, which objects can share.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Joints {
+    pub(crate) rows: Vec<[[f32; 4]; 3]>,
+    firsts: HashMap<u64, u32>,
+    /// Changes with the rows, and is never used twice.
+    pub(crate) version: u64,
+}
+
+impl Joints {
+    /// Collects the joints of these objects.
+    fn of<'a>(objects: impl Iterator<Item = &'a Object3>) -> Joints {
+        let mut joints = Joints {
+            version: next_revision(),
+            ..Joints::default()
+        };
+        for posture in objects.filter_map(|object| object.posture.as_ref()) {
+            let rows = &mut joints.rows;
+            joints.firsts.entry(posture.number()).or_insert_with(|| {
+                let first = rows.len() as u32;
+                rows.extend(posture.rows());
+                first
+            });
+        }
+        joints
+    }
+
+    /// The first joint of an object, or 0 if it has none.
+    pub(crate) fn first(&self, object: &Object3) -> u32 {
+        let posture = object.posture.as_ref();
+        let first = posture.and_then(|own| self.firsts.get(&own.number()));
+        first.copied().unwrap_or(0)
+    }
+}
+
 /// The instances of all solid objects, and where the others are in the scene.
 #[derive(Clone, Debug)]
 pub(crate) struct Bodies {
@@ -161,8 +222,8 @@ pub(crate) struct Bodies {
     from: (u64, u64),
     pub(crate) palette: Palette,
     pub(crate) instances: Vec<Instance3>,
-    /// How much larger than its mesh each of them is.
-    scales: Vec<f32>,
+    /// The box around each of them, and how much larger than its mesh it is.
+    hulls: Vec<(Hull, f32)>,
     /// The object of each instance, and the other way round.
     objects: Vec<u32>,
     places: Vec<u32>,
@@ -170,6 +231,9 @@ pub(crate) struct Bodies {
     blocks: Vec<Block>,
     /// How wide all blocks were when they were made.
     spread: f32,
+    /// The objects in a posture, and the joints of all of them.
+    posed: Vec<u32>,
+    pub(crate) joints: Joints,
     /// Objects that show what is behind them, and clouds of points.
     pub(crate) clear: Vec<u32>,
     pub(crate) clouds: Vec<u32>,
@@ -219,12 +283,14 @@ impl Bodies {
             from: (scene.revision(), colors),
             palette,
             instances: Vec::with_capacity(count),
-            scales: Vec::with_capacity(count),
+            hulls: Vec::with_capacity(count),
             objects: Vec::with_capacity(count),
             places: Vec::new(),
             groups: Vec::new(),
             blocks: Vec::with_capacity(count.div_ceil(BLOCK)),
             spread: 0.0,
+            posed: Vec::new(),
+            joints: Joints::default(),
             clear: Vec::new(),
             clouds: Vec::new(),
             moved: moved.map(|(at, _)| at),
@@ -242,12 +308,19 @@ impl Bodies {
             if object.opacity <= 0.0 {
                 continue;
             }
+            if object.posture.is_some() {
+                self.posed.push(at);
+            }
             match &object.shape {
                 Shape::Points(_) => self.clouds.push(at),
                 Shape::Mesh(_) if object.opacity < 1.0 => self.clear.push(at),
-                Shape::Mesh(mesh) => solid.push((mesh.number(), 0_u32, at, mesh)),
+                Shape::Mesh(mesh) => {
+                    let run = Run::new(mesh, object);
+                    solid.push((run.kind(), 0_u32, at, run));
+                }
             }
         }
+        self.joints = self.joints_of(scene);
         let place = |at: u32| {
             let object = scene.objects().get(at as usize);
             object.map_or(Vec3::ZERO, |object| Vec3::from(object.at))
@@ -259,11 +332,11 @@ impl Bodies {
         for (_, near, at, _) in &mut solid {
             *near = neighborhood(place(*at), low, high - low);
         }
-        solid.sort_unstable_by_key(|(mesh, near, at, _)| (*mesh, *near, *at));
+        solid.sort_unstable_by_key(|(kind, near, at, _)| (*kind, *near, *at));
         self.places = vec![NONE; scene.objects().len()];
         for own in solid.chunk_by(|a, b| a.0 == b.0) {
             let from = self.blocks.len();
-            let Some((.., mesh)) = own.first() else {
+            let Some((.., run)) = own.first() else {
                 continue;
             };
             for block in own.chunks(BLOCK) {
@@ -274,21 +347,17 @@ impl Bodies {
                     }
                     self.objects.push(*at);
                     self.instances.push(Instance3::default());
-                    self.scales.push(1.0);
+                    self.hulls.push((Hull::NOTHING, 1.0));
                 }
                 self.blocks.push(Block {
                     first,
                     count: block.len() as u32,
-                    mesh: mesh.bounds(),
-                    hull: Hull {
-                        middle: Vec3::ZERO,
-                        half: Vec3::ZERO,
-                    },
+                    hull: Hull::NOTHING,
                     scale: 1.0,
                 });
             }
             self.groups.push(Group {
-                mesh: Arc::clone(mesh),
+                run: run.clone(),
                 blocks: from..self.blocks.len(),
             });
         }
@@ -298,6 +367,11 @@ impl Bodies {
         self.spread = self.width();
     }
 
+    fn joints_of(&self, scene: &Scene3) -> Joints {
+        let posed = self.posed.iter();
+        Joints::of(posed.filter_map(|at| scene.objects().get(*at as usize)))
+    }
+
     /// Works out the instances of a block, or those of `only`, and the box around it.
     fn fill(&mut self, at: usize, only: Option<&[bool]>, scene: &Scene3, moved: Moved) {
         let Some(block) = self.blocks.get_mut(at) else {
@@ -305,28 +379,29 @@ impl Bodies {
         };
         let range = block.first as usize..(block.first + block.count) as usize;
         let own = self.objects.get(range.clone()).unwrap_or_default();
-        let scales = self.scales.get_mut(range.clone()).unwrap_or_default();
+        let hulls = self.hulls.get_mut(range.clone()).unwrap_or_default();
         let instances = self.instances.get_mut(range).unwrap_or_default();
-        let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
-        block.scale = 0.0;
-        for ((at, instance), scale) in own.iter().zip(instances).zip(scales) {
+        for ((at, instance), hull) in own.iter().zip(instances).zip(hulls.iter_mut()) {
             // Most objects did not change, and a look at each of them takes most of the time.
             if only.is_none_or(|only| only.get(*at as usize).copied().unwrap_or(true))
                 && let Some(object) = scene.objects().get(*at as usize)
             {
                 let placement = placed(*at, object, moved);
                 *instance = Instance3::new(object, &placement, &self.palette);
-                *scale = Vec3::from(object.scale).abs().max_element();
+                instance.joint = self.joints.first(object);
+                let scale = Vec3::from(object.scale).abs().max_element();
+                *hull = (Hull::placed(object.own_bounds(), &placement), scale);
             }
-            let hull = instance.hull(block.mesh);
-            low = low.min(hull.middle - hull.half);
-            high = high.max(hull.middle + hull.half);
-            block.scale = block.scale.max(*scale);
         }
-        block.hull = Hull {
-            middle: (low + high) / 2.0,
-            half: (high - low) / 2.0,
-        };
+        let all = hulls.iter().copied();
+        let whole = all.reduce(|(a, big), (b, scale)| (a.with(&b), big.max(scale)));
+        (block.hull, block.scale) = whole.unwrap_or((Hull::NOTHING, 1.0));
+    }
+
+    /// The box around all solid objects.
+    pub(crate) fn hull(&self) -> Option<Hull> {
+        let hulls = self.blocks.iter().map(|block| block.hull);
+        hulls.reduce(|a, b| a.with(&b))
     }
 
     fn width(&self) -> f32 {
@@ -355,20 +430,32 @@ impl Bodies {
         if changes.is_empty() {
             return;
         }
-        let mut touched = vec![false; self.blocks.len()];
         let mut only = vec![false; scene.objects().len()];
-        for at in changes.into_iter().flatten() {
-            if let (Some(own), Some(place)) =
-                (only.get_mut(at as usize), self.places.get(at as usize))
-                && *place != NONE
-                && !*own
-            {
-                *own = true;
-                // The blocks of a mesh are full except for the last, so the place tells no block.
-                let block = self.blocks.partition_point(|block| block.first <= *place);
-                if let Some(block) = touched.get_mut(block.wrapping_sub(1)) {
-                    *block = true;
+        for range in changes {
+            let range = range.start as usize..range.end as usize;
+            only.get_mut(range).unwrap_or_default().fill(true);
+        }
+        if self
+            .posed
+            .iter()
+            .any(|at| only.get(*at as usize) == Some(&true))
+        {
+            // The joints of one figure move those behind it in the list.
+            self.joints = self.joints_of(scene);
+            for at in &self.posed {
+                if let Some(own) = only.get_mut(*at as usize) {
+                    *own = true;
                 }
+            }
+        }
+        let mut touched = vec![false; self.blocks.len()];
+        for (place, _) in self.places.iter().zip(&only).filter(|(_, only)| **only) {
+            // The blocks of a mesh are full except for the last, so the place tells no block.
+            let block = self.blocks.partition_point(|block| block.first <= *place);
+            if *place != NONE
+                && let Some(block) = touched.get_mut(block.wrapping_sub(1))
+            {
+                *block = true;
             }
         }
         let mut ranges: Vec<Range<u32>> = Vec::new();
@@ -398,17 +485,16 @@ impl Bodies {
     pub(crate) fn within(&self, space: &Space, detail: Option<&Detail>) -> Vec<Run> {
         let mut runs: Vec<Run> = Vec::new();
         for group in &self.groups {
+            let mut is_first = true;
             for block in self.blocks.get(group.blocks.clone()).unwrap_or_default() {
                 if !space.meets(&block.hull) {
                     continue;
                 }
-                let mesh = match detail {
-                    Some(detail) => group
-                        .mesh
-                        .level_for(detail.points(&block.hull) * block.scale),
-                    None => &group.mesh,
-                };
-                match runs.last_mut() {
+                let mesh = &group.run.mesh;
+                let mesh = detail.map_or(mesh, |detail| {
+                    mesh.level_for(detail.points(&block.hull) * block.scale)
+                });
+                match runs.last_mut().filter(|_| !is_first) {
                     Some(last)
                         if last.first + last.count == block.first
                             && last.mesh.number() == mesh.number() =>
@@ -419,8 +505,10 @@ impl Bodies {
                         mesh: Arc::clone(mesh),
                         first: block.first,
                         count: block.count,
+                        ..group.run.clone()
                     }),
                 }
+                is_first = false;
             }
         }
         runs

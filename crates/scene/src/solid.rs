@@ -3,10 +3,16 @@
 //! x grows to the right, y grows up and z grows to the viewer, as in glTF. The unit is the host's.
 
 mod camera;
+mod flight;
 mod history;
+mod light;
+mod material;
 mod mesh;
+mod motion;
 mod pick;
+mod rig;
 mod shapes;
+mod sprite;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -17,9 +23,15 @@ use glam::{Affine3A, Quat, Vec3};
 use rune_kit_extended::model::base::Id;
 
 pub use camera::{Camera3, Direction, Lens, Ray};
+pub use flight::{Chase, Flight};
 pub(crate) use history::History;
+pub use light::{Lamp, Lighting, MAX_LAMPS, MAX_SHADOW_FACES, Spot, Sun};
+pub use material::Material;
 pub use mesh::{MAX_TRIANGLES, MAX_VERTICES, Mesh, Points};
+pub use motion::{Clip, Keys, MAX_KEYS, Player, Track, Way};
 pub use pick::Hit3;
+pub use rig::{Joint, MAX_JOINTS, Place3, Pose, Posture, Rig, Skin};
+pub use sprite::{MAX_SPRITES, Sprite3, Sprites};
 
 use crate::error::{SceneError, check};
 use crate::flat::MAX_OBJECTS;
@@ -30,6 +42,26 @@ static REVISION: AtomicU64 = AtomicU64::new(1);
 /// A number that no scene, mesh or picture had before.
 pub(crate) fn next_revision() -> u64 {
     REVISION.fetch_add(1, Ordering::Relaxed)
+}
+
+/// The box around another one that `place` moves.
+pub(crate) fn moved_box(place: &Affine3A, [low, high]: [[f32; 3]; 2]) -> [[f32; 3]; 2] {
+    let (low, high) = (Vec3::from(low), Vec3::from(high));
+    let middle = place.transform_point3((low + high) / 2.0);
+    let half = (high - low) / 2.0;
+    let axes = place.matrix3;
+    let reach = Vec3::from(axes.x_axis).abs() * half.x
+        + Vec3::from(axes.y_axis).abs() * half.y
+        + Vec3::from(axes.z_axis).abs() * half.z;
+    [(middle - reach).to_array(), (middle + reach).to_array()]
+}
+
+/// The box around two boxes.
+pub(crate) fn around(a: [[f32; 3]; 2], b: [[f32; 3]; 2]) -> [[f32; 3]; 2] {
+    [
+        Vec3::from(a[0]).min(Vec3::from(b[0])).to_array(),
+        Vec3::from(a[1]).max(Vec3::from(b[1])).to_array(),
+    ]
 }
 
 /// What an object is made of.
@@ -98,6 +130,10 @@ pub struct Object3 {
     pub scale: [f32; 3],
     /// What its color means.
     pub tone: Tone,
+    /// What its surface is like, or nothing for a plain one. Clouds of points have none.
+    pub material: Option<Arc<Material>>,
+    /// What moves a mesh with a skin. Without it the mesh stands as it was made.
+    pub posture: Option<Arc<Posture>>,
     /// From 0 (not there) to 1 (solid).
     pub opacity: f32,
     /// Whether people can choose it. The others are scenery and not in the list.
@@ -130,6 +166,8 @@ impl Object3 {
             turn: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0; 3],
             tone: Tone::Neutral,
+            material: None,
+            posture: None,
             opacity: 1.0,
             choosable: true,
             movable: false,
@@ -170,6 +208,24 @@ impl Object3 {
         self
     }
 
+    /// What its surface is like. The color of the object is multiplied by that of the material, so
+    /// [`Object3::white`] shows a picture as it is.
+    pub fn material(mut self, material: impl Into<Arc<Material>>) -> Object3 {
+        self.material = Some(material.into());
+        self
+    }
+
+    /// Makes it white, so that it shows the colors of its mesh and its material as they are.
+    pub fn white(self) -> Object3 {
+        self.tone(Tone::Fixed([1.0; 3]))
+    }
+
+    /// Moves a mesh with a skin.
+    pub fn posture(mut self, posture: Arc<Posture>) -> Object3 {
+        self.posture = Some(posture);
+        self
+    }
+
     /// Its state in words.
     pub fn state(mut self, state: impl Into<String>) -> Object3 {
         self.state = state.into();
@@ -203,14 +259,28 @@ impl Object3 {
     fn check(&self) -> Result<(), SceneError> {
         check(&self.scale, "an object")?;
         check(&[self.opacity], "an object")?;
+        if let Some(material) = &self.material {
+            material.check()?;
+        }
+        if let (Some(posture), Shape::Mesh(mesh)) = (&self.posture, &self.shape)
+            && (!mesh.has_skin() || posture.joints.len() < mesh.joint_count())
+        {
+            let reason = "a posture does not fit to the skin of its mesh";
+            return Err(SceneError::BadShape { reason });
+        }
         check_pose(self.at, self.turn)
     }
 
-    /// Whether a view draws it in the same way as `other`: the same shape, and both not at all,
-    /// through each other or solid.
+    /// Whether a view draws it in the same way as `other`: the same shape and surface, and both
+    /// not at all, through each other or solid.
     fn draws_like(&self, other: &Object3) -> bool {
-        let kind = |object: &Object3| (object.opacity > 0.0, object.opacity < 1.0);
-        kind(self) == kind(other) && self.shape.number() == other.shape.number()
+        let kind = |object: &Object3| {
+            let material = object.material.as_ref().map(|own| own.number());
+            let shows = (object.opacity > 0.0, object.opacity < 1.0);
+            let posed = object.posture.is_some();
+            (object.shape.number(), material, posed, shows)
+        };
+        kind(self) == kind(other)
     }
 
     /// From its own coordinates to those of the scene.
@@ -222,23 +292,18 @@ impl Object3 {
         )
     }
 
-    /// The smallest box around it in the scene.
+    /// The smallest box around it in its own coordinates, in its posture.
+    pub(crate) fn own_bounds(&self) -> [[f32; 3]; 2] {
+        let posed = match (&self.shape, &self.posture) {
+            (Shape::Mesh(mesh), Some(posture)) => posture.bounds(mesh),
+            _ => None,
+        };
+        posed.unwrap_or_else(|| self.shape.bounds())
+    }
+
+    /// A box around it in the scene.
     pub fn bounds(&self) -> [[f32; 3]; 2] {
-        let placement = self.placement();
-        let [low, high] = self.shape.bounds().map(Vec3::from);
-        let corners = (0..8_u8).map(|i| {
-            let pick = |bit: u8, low: f32, high: f32| if i & bit == 0 { low } else { high };
-            placement.transform_point3(Vec3::new(
-                pick(1, low.x, high.x),
-                pick(2, low.y, high.y),
-                pick(4, low.z, high.z),
-            ))
-        });
-        let (low, high) = corners.fold(
-            (Vec3::INFINITY, Vec3::NEG_INFINITY),
-            |(low, high), corner| (low.min(corner), high.max(corner)),
-        );
-        [low.to_array(), high.to_array()]
+        moved_box(&self.placement(), self.own_bounds())
     }
 }
 
@@ -291,6 +356,8 @@ pub struct Scene3 {
     lines: Vec<Line3>,
     notes: Vec<Note3>,
     grid: Option<f32>,
+    lighting: Option<Arc<Lighting>>,
+    sprites: Vec<Sprites>,
     revision: u64,
     history: History,
     known: Known,
@@ -305,6 +372,8 @@ impl Default for Scene3 {
             lines: Vec::new(),
             notes: Vec::new(),
             grid: None,
+            lighting: None,
+            sprites: Vec::new(),
             revision,
             history: History::new(revision),
             known: Known::default(),
@@ -335,6 +404,44 @@ impl Scene3 {
         let objects = objects.start as u32..objects.end as u32;
         self.history.note(self.revision, objects);
         self.known.bounds = OnceLock::new();
+    }
+
+    /// Lights the scene instead of drawing it with even light; nothing takes that back. On an
+    /// error the scene stays as it was.
+    pub fn set_lighting(&mut self, lighting: Option<Lighting>) -> Result<(), SceneError> {
+        if let Some(lighting) = &lighting {
+            lighting.check()?;
+        }
+        self.lighting = lighting.map(Arc::new);
+        self.touch(0..0);
+        Ok(())
+    }
+
+    /// Lights the scene, as [`Scene3::set_lighting`].
+    pub fn lit(mut self, lighting: Lighting) -> Result<Scene3, SceneError> {
+        self.set_lighting(Some(lighting))?;
+        Ok(self)
+    }
+
+    /// How the scene is lit, if it is.
+    pub fn lighting(&self) -> Option<&Lighting> {
+        self.lighting.as_deref()
+    }
+
+    /// Replaces all sprites. People cannot choose them. On an error the scene stays as it was.
+    pub fn set_sprites(&mut self, sprites: Vec<Sprites>) -> Result<(), SceneError> {
+        if sprites.iter().map(|own| own.all.len()).sum::<usize>() > MAX_SPRITES {
+            let (what, limit) = ("sprites", MAX_SPRITES);
+            return Err(SceneError::TooMany { what, limit });
+        }
+        self.sprites = sprites;
+        self.touch(0..0);
+        Ok(())
+    }
+
+    /// The sprites.
+    pub fn sprites(&self) -> &[Sprites] {
+        &self.sprites
     }
 
     /// Replaces the lines and the notes. On an error the scene stays as it was.
@@ -471,15 +578,7 @@ impl Scene3 {
     }
 
     fn box_around(&self) -> Option<[[f32; 3]; 2]> {
-        self.objects.iter().fold(None, |bounds, object| {
-            let own = object.bounds();
-            Some(bounds.map_or(own, |[low, high]: [[f32; 3]; 2]| {
-                [
-                    Vec3::from(low).min(Vec3::from(own[0])).to_array(),
-                    Vec3::from(high).max(Vec3::from(own[1])).to_array(),
-                ]
-            }))
-        })
+        self.objects.iter().map(Object3::bounds).reduce(around)
     }
 
     /// The objects with a name in the scene.
