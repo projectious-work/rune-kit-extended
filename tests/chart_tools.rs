@@ -558,3 +558,22 @@ fn not023_a_start_that_is_refused_is_said() {
     assert!(page.events().is_empty());
     assert_eq!(page.chart().start(), T0);
 }
+
+/// Beside its buttons a title may take two lines; where a word of it would be cut, it has a line of
+/// its own.
+#[test]
+fn a_title_without_room_stands_above_its_buttons() {
+    let mut stage = page(state());
+    let [_, title, _, high] = stage.rect("chart/title");
+    let [_, bar, _, bar_high] = stage.rect("chart/toolbar");
+    assert!(title < bar + bar_high && bar < title + high, "on one line");
+    // Buttons as large as a finger needs, on a phone.
+    stage.rt.state.touch = true;
+    stage.resize((250, 420));
+    for _ in 0..8 {
+        stage.settle();
+    }
+    let [_, title, _, high] = stage.rect("chart/title");
+    let [_, bar, ..] = stage.rect("chart/toolbar");
+    assert!(title + high <= bar + 0.5, "{title} {high} {bar}");
+}

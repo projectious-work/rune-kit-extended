@@ -93,6 +93,8 @@ pub(in crate::view) use design::overline;
     feature = "viewers"
 ))]
 pub(in crate::view) use design::scrolling;
+#[cfg(feature = "charts-special")]
+pub(in crate::view) use design::segments_width;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,
     ShapeRoles, Size, Space, StateRoles, TextRoles, TypeStyle, WidthClass,

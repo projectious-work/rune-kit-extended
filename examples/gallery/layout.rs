@@ -3,7 +3,7 @@
 
 use super::{Gallery, phone, space};
 use rune::{El, ScrollSpec, col, row, text};
-use rune_kit::{Button, ControlSize, Kit, SegmentedControl};
+use rune_kit::{Button, ControlSize, Kit, SegmentedControl, SegmentedLook};
 use rune_kit_extended::view::tokens::Design;
 
 /// One line of controls that wraps where the window is narrow: the choices first, then the actions.
@@ -32,10 +32,21 @@ pub fn status(k: &Kit, key: &str, words: &str) -> El {
 /// `control` as wide as `width`; on a phone it is as wide as its words and scrolls sideways.
 pub fn choice(k: &Kit, control: SegmentedControl, width: f32) -> SegmentedControl {
     if phone::compact(k).on {
-        control.fit().scrolls(true)
+        slides(k, control)
     } else {
         control.width(Some(width))
     }
+}
+
+/// `control` as wide as its words, which scrolls sideways where it has no room. The edge of the
+/// chosen segment stands inside it, because the part that scrolls cuts what is outside.
+pub fn slides(k: &Kit, control: SegmentedControl) -> SegmentedControl {
+    let look = k.metrics.segmented_look;
+    let look = look.unwrap_or_else(|| SegmentedLook::kit(k));
+    control
+        .fit()
+        .scrolls(true)
+        .look(SegmentedLook { flat: true, ..look })
 }
 
 /// The button that shows `name`, what stands beside the component elsewhere, in its place.
@@ -80,6 +91,8 @@ pub fn side(k: &Kit, key: &str, blocks: impl IntoIterator<Item = El>) -> El {
         .padding(space::ring(k))
         .gap(space::of(k).section)
         .scroll(ScrollSpec::default())
+        // What goes on below the edge fades there.
+        .scroll_edge_fade(space::of(k).section)
         .children(blocks)
 }
 

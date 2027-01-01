@@ -256,7 +256,8 @@ impl<S: 'static> BlockEditor<S> {
         });
         row()
             .self_stretch()
-            .items_center()
+            // Beside the first line of a toolbar that wraps.
+            .items_start()
             .padding(space.group)
             .gap(space.group)
             .child(tools.grow(1.0).w(0.0).min_w(0.0))

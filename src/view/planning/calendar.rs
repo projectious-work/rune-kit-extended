@@ -44,6 +44,8 @@ struct Draw<'a> {
     width: f32,
     height: f32,
     lanes: usize,
+    /// How high a line is: where not even one fits, such as in a month on a phone, what is left.
+    lane: f32,
     /// The first day shown.
     first: i64,
     /// The first day of the month shown; every day counts in a week.
@@ -355,18 +357,24 @@ fn cell<S: 'static>(
         let more = fill(&link.messages.plan_more, &[("count", &count)]);
         let room = draw.width - 2.0 * layout.space.control;
         let wraps = text_width(&more, caption(kit)) > room;
+        // Without room for the words the number alone stands there; the day says it in full.
+        let more = if wraps && draw.lane < 2.0 * caption(kit).line_height {
+            format!("+{count}")
+        } else {
+            more
+        };
         let mut words = words(kit, more).color(kit.c.text_muted);
         // A day of a phone has room for the words below each other, where a lane is high enough.
-        if wraps && link.high.lane >= 2.0 * caption(kit).line_height {
+        if wraps && draw.lane >= 2.0 * caption(kit).line_height {
             words = words.max_lines(2).w(room);
         }
         let open_day = link.clone();
-        let top = link.high.title + draw.lanes.saturating_sub(1) as f32 * link.high.lane;
+        let top = link.high.title + draw.lanes.saturating_sub(1) as f32 * draw.lane;
         let mut hidden = row()
             .key(format!("{}/more/{day}", state.key))
             .focusable(false)
             .w(draw.width)
-            .h(link.high.lane)
+            .h(draw.lane)
             .items_center()
             .px(layout.space.control)
             .a11y_hidden()
@@ -419,7 +427,7 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
         .focusable(false)
         .a11y_hidden()
         .w(width.max(0.0))
-        .h(link.high.lane - inset)
+        .h((draw.lane - inset).max(0.0))
         .items_center()
         .gap(layout.space.control)
         .px(layout.space.control)
@@ -452,13 +460,13 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
             .border(layout.shape.line_strong, kit.c.border_focus);
     }
     let left = f32::from(segment.column) * draw.width + inset;
-    let top = link.high.title + segment.lane as f32 * link.high.lane;
+    let top = link.high.title + segment.lane as f32 * draw.lane;
     if link.live && link.editable && (current || !link.touch) {
         let whole = refuses(state, task.id(), Part::Start, &link.locked).is_none();
         // An end moves only where the task has it, not where the week cuts it.
         let ends = [whole && !segment.before, whole && !segment.after];
         if current && state.desk.shift.is_none() {
-            let high = (link.high.lane - inset) / 2.0;
+            let high = (draw.lane - inset) / 2.0;
             let places = [ends[0].then_some(0.0), ends[1].then_some(width)];
             // On the edge, so that the title stays whole.
             let places = places
@@ -499,10 +507,10 @@ fn goes<S>(link: &Ties<S>, draw: &Draw<'_>, week: i64, bars: &[Segment]) -> Opti
     let ghost = ghost(kit, title(state, own))
         .key(format!("{}/ghost/{week}", state.key))
         .w((to - from + 1) as f32 * draw.width - 2.0 * inset)
-        .h(link.high.lane - inset);
+        .h((draw.lane - inset).max(0.0));
     Some(ghost.absolute(
         (from - week) as f32 * draw.width + inset,
-        link.high.title + lane as f32 * link.high.lane,
+        link.high.title + lane as f32 * draw.lane,
     ))
 }
 
@@ -673,15 +681,15 @@ impl<S: 'static> CalendarView<S> {
         let weeks = state.weeks(link.first);
         let width = (state.size[0] / 7.0).floor();
         let height = (state.size[1] / weeks.len().max(1) as f32).floor();
-        let lanes = ((height - link.high.title) / link.high.lane)
-            .floor()
-            .max(1.0) as usize;
+        let room = (height - link.high.title).max(0.0);
+        let lanes = (room / link.high.lane).floor().max(1.0) as usize;
         let draw = Draw {
             state,
             kit,
             width,
             height,
             lanes,
+            lane: link.high.lane.min(room),
             first: weeks.first().copied().unwrap_or_default(),
             month: state
                 .month()

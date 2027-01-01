@@ -317,7 +317,14 @@ fn strip_el<S: 'static>(link: &Ties<S>, kit: &Kit, scheduled: &Scheduled, long: 
     let left = (wide * scheduled.progress as f32).max(inset);
     let open = wide - inset - left;
     if open > inset {
-        let hollow = el().w(open).h(high - 2.0 * inset).fill(kit.c.bg_base);
+        // Round as the strip itself, where the two meet at an end.
+        let round = (layout.shape.small - inset).max(0.0);
+        let start = if left > inset { 0.0 } else { round };
+        let hollow = el()
+            .w(open)
+            .h(high - 2.0 * inset)
+            .corners([start, round, round, start])
+            .fill(kit.c.bg_base);
         strip.child(hollow.absolute(left, inset))
     } else {
         strip
