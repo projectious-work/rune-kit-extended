@@ -216,7 +216,29 @@ fn slow_source(source: &str) -> bool {
             _ => 0,
         };
     }
-    lines > LINES || signs > SIGNS
+    lines > LINES || signs > SIGNS || many_pairs(source)
+}
+
+/// The most pairs of a formula and another part of the source, each of which is looked at together.
+const PAIRS: usize = 600_000_000;
+
+/// Whether very many formulas stand among very many links, stressed words or paragraphs.
+fn many_pairs(source: &str) -> bool {
+    let (mut signs, mut others) = (0_usize, 0_usize);
+    let mut before = b'\n';
+    for byte in source.bytes() {
+        match (before, byte) {
+            // A formula has two of each.
+            (_, b'$') | (b'\\', b'(' | b'[' | b')' | b']') => signs += 1,
+            (_, b'[' | b'<' | b'`' | b'*' | b'_' | b'~') | (b'\n', b'\n') => others += 1,
+            _ => {}
+        }
+        // Spaces do not make a line full.
+        if !matches!(byte, b' ' | b'\t' | b'\r') || before != b'\n' {
+            before = byte;
+        }
+    }
+    (signs / 2).saturating_mul(others) > PAIRS
 }
 
 /// The most lines of a source, which bound the time to read it.
