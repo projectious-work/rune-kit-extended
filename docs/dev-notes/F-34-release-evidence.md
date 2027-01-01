@@ -26,6 +26,7 @@ counted as a name in that run. Since the review only a file with a test counts, 
 The review also found `PLV-009`, `PLV-021` and `PLV-059` of `planning-views`, for which the contract promises a test that did not name them.
 The first had one; the bar of a cell and the dashed outline of a waiting task are tested now. Five tests proved only a part of what
 their new number says and prove all of it now: `CMD-023`, `CMD-024`, `CMD-031`, `DBL-014` and `PRP-028`.
+For `PRP-028` the test compares what is laid out and drawn for 500 and 5,000 settings; it does not measure the walk over their keys before.
 
 Requirements of an earlier version count as proven by a later one, because they keep their number.
 

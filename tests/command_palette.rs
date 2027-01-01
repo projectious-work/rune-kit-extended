@@ -368,6 +368,7 @@ fn j6_every_text_can_be_replaced() {
     let _ = rt.take_announcements();
     write(&mut rt, "zz");
     let said = rt.take_announcements();
+    assert!(!said.is_empty());
     assert!(
         said.iter().all(|(text, _)| text == "Gefunden: 0"),
         "{said:?}"
