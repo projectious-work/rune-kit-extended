@@ -2,9 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use super::links::{Form, Link, Ways, draw, places};
+use super::links::{Form, Link, Ways, completed, draw, places};
 use super::sketch::{Anchor, Area, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 use crate::model::base::{Id, ModelError};
+
+mod text;
 
 /// The most places and transitions together.
 pub const MOST_PLACES: usize = 500;
@@ -81,6 +83,16 @@ impl NetTransition {
     pub fn at(mut self, column: f32, row: f32) -> NetTransition {
         self.place = Some([column, row]);
         self
+    }
+
+    /// Its identity.
+    pub fn id(&self) -> &Id {
+        &self.id
+    }
+
+    /// Its name.
+    pub fn name(&self) -> &str {
+        &self.name
     }
 }
 
@@ -204,6 +216,11 @@ impl PetriNet {
             ways,
             now,
         })
+    }
+
+    /// Its transitions, in the order of the host.
+    pub fn transitions(&self) -> &[NetTransition] {
+        &self.gates
     }
 
     /// The tokens of a place now.
@@ -360,7 +377,7 @@ impl Picture for PetriNet {
         });
         let links: Vec<Link> = links.collect();
         let given = self.places.iter().map(|p| p.place);
-        let given: Vec<_> = given.chain(self.gates.iter().map(|g| g.place)).collect();
+        let given = completed(given.chain(self.gates.iter().map(|g| g.place)));
         // The input was checked, and its limits are below those of the arrangement.
         let Ok(nodes) = places(&given, &forms, &links, pen) else {
             return;

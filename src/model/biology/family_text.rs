@@ -365,6 +365,28 @@ impl Others {
     }
 }
 
+/// What can stand behind the first name of a line; `before` are the words up to the caret.
+fn person(aid: &mut Aid<'_>, before: &[Word], typed: &Range<usize>, people: &[String]) {
+    if people.contains(&before[0].text) {
+        if before.len() == 1 {
+            apart(aid, typed, "+", "a couple with", "+ ");
+        }
+        return;
+    }
+    let free = PERSON
+        .iter()
+        .filter(|(word, ..)| !before.iter().any(|w| w.is(word)));
+    let free: Vec<Entry> = free.copied().collect();
+    if before.last().is_some_and(|w| w.is("note")) {
+        aid.all_apart(typed, &[("\"…\"", "the words of the note", "\"‸\"")]);
+        return;
+    }
+    if before.len() == 1 && typed.is_empty() {
+        apart(aid, typed, "+", "a couple with", "+ ");
+    }
+    aid.all_apart(typed, &free);
+}
+
 impl Pedigree {
     /// Reads a family from a text with one line for each person, couple and pair of twins:
     ///
@@ -510,24 +532,7 @@ impl Pedigree {
         let twins = first.is("twins");
         let couple = before.get(1).is_some_and(|w| w.is("+"));
         if !twins && !couple {
-            if people.contains(&first.text) {
-                if before.len() == 1 {
-                    apart(&mut aid, &typed, "+", "a couple with", "+ ");
-                }
-                return aid.done();
-            }
-            let free = PERSON
-                .iter()
-                .filter(|(word, ..)| !before.iter().any(|w| w.is(word)));
-            let free: Vec<Entry> = free.copied().collect();
-            if before.last().is_some_and(|w| w.is("note")) {
-                aid.all_apart(&typed, &[("\"…\"", "the words of the note", "\"‸\"")]);
-                return aid.done();
-            }
-            if before.len() == 1 && typed.is_empty() {
-                apart(&mut aid, &typed, "+", "a couple with", "+ ");
-            }
-            aid.all_apart(&typed, &free);
+            person(&mut aid, &before, &typed, people);
             return aid.done();
         }
         let last = before.last();

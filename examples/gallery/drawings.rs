@@ -21,6 +21,8 @@ mod quantum;
 mod syntax;
 #[path = "drawings/timing.rs"]
 mod timing;
+#[path = "drawings/written.rs"]
+mod written;
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};
@@ -28,7 +30,7 @@ use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
-use super::written::{self, COLUMN_ROWS, EDIT, Written};
+use super::written::{COLUMN_ROWS, EDIT, Written, column};
 use super::{Gallery, Page, export, layout, phone, space};
 
 /// The pages, each with the identity that its keys begin with.
@@ -44,6 +46,11 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Feynman, "feynman"),
     (Page::Quantum, "quantum"),
 ];
+
+/// What the line beside the buttons says until something happened.
+const HOW: &str = "Click a part, or use the arrow keys.";
+/// The most letters of a button.
+const MOST_LETTERS: usize = 24;
 
 /// A drawing of a page.
 struct Sample {
@@ -169,7 +176,7 @@ impl Drawings {
         self.pages[at] = shelf.map(|shelf| Open {
             shelf,
             shown: 0,
-            said: "Click a part, or use the arrow keys.".into(),
+            said: HOW.into(),
         });
     }
 }
@@ -345,5 +352,13 @@ fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>)
             move |g: &mut Gallery, _: &mut Tx| typed(open_mut(g, at)),
         )
         .build_in(k, layer);
-    written::column(k, &format!("{key}/source"), [editor])
+    column(k, &format!("{key}/source"), [editor])
+}
+
+/// A name as it stands on a button. A text can have a very long one.
+fn short(name: &str) -> String {
+    match name.char_indices().nth(MOST_LETTERS) {
+        Some((end, _)) => format!("{}…", &name[..end]),
+        None => name.to_owned(),
+    }
 }

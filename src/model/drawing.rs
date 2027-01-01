@@ -21,6 +21,7 @@ mod mindmap_places;
 #[cfg(test)]
 mod mindmap_tests;
 mod notation;
+mod parts;
 mod petri;
 mod proof;
 mod quantum;

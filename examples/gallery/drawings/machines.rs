@@ -1,13 +1,16 @@
 //! The page `state-machines`: finite automata that read a word, and Petri nets that fire.
 
+use std::collections::BTreeSet;
+
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::drawing::{Automaton, NetArc, NetPlace, NetTransition, PetriNet};
+use rune_kit_extended::model::drawing::{Automaton, PetriNet};
 use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
-use super::{Action, Sample, Shelf, Source};
+use super::written::Written;
+use super::{Action, Sample, Shelf, Source, short};
 
-/// The most buttons for symbols.
+/// The most buttons for symbols or transitions.
 const MOST_SYMBOLS: usize = 12;
 
 /// Which words over a and b end in "ab".
@@ -38,8 +41,47 @@ new -> off: cancel
 paid -> off: cancel
 ";
 
-/// What the identities of the buttons for symbols begin with. A symbol can have any name.
+/// Two processes that share one key.
+const PROCESSES: &str = "place idle1 \"Idle 1\" tokens 1 at 0, 0
+place busy1 \"Working 1\" at 2, 0
+place key \"Key\" tokens 1 at 1, 1
+place idle2 \"Idle 2\" tokens 1 at 0, 2
+place busy2 \"Working 2\" at 2, 2
+
+transition take1 \"Take 1\" at 1, 0
+transition give1 \"Return 1\" at 1, -1
+transition take2 \"Take 2\" at 1, 2
+transition give2 \"Return 2\" at 1, 3
+
+idle1 -> take1
+key -> take1
+take1 -> busy1
+busy1 -> give1
+give1 -> idle1
+give1 -> key
+
+idle2 -> take2
+key -> take2
+take2 -> busy2
+busy2 -> give2
+give2 -> idle2
+give2 -> key
+";
+
+/// Hydrogen and oxygen become water.
+const BURNING: &str = "place h2 \"Hydrogen\" tokens 6 at 0, 0
+place o2 \"Oxygen\" tokens 3 at 0, 1
+place water \"Water\" room 6 at 2, 0.5
+transition burn \"Burn\" at 1, 0.5
+
+h2 -> burn: 2
+o2 -> burn
+burn -> water: 2
+";
+
+/// What the identities of the buttons for symbols and transitions begin with. They can have any name.
 const READ: &str = "read/";
+const FIRE: &str = "fire/";
 
 /// An automaton with its text and the word that it has read.
 struct Machine {
@@ -76,12 +118,20 @@ struct Machines {
     samples: [Sample; 4],
     automata: [Machine; 2],
     nets: [PetriNet; 2],
+    /// The texts of the nets.
+    texts: [Written; 2],
 }
 
 /// The drawings of the page.
 pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
     let automata = [Machine::new(WORDS)?, Machine::new(ORDER)?];
-    let nets = [readers()?, burning()?];
+    let (mut processes, first) = Written::new::<PetriNet>("net-processes", PROCESSES)?;
+    processes.draft = processes.draft.with_help();
+    let (burning, second) = Written::new::<PetriNet>("net-burning", BURNING)?;
+    let nets = [
+        PetriNet::parse(PROCESSES).ok()?,
+        PetriNet::parse(BURNING).ok()?,
+    ];
     let samples = [
         Sample::new(
             "Words",
@@ -91,65 +141,15 @@ pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
             "Order",
             DrawingState::new("machine-order", automata[1].automaton.clone()),
         ),
-        Sample::new(
-            "Two processes",
-            DrawingState::new("net-processes", nets[0].clone()),
-        ),
-        Sample::new("Burning", DrawingState::new("net-burning", nets[1].clone())),
+        Sample::new("Two processes", first),
+        Sample::new("Burning", second),
     ];
     Some(Box::new(Machines {
         samples,
         automata,
         nets,
+        texts: [processes, burning],
     }))
-}
-
-/// Two processes that share one key.
-fn readers() -> Option<PetriNet> {
-    let places = vec![
-        NetPlace::new("idle1", "Idle 1").tokens(1).at(0.0, 0.0),
-        NetPlace::new("busy1", "Working 1").at(2.0, 0.0),
-        NetPlace::new("key", "Key").tokens(1).at(1.0, 1.0),
-        NetPlace::new("idle2", "Idle 2").tokens(1).at(0.0, 2.0),
-        NetPlace::new("busy2", "Working 2").at(2.0, 2.0),
-    ];
-    let gates = vec![
-        NetTransition::new("take1", "Take 1").at(1.0, 0.0),
-        NetTransition::new("give1", "Return 1").at(1.0, -1.0),
-        NetTransition::new("take2", "Take 2").at(1.0, 2.0),
-        NetTransition::new("give2", "Return 2").at(1.0, 3.0),
-    ];
-    let mut arcs = Vec::new();
-    for (idle, take, busy, give) in [
-        ("idle1", "take1", "busy1", "give1"),
-        ("idle2", "take2", "busy2", "give2"),
-    ] {
-        arcs.extend([
-            NetArc::new(idle, take),
-            NetArc::new("key", take),
-            NetArc::new(take, busy),
-            NetArc::new(busy, give),
-            NetArc::new(give, idle),
-            NetArc::new(give, "key"),
-        ]);
-    }
-    PetriNet::new(places, gates, &arcs).ok()
-}
-
-/// Hydrogen and oxygen become water.
-fn burning() -> Option<PetriNet> {
-    let places = vec![
-        NetPlace::new("h2", "Hydrogen").tokens(6).at(0.0, 0.0),
-        NetPlace::new("o2", "Oxygen").tokens(3).at(0.0, 1.0),
-        NetPlace::new("water", "Water").room(6).at(2.0, 0.5),
-    ];
-    let gates = vec![NetTransition::new("burn", "Burn").at(1.0, 0.5)];
-    let arcs = [
-        NetArc::new("h2", "burn").tokens(2),
-        NetArc::new("o2", "burn"),
-        NetArc::new("burn", "water").tokens(2),
-    ];
-    PetriNet::new(places, gates, &arcs).ok()
 }
 
 impl Machines {
@@ -159,9 +159,9 @@ impl Machines {
             return Some("This transition cannot fire now.".into());
         }
         self.samples[net + 2].state.set_picture(shown.clone());
-        let actions = self.actions(net + 2);
-        let label = actions.into_iter().find(|a| a.id == gate)?.label;
-        Some(format!("Fired: {label}"))
+        let mut gates = shown.transitions().iter();
+        let name = gates.find(|one| one.id().as_str() == gate)?.name();
+        Some(format!("Fired: {}", short(name)))
     }
 }
 
@@ -188,36 +188,26 @@ impl Shelf for Machines {
                 .into_iter()
                 .map(|symbol| Action {
                     id: format!("{READ}{symbol}"),
-                    label: format!("Read {symbol}"),
+                    label: format!("Read {}", short(symbol)),
                     enabled: machine.automaton.clone().step(symbol),
                 });
             return read.take(MOST_SYMBOLS).chain([again]).collect();
         }
-        let named: &[(&str, &str)] = match shown {
-            2 => &[
-                ("take1", "Take 1"),
-                ("give1", "Return 1"),
-                ("take2", "Take 2"),
-                ("give2", "Return 2"),
-            ],
-            _ => &[("burn", "Burn")],
-        };
-        let enabled = |id: &str| {
-            let mut gates = self.nets[shown - 2].enabled();
-            gates.any(|gate| gate.as_str() == id)
-        };
-        let own = named.iter().map(|(id, label)| Action {
-            id: (*id).into(),
-            label: (*label).into(),
-            enabled: enabled(id),
+        let net = &self.nets[shown - 2];
+        let can: BTreeSet<_> = net.enabled().collect();
+        let own = net.transitions().iter().take(MOST_SYMBOLS);
+        let own = own.map(|gate| Action {
+            id: format!("{FIRE}{}", gate.id()),
+            label: short(gate.name()),
+            enabled: can.contains(gate.id()),
         });
         own.chain([again]).collect()
     }
 
     fn act(&mut self, shown: usize, id: &str) -> Option<String> {
         if shown > 1 {
-            if id != "again" {
-                return self.fire(shown - 2, id);
+            if let Some(gate) = id.strip_prefix(FIRE) {
+                return self.fire(shown - 2, gate);
             }
             let net = &mut self.nets[shown - 2];
             net.restart();
@@ -239,6 +229,9 @@ impl Shelf for Machines {
     }
 
     fn source(&self, shown: usize) -> Option<Source<'_>> {
+        if let Some(net) = shown.checked_sub(2) {
+            return Some(self.texts.get(net)?.source());
+        }
         Some(Source {
             label: "States and transitions",
             draft: &self.automata.get(shown)?.draft,
@@ -248,11 +241,23 @@ impl Shelf for Machines {
     }
 
     fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
+        if let Some(net) = shown.checked_sub(2) {
+            return Some(&mut self.texts.get_mut(net)?.draft);
+        }
         Some(&mut self.automata.get_mut(shown)?.draft)
     }
 
-    /// The changed automaton reads the same word again, so that a run goes on.
+    /// The changed automaton reads the same word again, so that a run goes on. A changed net begins with
+    /// the tokens that its text gives.
     fn typed(&mut self, shown: usize) -> Option<String> {
+        if let Some(net) = shown.checked_sub(2) {
+            let text = self.texts.get_mut(net)?;
+            if !text.draw(&mut self.samples[shown].state) {
+                return None;
+            }
+            self.nets[net] = PetriNet::parse(text.draft.text()).ok()?;
+            return Some("The tokens are as the text says.".into());
+        }
         let machine = self.automata.get_mut(shown)?;
         let read = Automaton::parse(machine.draft.text());
         let mistake = read.as_ref().err();
@@ -279,7 +284,8 @@ impl Shelf for Machines {
 
     fn activated(&mut self, shown: usize, part: &str) -> Option<String> {
         let net = shown.checked_sub(2)?;
-        let gate = self.actions(shown).iter().any(|a| a.id == part);
+        let mut gates = self.nets[net].transitions().iter();
+        let gate = gates.any(|gate| gate.id().as_str() == part);
         gate.then(|| self.fire(net, part)).flatten()
     }
 }

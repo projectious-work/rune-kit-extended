@@ -6,6 +6,7 @@ mod feet;
 mod paint;
 #[cfg(test)]
 mod tests;
+mod text;
 mod ways;
 
 use std::collections::BTreeMap;
