@@ -557,12 +557,41 @@ mod tests {
         assert_eq!(code(&[0.0, 1.0], &[f64::NAN; 4]), Err("bad_number"));
         let wide = [f64::MAX, -f64::MAX, 0.0, 0.0];
         assert_eq!(code(&[0.0, 1.0], &wide), Err("bad_number"));
+        let within = |low, high| {
+            let axes = axes().map(|axis| axis.range(low, high));
+            let values = vec![[low; 3]];
+            let one = Series {
+                name: "a".into(),
+                values,
+            };
+            Chart3::points(axes, vec![one]).map_err(|e| e.code())
+        };
+        assert_eq!(within(1.0, 0.0).err(), Some("bad_number"));
+        assert_eq!(within(0.0, f64::INFINITY).err(), Some("bad_number"));
+        assert_eq!(within(f64::NAN, 1.0).err(), Some("bad_number"));
+        // One value only stands in the middle.
+        let middle = within(5.0, 5.0).unwrap();
+        assert_eq!(middle.ranges(), [[2.5, 7.5]; 3]);
+        assert_eq!(middle.place(0), Some([0.8, 0.5, 0.8]));
         assert_eq!(
             Chart3::points(axes(), Vec::new())
                 .map_err(|e| e.code())
                 .err(),
             Some("bad_number")
         );
+    }
+
+    #[test]
+    fn ctd010_the_legend_follows_the_number_of_series() {
+        let cloud = |names: &[&str]| {
+            let series = names.iter().map(|name| Series {
+                name: (*name).into(),
+                values: vec![[0.0; 3], [1.0; 3]],
+            });
+            Chart3::points(axes(), series.collect()).unwrap()
+        };
+        assert!(cloud(&["a"]).ramp().is_some());
+        assert!(cloud(&["a", "b"]).ramp().is_none());
     }
 
     #[test]

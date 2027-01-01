@@ -35,7 +35,7 @@ The page Digital twin of `scene-gallery`. It takes the place of the crate's gall
 
 ## Open points
 
-None beyond `scene-trial`.
+None.
 
 ## Release and rollback
 

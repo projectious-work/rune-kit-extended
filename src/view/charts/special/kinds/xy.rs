@@ -1,5 +1,6 @@
 //! Points in any order, functions and courses over two axes of numbers.
 
+use crate::model::base::effort;
 use crate::model::chart::{Shade, Xy, XyMark, trace};
 use crate::model::plot::{Axis, MarkerShape, StrokePattern, broken, dot};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Probe, Runs, Sign, Step, looks};
@@ -594,7 +595,8 @@ impl Kind for Xy {
         for s in shown {
             let value = self.series()[s].at(x);
             let said = value.map_or_else(|| words.texts.missing.clone(), |v| words.rough(v));
-            probe.lines.push(words.pair(&self.series()[s].title, &said));
+            let name = effort::name(&self.series()[s].title);
+            probe.lines.push(words.pair(&name, &said));
             if let Some((_, shade)) = self.shade().filter(|(of, _)| *of == s) {
                 let color = value.and_then(|y| shade.at(0, [x, y]));
                 let color = words.rough_in(color, shade.unit());
