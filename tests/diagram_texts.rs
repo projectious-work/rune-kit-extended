@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::attach_text;
 use rune::{Env, Key, Mods, Runtime};
+use rune_kit_extended::model::base::{SourceHint, SourceOption};
 use rune_kit_extended::model::drawing::{
     Chain, CommutativeDiagram, EntityDiagram, Mindmap, PetriNet, Proof,
 };
@@ -194,44 +195,54 @@ fn the_pages_fit_a_dark_window_and_a_phone() {
     }
 }
 
+type Say<'s> = &'s dyn Fn(&str) -> String;
+
+/// Goes through the help, the options at each place of a text, and the mistakes of a text that breaks off,
+/// that lacks a word or that has one twice.
+fn say_all(
+    text: &str,
+    say: Say<'_>,
+    hints: fn(Say<'_>) -> Vec<SourceHint>,
+    suggest: fn(&str, usize, Say<'_>) -> Vec<SourceOption>,
+    mistake: impl Fn(&str),
+) {
+    assert!(!hints(say).is_empty());
+    for caret in (0..=text.len()).filter(|at| text.is_char_boundary(*at)) {
+        mistake(&text[..caret]);
+        for option in suggest(text, caret, say) {
+            let mut next = text.to_owned();
+            next.replace_range(option.replace, &option.insert);
+            mistake(&next);
+        }
+    }
+    let mut at = 0;
+    for word in text.split_inclusive([' ', '\n']) {
+        let (before, behind) = (&text[..at], &text[at + word.len()..]);
+        mistake(&format!("{before}{behind}"));
+        mistake(&format!("{before}{word}{word}{behind}"));
+        at += word.len();
+    }
+}
+
 /// Each option, line of the help and mistake of a notation has a German text (`DGT-012`).
-///
-/// The mistakes are those of a text that breaks off, that lacks a word or that has one twice.
 #[test]
 fn every_word_of_the_aid_has_a_german_text() {
     let german = DrawingMessages::german();
     let known: BTreeSet<&str> = german.texts().map(|(english, _)| english).collect();
+    let say = |english: &str| {
+        assert!(known.contains(english), "no German text: {english}");
+        english.to_owned()
+    };
     macro_rules! say_all {
-        ($known:ident, $kind:ident, $text:expr) => {
-            let text: &str = $text;
-            let say = |english: &str| {
-                assert!($known.contains(english), "no German text: {english}");
-                english.to_owned()
-            };
-            let mistake = |text: &str| {
+        ($kind:ident, $text:expr) => {
+            say_all($text, &say, $kind::hints, $kind::suggest, |text| {
                 if let Err(error) = $kind::parse(text) {
                     say(error.words);
                 }
-            };
-            assert!(!$kind::hints(&say).is_empty());
-            for caret in (0..=text.len()).filter(|at| text.is_char_boundary(*at)) {
-                mistake(&text[..caret]);
-                for option in $kind::suggest(text, caret, &say) {
-                    let mut next = text.to_owned();
-                    next.replace_range(option.replace, &option.insert);
-                    mistake(&next);
-                }
-            }
-            for word in text.split_inclusive([' ', '\n']) {
-                let at = word.as_ptr() as usize - text.as_ptr() as usize;
-                let (before, behind) = (&text[..at], &text[at + word.len()..]);
-                mistake(&format!("{before}{behind}"));
-                mistake(&format!("{before}{word}{word}{behind}"));
-            }
+            });
         };
     }
     say_all!(
-        known,
         PetriNet,
         r#"place full "Full" tokens 3 at 0, 0
 place empty room 3 at 2, 0.5
@@ -243,7 +254,6 @@ empty -> pour blocks
 "#
     );
     say_all!(
-        known,
         Mindmap,
         r#"Garden
   Spring
@@ -255,7 +265,6 @@ empty -> pour blocks
 "#
     );
     say_all!(
-        known,
         EntityDiagram,
         r#"erDiagram
 direction TB
@@ -278,7 +287,6 @@ staff }|..o| order : places
 "#
     );
     say_all!(
-        known,
         Chain,
         r#"course down
 start "Order" round
@@ -292,7 +300,6 @@ mail hexagon
 "#
     );
     say_all!(
-        known,
         Proof,
         r#"a "$[A \land B]^1$"
 b "$B$" from a by "$\land E_2$" # and
@@ -301,7 +308,6 @@ d "D" from b, c double
 "#
     );
     say_all!(
-        known,
         CommutativeDiagram,
         r#"A "$A$" at 0, 0
 B pullback at 2, 0.5
