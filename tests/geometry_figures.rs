@@ -11,7 +11,7 @@ mod figures;
 use std::path::Path;
 
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::drawing::Picture;
+use rune_kit_extended::model::drawing::{Figure, Picture, Sets};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, image};
 use rune_kit_extended::rune_kit::Kit;
@@ -138,17 +138,29 @@ fn save(rt: &mut Runtime<App>, size: (u32, u32), to: &Path) {
 /// Every sample by its name.
 fn samples() -> Vec<(&'static str, Box<dyn Picture>)> {
     vec![
-        ("triangle", Box::new(figures::triangle().unwrap())),
-        ("medians", Box::new(figures::medians().unwrap())),
-        ("euclid", Box::new(figures::euclid().unwrap())),
-        ("unit-circle", Box::new(figures::unit_circle().unwrap())),
-        ("curves", Box::new(figures::curves().unwrap())),
-        ("vectors", Box::new(figures::vectors().unwrap())),
-        ("animals", Box::new(figures::animals().unwrap())),
-        ("ideas", Box::new(figures::ideas().unwrap())),
-        ("skills", Box::new(figures::skills().unwrap())),
-        ("readers", Box::new(figures::readers().unwrap())),
-        ("result", Box::new(figures::result().unwrap())),
+        (
+            "triangle",
+            Box::new(Figure::parse(figures::TRIANGLE).unwrap()),
+        ),
+        (
+            "medians",
+            Box::new(Figure::parse(figures::MEDIANS).unwrap()),
+        ),
+        ("euclid", Box::new(Figure::parse(figures::EUCLID).unwrap())),
+        (
+            "unit-circle",
+            Box::new(Figure::parse(figures::UNIT_CIRCLE).unwrap()),
+        ),
+        ("curves", Box::new(Figure::parse(figures::CURVES).unwrap())),
+        (
+            "vectors",
+            Box::new(Figure::parse(figures::VECTORS).unwrap()),
+        ),
+        ("animals", Box::new(Sets::parse(figures::ANIMALS).unwrap())),
+        ("ideas", Box::new(Sets::parse(figures::IDEAS).unwrap())),
+        ("skills", Box::new(Sets::parse(figures::SKILLS).unwrap())),
+        ("readers", Box::new(Sets::parse(figures::READERS).unwrap())),
+        ("result", Box::new(Sets::parse(figures::RESULT).unwrap())),
     ]
 }
 
@@ -193,7 +205,12 @@ fn gmf_051_every_part_is_reached_by_keyboard() {
 
 #[test]
 fn gmf_021_the_line_below_says_what_is_selected() {
-    let mut rt = run(figures::triangle().unwrap(), false, true, (900, 620));
+    let mut rt = run(
+        Figure::parse(figures::TRIANGLE).unwrap(),
+        false,
+        true,
+        (900, 620),
+    );
     let said = |rt: &Runtime<App>| rt.accessibility_json().to_string();
     assert!(said(&rt).contains("Punkte: 3, Linien und Maße: 7"));
     rt.state.state.select(Some(&Id::new("mark/2")));

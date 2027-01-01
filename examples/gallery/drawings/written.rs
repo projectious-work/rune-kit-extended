@@ -1,13 +1,19 @@
-//! A drawing that is made from the text beside it (`diagram-texts@v1`).
+//! A drawing that is made from the text beside it (`diagram-texts@v1`, `figure-texts@v1`).
 
 use rune_kit_extended::model::base::{SourceHint, SourceOption};
 use rune_kit_extended::model::drawing::{
-    Chain, CommutativeDiagram, EntityDiagram, Mindmap, NotationError, PetriNet, Picture, Proof,
+    Chain, CommutativeDiagram, EntityDiagram, FeynmanDiagram, Figure, Mindmap, NotationError,
+    PetriNet, Picture, Proof, QuantumCircuit, Sets,
 };
 use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
-use super::Source;
+use super::{Sample, Shelf, Source};
+
+/// The texts of the gallery are English.
+pub(super) fn say(text: &str) -> String {
+    text.to_owned()
+}
 
 /// A kind of drawing that has a text.
 pub(super) trait Notation: Picture + Sized + 'static {
@@ -46,6 +52,10 @@ notations! {
     Chain "Steps"
     Proof "Statements"
     CommutativeDiagram "Objects and arrows"
+    FeynmanDiagram "Points and particles"
+    QuantumCircuit "Wires and steps"
+    Figure "Points and lines"
+    Sets "Sets and regions"
 }
 
 /// The text of one drawing.
@@ -90,5 +100,54 @@ impl Written {
         let good = mistake.is_none();
         self.draft.set_mistake(mistake);
         good
+    }
+}
+
+/// A page whose drawings are all made from texts, with the help beside them.
+#[derive(Default)]
+pub(super) struct Texts {
+    samples: Vec<Sample>,
+    written: Vec<Written>,
+}
+
+impl Texts {
+    /// The same with one more drawing. A text of the gallery without a mistake is never refused.
+    pub(super) fn with<T: Notation>(
+        mut self,
+        name: &'static str,
+        key: &str,
+        text: &str,
+    ) -> Option<Texts> {
+        let (mut written, state) = Written::new::<T>(key, text)?;
+        written.draft = written.draft.with_help();
+        self.samples.push(Sample::new(name, state));
+        self.written.push(written);
+        Some(self)
+    }
+}
+
+impl Shelf for Texts {
+    fn samples(&self) -> &[Sample] {
+        &self.samples
+    }
+
+    fn samples_mut(&mut self) -> &mut [Sample] {
+        &mut self.samples
+    }
+
+    fn source(&self, shown: usize) -> Option<Source<'_>> {
+        self.written.get(shown).map(Written::source)
+    }
+
+    fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
+        Some(&mut self.written.get_mut(shown)?.draft)
+    }
+
+    fn typed(&mut self, shown: usize) -> Option<String> {
+        let good = self
+            .written
+            .get_mut(shown)?
+            .draw(&mut self.samples[shown].state);
+        good.then(|| "Drawn from the text".into())
     }
 }
