@@ -16,6 +16,7 @@ use crate::model::base::unseen::revealed_name;
 use crate::model::base::{Id, Loadable};
 use crate::model::viewers::{FileEntry, FileList, FileOrder};
 use crate::view::messages::{FileManagerMessages, Locale, fill};
+use crate::view::patterns::columns::{Edge, Resize};
 use crate::view::patterns::people;
 use crate::view::patterns::{Act, BreadcrumbEvent, Breadcrumbs, FoldedLine, StatePanel, ToolItem};
 use crate::view::tokens::{Measures, ViewerTokens, caption, measures, segments};
@@ -278,7 +279,7 @@ impl<S: 'static> FileManager<S> {
         let state = (link.get)(s);
         dialogs::ask(link, s, kit, layer);
         let width = rune::memo::layout_size(&link.key).map_or(layout.size.content, |[w, _]| w);
-        let shape = Arrangement::new(&layout, width, state.tiles);
+        let shape = Arrangement::new(&layout, width, state.tiles, state.widths);
         let mut parts = vec![top(link, state, kit, &messages)];
         parts.push(actions(link, state, (kit, layer), &messages));
         parts.extend(notice(&link.key, state, kit, &messages));
@@ -338,6 +339,16 @@ struct Arrangement {
     narrow: bool,
     columns: usize,
     height: f32,
+    /// The widths of the names, the sizes and the times.
+    widths: [f32; 3],
+}
+
+/// The least widths of these columns.
+const LEAST: [f32; 3] = [120.0, 56.0, 56.0];
+
+/// The room before the names: the mark and the sign, without the gap to the names.
+fn signs_width(layout: &Measures) -> f32 {
+    mark_width(layout) + layout.icon.regular + 2.0 * layout.space.related - layout.space.group
 }
 
 impl Arrangement {
@@ -346,11 +357,23 @@ impl Arrangement {
         !self.tiles && !self.narrow
     }
 
-    fn new(layout: &Measures, width: f32, tiles: bool) -> Arrangement {
+    fn new(
+        layout: &Measures,
+        width: f32,
+        tiles: bool,
+        own: Option<[f32; 2]>,
+    ) -> Arrangement {
         let narrow = width < NARROW;
         let gap = layout.space.related;
         let room = (width - 2.0 * gap + gap) / (TILE[0] + gap);
+        // What is left for the three columns within the edge, beside the signs and the gaps.
+        let outside = 2.0 * (layout.shape.line + layout.space.related);
+        let rest = width - outside - signs_width(layout) - 3.0 * layout.space.group;
+        // What the user chose holds as long as the names keep some room.
+        let own = own.filter(|[a, b]| rest - a - b >= LEAST[0]);
+        let [size, changed] = own.unwrap_or(COLUMNS);
         Arrangement {
+            widths: [rest - size - changed, size, changed],
             tiles,
             narrow,
             columns: if tiles {
@@ -603,15 +626,48 @@ fn orders<S: 'static>(
     let changed = one(FileOrder::Changed, "changed", &messages.changed);
     let line = row().w_full().items_center().gap(layout.space.related);
     if columns {
-        let [size_width, changed_width] = COLUMNS;
-        let signs = mark_width(&layout) + layout.icon.regular + 2.0 * layout.space.related
-            - layout.space.group;
+        let [_, size_width, changed_width] = shape.widths;
+        // The edge between two columns gives to the one what it takes from the other, so that
+        // they always fill the list.
+        let edge = |at: usize, part: &str, label: &str| {
+            let (now, next) = (shape.widths[at], shape.widths[at + 1]);
+            let edge = Edge {
+                key: format!("{}/edge/{part}", link.key),
+                label,
+                width: now,
+                range: [LEAST[at], (now + next - LEAST[at + 1]).max(now)],
+                ink: kit.c.border_muted,
+            };
+            let get_mut = link.get_mut;
+            let change = move |s: &mut S, what: Resize, _: &mut Tx| {
+                get_mut(s).widths = match what {
+                    Resize::To(width) if at == 0 => Some([next + now - width, changed_width]),
+                    Resize::To(width) => Some([width, next + now - width]),
+                    Resize::Back => None,
+                };
+            };
+            edge.build_beyond(kit, layout.space.group / 2.0, change)
+        };
+        let signs = signs_width(&layout);
         line.px(layout.space.related)
             .gap(layout.space.group)
             // Above the names, not above their signs.
             .child(row().w(signs))
-            .child(row().grow(1.0).w(0.0).min_w(0.0).child(name))
-            .child(row().w(size_width).justify_end().child(size))
+            .child(
+                row()
+                    .grow(1.0)
+                    .w(0.0)
+                    .min_w(0.0)
+                    .child(name)
+                    .child(edge(0, "name", &messages.name)),
+            )
+            .child(
+                row()
+                    .w(size_width)
+                    .justify_end()
+                    .child(size)
+                    .child(edge(1, "size", &messages.size)),
+            )
             .child(row().w(changed_width).child(changed))
     } else {
         line.child(name).child(size).child(changed)
@@ -838,7 +894,7 @@ fn drawn(
                 .min_w(0.0)
         };
         let sign = sign(kit, entry, layout.icon.regular);
-        line(&layout, shape.narrow, sign, facts, parts, quiet)
+        line(&layout, shape, sign, facts, parts, quiet)
     };
     let mut element = element
         .grow(1.0)
@@ -911,7 +967,7 @@ fn tile(
 /// An entry as a row: with its size and time in columns, or below its name where it is narrow.
 fn line(
     layout: &Measures,
-    narrow: bool,
+    shape: Arrangement,
     sign: El,
     facts: [Option<String>; 2],
     parts: Parts,
@@ -924,7 +980,7 @@ fn line(
         .child(parts.mark)
         .child(sign);
     let wide = || row().grow(1.0).w(0.0).min_w(0.0).items_center();
-    if narrow {
+    if shape.narrow {
         let facts: Vec<String> = facts.into_iter().flatten().collect();
         let facts = (!facts.is_empty()).then(|| quiet(facts.join(" · ")));
         let words = col().grow(1.0).w(0.0).min_w(0.0).child(parts.name);
@@ -939,8 +995,8 @@ fn line(
         wide()
             .gap(layout.space.group)
             .child(named)
-            .child(row().w(COLUMNS[0]).justify_end().children(size))
-            .child(row().w(COLUMNS[1]).children(changed)),
+            .child(row().w(shape.widths[1]).justify_end().children(size))
+            .child(row().w(shape.widths[2]).children(changed)),
     )
 }
 
@@ -1040,7 +1096,7 @@ fn status<S>(
 pub(in crate::view) fn story_files(kit: &Kit) -> El {
     let messages = kit.ext::<FileManagerMessages>();
     let layout = measures(kit);
-    let shape = Arrangement::new(&layout, NARROW, false);
+    let shape = Arrangement::new(&layout, NARROW, false, None);
     let entries = [
         FileEntry::folder("1", "Drawings").changed(4, "12 May 2026"),
         FileEntry::file("2", "Offer.pdf", 48_200).changed(3, "11 May 2026"),

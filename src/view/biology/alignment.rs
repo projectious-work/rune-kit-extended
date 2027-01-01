@@ -548,9 +548,10 @@ impl Parts for AlignmentState {
         } else if line == cut.above + rows && self.consensus {
             let mut sheet = Sheet::default();
             let at = [0.0, 0.0, cut.names, cut.line];
+            let name = shortened(&look.kit, &look.words.consensus, cut.names);
             sheet.text(
                 look,
-                look.words.consensus.clone(),
+                name,
                 at,
                 Hold::Left,
                 look.quiet(),

@@ -14,6 +14,7 @@ use super::rail::Carried;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
 use super::zoom::Move;
+use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::chart::{Records, SpecialData, SpecialSpec, Variable};
 use crate::view::charts::texts::Texts;
@@ -97,6 +98,8 @@ pub struct SpecialState {
     spec: SpecialSpec,
     shape: usize,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     hidden: BTreeSet<usize>,
     ranges: Vec<Option<[f64; 2]>>,
     pub(super) current: Option<usize>,
@@ -136,6 +139,7 @@ impl SpecialState {
             spec,
             shape: 0,
             table_shown: false,
+            widths: Widths::default(),
             hidden: BTreeSet::new(),
             ranges: Vec::new(),
             current: None,

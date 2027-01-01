@@ -1,5 +1,6 @@
 //! `FlowState`: what the host keeps of one cumulative flow.
 
+use crate::view::patterns::columns::Widths;
 use crate::model::base::ModelError;
 use crate::model::chart::{BESIDE, FlowDay, wider};
 use crate::model::plot::{Axis, PlotInput, PlotState, Scale, Viewport, Window};
@@ -37,6 +38,8 @@ pub struct FlowState {
     top: f64,
     plot: PlotState,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<usize>,
     pub(super) pointer: Option<[f32; 2]>,
     /// The size of the chart and of the box of its plot, as last laid out.
@@ -75,6 +78,7 @@ impl FlowState {
             top,
             days,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             pointer: None,
             size: [0.0, 0.0],

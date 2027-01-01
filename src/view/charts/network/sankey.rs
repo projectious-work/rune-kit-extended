@@ -14,7 +14,7 @@ use crate::model::chart::{Amount, FlowSizes, NodeBox};
 use crate::model::plot::PlotInput;
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card};
-use crate::view::charts::table::{data_row, frame as table_frame, header_row};
+use crate::view::charts::table::{Sheet, scroll_table};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
@@ -237,7 +237,7 @@ impl<S: 'static> Link<S> {
         }
         let state = (self.get_mut)(s);
         if state.shows_table() {
-            return frame::table_key(&state.key, self.row, &event.key, tx);
+            return scroll_table(&state.key, self.row, &event.key, tx);
         }
         let moved = match &event.key {
             Key::Left => state.step(-1),
@@ -602,15 +602,22 @@ impl<S: 'static> SankeyChart<S> {
             &messages.net_out,
             &messages.net_note,
         ];
-        let header = header_row(kit, &state.key, columns.map(String::clone).to_vec());
-        let (get, row, of) = (self.link.get, self.link.row, kit.clone());
-        let count = state.graph().nodes().len() + state.graph().links().len();
-        let name = state.title.clone();
-        table_frame(&state.key, name, header, count, row, move |s: &S, at| {
-            let state = get(s);
-            let messages = Texts::<Messages>::of(&of);
-            data_row(&of, &state.key, at, row, row_cells(state, at, &messages))
-        })
+        let of = kit.clone();
+        Sheet {
+            key: &state.key,
+            label: state.title.clone(),
+            titles: columns.map(String::clone).to_vec(),
+            count: state.graph().nodes().len() + state.graph().links().len(),
+            row: self.link.row,
+            get: Rc::new(self.link.get),
+            get_mut: Rc::new(self.link.get_mut),
+            widths: |state| &state.widths,
+            widths_mut: |state| &mut state.widths,
+            cells: move |state: &SankeyState, at| {
+                row_cells(state, at, &Texts::<Messages>::of(&of))
+            },
+        }
+        .build(state, kit)
     }
 }
 

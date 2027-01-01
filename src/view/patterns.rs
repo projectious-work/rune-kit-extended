@@ -17,6 +17,7 @@ mod access;
 mod action_approval;
 mod banner;
 mod breadcrumbs;
+pub(in crate::view) mod columns;
 mod command_palette;
 mod conflict;
 mod connection;

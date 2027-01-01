@@ -1,6 +1,7 @@
 //! `StatisticalState`: what the host keeps of one chart, and what each action does to it.
 
 use super::shape::{Frame, bounds, cell_of, count, frame, item_at};
+use crate::view::patterns::columns::Widths;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{Figures, StatSpec};
 use crate::model::plot::{Axis, PlotState, Scale, Viewport, Window};
@@ -62,6 +63,8 @@ pub struct StatisticalState {
     pub(super) frame: Frame,
     plot: PlotState,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<usize>,
     chosen: Option<StatItem>,
     /// The place of the pointer in the plot.
@@ -101,6 +104,7 @@ impl StatisticalState {
             figures,
             frame,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             chosen: None,
             pointer: None,

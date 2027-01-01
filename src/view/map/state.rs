@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
+use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::map::{
     Camera, Classes, Coarse, Frame, Layout, MapError, MapItem, MapLink, MapSpec, MapViewport,
@@ -125,6 +126,8 @@ pub struct MapState {
     /// Whether that finger is on the handle of the current value, which it pulls or taps.
     pub(super) gripped: bool,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     /// The size of the map with its head and legend, and of the box around the drawing.
     pub(super) size: [f32; 2],
     /// Whether the tools that have no room beside the title are shown.
@@ -246,6 +249,7 @@ impl MapState {
             finger: false,
             gripped: false,
             table_shown: false,
+            widths: Widths::default(),
             size: [0.0, 0.0],
             tools: false,
             plot_box: [0.0, 0.0],

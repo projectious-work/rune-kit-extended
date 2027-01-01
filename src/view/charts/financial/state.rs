@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use feed::Following;
 
+use crate::view::patterns::columns::Widths;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{FinancialSpec, FinancialSummary, Period, PeriodMark};
 use crate::model::plot::{Axis, Candle, Layer, PlotInput, PlotState, Sample, Viewport, Window};
@@ -95,6 +96,8 @@ pub struct FinancialState {
     /// The period that the current mark starts at or holds.
     pub(super) current: Option<usize>,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) pointer: Option<(Pane, [f32; 2])>,
     pub(super) size: [f32; 2],
     /// Whether the tools that have no room beside the title are shown.
@@ -221,6 +224,7 @@ impl FinancialState {
             group: 1,
             current: None,
             table_shown: false,
+            widths: Widths::default(),
             pointer: None,
             size: [0.0, 0.0],
             tools: false,

@@ -3,7 +3,7 @@
 use rune::{Color, Cursor, El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
-use super::common::{Link, amount, some_titles, waiting_outline};
+use super::common::{Link, amount, some_titles, waiting_outline, with_edge};
 use super::desk_line::{self, FADED};
 use super::parts::{month_name, words};
 use super::portfolio::pick;
@@ -14,6 +14,7 @@ use crate::model::base::effort;
 use crate::model::plan::{Conflict, Period, ProjectFigures, end_shift};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, PortfolioMessages, fill};
+use crate::view::patterns::columns::COLUMN;
 use crate::view::render::{clip, pulled};
 use crate::view::tokens::{Design, PlanningTokens, caption, measures};
 
@@ -51,7 +52,14 @@ pub(super) struct Plot {
     pub(super) axis: Option<Axis>,
     /// The height of a bar with what stands above and below it: a finger can hold one that moves.
     bar: f32,
+    /// The width of the names beside the axis.
+    names: f32,
+    /// The widths of the names and of each scenario, where these stand side by side.
+    columns: Vec<f32>,
 }
+
+/// The least width of the axis beside the names and the remarks.
+const AXIS: f32 = 160.0;
 
 impl Plot {
     pub(super) fn new(state: &PortfolioState, kit: &Kit, first: u8, moves: bool) -> Plot {
@@ -59,10 +67,10 @@ impl Plot {
         let space = layout.space;
         let wide = state.wide;
         let count = state.scenarios().len();
-        let columns = NAMES + count as f32 * SCENARIO;
+        let columns = scenario_columns(count);
         let narrow = wide > 0.0
             && match state.mode() {
-                PortfolioMode::Scenarios => wide < columns,
+                PortfolioMode::Scenarios => wide < columns.iter().sum(),
                 _ => wide < kit.ext::<Design>().breakpoint.medium,
             };
         let (title, small) = (kit.ty.ui_medium.line_height, caption(kit).line_height);
@@ -74,9 +82,14 @@ impl Plot {
             PortfolioMode::Scenarios => title + count as f32 * small + 2.0 * space.related,
             PortfolioMode::Capacity => title + 2.0 * small + THIN + 4.0 * space.related,
         };
+        let names = state.names.width(NAMES, REMARKS + AXIS);
+        // What the user chose holds as long as it has room.
+        let kept = state.widths.kept(columns.len());
+        let kept = kept.filter(|kept| kept.iter().sum::<f32>() <= wide);
+        let columns = kept.map_or(columns, <[f32]>::to_vec);
         let room = match (narrow, state.mode()) {
             (true, _) => wide - 2.0 * space.related,
-            (false, _) => wide - NAMES - REMARKS,
+            (false, _) => wide - names - REMARKS,
         };
         let axis = state.extent().filter(|_| wide > 0.0 && room > 0.0);
         Plot {
@@ -85,8 +98,16 @@ impl Plot {
             wide,
             axis: axis.map(|days| Axis::new(days, room, first)),
             bar,
+            names,
+            columns,
         }
     }
+}
+
+/// The widths of the names and of each scenario until the user changes one.
+fn scenario_columns(count: usize) -> Vec<f32> {
+    let scenarios = std::iter::repeat_n(SCENARIO, count);
+    std::iter::once(NAMES).chain(scenarios).collect()
 }
 
 impl<S: 'static> Says<'_, S> {
@@ -334,8 +355,8 @@ impl<S: 'static> Says<'_, S> {
         }
         row()
             .items_center()
-            .child(name.w(NAMES).px(space.related))
-            .child(el().w(plot.wide - NAMES - REMARKS).children(bar))
+            .child(name.w(plot.names).px(space.related))
+            .child(el().w(plot.wide - plot.names - REMARKS).children(bar))
             .child(
                 col()
                     .w(REMARKS)
@@ -496,7 +517,7 @@ impl<S: 'static> Says<'_, S> {
                     .child(self.small(end, self.kit.c.text_base))
                     .children(sign(over));
                 col()
-                    .w(SCENARIO)
+                    .w(plot.columns[at + 1])
                     .px(space.related)
                     .justify_center()
                     .child(end)
@@ -509,7 +530,7 @@ impl<S: 'static> Says<'_, S> {
                 .child(self.names(name, None))
                 .children(cells);
         }
-        let name = self.names(name, None).w(NAMES).px(space.related);
+        let name = self.names(name, None).w(plot.columns[0]).px(space.related);
         row().items_center().child(name).children(cells)
     }
 
@@ -529,8 +550,8 @@ impl<S: 'static> Says<'_, S> {
         }
         row()
             .items_center()
-            .child(name.w(NAMES).px(space.related))
-            .child(el().w(plot.wide - NAMES - REMARKS).children(loads))
+            .child(name.w(plot.names).px(space.related))
+            .child(el().w(plot.wide - plot.names - REMARKS).children(loads))
             .child(col().w(REMARKS).px(space.related).children(warnings))
     }
 
@@ -589,10 +610,11 @@ impl<S: 'static> Says<'_, S> {
             if plot.narrow {
                 return None;
             }
-            let names = self.state.scenarios().iter();
-            let names = names.map(|s| head(&s.name).w(SCENARIO).px(space.related));
-            let first = head(&self.texts.project).w(NAMES).px(space.related);
-            return Some(row().child(first).children(names.collect::<Vec<_>>()));
+            let scenarios = self.state.scenarios().iter().map(|s| s.name.as_str());
+            let names = std::iter::once(self.texts.project.as_str()).chain(scenarios);
+            let heads = names.enumerate();
+            let heads = heads.map(|(at, name)| self.column_head(plot, at, &effort::name(name)));
+            return Some(row().children(heads.collect::<Vec<_>>()));
         }
         let axis = plot.axis.as_ref()?;
         let high = caption(self.kit).line_height;
@@ -614,11 +636,36 @@ impl<S: 'static> Says<'_, S> {
         } else {
             &self.texts.project
         };
-        Some(
-            row()
-                .child(head(first).w(NAMES).px(space.related))
-                .child(labels),
-        )
+        let mut names = row().w(plot.names).px(space.related).child(head(first).shrink());
+        if self.link.live {
+            let get_mut = self.link.get_mut;
+            let range = self.state.names.range(NAMES, REMARKS + AXIS);
+            let (place, width) = ((self.state.key.as_str(), first.as_str()), (plot.names, range));
+            names = with_edge(self.kit, names, place, width, move |s: &mut S, what, _| {
+                get_mut(s).names.change(what);
+            });
+        }
+        Some(row().child(names).child(labels))
+    }
+
+    /// The heading of the names or of a scenario. Together the columns stay in the width of the view.
+    fn column_head(&self, plot: &Plot, at: usize, name: &str) -> El {
+        let wide = plot.columns[at];
+        let head = row()
+            .w(wide)
+            .px(measures(self.kit).space.related)
+            .child(self.small(name, self.kit.c.text_muted).shrink());
+        if !self.link.live {
+            return head;
+        }
+        let least = scenario_columns(self.state.scenarios().len());
+        let others = plot.columns.iter().sum::<f32>() - wide;
+        let range = [COLUMN[0], (plot.wide - others).max(wide)];
+        let key = format!("{}/column/{at}", self.state.key);
+        let get_mut = self.link.get_mut;
+        with_edge(self.kit, head, (&key, name), (wide, range), move |s: &mut S, what, _| {
+            get_mut(s).widths.change(at, what, &least);
+        })
     }
 
     /// The heading of a column of the axis: a day with its month where one begins.

@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::chart::{FlowGraph, FlowLayout, FlowSizes, flow_layout};
 
@@ -41,6 +42,8 @@ pub struct SankeyState {
     pub(in crate::view::charts) title: String,
     graph: FlowGraph,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<usize>,
     pub(super) pointer: Option<[f32; 2]>,
     pub(super) pressed: Option<Spot>,
@@ -62,6 +65,7 @@ impl SankeyState {
             title: title.into(),
             graph,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             pointer: None,
             pressed: None,

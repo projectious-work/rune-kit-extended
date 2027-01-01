@@ -9,6 +9,7 @@ use super::state::{Ended, MapEvent, MapState, Target};
 use super::text::{Formats, Words};
 use crate::model::map::Toward;
 use crate::model::plot::PlotInput;
+use crate::view::charts::shared::scroll_table;
 use crate::view::charts::shared::{is_press, on_handle};
 use crate::view::messages::{MapMessages, MoveMessages, fill};
 use crate::view::render::Pull;
@@ -274,17 +275,7 @@ impl<S: 'static> Link<S> {
     }
 
     fn table_key(&self, s: &mut S, key: &Key, tx: &mut Tx) -> bool {
-        let rows = format!("{}/table/rows", (self.get)(s).key);
-        match key {
-            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(self.row))),
-            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(self.row))),
-            Key::PageUp => tx.scroll_page(rows, -1),
-            Key::PageDown => tx.scroll_page(rows, 1),
-            Key::Home => tx.scroll_to(rows, 0.0, 0.0),
-            Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
-            _ => return false,
-        }
-        true
+        scroll_table(&(self.get)(s).key, self.row, key, tx)
     }
 
     /// The keys of the map. `true` keeps the key from what is around it.

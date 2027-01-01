@@ -915,3 +915,50 @@ fn pvt023_the_cell_with_the_cursor_is_whole() {
     let foot = SIZE.1 as f32;
     assert!(cell[1] + cell[3] <= foot + 0.5, "cut off: {cell:?}");
 }
+
+#[test]
+fn tcw021_a_column_of_values_keeps_its_width_while_others_come() {
+    let mut rt = run(app());
+    let place = |rt: &Runtime<App>, key: &str| {
+        let all = rt.elements();
+        let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("{key} is not there")).rect
+    };
+    let before = [0, 1, 2].map(|at| place(&rt, &format!("sales/measure/{at}")));
+    let [x, y, w, h] = place(&rt, "sales/edge/value/1");
+    let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 40.0, y);
+    rt.pointer_up(x + 40.0, y);
+    settle(&mut rt);
+    // 2026 is wider, 2025 as before, and the totals give way.
+    let after = [0, 1, 2].map(|at| place(&rt, &format!("sales/measure/{at}")));
+    assert_eq!(after[0], before[0]);
+    assert!((after[1][2] - before[1][2] - 40.0).abs() < 1.5);
+    assert!((after[2][0] - before[2][0] - 40.0).abs() < 1.5);
+    // The values stand below their titles.
+    assert!((place(&rt, "sales/cell/0/2")[0] - after[2][0]).abs() < 1.5);
+
+    // An earlier year comes before it.
+    let mut more = sales();
+    let new = record("North", "Kiel", 2024, 5);
+    more.0.push((Id::new("new"), new));
+    rt.state.pivot.refresh(&more).unwrap();
+    rt.state.rows = more;
+    settle(&mut rt);
+    glide(&mut rt);
+    assert_eq!(place(&rt, "sales/measure/1")[2], before[1][2]);
+    assert_eq!(place(&rt, "sales/measure/2")[2], after[1][2]);
+
+    // Another measure has nothing to do with that width.
+    let other = PivotLayout {
+        measures: vec![measure("amount", PivotAggregate::Count)],
+        ..layout()
+    };
+    let App { pivot, rows, .. } = &mut rt.state;
+    pivot.set_layout(other, rows).unwrap();
+    settle(&mut rt);
+    glide(&mut rt);
+    assert_eq!(place(&rt, "sales/measure/2")[2], before[2][2]);
+}

@@ -18,6 +18,7 @@ use overview::Overview;
 pub(super) use overview::Part;
 
 use super::window::change_x;
+use crate::view::patterns::columns::Widths;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
     AxisKind, ChartSpec, ChartSummary, ChartTable, Feed, Mark, Orders, Places, Reach, Series,
@@ -114,6 +115,8 @@ pub struct ChartState {
     /// How often the summary and table were computed.
     computed: u64,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<Current>,
     /// The x range of the item where a selection by keyboard began.
     anchor: Option<(f64, f64)>,
@@ -192,6 +195,7 @@ impl ChartState {
             following: Following::default(),
             computed: 0,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             anchor: None,
             selecting: false,

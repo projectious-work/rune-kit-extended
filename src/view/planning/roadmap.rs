@@ -3,10 +3,7 @@
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
-use super::common::{
-    Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way,
-    with_locked, with_pending,
-};
+use super::common::{Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way, with_edge, with_locked, with_pending};
 use super::desk::{Moves, after, part_at, refuses};
 use super::desk_line::{FADED, GRIP_PLACE, ghost, grip};
 use super::parts::words;
@@ -23,7 +20,9 @@ use crate::view::render::{clip, pulled, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, edged, measures, overline};
 
 /// The width of the names of the lanes.
-const LANES: f32 = 140.0;
+pub(super) const LANES: f32 = 140.0;
+/// The least width that the time keeps beside them.
+pub(super) const LEAST: f32 = 120.0;
 
 type Ties<S> = Link<S, RoadmapState, RoadmapEvent>;
 
@@ -263,7 +262,7 @@ fn units(state: &RoadmapState) -> Vec<Date> {
 }
 
 /// The labels of the units above the axis.
-fn heads<S>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
+fn heads<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
     let messages = &link.messages;
     let space = measures(kit).space;
     let shown = units(state);
@@ -293,9 +292,18 @@ fn heads<S>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
             .a11y_hidden()
             .children(labels.collect::<Vec<_>>()),
     );
+    let wide = state.beside();
+    let mut corner = el().w(wide).h(link.high.head);
+    if link.live {
+        let (get_mut, range) = (link.get_mut, state.names.range(LANES, LEAST));
+        let place = (state.key.as_str(), messages.plan_lane.as_str());
+        corner = with_edge(kit, corner, place, (wide, range), move |s: &mut S, what, _| {
+            get_mut(s).widen(what);
+        });
+    }
     row()
         .self_stretch()
-        .child(el().w(LANES).h(link.high.head))
+        .child(corner)
         .child(axis)
 }
 
@@ -440,7 +448,7 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
     let line = &state.rows()[at];
     // The lane is named where it begins, and at the top where it began before.
     let mut name = row()
-        .w(LANES)
+        .w(state.beside())
         .h(link.high.road)
         .items_center()
         .px(layout.space.control);
@@ -538,7 +546,7 @@ fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
                 .h(height)
                 .fill(color)
                 .a11y_hidden()
-                .absolute(LANES + at, 0.0)
+                .absolute(state.beside() + at, 0.0)
         })
     };
     let lines: Vec<El> = units(state)
@@ -558,7 +566,7 @@ fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
                 .w(layout.shape.line_strong)
                 .h(height)
                 .fill(tokens.today)
-                .absolute(LANES + at, 0.0)
+                .absolute(state.beside() + at, 0.0)
         })
     });
     let rows = (top..end).map(|at| row_el(link, state, kit, at, at == top));
@@ -676,7 +684,7 @@ impl<S: 'static> RoadmapView<S> {
         let mut layer = Vec::new();
         let (above, below) = self
             .link
-            .around(state, kit, state.size[0] + LANES, &mut layer);
+            .around(state, kit, state.size[0] + state.beside(), &mut layer);
         root.children(above)
             .child(self.grid(state, kit))
             .children(below)
@@ -702,8 +710,7 @@ impl<S: 'static> RoadmapView<S> {
         let measure = link.clone();
         room = handled(link.live, room, |room| {
             room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
-                let size = [(width - LANES).max(0.0), height];
-                (measure.get_mut)(s).resize(size, measure.high.road);
+                (measure.get_mut)(s).lay([width, height], measure.high.road);
             })
         });
         let mut summary = fill(&link.messages.plan_lanes, &[("count", &count)]);
