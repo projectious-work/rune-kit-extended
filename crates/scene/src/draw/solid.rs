@@ -1,13 +1,18 @@
 //! What the GPU draws of a 3D scene.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
 use rune_kit_extended::model::base::Id;
 
+use super::light::{Caster, Light3, Sight};
 use super::{bytes, grid_step};
-use crate::solid::{Camera3, Lens, Mesh, Object3, Points, Scene3, Shape};
+use crate::flat::Picture;
+use crate::solid::{
+    Camera3, Lens, Material, Mesh, Object3, Points, Scene3, Shape, Sprites, moved_box,
+};
+use crate::stage::Print;
 use crate::tone::{SceneTokens, srgb};
 use crate::tools::{Axis, Handles, Measuring, Section};
 
@@ -24,6 +29,27 @@ pub(crate) struct Instance3 {
     pub(crate) opacity: f32,
     /// How many points it grows, for the line around it.
     pub(crate) grow: f32,
+    /// The first of its joints, for a mesh that follows joints.
+    pub(crate) joint: u32,
+}
+
+/// One sprite.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Dot {
+    at: [f32; 3],
+    size: f32,
+    turn: f32,
+    color: [u8; 4],
+}
+
+/// Sprites that are drawn together.
+#[derive(Clone, Debug)]
+pub(crate) struct Dots {
+    pub(crate) picture: Option<Arc<Picture>>,
+    pub(crate) glow: bool,
+    pub(crate) first: u32,
+    pub(crate) count: u32,
 }
 
 /// A line with a width and a color at each end.
@@ -38,12 +64,38 @@ pub(crate) struct Stroke {
     pub(crate) to_color: [u8; 4],
 }
 
-/// The same mesh, used several times in a row.
+/// The same mesh with the same surface, used several times in a row.
 #[derive(Clone, Debug)]
 pub(crate) struct Run {
     pub(crate) mesh: Arc<Mesh>,
+    pub(crate) material: Option<Arc<Material>>,
+    /// Whether the mesh follows joints.
+    pub(crate) posed: bool,
     pub(crate) first: u32,
     pub(crate) count: u32,
+}
+
+impl Run {
+    fn new(mesh: &Arc<Mesh>, object: &Object3) -> Run {
+        Run {
+            mesh: Arc::clone(mesh),
+            material: object.material.clone(),
+            posed: object.posture.is_some(),
+            first: 0,
+            count: 0,
+        }
+    }
+
+    /// What sets it apart from others.
+    fn kind(&self) -> (u64, u64, bool) {
+        let material = self.material.as_ref().map_or(0, |own| own.number());
+        (self.mesh.number(), material, self.posed)
+    }
+
+    /// Whether both can be drawn together.
+    pub(crate) fn is_like(&self, other: &Run) -> bool {
+        self.kind() == other.kind()
+    }
 }
 
 /// A 3D scene as the GPU draws it.
@@ -59,6 +111,16 @@ pub(crate) struct Drawing3 {
     pub(crate) light: [f32; 4],
     /// Direction and distance of the section plane; all zeros cut nothing.
     pub(crate) section: [f32; 4],
+    /// Right and up of the view in the scene, each with how much of it the view shows on each side
+    /// for each unit of distance.
+    pub(crate) right: [f32; 4],
+    pub(crate) up: [f32; 4],
+    /// How the scene is lit, or nothing for the even light of a drawing.
+    pub(crate) lit: Option<Light3>,
+    /// The rows of the joints of all postures.
+    pub(crate) joints: Vec<[[f32; 4]; 3]>,
+    pub(crate) dots: Vec<Dot>,
+    pub(crate) sprites: Vec<Dots>,
     pub(crate) instances: Vec<Instance3>,
     pub(crate) solid: Vec<Run>,
     /// Lines around objects: the back of a slightly larger body.
@@ -89,6 +151,9 @@ pub(crate) struct Look3<'a> {
     pub(crate) tokens: &'a SceneTokens,
 }
 
+/// The numbers that the shaders call `View`.
+pub(crate) type View = [f32; 44];
+
 /// Width of the line around a selected object in points.
 const RING: f32 = 3.0;
 /// The least distance of grid lines in points, at the distance of the target.
@@ -105,6 +170,9 @@ impl Drawing3 {
             Lens::Parallel => 0.0,
         };
         let light = Vec3::new(0.45, 0.8, 0.4).normalize();
+        let [right, up, _] = look.camera.axes();
+        let high = look.camera.unit(look.size) * look.size[1].max(1.0) / 2.0 / look.camera.distance;
+        let wide = high * look.size[0].max(1.0) / look.size[1].max(1.0);
         let mut drawing = Drawing3 {
             background: srgb(tokens.background),
             size: look.size,
@@ -112,6 +180,12 @@ impl Drawing3 {
             eye: [eye[0], eye[1], eye[2], near],
             light: [light.x, light.y, light.z, tokens.shade],
             section: look.section.map_or([0.0; 4], Section::plane),
+            right: right.extend(wide).to_array(),
+            up: up.extend(high).to_array(),
+            lit: None,
+            joints: Vec::new(),
+            dots: Vec::new(),
+            sprites: Vec::new(),
             instances: Vec::with_capacity(look.scene.objects().len()),
             solid: Vec::new(),
             rings: Vec::new(),
@@ -121,6 +195,9 @@ impl Drawing3 {
             above: Vec::new(),
         };
         drawing.objects(look);
+        for sprites in look.scene.sprites() {
+            drawing.sprites(sprites, look);
+        }
         drawing.floor(look);
         for line in look.scene.lines() {
             let [color, _] = tokens.colors(line.tone);
@@ -131,9 +208,36 @@ impl Drawing3 {
         drawing
     }
 
+    /// Whether the section plane cuts something away.
+    pub(crate) fn is_cut(&self) -> bool {
+        self.section.iter().take(3).any(|n| *n != 0.0)
+    }
+
+    /// What the shaders need to know of the view, seen through `matrix`.
+    pub(crate) fn view(&self, matrix: &[[f32; 4]; 4]) -> View {
+        let mut view = [0.0; 44];
+        let [wide, high] = self.size;
+        let parts = [
+            matrix.as_flattened(),
+            &self.eye,
+            &self.light,
+            &self.section,
+            &[wide, high, 0.0, 0.0],
+            &self.right,
+            &self.up,
+            &self.background,
+        ];
+        for (to, from) in view.iter_mut().zip(parts.into_iter().flatten()) {
+            *to = *from;
+        }
+        view
+    }
+
     fn objects(&mut self, look: &Look3<'_>) {
         let (mut solid, mut clear) = (Vec::new(), Vec::new());
         let camera = Vec3::from(look.camera.place());
+        // Objects can share a posture.
+        let mut postures: BTreeMap<u64, u32> = BTreeMap::new();
         for object in look.scene.objects() {
             if object.opacity <= 0.0 {
                 continue;
@@ -144,35 +248,79 @@ impl Drawing3 {
             {
                 placement.translation = Vec3::from(at).into();
             }
+            let mut own = instance(object, placement, look.tokens);
             match &object.shape {
                 Shape::Points(points) => {
                     let at = self.instances.len() as u32;
-                    self.instances
-                        .push(instance(object, placement, look.tokens));
+                    self.instances.push(own);
                     self.clouds.push((Arc::clone(points), at));
+                    continue;
                 }
-                Shape::Mesh(mesh) if object.opacity < 1.0 => {
-                    let far = Vec3::from(placement.translation).distance_squared(camera);
-                    clear.push((far, mesh, object, placement));
+                Shape::Mesh(mesh) => {
+                    if let Some(posture) = &object.posture {
+                        let joints = &mut self.joints;
+                        own.joint = *postures.entry(posture.number()).or_insert_with(|| {
+                            let first = joints.len() as u32;
+                            joints.extend(posture.rows());
+                            first
+                        });
+                    }
+                    let run = Run::new(mesh, object);
+                    if object.opacity < 1.0 {
+                        let far = Vec3::from(placement.translation).distance_squared(camera);
+                        clear.push((far, run, own, object, placement));
+                    } else {
+                        solid.push((run, own, object, placement));
+                    }
                 }
-                Shape::Mesh(mesh) => solid.push((mesh, object, placement)),
             }
         }
         // The same meshes follow each other and are drawn at once.
-        solid.sort_by_key(|(mesh, ..)| mesh.number());
-        for (mesh, object, placement) in &solid {
-            let own = instance(object, *placement, look.tokens);
-            add(&mut self.solid, &mut self.instances, mesh, own);
+        solid.sort_by_key(|(run, ..)| run.kind());
+        if let Some(lighting) = look.scene.lighting() {
+            let bounds: Vec<_> = solid
+                .iter()
+                .map(|(.., object, placement)| moved_box(placement, object.own_bounds()))
+                .collect();
+            let casts = lighting.sun.is_some_and(|sun| sun.shadows)
+                || lighting.lamps.iter().any(|lamp| lamp.shadows);
+            let pairs = solid
+                .iter()
+                .zip(&bounds)
+                .take(if casts { usize::MAX } else { 0 });
+            let casters: Vec<Caster<'_>> = pairs
+                .map(|((run, own, ..), bounds)| Caster {
+                    run: run.clone(),
+                    own: *own,
+                    bounds,
+                })
+                .collect();
+            let whole = look.scene.bounds();
+            let whole = bounds
+                .iter()
+                .copied()
+                .chain(whole)
+                .reduce(crate::solid::around);
+            let sight = Sight::new(&look.camera, look.size);
+            let from = Print::new()
+                .number(look.scene.revision())
+                .floats(&look.moved.map_or([0.0; 3], |(_, at)| at))
+                .floats(&self.section)
+                .end();
+            self.lit = Some(Light3::new(lighting, &sight, &casters, whole, from));
+        }
+        for (run, own, ..) in &solid {
+            add(&mut self.solid, &mut self.instances, run, *own);
         }
         clear.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (_, mesh, object, placement) in &clear {
-            let own = instance(object, *placement, look.tokens);
-            add(&mut self.clear, &mut self.instances, mesh, own);
+        for (_, run, own, ..) in &clear {
+            add(&mut self.clear, &mut self.instances, run, *own);
         }
-        let marked = solid
-            .into_iter()
-            .chain(clear.into_iter().map(|(_, mesh, o, p)| (mesh, o, p)));
-        for (mesh, object, placement) in marked {
+        let solid = solid.iter().map(|(run, own, object, _)| (run, own, object));
+        let clear = clear
+            .iter()
+            .map(|(_, run, own, object, _)| (run, own, object));
+        for (run, own, object) in solid.chain(clear) {
             let color = if look.selection.contains(&object.id) {
                 look.tokens.selection
             } else if look.hover == Some(&object.id) {
@@ -186,10 +334,41 @@ impl Drawing3 {
                 high: color,
                 opacity: 1.0,
                 grow: RING,
-                ..instance(object, placement, look.tokens)
+                ..*own
             };
-            add(&mut self.rings, &mut self.instances, mesh, ring);
+            add(&mut self.rings, &mut self.instances, run, ring);
         }
+    }
+
+    fn sprites(&mut self, sprites: &Sprites, look: &Look3<'_>) {
+        let first = self.dots.len() as u32;
+        let shows = sprites
+            .all
+            .iter()
+            .filter(|own| own.size > 0.0 && own.color[3] > 0.0);
+        self.dots.extend(shows.map(|own| Dot {
+            at: own.at,
+            size: own.size,
+            turn: own.turn,
+            color: bytes(own.color),
+        }));
+        let count = self.dots.len() as u32 - first;
+        if count == 0 {
+            return;
+        }
+        if !sprites.glow {
+            let back = look.camera.ahead().map(|n| -n);
+            let near = |dot: &Dot| Vec3::from(dot.at).dot(Vec3::from(back));
+            if let Some(own) = self.dots.get_mut(first as usize..) {
+                own.sort_by(|a, b| near(a).total_cmp(&near(b)));
+            }
+        }
+        self.sprites.push(Dots {
+            picture: sprites.picture.clone(),
+            glow: sprites.glow,
+            first,
+            count,
+        });
     }
 
     /// The grid on the floor, which fades out around the target.
@@ -301,21 +480,20 @@ fn instance(object: &Object3, placement: Affine3A, tokens: &SceneTokens) -> Inst
             Shape::Points(points) => points.radius,
             Shape::Mesh(_) => 0.0,
         },
+        joint: 0,
     }
 }
 
-/// Adds one use of `mesh`, to the last run if that has the same mesh.
-fn add(runs: &mut Vec<Run>, instances: &mut Vec<Instance3>, mesh: &Arc<Mesh>, own: Instance3) {
+/// Adds one use of a mesh, to the last run if that is alike.
+fn add(runs: &mut Vec<Run>, instances: &mut Vec<Instance3>, run: &Run, own: Instance3) {
     let at = instances.len() as u32;
     instances.push(own);
     match runs.last_mut() {
-        Some(last) if last.mesh.number() == mesh.number() && last.first + last.count == at => {
-            last.count += 1;
-        }
+        Some(last) if last.is_like(run) && last.first + last.count == at => last.count += 1,
         _ => runs.push(Run {
-            mesh: Arc::clone(mesh),
             first: at,
             count: 1,
+            ..run.clone()
         }),
     }
 }

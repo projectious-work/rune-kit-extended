@@ -1,31 +1,31 @@
 //! Buffers of a scene, and meshes, points and pictures that scenes share.
 
 use std::collections::HashMap;
+use std::hash::Hash;
 
 use rune::compose::PaintFrame;
 use rune::wgpu;
 use rune::wgpu::util::DeviceExt;
 
 use super::pipelines::Pipelines;
-use crate::draw::solid::Drawing3;
+use super::surfaces::Surfaces;
+use crate::draw::solid::{Drawing3, Run, View};
 use crate::flat::Picture;
 use crate::solid::{Mesh, Points};
 use crate::stage::Drawing;
 
-/// The bytes of the shaders' `View`.
-const VIEW_BYTES: u64 = 128;
 /// The bytes of the shaders' `Cloud`.
 const CLOUD_BYTES: u64 = 96;
 
 /// A buffer that grows when it has to.
-struct Growing {
+pub(super) struct Growing {
     usage: wgpu::BufferUsages,
     buffer: Option<wgpu::Buffer>,
     used: u64,
 }
 
 impl Growing {
-    fn new(usage: wgpu::BufferUsages) -> Growing {
+    pub(super) fn new(usage: wgpu::BufferUsages) -> Growing {
         Growing {
             usage: usage | wgpu::BufferUsages::COPY_DST,
             buffer: None,
@@ -33,7 +33,7 @@ impl Growing {
         }
     }
 
-    fn write(&mut self, f: &mut PaintFrame<'_>, data: &[u8]) {
+    pub(super) fn write(&mut self, f: &mut PaintFrame<'_>, data: &[u8]) {
         self.used = data.len() as u64;
         if data.is_empty() {
             return;
@@ -52,19 +52,138 @@ impl Growing {
         }
     }
 
-    fn slice(&self) -> Option<wgpu::BufferSlice<'_>> {
+    pub(super) fn slice(&self) -> Option<wgpu::BufferSlice<'_>> {
         let buffer = self.buffer.as_ref().filter(|_| self.used > 0)?;
         Some(buffer.slice(..self.used))
     }
 }
 
-/// What one scene needs: the vertices and corners of a flat one, or the uses of meshes and the
-/// lines of a solid one.
+/// A list of numbers as a texture, because not every GPU reads buffers in its shaders. The shaders
+/// go on in the next row where one ends.
+pub(super) struct Grid {
+    format: wgpu::TextureFormat,
+    /// Bytes of one pixel.
+    bytes: u32,
+    texture: Option<(wgpu::Texture, wgpu::TextureView)>,
+    rows: u32,
+    padded: Vec<u8>,
+}
+
+/// Pixels in a row of a [`Grid`]: three for each joint, and bytes of a row that copies can take.
+const GRID_WIDE: u32 = 768;
+
+impl Grid {
+    pub(super) fn new(format: wgpu::TextureFormat, bytes: u32) -> Grid {
+        Grid {
+            format,
+            bytes,
+            texture: None,
+            rows: 0,
+            padded: Vec::new(),
+        }
+    }
+
+    pub(super) fn view(&self) -> Option<&wgpu::TextureView> {
+        self.texture.as_ref().map(|(_, view)| view)
+    }
+
+    /// Replaces the numbers; says whether the texture is a new one.
+    pub(super) fn write(&mut self, f: &mut PaintFrame<'_>, data: &[u8]) -> bool {
+        let row = (GRID_WIDE * self.bytes) as usize;
+        let rows = (data.len().div_ceil(row) as u32).max(1);
+        let size = |height| wgpu::Extent3d {
+            width: GRID_WIDE,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let fresh = self.texture.is_none() || self.rows < rows;
+        if fresh {
+            self.rows = rows.next_power_of_two();
+            let texture = f.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("scene numbers"),
+                size: size(self.rows),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = texture.create_view(&Default::default());
+            self.texture = Some((texture, view));
+        }
+        if let Some((texture, _)) = self.texture.as_ref().filter(|_| !data.is_empty()) {
+            self.padded.clear();
+            self.padded.extend_from_slice(data);
+            self.padded.resize(row * rows as usize, 0);
+            let layout = wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row as u32),
+                rows_per_image: Some(rows),
+            };
+            f.queue
+                .write_texture(texture.as_image_copy(), &self.padded, layout, size(rows));
+        }
+        fresh
+    }
+}
+
+/// What the shaders know of a view: its numbers, and the joints of the figures in it.
+pub(super) struct ViewBuffer {
+    numbers: wgpu::Buffer,
+    /// With the texture of the joints for which it was made.
+    group: Option<(wgpu::TextureView, wgpu::BindGroup)>,
+}
+
+impl ViewBuffer {
+    pub(super) fn new(device: &wgpu::Device) -> ViewBuffer {
+        ViewBuffer {
+            numbers: uniform(device, size_of::<View>() as u64),
+            group: None,
+        }
+    }
+
+    pub(super) fn write(&self, f: &mut PaintFrame<'_>, view: &View) {
+        f.write_buffer(&self.numbers, 0, bytemuck::cast_slice(view));
+    }
+
+    /// The group, made anew if the joints got a new texture.
+    pub(super) fn group(
+        &mut self,
+        device: &wgpu::Device,
+        pipelines: &Pipelines,
+        joints: &wgpu::TextureView,
+    ) -> &wgpu::BindGroup {
+        let old = self.group.take().filter(|(own, _)| own == joints);
+        let (_, group) = self.group.insert(old.unwrap_or_else(|| {
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("scene"),
+                layout: &pipelines.view_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: self.numbers.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(joints),
+                    },
+                ],
+            });
+            (joints.clone(), group)
+        }));
+        group
+    }
+}
+
+/// What one scene needs: the vertices and corners of a flat one, or the uses of meshes, the lines
+/// and the sprites of a solid one.
 pub(super) struct Buffers {
-    uniform: wgpu::Buffer,
-    view: wgpu::BindGroup,
+    view: ViewBuffer,
+    joints: Grid,
     first: Growing,
     second: Growing,
+    dots: Growing,
     clouds: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     cloud_layout: wgpu::BindGroupLayout,
 }
@@ -95,20 +214,30 @@ fn group(
 
 impl Buffers {
     pub(super) fn new(device: &wgpu::Device, pipelines: &Pipelines) -> Buffers {
-        let buffer = uniform(device, VIEW_BYTES);
         let vertex = wgpu::BufferUsages::VERTEX;
         Buffers {
-            view: group(device, &pipelines.view_layout, buffer.as_entire_binding()),
-            uniform: buffer,
+            view: ViewBuffer::new(device),
+            joints: Grid::new(wgpu::TextureFormat::Rgba32Float, 16),
             first: Growing::new(vertex),
             second: Growing::new(vertex | wgpu::BufferUsages::INDEX),
+            dots: Growing::new(vertex),
             clouds: Vec::new(),
-            cloud_layout: pipelines.cloud_layout.clone(),
+            cloud_layout: pipelines.bodies.cloud_layout.clone(),
         }
     }
 
-    pub(super) fn view(&self) -> &wgpu::BindGroup {
-        &self.view
+    /// The group of the view. [`Buffers::write`] has to come first.
+    pub(super) fn view(
+        &mut self,
+        device: &wgpu::Device,
+        pipelines: &Pipelines,
+    ) -> Option<&wgpu::BindGroup> {
+        let joints = self.joints.view()?;
+        Some(self.view.group(device, pipelines, joints))
+    }
+
+    pub(super) fn joints(&self) -> Option<&wgpu::TextureView> {
+        self.joints.view()
     }
 
     pub(super) fn first(&self) -> Option<wgpu::BufferSlice<'_>> {
@@ -119,33 +248,36 @@ impl Buffers {
         self.second.slice()
     }
 
+    pub(super) fn dots(&self) -> Option<wgpu::BufferSlice<'_>> {
+        self.dots.slice()
+    }
+
     pub(super) fn cloud(&self, at: usize) -> Option<&wgpu::BindGroup> {
         self.clouds.get(at).map(|(_, group)| group)
     }
 
     pub(super) fn write(&mut self, f: &mut PaintFrame<'_>, drawing: &Drawing) {
-        // Matrix, eye, light, section and size.
-        let mut view = [0.0_f32; 32];
-        match drawing {
+        let view = match drawing {
             Drawing::Flat(drawing) => {
+                let mut view = [0.0; 44];
                 view[28..30].copy_from_slice(&drawing.size);
                 self.first.write(f, bytemuck::cast_slice(&drawing.vertices));
                 self.second.write(f, bytemuck::cast_slice(&drawing.corners));
+                self.joints.write(f, &[]);
+                view
             }
             Drawing::Solid(drawing) => {
-                view[..16].copy_from_slice(drawing.matrix.as_flattened());
-                view[16..20].copy_from_slice(&drawing.eye);
-                view[20..24].copy_from_slice(&drawing.light);
-                view[24..28].copy_from_slice(&drawing.section);
-                view[28..30].copy_from_slice(&drawing.size);
                 self.first
                     .write(f, bytemuck::cast_slice(&drawing.instances));
                 let lines = [&drawing.lines[..], &drawing.above[..]].concat();
                 self.second.write(f, bytemuck::cast_slice(&lines));
+                self.dots.write(f, bytemuck::cast_slice(&drawing.dots));
+                self.joints.write(f, bytemuck::cast_slice(&drawing.joints));
                 self.write_clouds(f, drawing);
+                drawing.view(&drawing.matrix)
             }
-        }
-        f.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&view));
+        };
+        self.view.write(f, &view);
     }
 
     fn write_clouds(&mut self, f: &mut PaintFrame<'_>, drawing: &Drawing3) {
@@ -171,10 +303,36 @@ impl Buffers {
 pub(super) struct MeshBuffers {
     pub(super) vertices: wgpu::Buffer,
     pub(super) corners: wgpu::Buffer,
+    /// The joints that each corner follows, with their weights.
+    pub(super) follows: Option<wgpu::Buffer>,
     pub(super) count: u32,
 }
 
-fn filled(device: &wgpu::Device, contents: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+/// One corner of a mesh.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Corner {
+    position: [f32; 3],
+    normal: [f32; 3],
+    outward: [f32; 3],
+    value: f32,
+    uv: [f32; 2],
+    color: [u8; 4],
+}
+
+/// The joints of one corner.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Follows {
+    joints: [u16; 4],
+    weights: [f32; 4],
+}
+
+pub(super) fn filled(
+    device: &wgpu::Device,
+    contents: &[u8],
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("scene"),
         contents,
@@ -184,15 +342,29 @@ fn filled(device: &wgpu::Device, contents: &[u8], usage: wgpu::BufferUsages) -> 
 
 impl MeshBuffers {
     fn new(device: &wgpu::Device, mesh: &Mesh) -> MeshBuffers {
-        let mut data: Vec<f32> = Vec::with_capacity(mesh.positions.len() * 10);
         let directions = mesh.normals.iter().zip(&mesh.outward);
         let corners = mesh.positions.iter().zip(directions).zip(&mesh.values);
-        for ((position, (normal, outward)), value) in corners {
-            data.extend(position);
-            data.extend(normal);
-            data.extend(outward);
-            data.push(*value);
-        }
+        let data: Vec<Corner> = corners
+            .enumerate()
+            .map(|(at, ((position, (normal, outward)), value))| Corner {
+                position: *position,
+                normal: *normal,
+                outward: *outward,
+                value: *value,
+                uv: mesh.uvs.get(at).copied().unwrap_or_default(),
+                color: mesh.colors.get(at).copied().unwrap_or([255; 4]),
+            })
+            .collect();
+        let follows = mesh.skin.as_ref().map(|skin| {
+            let corners = skin.joints.iter().zip(&skin.weights);
+            let corners = corners.map(|(joints, weights)| Follows {
+                joints: *joints,
+                weights: *weights,
+            });
+            let data: Vec<Follows> = corners.collect();
+            let contents = bytemuck::cast_slice(&data);
+            filled(device, contents, wgpu::BufferUsages::VERTEX)
+        });
         let triangles = mesh.triangles.as_flattened();
         MeshBuffers {
             vertices: filled(
@@ -205,15 +377,16 @@ impl MeshBuffers {
                 bytemuck::cast_slice(triangles),
                 wgpu::BufferUsages::INDEX,
             ),
+            follows,
             count: triangles.len() as u32,
         }
     }
 }
 
 /// Something shared, with the frame that used it last.
-struct Kept<T> {
-    item: T,
-    frame: u64,
+pub(super) struct Kept<T> {
+    pub(super) item: T,
+    pub(super) frame: u64,
 }
 
 /// Meshes, points and pictures by their numbers.
@@ -226,6 +399,7 @@ pub(super) struct Uploads {
     white: wgpu::BindGroup,
     /// Balls for clouds with few, more and many points.
     balls: Vec<MeshBuffers>,
+    pub(super) surfaces: Surfaces,
 }
 
 /// Up to how many points each of the balls is for; the last is for all others.
@@ -251,6 +425,7 @@ impl Uploads {
             pictures: HashMap::new(),
             white: picture(device, queue, pipelines, [1, 1], &[255; 4]),
             balls: balls.collect(),
+            surfaces: Surfaces::new(device, queue, &pipelines.bodies),
         }
     }
 
@@ -265,11 +440,14 @@ impl Uploads {
         self.meshes.retain(|_, kept| kept.frame >= oldest);
         self.points.retain(|_, kept| kept.frame >= oldest);
         self.pictures.retain(|_, kept| kept.frame >= oldest);
+        self.surfaces.drop_before(oldest);
     }
 
     /// Drops what the last frame did not use.
     pub(super) fn trim(&mut self) -> bool {
-        let count = |own: &Uploads| own.meshes.len() + own.points.len() + own.pictures.len();
+        let count = |own: &Uploads| {
+            own.meshes.len() + own.points.len() + own.pictures.len() + own.surfaces.count()
+        };
         let before = count(self);
         self.drop_before(self.frame);
         count(self) < before
@@ -286,8 +464,8 @@ impl Uploads {
                 }
             }
             Drawing::Solid(drawing) => {
-                let runs = drawing.solid.iter().chain(&drawing.clear);
-                for run in runs.chain(&drawing.rings) {
+                self.surfaces.keep(drawing, frame);
+                for run in runs(drawing) {
                     mark(&mut self.meshes, run.mesh.number(), frame);
                 }
                 for (points, _) in &drawing.clouds {
@@ -310,8 +488,8 @@ impl Uploads {
                 }
             }
             Drawing::Solid(drawing) => {
-                let runs = drawing.solid.iter().chain(&drawing.clear);
-                for run in runs.chain(&drawing.rings) {
+                self.surfaces.load(f, &pipelines.bodies, drawing, frame);
+                for run in runs(drawing) {
                     self.meshes
                         .entry(run.mesh.number())
                         .or_insert_with(|| Kept {
@@ -350,7 +528,15 @@ impl Uploads {
     }
 }
 
-fn mark<T>(all: &mut HashMap<u64, Kept<T>>, number: u64, frame: u64) {
+/// Everything that a drawing does with meshes.
+fn runs(drawing: &Drawing3) -> impl Iterator<Item = &Run> {
+    let casters = drawing.lit.iter().flat_map(|light| &light.faces);
+    let casters = casters.flat_map(|face| &face.casters);
+    let runs = drawing.solid.iter().chain(&drawing.clear);
+    runs.chain(&drawing.rings).chain(casters)
+}
+
+pub(super) fn mark<K: Eq + Hash, T>(all: &mut HashMap<K, Kept<T>>, number: K, frame: u64) {
     if let Some(kept) = all.get_mut(&number) {
         kept.frame = frame;
     }

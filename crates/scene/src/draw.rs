@@ -2,6 +2,7 @@
 
 pub(crate) mod flat;
 mod gpu;
+mod light;
 mod painter;
 mod raster;
 pub(crate) mod solid;

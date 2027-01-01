@@ -3,8 +3,11 @@
 //! A scene is painted into a texture of its own before Rune's pass, only when it changed, and
 //! placed into that pass at its slot.
 
+mod bodies;
 mod buffers;
+mod lights;
 mod pipelines;
+mod surfaces;
 
 use std::collections::HashMap;
 
@@ -12,7 +15,9 @@ use rune::compose::PaintFrame;
 use rune::render::EffectSite;
 use rune::wgpu;
 
+use self::bodies::{Part, Want};
 use self::buffers::{Buffers, Uploads};
+use self::lights::Lights;
 use self::pipelines::Pipelines;
 use super::flat::Drawing2;
 use super::solid::{Drawing3, Run};
@@ -38,6 +43,8 @@ struct Slot {
     pixels: [u32; 2],
     view: wgpu::TextureView,
     buffers: Buffers,
+    /// The light of a scene that has some of its own.
+    lights: Option<Lights>,
     /// Where it is placed, once for each time it shows in a frame.
     places: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     placed: usize,
@@ -120,6 +127,7 @@ impl Gpu {
                     pixels,
                     view: texture.create_view(&Default::default()),
                     buffers: Buffers::new(&self.device, &self.pipelines),
+                    lights: None,
                     places: Vec::new(),
                     placed: 0,
                 };
@@ -145,11 +153,25 @@ impl Gpu {
             painted += 1;
             self.uploads.load(f, &self.pipelines, &scene.drawing);
             slot.buffers.write(f, &scene.drawing);
+            if let Drawing::Solid(drawing) = &scene.drawing {
+                let wanted = Want::of(drawing);
+                self.pipelines.bodies.prepare(&self.device, &wanted);
+                match (&drawing.lit, slot.buffers.joints()) {
+                    (Some(light), Some(joints)) => {
+                        let lights = slot.lights.get_or_insert_with(|| Lights::new(&self.device));
+                        let (pipelines, uploads) = (&self.pipelines, &self.uploads);
+                        lights.paint(f, pipelines, uploads, joints, drawing, light);
+                    }
+                    _ => slot.lights = None,
+                }
+            }
             let Some(targets) = self.targets.get(&pixels) else {
                 continue;
             };
             let mut pass = begin(f.encoder, targets, &slot.view, &scene.drawing);
-            pass.set_bind_group(0, slot.buffers.view(), &[]);
+            if let Some(view) = slot.buffers.view(&self.device, &self.pipelines) {
+                pass.set_bind_group(0, view, &[]);
+            }
             match &scene.drawing {
                 Drawing::Flat(drawing) => {
                     flat(
@@ -161,11 +183,13 @@ impl Gpu {
                     );
                 }
                 Drawing::Solid(drawing) => {
+                    let light = slot.lights.as_ref().and_then(Lights::group);
                     solid(
                         &mut pass,
                         &self.pipelines,
                         &self.uploads,
                         &slot.buffers,
+                        light,
                         drawing,
                     );
                 }
@@ -287,25 +311,114 @@ fn flat(
     }
 }
 
-fn solid(
+/// Draws runs of meshes. The instances are set already.
+fn meshes(
+    pass: &mut wgpu::RenderPass<'_>,
+    pipelines: &Pipelines,
+    uploads: &Uploads,
+    runs: &[Run],
+    want: impl Fn(&Run) -> Want,
+) {
+    let mut last = None;
+    for run in runs {
+        let want = want(run);
+        let (Some(pipeline), Some(mesh)) = (pipelines.of(want), uploads.mesh(run.mesh.number()))
+        else {
+            continue;
+        };
+        if last != Some(want) {
+            pass.set_pipeline(pipeline);
+            last = Some(want);
+        }
+        if matches!(want, Want::Body { surface: true, .. }) {
+            let surface = uploads.surfaces.surface(run.material.as_deref());
+            pass.set_bind_group(1, surface, &[]);
+        }
+        if run.posed {
+            let Some(follows) = &mesh.follows else {
+                continue;
+            };
+            pass.set_vertex_buffer(2, follows.slice(..));
+        }
+        pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+        pass.set_index_buffer(mesh.corners.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..mesh.count, 0, run.first..run.first + run.count);
+    }
+}
+
+fn clouds(
     pass: &mut wgpu::RenderPass<'_>,
     pipelines: &Pipelines,
     uploads: &Uploads,
     buffers: &Buffers,
     drawing: &Drawing3,
 ) {
-    let runs = |pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, runs: &[Run]| {
-        let Some(instances) = buffers.first() else {
-            return;
+    let (lit, cuts) = (drawing.lit.is_some(), drawing.is_cut());
+    for (at, (points, _)) in drawing.clouds.iter().enumerate() {
+        let ball = uploads.ball(points.places().len());
+        if let (Some(pipeline), Some(group), Some((places, count)), Some(ball)) = (
+            pipelines.of(Want::Cloud { lit, cuts }),
+            buffers.cloud(at),
+            uploads.points(points.number()),
+            ball,
+        ) {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(1, group, &[]);
+            pass.set_vertex_buffer(0, ball.vertices.slice(..));
+            pass.set_vertex_buffer(1, places.slice(..));
+            pass.set_index_buffer(ball.corners.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..ball.count, 0, 0..count);
+        }
+    }
+}
+
+fn sprites(
+    pass: &mut wgpu::RenderPass<'_>,
+    pipelines: &Pipelines,
+    uploads: &Uploads,
+    buffers: &Buffers,
+    drawing: &Drawing3,
+) {
+    let Some(dots) = buffers.dots() else {
+        return;
+    };
+    pass.set_vertex_buffer(0, dots);
+    for own in &drawing.sprites {
+        let want = Want::Sprites {
+            picture: own.picture.is_some(),
+            glow: own.glow,
+        };
+        let Some(pipeline) = pipelines.of(want) else {
+            continue;
         };
         pass.set_pipeline(pipeline);
-        pass.set_vertex_buffer(1, instances);
-        for run in runs {
-            if let Some(mesh) = uploads.mesh(run.mesh.number()) {
-                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-                pass.set_index_buffer(mesh.corners.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..mesh.count, 0, run.first..run.first + run.count);
-            }
+        if let Some(picture) = &own.picture {
+            let Some(group) = uploads.surfaces.sprite(picture) else {
+                continue;
+            };
+            pass.set_bind_group(1, group, &[]);
+        }
+        pass.draw(0..6, own.first..own.first + own.count);
+    }
+}
+
+fn solid(
+    pass: &mut wgpu::RenderPass<'_>,
+    pipelines: &Pipelines,
+    uploads: &Uploads,
+    buffers: &Buffers,
+    light: Option<&wgpu::BindGroup>,
+    drawing: &Drawing3,
+) {
+    let (lit, is_cut) = (drawing.lit.is_some(), drawing.is_cut());
+    if let Some(light) = light {
+        pass.set_bind_group(2, light, &[]);
+    }
+    let runs = |pass: &mut wgpu::RenderPass<'_>, part: Part, runs: &[Run]| {
+        if let Some(instances) = buffers.first() {
+            pass.set_vertex_buffer(1, instances);
+            let want = |run: &Run| Want::body(part, lit, run, is_cut);
+            meshes(pass, pipelines, uploads, runs, want);
         }
     };
     let strokes = |pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, from, to| {
@@ -317,26 +430,21 @@ fn solid(
             pass.draw(0..6, from..to);
         }
     };
-    runs(pass, &pipelines.solid, &drawing.solid);
-    for (at, (points, _)) in drawing.clouds.iter().enumerate() {
-        let ball = uploads.ball(points.places().len());
-        if let (Some(group), Some((places, count)), Some(ball)) =
-            (buffers.cloud(at), uploads.points(points.number()), ball)
-        {
-            pass.set_pipeline(&pipelines.points);
-            pass.set_bind_group(1, group, &[]);
-            pass.set_vertex_buffer(0, ball.vertices.slice(..));
-            pass.set_vertex_buffer(1, places.slice(..));
-            pass.set_index_buffer(ball.corners.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..ball.count, 0, 0..count);
-        }
+    runs(pass, Part::Solid, &drawing.solid);
+    clouds(pass, pipelines, uploads, buffers, drawing);
+    runs(pass, Part::Ring, &drawing.rings);
+    let sky = drawing.lit.as_ref().filter(|light| light.shows_sky);
+    if let (Some(_), Some(pipeline)) = (sky, pipelines.of(Want::Sky)) {
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(1, uploads.surfaces.surface(None), &[]);
+        pass.draw(0..3, 0..1);
     }
-    runs(pass, &pipelines.ring, &drawing.rings);
     let (within, all) = (
         drawing.lines.len() as u32,
         (drawing.lines.len() + drawing.above.len()) as u32,
     );
     strokes(pass, &pipelines.lines, 0, within);
-    runs(pass, &pipelines.clear, &drawing.clear);
+    runs(pass, Part::Clear, &drawing.clear);
+    sprites(pass, pipelines, uploads, buffers, drawing);
     strokes(pass, &pipelines.above, within, all);
 }
