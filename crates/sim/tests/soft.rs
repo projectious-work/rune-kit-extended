@@ -340,6 +340,9 @@ fn sft013_a_full_world_that_tore_can_be_read() {
     }
     let points = world.soft_points();
     assert!(points > MAX_SOFT_POINTS, "{points}");
+    let more = d3::SoftBody::ball(0.5, 0.3);
+    let refused = world.insert_soft("c", more).unwrap_err();
+    assert_eq!(refused.code(), "limit_exceeded");
     let text = serde_json::to_string(&world).unwrap();
     let read: d3::World<&str> = serde_json::from_str(&text).unwrap();
     assert_eq!(read.soft(&"a"), world.soft(&"a"));
