@@ -1,11 +1,11 @@
 //! Module `view.graph`: [`DiagramView`] for Mermaid text and [`GraphView`] for nodes and links
-//! (`diagram-view@v2`). Both zoom, pan and fit in the same way.
+//! (`diagram-view@v3`). Both zoom, pan and fit in the same way.
 //!
 //! With the feature `drawings`, [`DrawingView`] shows any `Picture` of `model.drawing`.
 //!
-//! The views change no data of the host. Zoom and pan are view state and report nothing.
+//! The views change no data of the host; where one lets the user edit, the host makes the changes. Zoom and pan are view state and report nothing.
 
-#[cfg(feature = "node-editor")]
+#[cfg_attr(not(feature = "node-editor"), allow(dead_code))] // The other views use more of it.
 mod board;
 #[cfg(feature = "node-editor")]
 mod branches;
@@ -57,6 +57,8 @@ pub use editing::GraphEdit;
 pub use editor::{NodeEditorEvent, NodeEditorState, NodeEditorView};
 #[cfg(feature = "node-editor")]
 pub use map::{NetworkMapEvent, NetworkMapState, NetworkMapView};
+#[cfg(feature = "node-editor")]
+pub use network::{GraphChange, GraphData};
 pub use network::{GraphEvent, GraphState, GraphView};
 #[cfg(feature = "node-editor")]
 pub use topology::{TopologyEvent, TopologySelection, TopologyState, TopologyView};

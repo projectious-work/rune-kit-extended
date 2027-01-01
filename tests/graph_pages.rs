@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
-use rune::{Env, Runtime};
+use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
@@ -249,6 +249,109 @@ fn a_report_keeps_a_deleted_system() {
     click(&mut rt, "topology/reset");
     picture(&mut rt, WIDE, "topology-reset");
     assert!(!is_gone(&rt, "topology/node/search"));
+}
+
+/// The graph of the page with diagrams is edited and comes back.
+#[test]
+fn a_service_goes_with_its_links_and_the_graph_comes_back() {
+    let tall = (1_200, 3_200);
+    let mut rt = open("diagrams", false, tall);
+    click(&mut rt, "diagrams/graph/node/orders");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    assert_eq!(
+        said(&rt, "diagrams/graph-said"),
+        "Reported: deleted 1 service"
+    );
+    assert!(is_gone(&rt, "diagrams/graph/node/orders"));
+    assert!(is_gone(&rt, "diagrams/graph/link/orders-billing-7"));
+    click(&mut rt, "diagrams/graph/edit/undo");
+    assert!(!is_gone(&rt, "diagrams/graph/link/orders-billing-7"));
+    click(&mut rt, "diagrams/graph/node/orders");
+    picture(&mut rt, tall, "diagrams-selected");
+    click(&mut rt, "diagrams/graph/edit/redo");
+    click(&mut rt, "diagrams/graph/reset");
+    assert!(!is_gone(&rt, "diagrams/graph/node/orders"));
+    assert!(tree(&rt).contains("Nothing selected"));
+    let phone = (390, 3_600);
+    let mut rt = open("diagrams", true, phone);
+    picture(&mut rt, phone, "diagrams-phone");
+}
+
+/// Writes over the text of the graph.
+fn write(rt: &mut Runtime<Gallery>, text: &str) {
+    click(rt, "diagrams/graph-text/text");
+    rt.key(KeyEvent {
+        key: Key::Command('a'),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    });
+    rt.paste(text);
+    settle(rt);
+}
+
+/// The drawing and its text are one: what is changed in one of them shows in the other.
+#[test]
+fn a_graph_and_its_text_change_together() {
+    let mut rt = open("diagrams", false, (1_200, 3_600));
+    let text = |rt: &Runtime<Gallery>| {
+        let mut nodes = vec![rt.accessibility_json()];
+        while let Some(node) = nodes.pop() {
+            if let (true, Some(text)) =
+                (node["name"] == "Services and links", node["value"].as_str())
+            {
+                return text.to_owned();
+            }
+            nodes.extend(node["children"].as_array().into_iter().flatten().cloned());
+        }
+        panic!("the text is not there");
+    };
+    let before = text(&rt);
+    assert!(before.contains("orders -> users") && before.contains("orders \"Orders\""));
+    click(&mut rt, "diagrams/graph/node/orders");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    let after = text(&rt);
+    assert!(!after.contains("orders") && after.contains("accounts -> users"));
+    assert_eq!(said(&rt, "diagrams/graph-text/status"), "Drawn as written");
+    click(&mut rt, "diagrams/graph/edit/undo");
+    assert!(text(&rt).contains("orders -> users"));
+
+    write(
+        &mut rt,
+        "# Two\na \"A\" x at 0, 0\nb \"B\" at 1, 0.5\na -> b: asks\n",
+    );
+    assert!(is_gone(&rt, "diagrams/graph/node/orders"));
+    click(&mut rt, "diagrams/graph/node/b");
+    click(&mut rt, "diagrams/graph/edit/add");
+    click(&mut rt, "diagrams/graph/name/done");
+    let lines = "# Two\na \"A\" x at 0, 0\nb \"B\" at 1, 0.5\nnode-1 \"New node\" at ";
+    let now = text(&rt);
+    assert!(now.starts_with(lines), "{now}");
+    assert!(now.contains("a -> b: asks\nb -> node-1"), "{now}");
+
+    // What is half written stays when the drawing changes.
+    write(&mut rt, "a:b \"A\" x at 0, 0\nb \"B\" at 1, 0\nb -> a:b\n");
+    assert_eq!(said(&rt, "diagrams/graph-text/status"), "Drawn as written");
+    let half = "a:b \"A\" x at 0, 0\nb \"B2\" at 1, 0\nc \"C\" at 2, 0\nb -> c\nc -> \n";
+    write(&mut rt, half);
+    click(&mut rt, "diagrams/graph/node/a:b");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    let rest = "b \"B2\" at 1, 0\nc \"C\" at 2, 0\nb -> c\nc -> \n";
+    assert_eq!(text(&rt), rest);
+
+    // Once the mistake is gone with its node, the rest of the text is drawn.
+    write(&mut rt, "a \"A\" x at 0, 0\nb \"B\" at 1, 0\n");
+    write(
+        &mut rt,
+        "a \"A\" x at 0, 0\nb \"B at 1, 0\nc \"C\" at 2, 0\n",
+    );
+    click(&mut rt, "diagrams/graph/node/b");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    assert_eq!(said(&rt, "diagrams/graph-text/status"), "Drawn as written");
+    assert!(!is_gone(&rt, "diagrams/graph/node/c"));
+    click(&mut rt, "diagrams/graph/reset");
+    assert_eq!(text(&rt), before);
 }
 
 fn is_gone(rt: &Runtime<Gallery>, key: &str) -> bool {

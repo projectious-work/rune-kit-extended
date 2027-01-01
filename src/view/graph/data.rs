@@ -8,17 +8,17 @@ use super::routes::{Routes, routes};
 use crate::model::base::{Id, ModelError};
 
 /// The farthest a node may be from the origin.
-const REACH: f32 = 10_000_000.0;
+pub(super) const REACH: f32 = 10_000_000.0;
 /// The side of the smallest tile of the index, in points.
 const TILE: f32 = 512.0;
 
 /// A node: an identity, a name and the position of its top left corner at the natural size.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphNode {
-    id: Id,
-    name: String,
-    detail: Option<String>,
-    at: [f32; 2],
+    pub(super) id: Id,
+    pub(super) name: String,
+    pub(super) detail: Option<String>,
+    pub(super) at: [f32; 2],
     error: bool,
 }
 
@@ -77,10 +77,10 @@ impl GraphNode {
 /// A link from one node to another.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphLink {
-    id: Id,
-    from: Id,
-    to: Id,
-    label: Option<String>,
+    pub(super) id: Id,
+    pub(super) from: Id,
+    pub(super) to: Id,
+    pub(super) label: Option<String>,
     error: bool,
 }
 

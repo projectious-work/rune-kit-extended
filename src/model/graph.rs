@@ -41,6 +41,8 @@ pub use flow::{
     MOST_FLOW_KINDS, MOST_FLOW_LINKS, MOST_FLOW_NODES, MOST_FLOW_PORTS, PortRef, PortWay,
 };
 pub use history::{EditHistory, Editable, MOST_GRAPH_NAME};
+// For the graph whose nodes and links belong to its view.
+pub(crate) use history::{check_name, free_id, insert, take, unknown};
 pub use network::{Network, NetworkNode, NetworkWork};
 pub use network_edit::{NetworkChange, NetworkPlaces, PlacedLink, PlacedNode};
 pub use topology::{

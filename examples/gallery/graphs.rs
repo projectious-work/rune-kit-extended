@@ -54,7 +54,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
 }
 
 /// Does what the user wants with a history, and says what happened; `None` where nothing did.
-fn edit<G: Editable>(
+pub(super) fn edit<G: Editable>(
     history: &mut EditHistory<G>,
     edit: &GraphEdit<G::Change>,
     said: impl Fn(&G::Change) -> String,
@@ -72,7 +72,7 @@ fn edit<G: Editable>(
 }
 
 /// So many of something.
-fn some(count: usize, one: &str, many: &str) -> String {
+pub(super) fn some(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
@@ -83,9 +83,19 @@ fn reset<G: Editable>(
     history: &EditHistory<G>,
     f: impl Fn(&mut Gallery) + 'static,
 ) -> El {
+    reset_when(k, key, history.can_undo() || history.can_redo(), f)
+}
+
+/// Like [`reset`], for an example that tells in another way whether it changed.
+pub(super) fn reset_when(
+    k: &Kit,
+    key: &str,
+    changed: bool,
+    f: impl Fn(&mut Gallery) + 'static,
+) -> El {
     let button = Button::new("Reset")
         .variant(ButtonVariant::Neutral)
-        .disabled(!history.can_undo() && !history.can_redo())
+        .disabled(!changed)
         .on_press(f)
         .build(k)
         .key(key.to_owned());
