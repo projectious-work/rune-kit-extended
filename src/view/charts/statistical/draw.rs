@@ -7,6 +7,7 @@ use rune_kit::Kit;
 use super::shape::{bounds, span, step_kind};
 use super::state::StatisticalState;
 use super::text::Words;
+use crate::model::base::effort;
 use crate::model::chart::{
     BoxFigures, Figures, HeatAxis, HeatFigures, Reading, StatData, WaterfallKind,
 };
@@ -562,14 +563,15 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
         .into_iter()
         .enumerate()
         .filter_map(|(i, (note, room))| {
-            let wide = measure(kit, &note.text).0.ceil();
+            let words = effort::name(&note.text);
+            let wide = measure(kit, &words).0.ceil();
             let pad = if note.chip { space.hairline } else { 0.0 };
             let whole = wide + 2.0 * pad;
             let [x, y] = note.middle;
             if whole > room - 2.0 || !(0.0..=p.width).contains(&x) {
                 return None;
             }
-            let label = text(note.text)
+            let label = text(words.into_owned())
                 .font(caption(kit))
                 .color(kit.c.text_base)
                 .single_line();

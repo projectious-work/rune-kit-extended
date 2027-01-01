@@ -12,6 +12,7 @@ use rune_kit::{
 use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
 use super::totals;
+use crate::model::base::effort::name;
 use crate::model::base::effort::{CellText, Room};
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
@@ -341,9 +342,10 @@ fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table
             Some(Editor::Integer | Editor::Decimal | Editor::Float)
         );
         let align = if numeric { Align::End } else { Align::Start };
-        let mut column = TableColumn::new(spec.id.as_str(), &spec.title)
+        let mut column = TableColumn::new(spec.id.as_str(), name(&spec.title))
             .width(spec.width)
             .align(align)
+            .label(&spec.title)
             .resizable(true);
         if state.can.sort {
             column = column.sortable();

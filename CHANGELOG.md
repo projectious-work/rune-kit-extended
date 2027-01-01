@@ -9,6 +9,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Documents whose lines end with a carriage return alone, as in old files, are read like all others.
 - A document with tens of thousands of formulas among as many links or paragraphs is refused with `paragraph_effort`.
+- Charts show only the beginning of a very long name: in the legend, at the axes, at the pointer and in their tables. Titles of
+  columns in the data grid do the same. The data and the names for assistive technology stay whole.
 
 ## [0.2.1] - 2026-12-31
 

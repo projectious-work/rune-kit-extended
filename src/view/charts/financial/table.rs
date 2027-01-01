@@ -7,6 +7,7 @@ use rune_kit::Kit;
 use super::input::Link;
 use super::state::FinancialState;
 use super::text::Formats;
+use crate::model::base::effort::name;
 use crate::view::messages::Messages;
 use crate::view::tokens::{caption, measures};
 
@@ -16,7 +17,7 @@ fn cell(kit: &Kit, role: &'static str, shown: String, first: bool) -> El {
     } else {
         kit.c.text_base
     };
-    let content = text(shown.clone())
+    let content = text(name(&shown).into_owned())
         .font(caption(kit))
         .color(ink)
         .single_line()

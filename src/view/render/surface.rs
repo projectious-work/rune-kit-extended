@@ -8,6 +8,7 @@ use rune_kit::Kit;
 use super::input::wire;
 use super::labels::{Edge, Label, default_text, place};
 use super::paint::{Paints, shape};
+use crate::model::base::effort::name as fitting;
 use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
@@ -359,7 +360,7 @@ impl<'a> PlotSurface<'a> {
         let (x_axis, y_axis) = self.plot.axes();
         let (x_step, y_step) = scene.steps();
         let format = |value, step, axis| match &self.format {
-            Some(f) => f(value, step, axis),
+            Some(f) => fitting(&f(value, step, axis)).into_owned(),
             None => default_text(value, step, axis),
         };
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
@@ -369,7 +370,7 @@ impl<'a> PlotSurface<'a> {
         let x = place(
             scene.x_ticks().iter().copied(),
             |value| match &self.x_format {
-                Some(f) => f(value, x_step, x_axis),
+                Some(f) => fitting(&f(value, x_step, x_axis)).into_owned(),
                 None => format(value, x_step, x_axis),
             },
             Edge::Bottom {

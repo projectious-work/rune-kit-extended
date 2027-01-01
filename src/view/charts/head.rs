@@ -5,6 +5,7 @@ use rune::{El, Icon, Tx, TxHandler, el, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 
 use super::chart::heading_font;
+use crate::model::base::effort;
 use crate::view::messages::Messages;
 use crate::view::tokens::measures;
 
@@ -128,8 +129,9 @@ pub(super) fn bar(kit: &Kit, chart: &str, buttons: Vec<El>) -> El {
 /// Title and toolbar in one line; where both do not fit, the toolbar goes below the title.
 pub(super) fn head(kit: &Kit, chart: &str, title: Option<&str>, bar: Option<El>) -> Option<El> {
     let title = title.filter(|t| !t.is_empty()).map(|title| {
-        text(title.to_string())
+        text(effort::name(title).into_owned())
             .key(format!("{chart}/title"))
+            .label(title.to_string())
             .font(heading_font(kit))
             .color(kit.c.text_base)
             .single_line()

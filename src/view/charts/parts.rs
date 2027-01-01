@@ -7,7 +7,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use super::head::{Tool, bar, tool};
 use super::link::{Link, ZOOM};
 use super::state::ChartState;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::chart::{Mark, Series, SeriesValue};
 use crate::model::plot::{
     Along, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
@@ -208,7 +208,7 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
             let value = link.formats.sample(&messages, &v.series, sample.y);
             let line = fill(
                 &messages.chart_value,
-                &[("series", &series.title), ("value", &value)],
+                &[("series", &effort::name(&series.title)), ("value", &value)],
             );
             let signed = state.several_bars();
             Some((Some(sign(number, series.mark, true, signed)), line))
@@ -232,6 +232,10 @@ pub(super) fn card(
     lines: Vec<Line>,
     place: impl FnOnce([f32; 2]) -> [f32; 2],
 ) -> El {
+    let title = effort::name(&title).into_owned();
+    let lines = lines.into_iter();
+    let lines = lines.map(|(sign, line)| (sign, effort::name(&line).into_owned()));
+    let lines: Vec<Line> = lines.collect();
     let layout = measures(kit);
     let (space, edge) = (layout.space, layout.shape.line);
     let line_height = measure(kit, "0").1.ceil();
@@ -337,7 +341,8 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
         0.0
     };
     let notes = spec.references().iter().filter_map(|r| {
-        let wide = measure(kit, &r.label).0;
+        let words = effort::name(&r.label);
+        let wide = measure(kit, &words).0;
         let at = match r.along {
             Along::Y => {
                 let scale = Scale::new(spec.y().plot_axis(), view.y);
@@ -372,7 +377,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
             }
         };
         let [left, top] = at?;
-        let label = text(r.label.clone())
+        let label = text(words.into_owned())
             .key(format!("{}/note/{}", state.key, r.id))
             .font(caption(kit))
             .color(kit.c.text_muted)
@@ -501,14 +506,20 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         let link = link.clone();
         let id: Id = series.id.clone();
         let key = format!("{}/legend/{id}", state.key);
-        let (button, key) = button(&series.title, key, live, move |s: &mut S, tx| {
-            link.toggle_series(s, &id, tx);
-        });
+        let (button, key) = button(
+            &effort::name(&series.title),
+            key,
+            live,
+            move |s: &mut S, tx| {
+                link.toggle_series(s, &id, tx);
+            },
+        );
         button
             .variant(ButtonVariant::Ghost)
             .leading(swatch(kit, SIGN, &sign(number, series.mark, shown, signed)))
             .pressed(shown)
             .build(kit)
+            .label(series.title.clone())
             .key(key)
     };
     let entries = state.spec().all_series().iter().enumerate().map(entry);
@@ -525,7 +536,8 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
 
 /// The title of an axis, a line of its own.
 pub(super) fn axis_title(kit: &Kit, title: &str, centred: bool) -> El {
-    let title = text(title.to_string())
+    let title = text(effort::name(title).into_owned())
+        .label(title.to_string())
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line();

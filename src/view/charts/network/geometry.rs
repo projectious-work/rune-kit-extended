@@ -1,11 +1,13 @@
 //! The parts of a treemap or sunburst as they lie in the plot: what is under a place, where a
 //! label fits and what is drawn.
 
+use std::borrow::Cow;
 use std::f32::consts::{PI, TAU};
 
 use rune::{Color, El, col, row, text};
 use rune_kit::Kit;
 
+use crate::model::base::effort;
 use crate::model::chart::{Part, Sector, Tile};
 use crate::view::render::{Patch, measure, measure_name};
 use crate::view::tokens::{ChartTokens, caption, measures, overline};
@@ -294,6 +296,10 @@ pub(super) struct Label {
 
 impl Label {
     pub(super) fn new(name: String, value: Option<String>, beside: bool) -> Label {
+        let name = match effort::name(&name) {
+            Cow::Owned(short) => short,
+            Cow::Borrowed(_) => name,
+        };
         Label {
             name,
             value,

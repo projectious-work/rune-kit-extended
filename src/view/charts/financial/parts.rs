@@ -1,6 +1,8 @@
 //! The parts around and above the panes: toolbar, legend, crosshair and readout (`FIN-014`,
 //! `FIN-015`, `FIN-020`).
 
+use std::borrow::Cow;
+
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
@@ -8,6 +10,7 @@ use super::input::{Link, ZOOM};
 use super::state::{FinancialState, Pane, SLOT};
 use super::text::Formats;
 use crate::model::base::Id;
+use crate::model::base::effort::name;
 use crate::model::chart::PeriodMark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look};
 use crate::view::charts::head::{Tool, bar, tool};
@@ -176,11 +179,12 @@ pub(super) fn over(state: &FinancialState, pane: Pane) -> Vec<Primitive> {
 /// The sign beside a line of the readout, if it has one, and the line.
 type Line = (Option<Vec<Primitive>>, String);
 
-/// The pointed mark with the values of all panes and shown overlays.
+/// The pointed mark with the values of all panes and shown overlays, whose names are written by `name`.
 pub(super) fn readout_lines(
     state: &FinancialState,
     formats: &Formats,
     messages: &Messages,
+    name: impl Fn(&str) -> Cow<'_, str>,
 ) -> Option<(PeriodMark, Vec<Line>)> {
     let found = pointed(state)?;
     let mark = *state.marks()?.marks.get(found.number)?;
@@ -194,7 +198,7 @@ pub(super) fn readout_lines(
         if state.is_shown(&overlay.id) {
             // Its value at the end of the mark, where the close is.
             let value = values.get(mark.last).copied().flatten();
-            let line = formats.overlay(messages, &overlay.title, value, state.places);
+            let line = formats.overlay(messages, &name(&overlay.title), value, state.places);
             lines.push((Some(line_sign(number, true)), line));
         }
     }
@@ -204,7 +208,7 @@ pub(super) fn readout_lines(
 /// The readout in the upper corner away from the pointer. It takes no pointer input.
 pub(super) fn readout<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit) -> Option<El> {
     let messages = kit.ext::<Messages>();
-    let (mark, lines) = readout_lines(state, &link.formats, &messages)?;
+    let (mark, lines) = readout_lines(state, &link.formats, &messages, name)?;
     let title = link.formats.span(&messages, state.spec(), &mark);
     let layout = measures(kit);
     let (space, edge) = (layout.space, layout.shape.line);
@@ -384,13 +388,14 @@ pub(super) fn legend<S: 'static>(
         let link = link.clone();
         let id: Id = o.id.clone();
         let key = format!("{}/legend/{id}", state.key);
-        button(&o.title, live, move |s: &mut S, tx| {
+        button(&name(&o.title), live, move |s: &mut S, tx| {
             link.toggle_overlay(s, &id, tx);
         })
         .variant(ButtonVariant::Ghost)
         .leading(swatch(kit, SIGN, &line_sign(n, shown)))
         .pressed(shown)
         .build(kit)
+        .label(o.title.clone())
         .key(key)
     });
     let grouped = (state.grouping() > 1 && !state.shows_table()).then(|| {
