@@ -59,8 +59,9 @@ use rune_kit_extended::view::planning::{
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
 
 const SIZE: (f32, f32) = (1_100.0, 700.0);
-/// Far more than it takes, because the tests of other programs run beside this one.
-const SECONDS: f32 = 1.5;
+/// Far more than it takes, because the tests of other programs run beside this one. Without
+/// optimization everything takes about ten times as long.
+const SECONDS: f32 = if cfg!(debug_assertions) { 15.0 } else { 1.5 };
 /// Everyday names, very long ones, and as many as fill a view of the densest that others could send.
 const COUNT: usize = 40;
 
