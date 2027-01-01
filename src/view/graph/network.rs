@@ -5,6 +5,8 @@
 mod change;
 #[cfg(feature = "node-editor")]
 mod editing;
+#[cfg(feature = "marks")]
+mod marked;
 
 use std::cell::Cell;
 use std::rc::Rc;

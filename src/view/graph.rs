@@ -32,6 +32,8 @@ mod listing;
 mod look;
 #[cfg(feature = "node-editor")]
 mod map;
+#[cfg(feature = "marks")]
+mod marked;
 mod network;
 mod pane;
 #[cfg(feature = "node-editor")]

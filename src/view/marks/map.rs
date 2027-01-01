@@ -143,6 +143,12 @@ pub trait MarkMap<S> {
         None
     }
 
+    /// The part to which a point of an element belongs, where that is not the smallest one around it,
+    /// such as the country at a point of a map. The point is in shares of the element with the key.
+    fn owner(&self, _s: &S, _key: &str, _at: [f32; 2]) -> Option<MarkPart> {
+        None
+    }
+
     /// Brings what a mark is on into view, such as another page. `false` if the view cannot.
     fn reveal(&self, _s: &mut S, _spot: &MarkSpot, _tx: &mut Tx) -> bool {
         false

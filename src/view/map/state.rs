@@ -17,7 +17,7 @@ use super::moving::{Carried, PlaceMove};
 /// How near the pointer has to be to a circle to mean it, in points from its middle.
 const NEAR: f32 = 12.0;
 /// The room that a selected item keeps to the edge of the view, in points.
-const ROOM: f32 = 48.0;
+pub(super) const ROOM: f32 = 48.0;
 /// A region smaller than this is drawn as a dot, in points.
 pub(super) const TINY: f32 = 5.0;
 /// How far a press may move and still be a click, in points.
@@ -554,7 +554,7 @@ impl MapState {
         changed.then_some(false)
     }
 
-    fn middle(&self, target: Target) -> Option<[f32; 2]> {
+    pub(super) fn middle(&self, target: Target) -> Option<[f32; 2]> {
         match target {
             Target::Region(at) => self.layout.regions[at].as_ref().map(|r| r.middle),
             Target::Place(at) => self.places[at],

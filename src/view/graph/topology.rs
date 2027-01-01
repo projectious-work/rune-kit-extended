@@ -1,6 +1,8 @@
 //! [`TopologyView`]: systems, their groups, connections and states (`topology-view@v2`).
 
 mod editing;
+#[cfg(feature = "marks")]
+mod marked;
 
 use std::cell::RefCell;
 use std::rc::Rc;

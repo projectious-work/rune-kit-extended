@@ -770,5 +770,7 @@ pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit)
         .children(contents(state, &drawing, kit))
 }
 
+#[cfg(feature = "marks")]
+mod marked;
 #[cfg(test)]
 mod tests;

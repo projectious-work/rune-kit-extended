@@ -1,6 +1,8 @@
 //! [`NetworkMapView`]: a large network whose nodes are arranged automatically (`network-layouts@v2`).
 
 mod editing;
+#[cfg(feature = "marks")]
+mod marked;
 
 use std::rc::Rc;
 

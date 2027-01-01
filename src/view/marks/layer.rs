@@ -192,6 +192,10 @@ impl<S: 'static> Link<S> {
         Parts::new(parts.unwrap_or_default(), scene)
     }
 
+    pub(super) fn owner(&self, s: &S, key: &str, at: [f32; 2]) -> Option<super::map::MarkPart> {
+        self.map.as_ref()?.owner(s, key, at)
+    }
+
     /// Does something with what the view shows now.
     pub(super) fn sighted(
         &self,

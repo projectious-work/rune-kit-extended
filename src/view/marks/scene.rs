@@ -9,6 +9,8 @@ use rune::ElementInfo;
 /// The most elements that the layer knows, and the most bytes of their texts.
 const MOST: usize = 20_000;
 const TEXT: usize = 4_000_000;
+/// How far apart the copies of a text are that make its edge, in points.
+const EDGE: f32 = 6.0;
 
 /// The text of a piece and how its lines lie in it.
 #[derive(Clone, Debug, PartialEq)]
@@ -168,6 +170,19 @@ impl Reading {
                 size: style.size,
             }
         });
+        // A text is drawn several times on top of itself where it has a light edge. The last one counts.
+        if let Some(last) = self.scene.pieces.last_mut() {
+            let twin = last.parent == parent && last.host == host && last.size == [w, h];
+            let text = |writing: &Option<Writing>| writing.as_ref().map(|w| Rc::clone(&w.text));
+            let moved = [x - corner[0] - last.at[0], y - corner[1] - last.at[1]];
+            if twin
+                && writing.is_some()
+                && text(&writing) == text(&last.writing)
+                && moved.iter().all(|by| by.abs() < EDGE)
+            {
+                last.writing = None;
+            }
+        }
         self.scene.names.entry(Rc::clone(&name)).or_insert(at);
         self.scene.pieces.push(Piece {
             name,

@@ -22,6 +22,8 @@ mod measure;
 #[cfg(feature = "viewers")]
 mod pages;
 mod place;
+#[cfg(any(feature = "canvas", feature = "diagrams", feature = "maps"))]
+mod planes;
 mod scene;
 mod state;
 mod talk;
@@ -39,6 +41,10 @@ pub use layer::{MarkEvent, MarkLayer};
 pub use map::{MarkMap, MarkPart, MarkShown, MarkWordPlaces};
 #[cfg(feature = "viewers")]
 pub use pages::PageMarks;
+#[cfg(any(feature = "canvas", feature = "diagrams", feature = "maps"))]
+pub(in crate::view) use planes::{Glance, Plane, Thing, Way, Zooms, box_at};
+#[cfg(any(feature = "canvas", feature = "diagrams", feature = "maps"))]
+pub use planes::{MarkPlane, PlaneMarks};
 pub use state::{MarkStanding, MarksState};
 
 // Every color that a mark can have needs one of the theme.

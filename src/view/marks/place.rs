@@ -198,9 +198,12 @@ impl Look<'_> {
                 self.late.set(true);
             }
             let hidden = || match &spot.anchor {
-                // An element may be a row of a list that holds only the rows that show.
                 MarkAnchor::Whole => true,
-                MarkAnchor::Element(_) => self.places.scene.is_part(),
+                // An element may be a row of a list that holds only the rows that show, or a name that
+                // shows only from some scale on.
+                MarkAnchor::Element(_) => {
+                    self.places.scene.is_part() || self.parts.all.iter().any(|p| p.unit.is_some())
+                }
                 // The view told its parts, but not this one.
                 _ => self.parts.all.is_empty() || self.places.scene.is_part(),
             };

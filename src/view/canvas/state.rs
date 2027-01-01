@@ -758,9 +758,13 @@ impl CanvasState {
 
     /// Moves the drawing so that an element shows.
     pub(super) fn reveal(&mut self, id: &Id) {
-        let Some(area) = self.canvas.get(id).map(bounds) else {
-            return;
-        };
+        if let Some(area) = self.canvas.get(id).map(bounds) {
+            self.reveal_box(area);
+        }
+    }
+
+    /// Moves the drawing so that a box of it shows.
+    pub(super) fn reveal_box(&mut self, area: [f32; 4]) {
         let camera = self.look_at();
         let [x, y, w, h] = camera.shown(self.view.get());
         let out =

@@ -23,6 +23,8 @@ use crate::view::tokens::measures;
 const STILL: f32 = 5.0;
 /// Something is inside a circle as a whole if this much of it is.
 const MOST: f32 = 0.85;
+/// Two things have the same size if one has this much of the other.
+const SAME: f32 = 0.9;
 /// A short text is chosen as a whole by a press in it, in bytes.
 const SHORT: usize = 60;
 /// A place on something with several texts is about them if they are no longer than this, in bytes.
@@ -220,10 +222,13 @@ fn in_units(sight: &Sight, stage: &str, pick: Pick, drawn: Area) -> Pick {
     let [x, y] = middle(drawn);
     let units = sight.parts.of(at).filter_map(|(_, part)| {
         let unit = within(whole, part.unit?);
-        let far = (unit[0] - x).hypot(unit[1] - y);
-        Some((far, unit, part))
+        let [left, top, w, h] = part.area.map_or(unit, |area| within(whole, area));
+        let out = |v: f32, low: f32, size: f32| (low - v).max(v - low - size).max(0.0);
+        let far = out(x, left, w).hypot(out(y, top, h));
+        Some(((far, w * h), unit, part))
     });
-    match units.min_by(|a, b| a.0.total_cmp(&b.0)) {
+    let nearer = |a: &(f32, f32), b: &(f32, f32)| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1));
+    match units.min_by(|a, b| nearer(&a.0, &b.0)) {
         Some((_, unit, part)) => Pick {
             name: Rc::clone(&sight.scene.pieces[at].name),
             part: Some(part.anchor.clone()),
@@ -232,6 +237,69 @@ fn in_units(sight: &Sight, stage: &str, pick: Pick, drawn: Area) -> Pick {
         },
         None => pick,
     }
+}
+
+/// Where a view zooms, a place belongs to what the view says is there, and not to an element that may go
+/// when the user zooms, such as the name of a country on a map.
+fn owned<S: 'static>(link: &Link<S>, s: &S, sight: &Sight, pick: Pick, drawn: Area) -> Pick {
+    let places = sight.places(&link.stage());
+    let at = sight.scene.named(&pick.name);
+    let at = at.and_then(|at| measured(sight, at));
+    let Some((at, whole)) = at.and_then(|at| Some((at, places.area(at)?))) else {
+        return pick;
+    };
+    if pick.range.is_some() {
+        return pick;
+    }
+    let point = middle(drawn);
+    // A name beside a thing means the thing.
+    let name = sight.scene.named(&pick.name);
+    let name = name.and_then(|name| sight.scene.pieces.get(name)?.writing.as_ref());
+    let named = |part: &&MarkPart| name.is_some_and(|name| name.text == part.text);
+    let named = sight.parts.of(at).map(|(_, part)| part).find(named);
+    let own = named.or_else(|| owner(link, s, sight, at, point));
+    let own = own.or_else(|| {
+        let parts = sight.parts.of(at).map(|(_, part)| part);
+        let sized = parts.filter_map(|part| {
+            let area = part.area.map_or(whole, |area| within(whole, area));
+            holds(area, point).then_some((area[2] * area[3], part))
+        });
+        let own = sized.min_by(|a, b| a.0.total_cmp(&b.0)).map(|own| own.1);
+        own.filter(|_| pick.part.is_none())
+    });
+    let Some(part) = own else {
+        return pick;
+    };
+    let unit = part.unit.or(part.area);
+    let unit = unit.map_or(whole, |unit| within(whole, unit));
+    Pick {
+        name: Rc::clone(&sight.scene.pieces[at].name),
+        part: Some(part.anchor.clone()),
+        range: None,
+        area: pick.area.map(|_| share(unit, drawn)),
+    }
+}
+
+/// What the view says that a point in one of its elements belongs to.
+fn owner<'a, S: 'static>(
+    link: &Link<S>,
+    s: &S,
+    sight: &'a Sight,
+    at: usize,
+    point: [f32; 2],
+) -> Option<&'a MarkPart> {
+    let whole = sight.places(&link.stage()).area(at)?;
+    let key = sight.parts.of(at).next()?.1.keys.last()?;
+    let [x, y, ..] = share(whole, [point[0], point[1], 0.0, 0.0]);
+    sight.parts.find(&link.owner(s, key, [x, y])?.anchor)
+}
+
+/// Whether the view has a say about what a point belongs to.
+fn has_owner<S: 'static>(link: &Link<S>, s: &S, sight: &Sight, point: [f32; 2]) -> bool {
+    let at = under(sight, &link.stage(), point);
+    let at = at.and_then(|pick| sight.scene.named(&pick.name));
+    let at = at.and_then(|at| measured(sight, at));
+    at.is_some_and(|at| owner(link, s, sight, at, point).is_some())
 }
 
 /// Whether a point is on a text that is laid out anew at each width, where only words have a place.
@@ -280,6 +348,7 @@ fn written<S: 'static>(
             let found = (ends && reach == Reach::Near)
                 .then(|| around(&sight, &link.stage(), drawn))
                 .flatten();
+            let found = found.map(|pick| owned(link, s, &sight, pick, drawn));
             let state = link.get_mut(s);
             state.draft.drawn = Some(drawn);
             state.draft.picks = found.into_iter().collect();
@@ -417,6 +486,7 @@ fn pressed<S: 'static>(
             let flows = flows(&sight, &link.stage(), at);
             if tool == MarkKind::Pin && !flows {
                 let place = [at[0], at[1], 0.0, 0.0];
+                let pick = owned(link, s, &sight, pick, place);
                 return Some(if pick.part.is_none() {
                     in_units(&sight, &link.stage(), pick, place)
                 } else {
@@ -441,7 +511,7 @@ fn pressed<S: 'static>(
                     area: None,
                 };
             }
-            Some(pick)
+            Some(owned(link, s, &sight, pick, [at[0], at[1], 0.0, 0.0]))
         });
         let state = link.get_mut(s);
         state.draft = Draft {
@@ -469,7 +539,10 @@ fn under(sight: &Sight, stage: &str, at: [f32; 2]) -> Option<Pick> {
             // Only what shows counts, or a large page is no part of the window in which it is.
             let size = shared(area, seen).map_or(0.0, |own| own[2] * own[3]);
             // What comes later lies above.
-            if best.as_ref().is_none_or(|(least, _)| size <= *least) {
+            // A thing of the view counts more than the element that shows it.
+            let told = |(least, pick): &(f32, Pick)| pick.part.is_some() && size > *least * SAME;
+            let over = best.as_ref().filter(|_| part.is_none()).is_some_and(told);
+            if !over && best.as_ref().is_none_or(|(least, _)| size <= *least) {
                 let name = Rc::clone(&piece.name);
                 let area = point(area);
                 best = Some((
@@ -504,8 +577,9 @@ fn drawn_around<S: 'static>(link: &Link<S>, tool: MarkKind, drawn: Area, said: &
         let stage = link.stage();
         let frames = |sight: &Sight| around(sight, &stage, drawn);
         if tool == MarkKind::Frame {
+            let pick = frames(&sight).map(|pick| owned(link, s, &sight, pick, drawn));
             let state = link.get_mut(s);
-            state.draft.picks = frames(&sight).into_iter().collect();
+            state.draft.picks = pick.into_iter().collect();
             finish_choice(state, &said, tx);
             return;
         }
@@ -532,15 +606,33 @@ fn drawn_around<S: 'static>(link: &Link<S>, tool: MarkKind, drawn: Area, said: &
                     continue;
                 };
                 let inside = a.min(b)..a.max(b);
-                picks.extend(half_words(&line.text, inside).map(|range| Pick {
+                let Some(range) = half_words(&line.text, inside) else {
+                    continue;
+                };
+                // A word that is broken into two lines stays one.
+                let last = picks.last_mut().filter(|last| last.name == line.name);
+                if let Some(Some(before)) = last.map(|last| &mut last.range)
+                    && before.end == range.start
+                {
+                    before.end = range.end;
+                    continue;
+                }
+                picks.push(Pick {
                     name: Rc::clone(&line.name),
                     part: None,
                     range: Some(range),
                     area: None,
-                }));
+                });
+            }
+            // The names on a map come and go; the places stay.
+            if picks.iter().all(|pick| pick.part.is_none())
+                && has_owner(link, s, &sight, middle(drawn))
+            {
+                picks.clear();
             }
             if picks.is_empty() {
-                picks.extend(around(&sight, &link.stage(), drawn));
+                let found = around(&sight, &link.stage(), drawn);
+                picks.extend(found.map(|pick| owned(link, s, &sight, pick, drawn)));
             }
             picks.truncate(MARK_SPOTS);
             let state = link.get_mut(s);
