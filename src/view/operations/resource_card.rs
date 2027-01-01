@@ -5,6 +5,7 @@ use rune_kit::{Kit, Progress};
 
 use super::parts::{brief, quiet, status_name, status_sign, usage_color};
 use super::resource::{Resource, Usage, UsageLevel};
+use crate::model::base::effort::RowTexts;
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::tokens::{caption, measures};
 
@@ -69,7 +70,7 @@ pub(super) fn card_size(kit: &Kit, figures: usize) -> (f32, f32) {
     (layout.size.row * WIDTH, (words + figures + edge).ceil())
 }
 
-fn figure(kit: &Kit, messages: &OperationsMessages, usage: &Usage) -> El {
+fn figure(kit: &Kit, messages: &OperationsMessages, usage: &Usage, texts: &mut RowTexts) -> El {
     let layout = measures(kit);
     let level = usage.level();
     let ink = match level {
@@ -80,9 +81,9 @@ fn figure(kit: &Kit, messages: &OperationsMessages, usage: &Usage) -> El {
         .self_stretch()
         .justify_between()
         .gap(layout.space.related)
-        .child(quiet(kit, brief(usage.label.clone())).single_line())
+        .child(quiet(kit, texts.next(&usage.label)).single_line())
         .child(
-            quiet(kit, usage_words(messages, usage))
+            quiet(kit, texts.next(&usage_words(messages, usage)))
                 .color(ink)
                 .single_line()
                 .min_w(0.0)
@@ -111,15 +112,17 @@ pub(super) fn card(
     (height, chosen): (f32, bool),
 ) -> El {
     let layout = measures(kit);
-    let line = |words: &str| {
-        quiet(kit, brief(words.to_owned()))
+    let mut texts = RowTexts::new();
+    let title = texts.next(&resource.name).into_owned();
+    let mut line = |words: &str| {
+        quiet(kit, texts.next(words))
             .single_line()
             .self_stretch()
             .min_w(0.0)
     };
     let of = [resource.kind.as_str(), resource.place.as_str()];
     let of: Vec<_> = of.into_iter().filter(|part| !part.is_empty()).collect();
-    let title = text(brief(resource.name.clone()))
+    let title = text(title)
         .font(kit.ty.ui_medium)
         .color(kit.c.text_base)
         .single_line()
@@ -142,7 +145,7 @@ pub(super) fn card(
         .child(status)
         .child(line(&resource.note));
     let figures = resource.usage.iter().take(FIGURES);
-    let figures = figures.map(|usage| figure(kit, messages, usage));
+    let figures = figures.map(|usage| figure(kit, messages, usage, &mut texts));
     let figures = figures.collect::<Vec<_>>();
     let figures = (!figures.is_empty()).then(|| {
         col()
