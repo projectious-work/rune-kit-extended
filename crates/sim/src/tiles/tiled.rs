@@ -3,15 +3,21 @@
 //! It reads maps with square cells and a fixed size, whose layers are stored as "CSV". What it does
 //! not know it refuses, rather than showing another map than the editor.
 
-use serde::Deserialize;
+use std::fmt;
 
-use super::{TileKind, TileLayer, TileSet};
+use serde::Deserialize;
+use serde::de::{Deserializer, Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
+
+use super::{MAX_TILES, TileKind, TileLayer, TileSet};
 use crate::SimError;
 
 /// The most bytes of a map.
 pub const MAX_BYTES: usize = 64 << 20;
 /// The most layers, sets or objects of a map.
 pub const MAX_PARTS: usize = 10_000;
+/// The most opening braces in the text of a map. Each may become an object in memory, so this bounds
+/// the memory before anything is read.
+const MAX_BRACES: usize = 300_000;
 
 /// A map that was read.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +52,7 @@ pub struct TiledSet {
     pub count: u32,
 }
 
-/// An object of a map.
+/// An object of a map: a point or a box. Of an ellipse or a text it is the box around it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TiledObject {
     /// Its name.
@@ -93,14 +99,71 @@ struct RawLayer {
     objects: Vec<RawObject>,
     #[serde(default)]
     layers: Vec<RawLayer>,
+    #[serde(default)]
+    offsetx: f32,
+    #[serde(default)]
+    offsety: f32,
+    #[serde(default = "one")]
+    parallaxx: f32,
+    #[serde(default = "one")]
+    parallaxy: f32,
+    #[serde(default = "one")]
+    opacity: f32,
+    #[serde(default)]
+    tintcolor: Option<IgnoredAny>,
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+impl RawLayer {
+    /// Whether it stands or looks otherwise than its cells say.
+    fn check(&self) -> Result<(), SimError> {
+        let still = [self.offsetx, self.offsety] == [0.0; 2];
+        if !still || [self.parallaxx, self.parallaxy] != [1.0; 2] {
+            return Err(refuse("a layer is moved against the map"));
+        }
+        let plain = self.mode.as_deref().is_none_or(|mode| mode == "normal");
+        let colored = self.opacity != 1.0 || self.tintcolor.is_some() || !plain;
+        if colored && self.kind != "objectgroup" {
+            return Err(refuse("a layer is see-through or colored"));
+        }
+        Ok(())
+    }
 }
 
 /// Numbers, or a text with packed ones.
-#[derive(Deserialize)]
-#[serde(untagged)]
 enum RawCells {
     Plain(Vec<u32>),
-    Packed(#[allow(dead_code)] String),
+    Packed,
+}
+
+impl<'de> Deserialize<'de> for RawCells {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<RawCells, D::Error> {
+        struct Cells;
+        impl<'de> Visitor<'de> for Cells {
+            type Value = RawCells;
+
+            fn expecting(&self, text: &mut fmt::Formatter<'_>) -> fmt::Result {
+                text.write_str("the cells of a layer")
+            }
+
+            fn visit_str<E: Error>(self, _: &str) -> Result<RawCells, E> {
+                Ok(RawCells::Packed)
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut from: A) -> Result<RawCells, A::Error> {
+                let mut cells = Vec::new();
+                while let Some(cell) = from.next_element()? {
+                    if cells.len() >= MAX_TILES as usize {
+                        return Err(A::Error::custom("too many cells"));
+                    }
+                    cells.push(cell);
+                }
+                Ok(RawCells::Plain(cells))
+            }
+        }
+        from.deserialize_any(Cells)
+    }
 }
 
 #[derive(Deserialize)]
@@ -121,6 +184,44 @@ struct RawObject {
     height: f32,
     #[serde(default = "yes")]
     visible: bool,
+    #[serde(default)]
+    rotation: f32,
+    #[serde(default)]
+    gid: Option<IgnoredAny>,
+    #[serde(default)]
+    template: Option<IgnoredAny>,
+    #[serde(default)]
+    polygon: Option<IgnoredAny>,
+    #[serde(default)]
+    polyline: Option<IgnoredAny>,
+}
+
+impl RawObject {
+    fn read(self) -> Result<TiledObject, SimError> {
+        let (at, size) = ([self.x, self.y], [self.width, self.height]);
+        if !at.iter().chain(&size).all(|n| n.is_finite()) {
+            return Err(refuse("an object has no place"));
+        }
+        if self.template.is_some() {
+            return Err(refuse("an object is described in a file of its own"));
+        }
+        if self.gid.is_some() || self.polygon.is_some() || self.polyline.is_some() {
+            return Err(refuse("an object is a picture or a free shape"));
+        }
+        if self.rotation != 0.0 {
+            return Err(refuse("an object is turned"));
+        }
+        Ok(TiledObject {
+            name: self.name,
+            class: if self.kind.is_empty() {
+                self.class
+            } else {
+                self.kind
+            },
+            at,
+            size,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -146,6 +247,16 @@ struct RawSet {
     tileheight: u32,
     #[serde(default)]
     tiles: Vec<RawTile>,
+    #[serde(default)]
+    tileoffset: Option<RawOffset>,
+    #[serde(default)]
+    transparentcolor: Option<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+struct RawOffset {
+    x: f32,
+    y: f32,
 }
 
 #[derive(Deserialize)]
@@ -158,7 +269,67 @@ struct RawTile {
 #[derive(Deserialize)]
 struct RawProperty {
     name: String,
-    value: serde_json::Value,
+    value: RawValue,
+}
+
+/// The value of a property, as far as one of ours can have it.
+#[derive(Clone, Copy)]
+enum RawValue {
+    Switch(bool),
+    Number(u64),
+    Other,
+}
+
+impl<'de> Deserialize<'de> for RawValue {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<RawValue, D::Error> {
+        struct Value;
+        impl<'de> Visitor<'de> for Value {
+            type Value = RawValue;
+
+            fn expecting(&self, text: &mut fmt::Formatter<'_>) -> fmt::Result {
+                text.write_str("a value")
+            }
+
+            fn visit_bool<E: Error>(self, own: bool) -> Result<RawValue, E> {
+                Ok(RawValue::Switch(own))
+            }
+
+            fn visit_u64<E: Error>(self, own: u64) -> Result<RawValue, E> {
+                Ok(RawValue::Number(own))
+            }
+
+            fn visit_i64<E: Error>(self, _: i64) -> Result<RawValue, E> {
+                Ok(RawValue::Other)
+            }
+
+            fn visit_f64<E: Error>(self, _: f64) -> Result<RawValue, E> {
+                Ok(RawValue::Other)
+            }
+
+            fn visit_str<E: Error>(self, _: &str) -> Result<RawValue, E> {
+                Ok(RawValue::Other)
+            }
+
+            fn visit_unit<E: Error>(self) -> Result<RawValue, E> {
+                Ok(RawValue::Other)
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut from: A) -> Result<RawValue, A::Error> {
+                while from.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(RawValue::Other)
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut from: A) -> Result<RawValue, A::Error> {
+                while from.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                Ok(RawValue::Other)
+            }
+        }
+        from.deserialize_any(Value)
+    }
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 fn yes() -> bool {
@@ -184,6 +355,10 @@ impl TiledMap {
             let (what, limit) = ("bytes of a map", MAX_BYTES as u64);
             return Err(SimError::LimitExceeded { what, limit });
         }
+        if text.bytes().filter(|byte| *byte == b'{').count() > MAX_BRACES {
+            let (what, limit) = ("braces in a map", MAX_BRACES as u64);
+            return Err(SimError::LimitExceeded { what, limit });
+        }
         let raw: RawMap =
             serde_json::from_str(text).map_err(|_| refuse("it is no map of Tiled in JSON"))?;
         if raw.orientation != "orthogonal" {
@@ -207,6 +382,7 @@ impl TiledMap {
         for set in raw.tilesets {
             map.add_set(set)?;
         }
+        map.sets.sort_by_key(|set| set.first);
         map.add_layers(raw.layers)?;
         Ok(map)
     }
@@ -226,22 +402,31 @@ impl TiledMap {
         if set.columns == 0 || set.image.is_empty() {
             return Err(refuse("the tiles are not in one image"));
         }
+        let moved = set.tileoffset.is_some_and(|by| [by.x, by.y] != [0.0; 2]);
+        if moved || set.transparentcolor.is_some() {
+            return Err(refuse(
+                "the pictures of the tiles are moved or lose a color",
+            ));
+        }
         let first = set.firstgid.checked_sub(1);
         let first = first.ok_or(refuse("a set of tiles starts at 0"))?;
         for tile in set.tiles {
+            if tile.id >= set.tilecount {
+                return Err(refuse("a set of tiles describes a tile that it has not"));
+            }
             let mut kind = TileKind::default();
             let mut known = false;
             for RawProperty { name, value } in tile.properties {
-                let own = match name.as_str() {
-                    "solid" => value.as_bool().map(|own| kind.solid = own),
-                    "opaque" => value.as_bool().map(|own| kind.opaque = own),
-                    "cost" => {
-                        let own = value.as_u64().and_then(|own| u8::try_from(own).ok());
-                        own.map(|own| kind.cost = own)
+                let wrong = refuse("a property of a tile has the wrong type");
+                match (name.as_str(), value) {
+                    ("solid", RawValue::Switch(own)) => kind.solid = own,
+                    ("opaque", RawValue::Switch(own)) => kind.opaque = own,
+                    ("cost", RawValue::Number(own)) => {
+                        kind.cost = u8::try_from(own).map_err(|_| wrong)?;
                     }
+                    ("solid" | "opaque" | "cost", _) => return Err(wrong),
                     _ => continue,
-                };
-                own.ok_or(refuse("a property of a tile has the wrong type"))?;
+                }
                 known = true;
             }
             if known {
@@ -258,10 +443,18 @@ impl TiledMap {
         Ok(())
     }
 
+    /// Whether one of the sets, which are in order, has this picture.
+    fn has(&self, picture: u32) -> bool {
+        let after = self.sets.partition_point(|set| set.first <= picture);
+        let set = after.checked_sub(1).and_then(|at| self.sets.get(at));
+        set.is_some_and(|set| picture - set.first < set.count)
+    }
+
     fn add_layers(&mut self, layers: Vec<RawLayer>) -> Result<(), SimError> {
         // JSON cannot be nested deep enough to exhaust the stack: its reader allows 128 levels.
         for layer in layers.into_iter().filter(|layer| layer.visible) {
             bounded(self.layers.len() + 1, "layers")?;
+            layer.check()?;
             match layer.kind.as_str() {
                 "tilelayer" => {
                     let Some(RawCells::Plain(cells)) = layer.data else {
@@ -274,25 +467,15 @@ impl TiledMap {
                     }
                     let [width, height] = self.size;
                     let own = TileLayer::from_raw(layer.name, width, height, cells)?;
+                    if own.tiles().any(|(_, tile)| !self.has(tile.picture())) {
+                        return Err(refuse("a cell has a tile that no set has"));
+                    }
                     self.layers.push(own);
                 }
                 "objectgroup" => {
                     bounded(self.objects.len() + layer.objects.len(), "objects")?;
                     for object in layer.objects.into_iter().filter(|object| object.visible) {
-                        let numbers = [object.x, object.y, object.width, object.height];
-                        if !numbers.iter().all(|n| n.is_finite()) {
-                            return Err(refuse("an object has no place"));
-                        }
-                        self.objects.push(TiledObject {
-                            name: object.name,
-                            class: if object.kind.is_empty() {
-                                object.class
-                            } else {
-                                object.kind
-                            },
-                            at: [object.x, object.y],
-                            size: [object.width, object.height],
-                        });
+                        self.objects.push(object.read()?);
                     }
                 }
                 "group" => self.add_layers(layer.layers)?,
@@ -375,8 +558,67 @@ mod tests {
             )
             .contains("another size")
         );
+        // A tile that no set has, in a layer and in a set.
+        assert!(change("[1, 2, 0,", "[1, 7, 0,").contains("no set has"));
+        assert!(change("{\"id\": 1,", "{\"id\": 4,").contains("has not"));
+        let drawn = "\"name\": \"ground\",";
+        for (more, reason) in [
+            ("\"offsetx\": 4", "moved"),
+            ("\"offsety\": -1.5", "moved"),
+            ("\"parallaxx\": 0.5", "moved"),
+            ("\"opacity\": 0.5", "see-through"),
+            ("\"tintcolor\": \"#ff0000\"", "colored"),
+            ("\"mode\": \"add\"", "colored"),
+        ] {
+            assert!(
+                change(drawn, &format!("{drawn} {more},")).contains(reason),
+                "{more}"
+            );
+        }
+        let group = "\"type\": \"group\",";
+        assert!(change(group, &format!("{group} \"offsetx\": 4,")).contains("moved"));
+        for (more, reason) in [
+            ("\"gid\": 3", "picture"),
+            ("\"polygon\": [{\"x\": 1, \"y\": 2}]", "free shape"),
+            ("\"polyline\": []", "free shape"),
+            ("\"rotation\": 45", "turned"),
+            ("\"template\": \"a.tj\"", "file of its own"),
+        ] {
+            let to = format!("\"name\": \"zone\", {more},");
+            assert!(
+                change("\"name\": \"zone\",", &to).contains(reason),
+                "{more}"
+            );
+        }
+        let images = "\"columns\": 4,";
+        for more in [
+            "\"tileoffset\": {\"x\": 1, \"y\": 0}",
+            "\"transparentcolor\": \"#f0f\"",
+        ] {
+            assert!(
+                change(images, &format!("{images} {more},")).contains("moved or lose"),
+                "{more}"
+            );
+        }
         assert!(TiledMap::read("{").is_err());
         let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
         assert!(TiledMap::read(&deep).is_err());
+    }
+
+    #[test]
+    fn tlm022_small_texts_cannot_become_large_in_memory() {
+        let many = |part: &str, count: usize| vec![part; count].join(",");
+        let with = |from: &str, to: &str| TiledMap::read(&MAP.replacen(from, to, 1));
+        let refused = with(
+            "\"layers\": [",
+            &format!("\"layers\": [{},", many("{}", 300_001)),
+        );
+        assert_eq!(refused.unwrap_err().code(), "limit_exceeded");
+        // Cells end at the most that a layer may have, and other values are not kept at all.
+        let cells = format!("[{}]", many("0", MAX_TILES as usize + 1));
+        let refused = with("[1, 2, 0, 2147483650, 6, 1]", &cells);
+        assert_eq!(refused.unwrap_err().code(), "invalid_map");
+        let value = format!("[[{}], {{\"a\": null}}, -1, 0.5]", many("[]", 100_000));
+        assert!(with("\"red\"", &value).is_ok());
     }
 }

@@ -19,6 +19,10 @@ TiledMap = "read(&str) -> Result<_, SimError>"
 MAX_TILES = 4194304
 MAX_BYTES = 67108864
 MAX_PARTS = 10000
+# Kinds of tiles in a TileSet.
+kinds = 65536
+# Opening braces in the text of a map.
+braces = 300000
 
 [errors]
 codes = ["invalid_map", "limit_exceeded", "invalid_number"]

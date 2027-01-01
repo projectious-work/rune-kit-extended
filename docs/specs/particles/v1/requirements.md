@@ -12,7 +12,8 @@ Normative, *EARS* style. IDs `SPK-NNN` are unique in this slug and never reused.
 
 ## Start and end
 
-- **SPK-004** A flow SHALL give the same number of particles for a time, no matter into how many steps it is divided. They SHALL
+- **SPK-004** A flow SHALL give the same number of particles for a time, no matter into how many steps it is divided and how
+  many other flows there are. They SHALL
   spread over the way and the time of each step.
 - **SPK-005** The same seed and the same calls SHALL give the same particles.
 - **SPK-006** There SHALL be at most `MAX_PARTICLES`; the oldest SHALL make room.
@@ -21,6 +22,7 @@ Normative, *EARS* style. IDs `SPK-NNN` are unique in this slug and never reused.
 ## Quality
 
 - **Performance efficiency (time behavior):** 10,000 particles are placed in at most 2 ms in a release build (`SPK-001`).
+  Measured in `docs/performance.md`.
 - **Functional suitability (correctness):** the place differs from the sum of 100,000 small steps by less than 0.01 units (`SPK-001`).
 
 ## Security and data

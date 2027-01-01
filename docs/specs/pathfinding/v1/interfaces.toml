@@ -14,7 +14,7 @@ DistanceField = "new(&PathGrid, targets, Steps); cost(cell), next(cell)"
 [mesh]
 Ground = "{ corners, triangles, kinds: 0 to 62 }"
 Walker = "new(radius, height); { radius, height, step, slope, cell }"
-NavMesh = "new(&Ground, &Walker) -> Result<_, SimError>; find(from, to, &Query) -> Result<Route, NoPath>, link(Link, reach), nearest(at, reach), on_ground(at, reach), parts(), links()"
+NavMesh = "new(&Ground, &Walker) -> Result<_, SimError>; find(from, to, &Query) -> Result<Route, NoPath>, link(Link, reach), nearest(at, reach), on_ground(at), parts(), links()"
 Link = "{ from, to, cost, both_ways }"
 Query = "new(reach); partial(), cost(kind, cost)"
 PlaneMesh = "new(low, high, obstacles, radius), with_cells(..); find(from, to, &Query), link(..), nearest(at, reach), parts(), as_mesh()"
@@ -24,6 +24,11 @@ Route = "points(), is_complete(), length(), along(distance) -> Place"
 MAX_CELLS = 4194304
 MAX_TRIANGLES = 1000000
 MAX_LINKS = 10000
+# Corners of all obstacles of a PlaneMesh, and the rows of cells that their sides pass.
+MAX_CORNERS = 100000
+rows = 20000000
+# Coordinates lie within this distance from zero.
+coordinates = 1000000
 
 [errors]
-codes = ["outside", "unreachable", "limit_exceeded", "invalid_number"]
+codes = ["outside", "unreachable", "limit_exceeded", "invalid_number", "unknown_id"]

@@ -369,3 +369,42 @@ fn slt017_white_light_shows_the_scene_as_it_is() {
         assert!(pairs.clone().all(|(a, b)| a.abs_diff(*b) <= 1));
     }
 }
+
+/// `cargo test -p rune-kit-extended-scene --all-features --test lights slt002_the -- --ignored
+/// --nocapture`. The time holds the whole frame up to its painting, so the scene needs less.
+#[test]
+#[ignore = "measures a time"]
+#[allow(clippy::disallowed_methods, clippy::print_stdout)]
+fn slt002_the_promised_time() {
+    let cells = (0..2_000_u32).map(|at| u32::from(at * 7 % 11 == 0) + 1);
+    let map = tiles([50, 40], cells.collect()).opaque(|picture| picture == 2);
+    let mut map = Object2::new(id("map"), "Map", Figure::Tiles(Arc::new(map)));
+    map.at = [-500.0, -400.0];
+    map.casts = true;
+    let scene = Scene2::new(vec![map]).unwrap();
+    let mut rt = Runtime::new(
+        app(scene, 1.0),
+        view,
+        (1_000.0, 800.0),
+        Env::new(false, 1.0),
+    );
+    let mut most = 0.0_f64;
+    for frame in 0..40_u16 {
+        let lamp = |at: u16| {
+            let [x, y] = [f32::from(at % 4), f32::from(at / 4)];
+            let x = x * 250.0 - 370.0 + f32::from(frame);
+            Light2::new([x, y * 260.0 - 250.0], 200.0)
+        };
+        let lighting = Lighting::new([0.1; 3], (0..12).map(lamp).collect());
+        rt.state.scene.set_lighting(Some(lighting.unwrap()));
+        rt.invalidate();
+        let begin = std::time::Instant::now();
+        rt.frame(1.0 / 60.0);
+        // The first frames read fonts and find the size.
+        if frame >= 20 {
+            most = most.max(begin.elapsed().as_secs_f64() * 1_000.0);
+        }
+    }
+    println!("2,000 tiles and 12 lamps: {most:.2} ms, at most 4");
+    assert!(cfg!(debug_assertions) || most <= 4.0, "{most}");
+}

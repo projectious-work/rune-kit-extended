@@ -160,6 +160,31 @@ fn gdv035_too_many_sounds_and_odd_numbers_are_harmless() {
 }
 
 #[test]
+fn gdv035_all_groups_share_the_limit() {
+    let mut speaker = speaker();
+    let sound = tone(440.0, 48_000);
+    let mut playing = Vec::new();
+    for muffled in [None, Some(0.5)] {
+        for group in (0..GROUPS).cycle().take(MAX_PLAYING) {
+            let mix = Mix {
+                muffled,
+                repeated: true,
+                ..Mix::default()
+            };
+            playing.extend(speaker.play(&sound, group, mix));
+        }
+    }
+    assert_eq!(playing.len(), MAX_PLAYING);
+    // Those that stop make room again.
+    for own in playing.iter_mut().take(5) {
+        own.stop(Duration::ZERO);
+    }
+    speaker.render(4_096);
+    let more = (0..9).filter(|_| speaker.play(&sound, 1, Mix::default()).is_ok());
+    assert_eq!(more.count(), 5);
+}
+
+#[test]
 fn gdv036_a_computer_without_speakers_says_so() {
     if let Err(error) = Speaker::open() {
         assert_eq!(error.code(), "unavailable");

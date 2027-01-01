@@ -221,7 +221,10 @@ fn crossing(a: Edge, b: Edge) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+    use crate::flat::{Picture, Tiles};
 
     fn square([x, y]: [f32; 2], half: f32) -> [Edge; 4] {
         let c = [
@@ -298,5 +301,66 @@ mod tests {
         assert!(reach(std::iter::empty(), 10.0, Some([0.0, 0.0])).is_empty());
         let all = reach(std::iter::empty(), 10.0, Some([0.0, 9.0]));
         assert!(lit(&all, [-5.0, 0.1]));
+    }
+
+    /// Compares the lit places of a map with lines of sight, which end where they leave the cells
+    /// that they met first. Gives how many are lit and dark.
+    fn compare(rows: &[&str], lamp: [f32; 2]) -> [u32; 2] {
+        let size = [rows[0].len() as u32, rows.len() as u32];
+        let marks: Vec<_> = rows.iter().flat_map(|row| row.chars()).collect();
+        let cells = marks.iter().map(|mark| u32::from(*mark == '#') + 1);
+        let picture = Arc::new(Picture::new(2, 1, vec![255; 8]).unwrap());
+        let tiles = Tiles::new(picture, [1, 1], size, cells.collect(), [1.0, 1.0]);
+        let tiles = tiles.unwrap().opaque(|picture| picture == 2);
+        let edges = tiles.blocks(lamp, 30.0);
+        let edges = edges.map(|edge| edge.map(|p| [p[0] - lamp[0], p[1] - lamp[1]]));
+        let found = reach(edges, 20.0, None);
+        let solid = |at: [f32; 2]| {
+            let [x, y] = at.map(|n| n.floor() as i64);
+            let inside =
+                (0..i64::from(size[0])).contains(&x) && (0..i64::from(size[1])).contains(&y);
+            inside && marks[(y * i64::from(size[0]) + x) as usize] == '#'
+        };
+        let mut count = [0; 2];
+        for at in 0..size[0] * size[1] * 16 {
+            let (x, y) = (at % (size[0] * 4), at / (size[0] * 4));
+            let to = [x as f32 * 0.25 + 0.126, y as f32 * 0.25 + 0.127];
+            let way = (1..1_000_u16).map(|k| f32::from(k) * 0.001);
+            let way = way.map(|k| [0, 1].map(|i| lamp[i] + (to[i] - lamp[i]) * k));
+            // Free places only: how deep light goes into the cells is for the eye.
+            let met = way.skip_while(|at| solid(lamp) && solid(*at)).any(solid);
+            if solid(to) {
+                continue;
+            }
+            let own = lit(&found, [to[0] - lamp[0], to[1] - lamp[1]]);
+            assert_eq!(own, !met, "{to:?} from {lamp:?} in {rows:#?}");
+            count[usize::from(met)] += 1;
+        }
+        count
+    }
+
+    #[test]
+    fn slt002_cells_throw_whole_shadows() {
+        let pillar = ["......", "......", "..#...", "......", "......"];
+        let wall = [".......", ".......", ".#####.", ".......", "......."];
+        let steps = ["......", "...#..", "..#...", ".#....", "......"];
+        for (rows, lamp) in [
+            (pillar, [5.31, 2.43]),
+            (pillar, [0.6, 0.4]),
+            (wall, [3.55, 0.4]),
+            (wall, [0.3, 2.6]),
+            (steps, [1.3, 1.4]),
+            (steps, [5.2, 4.3]),
+        ] {
+            let [open, dark] = compare(&rows, lamp);
+            assert!(open > 100 && dark > 10, "{open} {dark}");
+        }
+    }
+
+    #[test]
+    fn slt010_a_lamp_within_cells_shines_out_of_them() {
+        let rows = [".......", ".##....", ".##..#.", ".......", "......."];
+        let [open, dark] = compare(&rows, [1.7, 1.6]);
+        assert!(open > 300 && dark > 10, "{open} {dark}");
     }
 }

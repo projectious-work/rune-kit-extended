@@ -107,17 +107,27 @@ impl Index {
             return Index::default();
         }
         let (wide, deep) = (all[2] - all[0], all[3] - all[1]);
-        let side = (wide * deep / boxes.len() as f32)
-            .sqrt()
-            .max(wide.max(deep) / 1_000.0)
-            .max(1.0e-3);
-        let size = [wide, deep].map(|n| (n / side) as usize + 1);
         let mut index = Index {
             low: [all[0], all[1]],
-            side,
-            size,
-            cells: vec![Vec::new(); size[0] * size[1]],
+            side: (wide * deep / boxes.len() as f32)
+                .sqrt()
+                .max(wide.max(deep) / 1_000.0)
+                .max(1.0e-3),
+            ..Index::default()
         };
+        // Large boxes above each other would fill every cell, so the cells get larger.
+        loop {
+            index.size = [wide, deep].map(|n| (n / index.side) as usize + 1);
+            let entries = boxes.iter().map(|own| {
+                let [across, along] = index.range(*own);
+                across.len() * along.len()
+            });
+            if index.size == [1; 2] || entries.sum::<usize>() <= boxes.len() * 16 + 4_096 {
+                break;
+            }
+            index.side *= 2.0;
+        }
+        index.cells = vec![Vec::new(); index.size[0] * index.size[1]];
         for (number, own) in (0_u32..).zip(boxes) {
             index.each(*own, |cell| cell.push(number));
         }
@@ -686,4 +696,22 @@ fn tighten(from: [f32; 3], to: [f32; 3], edges: &[[[f32; 3]; 2]], points: &mut V
         i += 1;
     }
     add(to);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn way025_large_triangles_above_each_other_need_little_room() {
+        let boxes = vec![[0.0, 0.0, 1.0, 1.0]; 20_000];
+        let index = Index::new(&boxes);
+        let entries: usize = index.cells.iter().map(Vec::len).sum();
+        assert!(entries <= 20_000 * 16 + 4_096, "{entries}");
+        assert_eq!(index.near([0.5; 4]).len(), 20_000);
+        // Small ones keep small cells.
+        let row = (0..1_000_u16).map(|i| f32::from(i) * 2.0);
+        let boxes: Vec<_> = row.map(|x| [x, x, x + 1.0, x + 1.0]).collect();
+        assert!(Index::new(&boxes).near([500.5; 4]).len() < 100);
+    }
 }

@@ -98,6 +98,25 @@ screen, so the figures do not show how much faster the scenes could be drawn. Th
 measured: 3D charts with their axes and list, more than 10,000 objects, 100,000 points or 1,000,000 triangles, a screen
 with 120 Hz, other computers and phones.
 
+## Building blocks for games
+
+The times that `pathfinding`, `particles` and `scene-light` promise, each the slowest of several runs. Repeat them with:
+
+```sh
+cargo test --release -p rune-kit-extended-sim --all-features --test times -- --ignored --nocapture
+cargo test -p rune-kit-extended-scene --all-features --test lights slt002_the -- --ignored --nocapture
+```
+
+| Date | Machine | What | Time in ms | Promised | Within |
+|---|---|---|---|---|---|
+| 2027-01-01 | cloud container, Linux x86_64 | way through 1,000 by 1,000 cells (`WAY-001`) | 142 | 500 | yes |
+| 2027-01-01 | cloud container, Linux x86_64 | mesh around 1,500 obstacles (`WAY-020`) | 1,035 | 3,000 | yes |
+| 2027-01-01 | cloud container, Linux x86_64 | places of 10,000 particles (`SPK-001`) | 0.25 | 2 | yes |
+| 2027-01-01 | cloud container, Linux x86_64 | 2,000 tiles and 12 lamps (`SLT-002`), debug build | 3.7 | 4 | yes |
+
+The last one is the whole frame up to its painting, in a debug build, which is slower than the release build for which the time is promised. None was measured on
+the reference desktop.
+
 ## Build budget
 
 Budget (`build_budget`): cold build of the tests with all features at most 300 s, rebuild after a change

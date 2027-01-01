@@ -12,7 +12,7 @@ use rune_kit_extended_sim::game::{CueList, Heard};
 
 use crate::{DeviceError, Sound};
 
-/// The most sounds that play at once.
+/// The most sounds that play at once, in all groups together.
 pub const MAX_PLAYING: usize = 128;
 /// How many groups of sounds there are, such as music, effects and voices. Each has its own volume.
 pub const GROUPS: u8 = 8;
@@ -190,8 +190,17 @@ impl Speaker {
             what,
             limit: limit as u64,
         };
+        // A muffled sound has a track of its own.
+        let playing = self
+            .groups
+            .iter()
+            .map(|g| g.num_sounds() + g.num_sub_tracks());
+        let playing: usize = playing.sum();
         let group = self.groups.get_mut(usize::from(group));
         let group = group.ok_or(full("groups of sounds", usize::from(GROUPS)))?;
+        if playing >= MAX_PLAYING {
+            return Err(full("sounds at once", MAX_PLAYING));
+        }
         let mut settings = StaticSoundSettings::new()
             .volume(decibels(mix.volume))
             .panning(within(mix.pan, -1.0, 1.0, 0.0))
@@ -219,8 +228,8 @@ impl Speaker {
     }
 
     /// Plays all cues of a simulation after the step `since` in a group and returns the step up to
-    /// which they are done. `sound` finds a sound by its name; unknown names and sounds beyond
-    /// [`MAX_PLAYING`] are left out.
+    /// which they are done. The first step of a simulation has the number 1, so begin with 0. `sound`
+    /// finds a sound by its name; unknown names and sounds beyond [`MAX_PLAYING`] are left out.
     pub fn play_cues<'a>(
         &mut self,
         cues: &CueList,
