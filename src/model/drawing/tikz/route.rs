@@ -21,8 +21,8 @@ const TEXT: &str = "Write the text of the node in braces, such as: {A}";
 const PULL: f64 = 0.3915;
 /// How long the arrow to the first state is.
 const INITIAL: f64 = 18.0 * SIZE;
-/// Below this part of a direction a name beside a line counts as straight above or beside it.
-const STRAIGHT: f64 = 0.05;
+/// Below this part of a direction, three degrees, a name beside a line or a node counts as straight above or beside it.
+const STRAIGHT: f64 = 0.052;
 
 /// A line without a gap.
 #[derive(Clone, Debug)]
@@ -502,14 +502,27 @@ impl Machine<'_> {
         Ok(())
     }
 
+    /// The point that an option such as `at={(1,0)}` names.
+    fn at_option(&mut self, own: &Bit, outer: &Style) -> Result<[f64; 2], Fault> {
+        let text = own.text().trim();
+        let inner = text.strip_prefix('(').and_then(|t| t.strip_suffix(')'));
+        let inner = inner.ok_or_else(|| Fault::new(own.place(), COORDINATE))?;
+        let local = self.local(&own.trim().part(1..1 + inner.len()), outer)?;
+        Ok(outer.matrix.apply(local))
+    }
+
     fn circle(&mut self, walk: &mut Walk, route: &mut Route) -> Result<(), Fault> {
         let mut style = route.style.clone();
+        style.at = None;
         self.radii(walk, &mut style)?;
         let matrix = style.matrix;
         let mut points = arc([0.0; 2], style.radius, [0.0, 360.0]);
         points.pop();
         self.points(points.len(), &walk.bit)?;
-        let middle = route.at.at;
+        let middle = match style.at.take() {
+            Some(own) => self.at_option(&own, &style)?,
+            None => route.at.at,
+        };
         let points = points.into_iter().map(|p| plus(middle, matrix.turn(p)));
         route.closed(points.collect(), false);
         route.part = vec![middle];
@@ -755,16 +768,16 @@ impl Machine<'_> {
         if let Some(own) = raw.at {
             at = own;
         } else if let Some(own) = &style.at {
-            let text = own.text().trim();
-            let inner = text.strip_prefix('(').and_then(|t| t.strip_suffix(')'));
-            let inner = inner.ok_or_else(|| Fault::new(own.place(), COORDINATE))?;
-            let local = self.local(&own.trim().part(1..1 + inner.len()), outer)?;
-            at = outer.matrix.apply(local);
+            at = self.at_option(own, outer)?;
         }
         if let Some(placing) = &style.placing {
             let [up, side] = placing.far.unwrap_or(style.distance);
             let slant = placing.way[0] != 0.0 && placing.way[1] != 0.0;
             let mut by = [placing.way[0] * side, placing.way[1] * up];
+            if style.turns {
+                // The distance grows with its path too.
+                by = outer.matrix.turn(by);
+            }
             if let Some(of) = &placing.of {
                 let beside = self.frame_of(of, outer)?;
                 let middles = placing.middles || style.on_grid;
@@ -886,7 +899,7 @@ impl Machine<'_> {
                 (Some(named), _) => (frame.side(named), named),
                 (None, Some(way)) => {
                     let to = polar(self.number(way)?, 1.0);
-                    let side = to.map(|v| if v.abs() < 0.38 { 0.0 } else { v.signum() });
+                    let side = to.map(|v| if v.abs() < STRAIGHT { 0.0 } else { v.signum() });
                     (frame.border(to), side)
                 }
                 (None, None) => (frame.side([0.0, 1.0]), [0.0, 1.0]),
@@ -905,7 +918,11 @@ impl Machine<'_> {
         }
         if let Some(way) = style.initial {
             let end = frame.side(way);
-            let start = plus(end, times(way, INITIAL));
+            let mut far = times(way, INITIAL);
+            if outer.turns {
+                far = outer.matrix.turn(far);
+            }
+            let start = plus(end, far);
             let mut own = beside;
             own.draw = Some(None);
             own.tips = [Tip::None, Tip::Arrow];
@@ -1024,10 +1041,7 @@ fn shown(style: &Style, frame: Frame, name: String, mut lines: Vec<Words>) -> No
         lines,
         font: style.font.style(),
         tone: style.text.unwrap_or(style.color).strong(),
-        fill: style
-            .fill
-            .filter(|_| seen[1])
-            .map(|own| own.unwrap_or(style.color).ink(style.opacity[1])),
+        fill: style.fill.filter(|_| seen[1]).map(|own| style.ground(own)),
         outline: (style.draw.filter(|_| seen[0])).map(|own| PathItem::stroke(style, own)),
         rounded: style.rounded,
         double: style.double,
@@ -1134,7 +1148,7 @@ fn finished(route: Route) -> Option<PathItem> {
     Some(PathItem {
         lines,
         stroke,
-        fill: fills.map(|own| own.unwrap_or(style.color).ink(style.opacity[1])),
+        fill: fills.map(|own| style.ground(own)),
         even_odd: style.even_odd,
         double: style.double,
         help: style.help || stroke.is_some_and(|s| s.tone == Tone::Faint),

@@ -136,6 +136,7 @@ impl Bit {
         }
         let (mut out, mut from) = (String::new(), Vec::new());
         let (mut at, mut kept) = (0, 0);
+        let (mut open, mut seen) = (Vec::new(), 0);
         let keep = |range: Range<usize>, out: &mut String, from: &mut Vec<Stretch>| {
             if !range.is_empty() {
                 from.push(Stretch {
@@ -156,6 +157,21 @@ impl Bit {
             };
             // As in TeX, the spaces behind a name only end it.
             at = end + text[end..].len() - text[end..].trim_start_matches([' ', '\t']).len();
+            for c in text[seen..begin].chars() {
+                match c {
+                    '[' | '{' => open.push(c),
+                    ']' | '}' => drop(open.pop()),
+                    _ => {}
+                }
+            }
+            seen = begin;
+            // Options are taken apart before their macros get values, so these words stay apart.
+            let apart = ["of ", "and "]
+                .iter()
+                .any(|word| text[at..].starts_with(word));
+            if apart && at > end && open.last() == Some(&'[') {
+                at -= 1;
+            }
             work.spend(value.len() + 1, || self.place())?;
             keep(kept..begin, &mut out, &mut from);
             from.push(Stretch {

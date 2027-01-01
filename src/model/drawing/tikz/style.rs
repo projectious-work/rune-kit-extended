@@ -246,6 +246,8 @@ pub(super) struct Style {
     pub(super) step: Point,
     /// The color of lines, if `draw` named one.
     pub(super) line: Option<Hue>,
+    /// The color of areas, if `fill` named one.
+    pub(super) area: Option<Hue>,
     pub(super) domain: [f64; 2],
     pub(super) samples: usize,
     pub(super) variable: String,
@@ -299,6 +301,7 @@ impl Style {
             help: false,
             radius: [[CM, 0.0], [0.0, CM]],
             line: None,
+            area: None,
             arc: [None; 3],
             step: [CM; 2],
             domain: [-5.0, 5.0],
@@ -334,6 +337,12 @@ impl Style {
             name: None,
             at: None,
         }
+    }
+
+    /// What an area is filled with, in its own color if it has one.
+    pub(super) fn ground(&self, own: Option<Hue>) -> Ink {
+        let hue = own.or(self.area).unwrap_or(self.color);
+        hue.ink(self.opacity[1])
     }
 
     /// What a node of a path with this style begins with. It takes the side on which it stands too.
@@ -442,7 +451,7 @@ fn kept(all: &mut Vec<Bit>, own: &Bit) -> Result<(), Fault> {
 
 /// Takes a color for all, also for what had its own one before.
 fn colored(style: &mut Style, hue: Hue) {
-    (style.color, style.line) = (hue, None);
+    (style.color, style.line, style.area) = (hue, None, None);
     style.draw = style.draw.map(|_| None);
     style.fill = style.fill.map(|_| None);
 }
@@ -785,7 +794,8 @@ impl Machine<'_> {
                 style.draw = Some(style.line);
             }
             "fill" | "top color" | "left color" | "ball color" | "inner color" => {
-                style.fill = Some(Some(self.hue(value)?));
+                style.area = Some(self.hue(value)?);
+                style.fill = Some(style.area);
             }
             "color" => colored(style, self.hue(value)?),
             "text" => style.text = Some(self.hue(value)?),

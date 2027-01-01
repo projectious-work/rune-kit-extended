@@ -528,10 +528,16 @@ impl Machine<'_> {
                 letters.next().is_none().then_some(letter)
             };
             if let (Some(a), Some(b)) = (one(last), one(end.text())) {
+                // Two letters before the dots say how large a step is.
+                let before = (at >= 2).then(|| one(parts[at - 2].text())).flatten();
+                let step = before
+                    .map_or(1, |own| u32::from(own).abs_diff(a.into()))
+                    .max(1);
+                let step = usize::try_from(step).unwrap_or(1);
                 let between: Vec<char> = if a < b {
-                    (a..=b).skip(1).collect()
+                    (a..=b).step_by(step).skip(1).collect()
                 } else {
-                    (b..a).rev().collect()
+                    (b..=a).rev().step_by(step).skip(1).collect()
                 };
                 out.extend(between.into_iter().map(String::from));
                 continue;

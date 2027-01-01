@@ -160,6 +160,8 @@ fn a_loop_repeats_with_all_its_values() {
     assert_eq!(good(text).marks().len(), 2);
     let text = r"\foreach \c in {a,...,d} \node at (0,0) {\c};";
     assert_eq!(names(&good(text)), ["a", "b", "c", "d"]);
+    let text = r"\foreach \c in {a,c,...,g} \node at (0,0) {\c};";
+    assert_eq!(names(&good(text)), ["a", "c", "e", "g"]);
 }
 
 #[test]
@@ -642,6 +644,22 @@ const SIZES: &[(&str, [f64; 2])] = &[
         r"\coordinate[label={[draw,minimum size=1cm]above:{}}] (A) at (0,0); \draw (A) -- (1,0);",
         [43.1, 29.1],
     ),
+    (
+        r"\begin{scope}[scale=.5,transform shape] \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,right=of a] {}; \end{scope}",
+        [42.7, 14.2],
+    ),
+    (
+        r"\begin{scope}[scale=.5,transform shape] \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,right=2cm of a] {}; \end{scope}",
+        [56.9, 14.2],
+    ),
+    (
+        r"\def\d{2cm} \node[draw,minimum size=1cm] (a) {}; \node[draw,minimum size=1cm,right=\d of a] {};",
+        [113.8, 28.5],
+    ),
+    (
+        r"\draw (0,0) -- (1,0) circle[at={(3,0)}, radius=1];",
+        [113.8, 56.9],
+    ),
 ];
 
 #[test]
@@ -682,6 +700,25 @@ fn what_options_mean_is_as_in_tikz() {
         ))
         .contains(&"$A$")
     );
+    let text = r"\draw[fill=yellow] (0,0) -- (1,0) node[fill, draw] {F};";
+    let fills = good(text)
+        .marks()
+        .iter()
+        .filter_map(|mark| match mark {
+            Mark::Box { paint, .. } => paint.fill.map(|ink| ink.tone),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(fills, [Tone::Warning]);
+    // Five degrees beside an axis the corner of a label touches the node.
+    let high = |turn: u8| {
+        good(&format!(
+            r"\node[draw,minimum size=1cm,label={{[draw,minimum size=1cm]{turn}:}}] {{}};"
+        ))
+        .size()[1]
+            / 1.4
+    };
+    assert!((high(2) - 28.5).abs() < 2.0 && (high(20) - 48.7).abs() < 2.0);
     // What is invisible is not drawn, and a double line has a gap.
     let count = |text: &str| good(text).marks().len();
     assert_eq!(
