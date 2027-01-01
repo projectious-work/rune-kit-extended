@@ -431,6 +431,13 @@ wire 0, 5 -> 9, 5
         // Where other parts end, lines join.
         assert_eq!(ask("a lamp 0, 0 -> 4, 0\nwire ¦"), ["0, 0", "4, 0"]);
         assert_eq!(ask("a lamp 0, 0 -> 4, 0\nwire 4¦"), ["4, 0", ","]);
+        // No point where the part has no room.
+        let start = "a lamp 0, 0 -> 4, 0\nb lamp 4, 1 -> ";
+        assert_eq!(ask(&format!("{start}¦")), ["0, 0"]);
+        assert_eq!(ask("b lamp 0, 0 -> ¦"), ["4, 0"]);
+        assert_eq!(ask("b lamp 4, 0 -> 4, ¦"), ["4"]);
+        assert_eq!(ask("b lamp 4, 0 -> 0, ¦"), ["0"]);
+        assert_eq!(ask("a lamp 0, 0 -> 4, 0\nwire 4, 1 -> ¦"), ["0, 0", "4, 0"]);
         assert_eq!(ask("Q1 npn at 0, 0 turned ¦"), ["90", "180", "270"]);
         assert!(ask("a lamp 0, 0 -> 4, 0 \"¦").is_empty());
         let after = ask("a lamp 0, 0 -> 4, 0 good ¦");

@@ -7,7 +7,7 @@ use super::mark::Kind;
 use super::place::Place;
 use super::{
     FARTHEST, Figure, FigureMark, FigurePoint, FigureTone, MOST_CURVE_VALUES, MOST_FIGURE_MARKS,
-    MOST_FIGURE_POINTS, SchoolAxes, is_same,
+    MOST_FIGURE_POINTS, SchoolAxes, WIDEST, is_same,
 };
 use crate::model::base::{Id, ModelError, SourceHint, SourceOption};
 use crate::model::drawing::notation::{NotationError, exact, quotes};
@@ -31,7 +31,7 @@ const NUMBER: Scale = Scale {
 const SCALE: Scale = Scale {
     whole: false,
     least: f32::MIN_POSITIVE as f64,
-    most: f32::MAX as f64,
+    most: WIDEST,
     mistake: "Write how many points a step of 1 takes, such as: scale 48",
 };
 const STROKES: Scale = Scale {
@@ -392,7 +392,8 @@ impl Figure {
     }
 
     /// The figure as text, which [`Figure::parse`] reads as the same one. A curve without a formula is
-    /// written with all its values. `parse` refuses the text of a figure without a line, with a point
+    /// written with all its values. `parse` refuses the text of a figure without a line, with a scale above
+    /// 20,000, with a point
     /// whose identity is empty, or that is longer than
     /// [`MOST_NOTATION_BYTES`](crate::model::drawing::MOST_NOTATION_BYTES).
     pub fn write(&self) -> String {
@@ -765,6 +766,7 @@ path 0, 0 -> 1, 0.5 -> gap -> 2, 1e3
                 DISTORTED,
             ),
             ("scale 9000", "scale 9000", WIDE),
+            ("scale 1e9", "1e9", SCALE.mistake),
         ] {
             let text = format!("{start}{line}");
             assert_eq!(wrong(Figure::parse, &text), (at.into(), words), "{line}");

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::walk::Expect;
+use super::walk::{Expect, far_enough};
 use super::{
     Group, Read, Say, SourceOption, Speech, Start, Value, Walk, Word, before_caret, lines,
     notation, option,
@@ -196,14 +196,19 @@ impl Speech {
                 }
             }
             // Not a place, but two numbers of another kind.
-            Expect::Point(scale) if scale.least >= 0.0 => put("1, 40", super::walk::DIGIT, "1, 40"),
-            Expect::Point(_) if known.points.is_empty() => {
-                put("0, 0", if self.joins { POINT } else { HERE }, "0, 0")
+            Expect::Point(scale, _) if scale.least >= 0.0 => {
+                put("1, 40", super::walk::DIGIT, "1, 40");
             }
-            Expect::Point(_) => {
-                for [x, y] in &known.points {
+            Expect::Point(_, near) => {
+                let free = |at: &[i64; 2]| far_enough(at.map(|v| v as f64), *near);
+                let others: Vec<_> = known.points.iter().filter(|at| free(at)).collect();
+                for [x, y] in &others {
                     let point = format!("{x}, {y}");
                     put(&point, JOINT, &point);
+                }
+                if others.is_empty() {
+                    let at = if free(&[0, 0]) { "0, 0" } else { "4, 0" };
+                    put(at, if self.joins { POINT } else { HERE }, at);
                 }
             }
             Expect::Output(name, colon) => {

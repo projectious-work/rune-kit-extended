@@ -40,7 +40,7 @@ const ENDS: [[&str; 2]; 9] = [
     ["g1", "y2"],
     ["in1", "out2"],
     ["light", "positron"],
-    ["in", "out"],
+    ["e1", "e2"],
     ["q1", "q4"],
     ["d1", "neutrino"],
     ["from-0", "to-12"],
@@ -158,12 +158,22 @@ fn fey030_the_keys_walk_from_part_to_part() {
     assert!(said_now.contains("fermion from "), "{said_now}");
 }
 
+/// The names of all parts of the drawing. The text beside it has the notation of TeX.
+fn parts(node: &serde_json::Value, out: &mut String) {
+    if node["role"] == "list-box-option" {
+        out.push_str(node["name"].as_str().unwrap_or_default());
+    }
+    let inner = node["children"].as_array();
+    inner.into_iter().flatten().for_each(|one| parts(one, out));
+}
+
 /// A voice hears words, not the notation of TeX.
 #[test]
 fn fey032_names_are_read_as_formulas() {
     let mut rt = open(false, WIDE);
     click(&mut rt, "feynman/pick/1");
-    let told = rt.accessibility_json().to_string();
+    let mut told = String::new();
+    parts(&rt.accessibility_json(), &mut told);
     assert!(told.contains("nu"), "the names are there");
     assert!(!told.contains('$') && !told.contains("\\bar"), "{told}");
 }

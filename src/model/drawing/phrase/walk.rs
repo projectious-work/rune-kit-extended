@@ -18,12 +18,20 @@ pub(super) enum Expect {
     Form(&'static Form),
     /// The name of a line, and what follows it at once.
     Names(Group, &'static str),
-    /// Two numbers.
-    Point(&'static Scale),
+    /// Two numbers, not too near to a point before them.
+    Point(&'static Scale, Near),
     /// A colon and an output of a part, or only the output.
     Output(String, bool),
     /// A part of a formula.
     Formula,
+}
+
+/// A point, and how far from it the next one stands at least.
+pub(super) type Near = Option<([f64; 2], f64)>;
+
+/// Whether a point can follow.
+pub(super) fn far_enough(at: [f64; 2], near: Near) -> bool {
+    near.is_none_or(|(from, apart)| (at[0] - from[0]).hypot(at[1] - from[1]) >= apart)
 }
 
 const NAME: &str = "Write the name of another line here.";
@@ -306,7 +314,7 @@ impl<'a> Walk<'a> {
                 self.note(example, DIGIT);
                 Value::Numbers(vec![self.number(scale)?])
             }
-            Slot::Point(scale) => Value::Numbers(self.point(scale)?.to_vec()),
+            Slot::Point(scale) => Value::Numbers(self.point(scale, None)?.to_vec()),
             Slot::Way(scale, most) => self.way(scale, *most)?,
             Slot::Curve(scale) => self.curve(scale)?,
             Slot::Text => {
@@ -371,21 +379,25 @@ impl<'a> Walk<'a> {
         Ok(good)
     }
 
-    fn point(&mut self, scale: &'static Scale) -> Done<[f64; 2]> {
+    fn point(&mut self, scale: &'static Scale, near: Near) -> Done<[f64; 2]> {
         if self.peek().is_none() {
-            self.expect.push(Expect::Point(scale));
+            self.expect.push(Expect::Point(scale, near));
             return Err(self.wrong(POINT));
         }
         let x = self.number(scale)?;
         if !self.takes(",", DIGIT) {
             return Err(self.wrong(POINT));
         }
-        self.note("0", DIGIT);
+        // One of them is far enough from any point, because a part needs two steps.
+        let y = ["0", "4"][usize::from(!far_enough([x, 0.0], near))];
+        self.note(y, DIGIT);
         Ok([x, self.number(scale)?])
     }
 
     fn way(&mut self, scale: &'static Scale, most: usize) -> Done<Value> {
-        let mut all = self.point(scale)?.to_vec();
+        let mut all = self.point(scale, None)?.to_vec();
+        // A part between two points needs room for its symbol, a wire does not.
+        let apart = if most == 2 { 2.0 } else { 1.0 };
         while all.len() / 2 < most {
             if !self.takes("->", WAY) {
                 if all.len() < 4 {
@@ -393,7 +405,8 @@ impl<'a> Walk<'a> {
                 }
                 break;
             }
-            all.extend(self.point(scale)?);
+            let last = all.last_chunk::<2>().map(|last| (*last, apart));
+            all.extend(self.point(scale, last)?);
         }
         Ok(Value::Numbers(all))
     }
@@ -409,7 +422,7 @@ impl<'a> Walk<'a> {
             if self.takes("gap", GAP) {
                 all.extend([f64::NAN; 2]);
             } else {
-                all.extend(self.point(scale)?);
+                all.extend(self.point(scale, None)?);
             }
             if !self.takes("->", WAY) {
                 return Ok(Value::Numbers(all));
