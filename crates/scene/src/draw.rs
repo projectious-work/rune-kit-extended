@@ -1,5 +1,6 @@
 //! From a scene to what a renderer paints, and the painter for Rune's effect slots.
 
+pub(crate) mod bodies;
 pub(crate) mod flat;
 mod gpu;
 mod painter;

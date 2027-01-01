@@ -294,8 +294,11 @@ fn solid(
     buffers: &Buffers,
     drawing: &Drawing3,
 ) {
-    let runs = |pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, runs: &[Run]| {
-        let Some(instances) = buffers.first() else {
+    let runs = |pass: &mut wgpu::RenderPass<'_>,
+                pipeline: &wgpu::RenderPipeline,
+                instances: Option<wgpu::BufferSlice<'_>>,
+                runs: &[Run]| {
+        let Some(instances) = instances.filter(|_| !runs.is_empty()) else {
             return;
         };
         pass.set_pipeline(pipeline);
@@ -317,7 +320,7 @@ fn solid(
             pass.draw(0..6, from..to);
         }
     };
-    runs(pass, &pipelines.solid, &drawing.solid);
+    runs(pass, &pipelines.solid, buffers.bodies(), &drawing.solid);
     for (at, (points, _)) in drawing.clouds.iter().enumerate() {
         let ball = uploads.ball(points.places().len());
         if let (Some(group), Some((places, count)), Some(ball)) =
@@ -331,12 +334,12 @@ fn solid(
             pass.draw_indexed(0..ball.count, 0, 0..count);
         }
     }
-    runs(pass, &pipelines.ring, &drawing.rings);
+    runs(pass, &pipelines.ring, buffers.first(), &drawing.rings);
     let (within, all) = (
         drawing.lines.len() as u32,
         (drawing.lines.len() + drawing.above.len()) as u32,
     );
     strokes(pass, &pipelines.lines, 0, within);
-    runs(pass, &pipelines.clear, &drawing.clear);
+    runs(pass, &pipelines.clear, buffers.first(), &drawing.clear);
     strokes(pass, &pipelines.above, within, all);
 }

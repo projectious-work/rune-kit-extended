@@ -3,18 +3,21 @@
 //! x grows to the right, y grows up and z grows to the viewer, as in glTF. The unit is the host's.
 
 mod camera;
+mod history;
 mod mesh;
 mod pick;
 mod shapes;
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use glam::{Affine3A, Quat, Vec3};
 use rune_kit_extended::model::base::Id;
 
 pub use camera::{Camera3, Direction, Lens, Ray};
+pub(crate) use history::History;
 pub use mesh::{MAX_TRIANGLES, MAX_VERTICES, Mesh, Points};
 pub use pick::Hit3;
 
@@ -44,6 +47,16 @@ impl Shape {
         match self {
             Shape::Mesh(mesh) => mesh.bounds(),
             Shape::Points(points) => points.bounds(),
+        }
+    }
+}
+
+impl Shape {
+    /// Tells shapes apart without a look at their corners.
+    fn number(&self) -> u64 {
+        match self {
+            Shape::Mesh(mesh) => mesh.number(),
+            Shape::Points(points) => points.number(),
         }
     }
 }
@@ -93,6 +106,16 @@ pub struct Object3 {
     pub movable: bool,
     /// Whether its name stands in the scene.
     pub labelled: bool,
+}
+
+fn check_pose(at: [f32; 3], turn: [f32; 4]) -> Result<(), SceneError> {
+    check(&at, "an object")?;
+    check(&turn, "an object")?;
+    if Quat::from_array(turn).length_squared() < 1e-6 {
+        let reason = "a turn needs a length above zero";
+        return Err(SceneError::BadShape { reason });
+    }
+    Ok(())
 }
 
 impl Object3 {
@@ -178,15 +201,16 @@ impl Object3 {
     }
 
     fn check(&self) -> Result<(), SceneError> {
-        check(&self.at, "an object")?;
-        check(&self.turn, "an object")?;
         check(&self.scale, "an object")?;
         check(&[self.opacity], "an object")?;
-        if Quat::from_array(self.turn).length_squared() < 1e-6 {
-            let reason = "a turn needs a length above zero";
-            return Err(SceneError::BadShape { reason });
-        }
-        Ok(())
+        check_pose(self.at, self.turn)
+    }
+
+    /// Whether a view draws it in the same way as `other`: the same shape, and both not at all,
+    /// through each other or solid.
+    fn draws_like(&self, other: &Object3) -> bool {
+        let kind = |object: &Object3| (object.opacity > 0.0, object.opacity < 1.0);
+        kind(self) == kind(other) && self.shape.number() == other.shape.number()
     }
 
     /// From its own coordinates to those of the scene.
@@ -243,26 +267,47 @@ pub struct Note3 {
 /// The most lines and the most notes of one scene.
 pub const MAX_LINES: usize = 10_000;
 
+/// Where an object is and how it is turned, for [`Scene3::set_poses`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose3 {
+    /// Where the origin of its shape is.
+    pub at: [f32; 3],
+    /// Its turn as a quaternion x, y, z, w.
+    pub turn: [f32; 4],
+}
+
+/// What a scene works out once after a change, when somebody asks for it.
+#[derive(Clone, Debug, Default)]
+struct Known {
+    bounds: OnceLock<Option<[[f32; 3]; 2]>>,
+    labelled: OnceLock<Vec<u32>>,
+}
+
 /// The objects of a 3D scene. A change goes through a method, so that a view knows about it.
 #[derive(Clone, Debug)]
 pub struct Scene3 {
     objects: Vec<Object3>,
-    places: BTreeMap<Id, usize>,
+    places: HashMap<Id, usize>,
     lines: Vec<Line3>,
     notes: Vec<Note3>,
     grid: Option<f32>,
     revision: u64,
+    history: History,
+    known: Known,
 }
 
 impl Default for Scene3 {
     fn default() -> Scene3 {
+        let revision = next_revision();
         Scene3 {
             objects: Vec::new(),
-            places: BTreeMap::new(),
+            places: HashMap::new(),
             lines: Vec::new(),
             notes: Vec::new(),
             grid: None,
-            revision: next_revision(),
+            revision,
+            history: History::new(revision),
+            known: Known::default(),
         }
     }
 }
@@ -279,8 +324,17 @@ impl Scene3 {
     pub fn grid(mut self, distance: f32) -> Result<Scene3, SceneError> {
         check(&[distance], "the grid")?;
         self.grid = (distance > 0.0).then_some(distance);
-        self.revision = next_revision();
+        self.touch(0..0);
         Ok(self)
+    }
+
+    /// Gives the scene a new revision, in which only these objects changed, and only so that they
+    /// are still drawn in the same way.
+    fn touch(&mut self, objects: Range<usize>) {
+        self.revision = next_revision();
+        let objects = objects.start as u32..objects.end as u32;
+        self.history.note(self.revision, objects);
+        self.known.bounds = OnceLock::new();
     }
 
     /// Replaces the lines and the notes. On an error the scene stays as it was.
@@ -298,7 +352,7 @@ impl Scene3 {
             check(&note.at, "a note")?;
         }
         (self.lines, self.notes) = (lines, notes);
-        self.revision = next_revision();
+        self.touch(0..0);
         Ok(())
     }
 
@@ -318,30 +372,76 @@ impl Scene3 {
             let (what, limit) = ("objects", MAX_OBJECTS);
             return Err(SceneError::TooMany { what, limit });
         }
-        let mut places = BTreeMap::new();
-        for (at, object) in objects.iter().enumerate() {
+        for object in &objects {
             object.check()?;
+        }
+        self.known.labelled = OnceLock::new();
+        let old = &self.objects;
+        let same_ids =
+            old.len() == objects.len() && old.iter().zip(&objects).all(|(a, b)| a.id == b.id);
+        if same_ids {
+            // The same objects moved on: a view changes what it has instead of starting afresh.
+            let alike = old.iter().zip(&objects).all(|(a, b)| a.draws_like(b));
+            self.objects = objects;
+            self.touch(0..self.objects.len());
+            if !alike {
+                self.history.restart(self.revision);
+            }
+            return Ok(());
+        }
+        let mut places = HashMap::with_capacity(objects.len());
+        for (at, object) in objects.iter().enumerate() {
             if places.insert(object.id.clone(), at).is_some() {
                 return Err(SceneError::DuplicateId(object.id.clone()));
             }
         }
         self.objects = objects;
         self.places = places;
-        self.revision = next_revision();
+        self.touch(0..0);
+        self.history.restart(self.revision);
+        Ok(())
+    }
+
+    /// Moves and turns many objects at once, which is much faster than [`Scene3::change`] for each
+    /// of them: the first of `poses` is for the object at `first` in [`Scene3::objects`], the next
+    /// for the one after it. On an error the scene stays as it was.
+    pub fn set_poses(&mut self, first: usize, poses: &[Pose3]) -> Result<(), SceneError> {
+        let end = first.checked_add(poses.len());
+        let objects = end.and_then(|end| self.objects.get_mut(first..end));
+        let Some(objects) = objects else {
+            let reason = "there are more poses than objects";
+            return Err(SceneError::BadShape { reason });
+        };
+        for pose in poses {
+            check_pose(pose.at, pose.turn)?;
+        }
+        for (object, pose) in objects.iter_mut().zip(poses) {
+            (object.at, object.turn) = (pose.at, pose.turn);
+        }
+        if !poses.is_empty() {
+            self.touch(first..first + poses.len());
+        }
         Ok(())
     }
 
     /// Changes one object. On an error it stays as it was. The id cannot change.
     pub fn change(&mut self, id: &Id, with: impl FnOnce(&mut Object3)) -> Result<(), SceneError> {
         let unknown = || SceneError::UnknownObject(id.clone());
-        let object = self.places.get(id).and_then(|at| self.objects.get_mut(*at));
-        let object = object.ok_or_else(unknown)?;
+        let at = self.places.get(id).copied().ok_or_else(unknown)?;
+        let object = self.objects.get_mut(at).ok_or_else(unknown)?;
         let mut changed = object.clone();
         with(&mut changed);
         changed.id = object.id.clone();
         changed.check()?;
+        let alike = object.draws_like(&changed);
+        if object.labelled != changed.labelled {
+            self.known.labelled = OnceLock::new();
+        }
         *object = changed;
-        self.revision = next_revision();
+        self.touch(at..at + 1);
+        if !alike {
+            self.history.restart(self.revision);
+        }
         Ok(())
     }
 
@@ -367,6 +467,10 @@ impl Scene3 {
 
     /// The smallest box around all objects: its lowest and its highest corner.
     pub fn bounds(&self) -> Option<[[f32; 3]; 2]> {
+        *self.known.bounds.get_or_init(|| self.box_around())
+    }
+
+    fn box_around(&self) -> Option<[[f32; 3]; 2]> {
         self.objects.iter().fold(None, |bounds, object| {
             let own = object.bounds();
             Some(bounds.map_or(own, |[low, high]: [[f32; 3]; 2]| {
@@ -376,6 +480,25 @@ impl Scene3 {
                 ]
             }))
         })
+    }
+
+    /// The objects with a name in the scene.
+    pub(crate) fn labelled(&self) -> impl Iterator<Item = &Object3> {
+        let labelled = self.known.labelled.get_or_init(|| {
+            let objects = (0_u32..).zip(&self.objects);
+            objects
+                .filter(|(_, o)| o.labelled)
+                .map(|(at, _)| at)
+                .collect()
+        });
+        labelled
+            .iter()
+            .filter_map(|at| self.objects.get(*at as usize))
+    }
+
+    /// The objects that changed since a revision, if only their places, colors or opacity did.
+    pub(crate) fn changed(&self, since: u64) -> Option<impl Iterator<Item = Range<u32>> + '_> {
+        self.history.since(since)
     }
 
     /// A number that changes with every change of the scene and is never used twice.

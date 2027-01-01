@@ -1,0 +1,428 @@
+//! The solid objects of a scene as the GPU keeps them between pictures.
+//!
+//! They lie in blocks: objects with the same mesh that are near to each other. A picture needs a
+//! look at the blocks only, and a change touches only the objects that changed.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use glam::{Affine3A, Vec3, Vec4, Vec4Swizzles};
+
+use super::bytes;
+use super::solid::{Instance3, Run};
+use crate::solid::{Mesh, Object3, Scene3, Shape, next_revision};
+use crate::tone::{SceneTokens, Tone, srgb};
+
+/// How many objects a block has at most.
+const BLOCK: usize = 64;
+/// From how much wider blocks on the objects are put into new ones.
+const SPREAD: f32 = 2.0;
+/// The place of an object that is not among the solid ones.
+const NONE: u32 = u32::MAX;
+
+/// A box around something: its middle and half its size.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Hull {
+    pub(crate) middle: Vec3,
+    pub(crate) half: Vec3,
+}
+
+impl Hull {
+    /// The box around a box that is placed in the scene.
+    pub(crate) fn placed([low, high]: [[f32; 3]; 2], placement: &Affine3A) -> Hull {
+        let (low, high) = (Vec3::from(low), Vec3::from(high));
+        let half = (high - low) / 2.0;
+        let axes = placement.matrix3.abs();
+        Hull {
+            middle: placement.transform_point3(low + half),
+            half: Vec3::from(axes * glam::Vec3A::from(half)),
+        }
+    }
+
+    pub(crate) fn radius(&self) -> f32 {
+        self.half.length()
+    }
+}
+
+/// A part of space: what lies on the positive side of all planes.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Space(Vec<Vec4>);
+
+impl Space {
+    /// What lies on the positive side of planes, each a direction and a distance. A direction
+    /// without length leaves everything in.
+    pub(crate) fn new(planes: impl IntoIterator<Item = Vec4>) -> Space {
+        Space(planes.into_iter().collect())
+    }
+
+    /// What a view with this matrix shows of a scene that is cut by `section`.
+    pub(crate) fn of_view(matrix: glam::Mat4, section: [f32; 4]) -> Space {
+        let [x, y, z, w] = [matrix.row(0), matrix.row(1), matrix.row(2), matrix.row(3)];
+        // The largest depth is near and equals w, the smallest is far and 0.
+        Space::new([w + x, w - x, w + y, w - y, w - z, z, -Vec4::from(section)])
+    }
+
+    /// Whether something of the box can lie within.
+    pub(crate) fn meets(&self, hull: &Hull) -> bool {
+        self.0.iter().all(|plane| {
+            let way = plane.xyz();
+            way.dot(hull.middle) + plane.w + way.abs().dot(hull.half) >= 0.0
+        })
+    }
+}
+
+/// How large things are in the view.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Detail {
+    pub(crate) eye: Vec3,
+    /// Points of the view for one unit: at the distance 1, or everywhere if `near` is 0.
+    pub(crate) points: f32,
+    /// The distance from which on something shows, or 0 where distance changes no size.
+    pub(crate) near: f32,
+}
+
+impl Detail {
+    /// The most points that one unit of something in this box takes.
+    pub(crate) fn points(&self, hull: &Hull) -> f32 {
+        if self.near <= 0.0 {
+            return self.points;
+        }
+        let way = (self.eye - hull.middle).abs() - hull.half;
+        self.points / way.max(Vec3::ZERO).length().max(self.near)
+    }
+}
+
+/// Objects with the same mesh that are near to each other.
+#[derive(Clone, Debug)]
+struct Block {
+    first: u32,
+    count: u32,
+    /// The box around its mesh.
+    mesh: [[f32; 3]; 2],
+    hull: Hull,
+    /// The most that one of them is larger than its mesh.
+    scale: f32,
+}
+
+/// The blocks with one mesh.
+#[derive(Clone, Debug)]
+struct Group {
+    mesh: Arc<Mesh>,
+    blocks: Range<usize>,
+}
+
+/// The colors of the tones that most objects have, worked out once.
+#[derive(Clone, Debug)]
+pub(crate) struct Palette {
+    tokens: SceneTokens,
+    series: Vec<[[u8; 4]; 2]>,
+    named: Vec<(Tone, [[u8; 4]; 2])>,
+}
+
+impl Palette {
+    pub(crate) fn new(tokens: &SceneTokens) -> Palette {
+        let pair = |tone: Tone| tokens.colors(tone).map(|color| bytes(srgb(color)));
+        let named = [
+            Tone::Neutral,
+            Tone::Quiet,
+            Tone::Accent,
+            Tone::Good,
+            Tone::Warning,
+            Tone::Critical,
+            Tone::Ramp,
+        ];
+        Palette {
+            series: (0..tokens.series.len() as u8)
+                .map(|at| pair(Tone::Series(at)))
+                .collect(),
+            named: named.map(|tone| (tone, pair(tone))).to_vec(),
+            tokens: tokens.clone(),
+        }
+    }
+
+    pub(crate) fn colors(&self, tone: Tone) -> [[u8; 4]; 2] {
+        let known = match tone {
+            Tone::Series(at) => self.series.get(usize::from(at) % self.series.len().max(1)),
+            Tone::Value(_) | Tone::Fixed(_) => None,
+            _ => {
+                let same = |(own, _): &&(Tone, [[u8; 4]; 2])| *own == tone;
+                self.named.iter().find(same).map(|(_, colors)| colors)
+            }
+        };
+        let own = || self.tokens.colors(tone).map(|color| bytes(srgb(color)));
+        known.copied().unwrap_or_else(own)
+    }
+}
+
+/// The instances of all solid objects, and where the others are in the scene.
+#[derive(Clone, Debug)]
+pub(crate) struct Bodies {
+    /// The revision of the scene and the colors that they were made from.
+    from: (u64, u64),
+    pub(crate) palette: Palette,
+    pub(crate) instances: Vec<Instance3>,
+    /// How much larger than its mesh each of them is.
+    scales: Vec<f32>,
+    /// The object of each instance, and the other way round.
+    objects: Vec<u32>,
+    places: Vec<u32>,
+    groups: Vec<Group>,
+    blocks: Vec<Block>,
+    /// How wide all blocks were when they were made.
+    spread: f32,
+    /// Objects that show what is behind them, and clouds of points.
+    pub(crate) clear: Vec<u32>,
+    pub(crate) clouds: Vec<u32>,
+    /// The object that someone drags.
+    moved: Option<u32>,
+    /// Changes with every change of an instance, and is never used twice.
+    pub(crate) version: u64,
+    /// The version before, and the instances that are different in this one.
+    pub(crate) before: (u64, Vec<Range<u32>>),
+}
+
+/// An object that is on its way and where it is now.
+pub(crate) type Moved = Option<(u32, [f32; 3])>;
+
+/// Where an object stands now.
+pub(crate) fn placed(at: u32, object: &Object3, moved: Moved) -> Affine3A {
+    let mut placement = object.placement();
+    if let Some((own, to)) = moved
+        && own == at
+    {
+        placement.translation = Vec3::from(to).into();
+    }
+    placement
+}
+
+/// Spreads the lowest ten bits so that two others fit between each of them.
+fn spread_bits(n: u32) -> u32 {
+    let n = (n | n << 16) & 0x0300_00ff;
+    let n = (n | n << 8) & 0x0300_f00f;
+    let n = (n | n << 4) & 0x030c_30c3;
+    (n | n << 2) & 0x0924_9249
+}
+
+/// A number for a place within a box that is alike for places near to each other.
+pub(crate) fn neighborhood(place: Vec3, low: Vec3, size: Vec3) -> u32 {
+    let part = ((place - low) / size.max(Vec3::splat(1e-12))).clamp(Vec3::ZERO, Vec3::ONE);
+    let [x, y, z] = (part * 1023.0).to_array().map(|n| spread_bits(n as u32));
+    x | y << 1 | z << 2
+}
+
+impl Bodies {
+    /// The objects of a scene. `colors` is the fingerprint of the tokens.
+    pub(crate) fn new(scene: &Scene3, tokens: &SceneTokens, colors: u64, moved: Moved) -> Bodies {
+        let palette = Palette::new(tokens);
+        let count = scene.objects().len();
+        let mut bodies = Bodies {
+            from: (scene.revision(), colors),
+            palette,
+            instances: Vec::with_capacity(count),
+            scales: Vec::with_capacity(count),
+            objects: Vec::with_capacity(count),
+            places: Vec::new(),
+            groups: Vec::new(),
+            blocks: Vec::with_capacity(count.div_ceil(BLOCK)),
+            spread: 0.0,
+            clear: Vec::new(),
+            clouds: Vec::new(),
+            moved: moved.map(|(at, _)| at),
+            version: next_revision(),
+            before: (0, Vec::new()),
+        };
+        bodies.sort(scene, moved);
+        bodies
+    }
+
+    /// Puts the objects into blocks.
+    fn sort(&mut self, scene: &Scene3, moved: Moved) {
+        let mut solid = Vec::with_capacity(scene.objects().len());
+        for (at, object) in (0_u32..).zip(scene.objects()) {
+            if object.opacity <= 0.0 {
+                continue;
+            }
+            match &object.shape {
+                Shape::Points(_) => self.clouds.push(at),
+                Shape::Mesh(_) if object.opacity < 1.0 => self.clear.push(at),
+                Shape::Mesh(mesh) => solid.push((mesh.number(), 0_u32, at, mesh)),
+            }
+        }
+        let place = |at: u32| {
+            let object = scene.objects().get(at as usize);
+            object.map_or(Vec3::ZERO, |object| Vec3::from(object.at))
+        };
+        let around = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        let (low, high) = solid.iter().fold(around, |(low, high), (_, _, at, _)| {
+            (low.min(place(*at)), high.max(place(*at)))
+        });
+        for (_, near, at, _) in &mut solid {
+            *near = neighborhood(place(*at), low, high - low);
+        }
+        solid.sort_unstable_by_key(|(mesh, near, at, _)| (*mesh, *near, *at));
+        self.places = vec![NONE; scene.objects().len()];
+        for own in solid.chunk_by(|a, b| a.0 == b.0) {
+            let from = self.blocks.len();
+            let Some((.., mesh)) = own.first() else {
+                continue;
+            };
+            for block in own.chunks(BLOCK) {
+                let first = self.objects.len() as u32;
+                for (_, _, at, _) in block {
+                    if let Some(place) = self.places.get_mut(*at as usize) {
+                        *place = self.objects.len() as u32;
+                    }
+                    self.objects.push(*at);
+                    self.instances.push(Instance3::default());
+                    self.scales.push(1.0);
+                }
+                self.blocks.push(Block {
+                    first,
+                    count: block.len() as u32,
+                    mesh: mesh.bounds(),
+                    hull: Hull {
+                        middle: Vec3::ZERO,
+                        half: Vec3::ZERO,
+                    },
+                    scale: 1.0,
+                });
+            }
+            self.groups.push(Group {
+                mesh: Arc::clone(mesh),
+                blocks: from..self.blocks.len(),
+            });
+        }
+        for at in 0..self.blocks.len() {
+            self.fill(at, None, scene, moved);
+        }
+        self.spread = self.width();
+    }
+
+    /// Works out the instances of a block, or those of `only`, and the box around it.
+    fn fill(&mut self, at: usize, only: Option<&[bool]>, scene: &Scene3, moved: Moved) {
+        let Some(block) = self.blocks.get_mut(at) else {
+            return;
+        };
+        let range = block.first as usize..(block.first + block.count) as usize;
+        let own = self.objects.get(range.clone()).unwrap_or_default();
+        let scales = self.scales.get_mut(range.clone()).unwrap_or_default();
+        let instances = self.instances.get_mut(range).unwrap_or_default();
+        let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        block.scale = 0.0;
+        for ((at, instance), scale) in own.iter().zip(instances).zip(scales) {
+            // Most objects did not change, and a look at each of them takes most of the time.
+            if only.is_none_or(|only| only.get(*at as usize).copied().unwrap_or(true))
+                && let Some(object) = scene.objects().get(*at as usize)
+            {
+                let placement = placed(*at, object, moved);
+                *instance = Instance3::new(object, &placement, &self.palette);
+                *scale = Vec3::from(object.scale).abs().max_element();
+            }
+            let hull = instance.hull(block.mesh);
+            low = low.min(hull.middle - hull.half);
+            high = high.max(hull.middle + hull.half);
+            block.scale = block.scale.max(*scale);
+        }
+        block.hull = Hull {
+            middle: (low + high) / 2.0,
+            half: (high - low) / 2.0,
+        };
+    }
+
+    fn width(&self) -> f32 {
+        self.blocks.iter().map(|block| block.hull.radius()).sum()
+    }
+
+    /// Follows the scene to what it is now and says so by another `version`, if anything of the
+    /// solid objects changed.
+    pub(crate) fn follow(
+        &mut self,
+        scene: &Scene3,
+        tokens: &SceneTokens,
+        colors: u64,
+        moved: Moved,
+    ) {
+        let changes = scene.changed(self.from.0).filter(|_| self.from.1 == colors);
+        let Some(changes) = changes else {
+            *self = Bodies::new(scene, tokens, colors, moved);
+            return;
+        };
+        self.from.0 = scene.revision();
+        let mut changes: Vec<Range<u32>> = changes.filter(|range| !range.is_empty()).collect();
+        let now = moved.map(|(at, _)| at);
+        changes.extend([self.moved, now].into_iter().flatten().map(|at| at..at + 1));
+        self.moved = now;
+        if changes.is_empty() {
+            return;
+        }
+        let mut touched = vec![false; self.blocks.len()];
+        let mut only = vec![false; scene.objects().len()];
+        for at in changes.into_iter().flatten() {
+            if let (Some(own), Some(place)) =
+                (only.get_mut(at as usize), self.places.get(at as usize))
+                && *place != NONE
+                && !*own
+            {
+                *own = true;
+                // The blocks of a mesh are full except for the last, so the place tells no block.
+                let block = self.blocks.partition_point(|block| block.first <= *place);
+                if let Some(block) = touched.get_mut(block.wrapping_sub(1)) {
+                    *block = true;
+                }
+            }
+        }
+        let mut ranges: Vec<Range<u32>> = Vec::new();
+        for (at, _) in touched.iter().enumerate().filter(|(_, touched)| **touched) {
+            self.fill(at, Some(&only), scene, moved);
+            let Some(block) = self.blocks.get(at) else {
+                continue;
+            };
+            match ranges.last_mut() {
+                Some(last) if last.end == block.first => last.end += block.count,
+                _ => ranges.push(block.first..block.first + block.count),
+            }
+        }
+        if ranges.is_empty() {
+            return;
+        }
+        if self.width() > self.spread * SPREAD {
+            // What was near to each other is not any more.
+            *self = Bodies::new(scene, tokens, colors, moved);
+            return;
+        }
+        self.before = (self.version, ranges);
+        self.version = next_revision();
+    }
+
+    /// The uses of meshes that lie within `space`, as coarse as `detail` allows, or as they are.
+    pub(crate) fn within(&self, space: &Space, detail: Option<&Detail>) -> Vec<Run> {
+        let mut runs: Vec<Run> = Vec::new();
+        for group in &self.groups {
+            for block in self.blocks.get(group.blocks.clone()).unwrap_or_default() {
+                if !space.meets(&block.hull) {
+                    continue;
+                }
+                let mesh = match detail {
+                    Some(detail) => group
+                        .mesh
+                        .level_for(detail.points(&block.hull) * block.scale),
+                    None => &group.mesh,
+                };
+                match runs.last_mut() {
+                    Some(last)
+                        if last.first + last.count == block.first
+                            && last.mesh.number() == mesh.number() =>
+                    {
+                        last.count += block.count;
+                    }
+                    _ => runs.push(Run {
+                        mesh: Arc::clone(mesh),
+                        first: block.first,
+                        count: block.count,
+                    }),
+                }
+            }
+        }
+        runs
+    }
+}
