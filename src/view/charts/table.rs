@@ -8,7 +8,7 @@ use rune_kit::Kit;
 
 use super::link::Link;
 use super::state::ChartState;
-use crate::model::base::effort;
+use crate::model::base::effort::{self, RowTexts};
 use crate::model::chart::ChartCell;
 use crate::view::messages::{ChartMessages, Messages};
 use crate::view::tokens::{caption, measures};
@@ -61,9 +61,10 @@ pub(in crate::view) fn data_row(
     height: f32,
     values: Vec<(String, String)>,
 ) -> El {
+    let mut texts = RowTexts::new();
     let cells = values.into_iter().enumerate().map(|(i, (name, shown))| {
         // The name for assistive technology stays whole.
-        let shown = effort::name(&shown).into_owned();
+        let shown = texts.next(&shown).into_owned();
         cell(kit, "cell", name, shown, i == 0)
     });
     row()

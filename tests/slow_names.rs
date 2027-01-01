@@ -736,10 +736,39 @@ fn special_charts(text: &str) -> Vec<Option<String>> {
     out
 }
 
+/// Rows that come into view one after the other, with a unit that is as long as the names.
+fn rolled_tables(text: &str) -> Vec<Option<String>> {
+    let text = &text[..text.floor_char_boundary(4_000)];
+    let rolled = |(name, spec): (&str, SpecialSpec)| {
+        let mut state = SpecialState::new("s", spec.unit(text));
+        state.set_table(true);
+        let host = Host {
+            kit: Kit::neutral(false),
+            state,
+            page: special_page,
+        };
+        let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+        let mut longest = 0.0_f32;
+        for _ in 0..5 {
+            let begun = Clock::now();
+            for _ in 0..2 {
+                rt.frame(1.0 / 60.0);
+            }
+            longest = longest.max(begun.elapsed().as_secs_f32());
+            rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -400.0);
+        }
+        println!("{name}, rolled: {longest:.2} s");
+        (longest > SECONDS).then(|| format!("{name}, rolled: {longest:.2} s"))
+    };
+    special_data(text).into_iter().map(rolled).collect()
+}
+
+fn special_page(h: &Host<SpecialState>) -> El {
+    SpecialChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+}
+
 fn special(name: &str, state: SpecialState) -> Option<String> {
-    draw(name, state, |h| {
-        SpecialChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
-    })
+    draw(name, state, special_page)
 }
 
 /// The table beside a chart, in which the names are written.
@@ -776,6 +805,7 @@ fn all(text: &str) {
     slow.extend(others(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
+    slow.extend(rolled_tables(text));
     slow.push(entries(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
