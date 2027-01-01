@@ -20,9 +20,11 @@ mod mindmap_label;
 mod mindmap_places;
 #[cfg(test)]
 mod mindmap_tests;
+mod norms;
 mod notation;
 mod parts;
 mod petri;
+mod phrase;
 mod proof;
 mod quantum;
 mod relations;

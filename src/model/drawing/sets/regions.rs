@@ -192,6 +192,12 @@ fn middle(edges: &[Vec<[f64; 2]>]) -> Option<([f64; 2], f64)> {
         low = [low[0].min(at[0]), low[1].min(at[1])];
         high = [high[0].max(at[0]), high[1].max(at[1])];
     }
+    // Most places are nearer to an edge than the best one; the square says so at once.
+    let near = |at: [f64; 2], most: f64| {
+        let least = most * most * (1.0 - 1e-9);
+        let square = |p: &[f64; 2]| (p[0] - at[0]).powi(2) + (p[1] - at[1]).powi(2);
+        all().any(|p| square(p) < least)
+    };
     let room = |at: [f64; 2]| all().map(|p| apart(*p, at)).fold(f64::MAX, f64::min);
     let mut best: Option<([f64; 2], f64)> = None;
     for _ in 0..3 {
@@ -201,6 +207,9 @@ fn middle(edges: &[Vec<[f64; 2]>]) -> Option<([f64; 2], f64)> {
                 low[0] + (high[0] - low[0]) * part(n % GRID),
                 low[1] + (high[1] - low[1]) * part(n / GRID),
             ];
+            if best.is_some_and(|(_, most)| near(at, most)) {
+                continue;
+            }
             if holds(edges, at) {
                 let room = room(at);
                 // The first of equal places, so that a symmetric region has one in its upper half.
@@ -211,9 +220,9 @@ fn middle(edges: &[Vec<[f64; 2]>]) -> Option<([f64; 2], f64)> {
         }
         // Once more, closer around the best place so far.
         let (at, _) = best?;
-        let near = [(high[0] - low[0]) / 16.0, (high[1] - low[1]) / 16.0];
-        low = [at[0] - near[0], at[1] - near[1]];
-        high = [at[0] + near[0], at[1] + near[1]];
+        let close = [(high[0] - low[0]) / 16.0, (high[1] - low[1]) / 16.0];
+        low = [at[0] - close[0], at[1] - close[1]];
+        high = [at[0] + close[0], at[1] + close[1]];
     }
     best
 }
