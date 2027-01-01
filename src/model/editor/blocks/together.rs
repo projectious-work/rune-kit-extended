@@ -1089,7 +1089,8 @@ impl JointBlocks {
     }
 
     /// A document of the blocks that [`JointBlocks::blocks`] gives in another program, with their
-    /// identities. Who joins over a network begins with it.
+    /// identities. Who joins over a network begins with it (`COE-012`), and not with a document that
+    /// [`JointBlocks::document`] gave.
     ///
     /// # Errors
     ///
@@ -1116,8 +1117,8 @@ impl JointBlocks {
     }
 
     /// The blocks exactly as everyone has them, to send or to store the snapshot of a
-    /// [`Shared`](crate::model::base::Shared). There can be none, and an item can be deeper than the one
-    /// above it gives, until someone changes that.
+    /// [`Shared`](crate::model::base::Shared) for someone who joins (`COE-012`). There
+    /// can be none, and an item can be deeper than the one above it gives, until someone changes that.
     ///
     /// ```
     /// # use rune_kit_extended::model::base::{Id, Shared, Snapshot};
