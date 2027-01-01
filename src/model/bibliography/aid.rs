@@ -277,7 +277,8 @@ impl BibliographyFault {
             BibliographyProblem::TooManyFields => "This work has too many fields.",
             BibliographyProblem::TooMany => "There are too many mistakes. The rest was not read.",
         };
-        SourceMistake::new(whole_line(text, self.line), say(words))
+        // The other works are read.
+        SourceMistake::new(whole_line(text, self.line), say(words)).still_drawn()
     }
 }
 

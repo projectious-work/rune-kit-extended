@@ -303,6 +303,22 @@ fn colon(word: Option<&Word>, end: &Range<usize>) -> Result<(), FamilyError> {
     }
 }
 
+/// The names of the persons whose line stands in `text`, without the one that stands at `typed`.
+fn people(text: &str, typed: &Range<usize>) -> Vec<String> {
+    let mut people: Vec<String> = Vec::new();
+    let mut start = 0;
+    for line in text.split_inclusive('\n') {
+        let own = words(line, start).unwrap_or_default();
+        let other =
+            own.get(1).is_some_and(|w| w.is("+")) || own.first().is_none_or(|w| w.is("twins"));
+        if !other && own[0].at != *typed && !people.contains(&own[0].text) {
+            people.push(own[0].text.clone());
+        }
+        start += line.len();
+    }
+    people
+}
+
 impl Pedigree {
     /// Reads a family from a text with one line for each person, couple and pair of twins:
     ///
@@ -419,17 +435,7 @@ impl Pedigree {
             !w.quoted && w.at.end == caret && !matches!(w.text.as_str(), "+" | ":" | ",")
         });
         let typed = typed.map_or(aid.here(), |w| w.at);
-        let mut people: Vec<String> = Vec::new();
-        let mut start = 0;
-        for line in text.split_inclusive('\n') {
-            let own = words(line, start).unwrap_or_default();
-            let other =
-                own.get(1).is_some_and(|w| w.is("+")) || own.first().is_none_or(|w| w.is("twins"));
-            if !other && own[0].at != typed && !people.contains(&own[0].text) {
-                people.push(own[0].text.clone());
-            }
-            start += line.len();
-        }
+        let people = people(text, &typed);
         let used = |name: &String| before.iter().any(|w| w.text == *name);
         let offer = |aid: &mut Aid<'_>| {
             for name in people.iter().filter(|name| !used(name)) {

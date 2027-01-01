@@ -340,6 +340,12 @@ impl BitFields {
         Ok(self)
     }
 
+    /// The name of a field; a reserved one has an empty one.
+    pub fn name_of(&self, field: &Id) -> Option<&str> {
+        let field = self.fields.iter().find(|f| f.id == *field)?;
+        Some(&field.name)
+    }
+
     /// The value of a field.
     pub fn value(&self, field: &Id) -> Option<u64> {
         self.fields.iter().find(|f| f.id == *field)?.value

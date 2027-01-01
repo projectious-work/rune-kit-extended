@@ -332,6 +332,7 @@ impl NotationError {
         SourceMistake {
             at,
             words: say(words),
+            drawn: false,
         }
     }
 }

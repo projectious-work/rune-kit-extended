@@ -1,9 +1,9 @@
 //! What helps to write an algorithm: the statements that can stand at the caret (`notation-source`).
 
 use super::source::statement;
-use super::{Algorithm, StepKind};
-use crate::model::base::aid::{Aid, Entry, Say, hints};
-use crate::model::base::{SourceHint, SourceOption};
+use super::{Algorithm, AlgorithmError, AlgorithmFault, StepKind};
+use crate::model::base::aid::{Aid, Entry, Say, hints, whole_line};
+use crate::model::base::{SourceHint, SourceMistake, SourceOption};
 use crate::model::math::aid::offer;
 
 const STATEMENTS: [Entry; 14] = [
@@ -171,6 +171,17 @@ impl Algorithm {
             (r"\Require, \Ensure", "what is given and what comes out"),
         ];
         hints(&LINES, say)
+    }
+}
+
+impl AlgorithmError {
+    /// The line of `text` that the error is about, for a [`SourceMistake`] with the words of
+    /// [`AlgorithmMessages::reason`](crate::view::messages::AlgorithmMessages::reason).
+    pub fn mistake(&self, text: &str, words: impl Into<String>) -> SourceMistake {
+        match self.fault() {
+            AlgorithmFault::Empty | AlgorithmFault::TooLong => SourceMistake::anywhere(words),
+            _ => SourceMistake::new(whole_line(text, self.line()), words),
+        }
     }
 }
 

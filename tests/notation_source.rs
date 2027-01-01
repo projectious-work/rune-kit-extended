@@ -21,7 +21,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use rune_kit_extended::model::algorithm::Algorithm;
-use rune_kit_extended::model::base::{SourceHint, SourceMistake, SourceOption};
+use rune_kit_extended::model::base::{Id, SourceHint, SourceMistake, SourceOption};
 use rune_kit_extended::model::bibliography::{Bibliography, BibliographyLimits};
 use rune_kit_extended::model::biology::{Alignment, Membrane, Pedigree, Phylogeny};
 use rune_kit_extended::model::chemistry::{Equation, Scheme, Structure};
@@ -265,10 +265,10 @@ fn broken(text: &str) -> impl Iterator<Item = String> + '_ {
     })
 }
 
-/// `NOT-001`, `NOT-002`, `NOT-003`: at every place there are suggestions that fit, the text has no mistake,
+/// `NTS-001`, `NTS-002`, `NTS-003`: at every place there are suggestions that fit, the text has no mistake,
 /// a broken one has its place, and each text that is said has a German one.
 #[test]
-fn not001_to_not003_every_notation_helps_at_every_place_and_in_german() {
+fn nts001_to_nts003_every_notation_helps_at_every_place_and_in_german() {
     let german = NotationMessages::german();
     let known: BTreeSet<&str> = german.texts().map(|(english, _)| english).collect();
     let mut missing = BTreeSet::new();
@@ -338,9 +338,9 @@ fn not001_to_not003_every_notation_helps_at_every_place_and_in_german() {
     assert!(missing.is_empty(), "without a German text: {missing:#?}");
 }
 
-/// `NOT-003`: a German text is not the English one, and holds the same signs of the notation in braces.
+/// `NTS-003`: a German text is not the English one, and holds the same signs of the notation in braces.
 #[test]
-fn not003_the_german_texts_are_german() {
+fn nts003_the_german_texts_are_german() {
     let german = NotationMessages::german();
     let all: Vec<(&str, &str)> = german.texts().collect();
     assert!(all.len() > 500);
@@ -352,9 +352,9 @@ fn not003_the_german_texts_are_german() {
     assert_eq!(NotationMessages::english().say("a fraction"), "a fraction");
 }
 
-/// `NOT-004`: a long text gets no help rather than a slow one, and deep ones are safe.
+/// `NTS-004`: a long text gets no help rather than a slow one, and deep ones are safe.
 #[test]
-fn not004_no_text_is_too_much() {
+fn nts004_no_text_is_too_much() {
     let say: Say<'_> = &str::to_owned;
     for notation in &NOTATIONS {
         for sign in ["(", "[", "{", "\\", "[%", "$", "@", "\"", "é"] {
@@ -367,4 +367,57 @@ fn not004_no_text_is_too_much() {
         let long = "a ".repeat(1_000_000);
         assert!((notation.suggest)(&long, long.len(), say).is_empty());
     }
+}
+
+/// `NTS-020`: a family that was written is read as the same family, also with names that hold signs of
+/// the notation.
+#[test]
+fn nts020_a_written_family_is_read_again() {
+    let text = "Ada female carrier note \"born 1901\"\n\"Bo + Cy\" male deceased\n\"note\" female affected proband\nEve female\nAda + \"Bo + Cy\" related: \"note\", Eve\ntwins identical: \"note\", Eve\n";
+    let family = Pedigree::read(text).unwrap();
+    let written = family.write();
+    assert_eq!(Pedigree::read(&written).unwrap(), family, "{written}");
+    assert_eq!(Pedigree::read(&written).unwrap().write(), written);
+}
+
+/// `NTS-022`: a value in a register changes only its own signs in the text.
+#[test]
+fn nts022_a_value_changes_one_place_of_the_text() {
+    let text = "{ reg: [ // all\n  { bits: 4, name: 'mode', attr: 0xA },\n  { bits: 1, name: 'on', attr: ['rw', 1] },\n  { bits: 3 } ] }";
+    let changed = |id: &str, value: u64| {
+        let (at, by) = BitFields::valued(text, &Id::new(id), value)?;
+        let mut text = text.to_owned();
+        text.replace_range(at, &by);
+        Some(text)
+    };
+    assert_eq!(changed("field-1", 15), Some(text.replace("0xA", "0xF")));
+    assert_eq!(changed("field-2", 0), Some(text.replace(", 1]", ", 0]")));
+    let refused = [
+        ("field-1", 16),
+        ("field-3", 1),
+        ("field-4", 0),
+        ("other", 0),
+    ];
+    for (id, value) in refused {
+        assert_eq!(changed(id, value), None, "{id} {value}");
+    }
+    let fields = BitFields::from_wavejson(text).unwrap();
+    assert_eq!(fields.name_of(&Id::new("field-1")), Some("mode"));
+    assert_eq!(fields.name_of(&Id::new("field-3")), Some(""));
+    assert_eq!(fields.name_of(&Id::new("field-4")), None);
+}
+
+/// `NTS-021`: signals, packets and schemes of a text, as the samples of the gallery use them.
+#[test]
+fn nts021_the_additions_are_read() {
+    let packet = "{ reg: [{ bits: 8, name: 'type' }, { bits: 'open', name: 'data' }], head: { text: 'Frame' }, config: { packet: 16, offsets: true }, groups: [[1, 2, 'All']] }";
+    assert!(BitFields::from_wavejson(packet).is_ok());
+    let wrong = packet.replace("[1, 2,", "[1, 9,");
+    assert!(BitFields::from_wavejson(&wrong).is_err());
+    let scheme = Scheme::parse("# made up\nCCO \"Ethanol\"\n->[H2SO4]\n\\ce{H2O}").unwrap();
+    assert!(scheme.text().contains("Ethanol"));
+    assert!(Scheme::parse("CCO \"Ethanol").is_err());
+    let (_, marks) =
+        ChessPosition::read("8/8/8/4k3/8/8/4K3/8 w - - 0 1 [%csl Re5][%cal Ge2e4]").unwrap();
+    assert_eq!(marks.len(), 2);
 }

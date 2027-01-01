@@ -190,10 +190,12 @@ impl ReferenceFault {
                 )
             }
         };
-        match at {
+        let mistake = match at {
             Some(at) => SourceMistake::new(at, say(words)),
             None => SourceMistake::anywhere(say(words)),
-        }
+        };
+        // The document shows everything else.
+        mistake.still_drawn()
     }
 }
 

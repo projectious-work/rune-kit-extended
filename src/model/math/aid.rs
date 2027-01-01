@@ -1,8 +1,8 @@
 //! What helps to write a formula: commands, structures and environments at the caret (`notation-source`).
 
-use super::Formula;
+use super::{Formula, MathError};
 use crate::model::base::aid::{Aid, Entry, Say, hints};
-use crate::model::base::{SourceHint, SourceOption};
+use crate::model::base::{SourceHint, SourceMistake, SourceOption};
 
 const STRUCTURES: [Entry; 20] = [
     (r"\frac{a}{b}", "a fraction", r"\frac{‸}{}"),
@@ -262,6 +262,17 @@ impl Formula {
             (r"\text{if } x > 0", "words in upright letters"),
         ];
         hints(&LINES, say)
+    }
+}
+
+impl MathError {
+    /// The place of the error for a [`SourceMistake`] with the words of
+    /// [`MathMessages::fault`](crate::view::messages::MathMessages::fault).
+    pub fn mistake(&self, words: impl Into<String>) -> SourceMistake {
+        match self.at() {
+            Some(at) => SourceMistake::new(at, words),
+            None => SourceMistake::anywhere(words),
+        }
     }
 }
 

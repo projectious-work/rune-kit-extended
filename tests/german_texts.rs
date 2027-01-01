@@ -41,10 +41,10 @@ use rune_kit_extended::view::messages::{
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
     CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
-    OperationsMessages, PeopleMessages, PlanEditMessages, PortfolioMessages, PrintMessages,
-    ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages, NotationMessages,
+    NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages, PortfolioMessages,
+    PrintMessages, ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -351,7 +351,11 @@ fn ger010_the_kit_carries_the_german_texts_of_every_type() {
     for (name, _, german, of_kit) in &tables {
         assert_eq!(of_kit, german, "{name}");
     }
-    let known: BTreeSet<_> = tables.iter().map(|t| t.0).collect();
+    let mut known: BTreeSet<_> = tables.iter().map(|t| t.0).collect();
+    // It has no fields: `tests/notation_source.rs` looks for a German form of each of its texts.
+    let kit = german(Kit::neutral(false));
+    assert_eq!(*kit.ext::<NotationMessages>(), NotationMessages::german());
+    known.insert("NotationMessages");
     let source = include_str!("../src/view/messages.rs");
     let public = source.split("pub use ").skip(1);
     let names = public.flat_map(|rest| {
