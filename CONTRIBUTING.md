@@ -64,8 +64,10 @@ You need Hugo, Go and Node.js. See the
 
 ## Sound and gamepads on Linux
 
-`rune-kit-extended-devices` and the scene gallery open speakers and gamepads. On Linux
-they need two system packages to build; macOS, Windows and the browser need none:
+`rune-kit-extended-devices` opens speakers and gamepads with its features `sound` and
+`gamepad`. On Linux these need two system packages to build, also for everything that
+runs with `--all-features`, such as `cargo xtask check`. macOS, Windows and the browser
+need none, and the scene gallery leaves both out on Linux:
 
 ```bash
 sudo apt-get install libasound2-dev libudev-dev
