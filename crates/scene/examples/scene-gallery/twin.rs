@@ -675,6 +675,12 @@ pub fn view(app: &App, cx: &mut Cx<App>, kit: &Kit, stage: &Stage) -> El {
 }
 
 impl Twin {
+    /// The steps that ran and the speed, for the tests.
+    #[allow(dead_code)]
+    pub fn pace(&self) -> (u64, f64) {
+        (self.run.latest().tick, self.run.clock().speed())
+    }
+
     /// What table, chart and plan show as chosen, for the tests.
     #[allow(dead_code)]
     pub fn views(&self) -> [String; 3] {
