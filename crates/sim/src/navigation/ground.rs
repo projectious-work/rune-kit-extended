@@ -7,6 +7,8 @@ use rerecast::{
 };
 
 use super::mesh::{NavMesh, Polygon};
+use super::route::minus;
+use super::wear::wear;
 use crate::SimError;
 
 /// The most triangles of a [`Ground`].
@@ -139,9 +141,14 @@ impl Ground {
         self.triangles.iter().map(cover).sum()
     }
 
-    fn mesh(&self, slope: f32) -> TriMesh {
+    /// The triangles with the lowest place at zero, so that no digits are lost far from zero.
+    fn mesh(&self, slope: f32, low: [f32; 3]) -> TriMesh {
         let mut mesh = TriMesh {
-            vertices: self.corners.iter().map(|c| Vec3A::from(*c)).collect(),
+            vertices: self
+                .corners
+                .iter()
+                .map(|c| Vec3A::from(minus(*c, low)))
+                .collect(),
             indices: self.triangles.iter().map(|t| UVec3::from(*t)).collect(),
             area_types: vec![AreaType::NOT_WALKABLE; self.triangles.len()],
         };
@@ -160,15 +167,16 @@ impl Ground {
     }
 }
 
-/// `block` may take cells of a plane away. Divides the ground into cells and joins those on which the walker can stand.
+/// Divides the ground into cells and joins those on which the walker can stand, and gives the lowest place,
+/// from which the cells are counted. `block` may take cells of a plane away.
 fn field(
     ground: &Ground,
     walker: &Walker,
     block: Option<impl FnOnce(&mut CompactHeightfield)>,
-) -> Result<Option<CompactHeightfield>, SimError> {
+) -> Result<Option<(CompactHeightfield, [f32; 3])>, SimError> {
     walker.check()?;
     ground.check()?;
-    let Some([low, mut high]) = ground.bounds().filter(|_| !ground.triangles.is_empty()) else {
+    let Some([low, high]) = ground.bounds().filter(|_| !ground.triangles.is_empty()) else {
         return Ok(None);
     };
     let tall = walker.cell / 2.0;
@@ -181,15 +189,27 @@ fn field(
     {
         return Err(too_much("cells of the ground", MAX_CELLS));
     }
+    // Far from zero the numbers of the corners are too coarse for small cells.
+    let largest = low
+        .iter()
+        .chain(&high)
+        .fold(0.0_f32, |n, own| n.max(own.abs()));
+    if walker.cell < (largest.next_up() - largest) * 4.0 {
+        let what = "size of a cell so far from zero";
+        return Err(SimError::InvalidNumber { what });
+    }
     // Ground that is flat or narrower than a cell still needs room.
-    high[0] = high[0].max(low[0] + walker.cell);
-    high[1] = high[1].max(low[1] + tall);
-    high[2] = high[2].max(low[2] + walker.cell);
+    let size = minus(high, low);
+    let size = [
+        size[0].max(walker.cell),
+        size[1].max(tall),
+        size[2].max(walker.cell),
+    ];
     let internal = || too_much("parts of the ground above each other", 255);
     let mut heights = HeightfieldBuilder {
         aabb: Aabb3d {
-            min: low.into(),
-            max: high.into(),
+            min: Vec3A::ZERO.into(),
+            max: size.into(),
         },
         cell_size: walker.cell,
         cell_height: tall,
@@ -200,7 +220,7 @@ fn field(
     let climb = (walker.step / tall).floor() as u16;
     let radius = (walker.radius / walker.cell).ceil() as u16;
     heights
-        .rasterize_triangles(&ground.mesh(walker.slope), climb)
+        .rasterize_triangles(&ground.mesh(walker.slope, low), climb)
         .map_err(|_| internal())?;
     heights.filter_low_hanging_walkable_obstacles(climb);
     // A plane has no edge from which one could fall.
@@ -214,14 +234,14 @@ fn field(
     if let Some(block) = block {
         block(&mut field);
     }
-    field.erode_walkable_area(radius);
+    wear(&mut field, radius);
     field.build_distance_field();
     // Patches smaller than the walker are left out.
     let least = (radius * radius).clamp(4, 2_000);
     field
         .build_regions(0, least, 400)
         .map_err(|_| too_much("regions of the ground", 32_767))?;
-    Ok(Some(field))
+    Ok(Some((field, low)))
 }
 
 pub(super) fn build(
@@ -229,27 +249,27 @@ pub(super) fn build(
     walker: &Walker,
     block: Option<impl FnOnce(&mut CompactHeightfield)>,
 ) -> Result<NavMesh, SimError> {
-    let Some(field) = field(ground, walker, block)? else {
+    let Some((field, low)) = field(ground, walker, block)? else {
         return Ok(NavMesh::default());
     };
     let radius = (walker.radius / walker.cell).ceil() as u16;
     let flags = BuildContoursFlags::default();
     // Long edges would make thin triangles, whose middles say little about the way.
-    let contours = field.build_contours(1.1, (radius * 8).max(24), flags);
+    // The library squares this number in 16 bits.
+    let contours = field.build_contours(1.1, (radius * 8).clamp(24, 255), flags);
     let mesh = contours
         .into_polygon_mesh(6)
         .map_err(|_| too_much("polygons of the ground", 65_534))?;
-    let (corners, polygons) = polygons(&mesh);
+    let (corners, polygons) = polygons(&mesh, low);
     Ok(NavMesh::assemble(corners, polygons, ground, walker))
 }
 
-fn polygons(mesh: &PolygonNavmesh) -> (Vec<[f32; 3]>, Vec<Polygon>) {
-    let low = mesh.aabb.min;
+fn polygons(mesh: &PolygonNavmesh, low: [f32; 3]) -> (Vec<[f32; 3]>, Vec<Polygon>) {
     let corners = mesh.vertices.iter().map(|v| {
         [
-            low.x + f32::from(v.x) * mesh.cell_size,
-            low.y + f32::from(v.y) * mesh.cell_height,
-            low.z + f32::from(v.z) * mesh.cell_size,
+            low[0] + f32::from(v.x) * mesh.cell_size,
+            low[1] + f32::from(v.y) * mesh.cell_height,
+            low[2] + f32::from(v.z) * mesh.cell_size,
         ]
     });
     let most = usize::from(mesh.max_vertices_per_polygon).max(1);

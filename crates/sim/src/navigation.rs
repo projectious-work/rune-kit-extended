@@ -25,6 +25,8 @@ mod mesh;
 mod plane;
 #[cfg(feature = "navigation-mesh")]
 mod route;
+#[cfg(feature = "navigation-mesh")]
+mod wear;
 
 pub use field::DistanceField;
 pub use grid::{Cell, GridPath, MAX_CELLS, PathGrid, Steps};
@@ -33,7 +35,7 @@ pub use ground::{Ground, MAX_TRIANGLES, Walker};
 #[cfg(feature = "navigation-mesh")]
 pub use mesh::{Link, MAX_LINKS, NavMesh, Query};
 #[cfg(feature = "navigation-mesh")]
-pub use plane::PlaneMesh;
+pub use plane::{MAX_CORNERS, PlaneMesh};
 #[cfg(feature = "navigation-mesh")]
 pub use route::{Place, Route, RoutePoint};
 

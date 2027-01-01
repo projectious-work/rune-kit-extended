@@ -104,7 +104,12 @@ impl Sound {
             let Some(end) = from.checked_add(length) else {
                 break;
             };
-            let part = bytes.get(from..end.min(bytes.len())).unwrap_or_default();
+            // Who writes a file while it plays does not know its length yet, and says so.
+            let open = length == u32::MAX as usize;
+            let end = if open { bytes.len() } else { end };
+            let Some(part) = bytes.get(from..end) else {
+                return Err(refuse("it is cut off"));
+            };
             if is(at, b"fmt ") {
                 format = Some(part);
             } else if is(at, b"data") {
@@ -244,5 +249,11 @@ mod tests {
         assert_eq!(code(&file(85, 2, 16, &[0; 4])), "invalid_sound");
         assert_eq!(code(&file(1, 2, 16, &[])), "invalid_sound");
         assert!(Sound::mono(1, vec![0.0]).is_err());
+        // Half of a sound is no sound, but one whose length was not known yet is.
+        assert_eq!(code(&good[..good.len() - 1]), "invalid_sound");
+        let mut open = good.clone();
+        let at = good.len() - 8;
+        open[at..at + 4].fill(255);
+        assert_eq!(read(&open), read(&good));
     }
 }

@@ -42,8 +42,6 @@ pub struct Particles<S> {
     random: Random,
     alive: Vec<Born<S>>,
     emitters: Vec<Emitter<S>>,
-    /// The part of a particle that is still due from the last [`Particles::flow`].
-    due: f32,
 }
 
 impl<S: Space> Particles<S> {
@@ -53,7 +51,6 @@ impl<S: Space> Particles<S> {
             random: Random::new(seed),
             alive: Vec::new(),
             emitters: Vec::new(),
-            due: 0.0,
         }
     }
 
@@ -71,7 +68,6 @@ impl<S: Space> Particles<S> {
     pub fn clear(&mut self) {
         self.alive.clear();
         self.emitters.clear();
-        self.due = 0.0;
     }
 
     /// Starts `count` particles at once, such as for an impact. When there are
@@ -88,10 +84,10 @@ impl<S: Space> Particles<S> {
         (start, end): (S, S),
         (before, now): (Duration, Duration),
     ) {
-        let passed = now.saturating_sub(before).as_secs_f32();
-        let due = self.due + emitter.rate * passed;
-        let count = (due.floor().max(0.0) as usize).min(MAX_PARTICLES);
-        self.due = due.fract();
+        // Counted from the start of the simulation, so that nothing has to be kept between steps and
+        // emitters do not disturb each other.
+        let until = |time: Duration| (f64::from(emitter.rate) * time.as_secs_f64()).floor();
+        let count = ((until(now) - until(before)).max(0.0) as usize).min(MAX_PARTICLES);
         self.start(emitter, count, (start, end), (before, now));
     }
 
@@ -294,6 +290,21 @@ mod tests {
             places.len()
         };
         assert_eq!((count(900), count(16), count(1)), (33, 33, 33));
+    }
+
+    #[test]
+    fn spk004_two_flows_at_once_give_each_its_own() {
+        let side = |way: f32| Emitter::new([way, 0.0], ms(100_000)).and_then(|e| e.rate(1.0));
+        let both = [side(1.0).unwrap(), side(-1.0).unwrap()];
+        let mut all = Particles::new(1);
+        for step in 0..100 {
+            for (emitter, x) in both.iter().zip([10.0, -10.0]) {
+                let time = (ms(step * 500), ms(step * 500 + 500));
+                all.flow(emitter, ([x, 0.0], [x, 0.0]), time);
+            }
+        }
+        let right = all.at(ms(50_000)).filter(|p| p.at[0] > 0.0).count();
+        assert_eq!((right, all.len()), (50, 100));
     }
 
     #[test]

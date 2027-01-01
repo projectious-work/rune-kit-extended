@@ -20,8 +20,12 @@ Normative, *EARS* style. IDs `TLM-NNN` are unique in this slug and never reused.
 
 - **TLM-020** A map with straight cells, a fixed size, layers as plain lists and tilesets inside the file SHALL be read with its
   layers, tilesets, properties for solid, opaque and cost, and objects.
-- **TLM-021** Other maps, and numbers that do not fit, SHALL be refused with a reason that names what is not supported. Text over
-  `MAX_BYTES` SHALL be refused before it is read.
+- **TLM-021** Other maps, and numbers that do not fit, SHALL be refused with a reason that names what is not supported. This
+  holds for cells with a tile that no set has, for layers that are moved, see-through or colored, for sets whose pictures are
+  moved, and for objects that are turned, pictures, free shapes or described in another file. What does not show is not checked.
+  Of an ellipse or a text the box around it SHALL be given.
+- **TLM-022** Text over `MAX_BYTES` or with too many braces SHALL be refused before it is read, and a list of cells SHALL end at
+  `MAX_TILES`, so that a small file cannot fill the memory.
 
 ## Quality
 
@@ -30,4 +34,4 @@ Normative, *EARS* style. IDs `TLM-NNN` are unique in this slug and never reused.
 
 ## Security and data
 
-Maps come from files, so they are untrusted. *Denial of service:* `TLM-002` and `TLM-021` bound size and parts. *Information disclosure:* names of files in a map are given to the host as text and never opened. No secrets, no network.
+Maps come from files, so they are untrusted. *Denial of service:* `TLM-002`, `TLM-021` and `TLM-022` bound size and parts. *Information disclosure:* names of files in a map are given to the host as text and never opened. No secrets, no network.
