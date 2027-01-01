@@ -367,7 +367,7 @@ pub static NOTATION: Brought = Brought {
             Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree => {
                 biology::page(g, k, page)
             }
-            Page::Timing | Page::Proofs | Page::Feynman | Page::Quantum => {
+            Page::Timing | Page::Proofs | Page::Feynman | Page::Quantum | Page::Tikz => {
                 drawings::page(g, k, page)
             }
             _ => return None,

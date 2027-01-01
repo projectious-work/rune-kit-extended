@@ -1,0 +1,2292 @@
+# gallery-application: interface catalog (feature, v6). Prevails for the values it names.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[example]
+name = "gallery"
+path = "examples/gallery/main.rs"
+modules = "further files under examples/gallery/, each with a module documentation comment"
+required_features = "every feature of the catalog, in Cargo's required-features"
+window = { title = "rune-kit-extended gallery", size = [1200, 800], min_size = [800, 560] }
+requirements = ["GAL-001"]
+
+# What tests may use, so that they can be written without seeing the implementation.
+[test_entry]
+file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
+items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
+keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/aside, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, tree/reset, networks/reset, topology/report/<n>, topology/said, topology/reset, diagrams/graph/reset, resources/reset, capacity/reset, network/reset, portfolio/reset, planning/reset, remote/reset, <machines|syntax|mind-maps|entities|circuits|geometry|proofs|feynman|quantum|timing>/text, machines/do/fire/<transition>, <chart>-values, sparklines-values, special/<id>/functions, <chart>/grip, editor/said, <machines|syntax|mind-maps|entities|circuits|geometry>/<pick/<n>|do/<action>|said>, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said, descent-large, biology-note, algorithm-walk, algorithm-walk/<back|on|again|said>, algorithm-search, algorithm-search/<numbers|ends>, own-algorithm, own-algorithm/<field|said>, works-style, works-file, works-said, works-faults, chemistry/<notation|source|said|balance|scheme|angles|own|molecule-n>, <machines|syntax|mind-maps|entities|circuits|geometry|timing>/<pick/<n>|do/<action>|said>, <machines|syntax|mind-maps|entities|circuits|geometry|proofs>/<pick/<n>|do/<action>|said>, <machines|syntax|mind-maps|entities|circuits|geometry|proofs|feynman>/<pick/<n>|do/<action>|said>, <machines|syntax|mind-maps|entities|circuits|geometry|proofs|quantum>/<pick/<n>|do/<action>|said>, cited-paper, cited-paper/<headings|by-section|together>, own-references, own-references/<field|said>, formula/tex, formula/groups, formula/signs/<sign id>, formula-said, formula-mistake/tex"
+more = "Gallery::{unfold_all, set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
+frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
+requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
+
+# Beyond the crate's own Rune features, as target-specific development dependencies.
+[rune_features]
+# cpu-boot and png are needed to write the pictures of GAL-013 without a GPU.
+all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg"]
+linux = ["x11"]
+macos = ["macos-media", "metal-backend"]
+web = ["web-browser", "web-video"]
+other_dependencies = "serde_json; procwatch outside wasm32; web-sys on wasm32 (GAL-033)"
+requirements = ["GAL-001", "GAL-006", "GAL-029"]
+
+# --- Pages, in navigation order ---
+
+[[group]]
+id = "workbenches"
+title = "Workbenches"
+[[group]]
+id = "frame"
+title = "Application frame"
+[[group]]
+id = "components"
+title = "Forms and patterns"
+[[group]]
+id = "data"
+title = "Tables"
+[[group]]
+id = "documents"
+title = "Documents and files"
+[[group]]
+id = "systems"
+title = "Networks and operations"
+[[group]]
+id = "charts"
+title = "Charts"
+[[group]]
+id = "drawings"
+title = "Drawings"
+[[group]]
+id = "planning"
+title = "Planning"
+[[group]]
+id = "notation"
+title = "Notation"
+[[group]]
+id = "internals"
+title = "Under the hood"
+
+[[part]]
+title = "rune-kit-extended"
+groups = "those of group, except internals"
+[[part]]
+title = "Rune"
+groups = "those of standard_group"
+# The group internals stands last, below no part.
+
+[[page]]
+id = "start"
+title = "Start"
+[[page]]
+id = "workbench"
+title = "Customers"
+group = "workbenches"
+shows = ["F-45", "F-37"]
+[[page]]
+id = "analytics"
+title = "Analytics"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "project"
+title = "Project"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "report"
+title = "Report"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "docking"
+title = "Docking"
+group = "frame"
+shows = ["F-84"]
+[[page]]
+id = "ribbon"
+title = "Ribbon"
+group = "frame"
+shows = ["F-110"]
+[[page]]
+id = "notifications"
+title = "Notifications"
+group = "frame"
+shows = ["F-107"]
+[[page]]
+id = "activity"
+title = "Activity"
+group = "frame"
+shows = ["F-107"]
+[[page]]
+id = "tours"
+title = "First steps"
+group = "frame"
+shows = ["F-114"]
+[[page]]
+id = "forms"
+title = "Forms"
+group = "components"
+shows = ["F-05", "F-26"]
+[[page]]
+id = "properties"
+title = "Properties"
+group = "components"
+shows = ["F-22"]
+[[page]]
+id = "navigation"
+title = "Navigation"
+group = "components"
+shows = ["F-06"]
+[[page]]
+id = "commands"
+title = "Command palette"
+group = "components"
+shows = ["F-56"]
+[[page]]
+id = "states"
+title = "States and notices"
+group = "components"
+shows = ["F-07", "F-63"]
+[[page]]
+id = "approvals"
+title = "Agent actions"
+group = "components"
+shows = ["F-62"]
+[[page]]
+id = "conversation"
+title = "AI conversation"
+group = "components"
+shows = ["F-55"]
+[[page]]
+id = "phone-layouts"
+title = "Phone layouts"
+group = "components"
+shows = ["F-67", "F-68"]
+[[page]]
+id = "versions"
+title = "Version history"
+group = "components"
+shows = ["F-64"]
+[[page]]
+id = "data-grid"
+title = "Local data grid"
+group = "data"
+shows = ["F-08", "F-14"]
+[[page]]
+id = "data-grid-remote"
+title = "Remote data grid"
+group = "data"
+shows = ["F-15"]
+[[page]]
+id = "pivot"
+title = "Pivot table"
+group = "data"
+shows = ["F-25"]
+[[page]]
+id = "task-list"
+title = "Task list"
+group = "data"
+shows = ["F-71", "F-72", "F-73", "F-82", "F-83"]
+[[page]]
+id = "budget"
+title = "Budget"
+group = "data"
+shows = ["F-42", "F-93", "F-94"]
+[[page]]
+id = "documents"
+title = "Documents"
+group = "documents"
+shows = ["F-09"]
+[[page]]
+id = "markdown-editor"
+title = "Markdown editor"
+group = "documents"
+shows = ["F-32"]
+[[page]]
+id = "block-editor"
+title = "Block editor"
+group = "documents"
+shows = ["F-87"]
+[[page]]
+id = "comments"
+title = "Comments"
+group = "documents"
+shows = ["F-108"]
+[[page]]
+id = "working-together"
+title = "Working together"
+group = "documents"
+shows = ["F-150"]
+[[page]]
+id = "diagrams"
+title = "Diagrams"
+group = "documents"
+shows = ["F-23"]
+[[page]]
+id = "json-tree"
+title = "Structured data"
+group = "documents"
+shows = ["F-116"]
+[[page]]
+id = "page-view"
+title = "Paged documents"
+group = "documents"
+shows = ["F-48", "F-112"]
+[[page]]
+id = "images"
+title = "Images"
+group = "documents"
+shows = ["F-116"]
+[[page]]
+id = "image-editing"
+title = "Image editing"
+group = "documents"
+shows = ["F-111"]
+[[page]]
+id = "canvas"
+title = "Canvas"
+group = "documents"
+shows = ["F-131"]
+[[page]]
+id = "whiteboard"
+title = "Whiteboard"
+group = "documents"
+shows = ["F-131"]
+[[page]]
+id = "file-manager"
+title = "File manager"
+group = "documents"
+shows = ["F-85"]
+[[page]]
+id = "export"
+title = "Export"
+group = "documents"
+shows = ["F-47", "F-70"]
+[[page]]
+id = "print"
+title = "Print"
+group = "documents"
+shows = ["F-109"]
+[[page]]
+id = "networks"
+title = "Large networks"
+group = "systems"
+shows = ["F-28"]
+[[page]]
+id = "tree-diagram"
+title = "Tree diagram"
+group = "systems"
+shows = ["F-102"]
+[[page]]
+id = "topology"
+title = "Systems"
+group = "systems"
+shows = ["F-91"]
+[[page]]
+id = "node-editor"
+title = "Node editor"
+group = "systems"
+shows = ["F-86"]
+[[page]]
+id = "logs"
+title = "Log"
+group = "systems"
+shows = ["F-92"]
+[[page]]
+id = "services"
+title = "Services"
+group = "systems"
+shows = ["F-113"]
+[[page]]
+id = "sparklines"
+title = "Sparklines"
+group = "charts"
+shows = ["F-10"]
+[[page]]
+id = "charts"
+title = "Core charts"
+group = "charts"
+shows = ["F-10"]
+[[page]]
+id = "live"
+title = "Live chart"
+group = "charts"
+shows = ["F-16"]
+[[page]]
+id = "price"
+title = "Price chart"
+group = "charts"
+shows = ["F-11"]
+[[page]]
+id = "statistical"
+title = "Statistical charts"
+group = "charts"
+shows = ["F-12", "F-17"]
+[[page]]
+id = "delivery"
+title = "Delivery charts"
+group = "charts"
+shows = ["F-24"]
+[[page]]
+id = "shares"
+title = "Shares and flows"
+group = "charts"
+shows = ["F-27"]
+[[page]]
+id = "goals-and-stages"
+title = "Goals and stages"
+group = "charts"
+shows = ["F-100"]
+[[page]]
+id = "distributions"
+title = "Distributions"
+group = "charts"
+shows = ["F-103"]
+[[page]]
+id = "ranges"
+title = "Ranges and events"
+group = "charts"
+shows = ["F-122"]
+[[page]]
+id = "scientific"
+title = "Scientific charts"
+group = "charts"
+shows = ["F-29"]
+[[page]]
+id = "functions"
+title = "Curves and functions"
+group = "charts"
+shows = ["F-123"]
+[[page]]
+id = "directions"
+title = "Directions and mixtures"
+group = "charts"
+shows = ["F-104"]
+[[page]]
+id = "chart-builder"
+title = "Chart builder"
+group = "charts"
+shows = ["F-105"]
+[[page]]
+id = "maps"
+title = "Maps"
+group = "charts"
+shows = ["F-30"]
+[[page]]
+id = "compare"
+title = "Comparisons"
+group = "charts"
+shows = ["F-78", "F-79", "F-81"]
+[[page]]
+id = "trends"
+title = "Trends and forecasts"
+group = "charts"
+shows = ["F-80", "F-90", "F-99", "F-101", "F-103"]
+[[page]]
+id = "spreadsheet"
+title = "Bars and lines"
+group = "charts"
+shows = ["F-149"]
+[[page]]
+id = "pies"
+title = "Pies and rings"
+group = "charts"
+shows = ["F-149"]
+[[page]]
+id = "state-machines"
+title = "State machines"
+group = "drawings"
+shows = ["F-129"]
+[[page]]
+id = "syntax-diagrams"
+title = "Syntax diagrams"
+group = "drawings"
+shows = ["F-135"]
+[[page]]
+id = "mind-maps"
+title = "Mind maps"
+group = "drawings"
+shows = ["F-136"]
+[[page]]
+id = "entities"
+title = "Entities and processes"
+group = "drawings"
+shows = ["F-137"]
+[[page]]
+id = "circuits"
+title = "Circuits and logic"
+group = "drawings"
+shows = ["F-138"]
+[[page]]
+id = "geometry"
+title = "Geometry and sets"
+group = "drawings"
+shows = ["F-139"]
+[[page]]
+id = "planning"
+title = "Plan"
+group = "planning"
+shows = ["F-13", "F-18"]
+[[page]]
+id = "roadmap"
+title = "Roadmap"
+group = "planning"
+shows = ["F-19"]
+[[page]]
+id = "calendar"
+title = "Calendar"
+group = "planning"
+shows = ["F-19"]
+[[page]]
+id = "resources"
+title = "Resources"
+group = "planning"
+shows = ["F-19"]
+[[page]]
+id = "board"
+title = "Board"
+group = "planning"
+shows = ["F-39"]
+[[page]]
+id = "network"
+title = "Network"
+group = "planning"
+shows = ["F-38", "F-31"]
+[[page]]
+id = "capacity"
+title = "Capacity"
+group = "planning"
+shows = ["F-40"]
+[[page]]
+id = "exchange"
+title = "Project files"
+group = "planning"
+shows = ["F-98"]
+[[page]]
+id = "appointments"
+title = "Appointments"
+group = "planning"
+shows = ["F-75", "F-96"]
+[[page]]
+id = "bookings"
+title = "Bookings"
+group = "planning"
+shows = ["F-88"]
+[[page]]
+id = "portfolio"
+title = "Portfolio"
+group = "planning"
+shows = ["F-41"]
+[[page]]
+id = "formulas"
+title = "Formulas"
+group = "notation"
+shows = ["F-130"]
+[[page]]
+id = "algorithms"
+title = "Algorithms"
+group = "notation"
+shows = ["F-141"]
+[[page]]
+id = "timing"
+title = "Timing and bit fields"
+group = "notation"
+shows = ["F-145"]
+[[page]]
+id = "references"
+title = "References"
+group = "notation"
+shows = ["F-142"]
+[[page]]
+id = "alignment"
+title = "Alignment"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "membrane"
+title = "Membrane protein"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "phylogeny"
+title = "Phylogeny"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "pedigree"
+title = "Pedigree"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "chess"
+title = "Chess"
+group = "notation"
+shows = ["F-132"]
+[[page]]
+id = "bibliography"
+title = "Bibliography"
+group = "notation"
+shows = ["F-143"]
+[[page]]
+id = "chemistry"
+title = "Chemistry"
+group = "notation"
+shows = ["F-133"]
+[[page]]
+id = "proofs"
+title = "Diagrams and proofs"
+group = "notation"
+shows = ["F-144"]
+[[page]]
+id = "feynman"
+title = "Feynman diagrams"
+group = "notation"
+shows = ["F-147"]
+[[page]]
+id = "quantum-circuits"
+title = "Quantum circuits"
+group = "notation"
+shows = ["F-146"]
+[[page]]
+id = "tikz"
+title = "TikZ"
+group = "notation"
+shows = ["F-152"]
+[[page]]
+id = "formula-input"
+title = "Formula input"
+group = "notation"
+shows = ["F-130"]
+[[page]]
+id = "chords"
+title = "Chords"
+group = "notation"
+shows = ["F-148"]
+[[page]]
+id = "overview"
+title = "Build and computer"
+group = "internals"
+[[page]]
+id = "plot"
+title = "Plot trial"
+group = "internals"
+[[page]]
+id = "video"
+title = "Video"
+group = "internals"
+[[page]]
+id = "scenes"
+title = "Scenes and simulation"
+group = "internals"
+roadmap = ["F-49", "F-50", "F-51", "F-52", "F-53", "F-54"]
+
+# A page with `shows` holds the components of those roadmap items; a page with `roadmap` holds the notice.
+
+# --- What this library adds to Rune. Every page of the part "rune-kit-extended" stands here once (GAL-072). ---
+
+[mark]
+text = "Extended"
+look = "a quiet badge of Rune Kit: fill c.layer_01, text c.text_muted, edge c.border_muted"
+places = ["the head of every page and of each of its examples opened alone: beside the title", "start page: the legend"]
+sentence = "that of adds stands below the title of a component page and of each of its examples opened alone, in place of the page's own sentence, and on the page's tile; a page of fills_page shows its own sentence, for which its room is enough"
+legend = "on the start page, below the heading rune-kit-extended: the badge and the words marks what rune-kit-extended adds to Rune."
+name = "the accessible name of the line and of the tile is <page title>, Extended"
+search = "the word extended finds every marked page"
+requirements = ["GAL-072", "GAL-073"]
+
+[[adds]]
+page = "workbench"
+sentence = "Keeps grid, chart and note on the same customer, and throws away answers that come too late."
+[[adds]]
+page = "analytics"
+sentence = "Links a grid with charts, so that a filter reaches both."
+[[adds]]
+page = "project"
+sentence = "Links a plan, the work of the people and the properties of a task, with undo across all of them."
+[[adds]]
+page = "report"
+sentence = "Puts live charts and plans into a document and recalculates them from its assumptions."
+[[adds]]
+page = "docking"
+sentence = "Rune docks panes; this adds tabs in every group, floating groups, windows of their own, closed panels, the whole way by keyboard, and one row of tabs on a phone."
+[[adds]]
+page = "ribbon"
+sentence = "The commands of an editor in tabs and named groups. In a narrow window they stand in one line with a menu for the rest."
+[[adds]]
+page = "notifications"
+sentence = "Rune shows short messages that vanish; this keeps them by day, with a filter, actions and a count on the bell."
+[[adds]]
+page = "activity"
+sentence = "A list by day with a choice of the person, what they changed and a way to open it, loaded bit by bit."
+[[adds]]
+page = "tours"
+sentence = "A tour that lights up one part after the other with a few words, and a list of tasks for the first day."
+[[adds]]
+page = "forms"
+sentence = "Rules within and across fields, checks by the host, and inputs for numbers, tags, lists, folders and files."
+[[adds]]
+page = "properties"
+sentence = "An inspector that edits several parts at once and shows where they differ."
+[[adds]]
+page = "navigation"
+sentence = "Breadcrumbs, a stepper and pagination."
+[[adds]]
+page = "commands"
+sentence = "A searchable palette of every command, with its shortcuts."
+[[adds]]
+page = "states"
+sentence = "One look for loading, empty, failed, unsaved, conflicting and signed-out states."
+[[adds]]
+page = "approvals"
+sentence = "The user reads exactly what an agent wants to do and approves it, action by action."
+[[adds]]
+page = "conversation"
+sentence = "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve."
+[[adds]]
+page = "phone-layouts"
+sentence = "A frame with navigation at the bottom, tables as cards, dashboards as a stack and toolbars that fold."
+[[adds]]
+page = "versions"
+sentence = "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored."
+[[adds]]
+page = "data-grid"
+sentence = "Filter, group, total, edit, paste and export, on top of a table."
+[[adds]]
+page = "data-grid-remote"
+sentence = "Rows that load in blocks from a server and never show an outdated answer."
+[[adds]]
+page = "pivot"
+sentence = "Totals by the fields that a person puts on rows and columns, with the rows behind each number."
+[[adds]]
+page = "task-list"
+sentence = "Rows below rows, details, conditions with and and or, saved views, and actions that first show what they change."
+[[adds]]
+page = "budget"
+sentence = "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells."
+[[adds]]
+page = "documents"
+sentence = "A viewer with outline, search and embedded charts and plans."
+[[adds]]
+page = "markdown-editor"
+sentence = "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures."
+[[adds]]
+page = "block-editor"
+sentence = "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures."
+[[adds]]
+page = "comments"
+sentence = "Conversations about words in a document and about a record. The marks move along with the text, and the host stores what is said."
+[[adds]]
+page = "working-together"
+sentence = "Two people write in one document and move cards on one board at the same time. Everyone sees who else is where, and what both change comes together, also after one of them was offline."
+[[adds]]
+page = "diagrams"
+sentence = "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected and edited."
+[[adds]]
+page = "json-tree"
+sentence = "A tree of JSON that keeps every number as it was written and draws only the rows in view."
+[[adds]]
+page = "page-view"
+sentence = "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers."
+[[adds]]
+page = "images"
+sentence = "A carousel that takes touch and keys, and a line between two pictures."
+[[adds]]
+page = "image-editing"
+sentence = "Turning, cutting and marking a picture; what is covered is gone in the new one."
+[[adds]]
+page = "canvas"
+sentence = "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application."
+[[adds]]
+page = "whiteboard"
+sentence = "What a team needs for a workshop, all of it on one canvas and with cards that snap into their column."
+[[adds]]
+page = "file-manager"
+sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
+[[adds]]
+page = "export"
+sentence = "Files from tables and charts. The other charts, maps, plans and networks have a button for them too."
+[[adds]]
+page = "print"
+sentence = "Pages for reports, long tables and plans, with a preview and a PDF file."
+[[adds]]
+page = "networks"
+sentence = "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with."
+[[adds]]
+page = "tree-diagram"
+sentence = "A tree of cards that opens and closes in both directions, walked with the arrow keys."
+[[adds]]
+page = "topology"
+sentence = "Systems within groups, with their states in signs and words, and a filter for what does not work."
+[[adds]]
+page = "node-editor"
+sentence = "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph."
+[[adds]]
+page = "logs"
+sentence = "Levels, sources, search and the whole text of a line, while the newest lines keep arriving."
+[[adds]]
+page = "services"
+sentence = "Resources by state and use, with what needs help first."
+[[adds]]
+page = "sparklines"
+sentence = "Small charts for a line of text or the cell of a table."
+[[adds]]
+page = "charts"
+sentence = "Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection."
+[[adds]]
+page = "live"
+sentence = "A chart that follows new samples without a pause and lets you look back."
+[[adds]]
+page = "price"
+sentence = "Candles with volume and averages."
+[[adds]]
+page = "statistical"
+sentence = "Histogram, box plot, heatmap, waterfall and Pareto chart."
+[[adds]]
+page = "delivery"
+sentence = "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team."
+[[adds]]
+page = "shares"
+sentence = "Treemap, sunburst, Sankey diagram and a ring with one segment for each answer."
+[[adds]]
+page = "goals-and-stages"
+sentence = "Gauge, bars against targets, funnel and radar."
+[[adds]]
+page = "distributions"
+sentence = "Violins, ridgelines, swarms, Marimekko and horizon charts."
+[[adds]]
+page = "ranges"
+sentence = "Two numbers of each row on one scale, and single moments below each other."
+[[adds]]
+page = "scientific"
+sentence = "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons."
+[[adds]]
+page = "functions"
+sentence = "An XY chart that zooms, with a magnifier and a part shown larger, a function plotter with formulas as text, and flow fields."
+[[adds]]
+page = "directions"
+sentence = "Polar, ternary and Smith charts that can be read by keyboard and as a table."
+[[adds]]
+page = "chart-builder"
+sentence = "The user builds a chart from the columns of a table, without a formula."
+[[adds]]
+page = "maps"
+sentence = "Offline maps of countries or of own regions, with colored values, places and connections."
+[[adds]]
+page = "compare"
+sentence = "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap."
+[[adds]]
+page = "trends"
+sentence = "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart."
+[[adds]]
+page = "spreadsheet"
+sentence = "Every kind of bar and line that a spreadsheet can draw: to the right and to the left, two marks with two axes, lines on each other or without corners, and five kinds of trends."
+[[adds]]
+page = "pies"
+sentence = "The circles of spreadsheets, also with small parts beside them, and profiles and contours as lines alone. Three-dimensional kinds are left out, because their depth hides values."
+[[adds]]
+page = "state-machines"
+sentence = "Automata and Petri nets that arrange themselves and run step by step."
+[[adds]]
+page = "syntax-diagrams"
+sentence = "Grammars drawn as railroads that arrange themselves."
+[[adds]]
+page = "mind-maps"
+sentence = "Ideas that arrange themselves around a middle, each branch in a color of its own."
+[[adds]]
+page = "entities"
+sentence = "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains."
+[[adds]]
+page = "circuits"
+sentence = "Circuits and logic gates drawn with the signs of the standards."
+[[adds]]
+page = "geometry"
+sentence = "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams."
+[[adds]]
+page = "planning"
+sentence = "A Gantt chart with dependencies, baseline and changes that the host decides."
+[[adds]]
+page = "roadmap"
+sentence = "A project by phase, over months."
+[[adds]]
+page = "calendar"
+sentence = "The tasks of a project by day."
+[[adds]]
+page = "resources"
+sentence = "The work of each person against the hours they have."
+[[adds]]
+page = "board"
+sentence = "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move."
+[[adds]]
+page = "network"
+sentence = "The tasks of a plan as a network that shows which of them delay the end."
+[[adds]]
+page = "capacity"
+sentence = "How full the days, weeks and months of people and teams are."
+[[adds]]
+page = "exchange"
+sentence = "Reads and writes the files of Microsoft Project and says what a file or a plan cannot hold."
+[[adds]]
+page = "appointments"
+sentence = "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat."
+[[adds]]
+page = "bookings"
+sentence = "Rooms and people booked by the hour; a time that is taken is refused."
+[[adds]]
+page = "portfolio"
+sentence = "Compares projects, their scenarios and the resources that they share."
+[[adds]]
+page = "formulas"
+sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
+[[adds]]
+page = "algorithms"
+sentence = "Pseudocode from the notation of algpseudocode or from steps of the host, in English or German."
+[[adds]]
+page = "timing"
+sentence = "Timing diagrams with measures between their edges, also from WaveJSON, and the bit fields of registers and protocols."
+[[adds]]
+page = "references"
+sentence = "Numbered theorems, formulas, figures and tables; references take the word and the number of their target."
+[[adds]]
+page = "alignment"
+sentence = "Globins with their consensus and a logo, a search for a motif and three ways to color."
+[[adds]]
+page = "membrane"
+sentence = "The light-driven pump of an archaeon, whose helices turn into wheels."
+[[adds]]
+page = "phylogeny"
+sentence = "The primates, angular or round, with branches that close, and a tree with thousands of tips."
+[[adds]]
+page = "pedigree"
+sentence = "Four generations with twins, carriers and related parents."
+[[adds]]
+page = "chess"
+sentence = "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN."
+[[adds]]
+page = "bibliography"
+sentence = "Reads a BibTeX file, writes the citations of a text in the chosen style, and leads from each to its work and back."
+[[adds]]
+page = "chemistry"
+sentence = "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application."
+[[adds]]
+page = "proofs"
+sentence = "Arrows between objects and proof trees that arrange themselves, with formulas as labels."
+[[adds]]
+page = "feynman"
+sentence = "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas."
+[[adds]]
+page = "quantum-circuits"
+sentence = "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas."
+[[adds]]
+page = "tikz"
+sentence = "Code of TikZ that is drawn while it is written: nodes, lines, curves, styles and loops."
+[[adds]]
+page = "formula-input"
+sentence = "A preview that follows each letter, the place of a mistake, and buttons for what is hard to remember."
+[[adds]]
+page = "chords"
+sentence = "A song that moves to another key, a tablature with its signs, and fingerings for guitar and ukulele."
+
+# --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
+# the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
+# of theme_example are identities of that kitchen sink, for components without an example in Rune's gallery. ---
+
+[theme_example]
+ids = ["projectious-form--sign-up", "projectious-settings--page", "projectious-dashboard--projects", "projectious-article--text", "projectious-brand--overview", "projectious-icons--tabler", "projectious-svg--drawings", "projectious-card--gallery", "projectious-colour-choice--palette-and-dialog", "rune-callout--variants", "rune-chart--basic", "rune-code-view--basic", "rune-color-picker--basic", "rune-copy-button--basic", "rune-date-picker--basic", "rune-description-list--basic", "rune-find-bar--basic", "rune-list-row--settings", "rune-menubar--basic", "rune-number-pad--basic", "rune-range-slider--basic", "rune-skeleton--basic", "rune-tab-strip--basic"]
+source = "https://github.com/projectious-work/rune-theme-projectious, folder demo/kitchen-sink, in the version of the theme that compatibility.toml names"
+requirements = ["GAL-067"]
+
+[[standard_group]]
+id = "rune-examples"
+title = "Examples"
+[[standard_page]]
+id = "rune-form"
+title = "Form"
+group = "rune-examples"
+sentence = "Every standard form control together, with validation."
+examples = ["projectious-form--sign-up"]
+[[standard_page]]
+id = "rune-settings"
+title = "Settings"
+group = "rune-examples"
+sentence = "Switches, selects and sliders on a settings page."
+examples = ["projectious-settings--page"]
+[[standard_page]]
+id = "rune-dashboard"
+title = "Dashboard"
+group = "rune-examples"
+sentence = "Figures, charts, a table and a list of activity."
+examples = ["projectious-dashboard--projects"]
+[[standard_page]]
+id = "rune-article"
+title = "Article"
+group = "rune-examples"
+sentence = "Headings, running text, lists, quotes, code and tables."
+examples = ["projectious-article--text"]
+[[standard_group]]
+id = "rune-foundations"
+title = "Foundations"
+[[standard_page]]
+id = "rune-brand"
+title = "Brand"
+group = "rune-foundations"
+sentence = "Colors, type, radii and shadows of projectious.work."
+examples = ["projectious-brand--overview"]
+[[standard_page]]
+id = "rune-icons"
+title = "Icons"
+group = "rune-foundations"
+sentence = "The icons of Rune Kit and of the theme."
+examples = ["projectious-icons--tabler", "components-file-icon--samples", "components-file-icon--folder", "ui-icon--gallery", "rune-icon--catalog", "rune-file-icon--catalog", "rune-tree-icon--catalog"]
+[[standard_page]]
+id = "rune-svg"
+title = "SVG"
+group = "rune-foundations"
+sentence = "Drawings that stay sharp at every size."
+examples = ["projectious-svg--drawings"]
+[[standard_page]]
+id = "rune-images"
+title = "Images"
+group = "rune-foundations"
+sentence = "How Rune decodes and scales pictures."
+examples = ["rune-image--decode"]
+[[standard_page]]
+id = "rune-motion"
+title = "Motion"
+group = "rune-foundations"
+sentence = "Movement that explains a change."
+examples = ["motion-focus-modal", "motion-stagger-list", "rune-rolling-text--basic"]
+[[standard_page]]
+id = "rune-metrics"
+title = "Control sizes"
+group = "rune-foundations"
+sentence = "The measures that a theme gives to controls."
+examples = ["rune-metrics--themes"]
+[[standard_group]]
+id = "rune-actions"
+title = "Actions"
+[[standard_page]]
+id = "rune-buttons"
+title = "Buttons"
+group = "rune-actions"
+sentence = "Start an action."
+examples = ["ui-button--playground", "ui-button--variants", "ui-button--sizes", "ui-button--icon", "ui-button--all-states", "rune-button--shortcuts", "rune-button--focus"]
+[[standard_page]]
+id = "rune-icon-buttons"
+title = "Icon buttons"
+group = "rune-actions"
+sentence = "Compact actions with an icon and a spoken name."
+examples = ["rune-copy-button--basic", "ui-icon-button--playground", "ui-icon-button--variants", "ui-icon-button--sizes", "ui-icon-button--all-states"]
+[[standard_group]]
+id = "rune-inputs"
+title = "Inputs"
+[[standard_page]]
+id = "rune-text-fields"
+title = "Text fields"
+group = "rune-inputs"
+sentence = "One line of text, with label, help and error."
+examples = ["ui-text-input--playground", "ui-text-input--with-copy-button", "ui-text-input--controlled", "ui-text-input--appearances", "ui-text-input--with-field", "ui-text-input--states", "rune-text-input--hooks", "rune-text-input--read-only", "ui-field--text-input-example", "ui-field--text-input-direct-child", "ui-field--textarea-example", "ui-field--invalid"]
+[[standard_page]]
+id = "rune-text-areas"
+title = "Text areas"
+group = "rune-inputs"
+sentence = "Several lines of text."
+examples = ["ui-textarea--playground", "ui-textarea--controlled", "ui-textarea--with-field", "ui-textarea--states", "rune-textarea--composer", "rune-textarea--code-keys", "rune-textarea--focus-caret"]
+[[standard_page]]
+id = "rune-choices"
+title = "Checkboxes and radios"
+group = "rune-inputs"
+sentence = "Pick one or several of a few options."
+examples = ["ui-checkbox--basic", "ui-checkbox--states", "ui-checkbox--custom-icon", "ui-checkbox--hidden-label", "ui-radio--basic", "ui-radio--controlled", "ui-radio--states", "ui-radio--surfaces"]
+[[standard_page]]
+id = "rune-switches"
+title = "Switches"
+group = "rune-inputs"
+sentence = "Turn a setting on or off at once."
+examples = ["ui-switch--basic", "ui-switch--appearances", "ui-switch--states", "ui-switch--hidden-label", "rune-switch--web", "rune-switch--sizes", "rune-switch--flat"]
+[[standard_page]]
+id = "rune-selects"
+title = "Selects"
+group = "rune-inputs"
+sentence = "Pick from a longer list, also by typing."
+examples = ["rune-combobox--searchable", "rune-combobox--animated-filter", "rune-combobox--localized", "ui-select--playground", "ui-select--grouped", "ui-select--invalid", "ui-select--disabled", "ui-select--with-field", "rune-select--states", "rune-select--step-closed", "rune-popup-list--composer", "rune-popup-list--rich-inline"]
+[[standard_page]]
+id = "rune-numbers"
+title = "Sliders and numbers"
+group = "rune-inputs"
+sentence = "Set a value or a range."
+examples = ["rune-range-slider--basic", "rune-number-pad--basic", "rune-number-field--scrub", "rune-slider--basic", "rune-slider--sizes", "rune-slider--states"]
+[[standard_page]]
+id = "rune-dates"
+title = "Dates"
+group = "rune-inputs"
+sentence = "Fields and a calendar for days and times."
+examples = ["rune-date-picker--basic"]
+[[standard_page]]
+id = "rune-colors"
+title = "Colors"
+group = "rune-inputs"
+sentence = "Choose a color from a palette or by its exact values."
+examples = ["projectious-colour-choice--palette-and-dialog", "rune-color-picker--basic"]
+[[standard_group]]
+id = "rune-navigation"
+title = "Navigation"
+[[standard_page]]
+id = "rune-tabs"
+title = "Tabs and segments"
+group = "rune-navigation"
+sentence = "Switch between views of the same place."
+examples = ["rune-tab-strip--basic", "ui-segmented-control--basic", "ui-segmented-control--controlled", "rune-segmented-control--rich"]
+[[standard_page]]
+id = "rune-menus"
+title = "Menus"
+group = "rune-navigation"
+sentence = "Commands in a list that opens on demand."
+examples = ["rune-menubar--basic", "ui-menu--basic", "ui-menu--appearances", "ui-menu--rich", "ui-menu--with-checkbox", "ui-menu--with-radio", "ui-menu--with-submenu", "rune-menu--submenu-options", "rune-menu--submenu-small-window", "rune-menu--field-menu-fallback", "rune-menu--popup-menu-fallback"]
+[[standard_page]]
+id = "rune-trees"
+title = "Sidebars and trees"
+group = "rune-navigation"
+sentence = "Move through nested or sortable entries."
+examples = ["rune-sidebar--reorder", "rune-tree--files", "rune-tree--scroll-menu", "rune-tree--lazy-branches", "rune-tree--checkboxes"]
+[[standard_page]]
+id = "rune-scrolling"
+title = "Panes and scrolling"
+group = "rune-navigation"
+sentence = "Split a window and scroll its parts."
+examples = ["rune-scroll-view--thumb", "rune-scroll-bar--basic", "rune-scroll-bar--grow", "rune-scroll-bar--styled", "rune-scroll-bar--xy", "rune-split-view--flat-main"]
+[[standard_group]]
+id = "rune-feedback"
+title = "Feedback"
+[[standard_page]]
+id = "rune-messages"
+title = "Messages"
+group = "rune-feedback"
+sentence = "Tell people what happened and what to do next."
+examples = ["rune-callout--variants", "ui-toast--all-examples"]
+[[standard_page]]
+id = "rune-progress"
+title = "Progress"
+group = "rune-feedback"
+sentence = "Show that work goes on, and how far it is."
+examples = ["rune-skeleton--basic", "components-spinner--basic", "components-spinner--sizes", "ui-loader--basic", "ui-loader--sizes", "components-progress--basic", "components-progress--no-label", "components-progress--indeterminate"]
+[[standard_page]]
+id = "rune-badges"
+title = "Badges and keys"
+group = "rune-feedback"
+sentence = "Short labels, states and keyboard shortcuts."
+examples = ["ui-badge--basic", "ui-badge--appearances", "ui-badge--subtle", "ui-badge--high-contrast", "ui-badge--accent", "ui-keybind--playground", "ui-keybind--variants", "ui-keybind--multiple-keys", "ui-keybind--all-examples", "rune-keybind--symbols", "rune-keybind--keep-case"]
+[[standard_page]]
+id = "rune-dialogs"
+title = "Dialogs"
+group = "rune-feedback"
+sentence = "Ask for a decision before work continues."
+examples = ["ui-dialog--basic", "rune-dialog--fit", "rune-dialog--close-disabled"]
+[[standard_page]]
+id = "rune-popovers"
+title = "Popovers and tooltips"
+group = "rune-feedback"
+sentence = "Help and options next to the element they belong to."
+examples = ["components-popover--basic", "components-popover--controlled", "rune-popover--bounded", "rune-popover--wheel-outside", "ui-tooltip--simple", "ui-tooltip--with-keybind", "ui-tooltip--path", "ui-tooltip--title-description", "rune-tooltip--help-arrow", "components-hover-card--basic", "rune-hover-card--placements", "rune-overlays--metrics", "rune-overlays--tx-callbacks"]
+[[standard_group]]
+id = "rune-data-and-content"
+title = "Data and content"
+[[standard_page]]
+id = "rune-tables"
+title = "Tables"
+group = "rune-data-and-content"
+sentence = "Compare many entries: sort, select, resize."
+examples = ["rune-table--options", "rune-table--wide", "rune-table--overscan", "rune-table--virtual-columns"]
+[[standard_page]]
+id = "rune-charts"
+title = "Charts"
+group = "rune-data-and-content"
+sentence = "Bars and lines."
+examples = ["rune-chart--basic"]
+[[standard_page]]
+id = "rune-lists"
+title = "Lists"
+group = "rune-data-and-content"
+sentence = "Entries below each other, with search and actions."
+examples = ["rune-list-row--settings", "rune-description-list--basic", "components-list--basic", "components-list--grouped", "components-list--empty", "components-list--with-add", "components-list--divider", "components-list--active-icon", "components-list--no-search", "rune-list--delegated-a11y"]
+[[standard_page]]
+id = "rune-cards"
+title = "Cards and sections"
+group = "rune-data-and-content"
+sentence = "Group content, or fold it away."
+examples = ["projectious-card--gallery", "components-card--normal", "components-card--error", "components-card--warning", "components-card--success", "components-card--info", "ui-accordion--basic", "ui-accordion--multiple", "ui-accordion--non-collapsible", "components-collapsible--basic", "components-collapsible--ghost"]
+[[standard_page]]
+id = "rune-markdown"
+title = "Markdown"
+group = "rune-data-and-content"
+sentence = "Formatted text from Markdown, also while it arrives."
+examples = ["rune-markdown--basic", "rune-markdown--link-hover", "rune-markdown--link-popover", "rune-markdown--streaming", "rune-markdown--stream-tail", "rune-markdown--walkthrough", "rune-markdown--lenient", "rune-markdown--table-styles", "rune-markdown--code", "rune-markdown--styled", "rune-markdown--wrap-and-frames", "rune-markdown--hard-breaks", "rune-markdown--shortcuts"]
+[[standard_page]]
+id = "rune-diagrams"
+title = "Diagrams"
+group = "rune-data-and-content"
+sentence = "Mermaid diagrams, drawn by Rune."
+examples = ["rune-markdown--diagrams", "rune-markdown--mermaid-shapes", "rune-markdown--mermaid-charts", "rune-markdown--mermaid-maps", "rune-markdown--mermaid-git", "rune-markdown--mermaid-data", "rune-markdown--mermaid-systems", "rune-markdown--mermaid-flows", "rune-markdown--mermaid-hover", "rune-markdown--mermaid-streaming", "rune-markdown--mermaid-plan", "rune-markdown--mermaid-plan-zoomed", "rune-markdown--mermaid-large"]
+[[standard_page]]
+id = "rune-code"
+title = "Code and differences"
+group = "rune-data-and-content"
+sentence = "Source text, terminal output and comparisons."
+examples = ["rune-code-view--basic", "rune-find-bar--basic", "rune-diff--localized", "rune-diff--custom", "rune-diff--scroll-bars"]
+[[standard_group]]
+id = "rune-text-and-keyboard"
+title = "Text and keyboard"
+[[standard_page]]
+id = "rune-text"
+title = "Text"
+group = "rune-text-and-keyboard"
+sentence = "Select, shorten and move through text."
+examples = ["rune-text--caret-browsing", "rune-text--selectable-help", "rune-text--truncate-middle", "rune-text--max-lines-elide", "rune-text--nowrap-input", "rune-text--align-y-input"]
+[[standard_page]]
+id = "rune-keyboard"
+title = "Keyboard and screen readers"
+group = "rune-text-and-keyboard"
+sentence = "Focus, key previews and spoken names."
+examples = ["rune-focus--keyboard", "rune-focus--key-preview", "rune-a11y--aria-properties"]
+
+[header]
+shows = "a button that hides or shows the navigation; the name rune-kit-extended with the link Gallery to the start page (left out below 760 points); the recording indicator; Smaller, the size in percent as reset, Larger; the theme; the appearance"
+size = { steps = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75], start = 1.0, keys = "Ctrl or Cmd with plus, minus and zero" }
+requirements = ["GAL-056"]
+
+[[theme_choice]]
+id = "neutral"
+title = "Neutral"
+kit = "Rune's neutral Kit as GAL-042 says"
+[[theme_choice]]
+id = "projectious"
+title = "projectious.work"
+kit = "view.theme_projectious: Light, and Navy Dark for dark"
+[[theme_choice]]
+id = "projectious-deep"
+title = "projectious.work Deep"
+kit = "view.theme_projectious: Light, and Deep Dark for dark"
+
+[color_theme_choice]
+source = "the families of color_themes() of color-themes@v2, below the entries of theme_choice, in the order of that function"
+entry = "one for each family, with its name, and one for each further theme that is not a default of its family (CTH-005), with the name of the theme; each with samples of background, text and accent. The key holds the identity of the theme or, for a family, of its default dark theme, or of the light one if it has no dark one"
+appearance = "a family is drawn with its default of the chosen appearance; if it has none, with its other default. A further theme is drawn in its own appearance. Where only one appearance can be drawn, the choice of the appearance is disabled and says: <title of the entry> has only a light appearance, or: only a dark appearance"
+search = "filters all entries, those of theme_choice too: every word of the query is in the title of the entry or in the name of its family; without a match the list shows: No theme found"
+kit = "Design::look of ColorTheme::kit(), or of its increased_contrast() where the system asks for more"
+requirements = ["GAL-074"]
+
+[theme_control]
+shows = "a select of 176 points with a search field in its list; in a window narrower than 1000 points an icon button that opens the same list"
+keys = "theme, theme/<theme_choice id>, theme/<color theme id>, theme/search"
+fonts = "registered at start; Tx::set_font_families gives those of the chosen theme"
+requirements = ["GAL-066", "GAL-074"]
+
+[[choice]]
+id = "system"
+title = "System"
+[[choice]]
+id = "light"
+title = "Light"
+[[choice]]
+id = "dark"
+title = "Dark"
+
+[navigation]
+shows = "a search field, hinted and named Search pages, with a button that clears it; Start and the groups with their pages; below the open page its examples; at the foot the switch Less motion and in a browser the recording controls"
+search = "every word of the query is in the title, sentence or group of a page, or in the name of an example; what was found is listed, or a line that says that nothing was"
+less_motion = "asks Rune for less motion; off, the system's own setting applies"
+groups = "the heading of a group is a button that shows and hides its pages. At start the first group shows them. Opening a page of a group that hides them shows that group and hides the others. While the search holds words, every group shows what was found"
+look = "names in the body font, muted; the open page and the chosen example in c.text_base and medium weight; the icon of the open page in c.icon_accent, and no other color"
+widths = "248 points, 220 below 900; hidden at start below 760"
+follows = "the list scrolls to the line of the open page or example, however it was opened"
+requirements = ["GAL-057"]
+
+[start_page]
+shows = "the title rune-kit-extended, one sentence and, below each group's heading, a tile of each page with icon, title and one sentence, on a surface of its own"
+requirements = ["GAL-058"]
+
+[page_head]
+shows = "the title, below it the sentence, and at the right the buttons to the page before and after; the workbenches also show the button of the commands there"
+start = "the name of the library and its sentence, without the buttons"
+example_alone = "above the title a button that leads back to the page"
+title = "the style h2 of the design layer; names of examples and tiles h5, groups of the start page h4, its parts h3"
+ground = "the window has c.page; frames, tiles and components stand on c.bg_base"
+margin = "space.s6; where the room beside the navigation is narrower than 900 points space.s5, and narrower than 760 points space.s4"
+requirements = ["GAL-080", "GAL-081"]
+
+[component_page]
+shows = "the head of every page (page_head), each example in a frame with its name and the button Open, and links to the page before and after"
+subpage = "the head with the example's name as title, and the example alone"
+requirements = ["GAL-059"]
+
+[fills_page]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder", "alignment", "membrane", "phylogeny", "pedigree", "bibliography", "timing", "canvas", "proofs", "feynman", "quantum-circuits", "tikz"]
+shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right. A component without a surface of its own stands on a card"
+note = "plot has the same head and scrolls, so that its four plots keep their least height"
+requirements = ["GAL-059"]
+
+[editing]
+text = ["diagrams", "documents", "json-tree", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "proofs", "feynman", "quantum-circuits", "timing", "tikz", "formulas", "algorithms", "references", "bibliography", "chess", "chemistry", "chords", "alignment", "membrane", "phylogeny", "pedigree"]
+values = ["sparklines", "charts", "price", "statistical", "delivery", "shares", "goals-and-stages", "distributions", "ranges", "scientific", "functions", "directions", "compare", "trends", "spreadsheet", "pies", "maps"]
+drag = ["diagrams", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "circuits", "geometry", "feynman", "proofs", "mind-maps", "charts", "maps", "planning", "roadmap", "calendar", "resources", "capacity", "network", "portfolio", "appointments", "board", "canvas"]
+reset = ["diagrams", "networks", "tree-diagram", "topology", "planning", "resources", "capacity", "network", "portfolio", "data-grid-remote"]
+keys = "Alt and an arrow key moves the selected part of a drawing by one step; a value of a chart moves with the arrow keys on its grip"
+said = ["Moved: <what changed>", "Cannot go there: <reason>"]
+requirements = ["GAL-190", "GAL-191", "GAL-192", "GAL-193", "GAL-194", "GAL-195"]
+
+[tikz_page]
+samples = ["Flowchart", "Automaton", "Curves", "Triangle", "Network"]
+shows = "each picture with its code beside it, and what of the code is left out"
+requirements = ["GAL-196"]
+
+[copying]
+texts = "the title and the sentence of each page, documents, comments, answers, log entries, formulas and algorithms; a formula gives its source"
+requirements = ["GAL-197"]
+
+[address]
+form = "#<page id> or #<page id>/<example id>; an unknown page changes nothing, an unknown example opens the page"
+history = "replaced, not added to"
+requirements = ["GAL-060"]
+
+[[sample]]
+page = "forms"
+id = "order"
+title = "New order"
+shows = "a form with required fields, a field that depends on another, rules across fields and a customer number that the host checks"
+does = "fill in, place the order, answer the check with a button, clear the form"
+[[sample]]
+page = "forms"
+id = "number"
+title = "Number"
+shows = "a price from 0 to 100,000 with at most two places, and the choice between German and English separators"
+does = "type, step up and down, change the separators"
+[[sample]]
+page = "forms"
+id = "tags"
+title = "Tags"
+shows = "recipients as tags, with suggestions"
+does = "add, remove, choose a suggestion"
+[[sample]]
+page = "forms"
+id = "transfer"
+title = "Two lists"
+shows = "people to choose from and people that were chosen"
+does = "move one, several or all, search"
+[[sample]]
+page = "forms"
+id = "tree"
+title = "Tree"
+shows = "folders whose contents load on demand"
+does = "open a folder, deliver or fail the answer with a button, select"
+[[sample]]
+page = "forms"
+id = "files"
+title = "Files"
+shows = "a place for at most 4 files of at most 1 MB each, ending in csv, txt or pdf"
+does = "drop or choose files, clear the list; the page lists their names or the reason of a refusal and reads no content"
+[[sample]]
+page = "formula-input"
+id = "formula"
+title = "A law"
+shows = "an integral that is not finished, with its preview, the groups of signs and the last formula that was kept"
+does = "type, go to the next empty box with Tab, insert signs, keep the formula with Enter"
+[[sample]]
+page = "formula-input"
+id = "formula-mistake"
+title = "A mistake"
+shows = "a formula with a command that does not exist, marked in the text and explained in the preview"
+does = "correct it"
+[[sample]]
+page = "properties"
+id = "inspector"
+title = "Property inspector"
+shows = "the settings of two made-up parts of a poster, in nested groups"
+does = "select Title, Logo, Both or None, change, reset, fold, search, undo the last change"
+[[sample]]
+page = "navigation"
+id = "breadcrumbs"
+title = "Breadcrumbs"
+shows = "a path of six places"
+does = "go up the path and back"
+[[sample]]
+page = "navigation"
+id = "stepper"
+title = "Stepper"
+shows = "four steps with Back and Next"
+does = "choose a step"
+[[sample]]
+page = "navigation"
+id = "pagination"
+title = "Pagination"
+shows = "a list of orders in ten pages"
+does = "move to a page"
+[[sample]]
+page = "commands"
+id = "palette"
+title = "Open the palette"
+shows = "the button Commands and its keys"
+does = "open the palette"
+[[sample]]
+page = "states"
+id = "data"
+title = "Data states"
+shows = "a list of orders that is shown, loading, empty, without results or failed"
+does = "choose the state, use the action of the state, deliver the data with a button"
+[[sample]]
+page = "states"
+id = "connection"
+title = "Connection and save"
+shows = "connection and save status"
+does = "make a change, lose and regain the connection, save or fail"
+[[sample]]
+page = "states"
+id = "session"
+title = "Conflicts and session"
+shows = "two conflicts, a refused action with its reason and an expired session"
+does = "decide conflicts, switch the owner role, end the session and sign in"
+[[sample]]
+page = "states"
+id = "access"
+title = "Accesses"
+shows = "the line for a status bar and the list: the folder Orders 2026 and the agent Packing helper active, the service Mail remembered, the service Calendar missing"
+does = "end an access, answer for the host that it ended or could not be ended, hide the list and show it again from the line, bring back the accesses"
+[[sample]]
+page = "states"
+id = "motion"
+title = "Movements"
+shows = "three steps of an order, details below them and a status line; each change shows one movement of purposeful-motion"
+does = "move the first step to the end, hide and show the details, save and undo"
+[[sample]]
+page = "approvals"
+id = "proposal"
+title = "A proposal"
+shows = "three made-up actions of an agent (move a file, send an email, delete a file) with all their values, a control that chooses the proposal, and what a host would have run last; actions with a warning start not selected"
+does = "choose a proposal that is valid, holds hidden characters, names an unknown action or is too large; select actions; approve or reject; bring the proposal back"
+[[sample]]
+page = "versions"
+id = "document-versions"
+title = "A document"
+shows = "Four versions of a made-up Markdown plan of a move, with time, author and note, and the chosen one compared with the present one line by line. The content of the oldest version is gone."
+does = "Choose a version; show it in one column or side by side; go to the next difference; show the unchanged lines; restore it after a question."
+[[sample]]
+page = "versions"
+id = "record-versions"
+title = "A record"
+shows = "Four versions of a made-up order, compared field by field: changed fields, and fields that only one version has."
+does = "Choose a version, show the unchanged fields, restore a version."
+[[sample]]
+page = "diagrams"
+id = "flowchart"
+title = "Flowchart"
+shows = "the way from an order to its invoice"
+does = "zoom, pan, fit, read the text form"
+[[sample]]
+page = "diagrams"
+id = "sequence"
+title = "Sequence"
+shows = "the messages while a note is saved"
+does = "as flowchart"
+[[sample]]
+page = "diagrams"
+id = "source"
+title = "Shown as text"
+shows = "a kind of diagram that Rune does not draw, with the reason and its source"
+does = "read and copy the source"
+[[sample]]
+page = "diagrams"
+id = "graph"
+title = "Graph"
+shows = "twelve made-up services and what they call, beside their list"
+does = "select a node or a link by pointer, by keyboard or in the list; drag, link, name, add and delete, undo and redo; zoom, pan, fit; the page says what was reported"
+[[sample]]
+page = "maps"
+id = "world"
+title = "The world"
+shows = "the made-up change of customers in 32 countries, above and below zero in two colors"
+does = "select, zoom, move the map, show the table; the page says what was reported"
+[[sample]]
+page = "maps"
+id = "europe"
+title = "Places and connections"
+shows = "made-up sales of European countries, one without a value, five warehouses and the trucks between them"
+does = "as the world"
+[[sample]]
+page = "maps"
+id = "districts"
+title = "Own regions"
+shows = "five districts of a made-up town, read from a GeoJSON text"
+does = "as the world"
+[[sample]]
+page = "formulas"
+id = "known-formulas"
+title = "Known formulas"
+shows = "twelve formulas of mathematics, physics, finance and chemistry with their text"
+does = "read; one that is wider than its card scrolls sideways"
+[[sample]]
+page = "formulas"
+id = "formulas-in-text"
+title = "Within a text"
+shows = "formulas on the line of a text, amounts in dollars, and a formula that cannot be read"
+does = "read"
+[[sample]]
+page = "formulas"
+id = "own-formula"
+title = "Your own"
+shows = "a formula from a field, with its words"
+does = "write a formula; the page says what is wrong, and the formula goes into a file"
+[[sample]]
+page = "algorithms"
+id = "algorithm-walk"
+title = "Step by step"
+shows = "the greatest common divisor of 48 and 18, with the line that runs and the values"
+does = "go one step on or back, or start again"
+[[sample]]
+page = "algorithms"
+id = "algorithm-search"
+title = "A search with remarks"
+shows = "the binary search with what goes in and out, blocks in blocks, remarks and formulas"
+does = "switch the numbers and the lines that close a block; the algorithm goes into a file"
+[[sample]]
+page = "algorithms"
+id = "own-algorithm"
+title = "Your own"
+shows = "an algorithm from a field, in the notation of algpseudocode"
+does = "write an algorithm; the page says what is wrong and on which line"
+[[sample]]
+page = "references"
+id = "cited-paper"
+title = "A paper"
+shows = "theorems, proofs, formulas, a figure and a table with numbers, and references to them"
+does = "press a reference; switch the numbers of sections and how the parts are counted"
+[[sample]]
+page = "references"
+id = "own-references"
+title = "Your own"
+shows = "a document from a field, with its numbers"
+does = "write a document; the page names each label that is missing or stands twice"
+[[sample]]
+page = "chess"
+id = "game"
+title = "A game with comments"
+shows = "a game of 1858 with comments of this project, two side lines, arrows and colored squares"
+does = "go through the moves by press, buttons and keys, turn the board, copy position and game, export; the page says what was reported"
+[[sample]]
+page = "chess"
+id = "board"
+title = "Play on"
+shows = "the start of a game"
+does = "move the pieces of both sides, go back and play side lines, make one the game, remove, undo"
+[[sample]]
+page = "chess"
+id = "diagrams"
+title = "Diagrams"
+shows = "a position with marks, a problem as in a printed book, a position seen by Black, and a corner of the board"
+does = "nothing; diagrams are for reading"
+[[sample]]
+page = "chemistry"
+id = "formulas"
+title = "Formulas and reactions"
+shows = "six formulas and reactions beside their text in the notation of mhchem"
+does = "read"
+[[sample]]
+page = "chemistry"
+id = "balance"
+title = "A reaction with conditions"
+shows = "the making of ammonia with temperature, pressure and catalyst at the arrow"
+does = "copy the formula, export it"
+[[sample]]
+page = "chemistry"
+id = "molecules"
+title = "Molecules"
+shows = "caffeine, paracetamol, penicillin G, alanine, cholesterol and chlorpyrifos from SMILES"
+does = "write all carbon atoms, copy, export"
+[[sample]]
+page = "chemistry"
+id = "scheme"
+title = "Reaction scheme"
+shows = "the making of aspirin from named structures"
+does = "as the molecules"
+[[sample]]
+page = "chemistry"
+id = "angles"
+title = "Structures from chemfig"
+shows = "ethanol with every atom, beside its text"
+does = "export"
+[[sample]]
+page = "chemistry"
+id = "notation-own"
+title = "Write your own"
+shows = "a field for SMILES, mhchem or chemfig and its drawing"
+does = "choose the notation and write; a fault is named with its place and the last drawing stays"
+[[sample]]
+page = "chords"
+id = "chord-song"
+title = "A song with chords"
+shows = "a folk song with fingerings, verse, chorus and a chord grid"
+does = "move the chords by half steps, hide the fingerings, choose guitar or ukulele and German names of the notes, export; the page says what was reported"
+[[sample]]
+page = "chords"
+id = "riff"
+title = "Tablature"
+shows = "four bars of a blues of this project, with slurs, a slide, a bent string and vibrato"
+does = "step through the beats; the page says which one is marked"
+[[sample]]
+page = "chords"
+id = "fingerings"
+title = "Fingerings"
+shows = "chords for a guitar, for the left hand and for a ukulele"
+does = "nothing; the pictures are for reading"
+[[sample]]
+page = "chords"
+id = "own-song"
+title = "Your own"
+shows = "a song from a field"
+does = "write a song in ChordPro; the page says what was not read, and the song goes into a file"
+[[sample]]
+page = "export"
+id = "export-chart"
+title = "A chart"
+shows = "the orders of twelve weeks from two regions, and what happened last with their files"
+does = "hide a series, save the chart as CSV, Excel or PNG"
+[[sample]]
+page = "export"
+id = "export-table"
+title = "A table"
+shows = "forty made-up orders, and what happened last with their files"
+does = "sort, hide and move columns, save the table as CSV or Excel in the order shown"
+[[sample]]
+page = "images"
+id = "carousel"
+title = "Carousel"
+shows = "four pictures of a house with captions, one of them damaged"
+does = "go on and back by button, key, swipe and small picture"
+[[sample]]
+page = "images"
+id = "compare"
+title = "Before and after"
+shows = "the front of the house before and after the repair, over each other"
+does = "move the line between the two by dragging or with the arrow keys"
+# The examples of the chart pages are named in `charts_page`; overview has "values" and video "clip".
+[[sample]]
+page = "goals-and-stages"
+id = "gauge"
+title = "Gauge"
+shows = "how much of a hall is in use, with three bands and a target"
+does = "read values, show the table"
+[[sample]]
+page = "goals-and-stages"
+id = "goals"
+title = "Values against targets"
+shows = "four figures of a week against their targets, one of them without a value"
+does = "read values, show the table"
+[[sample]]
+page = "goals-and-stages"
+id = "funnel"
+title = "Funnel"
+shows = "five stages from a visit to an order"
+does = "read values, show the table"
+[[sample]]
+page = "goals-and-stages"
+id = "radar"
+title = "Radar"
+shows = "three robot arms over six properties, one value missing"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "distributions"
+id = "violins"
+title = "Violins"
+shows = "the time for a piece on four production lines"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "distributions"
+id = "ridgelines"
+title = "Ridgelines"
+shows = "the same times as hills"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "distributions"
+id = "swarm"
+title = "Swarm"
+shows = "the same times, each as a point"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "distributions"
+id = "marimekko"
+title = "Marimekko"
+shows = "sales by region and product"
+does = "read values, show the table"
+[[sample]]
+page = "distributions"
+id = "horizon"
+title = "Horizon"
+shows = "how far six machines are from their set temperature, some values missing"
+does = "read values, show the table"
+[[sample]]
+page = "ranges"
+id = "requests"
+title = "Range with two points"
+shows = "the usual and the high duration of six requests"
+does = "read values, show the table"
+[[sample]]
+page = "ranges"
+id = "reading"
+title = "How to read it"
+shows = "four rows alone, each with what it means"
+does = "read values"
+[[sample]]
+page = "ranges"
+id = "events"
+title = "Events"
+shows = "the stops of five machines during a day"
+does = "read values, show the table"
+[[sample]]
+page = "scientific"
+id = "matrix"
+title = "Scatter matrix"
+shows = "trials with four properties in three materials, one value missing"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "scientific"
+id = "parallel"
+title = "Parallel axes"
+shows = "the same trials as lines over four axes"
+does = "read values, choose ranges on the axes by drag or keys, hide a series, show the matrix or the table"
+[[sample]]
+page = "scientific"
+id = "contours"
+title = "Contours"
+shows = "the heat of a plate with two warm places"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "scientific"
+id = "spectrogram"
+title = "Spectrogram"
+shows = "a rising tone and a short level one"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "scientific"
+id = "hexagons"
+title = "Hexagons"
+shows = "thousands of pairs of values"
+does = "read values, show the table"
+[[sample]]
+page = "functions"
+id = "plotter"
+title = "Function plotter"
+shows = "the function that the user writes"
+does = "write a formula, see where it is wrong, read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "waves"
+title = "Axes through zero"
+shows = "three waves over parts of π, with the area below one"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "spring"
+title = "Points and a law"
+shows = "measured points and the line that describes them"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "courses"
+title = "Curves by a parameter"
+shows = "a circle and a curve that crosses itself"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "filter"
+title = "Logarithmic axes"
+shows = "the gain of two filters by frequency"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "sent"
+title = "Cumulative share"
+shows = "which share of the orders is sent after how many days"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "push"
+title = "Stems"
+shows = "the answer of a system to a short push"
+does = "read values, move and zoom, show the table"
+[[sample]]
+page = "functions"
+id = "arrows"
+title = "Arrows"
+shows = "the current in a basin"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "functions"
+id = "streamlines"
+title = "Streamlines"
+shows = "the same current as lines"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "functions"
+id = "closer"
+title = "A part shown larger"
+shows = "the current of a motor after it is switched on, and its first 14 milliseconds larger"
+does = "read values, move and zoom, turn on the magnifier, show the table"
+[[sample]]
+page = "functions"
+id = "lap"
+title = "Color along a line"
+shows = "a lap on a course, colored by the speed"
+does = "read values, move and zoom, turn on the magnifier, show the table"
+[[sample]]
+page = "directions"
+id = "wind"
+title = "Wind"
+shows = "hours of wind by direction"
+does = "read values, show the table"
+[[sample]]
+page = "directions"
+id = "antennas"
+title = "Antennas"
+shows = "the gain of two antennas in decibels"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "directions"
+id = "soils"
+title = "Ternary diagram"
+shows = "soils of two sites from clay, silt and sand"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "directions"
+id = "matching"
+title = "Smith chart"
+shows = "an antenna before and after matching"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "shares"
+id = "answers"
+title = "Ring of answers"
+shows = "the answers of 60 guests of a canteen, one segment for each"
+does = "read values, show the table"
+# The examples of the older chart pages are named in `charts_page`; overview has "values" and video "clip".
+[[sample]]
+page = "compare"
+id = "stacked"
+title = "Stacked bars"
+shows = "the revenue of four quarters by three channels"
+does = "show values, shares or groups, hide a channel, read a part and its share"
+[[sample]]
+page = "compare"
+id = "ranking"
+title = "Horizontal bars"
+shows = "people by team from left to right, with two long names"
+does = "read a bar, show the table"
+[[sample]]
+page = "compare"
+id = "donut"
+title = "Donut"
+shows = "the costs of a year in eight parts, of which the three smallest are one"
+does = "choose a part, show the table"
+[[sample]]
+page = "compare"
+id = "dots"
+title = "Connected points"
+shows = "the working hours of five teams before and after a change"
+does = "read a value, hide one side"
+[[sample]]
+page = "compare"
+id = "slope"
+title = "Slope chart"
+shows = "the satisfaction in seven cities in two years, with two cities that stand out"
+does = "choose a line"
+[[sample]]
+page = "compare"
+id = "bubbles"
+title = "Bubbles"
+shows = "projects by effort, gain and budget"
+does = "zoom, read a project"
+[[sample]]
+page = "compare"
+id = "days"
+title = "Calendar heatmap"
+shows = "the orders of each day of a year"
+does = "go by day and by week, show the table"
+[[sample]]
+page = "trends"
+id = "forecast"
+title = "Forecast"
+shows = "orders with a forecast and its likely range"
+does = "zoom, read a value and its range"
+[[sample]]
+page = "trends"
+id = "against-plan"
+title = "Plan and result"
+shows = "the revenue against the plan, with the difference in two colors"
+does = "zoom, read both values"
+[[sample]]
+page = "trends"
+id = "mean"
+title = "Mean and trend"
+shows = "requests with a running mean, two deviations around it and a trend line"
+does = "zoom, hide a line"
+[[sample]]
+page = "trends"
+id = "errors"
+title = "Error bars"
+shows = "the response time of four versions with its spread"
+does = "read a value and its spread"
+[[sample]]
+page = "trends"
+id = "overview-notes"
+title = "Overview and notes"
+shows = "visits per day with a strip of all data and two notes"
+does = "move and resize the window, add and remove a note"
+[[sample]]
+page = "trends"
+id = "linked-zoom"
+title = "Shared zoom"
+shows = "processor load and memory over the same time"
+does = "zoom, move or point in one, and the other follows"
+[[sample]]
+page = "trends"
+id = "index-chart"
+title = "Index chart"
+shows = "three regions as change in percent since a day"
+does = "choose the day of the start"
+[[sample]]
+page = "spreadsheet"
+id = "visitors"
+title = "Bars in three directions"
+shows = "the visitors of four halls, adults and children"
+does = "let the bars grow up, to the right or to the left, show groups, stacks or shares"
+[[sample]]
+page = "spreadsheet"
+id = "climate"
+title = "Bars and a line with two axes"
+shows = "rain and temperature of eight months"
+does = "read both, hide a series"
+[[sample]]
+page = "spreadsheet"
+id = "stock"
+title = "Stacked areas and bars"
+shows = "pallets in two halls and what was sent"
+does = "read a value"
+[[sample]]
+page = "spreadsheet"
+id = "energy"
+title = "Stacked lines"
+shows = "energy of three sources"
+does = "show values or shares, hide a source"
+[[sample]]
+page = "spreadsheet"
+id = "river"
+title = "Smooth line"
+shows = "the level of a river in two years, one without corners"
+does = "read a value"
+[[sample]]
+page = "spreadsheet"
+id = "curves"
+title = "Trends of five kinds"
+shows = "the growth of a plant with a curve through it"
+does = "choose the kind of the curve"
+[[sample]]
+page = "spreadsheet"
+id = "closing-prices"
+title = "High, low and close"
+shows = "prices of 60 days without an opening, with volumes"
+does = "move, zoom, show the table"
+[[sample]]
+page = "pies"
+id = "garden"
+title = "Pie"
+shows = "the use of a garden as a full circle"
+does = "read a part, show the table"
+[[sample]]
+page = "pies"
+id = "pulled"
+title = "A part pulled out"
+shows = "a budget of five parts"
+does = "read a part"
+[[sample]]
+page = "pies"
+id = "rings"
+title = "Several rings"
+shows = "the ways to work in three years"
+does = "read a part of each ring"
+[[sample]]
+page = "pies"
+id = "small-parts"
+title = "Small parts beside"
+shows = "books by seven languages, the four small ones beside the circle"
+does = "show them as a circle or a bar"
+[[sample]]
+page = "pies"
+id = "profiles"
+title = "Radar with lines"
+shows = "two bicycles over six properties"
+does = "show areas, lines with points or lines"
+[[sample]]
+page = "pies"
+id = "contour-lines"
+title = "Contour lines"
+shows = "the height of two hills"
+does = "show contours, cells or contour lines"
+[[sample]]
+page = "pies"
+id = "throws"
+title = "Smooth curves through points"
+shows = "two throws of a ball"
+does = "move, zoom, read a point"
+
+[command_palette]
+keys = "Ctrl+K or Cmd+K on the pages of the group Forms and patterns; the button Commands on commands"
+commands = ["Place order", "Clear form", "Delete order (disabled with its reason unless signed in as owner)", "Show loading", "Show failure", "Lose connection", "Bring back conflicts", "End session", "Switch light or dark"]
+requirements = ["GAL-047"]
+
+[grid_page]
+data = "10,000 orders with number, customer, city, date, pieces, amount and paid, some values missing; one row carries the sign of a pending change"
+does = "sort, search, filter, choose and size columns, select, edit every column but the number, copy, paste, undo, redo, group by city, fold groups with their sums, export as CSV (the page says how many lines)"
+switch = "Host accepts changes, on at start"
+pages = "data-grid holds the local rows, data-grid-remote the remote ones"
+remote_data = "100,000 orders that a server made up in the gallery sorts, searches, filters and changes"
+remote_does = "Hold answers back keeps the requests, each listed; Deliver oldest, Deliver newest and Fail one answer them; a failed block offers Try again; Only paid filters"
+requirements = ["GAL-048"]
+
+[charts_page]
+sparklines = ["Visits", "Sign-ups", "Tickets", "Response time"]
+price_chart = "Made-up share price: candles of the weekdays of 2025 and volume with one value missing, averages SMA 20 and EMA 50; the last 70 periods at start"
+charts = ["Revenue and costs per day", "Orders by region", "Delivery time by distance", "Requests and errors (logarithmic)"]
+examples = { sparklines = ["row"], charts = ["daily", "regions", "points", "growth"], delivery = ["burn-down", "burn-up", "flow", "cycle-time", "throughput"], shares = ["treemap", "sunburst", "sankey"], live = ["measurements"], price = ["share"], statistical = ["histogram", "boxes", "heatmap", "waterfall", "pareto"] }
+does = "read values, show and hide series, zoom, pan, use the toolbar and the keyboard, read the table and summary, as the components offer them"
+live = "Live measurements: two made-up series, the last 10 s in view, at most 6,000 samples each"
+live_does = "Start data and Stop data, 10, 60 or 600 samples a second, Send late sample, Break the line; Follow or pause"
+statistical_charts = ["Answer times", "Delivery days by region", "Orders against plan, in percent", "Cash in the quarter", "Complaints by cause"]
+delivery_charts = "the records of a made-up team: a sprint of two weeks with added, removed, reopened and contradictory items, whose left-out records are listed, and ten weeks of work with one week in which nothing was finished"
+shares_charts = "made-up spending by region and office with a refund, an office without a report and thirty small offices that are joined, as treemap and sunburst; the income and costs of a year as a Sankey diagram"
+requirements = ["GAL-049", "GAL-054"]
+
+[planning_page]
+data = "a project of March and April 2026: two phases with five tasks, two milestones, dependencies of three types, a working calendar, a baseline, three made-up people, one with too much work, and a fixed day as today"
+views = "the pages planning, roadmap, calendar and resources"
+host = ["Accept, at start", "Refuse", "Ask me"]
+does = "on planning: fold, zoom, move, resize, change progress, link and unlink by pointer or keyboard, show the baseline, undo the last change; with Ask me: Accept change and Refuse change answer it; on roadmap and calendar: move tasks and their ends; on resources: move work, give it to others and change its amount; in all: page through time, choose a task"
+requirements = ["GAL-050"]
+
+[board_page]
+data = "seven cards of a made-up team in the columns To do, Doing with a limit of 2, and Done"
+host = "accepts each move, except one from To do to Done, which it refuses with its reason"
+does = "move a card by dragging it, with its buttons or by keyboard; the page says what the host decided; Undo last move"
+requirements = ["GAL-061"]
+
+[network_page]
+data = "the plan of the page project as it is when this page opens, with its critical path; tasks that can slip by at most five working days carry the warning sign"
+does = "select and open tasks and links, link, create, rename and delete tasks, show only the critical ones, show the table, zoom, pan, fit; the page says what the view reported"
+requirements = ["GAL-062"]
+
+[capacity_page]
+data = "the people of the page project in two teams, as the plan is when this page opens; one person has fewer hours in the fifth week than the work needs"
+does = "choose day, week or month, table or columns, go to the next week with too much work, open the tasks of a cell, move work, give it to others and change its amount; the page says what the view reported"
+requirements = ["GAL-062"]
+
+[pivot_page]
+data = "5,000 made-up orders by city and customer, paid and not paid, with the sums of amount and pieces"
+does = "move fields between the lists by dragging or with their menus, fold, read the orders behind a number; the page says what changed"
+requirements = ["GAL-061"]
+
+[documents_page]
+data = "one Markdown document of the repository, examples/gallery/assets/document.md"
+does = "jump by the outline, search, copy, follow a link, which the page only reports"
+requirements = ["GAL-051"]
+
+[workbench_page]
+data = "200 customers with number, name, city, status, orders and target; for each, a history of orders per month and a note"
+panels = ["Records", "Order history", "Note"]
+does = "edit, sort, filter and undo in the grid; select a customer; move, resize, close and restore panels; Filters and columns shows the tools, which in a window narrower than 1000 points take the place of the grid"
+holding = "Hold answers back keeps at most 12 requests, each with Deliver and Fail, outdated ones marked and thrown away when delivered; a failed part offers Retry"
+requirements = ["GAL-052"]
+
+[planned_notice]
+title = "Not built yet"
+body = "Planned: <roadmap items, comma-separated>."
+requirements = ["GAL-007"]
+
+[overview]
+values = ["Crate version", "Rune revision (first 12 characters)", "Platform (operating system and architecture, or Browser)", "Drawing (Metal, Vulkan, DirectX 12, WebGPU, CPU, or Unknown without a window)", "Build (release or debug)"]
+requirements = ["GAL-003"]
+
+# --- Plot page: names of the scenes; the view and its input come from the rendering trial (F-03) ---
+
+[[plot_scene]]
+id = "mixed"
+title = "Line, bars and points"
+data = "200 daily values with a line, bars and points on one time axis"
+[[plot_scene]]
+id = "large"
+title = "100,000 samples"
+data = "one line with 100,000 samples"
+[[plot_scene]]
+id = "candles"
+title = "Candles"
+data = "500 daily candles"
+[[plot_scene]]
+id = "gantt"
+title = "Gantt bars"
+data = "12 tasks in 12 rows over 60 days"
+
+[plot_data]
+seed = "generated with a fixed seed, equal on every platform"
+requirements = ["GAL-004", "GAL-026"]
+
+# The plot view itself has no keyboard control yet; these buttons change the viewport or propose a new span.
+[plot_controls]
+every_scene = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"]
+gantt = ["Previous task", "Next task", "Move one day earlier", "Move one day later"]
+steps = "zoom the x window by the factor 2 about its centre; Earlier and Later by a quarter of the visible time; Reset shows all data"
+hover_text = "the values of the item under the pointer, or: Nothing under the pointer"
+requirements = ["GAL-004", "GAL-005", "GAL-009"]
+
+[gantt_switch]
+label = "Host accepts changes"
+default = true
+accepted = "Accepted: <task>, <old start> to <new start>"
+rejected = "Rejected: <task> stays at <old start>"
+date_format = "YYYY-MM-DD"
+requirements = ["GAL-005"]
+
+[clip]
+path = "examples/gallery/assets/clip.mp4"
+native_source = "embedded with include_bytes! and played with Player::stream, because an application opened from the Finder does not start in the repository"
+limits = { seconds = 10, bytes = 1000000 }
+format = "H.264, no audio track"
+platforms = ["macos", "wasm32"] # Rune has no Player elsewhere without a media feature
+controls = ["Play", "Pause", "Restart"]
+failure = "This device cannot play the clip."
+requirements = ["GAL-006", "GAL-026"]
+
+[[appearance]]
+id = "light"
+title = "Light"
+kit = "one function of the gallery (GAL-055): Design::look(rune_kit::Kit::neutral(false)) of design-layer@v5; where the system asks for more contrast, its lines and edges as strong as increased_contrast makes them"
+[[appearance]]
+id = "dark"
+title = "Dark"
+kit = "as light, from rune_kit::Kit::neutral(true)"
+
+[accessibility]
+role_names = "as passed to El::role; Runtime::accessibility_json prints radiogroup as radio-group"
+header = { role = "banner" }
+navigation = { role = "list", name = "Pages", inside = "the region navigation named Gallery" }
+navigation_entry = { role = "button", name = "<page or example title>", state = "selected for the open page or example" }
+group_heading = { role = "heading", name = "<group title>" }
+theme_control = { role = "combobox", name = "Theme" }
+appearance_control = { role = "radiogroup", name = "Appearance" }
+size = { role = "group", name = "Size" }
+tile = { role = "link", name = "<page title>" }
+neighbour = { role = "link", name = "Next page: <title> or Previous page: <title>; for the links at the end of a component page" }
+head_neighbour = { role = "button", name = "Next page: <title> or Previous page: <title>; for the buttons in the head, disabled where there is no such page" }
+open_button = { role = "button", name = "Open <example title>" }
+page = { role = "region", name = "<page title>" }
+keys = "Tab and Shift+Tab move through header, search, navigation, options and page; in the navigation, Up and Down open the page or example above or below; Left and Right change the appearance"
+requirements = ["GAL-009", "GAL-011", "GAL-012"]
+
+[snapshots]
+folder = "target/gallery/snapshots"
+file = "<page id>-<appearance id>.png with the theme neutral, <page id>-<theme_choice id>-<appearance id>.png with another; the color themes have their own pictures (CTH-018)"
+size = "1200x800 at scale 1"
+requirements = ["GAL-013"]
+
+# --- Recordings ---
+
+[recording]
+format = "JSON Lines, UTF-8: one JSON object per line, each with the fields type and t"
+time = "t is seconds since the recording began, with 4 decimals; durations end in _ms, with 3 decimals"
+names = "a key is the field name without the text in parentheses; every listed key is always present"
+redaction = "in panic messages and video reasons, every word that contains / or \\ is replaced by <path>"
+indicator = "Recording <minutes>:<seconds>, in the header"
+limits = { minutes = 15, megabytes = 30, rule = "1 MB = 1,000,000 bytes; the line that would pass a limit is not written, the end line follows; the gallery stays open" }
+file_name = "gallery-<UTC YYYY-MM-DDTHHMMSSZ>.jsonl"
+mac_file = "target/gallery/recordings/<file_name>, as an absolute path"
+mac_host = "<hw.model>; <chip>; <memory> GB; macOS <version>; <resolution of the main display>"
+source = "App::on_frame_encoded for frames, App::on_frame_observation_when for GPU times, AppHandle::gpu_adapter_info for the graphics adapter, procwatch for processor time, memory and system version, web_sys Navigator for the browser"
+requirements = ["GAL-031", "GAL-033", "GAL-036", "GAL-037", "GAL-038", "GAL-039", "GAL-041"]
+
+[[recording.option]]
+name = "--record <file>"
+does = "records to a new file; its folder must exist"
+[[recording.option]]
+name = "--standard-test"
+does = "plays the standard test; only with --record"
+[[recording.option]]
+name = "--host <text>"
+does = "describes the computer in the start line, at most 200 characters, written as given; only with --record"
+
+# Browser only (GAL-032).
+[recording.controls]
+switch = "Record: on starts a recording, off ends it"
+buttons = ["Run standard test", "Save recording"]
+place = "at the foot of the navigation; in a footer while that is hidden"
+save = "Tx::pick_save_file with file_name, then the async FileHandle::write, run with web_sys::js_sys::futures::spawn_local; never write_bytes, which needs JSPI. A failure is shown as text and keeps the recording. Enabled while an ended recording is kept; a new recording replaces it"
+keys = "recording/switch, recording/standard-test, recording/save"
+
+[[recording.line]]
+type = "start"
+fields = ["format (1)", "started_at (UTC)", "crate_version", "rune_rev (12 characters)", "profile", "standard_test (true or false)", "platform (operating system and architecture, or browser)", "system (version of the operating system, or the browser's user agent)", "host (text of --host)", "processors", "drawing (as on the overview)", "adapter (name of the graphics adapter)", "driver", "window (width and height in points)", "scale", "start_ms (from the start of main to the first drawn frame)"]
+[[recording.line]]
+type = "frame"
+fields = ["seq", "outcome (drawn, unchanged or skipped)", "skipped (reason)", "gap_ms (since the start of the drawn frame before)", "update_ms", "encode_ms", "input_ms (from input to frame)", "refresh_hz", "draw_calls", "passes"]
+note = "one line per report of App::on_frame_encoded"
+[[recording.line]]
+type = "gpu-time"
+fields = ["seq", "gpu_ms"]
+note = "from FrameObservation::GpuTime; arrives after its frame; none where the device has no timestamps"
+[[recording.line]]
+type = "sample"
+fields = ["cpu_s (processor time since the recording began)", "memory_mb (footprint on macOS, else resident; 1 MB = 1,000,000 bytes)", "memory_peak_mb (highest memory_mb of the samples)"]
+note = "once per second; native only"
+[[recording.line]]
+type = "event"
+fields = ["name", "data (object)"]
+[[recording.line]]
+type = "end"
+fields = ["reason (stopped, closed, test-complete or limit)", "summary"]
+
+# What an agent needs to follow what happened (GAL-034).
+[recording.event] # name = shape of data
+page = "{page}; also once at the start, for the page then shown"
+appearance = "{appearance}; also once at the start"
+theme = "{theme}; also once at the start"
+control = "{scene, label}"
+viewport = "{scene, x: [start, end], y: [start, end]}; at most 10 per second and scene, and always the last one"
+hover = "{scene, layer}, layer null for nothing; at most 10 per second"
+proposal = "{scene, item, old: [start, end], new: [start, end], accepted: true or false}"
+video = "{action: play, pause, restart, ended or failed, reason: text or null}"
+window = "{width, height, scale}"
+drawing = "{drawing, adapter, driver}, when the renderer changed, for example from CPU to WebGPU"
+step = "{step}"
+error = "{code}: ModelError::code of a plot, or clip_failed"
+panic = "{message, file (name only), line}; native only"
+
+[recording.summary]
+per_page = ["page", "seconds", "drawn", "skipped", "work_p50_ms", "work_p95_ms", "work_p99_ms", "gap_p50_ms", "gap_p95_ms", "gap_p99_ms", "slow", "fps"]
+per_step = "the same fields, with step instead of page"
+shape = "{pages: [per_page], steps: [per_step], cpu_percent, memory_peak_mb, errors}; steps is empty without a standard test; one entry per page or step, in the order of the first visit, all visits together"
+seconds = "time between the event that began the page or step and the next such event or the end, 3 decimals"
+missing = "a frame without update_ms or encode_ms has no work value; a percentile without values is null"
+work = "update_ms + encode_ms of a drawn frame"
+gap = "gap_ms of a drawn frame. The first drawn frame after an event page or step has no gap that counts. Outside the steps of standard_test.moving, a gap above 250 ms is a rest and does not count either."
+percentile = "nearest rank: position ceil(p / 100 * n), counting from 1, of the n values, ascending"
+slow = "drawn frames with a gap that counts and is above 25 ms"
+fps = "1000 * number of gaps that count / their sum, one decimal; null without one"
+whole = ["cpu_percent (100 * processor time / wall time; above 100 with several busy cores)", "memory_peak_mb", "errors (number of error and panic events)"]
+
+# The same on every platform. Moves depend only on the time since the step began, once per frame. Each step
+# starts with all data in view.
+[standard_test]
+moves = "s runs from 0 to 1 in each second. 1: set_viewport with the x window about its centre, width = all * 4^(-s). 2: that window moved right by s * half its width. 3: back. 4: the reverse of 1. 5: PlotInput::Hover at x = s * plot width, half height. y stays. A step ends on time even if no frame is drawn"
+steps = [
+  { id = "idle", page = "overview", seconds = 3, does = "nothing; shows whether the gallery rests" },
+  { id = "mixed", page = "plot", seconds = 5, does = "moves on the scene mixed" },
+  { id = "large", page = "plot", seconds = 5, does = "moves on the scene large" },
+  { id = "candles", page = "plot", seconds = 5, does = "moves on the scene candles" },
+  { id = "gantt", page = "plot", seconds = 5, does = "moves on the scene gantt" },
+  { id = "video", page = "video", seconds = 5, does = "plays the clip; left out where clip.platforms does not name the platform" },
+]
+moving = ["mixed", "large", "candles", "gantt"]
+requirements = ["GAL-035"]
+
+# Public in the gallery for its tests (GAL-040). Times are seconds since the start of the recording.
+[[recording.item]]
+rust = "pub struct Frame { pub t: f64, pub seq: u64, pub outcome: Outcome, pub gap_ms: Option<f64>, pub update_ms: Option<f64>, pub encode_ms: Option<f64>, pub input_ms: Option<f64>, pub refresh_hz: Option<f64>, pub skipped: Option<String>, pub draw_calls: Option<u64>, pub passes: Option<u64> }"
+[[recording.item]]
+rust = "pub fn redact(text: &str) -> String"
+note = "applies redaction"
+[[recording.item]]
+rust = "pub enum Outcome { Drawn, Unchanged, Skipped }"
+[[recording.item]]
+rust = "pub enum Reason { Stopped, Closed, TestComplete, Limit }"
+[[recording.item]]
+rust = "pub struct Recorder"
+methods = [
+  "pub fn new(standard_test: bool, host: Option<String>) -> Recorder",
+  "pub fn start(&mut self, values: serde_json::Map<String, serde_json::Value>)",
+  "pub fn frame(&mut self, frame: Frame)",
+  "pub fn sample(&mut self, t: f64, cpu_s: Option<f64>, memory_mb: Option<f64>, memory_peak_mb: Option<f64>)",
+  "pub fn gpu_time(&mut self, t: f64, seq: u64, gpu_ms: f64)",
+  "pub fn event(&mut self, t: f64, name: &str, data: serde_json::Value)",
+  "pub fn end(&mut self, t: f64, reason: Reason)",
+  "pub fn text(&self) -> String",
+  "pub fn ended(&self) -> bool",
+]
+note = "text is everything recorded so far; the start line holds null where a test gives no value; frame and event after the end do nothing; the event page sets the page, and the event step the step, of the frames that follow; reaching a limit ends the recording; start fills fields of the start line and is called at most once, before any other line; new sets format, standard_test and host"
+
+# --- Browser build ---
+
+[web]
+script = "scripts/build-web.sh"
+folder = "target/gallery/web"
+address = "http://localhost:8000"
+tools = ["wasm-bindgen of the version in Cargo.lock", "python3 3.11 or newer", "Rust target wasm32-unknown-unknown"]
+builder = "scripts/web-build.sh of the pinned Rune revision, found through cargo metadata"
+output = "web ok: target/gallery/web, <size> MB (<size> MB with gzip), Rune <12 characters>"
+notices = ["THIRD_PARTY_NOTICES.txt: every crate of the build with its license text, and the notices of parts that are not crates, among them fonts, icons and the color themes", "RUST_LIBRARY_NOTICES.html: the notices of the Rust standard library"]
+notices_script = "scripts/gallery-notices.sh <folder> <cargo features>"
+requirements = ["GAL-027", "GAL-028", "GAL-079"]
+
+# --- Script for the Mac ---
+
+[macos]
+script = "scripts/build-macos.sh"
+build_folder = "target/macos"
+architecture = "the Mac's own"
+profile = "release"
+toolchain = "checked with rustup toolchain list; cargo runs with RUSTUP_TOOLCHAIN=<version>, so that rustup installs nothing"
+requirements = ["GAL-018", "GAL-022"]
+
+[[macos.command]]
+name = "check"
+does = "prints the Mac's chip, memory, macOS version and display, then checks all prerequisites"
+[[macos.command]]
+name = "web"
+does = "serves and opens the browser gallery"
+[[macos.command]]
+name = "gallery"
+does = "builds target/gallery/macos/Gallery.app and prints: macos ok: <path>, Rune <12 characters>, <seconds> s; open it with: open <path>"
+[[macos.command]]
+name = "record [--standard-test]"
+does = "builds the application as gallery does, starts it with a recording and prints: recording ok: <path>"
+[[macos.command]]
+name = "trial"
+does = "builds the measuring program of the rendering trial (F-03) and prints the command that runs it"
+
+[[macos.prerequisite]]
+name = "macOS"
+needed_by = "all"
+fix = "Run this script on the Mac, in Terminal, not in the container."
+[[macos.prerequisite]]
+name = "Xcode command line tools"
+needed_by = "check, web, gallery, record, trial"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "python3"
+needed_by = "check, web"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "rustup"
+needed_by = "check, gallery, record, trial"
+fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh, then open a new Terminal window"
+[[macos.prerequisite]]
+name = "the Rust version of rust-toolchain.toml"
+needed_by = "check, gallery, record, trial"
+fix = "rustup toolchain install <version> --target wasm32-unknown-unknown"
+[[macos.prerequisite]]
+name = "15 GB of free disk space"
+needed_by = "check, gallery, record, trial"
+fix = "free some space, then run this again"
+
+[macos.output]
+present = "  ok       <name>"
+missing = "  MISSING  <name>, then on the next line: Fix: <fix>"
+ready = "Ready. Nothing else to install."
+exit = { pass = 0, fail = 1, usage = 2 }
+requirements = ["GAL-019", "GAL-020", "GAL-021"]
+
+[macos.bundle]
+path = "target/gallery/macos/Gallery.app"
+info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", NSHighResolutionCapable = true }
+signing = "ad hoc, by the Mac's linker; not for distribution"
+requirements = ["GAL-018"]
