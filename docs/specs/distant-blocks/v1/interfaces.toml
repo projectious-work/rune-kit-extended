@@ -1,0 +1,15 @@
+# Interface catalog of distant-blocks (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[blocks]
+Blocks = "new(size) -> Result<Blocks, SceneError>, size(), len(), is_empty(), add(&Object3) -> Result<(), SceneError>, coarser() -> Blocks, meshes() -> Result<Vec<(Tone, Mesh)>, SceneError>"
+
+[limits]
+MAX_BLOCKS = 1000000
+MAX_BOX = 32000000
+MAX_TONES = 256
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]

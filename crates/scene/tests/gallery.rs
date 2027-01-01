@@ -165,10 +165,10 @@ fn lwd_speed() {
             start.elapsed().as_secs_f64() * 1e3
         })
         .collect();
-    let first = times.drain(..60).fold(0.0, f64::max);
+    let first = times.drain(..180).fold(0.0, f64::max);
     times.sort_by(f64::total_cmp);
     println!(
-        "first second: at most {first:.1} ms; then half below {:.2} ms, at most {:.1} ms",
+        "first three seconds: at most {first:.1} ms; then half below {:.2} ms, at most {:.1} ms",
         times[times.len() / 2],
         times[times.len() - 1]
     );

@@ -161,12 +161,9 @@ impl Forms {
         if part.detail == 0 {
             return Ok(Content { objects });
         }
-        let mut blocks = Blocks::new(BLOCK)?;
+        let mut blocks = Blocks::new(BLOCK * part.detail as f32)?;
         for object in &objects {
             blocks.add(object)?;
-        }
-        for _ in 1..part.detail {
-            blocks = blocks.coarser();
         }
         let objects = blocks
             .meshes()?
@@ -180,7 +177,8 @@ impl Forms {
 
 impl Land {
     pub fn new() -> Result<Land, Box<dyn std::error::Error>> {
-        let plan = Plan::new(SIDE, &REACH)?.at_once(3);
+        // One in each frame, so that no frame takes long.
+        let plan = Plan::new(SIDE, &REACH)?.at_once(1);
         Ok(Land {
             regions: Regions::new(plan),
             origin: Origin::default(),

@@ -1,0 +1,39 @@
+# Interface catalog of playing-together (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "together"
+
+[model]
+PlayerId = "PlayerId(u32)"
+Turn = "Joined(PlayerId), Left(PlayerId), Does(PlayerId, C); a model has Command = Turn<C> and is Clone"
+
+[server]
+Server = "new(model, step, seed), join(PlayerId), leave(PlayerId), players(), confirmed(PlayerId), model(), clock_mut(), latest(), previous(), receive(PlayerId, ToServer), advance(Duration) -> Advance, step(), outgoing(PlayerId) -> Option<ToClient>"
+
+[client]
+Client = "new(PlayerId), player(), is_ready(), latest(), previous(), blend(), confirmed(), status(), take_correction(), send(C), outgoing() -> Option<ToServer>, receive(ToClient), advance(Duration) -> u32"
+Status = "{ lead, corrections, waiting, lost, welcomes }"
+Correction = "{ before, after }"
+
+[messages]
+ToServer = "{ welcome, number, confirmed, tick, first, commands: Vec<Said<C>>, lost }"
+ToClient = "Welcome(Box<Welcome<M>>), Ticks(Ticks<C>)"
+Welcome = "tick(), model, try_map(FnOnce(M) -> Result<N, E>)"
+Said = "{ tick, command }"
+
+[feed]
+Feed = "new(), show(tick, things), outgoing() -> Option<Changes>, confirm(tick)"
+Mirror = "new(), receive(Changes) -> Result<bool, SimError>, confirmed(), latest(), around(tick) -> Option<Around>"
+Around = "{ before, after, part }"
+
+[limits]
+HISTORY = 600
+MAX_COMMANDS = 64
+MAX_WAITING = 256
+MAX_LEAD = 60
+MAX_PLAYERS = 256
+MAX_SHOWN = 20000
+
+[errors]
+codes = ["invalid_message", "not_joined", "limit_exceeded", "duplicate_id", "invalid_step"]
