@@ -1,5 +1,7 @@
 //! Resources and who works on which task (`PLV-001`, `PLV-002`).
 
+use std::sync::Arc;
+
 use super::{Plan, unique};
 use crate::model::base::{Id, ModelError};
 use crate::model::time::WorkCalendar;
@@ -124,6 +126,20 @@ impl Assignment {
         self.units
     }
 
+    /// The same assignment for another resource.
+    #[must_use]
+    pub fn given_to(mut self, resource: Id) -> Assignment {
+        self.resource = resource;
+        self
+    }
+
+    /// The same assignment with another amount.
+    #[must_use]
+    pub fn taking(mut self, units: Units) -> Assignment {
+        self.units = units;
+        self
+    }
+
     /// The same assignment with other identities of its own and of its task.
     pub(super) fn within(&self, name: impl Fn(&Id) -> Id) -> Assignment {
         Assignment {
@@ -173,10 +189,15 @@ impl Plan {
         if let Some(index) = assignments.iter().position(|a| !a.in_range()) {
             return Err(ModelError::InvalidUnits { index });
         }
-        self.resources = resources;
-        self.assignments = assignments;
+        self.resources = Arc::new(resources);
+        self.assignments = Arc::new(assignments);
         self.assigned = assigned;
         Ok(self)
+    }
+
+    /// The assignment of this identity.
+    pub fn assignment(&self, id: &Id) -> Option<&Assignment> {
+        self.assignments.iter().find(|a| a.id == *id)
     }
 
     /// The resources, as the host gave them.

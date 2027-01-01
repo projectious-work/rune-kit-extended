@@ -7,8 +7,7 @@ use std::cell::LazyCell;
 use rune::{El, Pixels, SvgRasterOptions, col, svg_rgba_with_options};
 use rune_kit_extended::model::base::{Loadable, ModelError, RequestId};
 use rune_kit_extended::model::viewers::{
-    ImageEdits, JsonDocument, JsonError, JsonLimits, PageDocument, PageMatch, PagePart, PageSize,
-    RasterImage,
+    ImageEdits, JsonDocument, JsonLimits, PageDocument, PageMatch, PagePart, PageSize, RasterImage,
 };
 use rune_kit_extended::rune_kit::{Callout, Kit, SegmentedControl};
 use rune_kit_extended::view::viewers::{
@@ -18,6 +17,7 @@ use rune_kit_extended::view::viewers::{
 };
 
 use super::patterns::{button, words};
+use super::written::{self, COLUMN_ROWS, EDIT, Kind, Written};
 use super::{Gallery, layout, space};
 
 const BEFORE: &[u8] = include_bytes!("assets/house-before.svg");
@@ -304,36 +304,70 @@ impl Offer {
     }
 }
 
-/// The data that the page `json-tree` shows, with the reason if they are no JSON.
+static JSON: Kind<JsonTreeState> = Kind {
+    label: "Data in JSON",
+    read: |text| {
+        let read = JsonDocument::parse(text.to_owned(), &JsonLimits::default());
+        let mut tree = match read {
+            Ok(document) => JsonTreeState::new(document),
+            Err(error) => return Err(error.mistake(text, &str::to_owned)),
+        };
+        tree.tree_mut().open_levels(2);
+        Ok(tree)
+    },
+    suggest: |text, caret| JsonDocument::suggest(text, caret, &str::to_owned),
+    hints: |_| JsonDocument::hints(&str::to_owned),
+};
+
+/// Data of the page `json-tree`.
 struct Data {
-    shown: usize,
-    tree: Result<JsonTreeState, JsonError>,
+    /// The text beside the tree; the long list has none.
+    text: Option<Written<JsonTreeState>>,
+    /// The last text that was JSON.
+    tree: Option<JsonTreeState>,
 }
 
 impl Data {
     fn new(shown: usize) -> Data {
         let text = match shown {
-            0 => ORDER.to_owned(),
+            0 => Written::new(&JSON, ORDER).with_help(),
             1 => {
-                let entry = |i: u32| {
-                    let level = ["info", "info", "warning", "info", "error"][i as usize % 5];
-                    format!(
-                        "{{\"id\": {i}, \"level\": \"{level}\", \"seconds\": {}}}",
-                        i % 97
-                    )
+                return Data {
+                    text: None,
+                    tree: JsonDocument::parse(list(), &JsonLimits::default())
+                        .ok()
+                        .map(JsonTreeState::new),
                 };
-                let entries: Vec<String> = (1..=20_000).map(entry).collect();
-                format!("[{}]", entries.join(",\n"))
             }
             // The end is missing, as after a broken connection.
-            _ => ORDER.chars().take(300).collect(),
+            _ => Written::new(&JSON, ORDER.chars().take(300).collect::<String>()),
         };
-        let mut tree = JsonDocument::parse(text, &JsonLimits::default()).map(JsonTreeState::new);
-        if let (0, Ok(tree)) = (shown, &mut tree) {
-            tree.tree_mut().open_levels(2);
-        }
-        Data { shown, tree }
+        let mut data = Data {
+            text: Some(text),
+            tree: None,
+        };
+        data.draw();
+        data
     }
+
+    fn draw(&mut self) {
+        if let Some(tree) = self.text.as_mut().and_then(Written::read) {
+            self.tree = Some(tree);
+        }
+    }
+}
+
+/// 20,000 entries.
+fn list() -> String {
+    let entry = |i: u32| {
+        let level = ["info", "info", "warning", "info", "error"][i as usize % 5];
+        format!(
+            "{{\"id\": {i}, \"level\": \"{level}\", \"seconds\": {}}}",
+            i % 97
+        )
+    };
+    let entries: Vec<String> = (1..=20_000).map(entry).collect();
+    format!("[{}]", entries.join(",\n"))
 }
 
 /// The state of the four pages.
@@ -344,7 +378,9 @@ pub struct Viewers {
     divider: CompareState,
     photo: LazyCell<Photo>,
     offer: Offer,
-    data: Data,
+    /// What the page `json-tree` can show. Each is made when it is shown first.
+    data: [LazyCell<Data>; 3],
+    shown_data: usize,
 }
 
 impl Viewers {
@@ -356,7 +392,12 @@ impl Viewers {
             divider: CompareState::default(),
             photo: LazyCell::new(Photo::new),
             offer: Offer::new(false),
-            data: Data::new(0),
+            data: [
+                LazyCell::new(|| Data::new(0)),
+                LazyCell::new(|| Data::new(1)),
+                LazyCell::new(|| Data::new(2)),
+            ],
+            shown_data: 0,
         }
     }
 
@@ -389,35 +430,55 @@ fn choice(
         .build(k)
 }
 
+fn data(s: &Gallery) -> &Data {
+    &s.viewers.data[s.viewers.shown_data]
+}
+
+fn data_mut(s: &mut Gallery) -> &mut Data {
+    let shown = s.viewers.shown_data;
+    &mut s.viewers.data[shown]
+}
+
 /// The page `json-tree`.
 pub fn json_page(state: &Gallery, k: &Kit) -> El {
-    let data = &state.viewers.data;
-    let choice = choice(k, "json-data", "Data", &DATA, data.shown, |s, i| {
-        s.viewers.data = Data::new(i);
+    let (data, shown) = (self::data(state), state.viewers.shown_data);
+    let choice = choice(k, "json-data", "Data", &DATA, shown, |s, i| {
+        s.viewers.shown_data = i.min(DATA.len() - 1);
     });
-    // The accessors run only while the text could be read.
+    // The accessors run only while there is a tree.
     let main = match &data.tree {
-        Ok(_) => JsonTreeView::new(
+        Some(_) => JsonTreeView::new(
             "json",
-            DATA[data.shown].1,
+            DATA[shown].1,
             |s: &Gallery| {
-                let own = s.viewers.data.tree.as_ref();
-                own.unwrap_or_else(|_| unreachable!())
+                let tree = self::data(s).tree.as_ref();
+                tree.unwrap_or_else(|| unreachable!())
             },
             |s: &mut Gallery| {
-                let own = s.viewers.data.tree.as_mut();
-                own.unwrap_or_else(|_| unreachable!())
+                let tree = data_mut(s).tree.as_mut();
+                tree.unwrap_or_else(|| unreachable!())
             },
         )
         .build_in(state, k, &mut state.layers.borrow_mut()),
-        Err(error) => col().w_full().child(
+        None => col().w_full().child(
             Callout::danger()
                 .title("The text is no JSON")
-                .description(format!("{error}."))
+                .description("The line below the text says where. Correct it, and the data show.")
                 .build(k),
         ),
     };
-    layout::work(k, Some(layout::controls(k, [choice])), main, None)
+    let side = data.text.as_ref().map(|text| {
+        let editor = written::editor(
+            state,
+            k,
+            (&format!("json-{}", DATA[shown].0), COLUMN_ROWS),
+            text,
+            |g| data_mut(g).text.as_mut(),
+            |g| data_mut(g).draw(),
+        );
+        written::column(k, "json/side", [editor])
+    });
+    layout::work_with(k, EDIT, Some(layout::controls(k, [choice])), main, side)
 }
 
 /// The example `carousel`.

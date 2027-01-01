@@ -9,6 +9,7 @@ use crate::model::base::{Id, ModelError};
 
 #[cfg(test)]
 mod tests;
+mod text;
 
 /// The most steps of a proof.
 pub const MOST_STEPS: usize = 2_000;

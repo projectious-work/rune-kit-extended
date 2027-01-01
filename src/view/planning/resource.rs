@@ -9,15 +9,18 @@ use super::common::{
     Emit, Entry, Heights, Link, ListAction, PAGE, amount, choice, grouped_toolbar, handled, say,
     shell, some_titles, task_list, waiting_outline, way, with_pending, with_pending_count,
 };
+use super::desk::Shift;
+use super::desk_line::goes;
 use super::parts::words;
 use super::resource_state::{BucketSize, ResourceEvent, ResourceState};
+use super::staff::{WorkProposal, hand_of};
 use super::text::Dates;
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::Bucket;
+use crate::model::plan::{Bucket, Cause};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{clip, scroll_beside};
+use crate::view::render::{clip, pulled, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
 /// The widths of a column of time and of the names.
@@ -54,15 +57,16 @@ fn title(state: &ResourceState, task: usize) -> &str {
 
 /// How many tasks of a cell of a resource wait for an answer.
 fn waiting(state: &ResourceState, pending: &BTreeSet<Id>, resource: usize, from: i64) -> usize {
-    if pending.is_empty() {
+    if pending.is_empty() && state.proposals().is_empty() {
         return 0;
     }
     let to = from + state.step();
-    let causes = state.loads().causes(state.plan(), resource, from, to);
+    let (plan, loads) = state.drawn();
+    let causes = loads.causes(plan, resource, from, to);
     let tasks: BTreeSet<&Id> = causes
         .iter()
         .map(|c| state.plan().tasks()[c.task].id())
-        .filter(|id| pending.contains(id))
+        .filter(|id| pending.contains(id) || state.desk.waiting(id))
         .collect();
     tasks.len()
 }
@@ -75,7 +79,8 @@ fn cell_name(
 ) -> String {
     let (resource, from) = at;
     let to = from + state.step();
-    let sums = state.loads().bucket(state.plan(), resource, from, to);
+    let (plan, loads) = state.drawn();
+    let sums = loads.bucket(plan, resource, from, to);
     let date = Date::from_day_number(from).map_or_else(String::new, |d| dates(d));
     let when = match state.bucket() {
         BucketSize::Day => date,
@@ -101,7 +106,7 @@ fn cell_name(
                 fill(&messages.plan_over_days, &[("count", &days)])
             }
         };
-        let causes = state.loads().causes(state.plan(), resource, from, to);
+        let causes = loads.causes(plan, resource, from, to);
         let titles = causes.iter().map(|c| title(state, c.task));
         let list = some_titles(titles, messages);
         let from = fill(&messages.plan_from, &[("list", &list)]);
@@ -229,6 +234,9 @@ fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) ->
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.alt {
         return false;
+    }
+    if link.edit_key(s, event, "m", tx) {
+        return true;
     }
     let state = (link.get)(s);
     let (row, day, step) = (state.row, state.day, state.step());
@@ -373,7 +381,8 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
     let layout = measures(kit);
     let tokens = kit.ext::<PlanningTokens>();
     let to = from + state.step();
-    let sums = state.loads().bucket(state.plan(), resource, from, to);
+    let (plan, loads) = state.drawn();
+    let sums = loads.bucket(plan, resource, from, to);
     let cursor = state.row == resource && state.column_start(state.day, link.first) == from;
     let mut inside = Vec::new();
     if sums.load > 0 || sums.capacity > 0 {
@@ -390,7 +399,12 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
         if sums.is_over() {
             shown = shown.font(overline(kit));
         }
-        inside.push(shown.a11y_hidden());
+        inside.push(
+            shown
+                .truncate()
+                .max_w(COLUMN - layout.space.control)
+                .a11y_hidden(),
+        );
         inside.push(meter(kit, sums).a11y_hidden());
     }
     let ground = if sums.capacity == 0 {
@@ -399,9 +413,11 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
         tokens.working
     };
     let id = state.plan().resources()[resource].id().clone();
+    let own = format!("{}/cell/{id}/{from}", state.key);
     let press = link.clone();
+    let offered = offered(state, (resource, from));
     let mut out = col()
-        .key(format!("{}/cell/{id}/{from}", state.key))
+        .key(own)
         .role("gridcell")
         .label(cell_name(
             state,
@@ -426,15 +442,19 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
             } else {
                 move_to(&press, s, resource, from, tx);
             }
+            press.choose(s, offered.as_ref(), tx);
         }))
     });
-    let holds_current = state.current().is_some_and(|current| {
-        let causes = state.loads().causes(state.plan(), resource, from, to);
-        causes
-            .iter()
-            .any(|c| state.plan().tasks()[c.task].id() == current)
-    });
-    if holds_current {
+    out = pulled_cell(link, draw, out, (resource, from));
+    let causes = loads.causes(plan, resource, from, to);
+    let holds = |task: &Id| causes.iter().any(|c| plan.tasks()[c.task].id() == task);
+    let shift = state.desk.shift.as_ref();
+    let here = shift.is_some_and(|shift| goes_here(state, shift, resource) && holds(&shift.task));
+    if here {
+        let goes = goes(kit).key(format!("{}/goes/{id}/{from}", state.key));
+        out = out.child(goes.w(COLUMN).h(link.high.resource).absolute(0.0, 0.0));
+    }
+    if state.current().is_some_and(holds) {
         let selection = kit.ext::<ChartTokens>().selection;
         out = out.fill(selection.alpha(selection.a * 0.2));
     }
@@ -443,13 +463,55 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
     }
     if cursor {
         out.border(layout.shape.line_strong, kit.c.border_focus)
-    } else if sums.is_over() {
+    } else if sums.is_over() && !here {
         out.border(layout.shape.line_strong, tokens.conflict)
     } else {
         // Each cell draws two of its edges, so that no line is drawn twice.
         let line = layout.shape.line;
         out.border_sides([line, 0.0, 0.0, line], kit.c.border_muted)
     }
+}
+
+/// Whether the preview is about the work of this resource.
+fn goes_here(state: &ResourceState, shift: &Shift, resource: usize) -> bool {
+    let work = shift.work.as_ref();
+    let hand = work.and_then(|work| hand_of(state.plan(), work));
+    shift.lane.or(hand) == Some(resource)
+}
+
+/// The task that a cell offers to change: the current one, else the one that loads it most. It is of
+/// the plan itself, so that the cell keeps its handler while the preview empties it.
+fn offered(state: &ResourceState, (resource, from): (usize, i64)) -> Option<Id> {
+    let causes = state
+        .loads()
+        .causes(state.plan(), resource, from, from + state.step());
+    let id = |cause: &Cause| state.plan().tasks()[cause.task].id();
+    let current = causes.iter().find(|&c| Some(id(c)) == state.current());
+    let found = current.or(causes.iter().max_by_key(|c| c.load));
+    found.map(|cause| id(cause).clone())
+}
+
+/// The cell with a pointer that pulls the work of the task that it offers. A finger pulls only the current task; elsewhere it scrolls.
+fn pulled_cell<S: 'static>(
+    link: &Ties<S>,
+    draw: &Draw<'_>,
+    cell: El,
+    (resource, from): (usize, i64),
+) -> El {
+    let state = draw.state;
+    if !link.live || !link.editable {
+        return cell;
+    }
+    let task = offered(state, (resource, from));
+    let Some(task) = task.filter(|t| !link.touch || state.current() == Some(t)) else {
+        return cell;
+    };
+    let link = link.clone();
+    let shown = resource - draw.rows.start;
+    let corner = [0.0, shown as f32 * link.high.resource];
+    pulled(cell, link.touch, move |s: &mut S, pull, tx| {
+        link.pull_work(s, &task, (resource, corner), pull, tx);
+    })
 }
 
 /// The name of a resource with its capacity.
@@ -461,7 +523,7 @@ fn name_cell(draw: &Draw<'_>, resource: usize) -> El {
     let who = &state.plan().resources()[resource];
     let capacity = amount(i64::from(who.capacity()) * 1_000, &messages);
     let mut under = fill(&messages.plan_per_day, &[("amount", &capacity)]);
-    let without = state.loads().without_days(resource);
+    let without = state.drawn().1.without_days(resource);
     if without > 0 {
         let count = without.to_string();
         let without = fill(&messages.plan_without_days, &[("count", &count)]);
@@ -519,9 +581,8 @@ fn list<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit) -> Option<
     state.cursor().filter(|_| state.open)?;
     let messages = &link.messages;
     let from = state.column_start(state.day, link.first);
-    let causes = state
-        .loads()
-        .causes(state.plan(), state.row, from, from + state.step());
+    let (plan, loads) = state.drawn();
+    let causes = loads.causes(plan, state.row, from, from + state.step());
     let page = state.page.min(causes.len().saturating_sub(1) / PAGE);
     let entries = causes.iter().skip(page * PAGE).take(PAGE).map(|cause| {
         let task = state.plan().tasks()[cause.task].id().clone();
@@ -534,7 +595,7 @@ fn list<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit) -> Option<
             current: state.current() == Some(&task),
             text: with_pending(
                 fill(&messages.plan_cause, &values),
-                link.pending.contains(&task),
+                link.pending.contains(&task) || state.desk.waiting(&task),
                 messages,
             ),
             task,
@@ -591,6 +652,32 @@ impl<S: 'static> ResourceView<S> {
         self
     }
 
+    /// Lets the user change the plan: move the work of a task to other days, give it to someone else,
+    /// change its amount, add and remove people. Each step asks
+    /// [`ResourceView::on_proposal`] once; the plan stays until the host sets another one. Off unless
+    /// turned on.
+    pub fn editable(mut self, editable: bool) -> ResourceView<S> {
+        self.link.editable = editable;
+        self.link.structured = editable;
+        self
+    }
+
+    /// The tasks that the user cannot change.
+    pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> ResourceView<S> {
+        self.link.locked = std::rc::Rc::new(tasks.into_iter().collect());
+        self
+    }
+
+    /// Reports each change that the user asks for. The host answers with [`ResourceState::accept`] or
+    /// [`ResourceState::reject`].
+    pub fn on_proposal(
+        mut self,
+        f: impl Fn(&mut S, WorkProposal, &mut Tx) + 'static,
+    ) -> ResourceView<S> {
+        self.link.asks = Some(std::rc::Rc::new(f));
+        self
+    }
+
     /// Reports each completed action.
     pub fn on_event(
         mut self,
@@ -612,6 +699,10 @@ impl<S: 'static> ResourceView<S> {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
+        let mut layer = Vec::new();
+        let (above, below) = self
+            .link
+            .around(state, kit, state.size[0] + NAMES, &mut layer);
         let link = self.link.clone();
         let escape = self.link.clone();
         root.on_key(move |s: &mut S, event, tx| {
@@ -621,8 +712,11 @@ impl<S: 'static> ResourceView<S> {
             }
             take
         })
+        .children(above)
         .child(self.grid(state, kit, link))
         .children(list(&self.link, state, kit))
+        .children(below)
+        .children(layer)
     }
 
     /// The cells alone, without handlers, for a story whose host has no state.
@@ -647,7 +741,10 @@ impl<S: 'static> ResourceView<S> {
             rows: top..(top + state.rows_in(link.high.resource)).min(state.count()),
         };
         let count = state.count().to_string();
-        let summary = fill(&link.messages.plan_resources, &[("count", &count)]);
+        let mut summary = fill(&link.messages.plan_resources, &[("count", &count)]);
+        if link.editable {
+            summary = format!("{summary}. {}", link.work.resource_keys);
+        }
         let mut room = el()
             .grow(1.0)
             .self_stretch()
@@ -658,7 +755,9 @@ impl<S: 'static> ResourceView<S> {
             // The room of the cells is that of the body, without the names.
             room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
                 let size = [(width - NAMES).max(0.0), height];
-                (measure.get_mut)(s).resize(size, measure.high.resource);
+                let state = (measure.get_mut)(s);
+                state.first = measure.first;
+                state.resize(size, measure.high.resource);
             })
         });
         // No higher than its rows, so that the list of a cell stands right below them.

@@ -5,7 +5,7 @@ use crate::model::base::{Id, ModelError};
 
 /// How a point gets its place.
 #[derive(Clone, Debug, PartialEq)]
-enum Place {
+pub(super) enum Place {
     At([f64; 2]),
     Between([Id; 2], f64),
     Turned([Id; 2], f64),
@@ -104,6 +104,10 @@ impl FigurePoint {
 
     pub(crate) fn has_dot(&self) -> bool {
         self.dot
+    }
+
+    pub(super) fn way(&self) -> &Place {
+        &self.place
     }
 
     /// Computes its place from the points before it.

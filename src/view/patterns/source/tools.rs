@@ -32,7 +32,7 @@ pub(in crate::view) fn head(
         .color(kit.c.text_strong)
         .grow(1.0)
         .min_w(0.0)
-        .single_line();
+        .wrap();
     let buttons = tools.into_iter().map(|tool| {
         let button = IconButton::new(tool.sign)
             .variant(IconButtonVariant::Ghost)
@@ -69,6 +69,7 @@ pub(in crate::view) fn head(
 pub(in crate::view) fn status(
     key: &str,
     mistake: Option<String>,
+    drawn: bool,
     texts: &SourceMessages,
     kit: &Kit,
 ) -> El {
@@ -80,7 +81,9 @@ pub(in crate::view) fn status(
             } else {
                 "."
             };
-            (format!("{mistake}{end} {}", texts.kept), kit.c.danger.fg)
+            let kept = if drawn { "" } else { texts.kept.as_str() };
+            let line = format!("{mistake}{end} {kept}");
+            (line.trim_end().to_owned(), kit.c.danger.fg)
         }
         None => (texts.fine.clone(), kit.c.text_muted),
     };

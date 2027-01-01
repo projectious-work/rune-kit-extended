@@ -1,0 +1,31 @@
+slug = "workbench-examples"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "workbench-examples@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The workbenches are pages of the example, beside the library."
+module = "Each workbench is one file of the gallery."
+network = "The example opens no connection."
+data = "Nothing is stored; all data are made up."
+process = "Users work in linked panels, in any order."
+messages = "Only the panels of one page share data."
+code = false
+breaking = "Only the example gallery changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The workbench Project"
+caption = "The plan, the work of the people and the properties of a task change one plan."
+alt = "A page with three panels: a Gantt chart with buttons to create, rename and move tasks, the work of three people by day with buttons to change it, and the properties of the current task."
+file = "design/project.png"

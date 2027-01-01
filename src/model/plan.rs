@@ -10,6 +10,7 @@
 //! compare a plan against (`gantt-view`).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Date, Instant};
@@ -48,12 +49,15 @@ mod tests_network;
 #[cfg(test)]
 mod tests_props;
 #[cfg(test)]
+mod tests_staff;
+#[cfg(test)]
 mod tests_tree;
 #[cfg(test)]
 mod tests_views;
 mod together;
 mod tree;
 mod ways;
+mod work;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
 pub use capacity::{
@@ -85,6 +89,7 @@ pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
 pub use schedule::{Kind, Scheduled};
 pub use spans::{Spans, days_of, plan_days};
 pub use tree::{Branch, TreePlace};
+pub use work::WorkChange;
 
 /// The longest lag of a dependency in either direction, in minutes: 3,650 days.
 const MOST_LAG: i64 = 3_650 * 24 * 60;
@@ -312,7 +317,9 @@ impl Dependency {
 pub struct Plan {
     tasks: Vec<Task>,
     dependencies: Vec<Dependency>,
-    places: HashMap<Id, usize>,
+    /// Shared between plans, as what hangs on the tasks: a drag makes a plan at each step that
+    /// differs in one task only.
+    places: Arc<HashMap<Id, usize>>,
     parents: Vec<Option<usize>>,
     children: Vec<Vec<usize>>,
     /// The place of each task among its siblings, from 0.
@@ -324,8 +331,8 @@ pub struct Plan {
     links: Vec<[usize; 2]>,
     /// For each task the positions of the dependencies that lead to it.
     incoming: Vec<Vec<usize>>,
-    resources: Vec<Resource>,
-    assignments: Vec<Assignment>,
+    resources: Arc<Vec<Resource>>,
+    assignments: Arc<Vec<Assignment>>,
     /// For each assignment the positions of its task and resource.
     assigned: Vec<[usize; 2]>,
 }
@@ -399,15 +406,15 @@ impl Plan {
             incoming,
             tasks,
             dependencies,
-            places,
+            places: Arc::new(places),
             parents,
             children,
             ranks,
             order,
             depths,
             links,
-            resources: Vec::new(),
-            assignments: Vec::new(),
+            resources: Arc::default(),
+            assignments: Arc::default(),
             assigned: Vec::new(),
         })
     }

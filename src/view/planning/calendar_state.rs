@@ -4,6 +4,9 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use rune::Tx;
+
+use super::common::Link;
 use super::desk::{self, Desk, Grab, Moves};
 use super::edit::PlanProposal;
 use super::words;
@@ -145,7 +148,9 @@ impl CalendarState {
         self.weeks.get_mut().clear();
         self.ranges.get_mut().clear();
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
-        self.desk.reconcile(&plan);
+        if self.desk.reconcile(&self.plan, &plan) {
+            self.day_before = None;
+        }
         self.plan = plan;
         self.page = 0;
     }
@@ -291,6 +296,7 @@ impl CalendarState {
 
 impl Moves for CalendarState {
     type Event = CalendarEvent;
+    type Asks = PlanProposal;
 
     fn desk(&self) -> &Desk {
         &self.desk
@@ -381,7 +387,12 @@ impl Moves for CalendarState {
         CalendarEvent::CurrentChanged(task)
     }
 
-    fn proposed(proposal: PlanProposal) -> CalendarEvent {
-        CalendarEvent::Proposed(proposal)
+    fn propose<S>(
+        link: &Link<S, Self, CalendarEvent>,
+        s: &mut S,
+        proposal: PlanProposal,
+        tx: &mut Tx,
+    ) {
+        link.send(s, CalendarEvent::Proposed(proposal), tx);
     }
 }

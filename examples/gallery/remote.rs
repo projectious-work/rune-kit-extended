@@ -1,16 +1,17 @@
 //! The page `data-grid-remote` (`grid-data-providers@v1`): 100,000 made-up orders that the
-//! grid reads in blocks.
+//! grid reads in blocks and sends changed cells back for.
 //!
-//! The gallery is also the server: it sorts and filters, and it can hold its answers back, so that
-//! the user delivers or fails them in any order. No clock and no network take part.
+//! The gallery is also the server: it sorts, filters and stores what is changed, and it can hold its
+//! answers back, so that the user delivers or fails them in any order. No clock and no network take part.
 
 use std::collections::BTreeSet;
 
 use rune::{El, ScrollSpec, Tx, col, row, text};
 use rune_kit_extended::model::base::{Applied, Id, RequestId};
 use rune_kit_extended::model::grid::{
-    Block, BlockRequest, Capabilities, CellValue, ColumnSpec, Filter, FilterSpec, PlanRow, Query,
-    RemoteLimits, RemoteRequests, RemoteRow, RemoteRows, RowSource, ViewConfig, plan,
+    Block, BlockRequest, Blocked, Capabilities, CellChange, CellValue, ColumnSpec, Direction,
+    EditHistory, Filter, FilterSpec, PlanRow, Query, RemoteLimits, RemoteRequests, RemoteRow,
+    RemoteRows, RowSource, ViewConfig, plan,
 };
 use rune_kit_extended::rune_kit::{Button, Checkbox, ControlSize, Kit};
 use rune_kit_extended::view::grid::{
@@ -18,6 +19,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::parts::{Orders, columns};
+use super::patterns::button as tool;
 use super::{Gallery, layout, phone, space};
 
 /// How many orders the made-up server has.
@@ -85,6 +87,10 @@ pub struct Remote {
     holding: bool,
     /// The requests that the server has not answered, the oldest first.
     held: Vec<BlockRequest>,
+    /// The changes that the server has not answered, the oldest first.
+    edits: Vec<Vec<CellChange>>,
+    /// What the server took, for undo.
+    history: EditHistory,
     /// Those of them that the grid's rows still wait for.
     open: BTreeSet<RequestId>,
     said: String,
@@ -92,11 +98,9 @@ pub struct Remote {
 
 impl Remote {
     pub fn new() -> Remote {
-        // This server takes no edits.
         let columns: Vec<ColumnSpec> = columns()
             .into_iter()
             .map(|c| ColumnSpec {
-                editor: None,
                 aggregate: None,
                 ..c
             })
@@ -112,8 +116,10 @@ impl Remote {
             server: None,
             holding: false,
             held: Vec::new(),
+            edits: Vec::new(),
+            history: EditHistory::default(),
             open: BTreeSet::new(),
-            said: "Rows are read as they come into view".into(),
+            said: "Rows are read as they come into view. Type into a cell to change it.".into(),
         }
     }
 
@@ -187,8 +193,93 @@ impl Remote {
         if !self.holding {
             let waiting: Vec<RequestId> = self.held.iter().map(|r| r.request_id).collect();
             waiting.into_iter().for_each(|id| self.serve(id, false));
+            while !self.edits.is_empty() {
+                self.decide(true);
+            }
             self.reload();
         }
+    }
+
+    /// Sends a change to the server. Until it answers, the grid keeps the old values and marks the
+    /// rows.
+    fn edited(&mut self, changes: Vec<CellChange>) {
+        if self.rows.hold(&changes).is_err() {
+            self.said = "Too many changes wait for the server".into();
+            return;
+        }
+        self.edits.push(changes);
+        if self.holding {
+            self.said = "Sent, the server has not answered yet".into();
+        } else {
+            self.decide(true);
+        }
+    }
+
+    /// Stores what the server took and shows it. Requests on their way may bring the old values, so
+    /// the grid asks for those rows again.
+    fn store(&mut self, changes: &[CellChange]) {
+        let server = self.server.get_or_insert_with(Server::new);
+        changes.iter().for_each(|c| server.orders.apply(c));
+        let cancelled = self.rows.accept(changes);
+        self.cancelled(&cancelled);
+        self.reload();
+    }
+
+    /// The server's answer to the oldest change.
+    fn decide(&mut self, take: bool) {
+        if self.edits.is_empty() {
+            return;
+        }
+        let changes = self.edits.remove(0);
+        let count = changes.len();
+        if take {
+            self.store(&changes);
+            self.history.accepted(changes);
+            self.said = format!("The server stored it, cells changed: {count}");
+        } else {
+            self.rows.reject(&changes);
+            self.reload();
+            self.said = format!("The server refused it, cells kept: {count}");
+        }
+    }
+
+    /// Takes a change back or makes it again.
+    fn step(&mut self, direction: Direction) {
+        let orders = &self.server.get_or_insert_with(Server::new).orders;
+        let (proposal, done) = match direction {
+            Direction::Undo => (self.history.undo(orders), "Undone"),
+            Direction::Redo => (self.history.redo(orders), "Redone"),
+        };
+        self.said = match proposal {
+            Ok(proposal) => {
+                if self.history.accept(&proposal) == Applied::Accepted {
+                    self.store(&proposal.changes);
+                }
+                format!("{done}, cells changed: {}", proposal.changes.len())
+            }
+            Err(Blocked::Empty) => "No change left in this direction".into(),
+            Err(Blocked::Changed(cells)) => {
+                format!("Not possible, cells changed since: {}", cells.len())
+            }
+        };
+    }
+
+    /// Whether the server may hold other orders than at the start.
+    fn touched(&self) -> bool {
+        self.history.undo_len() + self.history.redo_len() + self.edits.len() > 0
+    }
+
+    /// Brings back the orders of the start.
+    fn reset(&mut self) {
+        while !self.edits.is_empty() {
+            self.decide(false);
+        }
+        self.history.clear();
+        self.server = None;
+        let cancelled = self.rows.reset();
+        self.cancelled(&cancelled);
+        self.reload();
+        self.said = "The orders are as at the start".into();
     }
 
     /// Takes over a new arrangement; a new query drops what is loaded.
@@ -224,6 +315,9 @@ impl Remote {
             DataGridEvent::SelectionChanged(rows) => {
                 self.said = format!("Selected rows: {}", rows.len());
             }
+            DataGridEvent::Edited(changes) => self.edited(changes),
+            DataGridEvent::Undo => self.step(Direction::Undo),
+            DataGridEvent::Redo => self.step(Direction::Redo),
             _ => {}
         }
     }
@@ -284,11 +378,28 @@ fn queue(k: &Kit, page: &Remote) -> El {
     let newest = page.held.last().map(|r| r.request_id);
     let waited = page.held.iter().map(|r| r.request_id);
     let failing = waited.filter(|id| page.open.contains(id)).min();
-    let buttons = row().gap(space::of(k).related).items_center().children([
-        button("Deliver oldest", "oldest", oldest, false),
-        button("Deliver newest", "newest", newest, false),
-        button("Fail one", "fail", failing, true),
-    ]);
+    let answer = |label: &str, key: &str, take: bool| {
+        Button::new(label)
+            .control_size(ControlSize::Small)
+            .press_on_return(true)
+            .on_press(move |g: &mut Gallery, _: &mut Tx| page_mut(g).decide(take))
+            .build(k)
+            .key(format!("remote/{key}"))
+    };
+    let answers = [
+        answer("Store the change", "store", true),
+        answer("Refuse the change", "refuse", false),
+    ];
+    let buttons = row()
+        .flex_wrap()
+        .gap(space::of(k).related)
+        .items_center()
+        .children([
+            button("Deliver oldest", "oldest", oldest, false),
+            button("Deliver newest", "newest", newest, false),
+            button("Fail one", "fail", failing, true),
+        ])
+        .children(answers.into_iter().filter(|_| !page.edits.is_empty()));
     let cards: Vec<El> = page
         .held
         .iter()
@@ -328,10 +439,24 @@ fn queue(k: &Kit, page: &Remote) -> El {
     ])
 }
 
+fn reported(g: &mut Gallery, event: DataGridEvent, _: &mut Tx) {
+    page_mut(g).event(event);
+}
+
+/// The grid, which the page draws and the root pastes into.
+fn table() -> DataGrid<Gallery, RemoteRows> {
+    DataGrid::new("Remote orders", grid, grid_mut, rows).on_event(reported)
+}
+
+/// Hands a paste of the window to the grid of the page.
+pub fn paste(state: &mut Gallery, text: &str, tx: &mut Tx) {
+    table().take_paste(state, text, tx);
+}
+
 /// The page `data-grid-remote`.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let page = page_of(state);
-    let controls = [
+    let mut controls = vec![
         Checkbox::new(page.holding)
             .label("Hold answers back")
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_holding())
@@ -343,11 +468,21 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             .build(k)
             .key("remote/paid"),
     ];
+    if page.history.undo_len() > 0 {
+        controls.push(tool(k, "remote/undo", "Undo last change", |g| {
+            page_mut(g).step(Direction::Undo);
+        }));
+    }
+    if page.touched() {
+        controls.push(tool(k, "remote/reset", "Reset", |g| {
+            page_mut(g).reset();
+        }));
+    }
     let said = layout::status(k, "remote/said", &page.said);
-    let report = |g: &mut Gallery, event, _: &mut Tx| page_mut(g).event(event);
-    let table = DataGrid::new("Remote orders", grid, grid_mut, rows)
+    let report = reported;
+    let table = table()
         .cards(phone::compact(k).on)
-        .on_event(report)
+        .pending(page.rows.pending())
         .build(state, k);
     let failures = LoadFailures::new("remote", page.rows.failures())
         .on_retry(|g: &mut Gallery, first, _| {

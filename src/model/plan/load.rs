@@ -88,6 +88,41 @@ impl Loads {
     /// The work of `plan`, placed on the dates of `zone`. `calendar` holds for the resources
     /// without one of their own.
     pub fn new(plan: &Plan, zone: &Zone, calendar: &WorkCalendar) -> Loads {
+        Loads::of(plan, zone, calendar, None)
+    }
+
+    /// The work of a plan that differs from that of these loads only for the resources `touched`, as
+    /// `Plan::touched` names them.
+    pub(crate) fn reworked(
+        &self,
+        plan: &Plan,
+        (zone, calendar): (&Zone, &WorkCalendar),
+        touched: &[usize],
+    ) -> Loads {
+        let new = Loads::of(plan, zone, calendar, Some(touched));
+        let mut out = self.clone();
+        out.placed.resize(new.placed.len(), None);
+        for (at, placed) in new.placed.into_iter().enumerate() {
+            if touched.binary_search(&plan.assigned()[at][1]).is_ok() {
+                out.placed[at] = placed;
+            }
+        }
+        for (at, spans) in new.spans.into_iter().enumerate() {
+            if touched.contains(&at) {
+                out.spans[at] = spans;
+                out.without_days[at] = new.without_days[at];
+            }
+        }
+        out
+    }
+
+    /// The work of all resources, or only that of some, whose positions are in order.
+    pub(super) fn of(
+        plan: &Plan,
+        zone: &Zone,
+        calendar: &WorkCalendar,
+        only: Option<&[usize]>,
+    ) -> Loads {
         let schedule = plan.schedule(zone);
         let calendars: Vec<WorkCalendar> = plan
             .resources()
@@ -100,6 +135,9 @@ impl Loads {
         let mut without_days = vec![0; calendars.len()];
         let mut placed = vec![None; plan.assignments().len()];
         for (at, &[task, resource]) in plan.assigned().iter().enumerate() {
+            if only.is_some_and(|only| only.binary_search(&resource).is_err()) {
+                continue;
+            }
             let scheduled = &schedule[task];
             let days = days_of(scheduled).filter(|_| scheduled.kind != super::Kind::Milestone);
             let Some([first, end]) = days else {

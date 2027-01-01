@@ -5,9 +5,11 @@
 //! with the persons who have a condition. Each reads the usual text format and says where a text is
 //! wrong. All input counts as foreign: it is limited, and no function calls itself.
 
+mod aid;
 mod alignment;
 mod columns;
 mod family;
+mod family_text;
 mod membrane;
 mod motif;
 mod pedigree;
@@ -22,6 +24,7 @@ mod wheel;
 pub use alignment::{Alignment, Sequence};
 pub use columns::{Column, Shade, Shading};
 pub use family::FamilyPlaces;
+pub use family_text::FamilyError;
 pub use membrane::{Membrane, Side};
 pub use pedigree::{Affection, Pedigree, Person, Sex, Twins, Union};
 pub use phylogeny::{Branches, CladePlaces, Phylogeny, Taxon};

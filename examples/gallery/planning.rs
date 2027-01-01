@@ -1,6 +1,6 @@
 //! The pages of the group "Planning": a made-up project as a plan, a roadmap, a calendar and a resource view
-//! (`gantt-view@v2`, `gantt-editing@v3`, `planning-views@v2`). The gallery is the host: it accepts
-//! or refuses each change that the plan, the roadmap or the calendar proposes, shows the accepted plan in all four views
+//! (`gantt-view@v2`, `gantt-editing@v3`, `planning-views@v3`). The gallery is the host: it accepts
+//! or refuses each change that a view proposes, shows the accepted plan in all four views
 //! and keeps the selected task when the view changes.
 
 use std::collections::HashSet;
@@ -11,14 +11,15 @@ use super::{Gallery, export, layout, phone, space};
 use rune::{El, col, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
-    Assignment, Baseline, Constraint, ConstraintKind, Dependency, DependencyKind, Plan, PlanChange,
-    Planned, Resource, SlackRules, Task, TaskGroup, Timing,
+    Assignment, Baseline, Constraint, ConstraintKind, Dependency, DependencyKind, Plan, Planned,
+    Resource, SlackRules, Task, TaskGroup, Timing, WorkChange,
 };
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::planning::{
     CalendarEvent, CalendarState, CalendarView, GanttEvent, GanttState, GanttView, PlanProposal,
     ResourceEvent, ResourceState, ResourceView, RoadmapEvent, RoadmapState, RoadmapView,
+    WorkProposal,
 };
 
 /// What the host does with a proposed change.
@@ -34,6 +35,33 @@ const ANSWERS: [(Answer, &str, &str); 3] = [
     (Answer::Refuse, "refuse", "Refuse"),
     (Answer::Later, "later", "Ask me"),
 ];
+
+/// A change that waits for the answer of the host.
+struct Asked {
+    number: u64,
+    change: WorkChange,
+    contradicts: usize,
+}
+
+impl From<&PlanProposal> for Asked {
+    fn from(proposal: &PlanProposal) -> Asked {
+        Asked {
+            number: proposal.number,
+            change: proposal.change.clone().into(),
+            contradicts: proposal.contradicts.len(),
+        }
+    }
+}
+
+impl From<&WorkProposal> for Asked {
+    fn from(proposal: &WorkProposal) -> Asked {
+        Asked {
+            number: proposal.number,
+            change: proposal.change.clone(),
+            contradicts: proposal.contradicts.len(),
+        }
+    }
+}
 
 /// The view of the plan that is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +86,7 @@ pub struct Planning {
     said: String,
     answer: Answer,
     /// The accepted changes, for undo.
-    done: Vec<PlanChange>,
+    done: Vec<WorkChange>,
     /// Whether the plan may be another one than at the start.
     touched: bool,
 }
@@ -203,8 +231,8 @@ impl Planning {
     }
 
     /// Takes a change into the plan. Whether the plan allows it.
-    fn apply(&mut self, change: &PlanChange) -> bool {
-        let Ok(plan) = self.gantt.plan().applied(change) else {
+    fn apply(&mut self, change: &WorkChange) -> bool {
+        let Ok(plan) = self.gantt.plan().worked(change) else {
             return false;
         };
         self.set_plan(plan);
@@ -222,7 +250,13 @@ impl Planning {
     /// Shows the plan of the start again. What waits for an answer is answered with no.
     fn reset(&mut self) {
         let shown = self.shown;
-        for view in [Shown::Plan, Shown::Roadmap, Shown::Calendar] {
+        let views = [
+            Shown::Plan,
+            Shown::Roadmap,
+            Shown::Calendar,
+            Shown::Resources,
+        ];
+        for view in views {
             self.shown = view;
             while let Some(proposal) = self.first_open() {
                 self.answered(&proposal, Some("The plan was reset"));
@@ -236,18 +270,18 @@ impl Planning {
     }
 
     /// The oldest open proposal of the shown view.
-    fn first_open(&self) -> Option<PlanProposal> {
+    fn first_open(&self) -> Option<Asked> {
         let open = match self.shown {
             Shown::Plan => self.gantt.proposals(),
             Shown::Roadmap => self.roadmap.proposals(),
             Shown::Calendar => self.calendar.proposals(),
-            Shown::Resources => &[],
+            Shown::Resources => return self.resources.proposals().first().map(Asked::from),
         };
-        open.first().cloned()
+        open.first().map(Asked::from)
     }
 
     /// Gives the shown view the answer: a reason where the change is refused.
-    fn answered(&mut self, proposal: &PlanProposal, refused: Option<&str>) {
+    fn answered(&mut self, proposal: &Asked, refused: Option<&str>) {
         let number = proposal.number;
         // The proposal is one that the view holds open, so the answer cannot be late.
         let _ = match (self.shown, refused) {
@@ -257,7 +291,8 @@ impl Planning {
             (Shown::Roadmap, Some(reason)) => self.roadmap.reject(number, reason),
             (Shown::Calendar, None) => self.calendar.accept(number),
             (Shown::Calendar, Some(reason)) => self.calendar.reject(number, reason),
-            (Shown::Resources, _) => return,
+            (Shown::Resources, None) => self.resources.accept(number),
+            (Shown::Resources, Some(reason)) => self.resources.reject(number, reason),
         };
     }
 
@@ -292,7 +327,7 @@ impl Planning {
                 "Drag a task to other days or into another lane, and its ends to change its length."
             }
             Shown::Calendar => "Drag a task to another day, and its ends to change its length.",
-            _ => "Choose a task: the other views of the plan go to it too.",
+            Shown::Resources => "Drag the work of a day to other days, or to another person.",
         }
     }
 
@@ -301,27 +336,27 @@ impl Planning {
         self.said = format!("Current: {task}");
     }
 
-    fn accept(&mut self, proposal: &PlanProposal) {
+    fn accept(&mut self, proposal: &Asked) {
         if !self.apply(&proposal.change) {
             self.answered(proposal, Some("The plan has changed"));
             return;
         }
         self.answered(proposal, None);
         self.done.push(proposal.change.clone());
-        self.said = if proposal.contradicts.is_empty() {
+        self.said = if proposal.contradicts == 0 {
             "Change accepted".into()
         } else {
-            let count = proposal.contradicts.len();
+            let count = proposal.contradicts;
             format!("Change accepted; dependencies it contradicts: {count}")
         };
     }
 
-    fn refuse(&mut self, proposal: &PlanProposal) {
+    fn refuse(&mut self, proposal: &Asked) {
         self.answered(proposal, Some("The host refuses changes"));
         self.said = "Change refused".into();
     }
 
-    fn proposed(&mut self, proposal: &PlanProposal) {
+    fn proposed(&mut self, proposal: &Asked) {
         match self.answer {
             Answer::Accept => self.accept(proposal),
             Answer::Refuse => self.refuse(proposal),
@@ -374,7 +409,7 @@ impl Planning {
             }
             GanttEvent::BaselineShown(false) => "Baseline hidden".into(),
             GanttEvent::Proposed(proposal) => {
-                self.proposed(proposal);
+                self.proposed(&proposal.into());
                 return;
             }
             _ => return,
@@ -417,7 +452,7 @@ fn view(state: &Gallery, k: &Kit) -> El {
             .structure(true)
             .on_event(|g: &mut Gallery, event, _| match event {
                 RoadmapEvent::CurrentChanged(task) => g.planning.choose(&task),
-                RoadmapEvent::Proposed(proposal) => g.planning.proposed(&proposal),
+                RoadmapEvent::Proposed(proposal) => g.planning.proposed(&(&proposal).into()),
                 _ => {}
             });
             if let Some(today) = today {
@@ -435,7 +470,7 @@ fn view(state: &Gallery, k: &Kit) -> El {
             .editable(true)
             .on_event(|g: &mut Gallery, event, _| match event {
                 CalendarEvent::CurrentChanged(task) => g.planning.choose(&task),
-                CalendarEvent::Proposed(proposal) => g.planning.proposed(&proposal),
+                CalendarEvent::Proposed(proposal) => g.planning.proposed(&(&proposal).into()),
                 _ => {}
             });
             if let Some(today) = today {
@@ -456,6 +491,10 @@ fn view(state: &Gallery, k: &Kit) -> El {
                 |g: &Gallery| &g.planning.resources,
                 |g| &mut g.planning.resources,
             )
+            .editable(true)
+            .on_proposal(|g: &mut Gallery, proposal, _| {
+                g.planning.proposed(&(&proposal).into());
+            })
             .on_event(|g: &mut Gallery, event, _| {
                 if let ResourceEvent::CurrentChanged(task) = event {
                     g.planning.choose(&task);
@@ -532,10 +571,7 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let planning = &state.planning;
-    let mut items = Vec::new();
-    if planning.shown != Shown::Resources {
-        items = tools(planning, k);
-    }
+    let mut items = tools(planning, k);
     items.push(layout::status(k, "planning/said", planning.words()));
     let mut parts = [
         layout::controls(k, items),

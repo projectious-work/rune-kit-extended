@@ -14,6 +14,7 @@ mod arrange;
 mod look;
 #[cfg(test)]
 mod tests;
+mod text;
 
 /// The most wires of a [`QuantumCircuit`].
 pub const MOST_QUANTUM_WIRES: usize = 100;

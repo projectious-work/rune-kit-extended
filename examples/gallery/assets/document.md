@@ -1,6 +1,6 @@
 # The document viewer
 
-This page shows a **Markdown document** as an application can receive it from anyone. Use the contents on the left, or
+This page shows a **Markdown document** as an application can receive it from anyone. Use the contents beside it, or
 search for *muller*: the search finds Müller as well.
 
 ## Links

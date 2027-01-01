@@ -4,6 +4,7 @@
 //! A [`Song`] is read from the notation of `ChordPro`, a [`Tab`] from the lines that players write
 //! with hyphens and numbers. Neither is a score: there are no notes on five lines and no rhythm.
 
+mod aid;
 mod arrange;
 mod chord;
 mod fingering;

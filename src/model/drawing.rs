@@ -20,8 +20,11 @@ mod mindmap_label;
 mod mindmap_places;
 #[cfg(test)]
 mod mindmap_tests;
+mod norms;
 mod notation;
+mod parts;
 mod petri;
+mod phrase;
 mod proof;
 mod quantum;
 mod relations;
@@ -32,6 +35,7 @@ mod syntax;
 mod tests;
 mod texts;
 mod timing;
+mod wave_aid;
 
 pub use arrows_diagram::{
     CommutativeDiagram, DiagramArrow, DiagramCell, DiagramObject, LabelSide, MOST_ARROWS,

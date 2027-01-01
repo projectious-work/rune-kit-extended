@@ -13,6 +13,7 @@ mod look;
 mod route;
 #[cfg(test)]
 mod tests;
+mod text;
 
 /// The most parts of a [`Logic`].
 pub const MOST_LOGIC_PARTS: usize = 400;

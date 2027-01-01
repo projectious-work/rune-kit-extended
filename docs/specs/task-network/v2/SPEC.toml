@@ -1,0 +1,45 @@
+slug = "task-network"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "task-network@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The network is one more view inside the library."
+module = "The network stands in the existing modules for plans."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The view proposes, the application decides."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A network with a selected task"
+caption = "Critical tasks and links are red and carry a sign."
+alt = "Boxes from left to right joined by arrows. Sketches, Interface and Release are marked with a warning sign and red borders. Copy text is selected."
+file = "design/network.png"
+
+[[view]]
+kind = "screen"
+title = "The same tasks as a list"
+caption = "The same tasks as a table, page by page."
+alt = "A table of tasks with dates, progress, what each waits for and what follows; critical tasks have a warning sign."
+file = "design/network-list.png"
+
+[[view]]
+kind = "screen"
+title = "A dependency is being drawn"
+caption = "The dashed line and the edge around the other box show what would be linked; the line above says it."
+alt = "Boxes joined by arrows. A dashed line goes from a selected box to another one, which has a dashed edge; above stand the buttons Type, Apply and Cancel."
+file = "design/linking.png"

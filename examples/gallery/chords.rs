@@ -1,14 +1,16 @@
 //! The page `chords`: a song with its chords, a tablature and fingerings (`chords@v1`).
 
-use rune::{El, TextEdit, Tx, col, row};
+use rune::{El, Tx, col, row};
+use rune_kit_extended::model::base::SourceMistake;
 use rune_kit_extended::model::chords::{Chord, Fingering, Naming, Song, Tab, Tuning};
-use rune_kit_extended::rune_kit::{Kit, SegmentedControl, TextArea};
+use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 use rune_kit_extended::view::chords::{
     ChordDiagram, SongEvent, SongState, SongView, TabState, TabView,
 };
 use rune_kit_extended::view::messages::ChordMessages;
 
 use super::patterns::{button, note, words};
+use super::written::{self, COLUMN_ROWS, Kind, Several, Written};
 use super::{Gallery, export, layout, shell, space};
 
 /// A song of the nineteenth century, whose writer nobody knows.
@@ -66,49 +68,136 @@ Was [Em]blind, but [D7]now I [G]see";
 /// The instruments of the page.
 const INSTRUMENTS: [(&str, &str); 2] = [("Guitar", "guitar"), ("Ukulele", "ukulele")];
 
+/// The chords of each line of fingerings.
+const FINGERINGS: [(&str, &str, &str); 2] = [
+    ("guitar", "Guitar", "C Am D7 F Bbm7 F#m7b5 Csus4"),
+    ("left", "Guitar for the left hand", "C G D"),
+];
+const SMALL: (&str, &str, &str) = ("ukulele", "Ukulele", "C G Am F");
+/// The most chords of a line.
+const MOST: usize = 24;
+
+static SONGS: Kind<Song> = Kind {
+    label: "Song in ChordPro",
+    read: |text| {
+        let read = Song::parse(text, Naming::English);
+        read.map_err(|error| error.mistake(text, ChordMessages::default().fault(&error)))
+    },
+    suggest: |text, caret| Song::suggest(text, caret, Naming::English, &str::to_owned),
+    hints: |_| Song::writing_hints(&str::to_owned),
+};
+static TABS: Kind<Tab> = Kind {
+    label: "Tablature",
+    read: |text| {
+        let read = Tab::parse(text);
+        read.map_err(|error| error.mistake(text, ChordMessages::default().fault(&error)))
+    },
+    suggest: |text, caret| Tab::suggest(text, caret, &str::to_owned),
+    hints: |_| Tab::hints(&str::to_owned),
+};
+
+/// Names of chords with a fingering for each.
+type Known = Vec<(Chord, Fingering)>;
+static GUITAR: Kind<Known> = Kind {
+    label: "Chords",
+    read: |text| fingered(text, &Tuning::guitar()),
+    suggest: |text, caret| Chord::suggest(text, caret, Naming::English, &str::to_owned),
+    hints: |_| Chord::hints(&str::to_owned),
+};
+static UKULELE: Kind<Known> = Kind {
+    label: "Chords",
+    read: |text| fingered(text, &Tuning::ukulele()),
+    suggest: |text, caret| Chord::suggest(text, caret, Naming::English, &str::to_owned),
+    hints: |_| Chord::hints(&str::to_owned),
+};
+
+/// Reads names of chords with spaces or commas between them.
+fn fingered(text: &str, tuning: &Tuning) -> Result<Known, SourceMistake> {
+    let between = |c: char| c.is_whitespace() || c == ',';
+    let mut known = Known::new();
+    let mut from = 0;
+    for name in text.split_inclusive(between) {
+        let word = name.trim_end_matches(between);
+        let place = from..from + word.len();
+        from += name.len();
+        if word.is_empty() {
+            continue;
+        }
+        if known.len() == MOST {
+            return Err(SourceMistake::new(place, "These are too many chords."));
+        }
+        let chord = Chord::parse(word, Naming::English).map_err(|error| {
+            SourceMistake::new(place.clone(), ChordMessages::default().fault(&error))
+        })?;
+        let none = || SourceMistake::new(place, "No fingering is known for this chord.");
+        let fingering = Fingering::known(&chord, tuning).ok_or_else(none)?;
+        known.push((chord, fingering));
+    }
+    Ok(known)
+}
+
 /// The state of the page.
 pub struct Chords {
     song: SongState,
+    song_text: Written<Song>,
     german: bool,
     ukulele: bool,
     said: String,
     riff: TabState,
-    edit: TextEdit,
+    riff_text: Written<Tab>,
+    guitar: Several<Known>,
+    small: Several<Known>,
     /// The last text that was a song.
     own: SongState,
+    own_text: Written<Song>,
     told: String,
-}
-
-fn read(text: &str, key: &str) -> Option<SongState> {
-    let song = Song::parse(text, Naming::English).ok()?;
-    Some(SongState::new(key, song))
 }
 
 impl Chords {
     /// The page as it is first shown. `None` would be a mistake in this file.
     pub fn new() -> Option<Chords> {
+        let mut song_text = Written::new(&SONGS, SONG).with_help();
+        let mut riff_text = Written::new(&TABS, RIFF.trim_start_matches('\n'));
+        let mut own_text = Written::new(&SONGS, FIRST);
         Some(Chords {
-            song: read(SONG, "chord-song")?,
+            song: SongState::new("chord-song", song_text.read()?),
+            song_text,
             german: false,
             ukulele: false,
             said: "The chords stand as they are written.".into(),
-            riff: TabState::new("riff", "Slow blues", Tab::parse(RIFF).ok()?),
-            edit: TextEdit::new(FIRST),
-            own: read(FIRST, "own-song")?,
+            riff: TabState::new("riff", "Slow blues", riff_text.read()?),
+            riff_text,
+            guitar: Several::new(&GUITAR, FINGERINGS.map(|(_, _, names)| names))?,
+            small: Several::new(&UKULELE, [SMALL.2])?,
+            own: SongState::new("own-song", own_text.read()?),
+            own_text,
             told: ALL_READ.into(),
         })
     }
 
-    fn read(&mut self) {
-        let texts = ChordMessages::default();
-        match Song::parse(&self.edit.text, Naming::English) {
-            Ok(song) => {
-                let first = song.hints().first().map(|hint| texts.hint(hint));
-                self.told = first.unwrap_or_else(|| ALL_READ.into());
-                self.own.set_song(song);
-            }
-            Err(error) => self.told = texts.fault(&error),
+    /// Draws the text of the first song.
+    fn sing(&mut self) {
+        if let Some(song) = self.song_text.read() {
+            self.song.set_song(song);
         }
+    }
+
+    /// Draws the text of the tablature.
+    fn strum(&mut self) {
+        if let Some(tab) = self.riff_text.read() {
+            self.riff.set_tab(tab);
+        }
+    }
+
+    /// Draws the song of the user, and tells what in it was not read.
+    fn read(&mut self) {
+        let Some(song) = self.own_text.read() else {
+            return;
+        };
+        let texts = ChordMessages::default();
+        let first = song.hints().first().map(|hint| texts.hint(hint));
+        self.told = first.unwrap_or_else(|| ALL_READ.into());
+        self.own.set_song(song);
     }
 }
 
@@ -178,10 +267,19 @@ pub fn song(state: &Gallery, k: &Kit) -> El {
         .on_event(told)
         .build(state, k);
     let lead = "Read from a ChordPro text. The buttons beside the title move the chords to a key that suits the voice.";
+    let text = written::editor(
+        state,
+        k,
+        ("chord-song/source", COLUMN_ROWS),
+        &page.song_text,
+        |g| Some(&mut own_mut(g).song_text),
+        |g| own_mut(g).sing(),
+    );
+    let view = export::on(state, k, "chord-song", |g| &own(g).song, view);
     let parts = [
         words(k, lead),
         layout::controls(k, [choice.build(k), german]),
-        export::on(state, k, "chord-song", |g| &own(g).song, view),
+        layout::with_values(k, view, text),
         note(k, "chord-song/said", &page.said),
     ];
     stacked(k, parts)
@@ -217,47 +315,74 @@ pub fn riff(state: &Gallery, k: &Kit) -> El {
     );
     let view = TabView::new(|g| &own(g).riff, |g| &mut own_mut(g).riff).build(state, k);
     let lead = "Read from a tablature as it stands on web pages. Each line is a string, each number a fret; the host names the beat that sounds.";
+    let text = written::editor(
+        state,
+        k,
+        ("riff/source", COLUMN_ROWS),
+        &page.riff_text,
+        |g| Some(&mut own_mut(g).riff_text),
+        |g| own_mut(g).strum(),
+    );
     let parts = [
         words(k, lead),
         controls,
         export::on(state, k, "riff", |g| &own(g).riff, view),
+        text,
         note(k, "riff/said", &said),
     ];
     stacked(k, parts)
 }
 
 /// Fingerings that the library knows, for two instruments and both hands.
-pub fn fingerings(_: &Gallery, k: &Kit) -> El {
-    let line = |id: &str, names: &[&str], tuning: &Tuning, left: bool| {
-        let shown = names.iter().filter_map(|name| {
-            let chord = Chord::parse(name, Naming::English).ok()?;
-            let fingering = Fingering::known(&chord, tuning)?;
-            let view = ChordDiagram::new(&fingering)
-                .chord(&chord)
+pub fn fingerings(state: &Gallery, k: &Kit) -> El {
+    let Some(page) = &state.chords else {
+        return col();
+    };
+    let block = |(id, name): (&str, &str), known: &Known, tuning: &Tuning, text: Vec<El>| {
+        let shown = known.iter().enumerate().map(|(at, (chord, fingering))| {
+            let view = ChordDiagram::new(fingering)
+                .chord(chord)
                 .strings(tuning)
-                .left_handed(left);
-            Some(view.build(format!("fingering/{id}/{name}"), k))
+                .left_handed(id == "left");
+            view.build(format!("fingering/{id}/{at}"), k)
         });
-        let shown: Vec<_> = shown.collect();
-        row()
+        let line = row()
             .self_stretch()
             .flex_wrap()
             .gap(space::of(k).group)
-            .children(shown)
+            .children(shown.collect::<Vec<_>>());
+        let body = col()
+            .self_stretch()
+            .gap(space::of(k).related)
+            .child(line)
+            .children(text);
+        layout::block(k, name, body)
     };
-    let (guitar, ukulele) = (Tuning::guitar(), Tuning::ukulele());
-    let known = ["C", "Am", "D7", "F", "Bbm7", "F#m7b5", "Csus4"];
-    let known = line("guitar", &known, &guitar, false);
-    let left = line("left", &["C", "G", "D"], &guitar, true);
-    let small = line("ukulele", &["C", "G", "Am", "F"], &ukulele, false);
-    stacked(
+    let mut blocks = Vec::new();
+    for (at, (id, name, _)) in FINGERINGS.into_iter().enumerate() {
+        let text = page.guitar.parts(
+            state,
+            k,
+            (&format!("fingering/{id}"), name),
+            at,
+            |g| &mut own_mut(g).guitar,
+            |_, _| {},
+        );
+        let known = page.guitar.value(at);
+        blocks.push(block((id, name), known, &Tuning::guitar(), text));
+    }
+    let (id, name, _) = SMALL;
+    let text = page.small.parts(
+        state,
         k,
-        [
-            layout::block(k, "Guitar", known),
-            layout::block(k, "Guitar for the left hand", left),
-            layout::block(k, "Ukulele", small),
-        ],
-    )
+        (&format!("fingering/{id}"), name),
+        0,
+        |g| &mut own_mut(g).small,
+        |_, _| {},
+    );
+    let known = page.small.value(0);
+    blocks.push(block((id, name), known, &Tuning::ukulele(), text));
+    stacked(k, blocks)
 }
 
 /// A field for a song of the user, and the song.
@@ -265,17 +390,19 @@ pub fn yours(state: &Gallery, k: &Kit) -> El {
     let Some(page) = &state.chords else {
         return col();
     };
-    let field = TextArea::new(&page.edit)
-        .label("Song")
-        .auto_grow(8, 16)
-        .width(None)
-        .on_edit(|g: &mut Gallery| &mut own_mut(g).edit)
-        .on_change(|g: &mut Gallery, _: &mut Tx| own_mut(g).read());
+    let field = written::editor(
+        state,
+        k,
+        ("own-song/source", COLUMN_ROWS),
+        &page.own_text,
+        |g| Some(&mut own_mut(g).own_text),
+        |g| own_mut(g).read(),
+    );
     let view = SongView::new(|g| &own(g).own, |g| &mut own_mut(g).own).build(state, k);
     let lead = "Chords stand in square brackets before the syllable where they begin, directives such as {title: ...} in braces.";
     let parts = [
         words(k, lead),
-        field.build(k).self_stretch().key("own-song/field"),
+        field,
         note(k, "own-song/said", &page.told),
         export::on(state, k, "own-song", |g| &own(g).own, view),
     ];

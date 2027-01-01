@@ -77,15 +77,25 @@ pub(super) fn some(count: usize, one: &str, many: &str) -> String {
 }
 
 /// The button that brings the example back as it was, once something was changed.
-pub(super) fn reset<G: Editable>(
+fn reset<G: Editable>(
     k: &Kit,
     key: &str,
     history: &EditHistory<G>,
     f: impl Fn(&mut Gallery) + 'static,
 ) -> El {
+    reset_when(k, key, history.can_undo() || history.can_redo(), f)
+}
+
+/// Like [`reset`], for an example that tells in another way whether it changed.
+pub(super) fn reset_when(
+    k: &Kit,
+    key: &str,
+    changed: bool,
+    f: impl Fn(&mut Gallery) + 'static,
+) -> El {
     let button = Button::new("Reset")
         .variant(ButtonVariant::Neutral)
-        .disabled(!history.can_undo() && !history.can_redo())
+        .disabled(!changed)
         .on_press(f)
         .build(k)
         .key(key.to_owned());

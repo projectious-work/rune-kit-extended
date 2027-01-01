@@ -21,6 +21,8 @@ mod quantum;
 mod syntax;
 #[path = "drawings/timing.rs"]
 mod timing;
+#[path = "drawings/written.rs"]
+mod written;
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};
@@ -28,6 +30,7 @@ use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
+use super::written::{COLUMN_ROWS, EDIT, Written, column};
 use super::{Gallery, Page, export, layout, phone, space};
 
 /// The pages, each with the identity that its keys begin with.
@@ -44,11 +47,10 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Quantum, "quantum"),
 ];
 
-/// The width of the column with the text of a drawing, and the lines that it shows at least and most.
-const SOURCE: f32 = 360.0;
-const SOURCE_ROWS: (usize, usize) = (8, 18);
-/// The button that shows the text of a drawing on a phone.
-const EDIT: &str = "Edit as text";
+/// What the line beside the buttons says until something happened.
+const HOW: &str = "Click a part, or use the arrow keys.";
+/// The most letters of a button.
+const MOST_LETTERS: usize = 24;
 
 /// A drawing of a page.
 struct Sample {
@@ -125,6 +127,18 @@ struct Source<'a> {
     guide: Vec<SourceHint>,
 }
 
+impl<'a> Source<'a> {
+    /// A text with the help of its notation.
+    fn of<T>(own: &'a Written<T>) -> Source<'a> {
+        Source {
+            label: own.kind.label,
+            draft: &own.draft,
+            suggest: own.kind.suggest,
+            guide: (own.kind.hints)(own.text()),
+        }
+    }
+}
+
 /// A page that was open.
 struct Open {
     shelf: Box<dyn Shelf>,
@@ -162,7 +176,7 @@ impl Drawings {
         self.pages[at] = shelf.map(|shelf| Open {
             shelf,
             shown: 0,
-            said: "Click a part, or use the arrow keys.".into(),
+            said: HOW.into(),
         });
     }
 }
@@ -327,7 +341,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
 /// The column with the text of a drawing.
 fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>) -> El {
     let editor = SourceEditor::new(format!("{key}/text"), source.label, source.draft)
-        .rows(SOURCE_ROWS.0, SOURCE_ROWS.1)
+        .rows(COLUMN_ROWS.0, COLUMN_ROWS.1)
         .suggest(source.suggest)
         .guide(source.guide)
         .on_change(
@@ -338,9 +352,13 @@ fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>)
             move |g: &mut Gallery, _: &mut Tx| typed(open_mut(g, at)),
         )
         .build_in(k, layer);
-    if phone::compact(k).on {
-        // The page scrolls there, so that the text is as long as it is.
-        return col().key(format!("{key}/source")).w_full().child(editor);
+    column(k, &format!("{key}/source"), [editor])
+}
+
+/// A name as it stands on a button. A text can have a very long one.
+fn short(name: &str) -> String {
+    match name.char_indices().nth(MOST_LETTERS) {
+        Some((end, _)) => format!("{}…", &name[..end]),
+        None => name.to_owned(),
     }
-    layout::side(k, &format!("{key}/source"), [editor]).w(SOURCE)
 }

@@ -51,7 +51,7 @@ const PAGES: [(&str, f32, &[&str]); 56] = [
     ),
     (
         "shares",
-        2700.0,
+        3600.0,
         &[
             "shares/treemap",
             "shares/sunburst",
@@ -146,7 +146,7 @@ const PAGES: [(&str, f32, &[&str]); 56] = [
     ),
     (
         "functions",
-        6500.0,
+        7700.0,
         &[
             "own",
             "waves",
@@ -164,7 +164,7 @@ const PAGES: [(&str, f32, &[&str]); 56] = [
     ("chart-builder", 900.0, &["chart-builder"]),
     (
         "chemistry",
-        3300.0,
+        4600.0,
         &[
             "chemistry/balance",
             "chemistry/molecule-2",
@@ -177,16 +177,16 @@ const PAGES: [(&str, f32, &[&str]); 56] = [
         2600.0,
         &["maps/world", "maps/europe", "maps/districts"],
     ),
-    ("formulas", 2300.0, &["formulas/own-export"]),
+    ("formulas", 3600.0, &["formulas/own-export"]),
     ("proofs", 900.0, &["proofs"]),
     (
         "algorithms",
-        2000.0,
+        3200.0,
         &["algorithm-walk", "algorithm-search", "own-algorithm"],
     ),
     (
         "diagrams",
-        2700.0,
+        3600.0,
         &[
             "diagrams/Flowchart",
             "diagrams/Sequence",
@@ -225,8 +225,8 @@ const PAGES: [(&str, f32, &[&str]); 56] = [
     ("resources", 900.0, &["planning-resources"]),
     ("exchange", 900.0, &["exchange-plan"]),
     ("sparklines", 700.0, &["sparklines"]),
-    ("chess", 2200.0, &["chess-game", "chess-board"]),
-    ("chords", 3600.0, &["chord-song", "riff", "own-song"]),
+    ("chess", 3000.0, &["chess-game", "chess-board"]),
+    ("chords", 4400.0, &["chord-song", "riff", "own-song"]),
 ];
 
 fn exports(rt: &mut Runtime<Gallery>, key: &str, folder: &str) {
