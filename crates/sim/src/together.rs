@@ -88,6 +88,7 @@ pub const HISTORY: usize = 600;
 /// The most commands of one player in one message, and in one step 16.
 pub const MAX_COMMANDS: usize = 64;
 /// The most commands of all players in one message to a player. Who missed more gets the whole state.
+/// With 256 players who each do something in every step, that is after 32 steps.
 pub const MAX_TURNS: usize = 8_192;
 /// The most commands of one player that wait.
 pub const MAX_WAITING: usize = 256;

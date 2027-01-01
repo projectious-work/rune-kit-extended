@@ -56,11 +56,7 @@ impl Hasher for Mixed {
     }
 
     fn write_i32(&mut self, number: i32) {
-        self.write_u32(number as u32);
-    }
-
-    fn write_u32(&mut self, number: u32) {
-        let sum = self.0.rotate_left(21) ^ u64::from(number);
+        let sum = self.0.rotate_left(21) ^ u64::from(number as u32);
         self.0 = sum.wrapping_mul(0x9e37_79b9_7f4a_7c15);
     }
 
@@ -125,7 +121,7 @@ impl Blocks {
         let placement = Affine3A::from_scale(Vec3::splat(scale)) * placement;
         let mut found: Vec<(IVec3, f32, f32)> = Vec::new();
         match &object.shape {
-            Shape::Mesh(mesh) => surface(mesh, &placement, &mut found)?,
+            Shape::Mesh(mesh) => surface(mesh, &placement, object.tone, &mut found)?,
             Shape::Points(points) => {
                 for (place, value) in points.places.iter().zip(&points.values) {
                     let at = placement.transform_point3(Vec3::from(*place));
@@ -164,17 +160,9 @@ impl Blocks {
         Ok(())
     }
 
-    /// The color that leads loses what another color covers, and gives way when nothing is left.
     fn fill(&mut self, cell: IVec3, tone: u16, area: f32) {
         let filled = self.cells.entry(cell).or_insert(Filled { tone, lead: 0.0 });
-        if filled.tone == tone {
-            filled.lead += area;
-        } else if filled.lead >= area {
-            filled.lead -= area;
-        } else {
-            let lead = area - filled.lead;
-            *filled = Filled { tone, lead };
-        }
+        vote(&mut filled.tone, &mut filled.lead, tone, area);
     }
 
     /// The same with cubes of twice the size, for farther away. It costs less than to start again from
@@ -265,24 +253,36 @@ fn too_many() -> SceneError {
     SceneError::TooMany { what, limit }
 }
 
-/// Entries of many triangles, added up by cube and value.
-type Sums = HashMap<(IVec3, u32), f32, Quick>;
+/// What many triangles came to: for each cube the value that leads, and by how much.
+type Sums = HashMap<IVec3, (f32, f32), Quick>;
 
 fn add_up(found: &mut Vec<(IVec3, f32, f32)>, sums: &mut Sums) -> Result<(), SceneError> {
     for (cell, area, value) in found.drain(..) {
-        *sums.entry((cell, value.to_bits())).or_default() += area;
-        // A cube may have several values.
-        if sums.len() > MAX_BLOCKS * 2 {
+        let (leads, lead) = sums.entry(cell).or_insert((value, 0.0));
+        vote(leads, lead, value, area);
+        if sums.len() > MAX_BLOCKS {
             return Err(too_many());
         }
     }
     Ok(())
 }
 
+/// What leads loses what another covers, and gives way when nothing is left.
+fn vote<T: PartialEq>(leads: &mut T, lead: &mut f32, other: T, area: f32) {
+    if *leads == other {
+        *lead += area;
+    } else if *lead >= area {
+        *lead -= area;
+    } else {
+        (*leads, *lead) = (other, area - *lead);
+    }
+}
+
 /// The cubes that the triangles of a mesh touch, each with the area in it and the value there.
 fn surface(
     mesh: &Mesh,
     placement: &Affine3A,
+    tone: Tone,
     found: &mut Vec<(IVec3, f32, f32)>,
 ) -> Result<(), SceneError> {
     let places: Vec<Vec3> = mesh
@@ -320,7 +320,11 @@ fn surface(
         let (from, to) = (low.floor().as_ivec3(), high.floor().as_ivec3());
         let first = found.len();
         let values = triangle.map(|i| mesh.values.get(i as usize).copied().unwrap_or_default());
-        let value = values.iter().sum::<f32>() / 3.0;
+        // As the cube will have it, so that equal ones count together.
+        let value = match rounded(tone, values.iter().sum::<f32>() / 3.0) {
+            Tone::Value(value) => value,
+            _ => 0.0,
+        };
         // Looked at along the axis that it faces the most, it has one depth at each place.
         let w = normal.abs().max_position();
         let (u, v) = ((w + 1) % 3, (w + 2) % 3);
@@ -373,10 +377,10 @@ fn surface(
         add_up(found, &mut sums)?;
         let all = sums
             .into_iter()
-            .map(|((cell, value), area)| (cell, area, f32::from_bits(value)));
+            .map(|(cell, (value, lead))| (cell, lead, value));
         found.extend(all);
         // In the same order on every computer.
-        found.sort_unstable_by_key(|(c, _, value)| (c.x, c.y, c.z, value.to_bits()));
+        found.sort_unstable_by_key(|(c, ..)| (c.x, c.y, c.z));
     }
     Ok(())
 }
@@ -751,7 +755,7 @@ mod tests {
         let placement = Affine3A::IDENTITY;
         let found = |mesh: &Mesh| {
             let mut found = Vec::new();
-            surface(mesh, &placement, &mut found).unwrap();
+            surface(mesh, &placement, Tone::Ramp, &mut found).unwrap();
             (found.len(), found.capacity())
         };
         let one = found(&mesh(1)).0;
@@ -764,5 +768,31 @@ mod tests {
         let mut grid = Blocks::new(1.0).unwrap();
         assert_eq!(grid.add(&mesh).unwrap_err().code(), "limit_exceeded");
         assert!(grid.is_empty());
+    }
+
+    #[test]
+    fn vxl011_a_surface_with_a_value_at_each_corner_counts_by_its_cubes() {
+        let side = 600_u32;
+        let line = side + 1;
+        let place = |i: u32| {
+            let (x, z) = ((i % line) as f32, (i / line) as f32);
+            [x, ((x * 0.05).sin() + (z * 0.07).cos()) * 6.0, z]
+        };
+        let values = (0..line * line).map(|i| (i as f32 * 0.618).fract());
+        let faces = (0..side * side).flat_map(|i| {
+            let a = i / side * line + i % side;
+            [[a, a + 1, a + line], [a + 1, a + line + 1, a + line]]
+        });
+        let mesh = Mesh::new(
+            (0..line * line).map(place).collect(),
+            None,
+            Some(values.collect()),
+            faces.collect(),
+        );
+        let hills = object(mesh.unwrap()).tone(Tone::Ramp);
+        // More entries than are kept one by one.
+        let all = blocks(1.0, std::slice::from_ref(&hills));
+        assert!((400_000..MAX_BLOCKS).contains(&all.len()), "{}", all.len());
+        assert!(all.tones.len() > 2 && all.tones.len() <= 13);
     }
 }
