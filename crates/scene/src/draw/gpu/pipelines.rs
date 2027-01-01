@@ -174,6 +174,37 @@ fn groups_of(
     })
 }
 
+/// The pipelines of 2D scenes: for the figures, with their picture and the light, and for the lamps
+/// that make this light.
+fn flat(
+    device: &wgpu::Device,
+    view: &wgpu::BindGroupLayout,
+    picture: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 2] {
+    let (two, color) = (Kind::Float32x2, Kind::Unorm8x4);
+    let corner = attributes(0, &[two, two, color, color]);
+    let figure = Recipe {
+        module: &module(device, wgsl::flat()),
+        vertex: "flat_corner",
+        fragment: "flat_color",
+        layout: &groups_of(device, &[Some(view), Some(picture), Some(picture)]),
+        buffers: &[buffer(&corner, wgpu::VertexStepMode::Vertex)],
+        cull: None,
+        depth: Depth {
+            write: false,
+            compare: wgpu::CompareFunction::Always,
+        },
+        blend: wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
+    };
+    let lamp = Recipe {
+        fragment: "lamp_color",
+        layout: &groups_of(device, &[Some(view)]),
+        blend: ADD,
+        ..figure
+    };
+    [pipeline(device, &figure), pipeline(device, &lamp)]
+}
+
 impl Pipelines {
     pub(super) fn new(device: &wgpu::Device) -> Pipelines {
         let view_layout = layout(device, &[UNIFORM]);
@@ -183,19 +214,13 @@ impl Pipelines {
         let place_layout = layout(device, &[UNIFORM, picture(true), filtering]);
         let of = |groups: &[Option<&wgpu::BindGroupLayout>]| groups_of(device, groups);
         let only_view = of(&[Some(&view_layout)]);
-        let with_pictures = of(&[
-            Some(&view_layout),
-            Some(&picture_layout),
-            Some(&picture_layout),
-        ]);
         let with_cloud = of(&[Some(&view_layout), Some(&cloud_layout)]);
 
         let (vertex, instance) = (wgpu::VertexStepMode::Vertex, wgpu::VertexStepMode::Instance);
-        let (two, three, four) = (Kind::Float32x2, Kind::Float32x3, Kind::Float32x4);
+        let (three, four) = (Kind::Float32x3, Kind::Float32x4);
         let color = Kind::Unorm8x4;
-        let corner2 = attributes(0, &[two, two, color, color]);
         let corner3 = attributes(0, &[three, three, three, Kind::Float32]);
-        let uses = attributes(4, &[four, four, four, color, color, two]);
+        let uses = attributes(4, &[four, four, four, color, color, Kind::Float32x2]);
         let points = attributes(1, &[four]);
         let strokes = attributes(0, &[four, four, color, color]);
         let ball = (corner3.0.get(..1).unwrap_or_default().to_vec(), corner3.1);
@@ -204,7 +229,6 @@ impl Pipelines {
         let always = wgpu::CompareFunction::Always;
         let depth = |write, compare| Depth { write, compare };
         let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
-        let flat = module(device, wgsl::flat());
         let solid = module(device, wgsl::solid());
         let lines = module(device, wgsl::lines());
         let body = Recipe {
@@ -227,27 +251,10 @@ impl Pipelines {
             depth: depth(false, greater),
             blend: over,
         };
-        let figure = Recipe {
-            module: &flat,
-            vertex: "flat_corner",
-            fragment: "flat_color",
-            layout: &with_pictures,
-            buffers: &[buffer(&corner2, vertex)],
-            cull: None,
-            depth: depth(false, always),
-            blend: over,
-        };
+        let [flat, lamps] = flat(device, &view_layout, &picture_layout);
         Pipelines {
-            flat: pipeline(device, &figure),
-            lamps: pipeline(
-                device,
-                &Recipe {
-                    fragment: "lamp_color",
-                    layout: &only_view,
-                    blend: ADD,
-                    ..figure
-                },
-            ),
+            flat,
+            lamps,
             solid: pipeline(device, &body),
             clear: pipeline(
                 device,

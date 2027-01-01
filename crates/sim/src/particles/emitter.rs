@@ -86,7 +86,7 @@ impl<S: Space> Emitter<S> {
 
     /// The largest angle from the direction, in radians. Half a turn is every direction.
     pub fn spread(mut self, angle: f32) -> Result<Emitter<S>, SimError> {
-        if !(0.0..=3.1416).contains(&angle) {
+        if !(0.0..=std::f32::consts::PI + 1.0e-3).contains(&angle) {
             return Err(bad("spread of an emitter"));
         }
         self.spread = angle;

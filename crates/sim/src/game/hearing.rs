@@ -106,7 +106,7 @@ impl Ears {
             pitch: 1.0,
         };
         // So that numbers that are none are silent too.
-        if !(distance < source.far) {
+        if distance.is_nan() || source.far.is_nan() || distance >= source.far {
             return silent;
         }
         let near = source.near.max(1.0e-3);

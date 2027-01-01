@@ -156,7 +156,7 @@ impl Tilts {
             let at = self.held.iter().position(|own| *own == (stick, way));
             match at {
                 // A number that is none releases too.
-                Some(at) if !(push >= RELEASE) => {
+                Some(at) if push.is_nan() || push < RELEASE => {
                     self.held.remove(at);
                     changes.insert(0, (Input::Tilt(stick, way), false));
                 }
