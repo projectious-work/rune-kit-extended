@@ -7,6 +7,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::{DataGrid, DataGridEvent, DataGridState};
 use crate::model::base::Id;
+use crate::model::base::effort::brief;
 use crate::model::grid::{CellValue, EntryTable};
 use crate::view::messages::SourceMessages;
 use crate::view::patterns::signs;
@@ -262,7 +263,7 @@ impl<S: 'static> EntryEditor<S> {
             .child(buttons)
             .child(status(
                 &state.key,
-                state.mistake.clone(),
+                state.mistake.clone().map(brief),
                 false,
                 &texts,
                 kit,
