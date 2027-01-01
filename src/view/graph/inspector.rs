@@ -6,6 +6,7 @@ use rune_kit::{Button, ButtonVariant, IconButton, Kit, glyphs};
 
 use super::editor::{Hands, NodeEditorState, copy, delete, shift};
 use super::listing::{PAGE, pages, quiet};
+use crate::model::base::effort;
 use crate::model::graph::{Flow, FlowLink, FlowNode, FlowPort, PortRef, PortWay};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::tokens::{caption, measures};
@@ -64,7 +65,7 @@ pub(super) fn panel<S: 'static>(
     let words = kit.ext::<GraphMessages>();
     let layout = measures(kit);
     let (nodes, links) = state.selected();
-    let summary = text(summary(state, kit))
+    let summary = text(effort::brief(summary(state, kit)))
         .key(format!("{}/summary", state.key))
         .role("status")
         .font(caption(kit))

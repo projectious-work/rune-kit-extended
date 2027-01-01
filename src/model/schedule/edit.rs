@@ -277,19 +277,23 @@ impl Schedule {
     /// The reminders that fall due after `from` and up to `to`, by the time at which they do. A
     /// host asks from time to time with the time of its last question.
     pub fn reminders(&self, [from, to]: [Instant; 2], zone: &Zone) -> Vec<Reminder> {
-        let longest = self.appointments().iter().filter_map(|a| a.reminder).max();
-        let Some(longest) = longest.filter(|_| from < to) else {
+        if from >= to {
             return Vec::new();
-        };
+        }
         let minutes = |count: u32| i64::from(count) * 60_000;
         let day = |at: Instant| zone.wall_millis(at).div_euclid(DAY_MS);
-        let days = [day(from), day(to) + minutes(longest) / DAY_MS + 2];
+        let days = [day(from) - 1, day(to) + 3];
+        // Each appointment is looked for where its own reminder can fall due.
+        let near = |a: &Appointment| {
+            let ahead = minutes(a.reminder?) / DAY_MS;
+            Some(days.map(|day| day + ahead))
+        };
         let due = |o: &Occurrence| {
             let before = self.appointments()[o.at].reminder?;
             Instant::from_millis(o.when.absolute(zone)[0] - minutes(before))
         };
         let wanted = |o: &Occurrence| due(o).is_some_and(|at| from < at && at <= to);
-        let found = self.search(days, zone, |a| a.reminder.is_some(), wanted);
+        let found = self.search(zone, near, wanted);
         let mut out: Vec<_> = found
             .occurrences
             .into_iter()

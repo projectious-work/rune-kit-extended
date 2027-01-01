@@ -13,6 +13,7 @@ use super::editing::{Edited, Edits, GraphEdit, Hand, slack as slack_of};
 use super::editing_view;
 use super::listing::{PAGE, columns, pages, quiet};
 use super::pane;
+use crate::model::base::effort;
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::{EditHistory, Network, NetworkChange};
 use crate::view::messages::{GraphMessages, Messages, fill};
@@ -584,7 +585,7 @@ fn legend<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> E
     let groups: Vec<_> = groups.filter(|(at, _)| used[*at]).collect();
     let entries = groups.iter().take(GROUPS).map(|&(at, name)| {
         let on = state.group == Some(at);
-        Button::new(name.clone())
+        Button::new(effort::name(name).into_owned())
             .variant(ButtonVariant::Ghost)
             .leading(dots::sign(at, layout.icon.small, kit))
             .pressed(on)
@@ -618,7 +619,7 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
     let name = state
         .selected
         .and_then(|at| state.network.nodes().get(at))
-        .map(|n| n.name().to_owned());
+        .map(|n| effort::name(n.name()));
     let count = nodes.len().to_string();
     let title = match name {
         _ if state.searches() && nodes.is_empty() => words.nothing_found.clone(),
@@ -646,11 +647,11 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
             None => node.name().to_owned(),
         };
         let group = selected.is_none().then(|| node.group_name()).flatten();
-        let group = group.map(|group| quiet(group.to_owned(), kit));
+        let group = group.map(|group| quiet(effort::name(group).into_owned(), kit));
         let gap = layout.space.group;
         Button::new(name.clone())
             .label_with(move |font, color| {
-                let name = text(shown).font(font).color(color);
+                let name = text(effort::name(&shown)).font(font).color(color);
                 row()
                     .grow(1.0)
                     .min_w(0.0)

@@ -7,6 +7,7 @@ use super::act::Spot;
 use super::plan::{Item, Layer, Part, Plan, Sizes, facts};
 use super::pointer::group_name;
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::canvas::{
     CardTask, FieldKind, Hue, Layout, Record, RecordField, RecordGroup, RecordValue, Records,
     TimeScale, date_of, weekday_of,
@@ -101,7 +102,7 @@ impl<'a> Face<'a> {
     }
 
     pub(super) fn line(&self, words: impl Into<String>, style: TextStyle, color: Color) -> El {
-        text(words.into())
+        text(effort::name(&words.into()))
             .font(style)
             .color(color)
             .single_line()
@@ -462,7 +463,7 @@ impl<'a> Face<'a> {
             .child(el().grow(1.0))
             .children(sum.map(|sum| self.estimate(sum)));
         let rule = rule.map(|rule| {
-            text(rule.to_owned())
+            text(effort::name(rule))
                 .font(style)
                 .color(self.kit.c.text_muted)
                 .wrap()
@@ -617,7 +618,7 @@ impl<'a> Face<'a> {
             .border(width, edge)
             .cursor(Cursor::Grab)
             .child(
-                text(name)
+                text(effort::name(&name))
                     .font(self.kit.ty.ui_medium)
                     .color(self.kit.c.text_strong)
                     .wrap()

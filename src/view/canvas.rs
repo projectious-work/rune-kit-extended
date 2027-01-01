@@ -7,6 +7,7 @@ mod bar;
 mod camera;
 mod command;
 mod create_panel;
+mod detail;
 #[cfg(feature = "export")]
 mod export;
 mod frame;

@@ -223,7 +223,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [advanced-inputs@v1]
         dependencies: [F-05]
       - id: F-38
@@ -232,7 +232,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [task-network@v1]
         dependencies: [F-13]
       - id: F-39
@@ -241,7 +241,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [kanban-board@v2]
         dependencies: [F-06]
       - id: F-23
@@ -250,7 +250,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [diagram-view@v2]
         dependencies: [F-09]
       - id: F-24
@@ -259,7 +259,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [delivery-charts@v1]
         dependencies: [F-11]
   - id: e4-breadth
@@ -278,7 +278,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [pivot-tables@v3]
         dependencies: [F-14]
       - id: F-27
@@ -287,7 +287,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [hierarchy-charts@v1]
         dependencies: [F-11]
       - id: F-28
@@ -295,7 +295,7 @@ groups:
         summary: Users can explore large graphs and task networks that are arranged automatically.
         status: in_progress
         target: "v0.5.0"
-        specs: [network-layouts@v1]
+        specs: [network-layouts@v2]
         dependencies: [F-10, F-23]
       - id: F-29
         title: Multidimensional and scientific charts
@@ -317,7 +317,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [critical-path@v1]
         dependencies: [F-18]
       - id: F-32
@@ -333,7 +333,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [capacity-analysis@v1]
         dependencies: [F-19]
       - id: F-41
@@ -390,7 +390,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [color-themes@v2]
         dependencies: [F-04, F-44]
       - id: F-60
@@ -399,7 +399,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [dashboard-layouts@v2, design-layer@v5]
         dependencies: [F-37]
       - id: F-61
@@ -408,7 +408,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [gallery-on-site@v1]
         dependencies: [F-44]
       - id: F-62
@@ -417,7 +417,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [action-approval@v2]
         dependencies: [F-05, F-06]
       - id: F-63
@@ -427,7 +427,7 @@ groups:
         specs: [access-overview@v1]
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         dependencies: [F-56]
       - id: F-64
         title: Version history
@@ -435,7 +435,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         dependencies: [F-06, F-09]
         specs: [version-history@v2]
       - id: F-65
@@ -444,7 +444,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [projectious-theme@v2, gallery-application@v6]
         dependencies: [F-04, F-44]
   - id: e5-stable-release
@@ -575,7 +575,7 @@ groups:
         summary: The tables, forms, charts and calendars that most applications need are complete.
         status: in_progress
         target: "v0.3.0"
-        specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v1, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
+        specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v2, appointment-editing@v2, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
         kind: phase
         dependencies: [E3, F-70, F-71, F-72, F-73, F-74, F-75, F-76, F-77, F-78, F-79, F-80, F-81]
       - id: F-70
@@ -618,7 +618,7 @@ groups:
         summary: Users can see and move appointments by time in a day or a week.
         status: in_progress
         target: "v0.3.0"
-        specs: [calendar-hours@v1]
+        specs: [calendar-hours@v2, appointment-editing@v2]
         dependencies: [F-19]
       - id: F-76
         title: Critical path in the Gantt view
@@ -723,7 +723,7 @@ groups:
         summary: Teams can schedule people and rooms, plan in detail and watch systems.
         status: in_progress
         target: "v0.5.0"
-        specs: [resource-scheduler@v1, gantt-editing@v2, gantt-view@v2, range-overview@v1, topology-view@v1, log-view@v1]
+        specs: [resource-scheduler@v1, gantt-editing@v2, gantt-view@v2, range-overview@v1, topology-view@v2, log-view@v1]
         kind: phase
         dependencies: [E9, F-88, F-89, F-90, F-91, F-92]
       - id: F-88
@@ -752,7 +752,7 @@ groups:
         summary: Operators can see systems, their groups, connections and states.
         status: in_progress
         target: "v0.5.0"
-        specs: [topology-view@v1]
+        specs: [topology-view@v2]
         dependencies: [F-28]
       - id: F-92
         title: Log view
@@ -769,7 +769,7 @@ groups:
         summary: Components for special cases are available, each with a verified example.
         status: in_progress
         target: "v0.6.0"
-        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v1, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v6, purposeful-motion@v1]
+        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v2, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v6, purposeful-motion@v1]
         kind: phase
         dependencies: [E10, F-93, F-94, F-95, F-96, F-97, F-98, F-99, F-100, F-101, F-102, F-103, F-104, F-105, F-106, F-107, F-108, F-109, F-110, F-111, F-112, F-113, F-114, F-115, F-116, F-117, F-118, F-119]
       - id: F-93
@@ -840,7 +840,7 @@ groups:
         summary: Users can open and close a hierarchy, such as an organization chart.
         status: in_progress
         target: "v0.6.0"
-        specs: [tree-diagram@v1]
+        specs: [tree-diagram@v2]
         dependencies: [F-28]
       - id: F-103
         title: Index, distribution, Marimekko and horizon charts
@@ -1027,9 +1027,9 @@ groups:
         summary: Charts and diagrams look like the figures of a good textbook, and formulas, notations and free drawings have views of their own.
         status: in_progress
         target: "v0.6.0"
-        specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v1, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v1]
+        specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v2, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v2]
         kind: phase
-        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150]
+        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150, F-151]
       - id: F-128
         title: Strong and even chart design
         summary: Users read charts whose lines, points, labels and axes have even weights, after the patterns of the TikZ and PGFPlots manual.
@@ -1056,7 +1056,7 @@ groups:
         summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, with a timer, votes and planning poker, after the patterns of Excalidraw and Miro.
         status: in_progress
         target: "v0.6.0"
-        specs: [canvas@v1]
+        specs: [canvas@v2]
         dependencies: [F-86, F-111]
       - id: F-132
         title: Chess
@@ -1189,5 +1189,12 @@ groups:
         summary: Users see who else works on a text, table, plan or form and at which place, by user name or pseudonym.
         status: in_progress
         target: "v0.6.0"
-        specs: [co-editing@v1]
+        specs: [co-editing@v2]
         dependencies: [F-131]
+      - id: F-151
+        title: Editing in every view of the gallery
+        summary: Users change what a view shows in the view itself, by dragging, with keys or in its source text beside it.
+        status: in_progress
+        target: "v0.6.0"
+        specs: [edit-beside@v1, graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2, gantt-editing@v3, planning-views@v2]
+        dependencies: [F-131, F-150]

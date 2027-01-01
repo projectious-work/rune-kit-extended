@@ -6,6 +6,7 @@ use rune::{El, Icon, Tx, TxHandler, col, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonMetrics, IconButtonVariant, Kit, glyphs};
 
 use super::chart::heading_font;
+use crate::model::base::effort::brief;
 use crate::view::messages::{ChartMessages, Messages, MobileMessages};
 use crate::view::patterns::MORE;
 use crate::view::render::text_width;
@@ -266,10 +267,11 @@ pub(in crate::view) fn head(
     bar: Option<Bar>,
 ) -> Vec<El> {
     let title = title.filter(|t| !t.is_empty());
+    let title = title.map(|t| brief(t.to_owned()));
     let font = heading_font(kit);
-    let room = title.map_or(0.0, |t| text_width(t, font).ceil());
+    let room = title.as_ref().map_or(0.0, |t| text_width(t, font).ceil());
     let title = title.map(|title| {
-        text(title.to_string())
+        text(title)
             .key(format!("{chart}/title"))
             .font(font)
             .color(kit.c.text_base)

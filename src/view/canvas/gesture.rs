@@ -7,6 +7,7 @@ use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room};
 use crate::model::base::Id;
+use crate::model::base::target::LinkTarget;
 use crate::model::canvas::{
     Course, Element, Form, Head, Look, POINTS, PenLine, Snapped, TextAlign, Words, around, attach,
     bounds, end_of, fitted, free_part, hit, inside, loop_out, move_part, outline, remove_points,
@@ -397,7 +398,8 @@ impl CanvasState {
         self.chosen = vec![found.id.clone()];
         asks.writes = self.write(&found.id);
         if !asks.writes && !self.enter(&found.id) {
-            asks.link = found.link;
+            // It can also come from others, who draw along or whose elements were pasted.
+            asks.link = found.link.filter(|link| LinkTarget::is_address(link));
         }
     }
 

@@ -16,6 +16,16 @@ const BEHIND: usize = 1_000;
 const STEPS: usize = 1_000;
 /// The most weight of one message, as [`Joint::weight`] counts it.
 const WEIGHT: usize = 50_000;
+/// The most changes of one message. What is more goes in further ones.
+pub(crate) const CHANGES: usize = 200;
+/// The most pairs of a change of a message and one that it did not know.
+const PAIRS: usize = 60_000;
+/// The most work of all these pairs, by the weight of their changes.
+const WORK: usize = 6_000_000;
+/// The most work of making the changes of one message, as [`Joint::cost`] counts it.
+const COST: usize = 25_000_000;
+/// The most pairs of a change of others and one that takes a step of the user back.
+const BACK: usize = 250_000;
 
 /// Something that several people can change at the same time.
 ///
@@ -50,8 +60,17 @@ pub trait Joint: Clone {
     }
 
     /// How large a change is, about in the number of its records. Large ones go in messages of their own.
+    /// It must depend on the change alone, because everyone decides by it whether to take a message.
     fn weight(_change: &Self::Change) -> usize {
         1
+    }
+
+    /// How much work it is to make all of these changes here, about in units of 20 nanoseconds. A message that is
+    /// too much waits until less of it is sent at once. Without a rule of its own, only their number and
+    /// weight count.
+    fn cost(&self, changes: &[Self::Change]) -> usize {
+        let _ = changes;
+        0
     }
 
     /// What is left of a `change` that takes a step of the user back, after someone else made
@@ -103,7 +122,8 @@ pub enum Received<C> {
     Own,
     /// It was there before; nothing happened.
     Known,
-    /// It was made too long ago. Nobody takes it; its sender sends it again.
+    /// It was made too long ago, or it is too much work together with what it did not know. Nobody takes
+    /// it; its sender sends it again.
     Late,
     /// A message before this one never came. The host opens the thing anew.
     Gap,
@@ -231,6 +251,38 @@ fn cross<T: Joint>(later: &[T::Change], earlier: &[T::Change]) -> (Vec<T::Change
     }
 }
 
+/// Whether a message is more than one that [`Shared::outgoing`] gives.
+fn too_much<T: Joint>(changes: &[T::Change]) -> bool {
+    changes.len() > CHANGES || changes.len() > 1 && weight::<T>(changes) > WEIGHT
+}
+
+fn weight<T: Joint>(changes: &[T::Change]) -> usize {
+    let weights = changes.iter().map(T::weight);
+    weights.fold(0, usize::saturating_add)
+}
+
+/// Whether moving changes past these steps takes long. It depends only on what everyone has.
+fn too_far<'a, T: Joint>(
+    changes: &[T::Change],
+    steps: impl Iterator<Item = &'a Vec<T::Change>>,
+) -> bool
+where
+    T::Change: 'a,
+{
+    let (count, own) = (changes.len(), weight::<T>(changes));
+    let (mut pairs, mut work) = (0_usize, 0_usize);
+    for step in steps {
+        pairs = pairs.saturating_add(count.saturating_mul(step.len()));
+        let one = count.saturating_mul(weight::<T>(step));
+        let other = own.saturating_mul(step.len());
+        work = work.saturating_add(one).saturating_add(other);
+        if pairs > PAIRS || work > WORK {
+            return true;
+        }
+    }
+    false
+}
+
 /// What leads from a state with the changes `had` to one with `has`.
 fn difference<T: Joint>(mut state: T, had: Vec<T::Change>, has: Vec<T::Change>) -> Vec<T::Change> {
     let same = had.iter().zip(&has).take_while(|(a, b)| a == b).count();
@@ -273,6 +325,18 @@ fn make<T: Joint>(
         }
     }
     (out, lost, gone)
+}
+
+/// Drops the oldest steps of the user where moving so many changes of others past all of them takes long.
+fn forget<C>(steps: &mut VecDeque<Vec<C>>, others: usize) {
+    let mut left = BACK / others.max(1);
+    let near = steps.iter().take_while(|step| {
+        let fits = step.len() <= left;
+        left = left.saturating_sub(step.len());
+        fits
+    });
+    let count = near.count();
+    steps.truncate(count);
 }
 
 impl<T: Joint> Shared<T> {
@@ -424,11 +488,15 @@ impl<T: Joint> Shared<T> {
         let number = self.numbers.get(&self.site).copied().unwrap_or(0) + 1;
         // What was made without a network can be much. The rest follows once this has its place.
         let mut weight = 0_usize;
-        let fits = self.waiting.iter().take_while(|change| {
+        let fits = self.waiting.iter().take(CHANGES).take_while(|change| {
             weight = weight.saturating_add(T::weight(change));
             weight <= WEIGHT
         });
-        let count = fits.count().max(1);
+        let mut count = fits.count().max(1);
+        // Others may make the thing larger before the message comes to them.
+        while count > 1 && self.now.cost(&self.waiting[..count]) > COST / 2 {
+            count /= 2;
+        }
         let rest = self.waiting.split_off(count);
         let changes = std::mem::replace(&mut self.waiting, rest);
         self.sent = Some(OnItsWay {
@@ -456,8 +524,12 @@ impl<T: Joint> Shared<T> {
     /// Takes a message in the common order, the own ones too.
     ///
     /// A server that keeps the thing gives each message to its own copy first, checks that `site` is the
-    /// window that sent it, and passes on only what is [`Received::Others`]. Then a message that claims to
-    /// know steps that nobody made does not send everyone back to the beginning.
+    /// window that sent it, and passes on only what is [`Received::Others`] or [`Received::Late`]. Then a
+    /// message that claims to know steps that nobody made does not send everyone back to the beginning, and
+    /// who sent one too late still learns of it.
+    ///
+    /// No message takes long: one with more changes than [`Shared::outgoing`] ever gives, or with too many
+    /// for those that it did not know, is [`Received::Late`] for everyone.
     pub fn receive(&mut self, message: Sent<T::Change>) -> Received<T::Change> {
         let known = self.numbers.get(&message.site).copied().unwrap_or(0);
         if message.number <= known {
@@ -466,6 +538,9 @@ impl<T: Joint> Shared<T> {
         if message.base > self.version || message.number > known + 1 {
             return Received::Gap;
         }
+        if too_much::<T>(&message.changes) {
+            return Received::Late;
+        }
         let own = message.site == self.site;
         let behind = usize::try_from(self.version - message.base).unwrap_or(usize::MAX);
         if behind > self.recent.len() {
@@ -473,14 +548,15 @@ impl<T: Joint> Shared<T> {
             if self.recent.len() < BEHIND {
                 return Received::Gap;
             }
-            if own && let Some(sent) = self.sent.take() {
-                let fit = sent.changes.into_iter().filter(|(_, fits)| *fits);
-                self.waiting.splice(0..0, fit.map(|(change, _)| change));
-            }
-            return Received::Late;
+            return self.late(&message);
+        }
+        let unknown = self.recent.iter().skip(self.recent.len() - behind);
+        let costly = message.changes.len() > 1 && self.common.cost(&message.changes) > COST;
+        if costly || too_far::<T>(&message.changes, unknown.clone()) {
+            return self.late(&message);
         }
         let mut changes = message.changes;
-        for step in self.recent.iter().skip(self.recent.len() - behind) {
+        for step in unknown {
             changes = cross::<T>(&changes, step).0;
         }
         let odd = self.sent.as_ref().is_some_and(|sent| own && sent.odd);
@@ -511,6 +587,7 @@ impl<T: Joint> Shared<T> {
         }
         (self.waiting, changes) = cross::<T>(&self.waiting, &changes);
         for steps in [&mut self.undo, &mut self.redo] {
+            forget(steps, changes.len());
             let mut others = changes.clone();
             for step in steps.iter_mut() {
                 step.retain_mut(|change| {
@@ -524,6 +601,17 @@ impl<T: Joint> Shared<T> {
         }
         changes.append(&mut self.replay(Vec::new()));
         Received::Others(changes)
+    }
+
+    /// Nobody takes this message. If it is the one of this window that is on its way, its changes wait
+    /// again. A copy of an earlier one that comes twice changes nothing.
+    fn late(&mut self, message: &Sent<T::Change>) -> Received<T::Change> {
+        let own = message.site == self.site;
+        if let Some(sent) = self.sent.take_if(|sent| own && sent.base == message.base) {
+            let fit = sent.changes.into_iter().filter(|(_, fits)| *fits);
+            self.waiting.splice(0..0, fit.map(|(change, _)| change));
+        }
+        Received::Late
     }
 
     /// The user's changes that nobody has, on what everyone has. Gives what is different for the user
@@ -567,6 +655,7 @@ impl<T: Joint> Shared<T> {
         shift.append(&mut gone);
         if !shift.is_empty() {
             for steps in [&mut self.undo, &mut self.redo] {
+                forget(steps, shift.len());
                 let mut shift = shift.clone();
                 for step in steps.iter_mut() {
                     (*step, shift) = cross::<T>(step, &shift);
@@ -693,6 +782,67 @@ mod tests {
             ..odd(1, 0)
         };
         assert_eq!(a.receive(bad), Received::Others(Vec::new()));
+    }
+
+    #[test]
+    fn sec006_no_message_takes_long() {
+        let many = |site: &str, number, base, count| Sent {
+            site: Id::new(site),
+            number,
+            base,
+            changes: vec![set(0, "x"); count],
+        };
+        let [mut a, mut b] = two();
+        // More than any window sends.
+        for side in [&mut a, &mut b] {
+            assert_eq!(side.receive(many("c", 1, 0, CHANGES + 1)), Received::Late);
+        }
+        b.change(set(1, "late"), false);
+        for _ in 1..CHANGES {
+            b.change(set(2, "late"), false);
+        }
+        let late = b.outgoing().unwrap();
+        for number in 1..=4 {
+            for side in [&mut a, &mut b] {
+                let message = many("c", number, number - 1, CHANGES);
+                assert!(matches!(side.receive(message), Received::Others(_)));
+            }
+        }
+        // Each is small enough, but not both together. It goes again, and a second copy does no harm.
+        assert_eq!(a.receive(late.clone()), Received::Late);
+        assert_eq!(b.receive(late.clone()), Received::Late);
+        let again = b.outgoing().unwrap();
+        b.change(set(3, "more"), false);
+        assert_eq!(b.receive(late.clone()), Received::Late);
+        assert_eq!(a.receive(late), Received::Late);
+        a.receive(again.clone());
+        assert_eq!(b.receive(again), Received::Own);
+        let more = b.outgoing().unwrap();
+        a.receive(more.clone());
+        b.receive(more);
+        assert_eq!(a.data(), b.data());
+        assert_eq!((&*a.data().0[&1], &*a.data().0[&3]), ("late", "more"));
+    }
+
+    #[test]
+    fn sec006_what_was_made_without_a_network_goes_in_parts() {
+        let [mut a, mut b] = two();
+        for n in 0..500 {
+            a.change(set(0, &n.to_string()), n % 2 == 1);
+        }
+        let mut sizes = Vec::new();
+        while let Some(message) = a.outgoing() {
+            sizes.push(message.changes.len());
+            assert_eq!(a.receive(message.clone()), Received::Own);
+            b.receive(message);
+        }
+        assert_eq!(sizes, [200, 200, 100]);
+        assert_eq!(a.data(), b.data());
+        // Many changes of others leave the newest steps to take back.
+        forget(&mut a.undo, 1);
+        assert_eq!(a.undo.len(), 250);
+        forget(&mut a.undo, 5_000);
+        assert_eq!(a.undo.len(), 25);
     }
 
     #[test]

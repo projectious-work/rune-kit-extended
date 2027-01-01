@@ -10,6 +10,7 @@ use super::desk::{Notice, Part};
 use super::link::{Act, Link, Planner};
 use super::words::{Marks, name_of};
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::schedule::{Answer, Appointment, Busy, OccurrenceId};
 use crate::view::messages::fill;
 use crate::view::patterns::people;
@@ -43,7 +44,7 @@ pub(super) fn button<S: 'static>(
 
 /// A line of small text that the element around it says.
 pub(super) fn line(kit: &Kit, value: impl Into<String>) -> El {
-    text(value.into())
+    text(effort::name(&value.into()))
         .font(caption(kit))
         .color(kit.c.text_base)
         .single_line()
@@ -246,7 +247,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
             .child(arrow(-1, &own.previous, &glyphs::CHEVRON_LEFT, "previous"))
             .child(arrow(1, &own.next, &glyphs::CHEVRON_RIGHT, "next"))
             .children(today);
-        let shown = text(bar.shown.clone())
+        let shown = text(effort::name(&bar.shown))
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
             .single_line()
@@ -448,10 +449,11 @@ impl<S: 'static, T: Planner> Link<S, T> {
     pub(super) fn notice(&self, state: &T, kit: &Kit) -> Option<El> {
         let own = &self.words.own;
         let named = |template: &str, title: &str| fill(template, &[("title", title)]);
-        let name = |resource: &Id| name_of(state.resources(), resource).to_owned();
+        let name = |resource: &Id| effort::name(name_of(state.resources(), resource)).into_owned();
         let said = match state.desk().notice.as_ref()? {
             Notice::Rejected { title, reason } => {
-                fill(&own.rejected, &[("title", title), ("reason", reason)])
+                let reason = effort::brief(reason.clone());
+                fill(&own.rejected, &[("title", title), ("reason", &reason)])
             }
             Notice::Locked(title) => named(&own.is_locked, title),
             Notice::Waiting(title) => named(&own.is_waiting, title),
@@ -473,7 +475,9 @@ impl<S: 'static, T: Planner> Link<S, T> {
                 fill(&own.has_already, &values)
             }
             Notice::Changed => own.changed.clone(),
-            Notice::Refused(reason) => fill(&own.refused, &[("reason", reason)]),
+            Notice::Refused(reason) => {
+                fill(&own.refused, &[("reason", &effort::brief(reason.clone()))])
+            }
         };
         let dismiss = self.clone();
         let dismiss = Button::new(own.dismiss.clone())

@@ -8,6 +8,7 @@ use rune_kit::Kit;
 use super::draw::{Look, in_view, regions};
 use super::state::{MapState, Target};
 use super::text::Words;
+use crate::model::base::effort;
 use crate::model::map::{RegionShape, inside};
 use crate::view::render::measure_name;
 use crate::view::tokens::{MapTokens, edged, ink_on, measures, overline};
@@ -170,7 +171,7 @@ pub(super) fn labels(state: &MapState, look: &Look, words: &Words<'_>, kit: &Kit
     };
     // Far more circles than names have room; the largest come first.
     for &(target, at, radius) in circles.iter().take(4 * MOST) {
-        placed.beside(target, &words.name(target), at, radius);
+        placed.beside(target, &effort::name(&words.name(target)), at, radius);
     }
     let told: HashSet<Target> = state.walk().iter().copied().collect();
     let mut areas: Vec<_> = regions(state)
@@ -183,7 +184,7 @@ pub(super) fn labels(state: &MapState, look: &Look, words: &Words<'_>, kit: &Kit
             break;
         }
         let name = words.name(Target::Region(at));
-        placed.within(at, &name, region, look.region(state, at));
+        placed.within(at, &effort::name(&name), region, look.region(state, at));
     }
     placed.out
 }

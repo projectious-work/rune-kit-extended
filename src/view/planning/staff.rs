@@ -253,7 +253,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
     /// What a change of who works on a task would do.
     pub(super) fn staffed(&self, state: &T, shift: &Shift) -> Option<String> {
         let plan = state.plan();
-        let own = ("title", title(plan, &shift.task));
+        let own = ("title", &*title(plan, &shift.task));
         let name = |at: usize| plan.resources().get(at).map(|r| r.name());
         let hand = shift.work.as_ref().and_then(|work| hand_of(plan, work));
         let who = shift.lane.or(hand)?;
@@ -345,7 +345,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         let name = hand_of(plan, &work).map_or("", |at| plan.resources()[at].name());
         let said = fill(
             &self.work.left,
-            &[("name", name), ("title", title(plan, &task))],
+            &[("name", name), ("title", &title(plan, &task))],
         );
         self.propose(s, WorkChange::Unassign(work), said, tx);
     }

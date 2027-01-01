@@ -150,6 +150,9 @@ fn scl033_what_is_not_supported_is_named() {
     let error = load(text.as_bytes(), FileLimits::default(), |_| None).unwrap_err();
     assert_eq!(error.code(), "unsupported");
     assert!(error.to_string().contains("draco"));
+    let text = file("{}", r#", "extensionsRequired": ["a secret of the file"]"#);
+    let error = load(text.as_bytes(), FileLimits::default(), |_| None).unwrap_err();
+    assert!(!error.to_string().contains("secret"));
 }
 
 #[test]

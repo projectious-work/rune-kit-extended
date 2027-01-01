@@ -10,7 +10,7 @@ use super::network::{Ties, pick};
 use super::network_state::{NetworkItem, NetworkState};
 use super::staff::Asked;
 use super::words;
-use crate::model::base::{Applied, Id};
+use crate::model::base::{Applied, Id, effort};
 use crate::model::plan::{Branch, Dependency, DependencyKind, NetworkStep, Plan, PlanChange, Task};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
@@ -219,7 +219,7 @@ impl NetworkState {
 impl<S: 'static> Ties<S> {
     /// What is being changed, in words.
     pub(super) fn draft_said(&self, state: &NetworkState) -> Option<String> {
-        let name = |id: &Id| title(state.plan(), id).to_owned();
+        let name = |id: &Id| title(state.plan(), id).into_owned();
         Some(match state.edit.draft.as_ref()? {
             NetworkDraft::Connect { from, to: None, .. } => {
                 let from = name(from);
@@ -252,7 +252,7 @@ impl<S: 'static> Ties<S> {
 
     fn refuse(&self, s: &mut S, refusal: Refusal, tx: &mut Tx) {
         let state = (self.get_mut)(s);
-        let name = |id: &Id| title(state.plan(), id).to_owned();
+        let name = |id: &Id| title(state.plan(), id).into_owned();
         let said = words::refused(name, &refusal, &self.row_text());
         state.edit.desk.notice = Some(Notice::Refused(refusal));
         tx.announce(said, LiveRegion::Assertive);
@@ -355,7 +355,10 @@ impl<S: 'static> Ties<S> {
             if let Some(refusal) = self.refuses_task(state, &task) {
                 return self.refuse(s, refusal, tx);
             }
-            let title: String = title(state.plan(), &task)
+            // The whole title, because what stands in the field replaces it.
+            let named = state.plan().task(&task);
+            let title: String = named
+                .map_or(task.as_str(), |t| t.title())
                 .chars()
                 .take(MOST_TITLE)
                 .collect();
@@ -380,7 +383,7 @@ impl<S: 'static> Ties<S> {
         self.to_view(s, tx);
         let state = (self.get_mut)(s);
         let plan = state.plan();
-        let name = |id: &Id| title(plan, id).to_owned();
+        let name = |id: &Id| title(plan, id).into_owned();
         match state.selected().cloned() {
             Some(NetworkItem::Link(id)) => {
                 let Some(link) = plan.dependencies().iter().find(|d| *d.id() == id).cloned() else {
@@ -410,7 +413,7 @@ impl<S: 'static> Ties<S> {
                 if let Some(refusal) = parts.find_map(|id| self.refuses_task(state, id)) {
                     return self.refuse(s, refusal, tx);
                 }
-                let own = ("title", title(plan, &id));
+                let own = ("title", &*title(plan, &id));
                 let said = match branch.tasks.len() {
                     1 => fill(&self.edit.deleted, &[own]),
                     all => {
@@ -455,19 +458,22 @@ impl<S: 'static> Ties<S> {
                 let after = words.collect::<Vec<_>>().join(" ");
                 let after: String = after.chars().take(MOST_TITLE).collect();
                 let state = (self.get_mut)(s);
-                let before = title(state.plan(), &task).to_owned();
+                // The whole title, because taking the change back writes it again.
+                let named = state.plan().task(&task);
+                let before = named.map_or(task.as_str(), |t| t.title()).to_owned();
                 // Also one that could not be written here, with more letters or other spaces.
                 let same = before.chars().take(MOST_TITLE).eq(edit.text.chars());
                 if after.is_empty() || (new.is_none() && (same || after == before)) {
                     return;
                 }
                 if let Some(mut branch) = new {
-                    let said = fill(&self.edit.created, &[("title", &after)]);
+                    let said = fill(&self.edit.created, &[("title", &effort::name(&after))]);
                     branch.call(after);
                     state.edit.next = Some(task);
                     self.ask_plan(s, PlanChange::Add(branch), &said, tx);
                 } else {
-                    let names = [("before", before.as_str()), ("after", &after)];
+                    let [was, now] = [effort::name(&before), effort::name(&after)];
+                    let names = [("before", &*was), ("after", &*now)];
                     let said = fill(&self.edit.renamed, &names);
                     let change = PlanChange::Rename {
                         task,

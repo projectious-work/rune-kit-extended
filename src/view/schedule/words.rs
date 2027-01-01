@@ -5,6 +5,7 @@ use std::rc::Rc;
 use rune_kit::Kit;
 
 use crate::model::base::Id;
+use crate::model::base::effort::name;
 use crate::model::schedule::{Answer, Busy, Ends, Occurrence, Repeats, Rule, Schedule, When};
 use crate::model::time::{DAY_MS, Date, Weekday, Zone};
 use crate::view::messages::{Messages, ScheduleMessages, Written, fill};
@@ -141,7 +142,7 @@ impl Words {
 
     /// Up to three titles, and how many more there are.
     pub(super) fn titles(&self, schedule: &Schedule, all: &[Occurrence]) -> String {
-        let title = |o: &Occurrence| schedule.appointments()[o.at].title().to_owned();
+        let title = |o: &Occurrence| name(schedule.appointments()[o.at].title()).into_owned();
         let mut list: Vec<String> = all.iter().take(NAMED).map(title).collect();
         if all.len() > NAMED {
             let more = (all.len() - NAMED).to_string();
