@@ -283,16 +283,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(BibliographyMessages::german());
     #[cfg(feature = "chemistry")]
     let kit = kit.with_ext(ChemistryMessages::german());
-    #[cfg(feature = "editors")]
-    let kit = kit
-        .with_ext(CommentMessages::german())
-        .with_ext(EditorMessages::german());
-    #[cfg(feature = "marks")]
-    let kit = kit
-        .with_ext(CommentMessages::german())
-        .with_ext(MarkMessages::german());
-    #[cfg(feature = "latex")]
-    let kit = kit.with_ext(LatexMessages::german());
+    let kit = german_documents(kit);
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]
@@ -339,5 +330,20 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    kit
+}
+
+/// The texts of what one reads, writes and marks.
+fn german_documents(kit: Kit) -> Kit {
+    #[cfg(feature = "editors")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(EditorMessages::german());
+    #[cfg(feature = "marks")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(MarkMessages::german());
+    #[cfg(feature = "latex")]
+    let kit = kit.with_ext(LatexMessages::german());
     kit
 }

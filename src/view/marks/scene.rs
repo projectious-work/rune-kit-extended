@@ -354,6 +354,9 @@ impl Scene {
     }
 }
 
+/// How a key is found in the window.
+type Find<'a> = dyn Fn(&str) -> Option<Area> + 'a;
+
 /// Where the pieces are now, from the left top corner of the stage.
 pub(super) struct Places<'a> {
     pub(super) scene: &'a Scene,
@@ -361,7 +364,7 @@ pub(super) struct Places<'a> {
     /// The places of the keys that were asked for.
     keys: RefCell<HashMap<usize, Option<[f32; 2]>>>,
     /// How a key is found in the window: as the view is built, or in a handler.
-    find: Box<dyn Fn(&str) -> Option<Area> + 'a>,
+    find: Box<Find<'a>>,
 }
 
 impl<'a> Places<'a> {

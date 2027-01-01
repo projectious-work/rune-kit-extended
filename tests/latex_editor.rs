@@ -1,7 +1,7 @@
 //! The editor for LaTeX: problems at their lines, the way between a page and its source, a quick look.
 
 // Helpers of a test are test code too.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(feature = "latex")]
 
 #[path = "support/editor_window.rs"]

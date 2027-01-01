@@ -123,7 +123,7 @@ fn dragged<S: 'static>(
         } else {
             Reach::Near
         };
-        written(link, [from, to], window.into(), (hit, ends), said, tx);
+        written(link, [from, to], window, (hit, ends), said, tx);
         return;
     }
     if tool != MarkKind::Pin && !still {
@@ -136,7 +136,7 @@ fn dragged<S: 'static>(
             drawn_around(link, tool, drawn, said, tx);
         }
     } else if ends {
-        pressed(link, tool, to, window.into(), said, tx);
+        pressed(link, tool, to, window, said, tx);
     }
 }
 
@@ -650,7 +650,7 @@ fn half_words(text: &str, inside: Range<usize>) -> Option<Range<usize>> {
         middle >= inside.start && middle < inside.end
     });
     let first = meant.next()?;
-    let end = meant.last().map_or(first.end, |last| last.end);
+    let end = meant.next_back().map_or(first.end, |last| last.end);
     Some(first.start..end)
 }
 

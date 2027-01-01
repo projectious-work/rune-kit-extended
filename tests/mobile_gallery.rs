@@ -290,7 +290,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Marks => Ok("marks/page/view/pages"),
-        Page::Latex => Ok("latex/editor/lines"),
+        Page::Latex => Ok("latex/editor/source/lines"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start | Page::FormulaInput | Page::Report | Page::Forms | Page::Properties
         | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Versions

@@ -136,9 +136,9 @@ impl SourceDraft {
     #[cfg(feature = "latex")]
     pub(in crate::view) fn go_to_line(&mut self, line: usize) {
         let text = &self.edit.text;
-        let starts = text.match_indices('\n').map(|(at, _)| at + 1);
+        let mut starts = text.match_indices('\n').map(|(at, _)| at + 1);
         let to = match line.checked_sub(2) {
-            Some(before) => starts.clone().nth(before).or_else(|| starts.last()),
+            Some(before) => starts.clone().nth(before).or_else(|| starts.next_back()),
             None => Some(0),
         };
         let to = to.unwrap_or(0);

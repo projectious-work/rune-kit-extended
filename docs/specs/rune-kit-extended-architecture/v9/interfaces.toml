@@ -172,13 +172,13 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas", "model.references", "model.chords"]
+optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas", "model.references", "model.chords", "model.latex"]
 
 [[module]]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry", "model.canvas", "model.chords", "model.latex"]
+optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry", "model.canvas", "model.chords"]
 
 [[module]]
 id = "view.patterns"
@@ -236,7 +236,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry", "view.canvas", "view.chords"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry", "view.canvas", "view.chords", "view.latex"]
 
 [[module]]
 id = "model.graph"

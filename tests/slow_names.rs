@@ -773,9 +773,10 @@ fn marks(text: &str) -> Option<String> {
     let mut state = MarksState::new("m");
     state.set_marks(MarkBook::of(all.collect()).unwrap());
     state.set_listed(true);
-    let page = |h: &Host<(MarksState, String)>| {
+    type Marked = Host<(MarksState, String)>;
+    let page = |h: &Marked| {
         let lines = (0..COUNT).map(|at| words(h.state.1.clone()).key(format!("t{at}")).wrap());
-        MarkLayer::new(|h: &Host<_>| &h.state.0, |h: &mut Host<_>| &mut h.state.0)
+        MarkLayer::new(|h: &Marked| &h.state.0, |h: &mut Marked| &mut h.state.0)
             .over(col().w_full().children(lines))
             .build(h, &h.kit, &mut Vec::new())
     };

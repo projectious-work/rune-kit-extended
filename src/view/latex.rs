@@ -44,7 +44,8 @@ pub enum LatexEvent {
 }
 
 type Emit<S> = Rc<dyn Fn(&mut S, LatexEvent, &mut Tx)>;
-type Draws = Rc<dyn Fn(&str, &Kit) -> Option<El>>;
+type Draw = dyn Fn(&str, &Kit) -> Option<El>;
+type Draws = Rc<Draw>;
 
 struct Link<S> {
     key: Rc<str>,

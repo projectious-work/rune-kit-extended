@@ -108,7 +108,7 @@ fn faults(story: Story, kit: &Kit) -> Vec<String> {
             continue;
         };
         let about = mark.about();
-        let start = words.trim().split_whitespace().next().unwrap_or_default();
+        let start = words.split_whitespace().next().unwrap_or_default();
         if !about.contains(start) {
             out.push(format!("{}: {words:?} gives {about:?}", story.id));
         }

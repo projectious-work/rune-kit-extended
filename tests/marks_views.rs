@@ -168,7 +168,7 @@ fn start(shows: Shows) -> Runtime<Host> {
     grid.refresh(&rows).unwrap();
     let mut document = DocumentState::new("text");
     document
-        .set_source(&source(""), &DocumentLimits::default())
+        .set_source(source(""), &DocumentLimits::default())
         .unwrap();
     let picture = Pixels::from_rgba(40, 80, vec![130; 40 * 80 * 4]);
     let host = Host {

@@ -83,7 +83,7 @@ fn panel(key: String, title: String, kit: &Kit) -> El {
 pub(super) fn preview<S: 'static>(
     link: &Link<S>,
     state: &LatexState,
-    draws: Option<&dyn Fn(&str, &Kit) -> Option<El>>,
+    draws: Option<&super::Draw>,
     texts: &LatexMessages,
     kit: &Kit,
 ) -> Option<El> {

@@ -585,8 +585,9 @@ mod tests {
         let area = [0.1; 4];
         assert!(check(vec![(0..3, area), (4..6, area)]).is_ok());
         // Within a letter, backwards, empty, and behind the end.
-        for words in [vec![1..3], vec![4..6, 0..3], vec![3..3], vec![4..7]] {
-            let words = words.into_iter().map(|word| (word, area)).collect();
+        let wrong: [&[[usize; 2]]; 4] = [&[[1, 3]], &[[4, 6], [0, 3]], &[[3, 3]], &[[4, 7]]];
+        for words in wrong {
+            let words = words.iter().map(|[a, b]| (*a..*b, area)).collect();
             assert!(matches!(check(words), Err(ModelError::OutOfOrder { .. })));
         }
         let endless = check(vec![(0..3, [f32::NAN; 4])]);
