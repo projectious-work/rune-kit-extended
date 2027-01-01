@@ -29,8 +29,8 @@ prevails for them.
 
 - **DGT-020** A Petri net SHALL be written with one place, transition or arc on each line. An arc SHALL join a place and a transition;
   only one from a place to a transition SHALL block.
-- **DGT-021** WHERE only some parts of a net or of a commutative diagram have a place, the others SHALL stand in a row below them, so
-  that a new line does not move what is drawn.
+- **DGT-021** Petri nets and commutative diagrams SHALL keep to `EDB-023` of `edit-beside@v1`: places, transitions and objects without a
+  place go where states without one go.
 - **DGT-030** A mind map SHALL be written with one concept on each line. A line SHALL hang on the nearest line above that is less deep,
   however deep that is; the signs of a list before a name SHALL be passed over. Only one line SHALL be least deep.
 - **DGT-031** The identity of a concept SHALL be its name, and for the same name a number behind it, or the one that it is given.
