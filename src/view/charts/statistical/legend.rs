@@ -7,6 +7,7 @@ use rune_kit::Kit;
 use super::draw::{color, gap_sign, outline, segment, stripes};
 use super::state::StatisticalState;
 use super::text::Words;
+use crate::model::base::effort;
 use crate::model::chart::{ColorScale, Figures, Reading, StatData};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive};
 use crate::view::messages::fill;
@@ -19,7 +20,7 @@ const SIGN: [f32; 2] = [16.0, 12.0];
 const RAMP: usize = 9;
 
 fn label(kit: &Kit, words: String) -> El {
-    text(words)
+    text(effort::name(&words).into_owned())
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()

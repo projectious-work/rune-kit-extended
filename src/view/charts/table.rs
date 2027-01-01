@@ -8,6 +8,7 @@ use rune_kit::Kit;
 
 use super::link::Link;
 use super::state::ChartState;
+use crate::model::base::effort;
 use crate::model::chart::ChartCell;
 use crate::view::messages::Messages;
 use crate::view::tokens::{caption, measures};
@@ -21,7 +22,8 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
     } else {
         kit.c.text_base
     };
-    let content = text(shown)
+    // The name for assistive technology stays whole.
+    let content = text(effort::name(&shown).into_owned())
         .font(caption(kit))
         .color(ink)
         .single_line()

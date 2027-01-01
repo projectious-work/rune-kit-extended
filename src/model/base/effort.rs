@@ -4,6 +4,8 @@
 //! Everyday text stays far below the limits. What stands together is measured together, because many
 //! texts below a limit can be too much as well as one above it.
 
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "data-grid"))]
+use std::borrow::Cow;
 #[cfg(feature = "patterns")]
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -29,6 +31,15 @@ const LITTLE: usize = 100_000;
 /// The most letters that are shown of a text over the limit, or that one piece of it holds.
 #[cfg(feature = "patterns")]
 const SHOWN: usize = 1_000;
+
+/// The most letters of a name on one line, those of them that make room for marks, and how many such names are
+/// in view at the same time.
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "data-grid"))]
+const NAME: usize = 200;
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "data-grid"))]
+const NAME_PLACES: usize = 60;
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "data-grid"))]
+const NAMES: usize = 50;
 
 /// The most marks that cost much each in a text that ends early.
 #[cfg(feature = "patterns")]
@@ -835,6 +846,38 @@ pub(crate) fn brief(mut text: String) -> String {
         begin(&mut text, letters);
     }
     text
+}
+
+/// A name on one line, such as the title of a task. It ends where no line shows more of it, and one with
+/// more marks than letters have room for earlier. As many as a view has lines are no work together,
+/// so a view needs no [`Room`] for them.
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "data-grid"))]
+pub(crate) fn name(text: &str) -> Cow<'_, str> {
+    let (mut measure, mut piled, mut rare, mut wide) = (Measure::new(), Piled::default(), 0, 0);
+    let fits = text.chars().take_while(|&c| {
+        measure.add(c);
+        piled.over += above_units(c);
+        piled.pile(c);
+        if takes_room(c) || is_spacing(c) {
+            wide += 1;
+            if wide <= NAME_PLACES {
+                piled.make_room([c].into_iter());
+            }
+        }
+        rare += usize::from(is_rare(c));
+        measure.long <= NAME
+            && rare + measure.alone / RARE_WORK <= MARKS
+            && measure.work().saturating_sub(measure.alone) <= LITTLE
+            && piled.over <= PILED / NAMES
+            && piled.all() <= PILED_ALL / NAMES
+    });
+    let letters = fits.count();
+    if text.chars().nth(letters).is_none() {
+        return Cow::Borrowed(text);
+    }
+    let mut text: String = text.chars().take(letters).collect();
+    text.push('…');
+    Cow::Owned(text)
 }
 
 /// What the texts that one view shows at the same time may cost together.

@@ -69,10 +69,11 @@ impl Dice {
     }
 }
 
-const MARKDOWN: [&str; 44] = [
+const MARKDOWN: [&str; 45] = [
     "a",
     " ",
     "\n",
+    "\r",
     "\n\n",
     "    ",
     "\t",
@@ -186,6 +187,59 @@ fn sec006_no_repeated_pattern_takes_long() {
         let took = begun.elapsed().as_secs();
         assert!(took < 20, "round {round}: {start:?} {part:?} took {took} s");
     }
+}
+
+/// The line breaks of old files are read like all others.
+#[test]
+fn sec006_a_document_is_read_with_any_line_break() {
+    let source = "# One\n\nA *word* here\nand there\n\n# Two\n\n- first\n- second\n";
+    let shown = |line_break: &str| {
+        let text = source.replace('\n', line_break);
+        let mut document = DocumentState::new("d");
+        document
+            .set_source(text.clone(), &DocumentLimits::default())
+            .unwrap();
+        document.set_query("there");
+        assert_eq!(document.source(), text);
+        let titles: Vec<_> = document.outline().iter().map(|h| h.text.clone()).collect();
+        assert_eq!(titles, ["One", "Two"]);
+        let mut rt = Runtime::new(document, draw, (400.0, 300.0), Env::new(false, 1.0));
+        rt.frame(0.0);
+        rt.accessibility_json().to_string()
+    };
+    assert_eq!(shown("\r"), shown("\n"));
+    assert_eq!(shown("\r\n"), shown("\n"));
+
+    let begun = std::time::Instant::now();
+    let mut document = DocumentState::new("d");
+    let long = "\r5 ".repeat(1_000_000 / 3);
+    let _ = document.set_source(long, &DocumentLimits::default());
+    assert!(begun.elapsed().as_secs() < 10);
+}
+
+/// Formulas among very many other parts, and as many as everyday documents have.
+#[test]
+fn sec006_formulas_among_many_other_parts_do_not_take_long() {
+    for part in [
+        "[a](b) $x$\n",
+        "*a* $x$ ",
+        "$$x$$\n\na\n\n",
+        "\\(x\\) `a` ",
+        "a $x$ b\n",
+        "a $x$ b\n\n",
+    ] {
+        let begun = std::time::Instant::now();
+        let mut document = DocumentState::new("d");
+        let long = part.repeat(1_000_000 / part.len());
+        let read = document.set_source(long, &DocumentLimits::default());
+        let took = begun.elapsed().as_secs_f32();
+        println!("{part:?}: {took:.1} s, {}", read.is_ok());
+        assert!(took < 5.0, "{part:?} took {took} s");
+    }
+    let page = "See [the plan](https://example.org) for *all* values of $x$ and $y$.\n\n";
+    let mut document = DocumentState::new("d");
+    let limits = DocumentLimits::default();
+    document.set_source(page.repeat(2_000), &limits).unwrap();
 }
 
 /// A table whose cells all hold the same text, after their place.
