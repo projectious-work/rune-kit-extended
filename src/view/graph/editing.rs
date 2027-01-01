@@ -102,6 +102,13 @@ impl Naming {
     }
 }
 
+/// Takes the last change of a field back if its text would stop the application.
+pub(super) fn keep_short(edit: &mut TextEdit) {
+    if !Room::new().takes(&edit.text) {
+        edit.undo();
+    }
+}
+
 /// What a target is chosen for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Purpose {

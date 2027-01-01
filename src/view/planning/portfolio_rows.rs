@@ -178,14 +178,17 @@ impl<S: 'static> Says<'_, S> {
                             value = format!("{value}, {trouble}");
                         }
                     }
-                    let values = [("scenario", scenario.name.as_str()), ("value", &value)];
+                    let values = [
+                        ("scenario", &*effort::name(&scenario.name)),
+                        ("value", &value),
+                    ];
                     parts.push(fill(&self.texts.compared, &values));
                 }
             }
             (_, PortfolioItem::Project(id)) => {
                 let at = self.state.scenario_at();
                 if let Some(figures) = self.state.figures(at, id) {
-                    parts.push(figures.name.clone());
+                    parts.push(effort::name(&figures.name).into_owned());
                     parts.push(self.under(figures));
                     parts.extend(self.shift_of(at, id).map(|days| self.shift(days)));
                     parts.extend(self.troubles(figures));
@@ -209,7 +212,9 @@ impl<S: 'static> Says<'_, S> {
     fn project_name(&self, id: &Id) -> String {
         let all = 0..self.state.scenarios().len();
         let mut names = all.filter_map(|at| self.state.figures(at, id));
-        names.next().map_or_else(String::new, |f| f.name.clone())
+        names
+            .next()
+            .map_or_else(String::new, |f| effort::name(&f.name).into_owned())
     }
 
     /// The name of a resource, its use over the whole time and its overloaded days.
@@ -227,7 +232,7 @@ impl<S: 'static> Says<'_, S> {
         let used = fill(&self.texts.used, &[("percent", &percent)]);
         let days = figures.over_days.to_string();
         let over = (figures.over_days > 0).then(|| fill(&self.texts.over, &[("count", &days)]));
-        (resource.name().to_owned(), used, over)
+        (effort::name(resource.name()).into_owned(), used, over)
     }
 
     /// The line of a resource in the capacity analysis, which has the groups first.
@@ -639,7 +644,7 @@ impl<S: 'static> Says<'_, S> {
         let said = fill(
             &self.texts.conflict,
             &[
-                ("resource", resource),
+                ("resource", &effort::name(resource)),
                 ("when", &self.when([conflict.from, conflict.to])),
                 ("amount", &amount(conflict.excess, self.messages())),
                 ("projects", &some_titles(names, self.messages())),
@@ -647,7 +652,10 @@ impl<S: 'static> Says<'_, S> {
         );
         // Side by side each scenario has conflicts of its own.
         Some(if self.state.mode() == PortfolioMode::Scenarios {
-            let parts = [("scenario", scenario.name.as_str()), ("value", &said)];
+            let parts = [
+                ("scenario", &*effort::name(&scenario.name)),
+                ("value", &said),
+            ];
             fill(&self.texts.compared, &parts)
         } else {
             said

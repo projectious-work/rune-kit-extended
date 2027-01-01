@@ -10,10 +10,10 @@ use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
-use rune::{Cursor, El, Key, KeyEvent, LiveRegion, TextStyle, Tx, col, el, text};
+use rune::{Cursor, El, Key, KeyEvent, LiveRegion, OpticalSize, TextStyle, Tx, col, el, text};
 use rune_kit::Kit;
 
-use super::board::{self, Board, Reach, Start, Tap, scaled, touch};
+use super::board::{self, Board, Reach, Start, Tap, touch};
 use super::pane;
 use crate::model::base::effort::{Room, brief};
 use crate::model::base::{Id, Loadable};
@@ -108,6 +108,21 @@ impl Letters {
 
     fn style(&self, style: Type) -> TextStyle {
         self.styles[style as usize]
+    }
+
+    /// The same letters at another scale, as wide as in the drawing.
+    fn at_scale(&self, style: Type, scale: f32) -> TextStyle {
+        let style = self.style(style);
+        TextStyle {
+            size: style.size * scale,
+            line_height: style.line_height * scale,
+            tracking: style.tracking * scale,
+            optical_size: match style.optical_size {
+                OpticalSize::Auto => OpticalSize::Fixed(style.size),
+                own => own,
+            },
+            ..style
+        }
     }
 }
 
@@ -652,6 +667,12 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
     let near = |[x, y, w, h]: [f32; 4]| touch([x, y, x + w, y + h], seen);
     let letters = Letters::of(kit);
     let room = Room::new();
+    // A scaled element would draw its letters anew in every picture of a zoom, which is much work in some
+    // scripts. Letters of the right size are kept.
+    let placed = |[x, y, w, h]: [f32; 4]| {
+        let [x, y] = state.board.place([x, y]);
+        el().absolute(x, y).size(w * scale, h * scale)
+    };
     let mut words = Vec::new();
     for (at, mark) in drawing.marks().iter().enumerate() {
         match mark {
@@ -663,11 +684,10 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
             } => {
                 if scale >= READABLE && near(*rect) {
                     let color = inks.letters(*tone, drawing, at, *rect);
-                    let [x, y, w, h] = *rect;
                     words.push(
-                        el().absolute(x, y).size(w, h).child(
+                        placed(*rect).child(
                             text(room.text(short(said)))
-                                .font(letters.style(*style))
+                                .font(letters.at_scale(*style, scale))
                                 .color(color)
                                 .single_line()
                                 .a11y_hidden(),
@@ -683,11 +703,10 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
             } => {
                 if scale >= READABLE && near(*rect) {
                     let color = inks.letters(*tone, drawing, at, *rect);
-                    let [x, y, w, h] = *rect;
                     let shown = room.text(short(said));
-                    let style = letters.style(*style);
+                    let style = letters.at_scale(*style, scale);
                     let line = formulas::line(&shown, style, color, kit).single_line();
-                    words.push(el().absolute(x, y).size(w, h).child(line.a11y_hidden()));
+                    words.push(placed(*rect).child(line.a11y_hidden()));
                 }
             }
             other => inks.mark(other, &mut drawn),
@@ -697,17 +716,14 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
     let parts = parts.filter(|(_, p)| near(p.area.bounds()));
     words.extend(parts.map(|(at, part)| {
         let [x, y, w, h] = part.area.bounds();
-        el().key(format!("{}/part/{}", state.key, part.id.key_part()))
+        placed([x, y, w.max(1.0), h.max(1.0)])
+            .key(format!("{}/part/{}", state.key, part.id.key_part()))
             .role("option")
             .label(aloud(drawing, &say(part), kit))
             .a11y_selected(current == Some(at))
-            .absolute(x, y)
-            .size(w.max(1.0), h.max(1.0))
     }));
-    vec![
-        drawing_of(state, drawn, scale),
-        scaled(&state.board, drawing.size(), words),
-    ]
+    words.insert(0, drawing_of(state, drawn, scale));
+    words
 }
 
 fn drawing_of(state: &DrawingState, drawn: Vec<crate::view::render::Drawn>, scale: f32) -> El {
