@@ -2,13 +2,14 @@
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::chess::{
-    ChessGame, ChessLimits, ChessMark, ChessPosition, ChessSide, ChessTint, Square,
+    ChessGame, ChessLimits, ChessMark, ChessPosition, ChessSide, Square,
 };
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::chess::{ChessDiagram, ChessEvent, ChessState, ChessView};
 
 use super::patterns::{note, words};
-use super::{Gallery, export, phone, space};
+use super::written::{self, COLUMN_ROWS, Kind, Several, Written};
+use super::{Gallery, export, layout, phone, space};
 
 /// The height of a game, and on a phone, where the moves stand below the board.
 const HEIGHT: f32 = 560.0;
@@ -34,9 +35,64 @@ queens go.}) 8... c6 9. Bg5 b5? 10. Nxb5! cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. 
 {[%csl Re8]} 1-0
 "#;
 
+/// Texts with a game.
+static GAME: Kind<ChessGame> = Kind {
+    label: "Game in PGN",
+    read: |text| {
+        let read = ChessGame::parse(text, &ChessLimits::default());
+        let mut games = read.map_err(|error| error.mistake(text, &str::to_owned))?;
+        // The page shows one game, also of a text with several, and an empty one of an empty text.
+        Ok(if games.is_empty() {
+            ChessGame::default()
+        } else {
+            games.swap_remove(0)
+        })
+    },
+    suggest: |text, caret| ChessGame::suggest(text, caret, &str::to_owned),
+    hints: |_| ChessGame::hints(&str::to_owned),
+};
+
+/// Texts with a position and what is drawn on it.
+type Printed = (ChessPosition, Vec<ChessMark>);
+static POSITION: Kind<Printed> = Kind {
+    label: "Position in FEN",
+    read: |text| ChessPosition::read(text).map_err(|error| error.mistake(text, &str::to_owned)),
+    suggest: |text, caret| ChessPosition::suggest(text, caret, &str::to_owned),
+    hints: |_| ChessPosition::hints(&str::to_owned),
+};
+
+/// The names of the diagrams, what stands below them, and their texts.
+const PRINTED: [(&str, &str, &str); 4] = [
+    (
+        "The Italian Game",
+        "Both bishops look at a weak pawn",
+        "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4
+[%csl Rf7,Rf2]
+[%cal Gc4f7,Bc5f2]",
+    ),
+    (
+        "A problem by Paul Morphy",
+        "Mate in two moves",
+        "kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1",
+    ),
+    (
+        "An ending of pawns, seen by Black",
+        "Seen by Black, who holds the draw",
+        "8/2k5/8/2KP4/8/8/8/8 b - - 0 1",
+    ),
+    (
+        "A smothered mate in the corner",
+        "Only the corner that matters",
+        "6rk/5Npp/8/8/8/8/6PP/6K1 b - - 0 1",
+    ),
+];
+
 /// The games of the page.
 pub struct Chess {
     games: [ChessState; 2],
+    /// The text of each game. A move on the board is written into it.
+    texts: [Written<ChessGame>; 2],
+    printed: Several<Printed>,
     /// What the user did last with each.
     said: [String; 2],
 }
@@ -44,8 +100,11 @@ pub struct Chess {
 impl Chess {
     /// The games as the page first shows them. `None` would be a mistake in this file.
     pub fn new() -> Option<Chess> {
-        let mut read = ChessGame::parse(OPERA, &ChessLimits::default()).ok()?;
-        let mut opera = ChessState::new("chess-game", read.pop()?);
+        let mut texts = [
+            Written::new(&GAME, OPERA.trim_start()).with_help(),
+            Written::new(&GAME, ChessGame::default().pgn()),
+        ];
+        let mut opera = ChessState::new("chess-game", texts[0].read()?);
         let seventh = opera.game().main_line().get(12).copied()?;
         opera.go_to(seventh);
         let both = [ChessSide::White, ChessSide::Black];
@@ -54,11 +113,33 @@ impl Chess {
                 opera,
                 ChessState::new("chess-board", ChessGame::default()).plays(&both),
             ],
+            texts,
+            printed: Several::new(&POSITION, PRINTED.map(|(_, _, text)| text))?,
             said: [
                 "Press a move, or go through the game with the arrow keys.".into(),
                 "Drag a piece, or press it and then its square.".into(),
             ],
         })
+    }
+
+    /// Shows the text of a game after a change, at the move before the caret.
+    fn typed(&mut self, at: usize) {
+        let Some(game) = self.texts[at].read() else {
+            return;
+        };
+        let (text, caret) = (self.texts[at].text(), self.texts[at].draft.caret());
+        let place = ChessGame::place_at(text, caret, &ChessLimits::default());
+        self.games[at].edit(|own| *own = game);
+        if let Some(place) = place {
+            self.games[at].go_to(place);
+        }
+        self.said[at] = "Shown: the move before the caret".into();
+    }
+
+    /// Writes what was done on the board into the text.
+    fn write(&mut self, at: usize) {
+        self.texts[at].rewrite(&self.games[at].game().pgn());
+        self.texts[at].draft.set_mistake(None);
     }
 }
 
@@ -73,6 +154,9 @@ fn own_mut(g: &mut Gallery) -> &mut Chess {
 
 fn told<const N: usize>(g: &mut Gallery, event: ChessEvent, _: &mut Tx) {
     let own = own_mut(g);
+    if matches!(event, ChessEvent::Played(_) | ChessEvent::Changed) {
+        own.write(N);
+    }
     let san = |at| own.games[N].game().san(at);
     own.said[N] = match event {
         ChessEvent::Played(at) => format!("Played: {}", san(at)),
@@ -93,12 +177,24 @@ fn part<const N: usize>(state: &Gallery, k: &Kit, lead: &str) -> El {
         .on_event(told::<N>)
         .build(state, k);
     let view = export::on(state, k, key, |g| &own(g).games[N], view);
+    let text = written::editor(
+        state,
+        k,
+        (&format!("{key}/pgn"), COLUMN_ROWS),
+        &chess.texts[N],
+        |g| Some(&mut own_mut(g).texts[N]),
+        |g| own_mut(g).typed(N),
+    );
     let high = if phone::compact(k).on { HIGH } else { HEIGHT };
     col()
         .self_stretch()
         .gap(space::of(k).group)
         .child(words(k, lead))
-        .child(col().h(high).self_stretch().child(view))
+        .child(layout::with_values(
+            k,
+            col().h(high).self_stretch().child(view),
+            text,
+        ))
         .child(note(k, &format!("{key}/said"), &chess.said[N]))
 }
 
@@ -115,46 +211,52 @@ pub fn board(state: &Gallery, k: &Kit) -> El {
 }
 
 /// Four ways to print a position.
-pub fn diagrams(_: &Gallery, k: &Kit) -> El {
-    // Nothing shows only if a square or position in this file were wrong.
-    printed(k).unwrap_or_else(col)
-}
-
-fn printed(k: &Kit) -> Option<El> {
-    let read = |fen| ChessPosition::parse(fen).ok();
-    let at = Square::named;
-    let italian = read("r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")?;
-    let mate = read("kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1")?;
-    let ending = read("8/2k5/8/2KP4/8/8/8/8 b - - 0 1")?;
-    let smothered = read("6rk/5Npp/8/8/8/8/6PP/6K1 b - - 0 1")?;
-    let shown = [
-        ChessDiagram::new("The Italian Game", &italian)
-            .marks([
-                ChessMark::Square(at("f7")?, ChessTint::Red),
-                ChessMark::Square(at("f2")?, ChessTint::Red),
-                ChessMark::Arrow(at("c4")?, at("f7")?, ChessTint::Green),
-                ChessMark::Arrow(at("c5")?, at("f2")?, ChessTint::Blue),
-            ])
-            .caption("Both bishops look at a weak pawn"),
-        ChessDiagram::new("A problem by Paul Morphy", &mate)
-            .print(true)
-            .counts(true)
-            .caption("Mate in two moves"),
-        ChessDiagram::new("An ending of pawns, seen by Black", &ending)
-            .flipped(true)
-            .caption("Seen by Black, who holds the draw"),
-        ChessDiagram::new("A smothered mate in the corner", &smothered)
-            .area(at("e5")?, at("h8")?)
-            .caption("Only the corner that matters"),
-    ];
-    let shown = shown.map(|one| col().w(DIAGRAM).child(one.width(DIAGRAM).build(k)));
-    let page = col()
+pub fn diagrams(state: &Gallery, k: &Kit) -> El {
+    let Some(chess) = &state.chess else {
+        return col();
+    };
+    let shown = (0..PRINTED.len()).map(|at| diagram(state, k, chess, at));
+    col()
         .self_stretch()
         .gap(space::of(k).group)
         .child(words(
             k,
             "In color with marks, as in a printed book, turned, and a part of the board.",
         ))
-        .child(row().flex_wrap().gap(space::of(k).section).children(shown));
-    Some(page)
+        .child(
+            row()
+                .flex_wrap()
+                .items_start()
+                .gap(space::of(k).section)
+                .children(shown.collect::<Vec<_>>()),
+        )
+}
+
+/// One of the diagrams, with its text below it if that is open.
+fn diagram(state: &Gallery, k: &Kit, chess: &Chess, at: usize) -> El {
+    let (name, caption, _) = PRINTED[at];
+    let (position, marks) = chess.printed.value(at);
+    let shown = ChessDiagram::new(name, position)
+        .marks(marks.clone())
+        .caption(caption);
+    let shown = match (at, Square::named("e5"), Square::named("h8")) {
+        (1, ..) => shown.print(true).counts(true),
+        (2, ..) => shown.flipped(true),
+        (3, Some(from), Some(to)) => shown.area(from, to),
+        _ => shown,
+    };
+    let key = format!("chess-diagram-{at}");
+    let text = chess.printed.parts(
+        state,
+        k,
+        (&key, name),
+        at,
+        |g| &mut own_mut(g).printed,
+        |_, _| {},
+    );
+    col()
+        .w(DIAGRAM)
+        .gap(space::of(k).related)
+        .child(shown.width(DIAGRAM).build(k))
+        .children(text)
 }

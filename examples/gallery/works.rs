@@ -1,15 +1,20 @@
 //! The page `bibliography`: a short text about well-known works, with its citations in three styles
 //! (`bibliography@v1`).
 
+use std::rc::Rc;
+
 use rune::El;
+use rune_kit_extended::model::base::SourceMistake;
 use rune_kit_extended::model::bibliography::{
     Bibliography, BibliographyFault, BibliographyLimits, CitationStyle, CitationWords,
 };
 use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 use rune_kit_extended::view::bibliography::{CitedState, CitedView, CitedViewEvent, FaultList};
 use rune_kit_extended::view::document::DocumentLimits;
+use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
 use super::patterns::button;
+use super::written::{self, EDIT, Kind, Written};
 use super::{Gallery, layout, phone, space};
 
 const TEXT: &str = "\
@@ -112,12 +117,25 @@ const STYLES: [Style; 3] = [
 /// The width of the choice, in points.
 const CHOICE: f32 = 420.0;
 
+/// The lines that each of the two texts shows, at least and at most.
+const ROWS: (usize, usize) = (6, 12);
+
+/// A file of works. What is wrong in it leaves out a part, and the rest is read.
+static BIBTEX: Kind<()> = Kind {
+    label: "Works in BibTeX",
+    read: |_| Ok(()),
+    suggest: |text, caret| Bibliography::suggest(text, caret, &str::to_owned),
+    hints: |_| Bibliography::hints(&str::to_owned),
+};
+
 /// The state of the page.
 pub struct Works {
     pub(super) state: CitedState,
     style: usize,
-    /// Whether the file has mistakes.
-    broken: bool,
+    text: SourceDraft,
+    file: Written<()>,
+    /// The works of the file, whose names the text can cite.
+    works: Rc<Bibliography>,
     faults: Vec<BibliographyFault>,
     said: String,
 }
@@ -136,7 +154,9 @@ impl Works {
         let mut works = Works {
             state: CitedState::new("works"),
             style: 0,
-            broken: false,
+            text: SourceDraft::new(TEXT).with_help(),
+            file: Written::new(&BIBTEX, FILE),
+            works: Rc::default(),
             faults: Vec::new(),
             said: String::new(),
         };
@@ -144,19 +164,47 @@ impl Works {
         works
     }
 
+    /// Whether the file is the one with the mistakes.
+    fn is_broken(&self) -> bool {
+        self.file.text() == broken()
+    }
+
     fn read(&mut self) {
-        let file = if self.broken { broken() } else { FILE.into() };
-        let Ok(read) = Bibliography::read(&file, &BibliographyLimits::default()) else {
+        let too_long = || Some(SourceMistake::anywhere("This text is too long."));
+        let read = Bibliography::read(self.file.text(), &BibliographyLimits::default());
+        let Ok(read) = read else {
+            self.file.draft.set_mistake(too_long());
             return;
         };
         self.faults = read.faults;
-        let _ = self.state.set_text(
-            TEXT,
-            &read.bibliography,
+        self.works = Rc::new(read.bibliography);
+        let first = self.faults.first();
+        let mistake = first.map(|fault| fault.mistake(self.file.text(), &str::to_owned));
+        self.file.draft.set_mistake(mistake);
+        let shown = self.state.set_text(
+            self.text.text(),
+            &self.works,
             &STYLES[self.style].1(),
             &CitationWords::default(),
             &DocumentLimits::default(),
         );
+        let mistake = match shown {
+            Ok(()) => self.missing(),
+            Err(_) => too_long(),
+        };
+        self.text.set_mistake(mistake);
+    }
+
+    /// The first citation of a work that the file does not have.
+    fn missing(&self) -> Option<SourceMistake> {
+        let name = self.state.cited().missing().first()?;
+        let words = "The file has no work with this name.";
+        let at = self.text.text().find(&format!("@{name}"));
+        let mistake = match at {
+            Some(at) => SourceMistake::new(at..at + 1 + name.len(), words),
+            None => SourceMistake::anywhere(words),
+        };
+        Some(mistake.still_drawn())
     }
 
     fn event(&mut self, event: CitedViewEvent) {
@@ -177,13 +225,15 @@ pub(super) fn page(state: &Gallery, k: &Kit) -> El {
             s.works.style = at.min(STYLES.len() - 1);
             s.works.read();
         });
-    let label = if works.broken {
+    let broken = works.is_broken();
+    let label = if broken {
         "Read the correct file"
     } else {
         "Read a file with mistakes"
     };
-    let file = button(k, "works-file", label, |s| {
-        s.works.broken = !s.works.broken;
+    let file = button(k, "works-file", label, move |s| {
+        let file = if broken { FILE.into() } else { self::broken() };
+        s.works.file.rewrite(&file);
         s.works.read();
     });
     let controls = layout::controls(k, [layout::choice(k, styles, CHOICE).build(k), file]);
@@ -195,12 +245,43 @@ pub(super) fn page(state: &Gallery, k: &Kit) -> El {
     .build(state, k);
     let said = layout::status(k, "works-said", &works.said);
     let faults = FaultList::new(&works.faults).build(k);
+    let texts = texts(state, k, works);
     if phone::compact(k).on {
         // The mistakes would hide behind a button in the side column.
         let main = rune::col().grow(1.0).min_h(0.0).self_stretch();
         let main = main.gap(space::of(k).group).children(faults).child(view);
-        return layout::told(k, Some(controls), said, main, None);
+        let side = Some(written::column(k, "works-texts", texts));
+        let page = layout::work_with(k, EDIT, Some(controls), main, side);
+        return if phone::compact(k).aside {
+            page
+        } else {
+            page.child(said)
+        };
     }
-    let side = faults.map(|faults| layout::side(k, "works-faults", [faults]));
-    layout::told(k, Some(controls), said, layout::card(k, view), side)
+    let faults = faults.map(|faults| rune::col().key("works-faults").w_full().child(faults));
+    let side = written::column(k, "works-texts", faults.into_iter().chain(texts));
+    layout::told(k, Some(controls), said, layout::card(k, view), Some(side))
+}
+
+/// The text with the citations, and the file of the works that it cites.
+fn texts(state: &Gallery, k: &Kit, works: &Works) -> [El; 2] {
+    let known = Rc::clone(&works.works);
+    let text = SourceEditor::new("works-text", "Text in Markdown", &works.text)
+        .rows(ROWS.0, ROWS.1)
+        .suggest(move |text, caret| known.suggest_citations(text, caret, &str::to_owned))
+        .guide(Bibliography::citation_hints(&str::to_owned))
+        .on_change(
+            |g: &mut Gallery| Some(&mut g.works.text),
+            |g: &mut Gallery, _| g.works.read(),
+        )
+        .build_in(k, &mut state.layers.borrow_mut());
+    let file = written::editor(
+        state,
+        k,
+        ("works-bibtex", ROWS),
+        &works.file,
+        |g| Some(&mut g.works.file),
+        |g| g.works.read(),
+    );
+    [text, file]
 }

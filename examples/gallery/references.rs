@@ -1,13 +1,14 @@
 //! The page `references`: numbers, theorems and references in documents (`cross-references@v1`).
 
 use rune::image::{Image, ImageCache};
-use rune::{El, TextEdit, Tx, col, row};
-use rune_kit_extended::model::references::{ReferenceFault, ReferenceRules, References};
-use rune_kit_extended::rune_kit::{Kit, TextArea};
-use rune_kit_extended::view::document::{DocumentLimits, DocumentState, DocumentView};
+use rune::{El, col, row};
+use rune_kit_extended::model::references::{ReferenceRules, References};
+use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::document::{DocumentState, DocumentView};
 use rune_kit_extended::view::messages::ReferenceMessages;
 
 use super::patterns::{note, words};
+use super::written::{self, COLUMN_ROWS, Kind, Written};
 use super::{Gallery, layout, phone, shell, space};
 
 const PAPER: &str = include_str!("assets/triangles.md");
@@ -30,15 +31,43 @@ const OWN_HIGH: f32 = 300.0;
 /// The address of the drawing in the paper, and its size.
 const DRAWING: (&str, u32, u32) = ("triangle.png", 360, 170);
 
+/// A Markdown text with labels. Everything in it can be shown.
+pub static MARKDOWN: Kind<()> = Kind {
+    label: "Document in Markdown",
+    read: |_| Ok(()),
+    suggest: |text, caret| References::suggest(text, caret, &str::to_owned),
+    hints: |_| References::hints(&str::to_owned),
+};
+
+/// A document with its text.
+struct Labeled {
+    text: Written<()>,
+    shown: DocumentState,
+}
+
+impl Labeled {
+    fn new(key: &str, text: Written<()>) -> Labeled {
+        let mut shown = DocumentState::new(key);
+        shown.set_references(Some(rules(false, false, false)));
+        let mut labeled = Labeled { text, shown };
+        labeled.draw();
+        labeled
+    }
+
+    /// Shows the text, and marks the first label that is wrong in it.
+    fn draw(&mut self) {
+        written::show(&mut self.text.draft, &mut self.shown);
+    }
+}
+
 /// The state of the page.
 pub struct Cited {
-    paper: DocumentState,
+    paper: Labeled,
     headings: bool,
     by_section: bool,
     together: bool,
     drawing: Image,
-    edit: TextEdit,
-    own: DocumentState,
+    own: Labeled,
 }
 
 /// A triangle, drawn here so that nothing has to be loaded.
@@ -73,14 +102,7 @@ fn triangle() -> Image {
     ImageCache::new(std::sync::Arc::new(|| {})).rgba(wide, high, pixels)
 }
 
-fn document(key: &str, source: &str) -> DocumentState {
-    let mut document = DocumentState::new(key);
-    document.set_references(Some(rules(false, false, false)));
-    let _ = document.set_source(source, &DocumentLimits::default());
-    document
-}
-
-fn rules(headings: bool, by_section: bool, together: bool) -> ReferenceRules {
+pub fn rules(headings: bool, by_section: bool, together: bool) -> ReferenceRules {
     ReferenceRules::new(ReferenceMessages::default().words())
         .headings(headings)
         .by_section(by_section)
@@ -91,13 +113,12 @@ impl Cited {
     /// The page as it is first shown.
     pub fn new() -> Cited {
         Cited {
-            paper: document("cited-paper", PAPER),
+            paper: Labeled::new("cited-paper", Written::new(&MARKDOWN, PAPER).with_help()),
             headings: false,
             by_section: false,
             together: false,
             drawing: triangle(),
-            edit: TextEdit::new(FIRST),
-            own: document("own-references", FIRST),
+            own: Labeled::new("own-references", Written::new(&MARKDOWN, FIRST)),
         }
     }
 
@@ -105,29 +126,13 @@ impl Cited {
     fn turn(&mut self, rule: fn(&mut Cited) -> &mut bool) {
         *rule(self) ^= true;
         let rules = rules(self.headings, self.by_section, self.together);
-        self.paper.set_references(Some(rules));
-    }
-
-    fn read(&mut self) {
-        let _ = self
-            .own
-            .set_source(&self.edit.text, &DocumentLimits::default());
+        self.paper.shown.set_references(Some(rules));
     }
 }
 
-/// What the author should look at.
+/// How many labels there are, for the author.
 fn said(references: &References) -> String {
-    let faults = references.faults().iter().map(|fault| match fault {
-        ReferenceFault::Unknown(label) => format!("Nothing has the label {label}."),
-        ReferenceFault::Twice(label) => format!("The label {label} stands twice."),
-        _ => String::from("Something is wrong with a label."),
-    });
-    let faults: Vec<_> = faults.collect();
-    if faults.is_empty() {
-        let count = references.targets().len();
-        return format!("Every reference has its target; {count} parts have a label.");
-    }
-    faults.join(" ")
+    format!("Parts with a label: {}", references.targets().len())
 }
 
 /// A document that scrolls by itself, with its edge.
@@ -174,30 +179,37 @@ pub fn paper(state: &Gallery, k: &Kit) -> El {
     let drawing = page.drawing.clone();
     let view = DocumentView::<Gallery>::new()
         .images(move |address| (address == DRAWING.0).then(|| drawing.clone()))
-        .build(&page.paper, k);
+        .build(&page.paper.shown, k);
     let lead = "Each reference leads to what it names. Its word and its number are made when the document is shown.";
-    stacked(
+    let text = written::editor(
+        state,
         k,
-        vec![words(k, lead), controls, framed(k, PAPER_HIGH, view)],
-    )
+        ("cited-paper/source", COLUMN_ROWS),
+        &page.paper.text,
+        |g| Some(&mut g.references.paper.text),
+        |g| g.references.paper.draw(),
+    );
+    let both = layout::with_values(k, framed(k, PAPER_HIGH, view), text);
+    stacked(k, vec![words(k, lead), controls, both])
 }
 
 /// A field for a document of the user, and the document.
 pub fn yours(state: &Gallery, k: &Kit) -> El {
     let page = &state.references;
-    let field = TextArea::new(&page.edit)
-        .label("Document")
-        .auto_grow(6, 14)
-        .width(None)
-        .on_edit(|g: &mut Gallery| &mut g.references.edit)
-        .on_change(|g: &mut Gallery, _: &mut Tx| g.references.read())
-        .build(k);
+    let field = written::editor(
+        state,
+        k,
+        ("own-references/source", COLUMN_ROWS),
+        &page.own.text,
+        |g| Some(&mut g.references.own.text),
+        |g| g.references.own.draw(),
+    );
     let lead = r"Give a part a label such as {#thm:sum}, or \label{eq:sum} in a formula, and refer to it with @thm:sum, [@thm:sum; @eq:sum] or \cref{thm:sum}.";
-    let view = DocumentView::<Gallery>::new().build(&page.own, k);
+    let view = DocumentView::<Gallery>::new().build(&page.own.shown, k);
     let parts = vec![
         words(k, lead),
-        field.self_stretch().key("own-references/field"),
-        note(k, "own-references/said", &said(page.own.references())),
+        field,
+        note(k, "own-references/said", &said(page.own.shown.references())),
         framed(k, OWN_HIGH, view),
     ];
     stacked(k, parts)

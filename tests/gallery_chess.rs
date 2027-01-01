@@ -77,7 +77,7 @@ fn the_page_goes_through_a_game_and_plays_one() {
 fn pictures_in_light_dark_and_narrow() {
     for dark in [false, true] {
         let shade = if dark { "dark" } else { "light" };
-        for (size, name) in [((1200, 2200), "wide"), ((390, 3400), "narrow")] {
+        for (size, name) in [((1200, 3000), "wide"), ((390, 5700), "narrow")] {
             let mut rt = open(dark, size);
             save(&mut rt, size, &format!("{name}-{shade}"));
             rt.state.set_theme(Theme::Projectious);

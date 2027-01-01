@@ -51,16 +51,16 @@ fn open(dark: bool, theme: Theme, size: (f32, f32)) -> Runtime<Gallery> {
 #[test]
 fn pictures() {
     let looks = [
-        ("light", false, Theme::Neutral, (1200.0, 1750.0)),
-        ("dark", true, Theme::Neutral, (1200.0, 1750.0)),
-        ("projectious", false, Theme::Projectious, (1200.0, 1750.0)),
+        ("light", false, Theme::Neutral, (1200.0, 2400.0)),
+        ("dark", true, Theme::Neutral, (1200.0, 2400.0)),
+        ("projectious", false, Theme::Projectious, (1200.0, 2400.0)),
         (
             "projectious-dark",
             true,
             Theme::Projectious,
-            (1200.0, 1750.0),
+            (1200.0, 2400.0),
         ),
-        ("phone", false, Theme::Neutral, (360.0, 2150.0)),
+        ("phone", false, Theme::Neutral, (360.0, 4000.0)),
     ];
     for (name, dark, theme, size) in looks {
         save(&mut open(dark, theme, size), size, "references-page", name);
@@ -75,7 +75,7 @@ fn shown(rt: &Runtime<Gallery>, key: &str) -> String {
 
 /// Writes over what the field holds.
 fn write(rt: &mut Runtime<Gallery>, text: &str) {
-    rt.click("own-references/field");
+    rt.click("own-references/source/text");
     let mut all = KeyEvent::from(Key::Command('a'));
     all.mods.ctrl = true;
     rt.key(all);
@@ -86,7 +86,7 @@ fn write(rt: &mut Runtime<Gallery>, text: &str) {
 /// A switch changes the numbers, and with them every reference.
 #[test]
 fn the_rules_of_the_paper_change_its_numbers() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 1750.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 2400.0));
     let links = |rt: &Runtime<Gallery>| phone::names(rt, "link");
     assert!(links(&rt).contains(&"Figure\u{a0}1".to_owned()));
     for key in ["headings", "by-section", "together"] {
@@ -101,12 +101,12 @@ fn the_rules_of_the_paper_change_its_numbers() {
 /// What the user writes is numbered, and a label without a target is named.
 #[test]
 fn a_document_of_the_user() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 1750.0));
-    let said = "own-references/said";
-    assert_eq!(shown(&rt, said), "Nothing has the label thm:gauss.");
+    let mut rt = open(false, Theme::Neutral, (1200.0, 2400.0));
+    let said = "own-references/source/status";
+    assert!(shown(&rt, said).ends_with("Nothing has this label."));
     write(&mut rt, "> [!lemma] {#lem:a}\n> So it is.\n\nBy @lem:a.");
-    let whole = "Every reference has its target; 1 parts have a label.";
-    assert_eq!(shown(&rt, said), whole);
+    assert_eq!(shown(&rt, said), "Drawn as written");
+    assert_eq!(shown(&rt, "own-references/said"), "Parts with a label: 1");
     write(&mut rt, "## A {#sec:a}\n\n## B {#sec:a}");
-    assert_eq!(shown(&rt, said), "The label sec:a stands twice.");
+    assert!(shown(&rt, said).contains("twice"), "{}", shown(&rt, said));
 }

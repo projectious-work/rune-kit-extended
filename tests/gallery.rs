@@ -1768,7 +1768,7 @@ fn the_pictures_of_the_new_pages() {
         ("pivot", 800),
         ("shares", 2400),
         ("forms", 3500),
-        ("diagrams", 2700),
+        ("diagrams", 3600),
     ];
     for appearance in Appearance::ALL {
         let dark = appearance == Appearance::Dark;
