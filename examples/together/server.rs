@@ -125,7 +125,7 @@ fn serve(number: usize, stream: &TcpStream, events: &Sender<Event>) -> io::Resul
     let (send, lines) = sync_channel(WAITING);
     let _ = events.send(Event::Came(number, send));
     lines::write(stream, lines)?;
-    lines::read(stream, |line| {
+    lines::read(stream, lines::TO_SERVER, |line| {
         events.send(Event::Line(number, line)).is_ok()
     });
     let _ = events.send(Event::Left(number));

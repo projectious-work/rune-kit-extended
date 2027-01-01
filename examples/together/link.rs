@@ -139,7 +139,7 @@ fn keep(server: SocketAddr, shared: &Shared, send: &Sender<News>, wake: &Wake) {
         };
         // The thread that writes ends when the window lets go of its sender.
         if lines::write(&stream, lines).is_ok() && tell(News::Open(write)) {
-            lines::read(&stream, |line| {
+            lines::read(&stream, lines::TO_WINDOW, |line| {
                 pause = Duration::ZERO;
                 tell(News::Line(line))
             });

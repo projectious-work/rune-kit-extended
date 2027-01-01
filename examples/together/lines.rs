@@ -6,8 +6,10 @@ use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-/// The most bytes of a line: a canvas with pictures for someone who joins.
-const MOST: u64 = 64 * 1024 * 1024;
+/// The most bytes of a line that a window takes: everything, with pictures, when it joins.
+pub const TO_WINDOW: u64 = 192 * 1024 * 1024;
+/// The most bytes of a line that the server takes: one message, which may hold a picture.
+pub const TO_SERVER: u64 = 16 * 1024 * 1024;
 /// How long a side is silent at the most.
 const BEAT: Duration = Duration::from_secs(2);
 /// After this time without a line the other side counts as gone.
@@ -20,12 +22,13 @@ pub fn prepare(stream: &TcpStream) -> io::Result<()> {
     stream.set_write_timeout(Some(QUIET))
 }
 
-/// Gives each line to `take` until the connection ends or `take` says `false`.
-pub fn read(stream: &TcpStream, mut take: impl FnMut(String) -> bool) {
+/// Gives each line to `take` until the connection ends, a line has more than `most` bytes or `take` says
+/// `false`.
+pub fn read(stream: &TcpStream, most: u64, mut take: impl FnMut(String) -> bool) {
     let mut reader = BufReader::new(stream);
     loop {
         let mut line = Vec::new();
-        let read = reader.by_ref().take(MOST).read_until(b'\n', &mut line);
+        let read = reader.by_ref().take(most).read_until(b'\n', &mut line);
         if read.is_err() || line.pop() != Some(b'\n') {
             break;
         }

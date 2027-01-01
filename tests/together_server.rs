@@ -419,6 +419,31 @@ fn wrong_lines_end_only_the_connection_that_sent_them() {
 }
 
 #[test]
+fn too_long_lines_and_too_many_connections_are_closed() {
+    let server = serve();
+    let mut long = Raw::open(server.address());
+    long.hello();
+    let part = vec![b'a'; 1024 * 1024];
+    // The server closes while this still writes.
+    let _ =
+        (0..=lines::TO_SERVER / 1024 / 1024).try_for_each(|_| long.0.get_mut().write_all(&part));
+    assert!(long.hear("refused").is_none());
+    let mut all: Vec<Raw> = (0..50)
+        .map(|_| {
+            let mut raw = Raw::open(server.address());
+            raw.hello();
+            raw
+        })
+        .collect();
+    let mut more = Raw::open(server.address());
+    more.say(&json!({ "type": "hello", "version": 1, "name": "One more" }).to_string());
+    assert!(more.hear("welcome").is_none());
+    // The others stay.
+    all[0].say("nonsense");
+    assert!(all[0].hear("refused").is_some());
+}
+
+#[test]
 fn a_server_for_other_computers_does_not_start() {
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
     assert!(Server::start(listener).is_err());

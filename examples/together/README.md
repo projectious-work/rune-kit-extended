@@ -17,8 +17,10 @@ Write in both windows. Switch **Network** off in one of them, go on in both, and
 the same. Stop the server with Ctrl-C and start it again: the windows come back by themselves and say that it
 began anew, because it stores nothing. `--port <n>` uses another port than 7878, and `--dark` the dark look.
 
-The server listens to this computer only and refuses any other address. It has no sign-in and no encryption:
-whoever reaches it reads and changes everything. Do not put it on a network.
+**Not for the internet.** The server has no sign-in and no encryption: whoever reaches it reads and changes
+everything. So it listens to this computer only (127.0.0.1) and refuses to start on any other address. It takes at most
+50 connections and 16 MB in one message; beyond that it closes the connection.
+A picture of more than about 12 MB on the canvas is therefore too large for this example.
 
 ## The files
 
