@@ -1,7 +1,7 @@
 //! Where the parts of a logic diagram stand: in columns from left to right, each beside what it
 //! takes its signals from.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::route::{Net, Routed, crossings, route};
 use super::{GateKind, Logic, LogicKind, Norm};
@@ -26,6 +26,11 @@ const TRIANGLE: f32 = 28.0;
 pub(in crate::model::drawing) const OR_BACK: f32 = 7.0;
 /// The circle of a negation.
 pub(in crate::model::drawing) const BUBBLE: f32 = 7.0;
+/// The width of a column without a part, so that one can be dropped there.
+const EMPTY: f32 = 48.0;
+/// How far apart two rows are, and the part of it in which a part moves.
+pub(in crate::model::drawing) const ROW: f32 = 8.0;
+pub(in crate::model::drawing) const ROW_STEP: f32 = 0.5;
 /// Rounds in which the order within the columns improves: the most, the fewest, and the places in all
 /// columns that one more round costs.
 const ROUNDS: [usize; 2] = [12, 2];
@@ -58,6 +63,12 @@ pub(in crate::model::drawing) struct LogicPlaces {
     pub parts: Vec<[f32; 2]>,
     /// One per signal.
     pub wires: Vec<Wire>,
+    /// The left end of each column.
+    pub columns: Vec<f32>,
+    /// The column of each part.
+    pub column: Vec<usize>,
+    /// The height of row 0.
+    pub top: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -382,6 +393,14 @@ impl Draft<'_> {
         }
     }
 
+    /// The height of the topmost part.
+    fn top(&self) -> f32 {
+        let cells = self.columns.iter().flatten();
+        let parts = cells.filter(|(cell, _)| matches!(cell, Cell::Part(_)));
+        let top = parts.map(|(_, y)| *y).reduce(f32::min);
+        top.unwrap_or(0.0)
+    }
+
     /// How hard the wires are to follow: crossings first, then their length.
     fn effort(&self) -> f32 {
         let channels = 0..self.columns.len();
@@ -442,8 +461,103 @@ pub(in crate::model::drawing) fn places(
     let shapes: Vec<Measured> = (0..logic.parts.len())
         .map(|at| measured(logic, at, &width, gap))
         .collect();
-    let column = columns(logic);
-    let mut draft = draft(logic, &shapes, &column);
+    let mut column = columns(logic);
+    let draft = arranged(logic, &shapes, &column);
+    let top = draft.top();
+    let given = logic.parts.iter().any(|part| part.place.is_some());
+    let draft = if given {
+        placed(&draft, &mut column, top)
+    } else {
+        draft
+    };
+    let mut places = finish(&draft, &shapes);
+    (places.column, places.top) = (column, top);
+    places
+}
+
+/// The column and the row of each part.
+pub(super) fn stands(logic: &Logic) -> Vec<[f32; 2]> {
+    // How wide a name is changes no column and no row.
+    let places = places(logic, |_, _| 0.0, 0.0);
+    let rows = places.parts.iter().map(|at| (at[1] - places.top) / ROW);
+    let all = places.column.iter().zip(rows);
+    all.map(|(column, row)| [*column as f32, row]).collect()
+}
+
+/// The same parts with those in their place that the host gave one. The others stay, and the wires that
+/// pass a column go where there is room.
+fn placed<'a>(before: &Draft<'a>, column: &mut [usize], top: f32) -> Draft<'a> {
+    let logic = before.logic;
+    let mut middle = vec![0.0; logic.parts.len()];
+    let mut passed = BTreeMap::new();
+    for (column, cells) in before.columns.iter().enumerate() {
+        for (cell, y) in cells {
+            match cell {
+                Cell::Part(at) => middle[*at] = *y,
+                Cell::Lane(signal) => {
+                    passed.insert((column, *signal), *y);
+                }
+            }
+        }
+    }
+    for (at, part) in logic.parts.iter().enumerate() {
+        if let Some([to, row]) = part.place {
+            // What takes a signal has a column before it, from which the signal comes.
+            let first = usize::from(!part.inputs.is_empty());
+            (column[at], middle[at]) = ((to as usize).max(first), top + row * ROW);
+        }
+    }
+    let mut draft = draft(logic, before.shapes, column);
+    for (column, cells) in draft.columns.iter_mut().enumerate() {
+        let wish = |signal: usize| {
+            let source = middle[logic.source[signal]];
+            passed.get(&(column, signal)).copied().unwrap_or(source)
+        };
+        let lanes = cells
+            .iter()
+            .filter(|(cell, _)| matches!(cell, Cell::Lane(_)));
+        let lanes = lanes.count() as i32;
+        let level = |y: f32| (y / STEP).round() as i32;
+        let parts = || {
+            cells.iter().filter_map(|(cell, _)| match cell {
+                Cell::Part(at) => {
+                    let (y, high) = (middle[*at], before.shapes[*at].size[1] / 2.0 + LANE_GAP);
+                    Some([
+                        ((y - high) / STEP).floor() as i32,
+                        ((y + high) / STEP).ceil() as i32,
+                    ])
+                }
+                Cell::Lane(_) => None,
+            })
+        };
+        // What is taken, in steps, with the ends of each part still free.
+        let mut taken = BTreeSet::new();
+        parts().for_each(|[low, high]| taken.extend(low + 1..high));
+        let blocked = taken.len() as i32;
+        for (cell, y) in cells.iter_mut() {
+            match cell {
+                Cell::Part(at) => *y = middle[*at],
+                Cell::Lane(signal) => {
+                    let wish = level(wish(*signal));
+                    let ways = (0..=blocked + 4 * lanes).flat_map(|far| [wish - far, wish + far]);
+                    let free = ways
+                        .into_iter()
+                        .find(|at| !taken.contains(at))
+                        .unwrap_or(wish);
+                    let apart = (LANE_GAP / STEP) as i32;
+                    taken.extend(free - apart + 1..free + apart);
+                    *y = free as f32 * STEP;
+                }
+            }
+        }
+        cells.sort_by(|a, b| a.1.total_cmp(&b.1));
+    }
+    draft
+}
+
+/// Finds the order and the heights within the columns.
+fn arranged<'a>(logic: &'a Logic, shapes: &'a [Measured], column: &[usize]) -> Draft<'a> {
+    let mut draft = draft(logic, shapes, column);
     let count = draft.columns.len();
     let mut best = (f32::INFINITY, draft.columns.clone());
     let cells: usize = draft.columns.iter().map(Vec::len).sum();
@@ -476,7 +590,7 @@ pub(in crate::model::drawing) fn places(
             .for_each(|column| draft.straighten(column, false));
         (0..count).for_each(|column| draft.straighten(column, true));
     }
-    finish(&draft, &shapes)
+    draft
 }
 
 /// Gives the columns and the wires between them their places from left to right.
@@ -485,6 +599,7 @@ fn finish(draft: &Draft<'_>, shapes: &[Measured]) -> LogicPlaces {
         shapes: shapes.to_vec(),
         parts: vec![[0.0; 2]; shapes.len()],
         wires: vec![Wire::default(); draft.logic.source.len()],
+        ..LogicPlaces::default()
     };
     let mut x = 0.0;
     for (column, cells) in draft.columns.iter().enumerate() {
@@ -492,7 +607,9 @@ fn finish(draft: &Draft<'_>, shapes: &[Measured]) -> LogicPlaces {
             Cell::Part(at) => Some(shapes[*at].size[0]),
             Cell::Lane(_) => None,
         });
-        let right = x + width.fold(0.0, f32::max);
+        let empty = column > 0 && !cells.iter().any(|(cell, _)| matches!(cell, Cell::Part(_)));
+        let right = x + width.fold(if empty { EMPTY } else { 0.0 }, f32::max);
+        places.columns.push(x);
         // From where each line to the right starts.
         let mut starts = Vec::new();
         for &(cell, y) in cells {

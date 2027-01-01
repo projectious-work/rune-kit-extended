@@ -30,6 +30,7 @@ use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
+use super::written::{COLUMN_ROWS, EDIT, Written, column};
 use super::{Gallery, Page, export, layout, phone, space};
 
 /// The pages, each with the identity that its keys begin with.
@@ -46,15 +47,10 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Quantum, "quantum"),
 ];
 
-/// The width of the column with the text of a drawing, and the lines that it shows at least and most.
-const SOURCE: f32 = 360.0;
-const SOURCE_ROWS: (usize, usize) = (8, 18);
 /// What the line beside the buttons says until something happened.
 const HOW: &str = "Click a part, or use the arrow keys.";
 /// The most letters of a button.
 const MOST_LETTERS: usize = 24;
-/// The button that shows the text of a drawing on a phone.
-const EDIT: &str = "Edit as text";
 
 /// A drawing of a page.
 struct Sample {
@@ -120,7 +116,19 @@ trait Shelf {
     }
 
     /// Writes into the text where the user dragged a part to; the change of the text is drawn then.
-    fn moved(&mut self, _shown: usize, _part: &Id, _by: [f32; 2]) {}
+    /// Returns whether it can go there.
+    fn moved(&mut self, _shown: usize, _part: &Id, _to: Goal<'_>) -> bool {
+        false
+    }
+}
+
+/// Where the user dragged a part to.
+#[derive(Clone, Copy)]
+enum Goal<'a> {
+    /// So many columns and rows, or units.
+    By([f32; 2]),
+    /// On another part.
+    Onto(&'a Id),
 }
 
 /// A text that a drawing is made from, with what helps to write it.
@@ -129,6 +137,18 @@ struct Source<'a> {
     draft: &'a SourceDraft,
     suggest: fn(&str, usize) -> Vec<SourceOption>,
     guide: Vec<SourceHint>,
+}
+
+impl<'a> Source<'a> {
+    /// A text with the help of its notation.
+    fn of<T>(own: &'a Written<T>) -> Source<'a> {
+        Source {
+            label: own.kind.label,
+            draft: &own.draft,
+            suggest: own.kind.suggest,
+            guide: (own.kind.hints)(own.text()),
+        }
+    }
 }
 
 /// A page that was open.
@@ -200,7 +220,7 @@ fn event(open: &mut Open, event: &DrawingEvent) {
     match event {
         DrawingEvent::Selected(Some(id)) => {
             let name = open.shelf.named(open.shown, id.as_str());
-            open.said = format!("Selected: {name}");
+            open.said = format!("Selected: {}", short(&name));
         }
         DrawingEvent::Selected(None) => open.said = "Nothing selected".into(),
         DrawingEvent::Activated(id) => {
@@ -208,21 +228,27 @@ fn event(open: &mut Open, event: &DrawingEvent) {
                 open.said = said;
             }
         }
-        DrawingEvent::Moved { id, by } => {
-            // The drawing shows an earlier text then: the part would jump back.
-            let draft = open.shelf.source_mut(open.shown);
-            if draft.is_some_and(|draft| draft.mistake().is_some()) {
-                open.said = "Correct the text first".into();
-                return;
-            }
-            open.shelf.moved(open.shown, id, by.get());
-            let name = open.shelf.named(open.shown, id.as_str());
-            typed(open);
-            open.said = format!("Moved: {name}");
-        }
+        DrawingEvent::Moved { id, by } => moved(open, id, Goal::By(by.get())),
+        DrawingEvent::Dropped { id, onto } => moved(open, id, Goal::Onto(onto)),
         // Also what a later version adds.
         _ => {}
     }
+}
+
+fn moved(open: &mut Open, part: &Id, to: Goal<'_>) {
+    // The drawing shows an earlier text then: the part would jump back.
+    let draft = open.shelf.source_mut(open.shown);
+    if draft.is_some_and(|draft| draft.mistake().is_some()) {
+        open.said = "Correct the text first".into();
+        return;
+    }
+    let name = open.shelf.named(open.shown, part.as_str());
+    let goes = open.shelf.moved(open.shown, part, to);
+    if goes {
+        typed(open);
+    }
+    let said = if goes { "Moved" } else { "Cannot go there" };
+    open.said = format!("{said}: {}", short(&name));
 }
 
 /// Draws a text that changed.
@@ -333,7 +359,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
 /// The column with the text of a drawing.
 fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>) -> El {
     let editor = SourceEditor::new(format!("{key}/text"), source.label, source.draft)
-        .rows(SOURCE_ROWS.0, SOURCE_ROWS.1)
+        .rows(COLUMN_ROWS.0, COLUMN_ROWS.1)
         .suggest(source.suggest)
         .guide(source.guide)
         .on_change(
@@ -344,11 +370,7 @@ fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>)
             move |g: &mut Gallery, _: &mut Tx| typed(open_mut(g, at)),
         )
         .build_in(k, layer);
-    if phone::compact(k).on {
-        // The page scrolls there, so that the text is as long as it is.
-        return col().key(format!("{key}/source")).w_full().child(editor);
-    }
-    layout::side(k, &format!("{key}/source"), [editor]).w(SOURCE)
+    column(k, &format!("{key}/source"), [editor])
 }
 
 /// A name as it stands on a button. A text can have a very long one.

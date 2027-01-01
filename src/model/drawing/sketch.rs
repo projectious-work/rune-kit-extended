@@ -2,7 +2,10 @@
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::ops::Range;
+use std::sync::Arc;
 
+use super::grip::{Grip, Lane};
 use crate::model::base::Id;
 
 /// The most marks and the most parts of one drawing; what comes later is left out, and
@@ -557,15 +560,7 @@ pub struct Sketch<'a> {
     follows: Cell<bool>,
     cut: bool,
     grips: BTreeMap<Id, Grip>,
-}
-
-/// How far a part goes when the user drags it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Grip {
-    /// How many points one unit of its place has across and down.
-    pub(crate) unit: [f32; 2],
-    /// The part of a unit in which it moves.
-    pub(crate) step: f32,
+    lands: BTreeMap<Id, Area>,
 }
 
 impl<'a> Sketch<'a> {
@@ -586,6 +581,7 @@ impl<'a> Sketch<'a> {
             follows: Cell::new(false),
             cut: false,
             grips: BTreeMap::new(),
+            lands: BTreeMap::new(),
         }
     }
 
@@ -832,10 +828,46 @@ impl<'a> Sketch<'a> {
     /// `step` the part of a unit in which it moves. The view tells the host how far it went, in units.
     /// A size that is no number above 0 leaves it where it is.
     pub fn movable(&mut self, id: &Id, unit: [f32; 2], step: f32) {
+        self.movable_by(id, unit, [step; 2]);
+    }
+
+    /// The same with steps of another size up and down than to the side.
+    pub(super) fn movable_by(&mut self, id: &Id, unit: [f32; 2], step: [f32; 2]) {
         let good = |v: f32| v.is_finite() && v > 0.0;
-        if unit.into_iter().all(good) && good(step) {
-            self.grips.insert(id.clone(), Grip { unit, step });
+        if unit.into_iter().chain(step).all(good) {
+            self.grips.insert(id.clone(), Grip::Even { unit, step });
         }
+    }
+
+    /// The same for a part at a column and a row that do not stand equally far apart.
+    pub(super) fn movable_between(&mut self, id: &Id, from: [f32; 2], lines: &Arc<[Lane; 2]>) {
+        let lines = Arc::clone(lines);
+        self.grips.insert(id.clone(), Grip::Lines { from, lines });
+    }
+
+    /// Says that the user can drag this part onto one of some others where the view allows it, such as an
+    /// entry into another set (`drag-parts`). The view tells the host which one it was. Without another
+    /// part it stays where it is.
+    pub fn movable_onto(&mut self, id: &Id, others: impl Into<Arc<[Id]>>) {
+        self.movable_onto_most(id, &others.into(), Vec::new());
+    }
+
+    /// The same for many parts that share their list, each without those that `but` holds.
+    pub(super) fn movable_onto_most(
+        &mut self,
+        id: &Id,
+        others: &Arc<[Id]>,
+        but: Vec<Range<usize>>,
+    ) {
+        let grip = Grip::Onto(Arc::clone(others), but);
+        if grip.targets().next().is_some() {
+            self.grips.insert(id.clone(), grip);
+        }
+    }
+
+    /// Where what is dropped lands on a part, if that is more than the part itself.
+    pub(super) fn lands(&mut self, id: &Id, area: Area) {
+        self.lands.insert(id.clone(), area);
     }
 
     /// The finished drawing, moved so that it begins at 0 in both directions.
@@ -889,6 +921,10 @@ impl<'a> Sketch<'a> {
             size: [x1 - x0, y1 - y0],
             origin: [x0, y0],
             grips: self.grips,
+            lands: {
+                let moved = |(id, area): (Id, Area)| (id, area.moved([-x0, -y0]));
+                self.lands.into_iter().map(moved).collect()
+            },
             cut: self.cut,
             named: self.named,
         }
@@ -906,6 +942,7 @@ pub struct Drawing {
     /// Where the pen had the point that is 0 now.
     origin: [f32; 2],
     grips: BTreeMap<Id, Grip>,
+    lands: BTreeMap<Id, Area>,
     cut: bool,
     named: bool,
 }
@@ -942,8 +979,18 @@ impl Drawing {
     }
 
     /// How a part moves, if it does.
-    pub(crate) fn grip(&self, id: &Id) -> Option<Grip> {
-        self.grips.get(id).copied()
+    pub(crate) fn grip(&self, id: &Id) -> Option<&Grip> {
+        self.grips.get(id)
+    }
+
+    /// The parts onto which the user can drag this one.
+    pub fn targets(&self, id: &Id) -> impl Iterator<Item = &Id> {
+        self.grips.get(id).into_iter().flat_map(Grip::targets)
+    }
+
+    /// Where what is dropped lands on a part.
+    pub(crate) fn landing<'a>(&'a self, part: &'a Part) -> &'a Area {
+        self.lands.get(&part.id).unwrap_or(&part.area)
     }
 
     /// Where the pen had the point that is 0 in the drawing.

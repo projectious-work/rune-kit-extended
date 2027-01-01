@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml";
 const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
 const LINUX_TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const LINKER: &str = "scripts/cc-lld.sh";

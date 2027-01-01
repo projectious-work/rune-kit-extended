@@ -2,26 +2,33 @@
 
 use std::rc::Rc;
 
-use rune::{Key, KeyEvent, LiveRegion, Tx};
+use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
 use super::kind::Step;
+use super::rail::SpecialMove;
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
+use crate::view::charts::grip::{is_press, on_handle};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
+use crate::view::render::Pull;
 
 /// How far a press moves before it draws a range.
 const MOVED: f32 = 4.0;
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, SpecialEvent, &mut Tx)>;
+/// Answers a value that the user wants to move.
+pub(super) type Mover<S> = Rc<dyn Fn(&mut S, SpecialMove, &mut Tx)>;
 
 /// How the handlers find the state and the host.
 pub(super) struct Link<S> {
     pub(super) get: Rc<dyn Fn(&S) -> &SpecialState>,
     pub(super) get_mut: Rc<dyn Fn(&mut S) -> &mut SpecialState>,
     pub(super) emit: Option<Handler<S>>,
+    /// Who puts moved values into the data; without it no value moves.
+    pub(super) mover: Option<Mover<S>>,
     /// The height of a row of the table, of the `Kit` of the last build.
     pub(super) row: f32,
 }
@@ -32,6 +39,7 @@ impl<S> Clone for Link<S> {
             get: Rc::clone(&self.get),
             get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
+            mover: self.mover.clone(),
             row: self.row,
         }
     }
@@ -231,13 +239,130 @@ impl<S: 'static> Link<S> {
         }
     }
 
+    /// Whether the input moves a value. A mouse takes the value that it presses; a finger pulls the
+    /// handle of the current item.
+    fn moves(&self, s: &mut S, input: PlotInput, finger: bool, tx: &mut Tx) -> bool {
+        let state = (self.get_mut)(s);
+        match input {
+            PlotInput::Press { at } if !finger => {
+                let Some(rail) = state.graspable(at) else {
+                    return false;
+                };
+                state.grasp(rail, at);
+                tx.focus(format!("{}/plot", state.key), false);
+                true
+            }
+            _ if state.carried.is_none() => false,
+            PlotInput::Drag { at } => {
+                state.carry(at);
+                true
+            }
+            PlotInput::Release { at } => {
+                state.carry(at);
+                if !self.put_down(s, tx) {
+                    self.activate(s, tx);
+                }
+                true
+            }
+            PlotInput::Cancel => {
+                state.carried = None;
+                true
+            }
+            PlotInput::Resize { .. } => false,
+            _ => true,
+        }
+    }
+
+    /// Ends a drag and asks the host for the value. Whether there is another one.
+    fn put_down(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let moved = (self.get_mut)(s).put_down();
+        if let (Some(moved), Some(mover)) = (moved, &self.mover) {
+            mover(s, moved, tx);
+            return true;
+        }
+        false
+    }
+
+    /// A finger on the handle of the current item, which has its corner at `corner`.
+    pub(super) fn pull(&self, s: &mut S, pull: Pull, corner: [f32; 2], tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let [x, y] = pull.by;
+        // Where the finger came down.
+        let from = [corner[0] + pull.at[0] - x, corner[1] + pull.at[1] - y];
+        match pull.phase {
+            Phase::Down => {
+                if let Some(rail) = state.under_finger(from) {
+                    state.grasp(rail, [0.0, 0.0]);
+                }
+            }
+            Phase::Move => state.carry(pull.by),
+            Phase::Up if pull.cancelled => state.carried = None,
+            Phase::Up => {
+                state.carry(pull.by);
+                self.put_down(s, tx);
+            }
+        }
+    }
+
+    /// A tap on that handle is for the items under it.
+    pub(super) fn tap(&self, s: &mut S, at: [f32; 2], tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if let Some(item) = state.item_under(at) {
+            state.current = Some(item);
+            self.activate(s, tx);
+        }
+    }
+
+    /// Alt and an arrow move the value of the current item by a step, with Shift its second one.
+    /// Whether they did.
+    fn nudge(
+        &self,
+        s: &mut S,
+        event: &KeyEvent,
+        texts: &Texts<SpecialMessages>,
+        tx: &mut Tx,
+    ) -> bool {
+        let up = match &event.key {
+            Key::Up | Key::Right => true,
+            Key::Down | Key::Left => false,
+            _ => return false,
+        };
+        let state = (self.get)(s);
+        let second = event.mods.shift;
+        let Some(mover) = self.mover.as_ref().filter(|_| !state.shows_table()) else {
+            return false;
+        };
+        if state.rail(second).is_none() {
+            return false;
+        }
+        if let Some(moved) = state.nudged(second, up) {
+            mover(s, moved, tx);
+        }
+        // What is there now, also where the host refused.
+        self.say(s, texts, tx);
+        true
+    }
+
     pub(super) fn input(
         &self,
         s: &mut S,
         input: PlotInput,
+        finger: bool,
         texts: &Texts<SpecialMessages>,
         tx: &mut Tx,
     ) {
+        let state = (self.get_mut)(s);
+        if matches!(input, PlotInput::Press { .. }) {
+            let held = finger && state.finger && self.mover.is_some();
+            state.gripped = held && on_handle(state.rail(false).map(|rail| rail.at()), input);
+            state.finger = finger;
+        }
+        if state.gripped && is_press(input) {
+            return;
+        }
+        if self.mover.is_some() && self.moves(s, input, finger, tx) {
+            return;
+        }
         if self.plane(s, input, tx) {
             return;
         }
@@ -348,6 +473,9 @@ impl<S: 'static> Link<S> {
         let mods = event.mods;
         if mods.cmd || mods.ctrl {
             return false;
+        }
+        if mods.alt && self.mover.is_some() && self.nudge(s, event, texts, tx) {
+            return true;
         }
         if let Key::Text(c) = &event.key {
             if c.eq_ignore_ascii_case("t") {

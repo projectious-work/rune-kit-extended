@@ -1,13 +1,14 @@
 //! The page `chemistry`: formulas, reactions, structures and a scheme (`chemical-notation@v1`).
 
-use rune::{El, TextEdit, Tx, col, row, text};
-use rune_kit_extended::model::chemistry::{ArrowKind, ChemistryError, Equation, Scheme, Structure};
-use rune_kit_extended::rune_kit::{Kit, SegmentedControl, TextInput};
+use rune::{El, col, row, text};
+use rune_kit_extended::model::chemistry::{ChemistryError, Equation, Scheme, Structure};
+use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 use rune_kit_extended::view::chemistry::{
     ChemicalDrawing, ChemicalNotation, ChemistryState, ChemistryView,
 };
 
-use super::patterns::{note, words};
+use super::patterns::words;
+use super::written::{self, Kind, LINE, Several, Written};
 use super::{Gallery, export, layout, phone, space};
 
 /// Formulas as a text of LaTeX has them, and what they are.
@@ -47,81 +48,151 @@ const FIRST: [&str; 3] = [
     "*6(-=-(-OH)=-=)",
 ];
 
+/// Aspirin from salicylic acid.
+const ASPIRIN: &str = r#"OC(=O)c1ccccc1O "Salicylic acid"
+CC(=O)OC(C)=O "Acetic anhydride"
+->[H2SO4]
+CC(=O)Oc1ccccc1C(=O)O "Aspirin"
+CC(=O)O "Acetic acid"
+"#;
+
+/// A notation with what reads it, suggests and explains.
+macro_rules! kind {
+    ($label:literal, $read:path, $suggest:path, $hints:path) => {
+        Kind {
+            label: $label,
+            read: |text| match $read(text.trim_end()) {
+                Ok(read) => Ok(read.into()),
+                Err(error) => Err(ChemistryError::mistake(&error, text, &str::to_owned)),
+            },
+            suggest: |text, caret| $suggest(text, caret, &str::to_owned),
+            hints: |_| $hints(&str::to_owned),
+        }
+    };
+}
+static EQUATION: Kind<Equation> = kind!(
+    "Formula in mhchem",
+    Equation::parse,
+    Equation::suggest,
+    Equation::hints
+);
+static SMILES: Kind<Structure> = kind!(
+    "Molecule in SMILES",
+    Structure::from_smiles,
+    Structure::suggest_smiles,
+    Structure::hints_smiles
+);
+static ANGLES: Kind<Structure> = kind!(
+    "Structure in chemfig",
+    Structure::from_chemfig,
+    Structure::suggest_chemfig,
+    Structure::hints_chemfig
+);
+static SCHEME: Kind<Scheme> = kind!(
+    "Scheme, a part on each line",
+    Scheme::parse,
+    Scheme::suggest,
+    Scheme::hints
+);
+/// The notations of the last example, in the order of `NOTATIONS`.
+static OWN: [Kind<ChemicalDrawing>; 3] = [
+    kind!(
+        "SMILES",
+        Structure::from_smiles,
+        Structure::suggest_smiles,
+        Structure::hints_smiles
+    ),
+    kind!(
+        "mhchem",
+        Equation::parse,
+        Equation::suggest,
+        Equation::hints
+    ),
+    kind!(
+        "chemfig",
+        Structure::from_chemfig,
+        Structure::suggest_chemfig,
+        Structure::hints_chemfig
+    ),
+];
+
+/// A drawing with its text.
+struct Shown<T: 'static> {
+    state: ChemistryState,
+    text: Written<T>,
+}
+
+impl<T: Into<ChemicalDrawing>> Shown<T> {
+    fn new(key: &str, title: &str, mut text: Written<T>) -> Option<Shown<T>> {
+        let drawing = text.read()?;
+        Some(Shown {
+            state: ChemistryState::new(key, title, drawing),
+            text,
+        })
+    }
+
+    /// Draws the text; what cannot be read leaves the last drawing.
+    fn draw(&mut self) {
+        if let Some(drawing) = self.text.read() {
+            self.state.set_drawing(drawing);
+        }
+    }
+}
+
 /// The state of the page.
 pub struct Chemistry {
-    balance: ChemistryState,
+    formulas: Several<Equation>,
+    balance: Shown<Equation>,
     molecules: [ChemistryState; 6],
-    scheme: ChemistryState,
-    angles: ChemistryState,
+    smiles: Several<Structure>,
+    scheme: Shown<Scheme>,
+    angles: Shown<Structure>,
     own: ChemistryState,
-    source: TextEdit,
+    /// The text of each notation.
+    texts: [Written<ChemicalDrawing>; 3],
     notation: usize,
-    wrong: Option<String>,
-}
-
-/// Aspirin from salicylic acid.
-fn aspirin() -> Result<Scheme, ChemistryError> {
-    let smiles = Structure::from_smiles;
-    let above = Equation::parse("H2SO4")?;
-    Ok(Scheme::new()
-        .named(smiles("OC(=O)c1ccccc1O")?, "Salicylic acid")
-        .named(smiles("CC(=O)OC(C)=O")?, "Acetic anhydride")
-        .arrow(ArrowKind::Forward, Some(above), None)
-        .named(smiles("CC(=O)Oc1ccccc1C(=O)O")?, "Aspirin")
-        .named(smiles("CC(=O)O")?, "Acetic acid"))
-}
-
-fn read(notation: usize, source: &str) -> Result<ChemicalDrawing, ChemistryError> {
-    Ok(match notation {
-        0 => Structure::from_smiles(source)?.into(),
-        1 => Equation::parse(source)?.into(),
-        _ => Structure::from_chemfig(source)?.into(),
-    })
 }
 
 impl Chemistry {
     /// The page as it is first shown. `None` would be a mistake in this file.
     pub fn new() -> Option<Chemistry> {
-        let mut molecules = Vec::new();
-        for (at, (name, smiles)) in MOLECULES.into_iter().enumerate() {
+        let smiles = Several::new(&SMILES, MOLECULES.map(|(_, smiles)| smiles))?;
+        let molecules = std::array::from_fn(|at| {
             let key = format!("chemistry-molecule-{at}");
-            let structure = Structure::from_smiles(smiles).ok()?;
-            molecules.push(ChemistryState::new(key, name, structure));
-        }
-        let ammonia = Equation::parse(AMMONIA).ok()?;
-        let ethanol = Structure::from_chemfig(CHEMFIG).ok()?;
+            ChemistryState::new(key, MOLECULES[at].0, smiles.value(at).clone())
+        });
+        let formulas = Several::new(&EQUATION, FORMULAS.map(|(_, formula)| formula))?;
+        let mut texts = [0, 1, 2].map(|at| Written::new(&OWN[at], FIRST[at]));
+        let own = texts[0].read()?;
         Some(Chemistry {
-            balance: ChemistryState::new("chemistry-balance", "Making ammonia", ammonia),
-            molecules: molecules.try_into().ok()?,
-            scheme: ChemistryState::new("chemistry-scheme", "Making aspirin", aspirin().ok()?),
-            angles: ChemistryState::new("chemistry-angles", "Ethanol", ethanol),
-            own: ChemistryState::new("chemistry-own", "Your drawing", read(0, FIRST[0]).ok()?),
-            source: TextEdit::new(FIRST[0]),
+            formulas: formulas.with_help(),
+            balance: Shown::new(
+                "chemistry-balance",
+                "Making ammonia",
+                Written::new(&EQUATION, AMMONIA),
+            )?,
+            molecules,
+            smiles,
+            scheme: Shown::new(
+                "chemistry-scheme",
+                "Making aspirin",
+                Written::new(&SCHEME, ASPIRIN),
+            )?,
+            angles: Shown::new(
+                "chemistry-angles",
+                "Ethanol",
+                Written::new(&ANGLES, CHEMFIG),
+            )?,
+            own: ChemistryState::new("chemistry-own", "Your drawing", own),
+            texts,
             notation: 0,
-            wrong: None,
         })
     }
 
-    /// Draws the text of the field; what cannot be read leaves the last drawing.
+    /// Draws the text of the chosen notation; what cannot be read leaves the last drawing.
     fn draw(&mut self) {
-        match read(self.notation, &self.source.text) {
-            Ok(drawing) => {
-                self.own.set_drawing(drawing);
-                self.wrong = None;
-            }
-            Err(ChemistryError::Empty) => self.wrong = Some("Write a formula or molecule.".into()),
-            Err(error) => {
-                let place = error.index().map(|at| format!(" (character {})", at + 1));
-                let what = match error {
-                    ChemistryError::Element { .. } => "There is no element with this name",
-                    ChemistryError::Bracket { .. } => "A bracket has no partner",
-                    ChemistryError::OpenRing { .. } => "A ring is not closed",
-                    ChemistryError::TooLarge { .. } => "This is too large to draw",
-                    ChemistryError::Aromatic => "The double bonds of a ring do not work out",
-                    _ => "This cannot be read",
-                };
-                self.wrong = Some(format!("{what}{}.", place.unwrap_or_default()));
-            }
+        if let Some(drawing) = self.texts[self.notation].read() {
+            self.own.set_drawing(drawing);
         }
     }
 }
@@ -160,50 +231,84 @@ fn source(k: &Kit, words: &str) -> El {
 }
 
 /// Formulas beside their text.
-pub fn formulas(_: &Gallery, k: &Kit) -> El {
+pub fn formulas(state: &Gallery, k: &Kit) -> El {
+    let Some(page) = &state.chemistry else {
+        return col();
+    };
     let phone = phone::compact(k).on;
-    let lines = FORMULAS.iter().filter_map(|&(name, formula)| {
-        let mut drawn = ChemicalNotation::new(Equation::parse(formula).ok()?);
+    let lines = FORMULAS.iter().enumerate().map(|(at, (name, _))| {
+        let mut drawn = ChemicalNotation::new(page.formulas.value(at).clone());
         if let Some((window, _)) = rune::memo::window_size().filter(|_| phone) {
             // The page and the frame of the example have a margin on both sides.
             drawn = drawn.width(window - 4.0 * space::of(k).s5);
         }
-        let line = if phone { col() } else { row().items_center() };
+        let line = if phone { col() } else { row().items_start() };
         let side = |el: El| if phone { el } else { el.w(0.0).grow(1.0) };
+        let key = format!("chemistry-formula-{at}");
+        let text = page.formulas.parts(
+            state,
+            k,
+            (&key, name),
+            at,
+            |g| &mut own_mut(g).formulas,
+            |_, _| {},
+        );
+        let closed = !page.formulas.is_open(at);
         let titled = col()
-            .gap(space::of(k).hairline)
+            .gap(space::of(k).related)
             .min_w(0.0)
-            .child(words(k, name))
-            .child(source(k, formula));
-        Some(
-            line.self_stretch()
-                .gap(space::of(k).related)
-                .child(side(titled))
-                .child(side(col().min_w(0.0).child(drawn.build(k)))),
-        )
+            .child(words(k, *name))
+            .children(closed.then(|| source(k, page.formulas.text(at))))
+            .children(text);
+        line.self_stretch()
+            .gap(space::of(k).related)
+            .child(side(titled))
+            .child(side(col().min_w(0.0).child(drawn.build(k))))
     });
     col()
         .self_stretch()
-        .gap(space::of(k).group)
+        .gap(space::of(k).section)
         .children(lines.collect::<Vec<_>>())
+}
+
+/// A drawing with its text below it, which takes the whole width.
+macro_rules! shown {
+    ($state:ident, $k:ident, $field:ident, $rows:expr) => {{
+        let Some(page) = &$state.chemistry else {
+            return col();
+        };
+        let drawing = exported(
+            $state,
+            $k,
+            concat!("chemistry/", stringify!($field)),
+            |g| &own(g).$field.state,
+            |g| &mut own_mut(g).$field.state,
+        );
+        let text = written::editor(
+            $state,
+            $k,
+            (concat!("chemistry/", stringify!($field), "-source"), $rows),
+            &page.$field.text,
+            |g| Some(&mut own_mut(g).$field.text),
+            |g| own_mut(g).$field.draw(),
+        );
+        col()
+            .self_stretch()
+            .gap(space::of($k).group)
+            .child(drawing)
+            .child(text)
+    }};
 }
 
 /// A balance with its conditions above and below the arrow.
 pub fn balance(state: &Gallery, k: &Kit) -> El {
-    col()
-        .self_stretch()
-        .gap(space::of(k).group)
-        .child(exported(
-            state,
-            k,
-            "chemistry/balance",
-            |g| &own(g).balance,
-            |g| &mut own_mut(g).balance,
-        ))
-        .child(source(k, AMMONIA))
+    shown!(state, k, balance, LINE)
 }
 
 fn molecule<const N: usize>(state: &Gallery, k: &Kit) -> El {
+    let Some(page) = &state.chemistry else {
+        return col();
+    };
     let key = format!("chemistry/molecule-{N}");
     let view = exported(
         state,
@@ -212,6 +317,17 @@ fn molecule<const N: usize>(state: &Gallery, k: &Kit) -> El {
         |g| &own(g).molecules[N],
         |g| &mut own_mut(g).molecules[N],
     );
+    let text = page.smiles.parts(
+        state,
+        k,
+        (&key, MOLECULES[N].0),
+        N,
+        |g| &mut own_mut(g).smiles,
+        |g, at| {
+            let own = own_mut(g);
+            own.molecules[at].set_drawing(own.smiles.value(at).clone());
+        },
+    );
     // Two or three beside each other; on a phone one takes the whole width.
     let least = if phone::compact(k).on { 0.0 } else { 300.0 };
     let one = if least > 0.0 {
@@ -219,7 +335,10 @@ fn molecule<const N: usize>(state: &Gallery, k: &Kit) -> El {
     } else {
         col().w_full()
     };
-    one.grow(1.0).child(view)
+    one.grow(1.0)
+        .gap(space::of(k).related)
+        .child(view)
+        .children(text)
 }
 
 /// Six molecules with the colors of their elements.
@@ -252,31 +371,15 @@ pub fn molecules(state: &Gallery, k: &Kit) -> El {
 
 /// The making of aspirin.
 pub fn scheme(state: &Gallery, k: &Kit) -> El {
-    exported(
-        state,
-        k,
-        "chemistry/scheme",
-        |g| &own(g).scheme,
-        |g| &mut own_mut(g).scheme,
-    )
+    shown!(state, k, scheme, (5, 12))
 }
 
 /// A structure whose text says where each atom stands.
 pub fn angles(state: &Gallery, k: &Kit) -> El {
-    col()
-        .self_stretch()
-        .gap(space::of(k).group)
-        .child(exported(
-            state,
-            k,
-            "chemistry/angles",
-            |g| &own(g).angles,
-            |g| &mut own_mut(g).angles,
-        ))
-        .child(source(k, CHEMFIG))
+    shown!(state, k, angles, LINE)
 }
 
-/// A field whose text becomes a drawing while it is written.
+/// A field whose text becomes a drawing while it is written, in one of three notations.
 pub fn own_text(state: &Gallery, k: &Kit) -> El {
     let Some(page) = &state.chemistry else {
         return col();
@@ -287,28 +390,24 @@ pub fn own_text(state: &Gallery, k: &Kit) -> El {
         .on_pick(|g: &mut Gallery, at, _| {
             let page = own_mut(g);
             page.notation = at.min(2);
-            page.source = TextEdit::new(FIRST[page.notation]);
             page.draw();
         });
-    let mut field = TextInput::new(&page.source)
-        .label(NOTATIONS[page.notation])
-        .width(None)
-        .on_edit(|g: &mut Gallery| &mut own_mut(g).source)
-        .on_change(|g: &mut Gallery, _: &mut Tx| own_mut(g).draw());
-    if let Some(wrong) = &page.wrong {
-        field = field.invalid(true).description(wrong.clone());
-    }
-    let hint = "The drawing follows what you write.";
+    let text = written::editor(
+        state,
+        k,
+        ("chemistry/source", LINE),
+        &page.texts[page.notation],
+        |g| {
+            let page = own_mut(g);
+            Some(&mut page.texts[page.notation])
+        },
+        |g| own_mut(g).draw(),
+    );
     col()
         .self_stretch()
         .gap(space::of(k).group)
         .child(row().child(layout::choice(k, control, 300.0).build(k)))
-        .child(field.build(k).self_stretch().key("chemistry/source"))
-        .child(note(
-            k,
-            "chemistry/said",
-            page.wrong.as_deref().unwrap_or(hint),
-        ))
+        .child(text)
         .child(exported(
             state,
             k,

@@ -3,14 +3,16 @@
 
 use std::rc::Rc;
 
-use rune::{Key, KeyEvent, LiveRegion, Tx};
+use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
+use super::grip::{is_press, on_handle};
 use super::notes::{NoteMode, line as note_line};
-use super::state::{ChartEvent, ChartState, Step};
+use super::state::{ChartEvent, ChartState, Step, ValueMove};
 use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::plot::{PlotEvent, PlotInput};
 use crate::view::messages::{ChartMessages, Messages, fill};
+use crate::view::render::Pull;
 
 /// The factor of one step of zooming.
 pub(super) const ZOOM: f64 = 2.0;
@@ -18,6 +20,8 @@ pub(super) const ZOOM: f64 = 2.0;
 /// The texts that an announcement needs.
 pub(super) type Words<'a> = (&'a Messages, &'a ChartMessages);
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, ChartEvent, &mut Tx)>;
+/// Answers a value that the user wants to move.
+pub(super) type Mover<S> = Rc<dyn Fn(&mut S, ValueMove, &mut Tx)>;
 /// Finds the state of a chart in the host's state, also one that is inside another state.
 pub(in crate::view) type Get<S> = Rc<dyn Fn(&S) -> &ChartState>;
 pub(in crate::view) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut ChartState>;
@@ -27,6 +31,8 @@ pub(super) struct Link<S> {
     pub(super) get: Get<S>,
     pub(super) get_mut: GetMut<S>,
     pub(super) emit: Option<Handler<S>>,
+    /// Who puts moved values into the data; without it no value moves.
+    pub(super) mover: Option<Mover<S>>,
     pub(super) formats: Formats,
     /// The height of a row of the table, of the `Kit` of the last build.
     pub(super) row: f32,
@@ -62,6 +68,7 @@ impl<S> Clone for Link<S> {
             get: Rc::clone(&self.get),
             get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
+            mover: self.mover.clone(),
             formats: self.formats.clone(),
             row: self.row,
             said: Rc::clone(&self.said),
@@ -125,11 +132,128 @@ impl<S: 'static> Link<S> {
     }
 
     /// An input of the plot. A drag reports once, when it ends.
-    pub(super) fn input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
-        let followed = (self.get)(s).follows();
-        self.handle(s, input, tx);
+    pub(super) fn input(&self, s: &mut S, input: PlotInput, finger: bool, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if matches!(input, PlotInput::Press { .. }) {
+            let held = finger && state.finger && self.mover.is_some();
+            state.gripped = held && on_handle(state.handle(), input);
+            state.finger = finger;
+        }
+        if state.gripped && is_press(input) {
+            return;
+        }
+        let followed = state.follows();
+        if self.mover.is_none() || !self.moves(s, input, finger, tx) {
+            self.handle(s, input, tx);
+        }
         self.switched(s, followed, tx);
         self.done(s);
+    }
+
+    /// Whether the input moves a value. A mouse takes the value that it presses; a finger pulls the
+    /// handle of the current value, since a finger on the plot pans it or the page.
+    fn moves(&self, s: &mut S, input: PlotInput, finger: bool, tx: &mut Tx) -> bool {
+        let state = (self.get_mut)(s);
+        match input {
+            PlotInput::Press { at } if !finger => {
+                let Some(place) = state.graspable(at) else {
+                    return false;
+                };
+                if state.grasp(place, at) {
+                    let plot = format!("{}/plot", state.key);
+                    tx.focus(plot, false);
+                }
+                state.is_moving()
+            }
+            _ if !state.is_moving() => false,
+            PlotInput::Drag { at } => {
+                state.carry(at);
+                true
+            }
+            PlotInput::Release { at } => {
+                state.carry(at);
+                if !self.put_down(s, tx) && self.press == Press::Activate {
+                    self.activate(s, tx);
+                }
+                true
+            }
+            PlotInput::Cancel => {
+                state.put_down();
+                true
+            }
+            PlotInput::Resize { .. } => false,
+            _ => true,
+        }
+    }
+
+    /// Ends a drag and asks the host for the value. Whether there is another one.
+    fn put_down(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let moved = (self.get_mut)(s).put_down();
+        let Some(moved) = moved else { return false };
+        self.propose(s, moved, tx);
+        true
+    }
+
+    fn propose(&self, s: &mut S, moved: ValueMove, tx: &mut Tx) {
+        if let Some(mover) = &self.mover {
+            mover(s, moved.clone(), tx);
+            (self.get_mut)(s).settle(&moved);
+        }
+    }
+
+    /// A finger on the handle of the current value.
+    pub(super) fn pull(&self, s: &mut S, pull: Pull, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        match pull.phase {
+            Phase::Down => {
+                let place = state.item().map(|item| (item.number, item.index));
+                if let Some(place) = place {
+                    state.grasp(place, [0.0, 0.0]);
+                }
+            }
+            Phase::Move => state.carry(pull.by),
+            Phase::Up if pull.cancelled => {
+                state.put_down();
+            }
+            Phase::Up => {
+                state.carry(pull.by);
+                self.put_down(s, tx);
+            }
+        }
+        self.done(s);
+    }
+
+    /// A tap on that handle is for the values under it.
+    pub(super) fn tap(&self, s: &mut S, at: [f32; 2], tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if state.pick(at) && self.press == Press::Activate {
+            self.activate(s, tx);
+        }
+        self.done(s);
+    }
+
+    /// Alt and an arrow move the current value by a step. Whether they did.
+    fn nudge(&self, s: &mut S, key: &Key, say: Words<'_>, tx: &mut Tx) -> bool {
+        let (across, up) = match key {
+            Key::Up => (false, true),
+            Key::Down => (false, false),
+            Key::Right => (true, true),
+            Key::Left => (true, false),
+            _ => return false,
+        };
+        let state = (self.get)(s);
+        if self.mover.is_none() || state.shows_table() || state.item().is_none() {
+            return false;
+        }
+        // The values of such a chart grow to the left.
+        let up = up != (across && state.spec().is_leftward());
+        if let Some(moved) = state.nudged(across, up) {
+            self.propose(s, moved, tx);
+        }
+        // What is there now, also where the host refused.
+        self.announce(s, say, tx);
+        self.done(s);
+        true
     }
 
     fn handle(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
@@ -317,6 +441,9 @@ impl<S: 'static> Link<S> {
         tx: &mut Tx,
     ) -> bool {
         let mods = event.mods;
+        if mods.alt && !mods.cmd && !mods.ctrl && !mods.shift {
+            return self.nudge(s, &event.key, messages, tx);
+        }
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
         }

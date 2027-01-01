@@ -3,6 +3,7 @@
 use crate::model::chart::{AxisKind, Events};
 use crate::model::plot::Axis;
 use crate::view::charts::special::kind::{Kind, Look, Runs, Step};
+use crate::view::charts::special::rail::{Limits, MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, beside};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -72,9 +73,20 @@ impl Kind for Events {
             sheet.line(base, gaps.line, Paint::Grid);
             let half = (row_high * TALL).min(HIGH * gaps.text) / 2.0;
             let mut last = f32::NEG_INFINITY;
-            for (n, &at) in row.at.iter().enumerate() {
-                let at = axes.x(at);
+            for (n, &value) in row.at.iter().enumerate() {
+                let at = axes.x(value);
                 let mark = vec![[at, middle - half], [at, middle + half]];
+                sheet.rail(Rail {
+                    item: runs.start(i) + n,
+                    part: MovedPart::Value,
+                    value,
+                    way: Way::Across {
+                        axes,
+                        limits: Limits::around(self.scale(), false),
+                        time,
+                    },
+                    mark: [mark[0], mark[1]],
+                });
                 if at - last >= APART {
                     last = at;
                     sheet.line(mark.clone(), gaps.strong, Paint::Series(0));
@@ -84,6 +96,10 @@ impl Kind for Events {
             let name = sheet.fitted(&row.title, Voice::Strong, left - gaps.group);
             sheet.say(&name, Voice::Strong, [0.0, middle], [0.0, 0.5]);
         }
+    }
+
+    fn moved(&self, _: MovedPart, value: f64, words: &Words<'_>) -> String {
+        words.pair(&words.texts.place, &self.place(value, &words.texts.numbers))
     }
 
     fn headers(&self, words: &Words<'_>) -> Vec<String> {

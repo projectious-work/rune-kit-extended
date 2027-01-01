@@ -32,6 +32,7 @@ mod references;
     feature = "assistant",
     feature = "biology",
     feature = "canvas",
+    feature = "charts-core",
     feature = "chords",
     feature = "document-view",
     feature = "operations",
@@ -111,6 +112,10 @@ mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
 #[cfg(feature = "patterns")]
+mod notation;
+#[cfg(feature = "patterns")]
+pub use notation::NotationMessages;
+#[cfg(feature = "patterns")]
 mod source;
 #[cfg(feature = "patterns")]
 pub use source::SourceMessages;
@@ -148,6 +153,8 @@ mod viewers;
 pub use viewers::{FileManagerMessages, ViewerMessages};
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "charts-core")]
+mod moves;
 
 #[cfg(feature = "charts-core")]
 pub use charts::ChartMessages;
@@ -155,6 +162,8 @@ pub use charts::ChartMessages;
 pub use drawing::DrawingMessages;
 #[cfg(feature = "node-editor")]
 pub use graph::GraphMessages;
+#[cfg(feature = "charts-core")]
+pub use moves::MoveMessages;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

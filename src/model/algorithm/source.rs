@@ -11,7 +11,7 @@ pub(super) struct Read {
 }
 
 /// What stands in braces after a statement.
-enum Takes {
+pub(super) enum Takes {
     /// Nothing: its text goes on to the next statement.
     Text,
     /// A condition or a range.
@@ -22,7 +22,7 @@ enum Takes {
 
 /// The statement that a command stands for. Commands of text begin with a small letter, so that
 /// `\text` or `\input` are never taken for one.
-fn statement(name: &str) -> Option<(StepKind, Takes)> {
+pub(super) fn statement(name: &str) -> Option<(StepKind, Takes)> {
     if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
         return None;
     }

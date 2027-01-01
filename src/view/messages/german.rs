@@ -66,6 +66,8 @@ use super::MapMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
+#[cfg(feature = "charts-core")]
+use super::MoveMessages;
 #[cfg(feature = "operations")]
 use super::OperationsMessages;
 #[cfg(feature = "print")]
@@ -89,10 +91,10 @@ use super::{
 };
 #[cfg(feature = "math")]
 use super::{MathInputMessages, MathMessages};
+#[cfg(feature = "patterns")]
+use super::{NotationMessages, PeopleMessages, SourceMessages, SwimlaneMessages};
 #[cfg(feature = "notices")]
 use super::{NoticeMessages, TourMessages};
-#[cfg(feature = "patterns")]
-use super::{PeopleMessages, SourceMessages, SwimlaneMessages};
 
 /// Gives types of texts a function with the German ones. It lists each field and has no default to
 /// fall back to, so the compiler names each field that has no German text yet.
@@ -168,6 +170,8 @@ mod map;
 mod math_input;
 #[cfg(feature = "patterns")]
 mod mobile;
+#[cfg(feature = "charts-core")]
+mod moves;
 #[cfg(feature = "notices")]
 mod notices;
 #[cfg(feature = "operations")]
@@ -240,6 +244,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(PeopleMessages::german())
         .with_ext(SourceMessages::german())
+        .with_ext(NotationMessages::german())
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]
@@ -261,7 +266,9 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(CanvasPresenceMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
-    let kit = kit.with_ext(ChartMessages::german());
+    let kit = kit
+        .with_ext(ChartMessages::german())
+        .with_ext(MoveMessages::german());
     #[cfg(feature = "chess")]
     let kit = kit.with_ext(ChessMessages::german());
     #[cfg(feature = "bibliography")]

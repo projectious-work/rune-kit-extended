@@ -7,16 +7,17 @@ use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
     AxisKind, AxisSpec, BandSample, ChartSpec, Mark, Series, Trend,
 };
+use rune_kit_extended::model::grid::CellValue;
 use rune_kit_extended::model::plot::Window;
 use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
-    ChartGroup, ChartNote, ChartState, ChartView, IndexChart, IndexState, NoteMode,
+    ChartGroup, ChartNote, ChartState, ChartView, IndexChart, IndexState, NoteMode, ValueMove,
 };
 
 use super::patterns::words;
 use super::tabled::{First, Made, Read, Table, Tabled, cells, dates, series, short, typed, with};
-use super::values::{DAY_MS, Row};
+use super::values::{DAY_MS, Order, Row, number};
 use super::{Gallery, export, space, tabled};
 
 const HEIGHT: f32 = 380.0;
@@ -28,6 +29,8 @@ const HALF: f32 = 220.0;
 const START: i64 = 20_454;
 /// The place of the visits among the charts.
 const VISITS: usize = 4;
+/// The place of the index chart among the tables. Its lines are computed from the values.
+const INDEX: usize = 6;
 
 /// The charts of the page.
 pub struct Trends {
@@ -329,7 +332,28 @@ fn framed(state: &Gallery, k: &Kit, lead: &str, chart: El, at: usize) -> El {
         .self_stretch()
         .gap(space::of(k).group)
         .child(words(k, lead))
-        .child(tabled::beside(state, k, TABLES[at].id, chart))
+        .child(if at == INDEX {
+            tabled::beside(state, k, TABLES[at].id, chart)
+        } else {
+            tabled::movable(state, k, TABLES[at].id, chart)
+        })
+}
+
+/// The cells of a mean that the user moved. Its range goes along, as in the chart.
+fn with_range(g: &Gallery, id: &str, moved: &ValueMove) -> Option<Vec<(usize, usize, CellValue)>> {
+    let rows = g.tabled.read(id)?;
+    let row = rows.rows().nth(moved.index)?;
+    let (from, to) = (moved.from.y?, moved.to.y?);
+    if row.number(1) != Some(from) {
+        return None;
+    }
+    let along = |at| {
+        let value = row.number(at)? + to - from;
+        // Without the digits that only the sum has.
+        Some((row.place(), at, number((value * 1e6).round() / 1e6)))
+    };
+    let cells = std::iter::once((row.place(), 1, number(to)));
+    Some(cells.chain([2, 3].into_iter().filter_map(along)).collect())
 }
 
 /// The forecast (0), the revenue (1), the requests (2), the measurements (3) or the visits (4).
@@ -351,7 +375,21 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     } else {
         HEIGHT
     };
-    let chart = chart.build(state, k);
+    let order = if TABLES[N].id == "trends-measured" {
+        Order::Listed
+    } else {
+        Order::Sorted
+    };
+    let chart = chart
+        .on_move(move |g, moved, _| {
+            let (id, series) = (TABLES[N].id, moved.series.as_str());
+            if matches!(order, Order::Listed) {
+                let cells = with_range(g, id, &moved).unwrap_or_default();
+                return tabled::put(g, id, &cells);
+            }
+            tabled::moved(g, id, order, series, &moved);
+        })
+        .build(state, k);
     let key = format!("trends/{N}");
     let chart = export::on(state, k, &key, |g| &own(g).charts[N], chart);
     let chart = col().h(height).self_stretch().child(chart);
@@ -365,7 +403,13 @@ pub fn linked_charts(state: &Gallery, k: &Kit) -> El {
     }
     let one = |at: usize| {
         let chart = ChartGroup::view(|g| &own(g).group, |g| &mut own_mut(g).group, at);
-        let chart = chart.legend(false).build(state, k);
+        let chart = chart
+            .legend(false)
+            .on_move(move |g, moved, _| {
+                let name = ["Load", "Memory"][at];
+                tabled::moved(g, "trends-linked", Order::Sorted, name, &moved);
+            })
+            .build(state, k);
         let key = format!("trends/linked/{at}");
         let chart = export::on(state, k, &key, move |g| &own(g).group.charts()[at], chart);
         row().h(HALF).self_stretch().child(chart)
@@ -387,5 +431,5 @@ pub fn index(state: &Gallery, k: &Kit) -> El {
     let lead = "Press on a day, and every line is compared with its own value on that day.";
     let chart = export::on(state, k, "trends/index", |g| &own(g).index, chart);
     let chart = col().h(HEIGHT).self_stretch().child(chart);
-    framed(state, k, lead, chart, 6)
+    framed(state, k, lead, chart, INDEX)
 }

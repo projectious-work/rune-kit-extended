@@ -10,6 +10,7 @@
 //! compare a plan against (`gantt-view`).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Date, Instant};
@@ -316,7 +317,9 @@ impl Dependency {
 pub struct Plan {
     tasks: Vec<Task>,
     dependencies: Vec<Dependency>,
-    places: HashMap<Id, usize>,
+    /// Shared between plans, as what hangs on the tasks: a drag makes a plan at each step that
+    /// differs in one task only.
+    places: Arc<HashMap<Id, usize>>,
     parents: Vec<Option<usize>>,
     children: Vec<Vec<usize>>,
     /// The place of each task among its siblings, from 0.
@@ -328,8 +331,8 @@ pub struct Plan {
     links: Vec<[usize; 2]>,
     /// For each task the positions of the dependencies that lead to it.
     incoming: Vec<Vec<usize>>,
-    resources: Vec<Resource>,
-    assignments: Vec<Assignment>,
+    resources: Arc<Vec<Resource>>,
+    assignments: Arc<Vec<Assignment>>,
     /// For each assignment the positions of its task and resource.
     assigned: Vec<[usize; 2]>,
 }
@@ -403,15 +406,15 @@ impl Plan {
             incoming,
             tasks,
             dependencies,
-            places,
+            places: Arc::new(places),
             parents,
             children,
             ranks,
             order,
             depths,
             links,
-            resources: Vec::new(),
-            assignments: Vec::new(),
+            resources: Arc::default(),
+            assignments: Arc::default(),
             assigned: Vec::new(),
         })
     }

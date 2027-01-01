@@ -158,7 +158,7 @@ fn a_bus_changes_its_mode_and_a_register_its_bit() {
     picture(&mut rt, WIDE, "timing-mode-3");
     click(&mut rt, "timing/pick/3");
     click(&mut rt, "timing/do/enable");
-    assert_eq!(said(&rt, "timing/said"), "Set enable to 0");
+    assert_eq!(said(&rt, "timing/said"), "Set EN to 0");
 }
 
 /// `GAL-150`: a way through a diagram is shown and taken back.

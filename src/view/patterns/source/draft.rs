@@ -176,6 +176,21 @@ impl SourceDraft {
         true
     }
 
+    /// Ends the line, and begins the next one as far in as this one (`drag-parts`). `false` leaves it to
+    /// the field, where nothing stands before the first letter.
+    pub(super) fn new_line(&mut self) -> bool {
+        let (from, to) = self.edit.range();
+        let before = &self.edit.text[..from];
+        let line = &before[before.rfind('\n').map_or(0, |at| at + 1)..];
+        let space = &line[..line.len() - line.trim_start().len()];
+        if space.is_empty() || self.edit.has_extra_carets() {
+            return false;
+        }
+        let words = format!("\n{space}");
+        self.write(from..to, &words, from + words.len());
+        true
+    }
+
     /// Puts a line of the help in place of the selection.
     pub(super) fn put(&mut self, words: &str) {
         let (from, to) = self.edit.range();

@@ -51,7 +51,7 @@ fn command(name: &str) -> Option<Form> {
     })
 }
 
-fn in_key(c: char) -> bool {
+pub(super) fn in_key(c: char) -> bool {
     c.is_alphanumeric() || ":.#$%&-+?<>~/_".contains(c)
 }
 
@@ -72,7 +72,7 @@ fn key(text: &str) -> Option<(&str, usize)> {
 }
 
 /// Whether a key may start behind this text: `a@b` is an address of mail.
-fn starts(before: &str) -> bool {
+pub(super) fn starts(before: &str) -> bool {
     let last = before.chars().next_back();
     last.is_none_or(|c| c.is_whitespace() || "([{\"'“„‘‚«»–—-*".contains(c))
 }

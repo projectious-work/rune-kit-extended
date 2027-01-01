@@ -11,11 +11,13 @@ use super::Tone;
 use super::gates::Norm;
 use crate::model::base::{Id, ModelError};
 
+mod drag;
 mod look;
 mod nets;
 mod symbols;
 #[cfg(test)]
 mod tests;
+mod text;
 pub(super) mod write;
 
 /// The most parts of a [`Circuit`].

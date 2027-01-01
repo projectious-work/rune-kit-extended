@@ -88,10 +88,15 @@ pub fn work(k: &Kit, controls: Option<El>, main: El, side: Option<El>) -> El {
 
 /// Like [`work`], with another name for the button on a phone.
 pub fn work_with(k: &Kit, name: &str, controls: Option<El>, main: El, side: Option<El>) -> El {
-    room(phone::compact(k).aside && side.is_some())
-        .gap(space::of(k).group)
-        .children(controls)
-        .child(beside(k, name, main, side))
+    let phone = phone::compact(k);
+    let page = room(phone.aside && side.is_some()).gap(space::of(k).group);
+    if let (true, Some(line), Some(_)) = (phone.on, &controls, &side) {
+        // One line for all buttons, so that the component begins higher.
+        let line = line.clone().child(turn(k, name, phone.aside));
+        let shown = if phone.aside { side } else { Some(main) };
+        return page.child(line).children(shown.map(El::w_full));
+    }
+    page.children(controls).child(beside(k, name, main, side))
 }
 
 /// Like [`work`], with what happened last. It stands at the end of the controls, on a phone below

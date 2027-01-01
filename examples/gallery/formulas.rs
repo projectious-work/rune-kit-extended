@@ -1,13 +1,15 @@
 //! The page `formulas`: formulas in the notation of TeX (`math-typesetting@v1`).
 
-use rune::{El, TextEdit, Tx, col, row, text};
+use rune::{El, col, row, text};
+use rune_kit_extended::model::base::{SourceHint, SourceOption};
 use rune_kit_extended::model::math::{Formula, MathStyle};
-use rune_kit_extended::rune_kit::{Kit, TextInput};
+use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::math::{MathView, math, math_line, math_words};
 use rune_kit_extended::view::messages::MathMessages;
 use rune_kit_extended::view::tokens::Design;
 
 use super::patterns::{note, words};
+use super::written::{self, Kind, LINE, Several, Written};
 use super::{Gallery, export, phone, space};
 
 /// What the field of the page holds at first.
@@ -69,47 +71,112 @@ const KNOWN: [Known; 12] = [
     ),
 ];
 
-const TEXT: [&str; 2] = [
-    r"The area of a circle with the radius $r$ is $A = \pi r^2$, its circumference $U = 2\pi r$. So the ratio $\frac{A}{U} = \frac{r}{2}$ grows with the radius. Letters stand on the line of the text, and a tall formula such as $\sum_{k=1}^{n} \frac{1}{k}$ gets the room that it needs.",
-    r"An amount is no formula: the ticket costs $5, or $8 with a seat. And what cannot be read stays as it is written: $\frac{1$.",
-];
+/// Two paragraphs with formulas between dollar signs.
+const TEXT: &str = r"The area of a circle with the radius $r$ is $A = \pi r^2$, its circumference $U = 2\pi r$. So the ratio $\frac{A}{U} = \frac{r}{2}$ grows with the radius. Letters stand on the line of the text, and a tall formula such as $\sum_{k=1}^{n} \frac{1}{k}$ gets the room that it needs.
+
+An amount is no formula: the ticket costs $5, or $8 with a seat. And what cannot be read stays as it is written: $\frac{1$.";
+/// The most paragraphs that are shown.
+const PARAGRAPHS: usize = 50;
+
+static FORMULA: Kind<Formula> = Kind {
+    label: "Formula in LaTeX",
+    read: |tex| {
+        let read = math(tex, MathStyle::Display);
+        read.map_err(|error| error.mistake(MathMessages::default().fault(&error)))
+    },
+    suggest: |tex, caret| Formula::suggest(tex, caret, &str::to_owned),
+    hints: |_| Formula::hints(&str::to_owned),
+};
+/// A text in which everything can stand: what is no formula stays as it is written.
+static SENTENCES: Kind<Vec<String>> = Kind {
+    label: "Text with formulas",
+    read: |text| {
+        let lines = text.lines().filter(|line| !line.trim().is_empty());
+        Ok(lines.take(PARAGRAPHS).map(str::to_owned).collect())
+    },
+    suggest: among,
+    hints: |_| {
+        let mut hints = vec![SourceHint::new("$5", "an amount, which is no formula")];
+        let formulas = Formula::hints(&str::to_owned).into_iter();
+        hints.extend(formulas.map(|hint| {
+            let tex = format!("${}$", hint.write);
+            SourceHint::new(tex, hint.means)
+        }));
+        hints
+    },
+};
+
+/// What can stand at the caret: within dollar signs what a formula takes, elsewhere a formula.
+fn among(text: &str, caret: usize) -> Vec<SourceOption> {
+    let Some(before) = text.get(..caret) else {
+        return Vec::new();
+    };
+    let line = before.rfind('\n').map_or(0, |at| at + 1);
+    let signs = before[line..].matches('$').count();
+    let from = before.rfind('$').filter(|_| signs % 2 == 1);
+    let Some(from) = from.map(|at| at + 1) else {
+        return vec![SourceOption::new("$…$", "a formula", caret..caret, "$$").back(1)];
+    };
+    let mut options = Formula::suggest(&before[from..], caret - from, &str::to_owned);
+    for option in &mut options {
+        option.replace = option.replace.start + from..option.replace.end + from;
+    }
+    options
+}
 
 /// The state of the page.
 pub struct Formulas {
-    edit: TextEdit,
+    known: Option<Several<Formula>>,
+    sentences: Written<Vec<String>>,
+    lines: Vec<String>,
+    edit: Written<Formula>,
     /// The last text that was a formula.
     shown: Option<Formula>,
-    wrong: Option<String>,
 }
 
 impl Formulas {
     /// The page as it is first shown.
     pub fn new() -> Formulas {
+        let known = Several::new(&FORMULA, KNOWN.map(|(_, tex)| tex));
+        let mut sentences = Written::new(&SENTENCES, TEXT);
+        let mut edit = Written::new(&FORMULA, FIRST);
         Formulas {
-            edit: TextEdit::new(FIRST),
-            shown: math(FIRST, MathStyle::Display).ok(),
-            wrong: None,
+            known: known.map(Several::with_help),
+            lines: sentences.read().unwrap_or_default(),
+            sentences,
+            shown: edit.read(),
+            edit,
         }
     }
 
+    /// Draws the formula of the user.
     fn read(&mut self) {
-        match math(&self.edit.text, MathStyle::Display) {
-            Ok(formula) => {
-                self.shown = Some(formula);
-                self.wrong = None;
-            }
-            Err(error) => self.wrong = Some(MathMessages::default().fault(&error)),
+        if let Some(formula) = self.edit.read() {
+            self.shown = Some(formula);
         }
     }
 }
 
-fn card(k: &Kit, at: usize, (name, tex): Known) -> El {
+fn known_mut(g: &mut Gallery) -> &mut Several<Formula> {
+    let known = g.formulas.known.as_mut();
+    known.unwrap_or_else(|| unreachable!())
+}
+
+fn card(state: &Gallery, k: &Kit, known: &Several<Formula>, at: usize) -> El {
     let gap = space::of(k);
     let line = k.ext::<Design>().shape.line;
-    let formula = math(tex, MathStyle::Display).ok();
-    let view = formula.map(|formula| {
-        let view = MathView::new(&formula).size(LARGE);
-        view.build(format!("formulas/{at}"), k)
+    let name = KNOWN[at].0;
+    let view = MathView::new(known.value(at))
+        .size(LARGE)
+        .build(format!("formulas/{at}"), k);
+    let key = format!("formula-{at}");
+    let source = known.parts(state, k, (&key, name), at, known_mut, |_, _| {});
+    let closed = (!known.is_open(at)).then(|| {
+        text(known.text(at).to_owned())
+            .wrap()
+            .self_stretch()
+            .font(k.ty.mono)
+            .color(k.c.text_muted)
     });
     col()
         .self_stretch()
@@ -119,22 +186,21 @@ fn card(k: &Kit, at: usize, (name, tex): Known) -> El {
         .radius(k.radius.lg)
         .border(line, k.c.border_muted)
         .child(words(k, name))
-        .child(row().grow(1.0).items_center().max_w_full().children(view))
-        .child(
-            text(tex)
-                .wrap()
-                .self_stretch()
-                .font(k.ty.mono)
-                .color(k.c.text_muted),
-        )
+        .child(row().items_center().max_w_full().child(view))
+        .children(closed)
+        .children(source)
 }
 
 /// Formulas of several fields with the text that makes them.
-pub fn known(_: &Gallery, k: &Kit) -> El {
+pub fn known(state: &Gallery, k: &Kit) -> El {
+    // Nothing shows only if a formula in this file were wrong.
+    let Some(known) = &own(state).known else {
+        return col();
+    };
     let columns = if phone::compact(k).on { 1 } else { 2 };
     let gap = space::of(k).group;
-    let cards = KNOWN.iter().enumerate();
-    let cards: Vec<_> = cards.map(|(at, known)| card(k, at, *known)).collect();
+    let cards = (0..KNOWN.len()).map(|at| card(state, k, known, at));
+    let cards: Vec<_> = cards.collect();
     let mut rows = Vec::new();
     let mut cards = cards.into_iter().peekable();
     while cards.peek().is_some() {
@@ -158,17 +224,31 @@ pub fn known(_: &Gallery, k: &Kit) -> El {
 }
 
 /// Formulas within sentences.
-pub fn within(_: &Gallery, k: &Kit) -> El {
+pub fn within(state: &Gallery, k: &Kit) -> El {
     let body = space::heading(k, |roles| roles.body);
-    let lines = TEXT.map(|line| {
+    let page = own(state);
+    let lines = page.lines.iter().map(|line| {
         math_line(line, body, k.c.text_strong, k)
             .wrap()
             .self_stretch()
     });
+    let text = written::editor(
+        state,
+        k,
+        ("sentences/source", (4, 14)),
+        &page.sentences,
+        |g| Some(&mut g.formulas.sentences),
+        |g| {
+            if let Some(lines) = g.formulas.sentences.read() {
+                g.formulas.lines = lines;
+            }
+        },
+    );
     col()
         .self_stretch()
         .gap(space::of(k).group)
-        .children(lines.into_iter().collect::<Vec<_>>())
+        .children(lines.collect::<Vec<_>>())
+        .child(text)
 }
 
 fn own(g: &Gallery) -> &Formulas {
@@ -178,14 +258,14 @@ fn own(g: &Gallery) -> &Formulas {
 /// A field for a formula of the user, the formula, and its words.
 pub fn yours(state: &Gallery, k: &Kit) -> El {
     let own_ = own(state);
-    let mut field = TextInput::new(&own_.edit)
-        .label("Formula")
-        .width(None)
-        .on_edit(|g: &mut Gallery| &mut g.formulas.edit)
-        .on_change(|g: &mut Gallery, _: &mut Tx| g.formulas.read());
-    if let Some(wrong) = &own_.wrong {
-        field = field.invalid(true).description(wrong.clone());
-    }
+    let field = written::editor(
+        state,
+        k,
+        ("formulas/source", LINE),
+        &own_.edit,
+        |g| Some(&mut g.formulas.edit),
+        |g| g.formulas.read(),
+    );
     let page = col()
         .self_stretch()
         .gap(space::of(k).group)
@@ -193,7 +273,7 @@ pub fn yours(state: &Gallery, k: &Kit) -> El {
             k,
             r"Commands begin with a backslash, as in \frac{1}{2}, \sqrt{x} or \alpha. A voice reads the words below the formula.",
         ))
-        .child(field.build(k).self_stretch().key("formulas/field"));
+        .child(field);
     let Some(formula) = &own_.shown else {
         return page;
     };
@@ -214,8 +294,6 @@ pub fn yours(state: &Gallery, k: &Kit) -> El {
         |g| own(g).shown.as_ref().unwrap_or_else(|| unreachable!()),
         view,
     );
-    let said = own_.wrong.clone();
-    let said = said.unwrap_or_else(|| math_words(formula, k));
     page.child(view.self_start())
-        .child(note(k, "formulas/said", &said))
+        .child(note(k, "formulas/said", &math_words(formula, k)))
 }

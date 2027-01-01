@@ -15,6 +15,7 @@ mod kind;
 mod kinds;
 mod legend;
 mod lens;
+mod rail;
 mod sheet;
 mod state;
 #[cfg(feature = "stories")]
@@ -23,6 +24,7 @@ mod words;
 mod zoom;
 
 pub use chart::SpecialChart;
+pub use rail::{MovedPart, SpecialMove};
 pub use state::{SpecialEvent, SpecialItem, SpecialState};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_special;

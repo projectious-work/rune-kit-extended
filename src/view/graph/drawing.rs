@@ -50,6 +50,15 @@ pub enum DrawingEvent {
         /// How far it went.
         by: PartShift,
     },
+    /// The user dropped a part on another one, such as an element on another set, or sent it there with
+    /// Alt and an arrow key. Only a view that is [editable](DrawingView::editable) tells it, for parts
+    /// that are [movable onto](Sketch::movable_onto) others.
+    Dropped {
+        /// The part.
+        id: Id,
+        /// Where it landed.
+        onto: Id,
+    },
 }
 
 /// How far the user moved a part, in units of its place such as columns and rows.
@@ -479,7 +488,8 @@ impl<S: 'static> DrawingView<S> {
     }
 
     /// Lets the user move the parts that the picture says are [movable](Sketch::movable), by a drag or
-    /// with Alt and the arrow keys. The host gets [`DrawingEvent::Moved`]. Off if nothing is said.
+    /// with Alt and the arrow keys. The host gets [`DrawingEvent::Moved`] or [`DrawingEvent::Dropped`].
+    /// Off if nothing is said.
     pub fn editable(mut self, edits: bool) -> Self {
         self.edits = edits;
         self
@@ -635,6 +645,9 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
     }
     if let Some(area) = state.grabbed.as_ref().and_then(|g| g.shadow(drawing)) {
         inks.select(&area, &mut drawn);
+    }
+    if let Some(area) = state.grabbed.as_ref().and_then(|g| g.target(drawing)) {
+        inks.select(area, &mut drawn);
     }
     let near = |[x, y, w, h]: [f32; 4]| touch([x, y, x + w, y + h], seen);
     let letters = Letters::of(kit);

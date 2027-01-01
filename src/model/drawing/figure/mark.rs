@@ -43,6 +43,8 @@ pub struct FigureMark {
     dashed: bool,
     filled: bool,
     other_side: bool,
+    /// What a text says about a curve: its formula and where it begins and ends.
+    formula: Option<(String, [f64; 2])>,
 }
 
 /// The steps of a curve that is drawn from a function.
@@ -61,6 +63,7 @@ impl FigureMark {
             dashed: false,
             filled: false,
             other_side: false,
+            formula: None,
         }
     }
 
@@ -138,6 +141,17 @@ impl FigureMark {
             values.push(at);
         }
         FigureMark::curve(values)
+    }
+
+    /// The same, drawn from this formula.
+    pub(super) fn drawn_by(mut self, formula: &str, range: [f64; 2]) -> FigureMark {
+        self.formula = Some((formula.to_owned(), range));
+        self
+    }
+
+    pub(super) fn formula(&self) -> Option<(&str, [f64; 2])> {
+        let (formula, range) = self.formula.as_ref()?;
+        Some((formula, *range))
     }
 
     /// The text of the mark.

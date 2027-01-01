@@ -1,13 +1,15 @@
 //! A Petri net as text: one line for each place, transition and arc (`diagram-texts`).
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
+use super::super::links::completed;
 use super::super::notation::{NotationError, Word, before_caret, exact, lines, quotes};
-use super::super::parts::{Aid, FARTHEST, NOT_DRAWN, Reader, Say, apart, guide, readable};
+use super::super::parts::{Aid, FARTHEST, NOT_DRAWN, Reader, Say, apart, guide, moved, readable};
 #[cfg(test)]
 use super::super::parts::{helps, offered};
 use super::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
-use crate::model::base::{MOST_AIDED, SourceHint, SourceOption};
+use crate::model::base::{Id, MOST_AIDED, SourceHint, SourceOption};
 
 /// The words that begin a line.
 const MEANT: [&str; 2] = ["place", "transition"];
@@ -25,7 +27,10 @@ const HINTS: [(&str, &str); 9] = [
     ),
     ("place p3 room 2", "a place that takes at most two tokens"),
     ("transition t1 \"Take\"", "takes tokens and gives others"),
-    ("place p4 at 1, 0.5", "its column and row"),
+    (
+        "place p4 at 1, 0.5",
+        "its column and row; or drag it in the drawing",
+    ),
     ("p1 -> t1", "the transition takes a token from here"),
     ("t1 -> p2: 2", "the transition gives two tokens"),
     ("p3 -> t1 blocks", "it fires only while this place is empty"),
@@ -178,6 +183,28 @@ impl PetriNet {
             out.push('\n');
         }
         out
+    }
+
+    /// The change of a text that moves the place or the transition `id` by columns and rows, after the
+    /// user dragged it: the bytes to replace, and by what. Those without a place get theirs if others have
+    /// one. `None` if the library arranges all of them.
+    pub fn moved(text: &str, id: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)> {
+        let net = PetriNet::parse(text).ok()?;
+        let all = net.places.iter().map(|p| (&p.id, p.place));
+        let all: BTreeMap<_, _> = {
+            let all: Vec<_> = all
+                .chain(net.gates.iter().map(|g| (&g.id, g.place)))
+                .collect();
+            let places = completed(all.iter().map(|(_, place)| *place));
+            all.iter().map(|(id, _)| id.as_str()).zip(places).collect()
+        };
+        let lines = readable(text).filter(|words| {
+            let arc = words.iter().any(|w| w.is("->"));
+            !arc && MEANT.iter().any(|word| words[0].is(word))
+        });
+        let lines = lines.map(|words| (words, 2));
+        let shown = |name: &str| *all.get(name)?;
+        moved(text, lines, shown, id, by, [[-FARTHEST, FARTHEST]; 2])
     }
 
     /// What can stand at the byte `caret` of the text of a net. `say` gives the details in the language of
@@ -362,6 +389,24 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "place full \"Full\" tokens 3 at 0, 0\nplace empty room 3 at 2, 0.5\ntransition pour \"Pour it\" at 1, 0 # over\n\nfull -> pour: 2\npour -> empty\nempty -> pour blocks\n";
+
+    #[test]
+    fn a_drag_changes_only_a_place() {
+        let after = |text: &str, id: &str, by: [f32; 2]| {
+            let (range, with) = PetriNet::moved(text, &Id::new(id), by)?;
+            let mut text = text.to_owned();
+            text.replace_range(range, &with);
+            Some(text)
+        };
+        let text = "place p at 0, 0 # one\ntransition \"at\" at 1, 0\nplace q\np -> \"at\"";
+        let moved = after(text, "at", [0.25, -1.0]).unwrap();
+        // The one without a place stands below the others, and stays there.
+        let placed = text.replace("place q", "place q at 0, 1");
+        assert_eq!(moved, placed.replace("at 1, 0", "at 1.25, -1"));
+        // Where none has a place, the library arranges them.
+        assert_eq!(after("place p\nplace q", "p", [1.0, 0.0]), None);
+        assert_eq!(after(text, "r", [1.0, 0.0]), None);
+    }
 
     #[test]
     fn a_text_reads_the_same_after_it_was_written() {

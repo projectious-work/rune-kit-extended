@@ -3,6 +3,7 @@
 use crate::model::chart::{Shade, Xy, XyMark, trace};
 use crate::model::plot::{Axis, MarkerShape, StrokePattern, broken, dot};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Probe, Runs, Sign, Step, looks};
+use crate::view::charts::special::rail::{Limits, MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Axes, Paint, Sheet, clipped_line};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -400,6 +401,10 @@ impl Kind for Xy {
         let rules = shown.iter().filter(|&&s| self.series()[s].is_rule());
         let share = 1.0 / rules.count().max(1) as f64;
         let runs = self.runs();
+        let limits = match self.y().given() {
+            Some(ends) => Limits::fixed(ends),
+            None => Limits::around(self.home()[1], self.y().kind() == Axis::Log),
+        };
         for s in shown {
             let rule = self.series()[s].is_rule();
             if rule {
@@ -421,9 +426,23 @@ impl Kind for Xy {
                         Area::Dot(at)
                     };
                     sheet.spot(runs.start(s) + i, area, at);
+                    // The library computes the values of a rule.
+                    if !rule {
+                        sheet.rail(Rail {
+                            item: runs.start(s) + i,
+                            part: MovedPart::Value,
+                            value: y,
+                            way: Way::Up(axes, limits),
+                            mark: [at; 2],
+                        });
+                    }
                 }
             }
         }
+    }
+
+    fn moved(&self, _: MovedPart, value: f64, words: &Words<'_>) -> String {
+        words.pair(Xy::titles(words)[1], &words.value(value))
     }
 
     fn headers(&self, words: &Words<'_>) -> Vec<String> {
