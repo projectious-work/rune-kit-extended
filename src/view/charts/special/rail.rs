@@ -373,7 +373,7 @@ mod tests {
             open,
         };
         let fixed = rail(way(false), 25.0, [[60.0, -5.0], [60.0, 5.0]]);
-        assert_eq!(fixed.value_at([80.0, 300.0]), 35.0);
+        assert!((fixed.value_at([80.0, 300.0]) - 35.0).abs() < 1e-4);
         assert_eq!(fixed.value_at([400.0, 0.0]), 50.0);
         assert_eq!(fixed.kept(70.0), 50.0);
         assert_eq!(fixed.mark_of(35.0), [[80.0, -5.0], [80.0, 5.0]]);

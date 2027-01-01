@@ -139,6 +139,8 @@ pub struct ChartState {
     moving: Option<Box<Moving>>,
     /// Whether a finger pressed last, which needs a larger handle than a mouse.
     pub(super) finger: bool,
+    /// Whether that finger is on the handle of the current value, which it pulls or taps.
+    pub(super) gripped: bool,
 }
 
 fn fresh(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Viewport, ModelError> {
@@ -205,6 +207,7 @@ impl ChartState {
             shared: None,
             moving: None,
             finger: false,
+            gripped: false,
         };
         state.compute();
         Ok(state)

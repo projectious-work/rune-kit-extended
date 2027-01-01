@@ -358,7 +358,7 @@ impl<S: 'static> MapView<S> {
     /// What a finger pulls at the selected place.
     fn grip(&self, state: &MapState, kit: &Kit) -> Option<El> {
         // Under way the handle stays under the finger that it follows.
-        let at = state.anchor(Target::Place(state.current_place()?))?;
+        let at = state.handle()?;
         let (pulls, taps) = (self.link.clone(), self.link.clone());
         Some(grip(
             kit,

@@ -344,9 +344,7 @@ impl<S: 'static> ChartView<S> {
 
     /// What a finger pulls at the current value.
     fn grip(&self, state: &ChartState, kit: &Kit, right: f32) -> Option<El> {
-        let item = state.item()?;
-        state.ways()?;
-        let at = state.point_anywhere(item.number, item.index, item.sample);
+        let at = state.handle()?;
         let wide = state.plot().scene().size().0;
         let start = start_beside(kit, state.plot_box[0], wide, right);
         let (pulls, taps) = (self.link.clone(), self.link.clone());

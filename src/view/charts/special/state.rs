@@ -110,6 +110,8 @@ pub struct SpecialState {
     pub(super) carried: Option<Carried>,
     /// Whether a finger pressed last, which needs a larger handle than a mouse.
     pub(super) finger: bool,
+    /// Whether that finger is on the handle of the current value, which it pulls or taps.
+    pub(super) gripped: bool,
     /// The part of the plane that is shown, and the drag that moves it.
     pub(super) view: Option<[[f64; 2]; 2]>,
     pub(super) grip: Option<Move>,
@@ -143,6 +145,7 @@ impl SpecialState {
             pull: None,
             carried: None,
             finger: false,
+            gripped: false,
             view: None,
             grip: None,
             glass: false,

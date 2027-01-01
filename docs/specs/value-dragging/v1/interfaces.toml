@@ -1,0 +1,35 @@
+# Interface catalog of value-dragging (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[view_charts]
+feature = "charts-core"
+handler = "ChartView::on_move(Fn(&mut S, ValueMove, &mut Tx))"
+move = "ValueMove (non_exhaustive) { series: Id, index: usize, from: Sample, to: Sample }"
+
+[view_special]
+feature = "charts-special"
+handler = "SpecialChart::on_move(Fn(&mut S, SpecialMove, &mut Tx))"
+move = "SpecialMove (non_exhaustive) { item: SpecialItem, part: MovedPart, from: f64, to: f64 }"
+part = "MovedPart (non_exhaustive)::{Value, Target, From, To}"
+
+[view_map]
+feature = "maps"
+handler = "MapView::on_move(Fn(&mut S, PlaceMove, &mut Tx))"
+move = "PlaceMove (non_exhaustive) { place: Id, from: [f64; 2], to: [f64; 2] }, in degrees east and north"
+
+[view_messages]
+MoveMessages = "a type of its own, read with kit.ext: values, second, places, degrees, place, value; English and German"
+
+[keys]
+move = "Alt+Arrow"
+second = "Alt+Shift+Arrow"
+
+[limits]
+decimals = 6
+apart = "8 points"
+handle = "44 points"
+beyond = "1.5 times the end of the scale"
+
+[element_keys]
+handle = "<key>/grip"

@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
+use super::grip::{is_press, on_handle};
 use super::notes::{NoteMode, line as note_line};
 use super::state::{ChartEvent, ChartState, Step, ValueMove};
 use super::text::Formats;
@@ -132,10 +133,16 @@ impl<S: 'static> Link<S> {
 
     /// An input of the plot. A drag reports once, when it ends.
     pub(super) fn input(&self, s: &mut S, input: PlotInput, finger: bool, tx: &mut Tx) {
-        let followed = (self.get)(s).follows();
+        let state = (self.get_mut)(s);
         if matches!(input, PlotInput::Press { .. }) {
-            (self.get_mut)(s).finger = finger;
+            let held = finger && state.finger && self.mover.is_some();
+            state.gripped = held && on_handle(state.handle(), input);
+            state.finger = finger;
         }
+        if state.gripped && is_press(input) {
+            return;
+        }
+        let followed = state.follows();
         if self.mover.is_none() || !self.moves(s, input, finger, tx) {
             self.handle(s, input, tx);
         }

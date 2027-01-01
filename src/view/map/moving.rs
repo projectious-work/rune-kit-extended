@@ -31,6 +31,11 @@ pub(super) struct Carried {
 }
 
 impl MapState {
+    /// Where the selected place is, at which a finger finds its handle.
+    pub(super) fn handle(&self) -> Option<[f32; 2]> {
+        self.anchor(Target::Place(self.current_place()?))
+    }
+
     fn fine(&self) -> u32 {
         let places = self.spec().places.iter().flat_map(|p| p.at);
         decimals(places).max(FINE)

@@ -1,0 +1,51 @@
+slug = "value-dragging"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more thing that the charts and maps of the library can do."
+module = "It stands in the modules for charts and for maps that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; the values stay with the application."
+process = "Each step is one action of the user, whose result shows at once."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications that do not ask for it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A bar on its way"
+caption = "The bar and its value follow the pointer. The table gets the value when the user lets go."
+alt = "A bar chart with pairs of bars for four regions. One bar is held by the pointer, and a small box beside it names its value. At the right the table with the same values."
+file = "design/bar.png"
+
+[[view]]
+kind = "screen"
+title = "A gauge"
+caption = "The line shows where the value would be, the box says it."
+alt = "A half circle with three zones and a pointer arc. A line across the arc stands a little farther on, beside it a box with the new value."
+file = "design/gauge.png"
+
+[[view]]
+kind = "screen"
+title = "The handle for a finger"
+caption = "After a tap the chosen value has a ring with arrows. A finger pulls it, and the page does not scroll."
+alt = "A chart in a narrow window. Around one value is a ring, with an arrow above and below it."
+file = "design/handle.png"
+
+[[view]]
+kind = "screen"
+title = "A place on a map"
+caption = "The place follows the pointer, and the box says where it is in degrees."
+alt = "A map of Europe with circles for warehouses. A hollow circle stands away from its old place, beside it a box with degrees north and east."
+file = "design/map.png"

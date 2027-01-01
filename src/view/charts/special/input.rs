@@ -10,6 +10,7 @@ use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
+use crate::view::charts::grip::{is_press, on_handle};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
 use crate::view::render::Pull;
@@ -350,8 +351,14 @@ impl<S: 'static> Link<S> {
         texts: &Texts<SpecialMessages>,
         tx: &mut Tx,
     ) {
+        let state = (self.get_mut)(s);
         if matches!(input, PlotInput::Press { .. }) {
-            (self.get_mut)(s).finger = finger;
+            let held = finger && state.finger && self.mover.is_some();
+            state.gripped = held && on_handle(state.rail(false).map(|rail| rail.at()), input);
+            state.finger = finger;
+        }
+        if state.gripped && is_press(input) {
+            return;
         }
         if self.mover.is_some() && self.moves(s, input, finger, tx) {
             return;

@@ -9,6 +9,7 @@ use super::state::{Ended, MapEvent, MapState, Target};
 use super::text::{Formats, Words};
 use crate::model::map::Toward;
 use crate::model::plot::PlotInput;
+use crate::view::charts::shared::{is_press, on_handle};
 use crate::view::messages::{MapMessages, MoveMessages, fill};
 use crate::view::render::Pull;
 
@@ -190,6 +191,14 @@ impl<S: 'static> Link<S> {
 
     pub(super) fn input(&self, s: &mut S, input: PlotInput, finger: bool, tx: &mut Tx) {
         let state = (self.get_mut)(s);
+        if matches!(input, PlotInput::Press { .. }) {
+            let held = finger && state.finger && self.mover.is_some();
+            state.gripped = held && on_handle(state.handle(), input);
+            state.finger = finger;
+        }
+        if state.gripped && is_press(input) {
+            return;
+        }
         match input {
             PlotInput::Resize { width, height, .. } => {
                 if state.frame.size != [width, height] {
@@ -211,7 +220,6 @@ impl<S: 'static> Link<S> {
             }
             PlotInput::Press { at } => {
                 let [most, plain] = self.circle;
-                state.finger = finger;
                 // A finger on the map moves the map; it pulls the handle of a place.
                 let under = (self.mover.is_some() && !finger).then(|| state.under(at, most, plain));
                 let held = match under.flatten() {

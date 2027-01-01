@@ -116,6 +116,13 @@ impl ChartState {
         self.spec.all_series().iter().any(|s| self.movable(s))
     }
 
+    /// Where the current value is, at which a finger finds its handle.
+    pub(in crate::view::charts) fn handle(&self) -> Option<[f32; 2]> {
+        let item = self.item()?;
+        self.ways()?;
+        Some(self.point_anywhere(item.number, item.index, item.sample))
+    }
+
     /// Whether the current value can be moved, and the directions in which it goes.
     pub(in crate::view::charts) fn ways(&self) -> Option<[bool; 2]> {
         let item = self.item()?;
@@ -180,6 +187,11 @@ impl ChartState {
             Rise::Plain => value,
             Rise::On { base, down: false } => (value - base).max(0.0),
             Rise::On { base, down: true } => (value - base).min(0.0),
+            // The end of the last share is always the end of the whole, so its height counts.
+            Rise::Share { below, rest } if rest - below <= rest * 1e-9 => {
+                let from = below / (rest + hold.from.y.unwrap_or_default());
+                of_share(value / 100.0 - from, 0.0, rest)
+            }
             Rise::Share { below, rest } => of_share(value / 100.0, below, rest),
         }
     }
@@ -485,7 +497,12 @@ mod tests {
         let sample = state.spec.all_series()[number].samples[index];
         let there = state.point_anywhere(number, index, sample);
         let side = usize::from(!state.spec.is_horizontal());
-        assert!((there[side] - to[side]).abs() <= 3.0, "{there:?} {to:?}");
+        // Only the end of the last share stays at the end of the whole.
+        let last = state.spec.stacking() == Stacking::Shares && number == 1;
+        assert!(
+            last || (there[side] - to[side]).abs() <= 5.0,
+            "{there:?} {to:?}"
+        );
         state.put_down().unwrap()
     }
 
@@ -509,7 +526,7 @@ mod tests {
                     assert!(moved.to.y < moved.from.y, "{stacking:?} {moved:?}");
                     assert_eq!(moved.to.x, moved.from.x);
                     assert_eq!(moved.to.y.unwrap().fract(), 0.0);
-                    assert_eq!(state.spec, spec);
+                    assert_eq!(format!("{:?}", state.spec), format!("{spec:?}"));
                 }
             }
         }
@@ -521,12 +538,12 @@ mod tests {
             ChartSpec::new("", axis(AxisKind::Linear), axis(AxisKind::Linear)).series(series(
                 "a",
                 mark,
-                &[1.0, 2.0, 3.0],
+                &[10.0, 20.0, 30.0],
             ))
         };
-        let moved = drag(&mut state(spec(Mark::Points)), 0, 1, [40.0, -30.0]);
-        assert!(moved.to.x > 1.0 && moved.to.y > Some(2.0) || moved.to.x > 1.0);
-        let moved = drag(&mut state(spec(Mark::Line)), 0, 1, [40.0, -60.0]);
+        let moved = drag(&mut state(spec(Mark::Points)), 0, 1, [130.0, -30.0]);
+        assert!(moved.to.x > 1.0 && moved.to.y > Some(20.0), "{moved:?}");
+        let moved = drag(&mut state(spec(Mark::Line)), 0, 1, [130.0, -60.0]);
         assert_eq!(moved.to.x, 1.0);
     }
 

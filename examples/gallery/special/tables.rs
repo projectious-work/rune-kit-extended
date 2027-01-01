@@ -266,10 +266,15 @@ fn smith_first(smith: &Smith, unit: &str) -> Option<FirstRows> {
     Some((with(numbers(unit), &titles), rows.collect()))
 }
 
-/// Whether all series have their points at the same places, so that each has a column.
+/// Whether all series have their points at the same places, so that each has a column. A function has
+/// no points of its own.
 fn is_shared(xy: &Xy) -> bool {
-    let places = |at| xy.listed(at).iter().map(|p| p.0);
-    (1..xy.series().len()).all(|at| places(at).eq(places(0)))
+    let places = |at: usize| xy.listed(at).iter().map(|p| p.0);
+    let mut series = (0..xy.series().len()).filter(|&at| !xy.series()[at].is_rule());
+    let Some(first) = series.next() else {
+        return true;
+    };
+    series.all(|at| places(at).eq(places(first)))
 }
 
 fn points_first(xy: &Xy, across: &str, up: &str) -> Option<FirstRows> {

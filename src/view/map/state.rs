@@ -122,6 +122,8 @@ pub struct MapState {
     pub(super) carried: Option<Carried>,
     /// Whether a finger pressed last, which needs a larger handle than a mouse.
     pub(super) finger: bool,
+    /// Whether that finger is on the handle of the current value, which it pulls or taps.
+    pub(super) gripped: bool,
     table_shown: bool,
     /// The size of the map with its head and legend, and of the box around the drawing.
     pub(super) size: [f32; 2],
@@ -242,6 +244,7 @@ impl MapState {
             drag: None,
             carried: None,
             finger: false,
+            gripped: false,
             table_shown: false,
             size: [0.0, 0.0],
             tools: false,

@@ -4,7 +4,7 @@
 use rune::{El, Tx, el};
 use rune_kit::Kit;
 
-use crate::model::plot::{PaintRole, Primitive};
+use crate::model::plot::{PaintRole, PlotInput, Primitive};
 use crate::view::render::{Pull, gripped};
 use crate::view::tokens::measures;
 
@@ -24,19 +24,26 @@ pub(in crate::view) fn arrows(
     directions: &[[f32; 2]],
 ) -> Vec<Primitive> {
     let away = radius + AWAY;
-    let sides = |&[x, y]: &[f32; 2]| {
-        let tip = [at[0] + x * away, at[1] + y * away];
-        [1.0, -1.0].map(|side| Primitive::Segment {
-            from: [
-                tip[0] - (x - side * y) * ARROW,
-                tip[1] - (y + side * x) * ARROW,
-            ],
-            to: tip,
-            width: LINE,
-            role: PaintRole::Hover,
+    // A wide line of the ground below keeps an arrow apart from a bar that has its color.
+    let lines = [
+        (3.0 * LINE, PaintRole::Background),
+        (LINE, PaintRole::Hover),
+    ];
+    let sides = |(width, role): (f32, PaintRole)| {
+        directions.iter().flat_map(move |&[x, y]| {
+            let tip = [at[0] + x * away, at[1] + y * away];
+            [1.0, -1.0].map(|side| Primitive::Segment {
+                from: [
+                    tip[0] - (x - side * y) * ARROW,
+                    tip[1] - (y + side * x) * ARROW,
+                ],
+                to: tip,
+                width,
+                role,
+            })
         })
     };
-    directions.iter().flat_map(sides).collect()
+    lines.into_iter().flat_map(sides).collect()
 }
 
 /// The handle of the value at `at` in a plot that begins at `start`, for the chart under `key`. It
@@ -59,4 +66,26 @@ pub(in crate::view) fn grip<S: 'static>(
     gripped(handle, pulled, move |s: &mut S, [x, y], tx| {
         tapped(s, [corner[0] + x, corner[1] + y], tx);
     })
+}
+
+/// Whether a finger at this place is on the handle of the value at `value`. The plot below hears of
+/// that finger too and leaves it alone.
+pub(in crate::view) fn on_handle(value: Option<[f32; 2]>, input: PlotInput) -> bool {
+    /// Half the length of a side of the smallest target.
+    const HALF: f32 = 22.0;
+    let PlotInput::Press { at } = input else {
+        return false;
+    };
+    value.is_some_and(|[x, y]| (x - at[0]).abs() <= HALF && (y - at[1]).abs() <= HALF)
+}
+
+/// Whether the input is part of a press.
+pub(in crate::view) fn is_press(input: PlotInput) -> bool {
+    matches!(
+        input,
+        PlotInput::Press { .. }
+            | PlotInput::Drag { .. }
+            | PlotInput::Release { .. }
+            | PlotInput::Cancel
+    )
 }

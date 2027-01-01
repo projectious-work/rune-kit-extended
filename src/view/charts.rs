@@ -89,7 +89,7 @@ pub use builder::{BuilderEvent, BuilderState, ChartBuilder};
 /// The head, the card and the table of a chart, for maps, which look and work like charts.
 #[cfg(feature = "maps")]
 pub(in crate::view) mod shared {
-    pub(in crate::view) use crate::view::charts::grip::{arrows, grip};
+    pub(in crate::view) use crate::view::charts::grip::{arrows, grip, is_press, on_handle};
     pub(in crate::view) use crate::view::charts::head::{Bar, Tool, head, tool};
     pub(in crate::view) use crate::view::charts::parts::{beside, card};
     pub(in crate::view) use crate::view::charts::table::{data_row, frame, header_row};
