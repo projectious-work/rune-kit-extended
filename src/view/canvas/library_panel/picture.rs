@@ -3,12 +3,14 @@
 use rune::{Anim, Color, El, el, memo, text};
 use rune_kit::Kit;
 
+use crate::model::base::effort::Room;
 use crate::model::canvas::{
     CanvasColor, Element, Form, Hue, Object, around, bounds, strokes, turned,
 };
+use crate::view::canvas::detail::Plain;
 use crate::view::canvas::paint::{Colors, aligned};
 use crate::view::canvas::writing::{Fonts, text_box};
-use crate::view::render::{Inks, Placing, stroked};
+use crate::view::render::{Placing, stroked};
 use crate::view::tokens::{measures, text_roles};
 
 /// The most elements of a picture: more cannot be told apart in it.
@@ -32,6 +34,7 @@ struct Picture {
     fonts: Fonts,
     line: f32,
     border: Color,
+    room: Room,
 }
 
 impl Picture {
@@ -40,22 +43,6 @@ impl Picture {
             self.at[0] + (x - self.from[0]) * self.scale,
             self.at[1] + (y - self.from[1]) * self.scale,
         ]
-    }
-
-    fn inks(&self, element: &Element) -> Inks {
-        let fill = element.look.fill.unwrap_or_default();
-        let hatch = match fill {
-            CanvasColor::Named(hue) => {
-                let at = Hue::ALL.iter().position(|h| *h == hue);
-                self.colors.tokens.hatch[at.unwrap_or_default()]
-            }
-            CanvasColor::Rgb(_) => self.colors.ink(fill),
-        };
-        Inks {
-            line: self.colors.ink(element.look.ink),
-            area: self.colors.area(fill),
-            hatch,
-        }
     }
 
     /// A box that stands for what has no strokes.
@@ -74,7 +61,7 @@ impl Picture {
         }
     }
 
-    fn element(&self, element: &Element) -> El {
+    fn element(&self, element: &Element, plain: &Plain) -> El {
         let mut all = el().absolute(0.0, 0.0);
         match &element.form {
             Form::Text(_) => {}
@@ -87,6 +74,10 @@ impl Picture {
                 });
                 all = all.child(self.sheet(element, fill));
             }
+            _ if plain.has(element) => {
+                let inks = self.colors.inks(element);
+                all = all.child(plain.draw(element, |at| self.place(at), self.scale, inks));
+            }
             _ => {
                 let placing = Placing {
                     scale: self.scale,
@@ -94,7 +85,7 @@ impl Picture {
                     middle: [element.area[2] / 2.0, element.area[3] / 2.0],
                 };
                 let (drawing, [dx, dy, ..]) =
-                    stroked(&strokes(element), placing, self.inks(element));
+                    stroked(&strokes(element), placing, self.colors.inks(element));
                 let [x, y] = self.place([element.area[0], element.area[1]]);
                 all = all.child(drawing.absolute(x + dx, y + dy));
             }
@@ -105,6 +96,13 @@ impl Picture {
 
     fn words(&self, element: &Element) -> Option<El> {
         let words = element.words().filter(|words| !words.text.is_empty())?;
+        // As on the canvas itself.
+        let short = match self.room.text(words.text.clone()) {
+            shown if shown == words.text => None,
+            shown => Some(element.with_text(shown)),
+        };
+        let element = short.as_ref().unwrap_or(element);
+        let words = element.words()?;
         let ([x, y, w, h], wraps) = text_box(element, &self.fonts)?;
         let [ex, ey, ew, eh] = element.area;
         let middle = [ex + ew / 2.0, ey + eh / 2.0];
@@ -184,9 +182,11 @@ pub(super) fn picture(
             fonts,
             line,
             border,
+            room: Room::new(),
         };
-        el().size(size[0], size[1])
-            .children(own.iter().map(|element| picture.element(element)))
+        let plain = Plain::among(own.iter(), scale);
+        let drawn = own.iter().map(|element| picture.element(element, &plain));
+        el().size(size[0], size[1]).children(drawn)
     });
     el().size(size[0], size[1])
         .clip_soft(0.0)

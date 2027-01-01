@@ -91,7 +91,7 @@ mod tests;
 pub(crate) use arrows::{Arrow, arrows};
 #[cfg(feature = "canvas")]
 pub(crate) use canvas::{
-    CanvasRoll, Inks, Over, Placing, canvas_rolled, dotted, over, stroked, written_size,
+    CanvasRoll, Inks, Over, Placing, canvas_rolled, dotted, over, stroked, writable, written_size,
 };
 #[cfg(feature = "canvas")]
 pub(crate) use canvas_stage::{Small, miniature, pointed_at, trail};

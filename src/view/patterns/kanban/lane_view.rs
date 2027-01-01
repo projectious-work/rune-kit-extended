@@ -11,6 +11,7 @@ use super::lines::Line;
 use super::model::BoardLane;
 use super::parts::{self, Marks, Stand};
 use super::state::BoardState;
+use crate::model::base::effort;
 use crate::view::messages::fill;
 use crate::view::patterns::people;
 use crate::view::tokens::{caption, measures};
@@ -138,7 +139,7 @@ impl<S: 'static> Link<S> {
             }))
             .child(icon(sign, layout.icon.small).color(kit.c.text_muted))
             .child(
-                text(title.clone())
+                text(effort::name(title))
                     .font(kit.ty.ui_medium)
                     .color(kit.c.text_base)
                     .single_line()

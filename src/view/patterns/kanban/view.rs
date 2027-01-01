@@ -10,7 +10,7 @@ use super::input::{Act, Link};
 use super::model::{BoardColumn, Geometry};
 use super::parts::{self, Marks, Stand};
 use super::state::{BoardEvent, BoardState, Notice};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::{Messages, SwimlaneMessages, fill};
 use crate::view::patterns::{StatePanel, people};
 use crate::view::tokens::{caption, measures};
@@ -333,7 +333,7 @@ impl<S: 'static> KanbanBoard<S> {
             state
                 .board
                 .card(id)
-                .map_or_else(String::new, |c| c.title.clone())
+                .map_or_else(String::new, |c| effort::name(&c.title).into_owned())
         };
         let said = match state.notice.as_ref()? {
             Notice::Rejected { card, reason } => fill(
@@ -345,6 +345,7 @@ impl<S: 'static> KanbanBoard<S> {
             Notice::Closed { card, column } => self.link.closed_text(state, card, column),
             Notice::Changed => messages.kanban_changed.clone(),
         };
+        let said = effort::brief(said);
         let dismiss = self.link.clone();
         let dismiss = Button::new(messages.kanban_dismiss.clone())
             .variant(ButtonVariant::Ghost)

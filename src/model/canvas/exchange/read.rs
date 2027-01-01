@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::colors::{self, Said, Use};
 use super::lines::{head, read_end};
 use super::{Losses, OWN, Opened, base64, objects};
+use crate::model::base::target::LinkTarget;
 use crate::model::base::{Id, ModelError};
 use crate::model::canvas::drawing::{Canvas, CanvasImage, IMAGES, PICTURES};
 use crate::model::canvas::element::{
@@ -416,7 +417,8 @@ fn element(value: &Fields, id: Id, losses: &mut Losses) -> Option<Element> {
     element.link = text(value, "link")
         .filter(|link| !link.is_empty())
         .map(str::to_owned);
-    if element.link.as_ref().is_some_and(|link| link.len() > LINK) {
+    let known = |link: &String| link.len() <= LINK && LinkTarget::is_address(link);
+    if !element.link.as_ref().is_none_or(known) {
         element.link = None;
         losses.add("link");
     }

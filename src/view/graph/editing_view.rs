@@ -13,7 +13,7 @@ use super::editing::{
 };
 use super::listing::{PAGE, columns, pages, quiet};
 use super::pane;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::{Act, FoldedLine, ToolItem};
 use crate::view::render::{Mark, marks};
@@ -206,7 +206,7 @@ fn ghost(name: &str, [x, y]: [f32; 2], kit: &Kit) -> El {
         .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.ext::<GraphTokens>().node_border)
         .child(
-            text(name.to_owned())
+            text(effort::name(name))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .truncate(),
@@ -223,7 +223,7 @@ fn pill(landing: &Landing, [x, y]: [f32; 2], [wide, _]: [f32; 2], kit: &Kit) -> 
     let left = (x + layout.space.related).min(wide - room).max(0.0);
     let top = y - high - layout.space.related;
     let top = if top < 0.0 { y + 2.0 * high } else { top };
-    let words = text(landing.said.clone())
+    let words = text(effort::name(&landing.said))
         .font(caption(kit))
         .color(kit.c.text_base)
         .truncate();
@@ -260,11 +260,17 @@ fn name_box<S: 'static, H: Hand<S>>(
     let fields = labels.iter().zip(&naming.texts).enumerate();
     let fields = fields.map(|(at, (label, edit))| {
         let (edits, takes, keys) = (hand.clone(), hand.clone(), hand.clone());
+        let writes = hand.clone();
         TextInput::new(edit)
             .label(label.clone())
             .placeholder(label.clone())
             .width(None)
             .on_edit(move |s: &mut S| text_of(edits.state(s), at))
+            .on_change(move |s: &mut S, _: &mut Tx| {
+                if let Some(naming) = &mut writes.state(s).edits_mut().naming {
+                    naming.write(at);
+                }
+            })
             .on_submit(move |s: &mut S, tx: &mut Tx| takes.take_name(s, tx))
             .on_key_preview(move |s: &mut S, event: &KeyEvent, tx: &mut Tx| {
                 if event.key != Key::Escape {
@@ -379,7 +385,10 @@ pub(super) fn choice<S: 'static, H: Hand<S>>(
         Purpose::Place if state.links() => &words.move_name_into,
         Purpose::Place => &words.move_name_below,
     };
-    let title = fill(title, &[("name", &state.name_of(&choosing.from))]);
+    let title = fill(
+        title,
+        &[("name", &effort::name(&state.name_of(&choosing.from)))],
+    );
     let wanted = choosing.find.text.trim().to_lowercase();
     let named = state.targets(choosing.purpose, &choosing.from).into_iter();
     let named = named.map(|to| {
@@ -396,7 +405,7 @@ pub(super) fn choice<S: 'static, H: Hand<S>>(
             .as_ref()
             .map_or("top".to_owned(), |to| format!("to/{}", to.key_part()));
         let to = to.clone();
-        Button::new(name.clone())
+        Button::new(effort::name(name).into_owned())
             .variant(ButtonVariant::Ghost)
             .press_on_return(true)
             .on_press(hand.press(move |hand, s, tx| hand.take_choice(s, to.clone(), tx)))

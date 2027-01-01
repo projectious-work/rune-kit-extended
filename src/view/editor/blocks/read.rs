@@ -14,7 +14,7 @@ use crate::model::editor::{
     TextStyle,
 };
 use crate::model::references::theorem_sign;
-use crate::view::document::line_breaks;
+use crate::view::document::{line_breaks, slow_source};
 
 /// A document of blocks that was read from Markdown.
 #[derive(Clone, Debug)]
@@ -29,8 +29,19 @@ pub struct ReadBlocks {
 /// Reads Markdown as blocks. A link whose address begins with `mention:` is a mention. With the
 /// feature `math` formulas are found where [`DocumentView`](crate::view::document::DocumentView)
 /// finds them.
+///
+/// It has no limit for the length of the text, which a host checks before for one that comes from
+/// others. A text that would take too long to read, such as one with hundreds of thousands of signs of
+/// Markdown, becomes paragraphs as it is written.
 pub fn read_blocks(markdown: &str) -> ReadBlocks {
     let markdown = &*line_breaks(markdown);
+    if slow_source(markdown) {
+        let lines = markdown.lines().filter(|line| !line.trim().is_empty());
+        return ReadBlocks {
+            document: BlockDocument::new(lines.map(|line| (BlockKind::Paragraph, 0, line.into()))),
+            simplified: true,
+        };
+    }
     #[cfg(feature = "math")]
     if let Some(masked) = Masked::new(markdown)
         && let Some(read) = read(markdown, &masked.text, &masked)
@@ -435,5 +446,6 @@ impl Reader {
 
 /// Whether the words so far are the head of a theorem.
 fn is_head(words: &str) -> bool {
-    !words.contains('\n') && theorem_sign(words).is_some()
+    // The sign first: looking for a line break reads all words again at the end of each line.
+    theorem_sign(words).is_some() && !words.contains('\n')
 }

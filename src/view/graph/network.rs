@@ -10,7 +10,7 @@ use rune_kit::{Button, ButtonVariant, Kit};
 use super::data::{Graph, GraphItem, GraphLink, GraphNode, Walk};
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use super::picture::{self, Picture, item_text, summary};
-use crate::model::base::{Loadable, ModelError};
+use crate::model::base::{Loadable, ModelError, effort};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{Act, Fold, StatePanel, loadable};
 use crate::view::tokens::{caption, measures};
@@ -531,7 +531,7 @@ fn list<S: 'static>(state: &GraphState, hands: &Hands<S>, kit: &Kit) -> El {
         .gap(layout.space.related)
         .self_stretch()
         .child(
-            text(said)
+            text(effort::brief(said))
                 .key(format!("{}/summary", state.key))
                 .role("status")
                 .font(caption(kit))

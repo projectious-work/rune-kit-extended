@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::words::{MINUTE_MS, Marks};
+use crate::model::base::effort::name;
 use crate::model::base::{Applied, Id, Person, Presence, Spot};
 use crate::model::schedule::{Occurrence, OccurrenceId, Schedule, ScheduleChange, When};
 use crate::model::time::{DAY_MS, Instant, Zone};
@@ -115,8 +116,9 @@ impl Desk {
         }
     }
 
+    /// The title of an occurrence as it stands in a sentence.
     pub(super) fn title(&self, occurrence: &Occurrence) -> String {
-        self.schedule.appointments()[occurrence.at].title().into()
+        name(self.schedule.appointments()[occurrence.at].title()).into_owned()
     }
 
     /// Takes another schedule. What refers to something that is gone goes with it (`CHR-037`).

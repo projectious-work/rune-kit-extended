@@ -27,6 +27,8 @@ pub(crate) fn measure_name(kit: &Kit, text: &str) -> (f32, f32) {
 
 /// `text` in the small style, shortened with an ellipsis to at most `room` points.
 pub(crate) fn shortened(kit: &Kit, text: &str, room: f32) -> String {
+    // Longer ones have no room anywhere, and measuring them takes long.
+    let text = &*crate::model::base::effort::name(text);
     if room <= 0.0 || measure(kit, text).0 <= room {
         return text.to_owned();
     }

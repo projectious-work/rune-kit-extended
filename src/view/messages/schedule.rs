@@ -319,6 +319,8 @@ texts! {
     guests_help: "Names or addresses, with commas between them",
     /// The label of the note.
     note: "Notes",
+    /// Under a text of the form that takes too long to show.
+    too_much: "This text is too long to show it all here. It stays as it is.",
     /// Takes the form over.
     save: "Save",
     /// The title of an appointment without one.

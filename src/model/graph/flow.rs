@@ -589,6 +589,40 @@ impl Flow {
         })
     }
 
+    /// Those of these nodes and links that the graph can take, as if it got one after the other.
+    pub(super) fn fitting(
+        &self,
+        nodes: &[FlowNode],
+        links: &[FlowLink],
+    ) -> (Vec<FlowNode>, Vec<FlowLink>) {
+        let mut next = self.clone();
+        // No graph takes more, so nothing behind them is worth the look.
+        let nodes = nodes.iter().take(MOST_FLOW_NODES).filter(|node| {
+            let fits = next.nodes.len() < MOST_FLOW_NODES
+                && check_place(node.at, 0).is_ok()
+                && next.kind_of(node).is_some()
+                && !next.nodes.contains_key(&node.id);
+            if fits {
+                next.nodes.insert(node.id.clone(), (*node).clone());
+            }
+            fits
+        });
+        let nodes = nodes.cloned().collect();
+        let links = links.iter().take(MOST_FLOW_LINKS).filter(|link| {
+            if next.links.len() >= MOST_FLOW_LINKS || next.links.contains_key(&link.id) {
+                return false;
+            }
+            let Ok([from, to]) = next.can_link(&link.from, &link.to) else {
+                return false;
+            };
+            let id = link.id.clone();
+            next.links.insert(id.clone(), FlowLink { id, from, to });
+            true
+        });
+        let links = links.cloned().collect();
+        (nodes, links)
+    }
+
     fn has_circle(&self) -> bool {
         // Nodes without a link that ends there go, until none is left or only circles are.
         let mut ends: BTreeMap<&Id, usize> = BTreeMap::new();

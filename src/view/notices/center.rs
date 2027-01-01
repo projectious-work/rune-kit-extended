@@ -12,6 +12,8 @@ use super::Report;
 use super::clock::NoticeClock;
 use super::notice::{MAX_SHOWN, Notice, NoticeLevel};
 use crate::model::base::Id;
+use crate::model::base::effort::{Room, name};
+use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
@@ -198,10 +200,11 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         let messages = kit.ext::<NoticeMessages>();
         let layout = measures(kit);
         let mut days = Days::default();
+        let room = Room::new();
         for (at, notice) in shown.iter().enumerate() {
             // The focus goes on to the next message when this one is removed.
             let next = shown.get(at + 1).or(at.checked_sub(1).map(|b| &shown[b]));
-            let entry = self.entry(kit, notice, next.map(|n| &n.id));
+            let entry = self.entry(kit, notice, next.map(|n| &n.id), &room);
             days.add(kit, self.clock, notice.at, entry);
         }
         let mut rows = days.build(kit);
@@ -223,7 +226,7 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         Measures::reach_out(list, edge(kit))
     }
 
-    fn entry(&self, kit: &Kit, notice: &Notice, next: Option<&Id>) -> El {
+    fn entry(&self, kit: &Kit, notice: &Notice, next: Option<&Id>, room: &Room) -> El {
         let messages = kit.ext::<NoticeMessages>();
         let layout = measures(kit);
         let space = layout.space;
@@ -239,10 +242,10 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
             .child(icon(glyph, layout.icon.regular).color(color));
         let time = self.clock.time(notice.at, kit);
         let facts = match &notice.source {
-            Some(source) => format!("{source} · {time}"),
+            Some(source) => format!("{} · {time}", name(&revealed_name(source))),
             None => time,
         };
-        let title = text(notice.title.clone())
+        let title = text(room.text(notice.title.clone()))
             .font(style)
             .color(kit.c.text_base)
             .wrap()
@@ -250,7 +253,7 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         let detail = notice
             .detail
             .clone()
-            .map(|words| quiet(kit, words).color(kit.c.text_base));
+            .map(|words| quiet(kit, room.text(words)).color(kit.c.text_base));
         let action = notice.action.clone().map(|label| {
             let (report, id) = (self.report.clone(), notice.id.clone());
             let button = Button::new(label)
