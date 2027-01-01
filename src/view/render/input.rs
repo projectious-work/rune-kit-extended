@@ -322,6 +322,7 @@ const FINGER_SLOP: f32 = 8.0;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pull {
     pub(crate) phase: Phase,
+    #[cfg(any(feature = "charts-special", feature = "planning"))]
     pub(crate) at: [f32; 2],
     pub(crate) by: [f32; 2],
     pub(crate) cancelled: bool,
@@ -365,7 +366,8 @@ fn panned<S>(
 ) {
     let &RecognizerOutput::Pan {
         phase,
-        pos: (x, y),
+        #[cfg(any(feature = "charts-special", feature = "planning"))]
+            pos: (x, y),
         total_dx,
         total_dy,
         cancelled,
@@ -377,6 +379,7 @@ fn panned<S>(
     let far = total_dx.hypot(total_dy).max(f32::EPSILON);
     let mut pull = Pull {
         phase: Phase::Move,
+        #[cfg(any(feature = "charts-special", feature = "planning"))]
         at: [x, y],
         // The pan leaves out what the finger went before it counted.
         by: [total_dx, total_dy].map(|by| by * (1.0 + FINGER_SLOP / far)),

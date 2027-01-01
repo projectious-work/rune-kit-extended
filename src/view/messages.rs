@@ -32,6 +32,7 @@ mod references;
     feature = "assistant",
     feature = "biology",
     feature = "canvas",
+    feature = "charts-core",
     feature = "chords",
     feature = "document-view",
     feature = "operations",
