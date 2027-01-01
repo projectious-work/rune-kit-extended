@@ -228,32 +228,96 @@ pub fn plate() -> Made {
     Ok(spec.axes("Along, mm", "Across, mm").unit("°C"))
 }
 
+/// One tone of a sound: its frequency at the beginning and at the end, when it begins and ends, and how
+/// strong it is.
+#[derive(Clone, Copy, Debug)]
+pub struct Tone {
+    pub hertz: [f64; 2],
+    pub seconds: [f64; 2],
+    pub strength: f64,
+}
+
 /// A tone that rises, with a second one that comes and goes.
+pub const TONES: [Tone; 2] = [
+    Tone {
+        hertz: [400.0, 2_800.0],
+        seconds: [0.0, 2.0],
+        strength: 1.0,
+    },
+    Tone {
+        hertz: [3_000.0, 3_000.0],
+        seconds: [0.8, 1.4],
+        strength: 0.6,
+    },
+];
+
 pub fn sound() -> Made {
+    heard(&TONES)
+}
+
+/// Two seconds with these tones and a little noise.
+pub fn heard(tones: &[Tone]) -> Made {
     let rate = 8_000.0;
     let mut dice = Dice(11);
     let samples = (0..16_000).map(|i| {
         let t = f64::from(i) / rate;
-        let rising = (std::f64::consts::TAU * (400.0 * t + 600.0 * t * t)).sin();
-        let second = if (0.8..1.4).contains(&t) { 0.6 } else { 0.0 };
-        let second = second * (std::f64::consts::TAU * 3_000.0 * t).sin();
-        rising + second + dice.around(0.0, 0.02)
+        let heard = tones.iter().filter_map(|tone| {
+            let [from, to] = tone.seconds;
+            let rise = (tone.hertz[1] - tone.hertz[0]) / (to - from);
+            let since = t - from;
+            let turns = tone.hertz[0] * since + rise * since * since / 2.0;
+            let wave = (std::f64::consts::TAU * turns).sin();
+            (from..to).contains(&t).then_some(tone.strength * wave)
+        });
+        heard.sum::<f64>() + dice.around(0.0, 0.02)
     });
     let samples: Vec<f64> = samples.collect();
     let spec = SpecialSpec::new("A rising tone", spectrogram(&samples, rate, 256)?);
     Ok(spec.axes("Seconds", "Hertz").unit("dB"))
 }
 
-/// Many measured pairs of length and weight.
+/// Parts of one kind: how many, their mean length and weight, and how far they scatter.
+#[derive(Clone, Copy, Debug)]
+pub struct Kind {
+    pub count: u32,
+    pub length: f64,
+    pub weight: f64,
+    pub scatter: f64,
+}
+
+/// Small and large parts.
+pub const KINDS: [Kind; 2] = [
+    Kind {
+        count: 4_500,
+        length: 40.0,
+        weight: 48.0,
+        scatter: 5.0,
+    },
+    Kind {
+        count: 1_500,
+        length: 62.0,
+        weight: 49.8,
+        scatter: 5.0,
+    },
+];
+
 pub fn pairs() -> Made {
+    measured(&KINDS)
+}
+
+/// Many measured pairs of length and weight.
+pub fn measured(kinds: &[Kind]) -> Made {
     let mut dice = Dice(5);
-    let points = (0..6_000).map(|i| {
-        let far = if i % 4 == 0 { 1.0 } else { 0.0 };
-        let x = dice.around(40.0 + 22.0 * far, 5.0);
-        [x, 12.0 + 0.9 * x + dice.around(-18.0 * far, 5.0)]
-    });
-    let points: Vec<[f64; 2]> = points.collect();
-    let spec = SpecialSpec::new("Length and weight of 6000 parts", Hexbin::new(&points, 26)?);
+    let mut points = Vec::new();
+    for kind in kinds {
+        points.extend((0..kind.count).map(|_| {
+            let off = dice.around(0.0, kind.scatter);
+            let weight = kind.weight + 0.9 * off + dice.around(0.0, kind.scatter);
+            [kind.length + off, weight]
+        }));
+    }
+    let title = format!("Length and weight of {} parts", points.len());
+    let spec = SpecialSpec::new(title, Hexbin::new(&points, 26)?);
     Ok(spec.axes("Length, mm", "Weight, g"))
 }
 
@@ -456,14 +520,24 @@ pub fn filter() -> Made {
 
 /// How much of all orders was sent within so many days.
 pub fn sent() -> Made {
+    let [north, south] = sent_after();
+    shares_sent([&north, &south])
+}
+
+/// After how many days each order was sent, in the north and in the south.
+pub fn sent_after() -> [Vec<Option<f64>>; 2] {
     let mut dice = Dice(12);
-    let mut days = |middle: f64, spread: f64| -> Vec<Option<f64>> {
+    [(3.0, 0.8), (5.0, 1.6)].map(|(middle, spread)| {
         let at = |_| Some(round(dice.around(middle, spread).abs(), 1));
         (0..60).map(at).collect()
-    };
+    })
+}
+
+/// How much of all orders was sent within each of these numbers of days.
+pub fn shares_sent([north, south]: [&[Option<f64>]; 2]) -> Made {
     let series = vec![
-        XySeries::cumulative("north", "North", &days(3.0, 0.8)),
-        XySeries::cumulative("south", "South", &days(5.0, 1.6)),
+        XySeries::cumulative("north", "North", north),
+        XySeries::cumulative("south", "South", south),
     ];
     let spec = SpecialSpec::new("Share of orders sent", Xy::new(series)?);
     Ok(spec.axes("Days since the order", "Share"))

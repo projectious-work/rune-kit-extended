@@ -10,11 +10,17 @@ use rune_kit::{
     glyphs,
 };
 
+use super::edit::PlanProposal;
 use super::parts::{button, month_name, words};
+use super::portfolio_edit::PortfolioProposal;
+use super::staff::WorkProposal;
 use super::text::{Dates, written, written_short};
 use crate::model::base::Id;
 use crate::model::time::Date;
-use crate::view::messages::{GanttDetailMessages, Locale, Messages, PlanEditMessages, fill};
+use crate::view::messages::{
+    GanttDetailMessages, Locale, Messages, NetworkEditMessages, PlanEditMessages, PlanWorkMessages,
+    PortfolioEditMessages, fill,
+};
 use crate::view::render::pending_outline;
 use crate::view::tokens::{Design, measures, scrolling, segments};
 
@@ -89,6 +95,12 @@ pub(super) struct Link<S, T, E> {
     pub(super) get: fn(&S) -> &T,
     pub(super) get_mut: fn(&mut S) -> &mut T,
     pub(super) emit: Option<Emit<S, E>>,
+    /// How a network hands its proposals to the host.
+    pub(super) plans: Option<Emit<S, PlanProposal>>,
+    /// How a portfolio hands its proposals to the host.
+    pub(super) trips: Option<Emit<S, PortfolioProposal>>,
+    /// How the views of the work hand their proposals to the host.
+    pub(super) asks: Option<Emit<S, WorkProposal>>,
     pub(super) today: Option<Date>,
     /// The tasks whose change the host has not decided yet.
     pub(super) pending: Rc<BTreeSet<Id>>,
@@ -112,6 +124,9 @@ pub(super) struct Link<S, T, E> {
     pub(super) touch: bool,
     pub(super) details: Rc<GanttDetailMessages>,
     pub(super) edit: Rc<PlanEditMessages>,
+    pub(super) work: Rc<PlanWorkMessages>,
+    pub(super) net: Rc<NetworkEditMessages>,
+    pub(super) folio: Rc<PortfolioEditMessages>,
 }
 
 impl<S, T, E> Clone for Link<S, T, E> {
@@ -120,6 +135,11 @@ impl<S, T, E> Clone for Link<S, T, E> {
             get: self.get,
             get_mut: self.get_mut,
             emit: self.emit.clone(),
+            asks: self.asks.clone(),
+            plans: self.plans.clone(),
+            net: self.net.clone(),
+            trips: self.trips.clone(),
+            folio: self.folio.clone(),
             today: self.today,
             pending: self.pending.clone(),
             dates: self.dates.clone(),
@@ -135,6 +155,7 @@ impl<S, T, E> Clone for Link<S, T, E> {
             touch: self.touch,
             details: self.details.clone(),
             edit: self.edit.clone(),
+            work: self.work.clone(),
         }
     }
 }
@@ -145,6 +166,11 @@ impl<S, T, E> Link<S, T, E> {
             get,
             get_mut,
             emit: None,
+            asks: None,
+            plans: None,
+            net: Rc::default(),
+            trips: None,
+            folio: Rc::default(),
             today: None,
             pending: Rc::default(),
             dates: Rc::new(|_| String::new()),
@@ -160,6 +186,7 @@ impl<S, T, E> Link<S, T, E> {
             touch: false,
             details: Rc::default(),
             edit: Rc::default(),
+            work: Rc::default(),
         }
     }
 
@@ -172,6 +199,9 @@ impl<S, T, E> Link<S, T, E> {
         if self.editable {
             self.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
             self.edit = Rc::new(kit.ext::<PlanEditMessages>().into_owned());
+            self.work = Rc::new(kit.ext::<PlanWorkMessages>().into_owned());
+            self.net = Rc::new(kit.ext::<NetworkEditMessages>().into_owned());
+            self.folio = Rc::new(kit.ext::<PortfolioEditMessages>().into_owned());
         }
         if !self.dated {
             self.dates = written(kit);
@@ -189,6 +219,12 @@ impl<S, T, E> Link<S, T, E> {
     pub(super) fn send(&self, s: &mut S, event: E, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
+        }
+    }
+
+    pub(super) fn ask(&self, s: &mut S, proposal: WorkProposal, tx: &mut Tx) {
+        if let Some(asks) = &self.asks {
+            asks(s, proposal, tx);
         }
     }
 

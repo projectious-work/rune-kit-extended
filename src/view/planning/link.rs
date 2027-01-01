@@ -11,7 +11,7 @@ use super::text::{Dates, RowText, row_name};
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::{GanttDetailMessages, Messages, PlanEditMessages};
+use crate::view::messages::{GanttDetailMessages, Messages, PlanEditMessages, PlanWorkMessages};
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, GanttEvent, &mut Tx)>;
 /// Finds the state of a Gantt view in the host's state, also one inside another state.
@@ -54,6 +54,7 @@ pub(super) struct Link<S> {
     pub(super) messages: Rc<Messages>,
     pub(super) details: Rc<GanttDetailMessages>,
     pub(super) tree: Rc<PlanEditMessages>,
+    pub(super) work: Rc<PlanWorkMessages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -80,6 +81,7 @@ impl<S> Clone for Link<S> {
             messages: self.messages.clone(),
             details: self.details.clone(),
             tree: self.tree.clone(),
+            work: self.work.clone(),
         }
     }
 }
@@ -153,6 +155,7 @@ impl<S: 'static> Link<S> {
             messages,
             details: &self.details,
             tree: &self.tree,
+            work: &self.work,
             dates: &self.dates,
             outline: self.outline,
         }

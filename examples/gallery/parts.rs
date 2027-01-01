@@ -72,7 +72,7 @@ impl Orders {
         Orders((0..count).map(row).collect())
     }
 
-    fn apply(&mut self, change: &CellChange) {
+    pub(super) fn apply(&mut self, change: &CellChange) {
         let at = COLUMNS.iter().position(|c| *c == change.column.as_str());
         let row = self.0.iter_mut().find(|(id, _)| *id == change.row);
         if let (Some(at), Some((_, cells))) = (at, row) {

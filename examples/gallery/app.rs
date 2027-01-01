@@ -72,6 +72,7 @@ mod references;
 mod remote;
 mod ribbon;
 mod services;
+mod shared_plan;
 mod shares;
 mod shell;
 mod signs;
@@ -83,11 +84,13 @@ mod standard;
 #[path = "../standard_components/mod.rs"]
 mod standard_components;
 mod statistics;
+mod tabled;
 mod tables;
 mod task_list;
 mod themes;
 mod tours;
 mod trends;
+mod values;
 mod versions;
 mod video;
 mod video_view;
@@ -108,7 +111,7 @@ use std::time::Duration;
 #[allow(unused_imports)]
 pub use bench_analytics::Analytics;
 #[allow(unused_imports)]
-pub use bench_project::{Item, Project};
+pub use bench_project::Project;
 #[allow(unused_imports)]
 pub use benches::Benches;
 #[allow(unused_imports)]
@@ -220,6 +223,8 @@ pub struct Gallery {
     totals: Option<pivot::Totals>,
     /// On the heap: a debug build moves the gallery over its stack several times.
     tables: Option<Box<tables::Tables>>,
+    /// The values beside the charts of several pages.
+    tabled: tabled::Tabled,
     shares: Option<shares::Shares>,
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
@@ -329,6 +334,7 @@ impl Gallery {
             folio: None,
             totals: None,
             tables: None,
+            tabled: tabled::Tabled::default(),
             shares: None,
             special: None,
             maps: None,
@@ -1072,16 +1078,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
 
 /// The window without its content.
 fn window(k: &Kit) -> El {
-    col()
-        .w_full()
-        .h_full()
-        .fill(k.c.page)
-        // Rune gives pasted text to the root alone; a grid gets it from here.
-        .on_paste(|s: &mut Gallery, text, tx| {
-            if let Some(part) = s.loading.of(s.page()) {
-                (part.paste)(s, text, tx);
-            }
-        })
+    col().w_full().h_full().fill(k.c.page)
 }
 
 /// Adds what stands above every page: palettes, questions, menus and `layer`.
@@ -1104,5 +1101,11 @@ fn finish(state: &Gallery, k: &Kit, window: El, layer: Vec<El>) -> El {
     for part in state.loading.all() {
         layers.extend((part.everywhere)(state, k));
     }
-    rune_kit::root(window, layers)
+    // Rune gives pasted text to the root alone, which the layers make another element than the window; a
+    // grid gets it from here.
+    rune_kit::root(window, layers).on_paste(|s: &mut Gallery, text, tx| {
+        if let Some(part) = s.loading.of(s.page()) {
+            (part.paste)(s, text, tx);
+        }
+    })
 }

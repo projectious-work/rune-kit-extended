@@ -16,9 +16,9 @@ use super::{
     bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
     formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
-    patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services, shares,
-    space, special, spreadsheet, standard_components, tables, task_list, tours, trends, versions,
-    viewers, whiteboard, workbench, workload, works,
+    patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
+    shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tabled,
+    tables, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -148,6 +148,7 @@ pub static DATA: Brought = Brought {
     layers: menus,
     paste: |g, text, tx| match g.page() {
         Page::DataGrid => parts::paste(g, text, tx),
+        Page::RemoteGrid => super::remote::paste(g, text, tx),
         Page::Budget => budget::paste(g, text, tx),
         _ => {}
     },
@@ -234,15 +235,16 @@ pub static SYSTEMS: Brought = Brought {
 pub static CHARTS: Brought = Brought {
     prepare: |g| {
         fill_charts(g);
+        g.tabled = tabled::Tabled::new();
         g.sparklines.fill(charts::sparkline_data);
         g.live = live_demo::LiveDemo::new().ok();
         g.delivery = delivery::DeliveryCharts::new().map(Box::new);
-        g.shares = shares::Shares::new();
-        g.special = special::Special::new().map(Box::new);
-        g.maps = maps::Maps::new();
-        g.compare = compare::Compare::new().map(Box::new);
-        g.trends = trends::Trends::new().map(Box::new);
-        g.spreadsheet = spreadsheet::Spreadsheet::new().map(Box::new);
+        g.shares = shares::Shares::new(&g.tabled);
+        g.special = special::Special::new(&g.tabled).map(Box::new);
+        g.maps = maps::Maps::new(&g.tabled);
+        g.compare = compare::Compare::new(&g.tabled).map(Box::new);
+        g.trends = trends::Trends::new(&g.tabled).map(Box::new);
+        g.spreadsheet = spreadsheet::Spreadsheet::new(&g.tabled).map(Box::new);
     },
     page: |g, _, k, page, _| (page == Page::ChartBuilder).then(|| special::builder(g, k)),
     example: |g, k, page, id| {
@@ -270,10 +272,13 @@ pub static CHARTS: Brought = Brought {
         Some(view(g, k))
     },
     layers: menus,
-    paste: |g, text, tx| {
-        if g.page() == Page::Charts {
-            charts::paste(g, text, tx);
-        }
+    paste: |g, text, tx| match g.page() {
+        Page::Sparklines => charts::paste_sparklines(g, text, tx),
+        Page::Charts => charts::paste(g, text, tx),
+        Page::Price => charts::paste_prices(g, text, tx),
+        Page::Statistical => statistics::paste(g, text, tx),
+        Page::Delivery => delivery::paste(g, text, tx),
+        _ => tabled::paste(g, text, tx),
     },
     frame: Gallery::live_frame,
     ..Brought::NOTHING
@@ -311,18 +316,8 @@ pub static PLANNING: Brought = Brought {
     opened: |g, _| {
         let page = g.page();
         g.planning.show(page);
-        match (page, g.benches.project()) {
-            (Page::Network, Some(project)) => {
-                if let Some(network) = &mut g.network {
-                    network.show(project.plan());
-                }
-            }
-            (Page::Capacity, Some(project)) => {
-                if let Some(workload) = &mut g.workload {
-                    workload.show(project.plan());
-                }
-            }
-            _ => {}
+        if matches!(page, Page::Network | Page::Capacity) {
+            shared_plan::show(g);
         }
     },
     layers: menus,

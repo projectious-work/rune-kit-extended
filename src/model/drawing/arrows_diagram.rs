@@ -9,6 +9,7 @@ use crate::model::base::{Id, ModelError};
 mod paint;
 #[cfg(test)]
 mod tests;
+mod text;
 
 /// The most objects of a diagram.
 pub const MOST_OBJECTS: usize = 200;

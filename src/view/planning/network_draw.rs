@@ -3,6 +3,7 @@
 use rune::{El, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
+use super::common::waiting_outline;
 use super::network::Ties;
 use super::network_state::{NetworkState, TITLE_ZOOM};
 use super::network_text::{short_when, sign, task_name};
@@ -115,6 +116,9 @@ pub(super) fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: 
                 .child(muted(dates).truncate().grow(1.0).min_w(0.0))
                 .child(muted(done(link, state, at))),
         );
+    }
+    if state.edit.desk.waiting(id) {
+        out = out.child(waiting_outline(kit));
     }
     out.absolute(x - state.offset[0], y - state.offset[1])
 }

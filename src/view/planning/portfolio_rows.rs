@@ -1,10 +1,12 @@
 //! The lines of a portfolio view and what stands below them (`PFV-010` to `PFV-032`).
 
-use rune::{Color, El, col, el, icon, row, text};
+use rune::{Color, Cursor, El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
-use super::common::{Link, amount, some_titles};
+use super::common::{Link, amount, some_titles, waiting_outline};
+use super::desk_line::{self, FADED};
 use super::parts::{month_name, words};
+use super::portfolio::pick;
 use super::portfolio_axis::Axis;
 use super::portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
 use crate::model::base::Id;
@@ -12,7 +14,7 @@ use crate::model::base::effort;
 use crate::model::plan::{Conflict, Period, ProjectFigures, end_shift};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, PortfolioMessages, fill};
-use crate::view::render::clip;
+use crate::view::render::{clip, pulled};
 use crate::view::tokens::{Design, PlanningTokens, caption, measures};
 
 pub(super) type Ties<S> = Link<S, PortfolioState, PortfolioEvent>;
@@ -47,10 +49,12 @@ pub(super) struct Plot {
     pub(super) wide: f32,
     /// The common axis; `None` without a date and before the first layout.
     pub(super) axis: Option<Axis>,
+    /// The height of a bar with what stands above and below it: a finger can hold one that moves.
+    bar: f32,
 }
 
 impl Plot {
-    pub(super) fn new(state: &PortfolioState, kit: &Kit, first: u8) -> Plot {
+    pub(super) fn new(state: &PortfolioState, kit: &Kit, first: u8, moves: bool) -> Plot {
         let layout = measures(kit);
         let space = layout.space;
         let wide = state.wide;
@@ -63,6 +67,7 @@ impl Plot {
             };
         let (title, small) = (kit.ty.ui_medium.line_height, caption(kit).line_height);
         let bar = kit.ext::<PlanningTokens>().bar_height + 2.0 * (THIN + space.hairline);
+        let bar = bar.max(if moves { layout.target } else { 0.0 });
         let high = match state.mode() {
             _ if !narrow => (2.0 * layout.size.row).max(title + small + 2.0 * space.related),
             PortfolioMode::Projects => title + 2.0 * small + bar + 4.0 * space.related,
@@ -79,6 +84,7 @@ impl Plot {
             high,
             wide,
             axis: axis.map(|days| Axis::new(days, room, first)),
+            bar,
         }
     }
 }
@@ -183,6 +189,8 @@ impl<S: 'static> Says<'_, S> {
                     parts.push(self.under(figures));
                     parts.extend(self.shift_of(at, id).map(|days| self.shift(days)));
                     parts.extend(self.troubles(figures));
+                    let waits = self.state.waits(id);
+                    parts.extend(waits.then(|| self.messages().gantt_pending.clone()));
                 }
             }
             (_, PortfolioItem::Resource(_)) => {
@@ -341,56 +349,97 @@ impl<S: 'static> Says<'_, S> {
     }
 
     /// The bar of a project: its time with the finished part, below it its time in the first
-    /// scenario, and above it the days with too much work.
+    /// scenario, and above it the days with too much work. One that is being moved stays pale where
+    /// it was.
     fn bar(&self, plot: &Plot, id: &Id, figures: &ProjectFigures) -> Option<El> {
         let axis = plot.axis.as_ref()?;
         let tokens = self.kit.ext::<PlanningTokens>();
         let layout = measures(self.kit);
-        let (line, gap) = (layout.shape.line, layout.space.hairline);
-        let top = THIN + gap;
+        let gap = layout.space.hairline;
         let high = tokens.bar_height;
-        let part = |[from, to]: [i64; 2], y: f32, high: f32, color: Color| {
+        let top = (plot.bar - high) / 2.0;
+        let goes = self.state.goes(id);
+        let place = |[from, to]: [i64; 2], y: f32, high: f32| {
             let (a, b) = (axis.x(from), axis.x(to));
-            let wide = (b - a).max(2.0);
-            el().absolute(a, y).w(wide).h(high).fill(color)
+            el().absolute(a, y).w((b - a).max(2.0)).h(high)
         };
         let mut out: Vec<El> = axis.columns[1..]
             .iter()
             .map(|column| {
-                let rule = el().w(line).h(2.0 * top + high);
+                let rule = el().w(layout.shape.line).h(plot.bar);
                 rule.absolute(axis.x(column[0]), 0.0)
                     .fill(self.kit.c.border_muted)
             })
             .collect();
-        if let Some(days) = figures.days {
-            let corner = layout.shape.small;
-            out.push(part(days, top, high, tokens.task).radius(corner));
+        let own = self.state.overview().and_then(|o| o.project(id)?.days);
+        let days = goes.and(own).or(figures.days);
+        if let Some(days) = days {
+            let faded = if goes.is_some() { FADED } else { 1.0 };
             let (a, b) = (axis.x(days[0]), axis.x(days[1]));
-            let open = a + (b - a) * figures.done as f32;
-            if b - open > 2.0 * INSET {
-                let left = open.max(a + INSET);
-                out.push(
-                    el().absolute(left, top + INSET)
-                        .w((b - INSET - left).max(0.0))
+            let mut bar = place(days, top, high)
+                .fill(tokens.task)
+                .radius(layout.shape.small)
+                .opacity(faded);
+            let left = ((b - a) * figures.done as f32).max(INSET);
+            if b - a - left > INSET {
+                bar = bar.child(
+                    el().absolute(left, INSET)
+                        .w(b - a - left - INSET)
                         .h(high - 2.0 * INSET)
                         .fill(tokens.open),
                 );
             }
+            if self.state.waits(id) {
+                bar = bar.child(waiting_outline(self.kit));
+            }
+            out.push(bar);
         }
         let first = self.state.figures(0, id).and_then(|f| f.days);
         if let Some(days) = first.filter(|_| self.state.scenario_at() > 0) {
-            out.push(part(days, top + high + gap, THIN, tokens.baseline));
+            out.push(place(days, top + high + gap, THIN).fill(tokens.baseline));
         }
         for conflict in self.conflicts_of(self.state.scenario_at(), id) {
-            out.push(part(
-                [conflict.from, conflict.to],
-                0.0,
-                THIN,
-                tokens.conflict,
-            ));
+            let days = [conflict.from, conflict.to];
+            out.push(place(days, top - gap - THIN, THIN).fill(tokens.conflict));
         }
-        let room = el().w(axis.width).h(2.0 * top + high);
+        if let Some(days) = goes {
+            let wide = axis.x(days[1]) - axis.x(days[0]);
+            let ghost = desk_line::goes(self.kit).key(format!("{}/goes", self.state.key));
+            let ghost = ghost.absolute(axis.x(days[0]), top).w(wide.max(2.0));
+            out.push(ghost.h(high).radius(layout.shape.small));
+        }
+        out.extend(days.and_then(|days| self.handle(plot, axis, id, days)));
+        let room = el().w(axis.width).h(plot.bar);
         Some(clip(room.children(out)))
+    }
+
+    /// What a pointer or a finger holds to move a project, over its bar.
+    fn handle(&self, plot: &Plot, axis: &Axis, id: &Id, days: [i64; 2]) -> Option<El> {
+        let item = PortfolioItem::Project(id.clone());
+        // A finger scrolls the lines, so it moves only the project that it chose before.
+        let ready = !self.link.touch || self.state.current() == Some(&item);
+        let moves = self.link.live && self.link.moves(self.state) && ready;
+        moves.then(|| {
+            let least = measures(self.kit).target;
+            let (a, b) = (axis.x(days[0]), axis.x(days[1]));
+            let wide = (b - a).max(least);
+            let left = (a + b - wide) / 2.0;
+            let day = axis.width / (axis.to - axis.from).max(1) as f32;
+            let handle = el()
+                .key(format!("{}/bar/{}", self.state.key, id.key_part()))
+                .absolute(left.clamp(0.0, (axis.width - wide).max(0.0)), 0.0)
+                .w(wide)
+                .h(plot.bar)
+                .cursor(Cursor::Grab);
+            let (link, id) = (self.link.clone(), id.clone());
+            let (chooses, texts) = (link.clone(), self.texts.clone());
+            pulled(handle, self.link.touch, move |s: &mut S, pull, tx| {
+                link.pull_bar(s, &id, day, pull, tx);
+            })
+            .on_press(TxHandler::new(move |s: &mut S, tx| {
+                pick(&chooses, s, &item, &texts, tx);
+            }))
+        })
     }
 
     /// The conflicts of a project in the scenario at a position.
@@ -398,7 +447,7 @@ impl<S: 'static> Says<'_, S> {
         let portfolio = self.state.scenarios().get(scenario).map(|s| &s.portfolio);
         let projects = portfolio.map_or(&[][..], |p| p.projects());
         let at = projects.iter().position(|p| p.id == *id);
-        let overview = self.state.overviews().get(scenario);
+        let overview = self.state.seen(scenario);
         let all = overview.map_or(&[][..], |o| o.conflicts());
         all.iter()
             .filter(move |c| at.is_some_and(|at| c.projects.contains(&at)))
@@ -643,9 +692,10 @@ impl<S: 'static> Says<'_, S> {
             }
             PortfolioItem::Resource(_) => {
                 let at = self.state.row_of(item);
-                let all = self.state.overview().map_or(&[][..], |o| o.conflicts());
+                let shown = self.state.seen(shown);
+                let all = shown.map_or(&[][..], |o| o.conflicts());
                 let own = all.iter().filter(|c| Some(c.resource) == at);
-                own.map(|c| (shown, c)).collect()
+                own.map(|c| (self.state.scenario_at(), c)).collect()
             }
         };
         if all.is_empty() {

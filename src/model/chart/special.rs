@@ -1,7 +1,8 @@
 //! Charts for special questions, without Rune: goals, stages and profiles (`gauge-charts`),
 //! distributions and shares (`distribution-charts`), many variables and fields
 //! (`scientific-charts`), the coordinates of engineers (`polar-charts`), two values or many events
-//! for each name (`range-charts`), and points and functions over two axes (`xy-charts`).
+//! for each name (`range-charts`), and points and functions over two axes (`xy-charts`), which can
+//! be written as text (`function-text`).
 //!
 //! Each kind of data is checked once, when it is made, and computes what the chart shows then.
 //! A value that cannot be drawn is kept and named, never left out silently.
@@ -12,6 +13,7 @@ mod events;
 mod field;
 mod flow;
 mod formula;
+mod functions;
 mod funnel;
 mod goals;
 mod hexbin;
@@ -40,6 +42,7 @@ pub use events::{EventRow, Events};
 pub use field::{Contour, Field, FieldBand};
 pub use flow::Flow;
 pub use formula::{Formula, FormulaError};
+pub use functions::{FunctionTextError, Functions};
 pub use funnel::{Funnel, Stage, StageFigures};
 pub use goals::{Gauge, Goal, GoalBand, Goals, Quality};
 pub use hexbin::{HexCell, Hexbin};

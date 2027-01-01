@@ -429,6 +429,7 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
         // Little room is left below the controls: the page scrolls, the component stays usable.
         let least = match page {
             Page::Networks | Page::Topology => space::LISTED,
+            Page::Network | Page::Portfolio => space::DRAWN,
             _ => space::USABLE,
         };
         let body = col().w_full().child(whole(state, cx, k, page, room));
