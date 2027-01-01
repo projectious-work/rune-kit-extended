@@ -154,7 +154,7 @@ fn chosen(rt: &mut Runtime<App>) -> String {
     found.map_or_else(String::new, |n| n["name"].as_str().unwrap().to_string())
 }
 
-/// `CMD-001`, `CMD-003` to `CMD-005`, `CMD-021`, `CMD-024`.
+/// `CMD-001`, `CMD-003` to `CMD-005`, `CMD-021`.
 #[test]
 fn j1_find_and_run_by_keyboard() {
     let mut rt = opened(app());
@@ -201,7 +201,7 @@ fn j1_the_keys_choose_and_the_pointer_runs() {
     assert_eq!(rt.presented_focus_key(), Some("trigger"));
 }
 
-/// `CMD-022`, `CMD-023`.
+/// `CMD-022`.
 #[test]
 fn j2_a_disabled_command_says_why_and_does_not_run() {
     let mut rt = opened(app());
@@ -217,6 +217,55 @@ fn j2_a_disabled_command_says_why_and_does_not_run() {
         node(&mut rt, "list-box-option", "New file")["description"],
         "Ctrl+N"
     );
+}
+
+#[test]
+fn cmd023_the_keys_of_a_command_are_shown_and_not_handled() {
+    let mut rt = opened(app());
+    let shown: Vec<_> = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.path.contains("cmd%2Fcommand%2Fnew"))
+        .filter_map(|e| e.text)
+        .collect();
+    assert!(shown.iter().any(|t| t == "N"), "{shown:?}");
+    for mods in [
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+        Mods {
+            cmd: true,
+            ..Mods::default()
+        },
+    ] {
+        rt.key(KeyEvent {
+            key: Key::Text("n".into()),
+            mods,
+        });
+        settle(&mut rt);
+    }
+    assert!(events(&mut rt).is_empty() && rt.state.palette.is_open());
+}
+
+#[test]
+fn cmd024_the_field_names_the_chosen_option_of_the_list() {
+    let mut rt = opened(app());
+    for place in 0..2 {
+        let all = nodes(&mut rt);
+        let options: Vec<_> = all
+            .iter()
+            .filter(|n| n["role"] == "list-box-option")
+            .collect();
+        assert_eq!(options.len(), 4);
+        for (i, option) in options.iter().enumerate() {
+            assert_eq!(option["position"], i + 1, "{option:#?}");
+        }
+        assert_eq!(node(&mut rt, "list-box", "Commands")["setSize"], 4);
+        let field = node(&mut rt, "text-input", "Search commands");
+        assert_eq!(field["activeDescendant"], options[place]["key"]);
+        press(&mut rt, Key::Down);
+    }
 }
 
 /// `CMD-012`.
@@ -307,17 +356,35 @@ fn j6_every_text_can_be_replaced() {
         command_palette: "Befehle".into(),
         command_search: "Befehl suchen".into(),
         command_list: "Liste".into(),
+        command_count: "Gefunden: {count}".into(),
+        no_results: "Kein Treffer".into(),
+        empty: "Noch leer".into(),
         ..Messages::default()
     });
     let mut rt = opened(german);
     node(&mut rt, "dialog", "Befehle");
     node(&mut rt, "list-box", "Liste");
-    let tree = format!("{:?}", nodes(&mut rt));
+    let mut tree = format!("{:?}", nodes(&mut rt));
+    let _ = rt.take_announcements();
+    write(&mut rt, "zz");
+    let said = rt.take_announcements();
+    assert!(
+        said.iter().all(|(text, _)| text == "Gefunden: 0"),
+        "{said:?}"
+    );
+    node(&mut rt, "status", "Kein Treffer");
+    tree += &format!("{:?}", nodes(&mut rt));
+    rt.state.commands.clear();
+    settle(&mut rt);
+    node(&mut rt, "status", "Noch leer");
+    tree += &format!("{:?}", nodes(&mut rt));
     let english = Messages::derive(&Kit::neutral(false));
     for text in [
         english.command_palette,
         english.command_search,
         english.command_list,
+        english.no_results,
+        english.empty,
     ] {
         assert!(!tree.contains(&format!("\"{text}\"")), "{text} remains");
     }

@@ -57,12 +57,11 @@ What the packages in `crates/` add, beside the crates that `cargo-about` finds f
 | SQLite | public domain, no notice needed | `rune-kit-extended-adapter-sqlite` | `libsqlite3-sys` |
 
 The physics engine Rapier with its helpers (`rapier2d`, `rapier3d`, `parry2d`, `parry3d`, `nalgebra`, `nalgebra-macros`,
-`simba`; Apache-2.0) comes with the features `physics-2d` and `physics-3d` of `rune-kit-extended-sim`. `approx` (Apache-2.0)
-comes with the same features and with `rune-kit-extended-scene`. This license asks you to pass on its text. The crates of
-Rapier and Parry hold no file with it, so take the text from <https://www.apache.org/licenses/LICENSE-2.0.txt> if your tool
-does not add it.
+`simba`, `approx`; Apache-2.0) comes with the features `physics-2d` and `physics-3d` of `rune-kit-extended-sim`. This license
+asks you to pass on its text. The crates of Rapier and Parry hold no file with it, so take the text from
+<https://www.apache.org/licenses/LICENSE-2.0.txt> if your tool does not add it.
 
-`rune-kit-extended-adapter-http` adds the HTTP client `ureq` and its helpers (MIT or Apache-2.0), without TLS.
+`rune-kit-extended-adapter-http` adds the HTTP client `ureq` and its helpers (MIT or Apache-2.0; `bytes` only MIT), without TLS.
 Beside each release, a bill of materials for every package names all its crates with their licenses.
 
 ## Browser build of the gallery

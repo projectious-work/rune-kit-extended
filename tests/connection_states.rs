@@ -375,6 +375,71 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
     pixels
 }
 
+/// Which pixels of the sign before the text of a notice are drawn, without their colors.
+fn sign(rt: &mut Runtime<App>, notice: &str) -> Vec<bool> {
+    let all = rt.elements();
+    let top = all
+        .iter()
+        .find(|e| e.key.as_deref() == Some(notice))
+        .unwrap();
+    let found = all
+        .iter()
+        .filter(|e| e.path.starts_with(&top.path) && e.path != top.path)
+        .find(|e| (e.rect[2] - e.rect[3]).abs() < 0.1)
+        .unwrap();
+    let [x, y, w, h] = found.rect.map(|v| (v * 2.0).round() as usize);
+    let pixels = picture(rt);
+    let at = |x: usize, y: usize| {
+        let i = (y * SIZE.0 as usize + x) * 4;
+        &pixels[i..i + 3]
+    };
+    let ground = at(x - 2, y).to_vec();
+    (y..y + h)
+        .flat_map(|y| (x..x + w).map(move |x| (x, y)))
+        .map(|(x, y)| at(x, y) != ground)
+        .collect()
+}
+
+#[test]
+fn cns003_the_signs_of_the_states_differ_in_shape() {
+    let drawn = |connection, save| {
+        let app = App {
+            connection,
+            save,
+            ..app()
+        };
+        let mut rt = Runtime::new(app, view, (560.0, 760.0), Env::new(false, 2.0));
+        settle(&mut rt);
+        rt
+    };
+    let connections = [
+        ConnectionState::Online,
+        ConnectionState::Connecting,
+        ConnectionState::Offline,
+    ]
+    .map(|state| sign(&mut drawn(state, SaveState::Saved), "connection"));
+    let saves = [
+        SaveState::Saved,
+        SaveState::Saving { count: 1 },
+        SaveState::Waiting { count: 1 },
+        SaveState::Failed { count: 1 },
+    ]
+    .map(|state| sign(&mut drawn(ConnectionState::Online, state), "save"));
+    for signs in [&connections[..], &saves[..]] {
+        for (i, one) in signs.iter().enumerate() {
+            assert!(one.iter().any(|on| *on), "sign {i} is drawn");
+            for other in &signs[..i] {
+                let differs = one.iter().zip(other).filter(|(a, b)| a != b).count();
+                assert!(
+                    differs > one.len() / 20,
+                    "sign {i}: {differs} of {}",
+                    one.len()
+                );
+            }
+        }
+    }
+}
+
 // The rule against file access protects the library; a test may write its pictures.
 #[allow(clippy::disallowed_methods)]
 fn save(folder: &Path, name: &str, bytes: &[u8]) {

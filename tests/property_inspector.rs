@@ -494,18 +494,26 @@ fn pj5_keyboard_folding_and_search() {
 /// `PRP-028`.
 #[test]
 fn pj6_only_the_rows_in_view_are_built() {
-    let groups = (0..50).map(|g| {
-        let settings = (0..100).map(|s| {
-            let id = format!("s{g}-{s}");
-            Setting::new(id.clone(), format!("Setting {g}.{s}"), FieldKind::Text).into()
+    let sheet_of = |groups: usize| {
+        let groups = (0..groups).map(|g| {
+            let settings = (0..100).map(|s| {
+                let id = format!("s{g}-{s}");
+                Setting::new(id.clone(), format!("Setting {g}.{s}"), FieldKind::Text).into()
+            });
+            PropertyGroup::new(format!("g{g}"), format!("Group {g}"), settings.collect()).into()
         });
-        PropertyGroup::new(format!("g{g}"), format!("Group {g}"), settings.collect()).into()
-    });
-    let mut long = PropertySheet::new(groups.collect()).unwrap();
-    long.set_objects(vec![PropertyObject::new("a")]).unwrap();
-    let mut app = app();
-    app.sheet = long;
-    let mut rt = run(app);
+        let mut long = PropertySheet::new(groups.collect()).unwrap();
+        long.set_objects(vec![PropertyObject::new("a")]).unwrap();
+        App {
+            sheet: long,
+            ..app()
+        }
+    };
+    // What a frame lays out and draws is the same for ten times as many settings.
+    let short = run(sheet_of(5));
+    let mut rt = run(sheet_of(50));
+    assert_eq!(rt.elements().len(), short.elements().len());
+    assert_eq!(rt.instances.len(), short.instances.len());
     let fields = |rt: &mut Runtime<App>| {
         nodes(rt)
             .iter()

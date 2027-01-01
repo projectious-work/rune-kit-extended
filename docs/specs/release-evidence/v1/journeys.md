@@ -8,8 +8,8 @@
 ## J2 Make the files
 
 1. Before the release the maintainer runs `bundle` with `--trial` and sees what is missing (`RLE-013`).
-2. On the commit of the tag they run it without; it writes the bills, `release.json` and the sums (`RLE-010` to `RLE-012`).
-3. A platform result is still of the version before: it refuses and says so (`RLE-013`).
+2. On the commit of the tag they run it without; it writes the bills, `release.json` and the sums (`RLE-010` to `RLE-012`, `RLE-015`).
+3. A platform result is still of the version before, or main has moved on since the tag: it refuses and says so (`RLE-013`).
 
 ## J3 Check a release
 
@@ -21,7 +21,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `RLE-001`, `RLE-002`, `RLE-013` | test | `xtask/tests/release_evidence.rs` |
-| `RLE-010` to `RLE-012`, `RLE-014` | test | `xtask/tests/release_evidence.rs`, run with `--ignored`, because it needs cargo-cyclonedx |
+| `RLE-010` to `RLE-012`, `RLE-014`, `RLE-015` | test | `xtask/tests/release_evidence.rs`, run with `--ignored`, because it needs cargo-cyclonedx |
 | `RLE-020` | inspection | The page on the documentation site |
 | `RLE-021` | inspection | The files of each GitHub release |
 | `RLE-022` | inspection | The development note of the release; `tests/projectious_theme.rs` |

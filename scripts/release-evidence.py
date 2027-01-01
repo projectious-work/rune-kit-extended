@@ -81,7 +81,11 @@ def named_in_sources():
             name = path.relative_to(ROOT).as_posix()
             if "/target/" in name or "/fixtures/" in name:
                 continue
-            for id in expand(path.read_text(encoding="utf-8")):
+            text = path.read_text(encoding="utf-8")
+            # A comment at the code says what the code is for; it proves nothing.
+            if name.startswith(("src/", "crates/")) and "/tests/" not in name and "#[test]" not in text:
+                continue
+            for id in expand(text):
                 where.setdefault(id, []).append(name)
     return where
 
@@ -99,7 +103,7 @@ def trace_contract(contract, sources):
     journeys = (folder / "journeys.md").read_text(encoding="utf-8")
     assigned = expand(journeys)
     # A requirement keeps its number in later versions (SPL-028), and so its proof.
-    for later in folder.parent.iterdir():
+    for later in folder.parent.glob("v[0-9]*"):
         if int(later.name[1:]) > int(version[1:]):
             assigned |= expand((later / "journeys.md").read_text(encoding="utf-8"))
     named = [r for r in needed if r in sources]
@@ -142,6 +146,28 @@ def packages():
     return sorted(p for p in found if p[0] != "xtask")
 
 
+def parts_of(package):
+    """(name, version) of every crate that an application gets with `package`. Its features are all on, and
+    those that only its tests or another package of the repository turn on are not."""
+    tree = run("cargo", "tree", "--locked", "--package", package, "--all-features", "--target", "all",
+               "--edges", "normal,build", "--prefix", "none", "--format", "{p}")
+    return {(line.split()[0], line.split()[1][1:]) for line in tree.splitlines() if line}
+
+
+def only(bill, kept, name):
+    """`bill` without the parts outside of `kept`: cargo-cyclonedx turns on what any package of the
+    repository asks for."""
+    bill["components"] = [c for c in bill["components"] if (c["name"], c["version"]) in kept]
+    found = {(c["name"], c["version"]) for c in bill["components"]}
+    own = (bill["metadata"]["component"]["name"], bill["metadata"]["component"]["version"])
+    if missing := kept - found - {own}:
+        fail(f"{name}: the bill lacks {', '.join(sorted(' '.join(m) for m in missing))}")
+    refs = {c["bom-ref"] for c in bill["components"]} | {bill["metadata"]["component"]["bom-ref"]}
+    edges = [e for e in bill["dependencies"] if e["ref"] in refs]
+    bill["dependencies"] = [
+        e | {"dependsOn": [d for d in e["dependsOn"] if d in refs]} if "dependsOn" in e else e for e in edges]
+
+
 def published(value, ref, source, owners):
     """`value` of a bill with the address of the repository instead of folders of this computer."""
     if isinstance(value, dict):
@@ -172,6 +198,7 @@ def bills(out, ref, source, commit, toolchain, epoch):
         names = []
         for (name, version, _), path in zip(everything, written):
             bill = published(json.loads(path.read_text(encoding="utf-8")), ref, source, folders)
+            only(bill, parts_of(name), name)
             bill["metadata"].setdefault("properties", []).extend(
                 [{"name": "source:commit", "value": commit}, {"name": "toolchain", "value": f"rust {toolchain}"}])
             text = json.dumps(bill, indent=2, ensure_ascii=False) + "\n"
@@ -194,6 +221,12 @@ def bundle(tag, out, trial):
     faults = []
     if run("git", "status", "--porcelain"):
         faults.append("the working copy has changes")
+    at = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"],
+                        cwd=ROOT, text=True, capture_output=True).stdout.strip()
+    if not at:
+        faults.append(f"there is no tag {tag}")
+    elif at != run("git", "rev-parse", "HEAD"):
+        faults.append(f"the tag {tag} is another commit")
     if f"v{crate}" != tag:
         faults.append(f"Cargo.toml has the version {crate}")
     if record["version"] != tag[1:]:

@@ -15,17 +15,17 @@ folder = "target/release-evidence/vX.Y.Z unless --out names another; it has to b
 prints = "the number of packages and files, and the folder"
 fails = "exit 1 and every reason on standard error"
 needs = ["python3 3.11 or newer", "git", "cargo", "cargo-cyclonedx"]
-requirements = ["RLE-010", "RLE-011", "RLE-012", "RLE-013", "RLE-014"]
+requirements = ["RLE-010", "RLE-011", "RLE-012", "RLE-013", "RLE-014", "RLE-015"]
 
 [proof]
-named = "the number of the requirement in a .rs file below tests, src, crates, xtask, trial or upstream: RLE-001, or rle001_ or rle_001_ in the name of a test"
+named = "the number of the requirement in a .rs file below tests, src, crates, xtask, trial or upstream: RLE-001, or rle001_ or rle_001_ in the name of a test; a file of src or of the src of a crate counts only if it holds a test"
 by_contract = "the number in journeys.md of the contract or of a later version of it; `A-001` to `A-009` covers the numbers between"
 requirements = ["RLE-001"]
 
 [[file]]
 name = "<package>-v<version of the package>.cdx.json"
-content = "bill of materials in CycloneDX JSON, all features, all targets, without packages that only tests use; the properties source:commit and toolchain"
-requirements = ["RLE-010", "RLE-012"]
+content = "bill of materials in CycloneDX JSON, all features of the package and all targets, as cargo tree lists them for normal and build dependencies, so without what only tests or another package of the repository ask for; the properties source:commit and toolchain"
+requirements = ["RLE-010", "RLE-012", "RLE-015"]
 
 [[file]]
 name = "release.json"
@@ -39,6 +39,8 @@ requirements = ["RLE-012"]
 
 [[refusal]]
 when = "the working copy has changes"
+[[refusal]]
+when = "the tag does not exist or is another commit than the one checked out"
 [[refusal]]
 when = "the version in Cargo.toml, compatibility.toml or a platform entry differs from the tag"
 [[refusal]]

@@ -187,9 +187,9 @@ accept a change, ask for changes, defer it or decline it with a reason.
 Maintainers release from `main`, as the
 [branching standard](.standards/git-branching-and-releases.md#releases-and-tags) says:
 
-1. Run `cargo xtask check`, `cargo xtask platform`, `cargo test --workspace
-   --all-features --locked`, `scripts/release-evidence.py trace` and `scripts/check-licenses.sh`,
-   which also audits the dependencies. For each known vulnerability, look up whether it is used in attacks;
+1. Run `cargo xtask check`, `cargo xtask platform`, `scripts/release-evidence.py trace` and
+   `scripts/check-licenses.sh`, which also audits the dependencies. On a system where only `platform`
+   runs, run `cargo test --workspace --exclude rune-kit-extended --all-features --locked` too. For each known vulnerability, look up whether it is used in attacks;
    those come first (`SSC-036`).
    A reviewer who did not write the change tests the surfaces that
    take outside data, such as documents, pasted text and stored files (`SCT-022`,

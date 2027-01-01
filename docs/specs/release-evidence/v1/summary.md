@@ -3,7 +3,7 @@
 ## In short
 
 Each release gets files that say what is in it, from which state it was made and where it was tested. A page explains how to check them.
-One command makes the files, and another one makes sure that no promise of the library is without a proof.
+One command makes the files, and another one makes sure that no promise of the library is without a named proof.
 
 ## What changes
 
@@ -45,10 +45,10 @@ Example: Mira's company allows only some licenses. She reads the list of parts o
 | You see every part by others. | `RLE-010` |
 | You see from which state the release was made. | `RLE-011` |
 | You can make the same files yourself. | `RLE-014` |
-| No promise of the library is without a proof. | `RLE-001`, `RLE-002` |
+| No promise of the library is without a named proof. | `RLE-001`, `RLE-002` |
 
 ## The contract in prose
 
-The release is source code, so the files describe source code. The command refuses to make them if the version or a tested system belongs to
-another release. A trial is possible at any time and is marked as one. The files hold no folder of the computer that made them. What a test is
+The release is source code, so the files describe source code. The command makes them only from the state of the tag, and
+refuses if the version or a tested system belongs to another release. A trial is possible at any time and is marked as one. The files hold no folder of the computer that made them. What a test is
 worth still has to be judged by a person.

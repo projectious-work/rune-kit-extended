@@ -17,7 +17,7 @@ use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, el, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{ChartEvent, ChartState, ChartView};
-use rune_kit_extended::view::messages::german;
+use rune_kit_extended::view::messages::{Messages, german};
 
 const SIZE: (u32, u32) = (800, 600);
 
@@ -277,23 +277,34 @@ fn liv006_appending_copies_no_series() {
 // --- J2: keep a view while data arrive ---
 
 #[test]
-fn liv053_what_the_toggle_says_comes_from_the_texts() {
+fn liv053_every_text_of_a_live_chart_comes_from_the_messages() {
     let mut rt = run(one(wave(0, 200), Live::new()));
     rt.state.german = true;
     settle(&mut rt);
-    let english = ["Follow", "Paused", "Paused, 10 new"];
-    let mut shown = vec![follow_text(&rt)];
+    let own = german(Kit::neutral(false)).ext::<Messages>().into_owned();
+    let english = Messages::default();
+    said(&mut rt);
+    assert_eq!(follow_text(&rt), own.live_follow);
     zoom_old(&mut rt);
-    shown.push(follow_text(&rt));
+    assert_eq!(follow_text(&rt), own.live_paused);
+    assert_eq!(said(&mut rt), [own.live_paused_said.clone()]);
     append(&mut rt, "a", &wave(200, 210));
-    shown.push(follow_text(&rt));
-    assert!(
-        shown
-            .iter()
-            .zip(english)
-            .all(|(own, old)| !own.is_empty() && own != old),
-        "{shown:?}"
+    assert_eq!(
+        follow_text(&rt),
+        own.live_paused_new.replace("{count}", "10")
     );
+    rt.click("chart/toolbar/follow");
+    settle(&mut rt);
+    assert_eq!(said(&mut rt), [own.live_following_said.clone()]);
+    for (own, english) in [
+        (own.live_follow, english.live_follow),
+        (own.live_paused, english.live_paused),
+        (own.live_paused_new, english.live_paused_new),
+        (own.live_paused_said, english.live_paused_said),
+        (own.live_following_said, english.live_following_said),
+    ] {
+        assert_ne!(own, english);
+    }
 }
 
 /// `LIV-022`.
@@ -887,6 +898,37 @@ mod prices {
         assert_eq!(live.summary(), fresh.summary());
         // The first average needs three periods, and none of those that were dropped counts.
         assert_eq!(live.spec().averages()[0][..2], [None, None]);
+    }
+
+    #[test]
+    fn liv044_the_grouping_is_that_of_the_periods_held() {
+        let mut live = state(2_000);
+        live.set_history(Some(3_000)).unwrap();
+        let mut live = run(live);
+        live.state.chart.update(&periods(2_000, 5_003)).unwrap();
+        live.state.chart.show_all();
+        settle(&mut live);
+        let held = live.state.chart.spec().clone();
+        assert_eq!(held.periods().len(), 3_000);
+        let fresh = run(FinancialState::new("chart", held).unwrap());
+        let (live, fresh) = (&live.state.chart, &fresh.state.chart);
+        assert!(live.grouping() > 1);
+        assert_eq!(live.grouping(), fresh.grouping());
+        // The same marks: the candles and volumes of both are the same.
+        for (live, fresh) in [
+            (live.price_plot(), fresh.price_plot()),
+            (live.volume_plot(), fresh.volume_plot()),
+        ] {
+            // Only how often each was drawn differs.
+            let text = |plot| {
+                format!("{plot:?}")
+                    .split("stats:")
+                    .next()
+                    .unwrap()
+                    .to_owned()
+            };
+            assert_eq!(text(live), text(fresh));
+        }
     }
 
     #[test]

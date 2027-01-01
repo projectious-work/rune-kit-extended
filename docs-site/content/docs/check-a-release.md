@@ -24,20 +24,20 @@ more, make the files again, as [below](#how-it-was-built).
 ## What the release contains
 
 For each package there is a software bill of materials in the CycloneDX format, `<package>-v<version>.cdx.json`. It lists
-every dependency with its version, license and source, for all features and all systems together. Your application has fewer:
-only those of the features that you turn on. Parts inside a dependency, such as fonts, are in
+every dependency with its version, license and source, for all features and all systems together, but not what only our tests
+use. Your application has fewer: only those of the features that you turn on. Parts inside a dependency, such as fonts, are in
 [`THIRD_PARTY_NOTICES.md`](https://github.com/projectious-work/rune-kit-extended/blob/main/THIRD_PARTY_NOTICES.md),
 which also says what you have to pass on with your application.
 
 ## How it was built
 
 `release.json` names the commit and its tree, the version of Rust, the tools, and the revision of Rune and of the theme. With
-the same tools, the same commit gives the same files:
+the same tools, the same commit gives the same files. Take the version of cargo-cyclonedx that `release.json` names under `tools`:
 
 ```bash
 git clone --branch v1.0.0 https://github.com/projectious-work/rune-kit-extended
 cd rune-kit-extended
-cargo install cargo-cyclonedx --locked
+cargo install cargo-cyclonedx --locked --version 0.5.10
 scripts/release-evidence.py bundle v1.0.0
 ```
 
@@ -67,6 +67,6 @@ appearance. [Themes](themes.md) shows how to use it.
 ## What is not proven
 
 - The command `scripts/release-evidence.py trace` shows that each requirement of the specifications names a proof. It does not
-  judge how good a test is.
+  judge how good a test is, and for some only the specification says that there is one.
 - Where a level is `build`, nobody has seen the library run.
 - A bill of materials names licenses; it does not replace their texts.

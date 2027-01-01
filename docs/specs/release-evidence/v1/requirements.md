@@ -19,6 +19,7 @@ Normative, *EARS* style. IDs `RLE-NNN` are unique in this slug and never reused.
 - **RLE-013** IF a state of `refusal` holds, THEN it SHALL name every reason and write nothing. With `--trial` it SHALL write the files,
   mark them as a trial and name the reasons in `release.json`.
 - **RLE-014** Two runs on the same commit with the same tools SHALL give the same bytes.
+- **RLE-015** A bill SHALL name exactly the packages that an application can get with its package, as `interfaces.toml` says.
 
 ## Documentation and release
 
