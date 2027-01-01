@@ -1,8 +1,9 @@
-//! Drawings that are made from a text beside them, for the pages that do nothing else with it.
+//! A drawing that is made from the text beside it (`diagram-texts@v1`, `figure-texts@v1`).
 
 use rune_kit_extended::model::base::{SourceHint, SourceOption};
 use rune_kit_extended::model::drawing::{
-    FeynmanDiagram, Figure, NotationError, Picture, QuantumCircuit, Sets,
+    Chain, CommutativeDiagram, EntityDiagram, FeynmanDiagram, Figure, Mindmap, NotationError,
+    PetriNet, Picture, Proof, QuantumCircuit, Sets,
 };
 use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
@@ -14,66 +15,95 @@ pub(super) fn say(text: &str) -> String {
     text.to_owned()
 }
 
-/// A kind of drawing with its notation.
+/// A kind of drawing that has a text.
 pub(super) trait Notation: Picture + Sized + 'static {
-    /// The name of the text.
+    /// The name of the text for the user.
     const LABEL: &'static str;
-    /// Reads a text.
-    const READ: fn(&str) -> Result<Self, NotationError>;
-    /// What can stand at the caret.
-    const SUGGEST: fn(&str, usize) -> Vec<SourceOption>;
-    /// The help.
-    const GUIDE: fn() -> Vec<SourceHint>;
+
+    fn read(text: &str) -> Result<Self, NotationError>;
+    fn options(text: &str, caret: usize) -> Vec<SourceOption>;
+    fn help() -> Vec<SourceHint>;
 }
 
-impl Notation for FeynmanDiagram {
-    const LABEL: &'static str = "Points and particles";
-    const READ: fn(&str) -> Result<Self, NotationError> = FeynmanDiagram::parse;
-    const SUGGEST: fn(&str, usize) -> Vec<SourceOption> =
-        |text, caret| FeynmanDiagram::suggest(text, caret, &say);
-    const GUIDE: fn() -> Vec<SourceHint> = || FeynmanDiagram::hints(&say);
+macro_rules! notations {
+    ($($kind:ident $label:literal)*) => {$(
+        impl Notation for $kind {
+            const LABEL: &'static str = $label;
+
+            fn read(text: &str) -> Result<$kind, NotationError> {
+                $kind::parse(text)
+            }
+
+            fn options(text: &str, caret: usize) -> Vec<SourceOption> {
+                $kind::suggest(text, caret, &str::to_owned)
+            }
+
+            fn help() -> Vec<SourceHint> {
+                $kind::hints(&str::to_owned)
+            }
+        }
+    )*};
 }
 
-impl Notation for QuantumCircuit {
-    const LABEL: &'static str = "Wires and steps";
-    const READ: fn(&str) -> Result<Self, NotationError> = QuantumCircuit::parse;
-    const SUGGEST: fn(&str, usize) -> Vec<SourceOption> =
-        |text, caret| QuantumCircuit::suggest(text, caret, &say);
-    const GUIDE: fn() -> Vec<SourceHint> = || QuantumCircuit::hints(&say);
-}
-
-impl Notation for Figure {
-    const LABEL: &'static str = "Points and lines";
-    const READ: fn(&str) -> Result<Self, NotationError> = Figure::parse;
-    const SUGGEST: fn(&str, usize) -> Vec<SourceOption> =
-        |text, caret| Figure::suggest(text, caret, &say);
-    const GUIDE: fn() -> Vec<SourceHint> = || Figure::hints(&say);
-}
-
-impl Notation for Sets {
-    const LABEL: &'static str = "Sets and regions";
-    const READ: fn(&str) -> Result<Self, NotationError> = Sets::parse;
-    const SUGGEST: fn(&str, usize) -> Vec<SourceOption> =
-        |text, caret| Sets::suggest(text, caret, &say);
-    const GUIDE: fn() -> Vec<SourceHint> = || Sets::hints(&say);
+notations! {
+    PetriNet "Places, transitions and arcs"
+    Mindmap "Concepts"
+    EntityDiagram "Entities and relations"
+    Chain "Steps"
+    Proof "Statements"
+    CommutativeDiagram "Objects and arrows"
+    FeynmanDiagram "Points and particles"
+    QuantumCircuit "Wires and steps"
+    Figure "Points and lines"
+    Sets "Sets and regions"
 }
 
 /// The text of one drawing.
-struct Written {
+pub(super) struct Written {
     label: &'static str,
-    draft: SourceDraft,
-    /// Reads the text and shows what it says.
+    pub(super) draft: SourceDraft,
     draw: fn(&str, &mut DrawingState) -> Result<(), NotationError>,
     suggest: fn(&str, usize) -> Vec<SourceOption>,
-    guide: fn() -> Vec<SourceHint>,
+    help: fn() -> Vec<SourceHint>,
 }
 
-fn draw<T: Notation>(text: &str, state: &mut DrawingState) -> Result<(), NotationError> {
-    state.set_picture(T::READ(text)?);
-    Ok(())
+impl Written {
+    /// The text with the state of its drawing, which has this key; none if the text has a mistake.
+    pub(super) fn new<T: Notation>(key: &str, text: &str) -> Option<(Written, DrawingState)> {
+        let state = DrawingState::new(key, T::read(text).ok()?);
+        let written = Written {
+            label: T::LABEL,
+            draft: SourceDraft::new(text),
+            draw: |text, state| {
+                state.set_picture(T::read(text)?);
+                Ok(())
+            },
+            suggest: T::options,
+            help: T::help,
+        };
+        Some((written, state))
+    }
+
+    pub(super) fn source(&self) -> Source<'_> {
+        Source {
+            label: self.label,
+            draft: &self.draft,
+            suggest: self.suggest,
+            guide: (self.help)(),
+        }
+    }
+
+    /// Draws the text as it is now; `false` if it has a mistake, which the editor says then.
+    pub(super) fn draw(&mut self, state: &mut DrawingState) -> bool {
+        let mistake = (self.draw)(self.draft.text(), state).err();
+        let mistake = mistake.map(|error| error.mistake(&str::to_owned));
+        let good = mistake.is_none();
+        self.draft.set_mistake(mistake);
+        good
+    }
 }
 
-/// A page whose drawings are all made from texts.
+/// A page whose drawings are all made from texts, with the help beside them.
 #[derive(Default)]
 pub(super) struct Texts {
     samples: Vec<Sample>,
@@ -88,16 +118,10 @@ impl Texts {
         key: &str,
         text: &str,
     ) -> Option<Texts> {
-        let picture = T::READ(text).ok()?;
-        self.samples
-            .push(Sample::new(name, DrawingState::new(key, picture)));
-        self.written.push(Written {
-            label: T::LABEL,
-            draft: SourceDraft::new(text).with_help(),
-            draw: draw::<T>,
-            suggest: T::SUGGEST,
-            guide: T::GUIDE,
-        });
+        let (mut written, state) = Written::new::<T>(key, text)?;
+        written.draft = written.draft.with_help();
+        self.samples.push(Sample::new(name, state));
+        self.written.push(written);
         Some(self)
     }
 }
@@ -112,13 +136,7 @@ impl Shelf for Texts {
     }
 
     fn source(&self, shown: usize) -> Option<Source<'_>> {
-        let written = self.written.get(shown)?;
-        Some(Source {
-            label: written.label,
-            draft: &written.draft,
-            suggest: written.suggest,
-            guide: (written.guide)(),
-        })
+        self.written.get(shown).map(Written::source)
     }
 
     fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
@@ -126,11 +144,10 @@ impl Shelf for Texts {
     }
 
     fn typed(&mut self, shown: usize) -> Option<String> {
-        let written = self.written.get_mut(shown)?;
-        let read = (written.draw)(written.draft.text(), &mut self.samples[shown].state);
-        let mistake = read.err().map(|error| error.mistake(&say));
-        let good = mistake.is_none();
-        written.draft.set_mistake(mistake);
+        let good = self
+            .written
+            .get_mut(shown)?
+            .draw(&mut self.samples[shown].state);
         good.then(|| "Drawn from the text".into())
     }
 }

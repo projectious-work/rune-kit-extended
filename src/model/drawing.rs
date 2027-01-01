@@ -22,6 +22,7 @@ mod mindmap_places;
 mod mindmap_tests;
 mod norms;
 mod notation;
+mod parts;
 mod petri;
 mod phrase;
 mod proof;

@@ -1,0 +1,64 @@
+# Interface catalog of diagram-texts (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model_drawing]
+feature = "drawings"
+kinds = ["PetriNet", "Mindmap", "EntityDiagram", "Chain", "Proof", "CommutativeDiagram"]
+each = "parse(&str) -> Result<Self, NotationError>; write(&self) -> String; suggest(text, caret, say: &dyn Fn(&str) -> String) -> Vec<SourceOption>; hints(say) -> Vec<SourceHint>"
+petri_net = "PetriNet::transitions() -> &[NetTransition]; NetTransition::id(), name()"
+
+[notation]
+# What stands in [ ] may be left out; | stands between what one of can be chosen.
+comment = "# to the end of the line; %% too in entities. In a mind map only at the start of a line"
+petri_net = [
+  'place NAME ["TEXT"] [tokens N] [room N] [at COLUMN, ROW]',
+  'transition NAME ["TEXT"] [at COLUMN, ROW]',
+  'NAME -> NAME [: N] [blocks]',
+]
+mind_map = [
+  'INDENT [- | * | +] WORDS [{[#NAME | id="NAME"] [.quiet] [detail="TEXT"]}]',
+  'a word may be broken at \-',
+]
+entities = [
+  '[erDiagram]',
+  'direction LR | TB',
+  'notation chen | crow',
+  '[weak] NAME [["TEXT"]] [{ [TYPE | TYPE[]] NAME [PK] [FK] [UK] [many] [derived] ["REMARK"] }]',
+  'NAME ["ROLE"] |o | || | }o | }| and -- or .. and o| | || | o{ | |{ ["ROLE"] NAME [, SIGN NAME] : [NAME]["TEXT"] [{ ATTRIBUTES }]',
+]
+chain = [
+  'course right | down | circle | rows N',
+  'NAME ["TEXT"] [box | round | diamond | hexagon | cylinder | document | signal | arrow] [done | current | ahead] [via "TEXT"] [detail "TEXT"] [series N]',
+  'branch NAME [-> NAME] [opposite], and below it its steps',
+]
+proof = ['NAME ["TEXT"] [from NAME, NAME] [by "TEXT"] [double | dashed | bare]']
+commutative_diagram = [
+  'NAME ["TEXT"] [pullback | pushout] [at COLUMN, ROW]',
+  '[NAME:] NAME -> NAME ["TEXT"] [mono | inclusion | maps] [equal] [epi] [iso] [dashed] [over] [bend DEGREES] [left | right | on]',
+  '[NAME:] NAME => NAME ["TEXT"] [left | right | on]',
+]
+
+[mermaid]
+not_drawn = "UK and the remark of an attribute; write leaves them out"
+refused = "direction BT and RL; a whole block of attributes on one line; words in place of the signs, such as one to many; a title between ---; a type with brackets such as numeric(10,2), unless it stands in quotes; classDef, class and style"
+other = "without a direction the entities stand from left to right, where Mermaid has them from top to bottom; many and derived need quotes as names"
+
+[refused]
+# The only drawings whose text parse refuses.
+all = "a text above notation; a drawing without a part; a part without a name"
+petri_net = "a place farther out than 1_000"
+commutative_diagram = "a bend beyond 1_000 degrees"
+order = "a mind map is written branch by branch; its concepts may stand in another order than those of the host, and the drawing is the same"
+not_written = "the tokens of a net that is played, and the way of a diagram that stands out, because they are states of the view"
+
+[errors]
+codes = ["NotationError { at, words }"]
+
+[limits]
+notation = "MOST_NOTATION_BYTES = 200_000"
+aided_text = "MOST_AIDED = 100_000 bytes"
+parts = "those of each kind: MOST_PLACES, MOST_ARCS, MOST_CONCEPTS, MOST_ENTITIES, MOST_RELATIONS, MOST_ATTRIBUTES, MOST_CHAIN_STEPS, MOST_CHAIN_BRANCHES, MOST_STEPS, MOST_DEPTH, MOST_OBJECTS, MOST_ARROWS, MOST_COLUMNS"
+
+[element_keys]
+gallery = "<page>/source for the editor; machines/do/fire/<transition> for the buttons of a net, in place of machines/do/<n>"
