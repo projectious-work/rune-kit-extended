@@ -1,0 +1,28 @@
+slug = "game-devices"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-157"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It is a companion package of its own, because it opens devices and brings libraries for them."
+module = "The package `rune-kit-extended-devices`, and the parts of the module `game` of `rune-kit-extended-sim` that need no device."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+none = "It draws nothing. The page Cave of the example shows it at work."

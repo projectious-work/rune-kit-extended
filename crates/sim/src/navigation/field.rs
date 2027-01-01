@@ -82,7 +82,7 @@ mod tests {
     use crate::Random;
 
     #[test]
-    fn nav010_every_cell_knows_its_cheapest_way() {
+    fn way010_every_cell_knows_its_cheapest_way() {
         let mut random = Random::new(9);
         let costs = (0..400).map(|_| random.below(6) as u8).collect();
         let mut grid = PathGrid::from_costs(20, 20, costs).unwrap();
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn nav011_the_nearest_target_wins_and_blocked_ones_do_not_count() {
+    fn way011_the_nearest_target_wins_and_blocked_ones_do_not_count() {
         let mut grid = PathGrid::new(9, 1).unwrap();
         grid.set([4, 0], 0);
         let field = DistanceField::new(&grid, [[0, 0], [3, 0], [4, 0], [99, 0]], Steps::Straight);

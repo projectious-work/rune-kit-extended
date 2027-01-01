@@ -237,7 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn ptc001_a_particle_flies_by_the_laws_of_motion() {
+    fn spk001_a_particle_flies_by_the_laws_of_motion() {
         let emitter = up().speed(10.0, 10.0).unwrap().pull([0.0, 4.0]).unwrap();
         let mut all = Particles::new(1);
         all.burst(&emitter, 1, [5.0, 5.0], ms(2_000));
@@ -261,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn ptc003_sizes_and_colors_change_evenly() {
+    fn spk003_sizes_and_colors_change_evenly() {
         let emitter = up()
             .sizes(&[2.0, 6.0, 0.0], [0.5, 0.5])
             .unwrap()
@@ -278,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn ptc004_a_flow_gives_the_same_number_in_steps_of_any_length() {
+    fn spk004_a_flow_gives_the_same_number_in_steps_of_any_length() {
         let emitter = up().rate(37.0).unwrap();
         let count = |step: u64| {
             let mut all = Particles::new(1);
@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn ptc005_the_same_seed_gives_the_same_particles() {
+    fn spk005_the_same_seed_gives_the_same_particles() {
         let emitter = Emitter::new([1.0, 0.0, 0.0], ms(500))
             .and_then(|e| e.spread(1.0)?.speed(1.0, 9.0)?.spin(-2.0, 2.0)?.area(3.0))
             .unwrap();
@@ -311,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn ptc006_the_oldest_make_room_and_old_emitters_leave() {
+    fn spk006_the_oldest_make_room_and_old_emitters_leave() {
         let mut all = Particles::new(1);
         all.burst(&up(), usize::MAX, [1.0, 0.0], ms(0));
         assert_eq!(all.len(), MAX_PARTICLES);
@@ -329,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn ptc007_numbers_that_make_no_sense_are_refused() {
+    fn spk007_numbers_that_make_no_sense_are_refused() {
         assert!(Emitter::new([0.0, 0.0], ms(1)).is_err());
         assert!(Emitter::new([f32::NAN, 0.0], ms(1)).is_err());
         assert!(Emitter::new([1.0, 0.0], ms(0)).is_err());

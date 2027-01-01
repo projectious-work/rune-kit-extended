@@ -52,4 +52,4 @@ Some data have three axes: temperature over length and width, or effort over age
 
 The application gives the axes with name, range and way of writing numbers, and either heights over two lists of places or series of points. The chart is a scene: it turns, zooms and shows everything as other scenes do. Axes with numbers stand at the edges that do not cover the data.
 
-Pressing a surface or a point marks it and shows its three numbers below. The list holds the same numbers. A surface has a legend with its lowest and highest value, also a cloud with one series. A cloud with several names its series.
+Pressing a surface or a point marks it and shows its three numbers below. The list holds the same numbers. A surface has a legend with its lowest and highest value, also a cloud with one series. A cloud with several series shows their names.

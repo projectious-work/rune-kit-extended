@@ -1,0 +1,27 @@
+# Interface catalog of scene-light (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[light]
+Lighting = "new(everywhere: [f32; 3], Vec<Light2>) -> Result<_, SceneError>"
+Light2 = "new(at, radius); color, strength, cone(direction, half); { at, radius, color, strength, cone }"
+Scene2 = "set_lighting(Option<Lighting>), lighting()"
+Object2 = "glowing(), casting(); fields glows, casts"
+
+[figures]
+Figure = "Tiles(Arc<Tiles>), Sparks(Arc<Sparks>)"
+Tiles = "new(Arc<Picture>, tile: [u32; 2], size: [u32; 2], cells: Vec<u32>, cell: [f32; 2]) -> Result<_, SceneError>; opaque(FnMut(u32) -> bool), size(), cell()"
+Sparks = "new(Vec<Spark>) -> Result<_, SceneError>; soft(f32), adding(), picture(Arc<Picture>, part)"
+Spark = "{ at, size, turn, color: [f32; 4] }"
+
+[example]
+page = "scene-gallery, page Cave"
+
+[limits]
+MAX_LIGHTS = 256
+MAX_TILES = 4194304
+MAX_SPARKS = 100000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]

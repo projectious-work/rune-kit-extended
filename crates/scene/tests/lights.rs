@@ -334,3 +334,38 @@ fn slt015_a_map_can_be_chosen_where_it_has_tiles() {
     assert!(scene.pick([130.0, 60.0], 5.0).is_none());
     assert!(scene.pick([99.0, 60.0], 0.0).is_none());
 }
+
+#[test]
+fn slt016_lamps_that_overlap_keep_their_color() {
+    let ground = Figure::Box {
+        width: 400.0,
+        height: 200.0,
+        corner: 0.0,
+    };
+    let mut scene = Scene2::new(vec![
+        scenery("Ground", ground, [0.0, 0.0]).tone(Tone::Fixed([1.0; 3])),
+    ])
+    .unwrap();
+    let lamp = || Light2::new([0.0, 0.0], 100.0).color([1.0, 0.5, 0.25]);
+    for count in [1, 4] {
+        let lights = (0..count).map(|_| lamp()).collect();
+        scene.set_lighting(Some(Lighting::new([0.0; 3], lights).unwrap()));
+        for seen in both(&scene, 1.0, "overlap") {
+            let [red, green, blue] = seen.at([0.0, 0.0]);
+            assert!(red >= 250, "{red}");
+            assert!((green - 128).abs() < 6 && (blue - 64).abs() < 6);
+        }
+    }
+}
+
+#[test]
+fn slt017_white_light_shows_the_scene_as_it_is() {
+    let mut scene = room();
+    scene.set_lighting(None);
+    let without = both(&scene, 1.0, "room-day");
+    scene.set_lighting(Some(Lighting::new([1.0; 3], Vec::new()).unwrap()));
+    for (without, lit) in without.iter().zip(both(&scene, 1.0, "room-white")) {
+        let pairs = without.pixels.iter().zip(&lit.pixels);
+        assert!(pairs.clone().all(|(a, b)| a.abs_diff(*b) <= 1));
+    }
+}

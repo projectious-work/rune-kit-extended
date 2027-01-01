@@ -55,6 +55,8 @@ What the packages in `crates/` add, beside the crates that `cargo-about` finds f
 | Part | License | Contained when | Where |
 |---|---|---|---|
 | SQLite | public domain, no notice needed | `rune-kit-extended-adapter-sqlite` | `libsqlite3-sys` |
+| Names and layouts of gamepads from SDL_GameControllerDB | Zlib | feature `gamepad` of `rune-kit-extended-devices` | `gilrs` |
+| Recast Navigation, whose port is Rerecast | Zlib | feature `navigation-mesh` of `rune-kit-extended-sim` | `rerecast` |
 
 The physics engine Rapier with its helpers (`rapier2d`, `rapier3d`, `parry2d`, `parry3d`, `nalgebra`, `simba`;
 Apache-2.0) comes with the features `physics-2d` and `physics-3d` of `rune-kit-extended-sim`; its license asks you to
