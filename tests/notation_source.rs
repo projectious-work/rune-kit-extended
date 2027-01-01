@@ -23,7 +23,9 @@ use std::collections::BTreeSet;
 use rune_kit_extended::model::algorithm::Algorithm;
 use rune_kit_extended::model::base::{Id, SourceHint, SourceMistake, SourceOption};
 use rune_kit_extended::model::bibliography::{Bibliography, BibliographyLimits};
-use rune_kit_extended::model::biology::{Alignment, Membrane, Pedigree, Phylogeny};
+use rune_kit_extended::model::biology::{
+    Affection, Alignment, Membrane, Pedigree, Person, Phylogeny, Sex, Twins, Union,
+};
 use rune_kit_extended::model::chemistry::{Equation, Scheme, Structure};
 use rune_kit_extended::model::chess::{ChessGame, ChessLimits, ChessPosition};
 use rune_kit_extended::model::chords::{Chord, Naming, Song, Tab};
@@ -420,4 +422,156 @@ fn nts021_the_additions_are_read() {
     let (_, marks) =
         ChessPosition::read("8/8/8/4k3/8/8/4K3/8 w - - 0 1 [%csl Re5][%cal Ge2e4]").unwrap();
     assert_eq!(marks.len(), 2);
+}
+
+/// Numbers that look random and are the same in each run.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, most: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        ((self.0 >> 11) % most as u64) as usize
+    }
+
+    fn of<'a>(&mut self, all: &[&'a str]) -> &'a str {
+        all[self.below(all.len())]
+    }
+
+    /// Words that are easily taken for a part of the notation.
+    fn words(&mut self) -> String {
+        const PIECES: [&str; 36] = [
+            "a",
+            "B",
+            "é",
+            "💥",
+            " ",
+            "  ",
+            "x y",
+            "+",
+            ":",
+            ",",
+            "#",
+            "# a",
+            "\"",
+            "\"\"",
+            "\\",
+            "\\n",
+            "\n",
+            "\r",
+            "\t",
+            "\u{a0}",
+            "\u{ad}",
+            "\u{2028}",
+            "\u{feff}",
+            "-",
+            "_",
+            "1",
+            "note",
+            "twins",
+            "identical",
+            "related",
+            "female",
+            "unknown",
+            "proband",
+            "twins identical:",
+            "\0",
+            "'",
+        ];
+        (0..=self.below(3)).map(|_| self.of(&PIECES)).collect()
+    }
+}
+
+/// `NTS-020`: families with names of every kind are given back by their text.
+#[test]
+fn nts020_families_with_any_names_come_back() {
+    let mut dice = Dice(77);
+    let mut made = 0;
+    for _ in 0..4_000 {
+        let mut ids: Vec<String> = (0..=dice.below(6)).map(|_| dice.words()).collect();
+        ids.sort();
+        ids.dedup();
+        let persons = ids.iter().map(|id| {
+            let sex = [Sex::Female, Sex::Male, Sex::Unknown][dice.below(3)];
+            let all = [
+                Affection::Unaffected,
+                Affection::Carrier,
+                Affection::Affected,
+            ];
+            let mut person = Person::new(id.as_str(), sex).affection(all[dice.below(3)]);
+            if dice.below(2) == 0 {
+                person = person.named(dice.words());
+            }
+            if dice.below(2) == 0 {
+                person = person.note(dice.words());
+            }
+            person
+        });
+        let persons: Vec<Person> = persons.collect();
+        let (mut unions, mut twins) = (Vec::new(), Vec::new());
+        if let [one, other, children @ ..] = ids.as_slice()
+            && dice.below(3) > 0
+        {
+            let union = Union::new(one.as_str(), other.as_str()).children(children.to_vec());
+            unions.push(if dice.below(2) == 0 {
+                union.related()
+            } else {
+                union
+            });
+            if children.len() > 1 {
+                twins.push(Twins::new(children.to_vec(), dice.below(2) == 0));
+            }
+        }
+        let Ok(family) = Pedigree::new(persons, unions, twins) else {
+            continue;
+        };
+        made += 1;
+        let text = family.write();
+        let read = Pedigree::read(&text);
+        assert_eq!(read.as_ref(), Ok(&family), "{text}");
+    }
+    assert!(made > 2_000, "{made}");
+}
+
+fn labels(all: &[SourceOption]) -> Vec<&str> {
+    all.iter().map(|option| option.label.as_str()).collect()
+}
+
+/// `NTS-007`: a couple gets only children who can be theirs, and a name is given once.
+#[test]
+fn nts007_a_family_offers_who_fits() {
+    let say: Say<'_> = &str::to_owned;
+    let head = "Ada female\nBo male\nCy male\nDi female\nEve female\nAda + Bo: Cy, Di\n";
+    let at_end = |line: &str| {
+        let text = format!("{head}{line}");
+        Pedigree::suggest(&text, text.len(), say)
+    };
+    assert_eq!(labels(&at_end("Cy + Eve: ")), Vec::<&str>::new());
+    assert_eq!(labels(&at_end("Ada + Cy: ")), ["Eve"]);
+    assert_eq!(labels(&at_end("twins: ")), ["Cy", "Di"]);
+    assert_eq!(labels(&at_end("twins: Cy, ")), ["Di"]);
+    assert_eq!(labels(&at_end("Bo ")), ["+"]);
+    assert!(labels(&at_end("Fay ")).contains(&"female"));
+}
+
+/// `NTS-006`: nothing is offered in a comment, and castling only where king and rooks stand at home.
+#[test]
+fn nts006_chess_offers_what_the_rules_allow() {
+    let say: Say<'_> = &str::to_owned;
+    let game = |text: &str| labels(&ChessGame::suggest(text, text.len(), say)).len();
+    assert_eq!(game("1. e4 ; a comment "), 0);
+    assert!(game("1. e4 {one; two} ") > 20);
+    assert!(game("1. e4 ; a comment\n") > 20);
+    let rights = |fen: &str| {
+        let all = ChessPosition::suggest(fen, fen.len(), say);
+        all.into_iter()
+            .map(|o| o.label)
+            .filter(|l| !l.starts_with('['))
+            .collect::<Vec<_>>()
+    };
+    let all = ["-", "KQkq", "KQ", "kq"];
+    assert_eq!(rights("r3k2r/8/8/8/8/8/8/R3K2R w "), all);
+    assert_eq!(rights("4k3/8/8/8/8/8/8/R3K2R w "), ["-", "KQ"]);
+    assert_eq!(rights("4k3/8/8/8/8/8/8/4K3 w "), ["-"]);
 }

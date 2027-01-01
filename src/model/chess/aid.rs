@@ -96,6 +96,20 @@ fn marks(aid: &mut Aid<'_>) -> bool {
     true
 }
 
+/// Whether the king and both rooks of a side stand where they begin; `rank` counts from the top.
+fn can_castle(board: &str, rank: usize, king: char) -> bool {
+    let rank = board.split('/').nth(rank).unwrap_or_default();
+    let squares: Vec<char> = rank
+        .chars()
+        .flat_map(|c| {
+            let empty = c.to_digit(10).map_or(0, |n| n as usize);
+            std::iter::repeat_n(if empty > 0 { ' ' } else { c }, empty.max(1))
+        })
+        .collect();
+    let rook = if king == 'K' { 'R' } else { 'r' };
+    squares.get(4) == Some(&king) && [0, 7].map(|at| squares.get(at)) == [Some(&rook); 2]
+}
+
 impl ChessGame {
     /// The place of the first game of a text whose move stands before the byte `caret`: what a user who
     /// writes there wants to see. `None` if the text before it cannot be read.
@@ -122,7 +136,9 @@ impl ChessGame {
             return aid.done();
         }
         let line = aid.line();
-        if line.starts_with('[') && !line.contains(']') {
+        // Behind a semicolon the rest of the line is a comment, unless the sign is part of one in braces.
+        let own = line.rfind('}').map_or(line, |at| &line[at..]);
+        if own.contains(';') || line.starts_with('[') && !line.contains(']') {
             return Vec::new();
         }
         let limits = ChessLimits::default();
@@ -291,7 +307,15 @@ impl ChessPosition {
                 }
             }
             (1, true) => aid.all(&here, &SIDES),
-            (2, true) => aid.all(&here, &RIGHTS),
+            (2, true) => {
+                let board = aid.before.split_whitespace().next().unwrap_or_default();
+                let [white, black] = [can_castle(board, 7, 'K'), can_castle(board, 0, 'k')];
+                let free = RIGHTS.iter().filter(|(label, ..)| {
+                    (white || !label.contains('K')) && (black || !label.contains('k'))
+                });
+                let free: Vec<Entry> = free.copied().collect();
+                aid.all(&here, &free);
+            }
             (3, true) => aid.add(&here, "-", "no pawn can be taken in passing", "- "),
             (4 | 5, true) => {
                 let number = if fields == 4 { "0" } else { "1" };

@@ -303,20 +303,66 @@ fn colon(word: Option<&Word>, end: &Range<usize>) -> Result<(), FamilyError> {
     }
 }
 
-/// The names of the persons whose line stands in `text`, without the one that stands at `typed`.
-fn people(text: &str, typed: &Range<usize>) -> Vec<String> {
-    let mut people: Vec<String> = Vec::new();
-    let mut start = 0;
-    for line in text.split_inclusive('\n') {
-        let own = words(line, start).unwrap_or_default();
-        let other =
-            own.get(1).is_some_and(|w| w.is("+")) || own.first().is_none_or(|w| w.is("twins"));
-        if !other && own[0].at != *typed && !people.contains(&own[0].text) {
-            people.push(own[0].text.clone());
+/// Who is there already, apart from the line of the caret.
+#[derive(Default)]
+struct Others {
+    people: Vec<String>,
+    /// The parents of each child.
+    parents: BTreeMap<String, [String; 2]>,
+}
+
+impl Others {
+    /// Reads the lines of `text` but the one that begins at `own`; lines with a mistake are left out.
+    fn read(text: &str, own: usize) -> Others {
+        let mut others = Others::default();
+        let mut start = 0;
+        for line in text.split_inclusive('\n') {
+            let words = words(line, start).unwrap_or_default();
+            let here = start == own;
+            start += line.len();
+            let Some(first) = words.first().filter(|w| !here && !w.is("twins")) else {
+                continue;
+            };
+            if !words.get(1).is_some_and(|w| w.is("+")) {
+                if !others.people.contains(&first.text) {
+                    others.people.push(first.text.clone());
+                }
+                continue;
+            }
+            let Some(other) = words.get(2) else { continue };
+            for child in words.iter().skip_while(|w| !w.is(":")).skip(1) {
+                if !child.is(",") {
+                    let parents = [first.text.clone(), other.text.clone()];
+                    others.parents.insert(child.text.clone(), parents);
+                }
+            }
         }
-        start += line.len();
+        others
     }
-    people
+
+    /// Whether `name` can be a child of this couple: without parents, and no ancestor of either.
+    fn can_descend(&self, name: &str, couple: [&str; 2]) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut open: Vec<&str> = couple.into();
+        while let Some(one) = open.pop() {
+            if one == name {
+                return false;
+            }
+            if seen.insert(one) {
+                let parents = self.parents.get(one).into_iter().flatten();
+                open.extend(parents.map(String::as_str));
+            }
+        }
+        !self.parents.contains_key(name)
+    }
+
+    /// Whether `name` can be a twin beside `twin`: a child of the same couple.
+    fn is_twin(&self, name: &str, twin: Option<&Word>) -> bool {
+        let Some(own) = self.parents.get(name) else {
+            return false;
+        };
+        twin.is_none_or(|twin| self.parents.get(&twin.text) == Some(own))
+    }
 }
 
 impl Pedigree {
@@ -435,13 +481,9 @@ impl Pedigree {
             !w.quoted && w.at.end == caret && !matches!(w.text.as_str(), "+" | ":" | ",")
         });
         let typed = typed.map_or(aid.here(), |w| w.at);
-        let people = people(text, &typed);
+        let others = Others::read(text, from);
+        let people = &others.people;
         let used = |name: &String| before.iter().any(|w| w.text == *name);
-        let offer = |aid: &mut Aid<'_>| {
-            for name in people.iter().filter(|name| !used(name)) {
-                apart(aid, &typed, &short(name), "a person", &written(name));
-            }
-        };
         let Some(first) = before.first() else {
             if typed.is_empty() {
                 aid.add(&typed, "name female", "a new person", "‸ female");
@@ -450,7 +492,7 @@ impl Pedigree {
                 aid.add(&aid.here(), "male", "a new person", " male");
             }
             if people.len() > 1 {
-                for name in &people {
+                for name in people {
                     let insert = format!("{} + ", written(name));
                     let label = format!("{} +", short(name));
                     aid.add(&typed, &label, "a couple", &insert);
@@ -468,6 +510,12 @@ impl Pedigree {
         let twins = first.is("twins");
         let couple = before.get(1).is_some_and(|w| w.is("+"));
         if !twins && !couple {
+            if people.contains(&first.text) {
+                if before.len() == 1 {
+                    apart(&mut aid, &typed, "+", "a couple with", "+ ");
+                }
+                return aid.done();
+            }
             let free = PERSON
                 .iter()
                 .filter(|(word, ..)| !before.iter().any(|w| w.is(word)));
@@ -484,12 +532,21 @@ impl Pedigree {
         }
         let last = before.last();
         let wants = last.is_none_or(|w| w.is("+") || w.is(":") || w.is(","));
+        let names = before.iter().skip_while(|w| !w.is(":")).nth(1);
+        let children = before.iter().any(|w| w.is(":"));
         if wants {
-            offer(&mut aid);
+            let fits = |name: &str| match before.get(2) {
+                _ if twins => others.is_twin(name, names),
+                Some(other) if children => others.can_descend(name, [&first.text, &other.text]),
+                _ => true,
+            };
+            for name in people.iter().filter(|name| !used(name) && fits(name)) {
+                apart(&mut aid, &typed, &short(name), "a person", &written(name));
+            }
             return aid.done();
         }
         let here = aid.here();
-        if before.iter().any(|w| w.is(":")) {
+        if children {
             aid.add(&here, ",", "a further child", ", ");
         } else {
             aid.add(&here, ":", "their children", ": ");
