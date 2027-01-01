@@ -337,7 +337,7 @@ fn drawn(scene: Scene3) -> Option<Window<App>> {
 }
 
 #[test]
-fn spd004_a_ball_of_a_cloud_looks_like_a_ball() {
+fn spd013_a_ball_of_a_cloud_looks_like_a_ball() {
     let places = [[-1.0, 0.0, 0.0], [0.4, 0.3, 0.9], [1.0, -0.4, -0.5]];
     let scale = [1.0, 1.4, 0.7];
     let balls = places.iter().zip(["a", "b", "c"]).map(|(at, name)| {

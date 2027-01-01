@@ -113,3 +113,45 @@ pub(super) fn hit(object: &Object3, ray: Ray, section: Option<Section>) -> Optio
         part,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use rune_kit_extended::model::base::Id;
+
+    use super::*;
+    use crate::solid::Mesh;
+
+    #[test]
+    fn spd020_boxes_find_the_triangle_that_a_look_at_all_finds() {
+        let places: Vec<f32> = (0..60_u8).map(|i| f32::from(i) * 0.1).collect();
+        let height = |x: f32, z: f32| (x * 3.0).sin() * (z * 2.0).cos() * 0.5;
+        let row = |z: &f32| places.iter().map(|x| height(*x, *z)).collect::<Vec<_>>();
+        let heights: Vec<f32> = places.iter().flat_map(row).collect();
+        let mesh = Mesh::surface(&places, &places, &heights, &vec![0.0; 3_600]).unwrap();
+        let triangles = mesh.triangles.clone();
+        let positions = mesh.positions.clone();
+        let at = [-3.0, 1.0, -3.0];
+        let object = Object3::new(Id::new("hill"), "Hill", mesh).at(at);
+        let mut found = 0;
+        for n in 0..200_u8 {
+            let turn = f32::from(n) * 0.7;
+            let from = Vec3::new(turn.sin() * 9.0, 2.0 + turn.cos(), turn.cos() * 9.0);
+            let to = Vec3::new((turn * 3.0).sin() * 3.5, 1.0, (turn * 5.0).cos() * 3.5);
+            let ray = Ray {
+                from: from.to_array(),
+                along: (to - from).normalize().to_array(),
+            };
+            let own = from - Vec3::from(at);
+            let meets = |(part, corners): (usize, &[u32; 3])| {
+                let corners = corners.map(|i| Vec3::from(positions[i as usize]));
+                Some((triangle(own, Vec3::from(ray.along), corners)?, part))
+            };
+            let all = triangles.iter().enumerate().filter_map(meets);
+            let first = all.min_by(|a, b| a.0.total_cmp(&b.0));
+            let hit = hit(&object, ray, None);
+            assert_eq!(hit.map(|own| own.part), first.map(|(_, part)| part));
+            found += usize::from(hit.is_some());
+        }
+        assert!(found > 50, "{found}");
+    }
+}

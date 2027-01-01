@@ -438,6 +438,8 @@ impl Grid<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use glam::Vec3;
 
     use super::Mesh;
@@ -471,5 +473,34 @@ mod tests {
         assert_eq!(whole.triangle_count(), 8);
         assert_eq!(mesh.triangle_count(), 2);
         assert!(Mesh::surface(&at, &at, &[0.0; 8], &[0.0; 8]).is_err());
+    }
+
+    #[test]
+    fn spd010_a_surface_knows_how_far_its_coarser_meshes_are_off() {
+        let places: Vec<f32> = (0..64_u8).map(|i| f32::from(i) * 0.1).collect();
+        let made = |height: fn(f32, f32) -> f32| {
+            let row = |z: &f32| places.iter().map(|x| height(*x, *z)).collect::<Vec<_>>();
+            let heights: Vec<f32> = places.iter().flat_map(row).collect();
+            Arc::new(Mesh::surface(&places, &places, &heights, &vec![0.5; 4_096]).unwrap())
+        };
+        // A flat slope loses nothing with the largest triangles.
+        let slope = made(|x, z| x * 0.5 - z);
+        assert!(slope.level_for(10.0).triangle_count() < 40);
+        let hills = made(|x, z| x.sin() * z.cos());
+        assert_eq!(hills.level_for(1_000.0).triangle_count(), 63 * 63 * 2);
+        let few = hills.level_for(10.0).triangle_count();
+        assert!(few < 63 * 63 * 2 && few > slope.level_for(10.0).triangle_count());
+    }
+
+    #[test]
+    fn spd011_levels_go_from_the_finest_on() {
+        let (cube, ball) = (Mesh::cuboid([1.0; 3]).unwrap(), Mesh::ball(1.0).unwrap());
+        let levels = |offs: [f32; 2]| offs.map(|off| (off, cube.clone())).to_vec();
+        assert!(ball.clone().with_levels(levels([0.2, 0.1])).is_err());
+        assert!(ball.clone().with_levels(levels([-0.2, 0.1])).is_err());
+        assert!(ball.clone().with_levels(levels([0.2, f32::NAN])).is_err());
+        let ball = Arc::new(ball.with_levels(levels([0.1, 0.2])).unwrap());
+        assert_eq!(ball.level_for(2.0).triangle_count(), 12);
+        assert_eq!(ball.level_for(3.0).triangle_count(), ball.triangle_count());
     }
 }

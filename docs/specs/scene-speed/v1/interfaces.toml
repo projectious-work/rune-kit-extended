@@ -1,0 +1,20 @@
+# Interface catalog of scene-speed (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[poses]
+Pose3 = "{ at: [f32; 3], turn: [f32; 4] }"
+Pose2 = "{ at: [f32; 2], turn: f32 }"
+Scene3 = "set_poses(first: usize, &[Pose3]) -> Result<(), SceneError>"
+Scene2 = "set_poses(first: usize, &[Pose2]) -> Result<(), SceneError>"
+
+[levels]
+Mesh = "with_levels(Vec<(f32, Mesh)>) -> Result<Mesh, SceneError>, from the finest on, each with how far it is off"
+
+[programs]
+scene-speed = "example of the package; argument: part of a name; variables FRAMES and PIXELS"
+gallery_speed = "example of rune-kit-extended; argument: part of the id of a page"
+
+[errors]
+codes = ["bad_number", "bad_shape"]

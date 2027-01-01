@@ -147,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn spd004_each_ball_of_a_cloud_is_there_once() {
+    fn spd013_each_ball_of_a_cloud_is_there_once() {
         let points = points();
         let mut order = order(&points);
         order.sort_unstable();
@@ -163,7 +163,7 @@ mod tests {
     }
 
     #[test]
-    fn spd004_a_cloud_that_is_far_away_needs_fewer_balls() {
+    fn spd013_a_cloud_that_is_far_away_needs_fewer_balls() {
         let points = points();
         let all = |space: &Space, detail| {
             let all = balls(&points, &Affine3A::IDENTITY, space, &detail);

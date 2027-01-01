@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn spd005_a_tree_finds_the_same_as_a_look_at_everything() {
+    fn spd020_a_tree_finds_the_same_as_a_look_at_everything() {
         let mut seed = 3;
         let mut place = |size: f32| Vec3::from([0; 3].map(|_| chance(&mut seed) * size));
         for count in [1, 15, 17, 700, 9_000] {
