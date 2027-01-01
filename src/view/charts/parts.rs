@@ -12,6 +12,7 @@ use super::link::{Link, ZOOM};
 use super::notes::{NoteMode, line as note_line};
 use super::state::ChartState;
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::chart::{ChartSpec, Mark, Series, SeriesValue};
 use crate::model::plot::{
     Along, LINE, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
@@ -294,7 +295,7 @@ pub(super) fn tooltip<S: 'static>(
                 .full(words, spec, state.places(), [number, (*index)?]);
             let line = fill(
                 &messages.chart_value,
-                &[("series", &series.title), ("value", &value)],
+                &[("series", &effort::name(&series.title)), ("value", &value)],
             );
             let signed = state.several_bars();
             Some((Some(sign(spec, number, true, signed)), line))
@@ -331,6 +332,10 @@ pub(in crate::view) fn card(
     lines: Vec<Line>,
     place: impl FnOnce([f32; 2]) -> [f32; 2],
 ) -> El {
+    // Names and texts of others are shortened first, as in all views.
+    let title = effort::name(&title).into_owned();
+    let lines = lines.into_iter();
+    let lines: Vec<Line> = lines.map(|(sign, l)| (sign, effort::brief(l))).collect();
     let layout = measures(kit);
     let (space, edge) = (layout.space, layout.shape.line);
     let line_height = measure(kit, "0").1.ceil();
@@ -456,7 +461,8 @@ pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
     let mut taken = Vec::new();
     let mut out = Vec::new();
     for r in spec.references() {
-        let wide = measure(kit, &r.label).0.ceil() + 2.0 * space.hairline;
+        let label = effort::name(&r.label);
+        let wide = measure(kit, &label).0.ceil() + 2.0 * space.hairline;
         let shift = if r.along == Along::X { shift } else { 0.0 };
         // Along which axis of the plot its values run.
         let upright = (r.along == Along::X) != across;
@@ -509,7 +515,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
         // The edge keeps the text readable over grid lines and areas.
         let key = format!("{}/note/{}", state.key, r.id);
         let label = edged_as(key, kit.c.text_muted, kit.c.bg_base, |ink| {
-            let label = text(r.label.clone()).font(caption(kit)).color(ink);
+            let label = text(label.to_string()).font(caption(kit)).color(ink);
             label.single_line()
         });
         out.push(label.absolute(offset + rect[0] + space.hairline, above + rect[1]));
@@ -691,7 +697,7 @@ pub(super) fn entry<S: 'static>(
     } else {
         kit.c.text_muted
     };
-    let words = name.to_owned();
+    let words = effort::name(name).into_owned();
     button
         .variant(ButtonVariant::Ghost)
         .leading(sign)
@@ -767,7 +773,7 @@ pub(super) fn titled_both(
     // The box of the plot keeps a ring of its own around it.
     let gap = (layout.space.control - layout.ring()).max(0.0);
     let words = |t: &str| {
-        text(t.to_owned())
+        text(effort::name(t).into_owned())
             .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line()
