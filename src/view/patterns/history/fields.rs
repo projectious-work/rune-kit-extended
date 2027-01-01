@@ -24,6 +24,7 @@ fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
             .gap(layout.space.related)
             .children(values);
         return col()
+            .selection_group(true)
             .w_full()
             .gap(layout.space.hairline)
             .px(layout.space.related)
@@ -36,6 +37,7 @@ fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
         .min_w(0.0)
         .children(name);
     row()
+        .selection_group(true)
         .w_full()
         .items_start()
         .gap(layout.space.group)

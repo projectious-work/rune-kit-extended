@@ -19,8 +19,10 @@ them.
 - **TXC-007** A picture, an SVG and a PDF SHALL show what the window shows, never the source of a formula beside it.
 
 - **TXC-008** The user SHALL be able to select what the views in `view_others` say in words of the application or of other people.
-- **TXC-009** A label and its value in an approval, and the lines of one entry, SHALL be selectable together.
-- **TXC-011** A copy of a value in an approval SHALL be what the user reads, with the codes for signs that cannot be seen.
+- **TXC-009** A label and its value in an approval, the name of a field and its values in the version history, and the lines of one access,
+  notice, activity or task SHALL be selectable together.
+- **TXC-011** A copy of a value in an approval SHALL be what the user reads, with the codes for signs that cannot be seen. WHERE a value is so
+  much work that it is drawn in pieces, the copy MAY have a line break between two of them.
 
 ## The gallery
 

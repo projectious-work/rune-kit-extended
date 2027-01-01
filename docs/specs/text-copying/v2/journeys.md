@@ -33,5 +33,5 @@
 | `TXC-007` | test | `tests/drawings.rs` |
 | `TXC-004` | test | `tests/comments.rs` |
 | `TXC-008`, `TXC-010` | test | `tests/gallery_copying.rs` |
-| `TXC-009`, `TXC-011` | test | `tests/action_approval.rs` |
+| `TXC-009`, `TXC-011` | test | `tests/action_approval.rs`; for the version history `tests/version_history.rs` |
 | `TXC-001`, `TXC-002` | demonstration | The web gallery in Chromium, with the mouse and with a finger |

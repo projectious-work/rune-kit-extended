@@ -245,6 +245,7 @@ impl<'a, S: 'static> QuickStart<'a, S> {
         });
         let detail = (!task.done).then(|| quiet(kit, task.detail.clone()));
         let words = col()
+            .selection_group(true)
             .w(0.0)
             .grow(1.0)
             .min_w(WORDS)
