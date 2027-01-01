@@ -58,6 +58,7 @@ pub trait RowSource {
 
 /// How the text of a user becomes a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Editor {
     /// Any text.
     Text,

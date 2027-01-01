@@ -14,6 +14,7 @@ const WIDEST: f32 = 1_000.0;
 
 /// What the elements of one pile have in common.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ClusterBy {
     /// The color of their area.
     #[default]
@@ -26,6 +27,7 @@ pub enum ClusterBy {
 
 /// How elements stand to each other.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Arrangement {
     /// Side by side.
     Row,

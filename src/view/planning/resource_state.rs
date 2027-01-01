@@ -12,6 +12,7 @@ use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
 
 /// What one column of a resource view holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BucketSize {
     /// One day.
     #[default]

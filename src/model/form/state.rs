@@ -6,6 +6,7 @@ use crate::model::base::{Applied, Id, ModelError, RequestId};
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FormEvent {
     /// Typed or chose a value.
     Changed(Id, FieldValue),
@@ -35,6 +36,7 @@ pub enum FormEvent {
 
 /// What the host has to do after a call.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FormOutput {
     /// Check this value and call [`FormState::answer`].
     CheckNeeded {

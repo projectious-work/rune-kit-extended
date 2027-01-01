@@ -17,6 +17,7 @@ const LARGEST: f32 = 1_000.0;
 /// The named colors. Their values come from the theme, so that a drawing stays readable on a light and
 /// on a dark ground.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Hue {
     /// The color of text: dark on light, light on dark.
     #[default]
@@ -71,6 +72,7 @@ impl Default for CanvasColor {
 
 /// How an area is filled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Hatch {
     /// Slanted lines.
     #[default]
@@ -85,6 +87,7 @@ pub enum Hatch {
 
 /// The dashes of a line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Dashes {
     /// None.
     #[default]
@@ -97,6 +100,7 @@ pub enum Dashes {
 
 /// How much the lines look as if drawn by hand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Hand {
     /// Straight, as with a ruler.
     Ruler,
@@ -145,6 +149,7 @@ impl Default for Look {
 
 /// The font of a text. The theme says which one it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CanvasFont {
     /// Letters as if written by hand, where the theme has them.
     #[default]
@@ -204,6 +209,7 @@ impl Words {
 
 /// How a line goes from point to point.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Course {
     /// Straight, with corners.
     #[default]
@@ -216,6 +222,7 @@ pub enum Course {
 
 /// The end of a line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Head {
     /// Nothing.
     #[default]

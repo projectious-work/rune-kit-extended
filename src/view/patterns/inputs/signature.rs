@@ -36,6 +36,7 @@ impl fmt::Debug for SignatureDraft {
 
 /// A finished signature. Its debug output names neither the lines nor the name.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SignatureValue {
     /// It was drawn.
     Drawn(Signature),

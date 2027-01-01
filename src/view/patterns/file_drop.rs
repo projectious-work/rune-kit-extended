@@ -76,6 +76,7 @@ impl FileDropState {
 
 /// What the user did.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum FileDropEvent {
     /// Dropped or chose files that the rules accept. The host reads them.
     Files {

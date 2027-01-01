@@ -60,6 +60,7 @@ impl fmt::Debug for CommentThread {
 
 /// Which conversations show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CommentFilter {
     /// Those that go on.
     #[default]

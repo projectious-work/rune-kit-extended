@@ -21,6 +21,7 @@ pub struct SavedView {
 
 /// Why a text is no name for a view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NameRefusal {
     /// It has no visible character.
     Empty,

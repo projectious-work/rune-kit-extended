@@ -59,6 +59,7 @@ pub struct CapacityRules {
 
 /// Which row of an analysis.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LineKey {
     /// A group of the rules.
     Group(Id),

@@ -11,6 +11,7 @@ use crate::view::tokens::{caption, measures, text_roles};
 
 /// Whether the application can use an access, as the host knows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AccessState {
     /// The application can use it now.
     Active,

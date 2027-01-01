@@ -146,6 +146,7 @@ pub struct Answered {
 
 /// Why a block was refused.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum BlockError {
     /// More rows than were asked for.
     #[error("the block has more rows than were asked for")]
@@ -177,6 +178,7 @@ impl BlockError {
 
 /// Why a block is not there.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FailureReason {
     /// The host could not get it; the text is for the user.
     Host(String),

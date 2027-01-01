@@ -15,6 +15,7 @@ const HOLE: f32 = 0.3;
 
 /// The picture of a hierarchy.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HierarchyKind {
     /// Rectangles within rectangles.
     #[default]

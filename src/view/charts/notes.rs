@@ -21,6 +21,7 @@ const SHORT: usize = 60;
 
 /// What the user can do with the notes of a chart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NoteMode {
     /// Notes are shown where there are some.
     #[default]

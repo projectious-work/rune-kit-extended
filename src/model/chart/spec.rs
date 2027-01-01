@@ -9,6 +9,7 @@ use crate::model::plot::{Along, Axis, Layer, Range, Sample, Samples};
 
 /// How a series is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Mark {
     /// Straight from sample to sample.
     Line,
@@ -28,6 +29,7 @@ pub enum Mark {
 
 /// How bars and areas of several series stand together.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Stacking {
     /// Bars side by side, areas each from zero.
     #[default]
@@ -277,6 +279,7 @@ impl Series {
 
 /// What an axis measures.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AxisKind {
     /// Plain numbers.
     Linear,

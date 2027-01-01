@@ -130,7 +130,7 @@ fn tags(app: &App) -> El {
                     TagEvent::Removed { index, .. } => {
                         app.tags.remove(index);
                     }
-                    TagEvent::Typed(_) => {}
+                    _ => {}
                 }
             },
         )
@@ -182,6 +182,7 @@ fn files(app: &App) -> El {
                         .extend(accepted.iter().map(|f| f.name().to_string()));
                 }
                 FileDropEvent::Browse => app.browsed += 1,
+                _ => {}
             },
         )
         .build(&app.kit)
@@ -293,7 +294,7 @@ fn said(rt: &mut Runtime<App>, what: &str) -> bool {
 fn committed(rt: &Runtime<App>) -> Result<Option<String>, NumberError> {
     let last = rt.state.numbers.iter().rev().find_map(|e| match e {
         NumberEvent::Committed(reading) => Some(reading.value),
-        NumberEvent::Changed(_) => None,
+        _ => None,
     });
     last.unwrap().map(|v| v.map(|n| n.to_string()))
 }
@@ -463,7 +464,7 @@ fn adv033_the_keys_and_buttons_of_the_lists() {
 fn request(rt: &mut Runtime<App>) -> RequestId {
     let found = rt.state.outputs.iter().rev().find_map(|o| match o {
         TreeOutput::NeedChildren { request_id, .. } => Some(*request_id),
-        TreeOutput::Selected(_) => None,
+        _ => None,
     });
     found.unwrap()
 }

@@ -192,6 +192,7 @@ impl Order {
                     self.waiting = true;
                     self.said = "Waiting for the customer number check".into();
                 }
+                _ => {}
             }
         }
     }
@@ -295,6 +296,7 @@ impl Session {
             SaveState::Saving { count }
             | SaveState::Waiting { count }
             | SaveState::Failed { count } => count,
+            _ => 1,
         }
     }
 
@@ -555,6 +557,7 @@ fn path(navigation: &Navigation, k: &Kit) -> El {
                     navigation.expanded = false;
                 }
                 BreadcrumbEvent::Expanded => navigation.expanded = true,
+                _ => {}
             }
         })
         .build(k);

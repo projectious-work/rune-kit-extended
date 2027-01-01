@@ -22,6 +22,7 @@ pub struct Crumb {
 
 /// What the user did on the path.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum BreadcrumbEvent {
     /// The user chose a place.
     Selected(Id),

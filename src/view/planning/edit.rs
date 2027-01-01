@@ -23,6 +23,7 @@ pub(super) const PROGRESS_STEPS: f64 = 20.0;
 /// The identity of a new task is free in the plan that the view shows. Where several people create
 /// tasks at the same time, two of them may propose the same one, so the host gives its own.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PlanProposal {
     /// Names this proposal in the answer.
     pub number: u64,

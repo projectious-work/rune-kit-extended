@@ -27,6 +27,7 @@ use crate::view::tokens::{Measures, PatternTokens, caption, measures};
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PropertyInspectorEvent {
     /// Edited or reset settings. The host applies it with [`PropertySheet::apply`] or not at all,
     /// and keeps it to undo it with [`PropertyChange::inverse`].

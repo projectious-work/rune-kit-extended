@@ -115,6 +115,7 @@ impl std::fmt::Debug for RemarkNote {
 
 /// What someone does with the conversations.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RemarkAct {
     /// Begins a conversation with its first comment.
     Begin(Id, RemarkSpot, RemarkNote),

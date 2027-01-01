@@ -362,6 +362,7 @@ pub fn attended(element: El, presence: &Presence, item: &Id, kit: &Kit) -> El {
 
 /// What the user did with the people.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PeopleEvent {
     /// Opened or closed the list.
     Opened(bool),

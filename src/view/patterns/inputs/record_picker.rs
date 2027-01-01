@@ -90,6 +90,7 @@ impl RecordDraft {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RecordEvent {
     /// The search changed. A host that searches itself gives a new list; others ignore it.
     Searched(String),

@@ -19,6 +19,7 @@ const MORNING: u16 = 8 * 60;
 
 /// How much time a [`BookingView`](super::BookingView) shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BookingZoom {
     /// One day, hour by hour.
     #[default]
@@ -29,6 +30,7 @@ pub enum BookingZoom {
 
 /// What the user did in a [`BookingView`](super::BookingView), once for each action.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BookingEvent {
     /// The cursor is on another resource or time.
     CursorMoved {

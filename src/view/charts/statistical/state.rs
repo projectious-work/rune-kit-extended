@@ -8,6 +8,7 @@ use crate::view::charts::window::change_x;
 
 /// One item of a statistical chart, as the host knows it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum StatItem {
     /// A bin of a histogram.
     Bin(usize),

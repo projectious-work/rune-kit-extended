@@ -57,6 +57,7 @@ impl TagDraft {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagEvent {
     /// The text that is not a tag yet changed; the host may give suggestions for it.
     Typed(String),

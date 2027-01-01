@@ -193,6 +193,7 @@ fn told(change: &PropertyChange) -> Vec<String> {
         FieldValue::Text(text) => text.clone(),
         FieldValue::Flag(set) => set.to_string(),
         FieldValue::Choice(id) => id.as_ref().map_or_else(String::new, ToString::to_string),
+        _ => "another value".into(),
     };
     let one = change.changes.iter().map(|c| {
         let (before, after) = (value(&c.before), value(&c.after));

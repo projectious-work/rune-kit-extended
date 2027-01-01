@@ -17,6 +17,7 @@ const LEAD: f64 = 16.0;
 
 /// How much time a point of the axis is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RoadmapLevel {
     /// A column for each month.
     #[default]

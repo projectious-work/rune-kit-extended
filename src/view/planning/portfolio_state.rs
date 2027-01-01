@@ -9,6 +9,7 @@ use crate::view::tokens::Density;
 
 /// What the lines of a portfolio view are.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PortfolioMode {
     /// The projects of the shown scenario on a common time axis.
     #[default]
