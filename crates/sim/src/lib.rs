@@ -55,6 +55,8 @@ mod simulation;
 pub mod game;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 pub mod physics;
+#[cfg(feature = "tree")]
+pub mod tree;
 
 pub use clock::{Advance, MAX_FRAME, SPEEDS, STEPS, SimClock, SimTime};
 pub use digest::Digest;

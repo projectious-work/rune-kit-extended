@@ -45,6 +45,30 @@ pub enum SimError {
     /// Nothing has this identity.
     #[error("nothing has this identity")]
     UnknownId,
+    /// A node cannot stand below itself.
+    #[error("a node cannot stand below itself")]
+    Cycle,
+    /// The points of a shape, or the parts of a branch, do not fit together.
+    #[error("the shape is not valid: {reason}")]
+    InvalidShape {
+        /// What is wrong.
+        reason: &'static str,
+    },
+    /// The body is of a kind that cannot do this.
+    #[error("the body must be {needed}")]
+    WrongKind {
+        /// The kind that is needed.
+        needed: &'static str,
+    },
+    /// A moment does not belong to this run.
+    #[error("the moment does not belong to this run")]
+    UnknownMoment,
+    /// Steps that were made again gave another state, so the model is not repeatable.
+    #[error("step {tick} gave another state when it was repeated")]
+    Diverged {
+        /// The first such step.
+        tick: u64,
+    },
 }
 
 impl SimError {
@@ -60,6 +84,11 @@ impl SimError {
             SimError::InvalidNumber { .. } => "invalid_number",
             SimError::DuplicateId => "duplicate_id",
             SimError::UnknownId => "unknown_id",
+            SimError::Cycle => "cycle",
+            SimError::InvalidShape { .. } => "invalid_shape",
+            SimError::WrongKind { .. } => "wrong_kind",
+            SimError::UnknownMoment => "unknown_moment",
+            SimError::Diverged { .. } => "diverged",
         }
     }
 }

@@ -18,10 +18,13 @@ serde = ["dep:serde"]
 physics-2d = ["dep:rapier2d"]
 physics-3d = ["dep:rapier3d"]
 game = []
+tree = ["dep:libm"]
 
 [dependencies]
 serde = { version = "1", optional = true, features = ["derive"] }
 thiserror = "2"
+# Sine and arc tangent by the same code everywhere, as the physics uses them.
+libm = { version = "0.2", optional = true }
 # `enhanced-determinism` replaces the platform's functions of mathematics by the same code everywhere.
 rapier2d = { version = "0.36", optional = true, default-features = false, features = ["dim2", "enhanced-determinism", "f32", "std"] }
 rapier3d = { version = "0.36", optional = true, default-features = false, features = ["dim3", "enhanced-determinism", "f32", "std"] }

@@ -1280,6 +1280,7 @@ dependencies = [
 name = "rune-kit-extended-sim"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "rapier2d",
  "rapier3d",
  "serde",
