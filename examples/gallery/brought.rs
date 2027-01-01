@@ -17,8 +17,8 @@ use super::{
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
     formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
     patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
-    shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tables,
-    task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
+    shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tabled,
+    tables, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -235,15 +235,16 @@ pub static SYSTEMS: Brought = Brought {
 pub static CHARTS: Brought = Brought {
     prepare: |g| {
         fill_charts(g);
+        g.tabled = tabled::Tabled::new();
         g.sparklines.fill(charts::sparkline_data);
         g.live = live_demo::LiveDemo::new().ok();
         g.delivery = delivery::DeliveryCharts::new().map(Box::new);
-        g.shares = shares::Shares::new();
-        g.special = special::Special::new().map(Box::new);
-        g.maps = maps::Maps::new();
-        g.compare = compare::Compare::new().map(Box::new);
-        g.trends = trends::Trends::new().map(Box::new);
-        g.spreadsheet = spreadsheet::Spreadsheet::new().map(Box::new);
+        g.shares = shares::Shares::new(&g.tabled);
+        g.special = special::Special::new(&g.tabled).map(Box::new);
+        g.maps = maps::Maps::new(&g.tabled);
+        g.compare = compare::Compare::new(&g.tabled).map(Box::new);
+        g.trends = trends::Trends::new(&g.tabled).map(Box::new);
+        g.spreadsheet = spreadsheet::Spreadsheet::new(&g.tabled).map(Box::new);
     },
     page: |g, _, k, page, _| (page == Page::ChartBuilder).then(|| special::builder(g, k)),
     example: |g, k, page, id| {
@@ -277,7 +278,7 @@ pub static CHARTS: Brought = Brought {
         Page::Price => charts::paste_prices(g, text, tx),
         Page::Statistical => statistics::paste(g, text, tx),
         Page::Delivery => delivery::paste(g, text, tx),
-        _ => {}
+        _ => tabled::paste(g, text, tx),
     },
     frame: Gallery::live_frame,
     ..Brought::NOTHING

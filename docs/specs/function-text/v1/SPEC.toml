@@ -1,0 +1,30 @@
+slug = "function-text"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more notation inside the library, for a chart that exists."
+module = "It stands in the module for special charts, beside the reader for one formula."
+network = "The library opens no connection."
+data = "Nothing is stored; the text stays with the application."
+process = "Each step is one action of the user, whose result shows at once."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Functions while they are written"
+caption = "The chart keeps the last text without a mistake. The list offers what can stand behind the semicolon."
+alt = "A chart with a line and a circle. At its right a text field with two functions, a list with the option for, the mistake in words and a help with six examples."
+file = "design/functions.png"

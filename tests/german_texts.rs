@@ -32,6 +32,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rune::{Cx, El, Env, Label, Runtime};
+use rune_kit_extended::model::chart::Functions;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
@@ -40,12 +41,12 @@ use rune_kit_extended::view::messages::{
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
     CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages, NetworkEditMessages,
-    NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages, PlanWorkMessages,
-    PortfolioEditMessages, PortfolioMessages, PrintMessages, ReferenceMessages, ScheduleMessages,
-    SourceMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
+    NetworkEditMessages, NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages,
+    PlanWorkMessages, PortfolioEditMessages, PortfolioMessages, PrintMessages, ReferenceMessages,
+    ScheduleMessages, SourceMessages, SpecialMessages, SwimlaneMessages, TourMessages,
+    ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -154,6 +155,15 @@ fn tables() -> Vec<Table> {
     let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
     let of_kit = texts(&kit.ext::<DrawingMessages>());
     all.push(("DrawingMessages", english, german, of_kit));
+    let texts = |all: &FunctionMessages| -> Texts {
+        let all = all.texts();
+        all.map(|(english, text)| (english.into(), text.into()))
+            .collect()
+    };
+    let german = texts(&FunctionMessages::german());
+    let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
+    let of_kit = texts(&kit.ext::<FunctionMessages>());
+    all.push(("FunctionMessages", english, german, of_kit));
     all
 }
 
@@ -574,4 +584,48 @@ fn ger012_the_words_of_rune() {
     ] {
         assert_eq!(german_label(label), None);
     }
+}
+
+/// Each text that the reader of functions says has a German one, and each German one is said.
+#[test]
+fn the_texts_of_functions_are_those_of_the_model() {
+    let said = std::cell::RefCell::new(BTreeSet::new());
+    let say = |text: &str| {
+        said.borrow_mut().insert(text.to_owned());
+        String::new()
+    };
+    Functions::hints(&say);
+    for text in ["a", "a ", "cos(t), ", "x ", "x; ", "x; for 0 "] {
+        Functions::suggest(text, text.len(), &say);
+    }
+    let long = [
+        "x".repeat(501),
+        "(".repeat(100),
+        "#".repeat(20_001),
+        (0..21).map(|n| format!("{n}\n")).collect(),
+    ];
+    let short = [
+        "",
+        "a =",
+        "y",
+        "x)",
+        "x; for",
+        "x; fill",
+        "x; for 2 to 1",
+        "x; a",
+        "x\nx",
+        "=x",
+        "t, t; fill 0 to 1",
+        "x; for 0 to 1; for 0 to 1",
+        "x; for 0 to 1/0",
+    ];
+    for text in long.iter().map(String::as_str).chain(short) {
+        Functions::parse(text).unwrap_err().mistake(&say);
+    }
+    let german = FunctionMessages::german();
+    let german: BTreeSet<_> = german
+        .texts()
+        .map(|(english, _)| english.to_owned())
+        .collect();
+    assert_eq!(said.into_inner(), german);
 }
