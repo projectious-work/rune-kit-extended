@@ -262,8 +262,16 @@ fn notice(desk: &Desk, k: &Kit) -> El {
     }
     font.italic = desk.italic;
     let lines = LINES[..desk.lines].iter();
-    let lines = lines.map(|words| text(*words).font(font).color(k.c.text_base).wrap());
+    let lines = lines.map(|words| {
+        text(*words)
+            .font(font)
+            .color(k.c.text_base)
+            .wrap()
+            .selectable(true)
+            .selection_color(k.selection())
+    });
     let body = col()
+        .selection_group(true)
         .w_full()
         .gap(space::of(k).group)
         .padding(space::of(k).section)

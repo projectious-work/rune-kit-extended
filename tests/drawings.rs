@@ -234,6 +234,37 @@ fn mth040_formulas_are_curves_and_look_the_same() {
     assert!(svg.contains('Q') && !svg.contains("<image"));
 }
 
+/// A file shows a formula and a dollar sign as the window does, not the text that a copy has.
+#[cfg(feature = "algorithms")]
+#[test]
+fn txc007_a_file_shows_what_the_window_shows() {
+    use rune_kit_extended::model::algorithm::Algorithm;
+    use rune_kit_extended::view::algorithm::AlgorithmView;
+    use rune_kit_extended::view::math::math_line;
+    fn texts(app: &App) -> El {
+        let source = r"\State $l \gets \frac{1}{2}$ of it \Comment{for \$5 and $n$}";
+        let algorithm = Algorithm::parse(source).unwrap();
+        let style = TextStyle::new(15.0, 400.0);
+        let line = math_line(
+            r"It costs \$5 or $x^2$.",
+            style,
+            app.kit.c.text_strong,
+            &app.kit,
+        );
+        col()
+            .w_full()
+            .h_full()
+            .padding(16.0)
+            .gap(12.0)
+            .child(AlgorithmView::new(&algorithm).build("steps", &app.kit))
+            .child(line)
+    }
+    let (picture, drawing) = made(Kit::neutral(false), texts, [480.0, 160.0]);
+    write("copied-texts", &picture, &drawing);
+    let (most, at) = difference(&picture, &drawing, 0);
+    assert!(most <= 24, "{most} of 255 at {at:?}");
+}
+
 struct Page {
     kit: Kit,
     chart: ChartState,

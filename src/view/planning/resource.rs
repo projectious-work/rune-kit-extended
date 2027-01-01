@@ -1,5 +1,6 @@
 //! `ResourceView`: resources against their capacity (`PLV-020` to `PLV-023`).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use rune::{Color, El, Key, KeyEvent, Tx, TxHandler, col, el, row};
@@ -15,7 +16,7 @@ use super::parts::words;
 use super::resource_state::{BucketSize, ResourceEvent, ResourceState};
 use super::staff::{WorkProposal, hand_of};
 use super::text::Dates;
-use crate::model::base::{Id, Loadable};
+use crate::model::base::{Id, Loadable, effort};
 use crate::model::plan::{Bucket, Cause};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
@@ -51,8 +52,13 @@ struct Draw<'a> {
 }
 
 /// The title of the task at a position.
-fn title(state: &ResourceState, task: usize) -> &str {
-    state.plan().tasks()[task].title()
+fn title(state: &ResourceState, task: usize) -> Cow<'_, str> {
+    effort::name(state.plan().tasks()[task].title())
+}
+
+/// The name of the resource at a position.
+fn who(state: &ResourceState, resource: usize) -> Cow<'_, str> {
+    effort::name(state.plan().resources()[resource].name())
 }
 
 /// How many tasks of a cell of a resource wait for an answer.
@@ -89,7 +95,7 @@ fn cell_name(
     let mut name = fill(
         &messages.plan_cell,
         &[
-            ("name", state.plan().resources()[resource].name()),
+            ("name", &who(state, resource)),
             ("when", &when),
             ("load", &amount(sums.load, messages)),
             ("capacity", &amount(sums.capacity, messages)),
@@ -107,7 +113,8 @@ fn cell_name(
             }
         };
         let causes = loads.causes(plan, resource, from, to);
-        let titles = causes.iter().map(|c| title(state, c.task));
+        let titles = causes.iter();
+        let titles = titles.map(|c| state.plan().tasks()[c.task].title());
         let list = some_titles(titles, messages);
         let from = fill(&messages.plan_from, &[("list", &list)]);
         name = format!("{name}, {over}, {from}");
@@ -535,7 +542,7 @@ fn name_cell(draw: &Draw<'_>, resource: usize) -> El {
         .justify_center()
         .px(space.control)
         .role("rowheader")
-        .label(format!("{}, {under}", who.name()))
+        .label(format!("{}, {under}", effort::name(who.name())))
         .child(words(kit, who.name()).truncate().a11y_hidden())
         .child(
             words(kit, under)
@@ -587,7 +594,7 @@ fn list<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit) -> Option<
     let entries = causes.iter().skip(page * PAGE).take(PAGE).map(|cause| {
         let task = state.plan().tasks()[cause.task].id().clone();
         let values = [
-            ("title", title(state, cause.task).to_owned()),
+            ("title", title(state, cause.task).into_owned()),
             ("amount", amount(cause.load, messages)),
         ];
         let values = values.each_ref().map(|(n, v)| (*n, v.as_str()));
@@ -601,7 +608,7 @@ fn list<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit) -> Option<
             task,
         }
     });
-    let name = state.plan().resources()[state.row].name();
+    let name = who(state, state.row);
     let heading = format!("{name}, {}", link.date(from));
     let act = link.clone();
     Some(task_list(

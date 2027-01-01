@@ -1,5 +1,7 @@
 //! How a Feynman diagram is drawn: lines, vertices, names in free places and words for a voice.
 
+use std::collections::BTreeMap;
+
 use super::super::sketch::{Anchor, Area, Dash, Paint, Sketch, Stroke, Tip, Tone, Type, Weight};
 use super::strokes::{COIL_HIGH, WAVE_HIGH, Way};
 use super::{FeynmanDiagram, FeynmanLine, Particle, Role, VertexLook};
@@ -29,28 +31,71 @@ struct Lead {
     high: f32,
 }
 
+/// Points along the lines, each with the room around it, in squares, so that a name looks only at
+/// those near to it.
+#[derive(Default)]
+struct Points {
+    /// By the row and the column of a square.
+    squares: BTreeMap<[i32; 2], Vec<(At, f32)>>,
+    /// The widest room around a point.
+    most: f32,
+}
+
+impl Points {
+    /// The side of a square.
+    const SIDE: f32 = 32.0;
+
+    fn square(v: f32) -> i32 {
+        (v / Points::SIDE).floor() as i32
+    }
+
+    fn extend(&mut self, points: impl IntoIterator<Item = (At, f32)>) {
+        for (at, room) in points {
+            self.most = self.most.max(room);
+            let square = [at[1], at[0]].map(Points::square);
+            self.squares.entry(square).or_default().push((at, room));
+        }
+    }
+
+    /// How many points have less than their room to a box.
+    fn near(&self, [x, y, w, h]: [f32; 4]) -> usize {
+        let on = |(at, room): &&(At, f32)| {
+            let far = |v: f32, low: f32, long: f32| (low - v).max(v - low - long).max(0.0);
+            far(at[0], x, w).hypot(far(at[1], y, h)) < *room
+        };
+        let ends =
+            |low: f32, long: f32| [low - self.most, low + long + self.most].map(Points::square);
+        let ([left, right], [top, bottom]) = (ends(x, w), ends(y, h));
+        let (first, last) = (
+            self.squares.first_key_value(),
+            self.squares.last_key_value(),
+        );
+        let (Some(([first, _], _)), Some(([last, _], _))) = (first, last) else {
+            return 0;
+        };
+        let rows = top.max(*first)..=bottom.min(*last);
+        let squares = rows.flat_map(|row| self.squares.range([row, left]..=[row, right.max(left)]));
+        squares.flat_map(|(_, points)| points).filter(on).count()
+    }
+}
+
 /// What texts keep clear of.
 struct Taken {
-    /// Points along the lines, each with the room around it.
-    points: Vec<(At, f32)>,
+    points: Points,
     rects: Vec<[f32; 4]>,
     look: bool,
 }
 
 impl Taken {
     /// How much a box lies on what is there.
-    fn faults(&self, [x, y, w, h]: [f32; 4]) -> f32 {
+    fn faults(&self, rect: [f32; 4]) -> f32 {
         if !self.look {
             return 0.0;
         }
-        let on = |(at, room): &&(At, f32)| {
-            let far = |v: f32, low: f32, long: f32| (low - v).max(v - low - long).max(0.0);
-            far(at[0], x, w).hypot(far(at[1], y, h)) < *room
-        };
+        let [x, y, w, h] = rect;
         let over =
             |r: &&[f32; 4]| x < r[0] + r[2] && r[0] < x + w && y < r[1] + r[3] && r[1] < y + h;
-        let points = self.points.iter().filter(on).count();
-        points as f32 + 20.0 * self.rects.iter().filter(over).count() as f32
+        self.points.near(rect) as f32 + 20.0 * self.rects.iter().filter(over).count() as f32
     }
 
     /// The first of some places with the fewest faults.
@@ -112,7 +157,7 @@ fn radius(d: &FeynmanDiagram, at: usize, pen: &Sketch<'_>) -> f32 {
 /// each other.
 fn bends(d: &FeynmanDiagram, at: &[At]) -> Vec<f32> {
     let mut bends: Vec<_> = d.lines.iter().map(|l| l.bend.unwrap_or(0.0)).collect();
-    let mut groups = std::collections::BTreeMap::<[usize; 2], Vec<usize>>::new();
+    let mut groups = BTreeMap::<[usize; 2], Vec<usize>>::new();
     for (n, [a, b]) in d.ends.iter().enumerate() {
         if d.lines[n].bend.is_none() && a != b {
             groups.entry([*a.min(b), *a.max(b)]).or_default().push(n);
@@ -326,18 +371,20 @@ fn names(
 ) -> Vec<Option<[f32; 4]>> {
     let gap = pen.spacing().control;
     let mut taken = Taken {
-        points: Vec::new(),
+        points: Points::default(),
         rects: Vec::new(),
         look: d.lines.len() <= MOST_NAMES,
     };
-    for lead in leads {
+    // Where no name looks for a place, nobody asks for the points.
+    for lead in leads.iter().filter(|_| taken.look) {
         let count = (lead.way.long() / 4.0).ceil().clamp(1.0, MOST_LOOKS);
         let along = (0..=count as usize).map(|n| lead.way.long() * n as f32 / count);
         let points = along.map(|far| (lead.way.at(far).0, lead.high));
         taken.points.extend(points);
     }
     for (n, place) in at.iter().enumerate() {
-        taken.points.push((*place, radius(d, n, pen).max(gap)));
+        let room = radius(d, n, pen).max(gap);
+        taken.points.extend([(*place, room)]);
     }
     let middle = center(at);
     let mut boxes = vec![None; at.len()];
@@ -613,4 +660,27 @@ pub(super) fn draw(d: &FeynmanDiagram, pen: &mut Sketch<'_>) {
     let summary =
         "Incoming: {incoming}, outgoing: {outgoing}, vertices: {vertices}, loops: {loops}";
     pen.summarize(pen.words(summary, &values));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn points_near_a_box_are_those_of_all() {
+        let place = |n: usize| [(n * 37 % 401) as f32 - 200.0, (n * 91 % 307) as f32 - 150.0];
+        let all: Vec<(At, f32)> = (0..900).map(|n| (place(n), (n % 23) as f32)).collect();
+        let mut points = Points::default();
+        points.extend(all.iter().copied());
+        for n in 0..200 {
+            let [x, y] = place(n * 7 + 3);
+            let rect @ [_, _, w, h] = [x, y, (n * 13 % 300) as f32, (n % 40) as f32];
+            let near = |(at, room): &&(At, f32)| {
+                let off = [at[0] - at[0].clamp(x, x + w), at[1] - at[1].clamp(y, y + h)];
+                off[0].hypot(off[1]) < *room
+            };
+            assert_eq!(points.near(rect), all.iter().filter(near).count());
+        }
+        assert_eq!(Points::default().near([0.0; 4]), 0);
+    }
 }

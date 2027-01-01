@@ -6,11 +6,10 @@ use rune::{
 };
 use rune_kit::zoom_pan::{magnify_zoom_factor, wheel_zoom_factor};
 
+use super::dashes::{DASHES, count, dashed};
 use crate::model::base::effort::Room;
 use crate::model::canvas::{Dashes, Paint, Stroke, turned};
 
-/// The most dashes of one line; a line with more is drawn without them.
-const DASHES: f32 = 4_000.0;
 /// The most points of a grid.
 const POINTS: f32 = 12_000.0;
 
@@ -40,39 +39,6 @@ pub(crate) struct Placing {
     pub(crate) angle: f32,
     /// The middle of the box of the element, from its left top corner, in points of the drawing.
     pub(crate) middle: [f32; 2],
-}
-
-/// The parts of a line between the gaps, for a length of the dashes and of the gaps.
-fn dashed(points: &[[f32; 2]], dash: f32, gap: f32) -> Vec<Vec<[f32; 2]>> {
-    let mut out = Vec::new();
-    let mut now: Vec<[f32; 2]> = points.first().copied().into_iter().collect();
-    let (mut on, mut rest) = (true, dash);
-    for part in points.windows(2) {
-        let (a, b) = (part[0], part[1]);
-        let long = (b[0] - a[0]).hypot(b[1] - a[1]);
-        let mut done = 0.0;
-        while long - done > rest {
-            done += rest;
-            let t = done / long;
-            let at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            if on {
-                now.push(at);
-                out.push(std::mem::take(&mut now));
-            } else {
-                now = vec![at];
-            }
-            on = !on;
-            rest = if on { dash } else { gap };
-        }
-        rest -= long - done;
-        if on {
-            now.push(b);
-        }
-    }
-    if on && now.len() > 1 {
-        out.push(now);
-    }
-    out
 }
 
 /// The drawing of strokes, and where it stands in the view, from the left top corner of the box of
@@ -150,11 +116,7 @@ fn lined(
         ),
         Dashes::Dotted => (0.1, (3.0 * scale).max(2.5 * width)),
     };
-    let long: f32 = points
-        .windows(2)
-        .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
-        .sum();
-    if long / (dash + gap) > DASHES {
+    if count(&points, dash + gap) > DASHES {
         return shape.stroke(points, width, color);
     }
     dashed(&points, dash, gap)
@@ -272,21 +234,4 @@ pub(crate) fn canvas_rolled<S: 'static>(
                 over(s, CanvasRoll::Over([p.x, p.y]), tx);
             }
         })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::dashed;
-
-    #[test]
-    fn cnv012_dashes_go_around_corners() {
-        let parts = dashed(&[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], 8.0, 4.0);
-        assert_eq!(
-            parts,
-            [
-                vec![[0.0, 0.0], [8.0, 0.0]],
-                vec![[10.0, 2.0], [10.0, 10.0]],
-            ]
-        );
-    }
 }
