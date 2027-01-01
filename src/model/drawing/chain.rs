@@ -4,6 +4,7 @@ mod paint;
 mod places;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use std::collections::BTreeMap;
 
