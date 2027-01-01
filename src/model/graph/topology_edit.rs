@@ -144,6 +144,28 @@ impl Topology {
     }
 }
 
+/// Refuses names that are too long.
+fn check(change: &TopologyChange) -> Result<(), ModelError> {
+    match change {
+        TopologyChange::Add {
+            groups,
+            systems,
+            connections,
+        } => {
+            let names = groups.iter().map(|(_, group)| group.name.as_str());
+            let names = names.chain(systems.iter().map(|(_, system)| system.name.as_str()));
+            let details = systems
+                .iter()
+                .filter_map(|(_, system)| system.detail.as_deref());
+            let labels = connections.iter().filter_map(|(_, link)| link.title());
+            names.chain(details).chain(labels).try_for_each(check_name)
+        }
+        TopologyChange::Rename { name, .. } => check_name(name),
+        TopologyChange::Label { name, .. } => check_name(name.as_deref().unwrap_or_default()),
+        TopologyChange::Remove { .. } | TopologyChange::Place { .. } => Ok(()),
+    }
+}
+
 impl Editable for Topology {
     type Change = TopologyChange;
 
@@ -155,20 +177,11 @@ impl Editable for Topology {
     ///
     /// [`MOST_GRAPH_NAME`]: super::MOST_GRAPH_NAME
     fn apply(&mut self, change: &TopologyChange) -> Result<TopologyChange, ModelError> {
-        self.make(change, false)
+        check(change)?;
+        self.restore(change)
     }
 
-    fn take_back(&mut self, change: &TopologyChange) -> Result<TopologyChange, ModelError> {
-        self.make(change, true)
-    }
-}
-
-impl Topology {
-    fn make(
-        &mut self,
-        change: &TopologyChange,
-        takes_back: bool,
-    ) -> Result<TopologyChange, ModelError> {
+    fn restore(&mut self, change: &TopologyChange) -> Result<TopologyChange, ModelError> {
         let find = |id: &Id| self.parts().position(id).ok_or_else(|| unknown(id));
         let (mut groups, mut systems, mut links) = self.taken_apart();
         let count = groups.len();
@@ -180,15 +193,6 @@ impl Topology {
             } => {
                 if more.is_empty() && new.is_empty() && connections.is_empty() {
                     return Err(ModelError::InvalidDomain);
-                }
-                let names = more.iter().map(|(_, group)| group.name.as_str());
-                let names = names.chain(new.iter().map(|(_, system)| system.name.as_str()));
-                let details = new
-                    .iter()
-                    .filter_map(|(_, system)| system.detail.as_deref());
-                let labels = connections.iter().filter_map(|(_, link)| link.title());
-                for name in names.chain(details).chain(labels) {
-                    check_name(name, takes_back)?;
                 }
                 insert(&mut groups, more);
                 insert(&mut systems, new);
@@ -244,7 +248,6 @@ impl Topology {
                 }
             }
             TopologyChange::Rename { id, name } => {
-                check_name(name, takes_back)?;
                 let at = find(id)?;
                 let old = if at < count {
                     &mut groups[at].name
@@ -257,7 +260,6 @@ impl Topology {
                 }
             }
             TopologyChange::Label { id, name } => {
-                check_name(name.as_deref().unwrap_or_default(), takes_back)?;
                 let link = links.iter_mut().find(|link| link.id == *id);
                 let link = link.ok_or_else(|| unknown(id))?;
                 TopologyChange::Label {

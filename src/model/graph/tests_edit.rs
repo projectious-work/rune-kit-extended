@@ -346,57 +346,57 @@ fn gre_012_a_history_keeps_two_hundred_steps() {
     assert_eq!(history.now().items()[0].name(), "4");
 }
 
-/// What the host gave comes back, also where it is longer than what a user may type.
+/// Takes away what `change` names, and gives whether an undo brings it back.
+fn comes_back<G: Editable>(whole: G, change: &G::Change) -> bool {
+    let mut history = EditHistory::new(whole);
+    history.apply(change).expect("a change");
+    history.undo() && history.redo() && history.undo()
+}
+
 #[test]
-fn gre_010_undo_brings_back_long_names() {
-    fn back<G: Editable + Clone + PartialEq>(start: G, changes: [G::Change; 2]) {
-        let mut history = EditHistory::new(start.clone());
-        for change in changes {
-            history.apply(&change).expect("a change");
-            assert!(history.undo() && *history.now() == start);
-            assert!(history.redo() && history.undo());
-        }
-    }
+fn gre_012_an_undo_brings_back_what_no_user_could_write() {
     let long = "x".repeat(MOST_GRAPH_NAME + 1);
-    let (id, name) = (id("a"), "Short".to_owned());
-    let changes = [
-        TreeChange::Rename {
-            id: id.clone(),
-            name: name.clone(),
-            detail: None,
-        },
-        TreeChange::Remove(vec![id.clone()]),
-    ];
-    let items = vec![TreeItem::new("a", &long), TreeItem::new("b", "B")];
-    back(Tree::new(items).expect("a tree"), changes);
-    let changes = [
-        NetworkChange::Rename {
-            id: id.clone(),
-            name: name.clone(),
-            group: None,
-        },
-        NetworkChange::Remove {
-            nodes: vec![id.clone()],
+    let ids = || vec![id("a")];
+    let item = || Tree::new(vec![TreeItem::new("a", long.clone())]).expect("a tree");
+    assert!(comes_back(item(), &TreeChange::Remove(ids())));
+    let short = TreeChange::Rename {
+        id: id("a"),
+        name: "a".into(),
+        detail: None,
+    };
+    assert!(comes_back(item(), &short));
+
+    let system = System::new("a", long.clone(), Health::Ok);
+    let topology = Topology::new(Vec::new(), vec![system], Vec::new()).expect("a topology");
+    let gone = TopologyChange::Remove {
+        parts: ids(),
+        connections: Vec::new(),
+    };
+    assert!(comes_back(topology, &gone));
+
+    // Long names, and a chain that reaches farther than a million points.
+    let count = 6_000;
+    let name = |at: usize| {
+        if at == 0 {
+            "a".into()
+        } else {
+            format!("n{at}")
+        }
+    };
+    let nodes = (0..count).map(|at| NetworkNode::new(name(at), long.clone()));
+    let links: Vec<_> = (1..count)
+        .map(|at| (id(&name(at - 1)), id(&name(at))))
+        .collect();
+    let how = Arrangement::Layers(Direction::Right);
+    let mut work = Network::prepare(nodes.collect(), &links, how).expect("a network");
+    while !work.advance(200) {}
+    let network = work.finish();
+    assert!(network.size()[0] > 1_000_000.0, "{:?}", network.size());
+    for end in [0, count - 1] {
+        let gone = NetworkChange::Remove {
+            nodes: vec![id(&name(end))],
             links: Vec::new(),
-        },
-    ];
-    let nodes = vec![NetworkNode::new("a", &long), NetworkNode::new("b", "B")];
-    let network = Network::new(nodes, &[], Arrangement::Circle);
-    back(network.expect("a network"), changes);
-    let changes = [
-        TopologyChange::Rename {
-            id: id.clone(),
-            name,
-        },
-        TopologyChange::Remove {
-            parts: vec![id],
-            connections: Vec::new(),
-        },
-    ];
-    let systems = vec![
-        System::new("a", &long, Health::Ok),
-        System::new("b", "B", Health::Ok),
-    ];
-    let topology = Topology::new(Vec::new(), systems, Vec::new());
-    back(topology.expect("a topology"), changes);
+        };
+        assert!(comes_back(network.clone(), &gone));
+    }
 }

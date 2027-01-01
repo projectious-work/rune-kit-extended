@@ -1,15 +1,20 @@
 //! The elements of a graph: nodes, lines with their arrows, and the words for them.
 
-use rune::{Color, El, Icon, TxHandler, col, el, icon, row, text};
+use std::collections::BTreeSet;
+
+use rune::{Color, El, Icon, OpticalSize, TextStyle, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::data::{Graph, GraphItem};
+use crate::model::base::effort::{self, Room};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{ArrowTip, GraphTokens, Measures, caption, measures};
+use crate::view::tokens::{ArrowTip, GraphTokens, Measures, Space, caption, measures};
 
 /// The most nodes and links that one build draws.
 const MAX_NODES: usize = 1_000;
 const MAX_LINKS: usize = 2_000;
+/// The most everyday letters of all texts of one build, far more than a pane has room for side by side.
+const MAX_LETTERS: usize = 160_000;
 /// Below this scale no text is built: it could not be read.
 const READABLE: f32 = 0.35;
 /// The most names that a sentence lists.
@@ -26,6 +31,8 @@ pub(super) struct Picture<'a> {
     pub(super) selected: Option<&'a GraphItem>,
     /// The part of the graph to build, in the host's positions.
     pub(super) visible: [f32; 4],
+    /// The part that the pane shows; outside of it no text is built.
+    pub(super) seen: [f32; 4],
     /// The host's position of the corner of the content, and the size of the content.
     pub(super) corner: [f32; 2],
     pub(super) size: [f32; 2],
@@ -37,6 +44,31 @@ pub(super) struct Picture<'a> {
     pub(super) press: Option<&'a dyn Fn(GraphItem) -> TxHandler>,
     /// Whether the pane takes the presses and drags, because the user edits.
     pub(super) edits: bool,
+}
+
+impl Picture<'_> {
+    /// Letters at the scale of the picture, as wide as at the natural size. They have the size that they
+    /// show instead of being scaled, so that they are kept from one picture to the next.
+    fn letters(&self, style: TextStyle) -> TextStyle {
+        TextStyle {
+            size: style.size * self.scale,
+            line_height: style.line_height * self.scale,
+            tracking: style.tracking * self.scale,
+            optical_size: match style.optical_size {
+                OpticalSize::Auto => OpticalSize::Fixed(style.size),
+                own => own,
+            },
+            ..style
+        }
+    }
+
+    /// A position of the host from the corner of the content, at the scale of the picture.
+    fn place(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        [
+            (x - self.corner[0]) * self.scale,
+            (y - self.corner[1]) * self.scale,
+        ]
+    }
 }
 
 /// The content of the pane, and whether something near it was left out.
@@ -51,6 +83,78 @@ struct Look {
     layout: Measures,
 }
 
+/// The texts that a build has room for, by the positions of their nodes and links. Where many lie on one
+/// spot, the others show their box only.
+#[derive(Default)]
+struct Texts {
+    names: BTreeSet<usize>,
+    labels: BTreeSet<usize>,
+    details: BTreeSet<usize>,
+}
+
+impl Texts {
+    /// The selection comes first, then names before the names of links and second lines.
+    fn of(
+        p: &Picture<'_>,
+        nodes: &BTreeSet<usize>,
+        links: &BTreeSet<usize>,
+        routes: &[Vec<[f32; 2]>],
+    ) -> Texts {
+        let mut texts = Texts::default();
+        if p.scale < READABLE {
+            return texts;
+        }
+        let (room, mut left) = (Room::new(), MAX_LETTERS);
+        let mut takes = |text: &str| {
+            let text = effort::name(text);
+            let Some(rest) = left.checked_sub(effort::letters(&text)) else {
+                return false;
+            };
+            let fits = room.takes(&text);
+            if fits {
+                left = rest;
+            }
+            fits
+        };
+        let [x0, y0, x1, y1] = p.seen;
+        let (wide, high) = (p.node[0], p.node[1]);
+        let touches = |[x, y]: [f32; 2]| x <= x1 && y <= y1 && x + wide >= x0 && y + high >= y0;
+        let mut nodes: Vec<usize> = nodes.iter().take(MAX_NODES).copied().collect();
+        nodes.retain(|at| touches(p.graph.nodes[*at].at()));
+        let mut links: Vec<usize> = links.iter().take(MAX_LINKS).copied().collect();
+        let space = measures(p.kit).space;
+        links.retain(|at| {
+            let ([x, y], level) = longest(&routes[*at]);
+            let level = level.map(|long| long * p.scale);
+            let half = name_width(p, space, level) / p.scale / 2.0;
+            x - half <= x1 && x + half >= x0 && y - high <= y1 && y + high >= y0
+        });
+        nodes.sort_by_key(|at| !is_selected(p, GraphItem::Node(p.graph.nodes[*at].id().clone())));
+        links.sort_by_key(|at| !is_selected(p, GraphItem::Link(p.graph.links[*at].id().clone())));
+        for &at in &nodes {
+            if takes(p.graph.nodes[at].name()) {
+                texts.names.insert(at);
+            }
+        }
+        for &at in &links {
+            if p.graph.links[at].name().is_some_and(&mut takes) {
+                texts.labels.insert(at);
+            }
+        }
+        for &at in &nodes {
+            let second = p.graph.nodes[at].second_line();
+            if second.is_some_and(&mut takes) {
+                texts.details.insert(at);
+            }
+        }
+        texts
+    }
+}
+
+fn is_selected(p: &Picture<'_>, item: GraphItem) -> bool {
+    p.selected == Some(&item)
+}
+
 pub(super) fn draw(p: &Picture<'_>) -> Drawn {
     let look = Look {
         tokens: p.kit.ext::<GraphTokens>().into_owned(),
@@ -61,10 +165,11 @@ pub(super) fn draw(p: &Picture<'_>) -> Drawn {
     let (nodes, links) = p.graph.near([x0 - p.node[0], y0 - p.node[1], x1, y1]);
     let left_out = nodes.len() > MAX_NODES || links.len() > MAX_LINKS;
     let routes = p.graph.lines(p.node, step(p.kit));
+    let texts = Texts::of(p, &nodes, &links, &routes);
     let mut lines = Vec::new();
     let mut marks = Vec::new();
     for &at in links.iter().take(MAX_LINKS) {
-        let (order, line, mark) = link(p, &look, at, &routes[at]);
+        let (order, line, mark) = link(p, &look, &texts, at, &routes[at]);
         lines.push((order, at, line));
         if p.scale >= READABLE {
             marks.push(mark);
@@ -76,12 +181,15 @@ pub(super) fn draw(p: &Picture<'_>) -> Drawn {
         .into_iter()
         .map(|(_, at, line)| {
             let key = format!("{}/line/{}", p.key, p.graph.links[at].id().key_part());
-            arrow_el(key, line, p.kit.c.bg_base)
+            arrow_el(key, line, p.scale, p.kit.c.bg_base)
         })
         .collect::<Vec<_>>();
-    let nodes = nodes.iter().take(MAX_NODES).map(|&at| node(p, &look, at));
+    let nodes = nodes
+        .iter()
+        .take(MAX_NODES)
+        .map(|&at| node(p, &look, &texts, at));
     let el = el()
-        .size(p.size[0], p.size[1])
+        .size(p.size[0] * p.scale, p.size[1] * p.scale)
         .children(lines)
         .children(marks)
         .children(nodes.collect::<Vec<_>>());
@@ -107,46 +215,52 @@ fn pressable(p: &Picture<'_>, element: El, item: GraphItem) -> El {
     }
 }
 
-fn node(p: &Picture<'_>, look: &Look, at: usize) -> El {
+fn node(p: &Picture<'_>, look: &Look, texts: &Texts, at: usize) -> El {
     let Some(node) = p.graph.nodes.get(at) else {
         return el();
     };
     let item = GraphItem::Node(node.id().clone());
     let selected = p.selected == Some(&item);
-    let (tokens, layout) = (&look.tokens, &look.layout);
+    let (tokens, layout, scale) = (&look.tokens, &look.layout, p.scale);
     let (width, border) = match (selected, node.has_error()) {
         (true, _) => (layout.shape.line_strong, tokens.highlight),
         (false, true) => (layout.shape.line_strong, tokens.error),
         (false, false) => (layout.shape.line, tokens.node_border),
     };
-    let [x, y] = node.at();
+    let [x, y] = p.place(node.at());
     let mut body = col()
         .key(format!("{}/node/{}", p.key, node.id().key_part()))
-        .absolute(x - p.corner[0], y - p.corner[1])
-        .size(p.node[0], p.node[1])
+        .absolute(x, y)
+        .size(p.node[0] * scale, p.node[1] * scale)
         .justify_center()
-        .gap(layout.space.hairline)
-        .px(layout.space.related + layout.space.control)
-        .radius(layout.shape.control)
+        .gap(layout.space.hairline * scale)
+        .px((layout.space.related + layout.space.control) * scale)
+        .radius(layout.shape.control * scale)
         .fill(tokens.node_bg)
-        .border(width, border);
-    if p.scale >= READABLE {
-        let mut first = row().gap(layout.space.control).items_center().min_w(0.0);
+        .border(width * scale, border);
+    if scale >= READABLE {
+        let mut first = row()
+            .gap(layout.space.control * scale)
+            .items_center()
+            .min_w(0.0);
         if node.has_error() {
-            first = first.child(icon(&glyphs::WARNING, layout.icon.small).color(tokens.error));
+            first = first
+                .child(icon(&glyphs::WARNING, layout.icon.small * p.scale).color(tokens.error));
         }
-        let name = text(node.name().to_owned()).font(p.kit.ty.ui_medium);
-        let name = name.color(tokens.node_text).truncate().min_w(0.0);
-        body = body.child(first.child(name));
-        if let Some(detail) = node.second_line() {
-            let detail = text(detail.to_owned()).font(caption(p.kit));
+        if texts.names.contains(&at) {
+            let name = text(effort::name(node.name())).font(p.letters(p.kit.ty.ui_medium));
+            first = first.child(name.color(tokens.node_text).truncate().min_w(0.0));
+        }
+        body = body.child(first);
+        if let Some(detail) = node.second_line().filter(|_| texts.details.contains(&at)) {
+            let detail = text(effort::name(detail)).font(p.letters(caption(p.kit)));
             body = body.child(detail.color(p.kit.c.text_muted).truncate().min_w(0.0));
         }
     }
     pressable(p, body, item)
 }
 
-/// A line with an arrow at its end, in points of the picture.
+/// A line with an arrow at its end, in points of the pane.
 struct Arrow {
     /// Its corners; each part runs along an axis.
     points: Vec<[f32; 2]>,
@@ -183,7 +297,7 @@ static UP: Icon = head(
 );
 
 /// The elements of an arrow. A band of the color `ground` keeps it apart from the lines below.
-fn arrow_el(key: String, arrow: Arrow, ground: Color) -> El {
+fn arrow_el(key: String, arrow: Arrow, scale: f32, ground: Color) -> El {
     let mut points = arrow.points;
     let mut tip = None;
     if let [.., before, end] = points.as_mut_slice() {
@@ -220,7 +334,9 @@ fn arrow_el(key: String, arrow: Arrow, ground: Color) -> El {
         parts.collect::<Vec<_>>()
     };
     // From afar it would hide too much.
-    let band = tip.is_some().then(|| line(arrow.width + BAND, ground));
+    let band = tip
+        .is_some()
+        .then(|| line(arrow.width + BAND * scale, ground));
     el().key(key)
         .absolute(0.0, 0.0)
         .a11y_hidden()
@@ -241,7 +357,13 @@ fn chosen(p: &Picture<'_>, at: usize) -> bool {
 }
 
 /// The line of a link, with whether it belongs to the selection, and what can be pressed on it.
-fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool, bool), Arrow, El) {
+fn link(
+    p: &Picture<'_>,
+    look: &Look,
+    texts: &Texts,
+    at: usize,
+    points: &[[f32; 2]],
+) -> ((bool, bool), Arrow, El) {
     let tokens = &look.tokens;
     let link = &p.graph.links[at];
     let chosen = chosen(p, at);
@@ -261,20 +383,17 @@ fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool,
     } else {
         tokens.edge_width
     };
-    let points: Vec<_> = points
-        .iter()
-        .map(|[x, y]| [x - p.corner[0], y - p.corner[1]])
-        .collect();
-    let mark = chip(p, look, at, longest(&points));
+    let points: Vec<_> = points.iter().map(|point| p.place(*point)).collect();
+    let mark = chip(p, look, texts.labels.contains(&at), at, longest(&points));
     let arrow = Arrow {
         points,
         // A line keeps its width on the screen when the picture is small.
-        width: line / p.scale.min(1.0),
+        width: line * p.scale.max(1.0),
         color,
         head: if p.scale < READABLE {
             0.0
         } else {
-            ArrowTip::of(line).length
+            ArrowTip::of(line).length * p.scale
         },
     };
     ((chosen, link.has_error()), arrow, mark)
@@ -294,34 +413,49 @@ pub(super) fn longest(points: &[[f32; 2]]) -> ([f32; 2], Option<f32>) {
     )
 }
 
+/// How much room the name of a link has, on a level part of its line that is so long in the pane.
+fn name_width(p: &Picture<'_>, space: Space, level: Option<f32>) -> f32 {
+    level.map_or(p.node[0] * p.scale / 2.0, |long| {
+        // The arrow and a piece of the line stay in sight.
+        long - (2.0 * space.related * p.scale.max(1.0)).max(4.0 * space.related * p.scale)
+    })
+}
+
 /// The place on a line that can be pressed, with the name of the link and the sign of an error.
-fn chip(p: &Picture<'_>, look: &Look, at: usize, ([x, y], room): ([f32; 2], Option<f32>)) -> El {
+fn chip(
+    p: &Picture<'_>,
+    look: &Look,
+    named: bool,
+    at: usize,
+    ([x, y], room): ([f32; 2], Option<f32>),
+) -> El {
     let (tokens, layout) = (&look.tokens, &look.layout);
     let link = &p.graph.links[at];
-    let target = layout.icon.large;
+    let scale = p.scale;
+    let target = layout.icon.large * scale;
     let mut body = row().justify_center().items_center().h(target);
     // On the screen it stays apart from the nodes at both ends.
-    let apart = 2.0 * layout.space.related / p.scale.min(1.0);
+    let apart = 2.0 * layout.space.related * scale.max(1.0);
     let mut width = room.map_or(target, |room| {
-        target.min((room - apart).max(layout.space.related))
+        target.min((room - apart).max(layout.space.related * scale))
     });
     if link.name().is_some() || link.has_error() {
-        // The arrow and a piece of the line stay in sight.
-        let named = room.map_or(p.node[0] / 2.0, |room| {
-            room - apart.max(4.0 * layout.space.related)
-        });
-        width = width.max(named);
+        width = width.max(name_width(p, layout.space, room));
+    }
+    let name = link.name().filter(|_| named);
+    if name.is_some() || link.has_error() {
         let mut sign = row()
             .items_center()
             .min_w(0.0)
-            .gap(layout.space.hairline)
-            .px(layout.space.control)
+            .gap(layout.space.hairline * scale)
+            .px(layout.space.control * scale)
             .fill(p.kit.c.bg_base);
         if link.has_error() {
-            sign = sign.child(icon(&glyphs::WARNING, layout.icon.small).color(tokens.error));
+            sign =
+                sign.child(icon(&glyphs::WARNING, layout.icon.small * p.scale).color(tokens.error));
         }
-        if let Some(name) = link.name() {
-            let name = text(name.to_owned()).font(caption(p.kit));
+        if let Some(name) = name {
+            let name = text(effort::name(name)).font(p.letters(caption(p.kit)));
             sign = sign.child(name.color(tokens.edge_label).truncate().min_w(0.0));
         }
         body = body.child(sign);

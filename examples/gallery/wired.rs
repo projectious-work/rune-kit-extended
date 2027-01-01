@@ -140,6 +140,17 @@ pub fn rewritten(text: &str, before: &GraphData, now: &GraphData) -> String {
     first.join("\n") + "\n"
 }
 
+/// Whether both are the same as a text.
+pub fn same(one: &GraphData, other: &GraphData) -> bool {
+    let lines = |data: &GraphData| {
+        let nodes = data.nodes().iter().map(node_line);
+        let mut lines: Vec<_> = nodes.chain(data.links().iter().map(link_line)).collect();
+        lines.sort();
+        lines
+    };
+    lines(one) == lines(other)
+}
+
 fn found<'a>(data: &'a GraphData, id: &str) -> Option<&'a GraphNode> {
     data.nodes().iter().find(|node| node.id().as_str() == id)
 }

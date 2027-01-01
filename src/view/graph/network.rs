@@ -14,7 +14,7 @@ use rune_kit::{Button, ButtonVariant, Kit};
 
 #[cfg(feature = "node-editor")]
 pub use self::change::{GraphChange, GraphData};
-use super::board::{self, Board, Grab, Reach, Tap, scaled_from};
+use super::board::{self, Board, Grab, Reach, Tap};
 use super::data::{Graph, GraphItem, GraphLink, GraphNode, Walk};
 #[cfg(feature = "node-editor")]
 use super::editing::{Edits, GraphEdit, Hand};
@@ -22,7 +22,7 @@ use super::editing::{Edits, GraphEdit, Hand};
 use super::editing_view;
 use super::pane::{self, Move};
 use super::picture::{self, Picture, item_text, summary};
-use crate::model::base::{Loadable, ModelError};
+use crate::model::base::{Loadable, ModelError, effort};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{Act, StatePanel, loadable};
 use crate::view::tokens::{caption, measures};
@@ -53,6 +53,8 @@ pub struct GraphState {
     page: usize,
     /// The size of a node as last built, for the keys that bring a node into view.
     node_size: Cell<[f32; 2]>,
+    /// The scale of the last picture.
+    drawn_at: Cell<f32>,
     /// How far apart lines run, as last built.
     #[cfg(feature = "node-editor")]
     step: Cell<f32>,
@@ -90,6 +92,7 @@ impl GraphState {
             anchor: None,
             page: 0,
             node_size: Cell::new([0.0; 2]),
+            drawn_at: Cell::new(0.0),
             #[cfg(feature = "node-editor")]
             step: Cell::new(0.0),
             #[cfg(feature = "node-editor")]
@@ -297,7 +300,7 @@ impl<S: 'static> Hands<S> {
         }
         state.reveal(tx);
         let said = summary(&state.graph, state.selected.as_ref(), &self.messages);
-        tx.announce(said, LiveRegion::Polite);
+        tx.announce(effort::brief(said), LiveRegion::Polite);
         self.report(s, GraphEvent::Selected(item), tx);
     }
 
@@ -550,6 +553,7 @@ impl<S: 'static> GraphView<S> {
             graph,
             selected: state.selected.as_ref(),
             visible: state.visible(),
+            seen: state.board.visible(),
             corner,
             size,
             node,
@@ -559,6 +563,16 @@ impl<S: 'static> GraphView<S> {
             press: (!edits).then_some(&press),
             edits,
         });
+        let [x, y] = state.board.place(corner);
+        let content = drawn.el.absolute(x, y);
+        // All parts follow a zoom at once. Letters that change their size over many pictures would also
+        // be much work.
+        let scale = state.board.scale();
+        let content = if state.drawn_at.replace(scale) == scale {
+            content
+        } else {
+            content.instant_changes()
+        };
         let name = fill_name(&self.label, state, &hands.messages);
         let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
         let view = board::pane(
@@ -570,7 +584,7 @@ impl<S: 'static> GraphView<S> {
             move |s, tap, tx| taps.tap(s, tap, tx),
         )
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx))
-        .child(scaled_from(&state.board, corner, size, vec![drawn.el]));
+        .child(content);
         #[cfg(feature = "node-editor")]
         let view = if edits {
             view.children(editing_view::over(state, hands, viewport, kit))
@@ -599,7 +613,7 @@ fn list<S: 'static>(state: &GraphState, hands: &Hands<S>, kit: &Kit) -> El {
         let item = state.graph.node_item(at)?;
         let name = item_text(&state.graph, &item, messages);
         let current = state.selected.as_ref() == Some(&item);
-        let button = Button::new(name.clone())
+        let button = Button::new(effort::name(&name).into_owned())
             .variant(ButtonVariant::Ghost)
             .press_on_return(true)
             .on_press(hands.press(item, None))
@@ -620,7 +634,7 @@ fn list<S: 'static>(state: &GraphState, hands: &Hands<S>, kit: &Kit) -> El {
         .gap(layout.space.related)
         .self_stretch()
         .child(
-            text(said)
+            text(effort::brief(said))
                 .key(format!("{}/summary", state.key))
                 .role("status")
                 .font(caption(kit))
@@ -697,6 +711,7 @@ pub(in crate::view) fn story_graph(state: &GraphState, kit: &Kit) -> El {
         graph: &state.graph,
         selected: state.selected.as_ref(),
         visible: state.graph.bounds,
+        seen: state.graph.bounds,
         corner,
         size,
         node,

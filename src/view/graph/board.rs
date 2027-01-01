@@ -8,6 +8,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use rune::{Cursor, Drag, El, Phase, Tx, el};
+#[cfg(any(feature = "drawings", feature = "node-editor"))]
 use rune_kit::Kit;
 use rune_kit::zoom_pan::{CanvasBounds, DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
 
@@ -16,6 +17,7 @@ pub(super) use self::overview::{Overview, bar, overview, overview_map, overview_
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use crate::view::patterns::Fold;
 use crate::view::render::{Roll, rolled};
+#[cfg(any(feature = "drawings", feature = "node-editor"))]
 use crate::view::tokens::measures;
 
 /// How a drawing is looked at.
@@ -399,17 +401,7 @@ pub(super) fn pane<S: 'static>(
 
 /// The content at its natural size, drawn at the scale and place of the board.
 pub(super) fn scaled(board: &Board, size: [f32; 2], children: Vec<El>) -> El {
-    scaled_from(board, [0.0; 2], size, children)
-}
-
-/// Like [`scaled`], where the children count from the point `corner` of the content.
-pub(super) fn scaled_from(
-    board: &Board,
-    corner: [f32; 2],
-    size: [f32; 2],
-    children: Vec<El>,
-) -> El {
-    let [x, y] = board.place(corner);
+    let [x, y] = board.place([0.0; 2]);
     el().absolute(x, y)
         .size(size[0].max(1.0), size[1].max(1.0))
         .origin(0.0, 0.0)

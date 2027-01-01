@@ -205,7 +205,11 @@ impl Diagrams {
         let text = wired::rewritten(self.services.text(), &before, self.history.now());
         if text != self.services.text() {
             self.services.rewrite(&text);
-            self.services.read();
+            // With its mistake gone, the text may say more than was drawn.
+            let read = self.services.read();
+            if read.is_some_and(|data| !wired::same(&data, self.history.now())) {
+                self.connect();
+            }
         }
     }
 

@@ -1,6 +1,6 @@
 //! What a user edits in a [`GraphView`](super::GraphView): the nodes and links with their changes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::data::{Graph, GraphLink, GraphNode, REACH};
 use crate::model::base::{Id, ModelError};
@@ -94,23 +94,7 @@ impl GraphData {
         &mut self,
         nodes: &[(usize, GraphNode)],
         links: &[(usize, GraphLink)],
-        takes_back: bool,
     ) -> Result<GraphChange, ModelError> {
-        for (_, node) in nodes {
-            check_name(&node.name, takes_back)?;
-            check_name(node.detail.as_deref().unwrap_or_default(), takes_back)?;
-        }
-        for (_, link) in links {
-            check_name(link.label.as_deref().unwrap_or_default(), takes_back)?;
-        }
-        for (count, most, limit) in [
-            (self.nodes.len() + nodes.len(), MOST_NODES, "graph_nodes"),
-            (self.links.len() + links.len(), MOST_LINKS, "graph_links"),
-        ] {
-            if count > most && !takes_back {
-                return Err(ModelError::LimitExceeded { limit });
-            }
-        }
         let mut new = self.clone();
         insert(&mut new.nodes, nodes);
         insert(&mut new.links, links);
@@ -142,6 +126,7 @@ impl GraphData {
     }
 
     fn put(&mut self, places: &[(Id, [f32; 2])]) -> Result<GraphChange, ModelError> {
+        let all: BTreeMap<&Id, usize> = self.nodes.iter().map(GraphNode::id).zip(0..).collect();
         let mut seen = BTreeSet::new();
         let mut spots = Vec::with_capacity(places.len());
         for (index, (id, place)) in places.iter().enumerate() {
@@ -154,8 +139,7 @@ impl GraphData {
             if place.iter().any(|v| v.abs() > REACH) {
                 return Err(ModelError::InvalidDomain);
             }
-            let at = self.nodes.iter().position(|node| node.id == *id);
-            spots.push(at.ok_or_else(|| unknown(id))?);
+            spots.push(*all.get(id).ok_or_else(|| unknown(id))?);
         }
         let old = spots.iter().zip(places).map(|(&at, (id, place))| {
             let before = std::mem::replace(&mut self.nodes[at].at, *place);
@@ -165,27 +149,49 @@ impl GraphData {
     }
 }
 
+/// Refuses names that are too long.
+fn check(change: &GraphChange) -> Result<(), ModelError> {
+    let both = |name: &str, more: Option<&str>| {
+        check_name(name)?;
+        check_name(more.unwrap_or_default())
+    };
+    match change {
+        GraphChange::Add { nodes, links } => {
+            let mut labels = links.iter().map(|(_, link)| link.name());
+            labels.try_for_each(|label| both("", label))?;
+            let mut nodes = nodes.iter().map(|(_, node)| node);
+            nodes.try_for_each(|node| both(node.name(), node.second_line()))
+        }
+        GraphChange::Rename { name, detail, .. } => both(name, detail.as_deref()),
+        GraphChange::Label { label, .. } => both("", label.as_deref()),
+        GraphChange::Remove { .. } | GraphChange::Move(_) => Ok(()),
+    }
+}
+
 impl Editable for GraphData {
     type Change = GraphChange;
 
     fn apply(&mut self, change: &GraphChange) -> Result<GraphChange, ModelError> {
-        self.make(change, false)
+        check(change)?;
+        if let GraphChange::Add { nodes, links } = change {
+            for (count, most, limit) in [
+                (self.nodes.len() + nodes.len(), MOST_NODES, "graph_nodes"),
+                (self.links.len() + links.len(), MOST_LINKS, "graph_links"),
+            ] {
+                if count > most {
+                    return Err(ModelError::LimitExceeded { limit });
+                }
+            }
+        }
+        self.restore(change)
     }
 
-    fn take_back(&mut self, change: &GraphChange) -> Result<GraphChange, ModelError> {
-        self.make(change, true)
-    }
-}
-
-impl GraphData {
-    fn make(&mut self, change: &GraphChange, takes_back: bool) -> Result<GraphChange, ModelError> {
+    fn restore(&mut self, change: &GraphChange) -> Result<GraphChange, ModelError> {
         match change {
-            GraphChange::Add { nodes, links } => self.add(nodes, links, takes_back),
+            GraphChange::Add { nodes, links } => self.add(nodes, links),
             GraphChange::Remove { nodes, links } => self.remove(nodes, links),
             GraphChange::Move(places) => self.put(places),
             GraphChange::Rename { id, name, detail } => {
-                check_name(name, takes_back)?;
-                check_name(detail.as_deref().unwrap_or_default(), takes_back)?;
                 let node = self.node(id)?;
                 Ok(GraphChange::Rename {
                     id: id.clone(),
@@ -194,7 +200,6 @@ impl GraphData {
                 })
             }
             GraphChange::Label { id, label } => {
-                check_name(label.as_deref().unwrap_or_default(), takes_back)?;
                 let mut links = self.links.iter_mut();
                 let link = links.find(|link| link.id == *id);
                 let link = link.ok_or_else(|| unknown(id))?;

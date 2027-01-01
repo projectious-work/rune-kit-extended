@@ -339,6 +339,17 @@ fn a_graph_and_its_text_change_together() {
     click(&mut rt, "diagrams/graph/edit/delete");
     let rest = "b \"B2\" at 1, 0\nc \"C\" at 2, 0\nb -> c\nc -> \n";
     assert_eq!(text(&rt), rest);
+
+    // Once the mistake is gone with its node, the rest of the text is drawn.
+    write(&mut rt, "a \"A\" x at 0, 0\nb \"B\" at 1, 0\n");
+    write(
+        &mut rt,
+        "a \"A\" x at 0, 0\nb \"B at 1, 0\nc \"C\" at 2, 0\n",
+    );
+    click(&mut rt, "diagrams/graph/node/b");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    assert_eq!(said(&rt, "diagrams/graph-text/status"), "Drawn as written");
+    assert!(!is_gone(&rt, "diagrams/graph/node/c"));
     click(&mut rt, "diagrams/graph/reset");
     assert_eq!(text(&rt), before);
 }

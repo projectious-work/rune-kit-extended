@@ -25,13 +25,15 @@ pub trait Editable {
     /// The [`ModelError`] that says why the change does not fit.
     fn apply(&mut self, change: &Self::Change) -> Result<Self::Change, ModelError>;
 
-    /// Makes a change that [`Editable::apply`] or this gave, as an undo does. What was there before may
-    /// exceed the limits for what a user adds, such as the length of a name, and comes back all the same.
+    /// Makes a step of an [`EditHistory`] back or forth. It only brings what was there before, also what
+    /// is longer or farther away than [`Editable::apply`] takes from a user.
+    ///
+    /// Not for what a user enters or others send: that goes through [`Editable::apply`], which checks it.
     ///
     /// # Errors
     ///
-    /// Those of [`Editable::apply`] without these limits.
-    fn take_back(&mut self, change: &Self::Change) -> Result<Self::Change, ModelError> {
+    /// The [`ModelError`] that says why the step does not fit any more; then nothing changes.
+    fn restore(&mut self, change: &Self::Change) -> Result<Self::Change, ModelError> {
         self.apply(change)
     }
 }
@@ -123,7 +125,7 @@ fn step<G: Editable>(now: &mut G, from: &mut Vec<G::Change>, to: &mut Vec<G::Cha
     let Some(change) = from.pop() else {
         return false;
     };
-    let Ok(back) = now.take_back(&change) else {
+    let Ok(back) = now.restore(&change) else {
         // The host changed what the step names; it stays for the time when it fits again.
         from.push(change);
         return false;
@@ -132,10 +134,10 @@ fn step<G: Editable>(now: &mut G, from: &mut Vec<G::Change>, to: &mut Vec<G::Cha
     true
 }
 
-/// Refuses a name that is too long to be one, other than where a change is taken `back`.
-pub(crate) fn check_name(name: &str, back: bool) -> Result<(), ModelError> {
+/// Refuses a name that is too long to be one.
+pub(crate) fn check_name(name: &str) -> Result<(), ModelError> {
     // Letters are counted only where the bytes could be too many.
-    if !back && name.len() > MOST_GRAPH_NAME && name.chars().count() > MOST_GRAPH_NAME {
+    if name.len() > MOST_GRAPH_NAME && name.chars().count() > MOST_GRAPH_NAME {
         return Err(ModelError::LimitExceeded {
             limit: "graph_name",
         });

@@ -4,6 +4,8 @@
 //! Everyday text stays far below the limits. What stands together is measured together, because many
 //! texts below a limit can be too much as well as one above it.
 
+#[cfg(feature = "diagrams")]
+use std::borrow::Cow;
 #[cfg(feature = "patterns")]
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -29,6 +31,15 @@ const LITTLE: usize = 100_000;
 /// The most letters that are shown of a text over the limit, or that one piece of it holds.
 #[cfg(feature = "patterns")]
 const SHOWN: usize = 1_000;
+
+/// The most letters of a name on one line, those of them that make room for marks, and how many such names are
+/// in view at the same time.
+#[cfg(feature = "diagrams")]
+const NAME: usize = 200;
+#[cfg(feature = "diagrams")]
+const NAME_PLACES: usize = 60;
+#[cfg(feature = "diagrams")]
+const NAMES: usize = 50;
 
 /// The most marks that cost much each in a text that ends early.
 #[cfg(feature = "patterns")]
@@ -837,6 +848,50 @@ pub(crate) fn brief(mut text: String) -> String {
     text
 }
 
+/// A name on one line, such as the title of a task. It ends where no line shows more of it, and one with
+/// more marks than letters have room for earlier. As many as a view has lines are no work together,
+/// so a view needs no [`Room`] for them.
+#[cfg(feature = "diagrams")]
+pub(crate) fn name(text: &str) -> Cow<'_, str> {
+    let (mut measure, mut piled, mut rare, mut wide) = (Measure::new(), Piled::default(), 0, 0);
+    let fits = text.chars().take_while(|&c| {
+        measure.add(c);
+        piled.over += above_units(c);
+        piled.pile(c);
+        if takes_room(c) || is_spacing(c) {
+            wide += 1;
+            if wide <= NAME_PLACES {
+                piled.make_room([c].into_iter());
+            }
+        }
+        rare += usize::from(is_rare(c));
+        measure.long <= NAME
+            && rare + measure.alone / RARE_WORK <= MARKS
+            && measure.work().saturating_sub(measure.alone) <= LITTLE
+            && piled.over <= PILED / NAMES
+            && piled.all() <= PILED_ALL / NAMES
+    });
+    let letters = fits.count();
+    if text.chars().nth(letters).is_none() {
+        return Cow::Borrowed(text);
+    }
+    let mut text: String = text.chars().take(letters).collect();
+    text.push('…');
+    Cow::Owned(text)
+}
+
+/// How many everyday letters a text counts as when it gets another size. Those of scripts that join, or
+/// that carry their vowels, are more work.
+#[cfg(feature = "diagrams")]
+pub(crate) fn letters(text: &str) -> usize {
+    let one = |c: char| match u32::from(c) {
+        0x0900..=0x109F | 0x1700..=0x1CFF | 0xA800..=0xABFF | 0x1_0A00..=0x1_EFFF => 40,
+        0x0300..=0x036F | 0x0590..=0x08FF | 0x1100..=0x16FF | 0xFB1D..=0xFEFF | 0x1_F000.. => 8,
+        _ => 1,
+    };
+    text.chars().map(one).sum()
+}
+
 /// What the texts that one view shows at the same time may cost together.
 #[cfg(feature = "patterns")]
 pub(crate) struct Room(Cell<usize>, RefCell<Rare>, Cell<Piled>);
@@ -855,7 +910,7 @@ impl Room {
     }
 
     /// Whether a text still fits, which takes its room.
-    fn takes(&self, text: &str) -> bool {
+    pub(crate) fn takes(&self, text: &str) -> bool {
         self.holds(|piled| piled.add(text)) && self.lays_out(text)
     }
 

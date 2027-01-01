@@ -50,6 +50,22 @@ impl Tree {
     }
 }
 
+/// Refuses names that are too long.
+fn check(change: &TreeChange) -> Result<(), ModelError> {
+    let both = |name: &str, detail: Option<&str>| {
+        check_name(name)?;
+        check_name(detail.unwrap_or_default())
+    };
+    match change {
+        TreeChange::Add(new) => {
+            let mut new = new.iter();
+            new.try_for_each(|(_, item)| both(&item.name, item.second_line()))
+        }
+        TreeChange::Rename { name, detail, .. } => both(name, detail.as_deref()),
+        TreeChange::Remove(_) | TreeChange::Place { .. } => Ok(()),
+    }
+}
+
 impl Editable for Tree {
     type Change = TreeChange;
 
@@ -61,25 +77,16 @@ impl Editable for Tree {
     ///
     /// [`MOST_GRAPH_NAME`]: super::MOST_GRAPH_NAME
     fn apply(&mut self, change: &TreeChange) -> Result<TreeChange, ModelError> {
-        self.make(change, false)
+        check(change)?;
+        self.restore(change)
     }
 
-    fn take_back(&mut self, change: &TreeChange) -> Result<TreeChange, ModelError> {
-        self.make(change, true)
-    }
-}
-
-impl Tree {
-    fn make(&mut self, change: &TreeChange, takes_back: bool) -> Result<TreeChange, ModelError> {
+    fn restore(&mut self, change: &TreeChange) -> Result<TreeChange, ModelError> {
         let find = |id: &Id| self.position(id).ok_or_else(|| unknown(id));
         match change {
             TreeChange::Add(new) => {
                 if new.is_empty() {
                     return Err(ModelError::InvalidDomain);
-                }
-                for (_, item) in new {
-                    check_name(&item.name, takes_back)?;
-                    check_name(item.second_line().unwrap_or_default(), takes_back)?;
                 }
                 let mut items = self.items().to_vec();
                 insert(&mut items, new);
@@ -129,8 +136,6 @@ impl Tree {
             }
             TreeChange::Rename { id, name, detail } => {
                 let at = find(id)?;
-                check_name(name, takes_back)?;
-                check_name(detail.as_deref().unwrap_or_default(), takes_back)?;
                 let (old, second) = self.rename(at, name.clone(), detail.clone());
                 Ok(TreeChange::Rename {
                     id: id.clone(),
