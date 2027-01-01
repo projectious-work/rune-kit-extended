@@ -59,6 +59,8 @@ pub(super) fn surface<S: 'static>(link: &Link<S>, tool: MarkKind, kit: &Kit) -> 
         .w_full()
         .h_full()
         .hit()
+        // The content scrolls as before.
+        .wheel_passes_below()
         .role("application")
         .label(name)
         .description(format!("{help} {}", messages.help_keys))
@@ -119,12 +121,11 @@ fn dragged<S: 'static>(
         } else {
             Reach::Near
         };
-        written(link, to, window.into(), (hit, ends), said, tx);
+        written(link, [from, to], window.into(), (hit, ends), said, tx);
         return;
     }
     if tool != MarkKind::Pin && !still {
-        let (left, top) = (from[0].min(to[0]), from[1].min(to[1]));
-        let drawn = [left, top, (to[0] - from[0]).abs(), (to[1] - from[1]).abs()];
+        let drawn = boxed(from, to);
         state.draft = Draft {
             drawn: Some(drawn),
             ..Draft::default()
@@ -179,10 +180,41 @@ enum Reach {
     Near,
 }
 
+/// The box between two points.
+fn boxed([a, b]: [f32; 2], [c, d]: [f32; 2]) -> Area {
+    [a.min(c), b.min(d), (c - a).abs(), (d - b).abs()]
+}
+
+/// Whether a point is on something in which no words can be chosen, such as a picture or a scanned
+/// page. There a place is marked.
+fn wordless(sight: &Sight, stage: &str, at: [f32; 2]) -> bool {
+    let Some(pick) = under(sight, stage, at) else {
+        return false;
+    };
+    let scene = &sight.scene;
+    let piece = scene.named(&pick.name).filter(|at| *at > 0);
+    let bare = piece.is_some_and(|at| scene.texts(at).next().is_none());
+    let part = pick.part.as_ref().and_then(|own| sight.parts.find(own));
+    bare && part.is_none_or(|part| part.words.is_empty() && !part.flowing)
+}
+
+/// Whether a box is on a text that is laid out anew at each width, where only words have a place.
+fn flows(sight: &Sight, stage: &str, area: Area) -> bool {
+    let places = sight.places(stage);
+    let mut parts = sight.parts.all.iter().filter(|part| part.flowing);
+    parts.any(|part| {
+        let seen = sight
+            .scene
+            .named(&part.key)
+            .and_then(|at| places.visible(at));
+        seen.is_some_and(|seen| shared(seen, area).is_some())
+    })
+}
+
 /// The pointer chooses words.
 fn written<S: 'static>(
     link: &Link<S>,
-    at: [f32; 2],
+    [start, at]: [[f32; 2]; 2],
     window: [f32; 2],
     (reach, ends): (Reach, bool),
     said: &Said,
@@ -202,6 +234,19 @@ fn written<S: 'static>(
         },
     );
     own.sighted(tx, move |link, s, sight, tx| {
+        if wordless(&sight, &link.stage(), start) {
+            let drawn = boxed(start, at);
+            let found = (ends && reach == Reach::Near)
+                .then(|| around(&sight, &link.stage(), drawn))
+                .flatten();
+            let state = link.get_mut(s);
+            state.draft.drawn = Some(drawn);
+            state.draft.picks = found.into_iter().collect();
+            if ends {
+                finish_choice(state, &said, tx);
+            }
+            return;
+        }
         let told = told_at(&sight, &link.stage(), at, reach == Reach::Near);
         let caret = told.or_else(|| {
             let hit = hit.take()?;
@@ -253,7 +298,7 @@ pub(super) fn texts(sight: &Sight) -> Vec<(Rc<str>, Option<MarkAnchor>, Rc<str>)
         let own = sight.parts.of(&piece.name).filter(|_| piece.keyed);
         let told = own.filter(|(_, part)| !part.words.is_empty());
         let told = told.map(|(_, part)| {
-            let text: Rc<str> = part.text.as_str().into();
+            let text = Rc::clone(&part.text);
             (Rc::clone(&piece.name), Some(part.anchor.clone()), text)
         });
         let before = out.len();
@@ -328,7 +373,8 @@ fn pressed<S: 'static>(
         let pick = word.and_then(|caret| between(&sight, &caret, &caret).pop());
         let pick = pick.or_else(|| {
             let mut pick = under(&sight, &link.stage(), at)?;
-            if tool == MarkKind::Pin {
+            let flows = flows(&sight, &link.stage(), [at[0], at[1], 0.0, 0.0]);
+            if tool == MarkKind::Pin && !flows {
                 return Some(pick);
             }
             pick.area = None;
@@ -338,7 +384,7 @@ fn pressed<S: 'static>(
             let piece = piece.and_then(|at| sight.scene.pieces.get(at));
             let text = piece.and_then(|piece| Some((piece, piece.writing.as_ref()?)));
             if let (Some((piece, writing)), Some(hit)) = (text, hit)
-                && writing.text.len() > SHORT
+                && (flows || writing.text.len() > SHORT)
             {
                 let range = whole_words(&writing.text, hit.offset(), hit.offset());
                 let word = (!range.is_empty()).then_some(range);
@@ -374,7 +420,8 @@ fn under(sight: &Sight, stage: &str, at: [f32; 2]) -> Option<Pick> {
         };
         let whole = places.area(n).unwrap_or(seen);
         let mut offer = |area: Area, part: Option<MarkAnchor>| {
-            let size = area[2] * area[3];
+            // Only what shows counts, or a large page is no part of the window in which it is.
+            let size = shared(area, seen).map_or(0.0, |own| own[2] * own[3]);
             // What comes later lies above.
             if best.as_ref().is_none_or(|(least, _)| size <= *least) {
                 let name = Rc::clone(&piece.name);
@@ -550,7 +597,7 @@ fn inside(sight: &Sight, stage: &str, drawn: Area) -> (Vec<Pick>, Vec<Cut>) {
 fn words_in(part: &MarkPart, area: Area, drawn: Area) -> impl Iterator<Item = Range<usize>> {
     let mut runs: Vec<Range<usize>> = Vec::new();
     let mut open = false;
-    for (word, own) in &part.words {
+    for (word, own) in part.words.iter() {
         let meant = holds(drawn, middle(within(area, *own)));
         match runs.last_mut() {
             Some(run) if open && meant => run.end = word.end.max(run.end),
@@ -565,10 +612,13 @@ fn words_in(part: &MarkPart, area: Area, drawn: Area) -> impl Iterator<Item = Ra
 /// The smallest thing around a drawn line, such as a picture or a page, and where the line is in it.
 fn around(sight: &Sight, stage: &str, drawn: Area) -> Option<Pick> {
     let places = sight.places(stage);
+    if flows(sight, stage, drawn) {
+        return None;
+    }
     let point = middle(drawn);
     let mut best: Option<(f32, Pick)> = None;
     for (n, piece) in sight.scene.pieces.iter().enumerate() {
-        let Some(whole) = places.visible(n).and_then(|_| places.area(n)) else {
+        let Some((seen, whole)) = places.visible(n).zip(places.area(n)) else {
             continue;
         };
         let own = sight.parts.of(&piece.name).filter(|_| piece.keyed);
@@ -584,7 +634,7 @@ fn around(sight: &Sight, stage: &str, drawn: Area) -> Option<Pick> {
             if n > 0 && cut < MOST * drawn[2] * drawn[3] {
                 continue;
             }
-            let size = area[2] * area[3];
+            let size = shared(area, seen).map_or(0.0, |own| own[2] * own[3]);
             if best.as_ref().is_none_or(|(least, _)| size <= *least) {
                 let Some(own) = shared(area, drawn) else {
                     continue;
@@ -614,6 +664,7 @@ pub(super) fn finish<S: 'static>(link: &Link<S>, s: &mut S, sight: &Sight, tx: &
             parts: &sight.parts,
             known: &state.known,
             wants: RefCell::default(),
+            late: std::cell::Cell::default(),
         };
         let picks = state.draft.picks.iter();
         picks.filter_map(|pick| spot(pick, &look)).collect()
@@ -669,6 +720,13 @@ fn spot(pick: &Pick, look: &Look<'_>) -> Option<MarkSpot> {
             .map(|own| share(base.0, own))
             .take(MARK_SPOTS)
             .collect();
+    }
+    if look
+        .parts
+        .find(&spot.anchor)
+        .is_some_and(|part| part.flowing)
+    {
+        spot.areas.clear();
     }
     match text {
         Some(words) => Some(spot.words(words)),
@@ -734,7 +792,7 @@ fn reading(pick: &Pick, at: usize, look: &Look<'_>) -> String {
         .as_ref()
         .and_then(|anchor| look.parts.find(anchor));
     if let Some(part) = part.filter(|part| !part.text.is_empty() && part.words.is_empty()) {
-        return part.text.clone();
+        return part.text.to_string();
     }
     // A place on something large, such as the whole page, does not stand for all of its texts.
     if at == 0 || part.is_some_and(|part| !part.words.is_empty()) {

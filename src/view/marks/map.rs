@@ -1,10 +1,14 @@
 //! What a view tells about its parts.
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use rune::Tx;
 
-use crate::model::marks::MarkAnchor;
+use crate::model::marks::{MarkAnchor, MarkSpot};
+
+/// Words of a text: their bytes, and their places in shares of a part.
+pub type MarkWordPlaces = Rc<[(Range<usize>, [f32; 4])]>;
 
 /// A part of a view that has an identity of its own, where it is now.
 #[derive(Clone, PartialEq)]
@@ -18,9 +22,11 @@ pub struct MarkPart {
     /// whole element.
     pub area: Option<[f32; 4]>,
     /// Its text, where the element itself has none, such as that of a page that is a picture.
-    pub text: String,
-    /// The words of `text`: their bytes, and their places in shares of the part.
-    pub words: Vec<(Range<usize>, [f32; 4])>,
+    pub text: Rc<str>,
+    /// The words of `text`, where the element draws them as a picture.
+    pub words: MarkWordPlaces,
+    /// Whether it lays its text out anew at each width, so that only words have a place in it.
+    pub flowing: bool,
 }
 
 impl MarkPart {
@@ -30,8 +36,9 @@ impl MarkPart {
             anchor,
             key: key.into(),
             area: None,
-            text: String::new(),
-            words: Vec::new(),
+            text: "".into(),
+            words: Rc::default(),
+            flowing: false,
         }
     }
 
@@ -44,20 +51,24 @@ impl MarkPart {
 
     /// With what stands there, as people read it.
     #[must_use]
-    pub fn text(mut self, text: impl Into<String>) -> MarkPart {
+    pub fn text(mut self, text: impl Into<Rc<str>>) -> MarkPart {
         self.text = text.into();
         self
     }
 
     /// With a text whose words have these places, in shares of the part.
     #[must_use]
-    pub fn words(
-        mut self,
-        text: impl Into<String>,
-        words: Vec<(Range<usize>, [f32; 4])>,
-    ) -> MarkPart {
+    pub fn words(mut self, text: impl Into<Rc<str>>, words: impl Into<MarkWordPlaces>) -> MarkPart {
         self.text = text.into();
-        self.words = words;
+        self.words = words.into();
+        self
+    }
+
+    /// Lays its text out anew at each width, such as the text of a page without the page. Then marks
+    /// are on its words only, because the same place means something else at another width.
+    #[must_use]
+    pub fn flowing(mut self) -> MarkPart {
+        self.flowing = true;
         self
     }
 }
@@ -83,8 +94,8 @@ pub trait MarkMap<S> {
         None
     }
 
-    /// Brings a part into view, such as another page. `false` if the view cannot.
-    fn reveal(&self, _s: &mut S, _anchor: &MarkAnchor, _tx: &mut Tx) -> bool {
+    /// Brings what a mark is on into view, such as another page. `false` if the view cannot.
+    fn reveal(&self, _s: &mut S, _spot: &MarkSpot, _tx: &mut Tx) -> bool {
         false
     }
 }

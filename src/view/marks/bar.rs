@@ -189,7 +189,7 @@ fn swatch(state: &MarksState, kit: &Kit) -> El {
     let tint = usize::from(tint(state)).min(tokens.line.len() - 1);
     let side = layout.icon.regular;
     el().size(side, side)
-        .radius(side / 2.0)
+        .radius(layout.shape.full)
         .fill(tokens.line[tint])
         .a11y_hidden()
 }

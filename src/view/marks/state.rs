@@ -110,6 +110,8 @@ pub struct MarksState {
     pub(super) wants: RefCell<Vec<Want>>,
     /// Counts how often the view was built.
     pub(super) builds: Cell<u64>,
+    /// How often the layer still looks for what came after the last build.
+    pub(super) late: Cell<u8>,
     pub(super) draft: Draft,
     /// The mark that gets another place.
     pub(super) moving: Option<Id>,
@@ -163,6 +165,7 @@ impl MarksState {
             pending: HashSet::new(),
             wants: RefCell::default(),
             builds: Cell::new(0),
+            late: Cell::new(0),
             draft: Draft::default(),
             moving: None,
             seeks: None,

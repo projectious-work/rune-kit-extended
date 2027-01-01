@@ -36,6 +36,7 @@ mobile = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
 node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 drawings = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 maps = { rune_kit = ["menu"] }
+marks = { rune_kit = ["menu"] }
 chess = { rune_kit = ["menu"] }
 chemistry = { rune_kit = ["menu"] }
 scheduling = { rune_kit = ["menu", "table"] }

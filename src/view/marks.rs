@@ -11,6 +11,8 @@ mod keys;
 mod layer;
 mod map;
 mod measure;
+#[cfg(feature = "viewers")]
+mod pages;
 mod place;
 mod scene;
 mod state;
@@ -18,7 +20,9 @@ mod talk;
 mod tools;
 
 pub use layer::{MarkEvent, MarkLayer};
-pub use map::{MarkMap, MarkPart};
+pub use map::{MarkMap, MarkPart, MarkWordPlaces};
+#[cfg(feature = "viewers")]
+pub use pages::PageMarks;
 pub use state::{MarkStanding, MarksState};
 
 // Every color that a mark can have needs one of the theme.

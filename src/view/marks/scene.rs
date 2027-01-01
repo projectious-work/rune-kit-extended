@@ -251,6 +251,12 @@ impl<'a> Places<'a> {
         }
     }
 
+    /// Runs the view again once an element with this key appears, such as a row that scrolls in.
+    /// Whether it is there already, but was not when the scene was read.
+    pub(super) fn expect(&self, key: &str) -> bool {
+        (self.find)(key).is_some()
+    }
+
     /// The box of a piece, also where something covers it.
     pub(super) fn area(&self, at: usize) -> Option<Area> {
         let piece = self.scene.pieces.get(at)?;

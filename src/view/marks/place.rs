@@ -1,6 +1,6 @@
 //! Where the spots of the marks are in what shows now.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -80,6 +80,8 @@ pub(super) struct Look<'a> {
     pub(super) known: &'a Known,
     /// Words whose places are not known yet.
     pub(super) wants: RefCell<Vec<Want>>,
+    /// Whether something came after the scene was read, such as the rows of a list that scrolled.
+    pub(super) late: Cell<bool>,
 }
 
 /// The boxes of some words as one box for each line.
@@ -131,6 +133,14 @@ impl Look<'_> {
         has: impl Fn(&MarkAnchor) -> Option<bool>,
     ) -> Spotted {
         let Some((at, part)) = self.element(&spot.anchor) else {
+            let told = self.parts.find(&spot.anchor).map(|part| part.key.as_str());
+            let key = told.or(match &spot.anchor {
+                MarkAnchor::Element(name) => name.split("/#").next(),
+                _ => None,
+            });
+            if key.is_some_and(|key| self.places.expect(key)) {
+                self.late.set(true);
+            }
             let hidden = || match &spot.anchor {
                 // An element may be a row of a list that holds only the rows that show.
                 MarkAnchor::Whole => true,
@@ -147,10 +157,19 @@ impl Look<'_> {
         let Some(whole) = self.area(at, part) else {
             return Spotted::Away;
         };
+        if part.is_some_and(|part| part.flowing) && spot.words.is_none() {
+            // The place is on the page itself and not in its text.
+            return if spot.areas.is_empty() {
+                Spotted::Here(self.places.visible(at).into_iter().collect())
+            } else {
+                Spotted::Away
+            };
+        }
         let shares = || spot.areas.iter().map(|area| within(whole, *area)).collect();
         let boxes = match &spot.words {
             Some(words) => match self.words(at, part, words) {
                 Words::At(boxes) => boxes,
+                Words::Unknown if part.is_some_and(|part| part.flowing) => Vec::new(),
                 // The place from when the mark was made is right until something changed.
                 Words::Unknown => shares(),
                 Words::Gone => return Spotted::Lost,

@@ -377,3 +377,15 @@ fn nobody_marks_without_a_name_and_a_finger_finds_everything() {
     rt.update(|s: &mut Host, _: &mut Tx| s.marks.set_tool(Some(MarkKind::Pin)));
     assert_eq!(rt.state.marks.tool(), None);
 }
+
+#[test]
+fn the_content_scrolls_while_a_tool_is_used() {
+    let mut rt = start();
+    take(&mut rt, MarkKind::Highlight);
+    let [x, y, w, h] = rect(&mut rt, "rows");
+    let before = rect(&mut rt, "row/5");
+    rt.wheel(x + w / 2.0, y + h / 2.0, -40.0);
+    settle(&mut rt);
+    let after = rect(&mut rt, "row/5");
+    assert!(before[1] - after[1] > 20.0, "{before:?} {after:?}");
+}

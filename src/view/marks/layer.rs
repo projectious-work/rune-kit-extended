@@ -18,6 +18,9 @@ use crate::view::messages::{MarkMessages, fill};
 use crate::view::render::clipped;
 use crate::view::tokens::{Design, caption, measures};
 
+/// How many frames the layer waits for something that came after the scene was read.
+const LOOKS: u8 = 4;
+
 /// What the user did. The host answers a request with [`MarksState::done`] or
 /// [`MarksState::failed`].
 #[derive(Clone, Debug, PartialEq)]
@@ -113,15 +116,13 @@ impl<S: 'static> Link<S> {
 
     /// Brings the place of a mark into view, and tells the host.
     pub(super) fn reveal(&self, s: &mut S, mark: &Id, tx: &mut Tx) {
-        let anchor = self.get(s).book.get(mark);
-        let anchor = anchor
-            .and_then(|mark| mark.spots.first())
-            .map(|spot| spot.anchor.clone());
-        if let Some(anchor) = anchor {
+        let found = self.get(s).book.get(mark);
+        let spot = found.and_then(|mark| mark.spots.first()).cloned();
+        if let Some(spot) = spot {
             let told = self.map.as_ref().map(Rc::clone);
-            let shown = told.is_some_and(|map| map.reveal(s, &anchor, tx));
+            let shown = told.is_some_and(|map| map.reveal(s, &spot, tx));
             if !shown {
-                self.scroll_to(s, &anchor, tx);
+                self.scroll_to(s, &spot.anchor, tx);
             }
         }
         self.opened(s, mark, tx);
@@ -227,6 +228,7 @@ impl<S: 'static> Link<S> {
                 parts: &sight.parts,
                 known: &state.known,
                 wants: std::cell::RefCell::default(),
+                late: std::cell::Cell::default(),
             };
             let marks = state.book.marks().iter();
             let all = marks.map(|mark| (mark.id.clone(), self.stands(s, &look, mark)));
@@ -260,6 +262,12 @@ impl<S: 'static> Link<S> {
             changed = true;
         }
         if !changed {
+            let state = self.get(s);
+            let late = state.late.get();
+            if late > 0 {
+                state.late.set(late - 1);
+                self.sighted(tx, |link, s, sight, tx| link.watch(s, sight, tx));
+            }
             tx.live_only();
         }
     }
@@ -354,7 +362,12 @@ impl<S: 'static> MarkLayer<S> {
                 .a11y_hidden()
                 .on_mount(move |_: &mut S, tx: &mut Tx| {
                     tx.live_only();
-                    link.sighted(tx, |link, s, sight, tx| link.watch(s, sight, tx));
+                    let link = link.clone();
+                    // The first answer may still be about the view before this one.
+                    tx.read_elements(move |_: &mut S, _, tx| {
+                        tx.live_only();
+                        link.sighted(tx, |link, s, sight, tx| link.watch(s, sight, tx));
+                    });
                 })
         });
         let drawn = if works {
@@ -423,6 +436,7 @@ impl<S: 'static> MarkLayer<S> {
             parts: &parts,
             known: &state.known,
             wants: std::cell::RefCell::default(),
+            late: std::cell::Cell::default(),
         };
         let placed = draw::placed(state, &look, |anchor| link.has(s, anchor));
         let mut out = draw::marks(state, &placed, kit);
@@ -431,6 +445,7 @@ impl<S: 'static> MarkLayer<S> {
         // The signs of the marks stay above the surface, so that they open while a tool is used.
         out.extend(draw::signs(link, state, &placed, &look, kit));
         state.wants.replace(look.wants.take());
+        state.late.set(if look.late.get() { LOOKS } else { 0 });
         out
     }
 }

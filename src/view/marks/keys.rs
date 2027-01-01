@@ -19,6 +19,8 @@ struct Stop {
     name: Rc<str>,
     part: Option<MarkAnchor>,
     text: Rc<str>,
+    /// Whether the places of its words can be known. The text of a part of a drawing is only a name.
+    worded: bool,
 }
 
 /// Everything that the keys can choose, in the order in which it stands: texts, and what has a key
@@ -30,7 +32,12 @@ fn stops(sight: &Sight) -> Vec<Stop> {
     for (n, piece) in scene.pieces.iter().enumerate().skip(1) {
         let before = out.len();
         while let Some((name, part, text)) = texts.next_if(|(name, ..)| *name == piece.name) {
-            out.push(Stop { name, part, text });
+            out.push(Stop {
+                name,
+                part,
+                text,
+                worded: true,
+            });
         }
         if !piece.keyed || piece.size[0] < 1.0 || piece.size[1] < 1.0 {
             continue;
@@ -38,11 +45,12 @@ fn stops(sight: &Sight) -> Vec<Stop> {
         let parts = sight
             .parts
             .of(&piece.name)
-            .filter(|(_, part)| part.words.is_empty());
+            .filter(|(_, part)| part.words.is_empty() && !part.flowing);
         out.extend(parts.map(|(_, part)| Stop {
             name: Rc::clone(&piece.name),
             part: Some(part.anchor.clone()),
-            text: part.text.as_str().into(),
+            text: Rc::clone(&part.text),
+            worded: false,
         }));
         let bare = scene.texts(n).next().is_none() && piece.end == n + 1;
         if out.len() == before && bare {
@@ -50,6 +58,7 @@ fn stops(sight: &Sight) -> Vec<Stop> {
                 name: Rc::clone(&piece.name),
                 part: None,
                 text: "".into(),
+                worded: false,
             });
         }
     }
@@ -172,31 +181,13 @@ fn go(state: &mut MarksState, stops: &[Stop], way: Way) -> bool {
         (Way::Before, Some(at)) => at.saturating_sub(1),
     };
     let stop = &stops[at];
-    let words = !stop.text.trim().is_empty();
+    let words = stop.worded && !stop.text.trim().is_empty();
     state.draft = Draft {
         // All words of a text, so that a line under it follows them.
-        picks: vec![
-            stop.pick(
-                words
-                    .then(|| 0..stop.text.len())
-                    .filter(|_| stop.has_words()),
-            ),
-        ],
+        picks: vec![stop.pick(words.then(|| 0..stop.text.len()))],
         ..Draft::default()
     };
     true
-}
-
-impl Stop {
-    /// Whether the places of its words can be known.
-    fn has_words(&self) -> bool {
-        !self.text.trim().is_empty() && !self.is_told_only()
-    }
-
-    /// A part of a drawing, whose text is only a name.
-    fn is_told_only(&self) -> bool {
-        false
-    }
 }
 
 /// Goes to another word, or takes one more with Shift.
@@ -210,7 +201,7 @@ fn word(state: &mut MarksState, stops: &[Stop], forth: bool, more: bool) -> bool
         return go(state, stops, Way::First);
     };
     let words = words_of(&stop.text);
-    let Some(last) = words.len().checked_sub(1).filter(|_| stop.has_words()) else {
+    let Some(last) = words.len().checked_sub(1).filter(|_| stop.worded) else {
         return false;
     };
     let [from, to] = match state.draft.words {

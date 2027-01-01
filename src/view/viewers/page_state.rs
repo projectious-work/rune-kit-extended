@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
+use std::rc::Rc;
 
 use rune::{Pixels, TextEdit};
 
@@ -20,6 +21,8 @@ const PIXELS: u64 = 40_000_000;
 const ALL_PIXELS: u64 = 160_000_000;
 /// The longest text of one page, in bytes.
 const TEXT: usize = 200_000;
+/// The most words of one page that have a place.
+const WORDS: usize = 20_000;
 /// How much sharper a page must have to become before it is asked for again.
 const SHARPER: f32 = 1.2;
 /// The longest search text that goes to the host, in letters.
@@ -33,7 +36,12 @@ pub struct PageContent {
     pub picture: Pixels,
     /// Its text in reading order, for those who do not see the picture. Empty if it has none.
     pub text: String,
+    /// The text with the places of its words.
+    words: PageWords,
 }
+
+/// A text, its words in bytes, and where they are on the page.
+type PageWords = (Rc<str>, Rc<[(Range<usize>, [f32; 4])]>);
 
 impl PageContent {
     /// A page with its picture and its text.
@@ -41,7 +49,43 @@ impl PageContent {
         PageContent {
             picture,
             text: text.into(),
+            words: ("".into(), Rc::default()),
         }
+    }
+
+    /// Says where the words of the text are on the page: the bytes of each word, and its left, top,
+    /// width and height in shares of the page. So a user can choose them with a `MarkLayer`. The
+    /// words come in the order of the text.
+    #[must_use]
+    pub fn with_words(mut self, words: Vec<(Range<usize>, [f32; 4])>) -> PageContent {
+        self.words = (self.text.as_str().into(), words.into());
+        self
+    }
+
+    /// The text and the places of its words.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn worded(&self) -> PageWords {
+        self.words.clone()
+    }
+
+    fn check_words(&self) -> Result<(), ModelError> {
+        let (text, words) = &self.words;
+        if words.len() > WORDS {
+            return Err(ModelError::LimitExceeded {
+                limit: "page_words",
+            });
+        }
+        let mut from = 0;
+        for (index, (range, area)) in words.iter().enumerate() {
+            if range.start < from || range.is_empty() || text.get(range.clone()).is_none() {
+                return Err(ModelError::OutOfOrder { index });
+            }
+            if area.iter().any(|side| !side.is_finite()) {
+                return Err(ModelError::NonFinite { index });
+            }
+            from = range.end;
+        }
+        Ok(())
     }
 }
 
@@ -207,6 +251,15 @@ impl PageViewState {
         self.text_only = on;
     }
 
+    /// The pages that were asked for, with their content if it is there.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn near(&self) -> impl Iterator<Item = (usize, Option<&PageContent>)> {
+        self.slots.iter().map(|(page, slot)| match &slot.content {
+            Loadable::Ready(content) => (*page, Some(content)),
+            _ => (*page, None),
+        })
+    }
+
     /// The content of a page as far as it is there.
     pub(super) fn content(&self, page: usize) -> Option<&Loadable<PageContent>> {
         self.slots.get(&page).map(|slot| &slot.content)
@@ -221,8 +274,9 @@ impl PageViewState {
     ///
     /// # Errors
     ///
-    /// A picture of more than 40 million pixels, or a text of more than 200,000 bytes. The page
-    /// shows as if it were still on its way.
+    /// A picture of more than 40 million pixels, a text of more than 200,000 bytes, more than 20,000
+    /// words with a place, or words that are not in the text in their order. The page shows as if it
+    /// were still on its way.
     pub fn set_page(
         &mut self,
         request: RequestId,
@@ -242,6 +296,7 @@ impl PageViewState {
             if content.text.len() > TEXT {
                 return Err(ModelError::LimitExceeded { limit: "page_text" });
             }
+            content.check_words()?;
         }
         slot.content = content;
         self.make_room(ALL_PIXELS);
@@ -488,5 +543,26 @@ mod tests {
         state.make_room(1);
         let left: Vec<usize> = state.slots.keys().copied().collect();
         assert_eq!(left, [3, 4], "the pages in view stay");
+    }
+
+    #[test]
+    fn words_have_to_be_in_the_text_in_their_order() {
+        let check = |words: Vec<(Range<usize>, [f32; 4])>| {
+            let picture = Pixels::from_rgba(1, 1, vec![255; 4]);
+            PageContent::new(picture, "äb cd")
+                .with_words(words)
+                .check_words()
+        };
+        let area = [0.1; 4];
+        assert!(check(vec![(0..3, area), (4..6, area)]).is_ok());
+        // Within a letter, backwards, empty, and behind the end.
+        for words in [vec![1..3], vec![4..6, 0..3], vec![3..3], vec![4..7]] {
+            let words = words.into_iter().map(|word| (word, area)).collect();
+            assert!(matches!(check(words), Err(ModelError::OutOfOrder { .. })));
+        }
+        let endless = check(vec![(0..3, [f32::NAN; 4])]);
+        assert!(matches!(endless, Err(ModelError::NonFinite { index: 0 })));
+        let many = check(vec![(0..3, area); WORDS + 1]);
+        assert!(matches!(many, Err(ModelError::LimitExceeded { .. })));
     }
 }

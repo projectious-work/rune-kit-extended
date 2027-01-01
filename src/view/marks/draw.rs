@@ -294,8 +294,8 @@ fn sign<S: 'static>(
     let face = el()
         .min_w(side)
         .h(side)
-        .px(layout.space.hairline * 2.0)
-        .radius(side / 2.0)
+        .px(layout.space.hairline)
+        .radius(layout.shape.full)
         .fill(ground)
         .border(
             layout.shape.line_strong,
@@ -321,7 +321,7 @@ fn sign<S: 'static>(
             layout.space.hairline,
             kit.c.border_focus,
         )
-        .radius(room / 2.0)
+        .radius(layout.shape.full)
         .cursor(Cursor::Pointer)
         .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
             open(&press, s, &id, tx)

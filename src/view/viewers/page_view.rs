@@ -25,9 +25,9 @@ const MARKED: f32 = 0.3;
 
 type Handler<S> = Rc<dyn Fn(&mut S, PageViewEvent, &mut Tx)>;
 
-struct Link<S> {
+pub(in crate::view) struct Link<S> {
     key: Rc<str>,
-    get: fn(&S) -> &PageViewState,
+    pub(in crate::view) get: fn(&S) -> &PageViewState,
     get_mut: fn(&mut S) -> &mut PageViewState,
     emit: Option<Handler<S>>,
 }
@@ -92,6 +92,32 @@ impl<S: 'static> Link<S> {
             // The last page may not reach the top, but it is the one that the user went to.
             (self.get_mut)(s).turn_to(page);
         }
+    }
+
+    /// Shows a place of a page, which is this share of its height below its top.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn show(&self, s: &mut S, page: usize, top: f32, tx: &mut Tx) {
+        self.go(s, page, tx);
+        let state = (self.get)(s);
+        let size = state.document().pages().get(page);
+        let Some(size) = size.filter(|_| !state.text_only) else {
+            return;
+        };
+        let down = top * size.height * state.share() - state.window[1] / 3.0;
+        if down > 0.0 {
+            let y = state.place(page) + f64::from(down);
+            self.move_to(s, None, y, tx);
+        }
+    }
+
+    /// The key of the picture of a page.
+    pub(in crate::view) fn paper(&self, page: usize) -> String {
+        format!("{}/paper/{page}", self.key)
+    }
+
+    /// The key of the text of a page.
+    pub(in crate::view) fn article(&self, page: usize) -> String {
+        format!("{}/article/{page}", self.key)
     }
 
     fn step(&self, s: &mut S, back: bool, tx: &mut Tx) {
@@ -249,6 +275,12 @@ impl<S: 'static> PageView<S> {
     pub fn on_event(mut self, f: impl Fn(&mut S, PageViewEvent, &mut Tx) + 'static) -> PageView<S> {
         self.link.emit = Some(Rc::new(f));
         self
+    }
+
+    /// How to find and show its pages.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn link(&self) -> Link<S> {
+        self.link.clone()
     }
 
     /// Offers a search, which the host does.
@@ -437,6 +469,7 @@ fn page<S: 'static>(
     let name = page_name(state, messages, at);
     let tokens = kit.ext::<ViewerTokens>();
     let paper = col()
+        .key(link.paper(at))
         .size(w, h)
         .fill(tokens.paper)
         .clip_soft(0.0)
@@ -581,7 +614,7 @@ fn words<S: 'static>(
     };
     let keys = link.clone();
     let article = col()
-        .key(format!("{}/article/{at}", link.key))
+        .key(link.article(at))
         .role("article")
         .label(page_name(state, messages, at))
         .w_full()

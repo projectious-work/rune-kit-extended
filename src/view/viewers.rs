@@ -19,6 +19,8 @@ pub use image_editor::{ImageEditor, ImageEditorEvent};
 pub use image_state::{ImageEditorState, ImageTool};
 pub use json::{JsonTreeState, JsonTreeView};
 pub use page_state::{PageContent, PageViewEvent, PageViewState};
+#[cfg(feature = "marks")]
+pub(in crate::view) use page_view::Link as PageLink;
 pub use page_view::PageView;
 pub use picture::MediaItem;
 
