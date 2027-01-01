@@ -44,6 +44,9 @@ them.
 - **MRK-032** IF the thing does not show now, such as a row further down, THEN the mark SHALL count as away and not as lost.
 - **MRK-034** A mark in a table SHALL stay at its row and column, in a document at its words, and on an image or a page at its share of
   it, after sorting, filtering, editing and zooming.
+- **MRK-035** A mark at a value of a chart SHALL stay at its value on the axes, and one on a node, a shape or a place of a map at that
+  thing, after zooming, panning, laying out again and moving the thing.
+- **MRK-036** WHERE names stand beside their thing, such as on a map, a mark on the name SHALL be on the thing.
 - **MRK-033** WHEN the user opens a mark in the list, the thing SHALL come into view where the view can do that.
 
 ## Application

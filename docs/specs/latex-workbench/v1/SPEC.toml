@@ -1,0 +1,37 @@
+slug = "latex-workbench"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-160"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One feature with a model and a view is new; the architecture names both in its version 9."
+module = "It stands in the modules model.latex and view.latex, and adds to view.patterns and view.viewers."
+network = "The library opens no connection."
+data = "The application stores the files."
+process = "A build is one request, which the application answers."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A line and its place on the page"
+caption = "Problems stand at their lines and in a list; a mark shows what the line of the caret made."
+alt = "On the left a source of LaTeX with the numbers of its lines, a warning sign at line 9, and a list of three problems below. On the right a page on which the place of line 6 is marked."
+file = "design/page.png"
+
+[[view]]
+kind = "screen"
+title = "A quick look at a formula"
+caption = "The formula at the caret shows while it is written, without a build."
+alt = "A source of LaTeX on a dark ground. The caret stands in a formula of line 6, and below the source that formula is set: a over b plus the square root of x."
+file = "design/formula.png"

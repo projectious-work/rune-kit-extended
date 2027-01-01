@@ -1,0 +1,45 @@
+# Interface catalog of latex-workbench (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+feature = "latex"
+
+[model_latex]
+log = "read_latex_log(&str) -> Vec<LatexNote>"
+note = "LatexNote { kind: LatexNoteKind, file: Option<String>, line: Option<usize>, words: String, near: Option<String> }, non_exhaustive: new(kind, line, words), in_file(name)"
+note_kind = "LatexNoteKind::{Error, Warning, Layout}, non_exhaustive"
+check = "check_latex(&str) -> Option<LatexFault>; LatexFault { kind: LatexFaultKind, at: Range<usize> }, non_exhaustive"
+fault_kind = "LatexFaultKind::{OpenBrace, LooseBrace, OpenEnvironment(String), LooseEnd(String), OtherEnd { open, end }, OpenFormula}, non_exhaustive"
+piece = "latex_piece(&str, caret: usize) -> Option<LatexPiece>; LatexPiece { kind: LatexPieceKind, at: Range<usize>, code: String, start: usize }, non_exhaustive; LatexPieceKind::{Formula, Display, Drawing}, non_exhaustive"
+sync = "PageSync: parse(&str) -> Result<PageSync, ModelError>, files() -> &[String], place(file, line, sizes: &[[f32; 2]]) -> Option<PagePlace>, source(page, at: [f32; 2], size: [f32; 2]) -> Option<SourceLine>"
+place = "PagePlace { page: usize, areas: Vec<[f32; 4]> }, SourceLine { file: String, line: usize }"
+aid = "suggest_latex(&str, caret: usize, say) -> Vec<SourceOption>, latex_hints(say) -> Vec<SourceHint>"
+
+[errors]
+codes = ["limit_exceeded", "invalid_domain"]
+
+[limits]
+model = "LATEX_LOG 8_000_000 bytes, of a longer log its end; LATEX_NOTES 1_000; LATEX_SOURCE 2_000_000 bytes; LATEX_SYNC 200_000_000 bytes; LATEX_PLACES 5_000_000"
+view = "500_000 bytes that can be typed, 200 problems in the list, 200 areas of a place on a page; suggestions in texts up to 100_000 bytes"
+
+[view_latex]
+editor = "LatexEditor::new(key, state: fn(&mut S) -> &mut LatexState): on_event(..), drawing(Fn(&str, &Kit) -> Option<El>), build_in(&LatexState, &Kit, &mut Vec<El>) -> El"
+state = "LatexState: new(file, text), open(file, text), file(), text(), draft() -> &SourceDraft, line(), go_to(line), set_notes(Vec<LatexNote>), stop(), notes(), fault(), is_building(), is_old()"
+event = "LatexEvent::{Changed, Build, ShowOnPage { line: usize }, OpenFile { file: String, line: Option<usize> }}, non_exhaustive"
+
+[view_viewers]
+choose = "PageView::on_place(Fn(&mut S, page: usize, at: [f32; 2], &mut Tx))"
+show = "PageViewState: show_place(page, areas: Vec<[f32; 4]>), hide_place()"
+
+[units]
+lines = "counted from 1, pages from 0"
+places = "shares of the page from its left and top edge; sizes of pages in points of 1/72 inch"
+
+[keys]
+editor = "Cmd+Enter or Ctrl+Enter: build; with Shift: show the line on its page; Ctrl+Space, Alt+Down: suggestions; Tab: take the first one"
+pages = "Enter: the place in the upper third of the window"
+
+[messages]
+LatexMessages = "a type of its own, read with kit.ext; fault(&LatexFaultKind). The help has NotationMessages, the field SourceMessages, and formulas MathMessages"
+
+[element_keys]
+editor = "<key>/bar, /build, /show, /source (see edit-beside; the text is /source/text, its place that scrolls /source/lines), /preview, /look, /formula, /problems, /problems/list, /problem/<n>"

@@ -178,7 +178,7 @@ optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.can
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry", "model.canvas", "model.chords"]
+optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry", "model.canvas", "model.chords", "model.latex"]
 
 [[module]]
 id = "view.patterns"
@@ -214,7 +214,7 @@ optional_depends_on = ["model.math", "view.math"]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
-optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render", "view.math"]
+optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render", "view.math", "view.marks"]
 
 [[module]]
 id = "view.export"
@@ -308,7 +308,7 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
-optional_depends_on = ["model.export", "view.export"]
+optional_depends_on = ["model.export", "view.export", "view.marks"]
 
 [[module]]
 id = "view.chemistry"
@@ -327,6 +327,16 @@ id = "view.editor"
 provides = ["Markdown editor", "block editor"]
 depends_on = ["model.base", "model.editor", "model.references", "view.tokens", "view.messages", "view.patterns", "view.document"]
 optional_depends_on = ["view.comments", "model.math", "view.math"]
+
+[[module]]
+id = "model.latex"
+provides = ["what a log of LaTeX says", "the way between a page and its source", "what stays open in a source", "what can stand at its caret"]
+depends_on = ["model.base", "model.math"]
+
+[[module]]
+id = "view.latex"
+provides = ["LatexEditor", "LatexState", "LatexEvent"]
+depends_on = ["model.base", "model.latex", "model.math", "view.tokens", "view.messages", "view.patterns", "view.math"]
 
 [[module]]
 id = "model.marks"
@@ -358,7 +368,7 @@ depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.t
 id = "view.canvas"
 provides = ["CanvasView", "CanvasState", "CanvasEvent"]
 depends_on = ["model.base", "model.canvas", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns", "view.comments"]
-optional_depends_on = ["model.export", "view.export"]
+optional_depends_on = ["model.export", "view.export", "view.marks"]
 
 [[module]]
 id = "view.notices"
@@ -651,6 +661,12 @@ enables = ["patterns"]
 modules = ["model.time", "model.marks", "view.comments", "view.marks", "view.render"]
 rune_kit_features = []
 dependencies = ["jiff", "serde_json"]
+
+[[feature]]
+name = "latex"
+enables = ["math", "viewers"]
+modules = ["model.latex", "view.latex"]
+rune_kit_features = ["code-editor"]
 
 [[feature]]
 name = "math"
