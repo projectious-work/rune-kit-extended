@@ -183,6 +183,10 @@ fn a_mistake_is_named_and_leaves_the_chart_as_it_is() {
     let (page, height, _) = PAGES[3];
     let mut rt = open(page, false, (1_300.0, height));
     write(&mut rt, "stat-waterfall-values", "Subtotal", "Sum");
+    write(&mut rt, "stat-histogram-values", "129", "90000");
+    let status = shown(&rt, "stat-histogram-values/status");
+    let words = "One value is too far from the others.";
+    assert!(status.starts_with(words), "{status}");
     let words = "The kind is Start, Change, Subtotal or End";
     let named = |n: &Value| n.to_string().contains(words);
     assert!(nodes(&mut rt).iter().any(named));

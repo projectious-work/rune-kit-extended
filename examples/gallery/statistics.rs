@@ -278,6 +278,15 @@ fn check(_: &Gallery, _: &Id, column: &Id, value: &CellValue) -> Option<String> 
     Some(words.into())
 }
 
+/// Why the chart at `N` refuses its values. Those of the histogram are never too many, but one far away
+/// from the others needs too many bins between them.
+fn far<const N: usize>(error: &ModelError) -> String {
+    match error {
+        ModelError::LimitExceeded { .. } if N == 0 => "One value is too far from the others".into(),
+        other => refused(other),
+    }
+}
+
 /// The table beside the chart at `N`.
 fn editor<const N: usize>() -> EntryEditor<Gallery> {
     EntryEditor::new(
@@ -287,7 +296,7 @@ fn editor<const N: usize>() -> EntryEditor<Gallery> {
         |g: &mut Gallery, _| {
             let Statistic { chart, values } = own_mut::<N>(g);
             let drawn = DRAWN[N](values.table());
-            let drawn = drawn.and_then(|spec| chart.set_spec(spec).map_err(|e| refused(&e)));
+            let drawn = drawn.and_then(|spec| chart.set_spec(spec).map_err(|e| far::<N>(&e)));
             values.set_mistake(drawn.err());
         },
     )

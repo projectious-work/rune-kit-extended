@@ -223,10 +223,13 @@ impl DeliveryCharts {
             Ok(sprint) => sprint,
             Err(mistake) => return Some(mistake),
         };
-        self.audit = sprint.audit().clone();
         let [down, up] = burn_specs(&sprint);
         let [chart, second, ..] = &mut self.lines;
-        values::draw(chart, Ok(down)).or(values::draw(second, Ok(up)))
+        let mistake = values::draw(chart, Ok(down)).or(values::draw(second, Ok(up)));
+        if mistake.is_none() {
+            self.audit = sprint.audit().clone();
+        }
+        mistake
     }
 
     fn draw_quarter(&mut self, table: &EntryTable) -> Option<String> {
