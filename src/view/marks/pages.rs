@@ -2,9 +2,9 @@
 
 use rune::Tx;
 
-use super::map::{MarkMap, MarkPart};
+use super::map::{MarkMap, MarkPart, MarkShown};
 use crate::model::marks::{MarkAnchor, MarkSpot};
-use crate::view::viewers::{PageLink, PageView};
+use crate::view::viewers::{PageContent, PageLink, PageView};
 
 /// The pages of a `PageView` for a `MarkLayer`: a mark remembers its page, and its words or its place
 /// on it. The words need `PageContent::with_words`. On a page without them, such as a scan, a mark is
@@ -22,14 +22,14 @@ impl<S: 'static> PageMarks<S> {
 }
 
 impl<S: 'static> MarkMap<S> for PageMarks<S> {
-    fn parts(&self, s: &S) -> Vec<MarkPart> {
+    fn parts(&self, s: &S, _shown: &MarkShown<'_>) -> Vec<MarkPart> {
         let state = (self.link.get)(s);
         if state.text_only() {
             let page = state.page();
             let part = MarkPart::new(MarkAnchor::Page(page), self.link.article(page));
             return vec![part.flowing()];
         }
-        let part = |(page, content): (usize, Option<&crate::view::viewers::PageContent>)| {
+        let part = |(page, content): (usize, Option<&PageContent>)| {
             let part = MarkPart::new(MarkAnchor::Page(page), self.link.paper(page));
             let worded = content.map(|content| content.worded());
             match worded.filter(|(_, words)| !words.is_empty()) {

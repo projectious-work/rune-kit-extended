@@ -337,7 +337,7 @@ depends_on = ["model.base", "model.time"]
 id = "view.marks"
 provides = ["MarkLayer around any view", "MarksState", "MarkMap for views that know their parts"]
 depends_on = ["model.base", "model.marks", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns", "view.comments"]
-optional_depends_on = ["view.viewers"]
+optional_depends_on = ["view.viewers", "view.document", "view.grid", "model.grid"]
 
 [[module]]
 id = "view.comments"

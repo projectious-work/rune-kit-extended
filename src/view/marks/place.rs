@@ -7,14 +7,16 @@ use std::rc::Rc;
 
 use super::map::MarkPart;
 use super::measure::{Lines, Want};
-use super::scene::{Area, Places, shared, within};
+use super::scene::{Area, Inside, Places, Scene, scoped, shared, within};
 use crate::model::marks::{MarkAnchor, MarkSpot, MarkWords};
 
 /// The parts that the view told, and how to find them.
 #[derive(Debug, Default)]
 pub(super) struct Parts {
     pub(super) all: Vec<MarkPart>,
-    keys: HashMap<String, Vec<usize>>,
+    /// The elements that show them, and which each element shows.
+    places: Vec<Option<usize>>,
+    own: HashMap<usize, Vec<usize>>,
     anchors: HashMap<String, usize>,
 }
 
@@ -38,25 +40,53 @@ fn called(anchor: &MarkAnchor) -> String {
 }
 
 impl Parts {
-    pub(super) fn new(all: Vec<MarkPart>) -> Parts {
-        let mut keys: HashMap<String, Vec<usize>> = HashMap::new();
+    /// The parts, and where they are in a scene.
+    pub(super) fn new(all: Vec<MarkPart>, scene: &Scene) -> Parts {
+        let (mut places, mut own, mut seen) = (Vec::new(), HashMap::new(), Inside::new());
         let mut anchors = HashMap::new();
         for (at, part) in all.iter().enumerate() {
-            keys.entry(part.key.clone()).or_default().push(at);
+            let place = scene.inside(&part.keys, &mut seen);
+            places.push(place);
+            if let Some(place) = place {
+                own.entry(place).or_insert_with(Vec::new).push(at);
+            }
             anchors.entry(called(&part.anchor)).or_insert(at);
         }
-        Parts { all, keys, anchors }
+        Parts {
+            all,
+            places,
+            own,
+            anchors,
+        }
     }
 
-    /// The parts that the element with this key shows.
-    pub(super) fn of(&self, key: &str) -> impl Iterator<Item = (usize, &MarkPart)> {
-        let all = self.keys.get(key).into_iter().flatten();
+    /// All parts that show, each with its element.
+    pub(super) fn shown(&self) -> impl Iterator<Item = (usize, &MarkPart)> {
+        let all = self.places.iter().zip(&self.all);
+        all.filter_map(|(place, part)| Some(((*place)?, part)))
+    }
+
+    /// The parts that an element shows.
+    pub(super) fn of(&self, element: usize) -> impl Iterator<Item = (usize, &MarkPart)> {
+        let all = self.own.get(&element).into_iter().flatten();
         all.filter_map(|at| Some((*at, self.all.get(*at)?)))
     }
 
     pub(super) fn find(&self, anchor: &MarkAnchor) -> Option<&MarkPart> {
         self.all.get(*self.anchors.get(&called(anchor))?)
     }
+
+    /// The element that shows a part.
+    pub(super) fn place(&self, anchor: &MarkAnchor) -> Option<usize> {
+        *self.places.get(*self.anchors.get(&called(anchor))?)?
+    }
+}
+
+/// What the view knows about what does not show now.
+pub(super) trait Told {
+    fn part(&self, anchor: &MarkAnchor) -> Option<MarkPart>;
+    fn has(&self, anchor: &MarkAnchor) -> Option<bool>;
+    fn has_words(&self, anchor: &MarkAnchor, words: &MarkWords) -> Option<bool>;
 }
 
 /// What was measured, and what must be.
@@ -110,7 +140,7 @@ impl Look<'_> {
     fn element(&self, anchor: &MarkAnchor) -> Option<(usize, Option<&MarkPart>)> {
         let scene = self.places.scene;
         if let Some(part) = self.parts.find(anchor) {
-            return Some((scene.named(&part.key)?, Some(part)));
+            return Some((self.parts.place(anchor)?, Some(part)));
         }
         match anchor {
             MarkAnchor::Whole => (!scene.pieces.is_empty()).then_some((0, None)),
@@ -127,18 +157,17 @@ impl Look<'_> {
     }
 
     /// Where a spot is. `has` says whether the view has something that does not show.
-    pub(super) fn spot(
-        &self,
-        spot: &MarkSpot,
-        has: impl Fn(&MarkAnchor) -> Option<bool>,
-    ) -> Spotted {
+    pub(super) fn spot(&self, spot: &MarkSpot, map: &dyn Told) -> Spotted {
         let Some((at, part)) = self.element(&spot.anchor) else {
-            let told = self.parts.find(&spot.anchor).map(|part| part.key.as_str());
-            let key = told.or(match &spot.anchor {
-                MarkAnchor::Element(name) => name.split("/#").next(),
+            let told = self.parts.find(&spot.anchor).cloned();
+            let told = told.or_else(|| map.part(&spot.anchor));
+            let key = match (told.as_ref().map(|part| &*part.keys), &spot.anchor) {
+                (Some([.., scope, key]), _) => Some(scoped(scope, key)),
+                (Some([key]), _) => Some(key.clone()),
+                (_, MarkAnchor::Element(name)) => name.split("/#").next().map(Into::into),
                 _ => None,
-            });
-            if key.is_some_and(|key| self.places.expect(key)) {
+            };
+            if key.is_some_and(|key| self.places.expect(&key)) {
                 self.late.set(true);
             }
             let hidden = || match &spot.anchor {
@@ -148,7 +177,7 @@ impl Look<'_> {
                 // The view told its parts, but not this one.
                 _ => self.parts.all.is_empty() || self.places.scene.is_part(),
             };
-            return if has(&spot.anchor).unwrap_or_else(hidden) {
+            return if map.has(&spot.anchor).unwrap_or_else(hidden) {
                 Spotted::Away
             } else {
                 Spotted::Lost
@@ -172,7 +201,11 @@ impl Look<'_> {
                 Words::Unknown if part.is_some_and(|part| part.flowing) => Vec::new(),
                 // The place from when the mark was made is right until something changed.
                 Words::Unknown => shares(),
-                Words::Gone => return Spotted::Lost,
+                Words::Gone => {
+                    let flows = part.is_some_and(|part| part.flowing);
+                    let there = flows && map.has_words(&spot.anchor, words) == Some(true);
+                    return if there { Spotted::Away } else { Spotted::Lost };
+                }
             },
             None if spot.areas.is_empty() => vec![whole],
             None => shares(),

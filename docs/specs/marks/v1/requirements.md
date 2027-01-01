@@ -9,6 +9,10 @@ them.
 - **MRK-002** The user SHALL be able to mark words in every text that the content shows, also in a text with several styles and over
   several texts.
 - **MRK-003** WHERE the view tells its parts, a mark SHALL remember the part, with its words or an area of it where they are meant.
+- **MRK-005** WHERE a page of a document has words with places, the user SHALL choose its words. WHERE it has none, such as a scan, all
+  tools SHALL mark the place that the user draws.
+- **MRK-006** WHERE a text is laid out anew at each width, such as a document, a mark SHALL be on its words and not on a place. IF
+  there are none, THEN the layer SHALL make no mark.
 - **MRK-004** IF there is nothing to mark at a place, THEN the layer SHALL say so and make no mark.
 
 ## Tools
@@ -38,6 +42,8 @@ them.
   SHALL be found again in a changed text by themselves and by what stands around them.
 - **MRK-031** IF the thing or its words are gone, THEN the mark SHALL NOT show on the view, and its conversation SHALL say so.
 - **MRK-032** IF the thing does not show now, such as a row further down, THEN the mark SHALL count as away and not as lost.
+- **MRK-034** A mark in a table SHALL stay at its row and column, in a document at its words, and on an image or a page at its share of
+  it, after sorting, filtering, editing and zooming.
 - **MRK-033** WHEN the user opens a mark in the list, the thing SHALL come into view where the view can do that.
 
 ## Application

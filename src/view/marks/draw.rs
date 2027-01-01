@@ -5,12 +5,12 @@ use rune::{Key, TxHandler};
 use rune_kit::Kit;
 
 use super::layer::Link;
-use super::place::{Look, Spotted};
+use super::place::{Look, Spotted, Told};
 use super::scene::Area;
 use super::state::{Draft, MarksState, Pick};
 use super::talk::about;
 use crate::model::base::effort::brief;
-use crate::model::marks::{Mark, MarkAnchor, MarkChange, MarkKind};
+use crate::model::marks::{Mark, MarkChange, MarkKind};
 use crate::view::messages::{MarkMessages, fill};
 use crate::view::render::clipped;
 use crate::view::tokens::{MarkTokens, caption, measures};
@@ -34,11 +34,7 @@ pub(super) struct Placed {
 }
 
 /// Where the marks are that show now.
-pub(super) fn placed(
-    state: &MarksState,
-    look: &Look<'_>,
-    has: impl Fn(&MarkAnchor) -> Option<bool>,
-) -> Vec<Placed> {
+pub(super) fn placed(state: &MarksState, look: &Look<'_>, map: &dyn Told) -> Vec<Placed> {
     let threads = state.list.threads();
     let marks = state.book.marks().iter().zip(threads).enumerate();
     let shown = marks.filter(|(_, (mark, thread))| {
@@ -47,7 +43,7 @@ pub(super) fn placed(
     let found = shown.filter_map(|(at, (mark, _))| {
         let mut boxes = Vec::new();
         for spot in &mark.spots {
-            if let Spotted::Here(own) = look.spot(spot, &has) {
+            if let Spotted::Here(own) = look.spot(spot, map) {
                 boxes.extend(own);
             }
         }

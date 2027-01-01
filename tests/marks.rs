@@ -15,7 +15,7 @@ use rune_kit_extended::model::time::Instant;
 use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, ScrollSpec, Tx, col, row, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::marks::{
-    MarkEvent, MarkLayer, MarkMap, MarkPart, MarkStanding, MarksState,
+    MarkEvent, MarkLayer, MarkMap, MarkPart, MarkShown, MarkStanding, MarksState,
 };
 use window::{chord, click, press, save, says, settle};
 
@@ -37,7 +37,7 @@ struct Host {
 struct Rows;
 
 impl MarkMap<Host> for Rows {
-    fn parts(&self, s: &Host) -> Vec<MarkPart> {
+    fn parts(&self, s: &Host, _: &MarkShown<'_>) -> Vec<MarkPart> {
         let part = |(id, text): &(u32, String)| {
             let anchor = MarkAnchor::item("row", Id::new(id.to_string()));
             MarkPart::new(anchor, format!("row/{id}")).text(text.clone())

@@ -13,6 +13,8 @@ mod page_state;
 mod page_view;
 mod picture;
 
+#[cfg(feature = "marks")]
+pub(in crate::view) use carousel::Link as CarouselLink;
 pub use carousel::{Carousel, CarouselState};
 pub use compare::{CompareState, ImageCompare};
 pub use image_editor::{ImageEditor, ImageEditorEvent};

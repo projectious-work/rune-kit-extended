@@ -26,8 +26,16 @@ layer = "MarkLayer::new(state: fn(&S) -> &MarksState, state_mut: fn(&mut S) -> &
 state = "MarksState::new(key): marks(), set_marks(MarkBook), apply(&MarkChange), set_user(Id, name), clear_user(), set_now(Option<Instant>), set_zone(Zone), tool(), set_tool(Option<MarkKind>), tint(), set_tint(u8), active(), show(&Id) -> bool, is_shown(), set_shown(bool), is_listed(), set_listed(bool), standing(&Id) -> Option<MarkStanding>, comments() -> &CommentsState, done(RequestId) -> Applied, failed(RequestId, reason) -> Applied"
 standing = "MarkStanding::{Here, Away, Lost}, non_exhaustive"
 event = "MarkEvent::{Change { request: RequestId, change: MarkChange }, Opened(Id)}, non_exhaustive"
-map = "trait MarkMap<S>: parts(&S) -> Vec<MarkPart>, has(&S, &MarkAnchor) -> Option<bool>, reveal(&mut S, &MarkAnchor, &mut Tx) -> bool"
-part = "MarkPart { anchor: MarkAnchor, key: String, area: Option<[f32; 4]>, text: String, words: Vec<(Range<usize>, [f32; 4])> }, non_exhaustive: new(anchor, key), area(..), text(..), words(text, words)"
+map = "trait MarkMap<S>: parts(&S, &MarkShown) -> Vec<MarkPart>, part(&S, &MarkAnchor) -> Option<MarkPart>, has(&S, &MarkAnchor) -> Option<bool>, has_words(&S, &MarkAnchor, &MarkWords) -> Option<bool>, reveal(&mut S, &MarkSpot, &mut Tx) -> bool; all but parts have a default"
+shown = "MarkShown: keys_in(key) -> the keys of the elements in the one with this key, as they stand now"
+part = "MarkPart { anchor: MarkAnchor, keys: Vec<String>, area: Option<[f32; 4]>, text: Rc<str>, words: MarkWordPlaces, flowing: bool }, non_exhaustive: new(anchor, key), inside(key), area(..), text(..), words(text, words), flowing()"
+word_places = "MarkWordPlaces = Rc<[(Range<usize>, [f32; 4])]>"
+
+[view_marks.views]
+pages = "PageMarks::new(&PageView), feature viewers: Page(n) with words or an area; PageContent::with_words(Vec<(Range<usize>, [f32; 4])>), at most 20_000 words in the order of the text"
+images = "ImageMarks::new(&Carousel), feature viewers: Item { kind: \"image\", id } with an area"
+cells = "GridMarks::new(&DataGrid), feature data-grid: Cell { row, column }, in the table and in cards"
+documents = "DocumentMarks::new(fn(&S) -> &DocumentState), feature document-view: Element(\"<key>/text\") with words"
 
 [keys]
 surface = "Up, Down, Home, End: another part; Left, Right: another word; with Shift: more words; Enter, Space: mark; Escape: forget the choice, then put the tool away"

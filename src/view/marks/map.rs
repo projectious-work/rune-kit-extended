@@ -5,7 +5,9 @@ use std::rc::Rc;
 
 use rune::Tx;
 
-use crate::model::marks::{MarkAnchor, MarkSpot};
+use crate::model::marks::{MarkAnchor, MarkSpot, MarkWords};
+
+use super::scene::Scene;
 
 /// Words of a text: their bytes, and their places in shares of a part.
 pub type MarkWordPlaces = Rc<[(Range<usize>, [f32; 4])]>;
@@ -16,8 +18,9 @@ pub type MarkWordPlaces = Rc<[(Range<usize>, [f32; 4])]>;
 pub struct MarkPart {
     /// What a mark on it remembers.
     pub anchor: MarkAnchor,
-    /// The key of the element that shows it, or in which it is drawn.
-    pub key: String,
+    /// The key of the element that shows it, or in which it is drawn. More than one are keys of
+    /// elements inside each other, such as those of a table, a row and a cell.
+    pub keys: Vec<String>,
     /// Where it is in that element: left, top, width and height in shares of its box. `None` for the
     /// whole element.
     pub area: Option<[f32; 4]>,
@@ -34,12 +37,19 @@ impl MarkPart {
     pub fn new(anchor: MarkAnchor, key: impl Into<String>) -> MarkPart {
         MarkPart {
             anchor,
-            key: key.into(),
+            keys: vec![key.into()],
             area: None,
             text: "".into(),
             words: Rc::default(),
             flowing: false,
         }
+    }
+
+    /// The element with this key inside the one from before, where a key stands in several of them.
+    #[must_use]
+    pub fn inside(mut self, key: impl Into<String>) -> MarkPart {
+        self.keys.push(key.into());
+        self
     }
 
     /// Only this part of the element, in shares of its box.
@@ -83,14 +93,40 @@ impl std::fmt::Debug for MarkPart {
     }
 }
 
+/// What shows of a view now.
+#[derive(Debug)]
+pub struct MarkShown<'a> {
+    pub(super) scene: &'a Scene,
+}
+
+impl MarkShown<'_> {
+    /// The keys of the elements in the one with this key, in the order in which they stand, such as
+    /// those of the rows that a list shows now.
+    pub fn keys_in(&self, key: &str) -> impl Iterator<Item = &str> {
+        self.scene.keys_in(key)
+    }
+}
+
 /// What a view knows about its parts. Without it a mark remembers the keys of elements, which is
 /// enough where every part has a key of its own.
 pub trait MarkMap<S> {
     /// The parts that show now or are near.
-    fn parts(&self, s: &S) -> Vec<MarkPart>;
+    fn parts(&self, s: &S, shown: &MarkShown<'_>) -> Vec<MarkPart>;
+
+    /// Where a part shows when it comes into view. The marks on it then appear. Only needed for what
+    /// [`Self::parts`] leaves out while it does not show.
+    fn part(&self, _s: &S, _anchor: &MarkAnchor) -> Option<MarkPart> {
+        None
+    }
 
     /// Whether there is such a part, also where it does not show now. `None` if the view cannot say.
     fn has(&self, _s: &S, _anchor: &MarkAnchor) -> Option<bool> {
+        None
+    }
+
+    /// Whether words stand in a part that lays out its text anew, also where they do not show now.
+    /// `None` if the view cannot say.
+    fn has_words(&self, _s: &S, _anchor: &MarkAnchor, _words: &MarkWords) -> Option<bool> {
         None
     }
 

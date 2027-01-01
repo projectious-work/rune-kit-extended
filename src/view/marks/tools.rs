@@ -141,15 +141,17 @@ fn dragged<S: 'static>(
 /// The part with words of its own at a point, and the byte there.
 fn told_at(sight: &Sight, link_stage: &str, at: [f32; 2], near: bool) -> Option<Caret> {
     let places = sight.places(link_stage);
-    let parts = sight.parts.all.iter().filter(|part| !part.words.is_empty());
-    let mut found = parts.filter_map(|part| {
-        let piece = sight.scene.named(&part.key)?;
+    let parts = sight
+        .parts
+        .shown()
+        .filter(|(_, part)| !part.words.is_empty());
+    let mut found = parts.filter_map(|(piece, part)| {
         let whole = places.area(piece)?;
         let whole = part.area.map_or(whole, |area| within(whole, area));
         (holds(whole, at) && places.visible(piece).is_some_and(|seen| holds(seen, at)))
-            .then_some((part, whole))
+            .then_some((piece, part, whole))
     });
-    let (part, whole) = found.next()?;
+    let (piece, part, whole) = found.next()?;
     let far = |area: Area| {
         let [x, y, w, h] = within(whole, area);
         let out = |v: f32, low: f32, size: f32| (low - v).max(v - low - size).max(0.0);
@@ -163,7 +165,7 @@ fn told_at(sight: &Sight, link_stage: &str, at: [f32; 2], near: bool) -> Option<
     }
     let [x, _, w, _] = within(whole, word.1);
     Some(Caret {
-        name: part.key.as_str().into(),
+        name: Rc::clone(&sight.scene.pieces.get(piece)?.name),
         part: Some(part.anchor.clone()),
         byte: if at[0] > x + w / 2.0 {
             word.0.end
@@ -198,17 +200,22 @@ fn wordless(sight: &Sight, stage: &str, at: [f32; 2]) -> bool {
     bare && part.is_none_or(|part| part.words.is_empty() && !part.flowing)
 }
 
-/// Whether a box is on a text that is laid out anew at each width, where only words have a place.
-fn flows(sight: &Sight, stage: &str, area: Area) -> bool {
-    let places = sight.places(stage);
-    let mut parts = sight.parts.all.iter().filter(|part| part.flowing);
-    parts.any(|part| {
-        let seen = sight
-            .scene
-            .named(&part.key)
-            .and_then(|at| places.visible(at));
-        seen.is_some_and(|seen| shared(seen, area).is_some())
-    })
+/// Whether a point is on a text that is laid out anew at each width, where only words have a place.
+/// A picture in such a text has places of its own.
+fn flows(sight: &Sight, stage: &str, at: [f32; 2]) -> bool {
+    let scene = &sight.scene;
+    let Some(pick) = under(sight, stage, at) else {
+        return false;
+    };
+    let Some(piece) = scene.named(&pick.name) else {
+        return false;
+    };
+    let own = |at: usize| sight.parts.of(at).any(|(_, part)| part.flowing);
+    let text = scene
+        .pieces
+        .get(piece)
+        .is_some_and(|piece| piece.writing.is_some());
+    own(piece) || text && scene.around(piece).any(own)
 }
 
 /// The pointer chooses words.
@@ -294,8 +301,8 @@ fn finish_choice(state: &mut MarksState, said: &Said, tx: &mut Tx) {
 /// Everything with a text, in the order in which it stands: elements, and parts with words.
 pub(super) fn texts(sight: &Sight) -> Vec<(Rc<str>, Option<MarkAnchor>, Rc<str>)> {
     let mut out: Vec<(Rc<str>, Option<MarkAnchor>, Rc<str>)> = Vec::new();
-    for piece in &sight.scene.pieces {
-        let own = sight.parts.of(&piece.name).filter(|_| piece.keyed);
+    for (n, piece) in sight.scene.pieces.iter().enumerate() {
+        let own = sight.parts.of(n);
         let told = own.filter(|(_, part)| !part.words.is_empty());
         let told = told.map(|(_, part)| {
             let text = Rc::clone(&part.text);
@@ -373,7 +380,7 @@ fn pressed<S: 'static>(
         let pick = word.and_then(|caret| between(&sight, &caret, &caret).pop());
         let pick = pick.or_else(|| {
             let mut pick = under(&sight, &link.stage(), at)?;
-            let flows = flows(&sight, &link.stage(), [at[0], at[1], 0.0, 0.0]);
+            let flows = flows(&sight, &link.stage(), at);
             if tool == MarkKind::Pin && !flows {
                 return Some(pick);
             }
@@ -440,7 +447,7 @@ fn under(sight: &Sight, stage: &str, at: [f32; 2]) -> Option<Pick> {
         if n == 0 || piece.keyed || piece.writing.is_some() {
             offer(whole, None);
         }
-        let own = sight.parts.of(&piece.name).filter(|_| piece.keyed);
+        let own = sight.parts.of(n);
         for (_, part) in own {
             let area = part.area.map_or(whole, |area| within(whole, area));
             if holds(area, at) {
@@ -548,7 +555,7 @@ fn inside(sight: &Sight, stage: &str, drawn: Area) -> (Vec<Pick>, Vec<Cut>) {
             continue;
         }
         let mut known = false;
-        for (_, part) in sight.parts.of(&piece.name).filter(|_| piece.keyed) {
+        for (_, part) in sight.parts.of(n) {
             let area = part.area.map_or(area, |own| within(area, own));
             known |= !part.words.is_empty();
             if part.words.is_empty() {
@@ -569,7 +576,7 @@ fn inside(sight: &Sight, stage: &str, drawn: Area) -> (Vec<Pick>, Vec<Cut>) {
         let Some(writing) = &piece.writing else {
             // Something without any text, such as a picture.
             let bare = piece.keyed && sight.scene.texts(n).next().is_none();
-            let told = sight.parts.of(&piece.name).next().is_some();
+            let told = sight.parts.of(n).next().is_some();
             if bare && !told && whole(area) {
                 picks.push(pick(&piece.name, None, None));
             }
@@ -612,16 +619,16 @@ fn words_in(part: &MarkPart, area: Area, drawn: Area) -> impl Iterator<Item = Ra
 /// The smallest thing around a drawn line, such as a picture or a page, and where the line is in it.
 fn around(sight: &Sight, stage: &str, drawn: Area) -> Option<Pick> {
     let places = sight.places(stage);
-    if flows(sight, stage, drawn) {
+    let point = middle(drawn);
+    if flows(sight, stage, point) {
         return None;
     }
-    let point = middle(drawn);
     let mut best: Option<(f32, Pick)> = None;
     for (n, piece) in sight.scene.pieces.iter().enumerate() {
         let Some((seen, whole)) = places.visible(n).zip(places.area(n)) else {
             continue;
         };
-        let own = sight.parts.of(&piece.name).filter(|_| piece.keyed);
+        let own = sight.parts.of(n);
         let parts = own.map(|(_, part)| {
             let area = part.area.map_or(whole, |area| within(whole, area));
             (area, Some(part.anchor.clone()))
@@ -649,7 +656,12 @@ fn around(sight: &Sight, stage: &str, drawn: Area) -> Option<Pick> {
             }
         }
     }
-    best.map(|(_, pick)| pick)
+    let (_, pick) = best?;
+    // Around such a text there is no place that stays.
+    let at = sight.scene.named(&pick.name)?;
+    let end = sight.scene.pieces.get(at)?.end;
+    let mut texts = sight.parts.shown().filter(|(_, part)| part.flowing);
+    (!texts.any(|(text, _)| (at..end).contains(&text))).then_some(pick)
 }
 
 /// Makes the mark from what was chosen, now that the places of its words are known.
@@ -764,16 +776,20 @@ fn anchor(pick: &Pick, at: usize, look: &Look<'_>) -> Option<(MarkAnchor, (Area,
     let scene = look.places.scene;
     for around in scene.around(at) {
         let piece = scene.pieces.get(around)?;
-        if !piece.keyed {
-            continue;
-        }
+        // A picture in a text has its own place, and not one among the words.
+        let meant = |part: &MarkPart| !part.flowing || pick.range.is_some() || around == at;
         let told = look
             .parts
-            .of(&piece.name)
-            .find(|(_, part)| part.area.is_none());
+            .of(around)
+            .find(|(_, part)| part.area.is_none() && meant(part));
         if let Some((_, part)) = told {
             let area = look.area(around, None)?;
             return Some((part.anchor.clone(), (area, around != at)));
+        }
+        if piece.keyed && around > 0 && pick.range.is_none() && within_flow(look, around) {
+            let area = look.area(around, None)?;
+            let anchor = MarkAnchor::Element(piece.name.to_string());
+            return Some((anchor, (area, around != at)));
         }
     }
     let piece = scene.pieces.get(at)?;
@@ -783,6 +799,12 @@ fn anchor(pick: &Pick, at: usize, look: &Look<'_>) -> Option<(MarkAnchor, (Area,
         MarkAnchor::Element(piece.name.to_string())
     };
     Some((anchor, (look.area(at, None)?, false)))
+}
+
+/// Whether something is in a text that is laid out anew.
+fn within_flow(look: &Look<'_>, at: usize) -> bool {
+    let mut around = look.places.scene.around(at);
+    around.any(|at| look.parts.of(at).any(|(_, part)| part.flowing))
 }
 
 /// What stands where something was chosen.

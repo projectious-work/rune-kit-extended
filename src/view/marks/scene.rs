@@ -1,7 +1,7 @@
 //! What the content of the layer consists of, as it was laid out last.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use rune::ElementInfo;
@@ -35,6 +35,9 @@ pub(super) struct Piece {
     clips: bool,
     /// Whether it has a key of its own.
     pub(super) keyed: bool,
+    key: Option<Rc<str>>,
+    /// The element in which its key is its own.
+    scope: Option<Rc<str>>,
     /// The place after its last descendant.
     pub(super) end: usize,
     /// Whether it is a list that holds only the rows that show.
@@ -48,6 +51,22 @@ pub(super) struct Scene {
     keys: Vec<Rc<str>>,
     names: HashMap<Rc<str>, usize>,
 }
+
+/// A key in an element with another key, as one name.
+pub(super) fn scoped(scope: &str, key: &str) -> String {
+    format!("{scope}\0{key}")
+}
+
+/// The same in its parts.
+pub(super) fn unscoped(name: &str) -> (Option<&str>, &str) {
+    match name.split_once('\0') {
+        Some((scope, key)) => (Some(scope), key),
+        None => (None, name),
+    }
+}
+
+/// The first element with each key in an element.
+pub(super) type Inside = HashMap<usize, HashMap<Rc<str>, usize>>;
 
 /// Where the keys of a scene are in the window.
 pub(super) type Spread = HashMap<Rc<str>, Area>;
@@ -93,17 +112,31 @@ struct Reading {
 }
 
 impl Reading {
-    fn add(&mut self, e: &ElementInfo, parent: Option<usize>, own: bool) {
+    /// Takes an element in. `scope` is the key of the element in which its own key stands only once.
+    fn add(&mut self, e: &ElementInfo, parent: Option<usize>, scope: Option<&str>) {
+        let root = self
+            .scene
+            .pieces
+            .first()
+            .and_then(|first| first.key.clone());
+        let own = scope.is_some() || parent.is_none();
         let at = self.scene.pieces.len();
         let [x, y, w, h] = e.rect;
         let above = parent.and_then(|p| self.scene.pieces.get(p));
         let (host, name): (usize, Rc<str>) = match (above, e.key.as_deref()) {
             (_, Some(key)) if own => {
-                self.scene.keys.push(key.into());
+                self.scene.keys.push(match scope {
+                    Some(scope) => scoped(scope, key).into(),
+                    None => key.into(),
+                });
                 self.corners.push([x, y]);
                 // The content itself has no name, so that the key of the layer may change.
-                let name = if at == 0 { "" } else { key };
-                (self.corners.len() - 1, name.into())
+                let name: Rc<str> = match scope {
+                    None => "".into(),
+                    Some(scope) if root.as_deref() == Some(scope) => key.into(),
+                    Some(scope) => format!("{scope}/#={key}").into(),
+                };
+                (self.corners.len() - 1, name)
             }
             (Some(above), _) => {
                 let last = e.path.rsplit('/').next().unwrap_or_default();
@@ -141,10 +174,51 @@ impl Reading {
             writing,
             clips: e.clips || e.scroll_axes != [false; 2],
             keyed: own,
+            key: e.key.as_deref().map(Into::into),
+            scope: scope.map(Into::into),
             end: at + 1,
             part: e.virtual_extent,
         });
     }
+}
+
+/// The keys of the elements in which the key of each element stands only once: the root, or the next
+/// element around it with a key that is its own in all. So are the cells of a row, which have the
+/// same keys in every row.
+fn scopes<'a>(
+    root: &'a str,
+    first: usize,
+    inside: &[(usize, &'a ElementInfo)],
+) -> HashMap<usize, &'a str> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for key in inside.iter().filter_map(|(_, e)| e.key.as_deref()) {
+        *counts.entry(key).or_default() += 1;
+    }
+    let mut out = HashMap::new();
+    // For each element, what is the next scope for those in it.
+    let mut around: HashMap<usize, &str> = HashMap::from([(first, root)]);
+    let mut shared: HashMap<(&str, &str), Option<usize>> = HashMap::new();
+    for (index, e) in inside {
+        let scope = e.parent.and_then(|parent| around.get(&parent).copied());
+        let (Some(scope), Some(key)) = (scope, e.key.as_deref()) else {
+            around.insert(*index, scope.unwrap_or(root));
+            continue;
+        };
+        if counts.get(key) == Some(&1) {
+            out.insert(*index, root);
+            around.insert(*index, key);
+        } else {
+            around.insert(*index, scope);
+            if scope != root {
+                // The second one of the same key takes the first one out.
+                let only = shared.entry((scope, key));
+                only.and_modify(|only| *only = None).or_insert(Some(*index));
+            }
+        }
+    }
+    let only = shared.into_iter();
+    out.extend(only.filter_map(|((scope, _), index)| Some((index?, scope))));
+    out
 }
 
 impl Scene {
@@ -163,26 +237,20 @@ impl Scene {
         let below = all.iter().enumerate().skip(first + 1);
         let inside = below.filter(|(_, e)| drawn(e)).take(MOST);
         let inside: Vec<(usize, &ElementInfo)> = inside.collect();
-        let (mut once, mut twice) = (HashSet::new(), HashSet::new());
-        for key in inside.iter().filter_map(|(_, e)| e.key.as_deref()) {
-            if !once.insert(key) {
-                twice.insert(key);
-            }
-        }
+        let scopes = scopes(root, first, &inside);
         let mut places = HashMap::from([(first, 0)]);
         let mut reading = Reading {
             scene: Scene::default(),
             corners: Vec::new(),
             room: TEXT,
         };
-        reading.add(&all[first], None, true);
+        reading.add(&all[first], None, None);
         for (index, e) in inside {
             let Some(parent) = e.parent.and_then(|p| places.get(&p)).copied() else {
                 continue;
             };
-            let own = e.key.as_deref().is_some_and(|key| !twice.contains(key));
             places.insert(index, reading.scene.pieces.len());
-            reading.add(e, Some(parent), own);
+            reading.add(e, Some(parent), scopes.get(&index).copied());
         }
         let mut scene = reading.scene;
         for at in (1..scene.pieces.len()).rev() {
@@ -200,6 +268,39 @@ impl Scene {
     /// The element with this name.
     pub(super) fn named(&self, name: &str) -> Option<usize> {
         self.names.get(name).copied()
+    }
+
+    /// The element at the end of a way of keys, each of which is inside the one before.
+    pub(super) fn inside(&self, keys: &[String], seen: &mut Inside) -> Option<usize> {
+        let (first, rest) = keys.split_first()?;
+        let first = self.named(first).filter(|at| self.pieces[*at].keyed)?;
+        rest.iter().try_fold(first, |at, key| {
+            let own = seen.entry(at).or_insert_with(|| {
+                let mut own = HashMap::new();
+                for n in at + 1..self.pieces[at].end {
+                    if let Some(key) = &self.pieces[n].key {
+                        own.entry(Rc::clone(key)).or_insert(n);
+                    }
+                }
+                own
+            });
+            own.get(key.as_str()).copied()
+        })
+    }
+
+    /// The keys in an element with a key of its own, in the order in which they stand.
+    pub(super) fn keys_in(&self, key: &str) -> impl Iterator<Item = &str> {
+        let at = self
+            .named(key)
+            .and_then(|at| Some(at + 1..self.pieces.get(at)?.end));
+        let pieces = at.and_then(|at| self.pieces.get(at)).unwrap_or_default();
+        pieces.iter().filter_map(|piece| piece.key.as_deref())
+    }
+
+    /// The scope and the key with which the window finds an element, or the next one around it.
+    pub(super) fn reach(&self, at: usize) -> Option<(&str, &str)> {
+        let mut around = self.around(at).filter_map(|at| self.pieces.get(at));
+        around.find_map(|piece| Some((piece.scope.as_deref()?, piece.key.as_deref()?)))
     }
 
     /// The element with this path in the window.

@@ -39,12 +39,15 @@ fn stops(sight: &Sight) -> Vec<Stop> {
                 worded: true,
             });
         }
-        if !piece.keyed || piece.size[0] < 1.0 || piece.size[1] < 1.0 {
+        if !piece.keyed && sight.parts.of(n).next().is_none()
+            || piece.size[0] < 1.0
+            || piece.size[1] < 1.0
+        {
             continue;
         }
         let parts = sight
             .parts
-            .of(&piece.name)
+            .of(n)
             .filter(|(_, part)| part.words.is_empty() && !part.flowing);
         out.extend(parts.map(|(_, part)| Stop {
             name: Rc::clone(&piece.name),
@@ -107,7 +110,6 @@ pub(super) fn pressed<S: 'static>(
     };
     link.sighted(tx, move |link, s, sight, tx| {
         let stops = stops(&sight);
-        let content = link.content();
         let state = link.get_mut(s);
         if state.draft.ready || !step(state, &stops, shift) {
             return;
@@ -123,15 +125,9 @@ pub(super) fn pressed<S: 'static>(
             tx.announce(brief(text[..end].to_owned()), LiveRegion::Polite);
         }
         let scene = &sight.scene;
-        let around = scene
-            .named(&pick.name)
-            .into_iter()
-            .flat_map(|at| scene.around(at));
-        let mut keyed = around
-            .filter_map(|at| scene.pieces.get(at))
-            .filter(|piece| piece.keyed);
-        if let Some(piece) = keyed.next().filter(|piece| !piece.name.is_empty()) {
-            tx.scroll_into_view_in(content, piece.name.to_string());
+        let at = scene.named(&pick.name);
+        if let Some((scope, key)) = at.and_then(|at| scene.reach(at)) {
+            tx.scroll_into_view_in(scope, key);
         }
     });
     true

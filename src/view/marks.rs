@@ -6,7 +6,13 @@
 //! its parts, such as the rows of a table, tells it with [`MarkMap`]. The host stores the marks.
 
 mod bar;
+#[cfg(feature = "document-view")]
+mod documents;
 mod draw;
+#[cfg(feature = "data-grid")]
+mod grid;
+#[cfg(feature = "viewers")]
+mod images;
 mod keys;
 mod layer;
 mod map;
@@ -19,8 +25,14 @@ mod state;
 mod talk;
 mod tools;
 
+#[cfg(feature = "document-view")]
+pub use documents::DocumentMarks;
+#[cfg(feature = "data-grid")]
+pub use grid::GridMarks;
+#[cfg(feature = "viewers")]
+pub use images::ImageMarks;
 pub use layer::{MarkEvent, MarkLayer};
-pub use map::{MarkMap, MarkPart, MarkWordPlaces};
+pub use map::{MarkMap, MarkPart, MarkShown, MarkWordPlaces};
 #[cfg(feature = "viewers")]
 pub use pages::PageMarks;
 pub use state::{MarkStanding, MarksState};

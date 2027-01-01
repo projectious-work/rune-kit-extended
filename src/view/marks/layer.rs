@@ -5,14 +5,14 @@ use std::rc::Rc;
 use rune::{El, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
-use super::map::MarkMap;
-use super::place::{Look, Parts, Spotted};
-use super::scene::{Places, Scene, Spread};
+use super::map::{MarkMap, MarkPart, MarkShown};
+use super::place::{Look, Parts, Spotted, Told};
+use super::scene::{Places, Scene, Spread, unscoped};
 use super::state::{MarkStanding, MarksState};
 use super::{bar, draw, measure, talk, tools};
 use crate::model::base::effort::brief;
 use crate::model::base::{Id, RequestId};
-use crate::model::marks::{Mark, MarkAnchor, MarkChange};
+use crate::model::marks::{Mark, MarkAnchor, MarkChange, MarkWords};
 use crate::view::comments::Comments;
 use crate::view::messages::{MarkMessages, fill};
 use crate::view::render::clipped;
@@ -57,6 +57,34 @@ impl<S> Clone for Link<S> {
             emit: self.emit.clone(),
             map: self.map.clone(),
         }
+    }
+}
+
+/// The view and the state of the host, for questions about what does not show.
+struct Knows<'a, S> {
+    link: &'a Link<S>,
+    s: &'a S,
+}
+
+impl<S: 'static> Told for Knows<'_, S> {
+    fn part(&self, anchor: &MarkAnchor) -> Option<MarkPart> {
+        self.link.map.as_ref()?.part(self.s, anchor)
+    }
+
+    fn has(&self, anchor: &MarkAnchor) -> Option<bool> {
+        self.link.map.as_ref()?.has(self.s, anchor)
+    }
+
+    fn has_words(&self, anchor: &MarkAnchor, words: &MarkWords) -> Option<bool> {
+        self.link.map.as_ref()?.has_words(self.s, anchor, words)
+    }
+}
+
+/// Where an element is in the window, as the view is built.
+fn in_window(name: &str) -> Option<[f32; 4]> {
+    match unscoped(name) {
+        (Some(scope), key) => rune::memo::window_layout_in(scope, key),
+        (None, key) => rune::memo::window_layout(key),
     }
 }
 
@@ -136,43 +164,32 @@ impl<S: 'static> Link<S> {
     }
 
     fn scroll_to(&self, s: &S, anchor: &MarkAnchor, tx: &mut Tx) {
-        let key = match anchor {
-            MarkAnchor::Element(name) => {
-                let scene = &self.get(s).scene;
-                // What has no key is found by the next element that has one.
-                let around = scene
-                    .named(name)
-                    .into_iter()
-                    .flat_map(|at| scene.around(at));
-                let mut pieces = around.filter_map(|at| scene.pieces.get(at));
-                let keyed = pieces.find(|piece| piece.keyed && !piece.name.is_empty());
-                Some(keyed.map_or_else(|| name.clone(), |piece| piece.name.to_string()))
-            }
-            MarkAnchor::Whole => None,
-            anchor => {
-                let parts = self.parts(s).all;
-                parts
-                    .into_iter()
-                    .find(|part| part.anchor == *anchor)
-                    .map(|part| part.key)
-            }
+        let scene = Rc::clone(&self.get(s).scene);
+        let at = match anchor {
+            MarkAnchor::Whole => return,
+            MarkAnchor::Element(name) => scene.named(name),
+            anchor => self.parts(s, &scene).place(anchor),
         };
-        if let Some(key) = key {
-            tx.scroll_into_view_in(self.content(), key);
+        // What has no key is found by the next element that has one.
+        if let Some((scope, key)) = at.and_then(|at| scene.reach(at)) {
+            tx.scroll_into_view_in(scope, key);
+            return;
+        }
+        let part = self.map.as_ref().and_then(|map| map.part(s, anchor));
+        match (part.as_ref().map(|part| &*part.keys), anchor) {
+            (Some([.., scope, key]), _) => tx.scroll_into_view_in(scope.clone(), key.clone()),
+            (Some([key]), _) => tx.scroll_into_view_in(self.content(), key.clone()),
+            (_, MarkAnchor::Element(name)) => tx.scroll_into_view_in(self.content(), name.clone()),
+            _ => {}
         }
     }
 
-    pub(super) fn parts(&self, s: &S) -> Parts {
-        Parts::new(
-            self.map
-                .as_ref()
-                .map(|map| map.parts(s))
-                .unwrap_or_default(),
-        )
-    }
-
-    fn has(&self, s: &S, anchor: &MarkAnchor) -> Option<bool> {
-        self.map.as_ref()?.has(s, anchor)
+    pub(super) fn parts(&self, s: &S, scene: &Scene) -> Parts {
+        let parts = self
+            .map
+            .as_ref()
+            .map(|map| map.parts(s, &MarkShown { scene }));
+        Parts::new(parts.unwrap_or_default(), scene)
     }
 
     /// Does something with what the view shows now.
@@ -188,10 +205,11 @@ impl<S: 'static> Link<S> {
             if let Some(own) = all.iter().find(|e| e.key.as_deref() == Some(&*stage)) {
                 spread.insert(stage.into(), own.rect);
             }
+            let parts = link.parts(s, &scene);
             let sight = Sight {
                 scene: Rc::new(scene),
                 spread,
-                parts: link.parts(s),
+                parts,
             };
             act(&link, s, sight, tx);
         });
@@ -202,7 +220,7 @@ impl<S: 'static> Link<S> {
         let all = mark
             .spots
             .iter()
-            .map(|spot| look.spot(spot, |anchor| self.has(s, anchor)));
+            .map(|spot| look.spot(spot, &Knows { link: self, s }));
         let (mut away, mut lost) = (false, false);
         for spotted in all {
             match spotted {
@@ -430,15 +448,15 @@ impl<S: 'static> MarkLayer<S> {
     fn drawn(&self, s: &S, state: &MarksState, kit: &Kit) -> Vec<El> {
         let link = &self.link;
         let scene = Rc::clone(&state.scene);
-        let parts = link.parts(s);
+        let parts = link.parts(s, &scene);
         let look = Look {
-            places: Places::new(&scene, &link.stage(), rune::memo::window_layout),
+            places: Places::new(&scene, &link.stage(), in_window),
             parts: &parts,
             known: &state.known,
             wants: std::cell::RefCell::default(),
             late: std::cell::Cell::default(),
         };
-        let placed = draw::placed(state, &look, |anchor| link.has(s, anchor));
+        let placed = draw::placed(state, &look, &Knows { link, s });
         let mut out = draw::marks(state, &placed, kit);
         out.extend(draw::draft(state, &look, kit));
         out.extend(state.tool.map(|tool| tools::surface(link, tool, kit)));
