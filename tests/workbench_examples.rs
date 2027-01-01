@@ -1,11 +1,11 @@
-//! The workbench examples (`workbench-examples@v1`), headless, through the gallery and Rune's
+//! The workbench examples (`workbench-examples@v2`), headless, through the gallery and Rune's
 //! public `Runtime`.
 //!
 //! | Requirement | Tests |
 //! |-------------|-------|
 //! | WBX-001, WBX-003, WBX-004 | `wbx001_*`, `wbx003_*`, `wbx004_*` |
 //! | WBX-005, WBX-010 to WBX-014 | `wbx011_*`, `wbx012_*`, `wbx005_*`, `wbx014_*` |
-//! | WBX-020 to WBX-023 | `wbx020_*` to `wbx023_*` |
+//! | WBX-020 to WBX-025 | `wbx020_*` to `wbx025_*` |
 //! | WBX-030 to WBX-032 | `wbx031_*` |
 //! | DSH-032, GAL-075 | `dsh032_*`, `gal075_*` |
 
@@ -28,6 +28,7 @@ use std::path::Path;
 
 use app::{Appearance, Gallery};
 use rune_kit_extended::model::base::Id;
+use rune_kit_extended::model::plan::{Plan, Timing};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Env, Key, KeyEvent, Mods, Runtime};
 
@@ -283,9 +284,38 @@ fn project(rt: &Rt) -> &app::Project {
     rt.state.benches().project().unwrap()
 }
 
-fn item(rt: &Rt, id: &str) -> app::Item {
-    let items = &project(rt).data().items;
-    items.iter().find(|i| i.id.as_str() == id).unwrap().clone()
+/// What the plan has about one task.
+struct Item {
+    title: String,
+    start: i64,
+    who: Vec<String>,
+}
+
+fn item_of(plan: &Plan, id: &str) -> Item {
+    let task = plan.task(&Id::new(id)).unwrap();
+    let start = match task.timing() {
+        Some(Timing::Days { start, .. }) => start.day_number(),
+        _ => 0,
+    };
+    let own = plan.assignments().iter().filter(|a| a.task() == task.id());
+    Item {
+        title: task.title().to_owned(),
+        start,
+        who: own.map(|a| a.resource().to_string()).collect(),
+    }
+}
+
+fn item(rt: &Rt, id: &str) -> Item {
+    item_of(project(rt).plan(), id)
+}
+
+/// The plan of the workbench has the same tasks, dependencies and work as this one.
+#[track_caller]
+fn is_plan(rt: &Rt, wanted: &Plan) {
+    let plan = project(rt).plan();
+    assert_eq!(plan.tasks(), wanted.tasks());
+    assert_eq!(plan.dependencies(), wanted.dependencies());
+    assert_eq!(plan.assignments(), wanted.assignments());
 }
 
 /// Types a value into a setting of the properties and commits it.
@@ -334,26 +364,32 @@ fn wbx023_the_baseline_is_hidden_and_shown_again() {
 #[test]
 fn wbx021_a_dependency_is_taken_away_and_brought_back() {
     let mut rt = open("project");
-    let start = project(&rt).data().clone();
+    let start = project(&rt).plan().clone();
     focus(&mut rt, "project-plan/grid");
-    press(&mut rt, Key::Delete);
+    write(&mut rt, "u");
     press(&mut rt, Key::Enter);
-    assert_eq!(project(&rt).data().links.len(), start.links.len() - 1);
+    assert_eq!(
+        project(&rt).plan().dependencies().len(),
+        start.dependencies().len() - 1
+    );
     command(&mut rt, 'z');
-    assert_eq!(*project(&rt).data(), start);
+    is_plan(&rt, &start);
     command(&mut rt, 'y');
-    assert_eq!(project(&rt).data().links.len(), start.links.len() - 1);
+    assert_eq!(
+        project(&rt).plan().dependencies().len(),
+        start.dependencies().len() - 1
+    );
 }
 
 #[test]
 fn wbx021_changes_of_all_three_panels_go_into_one_history() {
     let mut rt = open("project");
-    let start = project(&rt).data().clone();
+    let start = project(&rt).plan().clone();
     assert!(project(&rt).over().is_empty(), "{:?}", project(&rt).over());
 
     // From the panel of the work: the screens go to Mira, who then has too much to do.
     enter(&mut rt, "project/give/mira");
-    assert_eq!(item(&rt, "screens").who.unwrap().0.as_str(), "mira");
+    assert_eq!(item(&rt, "screens").who, ["mira"]);
     assert!(text(&rt, "project/over").contains("Mira Vale"), "at once");
 
     // From the plan: the screens move a day later.
@@ -362,7 +398,7 @@ fn wbx021_changes_of_all_three_panels_go_into_one_history() {
     press(&mut rt, Key::Right);
     press(&mut rt, Key::Enter);
     let moved = item(&rt, "screens").start;
-    assert!(moved > start.items[6].start, "{moved}");
+    assert!(moved > item_of(&start, "screens").start, "{moved}");
 
     // From the properties.
     set(&mut rt, "title", "Views");
@@ -372,21 +408,82 @@ fn wbx021_changes_of_all_three_panels_go_into_one_history() {
     command(&mut rt, 'z');
     command(&mut rt, 'z');
     assert_eq!(item(&rt, "screens").title, "Screens");
-    assert_eq!(item(&rt, "screens").start, start.items[6].start);
+    assert_eq!(item(&rt, "screens").start, item_of(&start, "screens").start);
     command(&mut rt, 'y');
     assert_eq!(item(&rt, "screens").start, moved);
     enter(&mut rt, "project/undo");
     enter(&mut rt, "project/undo");
-    assert_eq!(*project(&rt).data(), start);
+    is_plan(&rt, &start);
     assert_eq!(text(&rt, "project/over"), "Nobody is over-allocated");
+}
+
+#[test]
+fn wbx024_a_task_is_created_renamed_arranged_and_deleted() {
+    let mut rt = open("project");
+    let start = project(&rt).plan().clone();
+    focus(&mut rt, "project-plan/grid");
+    write(&mut rt, "n");
+    write(&mut rt, "Training");
+    press(&mut rt, Key::Enter);
+    let now = project(&rt).plan();
+    assert_eq!(now.tasks().len(), start.tasks().len() + 1);
+    let new = now.tasks().iter().find(|t| t.title() == "Training");
+    let new = new.unwrap().id().clone();
+    // All three panels go on with it, and its properties change it.
+    assert_eq!(project(&rt).current(), Some(&new));
+    set(&mut rt, "title", "Course");
+    assert_eq!(item(&rt, new.as_str()).title, "Course");
+    let above = project(&rt).plan().place_of(&new).unwrap();
+    focus(&mut rt, "project-plan/grid");
+    let alt = Mods {
+        alt: true,
+        shift: true,
+        ..Mods::default()
+    };
+    key(&mut rt, Key::Up, alt);
+    assert_ne!(project(&rt).plan().place_of(&new).unwrap(), above);
+    press(&mut rt, Key::Delete);
+    is_plan(&rt, &start);
+    enter(&mut rt, "project/undo");
+    assert_eq!(item(&rt, new.as_str()).title, "Course");
+    // The way back to the start is one step too.
+    enter(&mut rt, "project/reset");
+    is_plan(&rt, &start);
+    enter(&mut rt, "project/undo");
+    assert_eq!(item(&rt, new.as_str()).title, "Course");
+}
+
+#[test]
+fn wbx025_the_panel_of_the_people_changes_the_same_plan() {
+    let mut rt = open("project");
+    let start = project(&rt).plan().clone();
+    // The first press goes to the screens, where Noor is.
+    focus(&mut rt, "project-work/grid");
+    assert_eq!(project(&rt).current(), Some(&Id::new("screens")));
+    write(&mut rt, "g");
+    press(&mut rt, Key::Enter);
+    let who = item(&rt, "screens").who;
+    assert_eq!(who.len(), 2, "{who:?}");
+    write(&mut rt, "m");
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Enter);
+    let moved = item(&rt, "screens").start;
+    assert_eq!(moved, item_of(&start, "screens").start + 1);
+    assert_eq!(
+        project(&rt).gantt().plan().tasks(),
+        project(&rt).plan().tasks()
+    );
+    command(&mut rt, 'z');
+    command(&mut rt, 'z');
+    is_plan(&rt, &start);
 }
 
 #[test]
 fn wbx022_a_value_that_cannot_be_read_changes_nothing() {
     let mut rt = open("project");
-    let start = project(&rt).data().clone();
+    let start = project(&rt).plan().clone();
     set(&mut rt, "start", "soon");
-    assert_eq!(*project(&rt).data(), start);
+    is_plan(&rt, &start);
     let said = "Enter a date as YYYY-MM-DD";
     let shown = |e: rune_kit_extended::rune::ElementInfo| e.text.is_some_and(|t| t.contains(said));
     assert!(rt.elements().into_iter().any(shown), "the reason shows");

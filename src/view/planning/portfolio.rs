@@ -7,6 +7,7 @@ use rune::{El, GrowthSpec, Key, KeyEvent, ScrollPos, ScrollSpec, Tx, TxHandler, 
 use rune_kit::{Kit, glyphs};
 
 use super::common::{Emit, Link, choice, head_line, is_narrow, rule, say, shell, wide_choice};
+use super::portfolio_edit::PortfolioProposal;
 use super::portfolio_rows::{Plot, Says, Ties};
 use super::portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
 use crate::model::base::{Id, Loadable};
@@ -17,7 +18,8 @@ use crate::view::tokens::{ChartTokens, measures};
 
 /// The projects of a portfolio, to compare them, their scenarios and their shared resources.
 ///
-/// The view reads the figures only. The host opens a project on [`PortfolioEvent::Activated`], such
+/// The view reads the figures only. With [`PortfolioView::editable`] it proposes to move projects of
+/// the shown scenario, and the host answers. The host opens a project on [`PortfolioEvent::Activated`], such
 /// as in a [`GanttView`](super::GanttView).
 ///
 /// Give it room to grow into: it takes the size its parent gives it.
@@ -59,6 +61,21 @@ fn step_to<S: 'static>(
     };
     say(tx, says.spoken(&item));
     link.send(s, PortfolioEvent::CurrentChanged(item), tx);
+}
+
+/// Chooses a line that was pressed.
+pub(super) fn pick<S: 'static>(
+    link: &Ties<S>,
+    s: &mut S,
+    item: &PortfolioItem,
+    texts: &PortfolioMessages,
+    tx: &mut Tx,
+) {
+    link.end_trip(s, false, tx);
+    tx.focus(format!("{}/list", (link.get)(s).key), false);
+    if let Some(row) = (link.get)(s).row_of(item) {
+        step_to(link, s, row, texts, tx);
+    }
 }
 
 /// Scrolls so that the current line is in view.
@@ -117,6 +134,9 @@ fn keys<S: 'static>(
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.alt {
         return false;
+    }
+    if link.trip_key(s, event, tx) {
+        return true;
     }
     let state = (link.get)(s);
     let last = state.count().saturating_sub(1);
@@ -187,6 +207,30 @@ impl<S: 'static> PortfolioView<S> {
         self
     }
 
+    /// Lets the user move the projects of the shown scenario in time, by a drag of their bars, keys and
+    /// buttons. Each change comes to [`PortfolioView::on_proposal`]; the view changes no plan.
+    pub fn editable(mut self, editable: bool) -> PortfolioView<S> {
+        self.link.editable = editable;
+        self
+    }
+
+    /// The projects that the user cannot move.
+    pub fn locked(mut self, projects: impl IntoIterator<Item = Id>) -> PortfolioView<S> {
+        self.link.locked = Rc::new(projects.into_iter().collect());
+        self
+    }
+
+    /// Hands each move that the user asks for to the host, which answers with
+    /// [`PortfolioState::accept`] or [`PortfolioState::reject`].
+    pub fn on_proposal(
+        mut self,
+        f: impl Fn(&mut S, PortfolioProposal, &mut Tx) + 'static,
+    ) -> PortfolioView<S> {
+        let asks: Emit<S, PortfolioProposal> = Rc::new(f);
+        self.link.trips = Some(asks);
+        self
+    }
+
     /// The element. An open menu stands in it, so a part of the page that scrolls or clips may cut it
     /// off; [`PortfolioView::build_in`] avoids that.
     pub fn build(self, s: &S, kit: &Kit) -> El {
@@ -210,7 +254,8 @@ impl<S: 'static> PortfolioView<S> {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
-        let plot = Plot::new(state, kit, self.link.first);
+        let moves = self.link.moves(state);
+        let plot = Plot::new(state, kit, self.link.first, moves);
         let says = Says {
             link: &self.link,
             state,
@@ -233,7 +278,17 @@ impl<S: 'static> PortfolioView<S> {
             .px(space.related)
             .children(says.below());
         let list = self.list(&says, &plot, Rc::clone(&texts));
-        root.child(list).children(says.legend()).child(below)
+        let narrow = is_narrow(state.wide, kit);
+        let line = moves.then(|| self.link.trip_line(state, kit, narrow, layer));
+        let notice = moves.then(|| self.link.trip_notice(state, kit)).flatten();
+        // On a phone the buttons are near the thumb.
+        let (above, last) = if narrow { (None, line) } else { (line, None) };
+        root.children(above)
+            .children(notice)
+            .child(list)
+            .children(says.legend())
+            .child(below)
+            .children(last)
     }
 
     /// The modes, the scenarios and the way to a project.
@@ -435,8 +490,7 @@ fn line<S: 'static>(says: &Says<'_, S>, plot: &Plot, at: usize) -> El {
         .position_in_set(at + 1, state.count())
         .focusable(false)
         .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-            tx.focus(format!("{}/list", (link.get)(s).key), false);
-            step_to(&link, s, at, &texts, tx);
+            pick(&link, s, &item, &texts, tx);
         }))
         .child(out)
         .child(

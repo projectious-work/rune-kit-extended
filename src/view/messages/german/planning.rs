@@ -1,6 +1,10 @@
-//! The German texts of [`GanttDetailMessages`], [`PortfolioMessages`] and [`PlanEditMessages`].
+//! The German texts of [`GanttDetailMessages`], [`PortfolioMessages`], [`PlanEditMessages`],
+//! [`PlanWorkMessages`], [`NetworkEditMessages`] and [`PortfolioEditMessages`].
 
-use crate::view::messages::{GanttDetailMessages, PlanEditMessages, PortfolioMessages};
+use crate::view::messages::{
+    GanttDetailMessages, NetworkEditMessages, PlanEditMessages, PlanWorkMessages,
+    PortfolioEditMessages, PortfolioMessages,
+};
 
 german_texts! {
     GanttDetailMessages {
@@ -98,5 +102,44 @@ german_texts! {
         lane_after: "Spur darunter",
         roadmap_keys: "M verschiebt, S ändert den Anfang, E das Ende; dann ändern Links und Rechts die Tage, Hoch und Runter die Zeile, die Eingabetaste schlägt vor, Escape bricht ab",
         calendar_keys: "V verschiebt, S ändert den Anfang, E das Ende; dann ändern die Pfeile die Tage, die Eingabetaste schlägt vor, Escape bricht ab",
+    }
+}
+
+german_texts! {
+    PlanWorkMessages {
+        amount: "Aufwand",
+        join: "Person hinzufügen",
+        leave: "Person entfernen",
+        less: "Weniger",
+        more: "Mehr",
+        above: "Person darüber",
+        below: "Person darunter",
+        given: "{title} geht von {from} an {to}",
+        joined: "{name} arbeitet an {title}",
+        takes: "{name} an {title}: {amount}",
+        left: "{name} arbeitet nicht mehr an {title}",
+        already: "{name} arbeitet schon an {title}",
+        no_work: "An {title} arbeitet niemand",
+        all_work: "An {title} arbeiten schon alle",
+        resource_keys: "M verschiebt, S ändert den Anfang, E das Ende, A den Aufwand, G fügt eine Person hinzu, Entf entfernt eine; dann ändern die Pfeile Tage, Aufwand oder Person, die Eingabetaste schlägt vor, Escape bricht ab",
+        capacity_keys: "V verschiebt, S ändert den Anfang, E das Ende, A den Aufwand, G fügt eine Person hinzu, Entf entfernt eine; dann ändern die Pfeile Tage, Aufwand oder Person, die Eingabetaste schlägt vor, Escape bricht ab",
+    }
+}
+
+german_texts! {
+    NetworkEditMessages {
+        choose: "Einen Vorgang oder eine Verknüpfung wählen, um sie zu ändern",
+        keys: "C verknüpft den gewählten Vorgang: Die Pfeile wählen den anderen, T die Art, die Eingabetaste schlägt vor, Escape bricht ab. Entf löscht die gewählte Verknüpfung",
+        task_keys: "C verknüpft den gewählten Vorgang: Die Pfeile wählen den anderen, T die Art, die Eingabetaste schlägt vor, Escape bricht ab. A legt danach einen Vorgang an, R benennt ihn um, Entf löscht den gewählten Vorgang oder die Verknüpfung",
+    }
+}
+
+german_texts! {
+    PortfolioEditMessages {
+        choose: "Ein Projekt wählen, um es zu verschieben",
+        stays: "{title}: {when}",
+        later: "{title}: {when}, {days} später",
+        earlier: "{title}: {when}, {days} früher",
+        over: "überlastete Tage: {after}, vorher: {before}",
     }
 }

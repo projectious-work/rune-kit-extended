@@ -15,7 +15,9 @@ use super::text::{summary, written};
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Frame, Look, detail_marks, draw};
 use crate::model::time::Date;
-use crate::view::messages::{GanttDetailMessages, Locale, Messages, PlanEditMessages, fill};
+use crate::view::messages::{
+    GanttDetailMessages, Locale, Messages, PlanEditMessages, PlanWorkMessages, fill,
+};
 use crate::view::patterns::loadable;
 use crate::view::render::{plan_input, plan_picture};
 use crate::view::tokens::{Density, measures};
@@ -114,6 +116,7 @@ impl<S: 'static> GanttView<S> {
                 messages: Rc::default(),
                 details: Rc::default(),
                 tree: Rc::default(),
+                work: Rc::default(),
             },
             data: Loadable::Ready(()),
             tree: TREE,
@@ -257,6 +260,7 @@ impl<S: 'static> GanttView<S> {
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.link.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
         self.link.tree = Rc::new(kit.ext::<PlanEditMessages>().into_owned());
+        self.link.work = Rc::new(kit.ext::<PlanWorkMessages>().into_owned());
         self.link.touch = measures(kit).target > 0.0;
         self.link.first_day = kit.ext::<Locale>().first_day_of_week as u8;
         let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());

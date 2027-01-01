@@ -447,11 +447,8 @@ fn plv051_the_planning_views_switch_and_keep_the_selection() {
         ] {
             visit(&mut rt, view);
             assert!(has(&rt, "grid", grid), "{view}");
-            assert_eq!(
-                rt.find("planning/refuse").is_some(),
-                view != "resources",
-                "the answers are where something can change"
-            );
+            let answers = rt.find("planning/refuse");
+            assert!(answers.is_some(), "{view} can change the plan");
             snapshot(&mut rt, &format!("planning-{view}-{look}"));
         }
         // Mira has too much to do where the interface and the screens run side by side.
