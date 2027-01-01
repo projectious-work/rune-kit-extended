@@ -381,10 +381,14 @@ impl Moves for ResourceState {
 
     fn redraw(&mut self) {
         let change = desk::change(self);
-        let plan = change.and_then(|change| self.plan.worked(&change).ok());
-        self.preview = plan.map(|plan| {
-            let loads = Loads::new(&plan, &self.zone, &self.calendar);
-            Box::new((plan, loads))
+        self.preview = change.and_then(|change| {
+            let plan = self.plan.worked(&change).ok()?;
+            let rules = (&self.zone, &self.calendar);
+            let loads = match self.plan.touched(&change) {
+                Some(touched) => self.loads.reworked(&plan, rules, &touched),
+                None => Loads::new(&plan, rules.0, rules.1),
+            };
+            Some(Box::new((plan, loads)))
         });
     }
 
