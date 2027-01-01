@@ -14,6 +14,6 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `CTD-001`, `CTD-002`, `CTD-003`, `CTD-004` | test | Unit tests of the module `chart` |
-| `CTD-010` | test | `tests/gpu.rs` with pictures |
+| `CTD-010` | test | `tests/gpu.rs` with pictures, unit test of the legend |
 | `CTD-011` | test | `tests/views.rs`, J1 |
 | `CTD-012` | test | `tests/gallery.rs` with pictures |

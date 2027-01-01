@@ -153,6 +153,12 @@ fn scl033_what_is_not_supported_is_named() {
     let text = file("{}", r#", "extensionsRequired": ["a secret of the file"]"#);
     let error = load(text.as_bytes(), FileLimits::default(), |_| None).unwrap_err();
     assert!(!error.to_string().contains("secret"));
+    for (length, named) in [(64, true), (65, false)] {
+        let name = "x".repeat(length);
+        let text = file("{}", &format!(r#", "extensionsRequired": ["{name}"]"#));
+        let error = load(text.as_bytes(), FileLimits::default(), |_| None).unwrap_err();
+        assert_eq!(error.to_string().contains(&name), named);
+    }
 }
 
 #[test]
