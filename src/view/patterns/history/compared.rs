@@ -99,7 +99,7 @@ fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
         .flatten()
         .map(String::as_str)
         .collect();
-    let title = whole_copy(title, &room)
+    let title = whole_copy(title, |words| room.text(words))
         .role("heading")
         .font(kit.ty.body_medium)
         .color(kit.c.text_base)
@@ -114,7 +114,7 @@ fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
         .child(title);
     if !about.is_empty() {
         out = out.child(
-            whole_copy(about.join(" · "), &room)
+            whole_copy(about.join(" · "), |words| room.text(words))
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .selectable(true)

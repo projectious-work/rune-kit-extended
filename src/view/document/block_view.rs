@@ -342,7 +342,7 @@ impl<S: 'static> Drawing<S> {
         self.frame(shown, face.caption.clone(), tokens.embed_frame, face.focus)
             .child(self.caption(face.caption))
             .child(self.small(
-                whole_copy(face.summary, &Room::of_block()),
+                whole_copy(face.summary, |words| Room::of_block().text(words)),
                 self.kit.c.text_muted,
             ))
             .child(place.child(body))

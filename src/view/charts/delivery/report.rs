@@ -4,24 +4,27 @@ use rune::{El, col};
 use rune_kit::Kit;
 
 use crate::model::base::Id;
-use crate::model::base::effort::{Room, brief, name};
+use crate::model::base::effort::{Room, name};
 use crate::model::chart::{Audit, Fault};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures, shortened};
+use crate::view::tokens::{caption, measures, whole_copy};
 
 /// The most identities that one line names.
 const NAMED: usize = 10;
 
-/// A line of the report: all of it, and what is drawn in its place where names in it are too long.
+/// A line of the report: all of it, and the same with short names, which is drawn.
 struct Line {
     words: String,
-    shown: Option<String>,
+    shown: String,
 }
 
 impl Line {
     fn of(words: String) -> Line {
-        Line { words, shown: None }
+        Line {
+            shown: words.clone(),
+            words,
+        }
     }
 
     /// The line that `write` gives for the names of these records.
@@ -41,23 +44,16 @@ impl Line {
         };
         let words = line(&ids.join(", "));
         let short: Vec<_> = ids.iter().map(|id| name(id)).collect();
-        let shown = line(&short.join(", "));
         Line {
-            shown: (shown != words).then_some(shown),
             words,
+            shown: line(&short.join(", ")),
         }
     }
 
     /// What is drawn. All lines of a report share the room.
     fn draw(self, room: &Room) -> (El, String) {
-        let drawn = self.shown.as_ref().unwrap_or(&self.words);
-        let shown = if room.takes(drawn) {
-            self.shown
-        } else {
-            Some(brief(drawn.clone()))
-        };
-        let label = shown.as_ref().unwrap_or(&self.words).clone();
-        (shortened(self.words, shown), label)
+        let shown = room.text(self.shown);
+        (whole_copy(self.words, |_| shown.clone()), shown)
     }
 }
 

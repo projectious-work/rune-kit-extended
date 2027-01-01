@@ -245,17 +245,16 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
             Some(source) => format!("{} · {time}", name(&revealed_name(source))),
             None => time,
         };
-        let title = whole_copy(notice.title.clone(), room)
+        let title = whole_copy(notice.title.clone(), |words| room.text(words))
             .font(style)
             .color(kit.c.text_base)
             .selectable(true)
             .selection_color(kit.selection())
             .wrap()
             .self_stretch();
-        let detail = notice
-            .detail
-            .clone()
-            .map(|words| small(kit, whole_copy(words, room)).color(kit.c.text_base));
+        let detail = notice.detail.clone().map(|words| {
+            small(kit, whole_copy(words, |words| room.text(words))).color(kit.c.text_base)
+        });
         let action = notice.action.clone().map(|label| {
             let (report, id) = (self.report.clone(), notice.id.clone());
             let button = Button::new(label)

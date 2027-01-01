@@ -18,7 +18,7 @@ use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{Measures, caption, measures, shortened, text_roles};
+use crate::view::tokens::{Measures, caption, measures, text_roles, whole_copy};
 
 /// The width of the choice of a person, in points.
 const CHOICE: f32 = 220.0;
@@ -405,10 +405,7 @@ impl<S: 'static> Entries<S> {
         let time = self.clock.time(activity.at, kit);
         let roles = text_roles(kit);
         let room = Room::of_row();
-        let drawn = |words: &String| {
-            let shown = room.row_text(words.clone());
-            shortened(words.clone(), (shown != *words).then_some(shown))
-        };
+        let drawn = |words: &String| whole_copy(words.clone(), |words| room.row_text(words));
         let what = drawn(&activity.what)
             .font(roles.style(roles.body))
             .color(kit.c.text_base)
