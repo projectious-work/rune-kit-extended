@@ -9,8 +9,9 @@ mod polygon;
 mod sparks;
 mod tiles;
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::ops::Range;
+use std::sync::{Arc, OnceLock};
 
 use rune_kit_extended::model::base::Id;
 
@@ -21,7 +22,7 @@ pub use sparks::{MAX_SPARKS, Spark, Sparks};
 pub use tiles::{MAX_TILES, Tiles};
 
 use crate::error::{SceneError, check};
-use crate::solid::next_revision;
+use crate::solid::{History, next_revision};
 use crate::tone::Tone;
 
 /// The most objects of one scene.
@@ -378,26 +379,50 @@ impl Object2 {
     }
 }
 
+/// What a scene works out once after a change, when somebody asks for it.
+#[derive(Clone, Debug, Default)]
+struct Known {
+    bounds: OnceLock<Option<[f32; 4]>>,
+    labelled: OnceLock<Vec<u32>>,
+}
+
+/// A place and a turn for [`Scene2::set_poses`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pose2 {
+    /// Where the middle of the object is.
+    pub at: [f32; 2],
+    /// Its turn in radians, clockwise.
+    pub turn: f32,
+}
+
 /// The objects of a 2D scene. A change goes through a method, so that a view knows about it.
 #[derive(Clone, Debug)]
 pub struct Scene2 {
     objects: Vec<Object2>,
-    places: BTreeMap<Id, usize>,
-    order: Vec<usize>,
+    places: HashMap<Id, usize>,
+    /// The places of the objects from below, and the rank of each object in there.
+    order: Vec<u32>,
+    ranks: Vec<u32>,
     grid: Option<f32>,
     lighting: Option<Lighting>,
     revision: u64,
+    history: History,
+    known: Known,
 }
 
 impl Default for Scene2 {
     fn default() -> Scene2 {
+        let revision = next_revision();
         Scene2 {
             objects: Vec::new(),
-            places: BTreeMap::new(),
+            places: HashMap::new(),
             order: Vec::new(),
+            ranks: Vec::new(),
             grid: None,
             lighting: None,
-            revision: next_revision(),
+            revision,
+            history: History::new(revision),
+            known: Known::default(),
         }
     }
 }
@@ -414,14 +439,14 @@ impl Scene2 {
     pub fn grid(mut self, distance: f32) -> Result<Scene2, SceneError> {
         check(&[distance], "the grid")?;
         self.grid = (distance > 0.0).then_some(distance);
-        self.revision = next_revision();
+        self.touch(0..0);
         Ok(self)
     }
 
     /// Lights the scene, or shows it again without light and shadow.
     pub fn set_lighting(&mut self, lighting: Option<Lighting>) {
         self.lighting = lighting;
-        self.revision = next_revision();
+        self.touch(0..0);
     }
 
     /// The light of the scene.
@@ -435,9 +460,20 @@ impl Scene2 {
             let (what, limit) = ("objects", MAX_OBJECTS);
             return Err(SceneError::TooMany { what, limit });
         }
-        let mut places = BTreeMap::new();
-        for (at, object) in objects.iter().enumerate() {
+        for object in &objects {
             object.check()?;
+        }
+        self.known.labelled = OnceLock::new();
+        let old = &self.objects;
+        let same = |(a, b): (&Object2, &Object2)| a.id == b.id && a.layer == b.layer;
+        if old.len() == objects.len() && old.iter().zip(&objects).all(same) {
+            // The same objects moved on: a view changes what it has instead of starting afresh.
+            self.objects = objects;
+            self.touch(0..self.objects.len());
+            return Ok(());
+        }
+        let mut places = HashMap::with_capacity(objects.len());
+        for (at, object) in objects.iter().enumerate() {
             if places.insert(object.id.clone(), at).is_some() {
                 return Err(SceneError::DuplicateId(object.id.clone()));
             }
@@ -449,25 +485,66 @@ impl Scene2 {
     }
 
     fn sort(&mut self) {
-        self.order = (0..self.objects.len()).collect();
-        let layer = |at: &usize| self.objects.get(*at).map_or(0, |o| o.layer);
+        let count = self.objects.len() as u32;
+        self.order = (0..count).collect();
+        let layer = |at: &u32| self.objects.get(*at as usize).map_or(0, |o| o.layer);
         self.order.sort_by_key(layer);
+        self.ranks = vec![0; self.objects.len()];
+        for (rank, at) in (0..).zip(&self.order) {
+            if let Some(own) = self.ranks.get_mut(*at as usize) {
+                *own = rank;
+            }
+        }
+        self.touch(0..0);
+        self.history.restart(self.revision);
+    }
+
+    /// Notes that these objects changed, but not their order.
+    fn touch(&mut self, objects: Range<usize>) {
         self.revision = next_revision();
+        let objects = objects.start as u32..objects.end as u32;
+        self.history.note(self.revision, objects);
+        self.known.bounds = OnceLock::new();
+    }
+
+    /// Moves and turns many objects at once, which is much faster than [`Scene2::change`] for each
+    /// of them: the first of `poses` is for the object at `first` in [`Scene2::objects`], the next
+    /// for the one after it. On an error the scene stays as it was.
+    pub fn set_poses(&mut self, first: usize, poses: &[Pose2]) -> Result<(), SceneError> {
+        let end = first.checked_add(poses.len());
+        let objects = end.and_then(|end| self.objects.get_mut(first..end));
+        let Some(objects) = objects else {
+            let reason = "there are more poses than objects";
+            return Err(SceneError::BadShape { reason });
+        };
+        for pose in poses {
+            check(&[pose.at[0], pose.at[1], pose.turn], "an object")?;
+        }
+        for (object, pose) in objects.iter_mut().zip(poses) {
+            (object.at, object.turn) = (pose.at, pose.turn);
+        }
+        if !poses.is_empty() {
+            self.touch(first..first + poses.len());
+        }
+        Ok(())
     }
 
     /// Changes one object. On an error it stays as it was. The id cannot change.
     pub fn change(&mut self, id: &Id, with: impl FnOnce(&mut Object2)) -> Result<(), SceneError> {
         let unknown = || SceneError::UnknownObject(id.clone());
-        let object = self.places.get(id).and_then(|at| self.objects.get_mut(*at));
-        let object = object.ok_or_else(unknown)?;
+        let at = self.places.get(id).copied().ok_or_else(unknown)?;
+        let object = self.objects.get_mut(at).ok_or_else(unknown)?;
         let mut changed = object.clone();
         with(&mut changed);
         changed.id = object.id.clone();
         changed.check()?;
         let sorted = changed.layer == object.layer;
+        if object.labelled != changed.labelled {
+            self.known.labelled = OnceLock::new();
+        }
         *object = changed;
         if sorted {
-            self.revision = next_revision();
+            self.touch(at..at + 1);
         } else {
             self.sort();
         }
@@ -491,7 +568,39 @@ impl Scene2 {
 
     /// The objects from the bottom to the top.
     pub fn from_below(&self) -> impl DoubleEndedIterator<Item = &Object2> {
-        self.order.iter().filter_map(|at| self.objects.get(*at))
+        self.order
+            .iter()
+            .filter_map(|at| self.objects.get(*at as usize))
+    }
+
+    /// The object at a rank from below.
+    pub(crate) fn ranked(&self, rank: u32) -> Option<&Object2> {
+        let at = self.order.get(rank as usize)?;
+        self.objects.get(*at as usize)
+    }
+
+    /// The rank from below of the object at a place in [`Scene2::objects`].
+    pub(crate) fn rank(&self, at: u32) -> u32 {
+        self.ranks.get(at as usize).copied().unwrap_or(u32::MAX)
+    }
+
+    /// The objects with a name in the scene, from below.
+    pub(crate) fn labelled(&self) -> impl Iterator<Item = &Object2> {
+        let labelled = self.known.labelled.get_or_init(|| {
+            let labelled = |at: &&u32| {
+                let object = self.objects.get(**at as usize);
+                object.is_some_and(|object| object.labelled)
+            };
+            self.order.iter().filter(labelled).copied().collect()
+        });
+        labelled
+            .iter()
+            .filter_map(|at| self.objects.get(*at as usize))
+    }
+
+    /// The objects that changed since a revision, if their order did not.
+    pub(crate) fn changed(&self, since: u64) -> Option<impl Iterator<Item = Range<u32>> + '_> {
+        self.history.since(since)
     }
 
     /// The distance between the lines of the grid.
@@ -501,16 +610,16 @@ impl Scene2 {
 
     /// The smallest box around all objects: left, top, right and bottom.
     pub fn bounds(&self) -> Option<[f32; 4]> {
-        self.objects.iter().fold(None, |bounds, object| {
-            let own = object.bounds();
-            Some(bounds.map_or(own, |b: [f32; 4]| {
+        *self.known.bounds.get_or_init(|| {
+            let around = |a: [f32; 4], b: [f32; 4]| {
                 [
-                    b[0].min(own[0]),
-                    b[1].min(own[1]),
-                    b[2].max(own[2]),
-                    b[3].max(own[3]),
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
                 ]
-            }))
+            };
+            self.objects.iter().map(Object2::bounds).reduce(around)
         })
     }
 

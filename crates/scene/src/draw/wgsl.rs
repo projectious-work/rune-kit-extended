@@ -36,7 +36,8 @@ struct Flat {
     // neighbour.
     @location(0) @interpolate(perspective, centroid) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
-    // Whether light does not matter, whether it adds to what is below, and how round and soft.
+    // Whether light does not matter, whether it adds to what is below, how round and soft it is,
+    // and whether it is a disc.
     @location(2) look: vec4<f32>,
 }
 
@@ -48,7 +49,8 @@ fn flat_corner(
     @location(3) look: vec4<f32>,
 ) -> Flat {
     var out: Flat;
-    let place = at / view.size.xy * 2.0 - 1.0;
+    // From the points for which the corners were made to those of the view.
+    let place = (at * view.eye.z + view.eye.xy) / view.size.xy * 2.0 - 1.0;
     out.position = vec4<f32>(place.x, -place.y, 0.0, 1.0);
     out.uv = uv;
     out.color = color;
@@ -68,6 +70,12 @@ fn flat_color(in: Flat) -> @location(0) vec4<f32> {
     let round = in.look.z * 255.0;
     if (round > 0.5) {
         opacity *= smoothstep(0.0, 1.0, (1.0 - far) / max((round - 1.0) / 254.0, pixel));
+    }
+    // All the same across the square of a disc.
+    let sharp = fwidth(in.uv.x);
+    if (in.look.w > 0.5) {
+        let small = min(2.0 / sharp, 1.0);
+        opacity *= clamp((1.0 - far) / sharp + 0.5, 0.0, 1.0) * small * small;
     }
     let edge = vec2<i32>(textureDimensions(light)) - 1;
     let bright = textureLoad(light, min(vec2<i32>(in.position.xy), edge), 0).rgb;

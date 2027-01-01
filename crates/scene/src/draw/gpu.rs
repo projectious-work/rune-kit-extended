@@ -345,14 +345,11 @@ fn lamps(
 ) {
     let [r, g, b] = lit.everywhere;
     let mut pass = begin(encoder, targets, light, [r, g, b, 1.0]);
-    if let (Some(vertices), Some(corners)) = (buffers.first(), buffers.second())
-        && !lit.corners.is_empty()
-    {
-        pass.set_bind_group(0, view, &[]);
-        pass.set_pipeline(&pipelines.lamps);
-        pass.set_vertex_buffer(0, vertices);
-        pass.set_index_buffer(corners, wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(lit.corners.clone(), 0, 0..1);
+    let count = lit.lamps.corners.len() as u32;
+    pass.set_bind_group(0, view, &[]);
+    pass.set_pipeline(&pipelines.lamps);
+    if buffers.lamps().set(&mut pass) {
+        pass.draw_indexed(0..count, 0, 0..1);
     }
 }
 
@@ -363,15 +360,23 @@ fn flat(
     buffers: &Buffers,
     drawing: &Drawing2,
 ) {
-    let (Some(vertices), Some(corners)) = (buffers.first(), buffers.second()) else {
-        return;
-    };
     pass.set_pipeline(&pipelines.flat);
-    pass.set_vertex_buffer(0, vertices);
-    pass.set_index_buffer(corners, wgpu::IndexFormat::Uint32);
-    for batch in &drawing.batches {
-        pass.set_bind_group(1, uploads.picture(batch.picture.as_deref()), &[]);
-        pass.draw_indexed(batch.corners.clone(), 0, 0..1);
+    let mut set = None;
+    let mut shown = None;
+    for step in &drawing.steps {
+        if set != Some(step.sheet) {
+            if !buffers.sheet(step.sheet).is_some_and(|own| own.set(pass)) {
+                continue;
+            }
+            set = Some(step.sheet);
+        }
+        let picture = step.picture.as_deref();
+        let number = picture.map(crate::flat::Picture::number);
+        if shown != Some(number) {
+            pass.set_bind_group(1, uploads.picture(picture), &[]);
+            shown = Some(number);
+        }
+        pass.draw_indexed(step.corners.clone(), 0, 0..1);
     }
 }
 
