@@ -14,6 +14,7 @@ pub(super) struct Pipelines {
     place_module: wgpu::ShaderModule,
     sampler: wgpu::Sampler,
     pub(super) flat: wgpu::RenderPipeline,
+    pub(super) lamps: wgpu::RenderPipeline,
     pub(super) lines: wgpu::RenderPipeline,
     pub(super) above: wgpu::RenderPipeline,
     pub(super) bodies: Bodies,
@@ -235,6 +236,34 @@ pub(super) fn groups_of(
     })
 }
 
+/// The pipelines of 2D scenes: for the figures, with their picture and the light, and for the lamps
+/// that make this light.
+fn flat(
+    device: &wgpu::Device,
+    view: &wgpu::BindGroupLayout,
+    picture: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 2] {
+    let (two, color) = (Kind::Float32x2, Kind::Unorm8x4);
+    let corner = attributes(0, &[two, two, color, color]);
+    let module = module(device, wgsl::flat());
+    let figures = groups_of(device, &[Some(view), Some(picture), Some(picture)]);
+    let lamps = groups_of(device, &[Some(view)]);
+    let figure = Recipe {
+        vertex: "flat_corner",
+        buffers: &[buffer(&corner, wgpu::VertexStepMode::Vertex)],
+        depth: Depth::ABOVE,
+        ..Recipe::new(&module, "flat_color", &figures)
+    };
+    let lamp = Recipe {
+        vertex: "flat_corner",
+        buffers: &[buffer(&corner, wgpu::VertexStepMode::Vertex)],
+        depth: Depth::ABOVE,
+        adds: true,
+        ..Recipe::new(&module, "lamp_color", &lamps)
+    };
+    [pipeline(device, &figure), pipeline(device, &lamp)]
+}
+
 impl Pipelines {
     pub(super) fn new(device: &wgpu::Device) -> Pipelines {
         let view_layout = view_layout(device);
@@ -242,13 +271,9 @@ impl Pipelines {
         let filtering = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
         let place_layout = layout(device, &[UNIFORM, picture(true), filtering]);
         let only_view = groups_of(device, &[Some(&view_layout)]);
-        let with_picture = groups_of(device, &[Some(&view_layout), Some(&picture_layout)]);
-
-        let (vertex, instance) = (wgpu::VertexStepMode::Vertex, wgpu::VertexStepMode::Instance);
-        let (two, four, color) = (Kind::Float32x2, Kind::Float32x4, Kind::Unorm8x4);
-        let corner = attributes(0, &[two, two, color]);
+        let instance = wgpu::VertexStepMode::Instance;
+        let (four, color) = (Kind::Float32x4, Kind::Unorm8x4);
         let strokes = attributes(0, &[four, four, color, color]);
-        let flat = module(device, wgsl::flat());
         let lines = module(device, wgsl::lines());
         let line = |depth| {
             let recipe = Recipe {
@@ -259,16 +284,10 @@ impl Pipelines {
             };
             pipeline(device, &recipe)
         };
+        let [flat, lamps] = flat(device, &view_layout, &picture_layout);
         Pipelines {
-            flat: pipeline(
-                device,
-                &Recipe {
-                    vertex: "flat_corner",
-                    buffers: &[buffer(&corner, vertex)],
-                    depth: Depth::ABOVE,
-                    ..Recipe::new(&flat, "flat_color", &with_picture)
-                },
-            ),
+            flat,
+            lamps,
             lines: line(Depth::BEFORE),
             above: line(Depth::ABOVE),
             bodies: Bodies::new(device, &view_layout),

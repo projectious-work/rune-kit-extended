@@ -22,7 +22,7 @@ fn to_line([x, y]: [f32; 2], [ax, ay]: [f32; 2], [bx, by]: [f32; 2]) -> f32 {
 }
 
 /// Whether a polygon contains a point, by the number of edges to its right.
-fn contains(corners: &[[f32; 2]], [x, y]: [f32; 2]) -> bool {
+pub(crate) fn contains(corners: &[[f32; 2]], [x, y]: [f32; 2]) -> bool {
     let mut inside = false;
     let mut last = corners.last().copied().unwrap_or_default();
     for &corner in corners {
@@ -64,6 +64,12 @@ pub(super) fn distance(object: &Object2, at: [f32; 2]) -> Option<f32> {
                 .fold(f32::INFINITY, f32::min);
             (nearest - width / 2.0).max(0.0)
         }
+        Figure::Tiles(tiles) => {
+            let [wide, high] = tiles.cell();
+            let cell = [(at[0] / wide).floor() as i64, (at[1] / high).floor() as i64];
+            tiles.lies(cell).map(|_| 0.0)?
+        }
+        Figure::Sparks(_) => return None,
     };
     distance.is_finite().then_some(distance)
 }

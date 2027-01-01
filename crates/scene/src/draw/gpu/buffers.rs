@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::hash::Hash;
+use std::ops::Range;
 
 use rune::compose::PaintFrame;
 use rune::wgpu;
@@ -9,7 +10,8 @@ use rune::wgpu::util::DeviceExt;
 
 use super::pipelines::Pipelines;
 use super::surfaces::Surfaces;
-use crate::draw::solid::{Drawing3, Run, View};
+use crate::draw::bodies::Bodies;
+use crate::draw::solid::{Drawing3, Instance3, Run, View};
 use crate::flat::Picture;
 use crate::solid::{Mesh, Points};
 use crate::stage::Drawing;
@@ -30,6 +32,24 @@ impl Growing {
             usage: usage | wgpu::BufferUsages::COPY_DST,
             buffer: None,
             used: 0,
+        }
+    }
+
+    /// Writes only these parts of `data`, if the buffer has all of it from before.
+    fn write_parts(
+        &mut self,
+        f: &mut PaintFrame<'_>,
+        data: &[u8],
+        parts: impl Iterator<Item = Range<usize>>,
+    ) {
+        let (true, Some(buffer)) = (self.used == data.len() as u64, &self.buffer) else {
+            self.write(f, data);
+            return;
+        };
+        for part in parts {
+            if let Some(own) = data.get(part.clone()) {
+                f.write_buffer(buffer, part.start as u64, own);
+            }
         }
     }
 
@@ -183,6 +203,10 @@ pub(super) struct Buffers {
     joints: Grid,
     first: Growing,
     second: Growing,
+    /// The solid objects and the version of them that it has.
+    bodies: (Growing, u64),
+    /// The version of the joints that are there.
+    posed: Option<u64>,
     dots: Growing,
     clouds: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     cloud_layout: wgpu::BindGroupLayout,
@@ -197,7 +221,7 @@ fn uniform(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
     })
 }
 
-fn group(
+pub(super) fn group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     resource: wgpu::BindingResource<'_>,
@@ -220,6 +244,8 @@ impl Buffers {
             joints: Grid::new(wgpu::TextureFormat::Rgba32Float, 16),
             first: Growing::new(vertex),
             second: Growing::new(vertex | wgpu::BufferUsages::INDEX),
+            bodies: (Growing::new(vertex), 0),
+            posed: None,
             dots: Growing::new(vertex),
             clouds: Vec::new(),
             cloud_layout: pipelines.bodies.cloud_layout.clone(),
@@ -248,6 +274,10 @@ impl Buffers {
         self.second.slice()
     }
 
+    pub(super) fn bodies(&self) -> Option<wgpu::BufferSlice<'_>> {
+        self.bodies.0.slice()
+    }
+
     pub(super) fn dots(&self) -> Option<wgpu::BufferSlice<'_>> {
         self.dots.slice()
     }
@@ -272,12 +302,35 @@ impl Buffers {
                 let lines = [&drawing.lines[..], &drawing.above[..]].concat();
                 self.second.write(f, bytemuck::cast_slice(&lines));
                 self.dots.write(f, bytemuck::cast_slice(&drawing.dots));
-                self.joints.write(f, bytemuck::cast_slice(&drawing.joints));
+                let joints = &drawing.bodies.joints;
+                if self.posed != Some(joints.version) {
+                    self.posed = Some(joints.version);
+                    self.joints.write(f, bytemuck::cast_slice(&joints.rows));
+                }
+                self.write_bodies(f, &drawing.bodies);
                 self.write_clouds(f, drawing);
                 drawing.view(&drawing.matrix)
             }
         };
         self.view.write(f, &view);
+    }
+
+    fn write_bodies(&mut self, f: &mut PaintFrame<'_>, bodies: &Bodies) {
+        let (buffer, version) = &mut self.bodies;
+        if *version == bodies.version {
+            return;
+        }
+        let data = bytemuck::cast_slice(&bodies.instances);
+        let (before, changed) = &bodies.before;
+        if version == before {
+            const SIZE: usize = size_of::<Instance3>();
+            let parts = changed.iter();
+            let parts = parts.map(|r| r.start as usize * SIZE..r.end as usize * SIZE);
+            buffer.write_parts(f, data, parts);
+        } else {
+            buffer.write(f, data);
+        }
+        *version = bodies.version;
     }
 
     fn write_clouds(&mut self, f: &mut PaintFrame<'_>, drawing: &Drawing3) {

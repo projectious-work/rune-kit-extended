@@ -1,6 +1,7 @@
 //! Triangles and clouds of points, checked once and then shared.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use glam::Vec3;
 
@@ -34,8 +35,13 @@ pub struct Mesh {
     /// How many corners were given.
     count: usize,
     bounds: [[f32; 3]; 2],
+    /// Coarser meshes of the same body, each with how far it is off at most, from the finest on.
+    levels: Vec<(f32, Arc<Mesh>)>,
     number: u64,
 }
+
+/// How many points of the view a coarser mesh may differ from the real one.
+const OFF: f32 = 0.25;
 
 /// What moves the corners of a mesh.
 #[derive(Clone, PartialEq)]
@@ -137,6 +143,7 @@ impl Mesh {
             normals: Vec::new(),
             outward: Vec::new(),
             triangles,
+            levels: Vec::new(),
             uvs: Vec::new(),
             colors: Vec::new(),
             skin: None,
@@ -273,6 +280,15 @@ impl Mesh {
 
     pub(crate) fn number(&self) -> u64 {
         self.number
+    }
+}
+
+impl Mesh {
+    /// The coarsest mesh that looks like `mesh` where one unit takes this many points of a view.
+    pub(crate) fn level_for(self: &Arc<Mesh>, points: f32) -> &Arc<Mesh> {
+        let fits = |(off, _): &&(f32, Arc<Mesh>)| off * points <= OFF;
+        let coarser = self.levels.iter().take_while(fits).last();
+        coarser.map_or(self, |(_, mesh)| mesh)
     }
 }
 

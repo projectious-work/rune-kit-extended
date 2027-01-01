@@ -2,10 +2,12 @@
 //! pictures of shadows with the objects that cast them.
 
 use glam::camera::rh::proj::directx::{orthographic, perspective};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec3};
 
-use super::solid::{Drawing3, Instance3, Run, View};
+use super::bodies::{Bodies, Detail, Space};
+use super::solid::{Drawing3, Run, View};
 use crate::solid::{Camera3, Lamp, Lens, Lighting, MAX_SHADOW_FACES, Sun};
+use crate::stage::Print;
 
 /// Pixels of a picture of shadows of the sun, and how many of them there are at most.
 pub(crate) const SUN_PIXELS: u32 = 2048;
@@ -62,6 +64,7 @@ pub(crate) struct Face {
     /// Whether it belongs to the sun, and its layer.
     pub(crate) sun: bool,
     pub(crate) layer: u32,
+    /// Uses among the instances of the solid objects.
     pub(crate) casters: Vec<Run>,
 }
 
@@ -81,18 +84,10 @@ pub(crate) struct Light3 {
     pub(crate) cells: Vec<u32>,
     pub(crate) lists: Vec<u32>,
     pub(crate) faces: Vec<Face>,
-    /// The instances of all casters.
-    pub(crate) casters: Vec<Instance3>,
-    /// The revision of the scene; with the matrix it says whether a picture is still right.
+    /// The fingerprint of what casts shadows; with the matrix it says whether a picture is still
+    /// right.
     pub(crate) from: u64,
     pub(crate) shows_sky: bool,
-}
-
-/// An object that can cast a shadow: what to draw and the box around it.
-pub(crate) struct Caster<'a> {
-    pub(crate) run: Run,
-    pub(crate) own: Instance3,
-    pub(crate) bounds: &'a [[f32; 3]; 2],
 }
 
 /// An sRGB number as light.
@@ -109,25 +104,10 @@ fn light(color: [f32; 3], strength: f32, w: f32) -> [f32; 4] {
     [r, g, b, w]
 }
 
-/// The volume that a matrix brings into the view, as planes that look inward.
-struct Volume([Vec4; 6]);
-
-impl Volume {
-    fn new(matrix: &Mat4) -> Volume {
-        let [x, y, z, w] = [matrix.row(0), matrix.row(1), matrix.row(2), matrix.row(3)];
-        Volume([w + x, w - x, w + y, w - y, z, w - z])
-    }
-
-    /// Whether a box can be inside; it may say so for one that is not.
-    fn meets(&self, [low, high]: &[[f32; 3]; 2]) -> bool {
-        self.0.iter().all(|plane| {
-            let corner = |axis: usize| {
-                let side = if plane[axis] > 0.0 { high } else { low };
-                side[axis]
-            };
-            plane.dot(Vec4::new(corner(0), corner(1), corner(2), 1.0)) >= 0.0
-        })
-    }
+/// The space that a matrix brings into a picture.
+fn volume(matrix: &Mat4) -> Space {
+    let [x, y, z, w] = [matrix.row(0), matrix.row(1), matrix.row(2), matrix.row(3)];
+    Space::new([w + x, w - x, w + y, w - y, z, w - z])
 }
 
 /// The view as far as light needs it.
@@ -396,9 +376,10 @@ impl Light3 {
     pub(crate) fn new(
         lighting: &Lighting,
         sight: &Sight,
-        casters: &[Caster<'_>],
+        bodies: &Bodies,
+        detail: &Detail,
+        section: [f32; 4],
         bounds: Option<[[f32; 3]; 2]>,
-        from: u64,
     ) -> Light3 {
         let mut pictures: Vec<(Mat4, bool, u32)> = Vec::new();
         let mut sun_faces_data = [[[0.0; 4]; 4]; SUN_FACES];
@@ -441,12 +422,15 @@ impl Light3 {
         let scale = SLICES as f32 / (farthest.max(start * 2.0) / start).ln();
         let (cells, lists) = cells(&lighting.lamps, sight, start, scale);
         let scale = if sight.parallel { 0.0 } else { scale };
-        let mut all = Vec::new();
+        let print = Print::new()
+            .number(bodies.version)
+            .number(bodies.joints.version);
+        let from = print.floats(&section).end();
         let faces = pictures.into_iter().map(|(matrix, sun, layer)| Face {
             matrix: matrix.to_cols_array_2d(),
             sun,
             layer,
-            casters: meet(&matrix, casters, &mut all),
+            casters: bodies.within(&volume(&matrix), Some(detail)),
         });
         let faces = faces.collect();
         let [x, y, z] = (-sight.axes[2]).to_array();
@@ -471,41 +455,36 @@ impl Light3 {
             cells,
             lists,
             faces,
-            casters: all,
             from,
             shows_sky: lighting.shows_sky,
         }
     }
 }
 
-/// The casters within a picture as runs.
-fn meet(matrix: &Mat4, casters: &[Caster<'_>], all: &mut Vec<Instance3>) -> Vec<Run> {
-    let volume = Volume::new(matrix);
-    let mut runs: Vec<Run> = Vec::new();
-    for caster in casters.iter().filter(|own| volume.meets(own.bounds)) {
-        let at = all.len() as u32;
-        all.push(caster.own);
-        match runs.last_mut() {
-            Some(last) if last.is_like(&caster.run) => last.count += 1,
-            _ => runs.push(Run {
-                first: at,
-                count: 1,
-                ..caster.run.clone()
-            }),
-        }
-    }
-    runs
-}
-
 #[cfg(test)]
 mod tests {
     use glam::{Mat4, Vec3};
+    use rune_kit::Kit;
 
-    use super::{COLUMNS, Light3, ROWS, SLICES, SUN_PIXELS, Sight, Volume, sun_faces};
-    use crate::solid::{Camera3, Lamp, Lens, Lighting, MAX_SHADOW_FACES, Sun};
+    use super::{COLUMNS, Light3, ROWS, SLICES, SUN_PIXELS, Sight, sun_faces, volume};
+    use crate::draw::bodies::{Bodies, Detail, Hull};
+    use crate::solid::{Camera3, Lamp, Lens, Lighting, MAX_SHADOW_FACES, Scene3, Sun};
+    use crate::tone::SceneTokens;
 
     const SIZE: [f32; 2] = [800.0, 500.0];
     const HALL: [[f32; 3]; 2] = [[-50.0, 0.0, -40.0], [50.0, 6.0, 40.0]];
+
+    /// The light over a hall without objects.
+    fn lit(lighting: &Lighting, sight: &Sight) -> Light3 {
+        let tokens = Kit::neutral(false).ext::<SceneTokens>().into_owned();
+        let bodies = Bodies::new(&Scene3::default(), &tokens, 0, None);
+        let detail = Detail {
+            eye: Vec3::ZERO,
+            points: 1.0,
+            near: 0.0,
+        };
+        Light3::new(lighting, sight, &bodies, &detail, [0.0; 4], Some(HALL))
+    }
 
     fn cameras() -> Vec<Camera3> {
         let mut all = Vec::new();
@@ -609,7 +588,7 @@ mod tests {
             let sight = Sight::new(&camera, SIZE);
             let mut lighting = Lighting::night();
             lighting.lamps.clone_from(&lamps);
-            let light = Light3::new(&lighting, &sight, &[], Some(HALL), 0);
+            let light = lit(&lighting, &sight);
             let [start, scale, ..] = light.data.depth;
             let mut named = 0;
             for place in shown(&camera) {
@@ -644,7 +623,7 @@ mod tests {
             .lamp(lamp(3.0))
             .lamp(lamp(4.0).spot([0.0, -1.0, 0.0], 0.5));
         let sight = Sight::new(&Camera3::default(), SIZE);
-        let light = Light3::new(&lighting, &sight, &[], Some(HALL), 0);
+        let light = lit(&lighting, &sight);
         let faces: Vec<f32> = light.lamps.iter().map(|lamp| lamp.light[3]).collect();
         assert_eq!(faces, [0.0, -1.0, 6.0, -1.0, 7.0]);
         assert_eq!(light.faces.len(), 8);
@@ -665,13 +644,13 @@ mod tests {
     #[test]
     fn lsc030_only_boxes_beside_a_volume_are_left_out() {
         let camera = Camera3::default();
-        let volume = Volume::new(&camera.matrix(SIZE));
+        let space = volume(&camera.matrix(SIZE));
         for place in shown(&camera) {
             let point = place.to_array();
-            assert!(volume.meets(&[point, point]));
+            assert!(space.meets(&Hull::of([point, point])));
         }
-        assert!(!volume.meets(&[[-90.0, 0.0, 0.0], [-80.0, 1.0, 1.0]]));
+        assert!(!space.meets(&Hull::of([[-90.0, 0.0, 0.0], [-80.0, 1.0, 1.0]])));
         // A wall through the whole view has no corner in it.
-        assert!(volume.meets(&[[-90.0, -90.0, 0.0], [90.0, 90.0, 0.1]]));
+        assert!(space.meets(&Hull::of([[-90.0, -90.0, 0.0], [90.0, 90.0, 0.1]])));
     }
 }

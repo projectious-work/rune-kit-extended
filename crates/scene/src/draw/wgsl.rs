@@ -28,11 +28,16 @@ fn over(color: vec3<f32>, opacity: f32) -> vec4<f32> {
 
 const FLAT: &str = r"
 @group(1) @binding(0) var picture: texture_2d<f32>;
+@group(2) @binding(0) var light: texture_2d<f32>;
 
 struct Flat {
     @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+    // Within the triangle also where it covers a pixel only in part, so that no tile shows its
+    // neighbour.
+    @location(0) @interpolate(perspective, centroid) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
+    // Whether light does not matter, whether it adds to what is below, and how round and soft.
+    @location(2) look: vec4<f32>,
 }
 
 @vertex
@@ -40,21 +45,41 @@ fn flat_corner(
     @location(0) at: vec2<f32>,
     @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>,
+    @location(3) look: vec4<f32>,
 ) -> Flat {
     var out: Flat;
     let place = at / view.size.xy * 2.0 - 1.0;
     out.position = vec4<f32>(place.x, -place.y, 0.0, 1.0);
     out.uv = uv;
     out.color = color;
+    out.look = look;
     return out;
 }
 
 @fragment
 fn flat_color(in: Flat) -> @location(0) vec4<f32> {
+    let far = length(in.uv);
+    let pixel = fwidth(far);
     // A picture keeps its hard pixels.
-    let own = textureLoad(picture, vec2<i32>(floor(in.uv)), 0);
+    let most = vec2<i32>(textureDimensions(picture)) - 1;
+    let own = textureLoad(picture, clamp(vec2<i32>(floor(in.uv)), vec2<i32>(0), most), 0);
     let color = own * in.color;
-    return over(color.rgb, color.a);
+    var opacity = color.a;
+    let round = in.look.z * 255.0;
+    if (round > 0.5) {
+        opacity *= smoothstep(0.0, 1.0, (1.0 - far) / max((round - 1.0) / 254.0, pixel));
+    }
+    let edge = vec2<i32>(textureDimensions(light)) - 1;
+    let bright = textureLoad(light, min(vec2<i32>(in.position.xy), edge), 0).rgb;
+    let seen = color.rgb * mix(bright, vec3<f32>(1.0), in.look.x);
+    return vec4<f32>(seen * opacity, opacity * (1.0 - in.look.y));
+}
+
+// What a lamp adds to the light; it ends without an edge.
+@fragment
+fn lamp_color(in: Flat) -> @location(0) vec4<f32> {
+    let near = max(1.0 - dot(in.uv, in.uv), 0.0);
+    return vec4<f32>(in.color.rgb * near * near, 0.0);
 }
 ";
 

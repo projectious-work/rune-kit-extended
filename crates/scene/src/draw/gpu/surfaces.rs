@@ -100,8 +100,8 @@ fn thinned(picture: &Picture, most: u32) -> Option<([u32; 2], Vec<u8>)> {
     let size = [width.div_ceil(every), height.div_ceil(every)];
     let rows = picture.pixels().chunks_exact(width as usize * 4);
     let rows = rows.step_by(every as usize);
-    let pixels = rows.flat_map(|row| row.chunks_exact(4).step_by(every as usize).flatten());
-    Some((size, pixels.copied().collect()))
+    let pixels = rows.flat_map(|row| row.as_chunks::<4>().0.iter().step_by(every as usize));
+    Some((size, pixels.flatten().copied().collect()))
 }
 
 impl Surfaces {

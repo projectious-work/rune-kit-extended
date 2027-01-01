@@ -45,3 +45,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24
 [[example]]
 name = "scene-gallery"
 path = "examples/scene-gallery/main.rs"
+
+[[example]]
+name = "scene-speed"
+path = "examples/scene-speed/main.rs"

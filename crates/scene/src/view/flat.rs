@@ -374,7 +374,7 @@ impl<S: 'static> Link<S> {
         if let Some((id, at)) = moved {
             print = print.text(id.as_str()).floats(&at);
         }
-        self.base.stage.show(&shared.key, print.end(), || {
+        self.base.stage.show(&shared.key, print.end(), |_| {
             Drawing::Flat(Rc::new(Drawing2::new(&Look2 {
                 scene,
                 camera,

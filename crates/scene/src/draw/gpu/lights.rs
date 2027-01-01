@@ -5,7 +5,7 @@ use rune::wgpu;
 
 use super::DEPTH;
 use super::bodies::Want;
-use super::buffers::{Grid, Growing, Uploads, ViewBuffer};
+use super::buffers::{Grid, Uploads, ViewBuffer};
 use super::pipelines::Pipelines;
 use crate::draw::light::{Face, LAMP_PIXELS, Light3, LightData, SUN_PIXELS};
 use crate::draw::solid::{Drawing3, Run};
@@ -71,7 +71,6 @@ pub(super) struct Lights {
     lamp: Layers,
     nearer: wgpu::Sampler,
     group: Option<wgpu::BindGroup>,
-    casters: Growing,
     views: Vec<ViewBuffer>,
 }
 
@@ -102,7 +101,6 @@ impl Lights {
                 ..Default::default()
             }),
             group: None,
-            casters: Growing::new(wgpu::BufferUsages::VERTEX),
             views: Vec::new(),
         }
     }
@@ -117,7 +115,7 @@ impl Lights {
         f: &mut PaintFrame<'_>,
         pipelines: &Pipelines,
         uploads: &Uploads,
-        joints: &wgpu::TextureView,
+        (joints, bodies): (&wgpu::TextureView, Option<wgpu::BufferSlice<'_>>),
         drawing: &Drawing3,
         light: &Light3,
     ) -> u64 {
@@ -140,10 +138,16 @@ impl Lights {
         if changed || self.group.is_none() {
             self.group = self.bind(f.device, pipelines);
         }
-        self.casters.write(f, bytemuck::cast_slice(&light.casters));
         let faces = light.faces.iter().enumerate();
         let drawn = faces.filter(|(at, face)| {
-            self.face(f, pipelines, uploads, joints, (drawing, light, face), *at)
+            self.face(
+                f,
+                pipelines,
+                uploads,
+                (joints, bodies),
+                (drawing, light, face),
+                *at,
+            )
         });
         drawn.count() as u64
     }
@@ -172,7 +176,7 @@ impl Lights {
         f: &mut PaintFrame<'_>,
         pipelines: &Pipelines,
         uploads: &Uploads,
-        joints: &wgpu::TextureView,
+        (joints, bodies): (&wgpu::TextureView, Option<wgpu::BufferSlice<'_>>),
         (drawing, light, face): (&Drawing3, &Light3, &Face),
         at: usize,
     ) -> bool {
@@ -215,7 +219,7 @@ impl Lights {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let Some(instances) = self.casters.slice() else {
+        let Some(instances) = bodies else {
             // Without anything that casts a shadow the cleared picture is right.
             return true;
         };

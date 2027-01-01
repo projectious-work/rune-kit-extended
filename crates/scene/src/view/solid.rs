@@ -139,8 +139,8 @@ impl<S: 'static> Link<S> {
         };
         let arrows = self.handles(s);
         let place = camera.place();
-        let mut print = tokens
-            .print(Print::new())
+        let colors = tokens.print(Print::new());
+        let mut print = colors
             .number(scene.revision())
             .floats(&place)
             .floats(&camera.target)
@@ -165,8 +165,8 @@ impl<S: 'static> Link<S> {
                 .floats(&arrows.from)
                 .number(held.map_or(9, |axis| axis.index() as u64));
         }
-        self.base.stage.show(&shared.key, print.end(), || {
-            Drawing::Solid(Rc::new(Drawing3::new(&Look3 {
+        self.base.stage.show(&shared.key, print.end(), |old| {
+            let look = Look3 {
                 scene,
                 camera,
                 size,
@@ -177,7 +177,13 @@ impl<S: 'static> Link<S> {
                 measuring: state.measuring,
                 handles: arrows,
                 tokens,
-            })))
+                colors: colors.end(),
+            };
+            let old = match old {
+                Some(Drawing::Solid(old)) => Some(old),
+                _ => None,
+            };
+            Drawing::Solid(Rc::new(Drawing3::new(&look, old)))
         })
     }
 
@@ -193,8 +199,7 @@ impl<S: 'static> Link<S> {
         let shows = |at: [f32; 3]| state.section.is_none_or(|section| section.keeps(at));
         // The name under the pointer comes first, the others where there is room, nearest first.
         let under = hover.and_then(|id| scene.get(id));
-        let labelled = scene.objects().iter();
-        let labelled = labelled.filter(|o| o.labelled && hover != Some(&o.id));
+        let labelled = scene.labelled().filter(|o| hover != Some(&o.id));
         let from = camera.place();
         let far = |o: &Object3| (0..3).map(|i| (o.at[i] - from[i]).powi(2)).sum::<f32>();
         let mut labelled: Vec<&Object3> = labelled.collect();

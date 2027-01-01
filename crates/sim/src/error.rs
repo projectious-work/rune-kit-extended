@@ -45,6 +45,12 @@ pub enum SimError {
     /// Nothing has this identity.
     #[error("nothing has this identity")]
     UnknownId,
+    /// A map of another program cannot be read.
+    #[error("the map cannot be read: {reason}")]
+    InvalidMap {
+        /// What is wrong or not supported.
+        reason: &'static str,
+    },
 }
 
 impl SimError {
@@ -60,6 +66,7 @@ impl SimError {
             SimError::InvalidNumber { .. } => "invalid_number",
             SimError::DuplicateId => "duplicate_id",
             SimError::UnknownId => "unknown_id",
+            SimError::InvalidMap { .. } => "invalid_map",
         }
     }
 }
