@@ -51,6 +51,8 @@ const PAGES: [(Page, &str); 10] = [
 const HOW: &str = "Click a part, or use the arrow keys.";
 /// The most letters of a button.
 const MOST_LETTERS: usize = 24;
+/// The most letters of a name in a line that is said.
+const MOST_SAID: usize = 60;
 
 /// A drawing of a page.
 struct Sample {
@@ -220,7 +222,7 @@ fn event(open: &mut Open, event: &DrawingEvent) {
     match event {
         DrawingEvent::Selected(Some(id)) => {
             let name = open.shelf.named(open.shown, id.as_str());
-            open.said = format!("Selected: {}", short(&name));
+            open.said = format!("Selected: {}", told(&name));
         }
         DrawingEvent::Selected(None) => open.said = "Nothing selected".into(),
         DrawingEvent::Activated(id) => {
@@ -248,7 +250,7 @@ fn moved(open: &mut Open, part: &Id, to: Goal<'_>) {
         typed(open);
     }
     let said = if goes { "Moved" } else { "Cannot go there" };
-    open.said = format!("{said}: {}", short(&name));
+    open.said = format!("{said}: {}", told(&name));
 }
 
 /// Draws a text that changed.
@@ -375,7 +377,16 @@ fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>)
 
 /// A name as it stands on a button. A text can have a very long one.
 fn short(name: &str) -> String {
-    match name.char_indices().nth(MOST_LETTERS) {
+    begin(name, MOST_LETTERS)
+}
+
+/// A name or what the user wrote in a line that is said, where more of it has room.
+fn told(name: &str) -> String {
+    begin(name, MOST_SAID)
+}
+
+fn begin(name: &str, letters: usize) -> String {
+    match name.char_indices().nth(letters) {
         Some((end, _)) => format!("{}…", &name[..end]),
         None => name.to_owned(),
     }

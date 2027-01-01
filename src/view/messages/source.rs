@@ -36,6 +36,10 @@ texts! {
         mistake: "Line {line}, column {column}: {words}",
         /// While there is a mistake.
         kept: "The drawing shows the last state without a mistake.",
+        /// After a change that was taken back because drawing the text would take too long.
+        refused: "This was not taken: a line has too many signs that cannot be drawn quickly.",
+        /// Below a text of the host that has too many signs to be edited.
+        shortened: "This text can only be read, and only its beginning shows: it has too many signs that cannot be drawn quickly.",
         /// Adds a row to a table.
         add_row: "Add row",
         /// Removes the row of the cursor.
