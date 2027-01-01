@@ -1,16 +1,24 @@
 # Roadmap
 
-> Planned milestones in order, without dates.
+> What is available, what comes next and what is planned, by version and by group.
 
 
-The components of phases E1 to E3 have been available since v0.1.0. Their items stay "In progress" until the evidence for
-each is reviewed. Milestones are ordered by dependency and value. The order is not a promise of dates.
+The roadmap has groups, such as planning or mobile use. The groups are not a sequence in time: work on several of them
+goes on at once. The first table shows the order in time, the second one all groups. Below them, each
+group lists what is available first, then what is built, in progress and planned.
 
-"Planned" means the outcome is agreed and the item is in sequence. "Idea" means it
-is a candidate that nobody has committed to yet. "Done" means finished on the main
-branch. "Released" means available in a published version.
+- **Available:** in a published version. Items since v0.1.0 are still waiting for a review of their evidence.
+- **Built:** the code is finished on the main branch, but no published version has it yet.
+  "Done — awaiting release" means that its evidence is complete too.
+- **In progress:** somebody works on it.
+- **Planned:** agreed, but not started.
+- **Idea:** a candidate that nobody has committed to.
 
-{{< roadmap >}}
+A version behind an item that is not available yet is an aim, not a promise. There are no dates.
+
+{{% roadmap %}}
+
+## How items get here
 
 Before work on an item starts, it gets a specification, which is reviewed and frozen.
 
