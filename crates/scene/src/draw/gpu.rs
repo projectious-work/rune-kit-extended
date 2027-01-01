@@ -110,13 +110,48 @@ impl Gpu {
         })
     }
 
-    /// A texture for the light of a scene of this size.
-    fn light(&self, size: [u32; 2]) -> (wgpu::TextureView, wgpu::BindGroup) {
-        let texture = self.texture(size, LIGHT, 1);
-        let view = texture.create_view(&Default::default());
-        let resource = wgpu::BindingResource::TextureView(&view);
-        let group = group(&self.device, &self.pipelines.picture_layout, resource);
-        (view, group)
+    /// Makes the textures of a scene of this size, where they are missing.
+    fn prepare(&mut self, number: u32, pixels: [u32; 2], lit: bool) {
+        let view = |format, samples| {
+            let texture = self.texture(pixels, format, samples);
+            texture.create_view(&Default::default())
+        };
+        let (slot, targets) = (self.slots.get(&number), self.targets.get(&pixels));
+        let slot = slot.filter(|slot| slot.pixels == pixels);
+        let new_slot = slot.is_none().then(|| Slot {
+            revision: None,
+            pixels,
+            view: view(FORMAT, 1),
+            buffers: Buffers::new(&self.device, &self.pipelines),
+            light: None,
+            places: Vec::new(),
+            placed: 0,
+        });
+        let new_targets = targets.is_none().then(|| Targets {
+            color: view(FORMAT, SAMPLES),
+            depth: view(DEPTH, SAMPLES),
+            light: None,
+        });
+        let light = (lit && slot.is_none_or(|slot| slot.light.is_none())).then(|| {
+            let view = view(LIGHT, 1);
+            let resource = wgpu::BindingResource::TextureView(&view);
+            let group = group(&self.device, &self.pipelines.picture_layout, resource);
+            (view, group)
+        });
+        let wide = (lit && targets.is_none_or(|targets| targets.light.is_none()))
+            .then(|| view(LIGHT, SAMPLES));
+        if let Some(slot) = new_slot {
+            self.slots.insert(number, slot);
+        }
+        if let Some(targets) = new_targets {
+            self.targets.insert(pixels, targets);
+        }
+        if let (Some(slot), Some(light)) = (self.slots.get_mut(&number), light) {
+            slot.light = Some(light);
+        }
+        if let (Some(targets), Some(wide)) = (self.targets.get_mut(&pixels), wide) {
+            targets.light = Some(wide);
+        }
     }
 
     /// Paints the scenes that changed and says how many.
@@ -128,53 +163,14 @@ impl Gpu {
             if pixels.contains(&0) {
                 continue;
             }
-            let fits = |slot: &Slot| slot.pixels == pixels;
-            if !self.slots.get(&scene.slot).is_some_and(fits) {
-                let texture = self.texture(pixels, FORMAT, 1);
-                let slot = Slot {
-                    revision: None,
-                    pixels,
-                    view: texture.create_view(&Default::default()),
-                    buffers: Buffers::new(&self.device, &self.pipelines),
-                    light: None,
-                    places: Vec::new(),
-                    placed: 0,
-                };
-                self.slots.insert(scene.slot, slot);
-            }
-            if !self.targets.contains_key(&pixels) {
-                let view = |format| {
-                    let texture = self.texture(pixels, format, SAMPLES);
-                    texture.create_view(&Default::default())
-                };
-                let (color, depth) = (view(FORMAT), view(DEPTH));
-                let light = None;
-                let targets = Targets {
-                    color,
-                    depth,
-                    light,
-                };
-                self.targets.insert(pixels, targets);
-            }
             let lit = match &scene.drawing {
                 Drawing::Flat(drawing) => drawing.lit.as_ref(),
                 Drawing::Solid(_) => None,
             };
-            let dark = |slot: &Slot| slot.light.is_none();
-            let light = (lit.is_some() && self.slots.get(&scene.slot).is_some_and(dark))
-                .then(|| self.light(pixels));
-            let without = |targets: &Targets| targets.light.is_none();
-            if lit.is_some() && self.targets.get(&pixels).is_some_and(without) {
-                let texture = self.texture(pixels, LIGHT, SAMPLES);
-                let view = texture.create_view(&Default::default());
-                if let Some(targets) = self.targets.get_mut(&pixels) {
-                    targets.light = Some(view);
-                }
-            }
+            self.prepare(scene.slot, pixels, lit.is_some());
             let Some(slot) = self.slots.get_mut(&scene.slot) else {
                 continue;
             };
-            slot.light = light.or(slot.light.take());
             slot.placed = 0;
             self.uploads.keep(&scene.drawing);
             if slot.revision == Some(scene.revision) {

@@ -1,0 +1,24 @@
+slug = "particles"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-157"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-sim`; it is drawn by `scene-light` and by the 3D scenes."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false

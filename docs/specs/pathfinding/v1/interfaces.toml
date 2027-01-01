@@ -1,0 +1,29 @@
+# Interface catalog of pathfinding (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "navigation, navigation-mesh"
+
+[grid]
+Cell = "[u32; 2]"
+PathGrid = "new(w, h), from_costs(w, h, Vec<u8>) -> Result<_, SimError>; size(), cost(cell), set(cell, cost), find(from, to, Steps) -> Result<GridPath, NoPath>, sees(a, b), straighten(&[Cell])"
+GridPath = "{ cells, cost }"
+Steps = "Straight, Diagonal"
+DistanceField = "new(&PathGrid, targets, Steps); cost(cell), next(cell)"
+
+[mesh]
+Ground = "{ corners, triangles, kinds: 0 to 62 }"
+Walker = "new(radius, height); { radius, height, step, slope, cell }"
+NavMesh = "new(&Ground, &Walker) -> Result<_, SimError>; find(from, to, &Query) -> Result<Route, NoPath>, link(Link, reach), nearest(at, reach), on_ground(at, reach), parts(), links()"
+Link = "{ from, to, cost, both_ways }"
+Query = "new(reach); partial(), cost(kind, cost)"
+PlaneMesh = "new(low, high, obstacles, radius), with_cells(..); find(from, to, &Query), link(..), nearest(at, reach), parts(), as_mesh()"
+Route = "points(), is_complete(), length(), along(distance) -> Place"
+
+[limits]
+MAX_CELLS = 4194304
+MAX_TRIANGLES = 1000000
+MAX_LINKS = 10000
+
+[errors]
+codes = ["outside", "unreachable", "limit_exceeded", "invalid_number"]

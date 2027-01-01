@@ -1,0 +1,33 @@
+# tile-maps: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `TLM-NNN` are unique in this slug and never reused. Names are in
+`interfaces.toml`, which prevails for them.
+
+## Layers
+
+- **TLM-001** A tile SHALL keep the number of its picture when it is mirrored or turned. Four quarter turns SHALL give the same
+  tile.
+- **TLM-002** Cells outside of a layer SHALL be empty and not changeable. A layer SHALL have at most `MAX_TILES` cells.
+- **TLM-003** `boxes` SHALL cover every cell that fits once and no other cell.
+- **TLM-004** The kinds of tiles SHALL say whether bodies, light and ways pass, and `costs` SHALL give a grid for
+  `pathfinding`.
+
+## Pictures that fit together
+
+- **TLM-010** `edges` SHALL choose one of 16 pictures by the four sides, and `blob` one of 47 by sides and corners.
+
+## Files of Tiled
+
+- **TLM-020** A map with straight cells, a fixed size, layers as plain lists and tilesets inside the file SHALL be read with its
+  layers, tilesets, properties for solid, opaque and cost, and objects.
+- **TLM-021** Other maps, and numbers that do not fit, SHALL be refused with a reason that names what is not supported. Text over
+  `MAX_BYTES` SHALL be refused before it is read.
+
+## Quality
+
+- **Compatibility (interoperability):** maps of Tiled 1.9 to 1.11 in the named form are read (`TLM-020`).
+- **Reliability (fault tolerance):** 0 panics on cut and changed files (`TLM-021`).
+
+## Security and data
+
+Maps come from files, so they are untrusted. *Denial of service:* `TLM-002` and `TLM-021` bound size and parts. *Information disclosure:* names of files in a map are given to the host as text and never opened. No secrets, no network.

@@ -1,0 +1,33 @@
+# Interface catalog of game-devices (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+package = "rune-kit-extended-devices"
+feature = "sound, gamepad"
+
+[sound]
+Speaker = "open(), to_memory(rate) -> Result<_, DeviceError>; play(&Sound, group, Mix), fade_in(.., time) -> Result<Playing, DeviceError>, play_cues(&CueList, since, group, sound) -> u64, set_volume(group, volume, time), pause(group), resume(group), render(samples)"
+Sound = "stereo(rate, samples), mono(rate, samples), wav(bytes) -> Result<_, DeviceError>; length()"
+Mix = "{ volume, pan, pitch, muffled: Option<f32>, repeated }; from(Heard)"
+Playing = "set(Mix, time), stop(time), pause(), resume(), is_over(), position()"
+
+[gamepad]
+Gamepads = "open() -> Result<_, DeviceError>; read() -> Vec<PadEvent>"
+
+[data]
+package = "rune-kit-extended-sim, feature game"
+PadEvent = "Connected(PadId, String), Gone(PadId), Pressed(PadId, PadButton), Released(PadId, PadButton), Moved(PadId, Stick, [f32; 2]), Pulled(PadId, Trigger, f32); non_exhaustive"
+PadButton = "South, East, West, North, LeftShoulder, RightShoulder, LeftTrigger, RightTrigger, Select, Start, Guide, LeftStick, RightStick, Up, Down, Left, Right; non_exhaustive"
+Input = "Pad(PadButton), Tilt(Stick, Way)"
+DeadZone = "{ inner, outer }; apply([f32; 2])"
+Tilts = "moved(Stick, [f32; 2]), release_all()"
+Ears = "new(at, forward, up), flat(at, distance); hear(&Source, speed) -> Heard"
+Source = "new(at, near, far), flat(at, near, far)"
+Heard = "{ volume, pan, pitch }"
+
+[limits]
+MAX_PLAYING = 128
+GROUPS = 8
+MAX_SAMPLES = 28800000
+
+[errors]
+codes = ["unavailable", "invalid_sound", "limit_exceeded"]

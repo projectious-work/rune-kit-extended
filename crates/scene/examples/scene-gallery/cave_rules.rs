@@ -79,7 +79,7 @@ impl Cave {
             own.copied().unwrap_or(b'#')
         };
         let mut layer = TileLayer::new("Cave", wide, high)?;
-        let mut places = [b'@', b'T', b'*', b'g'].map(|own| (own, Vec::new()));
+        let mut places = (*b"@T*g").map(|own| (own, Vec::new()));
         for y in 0..high {
             for x in 0..wide {
                 let at = [x as i32, y as i32];
