@@ -20,7 +20,7 @@ rune-kit-extended = { path = "../..", features = ["charts-core", "patterns"] }
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "wgsl-compiler"] }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false }
 bytemuck = { version = "1.25", features = ["derive"] }
-glam = { version = "0.33", default-features = false, features = ["std"] }
+glam = { version = "0.33", default-features = false, features = ["i32", "std"] }
 serde_json = "1"
 thiserror = "2"
 
