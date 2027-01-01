@@ -1,0 +1,52 @@
+# Interface catalog of tikz-reader (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+
+[model_drawing]
+feature = "drawings"
+kind = "Tikz: Picture, Clone, Debug, PartialEq, Eq"
+parse = "Tikz::parse(&str) -> Result<Tikz, NotationError>"
+text = "Tikz::text(&self) -> &str"
+left_out = "Tikz::left_out(&self) -> &[NotationError]"
+suggest = "Tikz::suggest(text, caret, say) -> Vec<SourceOption>"
+hints = "Tikz::hints(say) -> Vec<SourceHint>"
+limits = "MOST_TIKZ_BYTES, MOST_TIKZ_ITEMS"
+say = "&dyn Fn(&str) -> String, such as DrawingMessages::say"
+
+[known]
+commands = ["\\draw", "\\fill", "\\filldraw", "\\path", "\\node", "\\coordinate", "\\foreach", "\\tikz", "\\tikzset", "\\tikzstyle", "\\definecolor", "\\colorlet", "\\def and \\newcommand without arguments", "\\pgfmathsetmacro", "\\pgfmathtruncatemacro", "\\pgfmathsetlengthmacro"]
+environments = ["tikzpicture", "scope", "document and figure, of which the first picture is drawn"]
+paths = ["--", "-|", "|-", ".. controls a and b ..", "to", "edge", "cycle", "rectangle", "circle", "ellipse", "arc", "grid", "plot of a function or of coordinates, smooth or not", "node", "coordinate"]
+places = ["x, y", "lengths in pt, bp, px, mm, cm, in, em, ex", "angle:radius", "+ and ++", "names with .anchor or .angle", "a |- b and a -| b", "calc: sums, factors, a!t!b, a!t!angle:b, a!(p)!b"]
+loops = ["lists", "... between numbers or letters", "several names with /", "count", "evaluate"]
+options_line = ["tips of arrows.meta and the older ones", "thin to ultra thick, line width", "dashed, dotted and their kinds", "rounded corners", "double", "help lines", "opacity, fill opacity", "shorten", "even odd rule"]
+options_node = ["rectangle, rounded rectangle, circle, ellipse, diamond", "minimum size, width, height", "inner sep", "text width, align", "font", "anchor", "above to below right, with a distance or of=", "node distance, on grid", "label", "state, initial, accepting", "place, transition"]
+options_way = ["bend left, bend right", "in, out, looseness", "loop and its sides", "auto, swap", "pos, midway, near start and the others", "quotes"]
+options_all = ["styles and /.append style", "every node, every path, every edge, every state", "color, draw, fill, text, with mixes such as blue!20", "scale, rotate, shift, x, y", "domain, samples, variable"]
+functions = ["those of the usual calculations, with angles in degrees"]
+
+[differs]
+colors = "a color with a name becomes the one of the theme; a ground with several colors has its first one"
+widths = "the width becomes the nearest step of the library"
+tips = "all tips of arrows look like those of the library; bars, dots and rings stay"
+dashes = "all dashed kinds look alike, and so do all dotted ones"
+fonts = "the font of the application, in three sizes; bold, code and formulas"
+ends = "the kind of ends and corners of lines follows the library"
+sizes = "10 pt of TeX are 14 points of the drawing"
+bounds = "the drawing always shows everything; options for the bounds on a page change nothing"
+
+[left_out]
+named = ["child", "\\matrix", "\\clip", "decorations", "patterns", "\\pic", "let", "three dimensions", "sloped", "styles and macros with values", "other shapes", "axis of pgfplots", "\\graph", "each word that is not known"]
+most = 100
+
+[errors]
+type = "NotationError of edit-beside"
+refused = ["a bracket or an environment that stays open", "a path without ;", "nothing to draw", "above a limit"]
+
+[limits]
+bytes = "MOST_TIKZ_BYTES = 100_000"
+parts = "MOST_TIKZ_ITEMS = 1_000, after all loops"
+work = "1_500_000 bytes, with each pass of a loop and each use of a macro or a style"
+points = "60_000 on all lines"
+depth = "16 for loops, scopes, macros and styles; 40 for calculations"
+lines = "60 for the text of a node"

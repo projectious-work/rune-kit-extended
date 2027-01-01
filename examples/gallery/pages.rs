@@ -131,6 +131,7 @@ pub enum Page {
     Chess,
     /// Commutative diagrams and proof trees.
     Proofs,
+    Tikz,
     /// Quantum circuits: wires, gates and measurements.
     Quantum,
     /// A field for a formula in TeX.
@@ -464,6 +465,7 @@ const GROUPS: [Group; 10] = [
             Page::Proofs,
             Page::Feynman,
             Page::Quantum,
+            Page::Tikz,
             Page::FormulaInput,
             Page::Chords,
         ],
@@ -586,7 +588,7 @@ impl Page {
             Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
             Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
             Page::Formulas | Page::Algorithms | Page::References | Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree | Page::Chess
-            | Page::Proofs | Page::Feynman | Page::Quantum | Page::FormulaInput | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
+            | Page::Proofs | Page::Feynman | Page::Quantum | Page::Tikz | Page::FormulaInput | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -609,6 +611,7 @@ impl Page {
             Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
             Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
             Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
+            Page::Tikz => about("tikz", "TikZ", &signs::TIKZ, "Pictures from the code of TikZ, as papers and lecture notes have it."),
             Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
             Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
@@ -725,6 +728,7 @@ impl Page {
             Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
             Page::Proofs => "Arrows between objects and proof trees that arrange themselves, with formulas as labels.",
             Page::Feynman => "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas.",
+            Page::Tikz => "Code of TikZ that is drawn while it is written: nodes, lines, curves, styles and loops.",
             Page::Quantum => "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas.",
             Page::FormulaInput => "A preview that follows each letter, the place of a mistake, and buttons for what is hard to remember.",
             Page::Chords => "A song that moves to another key, a tablature with its signs, and fingerings for guitar and ukulele.",
@@ -814,6 +818,7 @@ impl Page {
                 | Page::Proofs
                 | Page::Feynman
                 | Page::Quantum
+                | Page::Tikz
         )
     }
 
