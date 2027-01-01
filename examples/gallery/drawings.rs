@@ -51,6 +51,8 @@ const SOURCE: f32 = 360.0;
 const SOURCE_ROWS: (usize, usize) = (8, 18);
 /// What the line beside the buttons says until something happened.
 const HOW: &str = "Click a part, or use the arrow keys.";
+/// The most letters of a button.
+const MOST_LETTERS: usize = 24;
 /// The button that shows the text of a drawing on a phone.
 const EDIT: &str = "Edit as text";
 
@@ -347,4 +349,12 @@ fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>)
         return col().key(format!("{key}/source")).w_full().child(editor);
     }
     layout::side(k, &format!("{key}/source"), [editor]).w(SOURCE)
+}
+
+/// A name as it stands on a button. A text can have a very long one.
+fn short(name: &str) -> String {
+    match name.char_indices().nth(MOST_LETTERS) {
+        Some((end, _)) => format!("{}…", &name[..end]),
+        None => name.to_owned(),
+    }
 }

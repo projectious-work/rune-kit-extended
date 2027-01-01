@@ -8,12 +8,10 @@ use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::Written;
-use super::{Action, Sample, Shelf, Source};
+use super::{Action, Sample, Shelf, Source, short};
 
 /// The most buttons for symbols or transitions.
 const MOST_SYMBOLS: usize = 12;
-/// The most letters of a button.
-const MOST_LETTERS: usize = 24;
 
 /// Which words over a and b end in "ab".
 const WORDS: &str = "q0 \"q₀\" start at 0, 0
@@ -152,14 +150,6 @@ pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
         nets,
         texts: [processes, burning],
     }))
-}
-
-/// A name as it stands on a button. A text can have a very long one.
-fn short(name: &str) -> String {
-    match name.char_indices().nth(MOST_LETTERS) {
-        Some((end, _)) => format!("{}…", &name[..end]),
-        None => name.to_owned(),
-    }
 }
 
 impl Machines {

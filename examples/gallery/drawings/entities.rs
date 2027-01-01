@@ -7,7 +7,7 @@ use rune_kit_extended::model::drawing::{Chain, EntityDiagram};
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::{Notation, Written};
-use super::{Action, Sample, Shelf, Source};
+use super::{Action, Sample, Shelf, Source, short};
 
 const TABLES: &str = "direction LR
 
@@ -202,17 +202,37 @@ fn lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     })
 }
 
-/// The stages of a sale, which are the lines that end with how far they are: the place of that word, and
-/// what the stage is called.
+/// The stages of a sale, which are the lines that say how far they are: the place of that word, and what
+/// the stage is called.
 fn stages(text: &str) -> Vec<(Range<usize>, &str)> {
     let stages = lines(text).filter_map(|(from, line)| {
-        let at = line.rfind(' ')? + 1;
-        let is = ["done", "current", "ahead"].contains(&&line[at..]);
-        let named = line.split('"').nth(1);
-        let named = named.or_else(|| line.split_whitespace().next());
-        is.then_some((from + at..from + line.len(), named?))
+        let first = line.split_whitespace().next()?;
+        let place = state(line).filter(|_| !["course", "branch"].contains(&first))?;
+        let named = line[..place.start].split('"').nth(1);
+        Some((from + place.start..from + place.end, named.unwrap_or(first)))
     });
     stages.collect()
+}
+
+/// The place of the word in a line that says how far a stage is. In quotes and behind `#` is none, and the
+/// first word is its name.
+fn state(line: &str) -> Option<Range<usize>> {
+    let (mut quoted, mut escaped, mut named, mut start) = (false, false, false, 0);
+    for (at, c) in line.char_indices().chain([(line.len(), ' ')]) {
+        if !quoted && c.is_whitespace() {
+            let word = &line[start..at];
+            if named && ["done", "current", "ahead"].contains(&word) {
+                return Some(start..at);
+            }
+            named |= !word.is_empty();
+            start = at + c.len_utf8();
+        } else if !quoted && c == '#' && at == start {
+            return None;
+        }
+        quoted ^= c == '"' && !escaped;
+        escaped = c == '\\' && !escaped;
+    }
+    None
 }
 
 impl Shop {
@@ -285,7 +305,7 @@ impl Shelf for Shop {
                     _ => &text[place.clone()],
                 });
                 let words: Vec<String> = words.map(str::to_owned).collect();
-                let said = format!("{} is done.", stages[now].1);
+                let said = format!("{} is done.", short(stages[now].1));
                 let words: Vec<_> = words.iter().map(String::as_str).collect();
                 self.mark(&words);
                 said

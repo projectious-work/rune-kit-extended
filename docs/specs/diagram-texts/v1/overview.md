@@ -34,9 +34,11 @@ that keeps the indentation when a line ends.
 - **Additions to Mermaid have words of their own.** Weak entities, derived attributes, roles and relations of more than two
   entities are not in Mermaid. They are added in such a way that a text without them stays valid there.
 - **The identity of a concept is its name.** Nobody wants to think of a name twice. Where two are the same, a number follows; a name of
-  its own can be given.
+  its own can be given. A concept that gets another name while it is selected loses the selection.
 - **Formulas stand between dollar signs, as they are.** Between them a backslash is part of the formula, so that it can be copied
   from LaTeX.
+- **Not all of Mermaid.** What the drawing has no place for is refused, so that nothing vanishes unseen. Only `UK` and remarks of
+  attributes are passed over, because they stand in many texts. The list is in `interfaces.toml`, `[mermaid]`.
 - **What an entity diagram names, it draws.** A relation is enough to have both entities, as in Mermaid.
 
 ## Risks

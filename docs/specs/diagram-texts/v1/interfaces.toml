@@ -24,7 +24,7 @@ entities = [
   '[erDiagram]',
   'direction LR | TB',
   'notation chen | crow',
-  '[weak] NAME [["TEXT"]] [{ TYPE NAME [PK] [FK] [many] [derived] }]',
+  '[weak] NAME [["TEXT"]] [{ [TYPE | TYPE[]] NAME [PK] [FK] [UK] [many] [derived] ["REMARK"] }]',
   'NAME ["ROLE"] |o | || | }o | }| and -- or .. and o| | || | o{ | |{ ["ROLE"] NAME [, SIGN NAME] : [NAME]["TEXT"] [{ ATTRIBUTES }]',
 ]
 chain = [
@@ -39,11 +39,17 @@ commutative_diagram = [
   '[NAME:] NAME => NAME ["TEXT"] [left | right | on]',
 ]
 
+[mermaid]
+not_drawn = "UK and the remark of an attribute; write leaves them out"
+refused = "direction BT and RL; a whole block of attributes on one line; words in place of the signs, such as one to many; a title between ---; a type with brackets such as numeric(10,2), unless it stands in quotes; classDef, class and style"
+other = "without a direction the entities stand from left to right, where Mermaid has them from top to bottom; many and derived need quotes as names"
+
 [refused]
 # The only drawings whose text parse refuses.
 all = "a text above notation; a drawing without a part; a part without a name"
 petri_net = "a place farther out than 1_000"
 commutative_diagram = "a bend beyond 1_000 degrees"
+order = "a mind map is written branch by branch; its concepts may stand in another order than those of the host, and the drawing is the same"
 not_written = "the tokens of a net that is played, and the way of a diagram that stands out, because they are states of the view"
 
 [errors]

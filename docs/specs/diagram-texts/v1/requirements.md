@@ -34,10 +34,12 @@ prevails for them.
 - **DGT-030** A mind map SHALL be written with one concept on each line. A line SHALL hang on the nearest line above that is less deep,
   however deep that is; the signs of a list before a name SHALL be passed over. Only one line SHALL be least deep.
 - **DGT-031** The identity of a concept SHALL be its name, and for the same name a number behind it, or the one that it is given.
-- **DGT-040** Entities and relations SHALL be read as Mermaid writes them: attributes in braces with a type, a name and keys, the eight
-  signs for how many, solid and dotted lines, a label, and the direction. An entity that only a relation names SHALL be drawn too.
+- **DGT-040** Of a Mermaid `erDiagram` these parts SHALL be read with the same meaning: entities with another text in square brackets,
+  attributes in braces with a type, a name and keys, the eight signs for how many, solid and dotted lines, a label, the directions `LR`
+  and `TB`, and comments. An entity that only a relation names SHALL be drawn too. `UK` and a remark behind an attribute SHALL be read and
+  not drawn. Other parts SHALL be refused with their place.
 - **DGT-041** Weak entities, attributes with many values and derived ones, roles, more than two ends, attributes of a relation and the
-  choice of the notation SHALL have words of their own.
+  choice of the notation SHALL have words of their own. An attribute with such a word as its name SHALL stand in quotes.
 - **DGT-050** A chain SHALL be written with one step on each line, in their order. The steps below a line for a branch SHALL belong to
   it.
 - **DGT-060** A proof SHALL be written with one statement on each line, in any order, with the names of those that it follows from. IF

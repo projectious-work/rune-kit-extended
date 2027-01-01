@@ -135,7 +135,7 @@ impl Mindmap {
     }
 
     /// The mind map as text, each concept before those that hang on it. [`Mindmap::parse`] reads it as the
-    /// same one again, with the concepts in this order. It refuses a text that is longer than
+    /// same one again, with the concepts in this order, which can be another one than that of the host. It refuses a text that is longer than
     /// [`MOST_NOTATION_BYTES`].
     pub fn write(&self) -> String {
         let tree = &self.concepts;
@@ -167,7 +167,11 @@ impl Mindmap {
             }
             // Without a name there is no line.
             if !looks.is_empty() || name.is_empty() {
-                out.push_str(&format!(" {{{}}}", looks.join(" ")));
+                // One more space would put a line without a name deeper in.
+                if !name.is_empty() {
+                    out.push(' ');
+                }
+                out.push_str(&format!("{{{}}}", looks.join(" ")));
             }
             out.push('\n');
         }
@@ -236,7 +240,9 @@ impl Mindmap {
         if looks.contains('}') || looks.matches('"').count() % 2 == 1 {
             return Vec::new();
         }
-        let start = looks.rfind(char::is_whitespace).map_or(0, |at| at + 1);
+        let mut spaces = looks.char_indices().rev();
+        let space = spaces.find(|(_, c)| c.is_whitespace());
+        let start = space.map_or(0, |(at, c)| at + c.len_utf8());
         aid.typed = from + open + 1 + start..caret;
         for (label, detail, insert, back) in [
             (".quiet", "paler, such as an idea for later", ".quiet", 0),
@@ -319,7 +325,9 @@ fn opened(line: &str) -> Option<usize> {
 
 /// Reads a line that begins at the byte `from`; none if it is empty or a comment.
 fn entry(line: &str, from: usize) -> Result<Option<Entry>, NotationError> {
+    let whole = line.len();
     let line = line.trim_start_matches('\u{feff}');
+    let from = from + whole - line.len();
     let content = line.trim_start();
     let column = column(line);
     let mut start = line.len() - content.len();
@@ -507,6 +515,23 @@ mod tests {
                 assert_eq!(Mindmap::parse(&text).as_ref(), Ok(&map), "{text}");
             }
         }
+    }
+
+    #[test]
+    fn a_concept_without_a_name_stays_at_its_place() {
+        let text = "a\n  b\n  {id=\"x\"}\n    c\n";
+        let map = Mindmap::parse(text).unwrap();
+        assert_eq!(map.concepts().items()[2].parent().unwrap().as_str(), "a");
+        assert_eq!(Mindmap::parse(&map.write()).unwrap(), map);
+    }
+
+    #[test]
+    fn letters_of_several_bytes_keep_the_places() {
+        // A space that is longer than a byte stands before the caret.
+        let text = "a {\u{a0}x";
+        assert!(!Mindmap::suggest(text, text.len(), &str::to_owned).is_empty());
+        let error = Mindmap::parse("\u{feff}a{").unwrap_err();
+        assert_eq!(error.at, 5..5);
     }
 
     #[test]

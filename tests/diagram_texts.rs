@@ -147,6 +147,11 @@ fn the_buttons_of_a_process_change_its_text() {
     click(&mut rt, "entities/text/undo");
     click(&mut rt, "entities/text/undo");
     assert!(text(&mut rt, "Steps").contains("contract \"Contract\" signal current\n"));
+    // A note and a name are no stages, and a word can stand behind a state.
+    let more = "pay \"All done now\" ahead detail \"later\"\n# the rest is done";
+    write(&mut rt, "entities", more);
+    click(&mut rt, "entities/do/again");
+    assert!(text(&mut rt, "Steps").ends_with(more));
 }
 
 #[test]

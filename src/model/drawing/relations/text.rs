@@ -15,13 +15,14 @@ use crate::model::base::{MOST_AIDED, SourceHint, SourceOption};
 use crate::model::graph::Direction;
 
 /// The words with a meaning of their own, which a name needs quotes for.
-const MEANT: [&str; 8] = [
+const MEANT: [&str; 9] = [
     "erDiagram",
     "direction",
     "notation",
     "weak",
     "PK",
     "FK",
+    "UK",
     "many",
     "derived",
 ];
@@ -586,14 +587,19 @@ impl Reading {
         let mut count = right;
         loop {
             // A single text in quotes is the entity, one before another name says what it is.
-            let one = reader.name(RELATION)?;
-            let two = reader.peek().filter(|w| w.name().is_some());
-            let (role, entity) = match two {
-                Some(two) if one.kind == Kind::Quoted => {
+            let one = reader.peek().filter(|w| w.kind == Kind::Quoted);
+            let (role, entity) = match one {
+                Some(one) => {
                     reader.take();
-                    (Some(one.text.as_str()), two)
+                    if reader.peek().is_some_and(|w| w.name().is_some()) {
+                        (Some(one.text.as_str()), reader.name(RELATION)?)
+                    } else if one.text.is_empty() {
+                        return Err(NotationError::new(one.at.clone(), RELATION));
+                    } else {
+                        (None, one)
+                    }
                 }
-                _ => (None, one),
+                None => (None, reader.name(RELATION)?),
             };
             self.end(&mut relation, entity, count, role)?;
             if !reader.takes(",") {
@@ -701,7 +707,7 @@ fn label(reader: &mut Reader<'_>) -> Result<Option<String>, NotationError> {
 }
 
 fn is_flag(word: &Word) -> bool {
-    ["PK", "FK", "many", "derived"]
+    ["PK", "FK", "UK", "many", "derived"]
         .iter()
         .any(|flag| word.is(flag))
 }
@@ -715,11 +721,27 @@ fn attribute(mut reader: Reader<'_>) -> Result<Attribute, NotationError> {
         if names.len() == 2 {
             return Err(reader.fail(COLUMN));
         }
-        names.push(reader.text(COLUMN)?);
+        let mut name = reader.text(COLUMN)?.to_owned();
+        // A list, such as string[]; it can only be a type.
+        if names.is_empty() && reader.takes("[") {
+            if !reader.takes("]") || reader.is_done() {
+                return Err(reader.fail(COLUMN));
+            }
+            name.push_str("[]");
+        }
+        names.push(name);
+        // What Mermaid says about an attribute is not drawn.
+        if names.len() == 2 && reader.quoted().is_some() {
+            return if reader.is_done() {
+                Ok(Attribute::new(&names[1]).of(&names[0]))
+            } else {
+                Err(reader.fail(COLUMN))
+            };
+        }
     }
     let mut attribute = match names.as_slice() {
-        [name] => Attribute::new(*name),
-        [kind, name] => Attribute::new(*name).of(*kind),
+        [name] => Attribute::new(name),
+        [kind, name] => Attribute::new(name).of(kind),
         _ => return Err(reader.fail(COLUMN)),
     };
     while !reader.is_done() {
@@ -731,6 +753,8 @@ fn attribute(mut reader: Reader<'_>) -> Result<Attribute, NotationError> {
             attribute.many = true;
         } else if reader.once("derived")? {
             attribute.derived = true;
+        } else if reader.once("UK")? || (reader.quoted().is_some() && reader.is_done()) {
+            // Mermaid writes whether it is unique, and a remark in quotes at the end. Neither is drawn.
         } else {
             return Err(reader.fail(COLUMN));
         }
@@ -842,7 +866,9 @@ fn block(attributes: &[Attribute], out: &mut String) {
     for attribute in attributes {
         out.push_str("  ");
         if let Some(kind) = &attribute.kind {
-            out.push_str(&format!("{} ", named(kind)));
+            let list = kind.strip_suffix("[]").filter(|one| !one.is_empty());
+            let kind = list.map_or_else(|| named(kind), |one| format!("{}[]", named(one)));
+            out.push_str(&format!("{kind} "));
         }
         out.push_str(&named(&attribute.name));
         for (flag, set) in [
@@ -914,6 +940,28 @@ mod tests {
             let text = diagram.write();
             assert_eq!(EntityDiagram::parse(&text).as_ref(), Ok(&diagram), "{text}");
         }
+    }
+
+    #[test]
+    fn what_mermaid_says_about_attributes_is_read() {
+        let text = "CAR {\n string plate PK \"On the plate\"\n string[] parts \"All of them\"\n string mail UK, FK\n}\n";
+        let diagram = EntityDiagram::parse(text).unwrap();
+        let all = &diagram.entities[0].attributes;
+        assert!(all[0].key && all[2].foreign);
+        assert_eq!(all[1].kind.as_deref(), Some("string[]"));
+        assert!(diagram.write().contains("  string[] parts\n"));
+        assert_eq!(EntityDiagram::parse(&diagram.write()).unwrap(), diagram);
+        for bad in ["a {\n b[ c\n}", "a {\n b[]\n}", "a {\n b c \"d\" PK\n}"] {
+            assert!(EntityDiagram::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_role_can_be_empty() {
+        let diagram = EntityDiagram::parse("a \"\" ||..|| \"\" b, o{ \"\" c : x").unwrap();
+        assert_eq!(diagram.relations[0].ends[2].role(), Some(""));
+        assert_eq!(EntityDiagram::parse(&diagram.write()).unwrap(), diagram);
+        assert!(EntityDiagram::parse("a ||..|| \"\" : x").is_err());
     }
 
     #[test]
