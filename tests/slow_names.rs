@@ -61,7 +61,7 @@ use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
 };
 use rune_kit_extended::view::operations::{
-    Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
+    Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus, Usage,
 };
 use rune_kit_extended::view::patterns::{
     Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, KanbanBoard,
@@ -512,10 +512,6 @@ fn others(text: &str) -> Vec<Option<String>> {
         label: "Project".into(),
     };
     let files = FileManagerState::new(root, Loadable::Ready(entries.collect())).unwrap();
-    let mut catalog = CatalogState::new("r");
-    let resources = (0..COUNT)
-        .map(|at| Resource::new(format!("r{at}"), text, "Database", ResourceStatus::Healthy));
-    catalog.set_resources(resources.collect()).unwrap();
     vec![
         draw("notices", (clock(), notices.collect::<Vec<_>>()), |h| {
             NoticeCenter::<Host<(NoticeClock, Vec<Notice>)>>::new("n", &h.state.1, &h.state.0)
@@ -551,11 +547,27 @@ fn others(text: &str) -> Vec<Option<String>> {
             )
             .build(h, &h.kit, &mut Vec::new())
         }),
-        draw("catalog", catalog, |h| {
-            ResourceCatalog::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
-                .build(h, &h.kit)
-        }),
     ]
+}
+
+/// Cards with all the texts that they can have, which come into view one after the other.
+fn catalog(text: &str) -> Option<String> {
+    let resource = |at: usize| {
+        let own = |part: &str| format!("{part}{at}{text}");
+        let all = Resource::new(own("r"), own("n"), own("k"), ResourceStatus::Healthy);
+        let all = all.place(own("p")).note(own("t"));
+        ["a", "b", "c"].into_iter().fold(all, |all, part| {
+            all.usage(Usage::new(own(part), 0.5, own(&part.repeat(2))))
+        })
+    };
+    let mut catalog = CatalogState::new("r");
+    catalog
+        .set_resources((0..COUNT).map(resource).collect())
+        .unwrap();
+    rolled("catalog", catalog, |h| {
+        ResourceCatalog::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+            .build(h, &h.kit)
+    })
 }
 
 fn drawings(text: &str) -> Vec<Option<String>> {
@@ -871,6 +883,7 @@ fn all(text: &str) {
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.push(catalog(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));
