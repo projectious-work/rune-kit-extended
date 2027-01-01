@@ -1,0 +1,25 @@
+//! Module `view.marks`: points, circles, lines and colors on everything that a view shows, each with
+//! comments (`marks`).
+//!
+//! A [`MarkLayer`] goes around any element, such as a view of this library, a page that a host drew
+//! or a whole screen. It finds the parts of what it shows by itself. A view that knows more about
+//! its parts, such as the rows of a table, tells it with [`MarkMap`]. The host stores the marks.
+
+mod bar;
+mod draw;
+mod keys;
+mod layer;
+mod map;
+mod measure;
+mod place;
+mod scene;
+mod state;
+mod talk;
+mod tools;
+
+pub use layer::{MarkEvent, MarkLayer};
+pub use map::{MarkMap, MarkPart};
+pub use state::{MarkStanding, MarksState};
+
+// Every color that a mark can have needs one of the theme.
+const _: () = assert!(crate::model::marks::MARK_TINTS == 6);

@@ -1,0 +1,37 @@
+slug = "marks"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-159"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One feature with a model and a view is new; the architecture names both in its version 9."
+module = "It stands in the modules model.marks and view.marks."
+network = "The library opens no connection."
+data = "The application stores the marks; the library gives their format."
+process = "Marking is one action of the user, and the application answers it with done or failed."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Words are highlighted"
+caption = "The comment stands beside the page and quotes the words."
+alt = "A page with a paragraph, whose words from the middle of the first line to the third line have a yellow ground with the number 1. Beside it is a list with one comment field for this mark."
+file = "design/highlight.png"
+
+[[view]]
+kind = "screen"
+title = "Circles and a frame"
+caption = "A circle takes what is in it, and a frame keeps a place free, such as for a signature."
+alt = "A red line around two rows of a list with the number 1, another one around five words of a paragraph with the number 2, and an empty box with the number 3. The list beside it has an entry for each."
+file = "design/circle.png"

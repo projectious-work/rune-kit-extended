@@ -1093,7 +1093,12 @@ impl Room {
 }
 
 /// Whether a text that stands alone, such as in a field, is too much work.
-#[cfg(any(feature = "assistant", feature = "canvas", feature = "editors"))]
+#[cfg(any(
+    feature = "assistant",
+    feature = "canvas",
+    feature = "editors",
+    feature = "marks"
+))]
 pub(crate) fn slow_layout(text: &str) -> bool {
     !Room::new().takes(text)
 }

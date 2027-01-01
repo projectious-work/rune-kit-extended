@@ -131,14 +131,18 @@ pub use map::MapMessages;
 mod math;
 #[cfg(feature = "math")]
 pub use math::{MathMessages, SignNames};
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 pub use comments::CommentMessages;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;
+#[cfg(feature = "marks")]
+pub use marks::MarkMessages;
 #[cfg(feature = "patterns")]
 mod mobile;
 #[cfg(feature = "patterns")]

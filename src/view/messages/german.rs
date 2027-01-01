@@ -47,7 +47,7 @@ use super::ChemistryMessages;
 use super::ChessMessages;
 #[cfg(feature = "chords")]
 use super::ChordMessages;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 use super::CommentMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
@@ -63,6 +63,8 @@ use super::GridTexts;
 use super::Locale;
 #[cfg(feature = "maps")]
 use super::MapMessages;
+#[cfg(feature = "marks")]
+use super::MarkMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
@@ -154,7 +156,7 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
@@ -166,6 +168,8 @@ mod labels;
 mod library;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "math")]
 mod math_input;
 #[cfg(feature = "patterns")]
@@ -279,6 +283,10 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CommentMessages::german())
         .with_ext(EditorMessages::german());
+    #[cfg(feature = "marks")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(MarkMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]

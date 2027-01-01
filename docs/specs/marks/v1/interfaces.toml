@@ -1,0 +1,43 @@
+# Interface catalog of marks (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+feature = "marks"
+
+[model_marks]
+mark = "Mark { id: Id, number: u32, kind: MarkKind, spots: Vec<MarkSpot>, label: String, tint: u8, by: Id, when: Option<Instant>, resolved: bool, notes: Vec<MarkNote> }, non_exhaustive: new(id, kind, spot), also(spot), labelled(label), tinted(u8), made(by, when), noted(note), about()"
+kind = "MarkKind::{Pin, Circle, Underline, Highlight, Frame}"
+note = "MarkNote { id: Id, by: Id, name: String, when: Option<Instant>, text: String, edited: bool }, non_exhaustive: new(id, by, name, text), at(when)"
+spot = "MarkSpot { anchor: MarkAnchor, areas: Vec<[f32; 4]>, words: Option<MarkWords>, text: String }, non_exhaustive: new(anchor), area([left, top, width, height]), words(words), reading(text), about(), bounds()"
+anchor = "MarkAnchor::{Whole, Element(String), Page(usize), Cell { row: Id, column: Id }, Item { kind: String, id: Id }, Value { series: Id, at: f64 }}, non_exhaustive: item(kind, id)"
+words = "MarkWords { range: Range<usize>, quote: String, before: String, after: String }, non_exhaustive: new(text, range) -> Option<MarkWords>, find(text) -> Option<Range<usize>>"
+book = "MarkBook: new(), of(Vec<Mark>) -> Result<MarkBook, ModelError>, marks(), get(&Id), next_number(), apply(&MarkChange) -> Result<(), ModelError>"
+change = "MarkChange::{Add(Mark), Place { mark, spots }, Style { mark, label, tint }, Note { mark, note }, Rewrite { mark, note, text }, Erase { mark, note }, Resolve { mark, resolved }, Remove(Id)}, non_exhaustive: mark()"
+format = "write_marks(&MarkBook) -> String, read_marks(&str) -> Result<MarkBook, ModelError>, write_mark(&Mark) -> String, read_mark(&str) -> Result<Mark, ModelError>, MARK_FORMAT: 1"
+
+[errors]
+codes = ["limit_exceeded", "duplicate_id", "unknown_id", "non_finite", "invalid_domain", "unsupported_version"]
+
+[limits]
+model = "MARKS 5_000, MARK_SPOTS 200, MARK_NOTES 200, MARK_TEXT 10_000 bytes, MARK_NAME 1_000 bytes, MARK_TINTS 6"
+view = "20_000 elements and 4_000_000 bytes of text of the content; what is beyond cannot be marked"
+
+[view_marks]
+layer = "MarkLayer::new(state: fn(&S) -> &MarksState, state_mut: fn(&mut S) -> &mut MarksState): on_event(..), map(impl MarkMap<S>), over(El), build(&S, &Kit, &mut Vec<El>) -> El"
+state = "MarksState::new(key): marks(), set_marks(MarkBook), apply(&MarkChange), set_user(Id, name), clear_user(), set_now(Option<Instant>), set_zone(Zone), tool(), set_tool(Option<MarkKind>), tint(), set_tint(u8), active(), show(&Id) -> bool, is_shown(), set_shown(bool), is_listed(), set_listed(bool), standing(&Id) -> Option<MarkStanding>, comments() -> &CommentsState, done(RequestId) -> Applied, failed(RequestId, reason) -> Applied"
+standing = "MarkStanding::{Here, Away, Lost}, non_exhaustive"
+event = "MarkEvent::{Change { request: RequestId, change: MarkChange }, Opened(Id)}, non_exhaustive"
+map = "trait MarkMap<S>: parts(&S) -> Vec<MarkPart>, has(&S, &MarkAnchor) -> Option<bool>, reveal(&mut S, &MarkAnchor, &mut Tx) -> bool"
+part = "MarkPart { anchor: MarkAnchor, key: String, area: Option<[f32; 4]>, text: String, words: Vec<(Range<usize>, [f32; 4])> }, non_exhaustive: new(anchor, key), area(..), text(..), words(text, words)"
+
+[keys]
+surface = "Up, Down, Home, End: another part; Left, Right: another word; with Shift: more words; Enter, Space: mark; Escape: forget the choice, then put the tool away"
+mark = "Enter, Space: open; Delete, Backspace: delete"
+
+[tokens]
+MarkTokens = "line: [Color; 6], ground: [Color; 6], number, drawing"
+
+[messages]
+MarkMessages = "a type of its own, read with kit.ext; every text of the layer. The conversations have CommentMessages"
+
+[element_keys]
+layer = "<key>/bar, /tools/{pin, circle, underline, highlight, frame, color, move, remove, show, list}, /tools/tools/menu/<color>, /label, /failed, /dismiss, /stage, /content, /surface, /mark/<id>, /list, /comments"

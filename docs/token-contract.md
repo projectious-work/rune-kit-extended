@@ -449,6 +449,19 @@ Colors of barcodes. A scanner needs dark modules on a light ground, so both appe
 |---|---|---|---|---|---|---|
 | `ink` | The dark modules | `Color` | — | black | light and dark alike; needs strong contrast to `paper` | the neutral derivation applies |
 | `paper` | The ground with the quiet zone | `Color` | — | white | light and dark alike | the neutral derivation applies |
+
+## MarkTokens
+
+Marks with comments over a view (feature `marks`). A mark has one of six colors, and its number, its form and its comments tell it apart
+without the color.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `line` | Lines and number signs of a mark, by its color | `[Color; 6]` | — | `c.danger.fg`, `c.warning.fg`, `c.success.fg`, `c.info.fg`, `c.icon_accent`, `c.text_base` | light and dark; needs 3:1 on the view and 4.5:1 to `number` | the neutral derivation applies |
+| `ground` | The ground of highlighted words, by the color of the mark | `[Color; 6]` | — | `c.danger.icon`, `c.warning.icon`, `c.success.icon`, `c.info.icon`, `c.icon_accent`, `c.icon_muted`, at 0.28 in light and 0.36 in dark | light and dark; the text below needs 4.5:1 | the neutral derivation applies |
+| `number` | The number on its sign | `Color` | — | `c.bg_base` | light and dark; needs 4.5:1 to `line` | the neutral derivation applies |
+| `drawing` | The line while the user draws | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
+
 ## ViewerTokens
 
 Files, structured data, images and paged documents (feature `viewers`).

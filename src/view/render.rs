@@ -174,6 +174,7 @@ pub(crate) use zoom::{Roll, rolled, zoomed};
 #[cfg(any(
     feature = "canvas",
     feature = "charts-core",
+    feature = "marks",
     feature = "planning",
     feature = "print"
 ))]
