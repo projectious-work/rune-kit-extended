@@ -502,6 +502,8 @@ fn phy043_joints_go_with_bodies_and_wrong_ones_are_refused() {
         code("b", "c", Joint::slider([1.0, 0.0, 0.0]).limits(1.0, 0.0)),
         "invalid_number"
     );
+    let wide = Joint::hinge([0.0, 1.0, 0.0]).limits(-5.0, 5.0);
+    assert_eq!(code("b", "c", wide), "invalid_number");
     assert_eq!(code("b", "c", Joint::fixed().motor(speed)), "wrong_kind");
     assert_eq!(code("b", "c", Joint::ball().limits(0.0, 1.0)), "wrong_kind");
     assert_eq!(

@@ -46,6 +46,8 @@ impl<K: Clone + Ord> World<K> {
     /// Lets a body made with [`Body::moved`](super::Body::moved) walk `by` a way during the next step: along
     /// walls, over steps and up slopes as `walker` allows. The host adds the fall to `by`, such as the speed
     /// downwards times the length of a step, and starts again from 0 when the figure is grounded.
+    /// Other bodies are found where they were after the last step, so ground that was put in since then
+    /// does not hold yet.
     pub fn walk(&mut self, id: &K, walker: &Walker, by: Point) -> Result<Walked, SimError> {
         let by = vector(by, "way")?;
         let length = |n: f32, what| if n == 0.0 { Ok(0.0) } else { size_of(n, what) };

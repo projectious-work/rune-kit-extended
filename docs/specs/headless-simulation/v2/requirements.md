@@ -41,7 +41,8 @@ Normative, *EARS* style. IDs `HDS-NNN` are unique in this slug and never reused.
 - **HDS-050** WHEN a run goes back to a moment, its model, random numbers, waiting commands and step SHALL be those of
   that moment, and the recording SHALL end there. What then happens SHALL be recorded as if the later steps had never been.
 - **HDS-051** `Moments` SHALL keep one moment in every so many steps and no more than its largest number, the earliest
-  going first. `go_to` SHALL lead to any step from the earliest kept moment to the present one.
+  going first. `go_to` SHALL lead to any step from the earliest kept moment to the present one, and never
+  to steps that the run left when it went back.
 - **HDS-052** A replay SHALL go back and forward and SHALL keep its recording.
 - **HDS-053** IF a moment does not belong to the run, THEN it SHALL be refused with `unknown_moment`, and the run SHALL
   stay as it was.
