@@ -38,8 +38,8 @@ fn play(app: &mut App, seconds: f64) {
         match app.page {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
-            Page::Cave => app.cave.frame(clock),
             Page::Yard => app.yard.frame(clock),
+            Page::Cave => app.cave.frame(clock),
             _ => return,
         };
     }
@@ -97,6 +97,29 @@ fn gbl040_the_pictures_of_the_game() {
 }
 
 #[test]
+fn lsc001_the_pictures_of_the_courtyard() {
+    pictures(Page::Yard);
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard_in_the_evening_and_at_night() {
+    for (time, name) in [(1, "evening"), (2, "night")] {
+        let mut app = on_page(Page::Yard, 1);
+        (app.yard.time, app.yard.follows) = (time, time == 2);
+        let stage = app.stage.clone();
+        let size = (1200, 800);
+        let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp())
+        else {
+            return;
+        };
+        window.settled();
+        play(&mut window.rt.state, 1.5);
+        let pixels = window.settled();
+        window.save(&pixels, &format!("page-courtyard-{name}"));
+    }
+}
+
+#[test]
 fn slt030_the_pictures_of_the_cave() {
     pictures(Page::Cave);
 }
@@ -133,29 +156,6 @@ fn slt031_someone_walks_to_the_crystals_and_hears_them() {
     assert!(loud(0) > 0.01 && loud(0) <= 1.0, "{}", loud(0));
     // All others are to the right of it or as far to both sides.
     assert!(loud(1) > loud(0) * 0.5);
-}
-
-#[test]
-fn lsc001_the_pictures_of_the_courtyard() {
-    pictures(Page::Yard);
-}
-
-#[test]
-fn lsc001_the_pictures_of_the_courtyard_in_the_evening_and_at_night() {
-    for (time, name) in [(1, "evening"), (2, "night")] {
-        let mut app = on_page(Page::Yard, 1);
-        (app.yard.time, app.yard.follows) = (time, time == 2);
-        let stage = app.stage.clone();
-        let size = (1200, 800);
-        let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp())
-        else {
-            return;
-        };
-        window.settled();
-        play(&mut window.rt.state, 1.5);
-        let pixels = window.settled();
-        window.save(&pixels, &format!("page-courtyard-{name}"));
-    }
 }
 
 fn run(page: Page) -> Runtime<App> {

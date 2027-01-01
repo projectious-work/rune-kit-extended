@@ -421,7 +421,7 @@ fn meshes(
             pass.set_pipeline(pipeline);
             last = Some(want);
         }
-        if matches!(want, Want::Body { surface: true, .. }) {
+        if want.reads_surface() {
             let surface = uploads.surfaces.surface(run.material.as_deref());
             pass.set_bind_group(1, surface, &[]);
         }

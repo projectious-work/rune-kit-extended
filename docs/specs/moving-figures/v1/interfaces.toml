@@ -8,8 +8,8 @@ Rig = "new(Vec<Joint>) -> Result<_, SceneError>, joints(), find(name), rest() ->
 Joint = "{ name, parent: Option<usize>, rest: Place3 }"
 Place3 = "{ at, turn, scale }; at(..), mix(&other, part)"
 Pose = "(Vec<Place3>); mix(&other, part), mix_some(&other, part, &[bool])"
-Skin = "new(&Rig, joints, made: &Pose), posture(&Rig, &Pose) -> Arc<Posture>, posture_at(&[[[f32; 3]; 4]]) -> Arc<Posture>"
-Mesh = "with_skin(joints: Vec<[u16; 4]>, weights: Vec<[f32; 4]>), has_skin()"
+Skin = "new(&Rig, joints, made: &Pose) -> Result<_, SceneError>, posture(&Rig, &Pose) -> Result<Arc<Posture>, SceneError>, posture_at(&[[[f32; 3]; 4]]) -> Result<Arc<Posture>, SceneError>"
+Mesh = "with_skin(joints: Vec<[u16; 4]>, weights: Vec<[f32; 4]>) -> Result<Mesh, SceneError>, has_skin()"
 Object3 = "posture(Arc<Posture>)"
 
 [motions]

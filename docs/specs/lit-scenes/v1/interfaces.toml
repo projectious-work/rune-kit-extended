@@ -6,14 +6,14 @@ package = "rune-kit-extended-scene"
 [surface]
 Material = "new(); color([f32; 4]), picture(Arc<Picture>), directions(..), relief(f32), rough(f32), metal(f32), surface(..), glow([f32; 3]), glow_picture(..), cut_out(below), tiles([f32; 2])"
 Object3 = "material(impl Into<Arc<Material>>), white(); fields material, posture"
-Mesh = "with_uvs(Vec<[f32; 2]>), with_colors(Vec<[u8; 4]>), in the order of the corners given to new"
+Mesh = "with_uvs(Vec<[f32; 2]>), with_colors(Vec<[u8; 4]>), in the order of the corners given to new; both -> Result<Mesh, SceneError>"
 
 [light]
 Lighting = "{ sun, sky, ground, around, lamps, exposure, shows_sky, haze }; new(), night(), sun(..), lamp(..), with_sky(), with_haze(distance)"
 Sun = "{ toward, color, strength, shadows, reach }; new(toward)"
 Lamp = "{ at, color, strength, reach, spot, shadows }; new(at, strength, reach), color(..), spot(along, angle), shadows()"
 Spot = "{ along, angle, soft }"
-Scene3 = "set_lighting(Option<Lighting>), lit(Lighting), lighting(), set_sprites(Vec<Sprites>), sprites()"
+Scene3 = "set_lighting(Option<Lighting>) -> Result<(), SceneError>, lit(Lighting) -> Result<Scene3, SceneError>, lighting(), set_sprites(Vec<Sprites>) -> Result<(), SceneError>, sprites()"
 
 [sprites]
 Sprite3 = "{ at, size, turn, color }"

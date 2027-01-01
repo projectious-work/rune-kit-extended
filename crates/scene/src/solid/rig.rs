@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use glam::{Affine3A, Mat4, Quat, Vec3};
+use glam::{Affine3A, Mat4, Quat, Vec3, Vec4};
 
 use super::{Mesh, next_revision};
 use crate::error::{SceneError, check};
@@ -19,10 +19,15 @@ pub const MAX_POSED: usize = 1_000_000;
 pub struct Place3 {
     /// The place of its origin.
     pub at: [f32; 3],
-    /// Its turn as a quaternion x, y, z, w.
+    /// Its turn as a quaternion x, y, z, w of any length; all zeros turn nothing.
     pub turn: [f32; 4],
     /// How much larger it is along its own axes.
     pub scale: [f32; 3],
+}
+
+/// A turn with the length 1. One without a length turns nothing.
+fn unit(turn: [f32; 4]) -> Quat {
+    Quat::from_vec4(Vec4::from(turn).normalize_or(Vec4::W))
 }
 
 impl Default for Place3 {
@@ -47,7 +52,7 @@ impl Place3 {
     pub(crate) fn matrix(&self) -> Affine3A {
         Affine3A::from_scale_rotation_translation(
             Vec3::from(self.scale),
-            Quat::from_array(self.turn).normalize(),
+            unit(self.turn),
             Vec3::from(self.at),
         )
     }
@@ -55,7 +60,7 @@ impl Place3 {
     /// Between this place and another; `part` 0 is this one.
     pub fn mix(&self, other: &Place3, part: f32) -> Place3 {
         let between = |a: [f32; 3], b: [f32; 3]| Vec3::from(a).lerp(Vec3::from(b), part).to_array();
-        let (from, to) = (Quat::from_array(self.turn), Quat::from_array(other.turn));
+        let (from, to) = (unit(self.turn), unit(other.turn));
         Place3 {
             at: between(self.at, other.at),
             turn: from.slerp(to, part).to_array(),
@@ -242,17 +247,23 @@ impl Skin {
             check(own.to_cols_array_2d().as_flattened(), "a posture")?;
             joints.push(own);
         }
+        let turned = |joint: &&Affine3A| joint.matrix3.determinant() < 0.0;
+        let mirrored = joints.iter().filter(turned).count() * 2 > joints.len();
         Ok(Arc::new(Posture {
             joints,
+            mirrored,
             number: next_revision(),
         }))
     }
 }
 
-/// What moves a mesh with a skin. Give it to an [`super::Object3`].
+/// What moves a mesh with a skin. Give it to an [`super::Object3`]. If only a few of its joints
+/// mirror the mesh, the parts on them show their inside.
 #[derive(Clone, PartialEq)]
 pub struct Posture {
     pub(crate) joints: Vec<Affine3A>,
+    /// Whether most joints show the mesh as in a mirror.
+    mirrored: bool,
     number: u64,
 }
 
@@ -265,6 +276,10 @@ impl std::fmt::Debug for Posture {
 impl Posture {
     pub(crate) fn number(&self) -> u64 {
         self.number
+    }
+
+    pub(crate) fn is_mirrored(&self) -> bool {
+        self.mirrored
     }
 
     /// The three rows of each joint, as the shaders read them.
