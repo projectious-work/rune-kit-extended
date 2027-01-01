@@ -5,8 +5,8 @@ weight: 40
 icon: map
 ---
 
-The roadmap has groups, such as planning or mobile use. The groups are not a sequence in time: work on several of them
-goes on at once. The first table shows the order in time, the second one all groups. Below them, each
+The roadmap is grouped by subject, such as tables or charts. The groups are not a sequence in time: work on several of
+them goes on at once. The first table shows the order in time, the second one all groups. Below them, each
 group lists what is available first, then what is built, in progress and planned.
 
 - **Available:** in a published version. Items since v0.1.0 are still waiting for a review of their evidence.
