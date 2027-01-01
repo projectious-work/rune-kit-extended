@@ -294,7 +294,12 @@ impl<S: 'static> Drawing<S> {
     }
 
     fn line(&self, words: String, color: rune::Color) -> El {
-        text(words).font(caption(&self.kit)).color(color).wrap()
+        text(words)
+            .font(caption(&self.kit))
+            .color(color)
+            .wrap()
+            .selectable(true)
+            .selection_color(self.kit.selection())
     }
 
     fn caption(&self, words: String) -> El {
@@ -303,6 +308,8 @@ impl<S: 'static> Drawing<S> {
             .font(roles.style(roles.h5))
             .color(self.kit.c.text_base)
             .wrap()
+            .selectable(true)
+            .selection_color(self.kit.selection())
     }
 
     fn drawn(&self, shown: &Shown, face: BlockFace) -> El {
@@ -388,7 +395,8 @@ impl<S: 'static> Drawing<S> {
                 .color(self.kit.c.text_base)
                 // Data has long stretches without a space, which must not leave the frame.
                 .wrap_anywhere()
-                .selectable(true),
+                .selectable(true)
+                .selection_color(self.kit.selection()),
         );
         if end < shown.source.len() {
             frame = frame.child(self.line(messages.block_shortened.clone(), self.kit.c.text_muted));

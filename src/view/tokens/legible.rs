@@ -3,12 +3,24 @@
 //! On a known color a text takes the ink that reads best there. Over lines and other things it gets
 //! an edge of the color of the ground around its letters, as on maps.
 
-use rune::{Color, El, el, row};
+use rune::{Color, El, el, row, text};
 use rune_kit::Kit;
 
 #[cfg(feature = "charts-statistical")]
 use super::chart::ChartTokens;
 use super::design::{blend, contrast};
+use crate::model::base::effort::Room;
+
+/// A text of somebody that is copied whole, also where it would be too much work and is drawn shorter.
+#[allow(dead_code, reason = "not every feature shows texts of others")]
+pub(in crate::view) fn whole_copy(words: String, room: &Room) -> El {
+    let shown = room.text(words.clone());
+    if shown == words {
+        return text(shown);
+    }
+    let all = 0..words.len();
+    text(words).replace_range(all, shown.clone()).label(shown)
+}
 
 /// The least contrast of a text (WCAG 2.2, 1.4.3).
 const READABLE: f32 = 4.5;

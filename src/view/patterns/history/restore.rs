@@ -102,6 +102,8 @@ pub(super) fn notice(state: &VersionHistoryState, kit: &Kit, messages: &Messages
                 text(words)
                     .font(kit.ty.body)
                     .color(kit.c.text_base)
+                    .selectable(true)
+                    .selection_color(kit.selection())
                     .wrap()
                     .self_stretch(),
             ),

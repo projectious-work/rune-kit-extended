@@ -9,7 +9,7 @@ use rune_kit::Kit;
 use crate::model::base::effort::Room;
 use crate::model::form::{ComparedField, FieldDifference};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{PatternTokens, caption, measures};
+use crate::view::tokens::{PatternTokens, caption, measures, whole_copy};
 
 /// The three columns of one line: the name of the field and the two values. In a narrow width
 /// (`stacked`) the values stand below the name.
@@ -119,9 +119,11 @@ pub(super) fn field_row(
         } else {
             kit.c.text_base
         };
-        let words = text(room.text(or_none(value)))
+        let words = whole_copy(or_none(value), room)
             .font(kit.ty.body)
             .color(ink)
+            .selectable(true)
+            .selection_color(kit.selection())
             .wrap()
             .self_stretch();
         let boxed = col()
@@ -134,9 +136,11 @@ pub(super) fn field_row(
     let label = col()
         .gap(layout.space.hairline)
         .child(
-            text(room.text(field.label.clone()))
+            whole_copy(field.label.clone(), room)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
+                .selectable(true)
+                .selection_color(kit.selection())
                 .wrap()
                 .self_stretch(),
         )

@@ -517,6 +517,8 @@ impl<S: 'static> Draw<'_, S> {
             .key(key)
             .font(caption(self.kit))
             .color(self.kit.c.text_muted)
+            .selectable(true)
+            .selection_color(self.kit.selection())
     }
 
     fn shown<'b>(&'b self, setting: &'b Setting) -> Shown<'b> {
@@ -598,6 +600,8 @@ impl<S: 'static> Draw<'_, S> {
                 .role("status")
                 .font(caption(self.kit))
                 .color(self.kit.c.danger.fg)
+                .selectable(true)
+                .selection_color(self.kit.selection())
                 .wrap()
                 .w_full();
             body = body.child(line);

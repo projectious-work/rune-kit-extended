@@ -212,7 +212,12 @@ impl<'a, S: 'static> QuickStart<'a, S> {
             .h(style.line_height)
             .justify_center()
             .child(icon(sign, layout.icon.regular).color(color));
-        let title = text(task.title.clone()).font(style).wrap().self_stretch();
+        let title = text(task.title.clone())
+            .font(style)
+            .selectable(true)
+            .selection_color(kit.selection())
+            .wrap()
+            .self_stretch();
         let title = title.color(if task.done {
             kit.c.text_muted
         } else {
