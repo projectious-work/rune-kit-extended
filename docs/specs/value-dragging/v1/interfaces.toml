@@ -21,6 +21,9 @@ move = "PlaceMove (non_exhaustive) { place: Id, from: [f64; 2], to: [f64; 2] }, 
 [view_messages]
 MoveMessages = "a type of its own, read with kit.ext: values, second, places, degrees, place, value; English and German"
 
+[view_grid]
+mistake = "EntryState::mistake() -> Option<&str>, what set_mistake said, so that an application can refuse a move while its chart shows older rows"
+
 [keys]
 move = "Alt+Arrow"
 second = "Alt+Shift+Arrow"
@@ -29,7 +32,7 @@ second = "Alt+Shift+Arrow"
 decimals = 6
 apart = "8 points"
 handle = "44 points"
-beyond = "1.5 times the end of the scale"
+beyond = "1.5 times the end of the scale; on an axis, half of its length more on each side"
 
 [element_keys]
 handle = "<key>/grip"

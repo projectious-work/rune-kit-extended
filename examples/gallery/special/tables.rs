@@ -352,7 +352,7 @@ pub fn cell_of(
                 }
                 SpecialData::Xy(_) => {
                     let mut rows = rows.rows().filter(|row| name(*row, 0) == series.as_str());
-                    return Some((rows.nth(*at)?.place(), 2, number(moved.to)));
+                    return written(rows.nth(*at)?, 2, moved);
                 }
                 _ => None,
             };
@@ -360,7 +360,17 @@ pub fn cell_of(
         }
         _ => return None,
     };
-    Some((row.place(), column, number(moved.to)))
+    written(row, column, moved)
+}
+
+/// The cell of a row with what the user wants there, if it still has what the chart shows.
+pub fn written(
+    row: Row<'_>,
+    column: usize,
+    moved: &SpecialMove,
+) -> Option<(usize, usize, CellValue)> {
+    let holds = row.number(column) == Some(moved.from);
+    holds.then(|| (row.place(), column, number(moved.to)))
 }
 
 /// The chart `like` from these rows.

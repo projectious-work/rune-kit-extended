@@ -11,10 +11,10 @@ mod window;
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{
     AxisKind, AxisSpec, ChartSpec, Dumbbell, Dumbbells, Goal, Goals, Mark, Series, SpecialSpec, Xy,
-    XySeries,
+    XyAxis, XySeries,
 };
 use rune_kit_extended::model::map::{MapExtent, MapPlace, MapShapes, MapSpec};
-use rune_kit_extended::model::plot::Sample;
+use rune_kit_extended::model::plot::{Sample, Window};
 use rune_kit_extended::rune::{
     Cursor, Cx, El, Env, Key, Mods, Runtime, ScrollSpec, TouchPhase, col, el,
 };
@@ -23,7 +23,7 @@ use rune_kit_extended::view::charts::{
     ChartState, ChartView, MovedPart, SpecialChart, SpecialItem, SpecialMove, SpecialState,
     ValueMove,
 };
-use rune_kit_extended::view::map::{MapState, MapView, PlaceMove};
+use rune_kit_extended::view::map::{MapEvent, MapState, MapView, PlaceMove};
 use window::{focused, nodes, press, press_with, rect, settle, tab_to};
 
 const SIZE: (f32, f32) = (700.0, 500.0);
@@ -49,6 +49,8 @@ struct App {
     asks: bool,
     takes: bool,
     moves: Vec<Moved>,
+    /// How often the map told of another selection.
+    selected: usize,
 }
 
 fn chart(app: &App) -> &ChartState {
@@ -120,7 +122,9 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
             view.build(app, &kit)
         }
         Shown::Map(_) => {
-            let mut view = MapView::new(map, map_mut);
+            let mut view = MapView::new(map, map_mut).on_event(|a: &mut App, event, _| {
+                a.selected += usize::from(matches!(event, MapEvent::Selected(_)));
+            });
             if app.asks {
                 view = view.on_move(|a: &mut App, moved, _| {
                     if a.takes {
@@ -147,6 +151,7 @@ fn run(shown: Shown, asks: bool, takes: bool) -> Runtime<App> {
         asks,
         takes,
         moves: Vec::new(),
+        selected: 0,
     };
     let mut rt = Runtime::new(app, view, SIZE, Env::new(false, 1.0));
     settle(&mut rt);
@@ -252,6 +257,15 @@ fn drv001_no_value_moves_until_the_host_asks() {
     press(&mut rt, Key::Right);
     press_with(&mut rt, Key::Up, alt(false));
     assert_eq!(first(&rt), 420.0);
+
+    // Alt changes nothing about the other keys of a special chart.
+    let goal = Goal::new("output", "Output", Some(60.0), [0.0, 100.0]);
+    let spec = SpecialSpec::new("Goals", Goals::new(vec![goal]).unwrap());
+    let state = SpecialState::new("special", spec);
+    let mut rt = run(Shown::Special(state), false, false);
+    tab_to(&mut rt, "special/plot");
+    press_with(&mut rt, Key::Text("t".into()), alt(false));
+    assert!(special(&rt.state).shows_table());
 }
 
 #[test]
@@ -304,6 +318,12 @@ fn drv003_drv004_a_refused_or_broken_drag_leaves_the_data() {
     settle(&mut rt);
     drag(&mut rt, at, [0.0, 0.0]);
     assert_eq!(rt.state.moves.len(), 1);
+
+    // No handle is left where the value is out of view.
+    let part = Window::new(1.55, 2.5).unwrap();
+    chart_mut(&mut rt.state).plot_mut().set_x_window(part);
+    settle(&mut rt);
+    assert!(rt.find("chart/grip").is_none());
 }
 
 #[test]
@@ -456,6 +476,12 @@ fn drv042_drv044_points_move_and_functions_stay() {
         vec![(1.0, Some(20.0)), (3.0, Some(50.0))],
     );
     let law = XySeries::function("law", "Law", |x| x);
+    let set = Xy::new(vec![points.clone()]).unwrap();
+    let set = set.axes(XyAxis::default(), XyAxis::default().ends(0.0, 60.0));
+    let mut rt = two(SpecialSpec::new("Law", set.unwrap()));
+    let at = taken(&mut rt, "special/plot").unwrap();
+    drag(&mut rt, at, [0.0, -900.0]);
+    assert_eq!(special_moves(&rt)[0].3, 60.0, "the end that the host set");
     let mut rt = two(SpecialSpec::new("Law", Xy::new(vec![points]).unwrap()));
     let at = taken(&mut rt, "special/plot").unwrap();
     drag(&mut rt, at, [40.0, -30.0]);
@@ -477,6 +503,10 @@ fn drv050_drv052_a_place_moves_both_ways() {
     assert!(said(&mut rt, HINT));
     let at = taken(&mut rt, "map/plot").unwrap();
     hold(&mut rt, at, [30.0, -20.0]);
+    assert_eq!(
+        rt.state.selected, 1,
+        "the place is selected, as after a click"
+    );
     assert!(said(&mut rt, "north"), "the box says where it is");
     rt.pointer_up(at[0] + 30.0, at[1] - 20.0);
     settle(&mut rt);

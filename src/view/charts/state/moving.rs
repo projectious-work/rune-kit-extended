@@ -120,7 +120,7 @@ impl ChartState {
     pub(in crate::view::charts) fn handle(&self) -> Option<[f32; 2]> {
         let item = self.item()?;
         self.ways()?;
-        Some(self.point_anywhere(item.number, item.index, item.sample))
+        self.point(item.number, item.index, item.sample)
     }
 
     /// Whether the current value can be moved, and the directions in which it goes.

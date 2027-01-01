@@ -10,6 +10,7 @@ use rune_kit_extended::view::charts::{MovedPart, SpecialMove};
 use super::super::tabled::{First, Made, Read, cells, name, names, numbers, short, typed, with};
 use super::super::values::{Row, number};
 use super::data::{self, Kind, Tone};
+use super::tables::written;
 
 /// How many seconds the sound has, and the highest frequency that its samples can hold.
 const SECONDS: f64 = 2.0;
@@ -230,7 +231,7 @@ pub fn reading_cell(
     moved: &SpecialMove,
 ) -> Option<(usize, usize, CellValue)> {
     let column = 1 + usize::from(moved.part == MovedPart::To);
-    Some((rows.rows().nth(at)?.place(), column, number(moved.to)))
+    written(rows.rows().nth(at)?, column, moved)
 }
 
 fn means(half: f64, nearly: f64) -> String {

@@ -56,9 +56,45 @@ pub(super) enum Way {
         ends: [f64; 2],
     },
     /// Up and down between axes.
-    Up(Axes),
-    /// Along a time axis.
-    Time(Axes),
+    Up(Axes, Limits),
+    /// Along the horizontal axis, which can be one of time.
+    Across {
+        axes: Axes,
+        limits: Limits,
+        time: bool,
+    },
+}
+
+/// How far a value goes that is drawn between axes.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Limits {
+    ends: [f64; 2],
+    /// Whether the host set them. Others only say how far a drag goes.
+    fixed: bool,
+}
+
+impl Limits {
+    /// The ends that the host set.
+    pub(super) fn fixed(ends: [f64; 2]) -> Limits {
+        Limits { ends, fixed: true }
+    }
+
+    /// Around the ends of an axis that follows the data: on each side half of it more.
+    pub(super) fn around([from, to]: [f64; 2], log: bool) -> Limits {
+        let more = f64::from(BEYOND) - 1.0;
+        let ends = if log {
+            let more = (to / from).powf(more);
+            [from / more, to * more]
+        } else {
+            let more = (to - from) * more;
+            [from - more, to + more]
+        };
+        Limits { ends, fixed: false }
+    }
+
+    fn within(self, value: f64) -> f64 {
+        value.max(self.ends[0]).min(self.ends[1])
+    }
 }
 
 /// A value that the user can move, and where it is drawn.
@@ -94,6 +130,16 @@ fn of_scale([from, to]: [f64; 2], share: f32) -> f64 {
     from + (to - from) * f64::from(share)
 }
 
+/// The turn of a place around a middle: from the top, clockwise.
+fn turn_at(center: [f32; 2], at: [f32; 2]) -> f32 {
+    let (x, y) = (at[0] - center[0], center[1] - at[1]);
+    x.atan2(y) / std::f32::consts::TAU
+}
+
+fn share_of(turns: [f32; 2], turn: f32) -> f32 {
+    ((turn - turns[0]) / (turns[1] - turns[0])).clamp(0.0, 1.0)
+}
+
 impl Rail {
     pub(super) fn shift(&mut self, by: [f32; 2]) {
         let to = |p: &mut [f32; 2]| *p = [p[0] + by[0], p[1] + by[1]];
@@ -101,7 +147,7 @@ impl Rail {
         match &mut self.way {
             Way::Line { places, .. } => places.iter_mut().for_each(to),
             Way::Arc { center, .. } => to(center),
-            Way::Up(axes) | Way::Time(axes) => {
+            Way::Up(axes, _) | Way::Across { axes, .. } => {
                 (axes.rect[0], axes.rect[1]) = (axes.rect[0] + by[0], axes.rect[1] + by[1]);
             }
         }
@@ -128,16 +174,26 @@ impl Rail {
                 center,
                 turns,
                 ends,
-            } => {
-                // From the top, clockwise, as the turns count.
-                let (x, y) = (at[0] - center[0], center[1] - at[1]);
-                let turn = x.atan2(y) / std::f32::consts::TAU;
-                let share = (turn - turns[0]) / (turns[1] - turns[0]);
-                of_scale(ends, share.clamp(0.0, 1.0))
-            }
-            Way::Up(axes) => axes.value(at)[1],
-            Way::Time(axes) => axes.value(at)[0],
+            } => of_scale(ends, share_of(turns, turn_at(center, at))),
+            Way::Up(axes, limits) => limits.within(axes.value(at)[1]),
+            Way::Across { axes, limits, .. } => limits.within(axes.value(at)[0]),
         }
+    }
+
+    /// The value at a place of a dial to which the pointer came from `last`, a turn from the top. The
+    /// turn goes on past an end, so that the value waits there and does not jump to the other end.
+    fn followed(&self, at: [f32; 2], last: &mut f32) -> f64 {
+        let Way::Arc {
+            center,
+            turns,
+            ends,
+        } = self.way
+        else {
+            return self.value_at(at);
+        };
+        let by = turn_at(center, at) - *last;
+        *last += by - by.round();
+        of_scale(ends, share_of(turns, *last))
     }
 
     /// How much one point of the way is worth.
@@ -156,17 +212,20 @@ impl Rail {
                 let long = (turns[1] - turns[0]).abs() * std::f32::consts::TAU * radius;
                 per(ends, long.max(1.0))
             }
-            Way::Up(_) => (self.value_at([at[0], at[1] - 1.0]) - self.value_at(at)).abs(),
-            Way::Time(_) => (self.value_at([at[0] + 1.0, at[1]]) - self.value_at(at)).abs(),
+            Way::Up(axes, _) => (axes.value([at[0], at[1] - 1.0])[1] - axes.value(at)[1]).abs(),
+            Way::Across { axes, .. } => {
+                (axes.value([at[0] + 1.0, at[1]])[0] - axes.value(at)[0]).abs()
+            }
         }
     }
 
     fn step(&self, all: &[Rail], key: bool) -> f64 {
         let values = all.iter().map(|rail| rail.value);
         let worth = self.worth();
-        match (self.way, key) {
-            (Way::Time(_), false) => time_step(worth, values),
-            (Way::Time(_), true) => time_step(4.0 * worth, values),
+        let time = matches!(self.way, Way::Across { time: true, .. });
+        match (time, key) {
+            (true, false) => time_step(worth, values),
+            (true, true) => time_step(4.0 * worth, values),
             (_, false) => step(worth, decimals(values)),
             (_, true) => key_step(worth, decimals(values)),
         }
@@ -180,7 +239,8 @@ impl Rail {
                 value.clamp(ends[0], top)
             }
             Way::Arc { ends, .. } => value.clamp(ends[0], ends[1]),
-            Way::Up(axes) if !axes.shows_y(value) => self.value,
+            Way::Up(axes, _) if !axes.shows_y(value) => self.value,
+            Way::Up(_, limits) | Way::Across { limits, .. } if limits.fixed => limits.within(value),
             _ => value,
         }
     }
@@ -190,8 +250,9 @@ impl Rail {
         let at = self.at();
         let to = match self.way {
             Way::Line { places, ends, .. } => {
-                let place = |v| between(places, share(v, ends));
-                let (from, to) = (place(self.value), place(value));
+                // From where the value is drawn: one beyond its scale stands at the end.
+                let from = between(places, along(places, at));
+                let to = between(places, share(value, ends));
                 [at[0] + to[0] - from[0], at[1] + to[1] - from[1]]
             }
             Way::Arc {
@@ -205,8 +266,8 @@ impl Rail {
                     polar(center, radius, turn)
                 });
             }
-            Way::Up(axes) => [at[0], axes.y(value)],
-            Way::Time(axes) => [axes.x(value), at[1]],
+            Way::Up(axes, _) => [at[0], axes.y(value)],
+            Way::Across { axes, .. } => [axes.x(value), at[1]],
         };
         self.mark
             .map(|p| [p[0] + to[0] - at[0], p[1] + to[1] - at[1]])
@@ -220,8 +281,8 @@ impl Rail {
                 let at = self.at();
                 [center[1] - at[1], at[0] - center[0]]
             }
-            Way::Up(_) => [0.0, 1.0],
-            Way::Time(_) => [1.0, 0.0],
+            Way::Up(..) => [0.0, 1.0],
+            Way::Across { .. } => [1.0, 0.0],
         };
         let long = x.hypot(y).max(f32::EPSILON);
         [[x / long, y / long], [-x / long, -y / long]]
@@ -243,6 +304,8 @@ impl Rail {
 pub(super) struct Carried {
     pub(super) rail: Rail,
     grabbed: [f32; 2],
+    /// The turn of the pointer on a dial, which goes on past the ends.
+    turn: f32,
     pub(super) to: f64,
 }
 
@@ -303,9 +366,14 @@ impl SpecialState {
         self.current = Some(rail.item);
         self.pointer = None;
         self.pressed = None;
+        let turn = match rail.way {
+            Way::Arc { center, .. } => turn_at(center, rail.at()),
+            _ => 0.0,
+        };
         self.carried = Some(Carried {
             rail,
             grabbed: at,
+            turn,
             to: rail.value,
         });
     }
@@ -317,11 +385,11 @@ impl SpecialState {
         };
         let by = [at[0] - carried.grabbed[0], at[1] - carried.grabbed[1]];
         let rail = carried.rail;
+        let from = rail.at();
+        let value = rail.followed([from[0] + by[0], from[1] + by[1]], &mut carried.turn);
         carried.to = if by[0].hypot(by[1]) < 1.0 {
             rail.value
         } else {
-            let from = rail.at();
-            let value = rail.value_at([from[0] + by[0], from[1] + by[1]]);
             rail.kept(snapped(value, rail.step(&picture.rails, false)))
         };
         self.carried = Some(carried);
@@ -398,6 +466,46 @@ mod tests {
         let [inner, outer] = top.mark_of(100.0);
         assert!((inner[0] - 80.0).abs() < 1e-3 && (outer[0] - 100.0).abs() < 1e-3);
         assert!((top.worth() - 100.0 / (std::f64::consts::PI * 90.0)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn drv041_a_value_waits_at_its_end_when_the_pointer_goes_on() {
+        let way = Way::Arc {
+            center: [0.0, 0.0],
+            turns: [-0.25, 0.25],
+            ends: [0.0, 100.0],
+        };
+        let top = rail(way, 50.0, [[0.0, -80.0], [0.0, -100.0]]);
+        let mut turn = 0.0;
+        let path = [[90.0, -10.0], [30.0, 40.0], [-30.0, 40.0]];
+        let values = path.map(|at| top.followed(at, &mut turn));
+        assert!(values[0] > 90.0);
+        assert_eq!(values[1..], [100.0, 100.0]);
+        // Back again the same way, it follows.
+        top.followed([30.0, 40.0], &mut turn);
+        assert!((top.followed([70.0, -70.0], &mut turn) - 75.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn drv040_an_axis_that_follows_the_data_lets_a_value_go_half_of_it_further() {
+        let plain = Limits::around([10.0, 30.0], false);
+        assert_eq!([0.0, 50.0].map(|v| plain.within(v)), [0.0, 40.0]);
+        assert_eq!(plain.within(-20.0), 0.0);
+        let log = Limits::around([1.0, 100.0], true);
+        assert!((log.within(1e9) - 1000.0).abs() < 1e-6);
+        assert!((log.within(1e-9) - 0.1).abs() < 1e-9);
+        assert_eq!(Limits::fixed([0.0, 5.0]).within(7.0), 5.0);
+    }
+
+    #[test]
+    fn drv042_the_line_of_a_value_beyond_its_scale_begins_at_the_end() {
+        let way = Way::Line {
+            places: [[10.0, 0.0], [110.0, 0.0]],
+            ends: [0.0, 100.0],
+            open: false,
+        };
+        let over = rail(way, 120.0, [[110.0, -5.0], [110.0, 5.0]]);
+        assert_eq!(over.mark_of(90.0), [[100.0, -5.0], [100.0, 5.0]]);
     }
 
     #[test]

@@ -167,7 +167,7 @@ fn points(values: &EntryTable) -> Result<ChartSpec, String> {
     // Each vehicle is a series, in the order in which they come.
     let mut vehicles: Vec<(&str, Vec<Sample>)> = Vec::new();
     for row in rows(values) {
-        let name = row.needs(row.text(0), "The vehicle")?;
+        let name = row.needs(row.text(0), "The vehicle")?.trim();
         let x = row.needs(row.number(1), "The distance")?;
         let sample = Sample {
             x,

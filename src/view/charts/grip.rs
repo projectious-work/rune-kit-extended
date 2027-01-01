@@ -13,6 +13,9 @@ const AWAY: f32 = 9.0;
 const ARROW: f32 = 4.0;
 const LINE: f32 = 2.0;
 
+/// The shortest side of the handle for a finger, also on a screen that has shown no touch before.
+const HANDLE: f32 = 44.0;
+
 /// The radius of the ring around the current value of a chart.
 pub(in crate::view) const RING: f32 = 6.0;
 
@@ -55,7 +58,7 @@ pub(in crate::view) fn grip<S: 'static>(
     pulled: impl Fn(&mut S, Pull, &mut Tx) + 'static,
     tapped: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
 ) -> El {
-    let size = measures(kit).target;
+    let size = measures(kit).target.max(HANDLE);
     let corner = [at[0] - size / 2.0, at[1] - size / 2.0];
     let handle = el()
         .key(format!("{key}/grip"))
@@ -71,8 +74,7 @@ pub(in crate::view) fn grip<S: 'static>(
 /// Whether a finger at this place is on the handle of the value at `value`. The plot below hears of
 /// that finger too and leaves it alone.
 pub(in crate::view) fn on_handle(value: Option<[f32; 2]>, input: PlotInput) -> bool {
-    /// Half the length of a side of the smallest target.
-    const HALF: f32 = 22.0;
+    const HALF: f32 = HANDLE / 2.0;
     let PlotInput::Press { at } = input else {
         return false;
     };

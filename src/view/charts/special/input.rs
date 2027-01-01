@@ -474,8 +474,8 @@ impl<S: 'static> Link<S> {
         if mods.cmd || mods.ctrl {
             return false;
         }
-        if mods.alt {
-            return self.nudge(s, event, texts, tx);
+        if mods.alt && self.mover.is_some() && self.nudge(s, event, texts, tx) {
+            return true;
         }
         if let Key::Text(c) = &event.key {
             if c.eq_ignore_ascii_case("t") {

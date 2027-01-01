@@ -208,17 +208,26 @@ pub fn cells_of(
         }
     };
     let value = cell(moved.to.y, number);
+    // The cell still has what the chart shows.
+    let holds = |at: usize| row.number(at) == moved.from.y;
     if let Order::Grouped = order {
+        if row.number(1) != Some(moved.from.x) || !holds(2) {
+            return None;
+        }
         let place = (row.at, 1, number(moved.to.x));
         return Some(vec![place, (row.at, 2, value)]);
     }
     let mut columns = table.columns().iter().skip(1);
     let at = 1 + columns.position(|c| c.id.as_str() == name || c.title == name)?;
-    Some(vec![(row.at, at, value)])
+    holds(at).then(|| vec![(row.at, at, value)])
 }
 
-/// Writes into cells as one step that the table takes back. Whether something is different now.
+/// Writes into cells as one step that the table takes back. Whether something is different now. While
+/// the table has a mistake, the drawing shows other rows than the table, and nothing is written.
 pub fn write(state: &mut EntryState, cells: &[(usize, usize, CellValue)]) -> bool {
+    if state.mistake().is_some() {
+        return false;
+    }
     let table = state.table();
     let change = |(row, column, after): &(usize, usize, CellValue)| {
         let before = table.rows().nth(*row)?.get(*column)?.clone();

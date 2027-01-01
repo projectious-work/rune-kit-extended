@@ -81,5 +81,5 @@ processes or clock. No secrets, authentication or cryptography.
 | Spoofing, repudiation | Does not apply: the views know no users and keep no record |
 | Tampering | A view only proposes; the application changes its data and can refuse |
 | Information disclosure | A move holds the value and the name of what it belongs to, and nothing else |
-| Denial of service | A pointer looks at no more than 2,000 values of a line |
+| Denial of service | A move of the pointer looks at no more than 2,000 values of a line of a core chart, and once at each value that a special chart draws, of which there are at most 20,000 |
 | Elevation of privilege | Does not apply: nothing is executed |

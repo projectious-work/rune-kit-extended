@@ -67,6 +67,11 @@ impl EntryState {
         self.mistake = mistake;
     }
 
+    /// Why nothing can be drawn from the values, as the host said.
+    pub fn mistake(&self) -> Option<&str> {
+        self.mistake.as_deref()
+    }
+
     fn refresh(&mut self) {
         // The columns stay, so that nothing can fail; an error would show in the grid.
         let _ = self.grid.refresh(&self.table);

@@ -3,7 +3,7 @@
 use crate::model::chart::{AxisKind, Events};
 use crate::model::plot::Axis;
 use crate::view::charts::special::kind::{Kind, Look, Runs, Step};
-use crate::view::charts::special::rail::{MovedPart, Rail, Way};
+use crate::view::charts::special::rail::{Limits, MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, beside};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -80,13 +80,10 @@ impl Kind for Events {
                     item: runs.start(i) + n,
                     part: MovedPart::Value,
                     value,
-                    way: match time {
-                        true => Way::Time(axes),
-                        false => Way::Line {
-                            places: [[x, middle], [x + plot, middle]],
-                            ends: axes.ends()[0],
-                            open: false,
-                        },
+                    way: Way::Across {
+                        axes,
+                        limits: Limits::around(self.scale(), false),
+                        time,
                     },
                     mark: [mark[0], mark[1]],
                 });

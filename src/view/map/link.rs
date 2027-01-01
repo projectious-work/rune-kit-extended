@@ -229,7 +229,15 @@ impl<S: 'static> Link<S> {
                 state.press(at, held);
                 tx.focus(format!("{}/plot", state.key), false);
             }
-            PlotInput::Drag { at } => state.drag_to(at),
+            PlotInput::Drag { at } => {
+                let before = state.current();
+                state.drag_to(at);
+                // A place that the mouse takes is selected, as after a click.
+                if state.current() != before {
+                    let item = state.selected();
+                    self.send(s, MapEvent::Selected(item), tx);
+                }
+            }
             PlotInput::Release { at } => match state.release(at) {
                 Ended::Click(at) => self.click(s, at, tx),
                 Ended::Placed(moved) => self.propose(s, moved, tx),

@@ -7,16 +7,17 @@ use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
     AxisKind, AxisSpec, BandSample, ChartSpec, Mark, Series, Trend,
 };
+use rune_kit_extended::model::grid::CellValue;
 use rune_kit_extended::model::plot::Window;
 use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
-    ChartGroup, ChartNote, ChartState, ChartView, IndexChart, IndexState, NoteMode,
+    ChartGroup, ChartNote, ChartState, ChartView, IndexChart, IndexState, NoteMode, ValueMove,
 };
 
 use super::patterns::words;
 use super::tabled::{First, Made, Read, Table, Tabled, cells, dates, series, short, typed, with};
-use super::values::{DAY_MS, Order, Row};
+use super::values::{DAY_MS, Order, Row, number};
 use super::{Gallery, export, space, tabled};
 
 const HEIGHT: f32 = 380.0;
@@ -338,6 +339,23 @@ fn framed(state: &Gallery, k: &Kit, lead: &str, chart: El, at: usize) -> El {
         })
 }
 
+/// The cells of a mean that the user moved. Its range goes along, as in the chart.
+fn with_range(g: &Gallery, id: &str, moved: &ValueMove) -> Option<Vec<(usize, usize, CellValue)>> {
+    let rows = g.tabled.read(id)?;
+    let row = rows.rows().nth(moved.index)?;
+    let (from, to) = (moved.from.y?, moved.to.y?);
+    if row.number(1) != Some(from) {
+        return None;
+    }
+    let along = |at| {
+        let value = row.number(at)? + to - from;
+        // Without the digits that only the sum has.
+        Some((row.place(), at, number((value * 1e6).round() / 1e6)))
+    };
+    let cells = std::iter::once((row.place(), 1, number(to)));
+    Some(cells.chain([2, 3].into_iter().filter_map(along)).collect())
+}
+
 /// The forecast (0), the revenue (1), the requests (2), the measurements (3) or the visits (4).
 pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     if state.trends.is_none() {
@@ -364,7 +382,12 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     };
     let chart = chart
         .on_move(move |g, moved, _| {
-            tabled::moved(g, TABLES[N].id, order, moved.series.as_str(), &moved);
+            let (id, series) = (TABLES[N].id, moved.series.as_str());
+            if matches!(order, Order::Listed) {
+                let cells = with_range(g, id, &moved).unwrap_or_default();
+                return tabled::put(g, id, &cells);
+            }
+            tabled::moved(g, id, order, series, &moved);
         })
         .build(state, k);
     let key = format!("trends/{N}");

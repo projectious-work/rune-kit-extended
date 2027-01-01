@@ -144,7 +144,7 @@ const CASES: [Case; 29] = [
     ("pies/profiles", "sheet-bicycles", true, 1),
     ("pies/throws", "sheet-throws", false, 1),
     ("trends/mean", "trends-requests", false, 1),
-    ("trends/errors", "trends-measured", false, 1),
+    ("trends/errors", "trends-measured", false, 3),
     ("trends/linked-zoom", "trends-memory", false, 1),
 ];
 
@@ -189,9 +189,9 @@ fn there_and_back(
     for key in [Key::Up, Key::Down] {
         press_with(rt, key.clone(), ALT);
         let changed = different(&moved, &cells(rt));
-        assert!(changed <= 1, "{address}: {key:?}");
+        assert!(changed <= count, "{address}: {key:?}");
         // At the end of its scale a value stays.
-        if changed == 1 {
+        if changed > 0 {
             keys += 1;
             undo(rt);
             assert_eq!(cells(rt), moved, "{address}: {key:?} taken back");
@@ -200,6 +200,41 @@ fn there_and_back(
     assert!(keys > 0, "{address}: no key moves the value");
     undo(rt);
     assert_eq!(cells(rt), first, "{address}: the keys taken back");
+}
+
+/// The chart shows older rows then, so a move could reach another one.
+#[test]
+fn while_the_table_has_a_mistake_nothing_is_written() {
+    for (address, chart, name, words) in [
+        ("charts/regions", "chart-regions", "North", "South"),
+        (
+            "goals-and-stages/funnel",
+            "special-funnel",
+            "Visits",
+            "Cart",
+        ),
+    ] {
+        let mut rt = open(address, false, WIDE);
+        let mut all = nodes(&mut rt).into_iter();
+        let cell = all.find(|n| n["role"] == "grid-cell" && n["name"] == name);
+        let [x, y, width, height]: [f32; 4] =
+            serde_json::from_value(cell.unwrap()["bounds"].clone()).unwrap();
+        let middle = [x + width / 2.0, y + height / 2.0];
+        rt.pointer_down(middle[0], middle[1]);
+        rt.pointer_up(middle[0], middle[1]);
+        settle(&mut rt);
+        rt.paste(words);
+        settle(&mut rt);
+        let tree = rt.accessibility_json().to_string();
+        assert!(
+            tree.contains("the last state without a mistake"),
+            "{address}"
+        );
+        let wrong = cells(&mut rt);
+        let at = taken(&mut rt, &format!("{chart}/plot"), true);
+        drag(&mut rt, at, [20.0, 20.0]);
+        assert_eq!(cells(&mut rt), wrong, "{address}");
+    }
 }
 
 #[test]
