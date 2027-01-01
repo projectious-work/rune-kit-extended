@@ -5,7 +5,7 @@ mod prices;
 mod sparklines;
 
 use super::statistics::{self, Statistics};
-use super::values::{self, DAY_MS, cell, column, different, number, ordered, rows, table};
+use super::values::{self, DAY_MS, Order, cell, column, different, number, ordered, rows, table};
 use super::{Gallery, export, layout};
 use rune::{El, Tx, col};
 use rune_kit_extended::model::base::{Id, ModelError};
@@ -14,7 +14,7 @@ use rune_kit_extended::model::grid::{CellValue, Editor, EntryTable};
 use rune_kit_extended::model::plot::{Along, Sample};
 use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::charts::{ChartState, ChartView};
+use rune_kit_extended::view::charts::{ChartState, ChartView, ValueMove};
 use rune_kit_extended::view::grid::{EntryEditor, EntryState};
 
 pub use prices::{Prices, paste as paste_prices, price_chart};
@@ -167,7 +167,7 @@ fn points(values: &EntryTable) -> Result<ChartSpec, String> {
     // Each vehicle is a series, in the order in which they come.
     let mut vehicles: Vec<(&str, Vec<Sample>)> = Vec::new();
     for row in rows(values) {
-        let name = row.needs(row.text(0), "The vehicle")?;
+        let name = row.needs(row.text(0), "The vehicle")?.trim();
         let x = row.needs(row.number(1), "The distance")?;
         let sample = Sample {
             x,
@@ -286,18 +286,35 @@ fn get_mut<const N: usize>(g: &mut Gallery) -> &mut ChartState {
     &mut own_mut(g).states[N]
 }
 
+/// Draws the values of the table as they are, or says why they make no chart.
+fn redraw<const N: usize>(g: &mut Gallery) {
+    let charts = own_mut(g);
+    let spec = DRAWN[N](charts.values[N].table());
+    let mistake = values::draw(&mut charts.states[N], spec);
+    charts.values[N].set_mistake(mistake);
+}
+
+/// Writes a value that the user moved into the table.
+fn moved<const N: usize>(g: &mut Gallery, moved: ValueMove, _: &mut Tx) {
+    let order = match KEYS[N] {
+        "chart-regions" => Order::Listed,
+        "chart-points" => Order::Grouped,
+        _ => Order::Sorted,
+    };
+    let values = &mut own_mut(g).values[N];
+    let cells = values::cells_of(values.table(), order, moved.series.as_str(), &moved);
+    if cells.is_some_and(|cells| values::write(values, &cells)) {
+        redraw::<N>(g);
+    }
+}
+
 /// The table beside the chart at `N`.
 fn editor<const N: usize>() -> EntryEditor<Gallery> {
     let editor = EntryEditor::new(
         "Values",
         |g: &Gallery| &own(g).values[N],
         |g: &mut Gallery| &mut own_mut(g).values[N],
-        |g: &mut Gallery, _| {
-            let charts = own_mut(g);
-            let spec = DRAWN[N](charts.values[N].table());
-            let mistake = values::draw(&mut charts.states[N], spec);
-            charts.values[N].set_mistake(mistake);
-        },
+        |g: &mut Gallery, _| redraw::<N>(g),
     );
     if KEYS[N] == "chart-growth" {
         return editor.check(above_zero);
@@ -317,12 +334,19 @@ pub fn paste(g: &mut Gallery, text: &str, tx: &mut Tx) {
 
 /// The chart at `N` of the page.
 pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
-    let chart = ChartView::new(get::<N>, get_mut::<N>).build(state, k);
+    let chart = ChartView::new(get::<N>, get_mut::<N>)
+        .on_move(moved::<N>)
+        .build(state, k);
     let chart = export::on(state, k, &format!("charts/{N}"), get::<N>, chart);
     col().h(CHART_HEIGHT).self_stretch().child(chart)
 }
 
 /// The same with the table that it is drawn from.
 pub fn with_values<const N: usize>(state: &Gallery, k: &Kit) -> El {
-    layout::with_values(k, chart::<N>(state, k), editor::<N>().build(state, k))
+    let chart = values::movable(k, chart::<N>(state, k), values::MOVES, |g, back| {
+        if values::step(&mut own_mut(g).values[N], back) {
+            redraw::<N>(g);
+        }
+    });
+    layout::with_values(k, chart, editor::<N>().build(state, k))
 }

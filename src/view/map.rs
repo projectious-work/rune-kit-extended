@@ -11,6 +11,7 @@ mod export;
 mod labels;
 mod legend;
 mod link;
+mod moving;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
@@ -18,6 +19,7 @@ mod table;
 mod text;
 
 pub use chart::MapView;
+pub use moving::PlaceMove;
 pub use state::{MapEvent, MapState};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_map;

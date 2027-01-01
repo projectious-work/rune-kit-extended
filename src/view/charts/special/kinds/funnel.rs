@@ -2,6 +2,7 @@
 
 use crate::model::chart::{Funnel, Reading};
 use crate::view::charts::special::kind::{Kind, Look};
+use crate::view::charts::special::rail::{MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -44,6 +45,9 @@ impl Kind for Funnel {
             let half = room * self.figures()[at].width as f32 / 2.0;
             [middle - half, middle + half]
         };
+        // The largest stage is as wide as there is room.
+        let values = self.figures().iter().filter_map(|f| f.reading.value());
+        let largest = values.fold(0.0, f64::max);
         for (i, stage) in stages.iter().enumerate() {
             let top = i as f32 * row + (row - bar) / 2.0;
             let [from, to] = edges(i);
@@ -69,6 +73,20 @@ impl Kind for Funnel {
                 }
             }
             let y = top + bar / 2.0;
+            let value = self.figures()[i].reading.value();
+            if let Some(value) = value.filter(|v| *v >= 0.0 && largest > 0.0) {
+                sheet.rail(Rail {
+                    item: i,
+                    part: MovedPart::Value,
+                    value,
+                    way: Way::Line {
+                        places: [[middle, y], [middle + room / 2.0, y]],
+                        ends: [0.0, largest],
+                        open: true,
+                    },
+                    mark: [[to, top], [to, top + bar]],
+                });
+            }
             let name = sheet.fitted(&stage.title, Voice::Strong, left - gaps.group);
             sheet.say(&name, Voice::Strong, [0.0, y], [0.0, 0.5]);
             let value = look.words.reading(stage.value);

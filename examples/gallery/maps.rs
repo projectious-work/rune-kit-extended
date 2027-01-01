@@ -16,6 +16,7 @@ use super::tabled::{
     First, Made, Read, Table, Tabled, Wrong, cells, name, named, names, numbers, quoted, short,
     typed, with,
 };
+use super::values::{Row, number};
 use super::{Gallery, export, layout, space, tabled};
 
 const HEIGHT: f32 = 480.0;
@@ -107,6 +108,9 @@ pub static TABLES: [Table; 5] = [
 /// The tables of the second map.
 const PARTS: [&str; 3] = ["maps-countries", "maps-warehouses", "maps-trucks"];
 const PART_NAMES: [&str; 3] = ["Countries", "Warehouses", "Trucks"];
+/// What the page says below the second map.
+const MOVES: &str = "Drag a warehouse to move it, or choose it and press Alt with an arrow key. \
+    On a phone, tap it and pull its ring.";
 /// The width of the choice between them.
 const PARTS_WIDE: f32 = 320.0;
 
@@ -385,7 +389,21 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let Some(maps) = &state.maps else {
         return col();
     };
-    let map = MapView::new(|g| &own(g).maps[N], |g| &mut own_mut(g).maps[N])
+    let mut map = MapView::new(|g| &own(g).maps[N], |g| &mut own_mut(g).maps[N]);
+    if N == 1 {
+        map = map.on_move(|g, moved, _| {
+            let row = g.tabled.read(PARTS[1]).and_then(|rows| {
+                let mut rows = rows.rows();
+                rows.find(|row| name(*row, 0) == moved.place.as_str())
+            });
+            let Some(row) = row.map(Row::place) else {
+                return;
+            };
+            let [east, north] = moved.to.map(number);
+            tabled::put(g, PARTS[1], &[(row, 1, east), (row, 2, north)]);
+        });
+    }
+    let map = map
         .format_value(|value| match N {
             0 if value == 0.0 => "0 %".into(),
             0 => format!("{value:+} %").replace('-', "\u{2212}"),
@@ -405,7 +423,10 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let map = col().h(HEIGHT).self_stretch().child(map);
     let whole = match N {
         0 => tabled::beside(state, k, "maps-world", map),
-        1 => layout::with_values(k, map, parts(state, k, maps.part)),
+        1 => {
+            let map = tabled::moving(k, PARTS[1], MOVES, map);
+            layout::with_values(k, map, parts(state, k, maps.part))
+        }
         _ => tabled::beside(state, k, "maps-districts", map),
     };
     col()

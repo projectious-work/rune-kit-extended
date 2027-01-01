@@ -2,26 +2,28 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, el, row, text};
+use rune::{Cursor, El, Tx, col, el, row, text};
 use rune_kit::{Kit, SegmentedControl};
 
 use super::input::{Link, inside_text, name, values};
 use super::kind::Probe;
 use super::legend::legend;
 use super::lens::{magnifier, readout_place};
-use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice};
+use super::rail::{Carried, SpecialMove};
+use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice, arc};
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
 use crate::model::base::Loadable;
-use crate::model::plot::{MarkerShape, PlotInput, StrokePattern};
+use crate::model::plot::{MarkerShape, PlotInput, Primitive, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
+use crate::view::charts::grip::{RING, arrows, grip};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{button, button_width, card, titled};
 use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::charts::texts::Texts;
-use crate::view::messages::SpecialMessages;
+use crate::view::messages::{MoveMessages, SpecialMessages};
 use crate::view::patterns::loadable;
-use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed};
+use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed_by};
 use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
 
 /// The most that one text widens the columns.
@@ -87,6 +89,7 @@ impl<S: 'static> SpecialChart<S> {
                 get,
                 get_mut,
                 emit: None,
+                mover: None,
                 row: 0.0,
             },
             data: Loadable::Ready(()),
@@ -130,6 +133,20 @@ impl<S: 'static> SpecialChart<S> {
     /// Reports each completed action.
     pub fn on_event(mut self, f: impl Fn(&mut S, SpecialEvent, &mut Tx) + 'static) -> Self {
         self.link.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// Lets the user move the values, and asks for each that they moved (`value-dragging`): with the
+    /// mouse at the value, with a finger at the handle of the current item, and with Alt and the
+    /// arrow keys, with Shift too for the second value of an item. The chart shows where a value on
+    /// its way would be; afterwards it shows what the host has put into the state, so a host that
+    /// refuses does nothing.
+    ///
+    /// The values of gauges, goals, funnels, radars, polar charts, dumbbells and events move, and
+    /// the heights of the points of an XY chart. The other kinds show parts of a whole, or what the
+    /// library computed from the values, and have no place at which one value stands.
+    pub fn on_move(mut self, f: impl Fn(&mut S, SpecialMove, &mut Tx) + 'static) -> Self {
+        self.link.mover = Some(Rc::new(f));
         self
     }
 
@@ -298,6 +315,11 @@ impl<S: 'static> SpecialChart<S> {
         let words = state.look(&texts).words;
         let mut summary = vec![state.kind().summary(&words)];
         summary.extend(words.left(state.kind().left()));
+        if self.link.mover.is_some() && state.can_move() {
+            let hints = kit.ext::<MoveMessages>();
+            summary.push(hints.values.clone());
+            summary.extend(state.has_second().then(|| hints.second.clone()));
+        }
         let layout = measures(kit);
         let mut place = col()
             .key(format!("{}/plot", state.key))
@@ -330,7 +352,12 @@ impl<S: 'static> SpecialChart<S> {
         let picture = state.picture(kit);
         let shown = match state.pointer {
             // While a range is drawn, the readout would cover it.
-            _ if state.pull.is_some() || state.grip.is_some_and(|g| g.moved) => None,
+            _ if state.carried.is_some()
+                || state.pull.is_some()
+                || state.grip.is_some_and(|g| g.moved) =>
+            {
+                None
+            }
             Some(at) => state.item_under(at),
             None => state.current,
         };
@@ -343,11 +370,33 @@ impl<S: 'static> SpecialChart<S> {
             .and_then(|(at, axes)| state.kind().probe(&state.look(&texts), &axes, at));
         let read = (shown, probe.as_ref());
         let mut children = vec![self.surface(state, &picture, read, kit, live)];
-        if self.tooltip {
+        let moves = live && self.link.mover.is_some();
+        if moves && state.finger {
+            children.extend(self.grip(state, kit));
+        }
+        if let Some(carried) = state.carried {
+            children.push(carried_card(state, &carried, kit, &texts));
+        } else if self.tooltip {
             children.extend(probe.map(|p| probed(state, p, kit)));
             children.extend(shown.map(|at| readout(state, &picture, at, kit, &texts)));
         }
         clipped(place, 0.0).children(children)
+    }
+
+    /// What a finger pulls at the current item.
+    fn grip(&self, state: &SpecialState, kit: &Kit) -> Option<El> {
+        // Under way the handle stays under the finger that it follows.
+        let at = state.carried.map(|c| c.rail).or(state.rail(false))?.at();
+        let half = measures(kit).target / 2.0;
+        let corner = [at[0] - half, at[1] - half];
+        let (pulls, taps) = (self.link.clone(), self.link.clone());
+        Some(grip(
+            kit,
+            &state.key,
+            ([measures(kit).ring(); 2], at),
+            move |s: &mut S, pull, tx| pulls.pull(s, pull, corner, tx),
+            move |s: &mut S, at, tx| taps.tap(s, at, tx),
+        ))
     }
 
     fn surface(
@@ -370,13 +419,17 @@ impl<S: 'static> SpecialChart<S> {
         if live {
             let texts = Texts::<SpecialMessages>::of(kit);
             let link = self.link.clone();
-            let handler =
-                move |s: &mut S, input: PlotInput, tx: &mut Tx| link.input(s, input, &texts, tx);
+            let handler = move |s: &mut S, input: PlotInput, finger, tx: &mut Tx| {
+                link.input(s, input, finger, &texts, tx);
+            };
             surface = if state.kind().home().is_some() {
                 plane(surface, handler, format!("{}/plot", state.key))
             } else {
-                pointed(surface, handler)
+                pointed_by(surface, handler)
             };
+            if let Some(cursor) = self.cursor(state) {
+                surface = surface.cursor(cursor);
+            }
         }
         let inks = Inks::of(kit);
         let marks = Rc::clone(picture);
@@ -391,6 +444,9 @@ impl<S: 'static> SpecialChart<S> {
                 .zip(state.pointer.and_then(|at| picture.axes_at(at)))
                 .map_or_else(Vec::new, |(p, axes)| marks_of(p, &axes, &inks, kit)),
         );
+        if live && self.link.mover.is_some() {
+            over.extend(moving(state, &inks, kit));
+        }
         let captions = picture.captions.iter().enumerate();
         let captions = captions.map(|(i, c)| label(format!("{key}/label/{i}"), c, &inks, kit));
         clipped(surface, 0.0)
@@ -398,6 +454,15 @@ impl<S: 'static> SpecialChart<S> {
             .children((!over.is_empty()).then(|| figures(format!("{key}/current"), over)))
             .children(captions.collect::<Vec<_>>())
             .children(magnifier(state, kit))
+    }
+
+    /// What a mouse does where it is: it holds a value, or would take one.
+    fn cursor(&self, state: &SpecialState) -> Option<Cursor> {
+        self.link.mover.as_ref()?;
+        if state.carried.is_some() {
+            return Some(Cursor::Grabbing);
+        }
+        state.graspable(state.pointer?).map(|_| Cursor::Grab)
     }
 
     fn table(&self, state: &SpecialState, kit: &Kit) -> El {
@@ -509,6 +574,59 @@ fn outline(picture: &Picture, item: usize, inks: &Inks, kit: &Kit) -> Vec<Figure
     let row = picture.row(item);
     let row = row.map(|row| Figure::Rect(row, inks.color(Paint::Tint)));
     row.into_iter().chain(ground).chain(over).collect()
+}
+
+/// Where the value under way would be, or else the arrows beside the values that can be moved.
+fn moving(state: &SpecialState, inks: &Inks, kit: &Kit) -> Vec<Figure> {
+    let strong = measures(kit).shape.line_strong;
+    let line = |points: Vec<[f32; 2]>, width: f32| {
+        // A ground around it keeps it apart from what is below.
+        [(3.0 * width, Paint::Ground), (width, Paint::Text)].map(|(width, paint)| {
+            Figure::Line(
+                points.clone(),
+                width,
+                StrokePattern::Solid,
+                inks.color(paint),
+            )
+        })
+    };
+    if let Some(carried) = state.carried {
+        let mark = carried.rail.mark_of(carried.to);
+        let mark = match mark[0] == mark[1] {
+            true => arc(mark[0], RING, [0.0, 1.0]),
+            false => mark.to_vec(),
+        };
+        return line(mark, 1.5 * strong).into();
+    }
+    let rails = [false, true].map(|second| state.rail(second));
+    let arrows = rails.iter().flatten().flat_map(|rail| {
+        let drawn = arrows(rail.at(), rail.radius(), &rail.directions());
+        drawn.into_iter().filter_map(|primitive| match primitive {
+            Primitive::Segment { from, to, .. } => Some(vec![from, to]),
+            _ => None,
+        })
+    });
+    let arrows: Vec<[Figure; 2]> = arrows.map(|points| line(points, strong)).collect();
+    // All grounds first, so that none covers another arrow.
+    let (ground, over): (Vec<_>, Vec<_>) = arrows.into_iter().map(|[a, b]| (a, b)).unzip();
+    ground.into_iter().chain(over).collect()
+}
+
+/// What a value on its way would be.
+fn carried_card(
+    state: &SpecialState,
+    carried: &Carried,
+    kit: &Kit,
+    texts: &Texts<SpecialMessages>,
+) -> El {
+    let (rail, words) = (carried.rail, state.look(texts).words);
+    let said = state.kind().moved(rail.part, carried.to, &words);
+    let [a, b] = rail.mark_of(carried.to);
+    let place = [f32::midpoint(a[0], b[0]), f32::midpoint(a[1], b[1])];
+    let title = name(state, rail.item, texts);
+    card(kit, &state.key, title, vec![(None, said)], |size| {
+        readout_place(state, kit, place, size)
+    })
 }
 
 /// The axis that the keyboard is at, once it is in use.

@@ -18,6 +18,7 @@ use self::data::{TRENDS, Toward};
 use super::patterns::words;
 use super::special::tables;
 use super::tabled::{First, Made, Read, Table, Tabled, Wrong, cells, dates, numbers, typed, with};
+use super::values::Order;
 use super::{Gallery, export, layout, space, tabled};
 
 const HEIGHT: f32 = 380.0;
@@ -185,6 +186,8 @@ const SPECIAL: [&str; 7] = [
     "sheet-hill",
     "sheet-throws",
 ];
+/// Those whose values the user moves. The others show parts of a whole or heights of a field.
+const MOVED: [&str; 2] = [SPECIAL[4], SPECIAL[6]];
 /// The place of the languages among them.
 const LANGUAGES: usize = 3;
 
@@ -417,6 +420,8 @@ struct Frame<'a> {
     lead: &'a str,
     choices: &'a [Choice],
     high: f32,
+    /// Whether the user moves its values.
+    moves: bool,
     table: &'static str,
 }
 
@@ -425,21 +430,22 @@ fn framed(state: &Gallery, k: &Kit, frame: &Frame<'_>, chart: El) -> El {
         lead,
         choices,
         high,
+        moves,
         table,
     } = *frame;
     let controls = choices.iter().map(|&choice| control(state, k, choice));
+    let chart = col().h(high).self_stretch().child(chart);
     let controls = (!choices.is_empty()).then(|| layout::controls(k, controls));
     col()
         .self_stretch()
         .gap(space::of(k).group)
         .children(controls)
         .child(words(k, lead))
-        .child(tabled::beside(
-            state,
-            k,
-            table,
-            col().h(high).self_stretch().child(chart),
-        ))
+        .child(if moves {
+            tabled::movable(state, k, table, chart)
+        } else {
+            tabled::beside(state, k, table, chart)
+        })
 }
 
 /// The visitors (0), the climate (1), the stock (2), the energy (3), the river (4) or a trend (5).
@@ -473,14 +479,26 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
             &[Choice::Trend],
         ),
     ][N];
-    let chart =
-        ChartView::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N]).build(state, k);
+    let chart = ChartView::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N])
+        .on_move(|g, moved, _| {
+            let own = own(g);
+            if N == TREND {
+                let id = GROWTH[own.chosen[Choice::Trend as usize]];
+                return tabled::moved(g, id, Order::Sorted, "Centimeters", &moved);
+            }
+            let series = own.charts[N].spec().all_series().iter();
+            let title = series.into_iter().find(|s| s.id == moved.series);
+            let title = title.map(|s| s.title.clone()).unwrap_or_default();
+            tabled::moved(g, PLAIN[N], Order::Listed, &title, &moved);
+        })
+        .build(state, k);
     let key = format!("spreadsheet/{N}");
     let chart = export::on(state, k, &key, |g| &own(g).charts[N], chart);
     let frame = Frame {
         lead,
         choices,
         high: HEIGHT,
+        moves: true,
         table: if N == TREND {
             GROWTH[own(state).chosen[Choice::Trend as usize]]
         } else {
@@ -503,6 +521,7 @@ pub fn prices(state: &Gallery, k: &Kit) -> El {
         lead,
         choices: &[],
         high: PRICES,
+        moves: false,
         table: "sheet-prices",
     };
     framed(state, k, &frame, chart)
@@ -524,14 +543,26 @@ pub fn special<const N: usize>(state: &Gallery, k: &Kit) -> El {
         "Few points were measured; the curve between them has no corners.",
     ][N];
     let choices: &[Choice] = if N == 3 { &[Choice::Rest] } else { &[] };
-    let chart =
-        SpecialChart::new(|g| &own(g).special[N], |g| &mut own_mut(g).special[N]).build(state, k);
+    let moves = MOVED.contains(&SPECIAL[N]);
+    let mut chart = SpecialChart::new(|g| &own(g).special[N], |g| &mut own_mut(g).special[N]);
+    if moves {
+        chart = chart.on_move(|g, moved, _| {
+            let rows = g.tabled.read(SPECIAL[N]);
+            let cells = rows.and_then(|rows| {
+                let spec = own(g).special[N].spec();
+                tables::cell_of(spec, &rows, &moved)
+            });
+            tabled::put(g, SPECIAL[N], cells.as_slice());
+        });
+    }
+    let chart = chart.build(state, k);
     let key = format!("spreadsheet/special/{N}");
     let chart = export::on(state, k, &key, |g| &own(g).special[N], chart);
     let frame = Frame {
         lead,
         choices,
         high: HEIGHT,
+        moves,
         table: SPECIAL[N],
     };
     framed(state, k, &frame, chart)
