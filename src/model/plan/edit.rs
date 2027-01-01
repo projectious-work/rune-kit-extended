@@ -310,6 +310,18 @@ impl Plan {
         Plan::new(tasks, dependencies).map(|plan| plan.keeping_resources(self))
     }
 
+    /// The plan with every task that has a time `days` later; see `Portfolio::moved`.
+    pub(super) fn later(&self, days: i64, zone: &Zone) -> Result<Plan, ModelError> {
+        let mut tasks = self.tasks().to_vec();
+        for task in tasks.iter_mut().filter(|t| days != 0 && t.timing.is_some()) {
+            let by = (days.saturating_mul(DAY_MS), DAY_MS);
+            let limit = "calendar";
+            let after = task.shifted(Part::Move, by, zone);
+            task.retime(after.ok_or(ModelError::LimitExceeded { limit })?);
+        }
+        Plan::new(tasks, self.dependencies().to_vec()).map(|plan| plan.keeping_resources(self))
+    }
+
     /// The tasks of the cycle that a dependency of `to` on `from` would close, from `to` to
     /// `from`, also over the `extra` pairs of dependencies that are not in the plan yet
     /// (`GED-024`). `None` if it closes none.

@@ -124,6 +124,20 @@ impl Assignment {
         self.units
     }
 
+    /// The same assignment for another resource.
+    #[must_use]
+    pub fn given_to(mut self, resource: Id) -> Assignment {
+        self.resource = resource;
+        self
+    }
+
+    /// The same assignment with another amount.
+    #[must_use]
+    pub fn taking(mut self, units: Units) -> Assignment {
+        self.units = units;
+        self
+    }
+
     /// The same assignment with other identities of its own and of its task.
     pub(super) fn within(&self, name: impl Fn(&Id) -> Id) -> Assignment {
         Assignment {
@@ -177,6 +191,11 @@ impl Plan {
         self.assignments = assignments;
         self.assigned = assigned;
         Ok(self)
+    }
+
+    /// The assignment of this identity.
+    pub fn assignment(&self, id: &Id) -> Option<&Assignment> {
+        self.assignments.iter().find(|a| a.id == *id)
     }
 
     /// The resources, as the host gave them.
