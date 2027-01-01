@@ -21,6 +21,8 @@ mod quantum;
 mod syntax;
 #[path = "drawings/timing.rs"]
 mod timing;
+#[path = "drawings/written.rs"]
+mod written;
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};

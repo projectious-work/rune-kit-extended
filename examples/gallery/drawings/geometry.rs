@@ -4,38 +4,24 @@
 #[path = "figures.rs"]
 mod figures;
 
-use rune_kit_extended::view::graph::DrawingState;
+use rune_kit_extended::model::drawing::{Figure, Sets};
 
-use super::{Sample, Shelf};
-
-struct Geometry([Sample; 11]);
+use super::Shelf;
+use super::written::Texts;
 
 /// The drawings of the page.
 pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
-    // One drawing to a line reads as the table it is.
-    #[rustfmt::skip]
-    let samples = [
-        Sample::new("Triangle", DrawingState::new("geometry-triangle", figures::triangle().ok()?)),
-        Sample::new("Medians", DrawingState::new("geometry-medians", figures::medians().ok()?)),
-        Sample::new("Euclid", DrawingState::new("geometry-euclid", figures::euclid().ok()?)),
-        Sample::new("Unit circle", DrawingState::new("geometry-unit-circle", figures::unit_circle().ok()?)),
-        Sample::new("Curves", DrawingState::new("geometry-curves", figures::curves().ok()?)),
-        Sample::new("Vectors", DrawingState::new("geometry-vectors", figures::vectors().ok()?)),
-        Sample::new("Two sets", DrawingState::new("geometry-animals", figures::animals().ok()?)),
-        Sample::new("Three sets", DrawingState::new("geometry-ideas", figures::ideas().ok()?)),
-        Sample::new("Four sets", DrawingState::new("geometry-skills", figures::skills().ok()?)),
-        Sample::new("Areas", DrawingState::new("geometry-readers", figures::readers().ok()?)),
-        Sample::new("Emphasis", DrawingState::new("geometry-result", figures::result().ok()?)),
-    ];
-    Some(Box::new(Geometry(samples)))
-}
-
-impl Shelf for Geometry {
-    fn samples(&self) -> &[Sample] {
-        &self.0
-    }
-
-    fn samples_mut(&mut self) -> &mut [Sample] {
-        &mut self.0
-    }
+    let page = Texts::default()
+        .with::<Figure>("Triangle", "geometry-triangle", figures::TRIANGLE)?
+        .with::<Figure>("Medians", "geometry-medians", figures::MEDIANS)?
+        .with::<Figure>("Euclid", "geometry-euclid", figures::EUCLID)?
+        .with::<Figure>("Unit circle", "geometry-unit-circle", figures::UNIT_CIRCLE)?
+        .with::<Figure>("Curves", "geometry-curves", figures::CURVES)?
+        .with::<Figure>("Vectors", "geometry-vectors", figures::VECTORS)?
+        .with::<Sets>("Two sets", "geometry-animals", figures::ANIMALS)?
+        .with::<Sets>("Three sets", "geometry-ideas", figures::IDEAS)?
+        .with::<Sets>("Four sets", "geometry-skills", figures::SKILLS)?
+        .with::<Sets>("Areas", "geometry-readers", figures::READERS)?
+        .with::<Sets>("Emphasis", "geometry-result", figures::RESULT)?;
+    Some(Box::new(page))
 }
