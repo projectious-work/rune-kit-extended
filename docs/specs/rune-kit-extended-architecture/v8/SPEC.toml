@@ -1,7 +1,7 @@
 slug = "rune-kit-extended-architecture"
 kind = "architecture"
 version = 8
-status = "draft"
+status = "frozen"
 supersedes = "rune-kit-extended-architecture@v7"
 basis = ["rune-kit-extended@v5"]
 roadmap = ["F-151", "E7", "E8", "E9", "E10", "E11", "E12", "E13"]
@@ -21,7 +21,7 @@ data = "Nothing is stored."
 process = "Nothing runs in steps."
 messages = "No messages are exchanged."
 code = false
-breaking = "Five modules may use the base module, and two of them formulas; no part of the interface changes."
+breaking = "Four more modules may use the base module, and two modules may use formulas; no part of the interface changes."
 costs = false
 
 [[view]]

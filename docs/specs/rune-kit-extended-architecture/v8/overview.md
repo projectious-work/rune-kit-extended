@@ -1,7 +1,7 @@
 # rune-kit-extended-architecture: overview (architecture, v8)
 
 Non-normative. The structure follows *arc42*; sections without content are left out. Requirements
-(`RKA-NNN`) are in `requirements.md`, names and values in `interfaces.toml`. This version gives
+(`RKA-NNN`) are in `requirements.md`, names and values in `interfaces.toml`. Version 8 lets the notations use the base module for suggestions and mistakes. Version 7 gave
 the new areas of `rune-kit-extended@v5` their modules and features.
 
 ## Goal
