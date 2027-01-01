@@ -186,6 +186,23 @@ fn a_mistake_is_said_and_the_buttons_lead_back() {
     assert!(rt.state.changes >= 4);
 }
 
+/// `NTS-005`: a mistake that does not keep the text from being drawn is said without more.
+#[test]
+fn a_mistake_in_a_drawn_text_does_not_speak_of_the_last_one() {
+    let mut rt = run("red", true);
+    let mistake = SourceMistake::new(0..3, "Nothing has this name.");
+    rt.state.draft.set_mistake(Some(mistake.clone()));
+    settle(&mut rt);
+    let older = "The drawing shows the last state without a mistake.";
+    assert!(shown(&rt, "s/status").ends_with(older));
+    rt.state.draft.set_mistake(Some(mistake.still_drawn()));
+    settle(&mut rt);
+    assert_eq!(
+        shown(&rt, "s/status"),
+        "Line 1, column 1: Nothing has this name."
+    );
+}
+
 #[test]
 fn the_help_opens_and_puts_a_line_into_the_text() {
     let mut rt = run("", true);

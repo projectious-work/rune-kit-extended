@@ -121,6 +121,9 @@ pub struct SourceMistake {
     pub at: Option<Range<usize>>,
     /// What is wrong, for the user. It names no part of the text that the user did not write.
     pub words: String,
+    /// Whether the drawing shows the text all the same, as a document does with a reference that leads
+    /// nowhere yet.
+    pub drawn: bool,
 }
 
 impl SourceMistake {
@@ -129,6 +132,7 @@ impl SourceMistake {
         SourceMistake {
             at: Some(at),
             words: words.into(),
+            drawn: false,
         }
     }
 
@@ -137,7 +141,16 @@ impl SourceMistake {
         SourceMistake {
             at: None,
             words: words.into(),
+            drawn: false,
         }
+    }
+
+    /// The same for a mistake that does not keep the text from being drawn. An editor does not say then
+    /// that the drawing is an older one.
+    #[must_use]
+    pub fn still_drawn(mut self) -> SourceMistake {
+        self.drawn = true;
+        self
     }
 }
 

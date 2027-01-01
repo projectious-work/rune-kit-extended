@@ -50,16 +50,16 @@ fn open(dark: bool, theme: Theme, size: (f32, f32)) -> Runtime<Gallery> {
 #[test]
 fn pictures() {
     let looks = [
-        ("light", false, Theme::Neutral, (1200.0, 1900.0)),
-        ("dark", true, Theme::Neutral, (1200.0, 1900.0)),
-        ("projectious", false, Theme::Projectious, (1200.0, 1900.0)),
+        ("light", false, Theme::Neutral, (1200.0, 3200.0)),
+        ("dark", true, Theme::Neutral, (1200.0, 3200.0)),
+        ("projectious", false, Theme::Projectious, (1200.0, 3200.0)),
         (
             "projectious-dark",
             true,
             Theme::Projectious,
-            (1200.0, 1900.0),
+            (1200.0, 3200.0),
         ),
-        ("phone", false, Theme::Neutral, (360.0, 2300.0)),
+        ("phone", false, Theme::Neutral, (360.0, 5200.0)),
     ];
     for (name, dark, theme, size) in looks {
         save(&mut open(dark, theme, size), size, "algorithms-page", name);
@@ -75,7 +75,7 @@ fn shown(rt: &Runtime<Gallery>, key: &str) -> String {
 /// Every step of the walk marks another line and says what happens; the last one gives the result.
 #[test]
 fn a_visitor_walks_through_the_algorithm() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 1900.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 3200.0));
     let steps = |rt: &mut Runtime<Gallery>, count: usize| {
         for _ in 0..count {
             rt.click("algorithm-walk/on");
@@ -110,15 +110,15 @@ fn marked(rt: &Runtime<Gallery>) -> Vec<String> {
 /// What the user writes is shown; a mistake is named with its line, and the last algorithm stays.
 #[test]
 fn an_algorithm_of_the_user() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 1900.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 3200.0));
     assert_eq!(
-        shown(&rt, "own-algorithm/said"),
-        "The algorithm is complete."
+        shown(&rt, "own-algorithm/source/status"),
+        "Drawn as written"
     );
     write(&mut rt, "\\Loop\n\\State wait\n\\EndLoop");
     assert_eq!(
-        shown(&rt, "own-algorithm/said"),
-        "The algorithm is complete."
+        shown(&rt, "own-algorithm/source/status"),
+        "Drawn as written"
     );
     let lines = |rt: &Runtime<Gallery>| {
         let mut names = phone::names(rt, "listitem");
@@ -127,13 +127,13 @@ fn an_algorithm_of_the_user() {
     };
     assert!(lines(&rt).contains(&"Line 2, level 1, wait".to_owned()));
     write(&mut rt, "\\State a\n\\EndLoop");
-    assert!(shown(&rt, "own-algorithm/said").starts_with("Line 2: "));
+    assert!(shown(&rt, "own-algorithm/source/status").starts_with("Line 2, "));
     assert!(lines(&rt).contains(&"Line 2, level 1, wait".to_owned()));
 }
 
 /// Writes over what the field holds.
 fn write(rt: &mut Runtime<Gallery>, text: &str) {
-    rt.click("own-algorithm/field");
+    rt.click("own-algorithm/source/text");
     let mut all = KeyEvent::from(Key::Command('a'));
     all.mods.ctrl = true;
     rt.key(all);

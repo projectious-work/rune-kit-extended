@@ -15,6 +15,7 @@ use ratex_layout::{
 };
 use ratex_types::{DisplayItem, PathCommand};
 
+pub(crate) mod aid;
 mod check;
 mod parts;
 mod roots;

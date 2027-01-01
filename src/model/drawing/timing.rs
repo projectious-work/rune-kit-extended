@@ -484,6 +484,11 @@ impl TimingDiagram {
     /// `signal-1`, `signal-2` and so on, the links `link-1` and so on. What only sets a look, such as
     /// a skin, is left out, and so is a link to a mark that is not there.
     ///
+    /// Three names are read that WaveDrom does not know and leaves out: `activeLow: true` in a signal is
+    /// [`TimingSignal::active_low`], `guides: [[1.5, 'words'], 2.5]` gives the lines of
+    /// [`guide`](TimingDiagram::guide), and `config: { step: 10, unit: 'ns' }` says how long a
+    /// [`step`](TimingDiagram::step) is.
+    ///
     /// # Errors
     ///
     /// A [`WaveError`](super::WaveError) with the place where the text cannot be read, or with the fault of its data.

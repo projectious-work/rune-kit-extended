@@ -1,0 +1,48 @@
+# Interface catalog of notation-source (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+
+[aid]
+say = "Say = &dyn Fn(&str) -> String: gives the words for an English text"
+suggest = "suggest(text, caret, say) -> Vec<SourceOption>"
+hints = "hints(say) -> Vec<SourceHint>"
+mistake = "<error>.mistake(text, say) -> SourceMistake"
+
+[model_base]
+mistake = "SourceMistake { at, words, drawn: bool }: still_drawn()"
+
+[notations]
+timing = "TimingDiagram; WaveError"
+fields = "BitFields; WaveError"
+alignment = "Alignment; NotationError"
+membrane = "Membrane::read(text), suggest, hints; NotationError"
+phylogeny = "Phylogeny; NotationError"
+family = "Pedigree::read(text) -> Result<_, FamilyError>, write() -> String, suggest, hints; FamilyError { at, words }: mistake(say)"
+mermaid = "DiagramState::suggest, hints(text, say); DiagramProblem::mistake(text, say)"
+chess_game = "ChessGame, place_at(text, caret, limits) -> Option<Ply>; ChessError"
+chess_position = "ChessPosition::read(text) -> Result<(ChessPosition, Vec<ChessMark>), ChessError>, suggest, hints"
+bibliography = "Bibliography, suggest_citations(&self, text, caret, say), citation_hints(say); BibliographyFault"
+mhchem = "Equation; ChemistryError"
+molecules = "Structure::suggest_smiles, hints_smiles, suggest_chemfig, hints_chemfig; ChemistryError"
+scheme = "Scheme::parse(text) -> Result<_, ChemistryError>, suggest, hints"
+song = "Song::suggest(text, caret, naming, say), writing_hints(say); ChordError::mistake(text, words)"
+tablature = "Tab; ChordError"
+chords = "Chord::suggest(text, caret, naming, say), hints; ChordError"
+formula = "Formula; MathError::mistake(words)"
+algorithm = "Algorithm; AlgorithmError::mistake(text, words)"
+references = "References; ReferenceFault"
+json = "JsonDocument; the error of its reader"
+
+[text_additions]
+timing = "activeLow in a signal; config.step and config.unit; guides: [[place, words]]"
+fields = "head.text; config.packet and config.offsets; bits: 'open'; groups: [[first, last, name]]"
+values = "BitFields::valued(text, &Id, value) -> Option<(Range<usize>, String)>, name_of(&Id) -> Option<&str>"
+
+[view_messages]
+NotationMessages = "english(), german(), with(english, text), texts(), say(english) -> String; read with kit.ext"
+algorithm = "AlgorithmMessages::reason(&AlgorithmFault) -> String"
+
+[limits]
+aided_text = "the limit of edit-beside@v1"
+texts = "the limits of each reader"
+offered = "300 labels; 60 letters of a name in a suggestion"

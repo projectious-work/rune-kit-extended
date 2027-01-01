@@ -6,7 +6,7 @@ icon: sitemap
 ---
 
 This page follows the frozen architecture,
-[`rune-kit-extended-architecture@v7`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v7),
+[`rune-kit-extended-architecture@v8`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v8),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
 
 ## Dependency direction

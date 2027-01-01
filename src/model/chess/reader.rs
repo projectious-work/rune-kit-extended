@@ -96,6 +96,44 @@ impl ChessGame {
     }
 }
 
+/// What was read of a text that ends anywhere, such as at a caret.
+pub(super) struct Before {
+    /// The game that is open there, or the last one if a result ended it.
+    pub(super) game: ChessGame,
+    /// The place of its last move.
+    pub(super) at: Ply,
+    /// Which game it is, from 0.
+    pub(super) number: usize,
+}
+
+/// Reads a text that ends anywhere outside of a comment and a fact. Side lines may be open.
+pub(super) fn before(text: &str, limits: &ChessLimits) -> Option<Before> {
+    let mut reader = Reader {
+        text: text.strip_prefix('\u{feff}').unwrap_or(text),
+        at: 0,
+        limits,
+        moves: 0,
+        games: Vec::new(),
+        end: Ply::START,
+    };
+    let mut open = Open::new();
+    let any = reader.walk(&mut open).ok()?;
+    if any || reader.games.is_empty() {
+        return Some(Before {
+            game: open.game,
+            at: open.at,
+            number: reader.games.len(),
+        });
+    }
+    let number = reader.games.len() - 1;
+    let game = reader.games.pop()?;
+    Some(Before {
+        game,
+        at: reader.end,
+        number,
+    })
+}
+
 type Read<T> = Result<T, (ChessFault, usize)>;
 
 impl<'a> Reader<'a> {
@@ -113,6 +151,15 @@ impl<'a> Reader<'a> {
 
     fn read(&mut self) -> Read<()> {
         let mut open = Open::new();
+        if self.walk(&mut open)? {
+            let end = self.text.len();
+            self.close(&mut open, end)?;
+        }
+        Ok(())
+    }
+
+    /// Reads up to the end of the text, and says whether a game is open there.
+    fn walk(&mut self, open: &mut Open) -> Read<bool> {
         let mut any = false;
         loop {
             self.take(char::is_whitespace);
@@ -130,9 +177,9 @@ impl<'a> Reader<'a> {
                     // A comment above the first fact belongs to that game.
                     let above = !open.facts && open.game.after(Ply::START).is_empty();
                     if open.moves && !above {
-                        self.close(&mut open, from)?;
+                        self.close(open, from)?;
                     }
-                    self.tag(&mut open)?;
+                    self.tag(open)?;
                     open.facts = true;
                     open.moves = false;
                 }
@@ -167,7 +214,7 @@ impl<'a> Reader<'a> {
                     open.at = back.ok_or((ChessFault::Line, from))?;
                 }
                 _ => {
-                    if self.word(&mut open, sign)? {
+                    if self.word(open, sign)? {
                         any = false;
                         continue;
                     }
@@ -176,11 +223,7 @@ impl<'a> Reader<'a> {
             }
             any = true;
         }
-        if any {
-            let end = self.text.len();
-            self.close(&mut open, end)?;
-        }
-        Ok(())
+        Ok(any)
     }
 
     /// Ends the game that is being read.
@@ -357,7 +400,7 @@ impl Said {
 }
 
 /// `Gd4` or `Gd2d4`.
-fn mark(text: &str) -> Option<ChessMark> {
+pub(super) fn mark(text: &str) -> Option<ChessMark> {
     let text = text.trim();
     let tint = match text.chars().next()? {
         'G' => ChessTint::Green,
