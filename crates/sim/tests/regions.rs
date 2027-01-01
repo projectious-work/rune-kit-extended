@@ -92,6 +92,36 @@ fn lwd002_nearest_first_and_only_some_at_once() {
 }
 
 #[test]
+fn lwd002_what_is_on_its_way_is_not_asked_for_again() {
+    let mut world: Regions<Part> = Regions::new(Plan::new(100.0, &[300.0]).unwrap().at_once(8));
+    let (here, away) = (Viewer::at([50.0; 2]), Viewer::at([1.0e5; 2]));
+    let loads = |orders: Vec<Order<Part>>| -> Vec<Part> {
+        let parts = orders.into_iter().filter_map(|o| match o {
+            Order::Load(part) => Some(part),
+            Order::Drop(..) => None,
+        });
+        parts.collect()
+    };
+    let first = loads(world.look(&[here]).unwrap());
+    assert_eq!(first.len(), 8);
+    assert_eq!(
+        loads(world.look(&[away]).unwrap()),
+        [],
+        "eight are on their way"
+    );
+    assert!(!world.is_wanted(first[0]));
+    // One comes, one is stopped: two places are free.
+    assert_eq!(world.ready(first[0], first[0]), Some(first[0]));
+    world.failed(first[1]);
+    assert_eq!(loads(world.look(&[away]).unwrap()).len(), 2);
+    let again = loads(world.look(&[here]).unwrap());
+    assert!(again.iter().all(|part| !first[2..].contains(part)));
+    assert!(world.is_wanted(first[2]));
+    assert_eq!(world.ready(first[2], first[2]), None);
+    assert_eq!(world.get(first[2].region), Some((0, &first[2])));
+}
+
+#[test]
 fn lwd003_to_and_fro_at_a_border_loads_nothing_twice() {
     let mut world = Regions::new(plan());
     settle(&mut world, &[Viewer::at([95.0, 50.0])]);

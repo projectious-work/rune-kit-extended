@@ -7,10 +7,10 @@
 
 ## J2 Limits
 
-1. Huge things are refused, and a thousand colors become few (`DBL-010`).
+1. Huge things are refused, and a thousand colors become few (`DBL-010`). Many triangles lie on top of each other (`DBL-011`).
 
 ## Verification
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `DBL-001` to `DBL-006`, `DBL-010` | test | Unit tests of `crates/scene/src/blocks.rs` |
+| `DBL-001` to `DBL-006`, `DBL-010`, `DBL-011` | test | Unit tests of `crates/scene/src/blocks.rs` |

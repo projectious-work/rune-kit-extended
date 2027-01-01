@@ -18,12 +18,14 @@ Normative, *EARS* style. IDs `SFT-NNN` are unique in this slug and never reused.
 
 - **SFT-010** IF a number is impossible, an identity is taken or a world would have more than `MAX_SOFT_POINTS` points,
   THEN the body SHALL be refused and the world SHALL stay as it was. The cost SHALL be known before anything is made.
+  Tearing makes points; it SHALL be able to pass the limit, and then nothing more SHALL come in.
 
 ## Repeating
 
 - **SFT-011** A run with soft bodies SHALL repeat to the bit.
 - **SFT-012** A copy of a world SHALL go on like the original, to the bit.
-- **SFT-013** A stored world SHALL go on like the original, to the bit, also when a body has torn. IF the list of soft
+- **SFT-013** A stored world SHALL go on like the original, to the bit, also when a body has torn and when
+  tearing passed the limit. IF the list of soft
   bodies does not fit the rest, THEN reading SHALL fail.
 
 ## Example
@@ -33,7 +35,7 @@ Normative, *EARS* style. IDs `SFT-NNN` are unique in this slug and never reused.
 ## Quality
 
 - **Reliability (faultlessness):** 0 steps differ between a run and its replay (`SFT-011`).
-- **Performance efficiency (capacity):** at most 10,000 points in a world (`SFT-010`).
+- **Performance efficiency (capacity):** at most 10,000 points may come into a world (`SFT-010`); tearing can make up to 24 of one.
 
 ## Security and data
 

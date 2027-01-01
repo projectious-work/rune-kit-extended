@@ -318,6 +318,33 @@ fn sft013_a_stored_world_keeps_its_soft_bodies() {
     }
 }
 
+/// Tearing makes points, so a world can have more than one may put in.
+#[cfg(feature = "serde")]
+#[test]
+fn sft013_a_full_world_that_tore_can_be_read() {
+    let mut world = room();
+    let sheet = d3::SoftBody::cloth([2.5; 2], 0.5).tears_at(0.01);
+    let sheet = sheet.at([0.0, 6.0, 0.0]).held_near([-2.5, 6.0, 0.0], 3.0);
+    world.insert_soft("a", sheet).unwrap();
+    // A long rope takes nearly all that is left, and costs little.
+    let (from, to) = ([-9.0, 9.0, 9.0], [9.0, 9.0, 9.0]);
+    let left = MAX_SOFT_POINTS - world.soft_points() - 5;
+    let rope = d3::SoftBody::rope(from, to, 18.0 / left as f32);
+    world.insert_soft("b", rope).unwrap();
+    for _ in 0..10 {
+        world.push_soft(&"a", [900.0, -900.0, 0.0]).unwrap();
+        world.step();
+        if world.soft_points() > MAX_SOFT_POINTS {
+            break;
+        }
+    }
+    let points = world.soft_points();
+    assert!(points > MAX_SOFT_POINTS, "{points}");
+    let text = serde_json::to_string(&world).unwrap();
+    let read: d3::World<&str> = serde_json::from_str(&text).unwrap();
+    assert_eq!(read.soft(&"a"), world.soft(&"a"));
+}
+
 #[test]
 fn sft012_a_copy_goes_on_to_the_bit() {
     let digest = |world: &d3::World<u8>| {

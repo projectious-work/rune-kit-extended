@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::message::{Said, Ticks, ToClient, ToServer, Welcome};
 use super::run::Run;
-use super::{HISTORY, MAX_COMMANDS, MAX_LEAD, MAX_WAITING, PER_STEP, PlayerId, Turn};
+use super::{HISTORY, MAX_COMMANDS, MAX_LEAD, MAX_TURNS, MAX_WAITING, PER_STEP, PlayerId, Turn};
 use crate::simulation::digest;
 use crate::{Advance, Model, SimClock, SimError, Snapshot, Streams};
 
@@ -20,8 +20,10 @@ struct Seat<C> {
     heard: u32,
     done: u32,
     confirmed: u64,
-    /// The number of the last whole state for this player.
-    welcome: u32,
+    /// The numbers of the first and of the last whole state for this player. No two of a server are the
+    /// same, so that late messages from before the player left count for nothing.
+    stay: u64,
+    welcome: u64,
     /// Whether the player still has to confirm it.
     arriving: bool,
     /// When it was last sent.
@@ -33,13 +35,14 @@ struct Seat<C> {
 }
 
 impl<C> Seat<C> {
-    fn new(tick: u64) -> Seat<C> {
+    fn new(tick: u64, welcome: u64) -> Seat<C> {
         Seat {
             waiting: VecDeque::new(),
             heard: 0,
             done: 0,
             confirmed: tick,
-            welcome: 1,
+            stay: welcome,
+            welcome,
             arriving: true,
             sent: None,
             message: 0,
@@ -48,8 +51,9 @@ impl<C> Seat<C> {
         }
     }
 
-    fn start_again(&mut self) {
-        self.welcome = self.welcome.wrapping_add(1);
+    fn start_again(&mut self, welcomes: &mut u64) {
+        *welcomes += 1;
+        self.welcome = *welcomes;
         self.arriving = true;
     }
 }
@@ -69,6 +73,8 @@ pub struct Server<M: Model, C> {
     seats: BTreeMap<PlayerId, Seat<C>>,
     /// Who came and went since the last step.
     news: Vec<Turn<C>>,
+    /// How many whole states got a number.
+    welcomes: u64,
     past: VecDeque<Past<C>>,
     latest: Arc<Snapshot<M::State>>,
     previous: Arc<Snapshot<M::State>>,
@@ -96,6 +102,7 @@ where
             clock,
             seats: BTreeMap::new(),
             news: Vec::new(),
+            welcomes: 0,
             past: VecDeque::new(),
             latest: first.clone(),
             previous: first,
@@ -114,7 +121,9 @@ where
                 limit: MAX_PLAYERS as u64,
             });
         }
-        self.seats.insert(player, Seat::new(self.run.tick));
+        self.welcomes += 1;
+        let seat = Seat::new(self.run.tick, self.welcomes);
+        self.seats.insert(player, seat);
         self.news.push(Turn::Joined(player));
         Ok(())
     }
@@ -180,7 +189,7 @@ where
         seat.confirmed = seat.confirmed.max(message.confirmed);
         // A whole state is sent once a second at most, whatever a client asks for.
         if message.lost {
-            seat.start_again();
+            seat.start_again(&mut self.welcomes);
         } else {
             seat.arriving = false;
         }
@@ -242,8 +251,15 @@ where
     pub fn outgoing(&mut self, player: PlayerId) -> Option<ToClient<M, C>> {
         let now = self.run.tick;
         let seat = self.seats.get_mut(&player)?;
-        if now - seat.confirmed > self.past.len() as u64 && !seat.arriving {
-            seat.start_again();
+        let known = self
+            .past
+            .partition_point(|past| past.tick <= seat.confirmed);
+        let missed = self.past.range(known..).map(|past| past.turns.len());
+        // Who fell far behind gets the whole state, as that is less.
+        let far =
+            now - seat.confirmed > self.past.len() as u64 || missed.sum::<usize>() > MAX_TURNS;
+        if far && !seat.arriving {
+            seat.start_again(&mut self.welcomes);
         }
         if seat.arriving {
             let second = (1.0 / self.run.length.as_secs_f64()).ceil() as u64;
@@ -253,6 +269,7 @@ where
             seat.sent = Some(now);
             return Some(ToClient::Welcome(Box::new(Welcome {
                 number: seat.welcome,
+                stay: seat.stay,
                 tick: now,
                 step_nanos: u64::try_from(self.run.length.as_nanos()).unwrap_or(u64::MAX),
                 streams: self.run.streams.clone(),
@@ -265,7 +282,6 @@ where
         let after = seat.confirmed;
         let margin = seat.margin.take().unwrap_or(seat.last_margin);
         seat.last_margin = margin;
-        let known = self.past.partition_point(|past| past.tick <= after);
         let turns = self
             .past
             .range(known..)

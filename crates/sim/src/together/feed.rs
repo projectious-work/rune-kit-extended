@@ -191,8 +191,11 @@ impl<K: Clone + Ord, V: Clone> Mirror<K, V> {
 
     /// The states around a moment. A view asks for a moment
     /// a little in the past, such as 6 steps before the latest, so that there is always a next state to
-    /// glide to.
+    /// glide to. There is none for a moment that is no number.
     pub fn around(&self, tick: f64) -> Option<Around<'_, K, V>> {
+        if tick.is_nan() {
+            return None;
+        }
         let after = self.states.iter().position(|(t, _)| *t as f64 >= tick);
         let after = after.unwrap_or(self.states.len().checked_sub(1)?);
         let (to, next) = self.states.get(after)?;

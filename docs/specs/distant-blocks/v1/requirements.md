@@ -18,6 +18,8 @@ Normative, *EARS* style. IDs `DBL-NNN` are unique in this slug and never reused.
 - **DBL-010** IF an object would pass `MAX_BLOCKS` or is too large for the grid, THEN it SHALL be refused and the grid
   SHALL stay as it was. IF the box around all cubes is larger than `MAX_BOX`, THEN `meshes` SHALL fail. Similar fixed
   colors SHALL be joined, so that their number stays small, and more than `MAX_TONES` SHALL be refused.
+- **DBL-011** Triangles on top of each other SHALL need no more memory than the cubes that they fill. An object whose
+  triangles look at more than 16 million places SHALL be refused.
 
 ## Quality
 
@@ -25,4 +27,4 @@ Normative, *EARS* style. IDs `DBL-NNN` are unique in this slug and never reused.
 
 ## Security and data
 
-Meshes can come from files of others. *Denial of service:* `DBL-010` bounds cubes and work for each object. Nothing is stored, and nothing personal is held.
+Meshes can come from files of others. *Denial of service:* `DBL-010` and `DBL-011` bound cubes, memory and work for each object. Nothing is stored, and nothing personal is held.

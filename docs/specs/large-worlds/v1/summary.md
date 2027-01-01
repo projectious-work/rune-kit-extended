@@ -46,6 +46,6 @@ An application can have a world without an end. Only what is near is loaded, dis
 
 ## The contract in prose
 
-The host chooses the size of a square and how far each grade of detail reaches. Now and then it tells from where people look and where they are heading. It gets a list of parts to load and parts to let go. What it has loaded it hands in; what fails it reports, and is asked again later.
+The host chooses the size of a square and how far each grade of detail reaches. Now and then it tells from where people look and where they are heading. It gets a list of parts to load and parts to let go. What it has loaded it hands in; what fails or was stopped it reports, and is asked again later.
 
 For drawing and for the physics the host subtracts the origin, which follows the viewer from time to time and says by how much everything moves.

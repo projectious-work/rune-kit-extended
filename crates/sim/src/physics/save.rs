@@ -13,7 +13,7 @@ use super::soft::Soft;
 use super::vehicle::Vehicles;
 use super::world::World;
 use crate::SimError;
-use crate::physics::{MAX_BODIES, MAX_FORMS, MAX_JOINTS, MAX_SOFT_POINTS, MAX_WHEELS};
+use crate::physics::{MAX_BODIES, MAX_FORMS, MAX_JOINTS, MAX_SOFT_POINTS, MAX_SPLIT, MAX_WHEELS};
 
 /// The version of the stored form. It changes with the version of Rapier, whose state is inside.
 const VERSION: u32 = 1;
@@ -108,7 +108,7 @@ fn check<K: Ord>(saved: &Saved<PhysicsWorld, Forms, K, Vehicles<K>>) -> Result<(
         ("joints", saved.joints.len(), MAX_JOINTS),
         ("forms", saved.forms.len(), MAX_FORMS),
         ("wheels", saved.vehicles.most_wheels(), MAX_WHEELS),
-        ("points of soft bodies", points, MAX_SOFT_POINTS),
+        ("points of soft bodies", points, MAX_SOFT_POINTS * MAX_SPLIT),
     ] {
         if count > limit {
             let limit = limit as u64;

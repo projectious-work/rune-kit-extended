@@ -14,6 +14,8 @@ use crate::{Model, SimClock, SimError, Snapshot};
 const MARGIN: i32 = 3;
 /// From this many steps on, a client jumps instead of running faster or slower.
 const JUMP: i32 = 10;
+/// A later step than any run reaches, and far enough from the end of the numbers to count on.
+const LAST_TICK: u64 = u64::MAX / 2;
 
 /// A command of this player that the server has not carried out yet.
 #[derive(Clone, Debug)]
@@ -22,6 +24,15 @@ struct Own<C> {
     said: Said<C>,
     /// Whether it took part in the steps made ahead.
     used: bool,
+}
+
+impl<C> Own<C> {
+    /// Lets it take part once more, from a step on. If it came too late for its own step, the server
+    /// takes it as soon as it has it.
+    fn take_again(&mut self, from: u64) {
+        self.used = false;
+        self.said.tick = self.said.tick.max(from);
+    }
 }
 
 /// How a client is doing, for a display and for tests.
@@ -52,7 +63,7 @@ pub struct Correction<S> {
 
 #[derive(Clone, Debug)]
 struct Live<M: Model, C> {
-    welcome: u32,
+    welcome: u64,
     /// The state that the server confirmed.
     confirmed: Run<M>,
     /// The state that is shown.
@@ -74,6 +85,8 @@ pub struct Client<M: Model, C> {
     player: PlayerId,
     live: Option<Live<M, C>>,
     own: VecDeque<Own<C>>,
+    /// Which stay with the server the numbers of the commands belong to.
+    stay: u64,
     /// The number of the last command.
     last: u32,
     /// How many commands the server heard.
@@ -95,6 +108,7 @@ where
             player,
             live: None,
             own: VecDeque::new(),
+            stay: 0,
             last: 0,
             heard: 0,
             sent: 0,
@@ -155,10 +169,16 @@ where
                 limit: MAX_WAITING as u64,
             });
         }
-        self.last += 1;
+        let Some(number) = self.last.checked_add(1) else {
+            return Err(SimError::LimitExceeded {
+                what: "commands of a player",
+                limit: u64::from(u32::MAX),
+            });
+        };
+        self.last = number;
         let tick = live.ahead.tick + 1;
         self.own.push_back(Own {
-            number: self.last,
+            number,
             said: Said { tick, command },
             used: false,
         });
@@ -202,6 +222,11 @@ where
         let length = Duration::from_nanos(welcome.step_nanos);
         let mut clock = SimClock::new(length)?;
         clock.run();
+        if welcome.tick > LAST_TICK {
+            return Err(SimError::InvalidMessage {
+                reason: "no run has that many steps",
+            });
+        }
         if digest(&welcome.model) != welcome.digest || welcome.done > welcome.heard {
             return Err(SimError::InvalidMessage {
                 reason: "the state is not the one that the server sent",
@@ -215,9 +240,18 @@ where
         };
         let first = Arc::new(confirmed.snapshot(welcome.digest));
         let target = self.live.as_ref().map_or(0, |live| live.ahead.tick);
+        if self.stay != welcome.stay {
+            // The server took the player out and in again, and dropped what was not done. Nobody knows
+            // how much that was, and nothing may happen twice.
+            self.own.clear();
+            (self.stay, self.last) = (welcome.stay, 0);
+        }
         self.heard = welcome.heard;
         self.last = self.last.max(welcome.heard);
         self.own.retain(|own| own.number > welcome.done);
+        for own in &mut self.own {
+            own.take_again(welcome.tick + 1);
+        }
         self.live = Some(Live {
             welcome: welcome.number,
             ahead: confirmed.clone(),
@@ -286,9 +320,7 @@ where
         (live.previous, live.latest) = (now.clone(), now);
         let tick = live.confirmed.tick;
         for own in &mut self.own {
-            own.used = false;
-            // It came too late for its step. The server takes it as soon as it has it.
-            own.said.tick = own.said.tick.max(tick + 1);
+            own.take_again(tick + 1);
         }
         self.run_ahead(target);
         let Some(live) = &self.live else { return };

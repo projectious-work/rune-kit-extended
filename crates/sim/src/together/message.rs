@@ -22,7 +22,7 @@ pub struct Said<C> {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ToServer<C> {
     /// The [`Welcome`] that the client works with.
-    pub welcome: u32,
+    pub welcome: u64,
     /// The number of this message.
     pub number: u32,
     /// The last step that the client has from the server.
@@ -52,7 +52,9 @@ pub enum ToClient<M, C> {
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Welcome<M> {
-    pub(super) number: u32,
+    pub(super) number: u64,
+    /// The number of the first whole state since the player joined.
+    pub(super) stay: u64,
     pub(super) tick: u64,
     pub(super) step_nanos: u64,
     pub(super) streams: Streams,
@@ -75,6 +77,7 @@ impl<M> Welcome<M> {
     pub fn try_map<N, E>(self, with: impl FnOnce(M) -> Result<N, E>) -> Result<Welcome<N>, E> {
         Ok(Welcome {
             number: self.number,
+            stay: self.stay,
             tick: self.tick,
             step_nanos: self.step_nanos,
             streams: self.streams,

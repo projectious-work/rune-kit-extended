@@ -210,6 +210,8 @@ struct Slot<T> {
 pub struct Regions<T> {
     plan: Plan,
     slots: BTreeMap<Region, Slot<T>>,
+    /// What the host still loads for regions that nobody wants any more.
+    leaving: BTreeMap<Region, usize>,
     looks: u64,
 }
 
@@ -219,6 +221,7 @@ impl<T> Regions<T> {
         Regions {
             plan,
             slots: BTreeMap::new(),
+            leaving: BTreeMap::new(),
             looks: 0,
         }
     }
@@ -230,6 +233,10 @@ impl<T> Regions<T> {
 
     /// Says what to load and what to let go for the places from which people look now. Call it for each
     /// frame or some times a second. Without anybody, everything goes.
+    ///
+    /// Each [`Order::Load`] has to end in [`ready`](Self::ready) or [`failed`](Self::failed), also if the
+    /// host stopped it; until then it counts as on its way. The time grows with the viewers times the
+    /// regions that one of them reaches, so a server with many people looks less often or not as far.
     pub fn look(&mut self, viewers: &[Viewer]) -> Result<Vec<Order<T>>, SimError> {
         if viewers.len() > MAX_VIEWERS {
             return Err(SimError::LimitExceeded {
@@ -255,6 +262,9 @@ impl<T> Regions<T> {
             .collect();
         for region in gone {
             let slot = self.slots.remove(&region);
+            if let Some(detail) = slot.as_ref().and_then(|slot| slot.loading) {
+                self.leaving.insert(region, detail);
+            }
             if let Some((detail, content)) = slot.and_then(|slot| slot.content) {
                 orders.push(Order::Drop(Part { region, detail }, content));
             }
@@ -264,7 +274,7 @@ impl<T> Regions<T> {
             let slot = self.slots.entry(region).or_insert(Slot {
                 wanted: detail,
                 content: None,
-                loading: None,
+                loading: self.leaving.remove(&region),
                 failures: 0,
                 again_at: 0,
             });
@@ -284,6 +294,7 @@ impl<T> Regions<T> {
         }
         missing.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let loading = self.slots.values().filter(|s| s.loading.is_some()).count();
+        let loading = loading + self.leaving.len();
         for (_, part) in missing
             .into_iter()
             .take(self.plan.at_once.saturating_sub(loading))
@@ -335,7 +346,7 @@ impl<T> Regions<T> {
         wanted.into_iter().collect()
     }
 
-    /// Whether this is still needed, to stop loading in time.
+    /// Whether this is still needed. If not, the host may stop and say [`failed`](Self::failed).
     pub fn is_wanted(&self, part: Part) -> bool {
         self.slots
             .get(&part.region)
@@ -346,6 +357,7 @@ impl<T> Regions<T> {
     /// if nobody waits for it any more.
     pub fn ready(&mut self, part: Part, content: T) -> Option<T> {
         let Some(slot) = self.slots.get_mut(&part.region) else {
+            self.left(part);
             return Some(content);
         };
         if slot.loading != Some(part.detail) {
@@ -364,6 +376,7 @@ impl<T> Regions<T> {
 
     /// Says that this could not be loaded. It is tried again after a while, each time later.
     pub fn failed(&mut self, part: Part) {
+        self.left(part);
         let looks = self.looks;
         if let Some(slot) = self.slots.get_mut(&part.region)
             && slot.loading == Some(part.detail)
@@ -371,6 +384,12 @@ impl<T> Regions<T> {
             slot.loading = None;
             slot.again_at = looks + (AGAIN << slot.failures.min(6));
             slot.failures += 1;
+        }
+    }
+
+    fn left(&mut self, part: Part) {
+        if self.leaving.get(&part.region) == Some(&part.detail) {
+            self.leaving.remove(&part.region);
         }
     }
 

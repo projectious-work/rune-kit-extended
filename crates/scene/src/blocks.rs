@@ -56,7 +56,11 @@ impl Hasher for Mixed {
     }
 
     fn write_i32(&mut self, number: i32) {
-        let sum = self.0.rotate_left(21) ^ u64::from(number as u32);
+        self.write_u32(number as u32);
+    }
+
+    fn write_u32(&mut self, number: u32) {
+        let sum = self.0.rotate_left(21) ^ u64::from(number);
         self.0 = sum.wrapping_mul(0x9e37_79b9_7f4a_7c15);
     }
 
@@ -151,8 +155,7 @@ impl Blocks {
             0
         };
         if self.cells.len() + new > MAX_BLOCKS {
-            let (what, limit) = ("blocks", MAX_BLOCKS);
-            return Err(SceneError::TooMany { what, limit });
+            return Err(too_many());
         }
         self.tones = tones;
         for (cell, tone, area) in cells {
@@ -253,6 +256,29 @@ fn room(low: Vec3, high: Vec3) -> Result<(), SceneError> {
         .ok_or(SceneError::TooMany { what, limit })
 }
 
+/// From this many entries on, those of the same cube are added up, so that triangles on top of each other
+/// take no more memory.
+const MANY: usize = MAX_BLOCKS;
+
+fn too_many() -> SceneError {
+    let (what, limit) = ("blocks", MAX_BLOCKS);
+    SceneError::TooMany { what, limit }
+}
+
+/// Entries of many triangles, added up by cube and value.
+type Sums = HashMap<(IVec3, u32), f32, Quick>;
+
+fn add_up(found: &mut Vec<(IVec3, f32, f32)>, sums: &mut Sums) -> Result<(), SceneError> {
+    for (cell, area, value) in found.drain(..) {
+        *sums.entry((cell, value.to_bits())).or_default() += area;
+        // A cube may have several values.
+        if sums.len() > MAX_BLOCKS * 2 {
+            return Err(too_many());
+        }
+    }
+    Ok(())
+}
+
 /// The cubes that the triangles of a mesh touch, each with the area in it and the value there.
 fn surface(
     mesh: &Mesh,
@@ -264,7 +290,8 @@ fn surface(
         .iter()
         .map(|p| placement.transform_point3(Vec3::from(*p)))
         .collect();
-    let mut work = 0;
+    let mut work = 0_usize;
+    let mut sums = Sums::default();
     for triangle in &mesh.triangles {
         let corner = |i: usize| {
             places
@@ -298,7 +325,7 @@ fn surface(
         let w = normal.abs().max_position();
         let (u, v) = ((w + 1) % 3, (w + 2) % 3);
         let lines = ((to[u] - from[u]) as usize + 1).saturating_mul((to[v] - from[v]) as usize + 1);
-        work += lines;
+        work = work.saturating_add(lines);
         if work > MAX_WORK {
             let (what, limit) = ("places of an object in blocks", MAX_WORK);
             return Err(SceneError::TooMany { what, limit });
@@ -306,6 +333,9 @@ fn surface(
         let edges = [(u, v), (v, w), (w, u)].map(|plane| Edges::new(&corners, normal, plane));
         let level = normal.dot(corners[0]);
         for a in from[u]..=to[u] {
+            if found.len() - first > MAX_BLOCKS {
+                return Err(too_many());
+            }
             for b in from[v]..=to[v] {
                 let mut cell = IVec3::ZERO;
                 (cell[u], cell[v]) = (a, b);
@@ -329,9 +359,24 @@ fn surface(
             }
         }
         let count = found.len() - first;
+        if count > MAX_BLOCKS {
+            return Err(too_many());
+        }
         for cell in found.iter_mut().skip(first) {
             cell.1 = area / count as f32;
         }
+        if found.len() > MANY {
+            add_up(found, &mut sums)?;
+        }
+    }
+    if !sums.is_empty() {
+        add_up(found, &mut sums)?;
+        let all = sums
+            .into_iter()
+            .map(|((cell, value), area)| (cell, area, f32::from_bits(value)));
+        found.extend(all);
+        // In the same order on every computer.
+        found.sort_unstable_by_key(|(c, _, value)| (c.x, c.y, c.z, value.to_bits()));
     }
     Ok(())
 }
@@ -696,5 +741,28 @@ mod tests {
             grid.add(&cube(1.0).tone(Tone::Fixed(color))).unwrap();
         }
         assert!(grid.tones.len() <= 9);
+    }
+
+    #[test]
+    fn dbl011_triangles_on_top_of_each_other_take_no_more_room() {
+        let side = 250.0;
+        let points = vec![[0.0; 3], [side, side * 0.9, 0.0], [0.0, side * 0.9, side]];
+        let mesh = |count| Mesh::new(points.clone(), None, None, vec![[0, 1, 2]; count]).unwrap();
+        let placement = Affine3A::IDENTITY;
+        let found = |mesh: &Mesh| {
+            let mut found = Vec::new();
+            surface(mesh, &placement, &mut found).unwrap();
+            (found.len(), found.capacity())
+        };
+        let one = found(&mesh(1)).0;
+        let (many, room) = found(&mesh(40));
+        assert!(one * 40 > MANY && one < MAX_BLOCKS);
+        assert_eq!(many, one);
+        assert!(room <= MANY * 5 / 2, "{room}");
+        // One triangle of more cubes than a grid has.
+        let mesh = object(mesh(1)).scale([8.0; 3]);
+        let mut grid = Blocks::new(1.0).unwrap();
+        assert_eq!(grid.add(&mesh).unwrap_err().code(), "limit_exceeded");
+        assert!(grid.is_empty());
     }
 }

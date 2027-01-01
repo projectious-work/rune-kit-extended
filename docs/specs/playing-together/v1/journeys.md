@@ -9,7 +9,7 @@
 ## J2 Things go wrong
 
 1. The line is gone for a long time (`PLT-005`); a copy goes astray (`PLT-006`).
-2. Forged and broken messages arrive at both ends (`PLT-010`, `PLT-011`).
+2. Forged and broken messages arrive at both ends (`PLT-010`, `PLT-011`), and one player says nothing while the others do a lot (`PLT-012`).
 
 ## J3 A large world
 
@@ -19,6 +19,6 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `PLT-001` to `PLT-007`, `PLT-010`, `PLT-011`, `PLT-020`, `PLT-021` | test | `crates/sim/tests/together.rs` |
+| `PLT-001` to `PLT-007`, `PLT-010` to `PLT-012`, `PLT-020`, `PLT-021` | test | `crates/sim/tests/together.rs` |
 | `PLT-030` | test | `crates/sim/tests/same_everywhere.rs`, run on each platform |
 | `PLT-040` | test | `crates/scene/tests/gallery.rs` |

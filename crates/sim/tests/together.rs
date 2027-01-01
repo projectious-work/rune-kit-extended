@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use rune_kit_extended_sim::together::{
-    Changes, Client, Feed, MAX_LEAD, Mirror, PlayerId, Said, Server, ToClient, ToServer, Turn,
+    Changes, Client, Feed, MAX_LEAD, MAX_TURNS, Mirror, PlayerId, Said, Server, ToClient, ToServer,
+    Turn,
 };
 use rune_kit_extended_sim::{Digest, Model, Random, Step};
 
@@ -333,6 +334,162 @@ fn plt006_a_copy_that_went_astray_is_found_and_replaced() {
         );
     }
     assert_eq!(client.status().welcomes, 2);
+}
+
+/// A server and one client without a line between them.
+fn exchange(server: &mut Server<Yard, Key>, client: &mut Client<Yard, Key>) {
+    let player = client.player();
+    if let Some(message) = server.outgoing(player) {
+        client.receive(message).unwrap();
+    }
+    if let Some(message) = client.outgoing() {
+        server.receive(player, message).unwrap();
+    }
+    client.advance(STEP);
+    server.advance(STEP);
+}
+
+fn place(client: &Client<Yard, Key>) -> f64 {
+    client.latest().unwrap().state.figures[&client.player()].0
+}
+
+#[test]
+fn plt004_a_late_message_from_before_does_not_count_after_coming_back() {
+    let one = PlayerId(1);
+    let mut server = Server::new(yard(), STEP, 9).unwrap();
+    server.join(one).unwrap();
+    let mut old = Client::new(one);
+    for _ in 0..300 {
+        exchange(&mut server, &mut old);
+    }
+    let late = old.outgoing().unwrap();
+    server.leave(one).unwrap();
+    server.join(one).unwrap();
+    let mut new: Client<Yard, Key> = Client::new(one);
+    server.receive(one, late).unwrap();
+    exchange(&mut server, &mut new);
+    assert!(new.is_ready());
+    new.send(Key::Jump).unwrap();
+    for _ in 0..10 {
+        exchange(&mut server, &mut new);
+    }
+    assert!(server.latest().state.figures[&one].0 > 2.5, "it jumped");
+}
+
+#[test]
+fn plt004_the_same_client_comes_back_and_nothing_happens_twice() {
+    let one = PlayerId(1);
+    let mut server = Server::new(yard(), STEP, 9).unwrap();
+    server.join(one).unwrap();
+    let mut client = Client::new(one);
+    for frame in 0..100 {
+        exchange(&mut server, &mut client);
+        if frame == 50 {
+            client.send(Key::Jump).unwrap();
+        }
+    }
+    // This one is lost with the connection.
+    client.send(Key::Jump).unwrap();
+    server.leave(one).unwrap();
+    server.join(one).unwrap();
+    for frame in 0..100 {
+        exchange(&mut server, &mut client);
+        if frame == 50 {
+            client.send(Key::Jump).unwrap();
+        }
+    }
+    let at = server.latest().state.figures[&one].0;
+    assert!((at - 3.0).abs() < 1.5, "one jump since coming back: {at}");
+    assert_eq!(client.status().welcomes, 2);
+}
+
+#[test]
+fn plt006_own_commands_still_show_after_the_whole_state_came_again() {
+    let one = PlayerId(1);
+    let mut server = Server::new(yard(), STEP, 9).unwrap();
+    server.join(one).unwrap();
+    let mut client = Client::new(one);
+    for _ in 0..100 {
+        exchange(&mut server, &mut client);
+    }
+    client.send(Key::Jump).unwrap();
+    client.advance(STEP);
+    server.advance(STEP);
+    assert!(place(&client) > 2.0);
+    let mut wrong = server.outgoing(one).unwrap();
+    if let ToClient::Ticks(ticks) = &mut wrong {
+        ticks.digest ^= 1;
+    }
+    client.receive(wrong).unwrap();
+    assert!(client.status().lost);
+    server.receive(one, client.outgoing().unwrap()).unwrap();
+    let welcome = server.outgoing(one).unwrap();
+    assert!(matches!(welcome, ToClient::Welcome(_)));
+    client.receive(welcome).unwrap();
+    for _ in 0..8 {
+        assert!(place(&client) > 2.0, "{}", place(&client));
+        exchange(&mut server, &mut client);
+    }
+}
+
+#[test]
+fn plt011_impossible_numbers_in_a_whole_state() {
+    let welcome = |from: &str, to: &str| -> ToClient<Yard, Key> {
+        let mut server: Server<Yard, Key> = Server::new(yard(), STEP, 9).unwrap();
+        server.join(PlayerId(1)).unwrap();
+        let text = serde_json::to_string(&server.outgoing(PlayerId(1)).unwrap()).unwrap();
+        assert!(text.contains(from), "{text}");
+        serde_json::from_str(&text.replacen(from, to, 1)).unwrap()
+    };
+    for tick in [u64::MAX, u64::MAX - 30, u64::MAX / 2 + 1] {
+        let mut client: Client<Yard, Key> = Client::new(PlayerId(1));
+        let message = welcome("\"tick\":0", &format!("\"tick\":{tick}"));
+        assert_eq!(
+            client.receive(message).unwrap_err().code(),
+            "invalid_message"
+        );
+        assert!(!client.is_ready());
+    }
+    let mut client: Client<Yard, Key> = Client::new(PlayerId(1));
+    let message = welcome("\"heard\":0", "\"heard\":4294967295");
+    client.receive(message).unwrap();
+    assert_eq!(client.send(Key::Jump).unwrap_err().code(), "limit_exceeded");
+    client.advance(STEP);
+    assert!(client.outgoing().unwrap().commands.is_empty());
+}
+
+#[test]
+fn plt012_a_message_to_a_player_has_a_limit() {
+    let mut server = Server::new(yard(), STEP, 9).unwrap();
+    for n in 1..=60 {
+        server.join(PlayerId(n)).unwrap();
+    }
+    let mut clients: Vec<_> = (1..=60).map(|n| Client::new(PlayerId(n))).collect();
+    for client in &mut clients {
+        exchange(&mut server, client);
+    }
+    // All but the first do a lot; the first says nothing for a while.
+    for _ in 0..60 {
+        for client in &mut clients[1..] {
+            for _ in 0..8 {
+                let _ = client.send(Key::Walk(1));
+            }
+            if let Some(message) = client.outgoing() {
+                server.receive(client.player(), message).unwrap();
+            }
+            client.advance(STEP);
+            if let Some(message) = server.outgoing(client.player()) {
+                client.receive(message).unwrap();
+            }
+        }
+        match server.outgoing(PlayerId(1)) {
+            Some(ToClient::Ticks(ticks)) => assert!(ticks.turns.len() <= MAX_TURNS),
+            Some(ToClient::Welcome(_)) => return,
+            None => {}
+        }
+        server.step();
+    }
+    panic!("the whole state never came");
 }
 
 #[test]
