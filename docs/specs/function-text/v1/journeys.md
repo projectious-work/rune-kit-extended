@@ -13,7 +13,7 @@
 |---|---|---|
 | `FNT-001` to `FNT-004` | test | FJ1, unit tests of the reader |
 | `FNT-010`, `FNT-011`, `FNT-030` | test | Unit tests with broken and long texts |
-| `FNT-012` | test | The series of a read text make a chart |
+| `FNT-012` | test | Each text that is read makes a chart, also with ends that hardly differ and values out of every scale |
 | `FNT-020`, `FNT-021` | test | Unit tests of the options at each place of a text |
 | `FNT-022` | test | Each example is read |
 | `FNT-023` | test | The German texts are exactly those that the model says |

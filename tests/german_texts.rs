@@ -32,6 +32,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rune::{Cx, El, Env, Label, Runtime};
+use rune_kit_extended::model::chart::Functions;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
@@ -579,4 +580,48 @@ fn ger012_the_words_of_rune() {
     ] {
         assert_eq!(german_label(label), None);
     }
+}
+
+/// Each text that the reader of functions says has a German one, and each German one is said.
+#[test]
+fn the_texts_of_functions_are_those_of_the_model() {
+    let said = std::cell::RefCell::new(BTreeSet::new());
+    let say = |text: &str| {
+        said.borrow_mut().insert(text.to_owned());
+        String::new()
+    };
+    Functions::hints(&say);
+    for text in ["a", "a ", "cos(t), ", "x ", "x; ", "x; for 0 "] {
+        Functions::suggest(text, text.len(), &say);
+    }
+    let long = [
+        "x".repeat(501),
+        "(".repeat(100),
+        "#".repeat(20_001),
+        (0..21).map(|n| format!("{n}\n")).collect(),
+    ];
+    let short = [
+        "",
+        "a =",
+        "y",
+        "x)",
+        "x; for",
+        "x; fill",
+        "x; for 2 to 1",
+        "x; a",
+        "x\nx",
+        "=x",
+        "t, t; fill 0 to 1",
+        "x; for 0 to 1; for 0 to 1",
+        "x; for 0 to 1/0",
+    ];
+    for text in long.iter().map(String::as_str).chain(short) {
+        Functions::parse(text).unwrap_err().mistake(&say);
+    }
+    let german = FunctionMessages::german();
+    let german: BTreeSet<_> = german
+        .texts()
+        .map(|(english, _)| english.to_owned())
+        .collect();
+    assert_eq!(said.into_inner(), german);
 }
