@@ -36,4 +36,4 @@
 | `DRP-040`, `DRP-041` | test | Unit tests in `figure/text.rs`; RJ3 |
 | `DRP-050`, `DRP-051` | test | Unit tests in `sets/text.rs` and `mindmap/text.rs`; RJ4, RJ5 |
 | `DRP-003` to `DRP-005`, `DRP-052` to `DRP-054`, `DRP-060`, `DRP-070`, `DRP-071` | test | `tests/drag_parts.rs` |
-| A finger at 360 points, light and dark | demonstration | `tests/drag_parts.rs` with its pictures |
+| `DRP-070` | demonstration | `tests/drag_parts.rs` with its pictures, also dark and with a finger at 360 points |
