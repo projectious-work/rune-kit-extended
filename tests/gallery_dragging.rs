@@ -49,8 +49,16 @@ fn different(a: &[String], b: &[String]) -> usize {
 
 /// A place of the plot at which the mouse would take a value, from the left or from the top.
 fn taken(rt: &mut Runtime<Gallery>, plot: &str, from_top: bool) -> [f32; 2] {
+    let place = rect(rt, plot);
+    taken_in(rt, place, from_top)
+}
+
+fn taken_in(
+    rt: &mut Runtime<Gallery>,
+    [left, top, width, height]: [f32; 4],
+    from_top: bool,
+) -> [f32; 2] {
     const STEP: f32 = 7.0;
-    let [left, top, width, height] = rect(rt, plot);
     let (along, across) = if from_top {
         (height, width)
     } else {
@@ -72,7 +80,7 @@ fn taken(rt: &mut Runtime<Gallery>, plot: &str, from_top: bool) -> [f32; 2] {
             }
         }
     }
-    panic!("no value of {plot} can be taken");
+    panic!("no value can be taken");
 }
 
 /// Drags with the mouse and holds it there.
@@ -108,7 +116,7 @@ fn undo(rt: &mut Runtime<Gallery>) {
 /// drag changes.
 type Case = (&'static str, &'static str, bool, usize);
 
-const CASES: [Case; 30] = [
+const CASES: [Case; 29] = [
     ("charts/regions", "chart-regions", false, 1),
     ("charts/points", "chart-points", false, 2),
     ("charts/growth", "chart-growth", false, 1),
@@ -138,51 +146,71 @@ const CASES: [Case; 30] = [
     ("trends/mean", "trends-requests", false, 1),
     ("trends/errors", "trends-measured", false, 1),
     ("trends/linked-zoom", "trends-memory", false, 1),
-    ("directions/antennas", "special-antennas", true, 1),
 ];
 
 fn each_way(cases: &[Case]) {
     for &(address, chart, from_top, count) in cases {
         let mut rt = open(address, false, WIDE);
         let plot = format!("{chart}/plot");
-        let first = cells(&mut rt);
-        assert!(!first.is_empty(), "{address}");
         let at = taken(&mut rt, &plot, from_top);
-        // At the end of its scale a value goes back only.
-        let mut by = [26.0, -26.0];
-        drag(&mut rt, at, by);
-        if cells(&mut rt) == first {
-            by = [-26.0, 26.0];
-            drag(&mut rt, at, by);
-        }
-        let moved = cells(&mut rt);
-        let changed = different(&first, &moved);
-        assert!((1..=count).contains(&changed), "{address}: {changed} cells");
-        assert_eq!(focused(&rt), plot, "{address}");
-        undo(&mut rt);
-        assert_eq!(cells(&mut rt), first, "{address}: one step back");
-        press_with(&mut rt, Key::Command('y'), CTRL);
-        assert_eq!(cells(&mut rt), moved, "{address}: again");
-        undo(&mut rt);
-        // The same value with the keys, in steps.
-        drag(&mut rt, at, by);
-        let moved = cells(&mut rt);
-        let mut keys = 0;
-        for key in [Key::Up, Key::Down] {
-            press_with(&mut rt, key.clone(), ALT);
-            let changed = different(&moved, &cells(&mut rt));
-            assert!(changed <= 1, "{address}: {key:?}");
-            // At the end of its scale a value stays.
-            if changed == 1 {
-                keys += 1;
-                undo(&mut rt);
-                assert_eq!(cells(&mut rt), moved, "{address}: {key:?} taken back");
-            }
-        }
-        assert!(keys > 0, "{address}: no key moves the value");
-        undo(&mut rt);
-        assert_eq!(cells(&mut rt), first, "{address}: the keys taken back");
+        there_and_back(&mut rt, address, &plot, at, count);
     }
+}
+
+fn there_and_back(
+    rt: &mut Runtime<Gallery>,
+    address: &str,
+    plot: &str,
+    at: [f32; 2],
+    count: usize,
+) {
+    let first = cells(rt);
+    assert!(!first.is_empty(), "{address}");
+    // At the end of its scale a value goes back only.
+    let mut by = [26.0, -26.0];
+    drag(rt, at, by);
+    if cells(rt) == first {
+        by = [-26.0, 26.0];
+        drag(rt, at, by);
+    }
+    let moved = cells(rt);
+    let changed = different(&first, &moved);
+    assert!((1..=count).contains(&changed), "{address}: {changed} cells");
+    assert_eq!(focused(rt), plot, "{address}");
+    undo(rt);
+    assert_eq!(cells(rt), first, "{address}: one step back");
+    press_with(rt, Key::Command('y'), CTRL);
+    assert_eq!(cells(rt), moved, "{address}: again");
+    undo(rt);
+    // The same value with the keys, in steps.
+    drag(rt, at, by);
+    let moved = cells(rt);
+    let mut keys = 0;
+    for key in [Key::Up, Key::Down] {
+        press_with(rt, key.clone(), ALT);
+        let changed = different(&moved, &cells(rt));
+        assert!(changed <= 1, "{address}: {key:?}");
+        // At the end of its scale a value stays.
+        if changed == 1 {
+            keys += 1;
+            undo(rt);
+            assert_eq!(cells(rt), moved, "{address}: {key:?} taken back");
+        }
+    }
+    assert!(keys > 0, "{address}: no key moves the value");
+    undo(rt);
+    assert_eq!(cells(rt), first, "{address}: the keys taken back");
+}
+
+#[test]
+fn a_value_of_a_full_circle_moves_its_row() {
+    let mut rt = open("directions/antennas", false, WIDE);
+    let plot = "special-antennas/plot";
+    // The table shows its first rows, which lie clockwise from the top.
+    let [left, top, width, height] = rect(&mut rt, plot);
+    let right = [left + width / 2.0, top, width / 2.0, height];
+    let at = taken_in(&mut rt, right, true);
+    there_and_back(&mut rt, "directions/antennas", plot, at, 1);
 }
 
 #[test]

@@ -279,6 +279,16 @@ fn drv002_drv003_drv006_drv007_a_drag_is_one_move_that_the_host_takes() {
 }
 
 #[test]
+fn drv006_a_value_beyond_the_axis_is_still_said() {
+    let mut rt = sales(true, false);
+    let at = taken(&mut rt, "chart/plot").unwrap();
+    hold(&mut rt, at, [0.0, -60.0]);
+    let shown = first(&rt);
+    assert!(shown > 450.0, "{shown}");
+    assert!(said(&mut rt, &format!("Sales: {shown}")));
+}
+
+#[test]
 fn drv003_drv004_a_refused_or_broken_drag_leaves_the_data() {
     let mut rt = sales(true, false);
     let at = taken(&mut rt, "chart/plot").unwrap();

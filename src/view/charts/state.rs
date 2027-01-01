@@ -533,6 +533,10 @@ impl ChartState {
     pub(super) fn point(&self, number: usize, index: usize, sample: Sample) -> Option<[f32; 2]> {
         let (width, height) = self.plot.scene().size();
         let [along, down] = self.point_anywhere(number, index, sample);
+        if self.is_moving() {
+            // A value on its way is seen and said at the edge that it leaves (`DRV-006`).
+            return Some([along.clamp(0.0, width), down.clamp(0.0, height)]);
+        }
         let inside = (0.0..=width).contains(&along) && (0.0..=height).contains(&down);
         inside.then_some([along, down])
     }
