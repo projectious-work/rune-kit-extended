@@ -1,0 +1,44 @@
+slug = "figure-texts"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Six kinds of drawings learn to read and write a text; no new module is needed."
+module = "The readers stand beside the drawings in the module that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; the texts stay with the application."
+process = "Each step is one action of the user, whose result shows at once."
+messages = "Only the application and the components talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A circuit while a part is added"
+caption = "The list offers the word that fits; the place and the cause of a mistake stand below the field."
+alt = "A circuit with a battery, a switch and a motor at the left. At the right its text with one line for each part, the unfinished word indu in red, and a list with the word inductor."
+file = "design/circuit.png"
+
+[[view]]
+kind = "screen"
+title = "Functions on the axes of a school book"
+caption = "A curve is written as its formula."
+alt = "Three curves on two axes. At the right the text with the formulas of the curves, small buttons for what can follow, and a help with examples."
+file = "design/curves.png"
+
+[[view]]
+kind = "screen"
+title = "A Feynman diagram in the dark"
+caption = "Names are formulas in the notation of LaTeX."
+alt = "Two particles meet, become a wavy line and part again. At the right the text with the points and the lines between them."
+file = "design/feynman.png"

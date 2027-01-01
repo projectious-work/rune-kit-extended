@@ -1,0 +1,60 @@
+# Interface catalog of figure-texts (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model_drawing]
+feature = "drawings"
+kinds = ["Circuit", "Logic", "FeynmanDiagram", "QuantumCircuit", "Figure", "Sets"]
+each = "parse(&str) -> Result<Self, NotationError>, write(&self) -> String, suggest(text, caret, say) -> Vec<SourceOption>, hints(say) -> Vec<SourceHint>"
+symbols = "Circuit::with_symbols(text, Norm), Logic::with_symbols(text, Norm) -> Option<(Range<usize>, String)>"
+value = "Logic::with_value(text, &Id, bool) -> Option<(Range<usize>, String)>"
+say = "&dyn Fn(&str) -> String, such as DrawingMessages::say"
+
+[notation]
+all = "# comment; \"text\" with \\\" \\\\ \\n \\$ and raw formulas between $ signs; a name that is no word of the notation needs no quotes"
+symbols = "symbols iec|us (circuits and logic)"
+tone = "color n | good | warning | bad | quiet | faint | ground | mixed n, n (all but logic, figures and sets)"
+circuit = [
+  "<id> <part> x, y -> x, y [\"name\"] [value \"..\"] [current \"..\"] [voltage \"..\"] [adjustable] [flipped] [<tone>]",
+  "<id> <device> at x, y [\"name\"] [value \"..\"] [flipped] [turned 90|180|270] [<tone>]",
+  "wire x, y -> x, y [-> x, y ..]",
+]
+logic = [
+  "<id> input [\"name\"] [0|1]",
+  "<id> and|nand|or|nor|xor|xnor|not|buffer [!]<signal>, .. [\"name\"]",
+  "<id> block [\"name\"] <pin>: [!]<signal>, .. -> <output> [0|1], ..",
+  "<id> output <signal> [\"name\"]",
+]
+signal = "<id> or <block>:<output>"
+feynman = [
+  "<id> in|out|vertex [\"name\"] [dot|bare|square|crossed|blob] [at column, row]",
+  "<id> -> <id> [<particle>] [\"name\"] [momentum|momentum-back \"..\"] [bend degrees] [strong] [<tone>] [as <id>]",
+]
+quantum = [
+  "<id> qubit|bit [\"start\"] [end \"..\"] [many \"..\"] [later]; <id> wires-left-out",
+  "<id> gate|not|phase|swap|measure|prepare|discard [\"name\"] on <wire>, .. [if <wire>, ..] [if-not <wire>, ..] [into <bit>] [<tone>] [note \"..\"] [ports \"..\", .. -> \"..\", ..]",
+  "<id> slice [\"name\"]; <id> steps-left-out",
+  "<id> frame [\"name\"] from <step> to <step> [<tone>]",
+  "bracket before|after <wire> to <wire> \"..\"",
+]
+figure = [
+  "<id> at x, y | between A, B part | turned A about B degrees | foot A on B, C | crossing A, B and C, D | on-circle A, B and C, D | circles A, B and C, D [\"name\"] [dot]",
+  "segment|line|arrow A, B; polygon A, B, C ..; circle A, B; arc|angle A, B, C; equal A, B [strokes n]; length|brace A, B",
+  "curve <formula> from x to x; path x, y|gap -> x, y|gap ..",
+  "marks take [\"name\"] [color n|help] [dashed] [filled] [other-side]",
+  "axes x to x, y to y [grid] [names x, y]; scale points [upwards points]; unit \"..\"",
+]
+formula = "numbers, x, pi, e, + - * / ^, products without a sign, brackets, and the functions of the help"
+sets = [
+  "<id> set [\"name\"]",
+  "in <set>, .. [value number] [marked] [: entry, ..]",
+  "outside [value number] [marked] [: entry, ..]; around \"..\"; in-proportion",
+]
+
+[errors]
+type = "NotationError of edit-beside"
+
+[limits]
+notation = "MOST_NOTATION_BYTES = 200_000"
+formula = "fixed; 200 bytes for one formula, 4_000 for all curves of a figure"
+parts = "the limits of each kind of drawing"
