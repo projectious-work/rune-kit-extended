@@ -116,6 +116,8 @@ fn draw_with<S: 'static>(
     let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
     let begun = Clock::now();
     for _ in 0..2 {
+        // Some views are drawn by the build after the one that tells their size.
+        rt.invalidate();
         rt.frame(1.0 / 60.0);
     }
     if let Some([key, shown]) = press {
@@ -649,6 +651,8 @@ fn sec006_no_drawing_of_others_stops_the_application() {
 /// The data of each kind of special chart whose names come from a table.
 fn special_data(text: &str) -> Vec<(&'static str, SpecialSpec)> {
     let id = |at: usize| format!("i{at}");
+    // No two are equal, because a text that is measured twice takes no time.
+    let named = |id: &str| format!("{id}{text}");
     let value = |at: usize| f64::from(u16::try_from(at % 9 + 1).unwrap());
     let all = || (0..COUNT).map(move |at| (id(at), value(at)));
     let values = || all().map(|(_, v)| Some(v)).collect::<Vec<_>>();
@@ -656,41 +660,46 @@ fn special_data(text: &str) -> Vec<(&'static str, SpecialSpec)> {
     let goal = |id: String, v: f64| {
         let bands = [(5.0, Quality::Poor), (10.0, Quality::Good)];
         let bands = bands.map(|(to, quality)| GoalBand::new(text, to, quality));
-        let goal = Goal::new(id, text, Some(v), [0.0, 10.0]).target(6.0);
+        let goal = Goal::new(&*id, named(&id), Some(v), [0.0, 10.0]).target(6.0);
         goal.bands(bands.to_vec())
     };
-    let series = || all().map(|(id, _)| SpecialSeries::new(id, text, values()));
-    let titles = || vec![text.to_owned(); COUNT];
+    let series = || all().map(|(id, _)| SpecialSeries::new(&*id, named(&id), values()));
+    let titles = || (0..COUNT).map(|at| named(&id(at))).collect::<Vec<_>>();
     let steps = || values().into_iter().enumerate();
     let points = || steps().map(|(at, v)| (f64::from(u16::try_from(at).unwrap()), v));
-    let axes = vec![RadarAxis::new(text).scale(0.0, 10.0); COUNT];
+    let axes = titles()
+        .into_iter()
+        .map(|t| RadarAxis::new(t).scale(0.0, 10.0))
+        .collect();
     let boxes = all().map(|(id, _)| BoxGroup {
+        title: named(&id),
         id: Id::new(id),
-        title: text.into(),
         values: values().into(),
     });
     let records = all().enumerate().map(|(at, (id, v))| {
         let values = [v, v * v % 7.0, 10.0 - v, v * 3.0 % 8.0].map(Some);
-        Record::new(id, text, values.to_vec()).group(at)
+        Record::new(&*id, named(&id), values.to_vec()).group(at)
     });
     let records = Records::new(vec![Variable::new(text); 4], titles(), records.collect());
     let parts = [text, text, text].map(String::from);
     let soils = places().enumerate().map(|(at, (id, v, parts))| {
-        TernaryPoint::new(id, text, [parts[0], parts[1], 20.0 - v]).group(at)
+        TernaryPoint::new(&*id, named(&id), [parts[0], parts[1], 20.0 - v]).group(at)
     });
     let sweep = |v: f64| vec![SmithPoint::new(Some(v), 10.0 * v, 5.0 * v); 2];
-    let smith = all().map(|(id, v)| SmithSeries::new(id, text, sweep(v)));
+    let smith = all().map(|(id, v)| SmithSeries::new(&*id, named(&id), sweep(v)));
     let polar = all().map(|(id, _)| {
         let turned = points().map(|(at, v)| (at * 9.0, v)).collect();
-        PolarSeries::new(id, text, PolarMark::Line, turned)
+        PolarSeries::new(&*id, named(&id), PolarMark::Line, turned)
     });
     let times: Vec<_> = points().map(|p| p.0).collect();
-    let slices = all().map(|(id, _)| PieSlice::new(id, text)).collect();
-    let stages = all().map(|(id, v)| Stage::new(id, text, Some(v)));
-    let rows = all().map(|(id, v)| Dumbbell::new(id, text, Some(v), Some(v + 1.0)));
-    let events = all().map(|(id, v)| EventRow::new(id, text, vec![v, v + 1.0]));
-    let groups = all().map(|(id, _)| TallyGroup::new(id, text, 3));
-    let lines = all().map(|(id, _)| XySeries::new(id, text, points().collect::<Vec<_>>()));
+    let slices = all()
+        .map(|(id, _)| PieSlice::new(&*id, named(&id)))
+        .collect();
+    let stages = all().map(|(id, v)| Stage::new(&*id, named(&id), Some(v)));
+    let rows = all().map(|(id, v)| Dumbbell::new(&*id, named(&id), Some(v), Some(v + 1.0)));
+    let events = all().map(|(id, v)| EventRow::new(&*id, named(&id), vec![v, v + 1.0]));
+    let groups = all().map(|(id, _)| TallyGroup::new(&*id, named(&id), 3));
+    let lines = all().map(|(id, _)| XySeries::new(&*id, named(&id), points().collect::<Vec<_>>()));
     let gauge = Gauge::new(goal(id(0), 4.0)).unwrap();
     let goals = Goals::new(all().map(|(id, v)| goal(id, v)).collect()).unwrap();
     let horizon = Horizon::new(times, AxisKind::Linear, series().collect()).unwrap();
@@ -743,28 +752,35 @@ fn special_charts(text: &str) -> Vec<Option<String>> {
 /// Rows that come into view one after the other, with a unit that is as long as the names.
 fn rolled_tables(text: &str) -> Vec<Option<String>> {
     let text = &text[..text.floor_char_boundary(4_000)];
-    let rolled = |(name, spec): (&str, SpecialSpec)| {
+    let one = |(name, spec): (&str, SpecialSpec)| {
         let mut state = SpecialState::new("s", spec.unit(text));
         state.set_table(true);
-        let host = Host {
-            kit: Kit::neutral(false),
-            state,
-            page: special_page,
-        };
-        let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
-        let mut longest = 0.0_f32;
-        for _ in 0..5 {
-            let begun = Clock::now();
-            for _ in 0..2 {
-                rt.frame(1.0 / 60.0);
-            }
-            longest = longest.max(begun.elapsed().as_secs_f32());
-            rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -400.0);
-        }
-        println!("{name}, rolled: {longest:.2} s");
-        (longest > SECONDS).then(|| format!("{name}, rolled: {longest:.2} s"))
+        rolled(&format!("{name}, rolled"), state, special_page)
     };
-    special_data(text).into_iter().map(rolled).collect()
+    special_data(text).into_iter().map(one).collect()
+}
+
+/// The longest of several steps of the wheel. A chart knows its size only after some of them.
+fn rolled<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
+    let host = Host {
+        kit: Kit::neutral(false),
+        state,
+        page,
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+    let mut longest = 0.0_f32;
+    for _ in 0..5 {
+        let begun = Clock::now();
+        for _ in 0..2 {
+            // A chart is drawn by the build after the one that tells its size.
+            rt.invalidate();
+            rt.frame(1.0 / 60.0);
+        }
+        longest = longest.max(begun.elapsed().as_secs_f32());
+        rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -400.0);
+    }
+    println!("{name}: {longest:.2} s");
+    (longest > SECONDS).then(|| format!("{name}: {longest:.2} s"))
 }
 
 fn special_page(h: &Host<SpecialState>) -> El {
@@ -780,14 +796,16 @@ fn networks(text: &str) -> Vec<Option<String>> {
     let text = &text.repeat(2);
     let id = |at: usize| format!("i{at}");
     let items = (0..COUNT).map(|at| {
-        let item = HierarchyItem::new(id(at), text);
+        let item = HierarchyItem::new(id(at), format!("{at}{text}"));
         match at {
             0..4 => item,
             _ => item.parent(id(at % 4)).value(1.0),
         }
     });
     let parts = Hierarchy::new(items.collect()).unwrap();
-    let nodes = (0..COUNT).map(|at| FlowNode::new(id(at), text)).collect();
+    let nodes = (0..COUNT)
+        .map(|at| FlowNode::new(id(at), format!("{at}{text}")))
+        .collect();
     let half = COUNT / 2;
     let links = (0..half).map(|at| FlowLink::new(id(at), id(half + at), 1.0));
     let flows = FlowGraph::new(nodes, links.collect()).unwrap();
@@ -795,15 +813,13 @@ fn networks(text: &str) -> Vec<Option<String>> {
         .map(|kind| {
             let mut state = HierarchyState::new("h", text, parts.clone());
             state.set_kind(kind);
-            // As after a press on a group, whose path then stands above.
-            state.set_focus(Some(&Id::new("i1")));
-            draw(&format!("{kind:?}"), state, |h| {
+            rolled(&format!("{kind:?}"), state, |h| {
                 HierarchyChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
                     .build(h, &h.kit)
             })
         })
         .into();
-    out.push(draw("flows", SankeyState::new("f", text, flows), |h| {
+    out.push(rolled("flows", SankeyState::new("f", text, flows), |h| {
         SankeyChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
     }));
     out
@@ -813,7 +829,7 @@ fn networks(text: &str) -> Vec<Option<String>> {
 fn path(text: &str) -> Option<String> {
     let crumb = |at: usize| Crumb {
         id: Id::new(format!("c{at}")),
-        label: text.to_owned(),
+        label: format!("{at}{text}"),
     };
     draw("path", (0..8).map(crumb).collect::<Vec<_>>(), |h| {
         Breadcrumbs::new("path", &h.state)
@@ -832,8 +848,8 @@ fn entries(text: &str) -> Option<String> {
         editor: Some(Editor::Text),
         aggregate: None,
     });
-    let row = || vec![CellValue::Text(text.into()); 3];
-    let rows = (0..COUNT).map(|_| row()).collect();
+    let row = |at| ["a", "b", "c"].map(|id| CellValue::Text(format!("{id}{at}{text}")));
+    let rows = (0..COUNT).map(|at| row(at).to_vec()).collect();
     let table = EntryTable::new(columns.to_vec(), rows).unwrap();
     draw("table of entries", EntryState::new("e", table), |h| {
         EntryEditor::new(
