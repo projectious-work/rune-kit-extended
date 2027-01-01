@@ -296,6 +296,20 @@ fn mth021_what_is_no_formula_stays_in_the_text() {
     assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b $x$ \$c"));
 }
 
+/// A voice reads no backslash before a dollar sign, also where there is no formula.
+#[test]
+fn txc002_a_voice_reads_what_is_drawn() {
+    let view = |_: &(), _: &mut Cx<()>| {
+        let kit = Kit::neutral(false);
+        let style = TextStyle::new(14.0, 400.0);
+        math_line(r"Only \$5 and \$\$ here", style, kit.c.text_strong, &kit)
+    };
+    let mut rt = Runtime::new((), view, (300.0, 60.0), Env::new(false, 1.0));
+    rt.frame(1.0 / 60.0);
+    let tree = rt.accessibility_json().to_string();
+    assert!(tree.contains("Only $5 and $$ here"), "{tree}");
+}
+
 /// What a triple click at this place selects and Ctrl+C copies.
 fn copied<S: 'static>(rt: &mut Runtime<S>, (x, y): (f32, f32)) -> String {
     for _ in 0..3 {

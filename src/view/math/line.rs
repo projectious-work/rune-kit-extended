@@ -68,11 +68,6 @@ impl Line {
         said
     }
 
-    fn formulas(&self) -> bool {
-        let formula = |(_, drawn): &(_, Drawn)| matches!(drawn, Drawn::Formula(_));
-        self.parts.iter().any(formula)
-    }
-
     /// What is drawn as letters, and the rooms of the formulas among them.
     fn drawn(&self, size: f32) -> (String, Vec<(usize, InlineBox)>) {
         let mut words = String::with_capacity(self.text.len());
@@ -132,7 +127,7 @@ fn read(text: &str) -> Line {
 pub fn math_line(text_: &str, style: TextStyle, color: Color, kit: &Kit) -> El {
     let line = read(text_);
     let said = line.said(kit);
-    let formulas = line.formulas();
+    let drawn = !line.parts.is_empty();
     let words = text(line.text)
         .font(style)
         .color(color)
@@ -145,7 +140,7 @@ pub fn math_line(text_: &str, style: TextStyle, color: Color, kit: &Kit) -> El {
         let slot = slot(formula, style.size);
         in_place(words, at.clone(), slot, drawing.a11y_hidden())
     });
-    if formulas { whole.label(said) } else { whole }
+    if drawn { whole.label(said) } else { whole }
 }
 
 /// The width and height of [`math_line`] on one line, in points.
