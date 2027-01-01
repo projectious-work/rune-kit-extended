@@ -11,6 +11,7 @@ use rune::wgpu::util::DeviceExt;
 use super::pipelines::Pipelines;
 use super::surfaces::Surfaces;
 use crate::draw::bodies::Bodies;
+use crate::draw::flat::{Drawing2, Sheet, Shift};
 use crate::draw::solid::{Drawing3, Instance3, Run, View};
 use crate::flat::Picture;
 use crate::solid::{Mesh, Points};
@@ -196,11 +197,53 @@ impl ViewBuffer {
     }
 }
 
-/// What one scene needs: the vertices and corners of a flat one, or the uses of meshes, the lines
+/// The triangles of a flat scene that stay from picture to picture.
+pub(super) struct SheetBuffers {
+    /// The number of the sheet that it has.
+    number: u64,
+    vertices: Growing,
+    corners: Growing,
+}
+
+impl SheetBuffers {
+    fn new() -> SheetBuffers {
+        let vertex = wgpu::BufferUsages::VERTEX;
+        SheetBuffers {
+            number: 0,
+            vertices: Growing::new(vertex),
+            corners: Growing::new(wgpu::BufferUsages::INDEX),
+        }
+    }
+
+    fn write(&mut self, f: &mut PaintFrame<'_>, sheet: &Sheet) {
+        if self.number != sheet.number {
+            self.number = sheet.number;
+            self.vertices
+                .write(f, bytemuck::cast_slice(&sheet.vertices));
+            self.corners.write(f, bytemuck::cast_slice(&sheet.corners));
+        }
+    }
+
+    /// Sets its vertices and corners; says whether it has some.
+    pub(super) fn set(&self, pass: &mut wgpu::RenderPass<'_>) -> bool {
+        let (Some(vertices), Some(corners)) = (self.vertices.slice(), self.corners.slice()) else {
+            return false;
+        };
+        pass.set_vertex_buffer(0, vertices);
+        pass.set_index_buffer(corners, wgpu::IndexFormat::Uint32);
+        true
+    }
+}
+
+/// What one scene needs: the sheets of a flat one, or the uses of meshes, the lines
 /// and the sprites of a solid one.
 pub(super) struct Buffers {
     view: ViewBuffer,
     joints: Grid,
+    /// What is there of a flat scene: what was made for this picture, the lamps, and the sheets.
+    fresh: SheetBuffers,
+    lamps: SheetBuffers,
+    sheets: Vec<SheetBuffers>,
     first: Growing,
     second: Growing,
     /// The solid objects and the version of them that it has.
@@ -242,8 +285,11 @@ impl Buffers {
         Buffers {
             view: ViewBuffer::new(device),
             joints: Grid::new(wgpu::TextureFormat::Rgba32Float, 16),
+            fresh: SheetBuffers::new(),
+            lamps: SheetBuffers::new(),
+            sheets: Vec::new(),
             first: Growing::new(vertex),
-            second: Growing::new(vertex | wgpu::BufferUsages::INDEX),
+            second: Growing::new(vertex),
             bodies: (Growing::new(vertex), 0),
             posed: None,
             dots: Growing::new(vertex),
@@ -291,8 +337,9 @@ impl Buffers {
             Drawing::Flat(drawing) => {
                 let mut view = [0.0; 44];
                 view[28..30].copy_from_slice(&drawing.size);
-                self.first.write(f, bytemuck::cast_slice(&drawing.vertices));
-                self.second.write(f, bytemuck::cast_slice(&drawing.corners));
+                let Shift { scale, by: [x, y] } = drawing.shift;
+                view[16..19].copy_from_slice(&[x, y, scale]);
+                self.write_sheets(f, drawing);
                 self.joints.write(f, &[]);
                 view
             }
@@ -313,6 +360,33 @@ impl Buffers {
             }
         };
         self.view.write(f, &view);
+    }
+
+    fn write_sheets(&mut self, f: &mut PaintFrame<'_>, drawing: &Drawing2) {
+        if let Some(fresh) = &drawing.fresh {
+            self.fresh.write(f, fresh);
+        }
+        if let Some(lit) = &drawing.lit {
+            self.lamps.write(f, &lit.lamps);
+        }
+        self.sheets
+            .resize_with(drawing.sheets.len(), SheetBuffers::new);
+        for (own, sheet) in self.sheets.iter_mut().zip(&drawing.sheets) {
+            own.write(f, sheet);
+        }
+    }
+
+    /// A kept sheet of a flat scene, or what was made for this picture.
+    pub(super) fn sheet(&self, number: Option<u32>) -> Option<&SheetBuffers> {
+        match number {
+            Some(number) => self.sheets.get(number as usize),
+            None => Some(&self.fresh),
+        }
+    }
+
+    /// What the lamps of a flat scene reach.
+    pub(super) fn lamps(&self) -> &SheetBuffers {
+        &self.lamps
     }
 
     fn write_bodies(&mut self, f: &mut PaintFrame<'_>, bodies: &Bodies) {
@@ -511,7 +585,7 @@ impl Uploads {
         let frame = self.frame;
         match drawing {
             Drawing::Flat(drawing) => {
-                let used = drawing.batches.iter().filter_map(|b| b.picture.as_ref());
+                let used = drawing.steps.iter().filter_map(|b| b.picture.as_ref());
                 for used in used {
                     mark(&mut self.pictures, used.number(), frame);
                 }
@@ -533,7 +607,7 @@ impl Uploads {
         let frame = self.frame;
         match own {
             Drawing::Flat(drawing) => {
-                for own in drawing.batches.iter().filter_map(|b| b.picture.as_ref()) {
+                for own in drawing.steps.iter().filter_map(|b| b.picture.as_ref()) {
                     self.pictures.entry(own.number()).or_insert_with(|| Kept {
                         item: picture(f.device, f.queue, pipelines, own.size(), own.pixels()),
                         frame,

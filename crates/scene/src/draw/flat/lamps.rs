@@ -1,46 +1,48 @@
 //! The places that lamps reach, as triangles.
 
 use super::shadow::{Edge, reach};
-use super::{Drawing2, Lit, Look2, Place};
+use super::{Look2, Place, Sheet};
 use crate::draw::bytes;
-use crate::flat::{Figure, Light2, Lighting, Object2, pick};
+use crate::flat::{Camera2, Figure, Light2, Lighting, Object2, pick};
 
 /// The most edges that stop the light of one lamp. Of more, those further away are left out.
 const MAX_EDGES: usize = 4096;
 
-impl Drawing2 {
-    /// Adds what the lamps reach before everything else.
-    pub(super) fn lamps(&mut self, look: &Look2<'_>, lighting: &Lighting) {
-        let first = self.corners.len() as u32;
+impl Sheet {
+    /// Adds what the lamps reach, for a camera over a view of this size.
+    pub(super) fn lamps(
+        &mut self,
+        look: &Look2<'_>,
+        view: (Camera2, [f32; 2]),
+        lighting: &Lighting,
+    ) {
+        let (camera, size) = view;
         let casting: Vec<(&Object2, Place, f32)> = look
             .scene
             .objects()
             .iter()
             .filter(|object| object.casts)
             .map(|object| {
-                let far = object.figure.reach() * look.camera.zoom;
-                (object, look.place(object), far)
+                let far = object.figure.reach() * camera.zoom;
+                let moved = look.moved.filter(|(id, _)| **id == object.id);
+                let place = camera.place(size, object, moved.map(|(_, at)| at));
+                (object, place, far)
             })
             .collect();
         for lamp in &lighting.lights {
-            self.lamp(look, lamp, &casting);
+            self.lamp(view, lamp, &casting);
         }
-        self.lit = Some(Lit {
-            everywhere: lighting.everywhere.map(|part| part.clamp(0.0, 1.0)),
-            corners: first..self.corners.len() as u32,
-        });
     }
 
-    fn lamp(&mut self, look: &Look2<'_>, lamp: &Light2, casting: &[(&Object2, Place, f32)]) {
-        let [x, y] = look.camera.to_view(lamp.at, look.size);
-        let far = lamp.radius * look.camera.zoom;
-        let [wide, high] = look.size;
-        if lamp.strength <= 0.0
-            || x + far < 0.0
-            || y + far < 0.0
-            || x - far > wide
-            || y - far > high
-        {
+    fn lamp(
+        &mut self,
+        (camera, size): (Camera2, [f32; 2]),
+        lamp: &Light2,
+        casting: &[(&Object2, Place, f32)],
+    ) {
+        let [x, y] = camera.to_view(lamp.at, size);
+        let far = lamp.radius * camera.zoom;
+        if lamp.strength <= 0.0 || !self.reaches([x, y], far) {
             return;
         }
         let mut edges = Vec::new();

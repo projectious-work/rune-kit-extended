@@ -329,9 +329,7 @@ impl<S: 'static> Link<S> {
         let scene = (self.scene)(s);
         // The name under the pointer comes first, the others where there is room.
         let under = hover.and_then(|id| scene.get(id));
-        let labelled = scene
-            .from_below()
-            .filter(|o| o.labelled && hover != Some(&o.id));
+        let labelled = scene.labelled().filter(|o| hover != Some(&o.id));
         let mut room = parts::Room::new(kit);
         under
             .into_iter()
@@ -374,8 +372,12 @@ impl<S: 'static> Link<S> {
         if let Some((id, at)) = moved {
             print = print.text(id.as_str()).floats(&at);
         }
-        self.base.stage.show(&shared.key, print.end(), |_| {
-            Drawing::Flat(Rc::new(Drawing2::new(&Look2 {
+        self.base.stage.show(&shared.key, print.end(), |old| {
+            let old = match &old {
+                Some(Drawing::Flat(old)) => Some(&**old),
+                _ => None,
+            };
+            let look = Look2 {
                 scene,
                 camera,
                 size,
@@ -383,7 +385,8 @@ impl<S: 'static> Link<S> {
                 hover: shared.hover.as_ref(),
                 moved,
                 tokens,
-            })))
+            };
+            Drawing::Flat(Rc::new(Drawing2::new(&look, old)))
         })
     }
 
