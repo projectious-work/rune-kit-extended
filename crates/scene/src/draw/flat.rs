@@ -1,5 +1,9 @@
 //! Triangles of a 2D scene in points of its view, the same for the GPU and the CPU.
 
+mod lamps;
+mod many;
+mod shadow;
+
 use std::collections::BTreeSet;
 use std::f32::consts::TAU;
 use std::ops::Range;
@@ -7,8 +11,9 @@ use std::sync::Arc;
 
 use rune_kit_extended::model::base::Id;
 
+pub(crate) use self::shadow::Edge;
 use super::{bytes, grid_step};
-use crate::flat::{Camera2, Figure, Object2, Picture, Scene2};
+use crate::flat::{Camera2, Figure, Object2, Picture, Scene2, corners};
 use crate::tone::{SceneTokens, srgb};
 
 /// A corner of a triangle.
@@ -17,16 +22,39 @@ use crate::tone::{SceneTokens, srgb};
 pub(crate) struct Vertex2 {
     /// In points of the view.
     pub(crate) at: [f32; 2],
-    /// In pixels of the picture.
+    /// In pixels of the picture, or from -1 to 1 across something round or a light.
     pub(crate) uv: [f32; 2],
     /// sRGB, not multiplied by its opacity.
     pub(crate) color: [u8; 4],
+    pub(crate) look: Look,
+}
+
+/// How a corner takes its color.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Look {
+    /// 255 if light does not matter to it, else 0.
+    pub(crate) own: u8,
+    /// 255 if it adds to what is below, else 0.
+    pub(crate) adds: u8,
+    /// 0, or 1 to 255 for something round, from a sharp to a soft edge.
+    pub(crate) round: u8,
+    /// Nothing; the size has to be a multiple of four.
+    pub(crate) rest: u8,
 }
 
 /// Triangles that share a picture or have none.
 #[derive(Clone, Debug)]
 pub(crate) struct Batch {
     pub(crate) picture: Option<Arc<Picture>>,
+    pub(crate) corners: Range<u32>,
+}
+
+/// What the lamps of a scene reach.
+#[derive(Clone, Debug)]
+pub(crate) struct Lit {
+    /// The light that is everywhere.
+    pub(crate) everywhere: [f32; 3],
     pub(crate) corners: Range<u32>,
 }
 
@@ -39,6 +67,9 @@ pub(crate) struct Drawing2 {
     pub(crate) vertices: Vec<Vertex2>,
     pub(crate) corners: Vec<u32>,
     pub(crate) batches: Vec<Batch>,
+    pub(crate) lit: Option<Lit>,
+    /// The look of the corners that come next.
+    look: Look,
 }
 
 /// What a view shows of a 2D scene.
@@ -67,13 +98,17 @@ impl Drawing2 {
             size: look.size,
             ..Drawing2::default()
         };
+        if let Some(lighting) = look.scene.lighting() {
+            drawing.lamps(look, lighting);
+            // The ground is lit too, so it has to be a figure.
+            let ground = bytes(std::mem::take(&mut drawing.background));
+            let [wide, high] = look.size;
+            drawing.fan(&corners([0.0, 0.0, wide, high]), ground);
+        }
         drawing.grid(look);
         for object in look.scene.from_below() {
-            let at = match look.moved {
-                Some((id, at)) if *id == object.id => at,
-                _ => object.at,
-            };
-            let middle = look.camera.to_view(at, look.size);
+            let place = look.place(object);
+            let middle = place.middle;
             let reach = object.figure.reach() * look.camera.zoom + RING + RING_GAP;
             let shows = (0..2).all(|axis| {
                 let size = look.size.get(axis).copied().unwrap_or(0.0);
@@ -83,11 +118,6 @@ impl Drawing2 {
             if !shows {
                 continue;
             }
-            let place = Place {
-                middle,
-                turn: object.turn.sin_cos(),
-                zoom: look.camera.zoom,
-            };
             let ring = if look.selection.contains(&object.id) {
                 Some(tokens.selection)
             } else if look.hover == Some(&object.id) {
@@ -96,18 +126,44 @@ impl Drawing2 {
                 None
             };
             if let Some(ring) = ring {
+                drawing.look.own = 255;
                 drawing.ring(object, place, bytes(srgb(ring)));
             }
             let [color, _] = tokens.colors(object.tone);
+            drawing.look.own = if object.glows { 255 } else { 0 };
             drawing.figure(object, place, bytes(srgb(color)));
+            drawing.look = Look::default();
         }
         drawing
     }
 
     fn vertex(&mut self, at: [f32; 2], color: [u8; 4]) -> u32 {
-        let uv = [0.0; 2];
-        self.vertices.push(Vertex2 { at, uv, color });
+        self.vertex_at(at, [0.0; 2], color)
+    }
+
+    fn vertex_at(&mut self, at: [f32; 2], uv: [f32; 2], color: [u8; 4]) -> u32 {
+        let look = self.look;
+        self.vertices.push(Vertex2 {
+            at,
+            uv,
+            color,
+            look,
+        });
         self.vertices.len() as u32 - 1
+    }
+
+    /// Two triangles from four corners in order around them, each with its place in the picture.
+    fn quad(
+        &mut self,
+        picture: Option<&Arc<Picture>>,
+        corners: [([f32; 2], [f32; 2]); 4],
+        color: [u8; 4],
+    ) {
+        let first = self.vertices.len() as u32;
+        for (at, uv) in corners {
+            self.vertex_at(at, uv, color);
+        }
+        self.push(picture, [0, 1, 2, 0, 2, 3].map(|i| first + i));
     }
 
     /// Adds corners of triangles to the batch of `picture`.
@@ -226,7 +282,6 @@ impl Drawing2 {
                 height,
                 mirrored,
             } => {
-                let first = self.vertices.len() as u32;
                 let (x, y) = (width / 2.0, height / 2.0);
                 let x = if *mirrored { -x } else { x };
                 let (u, v) = (*left as f32, *top as f32);
@@ -237,13 +292,11 @@ impl Drawing2 {
                     ([x, y], [right, bottom]),
                     ([-x, y], [u, bottom]),
                 ];
-                for (corner, uv) in corners {
-                    let at = place.at(corner);
-                    let color = [255; 4];
-                    self.vertices.push(Vertex2 { at, uv, color });
-                }
-                self.push(Some(picture), [0, 1, 2, 0, 2, 3].map(|i| first + i));
+                let corners = corners.map(|(corner, uv)| (place.at(corner), uv));
+                self.quad(Some(picture), corners, [255; 4]);
             }
+            Figure::Tiles(tiles) => self.tiles(tiles, place),
+            Figure::Sparks(sparks) => self.sparks(sparks, place),
         }
     }
 
@@ -277,6 +330,27 @@ impl Drawing2 {
                 let width = width * place.zoom + 2.0 * (RING + RING_GAP);
                 self.line(&points, false, width, color);
             }
+            Figure::Tiles(tiles) => {
+                let [right, bottom] = tiles.end();
+                let outline = corners([-gap, -gap, right + gap, bottom + gap]);
+                self.line(&outline.map(|p| place.at(p)), true, RING, color);
+            }
+            Figure::Sparks(_) => {}
+        }
+    }
+}
+
+impl Look2<'_> {
+    /// Where an object is, also while it is moved.
+    fn place(&self, object: &Object2) -> Place {
+        let at = match self.moved {
+            Some((id, at)) if *id == object.id => at,
+            _ => object.at,
+        };
+        Place {
+            middle: self.camera.to_view(at, self.size),
+            turn: object.turn.sin_cos(),
+            zoom: self.camera.zoom,
         }
     }
 }
@@ -296,6 +370,16 @@ impl Place {
         [
             self.middle[0] + (x * cos - y * sin) * self.zoom,
             self.middle[1] + (x * sin + y * cos) * self.zoom,
+        ]
+    }
+
+    /// The place of the object that is here in the view.
+    fn back(self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let (sin, cos) = self.turn;
+        let (x, y) = (x - self.middle[0], y - self.middle[1]);
+        [
+            (x * cos + y * sin) / self.zoom,
+            (y * cos - x * sin) / self.zoom,
         ]
     }
 

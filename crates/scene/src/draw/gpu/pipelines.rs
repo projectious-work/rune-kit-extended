@@ -14,6 +14,7 @@ pub(super) struct Pipelines {
     place_module: wgpu::ShaderModule,
     sampler: wgpu::Sampler,
     pub(super) flat: wgpu::RenderPipeline,
+    pub(super) lamps: wgpu::RenderPipeline,
     pub(super) solid: wgpu::RenderPipeline,
     pub(super) clear: wgpu::RenderPipeline,
     pub(super) ring: wgpu::RenderPipeline,
@@ -38,7 +39,18 @@ struct Recipe<'a> {
     buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
     cull: Option<wgpu::Face>,
     depth: Depth,
+    blend: wgpu::BlendState,
 }
+
+/// Adds to what is there.
+const ADD: wgpu::BlendState = wgpu::BlendState {
+    color: wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    },
+    alpha: wgpu::BlendComponent::OVER,
+};
 
 const UNIFORM: wgpu::BindingType = wgpu::BindingType::Buffer {
     ty: wgpu::BufferBindingType::Uniform,
@@ -119,7 +131,7 @@ fn pipeline(device: &wgpu::Device, recipe: &Recipe<'_>) -> wgpu::RenderPipeline 
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format: FORMAT,
-                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                blend: Some(recipe.blend),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
@@ -171,13 +183,17 @@ impl Pipelines {
         let place_layout = layout(device, &[UNIFORM, picture(true), filtering]);
         let of = |groups: &[Option<&wgpu::BindGroupLayout>]| groups_of(device, groups);
         let only_view = of(&[Some(&view_layout)]);
-        let with_picture = of(&[Some(&view_layout), Some(&picture_layout)]);
+        let with_pictures = of(&[
+            Some(&view_layout),
+            Some(&picture_layout),
+            Some(&picture_layout),
+        ]);
         let with_cloud = of(&[Some(&view_layout), Some(&cloud_layout)]);
 
         let (vertex, instance) = (wgpu::VertexStepMode::Vertex, wgpu::VertexStepMode::Instance);
         let (two, three, four) = (Kind::Float32x2, Kind::Float32x3, Kind::Float32x4);
         let color = Kind::Unorm8x4;
-        let corner2 = attributes(0, &[two, two, color]);
+        let corner2 = attributes(0, &[two, two, color, color]);
         let corner3 = attributes(0, &[three, three, three, Kind::Float32]);
         let uses = attributes(4, &[four, four, four, color, color, two]);
         let points = attributes(1, &[four]);
@@ -187,6 +203,7 @@ impl Pipelines {
         let greater = wgpu::CompareFunction::GreaterEqual;
         let always = wgpu::CompareFunction::Always;
         let depth = |write, compare| Depth { write, compare };
+        let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
         let flat = module(device, wgsl::flat());
         let solid = module(device, wgsl::solid());
         let lines = module(device, wgsl::lines());
@@ -198,6 +215,7 @@ impl Pipelines {
             buffers: &[buffer(&corner3, vertex), buffer(&uses, instance)],
             cull: None,
             depth: depth(true, greater),
+            blend: over,
         };
         let line = Recipe {
             module: &lines,
@@ -207,18 +225,27 @@ impl Pipelines {
             buffers: &[buffer(&strokes, instance)],
             cull: None,
             depth: depth(false, greater),
+            blend: over,
+        };
+        let figure = Recipe {
+            module: &flat,
+            vertex: "flat_corner",
+            fragment: "flat_color",
+            layout: &with_pictures,
+            buffers: &[buffer(&corner2, vertex)],
+            cull: None,
+            depth: depth(false, always),
+            blend: over,
         };
         Pipelines {
-            flat: pipeline(
+            flat: pipeline(device, &figure),
+            lamps: pipeline(
                 device,
                 &Recipe {
-                    module: &flat,
-                    vertex: "flat_corner",
-                    fragment: "flat_color",
-                    layout: &with_picture,
-                    buffers: &[buffer(&corner2, vertex)],
-                    cull: None,
-                    depth: depth(false, always),
+                    fragment: "lamp_color",
+                    layout: &only_view,
+                    blend: ADD,
+                    ..figure
                 },
             ),
             solid: pipeline(device, &body),
