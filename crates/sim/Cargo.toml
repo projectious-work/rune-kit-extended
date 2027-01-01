@@ -14,7 +14,7 @@ workspace = true
 # No crate of the Rune repository, and nothing optional by default (RKA-087).
 [features]
 default = []
-serde = ["dep:serde"]
+serde = ["dep:serde", "rapier2d?/serde-serialize", "rapier3d?/serde-serialize"]
 physics-2d = ["dep:rapier2d"]
 physics-3d = ["dep:rapier3d"]
 # Steps of the physics on several processor cores, with the same result.
@@ -36,3 +36,8 @@ rapier3d = { version = "0.36", optional = true, default-features = false, featur
 [dev-dependencies]
 # Messages and recordings have to keep numbers to the bit.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# How long steps, copies and frames take, for docs/performance.md.
+[[example]]
+name = "measure"
+required-features = ["physics-3d", "physics-threads", "tree"]

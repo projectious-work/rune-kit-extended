@@ -97,6 +97,10 @@ impl Streams {
         }
     }
 
+    pub(crate) fn seed(&self) -> u64 {
+        self.seed
+    }
+
     /// The stream of `purpose`.
     pub fn stream(&mut self, purpose: &str) -> &mut Random {
         let seed = self.seed;

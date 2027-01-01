@@ -129,6 +129,9 @@ fn vector(point: Point, what: &'static str) -> Result<Vector, SimError> {
 mod body;
 #[path = "joint.rs"]
 mod joint;
+#[cfg(feature = "serde")]
+#[path = "save.rs"]
+mod save;
 #[path = "search.rs"]
 mod search;
 #[path = "shape.rs"]
@@ -140,6 +143,8 @@ mod vehicle {
     use crate::Digest;
 
     #[derive(Clone, Debug)]
+    #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+    #[cfg_attr(feature = "serde", serde(bound = ""))]
     pub struct Vehicles<K>(std::marker::PhantomData<K>);
 
     impl<K> Default for Vehicles<K> {
@@ -152,6 +157,13 @@ mod vehicle {
         pub fn forget(&mut self, _: &K) {}
         pub fn step(&mut self, _: &mut PhysicsWorld) {}
         pub fn digest(&self, _: &mut Digest) {}
+        #[cfg(feature = "serde")]
+        pub fn fit(
+            &self,
+            _: impl Fn(&K) -> Option<super::rapier::prelude::RigidBodyHandle>,
+        ) -> bool {
+            true
+        }
     }
 }
 #[path = "soft.rs"]

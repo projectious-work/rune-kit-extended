@@ -502,3 +502,77 @@ fn plt021_a_feed_and_a_mirror_keep_their_limits() {
     }
     assert_eq!(feed.outgoing().unwrap().base, None);
 }
+
+/// A game of physics: whoever joins gets a ball, and its command pushes it.
+#[cfg(feature = "physics-2d")]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Pit(rune_kit_extended_sim::physics::d2::World<u32>);
+
+#[cfg(feature = "physics-2d")]
+impl Model for Pit {
+    type Command = Turn<[f32; 2]>;
+    type State = Vec<[f32; 2]>;
+    fn step(&mut self, step: &mut Step<'_, Turn<[f32; 2]>>) {
+        use rune_kit_extended_sim::physics::d2::{Body, Shape};
+        for turn in step.commands {
+            let _ = match turn {
+                Turn::Joined(player) => {
+                    let ball = Body::dynamic(Shape::Ball { radius: 0.5 });
+                    self.0.insert(player.0, ball.at([0.0, 4.0]))
+                }
+                Turn::Left(player) => self.0.remove(&player.0),
+                Turn::Does(player, push) => self.0.push(&player.0, *push),
+            };
+        }
+        self.0.step();
+    }
+    fn state(&self) -> Vec<[f32; 2]> {
+        self.0.placements().map(|(_, place)| place.at).collect()
+    }
+    fn digest(&self, digest: &mut Digest) {
+        self.0.digest(digest);
+    }
+}
+
+#[cfg(feature = "physics-2d")]
+#[test]
+fn plt007_a_player_joins_a_running_game_of_physics() {
+    use rune_kit_extended_sim::physics::d2::{Body, Shape, SoftBody, World};
+    let mut world = World::new([0.0, -9.81], STEP).unwrap();
+    let floor = Shape::Box { half: [20.0, 0.5] };
+    world
+        .insert(900, Body::fixed(floor).at([0.0, -0.5]))
+        .unwrap();
+    let cushion = SoftBody::block([1.5, 0.5], 0.25).mass(3.0);
+    world.insert_soft(901, cushion.at([0.0, 1.0])).unwrap();
+    let mut server = Server::new(Pit(world), STEP, 3).unwrap();
+    let mut clients: Vec<Client<Pit, [f32; 2]>> = Vec::new();
+    for frame in 0..600_u32 {
+        if frame == 0 || frame == 200 {
+            let player = PlayerId(clients.len() as u32 + 1);
+            server.join(player).unwrap();
+            clients.push(Client::new(player));
+        }
+        for client in &mut clients {
+            if client.is_ready() && frame.is_multiple_of(50) {
+                client.send([0.3, 1.0]).unwrap();
+            }
+            client.advance(STEP);
+            if let Some(message) = client.outgoing() {
+                server.receive(client.player(), message).unwrap();
+            }
+            if let Some(message) = server.outgoing(client.player()) {
+                let text = serde_json::to_string(&message).unwrap();
+                client
+                    .receive(serde_json::from_str(&text).unwrap())
+                    .unwrap();
+            }
+        }
+        server.advance(STEP);
+    }
+    for client in &clients {
+        let status = client.status();
+        assert!(client.is_ready() && !status.lost);
+        assert_eq!(status.welcomes, 1, "the copy never went astray");
+    }
+}

@@ -52,6 +52,8 @@ pub struct Soft {
     world: World<Thing>,
     clock: SimClock,
     last: Option<f64>,
+    /// The size for which the camera stands right.
+    size: Option<[f32; 2]>,
     stones: u32,
     tears: usize,
     ball: Arc<Mesh>,
@@ -151,6 +153,7 @@ impl Soft {
             world: world()?,
             clock,
             last: None,
+            size: None,
             stones: 0,
             tears: 0,
             ball: Arc::new(Mesh::ball(0.3)?),
@@ -212,9 +215,21 @@ impl Soft {
             self.world.step();
             self.tears += self.world.torn().len();
         }
+        self.stand();
         let drawn = self.draw();
         debug_assert!(drawn.is_ok(), "{drawn:?}");
         true
+    }
+
+    /// Steps back where the canvas is narrow, until everything fits.
+    fn stand(&mut self) {
+        let size = self.state.size();
+        if let Some([wide, high]) = size.filter(|_| size != self.size) {
+            let distance = 12.5 * (1.5 * high / wide.max(1.0)).max(1.0);
+            let camera = self.state.camera();
+            self.state.set_camera(Camera3 { distance, ..camera });
+            self.size = size;
+        }
     }
 
     pub fn rest(&mut self) {

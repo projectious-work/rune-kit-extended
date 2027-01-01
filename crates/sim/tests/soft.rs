@@ -272,6 +272,52 @@ fn sft011_a_run_repeats_to_the_bit() {
     assert_eq!(again.latest().digest, run.latest().digest);
 }
 
+#[cfg(feature = "serde")]
+#[test]
+fn sft013_a_stored_world_keeps_its_soft_bodies() {
+    let mut world = room();
+    let held = [-0.5, 2.0, 0.0];
+    let sheet = d3::SoftBody::cloth([0.5, 0.5], 0.25).tears_at(0.2);
+    let sheet = sheet.at([0.0, 2.0, 0.0]).held_near(held, 0.3);
+    world.insert_soft("sheet", sheet).unwrap();
+    let cushion = d3::SoftBody::block([0.4; 3], 0.4).at([3.0, 0.6, 0.0]);
+    world.insert_soft("cushion", cushion).unwrap();
+    for _ in 0..20 {
+        world.step();
+    }
+    world.push_soft(&"sheet", [60.0, 0.0, 0.0]).unwrap();
+    for _ in 0..20 {
+        world.step();
+    }
+    assert!(world.soft(&"sheet").unwrap().parts > 1, "it tore");
+    // Just taken out: its contacts still have to end.
+    world.remove(&"cushion").unwrap();
+    let text = serde_json::to_string(&world).unwrap();
+    let mut read: d3::World<&str> = serde_json::from_str(&text).unwrap();
+    assert_eq!(read.torn(), world.torn());
+    for n in 0..120 {
+        assert_eq!(read.step(), world.step(), "step {n}");
+        assert_eq!(read.soft(&"sheet"), world.soft(&"sheet"), "step {n}");
+    }
+    // Only the list of soft bodies changes; `serde_json::Value` cannot hold all numbers of the rest.
+    let at = text.find(r#""soft":"#).unwrap() + 7..text.find(r#","torn":"#).unwrap();
+    let good: serde_json::Value = serde_json::from_str(&text[at.clone()]).unwrap();
+    let changes: [fn(&mut serde_json::Value); 3] = [
+        |soft| *soft = serde_json::json!([]),
+        |soft| soft[0][0] = "floor".into(),
+        |soft| soft[0][1]["pieces"][0] = soft[0][1]["pieces"][1].clone(),
+    ];
+    for (n, change) in changes.into_iter().enumerate() {
+        let mut soft = good.clone();
+        change(&mut soft);
+        let mut text = text.clone();
+        text.replace_range(at.clone(), &soft.to_string());
+        let read = serde_json::from_str::<d3::World<&str>>(&text);
+        let refused = read.err().unwrap().to_string();
+        assert!(refused.contains("do not fit"), "{n}: {refused}");
+    }
+}
+
 #[test]
 fn sft012_a_copy_goes_on_to_the_bit() {
     let digest = |world: &d3::World<u8>| {

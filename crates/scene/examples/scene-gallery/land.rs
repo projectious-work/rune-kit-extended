@@ -90,7 +90,14 @@ fn roof() -> Result<Mesh, SceneError> {
     let corners = [[-wide, -wide], [wide, -wide], [wide, wide], [-wide, wide]];
     let mut points: Vec<[f32; 3]> = corners.map(|[x, z]| [x, -high, z]).into();
     points.push([0.0, high, 0.0]);
-    let sides = [[0, 4, 1], [1, 4, 2], [2, 4, 3], [3, 4, 0], [0, 1, 2], [0, 2, 3]];
+    let sides = [
+        [0, 4, 1],
+        [1, 4, 2],
+        [2, 4, 3],
+        [3, 4, 0],
+        [0, 1, 2],
+        [0, 2, 3],
+    ];
     Mesh::new(points, None, None, sides.into())
 }
 

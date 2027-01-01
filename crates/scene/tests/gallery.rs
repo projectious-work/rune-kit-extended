@@ -150,3 +150,26 @@ fn dtw002_one_selection_for_scene_table_chart_and_plan() {
             .contains("Switch on Mill")
     );
 }
+
+/// How long a frame of the large world takes, with loading: `cargo test --release -- --ignored
+/// --nocapture lwd_speed`.
+#[test]
+#[ignore = "a measurement, not a check"]
+#[allow(clippy::disallowed_methods, reason = "it measures real time")]
+fn lwd_speed() {
+    let mut app = on_page(Page::Land, 1);
+    let mut times: Vec<f64> = (0..1_200_u32)
+        .map(|n| {
+            let start = std::time::Instant::now();
+            app.land.frame(f64::from(n) / 60.0);
+            start.elapsed().as_secs_f64() * 1e3
+        })
+        .collect();
+    let first = times.drain(..60).fold(0.0, f64::max);
+    times.sort_by(f64::total_cmp);
+    println!(
+        "first second: at most {first:.1} ms; then half below {:.2} ms, at most {:.1} ms",
+        times[times.len() / 2],
+        times[times.len() - 1]
+    );
+}

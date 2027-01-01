@@ -14,6 +14,7 @@ use crate::{Digest, SimError};
 
 /// A wheel of a vehicle. Vehicles look along +z of their body, and +y is up.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Wheel {
     /// Where its spring begins, seen from the body.
     pub at: Point,
@@ -78,6 +79,7 @@ impl Wheel {
 
 /// What a driver does.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Driving {
     /// The force of the engine in newtons, shared by the driven wheels; less than 0 backwards.
     pub engine: f32,
@@ -99,6 +101,7 @@ pub struct WheelPlace {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 struct Vehicle {
     wheels: Vec<Wheel>,
     driving: Driving,
@@ -266,5 +269,30 @@ impl<K: Clone + Ord> World<K> {
             }
         });
         Some(wheels.collect())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<K: serde::Serialize> serde::Serialize for Vehicles<K> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de, K: Ord + serde::Deserialize<'de>> serde::Deserialize<'de> for Vehicles<K> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let all = Vec::<(K, Vehicle)>::deserialize(deserializer)?;
+        Ok(Vehicles(all.into_iter().collect()))
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<K: Ord> Vehicles<K> {
+    /// Whether each vehicle belongs to a body of the world.
+    pub fn fit(&self, body: impl Fn(&K) -> Option<RigidBodyHandle>) -> bool {
+        self.0
+            .iter()
+            .all(|(id, vehicle)| body(id) == Some(vehicle.controller.chassis))
     }
 }

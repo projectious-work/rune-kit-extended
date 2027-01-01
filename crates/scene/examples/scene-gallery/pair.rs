@@ -530,7 +530,11 @@ pub fn view(app: &App, cx: &mut Cx<App>, kit: &Kit, stage: &Stage) -> El {
         .self_stretch()
         .min_h(0.0)
         .gap(space.group)
-        .child(side("Your computer: you play on the left", one, &pair.seats[0]))
+        .child(side(
+            "Your computer: you play on the left",
+            one,
+            &pair.seats[0],
+        ))
         .child(side("The other computer", two, &pair.seats[1]))
         .on_key_preview(|a: &mut App, event, _| {
             let Some(at) = way(event) else { return false };

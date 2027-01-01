@@ -1,12 +1,16 @@
 //! Ropes, cloth and bodies that give way: points held together by springs, in the same world as the
 //! rigid bodies.
 
+#[cfg(feature = "serde")]
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use super::rapier::prelude::{
     ActiveCollisionTypes, ActiveEvents, ColliderBuilder, SoftBodyBuilder, SoftBodyCellModel,
     SoftBodyEdgeKind, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients, Vector,
 };
+#[cfg(feature = "serde")]
+use super::rapier::prelude::{ColliderHandle, PhysicsWorld};
 use super::world::World;
 use super::{FACE, Point, Turn, UPRIGHT, soft_ball, soft_block, soft_cloth, to_rotation, vector};
 use crate::physics::{MAX_SOFT_POINTS, size_of};
@@ -241,10 +245,33 @@ pub struct SoftShape {
 
 /// What the world keeps of a soft body.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub(super) struct Soft {
     /// The body, and the pieces that came off.
     pieces: Vec<SoftBodyHandle>,
     rope: bool,
+}
+
+#[cfg(feature = "serde")]
+impl Soft {
+    pub(super) fn count(&self) -> usize {
+        self.pieces.len()
+    }
+
+    /// Whether all pieces are there, each once.
+    pub(super) fn is_in(&self, physics: &PhysicsWorld) -> bool {
+        let all: BTreeSet<_> = self.pieces.iter().map(|p| p.into_raw_parts()).collect();
+        let there = |piece: &SoftBodyHandle| physics.soft_bodies.get(*piece).is_some();
+        all.len() == self.pieces.len() && self.pieces.iter().all(there)
+    }
+
+    pub(super) fn surfaces(&self, physics: &PhysicsWorld) -> Vec<ColliderHandle> {
+        let pieces = self.pieces.iter();
+        let bodies = pieces.filter_map(|piece| physics.soft_bodies.get(*piece));
+        bodies
+            .flat_map(|b| b.meshes().map(|m| m.collider()))
+            .collect()
+    }
 }
 
 impl<K: Clone + Ord> World<K> {
