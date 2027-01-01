@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
+use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::drawing::{
     Circuit, CircuitPart, DeviceKind, GateKind, Logic, LogicPart, PartKind, Picture, Sketch,
     Spacing, Type,
@@ -194,4 +195,22 @@ fn cir046_every_text_has_a_german_form() {
         assert!(!pen.finish().is_cut());
     }
     assert!(asked.into_inner() > 50);
+}
+
+/// A wire with very many points and ends costs no more than a moment, and keeps its far points.
+#[test]
+fn a_long_wire_follows_soon() {
+    let mut text = String::from("R0 resistor 0, 0 -> 0, 4\n");
+    for at in 1..=498 {
+        text.push_str(&format!("g{at} ground at {}, 0\n", at * 2));
+    }
+    let points: Vec<_> = (0..1000).map(|x| format!("{x}, 0")).collect();
+    text.push_str(&format!("wire {}\n", points.join(" -> ")));
+    let begin = std::time::Instant::now();
+    let (range, by) = Circuit::moved(&text, &Id::new("R0"), [30.0, -3.0]).unwrap();
+    assert!(begin.elapsed().as_secs() < 2, "{:?}", begin.elapsed());
+    text.replace_range(range, &by);
+    assert!(text.ends_with(" -> 998, 0 -> 999, 0\n"));
+    let circuit = Circuit::parse(&text).unwrap();
+    assert_eq!(circuit.connected(&Id::new("R0")).len(), 498);
 }

@@ -8,6 +8,7 @@ use super::capacity_state::CapacityState;
 use super::common::{amount, handled, rule};
 use super::parts::words;
 use super::resource::{COLUMN, NAMES};
+use crate::model::base::effort;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{ChartTokens, measures, overline};
 
@@ -79,7 +80,11 @@ pub(super) fn table<S: 'static>(
     let layout = measures(kit);
     let says = Says::of(link, state);
     let at = state.row;
-    let who = state.capacity().lines().get(at).map(|l| l.name.clone());
+    let who = state
+        .capacity()
+        .lines()
+        .get(at)
+        .map(|l| effort::name(&l.name));
     let who = who.unwrap_or_default();
     let title = fill(&messages.capacity_table_of, &[("name", &who)]);
     let head = [

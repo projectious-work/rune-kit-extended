@@ -1,6 +1,7 @@
 //! Logic diagrams: values, places and wires.
 
 use super::arrange::{LogicPlaces, places};
+use super::route::{Net, crossings};
 use super::{
     GateKind, Logic, LogicKind, LogicPart, MOST_LOGIC_LINKS, MOST_LOGIC_PARTS, Norm, Signal,
 };
@@ -399,4 +400,30 @@ fn cir013_two_outputs_of_a_block_need_two_names() {
     assert!(block(["Q", "P"]).is_ok());
     let twice = block(["Q", "Q"]);
     assert!(matches!(twice, Err(ModelError::DuplicateId { id }) if id == Id::new("Q")));
+}
+
+#[test]
+fn crossings_are_those_of_all_pairs() {
+    let mut seed = 5;
+    for _ in 0..300 {
+        let count = 2 + next(&mut seed) % 12;
+        let mut ends = || -> Vec<f32> {
+            let count = next(&mut seed) % 4;
+            (0..count).map(|_| (next(&mut seed) % 20) as f32).collect()
+        };
+        let all: Vec<[Vec<f32>; 2]> = (0..count).map(|_| [ends(), ends()]).collect();
+        let nets = all.iter().map(|[left, right]| Net::new(left, right));
+        let nets: Vec<_> = nets.filter(|n| n.left.len() + n.right.len() > 1).collect();
+        let within = |ends: &[f32], [low, high]: [f32; 2]| {
+            ends.iter().filter(|y| **y > low && **y < high).count()
+        };
+        let cost = |a: usize, b: usize| {
+            within(nets[b].left, nets[a].span) + within(nets[a].right, nets[b].span)
+        };
+        let pairs = (0..nets.len()).flat_map(|a| (0..a).map(move |b| (a, b)));
+        let alone: usize = pairs.map(|(a, b)| cost(a, b).min(cost(b, a))).sum();
+        assert_eq!(crossings(&nets), alone);
+        let turned: Vec<_> = nets.iter().rev().copied().collect();
+        assert_eq!(crossings(&turned), alone);
+    }
 }

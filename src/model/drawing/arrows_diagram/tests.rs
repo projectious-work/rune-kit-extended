@@ -178,7 +178,7 @@ fn ndg_020_arrows_across_the_whole_grid_are_drawn() {
 #[test]
 fn a_way_runs_into_a_box_or_past_it() {
     let rect = [10.0, 10.0, 20.0, 10.0];
-    let hits = |from, to| paint::runs_into(from, to, rect);
+    let hits = |from, to| super::super::lines::runs_into(from, to, rect);
     assert!(hits([0.0, 15.0], [40.0, 15.0]));
     assert!(hits([40.0, 25.0], [20.0, 5.0]));
     assert!(hits([15.0, 12.0], [16.0, 13.0]));

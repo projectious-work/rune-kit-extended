@@ -2,7 +2,7 @@
 
 use super::chen::{Chen, Owner};
 use super::feet::{FOOT, Feet};
-use super::ways::{Bounds, around, beside, meets, overlap};
+use super::ways::{Blocks, Bounds, Room, around, beside, meets, overlap};
 use super::{
     Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
     MOST_RELATION_ENDS, MOST_RELATIONS, Relation,
@@ -385,4 +385,71 @@ fn rch_023_special_things_have_an_outline_of_their_own() {
     assert_eq!(marks(plain().many(), false, false), (all + 1, 0));
     assert_eq!(marks(plain(), true, false), (all + 1, 0));
     assert_eq!(marks(plain(), false, true), (all + 1, 0));
+}
+
+/// So many lines between two columns need more room than an arrangement takes.
+#[test]
+fn rch_010_as_many_relations_as_allowed_are_drawn() {
+    for (notation, other) in [
+        (EntityNotation::CrowsFoot, "b"),
+        (EntityNotation::CrowsFoot, "a"),
+        (EntityNotation::Chen, "b"),
+    ] {
+        let relations = (0..MOST_RELATIONS).map(|n| {
+            let relation = Relation::new(format!("r{n}"), "r").end("a", Cardinality::One);
+            (1..MOST_RELATION_ENDS).fold(relation, |r, _| r.end(other, Cardinality::ZeroOrMore))
+        });
+        let diagram = EntityDiagram::new(pair(), relations.collect()).expect("a diagram");
+        let mut pen = pen();
+        diagram.notation(notation).sketch(&mut pen);
+        let drawing = pen.finish();
+        assert!(drawing.size().iter().all(|v| v.is_finite() && *v > 0.0));
+    }
+}
+
+/// The squares leave out nothing that a look at everything would find.
+#[test]
+fn a_line_knows_every_block_on_its_way() {
+    let mut seed = 11;
+    let mut point = || [0, 1].map(|_| (next(&mut seed) % 30_000) as f32 / 10.0);
+    let areas: Vec<Bounds> = (0..300).map(|_| around(point(), [60.0, 130.0])).collect();
+    let blocks = Blocks::new(areas.iter().copied(), 0.0);
+    for turn in 0..300 {
+        let a = point();
+        let b = match turn % 3 {
+            0 => [a[0], point()[1]],
+            1 => [point()[0], a[1]],
+            _ => point(),
+        };
+        let mut on_way: Vec<_> = blocks.on_way(a, b).collect();
+        on_way.sort_unstable();
+        for (at, area) in areas.iter().enumerate() {
+            assert!(!meets(a, b, *area) || on_way.binary_search(&at).is_ok());
+        }
+    }
+}
+
+#[test]
+fn a_text_finds_the_same_room_as_by_looking_at_everything() {
+    let mut seed = 7;
+    let mut point = || [0, 1].map(|_| (next(&mut seed) % 30_000) as f32 / 10.0);
+    let boxes: Vec<Bounds> = (0..300).map(|_| around(point(), [60.0, 30.0])).collect();
+    let lines: Vec<_> = (0..200).map(|_| [point(), point()]).collect();
+    let mut room = Room::new(boxes.clone(), lines.clone(), Vec::new());
+    let mut texts: Vec<Bounds> = Vec::new();
+    for _ in 0..200 {
+        let size = [90.0, 14.0];
+        let middles: Vec<_> = (0..8).map(|_| point()).collect();
+        let cost = |middle: &[f32; 2]| {
+            let (area, wide) = (around(*middle, size), around(*middle, [94.0, 18.0]));
+            let boxes = boxes.iter().filter(|b| overlap(wide, **b)).count();
+            let texts = texts.iter().filter(|b| overlap(area, **b)).count();
+            let lines = lines.iter().filter(|[a, b]| meets(*a, *b, area)).count();
+            4 * (boxes + texts) + lines
+        };
+        let best = middles.iter().min_by_key(|middle| cost(middle)).copied();
+        let found = room.take(size, &middles);
+        assert_eq!(Some(found), best);
+        texts.push(around(found, size));
+    }
 }

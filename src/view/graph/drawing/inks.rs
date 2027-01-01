@@ -85,7 +85,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
 
     fn pen(&self, stroke: Stroke) -> Pen {
         Pen {
-            color: self.color(stroke.tone),
+            color: blend(self.color(stroke.tone), self.ground),
             width: self.widths[stroke.weight as usize] * self.scale,
             dash: stroke.dash,
         }
@@ -154,8 +154,9 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
 
     /// Draws what shows that a part is selected; it lies below the drawing.
     pub(super) fn select(&self, area: &Area, out: &mut Vec<Drawn>) {
+        // An opaque color: a clear line that crosses itself often takes long to draw.
         let pen = |width: f32, share: f32| Pen {
-            color: self.highlight.alpha(self.highlight.a * share),
+            color: blend(self.highlight.alpha(self.highlight.a * share), self.ground),
             width,
             dash: Dash::Solid,
         };

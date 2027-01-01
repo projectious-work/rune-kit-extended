@@ -234,6 +234,11 @@ impl CanvasState {
         self.camera = Some(Camera { at, scale });
     }
 
+    /// Whether the ground stands where it stood in the last picture.
+    pub(super) fn stands(&self, camera: &Camera) -> bool {
+        self.others.camera.get() == Some(*camera)
+    }
+
     /// The others who show, with their places.
     fn shown_others(&self) -> impl Iterator<Item = (&Person, &Seen)> {
         let others = &self.others;
@@ -263,7 +268,8 @@ impl CanvasState {
 /// their pointers.
 pub(super) fn others(state: &CanvasState, camera: &Camera, kit: &Kit, key: &str) -> Vec<El> {
     let layout = measures(kit);
-    let glides = state.others.camera.replace(Some(*camera)) == Some(*camera);
+    let glides = state.stands(camera);
+    state.others.camera.set(Some(*camera));
     let view = state.view.get();
     let (mut lines, mut out, mut pointers) = (Vec::new(), Vec::new(), Vec::new());
     let mut flags: BTreeMap<&Id, usize> = BTreeMap::new();

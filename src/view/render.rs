@@ -22,6 +22,8 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
+#[cfg(any(feature = "canvas", feature = "drawings"))]
+mod dashes;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
 #[cfg(feature = "drawings")]

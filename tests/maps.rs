@@ -658,6 +658,26 @@ fn map015_no_name_covers_a_connection_however_many_there_are() {
     assert!(last[0] + last[2] <= free[0], "{last:?} {free:?}");
 }
 
+#[test]
+fn map015_a_name_stays_at_its_place_during_a_zoom() {
+    let places = vec![
+        MapPlace::new("a", "Accra", [-0.2, 5.6]),
+        MapPlace::new("b", "Quito", [-78.5, -0.2]),
+    ];
+    let mut rt = run(MapSpec::new("Places", MapShapes::world()).places("Size", places));
+    let there = |rt: &Runtime<App>| {
+        ["map/label/place-0", "map/label/place-1"].map(|key| rt.presented(key).unwrap().0)
+    };
+    let before = there(&rt);
+    rt.click("map/toolbar/zoom-in");
+    // The next picture, before anything has had time to glide.
+    rt.frame(1.0 / 60.0);
+    let at_once = there(&rt);
+    settle(&mut rt);
+    assert_ne!(before, at_once);
+    assert_eq!(at_once, there(&rt));
+}
+
 // --- J3 on a phone: the map in a page that scrolls ---
 
 struct Phone {

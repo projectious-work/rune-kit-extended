@@ -462,6 +462,27 @@ fn ged078_a_title_changes_in_its_row() {
     assert_eq!(current(&rt), "docs");
 }
 
+#[test]
+// Only to tell how long it takes.
+#[allow(clippy::disallowed_methods)]
+fn ged078_a_title_takes_no_text_that_would_stop_the_application() {
+    let mut rt = run(app());
+    choose(&mut rt, "docs");
+    press(&mut rt, Key::Function(2));
+    typed(&mut rt, "Manual");
+    let start = std::time::Instant::now();
+    rt.paste("->".repeat(60_000));
+    settle(&mut rt);
+    assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+    press(&mut rt, Key::Enter);
+    let proposal = one(&mut rt);
+    assert!(
+        matches!(&proposal.change, PlanChange::Rename { after, .. } if after == "Manual"),
+        "{:?}",
+        proposal.change
+    );
+}
+
 fn choose_keeping(rt: &mut Runtime<App>, task: &str) {
     rt.click(&format!("gantt/row/{task}"));
     settle(rt);
@@ -730,4 +751,37 @@ fn ged081_pictures_of_a_held_row_and_of_a_title() {
         typed(&mut rt, "Interviews");
         save(&mut rt, &format!("title-{look}.png"), size);
     }
+}
+
+#[test]
+// Only to tell how long it takes.
+#[allow(clippy::disallowed_methods)]
+fn ged070_a_task_goes_into_a_very_deep_plan_at_once() {
+    const DEEP: usize = 10_000;
+    // Each task stands before the one that it is part of.
+    let name = |at: usize| format!("t{at}");
+    let tasks = (0..DEEP).rev().map(|at| {
+        let task = Task::group(id(&name(at)), name(at));
+        if at == 0 {
+            task
+        } else {
+            task.parent(id(&name(at - 1)))
+        }
+    });
+    let mut tasks: Vec<Task> = tasks.collect();
+    tasks.push(Task::group(id("last"), "last"));
+    let plan = Plan::new(tasks, Vec::new()).unwrap();
+    let after = TreePlace {
+        parent: Some(id("t0")),
+        before: None,
+    };
+    let change = PlanChange::Place {
+        task: id("last"),
+        before: plan.place_of(&id("last")).unwrap(),
+        after,
+    };
+    let start = std::time::Instant::now();
+    let moved = plan.applied(&change).unwrap();
+    assert!(start.elapsed().as_secs() < 1, "{:?}", start.elapsed());
+    assert_eq!(moved.place_of(&id("last")).unwrap().parent, Some(id("t0")));
 }
