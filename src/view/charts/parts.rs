@@ -1,6 +1,7 @@
 //! The parts of a chart around and above its plot: toolbar, legend, tooltip, the labels of the
 //! reference marks and the markers (`CHT-020`, `CHT-030`, `CHT-042`).
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{Color, El, Tx, TxHandler, col, el, row, text};
@@ -323,6 +324,17 @@ pub(super) fn tooltip<S: 'static>(
 /// A line of a tooltip, with the sign of what it speaks of, if it has one.
 pub(in crate::view) type Line = (Option<Vec<Primitive>>, String);
 
+/// A line of a tooltip, shortened where it is long. Its name becomes shorter and not the value behind it.
+fn told_briefly(line: String) -> String {
+    if let Cow::Borrowed(_) = effort::name(&line) {
+        return line;
+    }
+    match line.rsplit_once(": ") {
+        Some((name, value)) => format!("{}: {}", effort::name(name), effort::name(value)),
+        None => effort::name(&line).into_owned(),
+    }
+}
+
 /// The tooltip of the chart under `key`: a title and lines, where `place` puts a box of its
 /// size. It has no handlers, so it takes no pointer input.
 pub(in crate::view) fn card(
@@ -333,9 +345,9 @@ pub(in crate::view) fn card(
     place: impl FnOnce([f32; 2]) -> [f32; 2],
 ) -> El {
     // Names and texts of others are shortened first, as in all views.
-    let title = effort::name(&title).into_owned();
+    let title = told_briefly(title);
     let lines = lines.into_iter();
-    let lines: Vec<Line> = lines.map(|(sign, l)| (sign, effort::brief(l))).collect();
+    let lines: Vec<Line> = lines.map(|(sign, l)| (sign, told_briefly(l))).collect();
     let layout = measures(kit);
     let (space, edge) = (layout.space, layout.shape.line);
     let line_height = measure(kit, "0").1.ceil();
@@ -807,6 +819,29 @@ pub(super) fn titled_both(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cht030_the_value_stays_behind_every_name() {
+        let names = [
+            "ยอดขายและการจัดจำหน่ายภาคเหนือของประเทศไทยทั้งหมด",
+            "उत्तरी क्षेत्र की बिक्री और वितरण विभाग",
+            "יְרוּשָׁלַיִם וְהַסְּבִיבָה",
+            "North: sales",
+        ];
+        for name in names {
+            let line = format!("{name}: 1,234");
+            assert_eq!(
+                told_briefly(line.clone()),
+                line,
+                "an everyday name is whole"
+            );
+        }
+        for name in ["sales ".repeat(100), "తెలుగు ".repeat(100)] {
+            let line = told_briefly(format!("{name}: 1,234"));
+            assert!(line.ends_with("…: 1,234"), "{line}");
+            assert!(line.len() < name.len());
+        }
+    }
 
     #[test]
     fn cht020_bars_differ_by_their_fill_and_carry_no_sign() {

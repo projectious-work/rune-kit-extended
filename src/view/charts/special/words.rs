@@ -119,7 +119,10 @@ impl Words<'_> {
     }
 
     pub(super) fn pair(&self, name: &str, value: &str) -> String {
-        fill(&self.texts.pair, &[("name", name), ("value", value)])
+        fill(
+            &self.texts.pair,
+            &[("name", &effort::name(name)), ("value", value)],
+        )
     }
 
     pub(super) fn both(&self, first: &str, second: &str) -> String {
