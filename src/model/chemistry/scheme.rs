@@ -1,5 +1,6 @@
 //! `Scheme`: structures, formulas and arrows beside each other, as in a reaction.
 
+use super::ChemistryError;
 use super::equation::{ArrowKind, Equation, Part};
 use super::sketch::{CAPITAL, Ink, Measure, Sketch, Word};
 use super::structure::{Structure, StructureLook};
@@ -46,6 +47,70 @@ impl Scheme {
     /// A scheme without substances.
     pub fn new() -> Scheme {
         Scheme::default()
+    }
+
+    /// Reads a scheme from a text with a part on each line: a substance as SMILES, with its name between
+    /// quotation marks behind it, or as a formula in `\ce{…}`, and arrows as mhchem writes them, such as
+    /// `->[H2SO4][80 °C]`. Two substances without an arrow between them get a plus sign. Lines that begin
+    /// with `#` are left out.
+    ///
+    /// ```
+    /// # use rune_kit_extended::model::chemistry::Scheme;
+    /// let text = "CC(=O)O \"Acetic acid\"\nCCO \"Ethanol\"\n->[H2SO4]\n\\ce{H2O}";
+    /// let scheme = Scheme::parse(text)?;
+    /// assert_eq!(scheme.text(), "Acetic acid (C₂H₄O₂) + Ethanol (C₂H₆O) → (H₂SO₄) H₂O");
+    /// # Ok::<(), rune_kit_extended::model::chemistry::ChemistryError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Any [`ChemistryError`], with the place of the fault in the whole text.
+    pub fn parse(text: &str) -> Result<Scheme, ChemistryError> {
+        super::characters(text)?;
+        let mut scheme = Scheme::new();
+        let mut atoms = 0;
+        let mut begins = 0;
+        for line in text.split('\n') {
+            let blank = line.chars().take_while(|c| c.is_whitespace()).count();
+            let from = begins + blank;
+            begins += line.chars().count() + 1;
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let moved = |error: ChemistryError| error.moved(from);
+            if line.starts_with(['-', '<']) {
+                let mut parts = Equation::parse(line).map_err(moved)?.parts;
+                match (parts.pop(), parts.is_empty()) {
+                    (Some(part @ Part::Arrow { .. }), true) => scheme.steps.push(Step::Sign(part)),
+                    _ => return Err(ChemistryError::Character { index: from }),
+                }
+            } else if line.starts_with('\\') {
+                let formula = Equation::parse(line).map_err(moved)?;
+                scheme = scheme.formula(formula);
+            } else {
+                let (smiles, name) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+                let structure = Structure::from_smiles(smiles).map_err(moved)?;
+                atoms += structure.atoms();
+                if atoms > super::MAX_ATOMS {
+                    return Err(ChemistryError::TooLarge { limit: "atoms" });
+                }
+                let name = name.trim();
+                scheme = if name.is_empty() {
+                    scheme.structure(structure)
+                } else {
+                    let inner = name.strip_prefix('"').and_then(|n| n.strip_suffix('"'));
+                    let index = from + line.chars().count() - name.chars().count();
+                    let inner = inner.filter(|inner| !inner.contains('"'));
+                    let inner = inner.ok_or(ChemistryError::Character { index })?;
+                    scheme.named(structure, inner)
+                };
+            }
+        }
+        if scheme.is_empty() {
+            return Err(ChemistryError::Empty);
+        }
+        Ok(scheme)
     }
 
     /// The same with a further substance as a structure. A plus sign stands between two substances

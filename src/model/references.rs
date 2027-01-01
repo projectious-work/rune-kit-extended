@@ -4,6 +4,8 @@
 //! It knows the signs of a label, a head and a reference in a text, counts what gets a number, and
 //! says how a reference reads. Where the texts of a document are is up to its reader.
 
+#[cfg(feature = "document-view")]
+mod aid;
 mod count;
 mod marks;
 #[cfg(any(feature = "print", feature = "editors"))]

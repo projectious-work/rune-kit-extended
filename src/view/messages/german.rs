@@ -89,10 +89,10 @@ use super::{
 };
 #[cfg(feature = "math")]
 use super::{MathInputMessages, MathMessages};
+#[cfg(feature = "patterns")]
+use super::{NotationMessages, PeopleMessages, SourceMessages, SwimlaneMessages};
 #[cfg(feature = "notices")]
 use super::{NoticeMessages, TourMessages};
-#[cfg(feature = "patterns")]
-use super::{PeopleMessages, SourceMessages, SwimlaneMessages};
 
 /// Gives types of texts a function with the German ones. It lists each field and has no default to
 /// fall back to, so the compiler names each field that has no German text yet.
@@ -240,6 +240,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(PeopleMessages::german())
         .with_ext(SourceMessages::german())
+        .with_ext(NotationMessages::german())
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]

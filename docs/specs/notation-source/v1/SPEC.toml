@@ -1,0 +1,44 @@
+slug = "notation-source"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Each notation that the library can read gets suggestions, a help and mistakes in words. No new component."
+module = "The aid stands beside the reader of each notation; its German texts stand with the other messages."
+network = "The library opens no connection."
+data = "Nothing is stored; texts stay with the application."
+process = "Each key gives a new text, which is read and drawn at once."
+messages = "Only the application and the components talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A family written in lines"
+caption = "Each person and each couple has a line. The buttons below the text offer what can stand at the caret."
+alt = "A family tree with four generations at the left. At the right a text with a line for each person, buttons for suggestions, and a help with examples."
+file = "design/family.png"
+
+[[view]]
+kind = "screen"
+title = "A chess game and its text"
+caption = "The text is PGN, as chess programs write it. The board shows the move at the caret."
+alt = "A chess board with arrows and the moves of a game. At the right the same game as PGN text, with small buttons and a help."
+file = "design/chess.png"
+
+[[view]]
+kind = "screen"
+title = "Chemical formulas, each with a button to edit it"
+caption = "A list shows its formulas; a press on Edit as text opens the text of one."
+alt = "A list of chemical reactions. The first one shows its text with a help; the others have the button Edit as text."
+file = "design/formulas.png"

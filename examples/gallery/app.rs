@@ -98,9 +98,11 @@ mod viewers;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod whiteboard;
+mod wired;
 mod workbench;
 mod workload;
 mod works;
+mod written;
 
 use rune_kit_extended::view::canvas::CanvasState;
 use rune_kit_extended::view::export::ExportState;

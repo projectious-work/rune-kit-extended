@@ -1,6 +1,8 @@
 //! Changes of who works on the tasks of a plan, beside those of the tasks themselves
 //! (`planning-views`, `PLV-072`).
 
+use std::collections::BTreeSet;
+
 use super::{Assignment, Plan, PlanChange};
 use crate::model::base::{Id, ModelError};
 
@@ -58,6 +60,35 @@ impl WorkChange {
 }
 
 impl Plan {
+    /// The resources whose days a change can alter, for sums that follow each step of a drag. `None`
+    /// where the assignments get other positions, or where it is not worth telling.
+    pub(crate) fn touched(&self, change: &WorkChange) -> Option<Vec<usize>> {
+        let place = |work: &Assignment| {
+            let mut all = self.resources().iter();
+            all.position(|r| r.id() == work.resource())
+        };
+        let mut out = match change {
+            WorkChange::Plan(PlanChange::Time { task, .. }) => {
+                // The summary tasks above get other days too.
+                let mut moved = BTreeSet::new();
+                let mut next = self.position(task);
+                while let Some(at) = next {
+                    moved.insert(at);
+                    next = self.parent_of(at);
+                }
+                let all = self.assigned().iter();
+                let all = all.filter(|[task, _]| moved.contains(task));
+                all.map(|&[_, resource]| resource).collect()
+            }
+            WorkChange::Assign(new) => vec![place(new)?],
+            WorkChange::Reassign { before, after } => vec![place(before)?, place(after)?],
+            WorkChange::Plan(_) | WorkChange::Unassign(_) => return None,
+        };
+        out.sort_unstable();
+        out.dedup();
+        Some(out)
+    }
+
     /// The plan with this change, checked like a new one. A host uses it to accept or to undo. An
     /// assignment that comes back stands last.
     ///

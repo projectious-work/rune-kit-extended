@@ -4,6 +4,7 @@
 //! An [`Algorithm`] is always well formed: every block that opens closes, and an `else` stands in the
 //! `if` that it belongs to. So a view never has to guess how deep a line stands.
 
+mod aid;
 mod inline;
 mod source;
 #[cfg(test)]

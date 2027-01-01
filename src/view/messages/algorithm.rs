@@ -164,9 +164,20 @@ impl AlgorithmMessages {
 
     /// Why a text is no algorithm, for the user who writes it.
     pub fn fault(&self, error: &AlgorithmError) -> String {
+        let fault = self.reason(error.fault());
+        if *error.fault() == AlgorithmFault::Empty {
+            return fault;
+        }
+        let line = error.line().to_string();
+        fill(&self.fault_on_line, &[("line", &line), ("fault", &fault)])
+    }
+
+    /// The same without the line, where the place is shown in another way, such as by a
+    /// [`SourceEditor`](crate::view::patterns::SourceEditor).
+    pub fn reason(&self, fault: &AlgorithmFault) -> String {
         let block = |text: &str, kind| fill(text, &[("words", self.words(kind).0)]);
-        let fault = match error.fault() {
-            AlgorithmFault::Empty => return self.empty.clone(),
+        match fault {
+            AlgorithmFault::Empty => self.empty.clone(),
             AlgorithmFault::TooLong | AlgorithmFault::TooDeep => self.too_much.clone(),
             AlgorithmFault::UnknownCommand(command) => {
                 fill(&self.unknown_command, &[("command", command)])
@@ -175,9 +186,7 @@ impl AlgorithmMessages {
             AlgorithmFault::MissingArgument => self.missing_argument.clone(),
             AlgorithmFault::NotOpen(kind) => block(&self.not_open, *kind),
             AlgorithmFault::NotClosed(kind) => block(&self.not_closed, *kind),
-        };
-        let line = error.line().to_string();
-        fill(&self.fault_on_line, &[("line", &line), ("fault", &fault)])
+        }
     }
 }
 

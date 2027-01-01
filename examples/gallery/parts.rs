@@ -13,7 +13,7 @@ use rune_kit_extended::model::grid::{
 use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune_kit::{Button, Checkbox, Kit};
 use rune_kit_extended::view::document::{
-    DocumentEvent, DocumentLimits, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
+    DocumentEvent, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
 };
 use rune_kit_extended::view::embed::{embed_kinds, embed_views};
 use rune_kit_extended::view::grid::{
@@ -21,7 +21,9 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::Gallery;
+use super::references::{MARKDOWN, rules};
 use super::remote::Remote;
+use super::written::{self, COLUMN_ROWS, Written};
 use super::{layout, phone, space};
 
 /// How many orders the grid holds.
@@ -124,6 +126,8 @@ pub struct Parts {
     accepts: bool,
     said: String,
     document: DocumentState,
+    /// The text of the document.
+    markdown: Written<()>,
     linked: String,
     remote: Remote,
 }
@@ -136,7 +140,9 @@ impl Parts {
         let _ = grid.refresh(&orders);
         let mut document = DocumentState::new("document");
         document.set_kinds(embed_kinds(EmbedLimits::default()));
-        let _ = document.set_source(DOCUMENT, &DocumentLimits::default());
+        document.set_references(Some(rules(false, false, false)));
+        let mut markdown = Written::new(&MARKDOWN, DOCUMENT).with_help();
+        written::show(&mut markdown.draft, &mut document);
         Parts {
             orders,
             grid,
@@ -144,6 +150,7 @@ impl Parts {
             accepts: true,
             said: "Nothing happened yet".into(),
             document,
+            markdown,
             linked: "No link followed yet".into(),
             remote: Remote::new(),
         }
@@ -333,10 +340,22 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
         ));
     let linked = layout::status(k, "document/linked", &state.parts.linked);
     let view = view.build(document, k);
+    let text = written::editor(
+        state,
+        k,
+        ("document/source", COLUMN_ROWS),
+        &state.parts.markdown,
+        |g| Some(&mut g.parts.markdown),
+        |g| {
+            let parts: &mut Parts = &mut g.parts;
+            written::show(&mut parts.markdown.draft, &mut parts.document);
+        },
+    );
     if phone::compact(k).on {
         // The document has no room beside its contents, nor below more lines than needed.
         let main = main.child(view).child(linked);
-        return layout::beside(k, "Contents", main, Some(col().child(outline)));
+        let side = col().gap(space::of(k).section).child(outline).child(text);
+        return layout::beside(k, "Contents and text", main, Some(side));
     }
     let main = main.child(linked).child(layout::card(k, view));
     row()
@@ -345,5 +364,12 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
         .min_h(0.0)
         .gap(space::of(k).section)
         .items_stretch()
-        .children([col().w(200.0).child(outline), main])
+        .children([
+            main,
+            written::column(
+                k,
+                "document/side",
+                [layout::block(k, "Contents", outline), text],
+            ),
+        ])
 }

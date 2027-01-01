@@ -36,6 +36,7 @@ mod syntax;
 mod tests;
 mod texts;
 mod timing;
+mod wave_aid;
 
 pub use arrows_diagram::{
     CommutativeDiagram, DiagramArrow, DiagramCell, DiagramObject, LabelSide, MOST_ARROWS,

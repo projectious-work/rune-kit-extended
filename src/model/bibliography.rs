@@ -5,6 +5,7 @@
 //! that it cites.
 
 mod accents;
+mod aid;
 mod cited;
 mod compose;
 mod date;

@@ -297,7 +297,9 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         if let Some(link) = &link {
             out = out.child(self.next(link, &texts, kit));
         }
-        out = out.child(status(&self.key, self.mistake(&texts), &texts, kit));
+        let drawn = self.draft.mistake().is_some_and(|mistake| mistake.drawn);
+        let mistake = self.mistake(&texts);
+        out = out.child(status(&self.key, mistake, drawn, &texts, kit));
         if self.draft.help && !self.guide.is_empty() {
             out = out.child(self.help(link.as_ref(), &texts, kit));
         }
