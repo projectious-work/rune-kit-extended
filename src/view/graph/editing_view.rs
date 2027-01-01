@@ -9,7 +9,7 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput, glyphs};
 use super::board::Board;
 use super::editing::{
     Carried, Choosing, Doing, Edited, Hand, Landing, Naming, Purpose, Spot, Subject, Tool, handle,
-    reach,
+    keep_short, reach,
 };
 use super::listing::{PAGE, columns, pages, quiet};
 use super::pane;
@@ -425,6 +425,7 @@ pub(super) fn choice<S: 'static, H: Hand<S>>(
         .on_change(move |s: &mut S, tx: &mut Tx| {
             if let Some(choosing) = &mut typed.state(s).edits_mut().choosing {
                 choosing.page = 0;
+                keep_short(&mut choosing.find);
             }
             tx.instant();
         })

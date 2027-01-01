@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use super::lines::{bezier, bow, middle, part_way};
-use super::sketch::{Anchor, Area, Sketch, Stroke, Tone, Type};
+use super::lines::{bezier, bow, crosses_box, middle, part_way, runs_into};
+use super::sketch::{Anchor, Area, Sketch, Stroke, Tone, Type, from_segment};
 use crate::model::base::ModelError;
 use crate::model::graph::{Arrangement, Direction, arrange};
 
@@ -168,17 +168,26 @@ fn apart(a: f32, b: f32) -> f32 {
     d.min(360.0 - d)
 }
 
-/// Points along a line that lie close together.
-pub(super) fn dense(line: &[[f32; 2]]) -> impl Iterator<Item = [f32; 2]> {
-    line.windows(2).flat_map(|pair| {
-        let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
-        let steps = ((bx - ax).hypot(by - ay) / 6.0).ceil().clamp(1.0, 1_000.0);
-        let at = move |n: u16| {
-            let share = f32::from(n) / steps;
-            [ax + (bx - ax) * share, ay + (by - ay) * share]
-        };
-        (0..=steps as u16).map(at)
-    })
+/// Whether the straight way between two points keeps clear of a node.
+fn passes([a, b]: [[f32; 2]; 2], node: &Node) -> bool {
+    let [left, top, w, h] = node.form.bounds(node.at);
+    // Most ways are far away from most nodes.
+    let beyond = |a: f32, b: f32, low: f32, long: f32| {
+        a.max(b) < low - CLEAR || a.min(b) > low + long + CLEAR
+    };
+    if beyond(a[0], b[0], left, w) || beyond(a[1], b[1], top, h) {
+        return true;
+    }
+    match node.form {
+        Form::Disc(r) => from_segment(node.at, a, b) > r + CLEAR,
+        Form::Rect(_) => {
+            let area = Area::Rect([left, top, w, h]);
+            let mut corners = [[0.0, 0.0], [w, 0.0], [0.0, h], [w, h]].into_iter();
+            !runs_into(a, b, [left, top, w, h])
+                && area.distance(a).min(area.distance(b)) > CLEAR
+                && corners.all(|[x, y]| from_segment([left + x, top + y], a, b) > CLEAR)
+        }
+    }
 }
 
 /// The ways of all arrows. `busy` names directions of nodes that something else takes, such as the
@@ -230,8 +239,7 @@ impl<'n> Ways<'n> {
     /// Whether a line keeps clear of the nodes that it does not belong to.
     fn free(&self, line: &[[f32; 2]], ends: [usize; 2]) -> bool {
         self.nodes.iter().enumerate().all(|(at, node)| {
-            let area = node.form.area(node.at);
-            ends.contains(&at) || dense(line).all(|p| area.distance(p) > CLEAR)
+            ends.contains(&at) || line.windows(2).all(|p| passes([p[0], p[1]], node))
         })
     }
 
@@ -341,9 +349,10 @@ pub(super) fn draw(links: &[Link], lines: &[Vec<[f32; 2]>], nodes: &[Node], pen:
         // Lying on a name or a node is worse than touching a line.
         let trouble = |rect: [f32; 4]| {
             let covers = taken.iter().filter(|other| over(rect, **other)).count();
-            let crosses = lines.iter().enumerate().filter(|(at, line)| {
-                *at != own && dense(line).any(|[x, y]| over(rect, [x, y, 0.1, 0.1]))
-            });
+            let crosses = lines
+                .iter()
+                .enumerate()
+                .filter(|(at, line)| *at != own && crosses_box(line, rect));
             10 * covers + crosses.count()
         };
         let mut best = (usize::MAX, at, Anchor::beside(along, left));

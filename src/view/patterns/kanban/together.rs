@@ -3,6 +3,9 @@
 use super::{Board, BoardCard, CardMove};
 use crate::model::base::{Edit, Id, Joint};
 
+/// The work of building one card of a board anew, as [`Joint::cost`] counts it.
+const COST: usize = 50;
+
 /// A card that is put again gets other contents and stays where it is, because only a move changes
 /// its place. A move to a card that has gone elsewhere ends at the end of the column.
 impl Joint for Board {
@@ -46,6 +49,12 @@ impl Joint for Board {
             }
             Err(_) => false,
         }
+    }
+
+    /// Each change builds the board anew.
+    fn cost(&self, changes: &[Self::Change]) -> usize {
+        let all = self.cards().len() + changes.len();
+        all.saturating_mul(COST).saturating_mul(changes.len())
     }
 
     fn inverse(&self, change: &Self::Change) -> Option<Self::Change> {

@@ -246,3 +246,26 @@ fn ged075_changes_of_the_tree_by_several_people_have_a_way_back_too() {
     });
     assert!(!Plan::same(&gone, &time));
 }
+
+#[test]
+fn ged070_a_task_goes_to_the_end_of_a_deep_plan() {
+    const DEEP: usize = 500;
+    // Each task stands before the one that it is part of, and one more at the end.
+    let name = |at: usize| format!("t{at}");
+    let tasks = (0..DEEP).rev().map(|at| {
+        let task = Task::group(id(&name(at)), name(at));
+        if at == 0 {
+            task
+        } else {
+            task.parent(id(&name(at - 1)))
+        }
+    });
+    let mut tasks: Vec<Task> = tasks.collect();
+    tasks.push(Task::group(id("last"), "last"));
+    let plan = Plan::new(tasks, Vec::new()).unwrap();
+    let moved = plan.applied(&moving(&plan, "last", place(Some("t0"), None)));
+    let moved = moved.unwrap();
+    assert_eq!(moved.place_of(&id("last")).unwrap().parent, Some(id("t0")));
+    // Behind the last task below its parent, which is the parent itself here.
+    assert_eq!(moved.tasks()[DEEP].id(), &id("last"));
+}
