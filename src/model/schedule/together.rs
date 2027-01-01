@@ -3,6 +3,9 @@
 use super::{Appointment, Schedule, ScheduleChange};
 use crate::model::base::{Edit, Id, Joint};
 
+/// The work of building one appointment anew, as [`Joint::cost`] counts it.
+const COST: usize = 50;
+
 impl Schedule {
     /// The schedule with other appointments, checked like a new one.
     fn with(&mut self, change: impl FnOnce(&mut Vec<Appointment>)) -> bool {
@@ -44,6 +47,12 @@ impl Joint for Schedule {
                 self.appointment(id).is_some() && self.with(|all| all.retain(|a| a.id() != id))
             }
         }
+    }
+
+    /// Each change builds the schedule anew.
+    fn cost(&self, changes: &[Self::Change]) -> usize {
+        let all = self.appointments().len() + changes.len();
+        all.saturating_mul(COST).saturating_mul(changes.len())
     }
 
     fn inverse(&self, change: &Self::Change) -> Option<Self::Change> {
@@ -88,6 +97,7 @@ impl Joint for Schedule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::base::{Received, Sent, Shared};
     use crate::model::schedule::{OccurrenceId, When};
     use crate::model::time::Date;
 
@@ -130,5 +140,45 @@ mod tests {
             assert_eq!(now, schedule, "{change:?}");
         }
         assert!(!schedule.clone().apply(&Edit::Take(Id::new("gone"))));
+    }
+
+    #[test]
+    fn coe038_very_much_for_a_large_schedule_goes_in_several_messages() {
+        let start = large();
+        let mut ann = Shared::new(Id::new("ann"), start.clone());
+        let mut ben = Shared::new(Id::new("ben"), start);
+        for at in 0..200 {
+            assert!(ann.change(put(at), false));
+        }
+        let message = ann.outgoing().unwrap();
+        assert!(message.changes.len() < 200);
+        // All of them at once would hold the window of the others.
+        let all = (0..200).map(put).collect();
+        let all = Sent {
+            site: Id::new("cat"),
+            number: 1,
+            base: 0,
+            changes: all,
+        };
+        assert_eq!(ben.receive(all), Received::Late);
+        let mut next = Some(message);
+        while let Some(message) = next {
+            ann.receive(message.clone());
+            assert!(matches!(ben.receive(message), Received::Others(_)));
+            next = ann.outgoing();
+        }
+        assert_eq!(ann.data().appointments(), ben.data().appointments());
+    }
+
+    fn large() -> Schedule {
+        let item = |at: usize| Appointment::new(format!("t{at}"), "old", day(2));
+        Schedule::new((0..4_000).map(item).collect()).unwrap()
+    }
+
+    fn put(at: usize) -> Edit<ScheduleChange, Appointment> {
+        Edit::Put {
+            record: Appointment::new(format!("t{at}"), "new", day(3)),
+            before: None,
+        }
     }
 }

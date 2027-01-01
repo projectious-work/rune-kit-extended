@@ -1,6 +1,7 @@
 //! Moves a part of a circuit in its text (`drag-parts`). What was connected stays connected: a wire that
 //! ends at the part follows it with right angles, and where more things meet, a new wire goes there.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use super::nets::between;
@@ -18,6 +19,8 @@ const BEND: i64 = 4;
 const ASIDE: i32 = 3;
 /// The most places for the middle of a wire that are tried.
 const TRIES: i32 = 60;
+/// So many points at the moved end of a wire can change; the others stay as they are written.
+const HEAD: usize = 6;
 
 /// A wire of the text.
 struct Wire {
@@ -52,7 +55,7 @@ fn said(points: &[GridPoint]) -> String {
 }
 
 fn plus([x, y]: GridPoint, [dx, dy]: GridPoint) -> GridPoint {
-    [x + dx, y + dy]
+    [x.saturating_add(dx), y.saturating_add(dy)]
 }
 
 /// Whether a line goes through a point, or begins or ends there.
@@ -93,10 +96,15 @@ struct Others {
 }
 
 impl Others {
-    /// How bad a wire is that may touch `own`.
-    fn cost(&self, path: &[GridPoint], own: &[GridPoint]) -> i64 {
-        let touched = self.ends.iter().filter(|at| !own.contains(at));
-        let touched = touched.filter(|at| meets(path, **at)).count() as i64;
+    /// Lets a wire touch these places.
+    fn allow(&mut self, own: &BTreeSet<GridPoint>) {
+        self.ends.retain(|at| !own.contains(at));
+    }
+
+    /// How bad a wire is.
+    fn cost(&self, path: &[GridPoint]) -> i64 {
+        let touched = self.ends.iter().filter(|at| meets(path, **at));
+        let touched = touched.count() as i64;
         let pairs = || path.windows(2).map(|pair| [pair[0], pair[1]]);
         let along: i64 = pairs()
             .map(|pair| {
@@ -282,7 +290,7 @@ fn rewired(
                 if last {
                     points.reverse();
                 }
-                followed(&points, to, &others).map(|mut points| {
+                followed(&points, to, others).map(|mut points| {
                     if last {
                         points.reverse();
                     }
@@ -300,36 +308,39 @@ fn rewired(
             // It only went along its wire.
             continue;
         }
-        let others = others(None);
+        let mut others = others(None);
+        others.allow(&BTreeSet::from([from, to]));
         let best = ways(from, to).into_iter().map(|way| simple(way, &[]));
         let best = best.filter(|way| way.iter().flatten().all(inside));
-        added.push(best.min_by_key(|way| others.cost(way, &[from, to]))?);
+        added.push(best.min_by_key(|way| others.cost(way))?);
     }
     Some(added)
 }
 
 /// A wire whose first end goes to another place. `None` if something joins its first piece, which
 /// has to stay then.
-fn followed(points: &[GridPoint], to: GridPoint, others: &Others) -> Option<Vec<GridPoint>> {
+fn followed(points: &[GridPoint], to: GridPoint, mut others: Others) -> Option<Vec<GridPoint>> {
     let [from, next, ..] = points else {
         return None;
     };
     if others.joined.iter().any(|at| between(*at, *from, *next)) {
         return None;
     }
+    let (head, rest) = points.split_at(points.len().min(HEAD));
+    let whole = |mut head: Vec<GridPoint>| {
+        head.extend(rest);
+        head
+    };
     let straight = from[0] == next[0] || from[1] == next[1];
     if !straight {
         // A slanting wire stays one.
-        let points = [to].into_iter().chain(points[1..].iter().copied());
-        return Some(simple(points, &others.joined));
+        let points = [to].into_iter().chain(head[1..].iter().copied());
+        return Some(whole(simple(points, &others.joined)));
     }
     // What the wire touches already is its own.
-    let own = others
-        .joined
-        .iter()
-        .copied()
-        .filter(|at| meets(&points[1..], *at));
-    let own: Vec<_> = own.chain([to]).collect();
+    let own = others.joined.iter().copied();
+    let own = own.filter(|at| meets(&points[1..], *at));
+    let own: BTreeSet<_> = own.chain([to]).collect();
     let free = |at: usize| {
         let piece = &points[at..=at + 1];
         !others.joined.contains(&piece[0]) && !own.iter().any(|p| between(*p, piece[0], piece[1]))
@@ -339,12 +350,13 @@ fn followed(points: &[GridPoint], to: GridPoint, others: &Others) -> Option<Vec<
     if points.len() > 2 && free(1) {
         goals.push(2);
     }
+    others.allow(&own);
     let all = goals.into_iter().flat_map(|goal| {
-        let rest = &points[goal..];
-        let ways = ways(to, rest[0]).into_iter();
-        ways.map(|way| simple(way.iter().chain(&rest[1..]).copied(), &others.joined))
+        let (joined, after) = (&others.joined, &head[goal + 1..]);
+        let ways = ways(to, head[goal]).into_iter();
+        ways.map(move |way| simple(way.iter().chain(after).copied(), joined))
     });
-    all.min_by_key(|path| others.cost(path, &own))
+    all.min_by_key(|path| others.cost(path)).map(whole)
 }
 
 #[cfg(test)]
@@ -478,5 +490,13 @@ wire 16, 11 -> 21, 7
         }
         // Where a part lands on others, it is connected with them.
         assert!(alone * 10 > all * 7, "{alone} of {all}");
+    }
+
+    #[test]
+    fn a_way_beyond_every_number_gives_nothing() {
+        let text = "R0 resistor 5, 5 -> 5, 9\n";
+        for by in [3e9, -3e9, f32::INFINITY] {
+            assert_eq!(Circuit::moved(text, &Id::new("R0"), [by, by]), None);
+        }
     }
 }

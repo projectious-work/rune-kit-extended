@@ -21,7 +21,10 @@ use std::time::Instant as Clock;
 use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
-use rune_kit_extended::model::drawing::{Automaton, Tikz};
+use rune_kit_extended::model::drawing::{
+    Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
+    NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
+};
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
     TreeItem,
@@ -33,7 +36,7 @@ use rune_kit_extended::model::plan::{
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
@@ -55,8 +58,8 @@ use rune_kit_extended::view::patterns::{
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
-    NetworkView, PortfolioState, PortfolioView, ResourceState, ResourceView, RoadmapState,
-    RoadmapView,
+    NetworkView, PortfolioMode, PortfolioState, PortfolioView, ResourceState, ResourceView,
+    RoadmapState, RoadmapView,
 };
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
 
@@ -83,7 +86,7 @@ fn view<S>(host: &Host<S>, _: &mut Cx<Host<S>>) -> El {
         .child(page.child((host.page)(host)))
 }
 
-/// The longest of the first frames and of those after the wheel was turned.
+/// The longest of the first frames, of those after the wheel was turned, and of a zoom where there is one.
 fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
     draw_with(name, state, page, None)
 }
@@ -119,8 +122,21 @@ fn draw_with<S: 'static>(
         rt.frame(1.0 / 60.0);
     }
     let next = begun.elapsed().as_secs_f32();
-    println!("{name}: {first:.2} s, {next:.2} s");
-    (first.max(next) > SECONDS).then(|| format!("{name}: {first:.2} s, {next:.2} s"))
+    let begun = Clock::now();
+    let keys = rt.elements().into_iter().filter_map(|e| e.key);
+    let closer = keys
+        .into_iter()
+        .find(|key| key.ends_with("/in") || key.ends_with("/zoom-in"));
+    // A narrow toolbar may have the button in its menu only.
+    if closer.is_some_and(|key| rt.try_click(&key).is_ok()) {
+        for _ in 0..2 {
+            rt.frame(1.0 / 60.0);
+        }
+    }
+    let zoom = begun.elapsed().as_secs_f32();
+    println!("{name}: {first:.2} s, {next:.2} s, {zoom:.2} s");
+    let slow = first.max(next).max(zoom) > SECONDS;
+    slow.then(|| format!("{name}: {first:.2} s, {next:.2} s, {zoom:.2} s"))
 }
 
 fn plan(text: &str) -> Plan {
@@ -275,6 +291,160 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
         Some(["c/edit/move", "c/preview"]),
     ));
     out
+}
+
+/// The longest step of a few keys after a press on an element. `None` where all are quick.
+fn keys<S: 'static>(
+    name: &str,
+    state: S,
+    page: Page<S>,
+    press: &str,
+    (keys, done): (&[Key], fn(&S) -> bool),
+) -> Option<String> {
+    let host = Host {
+        kit: Kit::neutral(false),
+        state,
+        page,
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+    for _ in 0..60 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+    let mut longest = 0.0_f32;
+    for at in 0..=keys.len() {
+        let begun = Clock::now();
+        match at.checked_sub(1).map(|at| keys[at].clone()) {
+            None => rt.click(press),
+            Some(key) => rt.key(KeyEvent {
+                key,
+                mods: Mods::default(),
+            }),
+        }
+        for _ in 0..2 {
+            rt.frame(1.0 / 60.0);
+        }
+        longest = longest.max(begun.elapsed().as_secs_f32());
+    }
+    println!("{name}: {longest:.2} s");
+    assert!(done(&rt.state.state), "{name}: the keys do something else");
+    (longest > SECONDS).then(|| format!("{name}: {longest:.2} s"))
+}
+
+/// Whether the work of the second task went to other days and to someone else.
+fn changed(plan: &Plan) -> bool {
+    let task = Id::new("t1");
+    let (old, new) = (self::plan(""), plan);
+    let moved = old.task(&task).unwrap().timing() != new.task(&task).unwrap().timing();
+    let before = old.assignments()[1].resource();
+    let mut of = new.assignments().iter().filter(|a| *a.task() == task);
+    moved && of.all(|a| a.resource() != before)
+}
+
+/// Work that gets another person, another time or another amount, and a cell with its tasks.
+fn work_edits(text: &str) -> [Option<String>; 2] {
+    let own = Id::new("t1");
+    let letter = |letter: &str| Key::Text(letter.into());
+    let steps = |moves: &str| {
+        [
+            letter(moves),
+            Key::Right,
+            Key::Enter,
+            letter(moves),
+            Key::Down,
+            Key::Enter,
+            letter("g"),
+            Key::Down,
+            Key::Enter,
+            letter("a"),
+            Key::Right,
+            Key::Enter,
+            Key::Delete,
+        ]
+    };
+    let mut people = ResourceState::new("w", plan(text), Zone::utc());
+    people.go_to(&own);
+    let rules = CapacityRules::default();
+    let mut load = CapacityState::new("k", plan(text), Zone::utc(), rules).unwrap();
+    load.go_to(&own);
+    [
+        keys(
+            "people, changing",
+            people,
+            |h| {
+                ResourceView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .editable(true)
+                .on_proposal(|h: &mut Host<ResourceState>, proposal, _| {
+                    let plan = h.state.plan().worked(&proposal.change).unwrap();
+                    let _ = h.state.accept(proposal.number);
+                    h.state.set_plan(plan);
+                })
+                .build(h, &h.kit)
+            },
+            "w/cell/w1/20601",
+            (&steps("m"), |s| changed(s.plan())),
+        ),
+        keys(
+            "capacity, changing",
+            load,
+            |h| {
+                CapacityView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .editable(true)
+                .on_proposal(|h: &mut Host<CapacityState>, proposal, _| {
+                    let plan = h.state.plan().worked(&proposal.change).unwrap();
+                    let _ = h.state.accept(proposal.number);
+                    h.state.set_data(plan, CapacityRules::default()).unwrap();
+                })
+                .build(h, &h.kit)
+            },
+            "k/cell/1/20598",
+            (&steps("v"), |s| changed(s.plan())),
+        ),
+    ]
+}
+
+/// The use of each person in a portfolio over many years.
+#[test]
+fn sec006_a_long_portfolio_takes_no_time() {
+    let day = |at: i64| Date::from_day_number(20_600 + at).unwrap();
+    let id = |kind: &str, at: usize| Id::new(format!("{kind}{at}"));
+    let tasks = [0, 2_900_000].map(|at| {
+        let [start, end] = [at, at + 3].map(day);
+        Task::days(Id::new(format!("t{at}")), "Task", start, end)
+    });
+    let workers = (0..COUNT).map(|at| Worker::new(id("w", at), "Person", 480));
+    let work = (0..COUNT).map(|at| Assignment::share(id("a", at), id("t", 0), id("w", at), 1_500));
+    let plan = Plan::new(tasks.to_vec(), Vec::new()).unwrap();
+    let plan = plan
+        .with_resources(workers.collect(), work.collect())
+        .unwrap();
+    let project = Project::new(Id::new("p"), "Project", plan);
+    let portfolio = Portfolio::new(vec![project]).unwrap();
+    let scenario = Scenario::new(Id::new("s"), "Plan", portfolio);
+    let rules = CapacityRules::default();
+    let slow = keys(
+        "portfolio, capacity",
+        PortfolioState::new("o", vec![scenario], Zone::utc(), rules).unwrap(),
+        |h| {
+            PortfolioView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        },
+        "o/toolbar/capacity",
+        (&[], |s| s.mode() == PortfolioMode::Capacity),
+    );
+    assert_eq!(slow, None);
 }
 
 /// The form of an appointment, and the bar that names the chosen one.
@@ -593,9 +763,7 @@ fn drawings(text: &str) -> Vec<Option<String>> {
             .build(h, &h.kit)
         }),
         sketch("canvas", canvas),
-        draw("map", MapState::new("m", spec).unwrap(), |h| {
-            MapView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
-        }),
+        world("map", spec),
     ]
 }
 
@@ -656,6 +824,12 @@ fn sources(text: &str) -> Vec<Option<String>> {
     slow
 }
 
+fn world(name: &str, spec: MapSpec) -> Option<String> {
+    draw(name, MapState::new("m", spec).unwrap(), |h| {
+        MapView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    })
+}
+
 fn sketch(name: &str, canvas: Canvas) -> Option<String> {
     draw(name, CanvasState::new(canvas), |h| {
         CanvasView::new(
@@ -704,6 +878,7 @@ fn sec006_no_drawing_of_others_stops_the_application() {
 fn all(text: &str) {
     let mut slow = planning(text);
     slow.extend(plan_edits(text));
+    slow.extend(work_edits(text));
     slow.extend(schedule(text));
     slow.extend(appointment(text));
     slow.push(board(text));
@@ -714,6 +889,153 @@ fn all(text: &str) {
     slow.extend(sources(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
+}
+
+/// Each arrow looks for a way around all nodes, however far it has to go.
+#[test]
+fn sec006_arrows_over_long_ways_take_no_time() {
+    let count = 200_u16;
+    let id = |at: u16| format!("n{at}");
+    let ends = move |at: u16| (at, (at * 7 + 1) % count);
+    let place = |at: u16| [at * 37, at * 91].map(|v| f32::from(v % 1_000));
+    let states = (0..count).map(|at| {
+        let [x, y] = place(at);
+        State::new(id(at), id(at)).at(x, y)
+    });
+    let arrows = (0..count).map(|at| {
+        let (from, to) = ends(at);
+        Transition::new(id(from), id(to), "a")
+    });
+    let arrows: Vec<Transition> = arrows.collect();
+    let automaton = Automaton::new(states.collect(), &arrows).unwrap();
+    let places = (0..count).map(|at| {
+        let [x, y] = place(at);
+        NetPlace::new(id(at), id(at)).at(x, y)
+    });
+    let gates = (0..count).map(|at| {
+        let [x, y] = place(at);
+        NetTransition::new(format!("t{at}"), "t").at(y, x)
+    });
+    let arcs = (0..count).map(|at| NetArc::new(id(at), format!("t{}", ends(at).1)));
+    let arcs: Vec<NetArc> = arcs.collect();
+    let net = PetriNet::new(places.collect(), gates.collect(), &arcs).unwrap();
+    let slow = [
+        draw("automaton", DrawingState::new("d", automaton), picture),
+        draw("net", DrawingState::new("d", net), picture),
+    ];
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// Every number and role looks for room among all that is drawn.
+#[test]
+fn sec006_large_entity_diagrams_take_no_time() {
+    let attributes = || (0..40).map(|at| Attribute::new(format!("a{at}")));
+    let entities = [Entity::new("a", "A"), Entity::new("b", "B")];
+    let relations = (0..400).map(|at| {
+        let ends = (0..6).fold(Relation::new(format!("r{at}"), "r"), |r, end| {
+            let entity = if end == 0 { "a" } else { "b" };
+            r.end(entity, Cardinality::ZeroOrMore).role("role")
+        });
+        attributes().fold(ends, Relation::with)
+    });
+    let diagram = EntityDiagram::new(entities.to_vec(), relations.collect()).unwrap();
+    let chen = diagram.clone().notation(EntityNotation::Chen);
+    // Many entities with long roles, and many with attributes around them.
+    let spread = |ends: usize, role: &str, count: usize| {
+        let attributes = || (0..count).map(|at| Attribute::new(format!("a{at}")));
+        let entities = (0..200).map(|at| {
+            let entity = Entity::new(format!("e{at}"), "E");
+            attributes().fold(entity, Entity::with)
+        });
+        let relations = (0..400).map(|at| {
+            let relation = Relation::new(format!("r{at}"), "r");
+            let ends = (0..ends).fold(relation, |r, end| {
+                let entity = (at * [1, 3, 7, 11, 13, 17][end] + end + at / 200) % 200;
+                let count = Cardinality::ZeroOrMore;
+                r.end(format!("e{entity}"), count).role(role)
+            });
+            attributes().fold(ends, Relation::with)
+        });
+        EntityDiagram::new(entities.collect(), relations.collect()).unwrap()
+    };
+    let roles = spread(6, "a role with a name of many words", 0);
+    let ovals = spread(3, "role", 5).notation(EntityNotation::Chen);
+    let slow = [
+        draw("feet", DrawingState::new("d", diagram), picture),
+        draw("chen", DrawingState::new("d", chen), picture),
+        draw("long roles", DrawingState::new("d", roles), picture),
+        draw("many attributes", DrawingState::new("d", ovals), picture),
+    ];
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// Many everyday names in a script whose letters are much work to draw, in views that can be enlarged.
+#[test]
+fn sec006_a_zoom_takes_no_time() {
+    let name = "తెలుగు భాషలో వ్రాసిన పాఠ్యం ఇది";
+    let points = (0..240).map(|at| {
+        let [x, y] = [at % 40, at / 4];
+        format!("P{at} at {x}, {} \"{name}\" dot\n", f64::from(y) / 10.0)
+    });
+    let text = format!("scale 12\n{}", points.collect::<String>());
+    let figure = Figure::parse(&text).unwrap();
+    let mut canvas = Canvas::new();
+    for at in 0..240_u8 {
+        let area = [at % 5, at / 5].map(f32::from);
+        let area = [area[0] * 210.0, area[1] * 14.0, 200.0, 12.0];
+        let words = Form::Text(Words::new(name));
+        let element = Element::new(Id::new(format!("e{at}")), words, area);
+        canvas.add(element).unwrap();
+    }
+    let places = |name: &str| {
+        let places = (0..200_u32).map(|at| {
+            let place = [at * 7919 % 360, at * 104_729 % 140].map(f64::from);
+            let name = format!("{at} {name}");
+            MapPlace::new(format!("p{at}"), name, [place[0] - 180.0, place[1] - 60.0]).value(3.0)
+        });
+        MapSpec::new("Places", MapShapes::world()).places("Size", places.collect())
+    };
+    let slow = [
+        draw("figure", DrawingState::new("d", figure), picture),
+        sketch("sentences", canvas),
+        world("places", places(name)),
+        world("places with many marks", places(&"క్ష్మ్యై".repeat(30))),
+    ];
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// Lines that cross each other very often, in dashes, filled and behind what is selected.
+#[test]
+fn sec006_lines_that_cross_often_are_drawn_quickly() {
+    let mut slow = Vec::new();
+    for how in ["dashed", "filled", ""] {
+        let points = (0..400_u32).map(|at| {
+            let [x, y] = [at * 7919 % 997, at * 104_729 % 499].map(|v| f64::from(v) / 5.0);
+            format!("P{at} at {x}, {y} dot\n")
+        });
+        let points: String = points.collect();
+        let lines = (0..10).map(|line| {
+            let names = (0..400).map(|at| format!("P{}", at * (2 * line + 1) % 400));
+            format!("polygon {} {how}\n", names.collect::<Vec<_>>().join(", "))
+        });
+        let text = points + &lines.collect::<String>();
+        let mut state = DrawingState::new("d", Figure::parse(&text).unwrap());
+        state.select(Some(&Id::new("mark/3")));
+        slow.extend(draw(how, state, picture));
+    }
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+fn picture(host: &Host<DrawingState>) -> El {
+    DrawingView::new(
+        "Drawing",
+        |h: &Host<_>| &h.state,
+        |h: &mut Host<_>| &mut h.state,
+    )
+    .build(host, &host.kit)
 }
 
 #[test]

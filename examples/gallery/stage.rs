@@ -31,6 +31,8 @@ fn title(k: &Kit, key: &str, words: &str, role: impl Fn(&TextRoles) -> TypeStyle
         .role("heading")
         .font(space::heading(k, role))
         .color(k.c.text_base)
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// The mark of what this library adds to Rune (`mark`). It is quiet: it explains the page and asks for
@@ -46,6 +48,8 @@ fn lead(k: &Kit, words: &str) -> El {
         .font(k.ty.body)
         .color(k.c.text_muted)
         .wrap()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// The way back from an example that stands alone: a button to its page.
@@ -363,6 +367,8 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
     col()
         .key("head")
         .w_full()
+        // The title and the sentence are selected as one text.
+        .selection_group(true)
         .gap(space::of(k).control)
         .children(alone.map(|_| trail(k, page)))
         .child(line)

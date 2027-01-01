@@ -76,6 +76,13 @@ impl Letters {
         (place, scale, share): (Move, f32, f32),
         out: &mut Vec<Item>,
     ) -> bool {
+        // What the window draws in place of a part of the text, as a formula instead of its source.
+        let projected = spec.has_display_projection().then(|| {
+            let mut spec = spec.clone();
+            spec.apply_case();
+            spec
+        });
+        let spec = projected.as_ref().unwrap_or(spec);
         let (left, top) = (rect[0] + inset[0], rect[1] + inset[1]);
         let wide = (rect[2] - inset[0] - inset[2]).max(0.0);
         let high = (rect[3] - inset[1] - inset[3]).max(0.0);

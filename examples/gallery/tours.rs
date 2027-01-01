@@ -144,7 +144,13 @@ fn price(cents: u32) -> String {
 
 /// A line of the list of orders.
 fn line(k: &Kit, name: &str, what: &str, cents: u32) -> El {
-    let words = |words: String| text(words).font(k.ty.body).color(k.c.text_base);
+    let words = |words: String| {
+        text(words)
+            .font(k.ty.body)
+            .color(k.c.text_base)
+            .selectable(true)
+            .selection_color(k.selection())
+    };
     row()
         .w_full()
         .gap(space::of(k).group)

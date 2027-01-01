@@ -1,6 +1,6 @@
 //! Module `view.math`: formulas as views of their own and within text (`math-typesetting`).
 
-use rune::{Color, El, row};
+use rune::{Color, El, InlineAlign, InlineBox, TextStyle, row, text};
 use rune_kit::Kit;
 
 use crate::model::math::Formula;
@@ -17,6 +17,7 @@ mod line;
 
 pub use input::{FormulaDraft, FormulaInput, FormulaInputEvent};
 pub use kept::{math, math_words};
+pub(in crate::view) use line::in_place;
 pub use line::{math_inline, math_line, math_line_reach, math_line_size, math_line_words};
 
 /// The licenses of what sets and draws formulas, for the notices of an application.
@@ -31,7 +32,8 @@ const AIR: f32 = 0.06;
 /// How large they are within a line, where digits are to be as high as those of the text.
 const WITHIN: f32 = 1.1;
 
-/// A formula as a view of its own. One that is wider than its room scrolls sideways.
+/// A formula as a view of its own. One that is wider than its room scrolls sideways. The user can
+/// select it and copy its source.
 ///
 /// ```
 /// # use rune_kit_extended::rune_kit::Kit;
@@ -49,6 +51,7 @@ pub struct MathView {
     size: Option<f32>,
     color: Option<Color>,
     label: Option<String>,
+    copied: Option<String>,
 }
 
 impl MathView {
@@ -59,6 +62,7 @@ impl MathView {
             size: None,
             color: None,
             label: None,
+            copied: None,
         }
     }
 
@@ -80,6 +84,13 @@ impl MathView {
         self
     }
 
+    /// What a copy holds instead of the source alone, for a formula among the text of a document.
+    #[cfg(feature = "document-view")]
+    pub(in crate::view) fn copied(mut self, text: String) -> Self {
+        self.copied = Some(text);
+        self
+    }
+
     /// The element, as wide as its parent lets it and no wider than the formula.
     pub fn build(self, key: impl Into<String>, kit: &Kit) -> El {
         let roles = text_roles(kit);
@@ -88,6 +99,10 @@ impl MathView {
         let color = self.color.unwrap_or(kit.c.text_strong);
         let label = self.label.unwrap_or_else(|| math_words(&self.formula, kit));
         let em = points * OWN;
+        let drawing = formula_drawing(&self.formula, em, color, body);
+        let extent = self.formula.extent();
+        let size = [extent.width * em, (extent.height + extent.depth) * em];
+        let copied = self.copied.unwrap_or_else(|| self.formula.tex().to_owned());
         let air = (em * AIR).max(1.0);
         row()
             .key(key.into())
@@ -97,8 +112,34 @@ impl MathView {
             .min_w(0.0)
             .scroll_x()
             .padding(air)
-            .child(formula_drawing(&self.formula, em, color, body).a11y_hidden())
+            .child(selectable(drawing, size, copied, body, kit).a11y_hidden())
     }
+}
+
+/// A drawing of this size that is selected as one sign and copied as this text.
+fn selectable(
+    drawing: El,
+    [width, height]: [f32; 2],
+    copied: String,
+    font: TextStyle,
+    kit: &Kit,
+) -> El {
+    if copied.is_empty() || height <= 0.0 {
+        return drawing;
+    }
+    // A line as high as the drawing, so that all of it is marked and it gets no more room.
+    let style = TextStyle {
+        size: font.size.min(height),
+        line_height: height,
+        ..font
+    };
+    let slot = InlineBox::new(width, height).align(InlineAlign::TextCenter);
+    let whole = 0..copied.len();
+    let words = text(copied)
+        .font(style)
+        .selectable(true)
+        .selection_color(kit.selection());
+    in_place(words, whole, slot, drawing)
 }
 
 /// Formulas for the stories, one below the other.

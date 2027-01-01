@@ -25,6 +25,8 @@ pub fn status(k: &Kit, key: &str, words: &str) -> El {
         .color(k.c.text_muted)
         .wrap()
         .max_w_full()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// `control` as wide as `width`; on a phone it is as wide as its words and scrolls sideways.
@@ -55,6 +57,8 @@ pub fn heading(k: &Kit, words: &str) -> El {
         .font(k.ty.body_medium)
         .color(k.c.text_base)
         .single_line()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// A named block of the side column.

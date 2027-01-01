@@ -479,6 +479,8 @@ pub(super) fn words(k: &Kit, content: impl Into<String>) -> El {
         .self_stretch()
         .font(k.ty.small)
         .color(k.c.text_muted)
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 pub(super) fn note(k: &Kit, key: &str, content: &str) -> El {
@@ -611,8 +613,13 @@ fn order_rows(page: usize, k: &Kit) -> El {
             .font(k.ty.ui)
             .color(k.c.text_base)
             .key(format!("pat/orders/{i}"))
+            .selectable(true)
+            .selection_color(k.selection())
     });
-    col().gap(space::of(k).control).children(lines)
+    col()
+        .selection_group(true)
+        .gap(space::of(k).control)
+        .children(lines)
 }
 
 /// The example `breadcrumbs`.
@@ -817,7 +824,9 @@ pub(super) fn commands_intro(_: &Gallery, k: &Kit) -> El {
                 open,
                 text("Ctrl+K or Cmd+K")
                     .font(k.ty.small)
-                    .color(k.c.text_muted),
+                    .color(k.c.text_muted)
+                    .selectable(true)
+                    .selection_color(k.selection()),
             ]),
         ],
     )

@@ -1,28 +1,32 @@
 //! The pieces of a line as one text with formulas in it.
 
+use std::ops::Range;
+
 use rune::{Color, El, Span, text};
 
 use super::{Look, REMARK};
 use crate::model::algorithm::{AlgorithmLine, AlgorithmPiece, StepKind};
 use crate::model::math::{Formula, MathStyle};
-use crate::view::math::{math, math_inline, math_words};
+use crate::view::math::{in_place, math, math_inline, math_words};
 
 /// The most formulas of one line; those after them stay as they are written.
 const MOST: usize = 100;
 
-/// A text, how its parts look, the formulas in it and what a voice says for all of it.
+/// A text, how its parts look, the formulas drawn in place of their source in it, and what a voice says for all of it.
 #[derive(Default)]
 pub(super) struct Composed {
     words: String,
     spans: Vec<Span>,
-    formulas: Vec<(usize, Formula)>,
+    formulas: Vec<(Range<usize>, Formula)>,
+    /// What is drawn for words that would be too much work. A copy has the words.
+    eased: Vec<(Range<usize>, String)>,
     said: String,
     small: bool,
 }
 
 impl Composed {
     pub(super) fn is_empty(&self) -> bool {
-        self.words.is_empty() && self.formulas.is_empty()
+        self.words.is_empty()
     }
 
     pub(super) fn said(&self) -> &str {
@@ -30,10 +34,13 @@ impl Composed {
     }
 
     fn add(&mut self, words: &str, look: &Look<'_>, style: impl Fn(Span) -> Span) {
-        let words = look.room.coded(look.room.text(words.to_owned()));
+        let shown = look.room.coded(look.room.text(words.to_owned()));
         let start = self.words.len();
-        self.words.push_str(&words);
-        self.said.push_str(&words);
+        self.words.push_str(words);
+        self.said.push_str(&shown);
+        if shown != words {
+            self.eased.push((start..self.words.len(), shown));
+        }
         let span = style(Span::new(start, self.words.len()));
         if span != Span::new(start, self.words.len()) {
             self.spans.push(span);
@@ -45,7 +52,8 @@ impl Composed {
         if word.is_empty() {
             return;
         }
-        let after_formula = (self.formulas.last()).is_some_and(|(at, _)| *at == self.words.len());
+        let after_formula =
+            (self.formulas.last()).is_some_and(|(at, _)| at.end == self.words.len());
         let gap = !self.is_empty() && (after_formula || !self.words.ends_with(' '));
         if gap {
             self.add(" ", look, |span| span);
@@ -70,7 +78,9 @@ impl Composed {
                     match room.then(|| math(tex, MathStyle::Text)) {
                         Some(Ok(formula)) => {
                             self.said.push_str(&math_words(&formula, look.kit));
-                            self.formulas.push((self.words.len(), formula));
+                            let from = self.words.len();
+                            self.words.extend(["$", tex, "$"]);
+                            self.formulas.push((from..self.words.len(), formula));
                         }
                         // Nothing gets lost: what cannot be read stays as it is written.
                         _ => self.add(&format!("${tex}$"), look, |span| span),
@@ -131,11 +141,16 @@ impl Composed {
             .wrap()
             .max_w_full()
             .min_w(0.0);
+        let words = (self.eased.into_iter())
+            .fold(words, |words, (at, shown)| words.replace_range(at, shown));
         let whole = self.formulas.iter().fold(words, |words, (at, formula)| {
             let (slot, drawing) = math_inline(formula, style.size, color, look.kit);
-            words.inline(*at, slot, drawing.a11y_hidden())
+            in_place(words, at.clone(), slot, drawing.a11y_hidden())
         });
-        whole.a11y_hidden()
+        whole
+            .a11y_hidden()
+            .selectable(true)
+            .selection_color(look.kit.selection())
     }
 }
 

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::ways::{BESIDE, Bounds, Room, around, beside, turned, turned_area};
+use super::ways::{BESIDE, Bounds, MOST, Room, around, beside, places, turned, turned_area};
 use super::{Attribute, Cardinality, EntityDiagram, Sketch, Type, loose, short};
 use crate::model::graph::{Arranged, Arrangement, Direction, arrange};
 
@@ -240,13 +240,12 @@ impl Plan<'_> {
     fn arrange(&mut self, gap: [f32; 2]) -> Arranged {
         let cells = self.sizes.iter().zip(&self.above);
         let cells: Vec<_> = cells
-            .map(|(size, above)| [size[0].min(9_999.0), (size[1] + above).min(9_999.0)])
+            .map(|(size, above)| [size[0].min(MOST), (size[1] + above).min(MOST)])
             .collect();
         let links: Vec<_> = self.links.iter().map(|&l| self.edges[l].tables).collect();
         let how = Arrangement::Layers(Direction::Right);
-        let arranged = arrange(how, &cells, &links, gap).unwrap_or_default();
-        self.areas = arranged
-            .places()
+        let arranged = arrange(how, &cells, &links, gap.map(|v| v.min(MOST))).unwrap_or_default();
+        self.areas = places(&arranged, &cells)
             .iter()
             .enumerate()
             .map(|(at, [x, y])| {
@@ -427,23 +426,28 @@ fn lanes(mut room: Vec<Stretch>) -> Vec<Stretch> {
         })
     });
     // Where one arrives at the height at which another one starts, the other one has to turn first.
+    let blocks = |o: &Stretch, s: &Stretch| (o.ends[0][1] - s.ends[1][1]).abs() < LANE / 2.0;
+    // For how many others each one waits.
+    let waits = room.iter().enumerate().map(|(own, s)| {
+        let others = room.iter().enumerate();
+        others.filter(|(at, o)| *at != own && blocks(o, s)).count()
+    });
+    let mut waits: Vec<usize> = waits.collect();
     let mut rest: Vec<Option<Stretch>> = room.into_iter().map(Some).collect();
     let mut out = Vec::with_capacity(rest.len());
     while out.len() < rest.len() {
-        let waits = |s: &Stretch| {
-            let others = rest.iter().flatten();
-            others
-                .filter(|o| (o.wire, o.first) != (s.wire, s.first))
-                .any(|o| (o.ends[0][1] - s.ends[1][1]).abs() < LANE / 2.0)
-        };
-        let free = rest
-            .iter()
-            .position(|s| s.as_ref().is_some_and(|s| !waits(s)));
+        let mut free = rest.iter().zip(&waits);
+        let free = free.position(|(s, waits)| s.is_some() && *waits == 0);
         // Two that wait for each other cross in any order.
         let next = free.or_else(|| rest.iter().position(Option::is_some));
         let Some(stretch) = next.and_then(|at| rest[at].take()) else {
             break;
         };
+        for (s, waits) in rest.iter().zip(&mut waits) {
+            if s.as_ref().is_some_and(|s| blocks(&stretch, s)) {
+                *waits -= 1;
+            }
+        }
         out.push(stretch);
     }
     out
@@ -512,7 +516,8 @@ impl Feet {
         }
         plan.ports(&mut ways);
         let most = plan.stretches(&ways).values().map(Vec::len).max();
-        gap[0] = gap[0].max(wide(most.unwrap_or(0)));
+        // Very many lines lie closer together.
+        gap[0] = gap[0].max(wide(most.unwrap_or(0))).min(MOST);
         let arranged = plan.arrange(gap);
         let mut ways = plan.ways(&arranged);
         plan.ports(&mut ways);
@@ -559,11 +564,8 @@ impl Feet {
     fn write(&mut self, edges: &[Edge], pen: &Sketch<'_>) {
         let boxes: Vec<Bounds> = self.tables.iter().map(|table| table.area).collect();
         let lines = self.wires.iter().flat_map(|wire| wire.points.windows(2));
-        let mut room = Room {
-            boxes: &boxes,
-            lines: lines.map(|w| [w[0], w[1]]).collect(),
-            texts: Vec::new(),
-        };
+        let lines = lines.map(|w| [w[0], w[1]]).collect();
+        let mut feet = Vec::new();
         // Nothing is written over the feet.
         for wire in &self.wires {
             for way in [[0, 1], [wire.points.len() - 1, wire.points.len() - 2]] {
@@ -571,9 +573,10 @@ impl Feet {
                 let out = [0, 1].map(|i: usize| (b[i] - a[i]).clamp(-1.0, 1.0));
                 let middle = [0, 1].map(|i: usize| a[i] + out[i] * FOOT / 2.0);
                 let size = [0, 1].map(|i: usize| 2.0 * HALF + out[i].abs() * (FOOT - 2.0 * HALF));
-                room.texts.push(around(middle, size));
+                feet.push(around(middle, size));
             }
         }
+        let mut room = Room::new(boxes, lines, feet);
         for (wire, edge) in self.wires.iter_mut().zip(edges) {
             for (end, role) in edge.roles.iter().enumerate() {
                 let Some(role) = role else { continue };

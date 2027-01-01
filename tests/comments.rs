@@ -853,3 +853,26 @@ fn com031_text_on_a_marked_place_can_be_read() {
         assert!(found.iter().all(|c| *c >= 4.5), "dark {dark}: {found:?}");
     }
 }
+
+#[test]
+fn txc004_the_words_of_a_comment_can_be_copied() {
+    let mut rt = pane();
+    let all = rt.elements();
+    let said = all.iter().find(|e| {
+        let key = e.parent.and_then(|at| all[at].key.as_deref());
+        e.text.is_some() && key.is_some_and(|key| key.ends_with("/words"))
+    });
+    let said = said.unwrap();
+    let ([x, y, _, h], words) = (said.rect, said.text.clone().unwrap());
+    for _ in 0..3 {
+        rt.pointer_down(x + 5.0, y + h / 2.0);
+        rt.pointer_up(x + 5.0, y + h / 2.0);
+    }
+    settle(&mut rt);
+    let selected: Vec<_> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|e| e.selected)
+        .collect();
+    assert_eq!(selected, [words]);
+}
