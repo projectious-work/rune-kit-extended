@@ -55,6 +55,7 @@ pub(super) fn details<S: 'static>(
             .color(kit.c.text_base)
             .wrap_anywhere()
             .selectable(true)
+            .selection_color(kit.selection())
             .self_stretch()
             .min_w(0.0)
     });

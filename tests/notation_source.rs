@@ -19,6 +19,8 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
+use std::time::{Duration, Instant};
 
 use rune_kit_extended::model::algorithm::Algorithm;
 use rune_kit_extended::model::base::{Id, SourceHint, SourceMistake, SourceOption};
@@ -553,6 +555,51 @@ fn nts007_a_family_offers_who_fits() {
     assert_eq!(labels(&at_end("twins: Cy, ")), ["Di"]);
     assert_eq!(labels(&at_end("Bo ")), ["+"]);
     assert!(labels(&at_end("Fay ")).contains(&"female"));
+}
+
+/// `NTS-007`: a large family offers some of its people, and typed letters find the others.
+#[test]
+#[allow(clippy::disallowed_methods, reason = "the test limits the time")]
+fn nts007_a_large_family_offers_what_is_typed() {
+    let say: Say<'_> = &str::to_owned;
+    let offered = |text: &str| Pedigree::suggest(text, text.len(), say);
+    let many: String = (0..10_000).map(|i| format!("p{i}\n")).collect();
+    assert_eq!(offered(&format!("{many}p1 + ")).len(), 200);
+    assert_eq!(labels(&offered(&format!("{many}p1 + p9998"))), ["p9998"]);
+    assert_eq!(labels(&offered(&format!("{many}P9998")))[2], "p9998 +");
+
+    // Each couple has the next person as its child, so the last one has all others as ancestors.
+    let mut line: String = (0..3_000).map(|i| format!("p{i}\nq{i}\n")).collect();
+    for i in 1..3_000 {
+        let _ = writeln!(line, "p{}+q{}:p{i}", i - 1, i - 1);
+    }
+    let begin = Instant::now();
+    assert!(offered(&format!("{line}p2999+q2999:")).is_empty());
+    assert_eq!(offered(&format!("{line}Zoe\np2999+q2999:")).len(), 1);
+    assert_eq!(labels(&offered(&format!("{line}p0+q0:q2"))).len(), 200);
+    assert!(begin.elapsed() < Duration::from_secs(2));
+}
+
+/// `NTS-006`: a long line of a diagram offers its names with the beginning of their titles.
+#[test]
+#[allow(clippy::disallowed_methods, reason = "the test limits the time")]
+fn nts006_a_long_line_of_a_diagram_offers_its_names() {
+    let say: Say<'_> = &str::to_owned;
+    let begin = Instant::now();
+    for head in ["erDiagram", "sequenceDiagram", "flowchart LR"] {
+        let text = format!("{head}\n{}\n B", " A".repeat(45_000));
+        let all = DiagramState::suggest(&text, text.len(), say);
+        assert!(labels(&all).contains(&"A"), "{head}");
+    }
+    let text = format!(
+        "flowchart LR\n a[\"{}\"] --> b(Ende)\n c --> ",
+        "ü".repeat(500)
+    );
+    let all = DiagramState::suggest(&text, text.len(), say);
+    assert_eq!(labels(&all), ["a", "b", "c"]);
+    assert_eq!(all[0].detail.chars().count(), 61);
+    assert_eq!(all[1].detail, "Ende");
+    assert!(begin.elapsed() < Duration::from_secs(2));
 }
 
 /// `NTS-006`: nothing is offered in a comment, and castling only where king and rooks stand at home.

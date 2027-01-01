@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, icon, row, text, text_input};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
+use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextInput, glyphs};
 
 use super::arranging::{Aim, Carried, Naming};
 use super::common::{choice, head_line, is_narrow, wide_choice};
@@ -13,7 +13,7 @@ use super::state::{GanttState, Zoom};
 use super::text::{columns, number};
 use super::words::locked_name;
 use crate::model::base::Id;
-use crate::model::base::effort;
+use crate::model::base::effort::{self, Room};
 use crate::model::plan::{Frame, Kind, is_off};
 use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
@@ -299,19 +299,26 @@ fn fold<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, at: usize) ->
 /// The field in the row of a task whose title is being written.
 fn title_field<S: 'static>(link: &Link<S>, kit: &Kit, naming: &Naming, key: String) -> El {
     let layout = measures(kit);
-    let (edits, keys) = (link.clone(), link.clone());
-    let field = text_input(&naming.edit, caption(kit))
-        .key(key)
+    let (edits, writes, keys) = (link.clone(), link.clone(), link.clone());
+    let height = layout.size.row - 2.0 * layout.space.hairline;
+    let field = TextInput::new(&naming.edit)
+        .plain()
+        .text_style(caption(kit))
+        .height(height)
+        .width(None)
         .label(link.tree.title.clone())
-        .placeholder(link.tree.title.clone(), kit.c.text_muted)
-        .color(kit.c.text_base)
-        .grow(1.0)
-        .min_w(0.0)
-        .return_inserts_newline(false)
-        .indent_with_tab(false)
+        .placeholder(link.tree.title.clone())
         .on_edit_opt(move |s: &mut S| match &mut edits.state(s).draft {
             Some(Draft::Name(naming)) => Some(&mut naming.edit),
             _ => None,
+        })
+        .on_change(move |s: &mut S, _: &mut Tx| {
+            // A change that would stop the application is taken back.
+            if let Some(Draft::Name(naming)) = &mut writes.state(s).draft
+                && !Room::new().takes(&naming.edit.text)
+            {
+                naming.edit.undo();
+            }
         })
         .on_key_preview(move |s: &mut S, event: &KeyEvent, tx: &mut Tx| {
             match event.key {
@@ -320,14 +327,16 @@ fn title_field<S: 'static>(link: &Link<S>, kit: &Kit, naming: &Naming, key: Stri
                 _ => return false,
             }
             true
-        });
+        })
+        .build(kit)
+        .key(key);
     // The edge shows that the row takes text.
     row()
         .grow(1.0)
         .min_w(0.0)
-        .h(layout.size.row - 2.0 * layout.space.hairline)
+        .h(height)
         .items_center()
-        .px(layout.space.related)
+        .pl(layout.space.related)
         .fill(kit.c.bg_base)
         .radius(layout.shape.small)
         .border(layout.shape.line_strong, kit.c.border_focus)

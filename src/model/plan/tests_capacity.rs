@@ -498,3 +498,60 @@ fn cpa_days_add_up_to_weeks_and_months_and_members_to_groups() {
         assert_eq!(total, sum(0, Period::Day), "round {round}");
     }
 }
+
+/// However long a range is, its capacity is that of its days.
+#[test]
+fn cpa_the_capacity_of_a_long_range_is_that_of_its_days() {
+    let mut random = Random(11);
+    let people = vec![Resource::new(id("ana"), "Ana", 450)];
+    let plan = Plan::new(Vec::new(), Vec::new()).unwrap();
+    let plan = plan.with_resources(people, Vec::new()).unwrap();
+    for round in 0..60 {
+        let days = [Weekday::Monday, Weekday::Thursday, Weekday::Sunday];
+        let mut calendar = WorkCalendar::new(&days).hours_on(days[0], &[hm(8, 11)]);
+        for _ in 0..random.below(20) {
+            let date = Date::from_day_number(day(1) + random.below(300) as i64).unwrap();
+            let own = calendar.unwrap().holiday(date);
+            let date = Date::from_day_number(day(1) + random.below(300) as i64).unwrap();
+            let some = [hm(9, 14)];
+            calendar = own.exception(date, &some[..random.below(2) as usize]);
+        }
+        let mut at = day(1);
+        let allocations = (0..random.below(5)).map(|_| {
+            let from = at + random.below(40) as i64;
+            at = from + 1 + random.below(60) as i64;
+            let [from, to] = [from, at].map(|day| Date::from_day_number(day).unwrap());
+            Allocation {
+                resource: id("ana"),
+                percent: random.below(200) as u32,
+                from,
+                to,
+            }
+        });
+        let rules = CapacityRules {
+            allocations: allocations.collect(),
+            calendar: calendar.unwrap(),
+            ..CapacityRules::default()
+        };
+        let found = Capacity::new(&plan, &Zone::utc(), &rules).unwrap();
+        for _ in 0..20 {
+            let from = day(1) - 30 + random.below(330) as i64;
+            let to = from + random.below(330) as i64;
+            let all = (from..to).map(|day| found.day_capacity(0, day));
+            let sum = all.sum::<i64>();
+            assert_eq!(found.figures(0, from, to).capacity, sum, "round {round}");
+        }
+    }
+    // The ends of the calendar, and what lies beyond them.
+    let found = Capacity::new(&plan, &Zone::utc(), &CapacityRules::default()).unwrap();
+    for (year, month, date) in [(-9999, 1, 1), (9999, 12, 31)] {
+        let end = Date::new(year, month, date).unwrap().day_number();
+        let [from, to] = [end - 40, end + 40];
+        let all = (from..to).map(|day| found.day_capacity(0, day));
+        let sum = all.sum::<i64>();
+        assert_eq!(found.figures(0, from, to).capacity, sum);
+    }
+    for [from, to] in [[9, 3], [i64::MAX, i64::MIN]] {
+        assert_eq!(found.figures(0, from, to).capacity, 0);
+    }
+}

@@ -6,6 +6,7 @@ use rune_kit::Kit;
 
 fn value(k: &Kit, name: &'static str, value: String) -> El {
     row()
+        .selection_group(true)
         .py(space::of(k).related)
         .gap(space::of(k).group)
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
@@ -13,6 +14,8 @@ fn value(k: &Kit, name: &'static str, value: String) -> El {
             text(name)
                 .font(k.ty.ui)
                 .color(k.c.text_muted)
+                .selectable(true)
+                .selection_color(k.selection())
                 .w(if phone::compact(k).on { 120.0 } else { 240.0 }),
         )
         .child(
@@ -20,6 +23,8 @@ fn value(k: &Kit, name: &'static str, value: String) -> El {
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base)
                 .wrap_anywhere()
+                .selectable(true)
+                .selection_color(k.selection())
                 .w(0.0)
                 .min_w(0.0)
                 .grow(1.0),

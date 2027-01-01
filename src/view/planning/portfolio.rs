@@ -10,7 +10,7 @@ use super::common::{Emit, Link, choice, head_line, is_narrow, rule, say, shell, 
 use super::portfolio_edit::PortfolioProposal;
 use super::portfolio_rows::{Plot, Says, Ties};
 use super::portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
-use crate::model::base::{Id, Loadable};
+use crate::model::base::{Id, Loadable, effort};
 use crate::model::time::Date;
 use crate::view::messages::{PortfolioMessages, fill};
 use crate::view::patterns::{FoldedToolbar, StatePanel, ToolChoice, ToolItem, loadable};
@@ -331,12 +331,13 @@ impl<S: 'static> PortfolioView<S> {
         let mut items = Vec::new();
         if state.scenarios().len() > 1 && state.mode() != PortfolioMode::Scenarios {
             let choices = state.scenarios().iter().enumerate().map(|(at, scenario)| {
-                let mut choice = ToolChoice::new(scenario_key(&scenario.id), &scenario.name);
+                let mut choice =
+                    ToolChoice::new(scenario_key(&scenario.id), effort::name(&scenario.name));
                 choice.checked = Some(at == state.scenario_at());
                 choice
             });
             let name = &state.scenarios()[state.scenario_at()].name;
-            let label = fill(&texts.scenario, &[("name", name)]);
+            let label = fill(&texts.scenario, &[("name", &effort::name(name))]);
             let menu = ToolItem::menu(Id::new("scenario"), label, choices);
             items.push(menu.icon(&glyphs::CHEVRON_DOWN).keep(2));
         }

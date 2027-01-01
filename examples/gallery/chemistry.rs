@@ -228,6 +228,8 @@ fn source(k: &Kit, words: &str) -> El {
         .color(k.c.text_muted)
         .wrap_anywhere()
         .min_w(0.0)
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// Formulas beside their text.

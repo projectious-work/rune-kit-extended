@@ -392,6 +392,20 @@ fn kind(line: &str) -> Option<&'static Kind> {
     KINDS.iter().find(own)
 }
 
+/// The text in the brackets that `rest` begins with; only the beginning of a long one.
+fn title(rest: &str) -> &str {
+    const MOST: usize = 200;
+    let end = rest
+        .char_indices()
+        .nth(MOST)
+        .map_or(rest.len(), |(at, _)| at);
+    let title = rest[..end].trim_start_matches(['[', '(', '{', '"', '/']);
+    title
+        .split(['"', ']', ')', '}', '/'])
+        .next()
+        .unwrap_or_default()
+}
+
 /// The names that a text uses, in their order, without `typed`.
 fn names<'a>(text: &'a str, kind: &Kind, typed: &str) -> Vec<(&'a str, &'a str)> {
     const MOST: usize = 200;
@@ -437,10 +451,11 @@ fn names<'a>(text: &'a str, kind: &Kind, typed: &str) -> Vec<(&'a str, &'a str)>
                 (Some(start), false) => {
                     let name = &rest[start..at];
                     let known = WORDS.contains(&name) || name == typed || out.len() == MOST;
-                    let title = rest[at..].trim_start_matches(['[', '(', '{', '"', '/']);
-                    let title = title.split(['"', ']', ')', '}', '/']).next();
-                    let title = title.filter(|_| matches!(c, '[' | '(' | '{'));
-                    let title = title.unwrap_or_default();
+                    let title = if matches!(c, '[' | '(' | '{') {
+                        title(&rest[at..])
+                    } else {
+                        ""
+                    };
                     match out.iter_mut().find(|(other, _)| *other == name) {
                         Some(found) if found.1.is_empty() => found.1 = title,
                         None if !known => out.push((name, title)),

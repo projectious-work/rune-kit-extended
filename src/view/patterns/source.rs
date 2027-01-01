@@ -7,19 +7,21 @@ pub(in crate::view) mod tools;
 use std::rc::Rc;
 
 use rune::{
-    Align, El, Key, KeyEvent, LiveRegion, Side, Span, Tx, TxHandler, col, row, text as words,
+    Align, El, Key, KeyEvent, LiveRegion, Side, Span, TextEdit, Tx, TxHandler, col, row,
+    text as words,
 };
 use rune_kit::{
     Button, ButtonVariant, ControlSize, Kit, PopupItem, PopupList, TextArea, TextAreaMetrics,
 };
 
 use super::signs;
+use crate::model::base::effort::{brief, name};
 use crate::model::base::{SourceHint, SourceOption};
 use crate::view::messages::{SourceMessages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 pub use draft::SourceDraft;
 use draft::{Choice, Suggest};
-use tools::{Tool, head, status};
+use tools::{Tool, head, line, status};
 
 /// The size of the list at the caret, in points; it fits a phone.
 const WIDTH: f32 = 260.0;
@@ -59,7 +61,9 @@ impl<S> Clone for Link<S> {
 impl<S: 'static> Link<S> {
     /// The text changed by typing.
     fn typed(&self, s: &mut S, tx: &mut Tx) {
-        if let Some(draft) = (self.draft)(s) {
+        if let Some(draft) = (self.draft)(s)
+            && draft.typed()
+        {
             draft.look(&*self.suggest, false);
             (self.changed)(s, tx);
         }
@@ -161,10 +165,11 @@ impl<S: 'static> Link<S> {
 
 /// An option in words.
 fn said(option: &SourceOption) -> String {
+    let label = name(&option.label);
     if option.detail.is_empty() {
-        option.label.clone()
+        label.into_owned()
     } else {
-        format!("{}: {}", option.label, option.detail)
+        format!("{label}: {}", name(&option.detail))
     }
 }
 
@@ -297,9 +302,14 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         if let Some(link) = &link {
             out = out.child(self.next(link, &texts, kit));
         }
-        let drawn = self.draft.mistake().is_some_and(|mistake| mistake.drawn);
-        let mistake = self.mistake(&texts);
-        out = out.child(status(&self.key, mistake, drawn, &texts, kit));
+        out = out.child(if self.draft.is_refused() {
+            line(&self.key, texts.refused.clone(), true, kit)
+        } else if self.draft.is_slow() {
+            line(&self.key, texts.shortened.clone(), false, kit)
+        } else {
+            let drawn = self.draft.mistake().is_some_and(|mistake| mistake.drawn);
+            status(&self.key, self.mistake(&texts), drawn, &texts, kit)
+        });
         if self.draft.help && !self.guide.is_empty() {
             out = out.child(self.help(link.as_ref(), &texts, kit));
         }
@@ -375,7 +385,12 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             let id = choice.active?;
             Some(format!("{}/choice-option-{id}", self.key))
         });
-        let mut area = TextArea::new(&self.draft.edit)
+        let part = self.draft.is_slow().then(|| {
+            let text = brief(self.draft.text().to_owned());
+            TextEdit::new(text)
+        });
+        let marks = marks.filter(|_| part.is_none());
+        let mut area = TextArea::new(part.as_ref().unwrap_or(&self.draft.edit))
             .label(self.label.clone())
             .width(None)
             .auto_grow(self.rows.0, self.rows.1)
@@ -393,7 +408,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         if let Some(mistake) = self.mistake(texts) {
             area = area.description(mistake);
         }
-        let area = match link {
+        let area = match link.filter(|_| !self.draft.is_slow()) {
             Some(link) => {
                 let (edits, types, keys) = (link.clone(), link.clone(), link.clone());
                 area.on_edit_opt(move |s: &mut S| (edits.draft)(s).map(|d| &mut d.edit))
@@ -408,16 +423,17 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
     /// The mistake in words, with its place.
     fn mistake(&self, texts: &SourceMessages) -> Option<String> {
         let mistake = self.draft.mistake()?;
+        let words = brief(mistake.words.clone());
         Some(match self.draft.place() {
             Some([line, column]) => fill(
                 &texts.mistake,
                 &[
                     ("line", &line.to_string()),
                     ("column", &column.to_string()),
-                    ("words", &mistake.words),
+                    ("words", &words),
                 ],
             ),
-            None => mistake.words.clone(),
+            None => words,
         })
     }
 
@@ -444,7 +460,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             return line.child(quiet(&texts.nothing));
         }
         let buttons = options.into_iter().enumerate().map(|(at, option)| {
-            let (said, label) = (said(&option), option.label.clone());
+            let (said, label) = (said(&option), name(&option.label).into_owned());
             let typed = option
                 .typed(self.draft.text())
                 .unwrap_or_default()
@@ -505,10 +521,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                         .focusable(true)
                         .press_on_return()
                         .hover_fill(kit.c.layer_02)
-                        .on_press(link.put(move |draft| {
-                            draft.put(&insert);
-                            true
-                        }))
+                        .on_press(link.put(move |draft| draft.put(&insert)))
                 }
                 _ => line,
             }
@@ -545,11 +558,11 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         let layout = measures(kit);
         let height = layout.target.max(layout.size.row);
         let items = choice.options.iter().enumerate().map(|(at, option)| {
-            let item = PopupItem::new(at.to_string(), option.label.clone());
+            let item = PopupItem::new(at.to_string(), name(&option.label));
             if option.detail.is_empty() {
                 item.height(height)
             } else {
-                item.description(option.detail.clone())
+                item.description(name(&option.detail))
                     .height(height + layout.space.group)
             }
         });

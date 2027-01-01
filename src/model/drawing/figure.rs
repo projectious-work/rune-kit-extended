@@ -192,6 +192,10 @@ impl Figure {
         [(at[0] * x) as f32, (-at[1] * y) as f32]
     }
 
+    pub(crate) fn point(&self, id: &Id) -> Option<&FigurePoint> {
+        self.points.get(*self.by_id.get(id)?)
+    }
+
     /// Where a point is drawn. Every point of a mark is there.
     pub(crate) fn drawn(&self, id: &Id) -> [f32; 2] {
         self.screen(self.place(id).unwrap_or_default())

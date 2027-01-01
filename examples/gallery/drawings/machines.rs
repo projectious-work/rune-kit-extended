@@ -8,7 +8,7 @@ use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::Written;
-use super::{Action, Goal, Sample, Shelf, Source, short};
+use super::{Action, Goal, Sample, Shelf, Source, short, told};
 
 /// The most buttons for symbols or transitions.
 const MOST_SYMBOLS: usize = 12;
@@ -106,9 +106,9 @@ impl Machine {
         if read.is_empty() {
             "Nothing read yet".into()
         } else if self.automaton.accepts() {
-            format!("Read: {read}. Accepted.")
+            format!("Read: {}. Accepted.", told(&read))
         } else {
-            format!("Read: {read}. Not accepted yet.")
+            format!("Read: {}. Not accepted yet.", told(&read))
         }
     }
 }
@@ -161,7 +161,7 @@ impl Machines {
         self.samples[net + 2].state.set_picture(shown.clone());
         let mut gates = shown.transitions().iter();
         let name = gates.find(|one| one.id().as_str() == gate)?.name();
-        Some(format!("Fired: {}", short(name)))
+        Some(format!("Fired: {}", told(name)))
     }
 }
 

@@ -1,6 +1,8 @@
 //! `CapacityView`: utilization and over-allocation over time (`capacity-analysis`), with the
 //! causes of the selected period.
 
+use std::borrow::Cow;
+
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
@@ -16,7 +18,7 @@ use super::parts::words;
 use super::resource::{COLUMN, NAMES};
 use super::staff::{WorkProposal, hand_of};
 use super::text::Dates;
-use crate::model::base::{Id, Loadable};
+use crate::model::base::{Id, Loadable, effort};
 use crate::model::plan::{Cause, Figures, LineKey, Period};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
@@ -115,7 +117,10 @@ impl<'a> Says<'a> {
         let [from, to] = self.state.bounds(from, self.first_of(from));
         let figures = capacity.figures(line, from, to);
         let values = [
-            ("name", capacity.lines()[line].name.clone()),
+            (
+                "name",
+                effort::name(&capacity.lines()[line].name).into_owned(),
+            ),
             ("when", self.when(from)),
             ("use", self.usage(figures)),
             ("load", amount(figures.load, self.messages)),
@@ -125,7 +130,8 @@ impl<'a> Says<'a> {
         let mut name = fill(&self.messages.capacity_cell, &values);
         if let Some(over) = self.excess(figures) {
             let causes = capacity.over_causes(plan, line, from, to);
-            let titles = causes.iter().map(|c| self.title(c));
+            let titles = causes.iter();
+            let titles = titles.map(|c| self.state.plan().tasks()[c.task].title());
             let list = some_titles(titles, self.messages);
             let from = fill(&self.messages.plan_from, &[("list", &list)]);
             name = format!("{name}, {over}, {from}");
@@ -138,8 +144,8 @@ impl<'a> Says<'a> {
         Date::from_day_number(from).map_or(0, |d| d.weekday() as u8)
     }
 
-    pub(super) fn title(&self, cause: &Cause) -> &'a str {
-        self.state.plan().tasks()[cause.task].title()
+    pub(super) fn title(&self, cause: &Cause) -> Cow<'a, str> {
+        effort::name(self.state.plan().tasks()[cause.task].title())
     }
 }
 
@@ -680,7 +686,7 @@ fn name_cell(state: &CapacityState, kit: &Kit, line: usize) -> El {
         .justify_center()
         .px(space.related)
         .role("rowheader")
-        .label(format!("{}, {under}", row.name))
+        .label(format!("{}, {under}", effort::name(&row.name)))
         .child(name.a11y_hidden())
         .child(
             words(kit, under)
@@ -741,9 +747,7 @@ fn days_of_excess(says: Says<'_>, kit: &Kit, line: usize, [from, to]: [i64; 2]) 
             let values = [
                 (
                     "name",
-                    says.state.plan().resources()[over.resource]
-                        .name()
-                        .to_owned(),
+                    effort::name(says.state.plan().resources()[over.resource].name()).into_owned(),
                 ),
                 ("date", says.date(over.day)),
                 ("load", amount(over.load, says.messages)),
@@ -838,7 +842,7 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
             &messages.plan_cause
         };
         let values = [
-            ("title", says.title(cause).to_owned()),
+            ("title", says.title(cause).into_owned()),
             ("amount", amount(cause.load, messages)),
         ];
         let values = values.each_ref().map(|(n, v)| (*n, v.as_str()));
@@ -848,7 +852,7 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
             task,
         }
     });
-    let name = &state.capacity().lines()[line].name;
+    let name = effort::name(&state.capacity().lines()[line].name);
     let heading = format!("{name}, {}", says.when(from));
     let act = link.clone();
     let list = task_list(

@@ -11,12 +11,15 @@ use std::sync::Arc;
 
 use super::{Cause, Loads, Plan, unique, week_start};
 use crate::model::base::{Id, ModelError};
-use crate::model::time::{Date, WorkCalendar, Zone};
+use crate::model::time::{Date, Weekday, WorkCalendar, Zone};
 
 /// The most days of assignments that one analysis holds: each day that an assignment loads counts.
 pub const MOST_LOAD_DAYS: usize = 2_000_000;
 /// The most percent of an allocation.
 const MOST_PERCENT: u32 = 1_000;
+
+/// The days of a range up to which their capacity is added up one by one.
+const FEW_DAYS: i64 = 21;
 
 /// How much of its capacity a resource has for this plan during a period.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -219,11 +222,70 @@ impl Held {
             return 0;
         }
         let minutes = self.calendar.stated_minutes(date).unwrap_or(self.minutes);
+        // A thousandth of a minute times percent / 100.
+        i64::from(minutes) * i64::from(self.percent(day)) * 10
+    }
+
+    /// The capacity of the days from `from` up to and without `to`. A long range is added up by days
+    /// of the week, for each stretch with the same allocation, and then by the dates that differ.
+    fn capacity_of(&self, from: i64, to: i64) -> i64 {
+        let [first, last] = [(-9999, 1, 1), (9999, 12, 31)].map(|(y, m, d)| {
+            let date = Date::new(y, m, d);
+            date.map_or(0, Date::day_number)
+        });
+        let (from, to) = (from.max(first), to.min(last + 1));
+        if to <= from {
+            return 0;
+        }
+        if to - from <= FEW_DAYS {
+            return (from..to).map(|day| self.capacity(day)).sum();
+        }
+        // The capacity of each day of the week at 100 percent, from the day `from`.
+        let week: [i64; 7] = std::array::from_fn(|at| {
+            let date = Date::from_day_number(from + at as i64);
+            date.map_or(0, |date| self.usual(date.weekday()))
+        });
+        let stretch = |a: i64, b: i64, percent: u32| {
+            let days = b - a;
+            let skipped = a - from;
+            let sum = (0..7).map(|at| {
+                let usual = week[((skipped + at) % 7) as usize];
+                usual * ((days - at + 6).div_euclid(7)).max(0)
+            });
+            sum.sum::<i64>() * i64::from(percent)
+        };
+        let mut sum = 0;
+        let mut next = from;
+        let first = self.allocations.partition_point(|a| a.1 <= from);
+        for &(a, b, percent) in &self.allocations[first..] {
+            if a >= to {
+                break;
+            }
+            let (a, b) = (a.max(from), b.min(to));
+            sum += stretch(next, a, 100) + stretch(a, b, percent);
+            next = b;
+        }
+        sum += stretch(next, to, 100);
+        let ends = Date::from_day_number(from).zip(Date::from_day_number(to - 1));
+        let special = ends.map(|(from, to)| self.calendar.special(from, to));
+        for date in special.into_iter().flatten() {
+            let day = date.day_number();
+            sum += self.capacity(day) - self.usual(date.weekday()) * i64::from(self.percent(day));
+        }
+        sum
+    }
+
+    /// The capacity of a day of the week at one percent, in thousandths of a minute.
+    fn usual(&self, day: Weekday) -> i64 {
+        let minutes = self.calendar.usual_minutes(day, self.minutes);
+        i64::from(minutes) * 10
+    }
+
+    /// The share of the resource that the plan may use on a day.
+    fn percent(&self, day: i64) -> u32 {
         let at = self.allocations.partition_point(|a| a.0 <= day);
         let allocation = at.checked_sub(1).map(|at| self.allocations[at]);
-        let percent = allocation.filter(|a| day < a.1).map_or(100, |a| a.2);
-        // A thousandth of a minute times percent / 100.
-        i64::from(minutes) * i64::from(percent) * 10
+        allocation.filter(|a| day < a.1).map_or(100, |a| a.2)
     }
 
     fn loads(&self, from: i64, to: i64) -> &[DayLoad] {
@@ -447,13 +509,13 @@ impl Capacity {
         self.held.get(resource).map_or(0, |held| held.capacity(day))
     }
 
-    /// The figures of a line from day `from` up to and without day `to`. The work grows with the
-    /// days of the range and the members.
+    /// The figures of a line from day `from` up to and without day `to`. The work grows with
+    /// the members and with what loads them there.
     pub fn figures(&self, line: usize, from: i64, to: i64) -> Figures {
         let mut out = Figures::default();
         let mut over_days = HashSet::new();
         for held in self.members(line) {
-            out.capacity += (from..to).map(|day| held.capacity(day)).sum::<i64>();
+            out.capacity += held.capacity_of(from, to);
             out.load += held.loads(from, to).iter().map(|d| d.load).sum::<i64>();
             for over in held.over(from, to) {
                 out.excess += over.load - over.capacity;

@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use super::ways::{BESIDE, Bounds, Room, around, beside, meets, turned, turned_area};
+use super::ways::{
+    BESIDE, Blocks, Bounds, MOST, Room, around, beside, meets, places, turned, turned_area,
+};
 use super::{Attribute, Cardinality, EntityDiagram, Sketch, Type, loose, short};
 use crate::model::graph::{Arrangement, Direction, arrange};
 
@@ -236,15 +238,12 @@ impl Chen {
         let roles = roles.filter_map(|end| Some(pen.measure(&short(end.role()?), Type::Small)));
         let wide = roles.map(|size| turned(size, down)[0]).fold(0.0, f32::max);
         let loose = loose(pen);
-        let gap = [GAP[0] * loose + wide, GAP[1] * loose];
-        let cells: Vec<_> = shapes
-            .iter()
-            .map(|s| s.cell.map(|v| v.min(9_999.0)))
-            .collect();
+        let gap = [GAP[0] * loose + wide, GAP[1] * loose].map(|v| v.min(MOST));
+        let cells: Vec<_> = shapes.iter().map(|s| s.cell.map(|v| v.min(MOST))).collect();
         let how = Arrangement::Layers(Direction::Right);
         let arranged = arrange(how, &cells, &links, gap).unwrap_or_default();
         let mut blocks = Vec::new();
-        for (at, place) in arranged.places().iter().enumerate() {
+        for (at, place) in places(&arranged, &cells).iter().enumerate() {
             let middle = [0, 1].map(|i| place[i] + cells[at][i] / 2.0);
             let shape = &shapes[at];
             let body = &mut bodies[at];
@@ -290,8 +289,10 @@ impl Chen {
             let [l, t, r, b] = self.bodies[at].area;
             [f32::midpoint(l, r), f32::midpoint(t, b)]
         };
+        let near = Blocks::new(blocks.iter().map(|(_, area)| *area), CLEAR);
         let clear = |pair: [usize; 2], a: [f32; 2], b: [f32; 2]| {
-            blocks.iter().all(|&(of, area)| {
+            near.on_way(a, b).all(|at| {
+                let (of, area) = blocks[at];
                 let own = pair.contains(&of);
                 let [l, t, r, b2] = area;
                 let grown = [l - CLEAR, t - CLEAR, r + CLEAR, b2 + CLEAR];
@@ -434,11 +435,7 @@ impl Chen {
                 .iter()
                 .flat_map(|b| b.ovals.iter().map(|o| o.stalk)),
         );
-        let mut room = Room {
-            boxes: &boxes,
-            lines,
-            texts: Vec::new(),
-        };
+        let mut room = Room::new(boxes, lines, Vec::new());
         for link in &mut self.links {
             let (a, b) = (link.points[0], link.points[1]);
             let size = pen.measure(link.count.0, Type::Small);
