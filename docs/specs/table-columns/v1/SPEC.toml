@@ -24,7 +24,7 @@ costs = false
 
 [[view]]
 kind = "screen"
-title = "The table of a chart after a column was pulled"
+title = "A long name in the table of a chart"
 caption = "The long name ends with three points, and the number beside it stays free. The thin line at the end of a title is the edge to pull."
-alt = "A table in the place of a chart. Its first column is wider than the others; each title has a thin line at its right end."
+alt = "A table in the place of a chart. The name in its first row ends with three points; each title has a thin line at its right end."
 file = "design/columns.png"

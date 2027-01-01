@@ -180,6 +180,7 @@ pub(super) fn table<S: 'static>(
         .self_stretch()
         .min_w(0.0)
         .scroll_x()
+        .scroll_edge_fade(layout.space.section)
         .child(lines);
     // The same key as the histogram, so that the focus stays when one replaces the other.
     col()

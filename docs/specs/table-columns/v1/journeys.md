@@ -25,7 +25,9 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `TCW-001`, `TCW-003`, `TCW-022` | test | `tests/table_columns.rs` opens every page of the gallery at three widths |
-| `TCW-002`, `TCW-021` | test | `tests/table_columns.rs` |
+| `TCW-001`, `TCW-002` | test | `tests/hierarchy_charts.rs`, `tests/pivot_tables.rs` |
+| `TCW-004`, `TCW-005` | test | `tests/table_columns.rs`; the fade is looked at in its pictures |
+| `TCW-021` | test | `tests/pivot_tables.rs` |
 | `TCW-010` to `TCW-012`, `TCW-020` | test | `tests/table_columns.rs` |
 | `TCW-011`, `TCW-014`, `TCW-015` | test | the unit tests of `src/view/patterns/columns.rs` |
 | `TCW-013`, `TCW-016` | inspection | the code of the edge and of the stories |

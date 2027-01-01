@@ -11,6 +11,9 @@ them.
   rests on it, and assistive technology SHALL always get the whole text.
 - **TCW-003** Until the user changes a width, each column of such a table SHALL have room for its title and the first values, up to a
   limit, and the columns SHALL share what is left. WHERE they have no room together, the table SHALL scroll sideways.
+- **TCW-004** WHILE rows or columns of a table in the place of a chart, or of a table of values beside one, are hidden beyond an edge, that
+  edge SHALL fade.
+- **TCW-005** The search field of a data grid SHALL NOT be wider than the room that it has.
 
 ## Widths
 

@@ -14,7 +14,8 @@ chart a long name ran into the number beside it, and only the data grid let the 
    scenarios side by side.
 3. **Pivot tables:** the fields of the rows and each column of values.
 4. **Files and documents:** the list of files, and the tables of the block editor.
-5. **Gallery:** a table of values beside its chart.
+5. **Small tables:** a sign at the edge where more is hidden, and a search field that fits on a phone.
+6. **Gallery:** a table of values beside its chart.
 
 The data grid, the canvas and the boxes of entities had such edges before.
 

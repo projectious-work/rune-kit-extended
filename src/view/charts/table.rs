@@ -100,6 +100,7 @@ impl<S: 'static, T: 'static, C: Fn(&T, usize) -> Vec<Said> + 'static> Sheet<'_, 
             .scroll(ScrollSpec {
                 stick_bottom: false,
             })
+            .scroll_edge_fade(layout.space.section)
             .child(lines);
         let table = col()
             .key(format!("{}/table", self.key))
@@ -117,6 +118,7 @@ impl<S: 'static, T: 'static, C: Fn(&T, usize) -> Vec<Said> + 'static> Sheet<'_, 
             .min_w(0.0)
             .min_h(0.0)
             .scroll_x()
+            .scroll_edge_fade(layout.space.section)
             .child(table)
     }
 

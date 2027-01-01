@@ -8,7 +8,6 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 #[path = "support/window.rs"]
-#[allow(dead_code)]
 mod window;
 
 use app::{Appearance, Gallery, PAGES, Page};
@@ -228,10 +227,35 @@ fn tcw021_the_user_changes_the_columns_of_the_other_tables() {
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+/// The search field of a grid stays in its card on a phone.
+#[test]
+fn tcw005_the_search_field_fits_on_a_phone() {
+    for page in [Page::Customers, Page::Analytics] {
+        let mut rt = open(page, false, (360.0, 2_400.0));
+        let found = keys(&rt, |_, key| key.ends_with("/search"));
+        assert!(!found.is_empty(), "{}", page.id());
+        for key in found {
+            let all = rt.elements();
+            let field = all.iter().find(|e| e.key.as_ref() == Some(&key)).unwrap();
+            let [x, _, w, _] = all[field.parent.unwrap()].rect;
+            let ([fx, _, fw, _], seen) = (field.rect, field.visible);
+            assert!(fx + fw <= x + w + 0.5, "{}: {field:?}", page.id());
+            assert!((seen[2] - fw).abs() < 0.5, "{}: {field:?}", page.id());
+        }
+        save(
+            &mut rt,
+            (360.0, 2_400.0),
+            "columns",
+            &format!("{}-phone", page.id()),
+        );
+    }
+}
+
 /// Pictures to look at, each with its first column pulled: in a wide window, a dark one and a phone.
 #[test]
 fn pictures() {
-    let pages: [(&str, f32, &str, f32); 8] = [
+    let pages: [(&str, f32, &str, f32); 9] = [
+        ("price", 1_500.0, "", 60.0),
         ("charts", 1_500.0, "chart-daily/table", 60.0),
         ("shares", 2_600.0, "shares-sankey/table", 60.0),
         ("planning", 800.0, "", 60.0),

@@ -9,13 +9,14 @@ No text runs into the cell beside it any more, and the user pulls the columns of
 | Topic | Before | After |
 |---|---|---|
 | Tables in the place of a chart or map | A long name ran into the number beside it | It ends with "…"; the whole text shows when the pointer rests on it |
+| More rows or columns than fit | Cut off without a sign | The edge fades where more is hidden |
 | Width of the columns | Could be changed in data grids only | Can be changed in every table with titles |
 | Narrow windows | Columns became too narrow to read | The table keeps readable columns and scrolls sideways |
 | Gallery | In narrow windows a table of values lay over its chart | It stands below the chart |
 
 ## What it looks like
 
-![The table of a chart after a column was pulled](design/columns.png)
+![A long name in the table of a chart](design/columns.png)
 
 ## What you decide
 

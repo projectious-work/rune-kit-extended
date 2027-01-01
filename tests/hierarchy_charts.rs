@@ -500,7 +500,12 @@ fn pictures_of_all_three_in_light_and_dark() {
 fn tcw001_a_long_name_does_not_run_into_the_number_beside_it() {
     let long = "Development of the new production line in the south of the country";
     let item = HierarchyItem::new;
-    let items = vec![item("a", long).value(420.0), item("b", "Sales").value(7.0)];
+    let items = vec![
+        item("a", long).value(420.0),
+        item("b", "Sales").value(310.0),
+        item("c", "Training of new colleagues").value(95.5),
+        item("d", "Travel").value(40.0),
+    ];
     let state = HierarchyState::new("chart", "Spending", Hierarchy::new(items).unwrap());
     let mut rt = run(Chart::Hierarchy(Box::new(state)), false);
     click(&mut rt, "chart/toolbar/table");
@@ -517,6 +522,16 @@ fn tcw001_a_long_name_does_not_run_into_the_number_beside_it() {
     assert!(cut && x + w <= before[1].0[0], "{before:?}");
     // A voice gets the whole name.
     assert!(tree(&mut rt).contains(long));
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/hierarchy-charts");
+    save(&folder, "long-name.png", &picture(&mut rt));
+
+    // A pointer that rests on it gets the whole name too.
+    rt.pointer_move(x + 20.0, before[0].0[1] + 4.0);
+    for _ in 0..120 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert_eq!(rt.help_tooltip().map(|(t, _)| t), Some(long));
+    rt.pointer_leave();
 
     // Pulled far enough, the column shows all of it, and the next one moves.
     let all = rt.elements();
