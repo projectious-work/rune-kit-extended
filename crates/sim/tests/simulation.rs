@@ -274,6 +274,44 @@ fn hds051_kept_moments_lead_to_any_step() {
 }
 
 #[test]
+fn hds051_moments_of_a_future_that_did_not_come_are_left_out() {
+    let mut yard = Simulation::new(Yard::default(), settings());
+    let mut moments = Moments::new(5, 100);
+    for _ in 0..30 {
+        yard.run(1);
+        moments.note(&yard);
+    }
+    moments.go_to(&mut yard, 9).unwrap();
+    yard.send(4).unwrap();
+    // One frame with several steps passes the step of an old moment.
+    yard.run(3);
+    let mut early = yard.clone();
+    moments.go_to(&mut early, 11).unwrap();
+    moments.note(&yard);
+    for _ in 0..10 {
+        yard.run(1);
+        moments.note(&yard);
+    }
+    let whole = Simulation::replay(Yard::default(), yard.recording().clone()).unwrap();
+    for tick in moments.earliest().unwrap()..=22 {
+        let (mut back, mut again) = (yard.clone(), whole.clone());
+        moments.go_to(&mut back, tick).unwrap();
+        again.run(tick);
+        assert_eq!(back.latest(), again.latest(), "{tick}");
+    }
+    // Steps that were only made again keep their moments, and another way does not.
+    let kept = yard.moment();
+    yard.run(5);
+    let mut same = yard.clone();
+    moments.go_to(&mut same, 24).unwrap();
+    same.return_to(&kept).unwrap();
+    let mut other = yard.clone();
+    moments.go_to(&mut other, 20).unwrap();
+    other.run(5);
+    assert_eq!(other.return_to(&kept).unwrap_err().code(), "unknown_moment");
+}
+
+#[test]
 fn hds052_a_replay_goes_back_and_forward() {
     let all = day();
     let mut replay = Simulation::replay(Yard::default(), all.recording().clone()).unwrap();

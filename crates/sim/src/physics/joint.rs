@@ -1,5 +1,7 @@
 //! Joints: what holds two bodies together.
 
+use std::f32::consts::PI;
+
 use super::rapier::prelude::{
     GenericJoint, GenericJointBuilder, ImpulseJointHandle, JointAxesMask, JointAxis, MotorModel,
     Pose, Rotation,
@@ -120,7 +122,8 @@ impl Joint {
         self
     }
 
-    /// How far a hinge or a slider can go, from the lowest to the highest angle or way.
+    /// How far a hinge or a slider can go, from the lowest to the highest angle or way. A hinge has limits
+    /// within half a turn to each side, because it does not count its turns.
     pub fn limits(mut self, low: f32, high: f32) -> Joint {
         self.limits = Some([low, high]);
         self
@@ -187,7 +190,8 @@ impl Joint {
         if let Some([low, high]) = self.limits {
             let way = way.ok_or(NOT_FREE)?;
             let fits = low <= high && low.abs() <= MAX_NUMBER && high.abs() <= MAX_NUMBER;
-            if !fits || (self.distance && size_of(high, "limits").is_err()) {
+            let turns = way != JointAxis::LinX && low.abs().max(high.abs()) > PI;
+            if !fits || turns || (self.distance && size_of(high, "limits").is_err()) {
                 return Err(SimError::InvalidNumber { what: "limits" });
             }
             joint.set_limits(way, [low, high]);

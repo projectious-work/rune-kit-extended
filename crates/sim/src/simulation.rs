@@ -1,11 +1,15 @@
 //! `Simulation`: runs a [`Model`] step by step.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use crate::{
     Advance, Digest, Limits, Moment, Recorded, Recording, SimClock, SimError, SimTime, Streams,
 };
+
+/// Tells the ways of runs apart. It never touches a result.
+static WAY: AtomicU64 = AtomicU64::new(1);
 
 /// The rules of a simulation. A model takes time, chance and commands from its [`Step`] only: a clock,
 /// a random number or a hash map with an order by chance would make two runs differ.
@@ -110,6 +114,8 @@ pub struct Simulation<M: Model> {
     latest: Arc<Snapshot<M::State>>,
     recording: Recording<M::Command>,
     repeat: Option<Repeat>,
+    /// Where the run went back: after which step it took which new way, in rising order.
+    ways: Vec<(u64, u64)>,
 }
 
 impl<M: Model> Simulation<M> {
@@ -163,6 +169,7 @@ impl<M: Model> Simulation<M> {
             latest: first,
             recording,
             repeat,
+            ways: Vec::new(),
         }
     }
 
@@ -268,6 +275,7 @@ impl<M: Model> Simulation<M> {
             tick: self.tick,
             digest: self.latest.digest,
             waiting: self.waiting.clone(),
+            way: self.way(self.tick),
         }
     }
 
@@ -291,6 +299,9 @@ impl<M: Model> Simulation<M> {
             repeat.diverged = repeat.diverged.filter(|tick| *tick <= moment.tick);
         } else {
             self.recording.cut(moment.tick);
+            self.ways.retain(|(after, _)| *after < moment.tick);
+            let new = WAY.fetch_add(1, Ordering::Relaxed);
+            self.ways.push((moment.tick, new));
         }
         let length = self.clock.step_length();
         self.latest = Arc::new(snapshot(&self.model, self.tick, length, moment.digest));
@@ -298,9 +309,17 @@ impl<M: Model> Simulation<M> {
         Ok(())
     }
 
+    /// The way on which a step was made; 0 before the run ever went back.
+    fn way(&self, tick: u64) -> u64 {
+        let later = self.ways.partition_point(|(after, _)| *after < tick);
+        let last = later.checked_sub(1).and_then(|n| self.ways.get(n));
+        last.map_or(0, |(_, way)| *way)
+    }
+
     /// Whether a moment lies on the way of this run.
-    fn check_moment(&self, moment: &Moment<M>) -> Result<(), SimError> {
-        let fits = if moment.random.seed() != self.random.seed() {
+    pub(crate) fn check_moment(&self, moment: &Moment<M>) -> Result<(), SimError> {
+        let left = !self.is_replay() && moment.way != self.way(moment.tick);
+        let fits = if left || moment.random.seed() != self.random.seed() {
             false
         } else if moment.tick == 0 {
             true
@@ -343,6 +362,7 @@ impl<M: Model> Simulation<M> {
             .clone()
             .map(|tick| self.recording.digest(tick))
             .collect();
+        let ways = self.ways.clone();
         self.return_to(moment)?;
         let mut commands = commands.into_iter().peekable();
         let mut diverged = None;
@@ -359,7 +379,14 @@ impl<M: Model> Simulation<M> {
         self.waiting.clear();
         match diverged {
             Some(tick) => Err(SimError::Diverged { tick }),
-            None => Ok(()),
+            None => {
+                // The steps were the same again, so moments between them still hold.
+                let new = self.ways.pop().map_or(0, |(_, way)| way);
+                self.ways = ways;
+                self.ways.retain(|(after, _)| *after < tick);
+                self.ways.push((tick, new));
+                Ok(())
+            }
         }
     }
 

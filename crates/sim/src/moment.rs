@@ -13,6 +13,8 @@ pub struct Moment<M: Model> {
     pub(crate) tick: u64,
     pub(crate) digest: u64,
     pub(crate) waiting: Vec<M::Command>,
+    /// The way of the run on which it was made.
+    pub(crate) way: u64,
 }
 
 impl<M: Model> Moment<M> {
@@ -60,10 +62,10 @@ impl<M: Model + Clone> Moments<M> {
     /// [`Simulation::advance`].
     pub fn note(&mut self, run: &Simulation<M>) {
         let tick = run.latest().tick;
-        // After a return the later ones belong to a future that did not come.
-        while self.kept.back().is_some_and(|last| last.tick > tick) {
-            self.kept.pop_back();
-        }
+        // After a return the later ones belong to a future that did not come, even if the run is at
+        // their step again.
+        self.kept
+            .retain(|moment| moment.tick <= tick && run.check_moment(moment).is_ok());
         let due = |last: &Moment<M>| tick - last.tick >= self.every;
         if self.kept.back().is_none_or(due) {
             if self.kept.len() >= self.most {
@@ -82,7 +84,8 @@ impl<M: Model + Clone> Moments<M> {
     /// makes the steps since then again, with their recorded commands. What came after `tick` is forgotten,
     /// except when the run repeats a recording: that one can also go forward again.
     pub fn go_to(&self, run: &mut Simulation<M>, tick: u64) -> Result<(), SimError> {
-        let before = self.kept.iter().rev().find(|moment| moment.tick <= tick);
+        let mut before = self.kept.iter().rev();
+        let before = before.find(|moment| moment.tick <= tick && run.check_moment(moment).is_ok());
         run.return_and_repeat(before.ok_or(SimError::UnknownMoment)?, tick)
     }
 }

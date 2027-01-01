@@ -14,7 +14,7 @@ use rune_kit_extended_sim::game::{ActionEvent, Controls, Input, InputMap};
 use rune_kit_extended_sim::tree::{Matrix3, NodeId};
 use rune_kit_extended_sim::{Moments, Settings, SimError, Simulation};
 
-#[path = "yard.rs"]
+#[path = "playyard.rs"]
 mod yard;
 
 use super::App;

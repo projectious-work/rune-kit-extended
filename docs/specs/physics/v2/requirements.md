@@ -29,7 +29,8 @@ Normative, *EARS* style. IDs `PHY-NNN` are unique in this slug and never reused.
 
 ## Joints
 
-- **PHY-040** A joint SHALL hold two bodies as its kind says and SHALL leave only its own way free, within its limits.
+- **PHY-040** A joint SHALL hold two bodies as its kind says and SHALL leave only its own way free, within its limits. Limits
+  of a hinge beyond half a turn to one side SHALL be refused.
 - **PHY-041** A motor SHALL drive a hinge or a slider to a speed or a position, with no more than its strength. A motor
   that is off SHALL leave the joint free.
 - **PHY-042** WHEN the force on a joint is larger than its strength, the joint SHALL break, and `broken` SHALL name it
