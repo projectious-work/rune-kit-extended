@@ -8,7 +8,7 @@ use std::io;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::thread::JoinHandle;
 
 use rune_kit_extended::model::base::Id;
@@ -26,6 +26,10 @@ const WAITING: usize = 1_000;
 /// The last messages, for a window whose network was gone. Older ones are not needed: whoever missed more
 /// gets everything anew.
 const KEPT: usize = 5_000;
+/// The most bytes of them.
+pub const KEPT_BYTES: usize = 64 * 1024 * 1024;
+/// The lines that wait for the server. Whoever sends faster than it works has to wait too.
+const COMING: usize = 16;
 /// The most characters of a name.
 const NAME: usize = 60;
 
@@ -40,7 +44,7 @@ enum Event {
 pub struct Server {
     address: SocketAddr,
     stop: Arc<AtomicBool>,
-    events: Sender<Event>,
+    events: SyncSender<Event>,
     threads: Vec<JoinHandle<()>>,
 }
 
@@ -61,7 +65,7 @@ impl Server {
             return Err(io::Error::new(io::ErrorKind::PermissionDenied, why));
         }
         let stop = Arc::new(AtomicBool::new(false));
-        let (events, come) = channel();
+        let (events, come) = sync_channel(COMING);
         let (ended, to_all) = (Arc::clone(&stop), events.clone());
         let hub = std::thread::spawn(move || Hub::new().run(&come));
         let doors = std::thread::spawn(move || {
@@ -120,7 +124,7 @@ impl Drop for Server {
 }
 
 /// Reads and writes for one window.
-fn serve(number: usize, stream: &TcpStream, events: &Sender<Event>) -> io::Result<()> {
+fn serve(number: usize, stream: &TcpStream, events: &SyncSender<Event>) -> io::Result<()> {
     lines::prepare(stream)?;
     let (send, lines) = sync_channel(WAITING);
     let _ = events.send(Event::Came(number, send));
@@ -147,13 +151,34 @@ struct Window {
     at: Option<At>,
 }
 
+/// The last messages in their order.
+#[derive(Default)]
+pub struct Order {
+    pub lines: VecDeque<Arc<str>>,
+    /// How many went before the first of them.
+    pub gone: u64,
+    bytes: usize,
+}
+
+impl Order {
+    /// Adds a message, and lets the oldest go above a limit.
+    pub fn push(&mut self, line: Arc<str>) {
+        self.bytes += line.len();
+        self.lines.push_back(line);
+        while (self.lines.len() > KEPT || self.bytes > KEPT_BYTES)
+            && let Some(old) = self.lines.pop_front()
+        {
+            self.bytes -= old.len();
+            self.gone += 1;
+        }
+    }
+}
+
 /// The one thread that knows everything. So there is one order without a lock.
 struct Hub {
     room: Room,
     windows: BTreeMap<usize, Window>,
-    /// The messages in their order, and how many went before the first of them.
-    order: VecDeque<Arc<str>>,
-    gone: u64,
+    order: Order,
     /// The name of this run, because a new one begins anew.
     run: String,
     /// The secret of each window that was ever open.
@@ -191,8 +216,7 @@ impl Hub {
         Hub {
             room: start(&Id::new("server")),
             windows: BTreeMap::new(),
-            order: VecDeque::new(),
-            gone: 0,
+            order: Order::default(),
             run: secret(),
             keys: BTreeMap::new(),
         }
@@ -260,7 +284,7 @@ impl Hub {
                     self.windows.remove(&old);
                 }
                 let first = json!({ "type": "again" }).to_string();
-                let missed = self.order.iter().skip(missed);
+                let missed = self.order.lines.iter().skip(missed);
                 let all = missed.fold(first, |all, line| all + "\n" + line);
                 (window, all)
             }
@@ -285,9 +309,9 @@ impl Hub {
     fn known(&self, again: &Value) -> Option<(Id, usize)> {
         let window = id(&again["window"]).ok()?;
         let fits = again["run"] == *self.run && again["key"] == **self.keys.get(&window)?;
-        let read = number_of(&again["read"])?.checked_sub(self.gone)?;
+        let read = number_of(&again["read"])?.checked_sub(self.order.gone)?;
         let read = usize::try_from(read).ok()?;
-        (fits && read <= self.order.len()).then_some((window, read))
+        (fits && read <= self.order.lines.len()).then_some((window, read))
     }
 
     /// A new window with everything as it is now.
@@ -299,7 +323,7 @@ impl Hub {
             "window": window.as_str(),
             "key": key,
             "run": self.run,
-            "read": self.gone + self.order.len() as u64,
+            "read": self.order.gone + self.order.lines.len() as u64,
             "room": self.room.write(),
         });
         self.keys.insert(window.clone(), key);
@@ -315,11 +339,7 @@ impl Hub {
         let line: Arc<str> = message.line().into();
         match self.room.receive(message) {
             Taken::Passes => {
-                self.order.push_back(Arc::clone(&line));
-                if self.order.len() > KEPT {
-                    self.order.pop_front();
-                    self.gone += 1;
-                }
+                self.order.push(Arc::clone(&line));
                 self.pass(&line, None);
                 Ok(())
             }

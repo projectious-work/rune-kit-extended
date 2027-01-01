@@ -444,6 +444,32 @@ fn too_long_lines_and_too_many_connections_are_closed() {
 }
 
 #[test]
+fn a_table_with_one_long_row_and_many_short_ones_is_refused() {
+    let read = |rows: Vec<Value>, longest: usize| {
+        let mut rows = rows;
+        rows[0] = json!(vec![""; longest]);
+        let kind = json!({ "table": rows, "align": [] });
+        let change = json!({ "do": "kind", "block": "1", "with": { "kind": kind } });
+        let message = json!({ "site": "a", "number": 1, "base": 0, "changes": [change] });
+        wire::Message::read(&json!({ "of": "document", "message": message })).is_ok()
+    };
+    assert!(read(vec![json!([]); 10], 100));
+    assert!(!read(vec![json!([]); 11], 100));
+    assert!(!read(vec![json!([]); 5_000], 5_000));
+    assert!(!read(vec![json!([]); 1_001], 0));
+}
+
+#[test]
+fn the_kept_messages_have_a_limit_in_bytes() {
+    let mut order = server::Order::default();
+    let large: Arc<str> = "a".repeat(server::KEPT_BYTES / 4).into();
+    (0..6).for_each(|_| order.push(Arc::clone(&large)));
+    assert_eq!((order.lines.len(), order.gone), (4, 2));
+    (0..5_001).for_each(|_| order.push("b".into()));
+    assert_eq!((order.lines.len(), order.gone), (5_000, 7));
+}
+
+#[test]
 fn a_change_that_is_too_large_is_said_and_does_not_come_again() {
     let server = serve();
     let mut ann = desk("Ann", server.address());

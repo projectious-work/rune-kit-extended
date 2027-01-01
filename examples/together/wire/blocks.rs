@@ -168,6 +168,13 @@ fn read_kind(value: &Value) -> Read<BlockKind> {
         let address = words(&value["image"])?;
         return Ok(BlockKind::Image { address });
     }
+    // One long row would make all others as long.
+    let rows = list(&value["table"])?;
+    let longest = rows.iter().filter_map(Value::as_array).map(Vec::len).max();
+    let cells = rows.len().saturating_mul(longest.unwrap_or(0).max(1));
+    if cells > BlockLimits::default().table_cells {
+        return Err(wrong("size of a table"));
+    }
     let rows = all(&value["table"], |row| all(row, read_text))?;
     let align = all(&value["align"], read_align)?;
     Ok(BlockKind::Table(BlockTable::new(rows).aligned(&align)))
