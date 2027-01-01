@@ -292,8 +292,15 @@ fn note(g: &Gallery, id: &Id, k: &Kit) -> El {
         CellValue::Missing => "Nobody has this task yet.".to_owned(),
         owner => format!("{owner} knows more about this task."),
     };
-    let line = |words: String, color| text(words).font(k.ty.ui).color(color);
-    col().gap(space::of(k).control).children([
+    let line = |words: String, color| {
+        text(words)
+            .font(k.ty.ui)
+            .color(color)
+            .selectable(true)
+            .selection_color(k.selection())
+    };
+    let note = col().selection_group(true).gap(space::of(k).control);
+    note.children([
         line(asks, k.c.text_base),
         line(
             format!(

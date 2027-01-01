@@ -635,6 +635,8 @@ fn words(k: &Kit, key: impl Into<String>, line: impl Into<String>) -> El {
         .font(k.ty.small)
         .color(k.c.text_muted)
         .single_line()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// Moves the focus where the next answer is given, because the pressed button is gone.

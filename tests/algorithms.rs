@@ -7,7 +7,7 @@
 use std::time::{Duration, Instant};
 
 use rune_kit_extended::model::algorithm::{Algorithm, MOST_BYTES, Step, StepKind};
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::algorithm::AlgorithmView;
 use rune_kit_extended::view::messages::{AlgorithmMessages, german};
@@ -170,4 +170,100 @@ fn alg020_pictures() {
         (app.dark, app.german) = (dark, german);
         save(&mut open(app, size), size, "algorithms", name);
     }
+}
+
+/// The lines are copied as they are written, without their numbers and with the depth of each.
+#[test]
+fn txc003_the_lines_are_copied_with_their_formulas_as_source() {
+    let app = App {
+        algorithm: Algorithm::parse(SEARCH).unwrap(),
+        dark: false,
+        german: false,
+        ends: true,
+    };
+    let mut rt = open(app, (900.0, 900.0));
+    let all = rt.elements();
+    let line = all.iter().find(|e| {
+        let words = e.text.as_deref().unwrap_or_default();
+        words.contains("$m$")
+    });
+    let [x, y, _, h] = line.unwrap().rect;
+    rt.pointer_down(x + 5.0, y + h / 2.0);
+    rt.pointer_up(x + 5.0, y + h / 2.0);
+    let mut keys = |letter| {
+        let mut keys = KeyEvent::from(Key::Command(letter));
+        keys.mods.cmd = true;
+        rt.key(keys);
+        settle(&mut rt);
+    };
+    keys('a');
+    keys('c');
+    let copy = rt.take_copy_request().unwrap();
+    let copied = copy.content().text();
+    assert!(
+        copied.starts_with("Input: a sorted list $A$ of $n$ numbers and a number $x$\n"),
+        "{copied}"
+    );
+    assert!(copied.contains("\n            return $m$\n"), "{copied}");
+    assert!(
+        copied.contains(r"$m \gets \left\lfloor \frac{l + r}{2} \right\rfloor$"),
+        "{copied}"
+    );
+}
+
+/// A comment that has no room beside its line is copied below it, as far in.
+#[test]
+fn txc003_a_comment_below_its_line_is_copied_as_far_in() {
+    let copy = |width: f32| {
+        let mut rt = open(app(SEARCH), (width, 1200.0));
+        let all = rt.elements();
+        let line = all.iter().find(|e| {
+            let words = e.text.as_deref().unwrap_or_default();
+            words.contains("$m$")
+        });
+        let [x, y, _, h] = line.unwrap().rect;
+        rt.pointer_down(x + 5.0, y + h / 2.0);
+        rt.pointer_up(x + 5.0, y + h / 2.0);
+        for letter in ['a', 'c'] {
+            let mut keys = KeyEvent::from(Key::Command(letter));
+            keys.mods.cmd = true;
+            rt.key(keys);
+            settle(&mut rt);
+        }
+        let copy = rt.take_copy_request().unwrap();
+        copy.content().text().to_owned()
+    };
+    let wide = copy(1400.0);
+    assert!(wide.contains("$\t        \u{25b7} the middle\n"), "{wide}");
+    let narrow = copy(380.0);
+    let below = "$r \\gets m - 1$\n            \u{25b7} go on in the left half";
+    assert!(narrow.contains(below), "{narrow}");
+}
+
+/// A line that is too much work is drawn shorter, and copied whole.
+#[test]
+fn txc005_a_line_that_is_drawn_shorter_is_copied_whole() {
+    let marks = format!("a{} end", "\u{300}\u{316}".repeat(4_000));
+    let app = App {
+        algorithm: Algorithm::parse(&format!("\\State {marks}")).unwrap(),
+        dark: false,
+        german: false,
+        ends: true,
+    };
+    let mut rt = open(app, (900.0, 900.0));
+    let all = rt.elements();
+    let line = all.iter().find(|e| e.text.as_deref() == Some(&marks));
+    let [x, y, _, h] = line.unwrap().rect;
+    assert!(h < 100.0, "{h}");
+    for _ in 0..3 {
+        rt.pointer_down(x + 5.0, y + h / 2.0);
+        rt.pointer_up(x + 5.0, y + h / 2.0);
+    }
+    settle(&mut rt);
+    let selected: Vec<_> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|e| e.selected)
+        .collect();
+    assert_eq!(selected, [marks]);
 }

@@ -566,6 +566,7 @@ fn words<S: 'static>(
                     .color(kit.c.text_base)
                     .wrap()
                     .selectable(true)
+                    .selection_color(kit.selection())
                     .self_stretch()
             })
             .collect(),
