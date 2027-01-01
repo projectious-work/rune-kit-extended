@@ -57,7 +57,9 @@ fn gantt_controls(state: &Gallery, k: &Kit) -> El {
             text(format!("Task: {}", state.plots().selected_task()))
                 .font(k.ty.ui)
                 .color(k.c.text_muted)
-                .single_line(),
+                .single_line()
+                .selectable(true)
+                .selection_color(k.selection()),
         )
         .child(small(k, scene, "Previous task", |s| {
             s.task_select("Previous task", -1);
@@ -81,7 +83,9 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
                 .font(k.ty.ui)
                 .color(k.c.danger.fg)
                 .flex_wrap()
-                .grow(1.0);
+                .grow(1.0)
+                .selectable(true)
+                .selection_color(k.selection());
         }
     };
     let mut surface = PlotSurface::new(format!("plot/{}", scene.id()), scene.title(), &plot.state)
@@ -116,7 +120,9 @@ fn head(k: &Kit, scene: Scene) -> El {
         .font(k.ty.ui_medium)
         .color(k.c.text_base)
         .single_line()
-        .grow(1.0);
+        .grow(1.0)
+        .selectable(true)
+        .selection_color(k.selection());
     let steps = row()
         .gap(space::of(k).related)
         .children(Move::ALL.map(|step| step_button(k, scene, step)));
@@ -176,6 +182,8 @@ fn status(state: &Gallery, k: &Kit) -> El {
             .wrap()
             .w_full()
             .role("status")
+            .selectable(true)
+            .selection_color(k.selection())
     };
     row()
         .gap(space::of(k).group)

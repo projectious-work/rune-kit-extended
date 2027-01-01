@@ -266,10 +266,13 @@ fn window<const AT: usize>(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El 
         .justify_between()
         .px(layout.group)
         .py(layout.related)
-        .child(
-            front(state, k)
-                .unwrap_or_else(|| text(title.clone()).font(k.ty.ui).color(k.c.text_base)),
-        )
+        .child(front(state, k).unwrap_or_else(|| {
+            text(title.clone())
+                .font(k.ty.ui)
+                .color(k.c.text_base)
+                .selectable(true)
+                .selection_color(k.selection())
+        }))
         .child(people);
     let line = k.ext::<Design>().shape.line;
     let body = if both.on_board {

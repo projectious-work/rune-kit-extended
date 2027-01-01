@@ -265,12 +265,12 @@ impl Formulas {
         }
         let (name, key, look_of) = (key.to_owned(), key.to_owned(), kit.clone());
         let read = Rc::clone(&self.read);
-        let renderers = renderers.with_math(move |tex, context| {
-            let (bare, number) = bare_tex(tex).unzip();
-            let tex = bare.as_deref().unwrap_or(tex);
+        let renderers = renderers.with_math(move |source, context| {
+            let (bare, number) = bare_tex(source).unzip();
+            let tex = bare.as_deref().unwrap_or(source);
             let formula = Formulas::get(&read, tex, MathStyle::Display)?;
             let number = number.flatten();
-            Some(alone(&formula, number, &key, context, &look_of))
+            Some(alone((&formula, source), number, &key, context, &look_of))
         });
         let (read, own) = (Rc::clone(&self.read), kit.clone());
         let width = self.width.get();
@@ -358,9 +358,10 @@ pub(in crate::view) fn in_text(
     (slot, view)
 }
 
-/// A formula that stands by itself, in the middle of the column, with its number at the end.
+/// A formula that stands by itself, in the middle of the column, with its number at the end. It is
+/// copied as it is written in the document.
 fn alone(
-    formula: &Formula,
+    (formula, source): (&Formula, &str),
     number: Option<String>,
     key: &str,
     context: &FenceContext<'_>,
@@ -369,6 +370,7 @@ fn alone(
     let view = MathView::new(formula)
         .size(kit.ty.body.size)
         .color(context.ink)
+        .copied(format!("$$\n{}\n$$", source.trim()))
         .build(format!("{key}/formula/{}", context.index), kit);
     let line = col().w_full().min_w(0.0);
     match number {

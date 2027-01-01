@@ -527,7 +527,9 @@ fn case<const N: usize>(state: &Gallery, k: &Kit) -> El {
         .color(k.c.text_base)
         .wrap()
         .grow(1.0)
-        .min_w(0.0);
+        .min_w(0.0)
+        .selectable(true)
+        .selection_color(k.selection());
     // A line of tools for the export, so that its button stands beside the title.
     let tools = row().role("toolbar").label("Files");
     let head = row()

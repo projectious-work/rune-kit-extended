@@ -654,6 +654,8 @@ fn line(k: &Kit, key: &str, words: String) -> El {
         .font(k.ty.small)
         .color(k.c.text_muted)
         .wrap()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// The whole application.

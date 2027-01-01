@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used)]
 #![cfg(all(feature = "document-view", feature = "math"))]
 
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::document::{DocumentLimits, DocumentState, DocumentView};
 
@@ -207,4 +207,32 @@ fn doc034_formulas_of_their_own_in_a_list_count_too() {
     // Code is none.
     let code = "- ```\n  let a = 1;\n  ```\n".repeat(2_500);
     assert!(shown(&format!("$x$\n\n{code}")));
+}
+
+/// A formula among the text of a document is copied with its signs, as the text around it is.
+#[test]
+fn txc001_a_document_is_copied_with_its_formulas() {
+    let mut rt = run(
+        state("The root $x_1$ is one.\n\n$$\n\\frac{1}{2}\n$$\n\nAfter."),
+        SIZE,
+        false,
+    );
+    let all = rt.elements();
+    let words = all.iter().find(|e| {
+        let words = e.text.as_deref().unwrap_or_default();
+        words.starts_with("The root")
+    });
+    let [x, y, _, h] = words.unwrap().rect;
+    rt.pointer_down(x + 5.0, y + h / 2.0);
+    rt.pointer_up(x + 5.0, y + h / 2.0);
+    for letter in ['a', 'c'] {
+        let mut keys = KeyEvent::from(Key::Command(letter));
+        keys.mods.cmd = true;
+        rt.key(keys);
+        rt.frame(1.0 / 60.0);
+    }
+    let copy = rt.take_copy_request().unwrap();
+    let text = copy.content().text().to_owned();
+    assert!(text.contains("$$\n\\frac{1}{2}\n$$"), "{text}");
+    assert!(text.contains("The root $x_1$ is one."), "{text}");
 }
