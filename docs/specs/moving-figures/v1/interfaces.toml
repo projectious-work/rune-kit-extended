@@ -1,0 +1,36 @@
+# Interface catalog of moving-figures (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[joints]
+Rig = "new(Vec<Joint>) -> Result<_, SceneError>, joints(), find(name), rest() -> Pose, branch(joint) -> Vec<bool>, places(&Pose) -> Vec<[[f32; 3]; 4]>"
+Joint = "{ name, parent: Option<usize>, rest: Place3 }"
+Place3 = "{ at, turn, scale }; at(..), mix(&other, part)"
+Pose = "(Vec<Place3>); mix(&other, part), mix_some(&other, part, &[bool])"
+Skin = "new(&Rig, joints, made: &Pose), posture(&Rig, &Pose) -> Arc<Posture>, posture_at(&[[[f32; 3]; 4]]) -> Arc<Posture>"
+Mesh = "with_skin(joints: Vec<[u16; 4]>, weights: Vec<[f32; 4]>), has_skin()"
+Object3 = "posture(Arc<Posture>)"
+
+[motions]
+Clip = "new(name, Vec<Track>) -> Result<_, SceneError>, name(), length(), pose(&Rig, time) -> Pose"
+Track = "{ joint, times, keys: Keys, way: Way }"
+Keys = "At(Vec<[f32; 3]>), Turn(Vec<[f32; 4]>), Scale(Vec<[f32; 3]>)"
+Way = "Step, Line, Curve"
+Player = "new(Arc<Rig>), play(Arc<Clip>, again, over), rest(over), advance(seconds), playing(), is_done(), pose(); speed"
+
+[files]
+load_model = "(bytes, ModelLimits, file: FnMut(&str) -> Option<Vec<u8>>, picture: FnMut(&[u8]) -> Option<Picture>) -> Result<Model, SceneError>"
+Model = "{ rig, parts: Vec<ModelPart>, clips, left_out }; clip(name), objects(prefix, &Pose, &Place3) -> Result<Vec<Object3>, SceneError>, bounds(&Pose)"
+ModelPart = "{ name, mesh, material, opacity, joint, skin }"
+ModelLimits = "{ file: FileLimits, pixels, keys }"
+extensions = ["KHR_texture_transform (scale only)", "KHR_materials_emissive_strength"]
+
+[limits]
+MAX_JOINTS = 4096
+MAX_RIG = 65536
+MAX_POSED = 1000000
+MAX_KEYS = 4000000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape", "bad_file", "unsupported"]

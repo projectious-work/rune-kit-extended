@@ -279,3 +279,19 @@ fn group(
         ],
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::thinned;
+    use crate::flat::Picture;
+
+    #[test]
+    fn lsc051_a_picture_that_is_too_large_gets_smaller() {
+        let pixels = (0..10_u8).flat_map(|at| [at; 4]).collect();
+        let picture = Picture::new(5, 2, pixels).unwrap();
+        assert!(thinned(&picture, 5).is_none());
+        let (size, pixels) = thinned(&picture, 3).unwrap();
+        assert_eq!(size, [3, 1]);
+        assert_eq!(pixels, [[0_u8; 4], [2; 4], [4; 4]].concat());
+    }
+}

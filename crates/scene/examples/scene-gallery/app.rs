@@ -18,6 +18,8 @@ mod game;
 mod trial;
 #[path = "twin.rs"]
 mod twin;
+#[path = "yard.rs"]
+mod yard;
 
 pub use trial::Drawn;
 
@@ -26,15 +28,17 @@ pub use trial::Drawn;
 pub enum Page {
     Twin,
     Solid,
+    Yard,
     Flat,
     Charts,
     Game,
     Trial,
 }
 
-pub const PAGES: [(Page, &str); 6] = [
+pub const PAGES: [(Page, &str); 7] = [
     (Page::Twin, "Digital twin"),
     (Page::Solid, "3D scene"),
+    (Page::Yard, "Courtyard"),
     (Page::Flat, "2D scene"),
     (Page::Charts, "3D charts"),
     (Page::Game, "Game"),
@@ -58,6 +62,7 @@ pub struct App {
     pub charts: charts::Charts,
     pub game: game::Game,
     pub twin: twin::Twin,
+    pub yard: yard::Yard,
     pub trial: trial::Trial,
 }
 
@@ -72,6 +77,7 @@ impl App {
             charts: charts::Charts::new()?,
             game: game::Game::new()?,
             twin: twin::Twin::new()?,
+            yard: yard::Yard::new()?,
             trial: trial::Trial::new(),
         })
     }
@@ -88,13 +94,17 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     if app.page != Page::Trial {
         app.trial.rest();
     }
+    if app.page != Page::Yard {
+        app.yard.rest();
+    }
     let moves = match app.page {
         Page::Game => app.game.frame(clock),
         Page::Twin => app.twin.frame(clock),
         Page::Trial => app.trial.frame(clock),
+        Page::Yard => app.yard.frame(clock),
         _ => return false,
     };
-    if moves || app.page != Page::Trial {
+    if moves || !matches!(app.page, Page::Trial | Page::Yard) {
         tx.wake_after(Duration::ZERO);
     }
     moves
@@ -143,6 +153,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
     let page = match app.page {
         Page::Twin => twin::view(app, cx, &kit, stage),
         Page::Solid => bodies::solid_view(app, cx, &kit, stage),
+        Page::Yard => yard::view(app, cx, &kit, stage),
         Page::Flat => bodies::flat_view(app, cx, &kit, stage),
         Page::Charts => charts::view(app, cx, &kit, stage),
         Page::Game => game::view(app, cx, &kit, stage),

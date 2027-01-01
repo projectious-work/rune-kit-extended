@@ -5,8 +5,8 @@ Normative, *EARS* style. IDs `MVF-NNN` are unique in this slug and never reused.
 
 ## Joints and poses
 
-- **MVF-001** A rig SHALL hold joints, each after its parent. Another order, a missing parent and more than `MAX_JOINTS`
-  joints SHALL be refused.
+- **MVF-001** A rig SHALL hold joints, each after its parent. Another order, a missing parent and more than `MAX_RIG`
+  joints SHALL be refused, and more than `MAX_JOINTS` for one mesh or `MAX_POSED` for one scene.
 - **MVF-002** The corners of a mesh with a skin SHALL follow up to four joints by their weights. Weights SHALL be made
   to add up to 1.
 - **MVF-003** A figure in the pose in which it was made SHALL look like its mesh.
@@ -38,8 +38,8 @@ Normative, *EARS* style. IDs `MVF-NNN` are unique in this slug and never reused.
 
 ## Quality
 
-- **Performance efficiency (time behaviour):** on the reference desktop 95 of 100 frames come within 1.5 intervals of the
-  screen for 200 figures with 40 joints each.
+- **Performance efficiency (time behaviour):** on the reference desktop 95 of 100 frames need at most 16.7 ms of the
+  application and at most 16.7 ms of the GPU for 200 moving figures with 40 joints each.
 - **Reliability (fault tolerance):** 0 crashes for each cut of a file and 5,000 changed files (`MVF-033`).
 
 ## Security and data

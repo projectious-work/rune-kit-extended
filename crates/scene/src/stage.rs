@@ -41,6 +41,8 @@ pub(crate) struct Shared {
     installed: bool,
     /// How many drawings the GPU painted so far, for tests and measurements.
     pub(crate) painted: u64,
+    /// The same for pictures of shadows.
+    pub(crate) shadows: u64,
 }
 
 /// The handle that the host keeps in its state: it gives it to every scene view and registers its
@@ -80,6 +82,11 @@ impl Stage {
     /// Whether [`Stage::install`] was called.
     pub fn is_installed(&self) -> bool {
         self.0.borrow().installed
+    }
+
+    /// How many pictures of shadows were painted anew. One that shows the same as before is not.
+    pub fn shadows_painted(&self) -> u64 {
+        self.0.borrow().shadows
     }
 
     /// How many times a scene was painted anew. A scene that did not change is not.

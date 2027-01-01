@@ -1,0 +1,31 @@
+slug = "moving-figures"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-156"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Figures that walk"
+caption = "The camera follows one figure at night."
+alt = "Several simple figures in coloured shirts walk over a stone floor at night, lit by a fire on the left and by lanterns. Their legs and arms bend, and their shadows fall on a brick wall."
+file = "design/courtyard-follow.png"

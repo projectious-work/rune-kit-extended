@@ -111,9 +111,9 @@ impl Gpu {
     }
 
     /// Paints the scenes that changed and says how many.
-    pub(super) fn paint(&mut self, f: &mut PaintFrame<'_>, wanted: &[Wanted]) -> u64 {
+    pub(super) fn paint(&mut self, f: &mut PaintFrame<'_>, wanted: &[Wanted]) -> [u64; 2] {
         self.uploads.begin();
-        let mut painted = 0;
+        let (mut painted, mut shadows) = (0, 0);
         for scene in wanted {
             let pixels = scene.pixels.map(|n| n.min(self.most));
             if pixels.contains(&0) {
@@ -160,7 +160,7 @@ impl Gpu {
                     (Some(light), Some(joints)) => {
                         let lights = slot.lights.get_or_insert_with(|| Lights::new(&self.device));
                         let (pipelines, uploads) = (&self.pipelines, &self.uploads);
-                        lights.paint(f, pipelines, uploads, joints, drawing, light);
+                        shadows += lights.paint(f, pipelines, uploads, joints, drawing, light);
                     }
                     _ => slot.lights = None,
                 }
@@ -200,7 +200,7 @@ impl Gpu {
         let slots = &self.slots;
         let used = |size: &[u32; 2]| slots.values().any(|slot| slot.pixels == *size);
         self.targets.retain(|size, _| used(size));
-        painted
+        [painted, shadows]
     }
 
     /// Places the picture of a scene at its slot in Rune's pass.
