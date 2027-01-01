@@ -21,6 +21,8 @@ mod quantum;
 mod syntax;
 #[path = "drawings/timing.rs"]
 mod timing;
+#[path = "drawings/written.rs"]
+mod written;
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};
@@ -47,6 +49,10 @@ const PAGES: [(Page, &str); 10] = [
 /// The width of the column with the text of a drawing, and the lines that it shows at least and most.
 const SOURCE: f32 = 360.0;
 const SOURCE_ROWS: (usize, usize) = (8, 18);
+/// What the line beside the buttons says until something happened.
+const HOW: &str = "Click a part, or use the arrow keys.";
+/// The most letters of a button.
+const MOST_LETTERS: usize = 24;
 /// The button that shows the text of a drawing on a phone.
 const EDIT: &str = "Edit as text";
 
@@ -162,7 +168,7 @@ impl Drawings {
         self.pages[at] = shelf.map(|shelf| Open {
             shelf,
             shown: 0,
-            said: "Click a part, or use the arrow keys.".into(),
+            said: HOW.into(),
         });
     }
 }
@@ -343,4 +349,12 @@ fn field(k: &Kit, key: &str, at: usize, source: Source<'_>, layer: &mut Vec<El>)
         return col().key(format!("{key}/source")).w_full().child(editor);
     }
     layout::side(k, &format!("{key}/source"), [editor]).w(SOURCE)
+}
+
+/// A name as it stands on a button. A text can have a very long one.
+fn short(name: &str) -> String {
+    match name.char_indices().nth(MOST_LETTERS) {
+        Some((end, _)) => format!("{}…", &name[..end]),
+        None => name.to_owned(),
+    }
 }

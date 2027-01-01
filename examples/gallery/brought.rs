@@ -17,8 +17,8 @@ use super::{
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
     formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
     patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
-    shared_plan, shares, space, special, spreadsheet, standard_components, tables, task_list,
-    tours, trends, versions, viewers, whiteboard, workbench, workload, works,
+    shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tables,
+    task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -271,10 +271,13 @@ pub static CHARTS: Brought = Brought {
         Some(view(g, k))
     },
     layers: menus,
-    paste: |g, text, tx| {
-        if g.page() == Page::Charts {
-            charts::paste(g, text, tx);
-        }
+    paste: |g, text, tx| match g.page() {
+        Page::Sparklines => charts::paste_sparklines(g, text, tx),
+        Page::Charts => charts::paste(g, text, tx),
+        Page::Price => charts::paste_prices(g, text, tx),
+        Page::Statistical => statistics::paste(g, text, tx),
+        Page::Delivery => delivery::paste(g, text, tx),
+        _ => {}
     },
     frame: Gallery::live_frame,
     ..Brought::NOTHING

@@ -1142,6 +1142,15 @@ impl DataGridState {
         true
     }
 
+    /// Moves the cursor to the first cell of a row that is shown, and shows it.
+    pub(super) fn go_to(&mut self, row: &Id, tx: &mut Tx) {
+        if self.line_of(row).is_some() {
+            self.table.reveal(self.row_key(row), tx);
+            self.column = self.first_column().cloned();
+            self.reveal_column(tx);
+        }
+    }
+
     /// Moves the cursor to the first or last column.
     pub(super) fn edge_column(&mut self, last: bool) {
         let columns = self.visible();
