@@ -54,7 +54,7 @@ fn line(kit: &Kit, head: bool, height: f32, texts: [String; 5]) -> El {
 
 /// The values of one period.
 fn values(says: Says<'_>, at: usize, [from, to]: [i64; 2]) -> [String; 5] {
-    let figures = says.state.capacity().figures(at, from, to);
+    let figures = says.state.drawn().1.figures(at, from, to);
     let over = says.excess(figures);
     [
         says.when(from),

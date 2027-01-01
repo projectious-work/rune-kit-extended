@@ -236,6 +236,8 @@ pub(super) fn refused(
         Refusal::ManyPauses(task) => one(&details.many_pauses, task),
         Refusal::NoPauses(task) => one(&details.no_pauses, task),
         Refusal::NoPlace(task) => one(&text.tree.no_place, task),
+        Refusal::NoWork(task) => one(&text.work.no_work, task),
+        Refusal::AllWork(task) => one(&text.work.all_work, task),
         Refusal::NoTree => text.tree.no_tree.clone(),
         Refusal::Myself => messages.gantt_no_self.clone(),
         Refusal::Twice(from, to) => fill(

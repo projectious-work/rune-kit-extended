@@ -41,6 +41,13 @@ impl Branch {
         }
     }
 
+    /// Gives the task that stands at the place another title.
+    pub(crate) fn call(&mut self, title: String) {
+        if let Some(root) = self.tasks.first_mut() {
+            root.title = title;
+        }
+    }
+
     /// The task that stands at the place; `None` in a branch without tasks, which no plan takes.
     pub fn root(&self) -> Option<&Task> {
         self.tasks.first()

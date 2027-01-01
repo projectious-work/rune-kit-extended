@@ -8,17 +8,20 @@ use super::capacity_state::{CapacityEvent, CapacityMode, CapacityState};
 use super::capacity_table;
 use super::common::{
     Emit, Entry, Link, ListAction, PAGE, amount, choice, handled, head_line, is_narrow, month_of,
-    rule, say, shell, some_titles, task_list, way, wide_choice,
+    rule, say, shell, some_titles, task_list, waiting_outline, way, wide_choice, with_pending,
 };
+use super::desk::Shift;
+use super::desk_line::goes;
 use super::parts::words;
 use super::resource::{COLUMN, NAMES};
+use super::staff::{WorkProposal, hand_of};
 use super::text::Dates;
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Cause, Figures, LineKey, Period};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{FoldedToolbar, ToolItem, loadable};
-use crate::view::render::{clip, scroll_beside};
+use crate::view::render::{clip, pulled, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
 pub(super) type Ties<S> = Link<S, CapacityState, CapacityEvent>;
@@ -108,7 +111,7 @@ impl<'a> Says<'a> {
 
     /// The name of the cell of a row from a day.
     pub(super) fn cell(&self, line: usize, from: i64) -> String {
-        let capacity = self.state.capacity();
+        let (plan, capacity) = self.state.drawn();
         let [from, to] = self.state.bounds(from, self.first_of(from));
         let figures = capacity.figures(line, from, to);
         let values = [
@@ -121,7 +124,7 @@ impl<'a> Says<'a> {
         let values = values.each_ref().map(|(n, v)| (*n, v.as_str()));
         let mut name = fill(&self.messages.capacity_cell, &values);
         if let Some(over) = self.excess(figures) {
-            let causes = capacity.over_causes(self.state.plan(), line, from, to);
+            let causes = capacity.over_causes(plan, line, from, to);
             let titles = causes.iter().map(|c| self.title(c));
             let list = some_titles(titles, self.messages);
             let from = fill(&self.messages.plan_from, &[("list", &list)]);
@@ -266,6 +269,9 @@ fn clear<S: 'static>(link: &Ties<S>, s: &mut S, tx: &mut Tx) {
 /// The keys of the histogram and the table, where up and down go through time.
 fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
     let mods = event.mods;
+    if link.edit_key(s, event, "v", tx) {
+        return true;
+    }
     if mods.cmd || mods.ctrl || mods.alt {
         return false;
     }
@@ -526,7 +532,8 @@ fn cell<S: 'static>(
     let layout = measures(kit);
     let says = Says::of(link, state);
     let [from, to] = state.bounds(from, link.first);
-    let figures = state.capacity().figures(line, from, to);
+    let (plan, capacity) = state.drawn();
+    let figures = capacity.figures(line, from, to);
     let cursor = state.row == line && state.bounds(state.day, link.first)[0] == from;
     let shown = words(kit, says.short(figures)).truncate();
     let shown = if figures.is_over() {
@@ -538,7 +545,10 @@ fn cell<S: 'static>(
     };
     let wide = COLUMN - layout.space.control;
     let press = link.clone();
+    let hand = state.hand_at(line);
+    let offered = hand.and_then(|_| offered(state, line, [from, to]));
     let key = format!("{}/cell/{line}/{from}", state.key);
+
     let mut out = col()
         .key(key)
         .role("gridcell")
@@ -562,14 +572,35 @@ fn cell<S: 'static>(
             let focus = format!("{}/grid", (press.get)(s).key);
             tx.focus(focus, false);
             select(&press, s, line, from, tx);
+            press.choose(s, offered.as_ref(), tx);
         }))
     });
-    let holds_current = state.current().is_some_and(|current| {
-        let causes = state.capacity().causes(state.plan(), line, from, to);
-        causes
-            .iter()
-            .any(|c| state.plan().tasks()[c.task].id() == current)
-    });
+    out = pulled_cell(link, state, out, (line, [from, to]));
+    let causes = capacity.causes(plan, line, from, to);
+    let holds = |task: &Id| causes.iter().any(|c| plan.tasks()[c.task].id() == task);
+    let shift = state.desk.shift.as_ref();
+    let goes_here = |shift: &Shift| {
+        let hand = shift.work.as_ref().and_then(|w| hand_of(state.plan(), w));
+        let hand = shift.lane.or(hand);
+        hand.is_some() && hand == state.hand_at(line) && holds(&shift.task)
+    };
+    if shift.is_some_and(goes_here) {
+        let high = link.high.resource - 2.0 * layout.space.control;
+        let goes = goes(kit).key(format!("{}/goes/{line}/{from}", state.key));
+        out = out.child(
+            goes.w(wide)
+                .h(high)
+                .radius(layout.shape.control)
+                .absolute(0.0, 0.0),
+        );
+    }
+    let waits = causes
+        .iter()
+        .any(|c| state.desk.waiting(plan.tasks()[c.task].id()));
+    if waits {
+        out = out.child(waiting_outline(kit));
+    }
+    let holds_current = state.current().is_some_and(holds);
     if figures.is_over() {
         out = out.fill(kit.c.danger.bg);
     } else if holds_current {
@@ -581,6 +612,39 @@ fn cell<S: 'static>(
     } else {
         out
     }
+}
+
+/// The task that a cell offers to change: the current one, else the one that loads it most. It is of
+/// the plan itself, so that the cell keeps its handler while the preview empties it.
+fn offered(state: &CapacityState, line: usize, [from, to]: [i64; 2]) -> Option<Id> {
+    let causes = state.capacity().causes(state.plan(), line, from, to);
+    let id = |cause: &Cause| state.plan().tasks()[cause.task].id();
+    let current = causes.iter().find(|&c| Some(id(c)) == state.current());
+    let found = current.or(causes.iter().max_by_key(|c| c.load));
+    found.map(|cause| id(cause).clone())
+}
+
+/// The cell with a pointer that pulls its work, as in the view of resources. The work of a group
+/// belongs to its members, whose rows pull it.
+fn pulled_cell<S: 'static>(
+    link: &Ties<S>,
+    state: &CapacityState,
+    cell: El,
+    (line, [from, to]): (usize, [i64; 2]),
+) -> El {
+    let Some(hand) = state.hand_at(line).filter(|_| link.live && link.editable) else {
+        return cell;
+    };
+    let task = offered(state, line, [from, to]);
+    let Some(task) = task.filter(|t| !link.touch || state.current() == Some(t)) else {
+        return cell;
+    };
+    let link = link.clone();
+    let shown = line.saturating_sub(state.top.floor() as usize);
+    let corner = [0.0, shown as f32 * link.high.resource];
+    pulled(cell, link.touch, move |s: &mut S, pull, tx| {
+        link.pull_work(s, &task, (hand, corner), pull, tx);
+    })
 }
 
 /// The name of a row with what stands under it.
@@ -668,7 +732,7 @@ fn body<S: 'static>(
 
 /// The over-allocated days of the selection, at most three by name.
 fn days_of_excess(says: Says<'_>, kit: &Kit, line: usize, [from, to]: [i64; 2]) -> Vec<El> {
-    let capacity = says.state.capacity();
+    let capacity = says.state.drawn().1;
     let days = capacity.over_days(line, from, to);
     let mut out: Vec<El> = days
         .iter()
@@ -724,7 +788,8 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
     let messages = &link.messages;
     let [from, to] = state.bounds(state.day, link.first);
     let line = state.row;
-    let figures = state.capacity().figures(line, from, to);
+    let (plan, capacity) = state.drawn();
+    let figures = capacity.figures(line, from, to);
     let layout = measures(kit);
     let fact = |label: &str, value: String, color| {
         let said = format!("{label}: {value}");
@@ -762,8 +827,8 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
     if !days.is_empty() {
         above.push(col().gap(layout.space.hairline).children(days));
     }
-    let causes = state.capacity().causes(state.plan(), line, from, to);
-    let excess = state.capacity().over_causes(state.plan(), line, from, to);
+    let causes = capacity.causes(plan, line, from, to);
+    let excess = capacity.over_causes(plan, line, from, to);
     let page = state.page.min(causes.len().saturating_sub(1) / PAGE);
     let entries = causes.iter().skip(page * PAGE).take(PAGE).map(|cause| {
         let task = state.plan().tasks()[cause.task].id().clone();
@@ -779,7 +844,7 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
         let values = values.each_ref().map(|(n, v)| (*n, v.as_str()));
         Entry {
             current: state.current() == Some(&task),
-            text: fill(text, &values),
+            text: with_pending(fill(text, &values), state.desk.waiting(&task), messages),
             task,
         }
     });
@@ -829,6 +894,32 @@ impl<S: 'static> CapacityView<S> {
         self
     }
 
+    /// Lets the user change the plan: move the work of a task to other days, give it to someone else,
+    /// change its amount, add and remove people. Each step asks
+    /// [`CapacityView::on_proposal`] once; the plan stays until the host sets another one. Off unless
+    /// turned on.
+    pub fn editable(mut self, editable: bool) -> CapacityView<S> {
+        self.link.editable = editable;
+        self.link.structured = editable;
+        self
+    }
+
+    /// The tasks that the user cannot change.
+    pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> CapacityView<S> {
+        self.link.locked = std::rc::Rc::new(tasks.into_iter().collect());
+        self
+    }
+
+    /// Reports each change that the user asks for. The host answers with [`CapacityState::accept`] or
+    /// [`CapacityState::reject`].
+    pub fn on_proposal(
+        mut self,
+        f: impl Fn(&mut S, WorkProposal, &mut Tx) + 'static,
+    ) -> CapacityView<S> {
+        self.link.asks = Some(std::rc::Rc::new(f));
+        self
+    }
+
     /// Reports each completed action.
     pub fn on_event(
         mut self,
@@ -862,6 +953,7 @@ impl<S: 'static> CapacityView<S> {
         }
         let count = state.over_count().to_string();
         let summary = fill(&self.link.messages.capacity_summary, &[("count", &count)]);
+        let (above, under) = self.link.around(state, kit, state.size[0] + NAMES, layer);
         let escape = self.link.clone();
         let content = match state.mode {
             CapacityMode::Histogram => self.grid(state, kit, self.link.clone()),
@@ -870,7 +962,9 @@ impl<S: 'static> CapacityView<S> {
         let keys_of = self.link.clone();
         let content = content.on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx));
         let below = details(&self.link, state, kit).unwrap_or_else(|| {
-            words(kit, self.link.messages.capacity_choose.clone()).color(kit.c.text_muted)
+            words(kit, self.link.messages.capacity_choose.clone())
+                .color(kit.c.text_muted)
+                .key(format!("{}/choose", state.key))
         });
         root.on_key(move |s: &mut S, event, tx| {
             let take = event.key == Key::Escape && (escape.get)(s).selected;
@@ -884,8 +978,10 @@ impl<S: 'static> CapacityView<S> {
                 .color(kit.c.text_muted)
                 .key(format!("{}/summary", state.key)),
         )
+        .children(above)
         .child(content)
         .child(below)
+        .children(under)
     }
 
     /// The cells alone, without handlers, for a story whose host has no state.
@@ -902,7 +998,10 @@ impl<S: 'static> CapacityView<S> {
         let top = (state.top.floor() as usize).min(state.count());
         let rows = top..(top + state.rows_in(link.high.resource)).min(state.count());
         let count = state.count().to_string();
-        let summary = fill(&link.messages.capacity_rows, &[("count", &count)]);
+        let mut summary = fill(&link.messages.capacity_rows, &[("count", &count)]);
+        if link.editable {
+            summary = format!("{summary}. {}", link.work.capacity_keys);
+        }
         let mut room = el().grow(1.0).self_stretch().min_h(0.0).child(
             body(&link, state, kit, &columns, rows.clone())
                 .absolute(0.0, 0.0)
@@ -914,7 +1013,9 @@ impl<S: 'static> CapacityView<S> {
             // The room of the cells is that of the body, without the names.
             room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
                 let size = [(width - NAMES).max(0.0), height];
-                (measure.get_mut)(s).resize(size, measure.high.resource);
+                let state = (measure.get_mut)(s);
+                state.first = measure.first;
+                state.resize(size, measure.high.resource);
             })
         });
         // No higher than its rows, so that the causes stand right below them.

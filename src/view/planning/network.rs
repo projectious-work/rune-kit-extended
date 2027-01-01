@@ -2,11 +2,13 @@
 
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, Tx, el};
+use rune::{El, Key, KeyEvent, Tx, TxHandler, el};
 use rune_kit::{Kit, glyphs};
 
-use super::common::{Emit, Link, say, shell};
+use super::common::{Emit, Link, is_narrow, say, shell};
+use super::edit::PlanProposal;
 use super::network_draw::{lines, node_el};
+use super::network_edit::NetworkDraft;
 use super::network_list::list;
 use super::network_state::{NetworkEvent, NetworkItem, NetworkState, Walk};
 use super::network_text::{link_name, task_name};
@@ -17,7 +19,7 @@ use crate::model::plot::PlotInput;
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{FoldedLine, ToolItem, loadable};
-use crate::view::render::{arrows, clip, plan_input};
+use crate::view::render::{arrows, clip, plan_input, pulled};
 use crate::view::tokens::measures;
 
 pub(super) type Ties<S> = Link<S, NetworkState, NetworkEvent>;
@@ -38,6 +40,15 @@ pub(super) fn pick<S: 'static>(
     (step, by_target): (NetworkStep, bool),
     tx: &mut Tx,
 ) -> Option<NetworkItem> {
+    if matches!(
+        (link.get)(s).edit.draft,
+        Some(NetworkDraft::Connect { tip: None, .. })
+    ) && let NetworkItem::Task(id) = (link.get)(s).item_of(step)
+    {
+        // The box is the second end of the dependency that is being drawn.
+        link.connect_to(s, Some(id.clone()), tx);
+        return Some(NetworkItem::Task(id));
+    }
     // The lines are drawn where they are now, so the boxes must not glide after them.
     tx.instant();
     let state = (link.get_mut)(s);
@@ -93,6 +104,9 @@ fn step_critical<S: 'static>(link: &Ties<S>, s: &mut S, forward: bool, tx: &mut 
 
 /// The keys of the picture and of the list.
 pub(super) fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if link.edit_keys(s, event, tx) {
+        return true;
+    }
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.alt {
         return false;
@@ -153,16 +167,38 @@ fn letter<S: 'static>(link: &Ties<S>, s: &mut S, typed: &str, tx: &mut Tx) -> bo
     true
 }
 
+/// A press of a box or a line.
+fn press_on<S: 'static>(link: &Ties<S>, s: &mut S, step: NetworkStep, tx: &mut Tx) {
+    let again = (link.get)(s).item_of(step);
+    if pick(link, s, (step, false), tx).is_none() {
+        link.send(s, NetworkEvent::Activated(again), tx);
+    }
+}
+
+/// The box with a pointer that draws a dependency from it. A finger draws only from the selected one;
+/// elsewhere it moves the picture.
+fn pulled_box<S: 'static>(link: &Ties<S>, state: &NetworkState, element: El, node: usize) -> El {
+    let held = NetworkStep::Node(node);
+    let chosen = state.selected_step() == Some(held);
+    if !link.live || !link.editable || (link.touch && !chosen) {
+        return element;
+    }
+    let (press, drag) = (link.clone(), link.clone());
+    let element = element.on_press(TxHandler::new(move |s: &mut S, tx| {
+        tx.focus(format!("{}/graph", (press.get)(s).key), false);
+        press_on(&press, s, held, tx);
+    }));
+    pulled(element, link.touch, move |s: &mut S, pull, tx| {
+        drag.pull_box(s, node, pull, tx);
+    })
+}
+
 /// A press at a point of the picture: it selects what is there, a second one asks for it.
 fn press<S: 'static>(link: &Ties<S>, s: &mut S, at: [f32; 2], near: f32, tx: &mut Tx) {
     let state = (link.get)(s);
     match state.hit(at, near) {
-        Some(step) => {
-            let again = state.item_of(step);
-            if pick(link, s, (step, false), tx).is_none() {
-                link.send(s, NetworkEvent::Activated(again), tx);
-            }
-        }
+        Some(step) => press_on(link, s, step, tx),
+        None if state.edit.draft.is_some() => link.finish_draft(s, false, tx),
         None if state.selected().is_some() => {
             (link.get_mut)(s).select(None);
             link.send(s, NetworkEvent::Selected(None), tx);
@@ -296,6 +332,16 @@ fn summary(state: &NetworkState, messages: &Messages) -> String {
     )
 }
 
+/// The summary with the keys that change the plan.
+fn described<S>(link: &Ties<S>, state: &NetworkState) -> String {
+    let said = summary(state, &link.messages);
+    match (link.editable, link.structured) {
+        (false, _) => said,
+        (true, false) => format!("{said}. {}", link.net.keys),
+        (true, true) => format!("{said}. {}", link.net.task_keys),
+    }
+}
+
 /// The key of the built element that is selected: a shown box, or the given one of a link.
 fn active_key(state: &NetworkState, link: Option<&str>) -> Option<String> {
     let Some(NetworkStep::Node(node)) = state.selected_step() else {
@@ -315,9 +361,11 @@ fn graph<S: 'static>(link: &Ties<S>, state: &NetworkState, kit: &Kit, name: &str
         .net()
         .nodes_in(layers, rows)
         .into_iter()
-        .map(|node| node_el(link, state, kit, node))
+        .map(|node| pulled_box(link, state, node_el(link, state, kit, node), node))
         .collect();
-    let (drawn, signs) = lines(link, state, kit);
+    let (mut drawn, signs) = lines(link, state, kit);
+    let (arrow, marks) = link.draft_marks(state, kit);
+    drawn.extend(arrow);
     let mut all = el()
         .key(format!("{}/surface", state.key))
         .w_full()
@@ -328,7 +376,8 @@ fn graph<S: 'static>(link: &Ties<S>, state: &NetworkState, kit: &Kit, name: &str
             kit.c.bg_base,
         ))
         .children(signs)
-        .children(boxes);
+        .children(boxes)
+        .children(marks);
     let chosen = selected_link(link, state, kit);
     let active = active_key(state, chosen.as_ref().map(|(key, _)| key.as_str()));
     all = all.children(chosen.map(|(_, element)| element));
@@ -350,7 +399,7 @@ fn graph<S: 'static>(link: &Ties<S>, state: &NetworkState, kit: &Kit, name: &str
         .key(format!("{}/graph", state.key))
         .role("listbox")
         .label(name.to_owned())
-        .description(summary(state, &link.messages))
+        .description(described(link, state))
         .focusable(true)
         .grow(1.0)
         .self_stretch()
@@ -398,6 +447,36 @@ impl<S: 'static> NetworkView<S> {
         self
     }
 
+    /// Lets the user create and delete dependencies: by a drag from box to box, by keys and by buttons.
+    /// Each step asks [`NetworkView::on_proposal`] once; the plan stays until the host sets another
+    /// one. Off unless turned on.
+    pub fn editable(mut self, editable: bool) -> NetworkView<S> {
+        self.link.editable = editable;
+        self
+    }
+
+    /// Where the plan may change, lets the user create, rename and delete tasks too.
+    pub fn structure(mut self, structure: bool) -> NetworkView<S> {
+        self.link.structured = structure;
+        self
+    }
+
+    /// The tasks that the user cannot change; no new dependency may lead to them.
+    pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> NetworkView<S> {
+        self.link.locked = Rc::new(tasks.into_iter().collect());
+        self
+    }
+
+    /// Reports each change that the user asks for. The host answers with [`NetworkState::accept`] or
+    /// [`NetworkState::reject`].
+    pub fn on_proposal(
+        mut self,
+        f: impl Fn(&mut S, PlanProposal, &mut Tx) + 'static,
+    ) -> NetworkView<S> {
+        self.link.plans = Some(Rc::new(f));
+        self
+    }
+
     /// Reports each completed action.
     pub fn on_event(
         mut self,
@@ -428,10 +507,22 @@ impl<S: 'static> NetworkView<S> {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
-        if state.listed() {
-            return root.child(list(&self.link, state, kit));
+        let shown = if state.listed() {
+            list(&self.link, state, kit)
+        } else {
+            graph(&self.link, state, kit, &self.name)
+        };
+        if !self.link.editable {
+            return root.child(shown);
         }
-        root.child(graph(&self.link, state, kit, &self.name))
+        let line = self.link.edit_line(state, kit, layer);
+        let notice = self.link.edit_notice(state, kit);
+        if is_narrow(state.size[0], kit) {
+            // On a phone the buttons are near the thumb.
+            root.children(notice).child(shown).child(line)
+        } else {
+            root.child(line).children(notice).child(shown)
+        }
     }
 
     /// The picture alone, without handlers, for a story whose host has no state.

@@ -5,10 +5,9 @@
 //! `Dashboard`, `GanttView`, `ResourceView`, `PropertyInspector`, `SegmentedControl`.
 //!
 //! # Where your data go in
-//! [`Data`] is what the application owns: the tasks, who works on each, and the dependencies.
-//! Replace [`Data::made_up`] and [`PEOPLE`]; the plan of the views is made from it by
-//! [`Data::plan`]. Every change goes through [`Project::commit`], which keeps the version before
-//! it, so undo covers changes from every panel.
+//! The application owns a [`Plan`]: the tasks, the dependencies, and who works on each task.
+//! Replace [`made_up`] and [`PEOPLE`]. Every change goes through [`Project::commit`], which keeps
+//! the plan before it, so undo covers changes from every panel, and from other views of the plan.
 //!
 //! # How to copy it
 //! Keep a [`Project`] in your state, implement [`Host`] for that state (two methods) and call
@@ -16,10 +15,11 @@
 //! needs no other file of the gallery.
 //!
 //! # Events it answers
-//! - Plan: the current task, and a proposed move, resize, progress or dependency. A change that the
-//!   plan does not allow is refused with a reason.
-//! - Work of the people: the current task. The view only reads, so the buttons above it give the
-//!   current task to another person.
+//! - Plan: the current task, and every change that the view proposes: other days, a dependency, a task
+//!   that is new, renamed, elsewhere or gone. A change that the plan does not allow is refused with
+//!   a reason.
+//! - Work of the people: the current task, and proposed changes of who works on it, when and how
+//!   much. The buttons above the panels give the current task to another person at once.
 //! - Properties: title, start, length, progress, person and share of the current task.
 //! - *Ctrl*+*Z* (*Cmd*+*Z*) undoes, with *Shift* or *Ctrl*+*Y* redoes; text fields keep their own.
 
@@ -30,7 +30,8 @@ use rune_kit_extended::model::form::{
     Setting,
 };
 use rune_kit_extended::model::plan::{
-    Assignment, Baseline, Dependency, Plan, PlanChange, Planned, Resource, Task, Timing,
+    Assignment, Baseline, Dependency, Plan, PlanChange, Planned, Resource, Task, Timing, Units,
+    WorkChange, plan_days,
 };
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
@@ -39,6 +40,7 @@ use rune_kit_extended::view::patterns::{
 };
 use rune_kit_extended::view::planning::{
     GanttEvent, GanttState, GanttView, PlanProposal, ResourceEvent, ResourceState, ResourceView,
+    WorkProposal,
 };
 use rune_kit_extended::view::tokens::Design;
 use rune_kit_extended::view::workbench::{
@@ -51,11 +53,14 @@ pub const PEOPLE: [(&str, &str, &str); 3] = [
     ("noor", "Noor Hale", "Noor"),
     ("theo", "Theo Brandt", "Theo"),
 ];
-/// The working minutes of one person on one day.
 /// The height of a panel where the panels stand below each other, in a narrow window.
 const PANEL: f32 = 440.0;
+/// The working minutes of one person on one day.
 const CAPACITY: u32 = 480;
-const SHARES: [u32; 4] = [250, 500, 750, 1000];
+/// The least width of the messages beside the buttons; below it they stand in a line of their own.
+const LINES: f32 = 240.0;
+/// Why a change is refused.
+const NOT_ALLOWED: &str = "The plan does not allow this";
 const PANELS: [(&str, &str); 3] = [
     ("plan", "Plan"),
     ("work", "Work of the people"),
@@ -70,47 +75,6 @@ pub trait Host: 'static {
     fn project_mut(&mut self) -> &mut Project;
 }
 
-/// What a task is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// It holds other tasks.
-    Group,
-    /// A day without length.
-    Milestone,
-    /// Work with a start and an end.
-    Work,
-}
-
-/// One task as the application keeps it. Days are counted from [`day`] 0.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Item {
-    /// The identity.
-    pub id: Id,
-    /// The title.
-    pub title: String,
-    /// The group that holds it.
-    pub parent: Option<Id>,
-    /// What it is.
-    pub kind: Kind,
-    /// The first day.
-    pub start: i64,
-    /// The day after the last.
-    pub end: i64,
-    /// The finished share, from 0 to 1.
-    pub progress: f64,
-    /// Who works on it, and with how many thousandths of the day.
-    pub who: Option<(Id, u32)>,
-}
-
-/// Everything that a change can alter.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Data {
-    /// The tasks in the order of the plan.
-    pub items: Vec<Item>,
-    /// The dependencies.
-    pub links: Vec<Dependency>,
-}
-
 /// A day of the project, counted from Monday, 2 March 2026.
 pub fn day(n: i64) -> Option<Date> {
     Date::from_day_number(Date::new(2026, 3, 2)?.day_number() + n)
@@ -120,116 +84,68 @@ fn number(date: Date) -> i64 {
     day(0).map_or(0, |first| date.day_number() - first.day_number())
 }
 
-impl Data {
-    fn made_up() -> Data {
-        let item = |id: &str, title: &str, kind, parent: &str, days: [i64; 2]| Item {
-            id: Id::new(id),
-            title: title.into(),
-            parent: (!parent.is_empty()).then(|| Id::new(parent)),
-            kind,
-            start: days[0],
-            end: days[1],
-            progress: 0.0,
-            who: None,
-        };
-        let work = |id: &str, title: &str, parent: &str, days, progress, who: &str, share| {
-            let mut work = item(id, title, Kind::Work, parent, days);
-            work.progress = progress;
-            work.who = Some((Id::new(who), share));
-            work
-        };
-        let items = vec![
-            item("design", "Design", Kind::Group, "", [0, 0]),
-            work("research", "Research", "design", [0, 5], 1.0, "mira", 1000),
-            work("sketches", "Sketches", "design", [7, 12], 0.6, "noor", 750),
-            item("approval", "Approval", Kind::Milestone, "design", [14, 14]),
-            item("build", "Build", Kind::Group, "", [0, 0]),
-            work(
-                "interface",
-                "Interface",
-                "build",
-                [14, 25],
-                0.3,
-                "mira",
-                750,
-            ),
-            work("screens", "Screens", "build", [21, 33], 0.1, "noor", 500),
-            work("manual", "Manual", "build", [28, 38], 0.0, "theo", 500),
-            item("release", "Release", Kind::Milestone, "", [42, 42]),
-        ];
-        let link =
-            |n: &str, from: &str, to: &str| Dependency::new(Id::new(n), Id::new(from), Id::new(to));
-        let links = vec![
-            link("1", "research", "sketches"),
-            link("2", "sketches", "approval"),
-            link("3", "approval", "interface"),
-            link("4", "screens", "release"),
-        ];
-        Data { items, links }
-    }
+/// The plan at the start.
+fn made_up() -> Option<Plan> {
+    let group = |id: &str, title: &str| Task::group(Id::new(id), title);
+    let done = |id: &str, title: &str, at| Some(Task::milestone(Id::new(id), title, day(at)?));
+    let work = |id: &str, title: &str, parent: &str, [from, to]: [i64; 2], progress| {
+        let task = Task::days(Id::new(id), title, day(from)?, day(to)?);
+        Some(task.parent(Id::new(parent)).progress(progress))
+    };
+    let tasks = vec![
+        group("design", "Design"),
+        work("research", "Research", "design", [0, 5], 1.0)?,
+        work("sketches", "Sketches", "design", [7, 12], 0.6)?,
+        done("approval", "Approval", 14)?.parent(Id::new("design")),
+        group("build", "Build"),
+        work("interface", "Interface", "build", [14, 25], 0.3)?,
+        work("screens", "Screens", "build", [21, 33], 0.1)?,
+        work("manual", "Manual", "build", [28, 38], 0.0)?,
+        done("release", "Release", 42)?,
+    ];
+    let link =
+        |n: &str, from: &str, to: &str| Dependency::new(Id::new(n), Id::new(from), Id::new(to));
+    let links = vec![
+        link("1", "research", "sketches"),
+        link("2", "sketches", "approval"),
+        link("3", "approval", "interface"),
+        link("4", "screens", "release"),
+    ];
+    let people = PEOPLE.map(|(id, name, _)| Resource::new(Id::new(id), name, CAPACITY));
+    let shares = [
+        ("research", "mira", 1000),
+        ("sketches", "noor", 750),
+        ("interface", "mira", 750),
+        ("screens", "noor", 500),
+        ("manual", "theo", 500),
+    ];
+    let shares = shares.map(|(task, who, share)| works(&Id::new(task), who, share));
+    let plan = Plan::new(tasks, links).ok()?;
+    plan.with_resources(people.into(), shares.into()).ok()
+}
 
-    fn item(&self, id: &Id) -> Option<&Item> {
-        self.items.iter().find(|item| item.id == *id)
-    }
+/// A person works on a task, with thousandths of the day.
+fn works(task: &Id, who: &str, share: u32) -> Assignment {
+    let id = Id::new(format!("a-{task}"));
+    Assignment::share(id, task.clone(), Id::new(who), share)
+}
 
-    fn item_mut(&mut self, id: &Id) -> Option<&mut Item> {
-        self.items.iter_mut().find(|item| item.id == *id)
-    }
+/// The first of those who work on a task, whom the properties name; the panel of the work has all.
+fn first_at<'a>(plan: &'a Plan, task: &Id) -> Option<&'a Assignment> {
+    plan.assignments().iter().find(|a| a.task() == task)
+}
 
-    /// The plan of these data; `None` if they contradict each other.
-    pub fn plan(&self) -> Option<Plan> {
-        let task = |item: &Item| {
-            let (id, title) = (item.id.clone(), item.title.clone());
-            let task = match item.kind {
-                Kind::Group => Task::group(id, title),
-                Kind::Milestone => Task::milestone(id, title, day(item.start)?),
-                Kind::Work => {
-                    Task::days(id, title, day(item.start)?, day(item.end)?).progress(item.progress)
-                }
-            };
-            Some(match &item.parent {
-                Some(parent) => task.parent(parent.clone()),
-                None => task,
-            })
-        };
-        let tasks = self.items.iter().map(task).collect::<Option<Vec<_>>>()?;
-        let people = PEOPLE
-            .iter()
-            .map(|(id, name, _)| Resource::new(Id::new(*id), *name, CAPACITY));
-        let work = self.items.iter().filter_map(|item| {
-            let (who, share) = item.who.clone()?;
-            let id = Id::new(format!("a-{}", item.id));
-            Some(Assignment::share(id, item.id.clone(), who, share))
-        });
-        let plan = Plan::new(tasks, self.links.clone()).ok()?;
-        plan.with_resources(people.collect(), work.collect()).ok()
-    }
+fn same(a: &Plan, b: &Plan) -> bool {
+    a.tasks() == b.tasks()
+        && a.dependencies() == b.dependencies()
+        && a.assignments() == b.assignments()
+}
 
-    /// Takes over a change that the plan view proposes.
-    fn change(&mut self, change: &PlanChange) {
-        match change {
-            PlanChange::Time { task, after, .. } => {
-                if let (Some(item), Timing::Days { start, end }) = (self.item_mut(task), *after) {
-                    item.start = number(start);
-                    item.end = number(end);
-                }
-            }
-            PlanChange::Progress { task, after, .. } => {
-                if let Some(item) = self.item_mut(task) {
-                    item.progress = *after;
-                }
-            }
-            // The page does not offer these; see `GanttView::details` and `GanttView::structure`.
-            PlanChange::Pauses { .. }
-            | PlanChange::Rename { .. }
-            | PlanChange::Place { .. }
-            | PlanChange::Add(_)
-            | PlanChange::Remove(_)
-            | PlanChange::Deadline { .. }
-            | PlanChange::Constraint { .. } => {}
-            PlanChange::Link(link) => self.links.push(link.clone()),
-            PlanChange::Unlink(link) => self.links.retain(|l| l.id() != link.id()),
-        }
+/// The first day and the day after the last one, counted from [`day`] 0.
+fn days_of(task: &Task) -> Option<[i64; 2]> {
+    match task.timing()? {
+        Timing::Days { start, end } => Some([number(start), number(end)]),
+        Timing::Times { .. } => None,
     }
 }
 
@@ -249,11 +165,11 @@ fn baseline() -> Option<Baseline> {
 
 /// The state of the planning application.
 pub struct Project {
-    data: Data,
-    /// The data at the start, the defaults of the properties.
-    first: Data,
-    done: Vec<Data>,
-    undone: Vec<Data>,
+    plan: Plan,
+    /// The plan at the start, with the defaults of the properties, for *Reset*.
+    first: Plan,
+    done: Vec<Plan>,
+    undone: Vec<Plan>,
     current: Option<Id>,
     gantt: GanttState,
     work: ResourceState,
@@ -265,9 +181,8 @@ pub struct Project {
 
 /// The settings of a task. Their defaults are the values it had at the start, so that *Reset*
 /// brings it back to them and a mark shows what changed since.
-fn settings(start_of: &Item) -> PropertySheet {
-    let kind = start_of.kind;
-    let first = values(start_of).values;
+fn settings(start: &Plan, task: &Task) -> PropertySheet {
+    let first = values(start, task).values;
     let initial = |setting: Setting| {
         let value = first.get(&setting.spec().id).cloned();
         match value {
@@ -288,76 +203,116 @@ fn settings(start_of: &Item) -> PropertySheet {
     let people = [option("nobody".into(), "Nobody".into())]
         .into_iter()
         .chain(people);
-    let shares = SHARES.map(|s| option(s.to_string(), format!("{} %", s / 10)));
     let mut all = vec![title.into()];
-    if kind != Kind::Group {
+    if task.timing().is_some() {
         all.push(start.into());
     }
-    if kind == Kind::Work {
+    if task.timing().is_some() && !task.is_milestone() {
         all.push(new("days", "Days", FieldKind::Text).into());
         all.push(new("progress", "Finished, %", FieldKind::Text).into());
         all.push(new("who", "Person", FieldKind::Choice(people.collect())).into());
-        all.push(new("share", "Share", FieldKind::Choice(shares.into())).into());
+        all.push(new("share", "Share of the day, %", FieldKind::Text).into());
     }
     // The identities are fixed and differ, so the sheet is always accepted.
     PropertySheet::new(all).unwrap_or_default()
 }
 
-fn values(item: &Item) -> PropertyObject {
+fn values(plan: &Plan, task: &Task) -> PropertyObject {
     let words = |value: String| FieldValue::Text(value);
-    let chosen = |value: String| FieldValue::Choice(Some(Id::new(value)));
-    let start = day(item.start).map_or_else(String::new, |d| d.to_string());
-    let (who, share) = match &item.who {
-        Some((who, share)) => (who.to_string(), *share),
-        None => ("nobody".into(), 1000),
+    let [from, to] = days_of(task).unwrap_or_default();
+    let start = day(from).map_or_else(String::new, |d| d.to_string());
+    let first = first_at(plan, task.id());
+    let who = first.map_or("nobody", |a| a.resource().as_str());
+    let share = match first.map(Assignment::units) {
+        Some(Units::Share { permille }) => (permille / 10).to_string(),
+        // An amount of hours for the whole task, or nobody.
+        _ => String::new(),
     };
-    PropertyObject::new(item.id.as_str())
-        .value("title", words(item.title.clone()))
+    PropertyObject::new(task.id().as_str())
+        .value("title", words(task.title().to_owned()))
         .value("start", words(start))
-        .value("days", words((item.end - item.start).to_string()))
-        .value("progress", words(format!("{:.0}", item.progress * 100.0)))
-        .value("who", chosen(who))
-        .value("share", chosen(share.to_string()))
+        .value("days", words((to - from).to_string()))
+        .value("progress", words(format!("{:.0}", task.done() * 100.0)))
+        .value("who", FieldValue::Choice(Some(Id::new(who))))
+        .value("share", words(share))
 }
 
-/// Puts one typed or chosen value into the task; the reason if it cannot be.
-fn set(item: &mut Item, setting: &str, value: &FieldValue) -> Result<(), &'static str> {
+/// The change of a task that a typed or chosen value stands for; the reason if there is none.
+fn change_of(
+    plan: &Plan,
+    task: &Task,
+    setting: &str,
+    value: &FieldValue,
+) -> Result<WorkChange, &'static str> {
     let words = match value {
         FieldValue::Text(text) => text.trim().to_owned(),
         FieldValue::Choice(Some(id)) => id.to_string(),
         _ => String::new(),
     };
-    match setting {
+    let id = || task.id().clone();
+    let time = |[from, to]: [i64; 2]| {
+        let too_far = "This is beyond the calendar";
+        let (start, end) = day(from).zip(day(to)).ok_or(too_far)?;
+        let (task, after) = (id(), Timing::Days { start, end });
+        let before = plan.task(&task).and_then(Task::timing).ok_or(too_far)?;
+        let change = PlanChange::Time {
+            task,
+            before,
+            after,
+        };
+        Ok(change.into())
+    };
+    let [from, to] = days_of(task).unwrap_or_default();
+    let first = first_at(plan, task.id()).cloned();
+    Ok(match setting {
         "title" if words.is_empty() => return Err("Enter a title"),
-        "title" => item.title = words,
+        "title" => PlanChange::Rename {
+            task: id(),
+            before: task.title().to_owned(),
+            after: words,
+        }
+        .into(),
         "start" => {
             let date = Date::parse(&words).ok_or("Enter a date as YYYY-MM-DD")?;
-            let length = item.end - item.start;
-            item.start = number(date);
-            item.end = item.start + length;
+            return time([number(date), number(date) + to - from]);
         }
         "days" => {
             let days = words.parse::<i64>().ok().filter(|d| (1..=365).contains(d));
-            item.end = item.start + days.ok_or("Enter 1 to 365 days")?;
+            return time([from, from + days.ok_or("Enter 1 to 365 days")?]);
         }
         "progress" => {
             let share = words.parse::<u32>().ok().filter(|p| *p <= 100);
-            item.progress = f64::from(share.ok_or("Enter 0 to 100")?) / 100.0;
+            PlanChange::Progress {
+                task: id(),
+                before: task.done(),
+                after: f64::from(share.ok_or("Enter 0 to 100")?) / 100.0,
+            }
+            .into()
         }
         "who" => {
-            let share = item.who.as_ref().map_or(1000, |(_, s)| *s);
-            item.who = (words != "nobody").then(|| (Id::new(words), share));
-        }
-        "share" => {
-            let share = words.parse().map_err(|_| "Choose a share")?;
-            match &mut item.who {
-                Some((_, old)) => *old = share,
-                None => return Err("Choose a person first"),
+            let mut others = plan.assignments().iter().filter(|a| a.task() == task.id());
+            let there = others.any(|a| a.resource().as_str() == words);
+            match first {
+                Some(before) if words == "nobody" => WorkChange::Unassign(before),
+                Some(before) if !there || before.resource().as_str() == words => {
+                    let after = before.clone().given_to(Id::new(words));
+                    WorkChange::Reassign { before, after }
+                }
+                Some(_) => return Err("This person works on it already"),
+                None if words == "nobody" => return Err("Nobody works on it"),
+                None => WorkChange::Assign(works(task.id(), &words, 1000)),
             }
         }
-        _ => {}
-    }
-    Ok(())
+        "share" => {
+            let share = words.trim_end_matches('%').trim().parse::<u32>().ok();
+            let share = share.filter(|s| (1..=100).contains(s));
+            let permille = share.ok_or("Enter 1 to 100")? * 10;
+            let before = first.ok_or("Choose a person first")?;
+            let after = before.clone().taking(Units::Share { permille });
+            WorkChange::Reassign { before, after }
+        }
+        _ => return Err("This cannot be changed"),
+    })
 }
 
 fn layout() -> DashboardLayout {
@@ -365,7 +320,7 @@ fn layout() -> DashboardLayout {
     let mut layout = DashboardLayout::columns([]);
     layout.root = Some(DashboardNode::Split {
         axis: PanelAxis::Vertical,
-        ratio: 0.52,
+        ratio: 0.48,
         first: panel(0),
         second: Box::new(DashboardNode::Split {
             axis: PanelAxis::Horizontal,
@@ -380,23 +335,22 @@ fn layout() -> DashboardLayout {
 impl Project {
     /// The plan as it is now, for other views of it.
     pub fn plan(&self) -> &Plan {
-        self.gantt.plan()
+        &self.plan
     }
 
     /// The application as it starts, with the screens selected. `None` would be a mistake in this
     /// file.
     pub fn new() -> Option<Project> {
-        let data = Data::made_up();
-        let plan = data.plan()?;
+        let plan = made_up()?;
         let mut gantt = GanttState::new("project-plan", plan.clone(), Zone::utc());
         gantt.set_calendar(Some(WorkCalendar::default()));
         gantt.set_baseline(baseline());
-        let mut work = ResourceState::new("project-work", plan, Zone::utc());
+        let mut work = ResourceState::new("project-work", plan.clone(), Zone::utc());
         work.show(day(21)?);
         let panels = PANELS.map(|(id, _)| Id::new(id));
         let mut out = Project {
-            first: data.clone(),
-            data,
+            first: plan.clone(),
+            plan,
             done: Vec::new(),
             undone: Vec::new(),
             current: None,
@@ -414,16 +368,20 @@ impl Project {
         Some(out)
     }
 
-    /// The tasks as they are now.
-    #[allow(dead_code)] // Used by the tests.
-    pub fn data(&self) -> &Data {
-        &self.data
-    }
-
     /// The task that all three panels are about.
     #[allow(dead_code)] // Used by the tests.
     pub fn current(&self) -> Option<&Id> {
         self.current.as_ref()
+    }
+
+    /// Whether there is a change to undo.
+    pub fn can_undo(&self) -> bool {
+        !self.done.is_empty()
+    }
+
+    /// Whether the plan is another one than at the start.
+    pub fn is_changed(&self) -> bool {
+        !same(&self.plan, &self.first)
     }
 
     /// The plan view's state.
@@ -436,12 +394,13 @@ impl Project {
     pub fn over(&self) -> Vec<String> {
         let plan = self.work.plan();
         let mut out = Vec::new();
-        let Some(first) = day(0).map(Date::day_number) else {
+        let days = plan_days(&plan.schedule(&Zone::utc()));
+        let Some((first, days)) = day(0).map(Date::day_number).zip(days) else {
             return out;
         };
-        let end = self.data.items.iter().map(|i| i.end).max().unwrap_or(0);
+        let [begin, end] = days.map(|day| (day - first).div_euclid(7));
         for (at, person) in plan.resources().iter().enumerate() {
-            let over = (0..=end / 7).find(|week| {
+            let over = (begin..=end).find(|week| {
                 let from = first + week * 7;
                 self.work.loads().bucket(plan, at, from, from + 7).is_over()
             });
@@ -454,12 +413,9 @@ impl Project {
 
     /// Fills the properties for the current task.
     fn fill(&mut self) {
-        let item = self.current.as_ref().and_then(|id| self.data.item(id));
-        let Some(item) = item else {
-            let _ = self.sheet.set_objects(Vec::new());
-            return;
-        };
-        let _ = self.sheet.set_objects(vec![values(item)]);
+        let task = self.current.as_ref().and_then(|id| self.plan.task(id));
+        let objects = task.map(|task| values(&self.plan, task));
+        let _ = self.sheet.set_objects(objects.into_iter().collect());
     }
 
     /// Makes a task the current one of the properties.
@@ -467,39 +423,50 @@ impl Project {
         if self.current.as_ref() == Some(task) {
             return;
         }
-        let Some(item) = self.data.item(task) else {
+        let Some(now) = self.plan.task(task) else {
             return;
         };
         // Another kind has other settings, so the sheet is made anew.
-        self.sheet = settings(self.first.item(task).unwrap_or(item));
+        self.sheet = match self.first.task(task) {
+            Some(first) => settings(&self.first, first),
+            None => settings(&self.plan, now),
+        };
         self.current = Some(task.clone());
         self.fill();
     }
 
-    /// Gives every view the plan of the data.
+    /// Gives every view the plan, and the properties the task that is current then.
     fn show(&mut self) {
-        let Some(plan) = self.data.plan() else {
-            return;
-        };
-        self.work.set_plan(plan.clone());
-        self.gantt.set_plan(plan);
-        self.fill();
+        self.work.set_plan(self.plan.clone());
+        self.gantt.set_plan(self.plan.clone());
+        match self.gantt.current().cloned() {
+            Some(task) if self.current.as_ref() != Some(&task) => {
+                self.choose(&task);
+                self.work.go_to(&task);
+            }
+            Some(_) => self.fill(),
+            None => {
+                self.current = None;
+                self.fill();
+            }
+        }
     }
 
-    /// Takes over a new version of the data and keeps the one before for undo. Whether the plan
-    /// allows it; if not, nothing changes.
-    pub fn commit(&mut self, data: Data, said: &str) -> bool {
-        if data == self.data {
-            return true;
+    /// Takes over a new plan and keeps the one before for undo.
+    fn commit(&mut self, plan: Plan, said: &str) {
+        if same(&plan, &self.plan) {
+            return;
         }
-        if data.plan().is_none() {
-            return false;
-        }
-        self.done.push(std::mem::replace(&mut self.data, data));
+        self.done.push(std::mem::replace(&mut self.plan, plan));
         self.undone.clear();
         self.show();
         self.said = said.to_owned();
-        true
+    }
+
+    /// Makes a change that a view asks for. Whether the plan allows it; if not, nothing changes.
+    pub fn change(&mut self, change: &WorkChange, said: &str) -> bool {
+        let plan = self.plan.worked(change);
+        plan.map(|plan| self.commit(plan, said)).is_ok()
     }
 
     fn step(&mut self, undo: bool) {
@@ -508,62 +475,73 @@ impl Project {
         } else {
             (&mut self.undone, &mut self.done)
         };
-        let Some(data) = from.pop() else {
+        let Some(plan) = from.pop() else {
             self.said = "No change left in this direction".into();
             return;
         };
-        to.push(std::mem::replace(&mut self.data, data));
+        to.push(std::mem::replace(&mut self.plan, plan));
         self.show();
         self.said = if undo { "Undone" } else { "Redone" }.into();
     }
 
-    fn proposed(&mut self, proposal: &PlanProposal) {
-        let mut data = self.data.clone();
-        data.change(&proposal.change);
+    /// Answers the plan view.
+    fn planned(&mut self, proposal: &PlanProposal) {
+        let change = WorkChange::from(proposal.change.clone());
         // The view holds the proposal open, so the answer cannot be late.
-        if self.commit(data, "Changed in the plan") {
-            let _ = self.gantt.accept(proposal.number);
+        let _ = if self.change(&change, "Changed in the plan") {
+            self.gantt.accept(proposal.number)
         } else {
-            let reason = "The plan does not allow this";
-            let _ = self.gantt.reject(proposal.number, reason);
-        }
+            self.gantt.reject(proposal.number, NOT_ALLOWED)
+        };
+    }
+
+    /// Answers the view of the people.
+    fn staffed(&mut self, proposal: &WorkProposal) {
+        let _ = if self.change(&proposal.change, "Changed in the work of the people") {
+            self.work.accept(proposal.number)
+        } else {
+            self.work.reject(proposal.number, NOT_ALLOWED)
+        };
     }
 
     fn edited(&mut self, change: &PropertyChange) {
-        let mut data = self.data.clone();
+        let mut plan = self.plan.clone();
         for value in &change.changes {
-            let Some(item) = data.item_mut(&value.object) else {
+            let setting = value.setting.as_str();
+            let Some(task) = plan.task(&value.object) else {
                 continue;
             };
-            let setting = value.setting.as_str();
-            if let Err(reason) = set(item, setting, &value.after) {
-                let _ = self.sheet.reject(setting, reason);
-                return;
+            let made = change_of(&plan, task, setting, &value.after);
+            let next = made.and_then(|made| plan.worked(&made).map_err(|_| NOT_ALLOWED));
+            match next {
+                Ok(next) => plan = next,
+                Err(reason) => {
+                    let _ = self.sheet.reject(setting, reason);
+                    return;
+                }
             }
         }
-        if !self.commit(data, "Changed in the properties")
-            && let Some(value) = change.changes.first()
-        {
-            let setting = value.setting.as_str();
-            let _ = self.sheet.reject(setting, "The plan does not allow this");
-        }
+        self.commit(plan, "Changed in the properties");
     }
 
     /// Gives the current task to a person, from the panel of the work.
     fn give(&mut self, person: usize) {
-        let Some((id, _, name)) = PEOPLE.get(person) else {
+        let task = self.current.as_ref().and_then(|at| self.plan.task(at));
+        let (Some((id, _, name)), Some(task)) = (PEOPLE.get(person), task) else {
             return;
         };
-        let mut data = self.data.clone();
-        let item = self.current.as_ref().and_then(|at| data.item_mut(at));
-        let Some(item) = item.filter(|i| i.kind == Kind::Work) else {
+        if task.timing().is_none() || task.is_milestone() {
             self.said = "Select a task with work".into();
             return;
-        };
-        let share = item.who.as_ref().map_or(1000, |(_, s)| *s);
-        item.who = Some((Id::new(*id), share));
-        let said = format!("{} given to {name}", item.title);
-        self.commit(data, &said);
+        }
+        let who = FieldValue::Choice(Some(Id::new(*id)));
+        match change_of(&self.plan, task, "who", &who) {
+            Ok(change) => {
+                let said = format!("{} given to {name}", task.title());
+                self.change(&change, &said);
+            }
+            Err(reason) => self.said = reason.into(),
+        }
     }
 
     fn gantt_event(&mut self, event: &GanttEvent) {
@@ -572,7 +550,7 @@ impl Project {
                 self.choose(task);
                 self.work.go_to(task);
             }
-            GanttEvent::Proposed(proposal) => self.proposed(proposal),
+            GanttEvent::Proposed(proposal) => self.planned(proposal),
             GanttEvent::BaselineShown(shown) => {
                 let now = if *shown { "shown" } else { "hidden" };
                 self.said = format!("Baseline {now}");
@@ -596,6 +574,7 @@ fn plan_panel<S: Host>(state: &S, k: &Kit) -> El {
         |s: &mut S| &mut s.project_mut().gantt,
     )
     .editable(true)
+    .structure(true)
     .tree_width(180.0)
     .on_event(|s: &mut S, event, _| s.project_mut().gantt_event(&event));
     if let Some(today) = day(18) {
@@ -604,14 +583,14 @@ fn plan_panel<S: Host>(state: &S, k: &Kit) -> El {
     view.build(state, k).w_full().h_full()
 }
 
-fn work_panel<S: Host>(state: &S, k: &Kit) -> El {
+/// The buttons that give the current task to a person at once.
+fn giver<S: Host>(state: &S, k: &Kit) -> El {
     let own = state.project();
     let names = PEOPLE.map(|p| p.2);
-    let who = own.current.as_ref().and_then(|id| own.data.item(id));
-    let who = who.and_then(|item| item.who.as_ref());
+    let who = own.current.as_ref().and_then(|id| first_at(&own.plan, id));
     let selected = PEOPLE
         .iter()
-        .position(|p| who.is_some_and(|(id, _)| id.as_str() == p.0));
+        .position(|p| who.is_some_and(|a| a.resource().as_str() == p.0));
     let mut give = SegmentedControl::new(&names, selected)
         .label("Give the selected task to")
         .key("project/give")
@@ -622,26 +601,26 @@ fn work_panel<S: Host>(state: &S, k: &Kit) -> El {
     let give = give
         .on_pick(|s: &mut S, i, _| s.project_mut().give(i))
         .build(k);
+    let label = text("Give task to").font(k.ty.small).color(k.c.text_muted);
+    row()
+        .gap(k.ext::<Design>().spacing().related)
+        .items_center()
+        .children([label, give])
+}
+
+fn work_panel<S: Host>(state: &S, k: &Kit) -> El {
     let mut view = ResourceView::new(
         "Team",
         |s: &S| &s.project().work,
         |s: &mut S| &mut s.project_mut().work,
     )
+    .editable(true)
+    .on_proposal(|s: &mut S, proposal, _| s.project_mut().staffed(&proposal))
     .on_event(|s: &mut S, event, _| s.project_mut().work_event(&event));
     if let Some(today) = day(18) {
         view = view.today(today);
     }
-    let label = text("Give task to").font(k.ty.small).color(k.c.text_muted);
-    let top = row()
-        .gap(k.ext::<Design>().spacing().related)
-        .items_center()
-        .children([label, give]);
-    col()
-        .w_full()
-        .h_full()
-        .gap(k.ext::<Design>().spacing().related)
-        .child(top)
-        .child(view.build(state, k).grow(1.0).min_h(0.0).self_stretch())
+    view.build(state, k).w_full().h_full()
 }
 
 fn task_panel<S: Host>(state: &S, k: &Kit) -> El {
@@ -694,15 +673,18 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
     let lines = col()
         .pl(k.ext::<Design>().spacing().related)
         .grow(1.0)
-        .min_w(0.0)
+        .min_w(LINES)
         .children([over, line(k, "project/said", own.said.clone())]);
     let bar = row()
         .gap(k.ext::<Design>().spacing().related)
         .items_center()
+        .flex_wrap()
         .self_stretch()
         .children([
-            action::<S>(k, "undo", "Undo", !own.done.is_empty()),
+            action::<S>(k, "undo", "Undo", own.can_undo()),
             action::<S>(k, "redo", "Redo", !own.undone.is_empty()),
+            action::<S>(k, "reset", "Reset", own.is_changed()),
+            giver(state, k),
             lines,
         ]);
     let mut board = Dashboard::new(
@@ -745,6 +727,7 @@ pub fn commands() -> Vec<Command> {
     let mut all = vec![
         of("undo", "Undo".into()),
         of("redo", "Redo".into()),
+        of("reset", "Bring back the plan of the start".into()),
         of("baseline", "Show or hide the baseline".into()),
     ];
     for (at, person) in PEOPLE.iter().enumerate() {
@@ -761,6 +744,7 @@ pub fn run(own: &mut Project, id: &str) {
     match id {
         "undo" => own.step(true),
         "redo" => own.step(false),
+        "reset" => own.commit(own.first.clone(), "The plan is as at the start"),
         "baseline" => {
             let shown = !own.gantt.baseline_shown();
             own.gantt.set_baseline_shown(shown);

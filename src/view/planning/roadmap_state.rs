@@ -1,5 +1,8 @@
 //! The state of a roadmap view.
 
+use rune::Tx;
+
+use super::common::Link;
 use super::desk::{self, Desk, Grab, Moves};
 use super::edit::PlanProposal;
 use super::words;
@@ -138,7 +141,9 @@ impl RoadmapState {
     pub fn set_plan(&mut self, plan: Plan) {
         self.schedule = plan.schedule(&self.zone);
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
-        self.desk.reconcile(&plan);
+        if self.desk.reconcile(&self.plan, &plan) {
+            self.left_before = None;
+        }
         self.plan = plan;
         self.refresh();
     }
@@ -319,6 +324,7 @@ impl RoadmapState {
 
 impl Moves for RoadmapState {
     type Event = RoadmapEvent;
+    type Asks = PlanProposal;
 
     fn desk(&self) -> &Desk {
         &self.desk
@@ -416,7 +422,12 @@ impl Moves for RoadmapState {
         RoadmapEvent::CurrentChanged(task)
     }
 
-    fn proposed(proposal: PlanProposal) -> RoadmapEvent {
-        RoadmapEvent::Proposed(proposal)
+    fn propose<S>(
+        link: &Link<S, Self, RoadmapEvent>,
+        s: &mut S,
+        proposal: PlanProposal,
+        tx: &mut Tx,
+    ) {
+        link.send(s, RoadmapEvent::Proposed(proposal), tx);
     }
 }
