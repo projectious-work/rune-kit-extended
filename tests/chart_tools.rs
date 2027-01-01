@@ -559,8 +559,7 @@ fn not023_a_start_that_is_refused_is_said() {
     assert_eq!(page.chart().start(), T0);
 }
 
-/// Beside its buttons a title may take two lines; where a word of it would be cut, it has a line of
-/// its own.
+/// A title wraps beside its buttons; where a word of it has no room there, it has a line of its own.
 #[test]
 fn a_title_without_room_stands_above_its_buttons() {
     let mut stage = page(state());

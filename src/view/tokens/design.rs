@@ -572,20 +572,6 @@ pub(in crate::view) fn segments(kit: &Kit) -> Kit {
     kit
 }
 
-/// How wide a control of [`segments`] is that shows `names` and is as wide as they need.
-#[cfg(feature = "charts-special")]
-pub(in crate::view) fn segments_width(kit: &Kit, names: &[impl AsRef<str>]) -> f32 {
-    let own = segments(kit).metrics.segmented;
-    let own = own.unwrap_or_else(|| SegmentedMetrics::kit(kit));
-    // The segments are as wide as the widest of them.
-    let one = names
-        .iter()
-        .map(|n| crate::view::render::text_width(n.as_ref(), kit.ty.ui));
-    let one = one.fold(0.0, f32::max).ceil() + 2.0 * own.padding_x;
-    let count = names.len() as f32;
-    one * count + own.gap * (count - 1.0).max(0.0) + 2.0 * own.inset
-}
-
 /// `control` as wide as its labels; where that does not fit it scrolls sideways, with signs at its ends.
 /// The edge of the chosen segment stands inside it, because the part that scrolls cuts what is outside.
 #[cfg(feature = "patterns")]

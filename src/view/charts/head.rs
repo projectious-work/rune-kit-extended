@@ -258,8 +258,8 @@ fn buttons(kit: &Kit, key: String, name: String, parts: Vec<El>) -> El {
 }
 
 /// Title and toolbar in one line of a chart `width` points wide (0 before its first layout), and
-/// below it what has no room there. A title too long for its room wraps; where the buttons would
-/// leave it only a narrow column, it has a line of its own above them.
+/// below it what has no room there. A title too long for its room wraps; where not even a
+/// word of it fits beside the buttons, it has a line of its own above them.
 pub(in crate::view) fn head(
     kit: &Kit,
     chart: &str,
@@ -334,11 +334,11 @@ pub(in crate::view) fn head(
             }
         }
     }
-    // Beside the buttons the title may take two lines, and no word of it may be cut.
+    // A word that is wider than the room beside the buttons cannot wrap and would lie under them.
     // The button that exports the chart may join the others later.
     let taken = (count + 1.0) * (side(kit) + apart(kit)) + 2.0 * measures(kit).ring() + wider;
     let left = width - space.related - taken;
-    if !fits && left < word.max(room / 2.0) {
+    if !fits && left < word {
         let line = row().key("head").self_stretch().justify_end();
         let line = line.child(buttons(kit, format!("{chart}/toolbar"), named(), kept));
         return title.into_iter().chain([line]).chain(below).collect();

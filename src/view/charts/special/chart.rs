@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use rune::{Cursor, El, Tx, col, el, row, text};
-use rune_kit::{Kit, SegmentedControl};
+use rune_kit::{Kit, SegmentedControl, SegmentedMetrics};
 
 use super::input::{Link, inside_text, name, values};
 use super::kind::Probe;
@@ -23,10 +23,10 @@ use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{MoveMessages, SpecialMessages};
 use crate::view::patterns::loadable;
-use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed_by};
-use crate::view::tokens::{
-    ChartTokens, caption, edged, ink_on, measures, scrolling, segments, segments_width,
+use crate::view::render::{
+    Figure, clipped, figures, kept_figures, measure, plane, pointed_by, text_width,
 };
+use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
 
 /// The most that one text widens the columns.
 const WIDEST: f32 = 220.0;
@@ -697,4 +697,15 @@ fn readout(
 #[cfg(feature = "stories")]
 pub(super) fn picture(state: &SpecialState, kit: &Kit) -> El {
     SpecialChart::<SpecialState>::new(|s| s, |s| s).element(state, kit, false)
+}
+
+/// How wide a control of [`segments`] is that shows `names` and is as wide as they need.
+fn segments_width(kit: &Kit, names: &[impl AsRef<str>]) -> f32 {
+    let own = segments(kit).metrics.segmented;
+    let own = own.unwrap_or_else(|| SegmentedMetrics::kit(kit));
+    // The segments are as wide as the widest of them.
+    let one = names.iter().map(|n| text_width(n.as_ref(), kit.ty.ui));
+    let one = one.fold(0.0, f32::max).ceil() + 2.0 * own.padding_x;
+    let count = names.len() as f32;
+    one * count + own.gap * (count - 1.0).max(0.0) + 2.0 * own.inset
 }

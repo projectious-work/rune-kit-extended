@@ -466,7 +466,7 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
         // An end moves only where the task has it, not where the week cuts it.
         let ends = [whole && !segment.before, whole && !segment.after];
         if current && state.desk.shift.is_none() {
-            let high = (draw.lane - inset) / 2.0;
+            let high = ((draw.lane - inset) / 2.0).max(0.0);
             let places = [ends[0].then_some(0.0), ends[1].then_some(width)];
             // On the edge, so that the title stays whole.
             let places = places
