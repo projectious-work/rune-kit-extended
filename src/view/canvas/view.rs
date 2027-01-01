@@ -719,6 +719,7 @@ fn stage<S: 'static>(
     state.view.set(size);
     state.theme.set(Some((ListSizes::of(kit), link.today)));
     let camera = state.look_at();
+    let stands = state.stands(&camera);
     let ground = colors.ground;
     let painter = painter(link, s, kit, colors, camera, slot);
     // While a presentation runs, it draws the elements, and a view of the host is there only once.
@@ -798,6 +799,13 @@ fn stage<S: 'static>(
             }
         })
         .children(parts);
+    // All parts follow a pan or zoom at once. Letters that change their size over many pictures
+    // would also be much work.
+    let stage = if stands {
+        stage
+    } else {
+        stage.instant_changes()
+    };
     canvas_rolled(stage, move |s: &mut S, roll, tx| rolls.roll(s, roll, tx))
 }
 

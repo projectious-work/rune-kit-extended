@@ -11,47 +11,54 @@ const TRACK: f32 = 12.0;
 const NEAR: f32 = 6.0;
 
 /// A signal between two columns: the heights of its ends at the left and at the right.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Net {
-    pub left: Vec<f32>,
-    pub right: Vec<f32>,
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Net<'a> {
+    pub left: &'a [f32],
+    pub right: &'a [f32],
+    /// The topmost and the lowest end.
+    pub span: [f32; 2],
 }
 
-impl Net {
-    pub fn span(&self) -> [f32; 2] {
-        let ends = self.left.iter().chain(&self.right);
-        ends.fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], end| {
+impl<'a> Net<'a> {
+    pub fn new(left: &'a [f32], right: &'a [f32]) -> Net<'a> {
+        let ends = left.iter().chain(right);
+        let span = ends.fold([f32::INFINITY, f32::NEG_INFINITY], |[low, high], end| {
             [low.min(*end), high.max(*end)]
-        })
+        });
+        Net { left, right, span }
     }
 
     /// Whether all ends have one height, so that no vertical line is needed.
     fn is_straight(&self) -> bool {
-        let [low, high] = self.span();
+        let [low, high] = self.span;
         high - low < 0.1
     }
 
     /// Whether its vertical line has to stand before that of `other`: one of its lines from the left
     /// has the height of one of the other's lines to the right.
-    fn before(&self, other: &Net) -> bool {
+    fn before(&self, other: &Net<'_>) -> bool {
         let near = |y: &f32| other.right.iter().any(|end| (end - y).abs() < NEAR);
         self.left.iter().any(near)
     }
 }
 
 /// How often two signals cross if the vertical line of `a` stands before that of `b`.
-fn cost(a: &Net, b: &Net) -> usize {
+fn cost(a: &Net<'_>, b: &Net<'_>) -> usize {
     let within = |ends: &[f32], [low, high]: [f32; 2]| {
         ends.iter().filter(|y| **y > low && **y < high).count()
     };
-    within(&b.left, a.span()) + within(&a.right, b.span())
+    within(b.left, a.span) + within(a.right, b.span)
 }
 
 /// How often the signals between two columns cross at least.
-pub(super) fn crossings(nets: &[Net]) -> usize {
+pub(super) fn crossings(nets: &[Net<'_>]) -> usize {
+    // From top to bottom: behind the first signal that begins below `a`, none crosses it.
+    let mut nets = nets.to_vec();
+    nets.sort_by(|a, b| a.span[0].total_cmp(&b.span[0]));
     let mut sum = 0;
     for (at, a) in nets.iter().enumerate() {
-        for b in &nets[at + 1..] {
+        let others = nets[at + 1..].iter();
+        for b in others.take_while(|b| b.span[0] < a.span[1]) {
             sum += cost(a, b).min(cost(b, a));
         }
     }
@@ -69,21 +76,36 @@ pub(super) struct Routed {
 /// One vertical line: which net it belongs to and what it joins.
 struct Trunk {
     net: usize,
-    ends: Net,
+    left: Vec<f32>,
+    right: Vec<f32>,
+    /// The topmost and the lowest end.
+    span: [f32; 2],
     /// Whether it leads on to a second vertical line of its net, at this height.
     onward: Option<f32>,
 }
 
+impl Trunk {
+    fn new(net: usize, left: &[f32], right: &[f32], onward: Option<f32>) -> Trunk {
+        Trunk {
+            net,
+            left: left.to_vec(),
+            right: right.to_vec(),
+            span: Net::new(left, right).span,
+            onward,
+        }
+    }
+}
+
 /// The vertical lines from left to right. A net whose place contradicts others gets two of them,
 /// joined at a height that no other line has.
-fn trunks(nets: &[Net]) -> Vec<Trunk> {
+fn trunks(nets: &[Net<'_>]) -> Vec<Trunk> {
     let bent: Vec<usize> = (0..nets.len())
         .filter(|at| !nets[*at].is_straight())
         .collect();
     let mut left: Vec<usize> = bent.clone();
     let mut used: Vec<f32> = nets
         .iter()
-        .flat_map(|net| net.left.iter().chain(&net.right).copied())
+        .flat_map(|net| net.left.iter().chain(net.right).copied())
         .collect();
     let (mut first, mut middle, mut last) = (Vec::new(), Vec::new(), Vec::new());
     let gain = |at: usize, rest: &[usize]| -> isize {
@@ -97,43 +119,39 @@ fn trunks(nets: &[Net]) -> Vec<Trunk> {
             .sum()
     };
     let mut gains: Vec<isize> = left.iter().map(|at| gain(*at, &left)).collect();
+    // How many of the others have to stand before each.
+    let waits = |at: &usize| {
+        let others = left.iter().filter(|other| *other != at);
+        others
+            .filter(|other| nets[**other].before(&nets[*at]))
+            .count()
+    };
+    let mut waiting: Vec<usize> = left.iter().map(waits).collect();
     while !left.is_empty() {
-        let free = |at: usize| {
-            let mut others = left.iter().filter(|other| **other != at);
-            !others.any(|other| nets[*other].before(&nets[at]))
-        };
         let best = (0..left.len())
-            .filter(|at| free(left[*at]))
+            .filter(|at| waiting[*at] == 0)
             .min_by_key(|at| (gains[*at], left[*at]));
         let split = best.is_none();
         let at = best.unwrap_or(0);
         let net = left.remove(at);
         gains.remove(at);
+        waiting.remove(at);
+        for (count, other) in waiting.iter_mut().zip(&left) {
+            *count -= usize::from(nets[net].before(&nets[*other]));
+        }
         for (gain, other) in gains.iter_mut().zip(&left) {
             let [own, turned] =
                 [(*other, net), (net, *other)].map(|(a, b)| cost(&nets[a], &nets[b]));
             *gain -= own as isize - turned as isize;
         }
         if split {
-            let height = free_height(&used, nets[net].span());
+            let height = free_height(&used, nets[net].span);
             used.push(height);
-            let part = |left: &[f32], right: &[f32], onward| Trunk {
-                net,
-                ends: Net {
-                    left: left.to_vec(),
-                    right: right.to_vec(),
-                },
-                onward,
-            };
-            first.push(part(&nets[net].left, &[height], Some(height)));
-            last.push(part(&[height], &nets[net].right, None));
+            let part = |left: &[f32], right: &[f32], onward| Trunk::new(net, left, right, onward);
+            first.push(part(nets[net].left, &[height], Some(height)));
+            last.push(part(&[height], nets[net].right, None));
         } else {
-            let ends = nets[net].clone();
-            middle.push(Trunk {
-                net,
-                ends,
-                onward: None,
-            });
+            middle.push(Trunk::new(net, nets[net].left, nets[net].right, None));
         }
     }
     first.extend(middle);
@@ -152,13 +170,13 @@ fn free_height(used: &[f32], [low, high]: [f32; 2]) -> f32 {
 }
 
 /// Draws the signals between two columns.
-pub(super) fn route(nets: &[Net]) -> Routed {
+pub(super) fn route(nets: &[Net<'_>]) -> Routed {
     let trunks = trunks(nets);
     let mut tracks: Vec<usize> = Vec::with_capacity(trunks.len());
     for (at, trunk) in trunks.iter().enumerate() {
-        let [low, high] = trunk.ends.span();
+        let [low, high] = trunk.span;
         let blocked = trunks[..at].iter().zip(&tracks).filter(|(other, _)| {
-            let [other_low, other_high] = other.ends.span();
+            let [other_low, other_high] = other.span;
             low < other_high + NEAR && other_low < high + NEAR || other.net == trunk.net
         });
         tracks.push(blocked.map(|(_, track)| track + 1).max().unwrap_or(0));
@@ -168,14 +186,14 @@ pub(super) fn route(nets: &[Net]) -> Routed {
     let mut wires = vec![Wire::default(); nets.len()];
     for (net, wire) in nets.iter().zip(&mut wires) {
         if net.is_straight() {
-            let y = net.span()[0];
+            let y = net.span[0];
             wire.lines.push(vec![[0.0, y], [width, y]]);
         }
     }
     let x = |at: usize| MARGIN + TRACK * tracks[at] as f32;
     for (at, trunk) in trunks.iter().enumerate() {
         let (wire, x) = (&mut wires[trunk.net], x(at));
-        let [low, high] = trunk.ends.span();
+        let [low, high] = trunk.span;
         wire.lines.push(vec![[x, low], [x, high]]);
         let onward = (at + 1..trunks.len()).find(|later| trunks[*later].net == trunk.net);
         let to = match (trunk.onward, onward) {
@@ -184,12 +202,12 @@ pub(super) fn route(nets: &[Net]) -> Routed {
         };
         let comes_from_first = trunks[..at].iter().any(|other| other.net == trunk.net);
         if !comes_from_first {
-            let stubs = trunk.ends.left.iter();
+            let stubs = trunk.left.iter();
             wire.lines.extend(stubs.map(|y| vec![[0.0, *y], [x, *y]]));
         }
-        let stubs = trunk.ends.right.iter();
+        let stubs = trunk.right.iter();
         wire.lines.extend(stubs.map(|y| vec![[x, *y], [to, *y]]));
-        let ends = trunk.ends.left.iter().chain(&trunk.ends.right);
+        let ends = trunk.left.iter().chain(&trunk.right);
         for (index, y) in ends.clone().enumerate() {
             let met = ends.clone().filter(|other| (*other - y).abs() < 0.1);
             let ways = met.count() + usize::from(*y > low) + usize::from(*y < high);

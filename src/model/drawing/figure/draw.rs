@@ -162,6 +162,50 @@ struct Drawer<'a, 'p, 's> {
     texts: Vec<Text>,
     /// The numbers of the axes, which come once the lines of the marks are known.
     numbers: Vec<Text>,
+    /// The straight lines of the marks and the axes, which the names of points keep clear of.
+    sides: Vec<Side>,
+}
+
+/// A straight line in the figure.
+struct Side {
+    from: At,
+    forward: At,
+    long: f32,
+    /// Whether it goes on beyond both ends.
+    endless: bool,
+    /// The directions towards its end and its start.
+    ways: [f32; 2],
+}
+
+impl Side {
+    /// `None` if both ends stand in one place.
+    fn new(from: At, to: At, endless: bool) -> Option<Side> {
+        let long = apart(from, to);
+        (long >= 0.5).then(|| Side {
+            from,
+            forward: [(to[0] - from[0]) / long, (to[1] - from[1]) / long],
+            long,
+            endless,
+            ways: [angle(from, to), angle(to, from)],
+        })
+    }
+
+    /// Adds the directions in which it leaves `place`.
+    fn leaves(&self, place: At, taken: &mut Vec<f32>) {
+        let to = [place[0] - self.from[0], place[1] - self.from[1]];
+        let off = (to[0] * self.forward[1] - to[1] * self.forward[0]).abs();
+        let along = to[0] * self.forward[0] + to[1] * self.forward[1];
+        let beyond = !self.endless && (along < -1.0 || along > self.long + 1.0);
+        if off > 1.0 || beyond {
+            return;
+        }
+        if self.endless || along > 1.0 {
+            taken.push(self.ways[1]);
+        }
+        if self.endless || along < self.long - 1.0 {
+            taken.push(self.ways[0]);
+        }
+    }
 }
 
 /// A text with the places that it may take, the best one first, each as its middle.
@@ -192,6 +236,7 @@ impl Picture for Figure {
             room: Room::default(),
             texts: Vec::new(),
             numbers: Vec::new(),
+            sides: sides(self),
         };
         if let Some(axes) = self.school_axes() {
             drawer.grid(axes);
@@ -717,54 +762,8 @@ impl Drawer<'_, '_, '_> {
     /// The directions in which lines leave a place.
     fn taken(&self, place: At) -> Vec<f32> {
         let mut taken = Vec::new();
-        let mut line = |a: At, b: At, endless: bool| {
-            let long = apart(a, b);
-            if long < 0.5 {
-                return;
-            }
-            let forward = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-            let to = [place[0] - a[0], place[1] - a[1]];
-            let along = to[0] * forward[0] + to[1] * forward[1];
-            let off = (to[0] * forward[1] - to[1] * forward[0]).abs();
-            if off > 1.0 || (!endless && (along < -1.0 || along > long + 1.0)) {
-                return;
-            }
-            if endless || along > 1.0 {
-                taken.push(angle(b, a));
-            }
-            if endless || along < long - 1.0 {
-                taken.push(angle(a, b));
-            }
-        };
-        for mark in self.figure.marks() {
-            match mark.kind() {
-                Kind::Segment(ends) | Kind::Arrow(ends) => {
-                    let [a, b] = self.drawn(ends);
-                    line(a, b, false);
-                }
-                Kind::Line(ends) => {
-                    let [a, b] = self.drawn(ends);
-                    line(a, b, true);
-                }
-                Kind::Polygon(corners) => {
-                    let next = corners.iter().cycle().skip(1);
-                    for (a, b) in corners.iter().zip(next) {
-                        line(self.figure.drawn(a), self.figure.drawn(b), false);
-                    }
-                }
-                Kind::Curve(values) if values.len() <= LOOKED_AT => {
-                    for pair in values.windows(2) {
-                        let [a, b] = [pair[0], pair[1]].map(|p| self.figure.screen(p));
-                        line(a, b, false);
-                    }
-                }
-                _ => {}
-            }
-        }
-        if let Some(axes) = self.figure.school_axes() {
-            let zero = self.figure.screen(axes.origin());
-            line(zero, add(zero, [1.0, 0.0], 100.0), true);
-            line(zero, add(zero, [0.0, 1.0], 100.0), true);
+        for side in &self.sides {
+            side.leaves(place, &mut taken);
         }
         for mark in self.figure.marks() {
             match mark.kind() {
@@ -859,12 +858,43 @@ impl Drawer<'_, '_, '_> {
     }
 
     fn name_of<'n>(&'n self, id: &'n Id) -> &'n str {
-        let point = self.figure.points().iter().find(|p| p.id() == id);
-        match point.map(super::FigurePoint::shown_name) {
+        match self.figure.point(id).map(super::FigurePoint::shown_name) {
             Some("") | None => id.as_str(),
             Some(name) => name,
         }
     }
+}
+
+/// The straight lines of a figure that names of points keep clear of.
+fn sides(figure: &Figure) -> Vec<Side> {
+    let mut sides = Vec::new();
+    for mark in figure.marks() {
+        let endless = matches!(mark.kind(), Kind::Line(_));
+        let mut points: Vec<At> = match mark.kind() {
+            Kind::Segment(ends) | Kind::Arrow(ends) | Kind::Line(ends) => {
+                ends.iter().map(|id| figure.drawn(id)).collect()
+            }
+            Kind::Polygon(corners) => corners.iter().map(|id| figure.drawn(id)).collect(),
+            Kind::Curve(values) if values.len() <= LOOKED_AT => {
+                values.iter().map(|at| figure.screen(*at)).collect()
+            }
+            _ => continue,
+        };
+        if matches!(mark.kind(), Kind::Polygon(_)) {
+            points.extend(points.first().copied());
+        }
+        let pairs = points.windows(2);
+        sides.extend(pairs.filter_map(|pair| Side::new(pair[0], pair[1], endless)));
+    }
+    if let Some(axes) = figure.school_axes() {
+        let zero = figure.screen(axes.origin());
+        let ends = [[1.0, 0.0], [0.0, 1.0]].map(|way| add(zero, way, 100.0));
+        sides.extend(
+            ends.into_iter()
+                .filter_map(|end| Side::new(zero, end, true)),
+        );
+    }
+    sides
 }
 
 /// Where a text stands beside a line: at its middle or a little off it, else on the other side.

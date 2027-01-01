@@ -459,7 +459,7 @@ fn within(rings: &[Vec<[f32; 2]>], [x, y]: [f32; 2]) -> bool {
 }
 
 /// How far a point is from the straight line between two others.
-fn from_segment([x, y]: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+pub(super) fn from_segment([x, y]: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     let [dx, dy] = [b[0] - a[0], b[1] - a[1]];
     let long = dx * dx + dy * dy;
     let share = if long > 0.0 {

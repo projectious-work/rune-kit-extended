@@ -146,13 +146,17 @@ pub(super) trait Moves: 'static {
 /// The top-level summary task of a lane, or `None` for the lane of the tasks below none. The outer
 /// `None` is for no lane.
 fn lane_parent(plan: &Plan, lane: usize) -> Option<Option<Id>> {
-    let top = plan.order().iter().copied();
-    let top = top.filter(|&at| plan.depth_of(at) == 0 && !plan.children_of(at).is_empty());
-    let parents: Vec<Id> = top.map(|at| plan.tasks()[at].id().clone()).collect();
-    match parents.get(lane) {
-        Some(parent) => Some(Some(parent.clone())),
-        None => (lane == parents.len()).then_some(None),
+    let mut parents = lane_parents(plan);
+    match parents.nth(lane) {
+        Some(parent) => Some(Some(plan.tasks()[parent].id().clone())),
+        None => (lane == lane_parents(plan).count()).then_some(None),
     }
+}
+
+/// The summary tasks of the lanes, which are those at the top.
+fn lane_parents(plan: &Plan) -> impl Iterator<Item = usize> {
+    let top = plan.order().iter().copied();
+    top.filter(|&at| plan.depth_of(at) == 0 && !plan.children_of(at).is_empty())
 }
 
 /// The lane of a task: that of the summary task on top of it.
@@ -161,14 +165,9 @@ fn lane_of(plan: &Plan, task: &Id) -> Option<usize> {
     while let Some(parent) = plan.parent_of(at) {
         at = parent;
     }
-    let top = plan.tasks()[at].id();
-    let count = default_lanes(plan).len();
-    let own = (0..count).find(|&lane| lane_parent(plan, lane).flatten().as_ref() == Some(top));
     // A task on the top level is in the last lane, which has no summary task.
-    Some(own.unwrap_or_else(|| {
-        let parents = (0..count).filter(|&lane| lane_parent(plan, lane).flatten().is_some());
-        parents.count()
-    }))
+    let own = lane_parents(plan).position(|top| top == at);
+    Some(own.unwrap_or_else(|| lane_parents(plan).count()))
 }
 
 impl<P: Asked> Desk<P> {
@@ -252,12 +251,12 @@ impl<P: Asked> Desk<P> {
 /// Whether two plans have the same resources and the same summary tasks on top, in one order.
 fn same_lanes(was: &Plan, plan: &Plan) -> bool {
     let people = |plan: &Plan| plan.resources().iter().map(|r| r.id().clone()).collect();
-    let tops = |plan: &Plan| -> Vec<Option<Id>> {
-        let lanes = 0..default_lanes(plan).len();
-        lanes.filter_map(|lane| lane_parent(plan, lane)).collect()
-    };
     let [before, after]: [Vec<Id>; 2] = [people(was), people(plan)];
-    before == after && tops(was) == tops(plan)
+    let id = |plan: &Plan, top: usize| plan.tasks()[top].id().clone();
+    let was_on_top = lane_parents(was).map(|top| id(was, top));
+    // The last lane is there only if a task is below none of them.
+    let same = before == after && default_lanes(was).len() == default_lanes(plan).len();
+    same && was_on_top.eq(lane_parents(plan).map(|top| id(plan, top)))
 }
 
 pub(super) fn title<'a>(plan: &'a Plan, task: &'a Id) -> Cow<'a, str> {

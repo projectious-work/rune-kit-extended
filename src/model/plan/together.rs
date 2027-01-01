@@ -1,7 +1,12 @@
 //! A [`Plan`] that several people change at the same time (`co-editing`).
 
+use std::collections::HashSet;
+
 use super::{Parts, Plan, PlanChange, Task};
 use crate::model::base::{Edit, Id, Joint, ModelError};
+
+/// The work of building one record of a plan anew, as [`Joint::cost`] counts it.
+const COST: usize = 100;
 
 impl Plan {
     /// The plan with other tasks. Its dependencies, resources and assignments stay.
@@ -82,6 +87,26 @@ impl Joint for Plan {
         }
     }
 
+    fn weight(change: &Self::Change) -> usize {
+        let Edit::Change(PlanChange::Add(branch) | PlanChange::Remove(branch)) = change else {
+            return 1;
+        };
+        1 + branch.tasks.len() + branch.dependencies.len() + branch.assignments.len()
+    }
+
+    /// Each change builds the plan anew, with all that those before it brought.
+    fn cost(&self, changes: &[Self::Change]) -> usize {
+        let brought = changes.iter().map(|change| match change {
+            Edit::Change(PlanChange::Add(_)) => Self::weight(change),
+            _ => 1,
+        });
+        let brought = brought.fold(0, usize::saturating_add);
+        let links = self.dependencies().len() + self.assignments().len();
+        let size = self.tasks().len() + links + self.resources().len();
+        let all = size.saturating_add(brought);
+        all.saturating_mul(COST).saturating_mul(changes.len())
+    }
+
     fn inverse(&self, change: &Self::Change) -> Option<Self::Change> {
         let id = match change {
             Edit::Change(change) => return self.now(change).map(Edit::Change),
@@ -114,8 +139,9 @@ impl Joint for Plan {
                 | (Rename { task, .. }, Rename { task: other, .. })
                 | (Place { task, .. }, Place { task: other, .. }) => task == other,
                 (PlanChange::Remove(own), theirs) if !matches!(theirs, PlanChange::Link(_)) => {
-                    let theirs = theirs.tasks();
-                    own.tasks.iter().any(|task| theirs.contains(&task.id()))
+                    // Both may be large branches.
+                    let theirs: HashSet<&Id> = theirs.tasks().into_iter().collect();
+                    own.tasks.iter().any(|task| theirs.contains(task.id()))
                 }
                 _ => false,
             },
@@ -145,7 +171,8 @@ impl Joint for Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::plan::{Dependency, Timing};
+    use crate::model::base::{Received, Sent, Shared};
+    use crate::model::plan::{Branch, Dependency, Timing, TreePlace};
     use crate::model::time::Date;
 
     fn id(text: &str) -> Id {
@@ -218,5 +245,57 @@ mod tests {
         }));
         let task = &plan.tasks()[2];
         assert_eq!((task.title(), task.timing()), ("Check it", Some(time(12))));
+    }
+
+    #[test]
+    fn coe038_very_much_for_a_large_plan_goes_in_several_messages() {
+        let start = large();
+        let mut ann = Shared::new(Id::new("ann"), start.clone());
+        let mut ben = Shared::new(Id::new("ben"), start);
+        for at in 0..200 {
+            assert!(ann.change(renamed(at), false));
+        }
+        let message = ann.outgoing().unwrap();
+        assert!(message.changes.len() < 200);
+        // All of them at once would hold the window of the others.
+        let all = (0..200).map(renamed).collect();
+        let all = Sent {
+            site: Id::new("cat"),
+            number: 1,
+            base: 0,
+            changes: all,
+        };
+        assert_eq!(ben.receive(all), Received::Late);
+        let mut next = Some(message);
+        while let Some(message) = next {
+            ann.receive(message.clone());
+            assert!(matches!(ben.receive(message), Received::Others(_)));
+            next = ann.outgoing();
+        }
+        assert_eq!(ann.data().tasks(), ben.data().tasks());
+    }
+
+    fn large() -> Plan {
+        let tasks = (0..4_000).map(|at| task(&format!("t{at}"), 2));
+        Plan::new(tasks.collect(), Vec::new()).unwrap()
+    }
+
+    fn renamed(at: usize) -> Edit<PlanChange, Task> {
+        Edit::Change(PlanChange::Rename {
+            task: id(&format!("t{at}")),
+            before: String::new(),
+            after: "other".into(),
+        })
+    }
+
+    #[test]
+    fn coe038_a_branch_weighs_as_much_as_it_brings() {
+        let tasks: Vec<Task> = (0..90).map(|at| task(&format!("n{at}"), 2)).collect();
+        let mut branch = Branch::new(tasks[0].clone(), TreePlace::default());
+        branch.tasks = tasks;
+        let add = Edit::Change(PlanChange::Add(Box::new(branch)));
+        assert_eq!(Plan::weight(&add), 91);
+        assert!(plan().cost(&[add.clone(), add.clone()]) > 2 * plan().cost(&[add]));
+        assert_eq!(Plan::weight(&renamed(1)), 1);
     }
 }

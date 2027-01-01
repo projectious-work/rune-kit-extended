@@ -3,6 +3,7 @@
 
 use rune::{Color, El, FillRule, LineCap, LineJoin, Path, Shape, StrokeStyle, canvas};
 
+use super::dashes::{DASHES, count, dashed};
 use crate::model::drawing::{Dash, Tip};
 use crate::view::tokens::ArrowTip;
 
@@ -34,20 +35,84 @@ pub(crate) enum Drawn {
     Round([f32; 4], f32, Color),
 }
 
-fn stroke(shape: Shape, points: Vec<[f32; 2]>, closed: bool, pen: Pen) -> Shape {
-    let width = pen.width;
-    let style = StrokeStyle::new().with_join(LineJoin::Round);
-    let style = match pen.dash {
-        Dash::Solid => return shape.stroke_with(points, closed, width, LineCap::Round, pen.color),
-        Dash::Dashed => style
-            .with_cap(LineCap::Butt)
-            .with_dash_array([4.0 * width, 2.5 * width]),
-        // A dash of almost no length with round ends is a dot.
-        Dash::Dotted => style
-            .with_cap(LineCap::Round)
-            .with_dash_array([0.25 * width, 2.75 * width]),
+/// A line with more points than this is drawn dash by dash, which also suits a line that crosses itself often.
+const FEW: usize = 8;
+/// The most dashes of such lines in one drawing; the lines after that are drawn without them.
+const ALL_DASHES: f32 = 12_000.0;
+
+/// How often the edges of all areas of one drawing may cross each other, and how many pairs of edges are
+/// looked at for that. An area beyond it is left unfilled and keeps its outline.
+const CROSSINGS: usize = 10_000;
+const PAIRS: usize = 4_000_000;
+
+/// Takes the crossings of the edges of an area from what is left. Whether they still fit.
+fn fits(rings: &[Vec<[f32; 2]>], crossings: &mut usize, pairs: &mut usize) -> bool {
+    let edges = rings.iter().flat_map(|ring| {
+        let next = ring.iter().cycle().skip(1);
+        ring.iter().zip(next).map(|(&a, &b)| [a, b])
+    });
+    let mut edges: Vec<_> = edges.collect();
+    let low = |edge: &[[f32; 2]; 2], axis: usize| edge[0][axis].min(edge[1][axis]);
+    let high = |edge: &[[f32; 2]; 2], axis: usize| edge[0][axis].max(edge[1][axis]);
+    edges.sort_by(|a, b| low(a, 0).total_cmp(&low(b, 0)));
+    let side = |[a, b]: [[f32; 2]; 2], p: [f32; 2]| {
+        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
     };
-    shape.stroke_styled(points, closed, width, style, pen.color)
+    for (at, one) in edges.iter().enumerate() {
+        let end = high(one, 0);
+        for other in edges[at + 1..].iter().take_while(|e| low(e, 0) <= end) {
+            let Some(left) = pairs.checked_sub(1) else {
+                return false;
+            };
+            *pairs = left;
+            if low(other, 1) > high(one, 1) || high(other, 1) < low(one, 1) {
+                continue;
+            }
+            let apart =
+                |line: [[f32; 2]; 2], [p, q]: [[f32; 2]; 2]| side(line, p) * side(line, q) < 0.0;
+            if apart(*one, *other) && apart(*other, *one) {
+                let Some(left) = crossings.checked_sub(1) else {
+                    return false;
+                };
+                *crossings = left;
+            }
+        }
+    }
+    true
+}
+
+/// `left` is how many dashes the drawing may still have.
+fn stroke(
+    shape: Shape,
+    mut points: Vec<[f32; 2]>,
+    closed: bool,
+    pen: Pen,
+    left: &mut f32,
+) -> Shape {
+    let width = pen.width;
+    let (cap, dash, gap) = match pen.dash {
+        Dash::Solid => return shape.stroke_with(points, closed, width, LineCap::Round, pen.color),
+        Dash::Dashed => (LineCap::Butt, 4.0 * width, 2.5 * width),
+        // A dash of almost no length with round ends is a dot.
+        Dash::Dotted => (LineCap::Round, 0.25 * width, 2.75 * width),
+    };
+    if points.len() <= FEW {
+        let style = StrokeStyle::new().with_join(LineJoin::Round);
+        let style = style.with_cap(cap).with_dash_array([dash, gap]);
+        return shape.stroke_styled(points, closed, width, style, pen.color);
+    }
+    if closed {
+        points.extend(points.first().copied());
+    }
+    let dashes = count(&points, dash + gap);
+    if dashes > DASHES.min(*left) {
+        return shape.stroke_with(points, false, width, LineCap::Round, pen.color);
+    }
+    *left -= dashes;
+    let parts = dashed(&points, dash, gap).into_iter();
+    parts.fold(shape, |shape, part| {
+        shape.stroke_with(part, false, width, cap, pen.color)
+    })
 }
 
 /// The line without its last `by` points of length, and the point where it is cut.
@@ -141,7 +206,7 @@ fn end(
             if let Some([dx, dy]) = way(before, last) {
                 let r = sized(BAR);
                 let side = |r: f32| [last[0] - dy * r, last[1] + dx * r];
-                put(&|shape| stroke(shape, vec![side(r), side(-r)], false, solid));
+                put(&|shape| stroke(shape, vec![side(r), side(-r)], false, solid, &mut 0.0));
             }
             points
         }
@@ -152,7 +217,7 @@ fn end(
             let ring = crate::model::drawing::arc(middle, [r - pen.width / 2.0; 2], 0.0, 360.0);
             put(&|shape| {
                 let shape = shape.rounded_rect(disc(middle, r), r, ground);
-                stroke(shape, ring.clone(), true, solid)
+                stroke(shape, ring.clone(), true, solid, &mut 0.0)
             });
             short
         }
@@ -164,6 +229,8 @@ fn end(
 /// and widths have already.
 pub(crate) fn drawing(key: String, all: Vec<Drawn>, scale: f32) -> El {
     let mut shape = Shape::with_capacity(all.len() * 2);
+    let mut left = ALL_DASHES;
+    let (mut crossings, mut pairs) = (CROSSINGS, PAIRS);
     for one in all {
         shape = match one {
             Drawn::Line(points, pen, tips, ground) => {
@@ -175,12 +242,13 @@ pub(crate) fn drawing(key: String, all: Vec<Drawn>, scale: f32) -> El {
                 points.reverse();
                 let mut shape = shape;
                 if points.len() > 1 {
-                    shape = stroke(shape, points, false, pen);
+                    shape = stroke(shape, points, false, pen, &mut left);
                 }
                 shape.ops.extend(ends.ops);
                 shape
             }
-            Drawn::Closed(points, pen) => stroke(shape, points, true, pen),
+            Drawn::Closed(points, pen) => stroke(shape, points, true, pen, &mut left),
+            Drawn::Filled(rings, _) if !fits(&rings, &mut crossings, &mut pairs) => shape,
             Drawn::Filled(rings, color) => {
                 let path = rings.into_iter().fold(Path::new(), Path::polygon);
                 shape.fill_path_with(&path, FillRule::EvenOdd, color)
@@ -200,4 +268,22 @@ pub(crate) fn drawing(key: String, all: Vec<Drawn>, scale: f32) -> El {
 pub(crate) fn text_size(text: &str, style: rune::TextStyle) -> [f32; 2] {
     let (width, height) = rune::text::measure(text, &[], style, None);
     [width.ceil(), height]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fits;
+
+    #[test]
+    fn sec006_the_crossings_of_an_area_are_counted() {
+        let bow = [vec![[0.0, 0.0], [10.0, 10.0], [10.0, 0.0], [0.0, 10.0]]];
+        let square = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        let inner = square.iter().map(|p| p.map(|v| v / 2.0 + 2.0)).collect();
+        let (mut crossings, mut pairs) = (1, 100);
+        assert!(fits(&[square, inner], &mut crossings, &mut pairs));
+        assert_eq!(crossings, 1);
+        assert!(fits(&bow, &mut crossings, &mut pairs));
+        assert_eq!(crossings, 0);
+        assert!(!fits(&bow, &mut crossings, &mut pairs));
+    }
 }
