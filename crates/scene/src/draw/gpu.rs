@@ -20,6 +20,9 @@ use crate::stage::Drawing;
 
 /// The format of the pictures of scenes: sRGB as it is, multiplied by opacity.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// The format of light: finer and brighter than a picture, so that lamps add up without steps and
+/// without a change of their color.
+const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Samples of each pixel.
 const SAMPLES: u32 = 4;
@@ -49,6 +52,8 @@ struct Slot {
 struct Targets {
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
+    /// Once one of the scenes had light.
+    light: Option<wgpu::TextureView>,
 }
 
 pub(super) struct Gpu {
@@ -107,7 +112,7 @@ impl Gpu {
 
     /// A texture for the light of a scene of this size.
     fn light(&self, size: [u32; 2]) -> (wgpu::TextureView, wgpu::BindGroup) {
-        let texture = self.texture(size, FORMAT, 1);
+        let texture = self.texture(size, LIGHT, 1);
         let view = texture.create_view(&Default::default());
         let resource = wgpu::BindingResource::TextureView(&view);
         let group = group(&self.device, &self.pipelines.picture_layout, resource);
@@ -143,7 +148,13 @@ impl Gpu {
                     texture.create_view(&Default::default())
                 };
                 let (color, depth) = (view(FORMAT), view(DEPTH));
-                self.targets.insert(pixels, Targets { color, depth });
+                let light = None;
+                let targets = Targets {
+                    color,
+                    depth,
+                    light,
+                };
+                self.targets.insert(pixels, targets);
             }
             let lit = match &scene.drawing {
                 Drawing::Flat(drawing) => drawing.lit.as_ref(),
@@ -152,6 +163,14 @@ impl Gpu {
             let dark = |slot: &Slot| slot.light.is_none();
             let light = (lit.is_some() && self.slots.get(&scene.slot).is_some_and(dark))
                 .then(|| self.light(pixels));
+            let without = |targets: &Targets| targets.light.is_none();
+            if lit.is_some() && self.targets.get(&pixels).is_some_and(without) {
+                let texture = self.texture(pixels, LIGHT, SAMPLES);
+                let view = texture.create_view(&Default::default());
+                if let Some(targets) = self.targets.get_mut(&pixels) {
+                    targets.light = Some(view);
+                }
+            }
             let Some(slot) = self.slots.get_mut(&scene.slot) else {
                 continue;
             };
@@ -168,15 +187,10 @@ impl Gpu {
             let Some(targets) = self.targets.get(&pixels) else {
                 continue;
             };
-            if let (Some(lit), Some((light, _))) = (lit, &slot.light) {
-                lamps(
-                    f.encoder,
-                    targets,
-                    light,
-                    &self.pipelines,
-                    &slot.buffers,
-                    lit,
-                );
+            if let (Some(lit), Some((light, _)), Some(target)) = (lit, &slot.light, &targets.light)
+            {
+                let views = (target, light);
+                lamps(f.encoder, views, &self.pipelines, &slot.buffers, lit);
             }
             let background = match &scene.drawing {
                 Drawing::Flat(drawing) => drawing.background,
@@ -304,14 +318,29 @@ fn begin<'a>(
 /// Paints the light of a flat scene, which the figures then look up.
 fn lamps(
     encoder: &mut wgpu::CommandEncoder,
-    targets: &Targets,
-    light: &wgpu::TextureView,
+    (target, light): (&wgpu::TextureView, &wgpu::TextureView),
     pipelines: &Pipelines,
     buffers: &Buffers,
     lit: &Lit,
 ) {
-    let [r, g, b] = lit.everywhere;
-    let mut pass = begin(encoder, targets, light, [r, g, b, 1.0]);
+    let [r, g, b] = lit.everywhere.map(f64::from);
+    let clear = wgpu::Color { r, g, b, a: 1.0 };
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("scene light"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target,
+            depth_slice: None,
+            resolve_target: Some(light),
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(clear),
+                store: wgpu::StoreOp::Discard,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
     if let (Some(vertices), Some(corners)) = (buffers.first(), buffers.second())
         && !lit.corners.is_empty()
     {

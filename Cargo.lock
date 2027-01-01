@@ -1785,6 +1785,7 @@ dependencies = [
  "rune",
  "rune-kit",
  "rune-kit-extended",
+ "rune-kit-extended-devices",
  "rune-kit-extended-sim",
  "serde_json",
  "thiserror 2.0.21",

@@ -105,11 +105,16 @@ fn light(drawing: &Drawing2, lit: &Lit, size: [usize; 2], scale: f32) -> Vec<[f3
             let near = (1.0 - u * u - v * v).max(0.0);
             let strong = near * near;
             if let Some([red, green, blue]) = all.get_mut(y * size[0] + x) {
-                *red = (*red + r * strong).min(1.0);
-                *green = (*green + g * strong).min(1.0);
-                *blue = (*blue + b * strong).min(1.0);
+                *red += r * strong;
+                *green += g * strong;
+                *blue += b * strong;
             }
         });
+    }
+    // Lamps that add up to more than white keep their color.
+    for own in &mut all {
+        let most = own.iter().copied().fold(1.0, f32::max);
+        *own = own.map(|part| part / most);
     }
     all
 }

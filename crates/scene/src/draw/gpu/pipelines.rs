@@ -3,7 +3,7 @@
 use rune::wgpu;
 use rune::wgpu::VertexFormat as Kind;
 
-use super::{DEPTH, FORMAT, SAMPLES};
+use super::{DEPTH, FORMAT, LIGHT, SAMPLES};
 use crate::draw::wgsl;
 
 pub(super) struct Pipelines {
@@ -38,8 +38,10 @@ struct Recipe<'a> {
     layout: &'a wgpu::PipelineLayout,
     buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
     cull: Option<wgpu::Face>,
-    depth: Depth,
+    /// `None` in a pass that has none.
+    depth: Option<Depth>,
     blend: wgpu::BlendState,
+    format: wgpu::TextureFormat,
 }
 
 /// Adds to what is there.
@@ -130,7 +132,7 @@ fn pipeline(device: &wgpu::Device, recipe: &Recipe<'_>) -> wgpu::RenderPipeline 
             entry_point: Some(recipe.fragment),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format: FORMAT,
+                format: recipe.format,
                 blend: Some(recipe.blend),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -139,10 +141,10 @@ fn pipeline(device: &wgpu::Device, recipe: &Recipe<'_>) -> wgpu::RenderPipeline 
             cull_mode: recipe.cull,
             ..Default::default()
         },
-        depth_stencil: Some(wgpu::DepthStencilState {
+        depth_stencil: recipe.depth.map(|depth| wgpu::DepthStencilState {
             format: DEPTH,
-            depth_write_enabled: Some(recipe.depth.write),
-            depth_compare: Some(recipe.depth.compare),
+            depth_write_enabled: Some(depth.write),
+            depth_compare: Some(depth.compare),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),
@@ -190,16 +192,19 @@ fn flat(
         layout: &groups_of(device, &[Some(view), Some(picture), Some(picture)]),
         buffers: &[buffer(&corner, wgpu::VertexStepMode::Vertex)],
         cull: None,
-        depth: Depth {
+        depth: Some(Depth {
             write: false,
             compare: wgpu::CompareFunction::Always,
-        },
+        }),
         blend: wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
+        format: FORMAT,
     };
     let lamp = Recipe {
         fragment: "lamp_color",
         layout: &groups_of(device, &[Some(view)]),
+        depth: None,
         blend: ADD,
+        format: LIGHT,
         ..figure
     };
     [pipeline(device, &figure), pipeline(device, &lamp)]
@@ -227,7 +232,7 @@ impl Pipelines {
 
         let greater = wgpu::CompareFunction::GreaterEqual;
         let always = wgpu::CompareFunction::Always;
-        let depth = |write, compare| Depth { write, compare };
+        let depth = |write, compare| Some(Depth { write, compare });
         let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
         let solid = module(device, wgsl::solid());
         let lines = module(device, wgsl::lines());
@@ -240,6 +245,7 @@ impl Pipelines {
             cull: None,
             depth: depth(true, greater),
             blend: over,
+            format: FORMAT,
         };
         let line = Recipe {
             module: &lines,
@@ -250,6 +256,7 @@ impl Pipelines {
             cull: None,
             depth: depth(false, greater),
             blend: over,
+            format: FORMAT,
         };
         let [flat, lamps] = flat(device, &view_layout, &picture_layout);
         Pipelines {
