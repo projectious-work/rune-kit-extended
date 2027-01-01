@@ -13,6 +13,8 @@
     clippy::print_stdout
 )]
 
+// Only the window of the gallery uses these.
+#[allow(dead_code)]
 #[path = "gallery/app.rs"]
 mod app;
 

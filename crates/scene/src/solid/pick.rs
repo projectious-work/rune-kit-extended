@@ -1,5 +1,7 @@
 //! Where a ray meets an object.
 
+use std::cmp::Ordering;
+
 use glam::Vec3;
 
 use super::tree::enters;
@@ -58,7 +60,9 @@ fn passes(object: &Object3, ray: Ray) -> bool {
     );
     let nearest = way - along * (way.dot(along) / along.length_squared());
     // Numbers that are too large to tell get the closer look too.
-    !(nearest.length_squared() > radius * radius * 1.001 + way.length_squared() * 1.0e-9)
+    let reach = radius * radius * 1.001 + way.length_squared() * 1.0e-9;
+    // Numbers that cannot be compared count as a hit, so the exact look decides.
+    nearest.length_squared().partial_cmp(&reach) != Some(Ordering::Greater)
 }
 
 /// Where `ray` first meets the object outside of what `section` cuts away.
