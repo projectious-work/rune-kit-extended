@@ -4,7 +4,6 @@
 //! The cards are the rows of the same table with a single column, so that selection, keys, groups,
 //! editing and the rows of a provider work as in the table.
 
-use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{El, PointerButton, PointerEvent, Tx, col, el, row, text};
@@ -51,7 +50,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             move |s: &S| &(get.get)(s).table,
             move |s: &mut S| &mut (get_mut.get_mut)(s).table,
             move |s: &S| (len.get)(s).line_count(),
-            move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).into_owned()),
+            move |s: &S, line| (ids.get)(s).line_key(line),
         )
         .column(
             TableColumn::new("cards", &self.name)
