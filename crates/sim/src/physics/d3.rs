@@ -147,6 +147,9 @@ fn vector(point: Point, what: &'static str) -> Result<Vector, SimError> {
 mod body;
 #[path = "joint.rs"]
 mod joint;
+#[cfg(feature = "serde")]
+#[path = "save.rs"]
+mod save;
 #[path = "search.rs"]
 mod search;
 #[path = "shape.rs"]

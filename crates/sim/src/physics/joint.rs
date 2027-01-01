@@ -11,10 +11,12 @@ use crate::physics::{MAX_JOINTS, MAX_NUMBER, size_of};
 
 /// A joint in a [`World`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct JointId(u64);
 
 /// What drives a hinge or a slider. Angles are radians, and the other way is metres.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub enum Motor {
     /// Nothing: the joint moves freely.
@@ -41,6 +43,7 @@ pub enum Motor {
 /// A joint to put between two bodies with [`World::join`]. Places and axes are those of the bodies, so
 /// two bodies with equal turns stand at the angle 0.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Joint {
     held: JointAxesMask,
     /// The axis that a hinge turns about or a slider follows.
@@ -253,6 +256,7 @@ fn strength_of(number: f32) -> Result<f32, SimError> {
 
 /// A joint as the world keeps it.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub(super) struct Joined {
     handle: ImpulseJointHandle,
     joint: Joint,
@@ -376,5 +380,20 @@ impl<K: Clone + Ord> World<K> {
             let id = u64::try_from(joint.data.user_data).unwrap_or(u64::MAX);
             self.joints.remove(&JointId(id));
         }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl JointId {
+    /// The id that the next joint gets.
+    pub(super) fn next(number: u64) -> JointId {
+        JointId(number)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl Joined {
+    pub(super) fn is_in(&self, physics: &super::rapier::prelude::PhysicsWorld) -> bool {
+        physics.impulse_joints.get(self.handle).is_some()
     }
 }

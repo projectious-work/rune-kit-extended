@@ -10,6 +10,7 @@ use crate::physics::{MAX_CORNERS, MAX_FORMS, MAX_PARTS, size_of};
 
 /// The solid shape of a body around its centre.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub enum Shape {
     /// A ball, or a disc in two dimensions.
@@ -35,11 +36,13 @@ pub enum Shape {
 
 /// A form in a [`World`](super::World).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ShapeId(u32);
 
 /// A shape that takes work to prepare. It can be made on another thread and given to a world with
 /// [`World::shape`](super::World::shape); all bodies that use it share it.
 #[derive(Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Form(pub(super) SharedShape);
 
 impl std::fmt::Debug for Form {
@@ -169,6 +172,7 @@ impl Form {
 
 /// The forms of a world.
 #[derive(Clone, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub(super) struct Forms {
     made: BTreeMap<u32, Form>,
     next: u32,

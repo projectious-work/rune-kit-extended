@@ -14,7 +14,7 @@ workspace = true
 # No crate of the Rune repository, and nothing optional by default (RKA-087).
 [features]
 default = []
-serde = ["dep:serde"]
+serde = ["dep:serde", "rapier2d?/serde-serialize", "rapier3d?/serde-serialize"]
 physics-2d = ["dep:rapier2d"]
 physics-3d = ["dep:rapier3d"]
 # Steps of the physics on several processor cores, with the same result.

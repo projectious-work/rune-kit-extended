@@ -56,7 +56,7 @@ pub struct World<K> {
     pub(super) broken: Vec<JointId>,
     pub(super) vehicles: Vehicles<K>,
     /// Bodies removed since the last step, whose contacts still have to end.
-    gone: Vec<ColliderHandle>,
+    pub(super) gone: Vec<ColliderHandle>,
 }
 
 /// A copy goes on like the original, to the bit. Shapes are shared, so it costs about as much as a step.

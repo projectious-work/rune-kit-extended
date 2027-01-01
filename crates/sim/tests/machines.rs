@@ -857,3 +857,68 @@ fn phy034_angles_of_hinges_agree_in_two_dimensions() {
     assert!((world.joint_position(hinge).unwrap() - FRAC_PI_4).abs() < 0.01);
     assert!((world.placement(&2).unwrap().turn - FRAC_PI_4).abs() < 0.01);
 }
+
+/// A world that was written as text and read again.
+#[cfg(feature = "serde")]
+fn read_again<K>(world: &d3::World<K>) -> d3::World<K>
+where
+    K: Clone + Ord + std::hash::Hash + serde::Serialize + serde::de::DeserializeOwned,
+{
+    serde_json::from_str(&serde_json::to_string(world).unwrap()).unwrap()
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn phy035_a_stored_world_goes_on_like_the_original() {
+    let mut world = fair();
+    play(&mut world, 0, 101);
+    let mut read = read_again(&world);
+    assert_eq!(read.len(), world.len());
+    for n in 101..221 {
+        play(&mut world, n, 1);
+        play(&mut read, n, 1);
+        assert_eq!(digest(&read), digest(&world), "step {n}");
+    }
+    // What was taken out just before still ends its contacts afterwards, and ids are not used again.
+    world.remove(&500).unwrap();
+    let mut read = read_again(&world);
+    assert_eq!(read.step(), world.step());
+    let joints = [&mut world, &mut read].map(|w| w.join(&400, &301, Joint::ball()).unwrap());
+    assert_eq!(joints[0], joints[1]);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn phy036_a_stored_world_that_does_not_fit_is_refused() {
+    let mut world = d3::World::new([0.0, -9.81, 0.0], STEP).unwrap();
+    for id in 0..2_u32 {
+        let at = [f32::from(id as u8) * 3.0, 1.0, 0.0];
+        world.insert(id, Body::dynamic(BALL).at(at)).unwrap();
+    }
+    world.join(&0, &1, Joint::rope(5.0)).unwrap();
+    world.add_wheels(&0, &[Wheel::new([0.0; 3], 0.3)]).unwrap();
+    let good = serde_json::to_value(&world).unwrap();
+    let read = |change: fn(&mut serde_json::Value)| {
+        let mut value = good.clone();
+        change(&mut value);
+        serde_json::from_value::<d3::World<u32>>(value).map_err(|e| e.to_string())
+    };
+    assert!(read(|_| {}).is_ok());
+    assert!(
+        read(|v| v["version"] = 9.into())
+            .unwrap_err()
+            .contains("version 9")
+    );
+    let changes: [fn(&mut serde_json::Value); 6] = [
+        |v| v["bodies"][1] = v["bodies"][0].clone(),
+        |v| v["bodies"] = serde_json::json!([]),
+        |v| v["bodies"][0][1] = v["bodies"][1][1].clone(),
+        |v| v["joints"] = serde_json::json!([]),
+        |v| v["next_joint"] = 0.into(),
+        |v| v["vehicles"][0][0] = 1.into(),
+    ];
+    for (n, change) in changes.into_iter().enumerate() {
+        let refused = read(change).unwrap_err();
+        assert!(refused.contains("do not fit"), "{n}: {refused}");
+    }
+}
