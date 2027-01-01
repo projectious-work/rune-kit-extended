@@ -223,7 +223,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [advanced-inputs@v1]
         dependencies: [F-05]
       - id: F-38
@@ -232,7 +232,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [task-network@v1]
         dependencies: [F-13]
       - id: F-39
@@ -241,7 +241,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [kanban-board@v2]
         dependencies: [F-06]
       - id: F-23
@@ -250,7 +250,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [diagram-view@v2]
         dependencies: [F-09]
       - id: F-24
@@ -259,7 +259,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [delivery-charts@v1]
         dependencies: [F-11]
   - id: e4-breadth
@@ -278,7 +278,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [pivot-tables@v3]
         dependencies: [F-14]
       - id: F-27
@@ -287,7 +287,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [hierarchy-charts@v1]
         dependencies: [F-11]
       - id: F-28
@@ -317,7 +317,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [critical-path@v1]
         dependencies: [F-18]
       - id: F-32
@@ -333,7 +333,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [capacity-analysis@v1]
         dependencies: [F-19]
       - id: F-41
@@ -390,7 +390,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [color-themes@v2]
         dependencies: [F-04, F-44]
       - id: F-60
@@ -399,7 +399,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [dashboard-layouts@v2, design-layer@v5]
         dependencies: [F-37]
       - id: F-61
@@ -408,7 +408,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [gallery-on-site@v1]
         dependencies: [F-44]
       - id: F-62
@@ -417,7 +417,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [action-approval@v2]
         dependencies: [F-05, F-06]
       - id: F-63
@@ -427,7 +427,7 @@ groups:
         specs: [access-overview@v1]
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         dependencies: [F-56]
       - id: F-64
         title: Version history
@@ -435,7 +435,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         dependencies: [F-06, F-09]
         specs: [version-history@v2]
       - id: F-65
@@ -444,7 +444,7 @@ groups:
         status: released
         target: "v0.2.0"
         release: v0.2.1
-        devNote: docs/dev-notes/2026-12-25-release-v0.2.1.md
+        devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
         specs: [projectious-theme@v2, gallery-application@v6]
         dependencies: [F-04, F-44]
   - id: e5-stable-release
