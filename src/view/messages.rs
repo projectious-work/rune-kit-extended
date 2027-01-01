@@ -159,6 +159,8 @@ pub use graph::GraphMessages;
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+#[cfg(feature = "charts-special")]
+mod functions;
 mod german;
 #[cfg(feature = "patterns")]
 mod inputs;
@@ -167,6 +169,8 @@ mod special;
 #[cfg(feature = "patterns")]
 mod written;
 
+#[cfg(feature = "charts-special")]
+pub use functions::FunctionMessages;
 #[cfg(feature = "charts-special")]
 pub use special::SpecialMessages;
 #[cfg(feature = "export")]

@@ -40,11 +40,11 @@ use rune_kit_extended::view::messages::{
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
     CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
-    OperationsMessages, PeopleMessages, PlanEditMessages, PortfolioMessages, PrintMessages,
-    ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
+    NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages, PortfolioMessages,
+    PrintMessages, ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -150,6 +150,15 @@ fn tables() -> Vec<Table> {
     let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
     let of_kit = texts(&kit.ext::<DrawingMessages>());
     all.push(("DrawingMessages", english, german, of_kit));
+    let texts = |all: &FunctionMessages| -> Texts {
+        let all = all.texts();
+        all.map(|(english, text)| (english.into(), text.into()))
+            .collect()
+    };
+    let german = texts(&FunctionMessages::german());
+    let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
+    let of_kit = texts(&kit.ext::<FunctionMessages>());
+    all.push(("FunctionMessages", english, german, of_kit));
     all
 }
 
