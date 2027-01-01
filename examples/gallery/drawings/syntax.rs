@@ -5,7 +5,7 @@ use rune_kit_extended::model::drawing::{Grammar, SyntaxDiagram};
 use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
-use super::{Sample, Shelf, Source};
+use super::{Sample, Shelf, Source, told};
 
 /// Name, key and rules of each example. The first one is after the tutorial in the manual of PGF/TikZ.
 const LANGUAGES: [(&str, &str, &str); 3] = [
@@ -103,9 +103,9 @@ impl Shelf for Languages {
         Some(match diagram.part_of(rule) {
             Some(name) => {
                 self.samples[shown].state.select(Some(&name));
-                format!("Went to: {rule}")
+                format!("Went to: {}", told(rule))
             }
-            None => format!("Without a rule: {rule}"),
+            None => format!("Without a rule: {}", told(rule)),
         })
     }
 
@@ -142,7 +142,7 @@ impl Shelf for Languages {
         Some(if missing.is_empty() {
             "Every name has a rule.".into()
         } else {
-            format!("Without a rule: {missing}")
+            format!("Without a rule: {}", told(&missing))
         })
     }
 }
