@@ -37,6 +37,9 @@ fn play(app: &mut App, seconds: f64) {
         match app.page {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
+            Page::Soft => app.soft.frame(clock),
+            Page::Land => app.land.frame(clock),
+            Page::Pair => app.pair.frame(clock),
             _ => return,
         };
     }
@@ -91,6 +94,21 @@ fn ctd012_the_pictures_of_the_charts() {
 fn gbl040_the_pictures_of_the_game() {
     pictures(Page::Game);
     pictures(Page::Trial);
+}
+
+#[test]
+fn sft020_the_pictures_of_the_soft_bodies() {
+    pictures(Page::Soft);
+}
+
+#[test]
+fn lwd030_the_pictures_of_the_large_world() {
+    pictures(Page::Land);
+}
+
+#[test]
+fn plt040_the_pictures_of_playing_together() {
+    pictures(Page::Pair);
 }
 
 fn run(page: Page) -> Runtime<App> {
