@@ -12,6 +12,8 @@ use crate::model::map::{
 };
 use crate::view::render::MapArea;
 
+use super::moving::{Carried, PlaceMove};
+
 /// How near the pointer has to be to a circle to mean it, in points from its middle.
 const NEAR: f32 = 12.0;
 /// The room that a selected item keeps to the edge of the view, in points.
@@ -66,6 +68,8 @@ struct Drag {
     last: [f32; 2],
     moved: bool,
     before: Camera,
+    /// The place that the mouse holds, and where it was in the view.
+    held: Option<(usize, [f32; 2])>,
 }
 
 /// What a gesture has come to.
@@ -74,6 +78,8 @@ pub(super) enum Ended {
     Click([f32; 2]),
     /// The map was moved.
     Moved,
+    /// A place was moved.
+    Placed(PlaceMove),
     Nothing,
 }
 
@@ -112,6 +118,10 @@ pub struct MapState {
     selected: Option<Target>,
     pub(super) pointer: Option<[f32; 2]>,
     drag: Option<Drag>,
+    /// The place that the user moves right now.
+    pub(super) carried: Option<Carried>,
+    /// Whether a finger pressed last, which needs a larger handle than a mouse.
+    pub(super) finger: bool,
     table_shown: bool,
     /// The size of the map with its head and legend, and of the box around the drawing.
     pub(super) size: [f32; 2],
@@ -230,6 +240,8 @@ impl MapState {
             selected: None,
             pointer: None,
             drag: None,
+            carried: None,
+            finger: false,
             table_shown: false,
             size: [0.0, 0.0],
             tools: false,
@@ -332,6 +344,9 @@ impl MapState {
         if spec.same_ground(&self.spec) {
             spec.check()?;
             let selected = self.selected();
+            // Another place may stand at its position now.
+            self.carried = None;
+            self.drag = self.drag.filter(|drag| drag.held.is_none());
             self.spec = spec;
             self.read();
             self.selected = selected.and_then(|item| self.target(&item));
@@ -415,6 +430,7 @@ impl MapState {
         self.table_shown = on;
         self.pointer = None;
         self.drag = None;
+        self.carried = None;
     }
 
     pub(super) fn current(&self) -> Option<Target> {
@@ -590,13 +606,16 @@ impl MapState {
         self.go(self.walk.get(next).copied())
     }
 
-    pub(super) fn press(&mut self, at: [f32; 2]) {
+    /// Begins a drag of the map, or of the place that the mouse holds.
+    pub(super) fn press(&mut self, at: [f32; 2], held: Option<usize>) {
         self.pointer = None;
+        let held = held.and_then(|place| Some((place, self.anchor(Target::Place(place))?)));
         self.drag = Some(Drag {
             start: at,
             last: at,
             moved: false,
             before: self.frame.camera,
+            held,
         });
     }
 
@@ -607,6 +626,12 @@ impl MapState {
             return;
         }
         drag.moved = true;
+        if let Some((place, [x, y])) = drag.held {
+            let to = [x + at[0] - drag.start[0], y + at[1] - drag.start[1]];
+            self.selected = Some(Target::Place(place));
+            self.carry(place, to);
+            return;
+        }
         let [x, y] = std::mem::replace(&mut drag.last, at);
         self.frame.pan(at[0] - x, at[1] - y);
     }
@@ -614,6 +639,9 @@ impl MapState {
     pub(super) fn release(&mut self, at: [f32; 2]) -> Ended {
         match self.drag.take() {
             Some(drag) if !drag.moved => Ended::Click(at),
+            Some(Drag { held: Some(_), .. }) => {
+                self.put_down().map_or(Ended::Nothing, Ended::Placed)
+            }
             Some(drag) if drag.before != self.frame.camera => Ended::Moved,
             _ => Ended::Nothing,
         }
@@ -621,13 +649,14 @@ impl MapState {
 
     /// Ends a drag as if it had never begun (`RKA-017`).
     pub(super) fn cancel(&mut self) {
+        self.carried = None;
         if let Some(drag) = self.drag.take() {
             self.frame.look(drag.before);
         }
     }
 
     pub(super) fn is_dragged(&self) -> bool {
-        self.drag.is_some_and(|d| d.moved)
+        self.drag.is_some_and(|d| d.moved && d.held.is_none())
     }
 }
 

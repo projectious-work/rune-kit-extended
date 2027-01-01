@@ -72,6 +72,11 @@ pub(super) fn bar(spec: &ChartSpec, series: &Series) -> (f64, f64) {
     (BAR_SHARE * least, 0.0)
 }
 
+/// The width of the bars of a series, in the values of the axis that they stand on.
+pub(crate) fn bar_width(spec: &ChartSpec, series: &Series) -> f64 {
+    bar(spec, series).0
+}
+
 /// Where the sample at `x` of a series is drawn.
 pub(crate) fn drawn_x(spec: &ChartSpec, series: &Series, x: f64) -> f64 {
     match spec.categories() {

@@ -66,6 +66,8 @@ use super::MapMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
+#[cfg(feature = "charts-core")]
+use super::MoveMessages;
 #[cfg(feature = "operations")]
 use super::OperationsMessages;
 #[cfg(feature = "print")]
@@ -165,6 +167,8 @@ mod map;
 mod math_input;
 #[cfg(feature = "patterns")]
 mod mobile;
+#[cfg(feature = "charts-core")]
+mod moves;
 #[cfg(feature = "notices")]
 mod notices;
 #[cfg(feature = "operations")]
@@ -258,7 +262,9 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(CanvasPresenceMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
-    let kit = kit.with_ext(ChartMessages::german());
+    let kit = kit
+        .with_ext(ChartMessages::german())
+        .with_ext(MoveMessages::german());
     #[cfg(feature = "chess")]
     let kit = kit.with_ext(ChessMessages::german());
     #[cfg(feature = "bibliography")]

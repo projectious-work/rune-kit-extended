@@ -10,6 +10,7 @@ use rune_kit::Kit;
 use super::kind::{Kind, Look, Step, of};
 use super::kinds::records::PARALLEL;
 use super::lens;
+use super::rail::Carried;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
 use super::zoom::Move;
@@ -105,6 +106,10 @@ pub struct SpecialState {
     /// The parallel axis that the keyboard is at.
     pub(super) axis: usize,
     pub(super) pull: Option<Pull>,
+    /// The value that the user moves right now.
+    pub(super) carried: Option<Carried>,
+    /// Whether a finger pressed last, which needs a larger handle than a mouse.
+    pub(super) finger: bool,
     /// The part of the plane that is shown, and the drag that moves it.
     pub(super) view: Option<[[f64; 2]; 2]>,
     pub(super) grip: Option<Move>,
@@ -136,6 +141,8 @@ impl SpecialState {
             pressed: None,
             axis: 0,
             pull: None,
+            carried: None,
+            finger: false,
             view: None,
             grip: None,
             glass: false,
@@ -194,6 +201,7 @@ impl SpecialState {
         self.pressed = None;
         self.pull = None;
         self.grip = None;
+        self.carried = None;
         self.glass &= self.kind().home().is_some();
         // Another plane may have nothing where the user looked.
         if self.kind().home() != home {
@@ -223,6 +231,7 @@ impl SpecialState {
         if there && shape != self.shape {
             self.shape = shape;
             self.pull = None;
+            self.carried = None;
             self.changed();
         }
         there
@@ -236,6 +245,7 @@ impl SpecialState {
     /// Shows the table or the picture.
     pub fn set_table(&mut self, on: bool) {
         self.table_shown = on;
+        self.carried = None;
         self.pointer = None;
     }
 
@@ -264,6 +274,7 @@ impl SpecialState {
         } else {
             self.hidden.insert(at);
         }
+        self.carried = None;
         self.current = self.current.filter(|&c| self.is_seen(c));
         self.changed();
         true

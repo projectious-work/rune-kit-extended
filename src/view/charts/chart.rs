@@ -2,21 +2,22 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, el};
+use rune::{Cursor, El, Tx, col, el};
 use rune_kit::Kit;
 
+use super::grip::{RING, arrows, grip};
 use super::head::head;
-use super::link::{Get, GetMut, Handler, Link, Press};
+use super::link::{Get, GetMut, Handler, Link, Mover, Press};
 use super::notes::{NoteMode, panel, signs};
 use super::overview::overview;
-use super::parts::{legend, marks, notes, titled_both, told, toolbar, tooltip};
-use super::state::{ChartEvent, ChartState};
+use super::parts::{legend, marks, notes, start_beside, titled_both, told, toolbar, tooltip};
+use super::state::{ChartEvent, ChartState, ValueMove};
 use super::table::table;
 use super::text::{Formats, percent_text};
 use crate::model::base::{Id, Loadable};
 use crate::model::chart::{AxisKind, ChartSpec, Stacking};
 use crate::model::plot::Axis;
-use crate::view::messages::{ChartMessages, Messages, fill};
+use crate::view::messages::{ChartMessages, Messages, MoveMessages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{Numbers, PlotSurface, clipped, right_room, shortened};
 use crate::view::tokens::{Density, measures, text_roles};
@@ -64,6 +65,7 @@ impl<S: 'static> ChartView<S> {
                 get,
                 get_mut,
                 emit: None,
+                mover: None,
                 formats: Formats::default(),
                 said: Rc::default(),
                 said_note: Rc::default(),
@@ -87,6 +89,7 @@ impl<S: 'static> ChartView<S> {
     pub(super) fn over(mut self, get: Get<S>, get_mut: GetMut<S>) -> ChartView<S> {
         (self.link.get, self.link.get_mut) = (get, get_mut);
         self.link.emit = None;
+        self.link.mover = None;
         self
     }
 
@@ -172,6 +175,20 @@ impl<S: 'static> ChartView<S> {
     pub fn on_event(mut self, f: impl Fn(&mut S, ChartEvent, &mut Tx) + 'static) -> Self {
         let f: Handler<S> = Rc::new(f);
         self.link.emit = Some(f);
+        self
+    }
+
+    /// Lets the user move the values, and asks for each that they moved (`value-dragging`): with the
+    /// mouse at the value, with a finger at the handle of the current one, and with Alt and the
+    /// arrow keys. The chart shows a value on its way; afterwards it shows what the host has put
+    /// into the state, so a host that refuses does nothing. Values that the library computed, bands
+    /// and live charts stay as they are.
+    pub fn on_move(mut self, f: impl Fn(&mut S, ValueMove, &mut Tx) + 'static) -> Self {
+        let f: Mover<S> = Rc::new(f);
+        self.link.mover = Some(f);
+        if self.link.press == Press::Nothing {
+            self.link.press = Press::Pick;
+        }
         self
     }
 
@@ -282,6 +299,10 @@ impl<S: 'static> ChartView<S> {
             .link
             .formats
             .summary(&messages, &more, spec, state.described());
+        let summary = match self.link.mover.is_some() && state.can_move() {
+            true => format!("{summary} {}", kit.ext::<MoveMessages>().values),
+            false => summary,
+        };
         let keys = self.link.clone();
         let words = (messages.clone().into_owned(), more.clone().into_owned());
         let get_mut = Rc::clone(&self.link.get_mut);
@@ -313,16 +334,47 @@ impl<S: 'static> ChartView<S> {
         let mut children = vec![self.surface(state, kit, live)];
         children.extend(notes(state, kit, right));
         children.extend(signs(state, kit, right));
+        if live && state.finger && self.link.mover.is_some() {
+            children.extend(self.grip(state, kit, right));
+        }
         let told = told(state).filter(|_| self.tooltip);
         children.extend(told.map(|told| tooltip(&self.link, state, kit, right, told)));
         clipped(place, 0.0).children(children)
     }
 
+    /// What a finger pulls at the current value.
+    fn grip(&self, state: &ChartState, kit: &Kit, right: f32) -> Option<El> {
+        let item = state.item()?;
+        state.ways()?;
+        let at = state.point_anywhere(item.number, item.index, item.sample);
+        let wide = state.plot().scene().size().0;
+        let start = start_beside(kit, state.plot_box[0], wide, right);
+        let (pulls, taps) = (self.link.clone(), self.link.clone());
+        Some(grip(
+            kit,
+            &state.key,
+            (start, at),
+            move |s: &mut S, pull, tx| pulls.pull(s, pull, tx),
+            move |s: &mut S, at, tx| taps.tap(s, at, tx),
+        ))
+    }
+
     fn surface(&self, state: &ChartState, kit: &Kit, live: bool) -> El {
-        let mut surface = self.plotted(state, kit).marks(marks(state));
+        let mut drawn = marks(state);
+        let moves = live && self.link.mover.is_some();
+        if moves && let (Some(item), Some(ways)) = (state.item(), state.ways()) {
+            if let Some(at) = state.point(item.number, item.index, item.sample) {
+                drawn.extend(arrows(at, RING, &directions(ways)));
+            }
+        }
+        let mut surface = self.plotted(state, kit).marks(drawn);
         if live {
             let link = self.link.clone();
-            surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, input, tx));
+            surface =
+                surface.on_input_by(move |s: &mut S, input, by, tx| link.input(s, input, by, tx));
+        }
+        if moves {
+            surface = surface.cursor(cursor(state));
         }
         // The box around it is the chart for assistive technology.
         surface.build(kit).a11y_hidden()
@@ -398,6 +450,21 @@ impl<S: 'static> ChartView<S> {
         }
         surface
     }
+}
+
+/// The unit steps of a value that goes across, up and down, or both.
+fn directions([across, up]: [bool; 2]) -> Vec<[f32; 2]> {
+    let pair = |on: bool, [x, y]: [f32; 2]| on.then_some([[x, y], [-x, -y]]);
+    let both = [pair(across, [1.0, 0.0]), pair(up, [0.0, 1.0])];
+    both.into_iter().flatten().flatten().collect()
+}
+
+/// What a mouse does where it is: it holds a value, or would take one.
+fn cursor(state: &ChartState) -> Option<Cursor> {
+    if state.is_moving() {
+        return Some(Cursor::Grabbing);
+    }
+    state.graspable(state.pointer?).map(|_| Cursor::Grab)
 }
 
 /// A chart without handlers, for the stories, whose host has no state.

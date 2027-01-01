@@ -4,10 +4,13 @@ use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 mod feed;
+mod moving;
 mod notes;
 mod overview;
 
 use feed::Following;
+use moving::Moving;
+pub use moving::ValueMove;
 pub use notes::ChartNote;
 pub(super) use notes::NOTE_CHARS;
 use notes::Notes;
@@ -132,6 +135,10 @@ pub struct ChartState {
     pub(super) notes: Notes,
     /// Where the pointer is in another chart of the same group, as x.
     pub(super) shared: Option<f64>,
+    /// The value that the user moves right now.
+    moving: Option<Box<Moving>>,
+    /// Whether a finger pressed last, which needs a larger handle than a mouse.
+    pub(super) finger: bool,
 }
 
 fn fresh(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Viewport, ModelError> {
@@ -196,6 +203,8 @@ impl ChartState {
             overview: None,
             notes: Notes::default(),
             shared: None,
+            moving: None,
+            finger: false,
         };
         state.compute();
         Ok(state)
@@ -274,6 +283,8 @@ impl ChartState {
         let before = self.current_sample();
         self.orders = Orders::of(&spec);
         self.spec = spec;
+        // New data end a drag; the value under the pointer is another one now.
+        self.moving = None;
         self.hidden = hidden;
         self.anchor = None;
         self.keep_current(before);
@@ -303,7 +314,8 @@ impl ChartState {
         });
     }
 
-    /// The description of the chart.
+    /// The description of the chart. While the user drags a value, it has the value where it is
+    /// drawn.
     pub fn spec(&self) -> &ChartSpec {
         &self.spec
     }
@@ -370,6 +382,7 @@ impl ChartState {
         if self.position(series).is_none() || self.is_shown(series) == shown || last {
             return false;
         }
+        self.put_down();
         if shown {
             self.hidden.remove(series);
         } else {
@@ -429,6 +442,7 @@ impl ChartState {
 
     /// Shows the table or the plot.
     pub fn set_table(&mut self, on: bool) {
+        self.put_down();
         self.table_shown = on;
         self.pointer = None;
         self.dragging = None;
@@ -515,6 +529,14 @@ impl ChartState {
     /// The same in points of the plot; `None` outside of it.
     pub(super) fn point(&self, number: usize, index: usize, sample: Sample) -> Option<[f32; 2]> {
         let (width, height) = self.plot.scene().size();
+        let [along, down] = self.point_anywhere(number, index, sample);
+        let inside = (0.0..=width).contains(&along) && (0.0..=height).contains(&down);
+        inside.then_some([along, down])
+    }
+
+    /// The same, also outside of the plot.
+    pub(super) fn point_anywhere(&self, number: usize, index: usize, sample: Sample) -> [f32; 2] {
+        let (width, height) = self.plot.scene().size();
         let (x, y) = self.drawn(number, index, sample);
         let [x_axis, y_axis] = self.spec.plot_axes();
         let view = self.plot.viewport();
@@ -526,8 +548,7 @@ impl ChartState {
         } else {
             height - down
         };
-        let inside = (0.0..=width).contains(&along) && (0.0..=height).contains(&down);
-        inside.then_some([along, down])
+        [along, down]
     }
 
     /// The x of the data at a place of the plot: on an axis of categories the position of one.

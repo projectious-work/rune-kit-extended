@@ -2,12 +2,16 @@
 
 use std::rc::Rc;
 
+#[cfg(feature = "planning")]
+use rune::GestureArenaHandler;
+#[cfg(feature = "charts-core")]
+use rune::TapRecognizer;
 use rune::{
     Drag, El, GesturePhase, Haptic, ImpactStrength, MagnifyEvent, Phase, PointerEvent, PointerKind,
     Tx, WheelEvent,
 };
-#[cfg(feature = "planning")]
-use rune::{GestureArenaHandler, PanRecognizer, RecognizerOutput};
+#[cfg(any(feature = "charts-core", feature = "planning"))]
+use rune::{PanRecognizer, RecognizerOutput};
 
 use crate::model::plot::PlotInput;
 
@@ -88,13 +92,24 @@ pub(super) fn wire<S: 'static>(
     wheel_within: Option<String>,
     fingers: Fingers,
 ) -> El {
+    let handler = move |s: &mut S, input, _, tx: &mut Tx| handler(s, input, tx);
+    wire_by(root, handler, wheel_within, fingers)
+}
+
+/// Like [`wire`]; `handler` also gets whether a finger did it.
+pub(super) fn wire_by<S: 'static>(
+    root: El,
+    handler: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
+    wheel_within: Option<String>,
+    fingers: Fingers,
+) -> El {
     let handler = Rc::new(handler);
     let moved = Rc::clone(&handler);
     // The content of a plot follows the wheel, and up and down only where it does not zoom.
     let moved = move |s: &mut S, at: [f32; 2], [dx, dy]: [f32; 2], tx: &mut Tx| {
         let dy = if fingers.both_ways { dy } else { 0.0 };
         if dx != 0.0 || dy != 0.0 {
-            moved(s, PlotInput::Wheel { at, dx, dy }, tx);
+            moved(s, PlotInput::Wheel { at, dx, dy }, false, tx);
         }
     };
     wire_moved(root, handler, moved, wheel_within, fingers)
@@ -104,7 +119,7 @@ pub(super) fn wire<S: 'static>(
 /// went.
 pub(super) fn wire_moved<S: 'static>(
     root: El,
-    handler: Rc<impl Fn(&mut S, PlotInput, &mut Tx) + 'static>,
+    handler: Rc<impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static>,
     moved: impl Fn(&mut S, [f32; 2], [f32; 2], &mut Tx) + 'static,
     wheel_within: Option<String>,
     fingers: Fingers,
@@ -126,6 +141,7 @@ pub(super) fn wire_moved<S: 'static>(
                     height,
                     scale,
                 },
+                false,
                 tx,
             );
         })
@@ -133,15 +149,15 @@ pub(super) fn wire_moved<S: 'static>(
             // With a button down the moves belong to the drag.
             if !p.pressing {
                 let at = Some([p.x, p.y]);
-                hover(s, PlotInput::Hover { at }, tx);
+                hover(s, PlotInput::Hover { at }, false, tx);
             }
         })
         .on_hover_change(move |s: &mut S, inside, tx| {
             if !inside {
-                leave(s, PlotInput::Hover { at: None }, tx);
+                leave(s, PlotInput::Hover { at: None }, false, tx);
             }
         })
-        .on_drag(move |s: &mut S, d: &mut Drag, tx| drag(s, drag_input(d), tx))
+        .on_drag(move |s: &mut S, d: &mut Drag, tx| drag(s, drag_input(d), d.touch(), tx))
         .on_wheel(move |s: &mut S, e: WheelEvent, tx| {
             let (at, dx, dy) = ([e.x, e.y], e.dx, e.dy);
             if e.touch {
@@ -153,7 +169,7 @@ pub(super) fn wire_moved<S: 'static>(
             } else if leaves_wheel(wheel_within.as_deref(), &e, tx) {
                 return false;
             } else {
-                handler(s, PlotInput::Wheel { at, dx, dy }, tx);
+                handler(s, PlotInput::Wheel { at, dx, dy }, false, tx);
             }
             // Nothing around the plot scrolls with it.
             true
@@ -164,7 +180,7 @@ pub(super) fn wire_moved<S: 'static>(
 /// Adds what only fingers and a trackpad do.
 fn touched<S: 'static>(
     root: El,
-    handler: &Rc<impl Fn(&mut S, PlotInput, &mut Tx) + 'static>,
+    handler: &Rc<impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static>,
     fingers: Fingers,
 ) -> El {
     let mut root = root;
@@ -182,6 +198,7 @@ fn touched<S: 'static>(
                     PlotInput::Hover {
                         at: Some([p.x, p.y]),
                     },
+                    true,
                     tx,
                 );
             })
@@ -192,6 +209,7 @@ fn touched<S: 'static>(
                         PlotInput::Hover {
                             at: Some([d.x, d.y]),
                         },
+                        true,
                         tx,
                     );
                 }
@@ -204,11 +222,11 @@ fn touched<S: 'static>(
             // A factor of exactly 1 says that a gesture begins, so a movement in the middle of
             // one that changes nothing is not passed on.
             if e.phase == GesturePhase::Began {
-                zoom(s, PlotInput::Zoom { at, factor: 1.0 }, tx);
+                zoom(s, PlotInput::Zoom { at, factor: 1.0 }, true, tx);
             }
             if e.delta != 0.0 {
                 let factor = 1.0 + e.delta;
-                zoom(s, PlotInput::Zoom { at, factor }, tx);
+                zoom(s, PlotInput::Zoom { at, factor }, true, tx);
             }
             true
         });
@@ -239,12 +257,22 @@ pub(crate) fn pointed<S: 'static>(
     wire(element, handler, Some(none), Fingers::STILL)
 }
 
+/// Like [`pointed`]; `handler` also gets whether a finger did it.
+#[cfg(feature = "charts-special")]
+pub(crate) fn pointed_by<S: 'static>(
+    element: El,
+    handler: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
+) -> El {
+    let none = "hierarchy-charts/no-wheel".to_owned();
+    wire_by(element, handler, Some(none), Fingers::STILL)
+}
+
 /// Makes `element` pass its input to `handler` as a plot that zooms both ways. The wheel stays with
 /// the page until the focus is inside `within` or a modifier key is held.
 #[cfg(feature = "charts-special")]
 pub(crate) fn plane<S: 'static>(
     element: El,
-    handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    handler: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
     within: String,
 ) -> El {
     let fingers = Fingers {
@@ -253,7 +281,7 @@ pub(crate) fn plane<S: 'static>(
         hold: true,
         page: true,
     };
-    wire(element, handler, Some(within), fingers)
+    wire_by(element, handler, Some(within), fingers)
 }
 
 /// Makes `element` pass the wheel over it to `handler` as an input of a plot beside it, whose
@@ -285,12 +313,12 @@ pub(super) fn wheel<S: 'static>(
 }
 
 /// How far a finger goes before it pulls.
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "charts-core", feature = "planning"))]
 const FINGER_SLOP: f32 = 8.0;
 
 /// A pointer that pulls an element: where it is in it, how far it went since it was pressed, and
 /// how the pull goes on.
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "charts-core", feature = "planning"))]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pull {
     pub(crate) phase: Phase,
@@ -323,39 +351,65 @@ pub(crate) fn pulled<S: 'static>(
         |arena| {
             arena.add(PanRecognizer::new().with_slop(FINGER_SLOP));
         },
-        move |s: &mut S, out, tx: &mut Tx| {
-            let RecognizerOutput::Pan {
-                phase,
-                pos: (x, y),
-                total_dx,
-                total_dy,
-                cancelled,
-                ..
-            } = out.output
-            else {
-                return;
-            };
-            let far = total_dx.hypot(total_dy).max(f32::EPSILON);
-            let mut pull = Pull {
-                phase: Phase::Move,
-                at: [x, y],
-                // The pan leaves out what the finger went before it counted.
-                by: [total_dx, total_dy].map(|by| by * (1.0 + FINGER_SLOP / far)),
-                cancelled,
-            };
-            if phase == GesturePhase::Began {
-                handler(
-                    s,
-                    Pull {
-                        phase: Phase::Down,
-                        ..pull
-                    },
-                    tx,
-                );
-            } else if phase == GesturePhase::Ended {
-                pull.phase = Phase::Up;
-            }
-            handler(s, pull, tx);
+        move |s: &mut S, out, tx: &mut Tx| panned(s, &out.output, &handler, tx),
+    )
+}
+
+/// Tells `handler` of a finger that pulls.
+#[cfg(any(feature = "charts-core", feature = "planning"))]
+fn panned<S>(
+    s: &mut S,
+    out: &RecognizerOutput,
+    handler: &impl Fn(&mut S, Pull, &mut Tx),
+    tx: &mut Tx,
+) {
+    let &RecognizerOutput::Pan {
+        phase,
+        pos: (x, y),
+        total_dx,
+        total_dy,
+        cancelled,
+        ..
+    } = out
+    else {
+        return;
+    };
+    let far = total_dx.hypot(total_dy).max(f32::EPSILON);
+    let mut pull = Pull {
+        phase: Phase::Move,
+        at: [x, y],
+        // The pan leaves out what the finger went before it counted.
+        by: [total_dx, total_dy].map(|by| by * (1.0 + FINGER_SLOP / far)),
+        cancelled,
+    };
+    if phase == GesturePhase::Began {
+        let down = Pull {
+            phase: Phase::Down,
+            ..pull
+        };
+        handler(s, down, tx);
+    } else if phase == GesturePhase::Ended {
+        pull.phase = Phase::Up;
+    }
+    handler(s, pull, tx);
+}
+
+/// Makes `element` a handle that a finger pulls, also where it would scroll the page. A tap on it is
+/// for what lies under it: `tapped` gets its place in the element.
+#[cfg(feature = "charts-core")]
+pub(crate) fn gripped<S: 'static>(
+    element: El,
+    handler: impl Fn(&mut S, Pull, &mut Tx) + 'static,
+    tapped: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
+) -> El {
+    element.on_gesture_arena(
+        |arena| {
+            arena.add(PanRecognizer::new().with_slop(FINGER_SLOP));
+            arena.add(TapRecognizer::new());
+        },
+        move |s: &mut S, out, tx: &mut Tx| match out.output {
+            RecognizerOutput::Tap { pos: (x, y), .. } => tapped(s, [x, y], tx),
+            _ => panned(s, &out.output, &handler, tx),
         },
     )
 }

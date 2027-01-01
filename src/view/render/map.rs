@@ -75,7 +75,7 @@ pub(crate) fn map_input<S: 'static>(
     element: El,
     within: String,
     page: bool,
-    handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    handler: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
     moved: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
 ) -> El {
     let fingers = Fingers {

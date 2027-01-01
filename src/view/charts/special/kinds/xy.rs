@@ -3,6 +3,7 @@
 use crate::model::chart::{Shade, Xy, XyMark, trace};
 use crate::model::plot::{Axis, MarkerShape, StrokePattern, broken, dot};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Probe, Runs, Sign, Step, looks};
+use crate::view::charts::special::rail::{MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Axes, Paint, Sheet, clipped_line};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -421,9 +422,23 @@ impl Kind for Xy {
                         Area::Dot(at)
                     };
                     sheet.spot(runs.start(s) + i, area, at);
+                    // The library computes the values of a rule.
+                    if !rule {
+                        sheet.rail(Rail {
+                            item: runs.start(s) + i,
+                            part: MovedPart::Value,
+                            value: y,
+                            way: Way::Up(axes),
+                            mark: [at; 2],
+                        });
+                    }
                 }
             }
         }
+    }
+
+    fn moved(&self, _: MovedPart, value: f64, words: &Words<'_>) -> String {
+        words.pair(Xy::titles(words)[1], &words.value(value))
     }
 
     fn headers(&self, words: &Words<'_>) -> Vec<String> {

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::rail::MovedPart;
 use super::sheet::{Axes, Paint, Sheet};
 use super::state::SpecialItem;
 use super::words::{Left, Words};
@@ -115,6 +116,11 @@ pub(super) trait Kind {
     /// How many of the cells name the item.
     fn named(&self) -> usize {
         1
+    }
+
+    /// A value on its way, in words.
+    fn moved(&self, _: MovedPart, value: f64, words: &Words<'_>) -> String {
+        words.pair(&words.texts.value, &words.value(value))
     }
 
     /// The names of the pictures that the chart can show.

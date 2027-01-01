@@ -2,13 +2,15 @@
 
 use std::rc::Rc;
 
-use rune::{Key, KeyEvent, LiveRegion, Tx};
+use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
-use super::state::{Ended, MapEvent, MapState};
+use super::moving::PlaceMove;
+use super::state::{Ended, MapEvent, MapState, Target};
 use super::text::{Formats, Words};
 use crate::model::map::Toward;
 use crate::model::plot::PlotInput;
-use crate::view::messages::MapMessages;
+use crate::view::messages::{MapMessages, MoveMessages, fill};
+use crate::view::render::Pull;
 
 /// The factor of one step of zooming.
 pub(super) const ZOOM: f64 = 1.6;
@@ -17,17 +19,23 @@ const STEP: f32 = 60.0;
 
 type Handler<S> = Rc<dyn Fn(&mut S, MapEvent, &mut Tx)>;
 
+/// Answers a place that the user wants to move.
+type Mover<S> = Rc<dyn Fn(&mut S, PlaceMove, &mut Tx)>;
+
 /// How the handlers find the state and the host.
 pub(super) struct Link<S> {
     pub(super) get: fn(&S) -> &MapState,
     pub(super) get_mut: fn(&mut S) -> &mut MapState,
     pub(super) emit: Option<Handler<S>>,
+    /// Who puts moved places into the data; without it no place moves.
+    pub(super) mover: Option<Mover<S>>,
     pub(super) formats: Formats,
     /// Of the `Kit` of the last build: the height of a row of the table, the largest radius of a
     /// circle, and the radius of one without a value.
     pub(super) row: f32,
     pub(super) circle: [f32; 2],
     pub(super) messages: Rc<MapMessages>,
+    pub(super) moves: Rc<MoveMessages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -36,10 +44,12 @@ impl<S> Clone for Link<S> {
             get: self.get,
             get_mut: self.get_mut,
             emit: self.emit.clone(),
+            mover: self.mover.clone(),
             formats: self.formats.clone(),
             row: self.row,
             circle: self.circle,
             messages: Rc::clone(&self.messages),
+            moves: Rc::clone(&self.moves),
         }
     }
 }
@@ -107,7 +117,78 @@ impl<S: 'static> Link<S> {
         self.moved(s, changed, tx);
     }
 
-    pub(super) fn input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
+    /// Makes what is at a place of the view the selected item, or reports it where it was that.
+    pub(super) fn click(&self, s: &mut S, at: [f32; 2], tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let [most, plain] = self.circle;
+        let target = state.under(at, most, plain);
+        match state.choose(target) {
+            Some(true) => self.activate(s, tx),
+            Some(false) => self.selected(s, tx),
+            None => {}
+        }
+    }
+
+    fn propose(&self, s: &mut S, moved: PlaceMove, tx: &mut Tx) {
+        if let Some(mover) = &self.mover {
+            mover(s, moved, tx);
+        }
+    }
+
+    /// A finger on the handle of the selected place.
+    pub(super) fn pull(&self, s: &mut S, pull: Pull, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let Some(place) = state.current_place() else {
+            return;
+        };
+        let from = state.anchor(Target::Place(place));
+        if let Some([x, y]) = from.filter(|_| pull.phase != Phase::Down && !pull.cancelled) {
+            state.carry(place, [x + pull.by[0], y + pull.by[1]]);
+        }
+        if pull.cancelled {
+            state.carried = None;
+        } else if pull.phase == Phase::Up
+            && let Some(moved) = state.put_down()
+        {
+            self.propose(s, moved, tx);
+        }
+    }
+
+    /// Alt and an arrow move the selected place by a step. Whether they did.
+    fn nudge(&self, s: &mut S, key: &Key, tx: &mut Tx) -> bool {
+        let toward = match key {
+            Key::Left => Toward::Left,
+            Key::Right => Toward::Right,
+            Key::Up => Toward::Up,
+            Key::Down => Toward::Down,
+            _ => return false,
+        };
+        let state = (self.get)(s);
+        let Some(place) = state.current_place().filter(|_| !state.shows_table()) else {
+            return false;
+        };
+        if self.mover.is_none() {
+            return false;
+        }
+        if let Some(moved) = state.nudged(toward) {
+            self.propose(s, moved, tx);
+        }
+        // Where it is now, also where the host refused.
+        if let Some(place) = (self.get)(s).spec().places.get(place) {
+            let at = self.degrees(place.at);
+            let said = fill(&self.moves.place, &[("name", &place.title), ("at", &at)]);
+            tx.announce(said, LiveRegion::Polite);
+        }
+        true
+    }
+
+    /// A place in words.
+    pub(super) fn degrees(&self, at: [f64; 2]) -> String {
+        let [east, north] = at.map(|v| self.formats.numbers.number(v));
+        fill(&self.moves.degrees, &[("north", &north), ("east", &east)])
+    }
+
+    pub(super) fn input(&self, s: &mut S, input: PlotInput, finger: bool, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         match input {
             PlotInput::Resize { width, height, .. } => {
@@ -129,20 +210,21 @@ impl<S: 'static> Link<S> {
                 self.moved(s, changed, tx);
             }
             PlotInput::Press { at } => {
-                state.press(at);
+                let [most, plain] = self.circle;
+                state.finger = finger;
+                // A finger on the map moves the map; it pulls the handle of a place.
+                let under = (self.mover.is_some() && !finger).then(|| state.under(at, most, plain));
+                let held = match under.flatten() {
+                    Some(Target::Place(place)) => Some(place),
+                    _ => None,
+                };
+                state.press(at, held);
                 tx.focus(format!("{}/plot", state.key), false);
             }
             PlotInput::Drag { at } => state.drag_to(at),
             PlotInput::Release { at } => match state.release(at) {
-                Ended::Click(at) => {
-                    let [most, plain] = self.circle;
-                    let target = state.under(at, most, plain);
-                    match state.choose(target) {
-                        Some(true) => self.activate(s, tx),
-                        Some(false) => self.selected(s, tx),
-                        None => {}
-                    }
-                }
+                Ended::Click(at) => self.click(s, at, tx),
+                Ended::Placed(moved) => self.propose(s, moved, tx),
                 Ended::Moved => self.moved(s, true, tx),
                 Ended::Nothing => {}
             },
@@ -192,6 +274,9 @@ impl<S: 'static> Link<S> {
     /// The keys of the map. `true` keeps the key from what is around it.
     pub(super) fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
         let mods = event.mods;
+        if mods.alt && !mods.cmd && !mods.ctrl && !mods.shift {
+            return self.nudge(s, &event.key, tx);
+        }
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
         }
