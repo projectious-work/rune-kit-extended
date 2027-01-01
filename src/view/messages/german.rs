@@ -74,16 +74,19 @@ use super::PrintMessages;
 use super::ReferenceMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
-#[cfg(feature = "charts-special")]
-use super::SpecialMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
 use super::{FileManagerMessages, ViewerMessages};
+#[cfg(feature = "charts-special")]
+use super::{FunctionMessages, SpecialMessages};
 #[cfg(feature = "planning")]
-use super::{GanttDetailMessages, PlanEditMessages, PortfolioMessages};
+use super::{
+    GanttDetailMessages, NetworkEditMessages, PlanEditMessages, PlanWorkMessages,
+    PortfolioEditMessages, PortfolioMessages,
+};
 #[cfg(feature = "math")]
 use super::{MathInputMessages, MathMessages};
 #[cfg(feature = "patterns")]
@@ -294,11 +297,16 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(GanttDetailMessages::german())
         .with_ext(PlanEditMessages::german())
+        .with_ext(PlanWorkMessages::german())
+        .with_ext(NetworkEditMessages::german())
+        .with_ext(PortfolioEditMessages::german())
         .with_ext(PortfolioMessages::german());
     #[cfg(feature = "scheduling")]
     let kit = kit.with_ext(ScheduleMessages::german());
     #[cfg(feature = "charts-special")]
-    let kit = kit.with_ext(SpecialMessages::german());
+    let kit = kit
+        .with_ext(SpecialMessages::german())
+        .with_ext(FunctionMessages::german());
     #[cfg(feature = "viewers")]
     let kit = kit
         .with_ext(FileManagerMessages::german())

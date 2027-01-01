@@ -1,8 +1,14 @@
 //! The state of a resource view.
 
-use crate::model::base::Id;
-use crate::model::plan::{Loads, Plan, days_of, week_start};
-use crate::model::time::{Date, WorkCalendar, Zone};
+use rune::Tx;
+
+use super::common::Link;
+use super::desk::{self, Act, Desk, Grab, Moves};
+use super::staff::{self, WorkProposal};
+use super::words;
+use crate::model::base::{Applied, Id};
+use crate::model::plan::{Loads, Part, Plan, Scheduled, days_of, week_start};
+use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
 
 /// What one column of a resource view holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +73,14 @@ pub struct ResourceState {
     /// Whether the tasks of the cursor's cell are listed, and which page of them.
     pub(super) open: bool,
     pub(super) page: usize,
+    schedule: Vec<Scheduled>,
+    pub(super) desk: Desk<WorkProposal>,
+    /// The plan and its work with what a preview changes.
+    preview: Option<Box<(Plan, Loads)>>,
+    /// The cursor and the first shown day and resource before a preview.
+    before: Option<([i64; 2], [f64; 2])>,
+    /// The first day of the week, of the last build.
+    pub(super) first: u8,
 }
 
 impl ResourceState {
@@ -82,6 +96,7 @@ impl ResourceState {
         let calendar = WorkCalendar::default();
         let loads = Loads::new(&plan, &zone, &calendar);
         let day = loads.first_day().unwrap_or(0);
+        let schedule = plan.schedule(&zone);
         ResourceState {
             key: key.into(),
             plan,
@@ -98,13 +113,42 @@ impl ResourceState {
             current: None,
             open: false,
             page: 0,
+            schedule,
+            desk: Desk::default(),
+            preview: None,
+            before: None,
+            first: 0,
         }
+    }
+
+    /// The proposals that the host has not answered, the oldest first.
+    pub fn proposals(&self) -> &[WorkProposal] {
+        self.desk.proposals()
+    }
+
+    /// Ends the pending state of a proposal that the host took over. The host sets the new plan with
+    /// [`ResourceState::set_plan`].
+    pub fn accept(&mut self, number: u64) -> Applied {
+        self.desk.accept(number)
+    }
+
+    /// Ends the pending state of a proposal that the host refused, and shows `reason`.
+    pub fn reject(&mut self, number: u64, reason: impl Into<String>) -> Applied {
+        self.desk.reject(number, &self.plan, reason.into())
+    }
+
+    /// The plan and the work as they are drawn: with what a preview changes.
+    pub(super) fn drawn(&self) -> (&Plan, &Loads) {
+        let own = (&self.plan, &self.loads);
+        self.preview
+            .as_deref()
+            .map_or(own, |(plan, loads)| (plan, loads))
     }
 
     /// Shows another plan; the cursor and the shown time stay.
     pub fn set_plan(&mut self, plan: Plan) {
         let cursor = self.plan.resources().get(self.row).map(|r| r.id().clone());
-        self.plan = plan;
+        let was = std::mem::replace(&mut self.plan, plan);
         let found = self
             .plan
             .resources()
@@ -116,6 +160,11 @@ impl ResourceState {
             .take()
             .filter(|id| self.plan.task(id).is_some());
         self.loads = Loads::new(&self.plan, &self.zone, &self.calendar);
+        self.schedule = self.plan.schedule(&self.zone);
+        if self.desk.reconcile(&was, &self.plan) {
+            self.before = None;
+        }
+        self.redraw();
         self.top = self.top.min(self.count().saturating_sub(1) as f64);
         self.page = 0;
     }
@@ -124,6 +173,7 @@ impl ResourceState {
     pub fn set_calendar(&mut self, calendar: WorkCalendar) {
         self.calendar = calendar;
         self.loads = Loads::new(&self.plan, &self.zone, &self.calendar);
+        self.redraw();
     }
 
     /// The plan.
@@ -261,6 +311,151 @@ impl ResourceState {
         } else if self.row >= top + rows {
             self.top = (self.row + 1 - rows) as f64;
         }
+    }
+}
+
+impl Moves for ResourceState {
+    type Event = ResourceEvent;
+    type Asks = WorkProposal;
+
+    fn desk(&self) -> &Desk<WorkProposal> {
+        &self.desk
+    }
+
+    fn desk_mut(&mut self) -> &mut Desk<WorkProposal> {
+        &mut self.desk
+    }
+
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn plan(&self) -> &Plan {
+        &self.plan
+    }
+
+    fn zone(&self) -> &Zone {
+        &self.zone
+    }
+
+    fn shown(&self) -> &[Scheduled] {
+        &self.schedule
+    }
+
+    fn current(&self) -> Option<&Id> {
+        self.current.as_ref()
+    }
+
+    fn hold(&mut self, task: &Id) {
+        self.current = Some(task.clone());
+    }
+
+    fn steps(&self) -> [i64; 2] {
+        [1, 7]
+    }
+
+    fn row_days(&self) -> Option<i64> {
+        None
+    }
+
+    fn own_lanes(&self) -> bool {
+        true
+    }
+
+    fn staff(&self) -> bool {
+        true
+    }
+
+    fn hand(&self) -> Option<usize> {
+        Some(self.row)
+    }
+
+    fn strained(&self, resource: usize) -> u32 {
+        let (plan, loads) = self.drawn();
+        let task = self.desk.shift.as_ref().map(|shift| &shift.task);
+        let Some([from, to]) = task.and_then(|task| staff::days(plan, task, &self.zone)) else {
+            return 0;
+        };
+        loads.bucket(plan, resource, from, to).over_days
+    }
+
+    fn redraw(&mut self) {
+        let change = desk::change(self);
+        let plan = change.and_then(|change| self.plan.worked(&change).ok());
+        self.preview = plan.map(|plan| {
+            let loads = Loads::new(&plan, &self.zone, &self.calendar);
+            Box::new((plan, loads))
+        });
+    }
+
+    fn follow(&mut self) {
+        let Some(shift) = self.desk.shift.as_ref() else {
+            return;
+        };
+        let end = shift.part == Part::End;
+        let moves = shift.act == Act::Time && shift.lane.is_none();
+        let hand = shift
+            .work
+            .as_ref()
+            .and_then(|w| staff::hand_of(&self.plan, w));
+        let row = shift.lane.or(hand);
+        let span = desk::after(self).map(|(_, after)| words::span(after, &self.zone));
+        let place = ([self.row as i64, self.day], [self.left, self.top]);
+        self.before.get_or_insert(place);
+        if let Some(row) = row {
+            self.row = row;
+        }
+        if let Some(span) = span {
+            let ms = if end { span.end_ms - 1 } else { span.start_ms };
+            let inside = (span.start_ms..span.end_ms).contains(&(self.day * DAY_MS));
+            if moves || !inside {
+                self.day = ms.div_euclid(DAY_MS);
+            }
+        }
+        self.keep_dated();
+        self.reveal(self.first);
+    }
+
+    fn settled(&mut self, applied: bool) -> Option<ResourceEvent> {
+        if applied {
+            // After a drag the cursor goes where the work went.
+            self.follow();
+        }
+        let ([row, day], [left, top]) = self.before.take()?;
+        if !applied {
+            (self.row, self.day) = (usize::try_from(row).unwrap_or(0), day);
+            (self.left, self.top) = (left, top);
+            return None;
+        }
+        if [self.row as i64, self.day] == [row, day] {
+            return None;
+        }
+        let (resource, date) = self.cursor()?;
+        Some(ResourceEvent::CursorMoved {
+            resource: resource.clone(),
+            date,
+        })
+    }
+
+    fn travel(&mut self, grab: &Grab, to: [f32; 2]) -> (i64, Option<usize>) {
+        let day = f64::from(super::resource::COLUMN) / self.step() as f64;
+        let days = (f64::from(to[0] - grab.from[0]) / day).round() as i64;
+        let down = (grab.corner[1] + to[1]) / self.row_height.max(1.0);
+        let row = (self.top.floor() as usize).checked_add_signed(down.floor() as isize);
+        (days, row.filter(|&row| row < self.count()))
+    }
+
+    fn chosen(task: Id) -> ResourceEvent {
+        ResourceEvent::CurrentChanged(task)
+    }
+
+    fn propose<S>(
+        link: &Link<S, Self, ResourceEvent>,
+        s: &mut S,
+        proposal: WorkProposal,
+        tx: &mut Tx,
+    ) {
+        link.ask(s, proposal, tx);
     }
 }
 

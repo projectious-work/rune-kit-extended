@@ -1,4 +1,4 @@
-//! The page `portfolio` (`portfolio-views@v1`): three made-up projects that share their people, as
+//! The page `portfolio` (`portfolio-views@v2`): three made-up projects that share their people, as
 //! planned, with a later start and with less work for one person.
 
 use rune::{El, Tx, col};
@@ -9,15 +9,18 @@ use rune_kit_extended::model::plan::{
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::planning::{
-    PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState, PortfolioView,
+    PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioProposal, PortfolioState, PortfolioView,
 };
 
 use super::bench_project::{PEOPLE, day};
-use super::{Gallery, export, layout};
+use super::patterns::button;
+use super::{Gallery, export, layout, shared_plan};
 
 /// The state of the page.
 pub struct Folio {
     state: PortfolioState,
+    /// The scenarios before each accepted move, for undo.
+    done: Vec<Vec<Scenario>>,
     said: String,
 }
 
@@ -101,7 +104,8 @@ impl Folio {
         state.select(&PortfolioItem::Project(Id::new("website")));
         Some(Folio {
             state,
-            said: "The left and right arrow keys change the scenario.".into(),
+            done: Vec::new(),
+            said: "Drag the bar of a project to move it in the shown scenario.".into(),
         })
     }
 
@@ -115,6 +119,56 @@ impl Folio {
             }
         });
         name.unwrap_or_default()
+    }
+
+    /// Moves the project in the scenario that was shown; the plan of the others stays.
+    fn moved(&self, proposal: &PortfolioProposal) -> Option<Vec<Scenario>> {
+        let mut all = self.state.scenarios().to_vec();
+        let scenario = all.iter_mut().find(|s| s.id == proposal.scenario)?;
+        let (project, days) = (&proposal.project, proposal.days);
+        let moved = scenario.portfolio.moved(project, days, &Zone::utc());
+        scenario.portfolio = moved.ok()?;
+        Some(all)
+    }
+
+    fn proposed(&mut self, proposal: &PortfolioProposal) {
+        let before = self.state.scenarios().to_vec();
+        let moved = self.moved(proposal);
+        let taken = moved.is_some_and(|all| self.state.set_scenarios(all).is_ok());
+        // The view holds the proposal open, so the answer cannot be late.
+        let _ = if taken {
+            self.done.push(before);
+            self.state.accept(proposal.number)
+        } else {
+            let reason = "The calendar ends before";
+            self.state.reject(proposal.number, reason)
+        };
+        let said = if taken {
+            "Move accepted"
+        } else {
+            "Move refused"
+        };
+        self.said = said.into();
+    }
+
+    /// Goes back to the scenarios before the last move, or before the first one.
+    fn back(&mut self, all: bool) {
+        let kept = if all {
+            0
+        } else {
+            self.done.len().saturating_sub(1)
+        };
+        // They were shown before, so the view takes them.
+        if let Some(before) = self.done.drain(kept..).next()
+            && self.state.set_scenarios(before).is_ok()
+        {
+            let said = if all {
+                "The projects are as at the start"
+            } else {
+                "Last move undone"
+            };
+            self.said = said.into();
+        }
     }
 
     fn event(&mut self, event: &PortfolioEvent) {
@@ -156,10 +210,21 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let view = PortfolioView::new("Projects", |g| &own(g).state, |g| &mut own_mut(g).state)
+        .editable(true)
+        .on_proposal(|g: &mut Gallery, proposal, _: &mut Tx| own_mut(g).proposed(&proposal))
         .on_event(|g: &mut Gallery, event, _: &mut Tx| own_mut(g).event(&event))
         .build(state, k);
     let said = layout::status(k, "portfolio/said", &folio.said);
     let view = export::on(state, k, "portfolio", |g| &own(g).state, view);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
-    layout::told(k, None, said, layout::panel(k, view), None)
+    let mut tools = Vec::new();
+    if !folio.done.is_empty() {
+        tools.push(button(k, "portfolio/undo", "Undo last move", |g| {
+            own_mut(g).back(false);
+        }));
+        tools.push(button(k, "portfolio/reset", "Reset", |g| {
+            own_mut(g).back(true);
+        }));
+    }
+    shared_plan::told(k, tools, said, view)
 }

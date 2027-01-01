@@ -1,0 +1,23 @@
+# Interface catalog of function-text (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model_chart]
+feature = "charts-special"
+functions = "Functions::parse(&str) -> Result<_, FunctionTextError>, names() -> Iterator<&str>, series() -> Vec<XySeries>, suggest(text, caret, say) -> Vec<SourceOption>, hints(say) -> Vec<SourceHint>"
+error = "FunctionTextError { at: Range<usize>, words: &'static str }: mistake(say) -> SourceMistake"
+
+[view_messages]
+feature = "charts-special"
+FunctionMessages = "a type of its own, read with kit.ext: german(), with(english, text), texts(), say(english) -> &str"
+
+[grammar]
+line = "[name '='] rule { ';' look } | '#' note"
+rule = "formula of x | formula of t ',' formula of t"
+look = "('for' | 'fill') end 'to' end"
+
+[limits]
+text = "fixed; 20_000 bytes"
+functions = "fixed; 20"
+farthest_end = "fixed; 1e12"
+formula = "the limits of xy-charts for one formula"

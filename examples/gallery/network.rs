@@ -1,15 +1,17 @@
 //! The page `network`: the tasks of the Project workbench as a network of their dependencies
-//! (`task-network@v1`). What the workbench changes shows here too. The library
-//! computes which tasks and links are critical.
+//! (`task-network@v2`). It is the same plan: what changes here shows there too, and the other way
+//! round. The library computes which tasks and links are critical.
 
 use rune::{El, col};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{Critical, Plan, SlackRules};
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem, NetworkState, NetworkView};
+use rune_kit_extended::view::planning::{
+    NetworkEvent, NetworkItem, NetworkState, NetworkView, PlanProposal,
+};
 
-use super::{Gallery, dates, export, layout};
+use super::{Gallery, dates, export, layout, shared_plan};
 
 /// Five working days: a task that can slip no further is marked too. The slack counts 24 hours to
 /// a working day.
@@ -41,7 +43,7 @@ impl Dependencies {
         state.set_critical(marks).ok()?;
         Some(Dependencies {
             state,
-            said: "Marked with a warning sign: what can slip by at most five working days before the release is late.".into(),
+            said: "Drag from one task to another to link them. A warning sign marks what can slip by at most five working days.".into(),
         })
     }
 
@@ -93,6 +95,27 @@ fn own_mut(g: &mut Gallery) -> &mut NetworkState {
     &mut g.network.as_mut().unwrap_or_else(|| unreachable!()).state
 }
 
+/// Answers a change of the plan.
+fn proposed(g: &mut Gallery, proposal: &PlanProposal) {
+    let change = proposal.change.clone().into();
+    let taken = shared_plan::change(g, &change, "Changed in the network");
+    if let Some(network) = &mut g.network {
+        let number = proposal.number;
+        // The view holds the proposal open, so the answer cannot be late.
+        let _ = if taken {
+            network.state.accept(number)
+        } else {
+            network.state.reject(number, "The plan does not allow this")
+        };
+        let said = if taken {
+            "Change accepted"
+        } else {
+            "Change refused"
+        };
+        network.said = said.into();
+    }
+}
+
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let Some(network) = &state.network else {
@@ -100,6 +123,9 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     };
     let view = NetworkView::new("Task dependencies", own, own_mut)
         .format_date(dates::short)
+        .editable(true)
+        .structure(true)
+        .on_proposal(|g: &mut Gallery, proposal, _| proposed(g, &proposal))
         .on_event(|g: &mut Gallery, event, _| {
             if let Some(network) = &mut g.network {
                 network.event(&event);
@@ -109,5 +135,6 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let said = layout::status(k, "network/said", &network.said);
     let view = export::on(state, k, "network", own, view);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
-    layout::told(k, None, said, layout::panel(k, view), None)
+    let tools = shared_plan::tools(state, k, ["network/undo", "network/reset"]);
+    shared_plan::told(k, tools, said, view)
 }

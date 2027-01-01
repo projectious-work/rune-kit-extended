@@ -640,7 +640,8 @@ impl<S: 'static> CalendarView<S> {
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
         let escape = self.link.clone();
-        let (above, below) = self.link.around(state, kit, state.size[0]);
+        let mut layer = Vec::new();
+        let (above, below) = self.link.around(state, kit, state.size[0], &mut layer);
         root.on_key(move |s: &mut S, event, tx| {
             // From the list of a day too, where a task becomes current.
             if escape.edit_key(s, event, "v", tx) {
@@ -656,6 +657,7 @@ impl<S: 'static> CalendarView<S> {
         .child(self.grid(state, kit))
         .children(list(&self.link, state, kit))
         .children(below)
+        .children(layer)
     }
 
     /// The days alone, without handlers, for a story whose host has no state.

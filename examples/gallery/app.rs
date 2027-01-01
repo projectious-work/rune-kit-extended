@@ -72,6 +72,7 @@ mod references;
 mod remote;
 mod ribbon;
 mod services;
+mod shared_plan;
 mod shares;
 mod shell;
 mod signs;
@@ -83,6 +84,7 @@ mod standard;
 #[path = "../standard_components/mod.rs"]
 mod standard_components;
 mod statistics;
+mod tabled;
 mod tables;
 mod task_list;
 mod themes;
@@ -111,7 +113,7 @@ use std::time::Duration;
 #[allow(unused_imports)]
 pub use bench_analytics::Analytics;
 #[allow(unused_imports)]
-pub use bench_project::{Item, Project};
+pub use bench_project::Project;
 #[allow(unused_imports)]
 pub use benches::Benches;
 #[allow(unused_imports)]
@@ -223,6 +225,8 @@ pub struct Gallery {
     totals: Option<pivot::Totals>,
     /// On the heap: a debug build moves the gallery over its stack several times.
     tables: Option<Box<tables::Tables>>,
+    /// The values beside the charts of several pages.
+    tabled: tabled::Tabled,
     shares: Option<shares::Shares>,
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
@@ -332,6 +336,7 @@ impl Gallery {
             folio: None,
             totals: None,
             tables: None,
+            tabled: tabled::Tabled::default(),
             shares: None,
             special: None,
             maps: None,

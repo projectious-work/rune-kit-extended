@@ -146,7 +146,7 @@ const PAGES: [(&str, f32, &[&str]); 56] = [
     ),
     (
         "functions",
-        6500.0,
+        7700.0,
         &[
             "own",
             "waves",

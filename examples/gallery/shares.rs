@@ -1,6 +1,8 @@
 //! The page `shares`: a treemap, a sunburst and a Sankey diagram of a made-up budget
 //! (`hierarchy-charts@v1`).
 
+use std::collections::HashSet;
+
 use rune::{El, Tx, col};
 use rune_kit_extended::model::chart::{FlowGraph, FlowLink, FlowNode, Hierarchy, HierarchyItem};
 use rune_kit_extended::rune_kit::Kit;
@@ -10,7 +12,8 @@ use rune_kit_extended::view::charts::{
 };
 
 use super::patterns::{note, words};
-use super::{Gallery, export, space};
+use super::tabled::{First, Made, Read, Table, Tabled, cells, name, names, numbers, short, typed};
+use super::{Gallery, export, space, tabled};
 
 const HEIGHT: f32 = 440.0;
 
@@ -23,79 +26,141 @@ pub struct Shares {
     said: [String; 3],
 }
 
+/// The tables of the page.
+pub static TABLES: [Table; 3] = [
+    Table {
+        id: "shares-treemap",
+        first: |_| spending(),
+        draw: |g, _, rows| spend::<0>(g, rows),
+    },
+    Table {
+        id: "shares-sunburst",
+        first: |_| spending(),
+        draw: |g, _, rows| spend::<1>(g, rows),
+    },
+    Table {
+        id: "shares-sankey",
+        first: |_| budget(),
+        draw: |g, _, rows| {
+            own_mut(g).budget.set_graph(flows(rows)?);
+            Ok(())
+        },
+    },
+];
+
+fn spend<const N: usize>(g: &mut Gallery, rows: &Read<'_>) -> Made<()> {
+    own_mut(g).spending[N].set_data(hierarchy(rows)?);
+    Ok(())
+}
+
 /// Spending by region and office, in thousands: one refund, one office that has not reported and
 /// many small ones.
-fn spending() -> Option<Hierarchy> {
-    let item = HierarchyItem::new;
-    let mut items = vec![
-        item("eu", "Europe"),
-        item("de", "Germany").parent("eu"),
-        item("dev", "Development").parent("de").value(420.0),
-        item("ops", "Operations").parent("de").value(180.5),
-        item("fr", "France").parent("eu").value(310.0),
-        item("it", "Italy").parent("eu").value(140.0),
-        item("as", "Asia"),
-        item("jp", "Japan").parent("as").value(330.0),
-        item("in", "India").parent("as").value(250.0),
-        item("am", "Americas"),
-        item("us", "United States").parent("am").value(390.0),
-        item("br", "Brazil").parent("am").value(95.0),
-        item("refund", "Refunds").parent("am").value(-12.0),
-        item("open", "Not reported").parent("am"),
-        item("small", "Small offices").parent("eu"),
-    ];
-    for i in 1..=30 {
-        let office = HierarchyItem::new(format!("office-{i}"), format!("Office {i}"));
-        items.push(office.parent("small").value(1.5));
-    }
-    Hierarchy::new(items).ok()
+fn spending() -> Option<First> {
+    let mut rows: Vec<Vec<String>> = [
+        ("Europe", "", None),
+        ("Germany", "Europe", None),
+        ("Development", "Germany", Some(420.0)),
+        ("Operations", "Germany", Some(180.5)),
+        ("France", "Europe", Some(310.0)),
+        ("Italy", "Europe", Some(140.0)),
+        ("Asia", "", None),
+        ("Japan", "Asia", Some(330.0)),
+        ("India", "Asia", Some(250.0)),
+        ("Americas", "", None),
+        ("United States", "Americas", Some(390.0)),
+        ("Brazil", "Americas", Some(95.0)),
+        ("Refunds", "Americas", Some(-12.0)),
+        ("Not reported", "Americas", None),
+        ("Small offices", "Europe", None),
+    ]
+    .map(|(name, parent, value)| cells![name, parent, typed(value)])
+    .to_vec();
+    rows.extend((1..=30).map(|i| cells![format!("Office {i}"), "Small offices", 1.5]));
+    Some(First {
+        columns: vec![names("Name"), names("Part of"), numbers("Thousands")],
+        rows,
+    })
+}
+
+/// The rows as a hierarchy: each name is one item, and a row without a parent stands at the top.
+fn hierarchy(rows: &Read<'_>) -> Made<Hierarchy> {
+    let item = |row| {
+        let (title, parent) = (name(row, 0), name(row, 1));
+        let item = HierarchyItem::new(title, title);
+        let item = if parent.is_empty() {
+            item
+        } else {
+            item.parent(parent)
+        };
+        match row.number(2) {
+            Some(value) => item.value(value),
+            None => item,
+        }
+    };
+    Ok(Hierarchy::new(rows.rows().map(item).collect())?)
 }
 
 /// Where the money of a year comes from and where it goes, in thousands.
-fn budget() -> Option<FlowGraph> {
-    let nodes = [
-        ("sales", "Sales"),
-        ("service", "Service"),
-        ("grants", "Grants"),
-        ("income", "Income"),
-        ("staff", "Staff"),
-        ("rent", "Rent"),
-        ("tools", "Tools"),
-        ("salaries", "Salaries"),
-        ("training", "Training"),
-    ];
+fn budget() -> Option<First> {
     let links = [
-        ("sales", "income", 640.0),
-        ("service", "income", 280.0),
-        ("grants", "income", 90.0),
-        ("grants", "tools", 40.0),
-        ("income", "staff", 590.0),
-        ("income", "rent", 250.0),
-        ("income", "tools", 170.0),
-        ("staff", "salaries", 530.0),
-        ("staff", "training", 60.0),
+        ("Sales", "Income", 640.0),
+        ("Service", "Income", 280.0),
+        ("Grants", "Income", 90.0),
+        ("Grants", "Tools", 40.0),
+        ("Income", "Staff", 590.0),
+        ("Income", "Rent", 250.0),
+        ("Income", "Tools", 170.0),
+        ("Staff", "Salaries", 530.0),
+        ("Staff", "Training", 60.0),
     ];
-    FlowGraph::new(
-        nodes.map(|(id, name)| FlowNode::new(id, name)).to_vec(),
-        links
-            .map(|(from, to, value)| FlowLink::new(from, to, value))
+    Some(First {
+        columns: vec![short("From"), short("To"), numbers("Thousands")],
+        rows: links
+            .map(|(from, to, value)| cells![from, to, value])
             .to_vec(),
-    )
-    .ok()
+    })
+}
+
+/// The rows as flows. Each name is a node, in the order in which the rows name them.
+fn flows(rows: &Read<'_>) -> Made<FlowGraph> {
+    let mut nodes: Vec<FlowNode> = Vec::new();
+    let mut seen = HashSet::new();
+    let mut links = Vec::new();
+    for row in rows.rows() {
+        let [from, to] = [0, 1].map(|at| name(row, at));
+        for (end, what) in [(from, "From"), (to, "To")] {
+            if end.is_empty() {
+                return Err(row.fault(&format!("{what} is missing")).into());
+            }
+            if seen.insert(end) {
+                nodes.push(FlowNode::new(end, end));
+            }
+        }
+        links.push(FlowLink::new(from, to, rows.need(row, 2)?));
+    }
+    Ok(FlowGraph::new(nodes, links)?)
 }
 
 impl Shares {
     /// The charts as the page first shows them. `None` would be a mistake in this file.
-    pub fn new() -> Option<Shares> {
-        let map = HierarchyState::new("shares-treemap", "Spending by region", spending()?);
-        let mut rings = HierarchyState::new("shares-sunburst", "Spending by region", spending()?);
+    pub fn new(tables: &Tabled) -> Option<Shares> {
+        let spending = |key: &str| {
+            let data = hierarchy(&tables.read(key)?).ok()?;
+            Some(HierarchyState::new(key, "Spending by region", data))
+        };
+        let map = spending("shares-treemap")?;
+        let mut rings = spending("shares-sunburst")?;
         rings.set_kind(HierarchyKind::Sunburst);
         Some(Shares {
             spending: [map, rings],
-            budget: SankeyState::new("shares-sankey", "Budget of a year", budget()?),
+            budget: SankeyState::new(
+                "shares-sankey",
+                "Budget of a year",
+                flows(&tables.read("shares-sankey")?).ok()?,
+            ),
             said: [
                 "Open a region with Enter or a press, and go back by the path above.".into(),
-                "The same data as rings.".into(),
+                "Press a ring to look into it.".into(),
                 "Choose a node or a flow.".into(),
             ],
         })
@@ -154,12 +219,13 @@ fn flowed(g: &mut Gallery, event: SankeyEvent, _: &mut Tx) {
     };
 }
 
-fn framed(k: &Kit, lead: &str, chart: El, key: &str, said: &str) -> El {
+fn framed(state: &Gallery, k: &Kit, lead: &str, chart: El, at: usize, key: &str, said: &str) -> El {
+    let chart = col().h(HEIGHT).self_stretch().child(chart);
     col()
         .self_stretch()
         .gap(space::of(k).group)
         .child(words(k, lead))
-        .child(col().h(HEIGHT).self_stretch().child(chart))
+        .child(tabled::beside(state, k, TABLES[at].id, chart))
         .child(note(k, key, said))
 }
 
@@ -177,7 +243,7 @@ pub fn spending_chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     ][N];
     let key = ["shares/treemap", "shares/sunburst"][N];
     let chart = export::on(state, k, key, |g| &own(g).spending[N], chart);
-    framed(k, lead, chart, key, &shares.said[N])
+    framed(state, k, lead, chart, N, key, &shares.said[N])
 }
 
 /// Where the money comes from and goes to.
@@ -190,5 +256,5 @@ pub fn flow(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     let lead = "The wider the band, the more money flows.";
     let chart = export::on(state, k, "shares/sankey", |g| &own(g).budget, chart);
-    framed(k, lead, chart, "shares/sankey", &shares.said[2])
+    framed(state, k, lead, chart, 2, "shares/sankey", &shares.said[2])
 }

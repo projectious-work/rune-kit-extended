@@ -143,7 +143,7 @@ examples! {
 }
 examples! {
     functions, FUNCTIONS: [
-    example("plotter", "Function plotter", special::plotter),
+    example("plotter", "Function plotter", special::chart::<24>),
     example("waves", "Axes through zero", special::chart::<25>),
     example("spring", "Points and a law", special::chart::<26>),
     example("courses", "Curves by a parameter", special::chart::<27>),

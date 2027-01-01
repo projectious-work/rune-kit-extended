@@ -158,3 +158,27 @@ fn pfv006_a_missed_deadline_counts_for_its_project() {
     let off: Vec<usize> = all.projects().iter().map(|p| p.off).collect();
     assert_eq!(off, [1, 0]);
 }
+
+#[test]
+fn pfv050_a_project_moves_as_a_whole() {
+    let all = Portfolio::new(vec![project("a", 2, 7), project("b", 2, 7)]).unwrap();
+    let zone = Zone::utc();
+    let moved = all.moved(&id("b"), 7, &zone).unwrap();
+    let days = |p: &Portfolio| {
+        let all = Overview::new(p, &zone, &CapacityRules::default()).unwrap();
+        let days = all.projects().iter().map(|p| p.days.unwrap()[0]);
+        (days.collect::<Vec<_>>(), all.over_days())
+    };
+    // Alex works on both at once before, and on one after the other then.
+    assert_eq!(days(&all), (vec![number(2), number(2)], 5));
+    assert_eq!(days(&moved), (vec![number(2), number(9)], 0));
+    // What the project has beside its times stays, and so does the way back.
+    assert_eq!(moved.plan().assignments().len(), 2);
+    assert_eq!(moved.plan().dependencies().len(), 2);
+    let back = moved.moved(&id("b"), -7, &zone).unwrap();
+    assert_eq!(back.plan().tasks(), all.plan().tasks());
+    let gone = all.moved(&id("c"), 1, &zone);
+    assert!(matches!(gone, Err(ModelError::UnknownId { .. })));
+    let far = all.moved(&id("a"), i64::MAX, &zone);
+    assert!(matches!(far, Err(ModelError::LimitExceeded { .. })));
+}

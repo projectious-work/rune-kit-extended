@@ -163,6 +163,8 @@ pub use graph::GraphMessages;
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+#[cfg(feature = "charts-special")]
+mod functions;
 mod german;
 #[cfg(feature = "patterns")]
 mod inputs;
@@ -171,6 +173,8 @@ mod special;
 #[cfg(feature = "patterns")]
 mod written;
 
+#[cfg(feature = "charts-special")]
+pub use functions::FunctionMessages;
 #[cfg(feature = "charts-special")]
 pub use special::SpecialMessages;
 #[cfg(feature = "export")]
@@ -185,26 +189,38 @@ mod schedule;
 pub use schedule::ScheduleMessages;
 #[cfg(feature = "patterns")]
 mod board;
+#[cfg(feature = "planning")]
+mod network_edit;
 #[cfg(feature = "patterns")]
 mod people;
 #[cfg(feature = "planning")]
 mod plan_edit;
 #[cfg(feature = "planning")]
+mod plan_work;
+#[cfg(feature = "planning")]
 mod planning;
 #[cfg(feature = "planning")]
 mod portfolio;
+#[cfg(feature = "planning")]
+mod portfolio_edit;
 #[cfg(feature = "patterns")]
 mod texts;
 #[cfg(feature = "patterns")]
 pub use board::SwimlaneMessages;
+#[cfg(feature = "planning")]
+pub use network_edit::NetworkEditMessages;
 #[cfg(feature = "patterns")]
 pub use people::PeopleMessages;
 #[cfg(feature = "planning")]
 pub use plan_edit::PlanEditMessages;
 #[cfg(feature = "planning")]
+pub use plan_work::PlanWorkMessages;
+#[cfg(feature = "planning")]
 pub use planning::GanttDetailMessages;
 #[cfg(feature = "planning")]
 pub use portfolio::PortfolioMessages;
+#[cfg(feature = "planning")]
+pub use portfolio_edit::PortfolioEditMessages;
 #[cfg(feature = "notices")]
 mod notices;
 #[cfg(feature = "notices")]

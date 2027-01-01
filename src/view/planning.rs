@@ -33,12 +33,15 @@ mod gantt_story;
 mod link;
 mod network;
 mod network_draw;
+mod network_edit;
+mod network_line;
 mod network_list;
 mod network_state;
 mod network_text;
 mod parts;
 mod portfolio;
 mod portfolio_axis;
+mod portfolio_edit;
 mod portfolio_rows;
 mod portfolio_state;
 mod resource;
@@ -46,6 +49,7 @@ mod resource_state;
 mod roadmap;
 mod roadmap_state;
 mod slack;
+mod staff;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
@@ -70,12 +74,14 @@ pub(in crate::view) use gantt_story::{story_gantt, story_gantt_editing};
 pub use network::NetworkView;
 pub use network_state::{NetworkEvent, NetworkItem, NetworkState};
 pub use portfolio::PortfolioView;
+pub use portfolio_edit::PortfolioProposal;
 pub use portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
 pub use resource::ResourceView;
 pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
 pub use roadmap::RoadmapView;
 pub use roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 pub use slack::slack_text;
+pub use staff::WorkProposal;
 pub use state::{GanttEvent, GanttState, Zoom};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::{

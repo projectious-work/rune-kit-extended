@@ -113,7 +113,7 @@ fn written(date: Date) -> String {
 const NAME: usize = 24;
 
 /// A name that someone pasted may be of any length.
-fn short(name: &str) -> String {
+pub fn short(name: &str) -> String {
     let mut letters = name.chars();
     let mut short: String = letters.by_ref().take(NAME).collect();
     if letters.next().is_some() {
