@@ -6,7 +6,7 @@ icon: arrow-up
 ---
 
 Most applications need a new version number and a few lines in `match` expressions. As a trial, the gallery of v0.2.1 was built
-with this version: 13 lines in 10 files were needed, and the compiler named every place.
+with this version: 16 lines in 12 files had to change, and the compiler named every place.
 
 The Rune revision, the Rust version and the names of the Cargo features stay the same.
 

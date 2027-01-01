@@ -16,7 +16,7 @@ From v1.0.0 a breaking change needs a new major version (`RKE-049`, `CMP-010`). 
 | **Open the types that will grow, `#[non_exhaustive]`** | minor versions | one arm for the rest in a `match` |
 | Open all types | minor versions | hosts cannot build plain data such as a `Candle` in their code and tests |
 
-Trial: the gallery of v0.2.1 compiles with the opened types after 13 added lines.
+Trial: the gallery of v0.2.1 compiles with the opened types after 16 changed lines.
 
 ## Decision
 
