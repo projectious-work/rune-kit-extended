@@ -17,8 +17,6 @@ gets the new value. It works with the mouse, a finger and the keyboard.
 
 ![A bar on its way](design/bar.png)
 
-![A gauge](design/gauge.png)
-
 ![The handle for a finger](design/handle.png)
 
 ![A place on a map](design/map.png)

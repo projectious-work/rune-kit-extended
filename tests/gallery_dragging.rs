@@ -207,7 +207,7 @@ fn a_value_of_a_full_circle_moves_its_row() {
     let mut rt = open("directions/antennas", false, WIDE);
     let plot = "special-antennas/plot";
     // The table shows its first rows, which lie clockwise from the top.
-    let [left, top, width, height] = rect(&mut rt, plot);
+    let [left, top, width, height] = rect(&rt, plot);
     let right = [left + width / 2.0, top, width / 2.0, height];
     let at = taken_in(&mut rt, right, true);
     there_and_back(&mut rt, "directions/antennas", plot, at, 1);
@@ -313,7 +313,7 @@ fn a_finger_pulls_the_handle_of_the_chosen_value() {
 #[test]
 fn pictures_of_values_on_their_way() {
     for (at, by) in [
-        (0, [0.0, -40.0]),
+        (0, [0.0, -22.0]),
         (3, [0.0, -30.0]),
         (15, [50.0, 30.0]),
         (19, [0.0, 40.0]),

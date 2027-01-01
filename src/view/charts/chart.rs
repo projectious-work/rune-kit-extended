@@ -360,10 +360,11 @@ impl<S: 'static> ChartView<S> {
     fn surface(&self, state: &ChartState, kit: &Kit, live: bool) -> El {
         let mut drawn = marks(state);
         let moves = live && self.link.mover.is_some();
-        if moves && let (Some(item), Some(ways)) = (state.item(), state.ways()) {
-            if let Some(at) = state.point(item.number, item.index, item.sample) {
-                drawn.extend(arrows(at, RING, &directions(ways)));
-            }
+        if moves
+            && let (Some(item), Some(ways)) = (state.item(), state.ways())
+            && let Some(at) = state.point(item.number, item.index, item.sample)
+        {
+            drawn.extend(arrows(at, RING, &directions(ways)));
         }
         let mut surface = self.plotted(state, kit).marks(drawn);
         if live {

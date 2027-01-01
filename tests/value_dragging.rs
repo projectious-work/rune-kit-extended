@@ -29,6 +29,7 @@ use window::{focused, nodes, press, press_with, rect, settle, tab_to};
 const SIZE: (f32, f32) = (700.0, 500.0);
 
 /// What the page shows.
+#[allow(clippy::large_enum_variant, reason = "one of them at a time")]
 enum Shown {
     Chart(ChartState),
     Special(SpecialState),
