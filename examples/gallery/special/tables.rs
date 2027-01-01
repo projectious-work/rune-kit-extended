@@ -8,11 +8,13 @@ use rune_kit_extended::model::chart::{
     Radar, Record, Records, Smith, SmithPoint, SmithSeries, SpecialData, SpecialSeries,
     SpecialSpec, Stage, Tally, TallyGroup, TallyTone, Ternary, TernaryPoint, Xy, XyMark, XySeries,
 };
+use rune_kit_extended::model::grid::CellValue;
+use rune_kit_extended::view::charts::{MovedPart, SpecialItem, SpecialMove};
 
 use super::super::tabled::{
     First, Made, Read, Wrong, cells, name, names, numbers, short, typed, with,
 };
-use super::super::values::{DAY_MS, Row};
+use super::super::values::{DAY_MS, Row, number};
 
 const HOUR_MS: f64 = 3_600_000.0;
 const MINUTE_MS: f64 = 60_000.0;
@@ -264,10 +266,15 @@ fn smith_first(smith: &Smith, unit: &str) -> Option<FirstRows> {
     Some((with(numbers(unit), &titles), rows.collect()))
 }
 
-/// Whether all series have their points at the same places, so that each has a column.
+/// Whether all series have their points at the same places, so that each has a column. A function has
+/// no points of its own.
 fn is_shared(xy: &Xy) -> bool {
-    let places = |at| xy.listed(at).iter().map(|p| p.0);
-    (1..xy.series().len()).all(|at| places(at).eq(places(0)))
+    let places = |at: usize| xy.listed(at).iter().map(|p| p.0);
+    let mut series = (0..xy.series().len()).filter(|&at| !xy.series()[at].is_rule());
+    let Some(first) = series.next() else {
+        return true;
+    };
+    series.all(|at| places(at).eq(places(first)))
 }
 
 fn points_first(xy: &Xy, across: &str, up: &str) -> Option<FirstRows> {
@@ -307,6 +314,63 @@ fn read_clock(text: &str) -> Option<f64> {
         (value < most).then(|| f64::from(value))
     };
     Some(part(hours, 24)? * HOUR_MS + part(minutes, 60)? * MINUTE_MS)
+}
+
+/// The cell of a value that the user moved (`value-dragging@v1`), and what shall stand there.
+pub fn cell_of(
+    spec: &SpecialSpec,
+    rows: &Read<'_>,
+    moved: &SpecialMove,
+) -> Option<(usize, usize, CellValue)> {
+    let named = |id: &Id| {
+        let mut rows = rows.rows();
+        rows.find(|row| name(*row, 0) == id.as_str().trim())
+    };
+    let (row, column) = match (spec.data(), &moved.item) {
+        (_, SpecialItem::Entry(id)) => {
+            let second = matches!(moved.part, MovedPart::Target | MovedPart::To);
+            (named(id)?, 1 + usize::from(second))
+        }
+        (SpecialData::Events(_), SpecialItem::Value { series, .. }) => {
+            // The chart has the times of a machine in their order, the table in any.
+            let time = moved.from.rem_euclid(DAY_MS);
+            let same = |row: &Row<'_>| {
+                let at = row.text(1).and_then(read_clock);
+                name(*row, 0) == series.as_str() && at == Some(time)
+            };
+            let day = moved.from - time;
+            let last = day + DAY_MS - MINUTE_MS;
+            let at = clock(moved.to.clamp(day, last));
+            return Some((rows.rows().find(same)?.place(), 1, CellValue::Text(at)));
+        }
+        (data, SpecialItem::Value { series, at }) => {
+            let place = match data {
+                SpecialData::Radar(radar) => radar.series().iter().position(|s| s.id == *series),
+                SpecialData::Polar(polar) => polar.series().iter().position(|s| s.id == *series),
+                SpecialData::Xy(xy) if is_shared(xy) => {
+                    xy.series().iter().position(|s| s.id == *series)
+                }
+                SpecialData::Xy(_) => {
+                    let mut rows = rows.rows().filter(|row| name(*row, 0) == series.as_str());
+                    return written(rows.nth(*at)?, 2, moved);
+                }
+                _ => None,
+            };
+            (rows.rows().nth(*at)?, 1 + place?)
+        }
+        _ => return None,
+    };
+    written(row, column, moved)
+}
+
+/// The cell of a row with what the user wants there, if it still has what the chart shows.
+pub fn written(
+    row: Row<'_>,
+    column: usize,
+    moved: &SpecialMove,
+) -> Option<(usize, usize, CellValue)> {
+    let holds = row.number(column) == Some(moved.from);
+    holds.then(|| (row.place(), column, number(moved.to)))
 }
 
 /// The chart `like` from these rows.

@@ -6,7 +6,7 @@ use std::ops::Range;
 use std::str::FromStr;
 
 use super::notation::{self, Kind, Line, NotationError, Word, option, quotes, written};
-use crate::model::base::{SourceHint, SourceOption};
+use crate::model::base::{Id, SourceHint, SourceOption};
 
 /// Says a text by its English form in the language of the user.
 pub(super) type Say<'a> = &'a dyn Fn(&str) -> String;
@@ -130,6 +130,78 @@ impl<'l> Reader<'l> {
         }
         Ok([column, one(self)?])
     }
+}
+
+/// The bytes of the two numbers behind the word `at` of a line, whose first `names` words name the part,
+/// and the numbers.
+fn place_of(own: &[Word], names: usize) -> Option<(Range<usize>, [f32; 2])> {
+    let read = |word: &Word| word.text.parse::<f32>().ok();
+    // `at` can be a name too, but then no two numbers follow it.
+    let mut all = own.get(names..)?.windows(4).rev();
+    all.find_map(|words| {
+        let [at, x, comma, y] = words else {
+            return None;
+        };
+        let word = at.kind == Kind::Plain && at.is("at") && comma.is(",");
+        let to = word.then(|| Some([read(x)?, read(y)?]))??;
+        Some((x.at.start..y.at.end, to))
+    })
+}
+
+/// The change of a text that moves the part `id` by columns and rows: the bytes to replace, and by what.
+/// `lines` has the lines of the parts whose place the text says after it, each with the number of its first
+/// words that name the part; `shown` tells where a part stands. Others that have no place in the text, or
+/// stand elsewhere, get the one at which they are shown, so that only this one moves. The new place lies
+/// within `range`: the lowest and the highest column, and the same for the rows.
+pub(super) fn moved(
+    text: &str,
+    lines: impl IntoIterator<Item = (Vec<Word>, usize)>,
+    shown: impl Fn(&str) -> Option<[f32; 2]>,
+    id: &Id,
+    by: [f32; 2],
+    range: [[f32; 2]; 2],
+) -> Option<(Range<usize>, String)> {
+    if by.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let (mut changes, mut found) = (Vec::new(), false);
+    for (own, names) in lines {
+        let name = own.get(names.checked_sub(1)?)?.name()?;
+        let (mut to, given) = (shown(name)?, place_of(&own, names));
+        if name == id.as_str() {
+            to = [0, 1].map(|i| (to[i] + by[i]).clamp(range[i][0], range[i][1]));
+            found = true;
+        } else if given.as_ref().is_some_and(|(_, place)| *place == to) {
+            continue;
+        }
+        let to = to.map(notation::number).join(", ");
+        changes.push(match given {
+            Some((range, _)) => (range, to),
+            None => {
+                let end = own.last()?.at.end;
+                (end..end, format!(" at {to}"))
+            }
+        });
+    }
+    found.then_some(())?;
+    as_one(text, changes)
+}
+
+/// Several changes of a text as one: the bytes from the first to the last one, and what stands there then.
+/// The changes do not overlap. `None` without one.
+pub(super) fn as_one(
+    text: &str,
+    mut changes: Vec<(Range<usize>, String)>,
+) -> Option<(Range<usize>, String)> {
+    changes.sort_by_key(|(range, _)| (range.start, range.end));
+    let (from, to) = (changes.first()?.0.start, changes.last()?.0.end);
+    let (mut out, mut at) = (String::new(), from);
+    for (range, by) in changes {
+        out.push_str(text.get(at..range.start)?);
+        out.push_str(&by);
+        at = range.end;
+    }
+    Some((from..to, out))
 }
 
 /// The words of each line of a text that can be read, with their bytes in the text. A line with a mistake

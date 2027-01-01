@@ -1,0 +1,40 @@
+# Interface catalog of drag-parts (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model_drawing]
+feature = "drawings"
+moved = "fn moved(text: &str, id: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)>"
+moved_kinds = ["PetriNet", "CommutativeDiagram", "FeynmanDiagram", "Circuit", "Logic", "Figure"]
+moved_onto = "fn moved_onto(text: &str, id: &Id, onto: &Id) -> Option<(Range<usize>, String)>"
+moved_onto_kinds = ["Sets", "Mindmap"]
+sketch = "Sketch::movable_onto(&Id, impl Into<Arc<[Id]>>); Drawing::targets(&Id) -> impl Iterator<Item = &Id>"
+logic = "LogicPart::at(column: usize, row: f32) -> LogicPart; LogicPart::place() -> Option<[f32; 2]>; Logic::set_place(&Id, Option<[f32; 2]>) -> bool"
+figure = "FigurePoint::is_free() -> bool"
+
+[view_graph]
+feature = "drawings"
+event = "DrawingEvent::Dropped { id, onto }; the enum is non_exhaustive"
+
+[notation]
+logic = "each form of a part may have: at COLUMN, ROW"
+
+[part_ids]
+sets = "region/<mask> as before, region/0 wherever there is a frame; entry/<text>, and from the second one with the same text on entry/<text>, the end of a line and its number"
+figure = "point/<number> as before"
+
+[units]
+petri_commutative_feynman = "columns and rows"
+circuit = "points of the grid"
+logic = "columns, and rows of 8 points: half the distance of two inputs of a gate"
+figure = "the units of the figure, downwards as in every drawing"
+
+[errors]
+codes = ["None for a part that is not there, a number that is none, and a place that the text cannot have"]
+
+[limits]
+logic_column = "FARTHEST_LOGIC_COLUMN = 60"
+logic_row = "FARTHEST_LOGIC_ROW = 400.0, upwards and down"
+
+[element_keys]
+gallery = "no new ones"

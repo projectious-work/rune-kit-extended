@@ -8,6 +8,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use rune::{Cursor, Drag, El, Phase, Tx, el};
+use rune_kit::Kit;
 use rune_kit::zoom_pan::{CanvasBounds, DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
 
 #[cfg(feature = "node-editor")]
@@ -15,6 +16,7 @@ pub(super) use self::overview::{Overview, bar, overview, overview_map, overview_
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use crate::view::patterns::Fold;
 use crate::view::render::{Roll, rolled};
+use crate::view::tokens::measures;
 
 /// How a drawing is looked at.
 #[derive(Debug, Default)]
@@ -275,6 +277,27 @@ impl Board {
     pub(super) fn nudge(&mut self, by: [f32; 2], tx: &mut Tx) {
         self.take(tx);
         self.pan(by, tx);
+    }
+
+    /// Pans while something is dragged near an edge, so that it can go to a place out of view.
+    #[cfg(any(feature = "drawings", feature = "node-editor"))]
+    pub(super) fn follow_edge(&mut self, drag: &Drag, kit: &Kit, tx: &mut Tx) {
+        let layout = measures(kit);
+        let (edge, step) = (layout.space.section, layout.space.control);
+        let by = [(drag.x, drag.w), (drag.y, drag.h)].map(|(at, far)| {
+            if far < 4.0 * edge {
+                0.0
+            } else if at < edge {
+                step
+            } else if at > far - edge {
+                -step
+            } else {
+                0.0
+            }
+        });
+        if by != [0.0; 2] {
+            self.nudge(by, tx);
+        }
     }
 
     /// Pans. What Rune does not go takes back what a change moved, so that every side can be reached.

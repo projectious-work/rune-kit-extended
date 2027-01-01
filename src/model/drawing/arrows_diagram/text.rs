@@ -1,10 +1,13 @@
 //! A commutative diagram as text: one line for each object and each arrow (`diagram-texts`).
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use super::super::links::completed;
 use super::super::notation::{NotationError, Word, before_caret, exact, lines, quotes};
-use super::super::parts::{Aid, FARTHEST, NOT_DRAWN, Reader, Say, apart, free, guide, readable};
+use super::super::parts::{
+    Aid, FARTHEST, NOT_DRAWN, Reader, Say, apart, free, guide, moved, readable,
+};
 #[cfg(test)]
 use super::super::parts::{helps, offered};
 use super::{
@@ -231,6 +234,21 @@ impl CommutativeDiagram {
             out.push_str(&line(way, "=>", &cell.label, cell.side, ""));
         }
         out
+    }
+
+    /// The change of a text that moves the object `id` by columns and rows, after the user dragged it: the
+    /// bytes to replace, and by what. Objects without a place get the one at which they stand, so that only
+    /// this one moves.
+    pub fn moved(text: &str, id: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)> {
+        let objects = CommutativeDiagram::parse(text).ok()?.objects;
+        let shown = |name: &str| {
+            let own = objects.iter().find(|o| o.id.as_str() == name);
+            own.map(|object| object.place)
+        };
+        let arrow = |words: &[Word]| words.iter().any(|w| w.is("->") || w.is("=>"));
+        let lines = readable(text).filter(|words| !arrow(words));
+        let lines = lines.map(|words| (words, 1));
+        moved(text, lines, shown, id, by, [[0.0, MOST_COLUMNS]; 2])
     }
 
     /// What can stand at the byte `caret` of the text of a diagram. `say` gives the details in the language
@@ -603,6 +621,25 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "A \"$A$\" at 0, 0\nB pullback at 2, 0.5\nC\n\nf: A -> B \"$\\bar f$\" epi dashed bend -30 left # up\nA -> B \"g\" inclusion\nA -> B\nC -> C equal\nf => \"A -> B 2\" \"$\\alpha$\" on\n";
+
+    #[test]
+    fn a_drag_changes_only_a_place() {
+        let after = |text: &str, id: &str, by: [f32; 2]| {
+            let (range, with) = CommutativeDiagram::moved(text, &Id::new(id), by)?;
+            let mut text = text.to_owned();
+            text.replace_range(range, &with);
+            Some(text)
+        };
+        let text = "A at 0, 0\nB at 1, 0 # right\nC\nf: A -> B\nB -> C";
+        let moved = after(text, "B", [0.5, 1.0]).unwrap();
+        let first = CommutativeDiagram::parse(text).unwrap();
+        let now = CommutativeDiagram::parse(&moved).unwrap();
+        assert!(moved.contains("B at 1.5, 1 # right\n"), "{moved}");
+        assert_eq!(first.objects[2].place, now.objects[2].place);
+        // No object stands before the first column.
+        let back = after(text, "B", [-3.0, -3.0]).unwrap();
+        assert!(back.contains("B at 0, 0 #"), "{back}");
+    }
 
     #[test]
     fn a_text_reads_the_same_after_it_was_written() {

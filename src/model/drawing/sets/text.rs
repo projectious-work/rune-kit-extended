@@ -1,8 +1,11 @@
 //! A diagram of sets as text: one line for each set and each region (`figure-texts`).
 
+use std::ops::Range;
+
 use super::{MOST_SET_ENTRIES, MOST_SETS, SetItem, SetRegion, Sets, outline};
 use crate::model::base::{Id, SourceHint, SourceOption};
-use crate::model::drawing::notation::{NotationError, quotes};
+use crate::model::drawing::notation::{Kind, NotationError, Word, quotes};
+use crate::model::drawing::parts::{as_one, readable};
 use crate::model::drawing::phrase::{
     Extra, Form, Read, Say, Scale, Slot, Speech, Start, add_words, listed, names, numbers, text,
     texts,
@@ -163,6 +166,117 @@ impl Sets {
         out
     }
 
+    /// The change of a text that puts an entry into another region, after the user dropped it there: the
+    /// bytes to replace, and by what. `id` and `onto` are the parts of the drawing. `None` if one of them
+    /// is not there, if it is in that region already, or if that one is full.
+    pub fn moved_onto(text: &str, id: &Id, onto: &Id) -> Option<(Range<usize>, String)> {
+        let sets = Sets::parse(text).ok()?;
+        let mut entries = sets.all_entries();
+        let (from, n, _) = entries.find(|(m, n, _)| sets.entry_id(*m, *n).as_ref() == Some(id))?;
+        let onto = onto
+            .as_str()
+            .strip_prefix("region/")?
+            .parse::<usize>()
+            .ok()?;
+        let there = onto == 0 && sets.around.is_some()
+            || sets.places().any(|(mask, _)| onto != 0 && mask == onto);
+        (there && onto != from).then_some(())?;
+        let lines: Vec<_> = readable(text).collect();
+        let line = |mask| lines.iter().find(|words| sets.line_of(words) == Some(mask));
+        let (own, target) = (line(from)?, line(onto));
+        let colon = own.iter().position(|w| w.kind == Kind::Sign && w.is(":"))?;
+        let listed: Vec<&[Word]> = own[colon + 1..].split(|w| w.kind == Kind::Sign).collect();
+        let words = listed.get(n)?;
+        let entry = text.get(words.first()?.at.start..words.last()?.at.end)?;
+        let end = own.last()?.at.end;
+        let behind = text[end..].split('\n').next().unwrap_or_default();
+
+        let mut changes = Vec::new();
+        let mut line = None;
+        match target {
+            Some(target) => {
+                let lists = target.iter().any(|w| w.kind == Kind::Sign && w.is(":"));
+                let sign = if lists { "," } else { ":" };
+                let end = target.last()?.at.end;
+                changes.push((end..end, format!("{sign} {entry}")));
+            }
+            None => {
+                let ids = (0..sets.items.len()).filter(|at| onto & (1 << at) != 0);
+                let ids = super::super::phrase::listed(ids.map(|at| sets.items[at].id.as_str()));
+                line = Some(match onto {
+                    0 => format!("outside: {entry}"),
+                    _ => format!("in {ids}: {entry}"),
+                });
+            }
+        }
+        let first = own[0].at.start;
+        if listed.len() > 1 {
+            // With the comma before it, or with the one behind it.
+            let range = match n.checked_sub(1) {
+                Some(before) => listed[before].last()?.at.end..words.last()?.at.end,
+                None => words.first()?.at.start..listed[1].first()?.at.start,
+            };
+            changes.push((range, String::new()));
+        } else if sets.content(from)?.value.is_some()
+            || sets.is_shown_marked(from)
+            || !behind.trim().is_empty()
+        {
+            // The line says more than what is in it.
+            changes.push((own[colon - 1].at.end..end, String::new()));
+        } else if let Some(line) = line.take() {
+            changes.push((first..end, line));
+        } else {
+            let line_end = end + behind.len();
+            let begin = text[..first].rfind('\n').map_or(0, |at| at + 1);
+            changes.push(if line_end < text.len() {
+                (begin..line_end + 1, String::new())
+            } else {
+                (begin.saturating_sub(1)..line_end, String::new())
+            });
+        }
+        if let Some(line) = line {
+            let end = end + behind.trim_end().len();
+            changes.push((end..end, format!("\n{line}")));
+        }
+        let change = as_one(text, changes)?;
+        // A region can be full, or too small where the areas are in proportion.
+        let mut next = text.to_owned();
+        next.replace_range(change.0.clone(), &change.1);
+        Sets::parse(&next).ok().map(|_| change)
+    }
+
+    fn is_shown_marked(&self, mask: usize) -> bool {
+        self.content(mask).is_some_and(SetRegion::is_marked)
+    }
+
+    /// The region that a line is about.
+    fn line_of(&self, words: &[Word]) -> Option<usize> {
+        let word = words.first().filter(|w| w.kind == Kind::Plain)?;
+        // Else it is a set with such a name.
+        if words.get(1).is_some_and(|w| w.is("set"))
+            && !self.items.iter().any(|i| i.id.as_str() == "set")
+        {
+            return None;
+        }
+        if word.is("outside") {
+            return Some(0);
+        }
+        word.is("in").then_some(())?;
+        let mut mask = 0;
+        for pair in words[1..].chunks(2) {
+            let name = pair[0].name()?;
+            mask |= 1
+                << self
+                    .items
+                    .iter()
+                    .position(|item| item.id.as_str() == name)?;
+            if !pair.get(1).is_some_and(|sign| sign.is(",")) {
+                break;
+            }
+        }
+        Some(mask)
+    }
+
     /// What can stand at the byte `caret` of the text of a diagram of sets. `say` gives the details in
     /// the language of the user, such as
     /// [`DrawingMessages::say`](crate::view::messages::DrawingMessages::say).
@@ -264,6 +378,56 @@ outside value -3: Stone
         }
         let long = format!("A set\nin A: x{}", ", x".repeat(MOST_SET_ENTRIES));
         assert_eq!(wrong(Sets::parse, &long).1, ENTRIES);
+    }
+
+    #[test]
+    fn an_entry_goes_into_another_region() {
+        let after = |text: &str, id: &str, onto: &str| {
+            let (range, with) = Sets::moved_onto(text, &Id::new(id), &Id::new(onto))?;
+            let mut text = text.to_owned();
+            text.replace_range(range, &with);
+            Some(text)
+        };
+        let sets = "A set\nB set\n";
+        for (lines, id, onto, then) in [
+            (
+                "in A: x, Red fox, z\nin B: y",
+                "Red fox",
+                2,
+                "in A: x, z\nin B: y, Red fox",
+            ),
+            (
+                "in A: x, y # a\nin B marked",
+                "x",
+                2,
+                "in A: y # a\nin B marked: x",
+            ),
+            ("in A: x, y # a", "y", 3, "in A: x # a\nin A, B: y"),
+            // A line that says nothing more goes, or becomes the new one.
+            ("in A: x\nin B: y\n", "x", 2, "in B: y, x\n"),
+            ("in B: y\nin A: \"a, b\"", "a, b", 2, "in B: y, \"a, b\""),
+            ("in A: x\n", "x", 3, "in A, B: x\n"),
+            ("in A value 2: x\n", "x", 3, "in A value 2\nin A, B: x\n"),
+            ("in A: x # a\n", "x", 3, "in A # a\nin A, B: x\n"),
+            ("around \"U\"\nin A: x", "x", 0, "around \"U\"\noutside: x"),
+            ("around \"U\"\noutside: x", "x", 1, "around \"U\"\nin A: x"),
+        ] {
+            let text = format!("{sets}{lines}");
+            let moved = after(&text, &format!("entry/{id}"), &format!("region/{onto}"));
+            assert_eq!(moved, Some(format!("{sets}{then}")), "{lines}");
+        }
+        let text = format!("{sets}in A: x\nin B: x");
+        let moved = after(&text, "entry/x\n2", "region/3").unwrap();
+        assert_eq!(moved, format!("{sets}in A: x\nin A, B: x"));
+        for (id, onto) in [("x", 1), ("y", 2), ("x", 0), ("x", 4)] {
+            let moved = after(&text, &format!("entry/{id}"), &format!("region/{onto}"));
+            assert_eq!(moved, None, "{id} {onto}");
+        }
+        let full = format!(
+            "{sets}in A: a\nin B: x{}",
+            ", x".repeat(MOST_SET_ENTRIES - 1)
+        );
+        assert_eq!(after(&full, "entry/a", "region/2"), None);
     }
 
     #[test]

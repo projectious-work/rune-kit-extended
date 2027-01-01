@@ -8,7 +8,7 @@ use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::say;
-use super::{Action, Sample, Shelf, Source};
+use super::{Action, Goal, Sample, Shelf, Source};
 
 /// A battery that feeds a light and a motor through a switch.
 const LAMP: &str = r#"U1 battery 0, 0 -> 0, 5 value "9 V"
@@ -172,6 +172,7 @@ fn followed(old: &Logic, mut new: Logic) -> Logic {
         if part.kind() == LogicKind::Input && same.value(part.id()) != new.value(part.id()) {
             same.toggle(part.id());
         }
+        same.set_place(part.id(), part.place());
     }
     let mut blocks = new.parts().iter().filter(|p| p.kind() == LogicKind::Block);
     let told = blocks.any(|part| new.value(part.id()).is_some());
@@ -321,6 +322,16 @@ impl Shelf for Circuits {
         };
         self.write(shown, change)?;
         Some(told.into())
+    }
+
+    fn moved(&mut self, shown: usize, part: &Id, to: Goal<'_>) -> bool {
+        let Goal::By(by) = to else { return false };
+        let text = self.drafts[shown].text();
+        let change = match &self.shown[shown] {
+            Shown::Circuit(_) => Circuit::moved(text, part, by),
+            Shown::Logic(_) => Logic::moved(text, part, by),
+        };
+        change.is_some_and(|(range, by)| self.drafts[shown].replace(range, &by))
     }
 
     fn activated(&mut self, shown: usize, part: &str) -> Option<String> {

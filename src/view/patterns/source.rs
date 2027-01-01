@@ -106,12 +106,12 @@ impl<S: 'static> Link<S> {
             self.announce(s, tx);
             return true;
         }
-        let Some(choice) = draft.open_choice() else {
-            return false;
-        };
         if mods.ctrl || mods.cmd || mods.alt || mods.shift {
             return false;
         }
+        let Some(choice) = draft.open_choice() else {
+            return event.key == Key::Enter && self.end_line(s, tx);
+        };
         let (count, active) = (choice.options.len(), choice.active);
         let to = match event.key {
             Key::Down => active.map_or(0, |at| (at + 1) % count),
@@ -119,7 +119,7 @@ impl<S: 'static> Link<S> {
             // Without a choice Enter ends the line, and Tab takes the first one.
             Key::Enter if active.is_none() => {
                 draft.choice = None;
-                return false;
+                return self.end_line(s, tx);
             }
             Key::Enter | Key::Tab => {
                 let taken = choice.option(active.unwrap_or(0));
@@ -139,6 +139,15 @@ impl<S: 'static> Link<S> {
         }
         self.announce(s, tx);
         true
+    }
+
+    /// Begins a line as far in as the one before it.
+    fn end_line(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let ended = (self.draft)(s).is_some_and(SourceDraft::new_line);
+        if ended {
+            self.typed(s, tx);
+        }
+        ended
     }
 
     /// Says which entry of the list is chosen.

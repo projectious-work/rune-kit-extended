@@ -31,6 +31,9 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
   **Roadmap** and **Calendar** move tasks and their ends. **Undo** takes steps back, **Reset** brings the plan of the
   start back. On **Resources** and **Capacity** (`#resources`, `#capacity`) drag work to other days or to someone else,
   change its amount, add and remove people. On **Portfolio** (`#portfolio`) drag a project to another time.
+- **Drawings** (`#state-machines`, `#circuits`, `#geometry`, `#mind-maps`, `#proofs`, `#feynman`): drag a part to another
+  place, or move it with Alt and the arrow keys; the text beside it changes too. An entry of a set goes into another set, a
+  concept of a mind map onto another one.
 - **Board** (group Planning, `#board`): move cards by drag, buttons or keys. The gallery refuses a move from **To do**
   straight to **Done** and says why; **Undo last move** takes accepted moves back.
 - **Network** (group Planning, `#network`): the plan of the **Project** workbench as a network of its dependencies,

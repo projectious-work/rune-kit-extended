@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::links::{Form, Link, Ways, completed, draw, places};
+use super::links::{Form, Link, Ways, completed, draw, pitch, places};
 use super::sketch::{Anchor, Area, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 use crate::model::base::{Id, ModelError};
 
@@ -15,6 +15,8 @@ pub const MOST_ARCS: usize = 5_000;
 /// The radius of a token and the most tokens that show as dots; more show as a number.
 const TOKEN: f32 = 3.5;
 const DOTS: u32 = 9;
+/// The part of a column or a row in which a place or a transition moves.
+const STEP: f32 = 0.25;
 
 /// A place of a [`PetriNet`], which holds tokens.
 #[derive(Clone, Debug, PartialEq)]
@@ -347,6 +349,23 @@ fn dots(count: u32) -> Vec<[f32; 2]> {
     out
 }
 
+impl PetriNet {
+    /// How much there is of each, for those who do not see the drawing.
+    fn summary(&self, pen: &Sketch<'_>) -> String {
+        let tokens: u64 = self.now.iter().map(|n| u64::from(*n)).sum();
+        let values = [
+            ("places", self.places.len().to_string()),
+            ("transitions", self.gates.len().to_string()),
+            ("tokens", tokens.to_string()),
+        ];
+        let values = values
+            .each_ref()
+            .map(|(name, value)| (*name, value.as_str()));
+        let said = "Places: {places}, transitions: {transitions}, tokens: {tokens}";
+        pen.words(said, &values)
+    }
+}
+
 impl Picture for PetriNet {
     fn sketch(&self, pen: &mut Sketch<'_>) {
         let space = pen.spacing();
@@ -382,6 +401,13 @@ impl Picture for PetriNet {
         let Ok(nodes) = places(&given, &forms, &links, pen) else {
             return;
         };
+        if given.iter().all(Option::is_some) {
+            let unit = pitch(&forms, &links, pen);
+            let ids = self.places.iter().map(|p| &p.id);
+            for id in ids.chain(self.gates.iter().map(|g| &g.id)) {
+                pen.movable(id, unit, STEP);
+            }
+        }
         let mut ways = Ways::new(&nodes);
         let lines = ways.lead(&links);
         draw(&links, &lines, &nodes, pen);
@@ -436,16 +462,6 @@ impl Picture for PetriNet {
             let detail = self.gate_detail(at, can, pen);
             pen.part(&gate.id, gate.name.clone(), detail, area);
         }
-        let tokens: u64 = self.now.iter().map(|n| u64::from(*n)).sum();
-        let values = [
-            ("places", count.to_string()),
-            ("transitions", self.gates.len().to_string()),
-            ("tokens", tokens.to_string()),
-        ];
-        let values = values
-            .each_ref()
-            .map(|(name, value)| (*name, value.as_str()));
-        let said = "Places: {places}, transitions: {transitions}, tokens: {tokens}";
-        pen.summarize(pen.words(said, &values));
+        pen.summarize(self.summary(pen));
     }
 }

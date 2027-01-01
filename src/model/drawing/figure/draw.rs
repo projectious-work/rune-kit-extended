@@ -171,6 +171,19 @@ struct Text {
     tone: Tone,
 }
 
+/// How far a point goes at least in a drag, in points.
+const LEAST: f64 = 4.0;
+
+/// The smallest of 1, 2 and 5, and of their tenths and so on, that is seen with this unit.
+fn step(unit: f32) -> f32 {
+    let least = LEAST / f64::from(unit);
+    let ten = 10f64.powf(least.log10().floor());
+    // What is a little less from counting is as good.
+    let found = [1.0, 2.0, 5.0].map(|n| n * ten);
+    let found = found.into_iter().find(|step| *step >= least * 0.999);
+    found.unwrap_or(10.0 * ten) as f32
+}
+
 impl Picture for Figure {
     fn sketch(&self, pen: &mut Sketch<'_>) {
         let mut drawer = Drawer {
@@ -684,10 +697,13 @@ impl Drawer<'_, '_, '_> {
                 .text(at, Anchor::Middle, &name, Type::Label, Tone::Ink);
         }
         if !name.is_empty() || point.has_dot() {
-            let id = format!("point/{at}");
+            let id = Id::new(format!("point/{at}"));
             let detail = self.where_it_is(point.id());
-            self.pen
-                .part(&Id::new(id), name, detail, Area::Disc(place, 10.0));
+            self.pen.part(&id, name, detail, Area::Disc(place, 10.0));
+            if point.is_free() {
+                let unit = self.figure.unit();
+                self.pen.movable_by(&id, unit, unit.map(step));
+            }
         }
     }
 

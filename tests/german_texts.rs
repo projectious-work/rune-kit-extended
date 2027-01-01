@@ -43,10 +43,10 @@ use rune_kit_extended::view::messages::{
     CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
-    NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages, PeopleMessages,
-    PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages, PrintMessages,
-    ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
+    PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages,
+    PrintMessages, ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -111,6 +111,7 @@ fn tables() -> Vec<Table> {
         CanvasRemarkMessages
         SwimlaneMessages
         PeopleMessages
+        MoveMessages
         SourceMessages
         MobileMessages
         CanvasTableMessages

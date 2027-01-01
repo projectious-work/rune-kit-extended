@@ -4,6 +4,7 @@
 use crate::model::chart::{Dumbbell, Dumbbells};
 use crate::model::plot::{Axis, MarkerShape};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Sign};
+use crate::view::charts::special::rail::{MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, share};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -64,11 +65,31 @@ impl Dumbbells {
     }
 
     /// The signs of a row and the line between them. The place of the one that says most.
-    fn signs(&self, row: &Dumbbell, [x, y, wide]: [f32; 3], sheet: &mut Sheet<'_>) -> [f32; 2] {
+    fn signs(&self, item: usize, [x, y, wide]: [f32; 3], sheet: &mut Sheet<'_>) -> [f32; 2] {
+        let row = &self.rows()[item];
         let gaps = sheet.gaps;
         let place = |v: f64| x + wide * share(v, self.ends()).clamp(0.0, 1.0);
         let [from, to] = [row.from, row.to].map(|v| Dumbbells::finite(v).map(place));
         let size = gaps.sign * SIGN;
+        let values = [
+            (MovedPart::To, row.to, to),
+            (MovedPart::From, row.from, from),
+        ];
+        for (part, value, at) in values {
+            if let Some((value, at)) = value.zip(at) {
+                sheet.rail(Rail {
+                    item,
+                    part,
+                    value,
+                    way: Way::Line {
+                        places: [[x, y], [x + wide, y]],
+                        ends: self.ends(),
+                        open: false,
+                    },
+                    mark: [[at, y]; 2],
+                });
+            }
+        }
         if let (Some(a), Some(b)) = (from, to) {
             sheet.line(vec![[a, y], [b, y]], 2.0 * gaps.strong, Paint::Thin(0));
         }
@@ -156,7 +177,7 @@ impl Kind for Dumbbells {
             };
             let track = vec![[left, y], [left + plot, y]];
             sheet.line(track, gaps.strong, Paint::Grid);
-            let anchor = self.signs(row, [left, y, plot], sheet);
+            let anchor = self.signs(i, [left, y, plot], sheet);
             let (from, to) = (words.reading(row.from), words.reading(row.to));
             let after = wide - columns.to - columns.between;
             sheet.say(&to, Voice::Strong, [wide, said], [1.0, 0.5]);
@@ -189,6 +210,12 @@ impl Kind for Dumbbells {
             row.difference()
                 .map_or_else(|| words.texts.missing.clone(), |d| words.computed(d)),
         ]
+    }
+
+    fn moved(&self, part: MovedPart, value: f64, words: &Words<'_>) -> String {
+        let [from, to] = self.names();
+        let name = if part == MovedPart::From { from } else { to };
+        words.pair(name, &words.value(value))
     }
 
     fn legend(&self, _: &Look<'_>) -> Vec<Entry> {

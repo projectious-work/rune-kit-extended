@@ -3,6 +3,7 @@
 use crate::model::chart::{Polar, PolarMark, PolarZero};
 use crate::model::plot::Axis;
 use crate::view::charts::special::kind::{Entry, Kind, Look, Runs, Sign, Step, looks};
+use crate::view::charts::special::rail::{MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{
     Area, Paint, Sheet, Voice, arc, outward, polar, share, ticks,
 };
@@ -123,6 +124,20 @@ impl Kind for Polar {
                 Some((self.turn(angle) as f32, radius * along))
             };
             let first = runs.start(s);
+            let rail = |point: usize, turn: f32, far: f32, mark: [f32; 2]| {
+                let value = series.points[point].1.filter(|v| v.is_finite())?;
+                Some(Rail {
+                    item: first + point,
+                    part: MovedPart::Value,
+                    value,
+                    way: Way::Line {
+                        places: [center, polar(center, radius, turn)],
+                        ends: self.ends(),
+                        open: false,
+                    },
+                    mark: mark.map(|turn| polar(center, far, turn)),
+                })
+            };
             if series.mark == PolarMark::Sectors {
                 let number = sectors.iter().position(|&o| o == s).unwrap_or(0) as f32;
                 let shift = (number - (sectors.len() as f32 - 1.0) / 2.0) * slot;
@@ -140,6 +155,8 @@ impl Kind for Polar {
                     sheet.dashed(around.clone(), gaps.outline, pattern, Paint::Series(s));
                     let anchor = polar(center, far, turn + shift);
                     sheet.spot(first + i, Area::Inside(around), anchor);
+                    let rail = rail(i, turn + shift, far, turns);
+                    rail.into_iter().for_each(|rail| sheet.rail(rail));
                 }
                 continue;
             }
@@ -162,6 +179,8 @@ impl Kind for Polar {
                 let at = polar(center, far, turn);
                 line.push(at);
                 sheet.spot(first + i, Area::Dot(at), at);
+                let rail = rail(i, turn, far, [turn; 2]);
+                rail.into_iter().for_each(|rail| sheet.rail(rail));
                 if series.mark == PolarMark::Points {
                     sheet.sign(at, gaps.sign, shape, Paint::Series(s));
                 }

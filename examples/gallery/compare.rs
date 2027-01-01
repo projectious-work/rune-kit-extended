@@ -18,9 +18,12 @@ use super::patterns::{note, words};
 use super::tabled::{
     First, Made, Read, Table, Tabled, cells, dates, name, named, names, series, short, with,
 };
+use super::values::Order;
 use super::{Gallery, export, layout, space, tabled};
 
 const HEIGHT: f32 = 380.0;
+/// How many of the tables, from the first on, take values that the user moves in the chart.
+const MOVED: usize = 4;
 /// The width of the choice how the bars stand.
 const CHOICE: f32 = 280.0;
 /// The ways to put the bars together.
@@ -381,7 +384,11 @@ fn framed(state: &Gallery, k: &Kit, lead: &str, chart: El, at: usize, below: Opt
         .self_stretch()
         .gap(space::of(k).group)
         .child(words(k, lead))
-        .child(tabled::beside(state, k, TABLES[at].id, chart))
+        .child(if at < MOVED {
+            tabled::movable(state, k, TABLES[at].id, chart)
+        } else {
+            tabled::beside(state, k, TABLES[at].id, chart)
+        })
         .children(below)
 }
 
@@ -417,8 +424,16 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
         "The line joins the two values of a team.",
         "The area of a bubble is the budget.",
     ][N];
-    let chart =
-        ChartView::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N]).build(state, k);
+    let order = if N == 3 {
+        Order::Grouped
+    } else {
+        Order::Listed
+    };
+    let chart = ChartView::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N])
+        .on_move(move |g, moved, _| {
+            tabled::moved(g, TABLES[N].id, order, moved.series.as_str(), &moved);
+        })
+        .build(state, k);
     let key = format!("compare/{N}");
     let chart = export::on(state, k, &key, |g| &own(g).charts[N], chart);
     framed(state, k, lead, chart, N, None)

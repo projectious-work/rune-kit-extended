@@ -1,14 +1,21 @@
 //! How a logic diagram looks.
 
-use super::arrange::{BUBBLE, Measured, OR_BACK, places};
-use super::{GateKind, Logic, LogicKind, LogicPart, Norm};
+use std::sync::Arc;
+
+use super::arrange::{BUBBLE, Measured, OR_BACK, ROW, ROW_STEP, places};
+use super::{
+    FARTHEST_LOGIC_COLUMN, FARTHEST_LOGIC_ROW, GateKind, Logic, LogicKind, LogicPart, Norm,
+};
 use crate::model::drawing::circuit::write::{listed, said, spoken, width, write};
+use crate::model::drawing::grip::Lane;
 use crate::model::drawing::{
     Anchor, Area, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight, arc, bezier,
 };
 
 /// The corners of a block.
 const ROUND: f32 = 2.0;
+/// How far apart columns beyond the last one are, while something is dragged there.
+const FURTHER: f32 = 80.0;
 
 fn word(kind: LogicKind) -> &'static str {
     match kind {
@@ -287,6 +294,24 @@ impl Picture for Logic {
                 }
             }
         }
+        let rows = Lane {
+            at: vec![places.top],
+            first: 0.0,
+            gap: ROW,
+            step: ROW_STEP,
+            range: [-FARTHEST_LOGIC_ROW, FARTHEST_LOGIC_ROW],
+        };
+        // What takes a signal begins at column 1.
+        let lanes = [0.0, 1.0].map(|first| {
+            let columns = Lane {
+                at: places.columns.clone(),
+                first: 0.0,
+                gap: FURTHER,
+                step: 1.0,
+                range: [first, FARTHEST_LOGIC_COLUMN as f32],
+            };
+            Arc::new([columns, rows.clone()])
+        });
         for (at, part) in self.parts.iter().enumerate() {
             let (shape, place) = (&places.shapes[at], places.parts[at]);
             match part.kind {
@@ -304,6 +329,8 @@ impl Picture for Logic {
             let area = Area::Rect([place[0], place[1] - h / 2.0, w, h]);
             let (name, detail) = (self.name(at, pen), self.detail(at, pen));
             pen.part(&part.id, name, detail, area);
+            let from = [places.column[at] as f32, (place[1] - places.top) / ROW];
+            pen.movable_between(&part.id, from, &lanes[usize::from(!part.inputs.is_empty())]);
         }
         let count = self.parts.len().to_string();
         pen.summarize(pen.words("Parts: {count}", &[("count", &count)]));

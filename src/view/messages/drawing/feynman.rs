@@ -202,8 +202,4 @@ pub(super) const GERMAN: super::Texts = &[
         "bends to the left; a minus to the right",
         "biegt sich nach links; mit einem Minus nach rechts",
     ),
-    (
-        "its column and row; with one for all points nothing is arranged",
-        "seine Spalte und Zeile; haben alle Punkte eine, wird nichts angeordnet",
-    ),
 ];

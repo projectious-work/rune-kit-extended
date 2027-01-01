@@ -168,7 +168,14 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
             }
             Area::Region(rings) => {
                 let rings = rings.iter().map(|ring| self.places(ring));
-                let band = pen(BAND * self.scale.max(0.6), 0.6);
+                let wide = BAND * self.scale.max(0.6);
+                let [_, _, w, h] = area.bounds();
+                // A band would fill what is hardly wider than itself.
+                let band = if w.min(h) * self.scale < 5.0 * wide {
+                    frame
+                } else {
+                    pen(wide, 0.6)
+                };
                 out.extend(rings.map(|ring| Drawn::Closed(ring, band)));
             }
             Area::Disc(..) | Area::Rect(_) => {

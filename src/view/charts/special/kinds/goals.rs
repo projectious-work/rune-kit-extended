@@ -3,6 +3,7 @@
 use crate::model::chart::{Gauge, Goal, Goals};
 use crate::model::plot::StrokePattern;
 use crate::view::charts::special::kind::{Entry, Kind, Look, QUALITIES, Sign};
+use crate::view::charts::special::rail::{MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, polar};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -87,6 +88,14 @@ fn legend<'a>(
     out
 }
 
+fn moved(part: MovedPart, value: f64, words: &Words<'_>) -> String {
+    let name = match part {
+        MovedPart::Target => &words.texts.target,
+        _ => &words.texts.value,
+    };
+    words.pair(name, &words.value(value))
+}
+
 fn value_of(goal: &Goal) -> Option<f64> {
     goal.value.filter(|v| v.is_finite())
 }
@@ -119,6 +128,18 @@ impl Kind for Gauge {
         let ring = radius * RING;
         let track = [inner - ring - gaps.hairline, radius - ring - gaps.hairline];
         sheet.arc(center, track, [-REACH, REACH], Paint::Grid);
+        // The value fills the track to here, and the target is a line across it.
+        let rail = |part, value: f64, radii: [f32; 2]| Rail {
+            item: 0,
+            part,
+            value,
+            way: Way::Arc {
+                center,
+                turns: [-REACH, REACH],
+                ends: goal.scale,
+            },
+            mark: radii.map(|r| polar(center, r, turn(goal.along(value)))),
+        };
         let mut from = 0.0;
         for band in &goal.bands {
             let to = goal.along(band.to);
@@ -141,10 +162,12 @@ impl Kind for Gauge {
                 [-REACH, turn(goal.along(value))],
                 Paint::Series(0),
             );
+            sheet.rail(rail(MovedPart::Value, value, track));
         }
         if let Some(target) = goal.target {
             let at = turn(goal.along(target));
             let mark = [track[0] - gaps.control, radius + gaps.hairline];
+            sheet.rail(rail(MovedPart::Target, target, mark));
             let mark = mark.map(|r| polar(center, r, at)).to_vec();
             sheet.line(mark, gaps.strong, Paint::Text);
         }
@@ -191,6 +214,10 @@ impl Kind for Gauge {
         cells(self.goal(), words)
     }
 
+    fn moved(&self, part: MovedPart, value: f64, words: &Words<'_>) -> String {
+        moved(part, value, words)
+    }
+
     fn legend(&self, look: &Look<'_>) -> Vec<Entry> {
         let (goal, words) = (self.goal(), &look.words);
         let mut out = legend(std::iter::once(goal), Paint::Quality, words);
@@ -213,9 +240,21 @@ impl Kind for Gauge {
 }
 
 /// Draws the bar of one goal in `[left, top, width, height]`.
-fn bar(goal: &Goal, [left, top, wide, high]: [f32; 4], sheet: &mut Sheet<'_>) {
+fn bar(item: usize, goal: &Goal, [left, top, wide, high]: [f32; 4], sheet: &mut Sheet<'_>) {
     let gaps = sheet.gaps;
     let x = |value: f64| left + wide * goal.along(value) as f32;
+    let middle = top + high / 2.0;
+    let rail = |part, value: f64, share: f32| Rail {
+        item,
+        part,
+        value,
+        way: Way::Line {
+            places: [[left, middle], [left + wide, middle]],
+            ends: goal.scale,
+            open: false,
+        },
+        mark: [-0.5, 0.5].map(|side| [x(value), middle + side * high * share]),
+    };
     if goal.bands.is_empty() {
         sheet.rect([left, top, wide, high], Paint::Grid);
     }
@@ -240,8 +279,10 @@ fn bar(goal: &Goal, [left, top, wide, high]: [f32; 4], sheet: &mut Sheet<'_>) {
             thick,
         ];
         sheet.rect(rect, Paint::Series(0));
+        sheet.rail(rail(MovedPart::Value, value, VALUE));
     }
     if let Some(target) = goal.target {
+        sheet.rail(rail(MovedPart::Target, target, TARGET));
         let (at, long) = (x(target), high * TARGET);
         let from = top + (high - long) / 2.0;
         // A ground around it keeps it apart from the bar.
@@ -305,7 +346,7 @@ impl Kind for Goals {
         for (i, goal) in goals.iter().enumerate() {
             let start = i as f32 * row + (row - under - over - tall) / 2.0;
             let top = start + over;
-            bar(goal, [left, top, room, tall], sheet);
+            bar(i, goal, [left, top, room, tall], sheet);
             let (name_y, align_y) = if above {
                 (start, 0.0)
             } else {
@@ -340,6 +381,10 @@ impl Kind for Goals {
 
     fn cells(&self, at: usize, words: &Words<'_>) -> Vec<String> {
         cells(&self.goals()[at], words)
+    }
+
+    fn moved(&self, part: MovedPart, value: f64, words: &Words<'_>) -> String {
+        moved(part, value, words)
     }
 
     fn legend(&self, look: &Look<'_>) -> Vec<Entry> {

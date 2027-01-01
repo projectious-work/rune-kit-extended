@@ -1,0 +1,44 @@
+slug = "drag-parts"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Nothing new beside the parts that are there; the drawings say what can be moved, and their texts learn where it went."
+module = "It stands in the modules for drawings and for graphs that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; texts stay with the application."
+process = "Each drag is one action of the user, whose result shows at once."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A switch is dragged"
+caption = "The outline shows where the part will be. When it is let go, its wires follow and the text at the right changes."
+alt = "In the dark appearance, at the left a circuit with a battery, a switch, a light and a motor; the switch has a frame, and a second frame stands below it. At the right the text with one line for each part."
+file = "design/circuit.png"
+
+[[view]]
+kind = "screen"
+title = "An animal goes into another set"
+caption = "The region below the pointer stands out. When the word is let go, it moves to the line of that region."
+alt = "At the left two circles that cover each other, with the names of animals; the region in the middle has an outline. At the right the text with the sets and what is in them."
+file = "design/sets.png"
+
+[[view]]
+kind = "screen"
+title = "A gate with a place of its own"
+caption = "Only the gate that was dragged gets a place in the text. The wires find their way to it."
+alt = "At the left a latch of two gates of which the lower one stands farther down. At the right its text, in which the line of that gate ends with a column and a row."
+file = "design/logic.png"

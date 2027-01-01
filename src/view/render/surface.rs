@@ -5,6 +5,8 @@ use std::rc::Rc;
 use rune::{El, Tx, canvas, col, el, memo, row, text};
 use rune_kit::Kit;
 
+#[cfg(feature = "charts-core")]
+use super::input::wire_by;
 use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, Numbers, place};
 use super::paint::{Paints, shape};
@@ -146,6 +148,8 @@ pub struct PlotSurface<'a> {
     fills: Vec<([f32; 4], rune::Color)>,
     /// Drawn above the overlay.
     marks: Vec<Primitive>,
+    #[cfg(feature = "charts-core")]
+    cursor: Option<rune::Cursor>,
     /// The least room of the y labels, so that surfaces above each other line up.
     least_left: f32,
     #[cfg(feature = "charts-core")]
@@ -171,6 +175,8 @@ impl<'a> PlotSurface<'a> {
             #[cfg(feature = "charts-statistical")]
             fills: Vec::new(),
             marks: Vec::new(),
+            #[cfg(feature = "charts-core")]
+            cursor: None,
             least_left: 0.0,
             #[cfg(feature = "charts-core")]
             at_right: AtRight::default(),
@@ -185,6 +191,25 @@ impl<'a> PlotSurface<'a> {
         self.wire = Some(Box::new(move |root, within, fingers| {
             wire(root, f, within, fingers)
         }));
+        self
+    }
+
+    /// Like [`PlotSurface::on_input`]; `f` also gets whether a finger did it.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn on_input_by<S: 'static>(
+        mut self,
+        f: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
+    ) -> PlotSurface<'a> {
+        self.wire = Some(Box::new(move |root, within, fingers| {
+            wire_by(root, f, within, fingers)
+        }));
+        self
+    }
+
+    /// The cursor of a mouse over the plot area.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn cursor(mut self, cursor: Option<rune::Cursor>) -> PlotSurface<'a> {
+        self.cursor = cursor;
         self
     }
 
@@ -317,6 +342,10 @@ impl<'a> PlotSurface<'a> {
         if !self.marks.is_empty() {
             let drawn = canvas(shape(&self.marks, self.plot.scene().anchors(), &paints));
             root = root.child(layer(drawn, format!("{}/marks", self.key)));
+        }
+        #[cfg(feature = "charts-core")]
+        if let Some(cursor) = self.cursor {
+            root = root.cursor(cursor);
         }
         match self.wire.take() {
             Some(wire) => {

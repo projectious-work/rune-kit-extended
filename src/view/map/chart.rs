@@ -2,20 +2,21 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, el, text};
+use rune::{Cursor, El, Tx, col, el, text};
 use rune_kit::Kit;
 
 use super::draw::{Look, circle, drawings};
 use super::labels::labels;
 use super::legend::legend;
 use super::link::{Link, ZOOM};
-use super::state::{MapEvent, MapState};
+use super::moving::PlaceMove;
+use super::state::{MapEvent, MapState, Target};
 use super::table::table;
 use super::text::{Formats, Words, with};
 use crate::model::base::Loadable;
 use crate::model::plot::PlotInput;
-use crate::view::charts::shared::{Bar, Tool, beside, card, head, tool};
-use crate::view::messages::{MapMessages, fill};
+use crate::view::charts::shared::{Bar, Tool, beside, card, grip, head, tool};
+use crate::view::messages::{MapMessages, MoveMessages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{Numbers, clipped, map_input};
 use crate::view::tokens::{MapTokens, caption, measures};
@@ -70,10 +71,12 @@ impl<S: 'static> MapView<S> {
                 get,
                 get_mut,
                 emit: None,
+                mover: None,
                 formats: Formats::default(),
                 row: 0.0,
                 circle: [0.0, 0.0],
                 messages: Rc::default(),
+                moves: Rc::default(),
             },
             data: Loadable::Ready(()),
             title: true,
@@ -146,6 +149,15 @@ impl<S: 'static> MapView<S> {
         self
     }
 
+    /// Lets the user move the places, and asks for each that they moved (`value-dragging`): with the
+    /// mouse at the place, with a finger at the handle of the selected one, and with Alt and the
+    /// arrow keys. The map shows where a place on its way would be; afterwards it shows what the
+    /// host has put into the state, so a host that refuses does nothing.
+    pub fn on_move(mut self, f: impl Fn(&mut S, PlaceMove, &mut Tx) + 'static) -> Self {
+        self.link.mover = Some(Rc::new(f));
+        self
+    }
+
     /// The element.
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
@@ -157,6 +169,7 @@ impl<S: 'static> MapView<S> {
         self.link.row = measures(kit).size.row;
         self.link.circle = circle(kit);
         self.link.messages = Rc::new(kit.ext::<MapMessages>().into_owned());
+        self.link.moves = Rc::new(kit.ext::<MoveMessages>().into_owned());
         let key = state.key.clone();
         let get_mut = self.link.get_mut;
         let mut root = col()
@@ -245,6 +258,11 @@ impl<S: 'static> MapView<S> {
     fn plot_box(&self, state: &MapState, words: &Words<'_>, kit: &Kit, live: bool) -> El {
         let layout = measures(kit);
         let shows_table = state.shows_table();
+        let moves = live && self.link.mover.is_some() && !state.places.is_empty();
+        let summary = match moves {
+            true => format!("{} {}", words.summary(), self.link.moves.places),
+            false => words.summary(),
+        };
         let mut place = col()
             .key(format!("{}/plot", state.key))
             .grow(1.0)
@@ -256,7 +274,7 @@ impl<S: 'static> MapView<S> {
             .focus_ring(layout.focus_width, -layout.focus_width, kit.c.border_focus)
             .role(if shows_table { "group" } else { "application" })
             .label(state.spec().title().to_owned())
-            .description(words.summary());
+            .description(summary);
         if live {
             let link = self.link.clone();
             let get_mut = self.link.get_mut;
@@ -285,11 +303,23 @@ impl<S: 'static> MapView<S> {
         }
         if live {
             let (link, slide) = (self.link.clone(), self.link.clone());
-            let input = move |s: &mut S, input: PlotInput, tx: &mut Tx| link.input(s, input, tx);
+            let input = move |s: &mut S, input: PlotInput, finger, tx: &mut Tx| {
+                link.input(s, input, finger, tx);
+            };
             let slide = move |s: &mut S, by, tx: &mut Tx| slide.slide(s, by, tx);
             surface = map_input(surface, state.key.clone(), self.page, input, slide);
         }
-        surface = surface.children(drawings(state, &look, hovered));
+        if moves {
+            let cursor = match hovered {
+                _ if state.carried.is_some() => Some(Cursor::Grabbing),
+                Some(Target::Place(_)) => Some(Cursor::Grab),
+                _ => None,
+            };
+            surface = cursor
+                .into_iter()
+                .fold(surface, |surface, cursor| surface.cursor(cursor));
+        }
+        surface = surface.children(drawings(state, &look, hovered, moves));
         if self.labels {
             surface = surface.children(labels(state, &look, words, kit));
         }
@@ -303,16 +333,40 @@ impl<S: 'static> MapView<S> {
         let told = told.filter(|([x, y], _)| {
             (0.0..=width).contains(x) && (0.0..=height).contains(y) && !state.is_dragged()
         });
-        let readout = told.map(|(at, target)| {
+        let carried = state.carried.zip(state.carried_to()).map(|(carried, at)| {
+            let lines = vec![(None, self.link.degrees(carried.to))];
+            (at, Target::Place(carried.place), lines)
+        });
+        let told = told.map(|(at, target)| {
             let lines = words.line(target).map(|line| (None, line));
-            let lines = lines.into_iter().collect();
+            (at, target, lines.into_iter().collect())
+        });
+        let grip = (moves && state.finger)
+            .then(|| self.grip(state, kit))
+            .flatten();
+        let readout = carried.or(told).map(|(at, target, lines)| {
             card(kit, &state.key, words.name(target), lines, |size| {
                 beside(state.plot_box, [layout.ring(); 2], kit, at, size)
             })
         });
         clipped(place, 0.0)
             .child(clipped(surface, layout.shape.panel))
+            .children(grip)
             .children(readout)
+    }
+
+    /// What a finger pulls at the selected place.
+    fn grip(&self, state: &MapState, kit: &Kit) -> Option<El> {
+        // Under way the handle stays under the finger that it follows.
+        let at = state.handle()?;
+        let (pulls, taps) = (self.link.clone(), self.link.clone());
+        Some(grip(
+            kit,
+            &state.key,
+            ([measures(kit).ring(); 2], at),
+            move |s: &mut S, pull, tx| pulls.pull(s, pull, tx),
+            move |s: &mut S, at, tx| taps.click(s, at, tx),
+        ))
     }
 }
 

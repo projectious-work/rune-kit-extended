@@ -238,6 +238,33 @@ pub static TABLES: [Table; 32] = [
     choice(VALUES[3]),
 ];
 
+/// The table of the four rows to read.
+const READ: &str = "special-reading";
+/// The examples whose values the user moves. The others show parts of a whole, places with two or three
+/// values, or what is computed from the values.
+const MOVED: [&str; 11] = [
+    "special-gauge",
+    "special-goals",
+    "special-funnel",
+    "special-radar",
+    "special-wind",
+    "special-antennas",
+    "special-requests",
+    "special-events",
+    "special-spring",
+    "special-push",
+    READ,
+];
+
+/// The table into which the user moves the values of this example.
+fn moved_in(at: usize) -> Option<&'static str> {
+    if (READING..READING + own::ROWS).contains(&at) {
+        return Some(READ);
+    }
+    let mut tables = MOVED.into_iter();
+    tables.find(|table| sample_of(table) == Some(at))
+}
+
 /// The place of an example by the name of its table.
 fn sample_of(id: &str) -> Option<usize> {
     let id = id.strip_prefix(NAMED)?;
@@ -434,6 +461,7 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     } else {
         let table = TABLES.iter().find(|table| sample_of(table.id) == Some(N));
         match table {
+            Some(table) if moved_in(N).is_some() => tabled::movable(state, k, table.id, picture),
             Some(table) => tabled::beside(state, k, table.id, picture),
             None => picture,
         }
@@ -468,7 +496,18 @@ fn picture<const N: usize>(state: &Gallery, k: &Kit) -> El {
 
 fn drawn<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let alone = SAMPLES[N].height <= ROW;
-    SpecialChart::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N])
+    let mut chart = SpecialChart::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N]);
+    if let Some(table) = moved_in(N) {
+        chart = chart.on_move(move |g, moved, _| {
+            let rows = g.tabled.read(table);
+            let cell = rows.and_then(|rows| match N.checked_sub(READING) {
+                Some(at) if at < own::ROWS => own::reading_cell(&rows, at, &moved),
+                _ => tables::cell_of(own(g).charts[N].spec(), &rows, &moved),
+            });
+            tabled::put(g, table, cell.as_slice());
+        });
+    }
+    chart
         .on_event(|g: &mut Gallery, event, _: &mut Tx| {
             if let Some(words) = did(&event) {
                 own_mut(g).said[N] = words;
@@ -526,7 +565,7 @@ pub fn reading(state: &Gallery, k: &Kit) -> El {
             k,
             "The hollow point: half are faster. The filled point: 95 of 100 are faster. All rows share one scale from 0 to 2 seconds.",
         ))
-        .child(tabled::beside(state, k, "special-reading", rows))
+        .child(tabled::movable(state, k, READ, rows))
 }
 
 impl Special {
