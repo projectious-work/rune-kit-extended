@@ -25,7 +25,7 @@ Normative, *EARS* style. IDs `TLM-NNN` are unique in this slug and never reused.
 
 ## Quality
 
-- **Compatibility (interoperability):** maps of Tiled 1.9 to 1.11 in the named form are read (`TLM-020`).
+- **Compatibility (interoperability):** maps in the named form are read as Tiled writes them before, in and after version 1.9 (`TLM-020`).
 - **Reliability (fault tolerance):** 0 panics on cut and changed files (`TLM-021`).
 
 ## Security and data

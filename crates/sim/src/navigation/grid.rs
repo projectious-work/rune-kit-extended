@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn nav001_the_way_goes_around_walls_and_not_across_their_corners() {
+    fn way001_the_way_goes_around_walls_and_not_across_their_corners() {
         let g = grid(&["...", ".#.", "..."]);
         let way = g.find([0, 1], [2, 1], Steps::Diagonal).unwrap();
         assert_eq!((way.cells.len(), way.cost), (5, 40));
@@ -311,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn nav002_dear_ground_is_avoided_when_a_detour_is_cheaper() {
+    fn way002_dear_ground_is_avoided_when_a_detour_is_cheaper() {
         let swamp = grid(&["...", "191", "..."]);
         let way = swamp.find([0, 1], [2, 1], Steps::Straight).unwrap();
         assert_eq!(way.cost, 40);
@@ -320,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn nav003_no_way_says_why() {
+    fn way003_no_way_says_why() {
         let g = grid(&[".#.", ".#."]);
         let find = |from, to| g.find(from, to, Steps::Diagonal).unwrap_err();
         assert_eq!(find([0, 0], [2, 0]), NoPath::Unreachable);
@@ -350,7 +350,7 @@ mod tests {
     }
 
     #[test]
-    fn nav001_every_way_is_the_cheapest_one() {
+    fn way001_every_way_is_the_cheapest_one() {
         let mut random = Random::new(5);
         for _ in 0..60 {
             let costs = (0..80).map(|_| random.below(5) as u8).collect();
@@ -370,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn nav004_a_way_becomes_straight_where_nothing_is_between() {
+    fn way004_a_way_becomes_straight_where_nothing_is_between() {
         let g = grid(&[".......", "...#...", "......."]);
         let way = g.find([0, 1], [6, 1], Steps::Diagonal).unwrap();
         let short = g.straighten(&way.cells);

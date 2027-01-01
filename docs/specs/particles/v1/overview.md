@@ -1,6 +1,6 @@
 # particles: overview (feature, v1)
 
-Non-normative. Requirements (`PTC-NNN`) are in `requirements.md`; names in `interfaces.toml`.
+Non-normative. Requirements (`SPK-NNN`) are in `requirements.md`; names in `interfaces.toml`.
 
 ## Goal
 

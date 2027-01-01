@@ -12,6 +12,19 @@ Developers play sounds that come from the left, from far away or from behind a w
 | Gamepads | Not read | All common ones, with names by place |
 | Simulation | Without devices | Still without devices; only numbers pass |
 
+## What it looks like
+
+A hum that comes from its place:
+
+```rust
+let ears = Ears::flat([0.0, 0.0], 5.0);
+let heard = ears.hear(&Source::flat([6.0, 0.0], 2.0, 20.0), f32::INFINITY);
+let mut speaker = Speaker::open()?;
+let hum = speaker.play(&hum, 1, Mix { repeated: true, ..Mix::from(heard) })?;
+```
+
+It draws nothing. The page Cave of the example, shown in `scene-light`, has it at work.
+
 ## What you decide
 
 | Point | What it means |
@@ -40,7 +53,7 @@ Developers play sounds that come from the left, from far away or from behind a w
 | Promise | Kept by |
 |---|---|
 | Without speakers or gamepad the program goes on. | `GDV-036`, `GDV-040` |
-| No microphone is ever opened. | Security and data |
+| A replay never depends on a device. | `GDV-034` |
 | A gamepad that leaves releases everything. | `GDV-040` |
 
 ## The contract in prose

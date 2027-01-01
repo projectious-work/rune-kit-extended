@@ -12,6 +12,19 @@ Developers let the figures of a game or the vehicles of a simulation find a shor
 | Many figures with one target | One search for each | One shared map of distances |
 | Ladders, doors, teleporters | Not offered | Links between two places |
 
+## What it looks like
+
+A yard with one wall, and the way around it:
+
+```rust
+let wall = vec![[4.0, 0.0], [5.0, 0.0], [5.0, 7.0], [4.0, 7.0]];
+let yard = PlaneMesh::new([0.0, 0.0], [10.0, 10.0], &[wall], 0.4)?;
+let way = yard.find([1.0, 1.0], [9.0, 1.0], &Query::new(0.5))?;
+assert!(way.len() > 2);
+```
+
+It draws nothing. The page Cave of the example, shown in `scene-light`, has it at work.
+
 ## What you decide
 
 | Point | What it means |
@@ -37,9 +50,9 @@ Developers let the figures of a game or the vehicles of a simulation find a shor
 
 | Promise | Kept by |
 |---|---|
-| A way never cuts a corner. | `NAV-001`, `NAV-020` |
-| If there is no way, the reason is named. | `NAV-003` |
-| No world makes the program stop. | `NAV-026` |
+| A way never cuts a corner. | `WAY-001`, `WAY-020` |
+| If there is no way, the reason is named. | `WAY-003` |
+| No world makes the program stop. | `WAY-026` |
 
 ## The contract in prose
 

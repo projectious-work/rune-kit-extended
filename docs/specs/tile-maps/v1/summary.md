@@ -12,6 +12,19 @@ Developers build the ground and the walls of a game from small pictures of the s
 | Meaning of tiles | Not offered | Each kind says whether bodies, light and ways pass |
 | Edges | Drawn by hand | The fitting picture is chosen by the neighbors |
 
+## What it looks like
+
+A map from a file, and the rectangles for its walls:
+
+```rust
+let map = TiledMap::read(&text)?;
+for layer in &map.layers {
+    let walls = layer.boxes(|tile| map.kinds.kind(tile).solid);
+}
+```
+
+It draws nothing. The page Cave of the example, shown in `scene-light`, has it at work.
+
 ## What you decide
 
 | Point | What it means |

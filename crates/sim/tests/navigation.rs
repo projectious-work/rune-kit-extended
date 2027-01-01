@@ -45,7 +45,7 @@ fn apart([x, y]: [f32; 2], [sx, sy]: [f32; 2], half: f32) -> f32 {
 }
 
 #[test]
-fn nav020_a_way_bends_around_an_obstacle_at_the_distance_of_the_walker() {
+fn way020_a_way_bends_around_an_obstacle_at_the_distance_of_the_walker() {
     let wall = vec![[9.0, 0.0], [11.0, 0.0], [11.0, 15.0], [9.0, 15.0]];
     let mesh = PlaneMesh::new([0.0, 0.0], [20.0, 20.0], &[wall], 0.6).unwrap();
     let way = mesh
@@ -66,7 +66,7 @@ fn nav020_a_way_bends_around_an_obstacle_at_the_distance_of_the_walker() {
 }
 
 #[test]
-fn nav021_ways_among_many_obstacles_are_short_and_keep_away() {
+fn way021_ways_among_many_obstacles_are_short_and_keep_away() {
     let mut random = Random::new(3);
     for round in 0..5 {
         let mut place = || {
@@ -119,7 +119,7 @@ fn nav021_ways_among_many_obstacles_are_short_and_keep_away() {
 }
 
 #[test]
-fn nav022_ramps_and_steps_lead_up_but_walls_do_not() {
+fn way022_ramps_and_steps_lead_up_but_walls_do_not() {
     let mut ground = Ground::default();
     floor(&mut ground, [0.0, 0.0], [10.0, 10.0], [0.0; 2], 0);
     // A ramp from 0 to 2, a platform at 2 and another at 5 without a way.
@@ -172,7 +172,7 @@ fn nav022_ramps_and_steps_lead_up_but_walls_do_not() {
 }
 
 #[test]
-fn nav023_dear_ground_is_avoided_and_can_be_blocked() {
+fn way023_dear_ground_is_avoided_and_can_be_blocked() {
     let mut ground = Ground::default();
     floor(&mut ground, [0.0, 0.0], [10.0, 20.0], [0.0; 2], 0);
     floor(&mut ground, [10.0, 0.0], [14.0, 15.0], [0.0; 2], 1);
@@ -192,7 +192,7 @@ fn nav023_dear_ground_is_avoided_and_can_be_blocked() {
 }
 
 #[test]
-fn nav024_low_ceilings_and_steep_slopes_are_left_out() {
+fn way024_low_ceilings_and_steep_slopes_are_left_out() {
     let mut ground = Ground::default();
     floor(&mut ground, [0.0, 0.0], [20.0, 6.0], [0.0; 2], 0);
     floor(&mut ground, [8.0, 0.0], [12.0, 6.0], [1.2; 2], 0);
@@ -220,7 +220,7 @@ fn nav024_low_ceilings_and_steep_slopes_are_left_out() {
 }
 
 #[test]
-fn nav025_what_cannot_be_used_is_refused() {
+fn way025_what_cannot_be_used_is_refused() {
     let walker = Walker::new(0.5, 1.8);
     let empty = NavMesh::new(&Ground::default(), &walker).unwrap();
     assert!(empty.is_empty());
@@ -264,7 +264,7 @@ fn nav025_what_cannot_be_used_is_refused() {
 }
 
 #[test]
-fn nav026_any_heap_of_triangles_gives_a_mesh_without_panic() {
+fn way026_any_heap_of_triangles_gives_a_mesh_without_panic() {
     let mut random = Random::new(11);
     for _ in 0..60 {
         let count = 1 + random.below(40) as u32;
@@ -293,7 +293,7 @@ fn nav026_any_heap_of_triangles_gives_a_mesh_without_panic() {
 }
 
 #[test]
-fn nav026_any_outline_is_a_possible_obstacle() {
+fn way026_any_outline_is_a_possible_obstacle() {
     let mut random = Random::new(12);
     for _ in 0..100 {
         let count = random.below(9);

@@ -1,6 +1,6 @@
 # pathfinding: overview (feature, v1)
 
-Non-normative. Requirements (`NAV-NNN`) are in `requirements.md`; names in `interfaces.toml`.
+Non-normative. Requirements (`WAY-NNN`) are in `requirements.md`; names in `interfaces.toml`.
 
 ## Goal
 

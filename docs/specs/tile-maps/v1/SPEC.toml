@@ -22,3 +22,7 @@ messages = "No messages are exchanged."
 code = false
 breaking = true
 costs = false
+
+[[view]]
+kind = "screen"
+none = "It draws nothing. The page Cave of the example shows it at work."

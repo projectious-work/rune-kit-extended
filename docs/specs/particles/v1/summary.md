@@ -11,6 +11,20 @@ Developers let many small things fly: flames, smoke, rain, sparks. They describe
 | Particles | Not offered | Bursts and steady flows in flat and solid worlds |
 | Replay | Not offered | Shows the same particles again |
 
+## What it looks like
+
+Splinters that fly to all sides and slow down:
+
+```rust
+let life = Duration::from_millis(700);
+let splinters = Emitter::new([0.0, -1.0], life)?.spread(PI)?.speed(1.0, 4.0)?.drag(2.5)?;
+let mut all = Particles::new(7);
+all.burst(&splinters, 70, [3.0, 2.0], now);
+for particle in all.at(now + life / 2) {}
+```
+
+It draws nothing. The page Cave of the example, shown in `scene-light`, has it at work.
+
 ## What you decide
 
 | Point | What it means |
@@ -36,8 +50,8 @@ Developers let many small things fly: flames, smoke, rain, sparks. They describe
 
 | Promise | Kept by |
 |---|---|
-| The picture does not depend on the speed of the computer. | `PTC-001`, `PTC-004` |
-| A replay looks the same. | `PTC-005` |
+| The picture does not depend on the speed of the computer. | `SPK-001`, `SPK-004` |
+| A replay looks the same. | `SPK-005` |
 
 ## The contract in prose
 

@@ -62,6 +62,15 @@ another page fails the build.
 You need Hugo, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
 
+## Sound and gamepads on Linux
+
+`rune-kit-extended-devices` and the scene gallery open speakers and gamepads. On Linux
+they need two system packages to build; macOS, Windows and the browser need none:
+
+```bash
+sudo apt-get install libasound2-dev libudev-dev
+```
+
 ## Platform builds
 
 `cargo xtask platform` checks, builds and tests the crate with all its features

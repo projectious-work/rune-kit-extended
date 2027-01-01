@@ -21,7 +21,7 @@ Normative, *EARS* style. IDs `GDV-NNN` are unique in this slug and never reused.
 
 ## Sounds
 
-- **GDV-020** WAV files with whole numbers of 8 to 32 bits and with fractions of 32 and 64 bits, mono and stereo, SHALL be read.
+- **GDV-020** WAV files with whole numbers of 8 to 32 bits and with fractions of 32 bits, mono and stereo, SHALL be read.
 - **GDV-021** Broken files and sounds over `MAX_SAMPLES` SHALL be refused.
 - **GDV-030** A sound SHALL play once or again and again, and SHALL be changeable and stoppable while it plays, without a click.
 - **GDV-031** It SHALL come from the side and with the volume that hearing gives.
