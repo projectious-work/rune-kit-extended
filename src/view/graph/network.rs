@@ -1,18 +1,30 @@
-//! [`GraphView`]: nodes and links of the host, at the host's positions, read only.
+//! [`GraphView`]: nodes and links of the host, at the host's positions. With the feature `node-editor`
+//! the user can edit them.
+
+#[cfg(feature = "node-editor")]
+mod change;
+#[cfg(feature = "node-editor")]
+mod editing;
 
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, Tx, TxHandler, col, row, text};
-use rune_kit::zoom_pan::{Canvas, DRAG_THRESHOLD, WheelMode, ZoomPan, ZoomPanGeom, ZoomPanView};
+use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
+#[cfg(feature = "node-editor")]
+pub use self::change::{GraphChange, GraphData};
+use super::board::{self, Board, Grab, Reach, Tap};
 use super::data::{Graph, GraphItem, GraphLink, GraphNode, Walk};
-use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
+#[cfg(feature = "node-editor")]
+use super::editing::{Edits, GraphEdit, Hand};
+#[cfg(feature = "node-editor")]
+use super::editing_view;
+use super::pane::{self, Move};
 use super::picture::{self, Picture, item_text, summary};
 use crate::model::base::{Loadable, ModelError, effort};
 use crate::view::messages::{Messages, fill};
-use crate::view::patterns::{Act, Fold, StatePanel, loadable};
+use crate::view::patterns::{Act, StatePanel, loadable};
 use crate::view::tokens::{caption, measures};
 
 /// How many nodes the list shows at once.
@@ -33,18 +45,27 @@ pub enum GraphEvent {
 pub struct GraphState {
     key: String,
     graph: Graph,
-    zoom: ZoomPan,
+    board: Board,
     selected: Option<GraphItem>,
     /// The node that a selected link was reached from.
     anchor: Option<usize>,
     /// The page of the list.
     page: usize,
-    /// The view when a drag began, how far the pointer had moved, and whether it pans.
-    drag: (ZoomPanView, [f32; 2], bool),
     /// The size of a node as last built, for the keys that bring a node into view.
     node_size: Cell<[f32; 2]>,
-    /// The line of buttons above the pane.
-    tools: Fold,
+    /// The scale of the last picture.
+    drawn_at: Cell<f32>,
+    /// How far apart lines run, as last built.
+    #[cfg(feature = "node-editor")]
+    step: Cell<f32>,
+    /// What shows, as the user edits it.
+    #[cfg(feature = "node-editor")]
+    data: GraphData,
+    #[cfg(feature = "node-editor")]
+    edits: Edits,
+    /// A point of the content and its place in the pane before the last change.
+    #[cfg(feature = "node-editor")]
+    stays: Option<([f32; 2], [f32; 2])>,
 }
 
 /// Where the content of the pane lies: the position of its corner and its size.
@@ -66,13 +87,20 @@ impl GraphState {
         GraphState {
             key: key.into(),
             graph: Graph::default(),
-            zoom: ZoomPan::new(),
+            board: Board::default(),
             selected: None,
             anchor: None,
             page: 0,
-            drag: (ZoomPanView::Fit, [0.0; 2], false),
             node_size: Cell::new([0.0; 2]),
-            tools: Fold::default(),
+            drawn_at: Cell::new(0.0),
+            #[cfg(feature = "node-editor")]
+            step: Cell::new(0.0),
+            #[cfg(feature = "node-editor")]
+            data: GraphData::default(),
+            #[cfg(feature = "node-editor")]
+            edits: Edits::default(),
+            #[cfg(feature = "node-editor")]
+            stays: None,
         }
     }
 
@@ -86,13 +114,27 @@ impl GraphState {
         let graph = Graph::new(nodes, links)?;
         let extent = |[x0, y0, x1, y1]: [f32; 4]| [x1 - x0, y1 - y0];
         if extent(graph.bounds) != extent(self.graph.bounds) || self.graph.nodes.is_empty() {
-            self.zoom = ZoomPan::new();
+            self.board.forget();
         }
+        self.replace(graph);
+        #[cfg(feature = "node-editor")]
+        {
+            self.edits.steps = [false; 2];
+        }
+        Ok(())
+    }
+
+    fn replace(&mut self, graph: Graph) {
         self.graph = graph;
+        #[cfg(feature = "node-editor")]
+        {
+            self.data = GraphData::of(&self.graph);
+            let graph = &self.graph;
+            self.edits.clean(|id| graph.node(id).is_some());
+        }
         let selected = self.selected.take().filter(|s| self.graph.holds(s));
         let anchor = self.anchor;
         self.choose(selected, anchor);
-        Ok(())
     }
 
     /// The nodes, in the host's order.
@@ -118,7 +160,7 @@ impl GraphState {
 
     /// The scale of the view; 1 is the natural size.
     pub fn scale(&self) -> f32 {
-        self.zoom.scale()
+        self.board.scale()
     }
 
     /// Sets the selection with the node it belongs to, and turns the list to its page.
@@ -153,72 +195,24 @@ impl GraphState {
             }),
             None => None,
         };
-        let viewport = self.zoom.geom().viewport;
+        let viewport = self.board.viewport();
         let Some(target) = target.filter(|_| viewport[0] > 0.0) else {
             return;
         };
-        let (corner, _) = content(&self.graph, size);
-        let at = self
-            .zoom
-            .to_viewport([target[0] - corner[0], target[1] - corner[1]]);
-        let half = [size[0], size[1]].map(|v| v * self.zoom.scale() / 2.0);
+        let at = self.board.place(target);
+        let half = [size[0], size[1]].map(|v| v * self.board.scale() / 2.0);
         let outside = |i: usize| at[i] < half[i] || at[i] > viewport[i] - half[i];
         if outside(0) || outside(1) {
             let delta = [viewport[0] / 2.0 - at[0], viewport[1] / 2.0 - at[1]];
-            self.zoom.pan_by(delta, tx);
+            self.board.nudge(delta, tx);
         }
     }
 
-    /// Follows a drag on the background. Unlike Rune's own, it builds the view again while it
-    /// pans, because only what is near the pane is built.
-    fn drag(&mut self, drag: &Drag, tx: &mut Tx) {
-        let (from, last, panning) = self.drag;
-        match drag.phase {
-            Phase::Down => self.drag = (self.zoom.view(), [0.0; 2], false),
-            Phase::Move => {
-                let travel = [drag.dx, drag.dy];
-                if panning || travel[0].hypot(travel[1]) >= DRAG_THRESHOLD {
-                    self.zoom
-                        .pan_by([travel[0] - last[0], travel[1] - last[1]], tx);
-                    self.drag = (from, travel, true);
-                }
-            }
-            Phase::Up if drag.cancelled() => {
-                if panning {
-                    self.zoom.set_view(from, tx);
-                }
-            }
-            Phase::Up => {
-                if !panning && drag.clicks == 2 {
-                    self.zoom.fit(tx);
-                }
-            }
-        }
-    }
-
-    /// The part of the graph that the pane of `viewport` shows, widened by half a pane.
-    fn visible(&self, node: [f32; 2], viewport: [f32; 2], padding: f32) -> ([f32; 4], f32) {
-        let (corner, size) = content(&self.graph, node);
-        let geom = ZoomPanGeom {
-            content: size,
-            viewport,
-            padding,
-            min_scale: MIN_SCALE,
-            max_scale: MAX_SCALE,
-            grows: false,
-            ..ZoomPanGeom::default()
-        };
-        let (scale, pan) = geom.resolve(self.zoom.view());
-        let [x, y, ..] = geom.content_rect(scale, pan);
-        let low = [
-            corner[0] + (-x - viewport[0] / 2.0) / scale,
-            corner[1] + (-y - viewport[1] / 2.0) / scale,
-        ];
-        let high = [
-            low[0] + 2.0 * viewport[0] / scale,
-            low[1] + 2.0 * viewport[1] / scale,
-        ];
-        ([low[0], low[1], high[0], high[1]], scale)
+    /// The part of the graph that the pane shows, widened by half a pane.
+    fn visible(&self) -> [f32; 4] {
+        let [x0, y0, x1, y1] = self.board.visible();
+        let (w, h) = ((x1 - x0) / 2.0, (y1 - y0) / 2.0);
+        [x0 - w, y0 - h, x1 + w, y1 + h]
     }
 }
 
@@ -226,12 +220,18 @@ impl GraphState {
 type Get<S> = Rc<dyn Fn(&S) -> &GraphState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut GraphState>;
 type Report<S> = Rc<dyn Fn(&mut S, GraphEvent, &mut Tx)>;
+#[cfg(feature = "node-editor")]
+type Edit<S> = Rc<dyn Fn(&mut S, GraphEdit<GraphChange>, &mut Tx)>;
 
 /// What the handlers of one build share.
 pub(super) struct Hands<S> {
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
     messages: Rc<Messages>,
+    #[cfg(feature = "node-editor")]
+    edit: Option<Edit<S>>,
+    #[cfg(feature = "node-editor")]
+    kit: Rc<Kit>,
 }
 
 impl<S> Clone for Hands<S> {
@@ -240,11 +240,47 @@ impl<S> Clone for Hands<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             messages: Rc::clone(&self.messages),
+            #[cfg(feature = "node-editor")]
+            edit: self.edit.clone(),
+            #[cfg(feature = "node-editor")]
+            kit: Rc::clone(&self.kit),
         }
     }
 }
 
 impl<S: 'static> Hands<S> {
+    fn reach(&self) -> Reach<S> {
+        let get_mut = Rc::clone(&self.get_mut);
+        Rc::new(move |s: &mut S| &mut get_mut(s).board)
+    }
+
+    /// Whether the user can edit.
+    fn edits(&self) -> bool {
+        #[cfg(feature = "node-editor")]
+        return self.edit.is_some();
+        #[cfg(not(feature = "node-editor"))]
+        false
+    }
+
+    /// What takes a drag before the pane pans.
+    fn grab(&self) -> Option<Grab<S>> {
+        #[cfg(feature = "node-editor")]
+        return self.edit.is_some().then(|| self.grabs());
+        #[cfg(not(feature = "node-editor"))]
+        None
+    }
+
+    /// A press on the pane that did not move it.
+    fn tap(&self, s: &mut S, tap: Tap, tx: &mut Tx) {
+        #[cfg(feature = "node-editor")]
+        if self.edit.is_some() && self.edit_tap(s, tap, tx) {
+            return;
+        }
+        if tap.twice {
+            (self.get_mut)(s).board.step(Move::Fit, tx);
+        }
+    }
+
     fn report(&self, s: &mut S, event: GraphEvent, tx: &mut Tx) {
         if let Some(report) = &self.report {
             report(s, event, tx);
@@ -257,9 +293,14 @@ impl<S: 'static> Hands<S> {
         if !state.choose(item.clone(), anchor) {
             return;
         }
+        if self.edits() {
+            // What shows below the pane changes its height; the drawing must not jump with it.
+            state.board.still(tx);
+            tx.instant();
+        }
         state.reveal(tx);
         let said = summary(&state.graph, state.selected.as_ref(), &self.messages);
-        tx.announce(said, LiveRegion::Polite);
+        tx.announce(effort::brief(said), LiveRegion::Polite);
         self.report(s, GraphEvent::Selected(item), tx);
     }
 
@@ -282,14 +323,20 @@ impl<S: 'static> Hands<S> {
     fn step(&self, step: Move) -> Act<S> {
         let hands = self.clone();
         Rc::new(move |s: &mut S, tx: &mut Tx| {
-            pane::apply(&mut (hands.get_mut)(s).zoom, step, tx);
+            (hands.get_mut)(s).board.step(step, tx);
         })
     }
 
     /// The keys of the pane: zoom, pan, and the walk along the links.
     fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
+        #[cfg(feature = "node-editor")]
+        if self.edit.is_some()
+            && let Some(done) = self.edit_key(s, event, tx)
+        {
+            return done;
+        }
         if let Some(step) = pane::step_of(event, by, true) {
-            pane::apply(&mut (self.get_mut)(s).zoom, step, tx);
+            (self.get_mut)(s).board.step(step, tx);
             return true;
         }
         let mods = event.mods;
@@ -334,13 +381,11 @@ pub struct GraphView<S> {
     get: Get<S>,
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
+    #[cfg(feature = "node-editor")]
+    edit: Option<Edit<S>>,
     node_size: Option<[f32; 2]>,
     list: bool,
     data: Loadable<()>,
-}
-
-fn zoom_of<S: 'static>(get_mut: GetMut<S>) -> impl for<'a> Fn(&'a mut S) -> &'a mut ZoomPan {
-    move |s| &mut get_mut(s).zoom
 }
 
 /// The size of a node where the host gives none.
@@ -361,6 +406,8 @@ impl<S: 'static> GraphView<S> {
             get: Rc::new(get),
             get_mut: Rc::new(get_mut),
             report: None,
+            #[cfg(feature = "node-editor")]
+            edit: None,
             node_size: None,
             list: true,
             data: Loadable::Ready(()),
@@ -370,6 +417,23 @@ impl<S: 'static> GraphView<S> {
     /// What the host does with the user's actions.
     pub fn on_event(mut self, f: impl Fn(&mut S, GraphEvent, &mut Tx) + 'static) -> Self {
         self.report = Some(Rc::new(f));
+        self
+    }
+
+    /// Lets the user edit the graph. The host gives each change that it accepts to an [`EditHistory`] and
+    /// shows that again with [`GraphState::show`]. A double press gives a node or link another name then,
+    /// and Enter opens it.
+    ///
+    /// The host answers at once, by showing its history again. A change that does not show when the
+    /// handler ends counts as refused.
+    ///
+    /// [`EditHistory`]: crate::model::graph::EditHistory
+    #[cfg(feature = "node-editor")]
+    pub fn on_edit(
+        mut self,
+        f: impl Fn(&mut S, GraphEdit<GraphChange>, &mut Tx) + 'static,
+    ) -> Self {
+        self.edit = Some(Rc::new(f));
         self
     }
 
@@ -415,21 +479,33 @@ impl<S: 'static> GraphView<S> {
         if !matches!(self.data, Loadable::Ready(())) {
             return frame.child(loadable(place, &self.data, kit, |()| col()));
         }
-        if state.graph.nodes.is_empty() {
-            return frame.child(StatePanel::empty(place).build(kit));
-        }
         let hands = Hands {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             messages: Rc::new(kit.ext::<Messages>().into_owned()),
+            #[cfg(feature = "node-editor")]
+            edit: self.edit.clone(),
+            #[cfg(feature = "node-editor")]
+            kit: Rc::new(kit.clone()),
         };
+        if state.graph.nodes.is_empty() && !hands.edits() {
+            return frame.child(StatePanel::empty(place).build(kit));
+        }
         let (pane, left_out) = self.pane(state, &hands, kit);
         let press = |step: Move| hands.step(step);
         // The scale is read after the pane has measured.
         let folds = Rc::clone(&self.get_mut);
-        let bar = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).tools);
-        let bar = pane::zooms(bar, state.zoom.scale(), kit, &press).build(&state.tools, kit, layer);
-        let mut frame = frame.child(bar).child(pane);
+        let bar = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).board.tools);
+        let bar = pane::zooms(bar, state.board.scale(), kit, &press);
+        let frame = frame.child(bar.build(&state.board.tools, kit, layer));
+        #[cfg(feature = "node-editor")]
+        let line = hands
+            .edits()
+            .then(|| editing_view::line(state, &hands, kit, layer));
+        #[cfg(feature = "node-editor")]
+        let mut frame = editing_view::framed(frame, line, pane, &state.key, kit);
+        #[cfg(not(feature = "node-editor"))]
+        let mut frame = frame.child(pane);
         if left_out {
             frame = frame.child(
                 text(hands.messages.graph_not_all.clone())
@@ -439,7 +515,11 @@ impl<S: 'static> GraphView<S> {
                     .color(kit.c.text_muted),
             );
         }
-        if self.list {
+        #[cfg(feature = "node-editor")]
+        if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| hands.edits()) {
+            return frame.child(editing_view::choice(state, choosing, &hands, kit));
+        }
+        if self.list && !state.graph.nodes.is_empty() {
             frame = frame.child(list(state, &hands, kit));
         }
         frame
@@ -450,44 +530,67 @@ impl<S: 'static> GraphView<S> {
         let key = format!("{}/pane", state.key);
         let node = self.node_size.unwrap_or_else(|| node_size(kit));
         state.node_size.set(node);
+        #[cfg(feature = "node-editor")]
+        state.step.set(picture::step(kit));
         let viewport = pane::viewport(&key, kit);
-        let padding = measures(kit).space.group;
-        let (visible, scale) = state.visible(node, viewport, padding);
         let (corner, size) = content(&state.graph, node);
+        state.board.begin_at(corner);
+        state.board.keep_middle(!hands.edits());
+        state
+            .board
+            .measure(size, viewport, measures(kit).space.group, None);
+        #[cfg(feature = "node-editor")]
+        let held = state.with_held();
+        #[cfg(feature = "node-editor")]
+        let graph = held.as_ref().unwrap_or(&state.graph);
+        #[cfg(not(feature = "node-editor"))]
+        let graph = &state.graph;
+        let edits = hands.edits();
+        // A press in the picture gives the pane the keys.
+        let press = |item| hands.press(item, Some(key.clone()));
         let drawn = picture::draw(&Picture {
             key: &state.key,
-            graph: &state.graph,
+            graph,
             selected: state.selected.as_ref(),
-            visible,
+            visible: state.visible(),
+            seen: state.board.visible(),
             corner,
             size,
             node,
-            scale,
+            scale: state.board.scale(),
             kit,
             messages: &hands.messages,
-            // A press in the picture gives the pane the keys.
-            press: Some(&|item| hands.press(item, Some(key.clone()))),
+            press: (!edits).then_some(&press),
+            edits,
         });
+        let [x, y] = state.board.place(corner);
+        let content = drawn.el.absolute(x, y);
+        // All parts follow a zoom at once. Letters that change their size over many pictures would also
+        // be much work.
+        let scale = state.board.scale();
+        let content = if state.drawn_at.replace(scale) == scale {
+            content
+        } else {
+            content.instant_changes()
+        };
         let name = fill_name(&self.label, state, &hands.messages);
-        let view = Canvas::new(zoom_of(Rc::clone(&self.get_mut)), size, drawn.el)
-            .key(key.clone())
-            .label(name)
-            .padding(padding)
-            .min_scale(MIN_SCALE)
-            .max_scale(MAX_SCALE)
-            // A wheel that pans moves the picture without building it again.
-            .wheel_mode(WheelMode::Zoom)
-            .build(&state.zoom, viewport);
-        let drags = Rc::clone(&self.get_mut);
-        let (keys, by, pane_key) = (hands.clone(), pane::pan_step(kit), key);
-        let view = view
-            .on_drag(move |s: &mut S, drag, tx| {
-                if drag.phase == Phase::Down {
-                    tx.focus(pane_key.clone(), false);
-                }
-                drags(s).drag(drag, tx);
-            })
-            .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx));
+        let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
+        let view = board::pane(
+            &key,
+            name,
+            &state.board,
+            &hands.reach(),
+            hands.grab(),
+            move |s, tap, tx| taps.tap(s, tap, tx),
+        )
+        .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx))
+        .child(content);
+        #[cfg(feature = "node-editor")]
+        let view = if edits {
+            view.children(editing_view::over(state, hands, viewport, kit))
+        } else {
+            view
+        };
         (view, drawn.left_out)
     }
 }
@@ -510,7 +613,7 @@ fn list<S: 'static>(state: &GraphState, hands: &Hands<S>, kit: &Kit) -> El {
         let item = state.graph.node_item(at)?;
         let name = item_text(&state.graph, &item, messages);
         let current = state.selected.as_ref() == Some(&item);
-        let button = Button::new(name.clone())
+        let button = Button::new(effort::name(&name).into_owned())
             .variant(ButtonVariant::Ghost)
             .press_on_return(true)
             .on_press(hands.press(item, None))
@@ -608,6 +711,7 @@ pub(in crate::view) fn story_graph(state: &GraphState, kit: &Kit) -> El {
         graph: &state.graph,
         selected: state.selected.as_ref(),
         visible: state.graph.bounds,
+        seen: state.graph.bounds,
         corner,
         size,
         node,
@@ -615,6 +719,7 @@ pub(in crate::view) fn story_graph(state: &GraphState, kit: &Kit) -> El {
         kit,
         messages: &messages,
         press: None,
+        edits: false,
     });
     col()
         .gap(measures(kit).space.related)

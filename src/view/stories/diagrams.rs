@@ -1,4 +1,4 @@
-//! The stories of the diagram and graph views (`diagram-view@v2`).
+//! The stories of the diagram and graph views (`diagram-view@v3`).
 
 use rune::{El, col};
 use rune_kit::Kit;
