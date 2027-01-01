@@ -15,7 +15,7 @@ use rune_kit_extended_scene::chart::{Chart3, ChartAxis};
 use rune_kit_extended_scene::flat::{Camera2, Figure, Object2, Scene2};
 use rune_kit_extended_scene::solid::{Camera3, Direction, Mesh, Object3, Scene3};
 use rune_kit_extended_scene::{
-    SceneEvent, SceneMessages, SceneState2, SceneState3, SceneView2, SceneView3, Stage,
+    SceneEvent, SceneMessages, SceneState2, SceneState3, SceneView2, SceneView3, Stage, Tool,
 };
 
 const SIZE: (f32, f32) = (900.0, 600.0);
@@ -40,6 +40,8 @@ struct App {
     solid_events: Vec<SceneEvent<3>>,
     german: bool,
     touch: bool,
+    flying: bool,
+    guided: bool,
 }
 
 fn id(text: &str) -> Id {
@@ -87,6 +89,8 @@ fn app(page: Page) -> App {
         solid_events: Vec::new(),
         german: false,
         touch: false,
+        flying: false,
+        guided: false,
     };
     app.flat_state.set_camera(Some(FLAT));
     app.solid_state.set_camera(front());
@@ -125,16 +129,24 @@ fn view(app: &App, cx: &mut Cx<App>) -> rune_kit_extended::rune::El {
         )
         .on_event(|a: &mut App, event, _| a.flat_events.push(event))
         .build(app, cx, &kit),
-        Page::Solid => SceneView3::new(
-            "Hall",
-            &app.stage,
-            |a: &App| &a.solid,
-            |a| &a.solid_state,
-            |a| &mut a.solid_state,
-        )
-        .tools()
-        .on_event(|a: &mut App, event, _| a.solid_events.push(event))
-        .build(app, cx, &kit),
+        Page::Solid => {
+            let mut view = SceneView3::new(
+                "Hall",
+                &app.stage,
+                |a: &App| &a.solid,
+                |a| &a.solid_state,
+                |a| &mut a.solid_state,
+            )
+            .tools()
+            .on_event(|a: &mut App, event, _| a.solid_events.push(event));
+            if app.flying {
+                view = view.flying();
+            }
+            if app.guided {
+                view = view.guided();
+            }
+            view.build(app, cx, &kit)
+        }
         Page::Chart => SceneView3::chart(
             "Heat",
             &app.stage,
@@ -585,4 +597,144 @@ fn ctd011_a_press_and_the_list_read_values() {
     let tree = rt.accessibility_json().to_string();
     assert!(tree.contains("x 2.000, heat 2.000, z 1.000"), "{tree}");
     assert!(element(&rt, "view/legend").is_some());
+}
+
+fn flying() -> Rt {
+    let mut app = app(Page::Solid);
+    app.flying = true;
+    let mut rt = run_app(app, SIZE);
+    assert_eq!(rt.state.solid_state.tool(), Tool::Turn);
+    click(&mut rt, "view/fly");
+    assert_eq!(rt.state.solid_state.tool(), Tool::Fly);
+    rt
+}
+
+fn near(a: [f32; 3], b: [f32; 3], slack: f32) -> bool {
+    a.iter().zip(&b).all(|(a, b)| (a - b).abs() <= slack)
+}
+
+#[test]
+fn fcm010_dragging_turns_the_head_and_the_scene_stays_under_the_pointer() {
+    let mut rt = flying();
+    let before = rt.state.solid_state.camera();
+    let (from, to) = (beside(&rt, 0.0, 0.0), beside(&rt, 90.0, 40.0));
+    drag(&mut rt, from, to);
+    let after = rt.state.solid_state.camera();
+    assert!(near(after.place(), before.place(), 1e-3), "{after:?}");
+    let (x, y) = solid_at(&rt, before.target);
+    assert!(
+        (x - to.0).hypot(y - to.1) < 6.0,
+        "{x} {y} instead of {to:?}"
+    );
+}
+
+#[test]
+fn fcm010_the_wheel_and_two_fingers_go_ahead() {
+    let mut rt = flying();
+    let before = rt.state.solid_state.camera();
+    let (x, y) = beside(&rt, 0.0, 0.0);
+    let mut pinch = MagnifyEvent::default();
+    (pinch.x, pinch.y, pinch.delta) = (x, y, 0.5);
+    rt.magnify_event(pinch);
+    settle(&mut rt);
+    let after = rt.state.solid_state.camera();
+    assert_eq!(after.distance, before.distance);
+    assert!(after.place()[2] < before.place()[2] - 1.0, "{after:?}");
+    focus(&mut rt, "view/canvas");
+    rt.wheel_event(WheelEvent::new(0.0, -50.0).at(x, y));
+    settle(&mut rt);
+    let back = rt.state.solid_state.camera();
+    assert!(back.place()[2] > after.place()[2], "{back:?}");
+}
+
+#[test]
+fn fcm011_every_way_of_flying_has_a_key() {
+    let mut rt = flying();
+    focus(&mut rt, "view/canvas");
+    let text = |letter: &str| Key::Text(letter.into());
+    // From the front: right is x, up is y, ahead is -z.
+    for (key, axis, sign) in [
+        (text("w"), 2, -1.0),
+        (Key::Up, 2, -1.0),
+        (text("s"), 2, 1.0),
+        (Key::Down, 2, 1.0),
+        (text("a"), 0, -1.0),
+        (Key::Left, 0, -1.0),
+        (text("d"), 0, 1.0),
+        (Key::Right, 0, 1.0),
+        (text("e"), 1, 1.0),
+        (text("q"), 1, -1.0),
+    ] {
+        let mut ways = [Mods::NONE, SHIFT].map(|mods| {
+            rt.state.solid_state.set_camera(front());
+            press(&mut rt, key.clone(), mods);
+            let place = rt.state.solid_state.camera().place();
+            (place[axis] - front().place()[axis]) * sign
+        });
+        assert!(ways[0] > 0.1, "{key:?}: {ways:?}");
+        ways[1] -= ways[0] * 4.0;
+        assert!(ways[1].abs() < 0.01, "with Shift {key:?}: {ways:?}");
+    }
+    rt.state.solid_state.set_camera(front());
+    press(&mut rt, Key::Left, ALT);
+    let camera = rt.state.solid_state.camera();
+    assert!(near(camera.place(), front().place(), 1e-3));
+    assert!(camera.ahead()[0] < -0.1, "looks to the left: {camera:?}");
+    // The other keys are as before.
+    press(&mut rt, text("7"), Mods::NONE);
+    assert!(rt.state.solid_state.camera().up > 1.4, "from above");
+}
+
+#[test]
+fn fcm012_the_tool_is_there_only_if_the_host_asks() {
+    assert!(element(&run(Page::Solid), "view/fly").is_none());
+    assert!(element(&flying(), "view/fly").is_some());
+}
+
+#[test]
+fn fcm013_people_cannot_move_a_camera_that_the_host_guides() {
+    let mut app = app(Page::Solid);
+    (app.flying, app.guided) = (true, true);
+    app.solid_state.set_tool(Tool::Fly);
+    let mut rt = run_app(app, SIZE);
+    for button in ["fly", "turn", "pan", "in", "out", "fit", "front"] {
+        assert!(
+            element(&rt, &format!("view/{button}")).is_none(),
+            "{button}"
+        );
+    }
+    let (from, to) = (beside(&rt, 0.0, 80.0), beside(&rt, 90.0, 40.0));
+    drag(&mut rt, from, to);
+    let mut pinch = MagnifyEvent::default();
+    (pinch.x, pinch.y, pinch.delta) = (from.0, from.1, 0.5);
+    rt.magnify_event(pinch);
+    focus(&mut rt, "view/canvas");
+    rt.wheel_event(WheelEvent::new(0.0, 50.0).at(from.0, from.1));
+    for key in ["w", "+", "0", "7"] {
+        press(&mut rt, Key::Text(key.into()), Mods::NONE);
+    }
+    press(&mut rt, Key::Left, Mods::NONE);
+    assert_eq!(rt.state.solid_state.camera(), front());
+    let at = solid_at(&rt, [2.0, 0.0, 0.5]);
+    press_at(&mut rt, at);
+    assert_eq!(selected(&rt), ["b"]);
+    // A tool of the scene can be put away again.
+    for tool in [Tool::Measure, Tool::Turn] {
+        click(&mut rt, "view/measure");
+        assert_eq!(rt.state.solid_state.tool(), tool);
+    }
+}
+
+#[test]
+fn fcm001_people_press_what_they_see_with_a_camera_that_leans() {
+    let mut app = app(Page::Solid);
+    let mut camera = Camera3::between([3.0, 2.5, 9.0], [1.0, 0.0, 0.0]).unwrap();
+    camera.lean = 0.9;
+    app.solid_state.set_camera(camera);
+    let mut rt = run_app(app, SIZE);
+    for (place, name) in [([2.0, 0.0, 0.5], "b"), ([-2.0, 0.0, 0.5], "a")] {
+        let at = solid_at(&rt, place);
+        press_at(&mut rt, at);
+        assert_eq!(selected(&rt), [name]);
+    }
 }
