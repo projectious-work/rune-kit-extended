@@ -81,7 +81,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ptc002_directions_stay_within_their_cone_and_fill_it() {
+    fn spk002_directions_stay_within_their_cone_and_fill_it() {
         let mut random = Random::new(4);
         for own in [[0.0, 0.0, 1.0], [0.0, 0.0, -1.0], [0.6, -0.8, 0.0]] {
             let mut widest = 0.0_f32;

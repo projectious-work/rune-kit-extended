@@ -4,7 +4,7 @@ use rune::wgpu;
 use rune::wgpu::VertexFormat as Kind;
 
 use super::bodies::{Bodies, view_layout};
-use super::{DEPTH, FORMAT, SAMPLES};
+use super::{DEPTH, FORMAT, LIGHT, SAMPLES};
 use crate::draw::wgsl;
 
 pub(super) struct Pipelines {
@@ -64,6 +64,8 @@ pub(super) struct Recipe<'a> {
     pub(super) adds: bool,
     /// Whether it draws only the depth, into a picture of shadows.
     pub(super) is_shadow: bool,
+    /// Whether it draws the light of a flat scene, in a pass without depth.
+    pub(super) is_light: bool,
     pub(super) no_fragment: bool,
 }
 
@@ -84,6 +86,7 @@ impl<'a> Recipe<'a> {
             depth: Depth::BODY,
             adds: false,
             is_shadow: false,
+            is_light: false,
             no_fragment: false,
         }
     }
@@ -169,7 +172,7 @@ pub(super) fn buffer(
 
 pub(super) fn pipeline(device: &wgpu::Device, recipe: &Recipe<'_>) -> wgpu::RenderPipeline {
     let target = [Some(wgpu::ColorTargetState {
-        format: FORMAT,
+        format: if recipe.is_light { LIGHT } else { FORMAT },
         blend: Some(if recipe.adds {
             ADDS
         } else {
@@ -196,7 +199,7 @@ pub(super) fn pipeline(device: &wgpu::Device, recipe: &Recipe<'_>) -> wgpu::Rend
             cull_mode: recipe.cull,
             ..Default::default()
         },
-        depth_stencil: Some(wgpu::DepthStencilState {
+        depth_stencil: (!recipe.is_light).then_some(wgpu::DepthStencilState {
             format: DEPTH,
             depth_write_enabled: Some(recipe.depth.write),
             depth_compare: Some(recipe.depth.compare),
@@ -257,8 +260,8 @@ fn flat(
     let lamp = Recipe {
         vertex: "flat_corner",
         buffers: &[buffer(&corner, wgpu::VertexStepMode::Vertex)],
-        depth: Depth::ABOVE,
         adds: true,
+        is_light: true,
         ..Recipe::new(&module, "lamp_color", &lamps)
     };
     [pipeline(device, &figure), pipeline(device, &lamp)]

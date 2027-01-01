@@ -114,7 +114,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nav027_a_walker_follows_by_distance() {
+    fn way027_a_walker_follows_by_distance() {
         let point = |x, z, link| RoutePoint {
             at: [x, 0.0, z],
             link,

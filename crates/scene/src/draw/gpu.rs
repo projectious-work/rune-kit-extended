@@ -25,6 +25,9 @@ use crate::stage::Drawing;
 
 /// The format of the pictures of scenes: sRGB as it is, multiplied by opacity.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// The format of light: finer and brighter than a picture, so that lamps add up without steps and
+/// without a change of their color.
+const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Samples of each pixel.
 const SAMPLES: u32 = 4;
@@ -56,6 +59,8 @@ struct Slot {
 struct Targets {
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
+    /// Once one of the scenes had light.
+    light: Option<wgpu::TextureView>,
 }
 
 pub(super) struct Gpu {
@@ -105,46 +110,58 @@ impl Gpu {
             format,
             usage: if samples == 1 {
                 usage | wgpu::TextureUsages::TEXTURE_BINDING
-            } else {
+            } else if cfg!(target_family = "wasm") {
                 usage
+            } else {
+                // Nobody reads it later, so some GPUs need no memory for it.
+                usage | wgpu::TextureUsages::TRANSIENT_ATTACHMENT
             },
             view_formats: &[],
         })
     }
 
-    /// A texture for the light of a scene of this size.
-    fn light(&self, size: [u32; 2]) -> (wgpu::TextureView, wgpu::BindGroup) {
-        let texture = self.texture(size, FORMAT, 1);
-        let view = texture.create_view(&Default::default());
-        let resource = wgpu::BindingResource::TextureView(&view);
-        let group = group(&self.device, &self.pipelines.picture_layout, resource);
-        (view, group)
-    }
-
-    /// Makes what a scene of this size is painted on, if it is not there yet.
-    fn make_room(&mut self, number: u32, pixels: [u32; 2]) {
-        let fits = |slot: &Slot| slot.pixels == pixels;
-        if !self.slots.get(&number).is_some_and(fits) {
-            let texture = self.texture(pixels, FORMAT, 1);
-            let slot = Slot {
-                revision: None,
-                pixels,
-                view: texture.create_view(&Default::default()),
-                buffers: Buffers::new(&self.device, &self.pipelines),
-                lights: None,
-                light: None,
-                places: Vec::new(),
-                placed: 0,
-            };
+    /// Makes the textures of a scene of this size, where they are missing.
+    fn prepare(&mut self, number: u32, pixels: [u32; 2], lit: bool) {
+        let view = |format, samples| {
+            let texture = self.texture(pixels, format, samples);
+            texture.create_view(&Default::default())
+        };
+        let (slot, targets) = (self.slots.get(&number), self.targets.get(&pixels));
+        let slot = slot.filter(|slot| slot.pixels == pixels);
+        let new_slot = slot.is_none().then(|| Slot {
+            revision: None,
+            pixels,
+            view: view(FORMAT, 1),
+            buffers: Buffers::new(&self.device, &self.pipelines),
+            lights: None,
+            light: None,
+            places: Vec::new(),
+            placed: 0,
+        });
+        let new_targets = targets.is_none().then(|| Targets {
+            color: view(FORMAT, SAMPLES),
+            depth: view(DEPTH, SAMPLES),
+            light: None,
+        });
+        let light = (lit && slot.is_none_or(|slot| slot.light.is_none())).then(|| {
+            let view = view(LIGHT, 1);
+            let resource = wgpu::BindingResource::TextureView(&view);
+            let group = group(&self.device, &self.pipelines.picture_layout, resource);
+            (view, group)
+        });
+        let wide = (lit && targets.is_none_or(|targets| targets.light.is_none()))
+            .then(|| view(LIGHT, SAMPLES));
+        if let Some(slot) = new_slot {
             self.slots.insert(number, slot);
         }
-        if !self.targets.contains_key(&pixels) {
-            let view = |format| {
-                let texture = self.texture(pixels, format, SAMPLES);
-                texture.create_view(&Default::default())
-            };
-            let (color, depth) = (view(FORMAT), view(DEPTH));
-            self.targets.insert(pixels, Targets { color, depth });
+        if let Some(targets) = new_targets {
+            self.targets.insert(pixels, targets);
+        }
+        if let (Some(slot), Some(light)) = (self.slots.get_mut(&number), light) {
+            slot.light = Some(light);
+        }
+        if let (Some(targets), Some(wide)) = (self.targets.get_mut(&pixels), wide) {
+            targets.light = Some(wide);
         }
     }
 
@@ -157,18 +174,14 @@ impl Gpu {
             if pixels.contains(&0) {
                 continue;
             }
-            self.make_room(scene.slot, pixels);
             let lit = match &scene.drawing {
                 Drawing::Flat(drawing) => drawing.lit.as_ref(),
                 Drawing::Solid(_) => None,
             };
-            let dark = |slot: &Slot| slot.light.is_none();
-            let light = (lit.is_some() && self.slots.get(&scene.slot).is_some_and(dark))
-                .then(|| self.light(pixels));
+            self.prepare(scene.slot, pixels, lit.is_some());
             let Some(slot) = self.slots.get_mut(&scene.slot) else {
                 continue;
             };
-            slot.light = light.or(slot.light.take());
             slot.placed = 0;
             self.uploads.keep(&scene.drawing);
             if slot.revision == Some(scene.revision) {
@@ -198,16 +211,10 @@ impl Gpu {
             let Some(view) = view else {
                 continue;
             };
-            if let (Some(lit), Some((light, _))) = (lit, &slot.light) {
-                let pipelines = &self.pipelines;
-                lamps(
-                    f.encoder,
-                    targets,
-                    light,
-                    pipelines,
-                    (&slot.buffers, &view),
-                    lit,
-                );
+            if let (Some(lit), Some((light, _)), Some(target)) = (lit, &slot.light, &targets.light)
+            {
+                let (views, buffers) = ((target, light), (&slot.buffers, &view));
+                lamps(f.encoder, views, &self.pipelines, buffers, lit);
             }
             let background = match &scene.drawing {
                 Drawing::Flat(drawing) => drawing.background,
@@ -337,14 +344,29 @@ fn begin<'a>(
 /// Paints the light of a flat scene, which the figures then look up.
 fn lamps(
     encoder: &mut wgpu::CommandEncoder,
-    targets: &Targets,
-    light: &wgpu::TextureView,
+    (target, light): (&wgpu::TextureView, &wgpu::TextureView),
     pipelines: &Pipelines,
     (buffers, view): (&Buffers, &wgpu::BindGroup),
     lit: &Lit,
 ) {
-    let [r, g, b] = lit.everywhere;
-    let mut pass = begin(encoder, targets, light, [r, g, b, 1.0]);
+    let [r, g, b] = lit.everywhere.map(f64::from);
+    let clear = wgpu::Color { r, g, b, a: 1.0 };
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("scene light"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target,
+            depth_slice: None,
+            resolve_target: Some(light),
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(clear),
+                store: wgpu::StoreOp::Discard,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
     let count = lit.lamps.corners.len() as u32;
     pass.set_bind_group(0, view, &[]);
     pass.set_pipeline(&pipelines.lamps);
@@ -399,7 +421,7 @@ fn meshes(
             pass.set_pipeline(pipeline);
             last = Some(want);
         }
-        if matches!(want, Want::Body { surface: true, .. }) {
+        if want.reads_surface() {
             let surface = uploads.surfaces.surface(run.material.as_deref());
             pass.set_bind_group(1, surface, &[]);
         }

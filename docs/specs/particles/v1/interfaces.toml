@@ -1,0 +1,17 @@
+# Interface catalog of particles (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "particles"
+
+[particles]
+Emitter = "new(direction, life) -> Result<Emitter<S>, SimError>; life, spread, speed, area, pull, drag, spin, sizes, shades, rate"
+Particles = "new(seed); burst(&Emitter<S>, count, at, now), flow(&Emitter<S>, (start, end), (before, now)), at(time) -> Iterator<Particle<S>>, len(), is_empty(), clear()"
+Particle = "{ at, size, turn, shade: [f32; 4] }"
+S = "[f32; 2] or [f32; 3]"
+
+[limits]
+MAX_PARTICLES = 100000
+
+[errors]
+codes = ["invalid_number"]

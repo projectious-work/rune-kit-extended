@@ -78,7 +78,9 @@ fn flat_color(in: Flat) -> @location(0) vec4<f32> {
         opacity *= clamp((1.0 - far) / sharp + 0.5, 0.0, 1.0) * small * small;
     }
     let edge = vec2<i32>(textureDimensions(light)) - 1;
-    let bright = textureLoad(light, min(vec2<i32>(in.position.xy), edge), 0).rgb;
+    let sum = textureLoad(light, min(vec2<i32>(in.position.xy), edge), 0).rgb;
+    // Lamps that add up to more than white keep their color.
+    let bright = sum / max(max(sum.r, sum.g), max(sum.b, 1.0));
     let seen = color.rgb * mix(bright, vec3<f32>(1.0), in.look.x);
     return vec4<f32>(seen * opacity, opacity * (1.0 - in.look.y));
 }

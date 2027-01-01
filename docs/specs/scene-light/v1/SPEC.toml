@@ -1,0 +1,31 @@
+slug = "scene-light"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-157"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It extends the companion package for scenes; applications that do not use it pay nothing."
+module = "The module `flat` of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The cave of the example"
+caption = "Torches throw shadows behind rock, crystals glow, and a ball of fire burns at the hand of the player."
+alt = "A cave from above, made of tiles. A figure with a torch lights the room around it in warm colors; behind pillars it is dark. Blue crystals glow in two other rooms. At the top left stands 0 of 7 crystals, and above the scene are buttons for New round, Replay and Sound on."
+file = "design/page-cave-light.png"

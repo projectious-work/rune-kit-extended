@@ -1,0 +1,24 @@
+# Interface catalog of tile-maps (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "tiles, tiled"
+
+[tiles]
+Tile = "new(picture), from_raw(u32), raw(), picture(), mirrored(), turned()"
+TileKind = "{ solid, opaque, cost }"
+TileSet = "set(picture, TileKind), kind(Tile)"
+TileLayer = "new(name, w, h), from_raw(name, w, h, cells) -> Result<_, SimError>; size(), raw(), get(cell), set(cell, tile), tiles(), costs(&TileSet, empty), boxes(fits)"
+edges = "0 to 15: up 1, right 2, down 4, left 8"
+blob = "0 to 46"
+
+[tiled]
+TiledMap = "read(&str) -> Result<_, SimError>"
+
+[limits]
+MAX_TILES = 4194304
+MAX_BYTES = 67108864
+MAX_PARTS = 10000
+
+[errors]
+codes = ["invalid_map", "limit_exceeded", "invalid_number"]

@@ -10,6 +10,8 @@ use rune_kit_extended_scene::Stage;
 
 #[path = "bodies.rs"]
 mod bodies;
+#[path = "cave.rs"]
+mod cave;
 #[path = "charts.rs"]
 mod charts;
 #[path = "game.rs"]
@@ -21,6 +23,9 @@ mod twin;
 #[path = "yard.rs"]
 mod yard;
 
+// For the tests.
+#[allow(unused_imports)]
+pub use cave::Sounds;
 pub use trial::Drawn;
 
 /// The pages in the order of their buttons.
@@ -32,16 +37,18 @@ pub enum Page {
     Flat,
     Charts,
     Game,
+    Cave,
     Trial,
 }
 
-pub const PAGES: [(Page, &str); 7] = [
+pub const PAGES: [(Page, &str); 8] = [
     (Page::Twin, "Digital twin"),
     (Page::Solid, "3D scene"),
     (Page::Yard, "Courtyard"),
     (Page::Flat, "2D scene"),
     (Page::Charts, "3D charts"),
     (Page::Game, "Game"),
+    (Page::Cave, "Cave"),
     (Page::Trial, "Trial"),
 ];
 
@@ -61,6 +68,7 @@ pub struct App {
     pub office: bodies::Office,
     pub charts: charts::Charts,
     pub game: game::Game,
+    pub cave: cave::Underground,
     pub twin: twin::Twin,
     pub yard: yard::Yard,
     pub trial: trial::Trial,
@@ -76,6 +84,7 @@ impl App {
             office: bodies::Office::new()?,
             charts: charts::Charts::new()?,
             game: game::Game::new()?,
+            cave: cave::Underground::new()?,
             twin: twin::Twin::new()?,
             yard: yard::Yard::new()?,
             trial: trial::Trial::new(),
@@ -88,6 +97,9 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     if app.page != Page::Game {
         app.game.rest();
     }
+    if app.page != Page::Cave {
+        app.cave.rest();
+    }
     if app.page != Page::Twin {
         app.twin.rest();
     }
@@ -99,6 +111,7 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     }
     let moves = match app.page {
         Page::Game => app.game.frame(clock),
+        Page::Cave => app.cave.frame(clock),
         Page::Twin => app.twin.frame(clock),
         Page::Trial => app.trial.frame(clock),
         Page::Yard => app.yard.frame(clock),
@@ -157,6 +170,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         Page::Flat => bodies::flat_view(app, cx, &kit, stage),
         Page::Charts => charts::view(app, cx, &kit, stage),
         Page::Game => game::view(app, cx, &kit, stage),
+        Page::Cave => cave::view(app, cx, &kit, stage),
         Page::Trial => trial::view(app, cx, &kit, stage),
     };
     col()
