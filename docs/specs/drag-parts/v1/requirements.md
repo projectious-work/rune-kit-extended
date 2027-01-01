@@ -42,7 +42,8 @@ them. `EDB-030` to `EDB-035` of `edit-beside@v1` hold for every drag here.
   nothing any more SHALL go.
 - **DRP-051** The user SHALL be able to drop a concept of a mind map on another one. It SHALL hang there as the last one, with all that
   hangs on it. It SHALL not go onto itself, onto what hangs on it, or onto the one on which it hangs.
-- **DRP-052** WHILE such a part is dragged, the part on which it would land SHALL stand out. A drop elsewhere SHALL change nothing.
+- **DRP-052** WHILE such a part is dragged, the part on which it would land SHALL stand out. A drop elsewhere, also
+  where the part belongs already, SHALL change nothing.
 - **DRP-053** With Alt and an arrow key the part SHALL go to the nearest possible one in that direction. Every region SHALL be
   reachable so.
 - **DRP-054** After a drop the same part SHALL be selected, unless another one has the same name.

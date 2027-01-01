@@ -120,6 +120,14 @@ impl Grip {
         (0..all.len()).filter(left).map(|at| &all[at])
     }
 
+    /// The parts that it can go onto, with those that are left out, such as the one to which it belongs.
+    pub(crate) fn around(&self) -> &[Id] {
+        match self {
+            Grip::Onto(all, _) => all,
+            _ => &[],
+        }
+    }
+
     /// One step in a direction, in units. The edge of what is allowed holds it.
     pub(crate) fn step(&self, way: [f32; 2]) -> [f32; 2] {
         match self {

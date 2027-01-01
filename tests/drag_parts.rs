@@ -210,6 +210,11 @@ fn a_part_is_dropped_on_another_one() {
         // Nothing lies there.
         case.pull(&mut rt, from, [from[0], from[1] - 2_000.0]);
         assert_eq!(text(&mut rt), first);
+        // Nor does a short way lead out of where it is, such as to what lies around a set.
+        for by in [[14.0, 14.0], [-14.0, 0.0], [0.0, 14.0]] {
+            case.pull(&mut rt, from, [from[0] + by[0], from[1] + by[1]]);
+            assert_eq!(text(&mut rt), first, "{name}: {by:?}");
+        }
         case.pull(&mut rt, from, to);
         let moved = text(&mut rt);
         assert!(moved.contains(writes), "{name}: {moved}");

@@ -52,16 +52,20 @@ fn targets<'a>(drawing: &'a Drawing, id: &Id) -> impl Iterator<Item = &'a Part> 
     parts.filter(move |part| all.contains(&part.id))
 }
 
-/// The smallest of these parts that lies under a point.
+/// The part under a point onto which one can go. The smallest one counts; if that is where the part is
+/// already, there is none, also if a larger one lies around it.
 fn under(drawing: &Drawing, id: &Id, at: [f32; 2]) -> Option<Id> {
     let size = |part: &Part| {
         let [_, _, w, h] = drawing.landing(part).bounds();
         w * h
     };
-    let parts = targets(drawing, id);
+    let all: BTreeSet<_> = drawing.grip(id)?.around().iter().collect();
+    let parts = drawing.parts().iter();
+    let parts = parts.filter(|part| all.contains(&part.id));
     let parts = parts.filter(|part| drawing.landing(part).distance(at) <= 0.0);
-    let found = parts.min_by(|a, b| size(a).total_cmp(&size(b)));
-    found.map(|part| part.id.clone())
+    let found = &parts.min_by(|a, b| size(a).total_cmp(&size(b)))?.id;
+    let goes = drawing.targets(id).any(|target| target == found);
+    goes.then(|| found.clone())
 }
 
 /// The nearest of these parts in a direction. What lies to the side counts as farther, but is found.
