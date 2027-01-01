@@ -17,6 +17,7 @@ pub(super) struct Parts {
     /// The elements that show them, and which each element shows.
     places: Vec<Option<usize>>,
     own: HashMap<usize, Vec<usize>>,
+    seen: RefCell<Inside>,
     anchors: HashMap<String, usize>,
 }
 
@@ -57,6 +58,7 @@ impl Parts {
             places,
             own,
             anchors,
+            seen: RefCell::new(seen),
         }
     }
 
@@ -74,6 +76,11 @@ impl Parts {
 
     pub(super) fn find(&self, anchor: &MarkAnchor) -> Option<&MarkPart> {
         self.all.get(*self.anchors.get(&called(anchor))?)
+    }
+
+    /// The element that shows a part which the view did not tell with the others.
+    pub(super) fn other(&self, part: &MarkPart, scene: &Scene) -> Option<usize> {
+        scene.inside(&part.keys, &mut self.seen.borrow_mut())
     }
 
     /// The element that shows a part.
@@ -137,10 +144,17 @@ pub(super) fn joined(words: impl Iterator<Item = Area>) -> Vec<Area> {
 
 impl Look<'_> {
     /// The element of an anchor, and which part of it.
-    fn element(&self, anchor: &MarkAnchor) -> Option<(usize, Option<&MarkPart>)> {
+    fn element<'b>(
+        &'b self,
+        anchor: &MarkAnchor,
+        other: Option<&'b MarkPart>,
+    ) -> Option<(usize, Option<&'b MarkPart>)> {
         let scene = self.places.scene;
         if let Some(part) = self.parts.find(anchor) {
             return Some((self.parts.place(anchor)?, Some(part)));
+        }
+        if let Some(part) = other {
+            return Some((self.parts.other(part, scene)?, Some(part)));
         }
         match anchor {
             MarkAnchor::Whole => (!scene.pieces.is_empty()).then_some((0, None)),
@@ -156,12 +170,25 @@ impl Look<'_> {
         Some(area.map_or(whole, |area| within(whole, area)))
     }
 
+    /// The box in which places in a part are measured.
+    pub(super) fn base(&self, at: usize, part: Option<&MarkPart>) -> Option<Area> {
+        match part.and_then(|part| part.unit) {
+            Some(unit) => Some(within(self.places.area(at)?, unit)),
+            None => self.area(at, part),
+        }
+    }
+
     /// Where a spot is. `has` says whether the view has something that does not show.
     pub(super) fn spot(&self, spot: &MarkSpot, map: &dyn Told) -> Spotted {
-        let Some((at, part)) = self.element(&spot.anchor) else {
-            let told = self.parts.find(&spot.anchor).cloned();
-            let told = told.or_else(|| map.part(&spot.anchor));
-            let key = match (told.as_ref().map(|part| &*part.keys), &spot.anchor) {
+        let told = self.parts.find(&spot.anchor);
+        let other = if told.is_none() {
+            map.part(&spot.anchor)
+        } else {
+            None
+        };
+        let Some((at, part)) = self.element(&spot.anchor, other.as_ref()) else {
+            let told = told.or(other.as_ref());
+            let key = match (told.map(|part| &*part.keys), &spot.anchor) {
                 (Some([.., scope, key]), _) => Some(scoped(scope, key)),
                 (Some([key]), _) => Some(key.clone()),
                 (_, MarkAnchor::Element(name)) => name.split("/#").next().map(Into::into),
@@ -194,7 +221,8 @@ impl Look<'_> {
                 Spotted::Away
             };
         }
-        let shares = || spot.areas.iter().map(|area| within(whole, *area)).collect();
+        let base = self.base(at, part).unwrap_or(whole);
+        let shares = || spot.areas.iter().map(|area| within(base, *area)).collect();
         let boxes = match &spot.words {
             Some(words) => match self.words(at, part, words) {
                 Words::At(boxes) => boxes,

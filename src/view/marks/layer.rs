@@ -224,8 +224,9 @@ impl<S: 'static> Link<S> {
         let (mut away, mut lost) = (false, false);
         for spotted in all {
             match spotted {
-                Spotted::Here(_) => return MarkStanding::Here,
-                Spotted::Away => away = true,
+                // What scrolled out of sight has no box.
+                Spotted::Here(boxes) if !boxes.is_empty() => return MarkStanding::Here,
+                Spotted::Here(_) | Spotted::Away => away = true,
                 Spotted::Lost => lost = true,
             }
         }

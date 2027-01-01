@@ -6,6 +6,8 @@
 //! its parts, such as the rows of a table, tells it with [`MarkMap`]. The host stores the marks.
 
 mod bar;
+#[cfg(feature = "charts-core")]
+mod charts;
 #[cfg(feature = "document-view")]
 mod documents;
 mod draw;
@@ -25,6 +27,8 @@ mod state;
 mod talk;
 mod tools;
 
+#[cfg(feature = "charts-core")]
+pub use charts::ChartMarks;
 #[cfg(feature = "document-view")]
 pub use documents::DocumentMarks;
 #[cfg(feature = "data-grid")]

@@ -24,6 +24,10 @@ pub struct MarkPart {
     /// Where it is in that element: left, top, width and height in shares of its box. `None` for the
     /// whole element.
     pub area: Option<[f32; 4]>,
+    /// The box that counts as the whole for places in it or near it: left, top, width and height in
+    /// shares of the element. `None` for the part itself. It is as large as a unit of the data where
+    /// those can be scaled, such as in a chart, so that a place stays at its data.
+    pub unit: Option<[f32; 4]>,
     /// Its text, where the element itself has none, such as that of a page that is a picture.
     pub text: Rc<str>,
     /// The words of `text`, where the element draws them as a picture.
@@ -39,6 +43,7 @@ impl MarkPart {
             anchor,
             keys: vec![key.into()],
             area: None,
+            unit: None,
             text: "".into(),
             words: Rc::default(),
             flowing: false,
@@ -56,6 +61,14 @@ impl MarkPart {
     #[must_use]
     pub fn area(mut self, area: [f32; 4]) -> MarkPart {
         self.area = Some(area);
+        self
+    }
+
+    /// Measures places in it or near it in this box, in shares of the element. A width or height may
+    /// be negative, where the data grow the other way.
+    #[must_use]
+    pub fn unit(mut self, unit: [f32; 4]) -> MarkPart {
+        self.unit = Some(unit);
         self
     }
 
@@ -113,8 +126,8 @@ pub trait MarkMap<S> {
     /// The parts that show now or are near.
     fn parts(&self, s: &S, shown: &MarkShown<'_>) -> Vec<MarkPart>;
 
-    /// Where a part shows when it comes into view. The marks on it then appear. Only needed for what
-    /// [`Self::parts`] leaves out while it does not show.
+    /// A part that [`Self::parts`] left out, such as a row further down, with the keys and the place
+    /// that it has or will have. The marks on it appear when it comes into view.
     fn part(&self, _s: &S, _anchor: &MarkAnchor) -> Option<MarkPart> {
         None
     }

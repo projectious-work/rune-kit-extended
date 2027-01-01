@@ -174,7 +174,10 @@ pub(super) fn chosen(pick: &Pick, look: &Look<'_>) -> Vec<Area> {
             Some(part) => look.told(at, part, range),
             None => look.lines(at, range.clone()),
         },
-        (None, Some(area)) => Some(vec![super::scene::within(whole, area)]),
+        (None, Some(area)) => {
+            let base = look.base(at, part).unwrap_or(whole);
+            Some(vec![super::scene::within(base, area)])
+        }
         (None, None) => Some(vec![whole]),
     };
     let seen = |area| look.places.seen(at, area);

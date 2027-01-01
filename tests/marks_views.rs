@@ -6,22 +6,27 @@
     feature = "marks",
     feature = "viewers",
     feature = "data-grid",
-    feature = "document-view"
+    feature = "document-view",
+    feature = "charts-core"
 ))]
 
 #[path = "support/editor_window.rs"]
 mod window;
 
 use rune_kit_extended::model::base::Id;
+use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark as Line, Series};
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, RowSource, SortSpec, ViewConfig};
 use rune_kit_extended::model::marks::{Mark, MarkAnchor, MarkKind};
+use rune_kit_extended::model::plot::{Sample, Viewport, Window};
 use rune_kit_extended::model::time::Instant;
 use rune_kit_extended::rune::{Cx, El, Env, Pixels, Runtime, Tx, col};
 use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::charts::{ChartState, ChartView};
 use rune_kit_extended::view::document::{DocumentLimits, DocumentState, DocumentView};
 use rune_kit_extended::view::grid::{DataGrid, DataGridState};
 use rune_kit_extended::view::marks::{
-    DocumentMarks, GridMarks, ImageMarks, MarkEvent, MarkLayer, MarkStanding, MarksState,
+    ChartMarks, DocumentMarks, GridMarks, ImageMarks, MarkEvent, MarkLayer, MarkStanding,
+    MarksState,
 };
 use rune_kit_extended::view::viewers::{Carousel, CarouselState, MediaItem};
 use window::{save, settle};
@@ -33,6 +38,7 @@ enum Shows {
     Grid,
     Document,
     Images,
+    Chart,
 }
 
 struct Rows(Vec<(Id, [String; 3])>);
@@ -59,6 +65,7 @@ struct Host {
     document: DocumentState,
     images: Vec<MediaItem>,
     shown: CarouselState,
+    chart: ChartState,
 }
 
 fn view(s: &Host, _: &mut Cx<Host>) -> El {
@@ -82,6 +89,12 @@ fn view(s: &Host, _: &mut Cx<Host>) -> El {
         Shows::Document => marks
             .map(DocumentMarks::new(|s: &Host| &s.document))
             .over(DocumentView::<Host>::new().build(&s.document, &s.kit)),
+        Shows::Chart => {
+            let chart = ChartView::new(|s: &Host| &s.chart, |s: &mut Host| &mut s.chart);
+            marks
+                .map(ChartMarks::new(&chart, s, &s.kit))
+                .over(chart.build(s, &s.kit))
+        }
         Shows::Images => {
             let images = Carousel::new(
                 "house",
@@ -101,6 +114,25 @@ fn view(s: &Host, _: &mut Cx<Host>) -> El {
         .fill(s.kit.c.bg_base)
         .child(marks.build(s, &s.kit, &mut layer))
         .children(layer)
+}
+
+const DAY: f64 = 86_400_000.0;
+/// The first of January 2027, in milliseconds.
+const START: f64 = 1_798_761_600_000.0;
+
+/// A value for each of so many days.
+fn sales(days: u32) -> ChartSpec {
+    let samples = (0..days).map(|n| Sample {
+        x: START + DAY * f64::from(n),
+        y: Some(f64::from(n % 7) * 10.0),
+    });
+    let samples: Vec<Sample> = samples.collect();
+    ChartSpec::new(
+        "Sales",
+        AxisSpec::new("Day", AxisKind::Time),
+        AxisSpec::new("Amount", AxisKind::Linear),
+    )
+    .series(Series::new(Id::new("north"), "North", Line::Line, samples))
 }
 
 fn source(first: &str) -> String {
@@ -151,6 +183,7 @@ fn start(shows: Shows) -> Runtime<Host> {
             MediaItem::new("hall", "The hall").image(picture),
         ],
         shown: CarouselState::default(),
+        chart: ChartState::new("sales", sales(30)).unwrap(),
     };
     let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
     settle(&mut rt);
@@ -326,4 +359,71 @@ fn a_frame_is_on_its_image_and_not_on_the_next() {
     open(&mut rt, &mark);
     assert_eq!(rt.state.shown.shown(), Some(&Id::new("front")));
     assert_eq!(stands(&rt, &mark), Some(MarkStanding::Here));
+}
+
+#[test]
+fn marks_in_a_chart_stay_at_their_data() {
+    let mut rt = start(Shows::Chart);
+    let all = rt.state.chart.plot().viewport();
+    let (width, height) = rt.state.chart.plot().scene().size();
+    let plot = rect(&mut rt, "sales/surface");
+    // The plot is at the right bottom of its surface; its place shows in the first value.
+    let day = f64::from(width) * DAY / (all.x.end() - all.x.start());
+    let probe = rt.state.chart.values_at(START)[0].sample.unwrap();
+    assert!(probe.x == START && day > 5.0 && height > 100.0 && plot[2] >= width);
+
+    let [x, y, w, h] = plot;
+    let right = x + w - 60.0;
+    let mark = drag(
+        &mut rt,
+        MarkKind::Frame,
+        [right - 120.0, y + h * 0.3],
+        [right - 60.0, y + h * 0.6],
+    );
+    save(&mut rt, "marks", "chart.png", SIZE);
+    let MarkAnchor::Value { series, at } = mark.spots[0].anchor.clone() else {
+        panic!("{:?}", mark.spots[0]);
+    };
+    assert_eq!(series, Id::new("north"));
+    assert!((at - START).rem_euclid(DAY) == 0.0);
+    // The width is that of the same time.
+    let [_, _, time, amount] = mark.spots[0].areas[0];
+    assert!(
+        (f64::from(time) / DAY * day - 60.0).abs() < 0.5,
+        "{time} {day}"
+    );
+    assert!(amount != 0.0);
+
+    // The same data in the left half of the plot, twice as wide.
+    let before = sign(&mut rt, &mark);
+    let (from, to) = (all.x.start(), all.x.end());
+    let half = Window::new((from + to) / 2.0, to).unwrap();
+    rt.update(move |s: &mut Host, _: &mut Tx| {
+        s.chart
+            .plot_mut()
+            .set_viewport(Viewport { x: half, y: all.y });
+    });
+    settle(&mut rt);
+    let after = sign(&mut rt, &mark);
+    assert!(after[0] < before[0] - 20.0, "{before:?} {after:?}");
+    assert!((after[1] - before[1]).abs() < 1.0);
+    save(&mut rt, "marks", "chart-zoomed.png", SIZE);
+
+    // New data do not move it either, and it is away while it is out of the plot.
+    rt.update(|s: &mut Host, _: &mut Tx| s.chart.set_spec(sales(90)).unwrap());
+    settle(&mut rt);
+    assert_eq!(stands(&rt, &mark), Some(MarkStanding::Here));
+    let early = Window::new(from, from + DAY * 5.0).unwrap();
+    rt.update(move |s: &mut Host, _: &mut Tx| {
+        s.chart
+            .plot_mut()
+            .set_viewport(Viewport { x: early, y: all.y });
+    });
+    settle(&mut rt);
+    assert_eq!(stands(&rt, &mark), Some(MarkStanding::Away));
+    open(&mut rt, &mark);
+    assert_eq!(stands(&rt, &mark), Some(MarkStanding::Here));
+    rt.update(|s: &mut Host, _: &mut Tx| s.chart.set_spec(sales(3)).unwrap());
+    settle(&mut rt);
+    assert_eq!(stands(&rt, &mark), Some(MarkStanding::Lost));
 }

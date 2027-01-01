@@ -58,6 +58,8 @@ mod network;
 mod notes;
 mod overview;
 mod parts;
+#[cfg(feature = "marks")]
+mod places;
 #[cfg(feature = "export")]
 mod sheets;
 mod slope;
@@ -122,6 +124,8 @@ pub use network::{
 #[cfg(all(feature = "stories", feature = "charts-network"))]
 pub(in crate::view) use network::{story_hierarchy, story_sankey};
 pub use notes::NoteMode;
+#[cfg(feature = "marks")]
+pub(in crate::view) use places::{ChartPlace, ChartPlaces};
 pub use slope::{Change, SlopeChart, SlopeEvent, SlopeState};
 pub use sparkline::{Sparkline, SparklineData};
 #[cfg(all(feature = "stories", feature = "charts-special"))]

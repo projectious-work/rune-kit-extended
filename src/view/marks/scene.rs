@@ -81,15 +81,20 @@ pub(super) fn shared([x, y, w, h]: Area, [a, b, c, d]: Area) -> Option<Area> {
     (right >= left && bottom >= top).then_some([left, top, right - left, bottom - top])
 }
 
+/// The same box with its left top corner first, also where one of its sides went backwards.
+fn upright([x, y, w, h]: Area) -> Area {
+    [x.min(x + w), y.min(y + h), w.abs(), h.abs()]
+}
+
 /// The place of a share of a box.
 pub(super) fn within([x, y, w, h]: Area, [a, b, c, d]: Area) -> Area {
-    [x + a * w, y + b * h, c * w, d * h]
+    upright([x + a * w, y + b * h, c * w, d * h])
 }
 
 /// A box as shares of another one.
 pub(super) fn share([x, y, w, h]: Area, [a, b, c, d]: Area) -> Area {
-    let part = |v: f32, whole: f32| if whole > 0.0 { v / whole } else { 0.0 };
-    [part(a - x, w), part(b - y, h), part(c, w), part(d, h)]
+    let part = |v: f32, whole: f32| if whole == 0.0 { 0.0 } else { v / whole };
+    upright([part(a - x, w), part(b - y, h), part(c, w), part(d, h)])
 }
 
 /// Whether a point is in a box.

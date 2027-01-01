@@ -197,7 +197,41 @@ fn wordless(sight: &Sight, stage: &str, at: [f32; 2]) -> bool {
     let piece = scene.named(&pick.name).filter(|at| *at > 0);
     let bare = piece.is_some_and(|at| scene.texts(at).next().is_none());
     let part = pick.part.as_ref().and_then(|own| sight.parts.find(own));
-    bare && part.is_none_or(|part| part.words.is_empty() && !part.flowing)
+    let scaled = pick.part.is_none() && piece.is_some_and(|at| measured(sight, at).is_some());
+    let text = piece.and_then(|at| scene.pieces.get(at)?.writing.as_ref());
+    (bare || scaled && text.is_none())
+        && part.is_none_or(|part| part.words.is_empty() && !part.flowing)
+}
+
+/// The element around one that has parts by whose units places in it are measured.
+fn measured(sight: &Sight, at: usize) -> Option<usize> {
+    let units = |at: &usize| sight.parts.of(*at).any(|(_, part)| part.unit.is_some());
+    sight.scene.around(at).find(units)
+}
+
+/// A place in an element, as a place at the nearest part whose unit measures it, if there is one.
+fn in_units(sight: &Sight, stage: &str, pick: Pick, drawn: Area) -> Pick {
+    let places = sight.places(stage);
+    let at = sight.scene.named(&pick.name);
+    let at = at.and_then(|at| measured(sight, at));
+    let Some((at, whole)) = at.and_then(|at| Some((at, places.area(at)?))) else {
+        return pick;
+    };
+    let [x, y] = middle(drawn);
+    let units = sight.parts.of(at).filter_map(|(_, part)| {
+        let unit = within(whole, part.unit?);
+        let far = (unit[0] - x).hypot(unit[1] - y);
+        Some((far, unit, part))
+    });
+    match units.min_by(|a, b| a.0.total_cmp(&b.0)) {
+        Some((_, unit, part)) => Pick {
+            name: Rc::clone(&sight.scene.pieces[at].name),
+            part: Some(part.anchor.clone()),
+            area: Some(share(unit, drawn)),
+            ..pick
+        },
+        None => pick,
+    }
 }
 
 /// Whether a point is on a text that is laid out anew at each width, where only words have a place.
@@ -382,7 +416,12 @@ fn pressed<S: 'static>(
             let mut pick = under(&sight, &link.stage(), at)?;
             let flows = flows(&sight, &link.stage(), at);
             if tool == MarkKind::Pin && !flows {
-                return Some(pick);
+                let place = [at[0], at[1], 0.0, 0.0];
+                return Some(if pick.part.is_none() {
+                    in_units(&sight, &link.stage(), pick, place)
+                } else {
+                    pick
+                });
             }
             pick.area = None;
             // In a long text a press means the word.
@@ -661,7 +700,10 @@ fn around(sight: &Sight, stage: &str, drawn: Area) -> Option<Pick> {
     let at = sight.scene.named(&pick.name)?;
     let end = sight.scene.pieces.get(at)?.end;
     let mut texts = sight.parts.shown().filter(|(_, part)| part.flowing);
-    (!texts.any(|(text, _)| (at..end).contains(&text))).then_some(pick)
+    if texts.any(|(text, _)| (at..end).contains(&text)) {
+        return None;
+    }
+    Some(in_units(sight, stage, pick, drawn))
 }
 
 /// Makes the mark from what was chosen, now that the places of its words are known.
@@ -761,7 +803,7 @@ fn unclipped(pick: &Pick, at: usize, look: &Look<'_>) -> Vec<Area> {
             None => look.lines(at, range.clone()),
         }
         .unwrap_or_default(),
-        (None, Some(area)) => vec![within(whole, area)],
+        (None, Some(area)) => vec![within(look.base(at, part).unwrap_or(whole), area)],
         (None, None) => vec![whole],
     }
 }
@@ -770,7 +812,7 @@ fn unclipped(pick: &Pick, at: usize, look: &Look<'_>) -> Vec<Area> {
 /// nearest thing that the view told, or else the element.
 fn anchor(pick: &Pick, at: usize, look: &Look<'_>) -> Option<(MarkAnchor, (Area, bool))> {
     if let Some(anchor) = &pick.part {
-        let area = look.area(at, look.parts.find(anchor))?;
+        let area = look.base(at, look.parts.find(anchor))?;
         return Some((anchor.clone(), (area, false)));
     }
     let scene = look.places.scene;

@@ -10,6 +10,8 @@ use crate::model::base::{Id, ModelError};
 const AROUND: usize = 32;
 /// How far an area may reach beyond its thing, in shares of it.
 const BEYOND: f32 = 1_000.0;
+/// The same for a place at a value, in units of the data.
+const BEYOND_VALUE: f32 = 1e15;
 
 /// The thing in a view that a mark is on. The view finds it again by its identity, wherever it
 /// shows now.
@@ -175,7 +177,8 @@ pub struct MarkSpot {
     pub anchor: MarkAnchor,
     /// The parts of it as left, top, width and height in shares of its box, so that they stay right
     /// at every size. None for the whole thing. Words have one for each line, which only count
-    /// where the view cannot find the words themselves.
+    /// where the view cannot find the words themselves. At a value of a chart they are measured
+    /// from the value in units of both axes, a factor of ten on a logarithmic one.
     pub areas: Vec<[f32; 4]>,
     /// The words of its text that are meant.
     pub words: Option<MarkWords>,
@@ -249,8 +252,12 @@ impl MarkSpot {
         if let Some(index) = sides.position(|side| !side.is_finite()) {
             return Err(ModelError::NonFinite { index });
         }
+        let beyond = match self.anchor {
+            MarkAnchor::Value { .. } => BEYOND_VALUE,
+            _ => BEYOND,
+        };
         let out = |[x, y, w, h]: &[f32; 4]| {
-            *w < 0.0 || *h < 0.0 || [x, y, w, h].iter().any(|side| side.abs() > BEYOND)
+            *w < 0.0 || *h < 0.0 || [x, y, w, h].iter().any(|side| side.abs() > beyond)
         };
         if self.areas.iter().any(out) {
             return Err(ModelError::InvalidDomain);
