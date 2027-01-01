@@ -819,3 +819,109 @@ fn sec006_a_formula_keeps_its_limits() {
         Err(FormulaError::TooLong)
     );
 }
+
+#[cfg(feature = "drawings")]
+mod tikz {
+    use rune_kit_extended::model::drawing::{
+        MOST_TIKZ_BYTES, Picture, Sketch, Spacing, Tikz, Type,
+    };
+    use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
+    use rune_kit_extended::rune_kit::Kit;
+    use rune_kit_extended::view::graph::{DrawingState, DrawingView};
+
+    fn draw(state: &DrawingState, _: &mut Cx<DrawingState>) -> El {
+        let view = DrawingView::new("Code", |s: &DrawingState| s, |s: &mut DrawingState| s);
+        let view = view.build(state, &Kit::neutral(false));
+        col().w_full().h_full().child(view)
+    }
+
+    /// Each asks for as much as it can, and what is read is drawn too.
+    #[test]
+    fn sec006_code_of_tikz_is_refused_or_drawn() {
+        let word = "W".repeat(MOST_TIKZ_BYTES - 20);
+        let shown = [
+            r"\foreach \x in {1,...,1000} \node[draw] at (\x,0) {wide words \x};".to_owned(),
+            r"\foreach \x in {1,...,40} \draw plot[samples=900] (\x,{sin(\x*99)});".to_owned(),
+            format!(r"\node {{{word}}};"),
+            r"\draw (0,0) -- (1e300,1e300) -- (-1e300,0);".to_owned(),
+        ];
+        for code in shown {
+            if let Ok(tikz) = Tikz::parse(&code) {
+                let state = DrawingState::new("code", tikz);
+                let mut rt = Runtime::new(state, draw, (800.0, 600.0), Env::new(false, 1.0));
+                for _ in 0..3 {
+                    rt.frame(1.0 / 60.0);
+                }
+            }
+        }
+        let refused = [
+            r"\foreach \x in {1,...,999999999} \draw (0,0) -- (1,1);".to_owned(),
+            r"\foreach \a in {1,...,999} \foreach \b in {1,...,999} \draw (\a,\b) -- (1,1);".into(),
+            r"\tikzset{a/.style={b}, b/.style={a}} \draw[a] (0,0) -- (1,1);".into(),
+            "{".repeat(MOST_TIKZ_BYTES),
+            r"\begin{scope}".repeat(5_000) + &r"\end{scope}".repeat(2_000),
+        ];
+        for code in refused {
+            assert!(Tikz::parse(&code).is_err(), "{}", &code[..40]);
+        }
+    }
+
+    /// Each of these lies in itself as often as it is asked to.
+    fn deep(times: usize) -> Vec<String> {
+        let own = |a: &str, m: &str, b: &str| a.repeat(times) + m + &b.repeat(times);
+        vec![
+            format!(r"\node{} {{x}};", own("[label={", "y", "}]")),
+            format!(r"\node[label={}] {{x}};", own("{[label=", "y", "]z}")),
+            format!(r"\draw (0,0) -- ({}0,0);", "0,0|-".repeat(times)),
+            format!(r"\draw (0,0) -- ({}1,1);", "[]".repeat(times)),
+            format!(r"\draw (0,0) -- ({}1,1);", own("[shift={(", "1,1", ")}]")),
+            format!(r"\draw (0,0) -- ({});", own("$(", "1,1", ")$")),
+            format!(r"\draw[{}] (0,0) -- (1,1);", own("style={", "red", "}")),
+            format!(r"\draw[{}] (0,0) -- (1,1);", own("x={([", "red", "]1,1)}")),
+            format!(r"\draw[{}circle] (0,0) -- (1,1);", "shape=".repeat(times)),
+            format!(
+                r"{}\draw (0,0) -- (1,1);{}",
+                "{".repeat(times),
+                "}".repeat(times)
+            ),
+            r"\node[label=a] {b};".replace("label=a", &"label=a,".repeat(times)),
+        ]
+    }
+
+    /// A small stack is enough for whatever lies within each other.
+    #[test]
+    fn sec006_deep_code_of_tikz_needs_little_stack() {
+        let run = || {
+            for text in [3, 400, 5_000].into_iter().flat_map(deep) {
+                if let Ok(tikz) = Tikz::parse(&text) {
+                    let measure = |words: &str, _: Type| [words.len() as f32 * 6.0, 16.0];
+                    let number = |value: f64, decimals: usize| format!("{value:.decimals$}");
+                    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+                    tikz.sketch(&mut pen);
+                    let _ = pen.finish();
+                }
+            }
+            for text in deep(3) {
+                assert!(Tikz::parse(&text).is_ok(), "{text}");
+            }
+        };
+        let small = std::thread::Builder::new().stack_size(1 << 20);
+        small.spawn(run).unwrap().join().unwrap();
+    }
+
+    /// Nothing in the code names a file that is read: such a command is only named as left out.
+    #[test]
+    fn sec006_code_of_tikz_reads_no_files() {
+        for command in [
+            r"\input{/etc/passwd}",
+            r"\include{/etc/passwd}",
+            r"\includegraphics{/etc/passwd}",
+            r"\node {\input{/etc/passwd}};",
+            r"\draw plot file {/etc/passwd};",
+            r"\write18{ls}",
+        ] {
+            let tikz = Tikz::parse(&format!(r"{command} \draw (0,0) -- (1,1);")).unwrap();
+            assert!(!tikz.left_out().is_empty(), "{command}");
+        }
+    }
+}

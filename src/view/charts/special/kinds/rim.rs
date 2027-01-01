@@ -124,9 +124,12 @@ pub(super) fn named_circle(
             let widths = lines.iter().map(|(w, v)| sheet.width(w, *v));
             widths.fold(0.0, f32::max)
         };
-        let name =
-            |(lines, turn): &([Lines; 2], f32)| (lines[two].clone(), widest(&lines[two]), *turn);
-        let all: Vec<_> = names.iter().map(name).collect();
+        let name = |(lines, turn): &([Lines; 2], f32)| {
+            let width = widest(&lines[two]);
+            // One that is wider than everything has no room beside any circle.
+            (width <= wide).then(|| (lines[two].clone(), width, *turn))
+        };
+        let all: Vec<_> = names.iter().map(name).collect::<Option<_>>()?;
         let mut radius = most;
         while radius >= NAMED {
             if let Some(names) = around(&all, radius * reach, sheet) {
