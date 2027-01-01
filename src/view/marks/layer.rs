@@ -398,6 +398,9 @@ impl<S: 'static> MarkLayer<S> {
         } else {
             Vec::new()
         };
+        // What stands at the edge has its focus ring around it, and the stage would cut it off.
+        let focus = &kit.ext::<Design>().state;
+        let edge = focus.focus_width + focus.focus_offset;
         let stage = el()
             .key(link.stage())
             .grow(1.0)
@@ -410,6 +413,7 @@ impl<S: 'static> MarkLayer<S> {
                     .w_full()
                     .h_full()
                     .min_h(0.0)
+                    .padding(edge)
                     .child(self.content),
             )
             .children(drawn)

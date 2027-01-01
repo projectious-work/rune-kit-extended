@@ -10,7 +10,7 @@ mod window;
 use rune_kit_extended::model::base::Loadable;
 use rune_kit_extended::model::latex::{LatexNote, LatexNoteKind, PageSync, read_latex_log};
 use rune_kit_extended::model::viewers::{PageDocument, PageSize};
-use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Pixels, Runtime, Tx, col, row};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Pixels, Runtime, Tx, col, row};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::latex::{LatexEditor, LatexEvent, LatexState};
 use rune_kit_extended::view::viewers::{PageContent, PageView, PageViewEvent, PageViewState};
@@ -265,4 +265,29 @@ fn ltx033_a_quick_look_and_help_while_writing() {
     write(&mut rt, "\\textbf{");
     assert!(shows(&mut rt, "Nothing closes this bracket"));
     save(&mut rt, "latex", "open.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
+}
+
+/// Each sign of a book of five thousand lines shows at once.
+#[test]
+fn a_long_text_is_typed_quickly() {
+    let mut rt = host(false);
+    let long: String = (0..5_000)
+        .map(|n| format!("Line {n} with $a_{{{n}}}$ and \\emph{{words}}.\n"))
+        .collect();
+    rt.update(move |s: &mut Host, _: &mut Tx| {
+        s.letter.open("book.tex", &long);
+        s.letter.go_to(2_500);
+    });
+    settle(&mut rt);
+    let begun = std::time::Instant::now();
+    for _ in 0..10 {
+        rt.key(KeyEvent::from(Key::Text("a".into())));
+        rt.frame(1.0 / 60.0);
+    }
+    let each = begun.elapsed().as_secs_f32() / 10.0;
+    println!("a sign takes {each:.3} s");
+    assert!(rt.state.letter.text().contains("aaaaaaaaaa"));
+    // Without optimization everything takes about ten times as long.
+    let most = if cfg!(debug_assertions) { 1.5 } else { 0.15 };
+    assert!(each < most, "{each:.3} s");
 }

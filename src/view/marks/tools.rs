@@ -715,6 +715,13 @@ fn inside(sight: &Sight, stage: &str, drawn: Area) -> (Vec<Pick>, Vec<Cut>) {
         };
         let [left, top, wide, high] = writing.room;
         let room = [area[0] + left, area[1] + top, wide, high];
+        // Also where a drawing stands for the letters, as in a formula.
+        if shared(room, drawn) == Some(room) {
+            let text = &*writing.text;
+            let range = half_words(text, 0..text.len());
+            picks.extend(range.map(|range| pick(&piece.name, None, Some(range))));
+            continue;
+        }
         let count = (high / writing.line).round().max(1.0) as usize;
         for line in 0..count {
             let y = room[1] + (line as f32 + 0.5) * writing.line;

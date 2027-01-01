@@ -71,6 +71,8 @@ fn the_mistake_is_mended_and_built_again() {
     save(&mut rt, WIDE, "marks-pages", "latex-line");
     // `seconds}.` and the letters before it stay; the last letter of the command goes.
     let back = "{20.1 seconds}.".len();
+    // The line takes two rows.
+    press(&mut rt, Key::Down);
     press(&mut rt, Key::End);
     for _ in 0..back {
         press(&mut rt, Key::Left);
@@ -89,7 +91,6 @@ fn the_mistake_is_mended_and_built_again() {
 fn a_changed_text_keeps_one_mark_and_loses_the_other() {
     let mut rt = open("marks", false, WIDE);
     click(&mut rt, "marks/choice/note");
-
     click(&mut rt, "marks/note/tools/list");
     save(&mut rt, WIDE, "marks-pages", "marks-note-list");
     assert!(!said(&rt).contains("no longer there"));

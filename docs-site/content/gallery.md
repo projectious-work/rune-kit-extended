@@ -82,6 +82,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "markdown-editor" "Markdown editor" >}} | Write Markdown beside a preview that follows every change |
 | {{< gallery-link "block-editor" "Block editor" >}} | Write a document from headings, lists, tables and pictures |
 | {{< gallery-link "comments" "Comments" >}} | Discuss words in a document, or a whole record |
+| {{< gallery-link "marks" "Marks" >}} | Circle, underline and comment what you see in a page, a chart or any other view |
 | {{< gallery-link "working-together" "Working together" >}} | Two people in one document or on one board |
 | {{< gallery-link "diagrams" "Diagrams" >}} | Mermaid diagrams and a graph of nodes and links to zoom, pan and fit |
 | {{< gallery-link "json-tree" "Structured data" >}} | JSON as a tree to fold, search and copy from |
@@ -175,6 +176,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "feynman" "Feynman diagrams" >}} | Particles that meet, change and part, as lines and vertices |
 | {{< gallery-link "quantum-circuits" "Quantum circuits" >}} | Qubits, the gates that act on them, and what a measurement does |
 | {{< gallery-link "formula-input" "Formula input" >}} | Write a formula in TeX and see it while typing |
+| {{< gallery-link "latex" "LaTeX" >}} | Write LaTeX with its problems at the line, beside the page it makes |
 | {{< gallery-link "chords" "Chords" >}} | Words with chords over them, tablature, and how the fingers stand |
 
 ## Rune's own components

@@ -11,7 +11,9 @@
     feature = "data-grid",
     feature = "document-view",
     feature = "drawings",
+    feature = "latex",
     feature = "maps",
+    feature = "marks",
     feature = "node-editor",
     feature = "notices",
     feature = "operations",
@@ -40,15 +42,19 @@ use rune_kit_extended::model::graph::{
     TreeItem,
 };
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
+use rune_kit_extended::model::latex::{LatexNote, LatexNoteKind};
 use rune_kit_extended::model::log::{LogEntry, LogLevel, LogLimits};
 use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
+use rune_kit_extended::model::marks::{
+    MARK_NAME, MARK_TEXT, Mark, MarkAnchor, MarkBook, MarkKind, MarkNote, MarkSpot, MarkWords,
+};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
 };
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, text as words};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::assistant::{
     AnswerEnd, Conversation, ConversationLimits, ConversationState, Source, Step,
@@ -66,7 +72,9 @@ use rune_kit_extended::view::graph::{
     TopologyView, TreeDiagramState, TreeDiagramView,
 };
 use rune_kit_extended::view::grid::{EntryEditor, EntryState};
+use rune_kit_extended::view::latex::{LatexEditor, LatexState};
 use rune_kit_extended::view::map::{MapState, MapView};
+use rune_kit_extended::view::marks::{MarkLayer, MarksState};
 use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
 };
@@ -746,6 +754,53 @@ fn others(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+/// Marks on words of texts, with comments, and the list of them.
+fn marks(text: &str) -> Option<String> {
+    // As long as a mark may be.
+    let name = &text[..text.floor_char_boundary(MARK_NAME)];
+    let note = &text[..text.floor_char_boundary(MARK_TEXT)];
+    let all = (0..COUNT).map(|at| {
+        let kind = MarkKind::ALL[at % MarkKind::ALL.len()];
+        let end = text.ceil_char_boundary(text.len() / 2);
+        let spot = MarkSpot::new(MarkAnchor::Element(format!("t{at}")))
+            .words(MarkWords::new(text, 0..end).unwrap())
+            .reading(&text[..end.min(note.len())]);
+        let note = MarkNote::new(Id::new("n"), Id::new("ada"), name, note);
+        Mark::new(Id::new(format!("m{at}")), kind, spot)
+            .labelled(name)
+            .noted(note)
+    });
+    let mut state = MarksState::new("m");
+    state.set_marks(MarkBook::of(all.collect()).unwrap());
+    state.set_listed(true);
+    let page = |h: &Host<(MarksState, String)>| {
+        let lines = (0..COUNT).map(|at| words(h.state.1.clone()).key(format!("t{at}")).wrap());
+        MarkLayer::new(|h: &Host<_>| &h.state.0, |h: &mut Host<_>| &mut h.state.0)
+            .over(col().w_full().children(lines))
+            .build(h, &h.kit, &mut Vec::new())
+    };
+    // The places of the words are known only after some frames.
+    draw_with("marks", (state, text.to_owned()), page, None, &[-1.0; 8])
+}
+
+/// A source with one long line, and with many, and what LaTeX said about each.
+fn latex(text: &str) -> Vec<Option<String>> {
+    let many = vec![text; COUNT].join("\n");
+    let drawn = |name: &str, source: &str| {
+        let mut state = LatexState::new(text, source);
+        let note = |at| LatexNote::new(LatexNoteKind::Error, Some(at + 1), text);
+        state.set_notes((0..COUNT).map(note).collect());
+        draw(name, state, |h| {
+            LatexEditor::new("l", |h: &mut Host<_>| &mut h.state).build_in(
+                &h.state,
+                &h.kit,
+                &mut Vec::new(),
+            )
+        })
+    };
+    vec![drawn("latex", text), drawn("latex, many lines", &many)]
+}
+
 /// Cards with all the texts that they can have, which come into view one after the other.
 fn catalog(text: &str) -> Option<String> {
     let resource = |at: usize| {
@@ -1206,6 +1261,8 @@ fn all(text: &str) {
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.push(marks(text));
+    slow.extend(latex(text));
     slow.push(catalog(text));
     slow.push(log(text));
     slow.extend(conversation(text));

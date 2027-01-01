@@ -140,7 +140,7 @@ impl Marked {
 }
 
 fn made(n: u32, kind: MarkKind, spot: MarkSpot) -> Mark {
-    Mark::new(Id::new(format!("start-{n}")), kind, spot).labelled(n.to_string())
+    Mark::new(Id::new(format!("start-{n}")), kind, spot)
 }
 
 fn note(who: &str, text: &str) -> MarkNote {

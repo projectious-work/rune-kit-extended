@@ -290,19 +290,17 @@ impl Look<'_> {
         let piece = self.places.scene.pieces.get(at)?;
         let writing = piece.writing.as_ref()?;
         let key = (Rc::clone(&piece.name), range.start, range.end);
-        let known = self
-            .known
-            .get(&key)
-            .filter(|known| known.writing == *writing);
-        let Some(known) = known else {
+        let known = self.known.get(&key);
+        if known.is_none_or(|known| known.writing != *writing) {
             self.wants.borrow_mut().push(Want {
                 name: Rc::clone(&piece.name),
                 path: Rc::clone(&piece.path),
                 writing: writing.clone(),
                 range,
             });
-            return None;
-        };
+        }
+        // While the view grows or shrinks, the old places are nearly right until the new ones are known.
+        let known = known.filter(|known| known.writing.is_like(writing))?;
         let [x, y, ..] = self.places.area(at)?;
         let placed = known
             .boxes

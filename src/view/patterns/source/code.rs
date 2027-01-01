@@ -151,10 +151,7 @@ impl<S: 'static> SourceEditor<'_, S> {
             .fill(kit.c.bg_base)
             .padding(layout.shape.line)
             .scroll(ScrollSpec::default())
-            .on_scroll_offset_state(move |_: &mut S, at: ScrollPos, tx: &mut Tx| {
-                lines.set_scroll_offset(at.offset);
-                tx.live_only();
-            })
+            .on_scroll_offset(move |at: ScrollPos| lines.set_scroll_offset(at.offset))
             .child(
                 col()
                     .w_full()

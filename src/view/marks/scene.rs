@@ -22,6 +22,14 @@ pub(super) struct Writing {
     pub(super) size: f32,
 }
 
+impl Writing {
+    /// Whether it is the same text in as many lines, in a room that is only wider or narrower.
+    pub(super) fn is_like(&self, other: &Writing) -> bool {
+        let sizes = |w: &Writing| (w.room[3], w.line, w.size);
+        sizes(self) == sizes(other) && self.text == other.text
+    }
+}
+
 /// An element of the content.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Piece {
