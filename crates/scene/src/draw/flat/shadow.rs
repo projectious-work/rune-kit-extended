@@ -327,8 +327,10 @@ mod tests {
             let to = [x as f32 * 0.25 + 0.126, y as f32 * 0.25 + 0.127];
             let way = (1..1_000_u16).map(|k| f32::from(k) * 0.001);
             let way = way.map(|k| [0, 1].map(|i| lamp[i] + (to[i] - lamp[i]) * k));
+            let inside = [-0.01, 0.01].map(|x| [-0.01, 0.01].map(|y| [lamp[0] + x, lamp[1] + y]));
+            let inside = inside.as_flattened().iter().all(|at| solid(*at));
             // Free places only: how deep light goes into the cells is for the eye.
-            let met = way.skip_while(|at| solid(lamp) && solid(*at)).any(solid);
+            let met = way.skip_while(|at| inside && solid(*at)).any(solid);
             if solid(to) {
                 continue;
             }
@@ -355,6 +357,29 @@ mod tests {
             let [open, dark] = compare(&rows, lamp);
             assert!(open > 100 && dark > 10, "{open} {dark}");
         }
+    }
+
+    #[test]
+    fn slt002_a_lamp_on_a_surface_stands_before_it() {
+        let floor = [".......", ".......", ".......", "#######", "......."];
+        let block = [".......", ".......", "..##...", "..##...", "......."];
+        for (rows, lamp) in [
+            (floor, [3.3, 3.0]),
+            (floor, [3.0, 3.0]),
+            (floor, [3.3, 4.0]),
+            (block, [2.0, 2.6]),
+            (block, [2.7, 2.0]),
+            (block, [4.0, 3.3]),
+            (block, [2.7, 4.0]),
+            (block, [2.0, 2.0]),
+            (block, [4.0, 4.0]),
+        ] {
+            let [open, dark] = compare(&rows, lamp);
+            assert!(open > 100 && dark > 60, "{open} {dark} {lamp:?}");
+        }
+        // Within the block, where four of its cells meet.
+        let [open, dark] = compare(&block, [3.0, 3.0]);
+        assert!(open > 300 && dark == 0, "{open} {dark}");
     }
 
     #[test]

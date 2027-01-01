@@ -15,9 +15,9 @@ use crate::SimError;
 pub const MAX_BYTES: usize = 64 << 20;
 /// The most layers, sets or objects of a map.
 pub const MAX_PARTS: usize = 10_000;
-/// The most opening braces in the text of a map. Each may become an object in memory, so this bounds
-/// the memory before anything is read.
-const MAX_BRACES: usize = 300_000;
+/// The most opening brackets, round an object or a list, in the text of a map. Each may become an
+/// object in memory, so this bounds the memory before anything is read.
+const MAX_BRACKETS: usize = 300_000;
 
 /// A map that was read.
 #[derive(Clone, Debug, PartialEq)]
@@ -355,8 +355,9 @@ impl TiledMap {
             let (what, limit) = ("bytes of a map", MAX_BYTES as u64);
             return Err(SimError::LimitExceeded { what, limit });
         }
-        if text.bytes().filter(|byte| *byte == b'{').count() > MAX_BRACES {
-            let (what, limit) = ("braces in a map", MAX_BRACES as u64);
+        let opens = text.bytes().filter(|byte| matches!(byte, b'{' | b'['));
+        if opens.count() > MAX_BRACKETS {
+            let (what, limit) = ("brackets in a map", MAX_BRACKETS as u64);
             return Err(SimError::LimitExceeded { what, limit });
         }
         let raw: RawMap =
@@ -609,11 +610,22 @@ mod tests {
     fn tlm022_small_texts_cannot_become_large_in_memory() {
         let many = |part: &str, count: usize| vec![part; count].join(",");
         let with = |from: &str, to: &str| TiledMap::read(&MAP.replacen(from, to, 1));
-        let refused = with(
-            "\"layers\": [",
-            &format!("\"layers\": [{},", many("{}", 300_001)),
-        );
-        assert_eq!(refused.unwrap_err().code(), "limit_exceeded");
+        // The reader takes a list for an object too.
+        for (list, part) in [
+            ("layers", "{}"),
+            ("layers", "[\"\",\"\"]"),
+            ("tilesets", "[1]"),
+            ("tiles", "[0]"),
+            ("objects", "[\"\",\"\",\"\",0,0]"),
+        ] {
+            let begin = format!("\"{list}\": [");
+            let refused = with(&begin, &format!("{begin}{},", many(part, 300_001)));
+            assert_eq!(
+                refused.unwrap_err().code(),
+                "limit_exceeded",
+                "{list} {part}"
+            );
+        }
         // Cells end at the most that a layer may have, and other values are not kept at all.
         let cells = format!("[{}]", many("0", MAX_TILES as usize + 1));
         let refused = with("[1, 2, 0, 2147483650, 6, 1]", &cells);
