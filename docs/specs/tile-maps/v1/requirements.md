@@ -24,7 +24,7 @@ Normative, *EARS* style. IDs `TLM-NNN` are unique in this slug and never reused.
   holds for cells with a tile that no set has, for layers that are moved, see-through or colored, for sets whose pictures are
   moved, and for objects that are turned, pictures, free shapes or described in another file. What does not show is not checked.
   Of an ellipse or a text the box around it SHALL be given.
-- **TLM-022** Text over `MAX_BYTES` or with too many braces SHALL be refused before it is read, and a list of cells SHALL end at
+- **TLM-022** Text over `MAX_BYTES` or with too many brackets SHALL be refused before it is read, and a list of cells SHALL end at
   `MAX_TILES`, so that a small file cannot fill the memory.
 
 ## Quality

@@ -36,6 +36,8 @@ impl PlaneMesh {
     }
 
     /// As [`PlaneMesh::new`], with cells of this side instead of a third of the radius.
+    /// The time grows with the number of cells: with the most, 4,194,304, it takes several seconds, so
+    /// make such a mesh beside the picture.
     pub fn with_cells(
         low: [f32; 2],
         high: [f32; 2],
@@ -81,9 +83,7 @@ impl PlaneMesh {
             &ground,
             &walker,
             Some(|field: &mut CompactHeightfield| {
-                for outline in obstacles {
-                    block(field, low, outline);
-                }
+                block(field, low, obstacles);
             }),
         )?;
         Ok(PlaneMesh(mesh))
@@ -168,14 +168,41 @@ impl Falling {
     }
 }
 
-/// Blocks the cells inside an outline and those that its edges touch, row by row. The cells are counted
-/// from `low`.
-fn block(field: &mut CompactHeightfield, low: [f32; 2], outline: &[[f32; 2]]) {
-    let (width, cell) = (usize::from(field.width), field.cell_size);
-    let last = [field.width, field.height].map(|n| f32::from(n) - 1.0);
+/// Blocks the cells inside of outlines and those that their edges touch. The cells are counted from `low`.
+fn block(field: &mut CompactHeightfield, low: [f32; 2], outlines: &[Vec<[f32; 2]>]) {
+    let (width, height) = (usize::from(field.width), usize::from(field.height));
+    // For each row, how many blocked stretches begin at a column, less those that ended before it. All
+    // outlines share them, so that each costs only the rows that it passes.
+    let mut stretches = vec![0_i32; (width + 1) * height];
+    for outline in outlines {
+        stretch(&mut stretches, [width, height], outline, |p| {
+            [0, 1].map(|i| (p[i] - low[i]) / field.cell_size)
+        });
+    }
+    let rows = stretches.chunks_exact(width + 1);
+    for (cells, row) in field.cells.chunks_exact(width).zip(rows) {
+        let mut covered = 0;
+        for (own, count) in cells.iter().zip(row) {
+            covered += count;
+            if covered > 0 {
+                let areas = field.areas.get_mut(own.index_range());
+                areas.unwrap_or_default().fill(AreaType::NOT_WALKABLE);
+            }
+        }
+    }
+}
+
+/// Adds the stretches of cells that an outline blocks, row by row. `place` gives a corner in cells.
+fn stretch(
+    stretches: &mut [i32],
+    [width, height]: [usize; 2],
+    outline: &[[f32; 2]],
+    place: impl Fn([f32; 2]) -> [f32; 2],
+) {
+    let last = [width, height].map(|n| n as f32 - 1.0);
     let mut all: Vec<Falling> = edges(outline)
         .map(|edge| {
-            let [a, b] = edge.map(|p| [(p[0] - low[0]) / cell, (p[1] - low[1]) / cell]);
+            let [a, b] = edge.map(&place);
             let (top, bottom) = if a[1] <= b[1] { (a, b) } else { (b, a) };
             Falling { top, bottom }
         })
@@ -184,9 +211,8 @@ fn block(field: &mut CompactHeightfield, low: [f32; 2], outline: &[[f32; 2]]) {
     // The next one to come is at the end.
     all.sort_by(|a, b| b.top[1].total_cmp(&a.top[1]));
     let mut open: Vec<Falling> = Vec::new();
-    // How many blocked stretches begin at a column, less those that ended before it.
-    let mut stretches = vec![0_i32; width + 1];
-    for row in 0..usize::from(field.height) {
+    let first = all.last().map_or(0.0, |edge| edge.top[1].floor() - 1.0);
+    for row in first as usize..height {
         let (top, bottom) = (row as f32, row as f32 + 1.0);
         while let Some(next) = all.pop_if(|next| next.top[1] <= bottom) {
             open.push(next);
@@ -204,7 +230,7 @@ fn block(field: &mut CompactHeightfield, low: [f32; 2], outline: &[[f32; 2]]) {
             }
             let (from, to) = (from.max(0.0) as usize, to.min(last[0]) as usize);
             for (at, more) in [(from, 1), (to.max(from) + 1, -1)] {
-                if let Some(count) = stretches.get_mut(at.min(width)) {
+                if let Some(count) = stretches.get_mut(row * (width + 1) + at.min(width)) {
                     *count += more;
                 }
             }
@@ -216,19 +242,6 @@ fn block(field: &mut CompactHeightfield, low: [f32; 2], outline: &[[f32; 2]]) {
         let mut crossed: Vec<f32> = crossed.map(|edge| edge.at(middle)).collect();
         crossed.sort_by(f32::total_cmp);
         crossed.as_chunks::<2>().0.iter().copied().for_each(add);
-        let mut covered = 0;
-        for (column, count) in stretches.iter_mut().enumerate() {
-            covered += std::mem::take(count);
-            let own = field.cells.get(row * width + column);
-            let Some(own) = own.filter(|_| covered > 0 && column < width) else {
-                continue;
-            };
-            let areas = field.areas.get_mut(own.index_range());
-            areas
-                .into_iter()
-                .flatten()
-                .for_each(|area| *area = AreaType::NOT_WALKABLE);
-        }
     }
 }
 
@@ -250,5 +263,28 @@ mod tests {
         assert!(left.fold(f32::INFINITY, f32::min) >= 200.0);
         let refused = plane(1_000.0, &zigzag(50_000, 1_000.0)).unwrap_err();
         assert_eq!(refused.code(), "limit_exceeded");
+    }
+
+    #[test]
+    fn way025_many_outlines_cost_only_the_rows_that_they_pass() {
+        // Small ones at the end of many rows: a look at each row for each of them takes minutes.
+        let (wide, high) = (60_usize, 59_000_usize);
+        let mut all = vec![0; (wide + 1) * high];
+        for i in 0..33_000_u16 {
+            let (x, y) = (f32::from(i % 50) + 0.25, high as f32 - 2.75);
+            let outline = [[x, y], [x + 0.5, y], [x, y + 0.5]];
+            stretch(&mut all, [wide, high], &outline, |p| p);
+        }
+        let (before, rows) = all.split_at((wide + 1) * (high - 3));
+        assert!(before.iter().all(|count| *count == 0));
+        let (row, after) = rows.split_at(wide + 1);
+        assert!(after.iter().all(|count| *count == 0));
+        // Each of the first 50 columns is covered by 660 outlines, each by its edges and its inside.
+        let mut covered = 0;
+        for (column, count) in row.iter().enumerate() {
+            covered += count;
+            assert_eq!(covered >= 660, column < 50, "{column}: {covered}");
+        }
+        assert_eq!(covered, 0);
     }
 }

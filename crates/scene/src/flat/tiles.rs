@@ -215,9 +215,16 @@ impl Tiles {
         lamp: [f32; 2],
         [columns, rows]: &[std::ops::Range<i64>; 2],
     ) -> HashSet<[i64; 2]> {
-        let first = [0, 1].map(|i| (lamp[i] / self.cell[i]).floor() as i64);
+        // On a line between cells it stands in all that touch there, or before those that are opaque.
+        let [x, y] = [0, 1].map(|i| {
+            let at = lamp[i] / self.cell[i];
+            [(at.ceil() - 1.0) as i64, at.floor() as i64]
+        });
         let mut found = HashSet::new();
-        let mut open = vec![first];
+        let mut open: Vec<_> = x.iter().flat_map(|x| y.map(|y| [*x, y])).collect();
+        if !open.iter().all(|cell| self.is_opaque(*cell)) {
+            return found;
+        }
         while let Some([x, y]) = open.pop() {
             let inside = columns.contains(&x) && rows.contains(&y) && self.is_opaque([x, y]);
             if inside && found.insert([x, y]) {
@@ -230,7 +237,7 @@ impl Tiles {
     /// What stops the light of a lamp at a place that reaches this far. The first opaque cell on the
     /// way is lit, so that a wall shows, and the light ends behind it. So it ends at the line one cell
     /// behind each side that looks to the lamp, and at each side that looks away, where it would leave
-    /// the cells again. It leaves those in which the lamp itself stands.
+    /// the cells again. Those in which the lamp itself stands stop nothing.
     pub(crate) fn blocks(&self, lamp: [f32; 2], far: f32) -> impl Iterator<Item = Edge> + use<> {
         let around = [lamp[0] - far, lamp[1] - far, lamp[0] + far, lamp[1] + far];
         let range = self.range(around);
@@ -254,20 +261,22 @@ impl Tiles {
                 let from = sides.partition_point(|side| i64::from(side.to) <= along.start);
                 let near = sides.get(from..).unwrap_or_default().iter();
                 for side in near.take_while(|side| i64::from(side.from) < along.end) {
+                    // The side before which the lamp stands looks to it too.
                     let at = line as f32 * size;
-                    let (from, to) = (side.from as f32, side.to as f32);
-                    if side.after == (place < at) && place != at {
-                        let behind = at + if side.after { size } else { -size };
-                        found.push(edge(behind, from, to));
-                    } else if place != at && own.is_empty() {
-                        found.push(edge(at, from, to));
-                    } else if place != at {
-                        let row = if side.after { line } else { line - 1 };
-                        let of = |at: i64| if axis == 0 { [at, row] } else { [row, at] };
-                        let cells = i64::from(side.from)..i64::from(side.to);
-                        let others = cells.filter(|cell| !own.contains(&of(*cell)));
-                        found.extend(others.map(|cell| edge(at, cell as f32, cell as f32 + 1.0)));
+                    let at = match side.after == (place < at) || place == at {
+                        true if side.after => at + size,
+                        true => at - size,
+                        false => at,
+                    };
+                    if own.is_empty() {
+                        found.push(edge(at, side.from as f32, side.to as f32));
+                        continue;
                     }
+                    let row = if side.after { line } else { line - 1 };
+                    let of = |at: i64| if axis == 0 { [at, row] } else { [row, at] };
+                    let cells = i64::from(side.from)..i64::from(side.to);
+                    let others = cells.filter(|cell| !own.contains(&of(*cell)));
+                    found.extend(others.map(|cell| edge(at, cell as f32, cell as f32 + 1.0)));
                 }
             }
         }
