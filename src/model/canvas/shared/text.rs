@@ -15,14 +15,14 @@ use super::super::exchange::{
 use super::super::merge::alike;
 use super::super::slides::Deck;
 use super::{CanvasChange, ELEMENTS, Part, Parts, Place, Step};
-use crate::model::base::{Id, Joint, ModelError, Sent, Snapshot};
+use crate::model::base::{CHANGES, Id, Joint, ModelError, Sent, Snapshot};
 
 /// The version of the layout.
 pub(super) const VERSION: u32 = 1;
 /// The most bytes of a name.
 pub(super) const NAME: usize = 200;
-/// The most changes in one text.
-const CHANGES: usize = 100_000;
+/// The most changes of the steps before that someone who joins gets.
+const STEPS: usize = 100_000;
 /// The most bytes of the steps before that someone who joins gets.
 const PAST: usize = 4_000_000;
 /// The greatest number that all readers of JSON keep exactly.
@@ -58,15 +58,16 @@ pub fn read_message(text: &str) -> Result<Sent<CanvasChange>, ModelError> {
         site: name(&root["site"])?,
         number: number(&root["number"])?,
         base: number(&root["base"])?,
-        changes: changes(&root["changes"], &mut 0)?,
+        changes: changes(&root["changes"], &mut { CHANGES })?,
     })
 }
 
 /// Writes what someone who joins begins with. The drawing in it is a file of Excalidraw.
 pub fn write_snapshot(snapshot: &Snapshot<Canvas>) -> String {
     // The newest ones. With all of them, a text of many large steps could not be read any more.
-    let mut left = PAST;
+    let (mut left, mut count) = (PAST, STEPS);
     let recent = snapshot.recent.iter().rev().map_while(|step| {
+        count = count.checked_sub(step.len())?;
         let step = Value::Array(step.iter().map(write).collect());
         left = left.checked_sub(step.to_string().len())?;
         Some(step)
@@ -97,12 +98,9 @@ pub fn write_snapshot(snapshot: &Snapshot<Canvas>) -> String {
 /// As [`read_message`].
 pub fn read_snapshot(text: &str) -> Result<Snapshot<Canvas>, ModelError> {
     let root = root(text)?;
-    let mut count = 0;
-    let recent = list(&root["recent"], CHANGES)?;
-    let recent: Read<Vec<_>> = recent
-        .iter()
-        .map(|step| changes(step, &mut count))
-        .collect();
+    let mut left = STEPS;
+    let recent = list(&root["recent"], STEPS)?;
+    let recent: Read<Vec<_>> = recent.iter().map(|step| changes(step, &mut left)).collect();
     let numbers = root["numbers"]
         .as_object()
         .ok_or(ModelError::InvalidDomain)?;
@@ -168,13 +166,10 @@ fn list(value: &Value, most: usize) -> Read<&[Value]> {
     }
 }
 
-/// `count` goes on over several lists.
-fn changes(value: &Value, count: &mut usize) -> Read<Vec<CanvasChange>> {
-    let all = list(value, CHANGES)?;
-    *count += all.len();
-    if *count > CHANGES {
-        return Err(too_long());
-    }
+/// `left` is how many there may still be, over several lists.
+fn changes(value: &Value, left: &mut usize) -> Read<Vec<CanvasChange>> {
+    let all = list(value, *left)?;
+    *left -= all.len();
     all.iter().map(read).collect()
 }
 

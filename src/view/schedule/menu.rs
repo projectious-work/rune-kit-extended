@@ -11,6 +11,7 @@ use super::month::dot;
 use super::over::{Quick, Submenu, Target, Then};
 use super::sheet::reminder_text;
 use super::state::{SCALES, ScheduleEvent, ScheduleMode, ScheduleState};
+use crate::model::base::effort::name;
 use crate::model::schedule::{Answer, Busy, OccurrenceId, Scope, When};
 use crate::view::messages::{DateStyle, InputMessages, ScheduleMessages, fill};
 use crate::view::tokens::{Design, measures};
@@ -362,7 +363,8 @@ pub(super) fn question<S: 'static>(
         Then::Delete => (&own.ask_delete, true),
     };
     let title = state.schedule().appointment(&id.appointment);
-    let title = fill(ask, &[("title", title.map_or("", |a| a.title()))]);
+    let title = name(title.map_or("", |a| a.title()));
+    let title = fill(ask, &[("title", &title)]);
     let leave = {
         let link = link.clone();
         move |s: &mut S, tx: &mut Tx| {

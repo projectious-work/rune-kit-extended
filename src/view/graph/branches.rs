@@ -6,6 +6,7 @@ use rune_kit::{Kit, glyphs};
 use super::board::{Board, scaled, touch};
 use super::editing_view::LEFT_BEHIND;
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::graph::{Direction, Tree, TreePlaces};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::render::{Mark, marks};
@@ -196,10 +197,10 @@ impl Branches<'_> {
         let inside = match self.content {
             Some(content) => vec![content(item.id())],
             None => {
-                let name = text(item.name().to_owned()).font(self.kit.ty.ui_medium);
+                let name = text(effort::name(item.name())).font(self.kit.ty.ui_medium);
                 let name = name.color(tokens.node_text).truncate().min_w(0.0);
                 let detail = item.second_line().map(|detail| {
-                    let detail = text(detail.to_owned()).font(caption(self.kit));
+                    let detail = text(effort::name(detail)).font(caption(self.kit));
                     detail.color(self.kit.c.text_muted).truncate().min_w(0.0)
                 });
                 std::iter::once(name).chain(detail).collect()

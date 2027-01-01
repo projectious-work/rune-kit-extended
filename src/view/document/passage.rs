@@ -8,8 +8,8 @@ use rune::{El, Tx};
 use rune_kit::MarkdownRenderers;
 use rune_kit::{Kit, Markdown, MissingImage};
 
-use super::link::{LINK_SCHEMES, LinkTarget};
 use super::state::{DocumentState, dialect};
+use super::{LINK_SCHEMES, LinkTarget};
 
 /// Draws the text. Images are their description, because nobody asked the user whether to load them.
 /// `streaming` keeps a text steady of which the end is not there yet.

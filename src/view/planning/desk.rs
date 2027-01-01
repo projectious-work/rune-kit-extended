@@ -1,6 +1,7 @@
 //! Moving tasks in the views that show no tree: the preview, the open proposals and the keys, which
 //! the roadmap and the calendar share (`planning-views`, `PLV-060` to `PLV-071`).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
@@ -10,7 +11,7 @@ use super::edit::{Notice, PlanProposal, Refusal};
 use super::staff::{self, Asked};
 use super::text::{RowText, when};
 use super::words;
-use crate::model::base::{Applied, Id};
+use crate::model::base::{Applied, Id, effort};
 use crate::model::plan::{
     Assignment, Kind, Part, Plan, PlanChange, Scheduled, Timing, TreePlace, Units, WorkChange,
     default_lanes,
@@ -213,7 +214,7 @@ impl<P: Asked> Desk<P> {
             });
         } else if let Some(task) = proposal.tasks().last().map(|&id| id.clone()) {
             self.notice = Some(Notice::Rejected {
-                title: title(plan, &task).to_owned(),
+                title: title(plan, &task).into_owned(),
                 task: Some(task),
                 reason,
             });
@@ -259,8 +260,8 @@ fn same_lanes(was: &Plan, plan: &Plan) -> bool {
     before == after && tops(was) == tops(plan)
 }
 
-pub(super) fn title<'a>(plan: &'a Plan, task: &'a Id) -> &'a str {
-    plan.task(task).map_or(task.as_str(), |t| t.title())
+pub(super) fn title<'a>(plan: &'a Plan, task: &'a Id) -> Cow<'a, str> {
+    effort::name(plan.task(task).map_or(task.as_str(), |t| t.title()))
 }
 
 /// Why a part of a task cannot be moved.
@@ -355,10 +356,10 @@ impl<S, T, E> Link<S, T, E> {
         match notice {
             Notice::Rejected { title, reason, .. } => fill(
                 &self.messages.gantt_rejected,
-                &[("title", title), ("reason", reason)],
+                &[("title", &effort::name(title)), ("reason", reason)],
             ),
             Notice::Refused(refusal) => {
-                words::refused(|id| title(plan, id).to_owned(), refusal, &self.row_text())
+                words::refused(|id| title(plan, id).into_owned(), refusal, &self.row_text())
             }
         }
     }
@@ -378,12 +379,13 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         }
         let (shift, after) = after(state)?;
         let plan = state.plan();
-        let own = ("title", title(plan, &shift.task));
+        let own = title(plan, &shift.task);
+        let own = ("title", &*own);
         if let Some(lane) = shift.lane {
             let parent = lane_parent(plan, lane)?;
             let lane = parent.as_ref().map(|id| title(plan, id));
-            let lane = lane.unwrap_or(&self.messages.plan_other_lane);
-            return Some(fill(&self.edit.to_lane, &[own, ("lane", lane)]));
+            let lane = lane.unwrap_or(Cow::Borrowed(&self.messages.plan_other_lane));
+            return Some(fill(&self.edit.to_lane, &[own, ("lane", &lane)]));
         }
         let shown = *state.shown().get(plan.position(&shift.task)?)?;
         let shown = Scheduled {

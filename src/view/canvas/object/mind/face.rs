@@ -8,6 +8,7 @@ use super::{Link, line};
 use crate::model::canvas::{CanvasColor, Hue, MindFlow, MindSpot, Topic, mind_link};
 use crate::view::canvas::object::Setting;
 use crate::view::canvas::paint::Colors;
+use crate::view::render::writable;
 use crate::view::render::{Over, over};
 use crate::view::tokens::{contrast, measures, overline};
 
@@ -189,7 +190,7 @@ fn drawn<S>(
             let quiet = face.letters.alpha(0.7);
             (link.messages.topic.clone(), quiet)
         } else {
-            (topic.text.clone(), face.letters)
+            (writable(&topic.text), face.letters)
         };
         one = one.child(
             text(words)

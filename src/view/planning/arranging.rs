@@ -11,6 +11,7 @@ use super::link::Link;
 use super::state::{GanttEvent, GanttState, Zoom};
 use super::words;
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::plan::{Branch, Kind, Plan, PlanChange, Task, TreePlace};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
@@ -50,6 +51,8 @@ impl NewTask {
 pub(super) struct Naming {
     pub(super) task: Id,
     pub(super) before: String,
+    /// What the field showed at first: of a title that takes too long only its beginning.
+    pub(super) shown: String,
     pub(super) edit: TextEdit,
     pub(super) new: Option<NewTask>,
 }
@@ -58,7 +61,7 @@ impl Naming {
     /// The change that the title stands for; `None` for the same title and for none.
     pub(super) fn change(&self) -> Option<PlanChange> {
         // Also one that could not be written here, with more letters or other spaces.
-        if self.new.is_none() && self.edit.text == self.before {
+        if self.new.is_none() && self.edit.text == self.shown {
             return None;
         }
         let title = self.edit.text.split_whitespace();
@@ -211,6 +214,7 @@ impl GanttState {
         self.draft = Some(Draft::Name(Box::new(Naming {
             task: task.clone(),
             before: String::new(),
+            shown: String::new(),
             edit: TextEdit::new(""),
             new: Some(NewTask {
                 place,
@@ -584,12 +588,14 @@ impl GanttState {
             return Err(refusal);
         }
         let title = self.plan().task(&task).map_or("", |t| t.title()).to_owned();
-        let mut edit = TextEdit::new(title.clone());
+        let shown = Room::new().text(title.clone());
+        let mut edit = TextEdit::new(shown.clone());
         // Writing replaces the title; an arrow keeps it.
-        edit.set_selection(0, title.len());
+        edit.set_selection(0, shown.len());
         self.draft = Some(Draft::Name(Box::new(Naming {
             task,
             before: title,
+            shown,
             edit,
             new: None,
         })));

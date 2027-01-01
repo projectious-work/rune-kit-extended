@@ -185,9 +185,10 @@ fn stands(line: &str, range: Range<usize>, tex: &str) -> bool {
 /// Whether a tag or address between `<` and `>` begins before this place, which counts more than a
 /// formula.
 fn is_tag(text: &str, before: usize) -> bool {
-    let starts = text.match_indices('<').map(|(at, _)| at);
     // Looking further would read the rest of the line again for each formula.
-    starts.take_while(|&at| at < before).any(|at| {
+    let bytes = text.bytes().take(before).enumerate();
+    let mut starts = bytes.filter(|(_, byte)| *byte == b'<').map(|(at, _)| at);
+    starts.any(|at| {
         let name = &text[at + 1..];
         let end = name.find(|c: char| c == '>' || c == '<' || c.is_whitespace());
         name.starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))

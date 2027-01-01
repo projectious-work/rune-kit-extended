@@ -1,6 +1,6 @@
 //! What a link of a document may point to (`RKA-057`).
 
-use crate::model::base::unseen::is_unseen;
+use super::unseen::is_unseen;
 
 /// The schemes that are allowed unless the host names others.
 pub const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
@@ -22,8 +22,18 @@ fn deceives(c: char) -> bool {
 }
 
 impl LinkTarget {
+    /// Whether a target is an address that every host allows, not a place in or beside a document.
+    #[cfg(feature = "canvas")]
+    pub(crate) fn is_address(target: &str) -> bool {
+        let schemes = LINK_SCHEMES.map(String::from);
+        matches!(
+            LinkTarget::read(target, &schemes),
+            Some(LinkTarget::Address(_))
+        )
+    }
+
     /// The kind of a target; `None` for one that is not allowed.
-    pub(in crate::view) fn read(target: &str, schemes: &[String]) -> Option<LinkTarget> {
+    pub(crate) fn read(target: &str, schemes: &[String]) -> Option<LinkTarget> {
         if target.is_empty() || target.contains(deceives) {
             return None;
         }

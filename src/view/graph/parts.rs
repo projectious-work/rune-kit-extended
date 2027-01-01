@@ -7,6 +7,7 @@ use rune_kit::node_graph::{
 };
 
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::graph::{Flow, FlowLink, FlowNode, PortRef, PortWay};
 use crate::view::tokens::{GraphTokens, Measures, caption, measures};
 
@@ -133,10 +134,12 @@ pub(super) fn card(node: &GraphNode, selected: bool, kit: &Kit) -> El {
         (layout.shape.line, tokens.node_border)
     };
     let quiet = |words: String| {
-        let words = text(words).font(caption(kit)).color(kit.c.text_muted);
+        let words = text(effort::name(&words))
+            .font(caption(kit))
+            .color(kit.c.text_muted);
         words.truncate().min_w(0.0).unselectable()
     };
-    let name = text(node.title.clone())
+    let name = text(effort::name(&node.title))
         .font(kit.ty.ui_medium)
         .color(tokens.node_text)
         .truncate()

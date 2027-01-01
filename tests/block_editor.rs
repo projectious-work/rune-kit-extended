@@ -1,7 +1,7 @@
 //! The block editor (`block-editor@v1`), without a window.
 
 // Helpers of a test are test code too.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(feature = "editors")]
 
 use rune_kit_extended::model::base::{Applied, Id, Loadable, RequestId};
@@ -642,6 +642,70 @@ fn ble050_nothing_goes_above_the_limits() {
             .open_markdown(&"\u{200d}".repeat(200_000))
             .is_err()
     );
+}
+
+/// Opened, drawn and pasted: it is refused, or shown at once.
+#[test]
+fn sec006_no_repeated_sign_takes_long() {
+    for (part, bytes) in [
+        ("$a$ ", 780_000),
+        ("$$5 ", 780_000),
+        ("| $$5", 390_000),
+        ("*$$", 390_000),
+        ("-> ", 400_000),
+        ("->", 400_000),
+        ("-->\\($", 400_000),
+        ("\r5 ", 1_000_000),
+        ("a $x$ b\n", 1_000_000),
+        ("[a](b) $x$\n", 1_000_000),
+        ("$a$\n:", 1_000_000),
+        (">a\n>b $x$\n", 1_000_000),
+        ("> a\n", 1_000_000),
+        ("$<a$ ", 1_000_000),
+    ] {
+        let text = part.repeat(bytes / part.len());
+        let begun = std::time::Instant::now();
+        let mut state = BlockEditorState::new("e");
+        if state.open_markdown(&text).is_ok() {
+            let mut opened = app("One");
+            opened.state = state;
+            run(opened);
+        }
+        let mut rt = writing("One");
+        write(&mut rt, &format!("\n{text}"));
+        settle(&mut rt);
+        let _ = read_blocks(&text.repeat(4));
+        let took = begun.elapsed().as_secs_f32();
+        println!("{part:?}: {took:.1} s");
+        assert!(took < 10.0, "{part:?} took {took} s");
+    }
+}
+
+/// Dense texts that are each within the limit are not when they stand together.
+#[test]
+fn sec006_blocks_near_each_other_count_together() {
+    let one = "->".repeat(6_000);
+    let mut state = BlockEditorState::new("e");
+    state.open_markdown(&one).unwrap();
+    assert!(state.open_markdown(&vec![one; 40].join("\n\n")).is_err());
+}
+
+#[test]
+fn sec006_everyday_texts_of_any_script_open() {
+    for sentence in [
+        "The office -> see https://example.com/a_(b), or (c); it costs $5. ",
+        "السلام عليكم ورحمة الله وبركاته. ",
+        "我们明天上午在办公室见面，请带上文件。",
+        "मैं कल सुबह कार्यालय में आपसे मिलूँगा। ",
+        "เราจะพบกันที่สำนักงานพรุ่งนี้เช้า ",
+        "Мы встретимся завтра утром в офисе. ",
+    ] {
+        let paragraph = sentence.repeat(600 / sentence.chars().count());
+        let text = vec![paragraph; 300].join("\n\n");
+        let mut state = BlockEditorState::new("e");
+        state.open_markdown(&text).expect(sentence);
+        assert_eq!(state.document().blocks().len(), 300);
+    }
 }
 
 #[test]

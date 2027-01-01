@@ -262,7 +262,7 @@ impl GanttState {
             ),
             change => {
                 let task = change.tasks().last().map(|&id| id.clone());
-                let title = task.as_ref().map(|id| title(self, id).to_owned());
+                let title = task.as_ref().map(|id| title(self, id).into_owned());
                 (task, title)
             }
         };

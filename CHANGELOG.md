@@ -52,6 +52,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   registers and packets, also from WaveJSON; syntax diagrams from EBNF text or from rules; commutative diagrams and proof
   trees with formulas; mind maps around a concept in the middle; Feynman diagrams; and quantum circuits with controls and
   measurements. Most of them arrange themselves.
+- `SourceEditor`, a text beside a drawing, with suggestions at the caret, a help and marked mistakes. Automata are written and
+  read as text, and users drag their states (`DrawingView::editable`). `EntryEditor` holds the values of a chart in a table
+  beside it.
 - Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
   `algorithms`).
 - Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature
@@ -92,9 +95,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   steps with physics, and 2D and 3D scenes. The library does not depend on them.
 - Gallery: a page for each of these, smaller groups in the navigation, and a sign for each page.
 - The gallery in a browser loads in parts: the frame comes first, then the group of the page that is open, then the rest.
+- Appointments have a menu and a form: open, copy, delete, repeat, answer an invitation (`appointment-editing`). The calendar
+  shows a work week, week numbers and a time scale, takes a new time by a drag, and has `ScheduleSide` with search, a small
+  month and categories beside it.
+- Tree diagrams, network maps and topologies can be edited: drag, link, rename, add, delete, undo and redo (`on_edit`,
+  `EditHistory`).
+- The Gantt view creates, renames, deletes and arranges tasks (`structure`); the roadmap and the calendar move tasks and their
+  ends by dragging, keys or buttons (`editable`).
 
 ### Changed
 
+- **Breaking:** `PlanChange` has the variants `Rename`, `Place`, `Add` and `Remove`, so an exhaustive `match` needs arms for them.
+  They arrive only with `structure(true)`. `RoadmapEvent` and `CalendarEvent` are no longer `Eq`.
+- In the calendar the keys 2 to 6 choose work week, week, month, agenda and year.
 - Pivot tables: fields float with the pointer to a visible place, a menu takes the place of the arrows, every function
   can be chosen by name and stands below the name of a value, and the list of fields can be folded away. Tabs of the
   docking and files show their name while they are dragged.
@@ -134,6 +147,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Documents whose lines end with a carriage return alone, as in old files, are read like all others.
+- Choosing an appointment on another day no longer scrolls the calendar to its end.
+- A document with tens of thousands of formulas among as many links or paragraphs is refused with `paragraph_effort`.
+- Plans, boards, calendars and other views draw only the beginning of very long names, so that a file or text from others
+  does not hold up the window. The data stay whole.
+- Names of people and files show characters that hide something, such as those that turn the direction of writing, by their
+  code.
 
 ## [0.2.1] - 2026-12-31
 

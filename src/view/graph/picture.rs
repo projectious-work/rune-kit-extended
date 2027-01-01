@@ -4,6 +4,7 @@ use rune::{Color, El, Icon, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::data::{Graph, GraphItem};
+use crate::model::base::effort;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{ArrowTip, GraphTokens, Measures, caption, measures};
 
@@ -128,11 +129,11 @@ fn node(p: &Picture<'_>, look: &Look, at: usize) -> El {
         if node.has_error() {
             first = first.child(icon(&glyphs::WARNING, layout.icon.small).color(tokens.error));
         }
-        let name = text(node.name().to_owned()).font(p.kit.ty.ui_medium);
+        let name = text(effort::name(node.name())).font(p.kit.ty.ui_medium);
         let name = name.color(tokens.node_text).truncate().min_w(0.0);
         body = body.child(first.child(name));
         if let Some(detail) = node.second_line() {
-            let detail = text(detail.to_owned()).font(caption(p.kit));
+            let detail = text(effort::name(detail)).font(caption(p.kit));
             body = body.child(detail.color(p.kit.c.text_muted).truncate().min_w(0.0));
         }
     }
@@ -314,7 +315,7 @@ fn chip(p: &Picture<'_>, look: &Look, at: usize, ([x, y], room): ([f32; 2], Opti
             sign = sign.child(icon(&glyphs::WARNING, layout.icon.small).color(tokens.error));
         }
         if let Some(name) = link.name() {
-            let name = text(name.to_owned()).font(caption(p.kit));
+            let name = text(effort::name(name)).font(caption(p.kit));
             sign = sign.child(name.color(tokens.edge_label).truncate().min_w(0.0));
         }
         body = body.child(sign);

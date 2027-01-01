@@ -13,7 +13,7 @@ use rune::{Color, El, InlineBox, Tx, col, row, text};
 use rune_kit::markdown::{Block, Inline, Rendered, Style, parse_cached_with};
 use rune_kit::{FenceContext, InlineBoxItem, InlineDecorations, Kit, Markdown, MarkdownRenderers};
 
-use super::state::{WHOLE, dialect};
+use super::state::{WHOLE, dialect, slow_links};
 use super::texts::{Text, aligned, cells, shifted, stands_alone, texts};
 use crate::model::math::{Formula, MathStyle};
 use crate::model::references::bare_tex;
@@ -90,7 +90,8 @@ pub(super) fn in_line(inline: &Inline) -> impl Iterator<Item = Range<usize>> {
 /// The formulas of a source in their order.
 pub(in crate::view) fn places(source: &str) -> Vec<Place> {
     let mut out = Vec::new();
-    if !may(source) {
+    // Where the document view shows nothing, no formula has a place either.
+    if !may(source) || slow_links(source) {
         return out;
     }
     let blocks = parse_cached_with(source, dialect());
@@ -106,6 +107,8 @@ pub(in crate::view) fn places(source: &str) -> Vec<Place> {
             (!parts.is_empty()).then_some(parts)
         };
         match text {
+            // Their places are found one by one, which takes long for very many. They stay source.
+            Text::Line(inline) if in_line(inline).nth(TOGETHER).is_some() => {}
             Text::Line(inline) => {
                 out.extend(shifted(inline, in_line(inline)).filter_map(|range| {
                     Some(Place {

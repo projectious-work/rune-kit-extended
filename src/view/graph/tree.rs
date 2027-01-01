@@ -13,7 +13,7 @@ use super::branches::{self, Branches};
 use super::editing::{Edits, GraphEdit, Hand};
 use super::editing_view;
 use super::pane;
-use crate::model::base::{Id, Loadable};
+use crate::model::base::{Id, Loadable, effort};
 use crate::model::graph::{Direction, EditHistory, Tree, TreeChange, TreePlaces};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::{Act, StatePanel, ToolItem, loadable};
@@ -647,7 +647,7 @@ impl<S: 'static> TreeDiagramView<S> {
             return frame.child(choice);
         }
         frame.child(
-            text(state.summary(&words))
+            text(effort::brief(state.summary(&words)))
                 .key(format!("{}/summary", state.key))
                 .role("status")
                 .font(caption(kit))

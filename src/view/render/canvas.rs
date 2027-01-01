@@ -6,6 +6,7 @@ use rune::{
 };
 use rune_kit::zoom_pan::{magnify_zoom_factor, wheel_zoom_factor};
 
+use crate::model::base::effort::Room;
 use crate::model::canvas::{Dashes, Paint, Stroke, turned};
 
 /// The most dashes of one line; a line with more is drawn without them.
@@ -13,9 +14,14 @@ const DASHES: f32 = 4_000.0;
 /// The most points of a grid.
 const POINTS: f32 = 12_000.0;
 
-/// The size of a text, wrapped at `width` where there is one.
+/// The text to write: one that alone is too much work ends early.
+pub(crate) fn writable(text: &str) -> String {
+    Room::new().text(text.to_owned())
+}
+
+/// The size of a text, as [`writable`] gives it, wrapped at `width` where there is one.
 pub(crate) fn written_size(text: &str, style: TextStyle, width: Option<f32>) -> [f32; 2] {
-    let (w, h) = rune::text::measure(text, &[], style, width);
+    let (w, h) = rune::text::measure(&writable(text), &[], style, width);
     [w.ceil(), h]
 }
 

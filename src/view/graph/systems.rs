@@ -7,6 +7,7 @@ use rune_kit::{Kit, glyphs};
 use super::board::{Board, scaled, touch};
 use super::editing_view::LEFT_BEHIND;
 use super::topology::Pick;
+use crate::model::base::effort;
 use crate::model::graph::{BoxLine, BoxSizes, Boxes, Health, Topology};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::render::{Mark, before_tip, marks};
@@ -190,7 +191,7 @@ impl Systems<'_> {
     }
 
     fn name(&self, at: usize, tokens: &GraphTokens) -> El {
-        text(self.topology.parts().items()[at].name().to_owned())
+        text(effort::name(self.topology.parts().items()[at].name()))
             .font(self.kit.ty.ui_medium)
             .color(tokens.node_text)
             .truncate()
@@ -446,7 +447,7 @@ impl Systems<'_> {
             .fill(self.kit.c.bg_base)
             .children(bad.then(|| sign(line.health, layout.icon.small, self.kit)))
             .children(name.map(|name| {
-                let name = text(name.to_owned()).font(caption(self.kit));
+                let name = text(effort::name(name)).font(caption(self.kit));
                 name.color(self.kit.c.text_base).truncate().min_w(0.0)
             }));
         Some(

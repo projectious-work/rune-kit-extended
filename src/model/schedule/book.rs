@@ -196,25 +196,24 @@ impl Schedule {
     /// The work grows with the appointments and with what is found, not with how long ago a rule
     /// started.
     pub fn within(&self, [from, to]: [i64; 2], zone: &Zone) -> Found {
-        self.search([from, to], zone, |_| true, |_| true)
+        self.search(zone, |_| Some([from, to]), |_| true)
     }
 
-    /// As [`Schedule::within`], of the appointments that `wanted` picks and of their occurrences that
-    /// `kept` picks. Only those count towards the limit.
+    /// As [`Schedule::within`], of the appointments to which `days` gives days, and of their
+    /// occurrences that `kept` picks. Only those count towards the limit.
     pub(crate) fn search(
         &self,
-        [from, to]: [i64; 2],
         zone: &Zone,
-        wanted: impl Fn(&Appointment) -> bool,
+        days: impl Fn(&Appointment) -> Option<[i64; 2]>,
         kept: impl Fn(&Occurrence) -> bool,
     ) -> Found {
-        let shown = [from, to].map(|day| day.saturating_mul(DAY_MS));
         let mut out: Vec<Occurrence> = Vec::new();
         let mut cut = false;
         for (at, item) in self.appointments.iter().enumerate() {
-            if !wanted(item) {
+            let Some([from, to]) = days(item) else {
                 continue;
-            }
+            };
+            let shown = [from, to].map(|day| day.saturating_mul(DAY_MS));
             let mut add = |date: Option<Date>, when: When, moved: bool| {
                 let [start, end] = when.wall(zone);
                 // A point in time belongs to the day that it begins.
@@ -306,7 +305,9 @@ impl Schedule {
                 && self.resources_of(o).contains(resource)
                 && o.when.overlaps(when, zone)
         };
-        self.search(when.days(zone), zone, uses, taken).occurrences
+        let days = when.days(zone);
+        let of = |item: &Appointment| uses(item).then_some(days);
+        self.search(zone, of, taken).occurrences
     }
 
     /// The schedule after a change of one time of an appointment. For one that repeats, it becomes
