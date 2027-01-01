@@ -9,12 +9,12 @@ use rune_kit::Kit;
 #[cfg(feature = "charts-statistical")]
 use super::chart::ChartTokens;
 use super::design::{blend, contrast};
-use crate::model::base::effort::Room;
 
-/// A text of somebody that is copied whole, also where it would be too much work and is drawn shorter.
+/// A text of somebody that is copied whole, also where it would be too much work and is drawn as
+/// `shorten` gives it.
 #[allow(dead_code, reason = "not every feature shows texts of others")]
-pub(in crate::view) fn whole_copy(words: String, room: &Room) -> El {
-    let shown = room.text(words.clone());
+pub(in crate::view) fn whole_copy(words: String, shorten: impl FnOnce(String) -> String) -> El {
+    let shown = shorten(words.clone());
     if shown == words {
         return text(shown);
     }

@@ -255,7 +255,7 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         let key = format!("{}/activity/{}", self.key, activity.id.key_part());
         let time = self.clock.time(activity.at, kit);
         let roles = text_roles(kit);
-        let what = whole_copy(activity.what.clone(), room)
+        let what = whole_copy(activity.what.clone(), |words| room.text(words))
             .font(roles.style(roles.body))
             .color(kit.c.text_base)
             .selectable(true)
@@ -273,7 +273,7 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
                 activity
                     .detail
                     .clone()
-                    .map(|words| small(kit, whole_copy(words, room))),
+                    .map(|words| small(kit, whole_copy(words, |words| room.text(words)))),
             )
             .child(quiet(kit, time.clone()));
         let open = activity.target.as_ref().map(|target| {

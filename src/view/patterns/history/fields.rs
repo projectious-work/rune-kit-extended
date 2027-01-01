@@ -121,7 +121,7 @@ pub(super) fn field_row(
         } else {
             kit.c.text_base
         };
-        let words = whole_copy(or_none(value), room)
+        let words = whole_copy(or_none(value), |words| room.text(words))
             .font(kit.ty.body)
             .color(ink)
             .selectable(true)
@@ -138,7 +138,7 @@ pub(super) fn field_row(
     let label = col()
         .gap(layout.space.hairline)
         .child(
-            whole_copy(field.label.clone(), room)
+            whole_copy(field.label.clone(), |words| room.text(words))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .selectable(true)
