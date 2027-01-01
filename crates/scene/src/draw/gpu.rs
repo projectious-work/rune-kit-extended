@@ -16,10 +16,10 @@ use rune::render::EffectSite;
 use rune::wgpu;
 
 use self::bodies::{Part, Want};
-use self::buffers::{Buffers, Uploads};
+use self::buffers::{Buffers, Uploads, group};
 use self::lights::Lights;
 use self::pipelines::Pipelines;
-use super::flat::Drawing2;
+use super::flat::{Drawing2, Lit};
 use super::solid::{Drawing3, Run};
 use crate::stage::Drawing;
 
@@ -45,6 +45,8 @@ struct Slot {
     buffers: Buffers,
     /// The light of a scene that has some of its own.
     lights: Option<Lights>,
+    /// The light of a flat scene, once it had some.
+    light: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     /// Where it is placed, once for each time it shows in a frame.
     places: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     placed: usize,
@@ -110,6 +112,15 @@ impl Gpu {
         })
     }
 
+    /// A texture for the light of a scene of this size.
+    fn light(&self, size: [u32; 2]) -> (wgpu::TextureView, wgpu::BindGroup) {
+        let texture = self.texture(size, FORMAT, 1);
+        let view = texture.create_view(&Default::default());
+        let resource = wgpu::BindingResource::TextureView(&view);
+        let group = group(&self.device, &self.pipelines.picture_layout, resource);
+        (view, group)
+    }
+
     /// Paints the scenes that changed and says how many.
     pub(super) fn paint(&mut self, f: &mut PaintFrame<'_>, wanted: &[Wanted]) -> u64 {
         self.uploads.begin();
@@ -128,6 +139,7 @@ impl Gpu {
                     view: texture.create_view(&Default::default()),
                     buffers: Buffers::new(&self.device, &self.pipelines),
                     lights: None,
+                    light: None,
                     places: Vec::new(),
                     placed: 0,
                 };
@@ -141,9 +153,17 @@ impl Gpu {
                 let (color, depth) = (view(FORMAT), view(DEPTH));
                 self.targets.insert(pixels, Targets { color, depth });
             }
+            let lit = match &scene.drawing {
+                Drawing::Flat(drawing) => drawing.lit.as_ref(),
+                Drawing::Solid(_) => None,
+            };
+            let dark = |slot: &Slot| slot.light.is_none();
+            let light = (lit.is_some() && self.slots.get(&scene.slot).is_some_and(dark))
+                .then(|| self.light(pixels));
             let Some(slot) = self.slots.get_mut(&scene.slot) else {
                 continue;
             };
+            slot.light = light.or(slot.light.take());
             slot.placed = 0;
             self.uploads.keep(&scene.drawing);
             if slot.revision == Some(scene.revision) {
@@ -169,12 +189,32 @@ impl Gpu {
             let Some(targets) = self.targets.get(&pixels) else {
                 continue;
             };
-            let mut pass = begin(f.encoder, targets, &slot.view, &scene.drawing);
-            if let Some(view) = slot.buffers.view(&self.device, &self.pipelines) {
-                pass.set_bind_group(0, view, &[]);
+            let view = slot.buffers.view(&self.device, &self.pipelines).cloned();
+            let Some(view) = view else {
+                continue;
+            };
+            if let (Some(lit), Some((light, _))) = (lit, &slot.light) {
+                let pipelines = &self.pipelines;
+                lamps(
+                    f.encoder,
+                    targets,
+                    light,
+                    pipelines,
+                    (&slot.buffers, &view),
+                    lit,
+                );
             }
+            let background = match &scene.drawing {
+                Drawing::Flat(drawing) => drawing.background,
+                Drawing::Solid(drawing) => drawing.background,
+            };
+            let mut pass = begin(f.encoder, targets, &slot.view, background);
+            pass.set_bind_group(0, &view, &[]);
             match &scene.drawing {
                 Drawing::Flat(drawing) => {
+                    let light = slot.light.as_ref().filter(|_| lit.is_some());
+                    let light = light.map_or(self.uploads.picture(None), |(_, group)| group);
+                    pass.set_bind_group(2, light, &[]);
                     flat(
                         &mut pass,
                         &self.pipelines,
@@ -254,13 +294,9 @@ fn begin<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
     targets: &Targets,
     view: &wgpu::TextureView,
-    drawing: &Drawing,
+    background: [f32; 4],
 ) -> wgpu::RenderPass<'a> {
-    let [r, g, b, a] = match drawing {
-        Drawing::Flat(drawing) => drawing.background,
-        Drawing::Solid(drawing) => drawing.background,
-    }
-    .map(f64::from);
+    let [r, g, b, a] = background.map(f64::from);
     let clear = wgpu::Color {
         r: r * a,
         g: g * a,
@@ -291,6 +327,28 @@ fn begin<'a>(
         occlusion_query_set: None,
         multiview_mask: None,
     })
+}
+
+/// Paints the light of a flat scene, which the figures then look up.
+fn lamps(
+    encoder: &mut wgpu::CommandEncoder,
+    targets: &Targets,
+    light: &wgpu::TextureView,
+    pipelines: &Pipelines,
+    (buffers, view): (&Buffers, &wgpu::BindGroup),
+    lit: &Lit,
+) {
+    let [r, g, b] = lit.everywhere;
+    let mut pass = begin(encoder, targets, light, [r, g, b, 1.0]);
+    if let (Some(vertices), Some(corners)) = (buffers.first(), buffers.second())
+        && !lit.corners.is_empty()
+    {
+        pass.set_bind_group(0, view, &[]);
+        pass.set_pipeline(&pipelines.lamps);
+        pass.set_vertex_buffer(0, vertices);
+        pass.set_index_buffer(corners, wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(lit.corners.clone(), 0, 0..1);
+    }
 }
 
 fn flat(

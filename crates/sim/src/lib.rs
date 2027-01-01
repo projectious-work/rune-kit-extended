@@ -53,8 +53,14 @@ mod simulation;
 
 #[cfg(feature = "game")]
 pub mod game;
+#[cfg(feature = "navigation")]
+pub mod navigation;
+#[cfg(feature = "particles")]
+pub mod particles;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 pub mod physics;
+#[cfg(feature = "tiles")]
+pub mod tiles;
 
 pub use clock::{Advance, MAX_FRAME, SPEEDS, STEPS, SimClock, SimTime};
 pub use digest::Digest;

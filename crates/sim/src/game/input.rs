@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::pad::{PadButton, Stick, Way};
 use crate::SimError;
 
 /// The most bindings of an [`InputMap`].
@@ -16,6 +17,10 @@ pub enum Input {
     Key(String),
     /// A button of a pointer or controller by number.
     Button(u16),
+    /// A button of a gamepad by its place.
+    Pad(PadButton),
+    /// A stick of a gamepad that is pushed this way. [`Tilts`](super::Tilts) makes these.
+    Tilt(Stick, Way),
 }
 
 impl Input {

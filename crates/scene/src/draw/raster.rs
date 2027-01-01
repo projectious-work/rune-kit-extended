@@ -1,6 +1,6 @@
 //! Triangles on the CPU, for a 2D scene without a GPU.
 
-use super::flat::Drawing2;
+use super::flat::{Drawing2, Lit, Look, Vertex2};
 use crate::flat::Picture;
 
 /// Samples along each side of a pixel.
@@ -32,23 +32,25 @@ pub(super) fn paint(drawing: &Drawing2, width: usize, height: usize, scale: f32)
         return Pixels::default();
     }
     let (wide, high) = (width * FINE, height * FINE);
+    let light = drawing
+        .lit
+        .as_ref()
+        .map(|lit| light(drawing, lit, [width, height], scale));
     let [r, g, b, a] = drawing.background;
     let mut fine = vec![[r * a, g * a, b * a, a]; wide * high];
     let grow = scale * FINE as f32;
     for batch in &drawing.batches {
-        let range = batch.corners.start as usize..batch.corners.end as usize;
-        let corners = drawing.corners.get(range).unwrap_or_default();
-        let (triangles, _) = corners.as_chunks::<3>();
-        for triangle in triangles {
-            let mut own = Vec::with_capacity(3);
-            own.extend(triangle.iter().filter_map(|i| {
-                let v = drawing.vertices.get(*i as usize)?;
-                let color = v.color.map(|part| f32::from(part) / 255.0);
-                Some((v.at.map(|n| n * grow), v.uv, color))
-            }));
-            if let [a, b, c] = own[..] {
-                fill(&mut fine, [wide, high], [a, b, c], batch.picture.as_deref());
-            }
+        let picture = batch.picture.as_deref();
+        for (corners, color, look) in triangles(drawing, batch.corners.clone(), grow) {
+            fill([wide, high], corners, |[x, y], uv| {
+                let light = light.as_ref().filter(|_| look.own == 0);
+                let light = light.and_then(|l| l.get(y / FINE * width + x / FINE));
+                let above = shade(color, look, uv, picture, light);
+                if let Some(below) = fine.get_mut(y * wide + x) {
+                    let covers = 1.0 - above.1;
+                    *below = std::array::from_fn(|i| part(above.0, i) + part(*below, i) * covers);
+                }
+            });
         }
     }
     let data = (0..width * height).map(|at| {
@@ -72,17 +74,80 @@ fn part(color: [f32; 4], at: usize) -> f32 {
     color.get(at).copied().unwrap_or(0.0)
 }
 
-type Corner = ([f32; 2], [f32; 2], [f32; 4]);
+/// A place in samples and one in the picture.
+type Corner = ([f32; 2], [f32; 2]);
 
-/// Fills one triangle whose middle samples lie within it.
+/// The triangles of these corners, each with its color and look, which its corners share.
+fn triangles(
+    drawing: &Drawing2,
+    corners: std::ops::Range<u32>,
+    grow: f32,
+) -> impl Iterator<Item = ([Corner; 3], [f32; 4], Look)> {
+    let corners = drawing
+        .corners
+        .get(corners.start as usize..corners.end as usize);
+    let (triangles, _) = corners.unwrap_or_default().as_chunks::<3>();
+    triangles.iter().filter_map(move |[a, b, c]| {
+        let vertex = |i: &u32| drawing.vertices.get(*i as usize);
+        let corner = |v: &Vertex2| (v.at.map(|n| n * grow), v.uv);
+        let first = vertex(a)?;
+        let corners = [corner(first), corner(vertex(b)?), corner(vertex(c)?)];
+        let color = first.color.map(|part| f32::from(part) / 255.0);
+        Some((corners, color, first.look))
+    })
+}
+
+/// The light at each pixel.
+fn light(drawing: &Drawing2, lit: &Lit, size: [usize; 2], scale: f32) -> Vec<[f32; 3]> {
+    let mut all = vec![lit.everywhere; size[0] * size[1]];
+    for (corners, [r, g, b, _], _) in triangles(drawing, lit.corners.clone(), scale) {
+        fill(size, corners, |[x, y], [u, v]| {
+            let near = (1.0 - u * u - v * v).max(0.0);
+            let strong = near * near;
+            if let Some([red, green, blue]) = all.get_mut(y * size[0] + x) {
+                *red = (*red + r * strong).min(1.0);
+                *green = (*green + g * strong).min(1.0);
+                *blue = (*blue + b * strong).min(1.0);
+            }
+        });
+    }
+    all
+}
+
+/// The color of a sample, multiplied by its opacity, and how much it covers.
+fn shade(
+    color: [f32; 4],
+    look: Look,
+    [u, v]: [f32; 2],
+    picture: Option<&Picture>,
+    light: Option<&[f32; 3]>,
+) -> ([f32; 4], f32) {
+    let mut color = color;
+    if let Some(picture) = picture {
+        let own = picture.at(u.max(0.0) as u32, v.max(0.0) as u32);
+        color = std::array::from_fn(|i| part(color, i) * part(own, i));
+    }
+    let [r, g, b, mut a] = color;
+    if look.round > 0 {
+        let soft = (f32::from(look.round - 1) / 254.0).max(1.0e-3);
+        let near = ((1.0 - u.hypot(v)) / soft).clamp(0.0, 1.0);
+        a *= near * near * (3.0 - 2.0 * near);
+    }
+    let [lr, lg, lb] = light.copied().unwrap_or([1.0; 3]);
+    let covers = if look.adds > 0 { 0.0 } else { a };
+    ([r * lr * a, g * lg * a, b * lb * a, covers], covers)
+}
+
+/// Visits the samples whose middle lies within a triangle, each with its place in the picture.
 fn fill(
-    fine: &mut [[f32; 4]],
     [wide, high]: [usize; 2],
     [a, b, c]: [Corner; 3],
-    picture: Option<&Picture>,
+    mut visit: impl FnMut([usize; 2], [f32; 2]),
 ) {
+    // From the same end for both triangles that share the side, so that rounding leaves no gap.
     let side = |p: [f32; 2], q: [f32; 2], x: f32, y: f32| {
-        (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
+        let (from, to, sign) = if p <= q { (p, q, 1.0) } else { (q, p, -1.0) };
+        sign * ((to[0] - from[0]) * (y - from[1]) - (to[1] - from[1]) * (x - from[0]))
     };
     let area = side(a.0, b.0, c.0[0], c.0[1]);
     if area == 0.0 || !area.is_finite() {
@@ -111,21 +176,11 @@ fn fill(
                 continue;
             }
             let [(wa, _), (wb, _), (wc, _)] = weights;
-            let mut color = a.2;
-            if let Some(picture) = picture {
-                let uv = |i: usize| {
-                    let of = |corner: Corner| corner.1.get(i).copied().unwrap_or(0.0);
-                    (of(a) * wa + of(b) * wb + of(c) * wc).max(0.0) as u32
-                };
-                let own = picture.at(uv(0), uv(1));
-                color = std::array::from_fn(|i| part(color, i) * part(own, i));
-            }
-            let Some(below) = fine.get_mut(y * wide + x) else {
-                continue;
+            let uv = |i: usize| {
+                let of = |corner: Corner| corner.1.get(i).copied().unwrap_or(0.0);
+                of(a) * wa + of(b) * wb + of(c) * wc
             };
-            let [r, g, b, a] = color;
-            let above = [r * a, g * a, b * a, a];
-            *below = std::array::from_fn(|i| part(above, i) + part(*below, i) * (1.0 - a));
+            visit([x, y], [uv(0), uv(1)]);
         }
     }
 }
