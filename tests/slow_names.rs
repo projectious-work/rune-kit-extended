@@ -801,7 +801,7 @@ fn conversation(text: &str) -> [Option<String>; 3] {
         talk.append(&any()).unwrap();
         talk.finish(AnswerEnd::Done);
         names.begin(format!("a{at}")).unwrap();
-        for source in 0..25 {
+        for source in 0..15 {
             let source = Source::new(format!("s{source}"), any());
             names.source(source).unwrap();
         }

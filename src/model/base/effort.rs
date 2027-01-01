@@ -925,7 +925,7 @@ pub(crate) fn thinned(text: &str) -> String {
 /// The same for a name that stands with hundreds of others: fewer of its marks stay.
 #[cfg(feature = "assistant")]
 pub(crate) fn thinned_name(text: &str) -> String {
-    thinned_from(text, DENSE_LEAST / 5, 1)
+    thinned_from(text, DENSE_LEAST / 2, 2)
 }
 
 #[cfg(feature = "assistant")]

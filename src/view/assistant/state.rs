@@ -468,7 +468,7 @@ mod tests {
         assert!(state.messages[1].thin.is_some());
         for at in 0..200 {
             // None of these names is much alone.
-            let name = format!("{at} {dense}");
+            let name = format!("{at} {}", "ကြွေ့ှို့".repeat(60));
             let step = Step::new(format!("s{at}"), &name);
             assert!(state.step(step).is_ok());
             assert!(state.source(Source::new(format!("o{at}"), &name)).is_ok());
