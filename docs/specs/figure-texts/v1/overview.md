@@ -32,7 +32,8 @@ calculating what a circuit does.
 - **Own notations instead of SPICE, OpenQASM or TikZ.** SPICE says nothing about places, and the reader of OpenQASM that was looked at
   overflows the stack on deep texts. TikZ is a language for programs. The words here are those that the field uses: `npn`, `xor`,
   `gluon`, `qubit`, `foot`.
-- **One table for each notation.** Reading, options and help come from the same table, so that an option is never refused afterwards.
+- **One table for each notation.** Reading, options and help come from the same table, so that the word of an
+  option is never the mistake.
 - **Functions as formulas.** `curve 0.5(x - 1)^2 from -3 to 5` is written as in a school book. It is read by a small reader of the
   library, which knows numbers, `x`, four kinds of calculation, powers and eleven functions, and runs no code.
 - **A button writes into the text.** What a button of a page changes stands in the text too, so there is one truth and one undo.

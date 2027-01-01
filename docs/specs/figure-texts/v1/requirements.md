@@ -13,7 +13,8 @@ prevails for them.
   application.
 - **FTX-004** Where a part has no name of its own, its identity SHALL be shown for the parts that usually carry one; `""` SHALL show
   none.
-- **FTX-005** Texts above `notation`, drawings above the limits of their kind, and formulas above `formula` SHALL be refused.
+- **FTX-005** Texts above `notation`, drawings above the limits of their kind, and formulas above `formula` SHALL be refused, and so
+  SHALL a scale and places beyond `scale` and `places`.
 - **FTX-006** Formulas between dollar signs in a text in quotes SHALL keep their backslashes, so that LaTeX can be pasted.
 
 ## Aid while writing
