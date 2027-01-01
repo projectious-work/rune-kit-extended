@@ -15,6 +15,8 @@ use crate::view::tokens::measures;
 
 /// The most rows that show without scrolling.
 const ROWS: usize = 12;
+/// The line for the chosen cells, in rows.
+const CELLS: usize = 3;
 /// The title and the line around it, in rows.
 const TITLE: f32 = 1.5;
 
@@ -131,6 +133,24 @@ impl<S: 'static> EntryEditor<S> {
         })
     }
 
+    /// Adds a row below the cursor and goes there, so that a new row at the end of a long table is seen.
+    fn add(&self) -> TxHandler {
+        let (get_mut, changed) = (Rc::clone(&self.get_mut), Rc::clone(&self.changed));
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            let state = get_mut(s);
+            let below = state.grid.cursor().map(|(row, _)| row);
+            if let Some(row) = state.table.add_row(below.as_ref()) {
+                state.refresh();
+                state.grid.go_to(&row, tx);
+                if !tx.by_keys() {
+                    // Whoever pressed with a pointer goes on typing (`EDB-051`).
+                    tx.focus(format!("{}/grid", state.key), false);
+                }
+                changed(s, tx);
+            }
+        })
+    }
+
     fn grid(&self) -> DataGrid<S, EntryTable> {
         let (get, get_mut) = (Rc::clone(&self.get), Rc::clone(&self.get_mut));
         let (rows, own) = (Rc::clone(&self.get), Rc::clone(&self.get_mut));
@@ -199,10 +219,7 @@ impl<S: 'static> EntryEditor<S> {
                 .min_h(layout.target)
                 .key(format!("{}/{id}", state.key))
         };
-        let add = self.act(|state| {
-            let below = state.grid.cursor().map(|(row, _)| row);
-            state.table.add_row(below.as_ref()).is_some()
-        });
+        let add = self.add();
         let here = state
             .grid
             .cursor()
@@ -219,7 +236,13 @@ impl<S: 'static> EntryEditor<S> {
             .gap(layout.space.related)
             .child(button("add-row", &texts.add_row, Some(add)))
             .child(button("remove-row", &texts.remove_row, remove));
-        let rows = state.table.rows().len().clamp(3, ROWS);
+        // The line for the chosen cells stands below the rows and shall not cover a small table.
+        let line = if state.grid.cursor().is_some() {
+            CELLS
+        } else {
+            0
+        };
+        let rows = (state.table.rows().len() + line).clamp(3, ROWS);
         let height = (rows as f32 + TITLE) * layout.size.row;
         let grid = col()
             .self_stretch()
