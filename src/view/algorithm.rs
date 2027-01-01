@@ -115,6 +115,8 @@ impl AlgorithmView {
         let body = col()
             .role("list")
             .label(name)
+            // Several lines are copied at once, without their numbers.
+            .selection_group(true)
             .w_full()
             .py(layout.space.control)
             .children(lines);
@@ -170,7 +172,11 @@ impl Look<'_> {
             .justify_between()
             .items_start()
             .py(layout.space.hairline)
-            .child(statement.element(self, kit.c.text_base));
+            .child(
+                statement
+                    .element(self, kit.c.text_base)
+                    .copy_prefix("    ".repeat(line.depth())),
+            );
         if !remark.is_empty() {
             // Its room is no gap, so that nothing opens between the two where they wrap.
             let remark = remark.element(self, kit.c.text_muted);

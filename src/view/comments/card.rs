@@ -303,8 +303,13 @@ impl<S: 'static> Cards<S> {
                 .color(kit.c.text_base)
                 .wrap()
                 .min_w(0.0)
+                .selectable(true)
+                .selection_color(kit.selection())
         });
-        let words = col().key(format!("{key}/words")).self_stretch();
+        let words = col()
+            .key(format!("{key}/words"))
+            .selection_group(true)
+            .self_stretch();
         let out = out.child(words.children(pieces_of));
         let active = state.active.as_ref() == Some(&thread.id);
         if !active || !comment.own || !self.link.writes() {

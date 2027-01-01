@@ -573,7 +573,9 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .color(k.c.text_muted)
         .pl(k.ext::<Design>().spacing().related)
         .grow(1.0)
-        .min_w(0.0);
+        .min_w(0.0)
+        .selectable(true)
+        .selection_color(k.selection());
     let bar = row()
         .gap(k.ext::<Design>().spacing().related)
         .items_center()

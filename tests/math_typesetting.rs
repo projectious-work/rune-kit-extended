@@ -8,7 +8,7 @@ use std::path::Path;
 
 use rune_kit_extended::model::math::MathStyle;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, TextStyle, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Runtime, TextStyle, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::math::{
     MathView, NOTICE, math, math_line, math_line_size, math_words,
@@ -79,7 +79,8 @@ fn run(dark: bool, size: (u32, u32)) -> Runtime<App> {
 /// Two pixels for a point, as most screens have them.
 const SHARP: u32 = 2;
 
-fn write(rt: &mut Runtime<App>, name: &str, size: (u32, u32)) {
+/// What the window shows, as one value of blue, green, red and alpha for each pixel.
+fn paint<S: 'static>(rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
     let size = (size.0 * SHARP, size.1 * SHARP);
     let mut painter = CpuPainter::new(2);
     let _ = painter.fill_masks(&mut rt.text.atlas);
@@ -91,11 +92,17 @@ fn write(rt: &mut Runtime<App>, name: &str, size: (u32, u32)) {
         .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
+    pixels
+}
+
+fn write(rt: &mut Runtime<App>, name: &str, size: (u32, u32)) {
+    let mut pixels = paint(rt, size);
     for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/math");
     std::fs::create_dir_all(&folder).unwrap();
+    let size = (size.0 * SHARP, size.1 * SHARP);
     let png = rune_kit_extended::rune::image::encode_png_rgba8(size.0, size.1, &pixels);
     std::fs::write(folder.join(format!("{name}.png")), png.unwrap()).unwrap();
 }
@@ -285,7 +292,99 @@ fn mth021_what_is_no_formula_stays_in_the_text() {
     let style = TextStyle::new(14.0, 400.0);
     let line = math_line(r"a $\frac{1$ b $x$ \$c", style, kit.c.text_strong, &kit);
     let shown = line.text.as_ref().map(|t| t.content.to_string());
-    assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b  $c"));
+    // A formula that can be read is there with its source too, for a copy; its picture stands over it.
+    assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b $x$ $c"));
+}
+
+/// What a triple click at this place selects and Ctrl+C copies.
+fn copied<S: 'static>(rt: &mut Runtime<S>, (x, y): (f32, f32)) -> String {
+    for _ in 0..3 {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+    let mut keys = KeyEvent::from(Key::Command('c'));
+    keys.mods.cmd = true;
+    rt.key(keys);
+    rt.frame(1.0 / 60.0);
+    let copy = rt.take_copy_request();
+    copy.map_or_else(String::new, |copy| copy.content().text().to_owned())
+}
+
+/// A formula of its own is copied as its source, wherever the user points at it.
+#[test]
+fn txc001_a_formula_is_copied_as_its_source() {
+    let mut rt = run(false, (900, 1500));
+    for (at, tex) in SHOWN.iter().enumerate() {
+        let key = format!("formula-{at}");
+        let all = rt.elements();
+        let found = all.iter().find(|e| e.key.as_deref() == Some(&key));
+        let [x, y, w, h] = found.unwrap().rect;
+        for part in [0.2, 0.5, 0.8] {
+            assert_eq!(copied(&mut rt, (x + w * part, y + h * part)), *tex);
+        }
+    }
+}
+
+/// A text with formulas is copied as it is written, whole or in part.
+#[test]
+fn txc002_a_line_is_copied_as_it_is_written() {
+    const START: &str = "Energie $E = mc^2$";
+    let text = "Energie $E = mc^2$ in J, $$a\n+ b$$ und \\$5";
+    let view = |text: &&str, _: &mut Cx<&str>| {
+        let kit = Kit::neutral(false);
+        let style = TextStyle::new(14.0, 400.0);
+        let line = math_line(text, style, kit.c.text_strong, &kit);
+        col()
+            .items_start()
+            .child(line.wrap().selectable(true).key("line"))
+    };
+    let open = || {
+        let mut rt = Runtime::new(text, view, (600.0, 200.0), Env::new(false, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt
+    };
+    let mut rt = open();
+    assert_eq!(copied(&mut rt, (10.0, 12.0)), text.replace("\\$", "$"));
+    let mut rt = open();
+    // From the first letter to the end of the first formula.
+    let style = TextStyle::new(14.0, 400.0);
+    let [width, _] = math_line_size(START, style);
+    rt.pointer_down(0.0, 12.0);
+    rt.pointer_move(width, 12.0);
+    rt.pointer_up(width, 12.0);
+    rt.frame(1.0 / 60.0);
+    let all = rt.elements();
+    let line = all.iter().find(|e| e.key.as_deref() == Some("line"));
+    assert_eq!(line.unwrap().selected.as_deref(), Some(START));
+}
+
+/// What is selected stands on another color, the whole height of a formula too.
+#[test]
+fn txc006_what_is_selected_stands_out() {
+    let size = (900, 1500);
+    let mut rt = run(false, size);
+    let before = paint(&mut rt, size);
+    let all = rt.elements();
+    let found = all.iter().find(|e| e.text.as_deref() == Some(SHOWN[0]));
+    let [x, y, _, h] = found.unwrap().rect;
+    let [w, _] = found.unwrap().text_size.unwrap();
+    let _ = copied(&mut rt, (x + w / 2.0, y + h / 2.0));
+    let after = paint(&mut rt, size);
+    let width = (size.0 * SHARP) as usize;
+    let changed = (before.as_chunks::<4>().0.iter())
+        .zip(after.as_chunks::<4>().0)
+        .enumerate()
+        .filter(|(_, (before, after))| before != after)
+        .map(|(at, _)| ((at % width) as f32, (at / width) as f32))
+        .filter(|(px, py)| {
+            let (px, py) = (px / SHARP as f32, py / SHARP as f32);
+            (x..x + w).contains(&px) && (y..y + h).contains(&py)
+        })
+        .count() as f32;
+    let whole = w * h * (SHARP * SHARP) as f32;
+    assert!(changed > whole * 0.7, "{changed} of {whole}");
 }
 
 #[test]
