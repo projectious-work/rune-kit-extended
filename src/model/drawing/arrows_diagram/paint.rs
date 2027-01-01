@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::super::grip::Lane;
-use super::super::lines::{arc, bow, middle, part_way};
-use super::super::links::{Form, Link, Node, Ways, dense, over};
+use super::super::lines::{arc, bow, crosses_box, middle, part_way, runs_into};
+use super::super::links::{Form, Link, Node, Ways, over};
 use super::super::sketch::{
     Anchor, Area, Dash, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight,
 };
@@ -248,7 +248,7 @@ impl Room {
     fn add_line(&mut self, line: &[Point], half: f32) {
         let [x, y, w, h] = Area::Along(line.to_vec()).bounds();
         let around = [x - half, y - half, w + 2.0 * half, h + 2.0 * half];
-        self.lines.push((around, half, dense(line).collect()));
+        self.lines.push((around, half, line.to_vec()));
     }
 
     /// How much a label would cover: lying on a text is worse than touching a line.
@@ -256,10 +256,8 @@ impl Room {
         let covers = self.boxes.iter().filter(|other| over(rect, **other));
         let [x, y, w, h] = rect;
         let meets = |points: &[Point], half: f32| {
-            let within = |p: &Point| {
-                (x - half..x + w + half).contains(&p[0]) && (y - half..y + h + half).contains(&p[1])
-            };
-            points.iter().any(within)
+            let around = [x - half, y - half, w + 2.0 * half, h + 2.0 * half];
+            crosses_box(points, around)
         };
         let lines = self.lines.iter().enumerate();
         let crosses = lines.filter(|(at, (around, half, points))| {
@@ -274,26 +272,6 @@ fn touch(a: Rect, b: Rect) -> bool {
     [0, 1]
         .iter()
         .all(|i| a[*i] <= b[*i] + b[i + 2] && b[*i] <= a[*i] + a[i + 2])
-}
-
-/// Whether the straight way between two points comes into a box.
-pub(super) fn runs_into(from: Point, to: Point, rect: Rect) -> bool {
-    // The part of the way that is within both strips whose common part is the box.
-    let (mut first, mut last) = (0.0_f32, 1.0_f32);
-    for i in [0, 1] {
-        let (low, high) = (rect[i] - from[i], rect[i] + rect[i + 2] - from[i]);
-        let way = to[i] - from[i];
-        if way.abs() < 1e-6 {
-            if low > 0.0 || high < 0.0 {
-                return false;
-            }
-        } else {
-            let (a, b) = (low / way, high / way);
-            first = first.max(a.min(b));
-            last = last.min(a.max(b));
-        }
-    }
-    first <= last
 }
 
 impl CommutativeDiagram {

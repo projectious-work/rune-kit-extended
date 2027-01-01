@@ -95,7 +95,10 @@ impl Placed<'_> {
             .absolute(room[0] + inset, room[1])
             // Room for what rounding adds, so that no text is cut.
             .w(room[2] - room[0] + measures(self.kit).space.hairline)
-            .a11y_hidden();
+            .a11y_hidden()
+            // The drawing below is another at once after each pan or zoom, so a name that glides
+            // would leave its place.
+            .instant_changes();
         self.out.push(match target {
             Target::Region(at) => said.key(key("region", at)),
             Target::Place(at) | Target::Link(at) => said.key(key("place", at)),

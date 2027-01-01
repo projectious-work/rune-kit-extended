@@ -86,6 +86,31 @@ pub fn middle(points: &[[f32; 2]]) -> ([f32; 2], [f32; 2]) {
     part_way(points, 0.5)
 }
 
+/// Whether the straight way between two points comes into a box.
+pub(super) fn runs_into(from: [f32; 2], to: [f32; 2], rect: [f32; 4]) -> bool {
+    // The part of the way that is within both strips whose common part is the box.
+    let (mut first, mut last) = (0.0_f32, 1.0_f32);
+    for i in [0, 1] {
+        let (low, high) = (rect[i] - from[i], rect[i] + rect[i + 2] - from[i]);
+        let way = to[i] - from[i];
+        if way.abs() < 1e-6 {
+            if low > 0.0 || high < 0.0 {
+                return false;
+            }
+        } else {
+            let (a, b) = (low / way, high / way);
+            first = first.max(a.min(b));
+            last = last.min(a.max(b));
+        }
+    }
+    first <= last
+}
+
+/// Whether a line comes into a box.
+pub(super) fn crosses_box(line: &[[f32; 2]], rect: [f32; 4]) -> bool {
+    line.windows(2).any(|p| runs_into(p[0], p[1], rect))
+}
+
 /// Like [`middle`], after a share of its length from 0 to 1.
 pub(super) fn part_way(points: &[[f32; 2]], share: f32) -> ([f32; 2], [f32; 2]) {
     let whole: f32 = points.windows(2).map(|p| length(p[0], p[1])).sum();

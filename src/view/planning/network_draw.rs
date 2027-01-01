@@ -8,6 +8,7 @@ use super::network::Ties;
 use super::network_state::{NetworkState, TITLE_ZOOM};
 use super::network_text::{short_when, sign, task_name};
 use super::parts::words;
+use crate::model::base::effort;
 use crate::model::plan::{Kind, NetworkStep};
 use crate::view::messages::fill;
 use crate::view::render::{Arrow, clipped};
@@ -25,7 +26,7 @@ pub(super) fn title(state: &NetworkState, at: usize) -> String {
         Kind::Summary => "Σ ",
         _ => "",
     };
-    format!("{kind}{}", state.plan().tasks()[at].title())
+    format!("{kind}{}", effort::name(state.plan().tasks()[at].title()))
 }
 
 /// How much of a task is done; nothing for a milestone, which is a point in time.
