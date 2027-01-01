@@ -2,15 +2,21 @@
 //! room.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
+use super::super::grip::Lane;
 use super::super::lines::{arc, bow, middle, part_way};
 use super::super::links::{Form, Link, Node, Ways, dense, over};
 use super::super::sketch::{
     Anchor, Area, Dash, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight,
 };
 use super::super::texts::Texts;
-use super::{CommutativeDiagram, DiagramArrow, Head, LabelSide, Look, Start, Universal};
+use super::{
+    CommutativeDiagram, DiagramArrow, Head, LabelSide, Look, MOST_COLUMNS, Start, Universal,
+};
 
+/// The part of the way between two columns or rows in which an object moves.
+const STEP: f32 = 0.5;
 /// How far apart two arrows between the same objects are.
 const PAIR: f32 = 10.0;
 /// Half the distance between the two lines of an equality.
@@ -292,7 +298,7 @@ pub(super) fn runs_into(from: Point, to: Point, rect: Rect) -> bool {
 
 impl CommutativeDiagram {
     /// The objects with their places, as boxes with room around their names.
-    fn nodes(&self, texts: Texts, baseline: f32, pen: &Sketch<'_>) -> Vec<Node> {
+    fn nodes(&self, texts: Texts, baseline: f32, pen: &mut Sketch<'_>) -> Vec<Node> {
         let space = pen.spacing();
         let forms = self.objects.iter().map(|object| {
             let [w, above, below] = texts.measure(&object.name, Type::Label, pen);
@@ -327,15 +333,27 @@ impl CommutativeDiagram {
                 }
                 out.push(at);
             }
-            out
+            // The next one would stand so far away as long as nothing stands on it.
+            (out, half.last().unwrap_or(&0.0) + space.section)
         });
         let place = |object: &super::DiagramObject| {
             [0, 1].map(|i| {
                 let (low, high) = (object.place[i].floor(), object.place[i].ceil());
-                let (a, b) = (lines[i][low as usize], lines[i][high as usize]);
+                let (a, b) = (lines[i].0[low as usize], lines[i].0[high as usize]);
                 a + (b - a) * object.place[i].fract()
             })
         };
+        let lanes = lines.clone().map(|(at, gap)| Lane {
+            at,
+            first: 0.0,
+            gap,
+            step: STEP,
+            range: [0.0, MOST_COLUMNS],
+        });
+        let lanes = Arc::new(lanes);
+        for object in &self.objects {
+            pen.movable_between(&object.id, object.place, &lanes);
+        }
         let nodes = self.objects.iter().zip(&forms);
         nodes
             .map(|(object, form)| Node {

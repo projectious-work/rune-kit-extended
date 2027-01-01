@@ -4,15 +4,13 @@ use std::ops::Range;
 
 use super::super::links::completed;
 use super::super::notation::{
-    self, Kind, NotationError, Word, before_caret, exact, lines, number, option, quotes, written,
+    self, Kind, NotationError, Word, before_caret, exact, lines, option, quotes, written,
 };
+use super::super::parts::{FARTHEST, moved, readable};
 use super::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
 use crate::model::base::{Id, MOST_AIDED, SourceHint, SourceOption};
 
 type Say<'a> = &'a dyn Fn(&str) -> String;
-
-/// The farthest column and row that can be written.
-const FARTHEST: f32 = 1_000.0;
 
 const NO_STATE: &str = "Write a state, such as: q0 start";
 
@@ -129,35 +127,15 @@ impl Automaton {
     }
 
     /// The change of a text that moves the state `id` by columns and rows, after the user dragged it:
-    /// the bytes to replace, and by what. A state without a place gets one if others have one. `None` if
+    /// the bytes to replace, and by what. States without a place get theirs if others have one. `None` if
     /// the library arranges all of them.
     pub fn moved(text: &str, id: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)> {
-        let lines = lines(text).ok()?;
-        let own = lines
-            .iter()
-            .map(|line| line.words.as_slice())
-            .find(|words| {
-                words[0].name() == Some(id.as_str()) && !words.iter().any(|w| w.is("->"))
-            })?;
-        let place = |from: f32, by: f32| {
-            let value = (from + by).clamp(-FARTHEST, FARTHEST);
-            value.is_finite().then(|| number(value))
-        };
-        let mut words = own.iter().skip(1);
-        let Some(at) = words.position(|w| w.kind == Kind::Plain && w.is("at")) else {
-            let states = Automaton::parse(text).ok()?.states;
-            let own_at = states.iter().position(|s| s.id == *id)?;
-            let [x, y] = completed(states.iter().map(|s| s.place))[own_at]?;
-            let end = own.last()?.at.end;
-            let words = format!(" at {}, {}", place(x, by[0])?, place(y, by[1])?);
-            return Some((end..end, words));
-        };
-        let [x, _, y] = own.get(at + 2..at + 5)? else {
-            return None;
-        };
-        let read = |word: &Word| word.text.parse::<f32>().ok();
-        let place = format!("{}, {}", place(read(x)?, by[0])?, place(read(y)?, by[1])?);
-        Some((x.at.start..y.at.end, place))
+        let states = Automaton::parse(text).ok()?.states;
+        let places = completed(states.iter().map(|s| s.place));
+        let shown = |name: &str| places[states.iter().position(|s| s.id.as_str() == name)?];
+        let lines = readable(text).filter(|words| !words.iter().any(|w| w.is("->")));
+        let lines = lines.map(|words| (words, 1));
+        moved(text, lines, shown, id, by, [[-FARTHEST, FARTHEST]; 2])
     }
 
     /// What can stand at the byte `caret` of the text of an automaton. `say` gives the details in the

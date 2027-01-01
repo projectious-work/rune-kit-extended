@@ -285,6 +285,27 @@ impl Board {
         self.pan(by, tx);
     }
 
+    /// Pans while something is dragged near an edge, so that it can go to a place out of view.
+    #[cfg(any(feature = "drawings", feature = "node-editor"))]
+    pub(super) fn follow_edge(&mut self, drag: &Drag, kit: &Kit, tx: &mut Tx) {
+        let layout = measures(kit);
+        let (edge, step) = (layout.space.section, layout.space.control);
+        let by = [(drag.x, drag.w), (drag.y, drag.h)].map(|(at, far)| {
+            if far < 4.0 * edge {
+                0.0
+            } else if at < edge {
+                step
+            } else if at > far - edge {
+                -step
+            } else {
+                0.0
+            }
+        });
+        if by != [0.0; 2] {
+            self.nudge(by, tx);
+        }
+    }
+
     /// Pans. What Rune does not go takes back what a change moved, so that every side can be reached.
     fn pan(&mut self, by: [f32; 2], tx: &mut Tx) {
         let before = self.place([0.0; 2]);

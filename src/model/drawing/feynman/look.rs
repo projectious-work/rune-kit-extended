@@ -5,6 +5,8 @@ use super::strokes::{COIL_HIGH, WAVE_HIGH, Way};
 use super::{FeynmanDiagram, FeynmanLine, Particle, Role, VertexLook};
 use crate::model::base::Id;
 
+/// The part of a column or a row in which a point moves.
+const MOVES: f32 = 0.1;
 /// The length of an arrow on a line, its width and how deep its back is notched.
 const ARROW: [f32; 3] = [11.0, 8.0, 3.5];
 /// Half the distance of the two waves of a graviton.
@@ -592,6 +594,7 @@ pub(super) fn draw(d: &FeynmanDiagram, pen: &mut Sketch<'_>) {
         draw_line(line, &lead.way, pen);
     }
     for (n, place) in at.iter().enumerate() {
+        pen.movable(&d.vertices[n].id, [unit; 2], MOVES);
         draw_vertex(d, n, *place, pen);
     }
     let boxes = names(d, &at, &leads, pen);

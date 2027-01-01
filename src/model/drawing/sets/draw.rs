@@ -1,5 +1,7 @@
 //! How a diagram of sets is drawn.
 
+use std::sync::Arc;
+
 use super::super::figure::decimals;
 use super::{Region, Sets};
 use crate::model::base::Id;
@@ -29,6 +31,8 @@ struct Line {
     words: String,
     style: Type,
     tone: Tone,
+    /// The region and the number of an entry.
+    entry: Option<(usize, usize)>,
 }
 
 /// The size of lines that stand below each other.
@@ -39,13 +43,19 @@ fn size(pen: &Sketch<'_>, lines: &[Line]) -> At {
     })
 }
 
-/// Writes lines around a middle.
-fn write(pen: &mut Sketch<'_>, [x, y]: At, lines: &[Line]) {
+/// Writes lines around a middle, and notes where the entries among them stand.
+fn write(
+    pen: &mut Sketch<'_>,
+    [x, y]: At,
+    lines: &[Line],
+    entries: &mut Vec<(usize, usize, [f32; 4])>,
+) {
     let mut top = y - size(pen, lines)[1] / 2.0;
     for line in lines {
         let high = pen.measure(&line.words, line.style)[1];
         let at = [x, top + high / 2.0];
-        pen.text(at, Anchor::Middle, &line.words, line.style, line.tone);
+        let rect = pen.text(at, Anchor::Middle, &line.words, line.style, line.tone);
+        entries.extend(line.entry.map(|(mask, n)| (mask, n, rect)));
         top += high;
     }
 }
@@ -90,13 +100,14 @@ impl Picture for Sets {
             let stroke = Stroke::new(Tone::Series(at), Weight::Outline);
             self.shape(pen, at, Paint::outline(stroke));
         }
+        let mut entries = Vec::new();
         for text in &texts {
             if let Some(from) = text.from {
                 pen.circle(from, 2.0, Paint::full(Tone::Quiet));
                 let line = way_to(from, text);
                 pen.line(line, Stroke::new(Tone::Quiet, Weight::Line));
             }
-            write(pen, text.middle, &text.lines);
+            write(pen, text.middle, &text.lines, &mut entries);
         }
         for (mask, region) in self.places() {
             let detail = words(&self.lines(pen, mask));
@@ -105,8 +116,9 @@ impl Picture for Sets {
             pen.part(&id, name, detail, Area::Region(rings(region)));
         }
         if let Some(frame) = frame {
-            self.outside(pen, frame);
+            self.outside(pen, frame, &mut entries);
         }
+        self.entries(pen, entries, frame.is_some());
         let count = |n: usize| pen.number(n as f64, 0);
         let (sets, regions) = (count(self.items().len()), count(self.places().count()));
         let values = [("sets", sets.as_str()), ("regions", regions.as_str())];
@@ -185,6 +197,7 @@ impl Sets {
                 words: self.full_name(at),
                 style: Type::Strong,
                 tone: Tone::Ink,
+                entry: None,
             }];
             let mut text = placed(place(on), lines);
             let (away, gap) = (place(away), pen.spacing().control);
@@ -275,6 +288,7 @@ impl Sets {
                 words: self.full_name(at),
                 style: Type::Strong,
                 tone: Tone::Ink,
+                entry: None,
             })
             .collect();
         let Some(content) = self.content(mask) else {
@@ -285,12 +299,15 @@ impl Sets {
                 words: pen.number(value, decimals(value)),
                 style: Type::Label,
                 tone: Tone::Ink,
+                entry: None,
             });
         }
-        lines.extend(content.shown_entries().iter().map(|entry| Line {
+        let entries = content.shown_entries().iter().enumerate();
+        lines.extend(entries.map(|(at, entry)| Line {
             words: entry.clone(),
             style: Type::Small,
             tone: Tone::Ink,
+            entry: Some((mask, at)),
         }));
         lines
     }
@@ -332,22 +349,55 @@ impl Sets {
     }
 
     /// The name of the frame at its upper left, and what is in no set at its lower right.
-    fn outside(&self, pen: &mut Sketch<'_>, [x, y, w, h]: [f32; 4]) {
+    fn outside(
+        &self,
+        pen: &mut Sketch<'_>,
+        [x, y, w, h]: [f32; 4],
+        entries: &mut Vec<(usize, usize, [f32; 4])>,
+    ) {
         let name = self.frame_name().unwrap_or_default().to_owned();
         let edge = pen.spacing().related + 4.0;
         let high = pen.measure(&name, Type::Strong)[1];
         let at = [x + edge, y + edge + high / 2.0];
         pen.text(at, Anchor::Start, &name, Type::Strong, Tone::Ink);
         let lines = self.lines(pen, 0);
+        let [mut wide, mut tall] = size(pen, &lines);
         if lines.is_empty() {
-            return;
+            // The corner stands for what is in no set, so that something can go there.
+            (wide, tall) = (edge, edge);
         }
-        let [wide, tall] = size(pen, &lines);
         let at = [x + w - edge - wide / 2.0, y + h - edge - tall / 2.0];
-        write(pen, at, &lines);
+        write(pen, at, &lines, entries);
         let sets: Vec<&str> = self.items().iter().map(super::SetItem::name).collect();
         let rect = [at[0] - wide / 2.0, at[1] - tall / 2.0, wide, tall];
         let title = format!("{name} \\ ({})", sets.join(" ∪ "));
-        pen.part(&Id::new("region/0"), title, words(&lines), Area::Rect(rect));
+        let id = Id::new("region/0");
+        pen.part(&id, title, words(&lines), Area::Rect(rect));
+        // Everywhere in the frame but in the sets is outside of them.
+        pen.lands(&id, Area::Rect([x, y, w, h]));
+    }
+
+    /// Makes a part of each entry, which the user can drag into another region.
+    fn entries(&self, pen: &mut Sketch<'_>, entries: Vec<(usize, usize, [f32; 4])>, framed: bool) {
+        let masks = self.places().map(|(mask, _)| mask);
+        let masks: Vec<usize> = masks.chain(framed.then_some(0)).collect();
+        let regions = masks.iter().map(|mask| Id::new(format!("region/{mask}")));
+        let regions: Arc<[Id]> = regions.collect();
+        for (mask, n, rect) in entries {
+            let Some(words) = self.content(mask).and_then(|c| c.shown_entries().get(n)) else {
+                continue;
+            };
+            let Some(id) = self.entry_id(mask, n) else {
+                continue;
+            };
+            let detail = match (mask, self.frame_name()) {
+                (0, name) => name.unwrap_or_default().to_owned(),
+                _ => self.region_name(mask),
+            };
+            pen.part(&id, words.clone(), detail, Area::Rect(rect));
+            let own = masks.iter().position(|other| *other == mask);
+            let own = own.map(|at| at..at + 1).into_iter().collect();
+            pen.movable_onto_most(&id, &regions, own);
+        }
     }
 }

@@ -106,6 +106,11 @@ impl FigurePoint {
         self.dot
     }
 
+    /// Whether its place is given and not constructed from others, so that the user can drag it.
+    pub fn is_free(&self) -> bool {
+        matches!(self.place, Place::At(_))
+    }
+
     pub(super) fn way(&self) -> &Place {
         &self.place
     }

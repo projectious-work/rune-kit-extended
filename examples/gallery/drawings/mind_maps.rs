@@ -1,11 +1,12 @@
 //! The page `mind-maps`: a year in the garden with ideas for later, and what a lecture is about. Each is
 //! drawn from the text beside it.
 
+use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::drawing::Mindmap;
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::Written;
-use super::{Sample, Shelf, Source};
+use super::{Goal, Sample, Shelf, Source};
 
 const GARDEN: &str = r#"Garden year
   Spring
@@ -83,6 +84,11 @@ impl Shelf for Maps {
 
     fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
         Some(&mut self.texts.get_mut(shown)?.draft)
+    }
+
+    fn moved(&mut self, shown: usize, part: &Id, to: Goal<'_>) -> bool {
+        let text = self.texts.get_mut(shown);
+        text.is_some_and(|text| text.moved(part, to))
     }
 
     fn typed(&mut self, shown: usize) -> Option<String> {

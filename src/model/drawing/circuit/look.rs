@@ -301,6 +301,7 @@ impl Picture for Circuit {
             };
             let detail = self.detail(at, &names, pen);
             pen.part(&part.id, names[at].clone(), detail, area);
+            pen.movable(&part.id, [STEP; 2], 1.0);
         }
         for joint in &self.joints {
             let [x, y] = place(*joint);

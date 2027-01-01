@@ -10,7 +10,7 @@ pub(super) struct Found {
 }
 
 /// Whether `p` lies between `a` and `b`, and on neither of them.
-fn between(p: GridPoint, a: GridPoint, b: GridPoint) -> bool {
+pub(super) fn between(p: GridPoint, a: GridPoint, b: GridPoint) -> bool {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let (px, py) = (p[0] - a[0], p[1] - a[1]);
     let along = dx * px + dy * py;

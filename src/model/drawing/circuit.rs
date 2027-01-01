@@ -11,6 +11,7 @@ use super::Tone;
 use super::gates::Norm;
 use crate::model::base::{Id, ModelError};
 
+mod drag;
 mod look;
 mod nets;
 mod symbols;

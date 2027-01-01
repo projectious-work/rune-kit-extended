@@ -116,7 +116,19 @@ trait Shelf {
     }
 
     /// Writes into the text where the user dragged a part to; the change of the text is drawn then.
-    fn moved(&mut self, _shown: usize, _part: &Id, _by: [f32; 2]) {}
+    /// Returns whether it can go there.
+    fn moved(&mut self, _shown: usize, _part: &Id, _to: Goal<'_>) -> bool {
+        false
+    }
+}
+
+/// Where the user dragged a part to.
+#[derive(Clone, Copy)]
+enum Goal<'a> {
+    /// So many columns and rows, or units.
+    By([f32; 2]),
+    /// On another part.
+    Onto(&'a Id),
 }
 
 /// A text that a drawing is made from, with what helps to write it.
@@ -208,7 +220,7 @@ fn event(open: &mut Open, event: &DrawingEvent) {
     match event {
         DrawingEvent::Selected(Some(id)) => {
             let name = open.shelf.named(open.shown, id.as_str());
-            open.said = format!("Selected: {name}");
+            open.said = format!("Selected: {}", short(&name));
         }
         DrawingEvent::Selected(None) => open.said = "Nothing selected".into(),
         DrawingEvent::Activated(id) => {
@@ -216,21 +228,27 @@ fn event(open: &mut Open, event: &DrawingEvent) {
                 open.said = said;
             }
         }
-        DrawingEvent::Moved { id, by } => {
-            // The drawing shows an earlier text then: the part would jump back.
-            let draft = open.shelf.source_mut(open.shown);
-            if draft.is_some_and(|draft| draft.mistake().is_some()) {
-                open.said = "Correct the text first".into();
-                return;
-            }
-            open.shelf.moved(open.shown, id, by.get());
-            let name = open.shelf.named(open.shown, id.as_str());
-            typed(open);
-            open.said = format!("Moved: {name}");
-        }
+        DrawingEvent::Moved { id, by } => moved(open, id, Goal::By(by.get())),
+        DrawingEvent::Dropped { id, onto } => moved(open, id, Goal::Onto(onto)),
         // Also what a later version adds.
         _ => {}
     }
+}
+
+fn moved(open: &mut Open, part: &Id, to: Goal<'_>) {
+    // The drawing shows an earlier text then: the part would jump back.
+    let draft = open.shelf.source_mut(open.shown);
+    if draft.is_some_and(|draft| draft.mistake().is_some()) {
+        open.said = "Correct the text first".into();
+        return;
+    }
+    let name = open.shelf.named(open.shown, part.as_str());
+    let goes = open.shelf.moved(open.shown, part, to);
+    if goes {
+        typed(open);
+    }
+    let said = if goes { "Moved" } else { "Cannot go there" };
+    open.said = format!("{said}: {}", short(&name));
 }
 
 /// Draws a text that changed.

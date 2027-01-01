@@ -12,6 +12,7 @@ mod feynman;
 mod fields;
 mod figure;
 mod gates;
+pub(crate) mod grip;
 mod lines;
 mod links;
 mod loose;
@@ -60,7 +61,8 @@ pub use figure::{
     MOST_FIGURE_POINTS, SchoolAxes,
 };
 pub use gates::{
-    GateKind, Logic, LogicKind, LogicPart, MOST_LOGIC_LINKS, MOST_LOGIC_PARTS, Norm, Signal,
+    FARTHEST_LOGIC_COLUMN, FARTHEST_LOGIC_ROW, GateKind, Logic, LogicKind, LogicPart,
+    MOST_LOGIC_LINKS, MOST_LOGIC_PARTS, Norm, Signal,
 };
 pub use lines::{arc, bezier, bow, corners, middle};
 pub use loose::{MOST_TEXT, WaveError, WaveFault};

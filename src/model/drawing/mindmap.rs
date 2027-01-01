@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
+use std::sync::Arc;
 
 use super::mindmap_label::{Fitted, fitted, shown, whole};
 use super::mindmap_places::{places, thickness};
@@ -151,6 +152,21 @@ impl Picture for Mindmap {
             }
         }
         let paler = self.paler();
+        // The parts in their order: those that hang on a concept follow it at once.
+        let ids: Arc<[Id]> = order
+            .iter()
+            .map(|(at, _)| tree.items()[*at].id().clone())
+            .collect();
+        let mut ends = vec![0; order.len()];
+        let mut number = vec![0; order.len()];
+        for (n, (at, _)) in order.iter().enumerate() {
+            (number[*at], ends[*at]) = (n, n + 1);
+        }
+        for (at, _) in order.iter().rev() {
+            if let Some(parent) = tree.parent(*at) {
+                ends[parent] = ends[parent].max(ends[*at]);
+            }
+        }
         for &(at, branch) in &order {
             let (item, name) = (&tree.items()[at], &arranged.names[at]);
             let (place, radius) = (middle(at), name.radius as f32);
@@ -174,6 +190,11 @@ impl Picture for Mindmap {
             let detail: Vec<String> = more.into_iter().chain(above).collect();
             let area = Area::Disc(place, radius);
             pen.part(item.id(), whole(item.name()), detail.join(", "), area);
+            if let Some(parent) = tree.parent(at) {
+                // Neither on what it hangs on already nor on itself.
+                let but = vec![number[parent]..number[parent] + 1, number[at]..ends[at]];
+                pen.movable_onto_most(item.id(), &ids, but);
+            }
         }
         // The one in the middle says what all of it is about.
         if let Some(&(first, _)) = order.first() {

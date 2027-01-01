@@ -19,6 +19,10 @@ mod text;
 pub const MOST_LOGIC_PARTS: usize = 400;
 /// The most inputs of all parts of a [`Logic`] together.
 pub const MOST_LOGIC_LINKS: usize = 2_000;
+/// The last column of a [`Logic`] in which a part can stand.
+pub const FARTHEST_LOGIC_COLUMN: usize = 60;
+/// How far up and down a part of a [`Logic`] can stand.
+pub const FARTHEST_LOGIC_ROW: f32 = 400.0;
 
 /// A signal that an input takes: the output of a part, or a named output of a block.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,6 +169,8 @@ pub struct LogicPart {
     input_names: Vec<String>,
     output_names: Vec<String>,
     held: Vec<Option<bool>>,
+    /// The column and the row that the host gave it.
+    place: Option<[f32; 2]>,
 }
 
 impl LogicPart {
@@ -177,6 +183,7 @@ impl LogicPart {
             input_names: Vec::new(),
             output_names: Vec::new(),
             held: Vec::new(),
+            place: None,
         }
     }
 
@@ -250,6 +257,33 @@ impl LogicPart {
         self.held = values.into_iter().take(outputs).map(Into::into).collect();
         self.held.resize(outputs, None);
         self
+    }
+
+    /// Puts it in this column and this row; the other parts stay where they are (`drag-parts`). The
+    /// columns are counted from 0 at the left, where the signals from outside stand, and a part that
+    /// takes a signal begins at 1. The rows are half as far apart as two inputs of a gate, with half
+    /// ones between them, and row 0 is that of the topmost part as it stands without any place. What
+    /// lies beyond [`FARTHEST_LOGIC_COLUMN`] or [`FARTHEST_LOGIC_ROW`] goes to there.
+    #[must_use]
+    pub fn at(mut self, column: usize, row: f32) -> LogicPart {
+        self.set_place(Some([column.min(FARTHEST_LOGIC_COLUMN) as f32, row]));
+        self
+    }
+
+    fn set_place(&mut self, place: Option<[f32; 2]>) {
+        let place = place.filter(|place| place.iter().all(|v| v.is_finite()));
+        self.place = place.map(|[column, row]| {
+            let row = (row * 2.0).round() / 2.0;
+            [
+                column.round().clamp(0.0, FARTHEST_LOGIC_COLUMN as f32),
+                row.clamp(-FARTHEST_LOGIC_ROW, FARTHEST_LOGIC_ROW),
+            ]
+        });
+    }
+
+    /// The column and the row that it was given; `None` where they follow from the signals.
+    pub fn place(&self) -> Option<[f32; 2]> {
+        self.place
     }
 
     /// Its identity.
@@ -433,6 +467,16 @@ impl Logic {
             return false;
         };
         self.set(id, &[Some(value != Some(true))])
+    }
+
+    /// Puts a part in a column and a row, or back to where its signals lead it: see [`LogicPart::at`].
+    /// The values stay, also those of gates that feed back. Returns whether there is such a part.
+    pub fn set_place(&mut self, id: &Id, place: Option<[f32; 2]>) -> bool {
+        let Some(at) = self.by_id.get(id) else {
+            return false;
+        };
+        self.parts[*at].set_place(place);
+        true
     }
 
     /// The value at the output of a part, or at the input of an [`LogicKind::Output`]; for a block

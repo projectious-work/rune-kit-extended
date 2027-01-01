@@ -8,7 +8,7 @@ use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::Written;
-use super::{Action, Sample, Shelf, Source, short};
+use super::{Action, Goal, Sample, Shelf, Source, short};
 
 /// The most buttons for symbols or transitions.
 const MOST_SYMBOLS: usize = 12;
@@ -273,13 +273,16 @@ impl Shelf for Machines {
         Some(said)
     }
 
-    fn moved(&mut self, shown: usize, part: &Id, by: [f32; 2]) {
-        let Some(machine) = self.automata.get_mut(shown) else {
-            return;
-        };
-        if let Some((place, words)) = Automaton::moved(machine.draft.text(), part, by) {
-            machine.draft.replace(place, &words);
+    fn moved(&mut self, shown: usize, part: &Id, to: Goal<'_>) -> bool {
+        if let Some(net) = shown.checked_sub(2) {
+            let text = self.texts.get_mut(net);
+            return text.is_some_and(|text| text.moved(part, to));
         }
+        let (Some(machine), Goal::By(by)) = (self.automata.get_mut(shown), to) else {
+            return false;
+        };
+        let change = Automaton::moved(machine.draft.text(), part, by);
+        change.is_some_and(|(place, words)| machine.draft.replace(place, &words))
     }
 
     fn activated(&mut self, shown: usize, part: &str) -> Option<String> {
