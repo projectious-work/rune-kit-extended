@@ -11,7 +11,7 @@ use glam::{Affine3A, Vec3, Vec4, Vec4Swizzles};
 
 use super::bytes;
 use super::solid::{Instance3, Run};
-use crate::solid::{Object3, Scene3, Shape, next_revision};
+use crate::solid::{Object3, Scene3, Shape, neighborhood, next_revision};
 use crate::tone::{SceneTokens, Tone, srgb};
 
 /// How many objects a block has at most.
@@ -257,21 +257,6 @@ pub(crate) fn placed(at: u32, object: &Object3, moved: Moved) -> Affine3A {
         placement.translation = Vec3::from(to).into();
     }
     placement
-}
-
-/// Spreads the lowest ten bits so that two others fit between each of them.
-fn spread_bits(n: u32) -> u32 {
-    let n = (n | n << 16) & 0x0300_00ff;
-    let n = (n | n << 8) & 0x0300_f00f;
-    let n = (n | n << 4) & 0x030c_30c3;
-    (n | n << 2) & 0x0924_9249
-}
-
-/// A number for a place within a box that is alike for places near to each other.
-pub(crate) fn neighborhood(place: Vec3, low: Vec3, size: Vec3) -> u32 {
-    let part = ((place - low) / size.max(Vec3::splat(1e-12))).clamp(Vec3::ZERO, Vec3::ONE);
-    let [x, y, z] = (part * 1023.0).to_array().map(|n| spread_bits(n as u32));
-    x | y << 1 | z << 2
 }
 
 impl Bodies {

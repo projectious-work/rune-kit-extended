@@ -2,6 +2,8 @@
 
 use std::f32::consts::{PI, TAU};
 
+use glam::Vec3;
+
 use super::Mesh;
 use crate::error::SceneError;
 
@@ -85,6 +87,20 @@ impl Parts {
 
 /// The number of sides of something round.
 const SIDES: u32 = 40;
+/// The sides of the coarser meshes of something round.
+const FEWER: [u32; 3] = [20, 10, 6];
+
+/// The mesh that `make` gives for a number of sides, with its coarser ones. `radius` is the largest
+/// one of the body.
+fn round(radius: f32, make: impl Fn(u32) -> Result<Mesh, SceneError>) -> Result<Mesh, SceneError> {
+    let level = |sides: u32| {
+        // The middle of a side is nearer to the axis than a corner.
+        let off = radius.abs() * (1.0 - (PI / sides as f32).cos());
+        Ok((off, make(sides)?))
+    };
+    let levels: Result<Vec<_>, SceneError> = FEWER.into_iter().map(level).collect();
+    make(SIDES)?.with_levels(levels?)
+}
 
 impl Mesh {
     /// A box with these sizes along x, y and z.
@@ -120,7 +136,7 @@ impl Mesh {
 
     /// A ball.
     pub fn ball(radius: f32) -> Result<Mesh, SceneError> {
-        Mesh::rough_ball(radius, SIDES, SIDES / 2)
+        round(radius, |sides| Mesh::rough_ball(radius, sides, sides / 2))
     }
 
     /// A ball with fewer triangles: `sides` around and `rings` from pole to pole.
@@ -151,6 +167,34 @@ impl Mesh {
         parts.build()
     }
 
+    /// The half of a ball with the radius 1 over the floor of x and y, for a ball that is seen from
+    /// z. Its outline has corners, but the area of a round one.
+    pub(crate) fn dome(sides: u32, rings: u32) -> Result<Mesh, SceneError> {
+        let turn = TAU / sides as f32;
+        let grow = (PI / (sides as f32 / 2.0 * turn.sin())).sqrt();
+        let mut parts = Parts::default();
+        parts.corner([0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0; 2]);
+        for ring in 1..=rings {
+            let (sin, cos) = (PI / 2.0 * ring as f32 / rings as f32).sin_cos();
+            for side in 0..sides {
+                let (y, x) = (turn * side as f32).sin_cos();
+                let at = [x * sin * grow, y * sin * grow, cos];
+                parts.corner(at, [x * sin, y * sin, cos], [0.0; 2]);
+            }
+        }
+        for side in 0..sides {
+            let next = (side + 1) % sides;
+            parts.triangles.push([0, side + 1, next + 1]);
+            for ring in 1..rings {
+                let (inner, outer) = ((ring - 1) * sides + 1, ring * sides + 1);
+                let [a, b] = [inner + side, inner + next];
+                let [c, d] = [outer + side, outer + next];
+                parts.triangles.extend([[a, c, b], [b, c, d]]);
+            }
+        }
+        parts.build()
+    }
+
     /// A cylinder that stands along y.
     pub fn cylinder(radius: f32, height: f32) -> Result<Mesh, SceneError> {
         Mesh::cone(radius, radius, height)
@@ -159,26 +203,30 @@ impl Mesh {
     /// A body that stands along y with one radius below and another above; one of them can be 0.
     pub fn cone(below: f32, above: f32, height: f32) -> Result<Mesh, SceneError> {
         let (low, high) = (-height / 2.0, height / 2.0);
-        let mut parts = Parts::default();
-        parts.wall(SIDES, [below, low], [above, high]);
-        if above > 0.0 {
-            parts.disc(SIDES, above, high, true);
-        }
-        if below > 0.0 {
-            parts.disc(SIDES, below, low, false);
-        }
-        parts.build()
+        round(below.max(above), |sides| {
+            let mut parts = Parts::default();
+            parts.wall(sides, [below, low], [above, high]);
+            if above > 0.0 {
+                parts.disc(sides, above, high, true);
+            }
+            if below > 0.0 {
+                parts.disc(sides, below, low, false);
+            }
+            parts.build()
+        })
     }
 
     /// An arrow from the origin along y.
     pub fn arrow(length: f32, radius: f32) -> Result<Mesh, SceneError> {
         let (head, neck) = (radius * 3.0, length * 0.75);
-        let mut parts = Parts::default();
-        parts.disc(SIDES, radius, 0.0, false);
-        parts.wall(SIDES, [radius, 0.0], [radius, neck]);
-        parts.disc(SIDES, head, neck, false);
-        parts.wall(SIDES, [head, neck], [0.0, length]);
-        parts.build()
+        round(head, |sides| {
+            let mut parts = Parts::default();
+            parts.disc(sides, radius, 0.0, false);
+            parts.wall(sides, [radius, 0.0], [radius, neck]);
+            parts.disc(sides, head, neck, false);
+            parts.wall(sides, [head, neck], [0.0, length]);
+            parts.build()
+        })
     }
 
     /// A surface over the floor: `heights` in rows along z, each with one height for every place in
@@ -244,7 +292,7 @@ impl Mesh {
         let normals = parts
             .normals
             .iter()
-            .map(|n| glam::Vec3::from(*n).normalize_or(glam::Vec3::Y).to_array())
+            .map(|n| Vec3::from(*n).normalize_or(Vec3::Y).to_array())
             .collect();
         let values = values
             .iter()
@@ -256,13 +304,135 @@ impl Mesh {
                 }
             })
             .collect();
-        Mesh::new(
-            parts.positions,
-            Some(normals),
-            Some(values),
-            parts.triangles,
-        )?
-        .with_uvs(parts.uvs)
+        let triangles = parts.triangles;
+        let whole = triangles.len() == (columns - 1) * (rows - 1) * 2;
+        let mesh = Mesh::new(parts.positions, Some(normals), Some(values), triangles)?;
+        let mesh = mesh.with_uvs(parts.uvs)?;
+        if !whole || columns * rows < LARGE {
+            return Ok(mesh);
+        }
+        let grid = Grid {
+            mesh: &mesh,
+            columns,
+            rows,
+        };
+        let levels = SKIPS.iter().filter(|skip| columns.min(rows) > *skip * 2);
+        let levels: Result<Vec<_>, SceneError> = levels.map(|skip| grid.level(*skip)).collect();
+        let mut levels = levels?;
+        // Each is off by at least as much as the finer one.
+        let mut last = 0.0_f32;
+        for (off, _) in &mut levels {
+            last = last.max(*off);
+            *off = last;
+        }
+        mesh.with_levels(levels)
+    }
+}
+
+/// From how many corners on a surface gets coarser meshes.
+const LARGE: usize = 2_048;
+/// Each of them uses only one of so many rows and columns.
+const SKIPS: [usize; 5] = [2, 4, 8, 16, 32];
+
+/// The mesh of a surface without holes.
+struct Grid<'a> {
+    mesh: &'a Mesh,
+    columns: usize,
+    rows: usize,
+}
+
+/// What a surface is at one place.
+#[derive(Clone, Copy)]
+struct Place {
+    at: Vec3,
+    normal: Vec3,
+    value: f32,
+}
+
+impl Grid<'_> {
+    fn place(&self, row: usize, column: usize) -> Place {
+        let at = row * self.columns + column;
+        let of = |all: &[[f32; 3]]| Vec3::from(all.get(at).copied().unwrap_or_default());
+        Place {
+            at: of(&self.mesh.positions),
+            normal: of(&self.mesh.normals),
+            value: self.mesh.values.get(at).copied().unwrap_or_default(),
+        }
+    }
+
+    /// The mesh with every `skip`th row and column and the last ones, and how far it is off.
+    fn level(&self, skip: usize) -> Result<(f32, Mesh), SceneError> {
+        let kept = |count: usize| {
+            let last = count - 1;
+            let mut all: Vec<usize> = (0..last).step_by(skip).collect();
+            all.push(last);
+            all
+        };
+        let (rows, columns) = (kept(self.rows), kept(self.columns));
+        let mut off = 0.0_f32;
+        let pairs = |all: &[usize]| -> Vec<[usize; 2]> {
+            let pairs = all.windows(2).filter_map(|own| own.try_into().ok());
+            pairs.collect()
+        };
+        let across = pairs(&columns);
+        for down in pairs(&rows) {
+            for across in &across {
+                off = off.max(self.off(down, *across));
+            }
+        }
+        let corners = rows.iter().flat_map(|row| {
+            let at = move |column: &usize| row * self.columns + column;
+            columns.iter().map(at)
+        });
+        let corners: Vec<usize> = corners.collect();
+        fn of<T: Copy>(all: &[T], corners: &[usize]) -> Vec<T> {
+            corners
+                .iter()
+                .filter_map(|at| all.get(*at).copied())
+                .collect()
+        }
+        let (wide, deep) = (columns.len() as u32, rows.len() as u32);
+        let cells = (0..deep - 1).flat_map(|row| (0..wide - 1).map(move |own| row * wide + own));
+        let two = |a: u32| [[a, a + wide, a + 1], [a + 1, a + wide, a + wide + 1]];
+        let mesh = Mesh::new(
+            of(&self.mesh.positions, &corners),
+            Some(of(&self.mesh.normals, &corners)),
+            Some(of(&self.mesh.values, &corners)),
+            cells.flat_map(two).collect(),
+        )?;
+        Ok((off, mesh.with_uvs(of(&self.mesh.uvs, &corners))?))
+    }
+
+    /// How far the two triangles between two rows and two columns are from what lies between.
+    fn off(&self, down: [usize; 2], across: [usize; 2]) -> f32 {
+        let at = |row: usize, column: usize| self.place(down[row], across[column]);
+        let [[a, b], [c, d]] = [[at(0, 0), at(0, 1)], [at(1, 0), at(1, 1)]];
+        let size = (d.at - a.at) * Vec3::new(1.0, 0.0, 1.0);
+        let long = size.length();
+        let mut most = 0.0_f32;
+        for row in down[0]..=down[1] {
+            for column in across[0]..=across[1] {
+                let own = self.place(row, column);
+                let (u, v) = ((own.at.x - a.at.x) / size.x, (own.at.z - a.at.z) / size.z);
+                let parts = if u + v <= 1.0 {
+                    [(a, 1.0 - u - v), (b, u), (c, v)]
+                } else {
+                    [(d, u + v - 1.0), (b, 1.0 - v), (c, 1.0 - u)]
+                };
+                let (mut height, mut normal, mut value) = (0.0, Vec3::ZERO, 0.0);
+                for (place, part) in parts {
+                    height += place.at.y * part;
+                    normal += place.normal * part;
+                    value += place.value * part;
+                }
+                // Another color or light counts by how wide it smears.
+                let look = (value - own.value)
+                    .abs()
+                    .max((normal - own.normal).length());
+                most = most.max((height - own.at.y).abs()).max(look * long);
+            }
+        }
+        most
     }
 }
 

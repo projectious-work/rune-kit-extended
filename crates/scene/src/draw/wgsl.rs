@@ -317,6 +317,8 @@ struct Cloud {
     low: vec4<f32>,
     high: vec4<f32>,
     extra: vec4<f32>,
+    // The camera in the coordinates of the cloud, or the direction to it with a 0 at the end.
+    eye: vec4<f32>,
 }
 @group(1) @binding(0) var<uniform> cloud: Cloud;
 
@@ -324,8 +326,13 @@ struct Cloud {
 fn point_corner(@location(0) corner: vec3<f32>, @location(1) point: vec4<f32>) -> Solid {
     var out: Solid;
     let own = Use(cloud.x, cloud.y, cloud.z, cloud.low, cloud.high, cloud.extra.xy, 0u);
-    out.place = placed(own, point.xyz + corner * cloud.extra.y);
-    out.normal = turned(own, corner);
+    // The corner is on a dome around z, which turns to the camera.
+    let way = normalize(cloud.eye.xyz - point.xyz * cloud.eye.w);
+    let other = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(way.y) > 0.9);
+    let right = normalize(cross(other, way));
+    let at = right * corner.x + cross(way, right) * corner.y + way * corner.z;
+    out.place = placed(own, point.xyz + at * cloud.extra.y);
+    out.normal = turned(own, at);
     out.color = vec4<f32>(mix(cloud.low.rgb, cloud.high.rgb, point.w), cloud.extra.x);
     out.uv = vec2<f32>(0.0);
     out.position = view.matrix * vec4<f32>(out.place, 1.0);

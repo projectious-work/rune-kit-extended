@@ -2,6 +2,7 @@
 
 use glam::Vec3;
 
+use super::tree::enters;
 use super::{Object3, Ray, Shape};
 use crate::tools::Section;
 
@@ -16,20 +17,6 @@ pub struct Hit3<'a> {
     pub distance: f32,
     /// Which triangle of the mesh or which of the points.
     pub part: usize,
-}
-
-/// Whether a ray crosses a box, both in the same coordinates.
-fn crosses(from: Vec3, along: Vec3, [low, high]: [[f32; 3]; 2]) -> bool {
-    let inverse = along.recip();
-    let (a, b) = (
-        (Vec3::from(low) - from) * inverse,
-        (Vec3::from(high) - from) * inverse,
-    );
-    let (near, far) = (a.min(b), a.max(b));
-    // A flat box and a ray in its plane give 0 / 0; `max` and `min` leave that out.
-    let near = near.x.max(near.y).max(near.z);
-    let far = far.x.min(far.y).min(far.z);
-    far >= near.max(0.0)
 }
 
 /// How many lengths of `along` lie before a triangle, from either side.
@@ -59,14 +46,35 @@ fn ball(from: Vec3, along: Vec3, middle: Vec3, radius: f32) -> Option<[f32; 2]> 
     both.iter().all(|t| t.is_finite()).then_some(both)
 }
 
+/// Whether a ray comes near enough to an object for a closer look, which costs much more.
+fn passes(object: &Object3, ray: Ray) -> bool {
+    let [low, high] = object.own_bounds().map(Vec3::from);
+    let scale = Vec3::from(object.scale).abs().max_element();
+    // A little more, because of rounding.
+    let radius = low.abs().max(high.abs()).length() * scale * 1.001;
+    let (way, along) = (
+        Vec3::from(object.at) - Vec3::from(ray.from),
+        Vec3::from(ray.along),
+    );
+    let nearest = way - along * (way.dot(along) / along.length_squared());
+    // Numbers that are too large to tell get the closer look too.
+    !(nearest.length_squared() > radius * radius * 1.001 + way.length_squared() * 1.0e-9)
+}
+
 /// Where `ray` first meets the object outside of what `section` cuts away.
 pub(super) fn hit(object: &Object3, ray: Ray, section: Option<Section>) -> Option<Hit3<'_>> {
+    if !passes(object, ray) {
+        return None;
+    }
     let placement = object.placement();
     let back = placement.inverse();
     let (start, along) = (Vec3::from(ray.from), Vec3::from(ray.along));
     // Lengths along the ray stay the same in the coordinates of the object.
     let (from, own) = (back.transform_point3(start), back.transform_vector3(along));
-    if !from.is_finite() || !own.is_finite() || !crosses(from, own, object.own_bounds()) {
+    if !from.is_finite()
+        || !own.is_finite()
+        || enters(from, own, object.own_bounds().map(Vec3::from)).is_none()
+    {
         return None;
     }
     let there = |t: f32| {
@@ -81,22 +89,22 @@ pub(super) fn hit(object: &Object3, ray: Ray, section: Option<Section>) -> Optio
                 let position = positions.get(i as usize).copied();
                 Vec3::from(position.unwrap_or_default())
             };
-            let hits = mesh.triangles.iter().enumerate();
-            hits.filter_map(|(part, corners)| {
-                let t = triangle(from, own, corners.map(corner))?;
-                there(t).then_some((t, part))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+            let meets = |part: usize| {
+                let corners = mesh.triangles.get(part)?;
+                triangle(from, own, corners.map(corner)).filter(|t| there(*t))
+            };
+            match mesh.tree().filter(|_| moved.is_none()) {
+                Some(tree) => tree.nearest(from, own, meets),
+                None => (0..mesh.triangles.len())
+                    .filter_map(|part| Some((meets(part)?, part)))
+                    .min_by(|a, b| a.0.total_cmp(&b.0)),
+            }
         }
-        Shape::Points(points) => {
-            let hits = points.places.iter().enumerate();
-            hits.filter_map(|(part, place)| {
-                let both = ball(from, own, Vec3::from(*place), points.radius)?;
-                let t = both.into_iter().find(|t| *t > 0.0 && there(*t))?;
-                Some((t, part))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-        }
+        Shape::Points(points) => points.tree().nearest(from, own, |part| {
+            let place = Vec3::from(*points.places.get(part)?);
+            let both = ball(from, own, place, points.radius)?;
+            both.into_iter().find(|t| *t > 0.0 && there(*t))
+        }),
     };
     nearest.map(|(distance, part)| Hit3 {
         object,

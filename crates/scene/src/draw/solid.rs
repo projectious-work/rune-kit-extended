@@ -8,10 +8,11 @@ use glam::{Affine3A, Mat4, Vec3};
 use rune_kit_extended::model::base::Id;
 
 use super::bodies::{Bodies, Detail, Hull, Moved, Palette, Space, placed};
+use super::clouds::{self, Cloud3};
 use super::light::{Light3, Sight};
 use super::{bytes, grid_step};
 use crate::flat::Picture;
-use crate::solid::{Camera3, Lens, Material, Mesh, Object3, Points, Scene3, Shape, Sprites};
+use crate::solid::{Camera3, Lens, Material, Mesh, Object3, Scene3, Shape, Sprites};
 use crate::tone::{SceneTokens, srgb};
 use crate::tools::{Axis, Handles, Measuring, Section};
 
@@ -128,8 +129,7 @@ pub(crate) struct Drawing3 {
     pub(crate) rings: Vec<Run>,
     /// From the farthest to the nearest.
     pub(crate) clear: Vec<Run>,
-    /// Clouds with the number of their instance.
-    pub(crate) clouds: Vec<(Arc<Points>, u32)>,
+    pub(crate) clouds: Vec<Cloud3>,
     /// Lines within the scene.
     pub(crate) lines: Vec<Stroke>,
     /// Lines above everything.
@@ -291,11 +291,24 @@ impl Drawing3 {
                 continue;
             };
             let placement = placed(*at, object, moved);
-            if space.meets(&Hull::placed(points.bounds(), &placement)) {
+            let balls = clouds::balls(points, &placement, &space, &detail);
+            if !balls.is_empty() {
+                let back = placement.inverse();
+                let eye = if detail.near > 0.0 {
+                    back.transform_point3(detail.eye).extend(1.0)
+                } else {
+                    let [_, _, way] = look.camera.axes();
+                    back.transform_vector3(way).extend(0.0)
+                };
                 let own = self.instances.len() as u32;
                 let instance = Instance3::new(object, &placement, &bodies.palette);
                 self.instances.push(instance);
-                self.clouds.push((Arc::clone(points), own));
+                self.clouds.push(Cloud3 {
+                    points: Arc::clone(points),
+                    own,
+                    eye: eye.to_array(),
+                    balls,
+                });
             }
         }
         let mut clear: Vec<(f32, Run, Instance3)> = Vec::new();

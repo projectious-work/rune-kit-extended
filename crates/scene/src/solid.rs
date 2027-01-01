@@ -13,6 +13,7 @@ mod pick;
 mod rig;
 mod shapes;
 mod sprite;
+mod tree;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -32,6 +33,7 @@ pub use motion::{Clip, Keys, MAX_KEYS, Player, Track, Way};
 pub use pick::Hit3;
 pub use rig::{Joint, MAX_JOINTS, Place3, Pose, Posture, Rig, Skin};
 pub use sprite::{MAX_SPRITES, Sprite3, Sprites};
+pub(crate) use tree::neighborhood;
 
 use crate::error::{SceneError, check};
 use crate::flat::MAX_OBJECTS;

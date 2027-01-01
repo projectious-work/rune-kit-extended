@@ -445,20 +445,24 @@ fn clouds(
     drawing: &Drawing3,
 ) {
     let (lit, cuts) = (drawing.lit.is_some(), drawing.is_cut());
-    for (at, (points, _)) in drawing.clouds.iter().enumerate() {
-        let ball = uploads.ball(points.places().len());
-        if let (Some(pipeline), Some(group), Some((places, count)), Some(ball)) = (
-            pipelines.of(Want::Cloud { lit, cuts }),
+    let all = drawing.clouds.iter();
+    let parts = all.flat_map(|cloud| cloud.balls.iter().map(move |balls| (cloud, balls)));
+    let Some(pipeline) = pipelines.of(Want::Cloud { lit, cuts }) else {
+        return;
+    };
+    for (at, (cloud, balls)) in parts.enumerate() {
+        if let (Some(group), Some(places), Some(dome)) = (
             buffers.cloud(at),
-            uploads.points(points.number()),
-            ball,
+            uploads.points(cloud.points.number()),
+            uploads.dome(balls.dome),
         ) {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(1, group, &[]);
-            pass.set_vertex_buffer(0, ball.vertices.slice(..));
+            pass.set_vertex_buffer(0, dome.vertices.slice(..));
             pass.set_vertex_buffer(1, places.slice(..));
-            pass.set_index_buffer(ball.corners.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..ball.count, 0, 0..count);
+            pass.set_index_buffer(dome.corners.slice(..), wgpu::IndexFormat::Uint32);
+            let shown = balls.first..balls.first + balls.count;
+            pass.draw_indexed(0..dome.count, 0, shown);
         }
     }
 }
