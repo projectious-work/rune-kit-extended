@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 use super::super::links::completed;
 use super::super::notation::{NotationError, Word, before_caret, exact, lines, quotes};
 use super::super::parts::{Aid, FARTHEST, NOT_DRAWN, Reader, Say, apart, free, guide, readable};
+#[cfg(test)]
+use super::super::parts::{helps, offered};
 use super::{
     CommutativeDiagram, DiagramArrow, DiagramCell, DiagramObject, Head, LabelSide, Look,
     MOST_ARROWS, MOST_COLUMNS, MOST_OBJECTS, Start, Universal,
@@ -598,7 +600,6 @@ fn look(arrow: DiagramArrow, reader: &mut Reader<'_>) -> Result<DiagramArrow, No
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::parts::{helps, offered};
     use super::*;
 
     const TEXT: &str = "A \"$A$\" at 0, 0\nB pullback at 2, 0.5\nC\n\nf: A -> B \"$\\bar f$\" epi dashed bend -30 left # up\nA -> B \"g\" inclusion\nA -> B\nC -> C equal\nf => \"A -> B 2\" \"$\\alpha$\" on\n";

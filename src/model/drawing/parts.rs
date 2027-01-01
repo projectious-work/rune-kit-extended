@@ -244,7 +244,7 @@ pub(super) fn offered(
 }
 
 /// Tries each line of the help in a text that `around` makes of it, and each option at each byte of a text:
-/// nothing panics, and all details are said by their English form.
+/// nothing panics, and each line of the help can be read.
 #[cfg(test)]
 pub(super) fn helps(
     text: &str,
@@ -253,12 +253,7 @@ pub(super) fn helps(
     hints: fn(Say<'_>) -> Vec<SourceHint>,
     parse: impl Fn(&str) -> Result<(), NotationError>,
 ) {
-    let german = crate::view::messages::DrawingMessages::german();
-    let known: BTreeSet<&str> = german.texts().map(|(english, _)| english).collect();
-    let say = |english: &str| {
-        assert!(known.contains(english), "no German text: {english}");
-        english.to_owned()
-    };
+    let say = str::to_owned;
     for hint in hints(&say) {
         let text = around(&hint.insert.unwrap());
         assert_eq!(parse(&text), Ok(()), "{text}");
@@ -269,13 +264,8 @@ pub(super) fn helps(
             let mut next = text.to_owned();
             next.replace_range(option.replace.clone(), &option.insert);
             assert!(next.is_char_boundary(option.replace.start + option.caret));
-            if let Err(error) = parse(&next) {
-                say(error.words);
-            }
+            let _ = parse(&next);
         }
-        // A text that breaks off anywhere has a mistake or not, but its words are known.
-        if let Some(Err(error)) = text.get(..caret).map(&parse) {
-            say(error.words);
-        }
+        let _ = text.get(..caret).map(&parse);
     }
 }

@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use super::super::notation::{NotationError, Word, before_caret, exact, lines, quotes};
 use super::super::parts::{Aid, FARTHEST, NOT_DRAWN, Reader, Say, apart, guide, readable};
+#[cfg(test)]
+use super::super::parts::{helps, offered};
 use super::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
 use crate::model::base::{MOST_AIDED, SourceHint, SourceOption};
 
@@ -357,7 +359,6 @@ fn arc<'l>(mut reader: Reader<'l>) -> Result<(&'l Word, &'l Word, NetArc), Notat
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::parts::{helps, offered};
     use super::*;
 
     const TEXT: &str = "place full \"Full\" tokens 3 at 0, 0\nplace empty room 3 at 2, 0.5\ntransition pour \"Pour it\" at 1, 0 # over\n\nfull -> pour: 2\npour -> empty\nempty -> pour blocks\n";

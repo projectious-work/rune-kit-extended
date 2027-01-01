@@ -1,0 +1,44 @@
+slug = "diagram-texts"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-151"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Nothing new beside the parts that are there; six kinds of drawings learn to read and write a text."
+module = "It stands in the module for drawings that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; texts stay with the application."
+process = "Each step is one action of the user, whose result shows at once."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A mind map grows while its outline is written"
+caption = "Each line is one idea. What stands deeper in hangs on the line above it."
+alt = "At the left a mind map of a garden year with four colored seasons around a black middle. At the right the same words as an indented list, and below it a help with examples."
+file = "design/mind-map.png"
+
+[[view]]
+kind = "screen"
+title = "A name is offered in a proof"
+caption = "The list offers the statements that can stand behind the word from. Until the name is complete, the mistake is marked and the last proof stays."
+alt = "At the left a proof as a tree of formulas with lines between them. At the right its text, a list with the name end at the caret, and a red message with line and column."
+file = "design/proof.png"
+
+[[view]]
+kind = "screen"
+title = "Tables and their relations"
+caption = "The text is the one that Mermaid uses for these diagrams."
+alt = "At the left tables with attributes, joined by lines with signs for how many. At the right the text with the entities and the relations."
+file = "design/entities.png"

@@ -10,9 +10,15 @@ mod app;
 #[path = "support/window.rs"]
 mod window;
 
+use std::collections::BTreeSet;
+
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::attach_text;
 use rune::{Env, Key, Mods, Runtime};
+use rune_kit_extended::model::drawing::{
+    Chain, CommutativeDiagram, EntityDiagram, Mindmap, PetriNet, Proof,
+};
+use rune_kit_extended::view::messages::DrawingMessages;
 use window::{click, has, node, press_with, rect, save, settle, type_text};
 
 const WIDE: (f32, f32) = (1_300.0, 860.0);
@@ -181,4 +187,126 @@ fn the_pages_fit_a_dark_window_and_a_phone() {
         click(&mut rt, "phone/aside");
         save(&mut rt, PHONE, DIR, &format!("{key}-phone-text"));
     }
+}
+
+/// Each option, line of the help and mistake of a notation has a German text (`DGT-012`).
+///
+/// The mistakes are those of a text that breaks off, that lacks a word or that has one twice.
+#[test]
+fn every_word_of_the_aid_has_a_german_text() {
+    let german = DrawingMessages::german();
+    let known: BTreeSet<&str> = german.texts().map(|(english, _)| english).collect();
+    macro_rules! say_all {
+        ($known:ident, $kind:ident, $text:expr) => {
+            let text: &str = $text;
+            let say = |english: &str| {
+                assert!($known.contains(english), "no German text: {english}");
+                english.to_owned()
+            };
+            let mistake = |text: &str| {
+                if let Err(error) = $kind::parse(text) {
+                    say(error.words);
+                }
+            };
+            assert!(!$kind::hints(&say).is_empty());
+            for caret in (0..=text.len()).filter(|at| text.is_char_boundary(*at)) {
+                mistake(&text[..caret]);
+                for option in $kind::suggest(text, caret, &say) {
+                    let mut next = text.to_owned();
+                    next.replace_range(option.replace, &option.insert);
+                    mistake(&next);
+                }
+            }
+            for word in text.split_inclusive([' ', '\n']) {
+                let at = word.as_ptr() as usize - text.as_ptr() as usize;
+                let (before, behind) = (&text[..at], &text[at + word.len()..]);
+                mistake(&format!("{before}{behind}"));
+                mistake(&format!("{before}{word}{word}{behind}"));
+            }
+        };
+    }
+    say_all!(
+        known,
+        PetriNet,
+        r#"place full "Full" tokens 3 at 0, 0
+place empty room 3 at 2, 0.5
+transition pour "Pour it" at 1, 0 # over
+
+full -> pour: 2
+pour -> empty
+empty -> pour blocks
+"#
+    );
+    say_all!(
+        known,
+        Mindmap,
+        r#"Garden
+  Spring
+    - Roses {.quiet detail="in \"March\""}
+	* Straw\-berries
+# note
+  Autumn {#fall}
+    Roses
+"#
+    );
+    say_all!(
+        known,
+        EntityDiagram,
+        r#"erDiagram
+direction TB
+notation chen
+customer["Our customers"] {
+  uuid id PK
+  text phone many
+  age derived
+}
+weak line{
+  uuid order PK, FK
+}
+customer||..o{order : places
+order ||--|{ line : contains {
+  int quantity
+}
+staff "boss" |o..o{ "team" staff : leads %% note
+order }o..|| staff, o{ "by" parcel : p1["places"]
+staff }|..o| order : places
+"#
+    );
+    say_all!(
+        known,
+        Chain,
+        r#"course down
+start "Order" round
+stock "In stock?" diamond # ask
+pack via yes detail "Ware\"house" current
+
+branch stock -> pack
+buy "Buy" via "no" series 2 ahead
+branch start opposite
+mail hexagon
+"#
+    );
+    say_all!(
+        known,
+        Proof,
+        r#"a "$[A \land B]^1$"
+b "$B$" from a by "$\land E_2$" # and
+c by Ax
+d "D" from b, c double
+"#
+    );
+    say_all!(
+        known,
+        CommutativeDiagram,
+        r#"A "$A$" at 0, 0
+B pullback at 2, 0.5
+C
+
+f: A -> B "$\bar f$" epi dashed bend -30 left # up
+A -> B "g" inclusion
+A -> B
+C -> C equal
+f => "A -> B 2" "$\alpha$" on
+"#
+    );
 }

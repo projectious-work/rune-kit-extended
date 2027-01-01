@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 
 use super::super::notation::{MOST_NOTATION_BYTES, NotationError, quoted, quotes};
 use super::super::parts::{Aid, NOT_DRAWN, Say, free, guide};
+#[cfg(test)]
+use super::super::parts::{helps, offered};
 use super::{MOST_CONCEPTS, Mindmap};
 use crate::model::base::{MOST_AIDED, SourceHint, SourceOption};
 use crate::model::graph::TreeItem;
@@ -531,7 +533,7 @@ mod tests {
 
     #[test]
     fn the_options_follow_the_line() {
-        let at = |marked: &str| super::super::super::parts::offered(marked, Mindmap::suggest);
+        let at = |marked: &str| offered(marked, Mindmap::suggest);
         assert_eq!(at("¦"), ["Trip"]);
         assert_eq!(at("a\n¦"), ["a ›"]);
         assert_eq!(at("a\n  b\n    c\n¦"), ["c", "c ›", "b"]);
@@ -543,7 +545,7 @@ mod tests {
 
     #[test]
     fn every_option_and_line_of_the_help_can_be_read() {
-        super::super::super::parts::helps(
+        helps(
             TEXT,
             |line| {
                 format!(

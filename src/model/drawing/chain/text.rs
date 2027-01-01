@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::notation::{Line, NotationError, Word, before_caret, lines, quotes};
 use super::super::parts::{Aid, NOT_DRAWN, Reader, Say, apart, guide, readable};
+#[cfg(test)]
+use super::super::parts::{helps, offered};
 use super::{
     Chain, ChainBranch, ChainStep, Course, MOST_CHAIN_BRANCHES, MOST_CHAIN_STEPS, StepShape,
     StepState,
@@ -451,7 +453,6 @@ fn step(name: &Word, mut reader: Reader<'_>) -> Result<ChainStep, NotationError>
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::parts::{helps, offered};
     use super::*;
 
     const TEXT: &str = "course down\nstart \"Order\" round\nstock \"In stock?\" diamond # ask\npack via yes detail \"Ware\\\"house\" current\n\nbranch stock -> pack\nbuy \"Buy\" via \"no\" series 2 ahead\nbranch start opposite\nmail hexagon\n";

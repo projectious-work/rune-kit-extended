@@ -5,6 +5,8 @@ use std::ops::Range;
 
 use super::super::notation::{Kind, NotationError, Word, before_caret, lines, quotes, written};
 use super::super::parts::{Aid, NOT_DRAWN, Reader, Say, free, guide, readable};
+#[cfg(test)]
+use super::super::parts::{helps, offered};
 use super::{
     Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
     MOST_RELATION_ENDS, MOST_RELATIONS, Relation, RelationEnd,
@@ -268,29 +270,7 @@ impl EntityDiagram {
         let link = words.iter().position(|w| signs(w).is_some());
         let last = words.last();
         match (words.as_slice(), link) {
-            ([], _) => {
-                aid.names(&known.names, "an entity, and a relation from it");
-                if aid.is_typing() {
-                    aid.behind = true;
-                    entity(&mut aid);
-                } else {
-                    let mut all = (known.names.len() + 1..).map(|n| format!("entity{n}"));
-                    let free = all.find(|name| !known.names.contains(name));
-                    aid.names(free.iter(), "a new entity");
-                }
-                aid.put(
-                    "weak",
-                    "an entity that needs another one for its key",
-                    "weak ",
-                    0,
-                );
-                if !known.direction {
-                    aid.put("direction", "how related entities stand", "direction ", 0);
-                }
-                if !known.notation {
-                    aid.put("notation", "tables or diamonds", "notation ", 0);
-                }
-            }
+            ([], _) => begin(&known, &mut aid),
             ([first], None) if first.is("direction") => {
                 aid.put("LR", "from left to right", "LR", 0);
                 aid.put("TB", "from top to bottom", "TB", 0);
@@ -330,31 +310,7 @@ impl EntityDiagram {
                     aid.put("\"…\"", "what the relation is called", "\"\"", 1);
                 }
             }
-            (words, Some(_)) => {
-                let rest = words
-                    .iter()
-                    .rev()
-                    .take_while(|w| signs(w).is_none() && !right(w));
-                let named = rest
-                    .filter(|w| w.kind == Kind::Plain && w.name().is_some())
-                    .count();
-                if last.is_some_and(|w| w.is(",")) {
-                    for (count, _, sign) in COUNTS {
-                        aid.put(sign, count.words(), &format!("{sign} "), 0);
-                    }
-                } else if named == 0 {
-                    aid.names(&known.names, "an entity");
-                    if !aid.is_typing() && last.is_none_or(|w| w.kind != Kind::Quoted) {
-                        aid.put("\"…\"", "what it is in this relation", "\"\"", 1);
-                    }
-                    if aid.is_typing() {
-                        aid.add(":", "what the relation is called", ": ", 0);
-                    }
-                } else {
-                    aid.put(":", "what the relation is called", ": ", 0);
-                    aid.put(",", "one more entity", ", ", 0);
-                }
-            }
+            (words, Some(_)) => side(words, &known, &mut aid),
         }
         aid.out
     }
@@ -362,6 +318,59 @@ impl EntityDiagram {
     /// How a diagram is written, for the help beside its text.
     pub fn hints(say: Say<'_>) -> Vec<SourceHint> {
         guide(&HINTS, say)
+    }
+}
+
+/// The options at the start of a line.
+fn begin(known: &Known, aid: &mut Aid<'_>) {
+    aid.names(&known.names, "an entity, and a relation from it");
+    if aid.is_typing() {
+        aid.behind = true;
+        entity(aid);
+    } else {
+        let mut all = (known.names.len() + 1..).map(|n| format!("entity{n}"));
+        let free = all.find(|name| !known.names.contains(name));
+        aid.names(free.iter(), "a new entity");
+    }
+    aid.put(
+        "weak",
+        "an entity that needs another one for its key",
+        "weak ",
+        0,
+    );
+    if !known.direction {
+        aid.put("direction", "how related entities stand", "direction ", 0);
+    }
+    if !known.notation {
+        aid.put("notation", "tables or diamonds", "notation ", 0);
+    }
+}
+
+/// The options behind the signs of a relation, before its colon.
+fn side(words: &[Word], known: &Known, aid: &mut Aid<'_>) {
+    let last = words.last();
+    let rest = words
+        .iter()
+        .rev()
+        .take_while(|w| signs(w).is_none() && !right(w));
+    let named = rest
+        .filter(|w| w.kind == Kind::Plain && w.name().is_some())
+        .count();
+    if last.is_some_and(|w| w.is(",")) {
+        for (count, _, sign) in COUNTS {
+            aid.put(sign, count.words(), &format!("{sign} "), 0);
+        }
+    } else if named == 0 {
+        aid.names(&known.names, "an entity");
+        if !aid.is_typing() && last.is_none_or(|w| w.kind != Kind::Quoted) {
+            aid.put("\"…\"", "what it is in this relation", "\"\"", 1);
+        }
+        if aid.is_typing() {
+            aid.add(":", "what the relation is called", ": ", 0);
+        }
+    } else {
+        aid.put(":", "what the relation is called", ": ", 0);
+        aid.put(",", "one more entity", ", ", 0);
     }
 }
 
@@ -853,7 +862,6 @@ fn block(attributes: &[Attribute], out: &mut String) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::parts::{helps, offered};
     use super::*;
 
     const TEXT: &str = "erDiagram\ndirection TB\nnotation chen\ncustomer[\"Our customers\"] {\n  uuid id PK\n  text phone many\n  age derived\n}\nweak line{\n  uuid order PK, FK\n}\ncustomer||..o{order : places\norder ||--|{ line : contains {\n  int quantity\n}\nstaff \"boss\" |o..o{ \"team\" staff : leads %% note\norder }o..|| staff, o{ \"by\" parcel : p1[\"places\"]\nstaff }|..o| order : places\n";

@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::notation::{NotationError, Word, before_caret, lines, quotes};
 use super::super::parts::{Aid, NOT_DRAWN, Reader, Say, apart, guide, readable};
+#[cfg(test)]
+use super::super::parts::{helps, offered};
 use super::{MOST_STEPS, Proof, ProofLine, ProofStep};
 use crate::model::base::{MOST_AIDED, ModelError, SourceHint, SourceOption};
 
@@ -282,7 +284,6 @@ fn step<'l>(
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::parts::{helps, offered};
     use super::*;
 
     const TEXT: &str = "a \"$[A \\land B]^1$\"\nb \"$B$\" from a by \"$\\land E_2$\" # and\nc by Ax\nd \"D\" from b, c double\n";
