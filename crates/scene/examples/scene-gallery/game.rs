@@ -248,7 +248,7 @@ fn controls() -> Result<Controls<Action>, SimError> {
     Ok(Controls::new(map))
 }
 
-fn input(event: &KeyEvent) -> Option<Input> {
+pub(super) fn input(event: &KeyEvent) -> Option<Input> {
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.alt {
         return None;
@@ -257,6 +257,7 @@ fn input(event: &KeyEvent) -> Option<Input> {
         Key::Left => Input::key("Left"),
         Key::Right => Input::key("Right"),
         Key::Up => Input::key("Up"),
+        Key::Down => Input::key("Down"),
         Key::Text(t) => Input::key(t.to_lowercase()),
         _ => return None,
     })

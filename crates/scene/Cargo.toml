@@ -30,7 +30,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24
 [dev-dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg", "uber-shaders"] }
 rune-kit-extended = { path = "../..", features = ["charts-core", "data-grid", "patterns", "planning", "theme-projectious"] }
-rune-kit-extended-sim = { path = "../sim", features = ["game", "physics-2d", "physics-3d", "regions", "together"] }
+rune-kit-extended-sim = { path = "../sim", features = ["game", "physics-2d", "physics-3d", "regions", "together", "tree"] }
 
 # Windows for the example scene-gallery; the library stays without a host.
 [target.'cfg(target_os = "linux")'.dev-dependencies]

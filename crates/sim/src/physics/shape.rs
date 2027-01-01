@@ -179,6 +179,11 @@ pub(super) struct Forms {
 }
 
 impl Forms {
+    #[cfg(feature = "serde")]
+    pub fn len(&self) -> usize {
+        self.made.len()
+    }
+
     pub fn add(&mut self, form: Form) -> Result<Shape, SimError> {
         within("forms", self.made.len() + 1, MAX_FORMS)?;
         let id = self.next;

@@ -37,6 +37,7 @@ fn play(app: &mut App, seconds: f64) {
         match app.page {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
+            Page::Playground => app.playground.frame(clock),
             Page::Soft => app.soft.frame(clock),
             Page::Land => app.land.frame(clock),
             Page::Pair => app.pair.frame(clock),
@@ -97,6 +98,62 @@ fn gbl040_the_pictures_of_the_game() {
 }
 
 #[test]
+fn stg040_the_pictures_of_the_playground() {
+    pictures(Page::Playground);
+}
+
+/// Lets the playground go on, and looks at it at the end.
+fn go(window: &mut Window<App>, from: f64, seconds: f64, name: &str) -> f64 {
+    for frame in 0..(seconds * 60.0) as u32 {
+        let clock = from + f64::from(frame + 1) / 60.0;
+        window.rt.state.playground.frame(clock);
+    }
+    let pixels = window.settled();
+    window.save(&pixels, &format!("playground-{name}"));
+    from + seconds
+}
+
+#[test]
+fn stg041_a_walk_a_drive_and_back_in_time() {
+    let app = on_page(Page::Playground, 1);
+    let stage = app.stage.clone();
+    let size = (1200, 800);
+    let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp()) else {
+        return;
+    };
+    window.settled();
+    let hold = |window: &mut Window<App>, key: u16, down: bool| {
+        window.rt.state.playground.hold(key, down);
+    };
+    let words = |window: &Window<App>| window.rt.state.playground.words();
+    let mut clock = go(&mut window, 0.0, 1.0, "1-start");
+    assert!(words(&window).starts_with("On foot"), "{}", words(&window));
+    hold(&mut window, 3, true);
+    clock = go(&mut window, clock, 0.6, "2-walk");
+    hold(&mut window, 3, false);
+    clock = go(&mut window, clock, 0.2, "3-near");
+    assert!(words(&window).starts_with("Press E"), "{}", words(&window));
+    hold(&mut window, 5, true);
+    hold(&mut window, 5, false);
+    hold(&mut window, 1, true);
+    clock = go(&mut window, clock, 1.5, "4-drive");
+    assert!(words(&window).contains("km/h"), "{}", words(&window));
+    clock = go(&mut window, clock, 1.7, "5-bridge");
+    clock = go(&mut window, clock, 1.5, "6-over");
+    hold(&mut window, 1, false);
+    hold(&mut window, 6, true);
+    clock = go(&mut window, clock, 4.0, "7-back");
+    assert!(
+        words(&window).starts_with("Going back · 0.0"),
+        "{}",
+        words(&window)
+    );
+    hold(&mut window, 6, false);
+    go(&mut window, clock, 0.5, "8-again");
+    assert!(words(&window).starts_with("On foot"), "{}", words(&window));
+}
+
+#[test]
 fn sft020_the_pictures_of_the_soft_bodies() {
     pictures(Page::Soft);
 }
@@ -149,6 +206,37 @@ fn dtw002_one_selection_for_scene_table_chart_and_plan() {
             .to_string()
             .contains("Switch on Mill")
     );
+}
+
+#[test]
+fn dtw003_pause_speed_and_the_switch_of_a_machine() {
+    let mut rt = run(Page::Twin);
+    let steps = |rt: &mut Runtime<App>| {
+        let before = rt.state.twin.pace().0;
+        play(&mut rt.state, 1.0);
+        rt.state.twin.pace().0 - before
+    };
+    let usual = steps(&mut rt);
+    assert!(usual > 0);
+    click(&mut rt, "twin/run");
+    assert_eq!(steps(&mut rt), 0, "it stands still");
+    click(&mut rt, "twin/run");
+    rt.click_by_role_in("twin/speed", "radio", "4×");
+    settle(&mut rt);
+    assert_eq!(rt.state.twin.pace().1, 4.0);
+    assert!(steps(&mut rt) > 3 * usual);
+    // The machine that broke down runs again after its repair.
+    click(&mut rt, "twin/scene/objects");
+    let says = |rt: &Runtime<App>, words: &str| rt.accessibility_json().to_string().contains(words);
+    let broken = (0..5).find(|at| {
+        click(&mut rt, &format!("twin/scene/object/{at}"));
+        says(&rt, "Repair ")
+    });
+    assert!(broken.is_some(), "one machine is broken");
+    click(&mut rt, "twin/toggle");
+    play(&mut rt.state, 0.1);
+    settle(&mut rt);
+    assert!(says(&rt, "Switch off ") && !says(&rt, "Repair "));
 }
 
 /// How long a frame of the large world takes, with loading: `cargo test --release -- --ignored

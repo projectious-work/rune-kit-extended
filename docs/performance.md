@@ -57,6 +57,63 @@ times and the last column are computed by `rendering-trial@v2` from the kept fra
 | 2026-12-22 | 24916ef18c1f | gantt-drag | 27.2 | 4.51 | 35.16 | 44.87 | 61.3 | 160.1 | 671.04 | 599.17 | no |
 | 2026-12-22 | 24916ef18c1f | chart-history | 18.4 | 7.57 | 30.51 | 45.81 | 60.5 | 196.5 | 671.04 | 599.17 | no target |
 
+## Scene drawing
+
+The page Trial of the example `scene-gallery` (`scene-trial@v1`; roadmap F-58) plays eight scenes with a
+moving camera, each for 1 second before it counts and then for 5 seconds. Start it with `scripts/scene-gallery.sh run`
+on the computer, or with `scripts/scene-gallery.sh serve` in a browser. The user copies the result.
+
+- **gap** is the time between two frames, **app** the time the application needs for one, **gpu** that of the graphics
+  card. All are 95th percentiles in ms.
+- A scene is fast enough when 95 of 100 frames come within 1.5 intervals of the screen (`SCT-003`): 25 ms at 60 Hz.
+
+| date | place | scene | frames/s | gap | app | gpu | fast enough |
+|---|---|---|---|---|---|---|---|
+| 2027-01-01 | macOS | 3D, 1 object | 60.0 | 16.78 | 2.54 | 3.06 | yes |
+| 2027-01-01 | macOS | 3D, 1,000 objects | 60.0 | 16.76 | 3.20 | 4.41 | yes |
+| 2027-01-01 | macOS | 3D, 10,000 objects | 60.0 | 16.73 | 5.88 | 7.17 | yes |
+| 2027-01-01 | macOS | 3D, 1,000 moving objects | 60.0 | 16.78 | 3.99 | 3.91 | yes |
+| 2027-01-01 | macOS | 3D, surface with 1,000,000 triangles | 60.0 | 16.78 | 2.67 | 6.54 | yes |
+| 2027-01-01 | macOS | 3D, 100,000 points | 59.8 | 16.76 | 2.84 | 8.66 | yes |
+| 2027-01-01 | macOS | 2D, 10,000 objects | 60.0 | 16.73 | 5.66 | 1.98 | yes |
+| 2027-01-01 | macOS | 2D, 1,000 moving objects | 60.0 | 16.77 | 4.32 | 1.91 | yes |
+| 2027-01-01 | browser | 3D, 1 object | 60.0 | 18.00 | 5.00 | - | yes |
+| 2027-01-01 | browser | 3D, 1,000 objects | 60.0 | 18.00 | 5.00 | - | yes |
+| 2027-01-01 | browser | 3D, 10,000 objects | 60.0 | 18.00 | 7.00 | - | yes |
+| 2027-01-01 | browser | 3D, 1,000 moving objects | 60.0 | 18.00 | 5.00 | - | yes |
+| 2027-01-01 | browser | 3D, surface with 1,000,000 triangles | 60.0 | 18.00 | 4.00 | - | yes |
+| 2027-01-01 | browser | 3D, 100,000 points | 60.0 | 18.00 | 4.00 | - | yes |
+| 2027-01-01 | browser | 2D, 10,000 objects | 60.0 | 18.00 | 7.00 | - | yes |
+| 2027-01-01 | browser | 2D, 1,000 moving objects | 60.0 | 18.00 | 5.00 | - | yes |
+
+Session 2027-01-01, macOS: release build of `main` from that day on the owner's Mac, Rune `6e57ad774e94`, window
+1200 x 800, [result as copied](performance/scene-trial-2027-01-01-macos.txt). The commit was not noted.
+
+Session 2027-01-01, browser: release build on the same Mac, window 1659 x 1032,
+[result as copied](performance/scene-trial-2027-01-01-browser.txt). A browser gives no time of the graphics card, and here
+all times are whole milliseconds. The result does not name the browser.
+
+Verdict 2027-01-01: all eight scenes are fast enough on macOS and in the browser. The frames come at the pace of a 60 Hz
+screen, so the figures do not show how much faster the scenes could be drawn. The surface has 999,698 triangles. Not
+measured: 3D charts with their axes and list, more than 10,000 objects, 100,000 points or 1,000,000 triangles, a screen
+with 120 Hz, other computers and phones.
+
+## Simulation without a window
+
+The example `measure` of `crates/sim` lets boxes and balls fall into a heap (`physics@v2`) and moves a large scene tree
+(`scene-tree@v1`): `cargo run --release -p rune-kit-extended-sim --features physics-3d,physics-threads,tree --example measure`.
+Mean of 120 steps, in milliseconds. The results with one and with four threads were equal in every bit.
+
+2027-01-01, cloud container with 4 cores, not the reference desktop, so no evidence for its targets:
+
+| Bodies | Step, 1 thread | Step, 4 threads | Copy of the world |
+|---|---|---|---|
+| 1,000 | 1.80 | 1.72 | 1.1 |
+| 5,000 | 28.63 | 12.16 | 17 |
+| 10,000 | 41.03 | 18.21 | 26 |
+
+A tree of 100,000 nodes: a frame 2.98, a frame between two others 1.71, taking over the places of 10,000 bodies 2.45.
+
 ## Build budget
 
 Budget (`build_budget`): cold build of the tests with all features at most 300 s, rebuild after a change

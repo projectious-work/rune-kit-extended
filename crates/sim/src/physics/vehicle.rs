@@ -289,6 +289,12 @@ impl<'de, K: Ord + serde::Deserialize<'de>> serde::Deserialize<'de> for Vehicles
 
 #[cfg(feature = "serde")]
 impl<K: Ord> Vehicles<K> {
+    /// The wheels of the vehicle that has the most.
+    pub fn most_wheels(&self) -> usize {
+        let wheels = self.0.values().map(|vehicle| vehicle.wheels.len());
+        wheels.max().unwrap_or(0)
+    }
+
     /// Whether each vehicle belongs to a body of the world.
     pub fn fit(&self, body: impl Fn(&K) -> Option<RigidBodyHandle>) -> bool {
         self.0

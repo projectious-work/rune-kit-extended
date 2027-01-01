@@ -13,7 +13,7 @@ use super::soft::Soft;
 use super::vehicle::Vehicles;
 use super::world::World;
 use crate::SimError;
-use crate::physics::{MAX_BODIES, MAX_JOINTS, MAX_SOFT_POINTS};
+use crate::physics::{MAX_BODIES, MAX_FORMS, MAX_JOINTS, MAX_SOFT_POINTS, MAX_WHEELS};
 
 /// The version of the stored form. It changes with the version of Rapier, whose state is inside.
 const VERSION: u32 = 1;
@@ -65,7 +65,8 @@ impl<K: Clone + Ord + Serialize> Serialize for World<K> {
 
 /// Reads only what this version of the crate wrote. The state of the solver is inside, and not every
 /// contradiction in it can be found, so read worlds only from who may stop the program: an own file or
-/// the own server, not another player. Who gets a world from strangers repeats a recording instead.
+/// the own server, not another player. The count of its parts is limited, but only after reading, so limit
+/// the size of what you read. Who gets a world from strangers repeats a recording instead.
 impl<'de, K: Clone + Ord + Hash + Deserialize<'de>> Deserialize<'de> for World<K> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let saved = Saved::<PhysicsWorld, Forms, K, Vehicles<K>>::deserialize(deserializer)?;
@@ -101,22 +102,22 @@ fn check<K: Ord>(saved: &Saved<PhysicsWorld, Forms, K, Vehicles<K>>) -> Result<(
     let physics = &saved.physics;
     let all = (physics.bodies.len(), physics.colliders.len());
     let bodies: BTreeMap<&K, &Handles> = saved.bodies.iter().map(|(k, h)| (k, h)).collect();
-    if bodies.len() > MAX_BODIES || saved.joints.len() > MAX_JOINTS {
-        return Err(SimError::LimitExceeded {
-            what: "bodies",
-            limit: MAX_BODIES as u64,
-        });
+    let points: usize = physics.soft_bodies().map(|(_, b)| b.num_particles()).sum();
+    for (what, count, limit) in [
+        ("bodies", saved.bodies.len(), MAX_BODIES),
+        ("joints", saved.joints.len(), MAX_JOINTS),
+        ("forms", saved.forms.len(), MAX_FORMS),
+        ("wheels", saved.vehicles.most_wheels(), MAX_WHEELS),
+        ("points of soft bodies", points, MAX_SOFT_POINTS),
+    ] {
+        if count > limit {
+            let limit = limit as u64;
+            return Err(SimError::LimitExceeded { what, limit });
+        }
     }
     let soft: BTreeMap<&K, &Soft> = saved.soft.iter().map(|(k, s)| (k, s)).collect();
     let pieces: usize = soft.values().map(|s| s.count()).sum();
     let surfaces: usize = soft.values().map(|s| s.surfaces(physics).len()).sum();
-    let points: usize = physics.soft_bodies().map(|(_, b)| b.num_particles()).sum();
-    if points > MAX_SOFT_POINTS {
-        return Err(SimError::LimitExceeded {
-            what: "points of soft bodies",
-            limit: MAX_SOFT_POINTS as u64,
-        });
-    }
     // The solver keeps a rigid body for the surface of each soft one.
     let count = bodies.len() + surfaces;
     let fits = all == (count, count)
