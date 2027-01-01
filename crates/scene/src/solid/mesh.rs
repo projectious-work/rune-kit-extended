@@ -284,8 +284,10 @@ impl Mesh {
         let mut last = 0.0;
         for (off, mesh) in &levels {
             check(&[*off], "a mesh")?;
-            if *off < last || mesh.has_skin() != self.has_skin() {
-                let reason = "coarser meshes go from the finest on and move like the mesh itself";
+            let moves =
+                mesh.has_skin() == self.has_skin() && mesh.joint_count() <= self.joint_count();
+            if *off < last || !moves {
+                let reason = "coarser meshes go from the finest on and follow no other joints";
                 return Err(SceneError::BadShape { reason });
             }
             last = *off;

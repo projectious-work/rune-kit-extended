@@ -44,10 +44,13 @@ fn around(boxes: impl Iterator<Item = Box3>) -> Box3 {
 
 /// How many lengths of `along` lie before a box: 0 within it, nothing if the ray misses it.
 pub(crate) fn enters(from: Vec3, along: Vec3, [low, high]: Box3) -> Option<f32> {
-    let inverse = along.recip();
+    // Without -0, so that a ray along a side is between both sides and not behind them.
+    let inverse = (along + Vec3::ZERO).recip();
     let (a, b) = ((low - from) * inverse, (high - from) * inverse);
+    // A ray in the plane of a side gives 0 / 0 there: it is never outside on this axis.
+    let a = Vec3::select(a.is_nan_mask(), Vec3::NEG_INFINITY, a);
+    let b = Vec3::select(b.is_nan_mask(), Vec3::INFINITY, b);
     let (near, far) = (a.min(b), a.max(b));
-    // A flat box and a ray in its plane give 0 / 0; `max` and `min` leave that out.
     let near = near.x.max(near.y).max(near.z).max(0.0);
     let far = far.x.min(far.y).min(far.z);
     // A box without depth is not missed because of rounding.
@@ -168,5 +171,20 @@ mod tests {
         }
         let empty = Tree::new(0, |_| [Vec3::ZERO; 2]);
         assert!(empty.nearest(Vec3::ZERO, Vec3::X, |_| Some(1.0)).is_none());
+    }
+
+    #[test]
+    fn spd020_a_ray_along_the_side_of_a_box_meets_it() {
+        let cube = [Vec3::splat(-0.5), Vec3::splat(0.5)];
+        for zero in [0.0_f32, -0.0] {
+            let along = Vec3::new(zero, -1.0, zero);
+            for x in [-0.5, 0.0, 0.5] {
+                for z in [-0.5, 0.0, 0.5] {
+                    assert_eq!(enters(Vec3::new(x, 9.0, z), along, cube), Some(8.5));
+                }
+                assert!(enters(Vec3::new(x, 9.0, 0.6), along, cube).is_none());
+                assert!(enters(Vec3::new(x, 9.0, -0.6), along, cube).is_none());
+            }
+        }
     }
 }

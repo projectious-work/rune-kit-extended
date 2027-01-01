@@ -503,4 +503,18 @@ mod tests {
         assert_eq!(ball.level_for(2.0).triangle_count(), 12);
         assert_eq!(ball.level_for(3.0).triangle_count(), ball.triangle_count());
     }
+
+    #[test]
+    fn spd011_a_level_follows_no_joint_that_the_mesh_does_not_need() {
+        let follows = |joint: u16| {
+            let places = vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+            let mesh = Mesh::new(places, None, None, vec![[0, 1, 2]]).unwrap();
+            let weights = vec![[1.0, 0.0, 0.0, 0.0]; 3];
+            mesh.with_skin(vec![[joint, 0, 0, 0]; 3], weights).unwrap()
+        };
+        assert!(follows(0).with_levels(vec![(0.1, follows(90))]).is_err());
+        assert!(follows(90).with_levels(vec![(0.1, follows(0))]).is_ok());
+        let bare = Mesh::cuboid([1.0; 3]).unwrap();
+        assert!(follows(0).with_levels(vec![(0.1, bare)]).is_err());
+    }
 }

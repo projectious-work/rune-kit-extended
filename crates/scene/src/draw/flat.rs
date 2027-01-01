@@ -129,6 +129,9 @@ const MAX_RINGS: usize = 256;
 const FEW: usize = 20_000;
 /// How much a zoom may stretch the sheets of a larger scene.
 const STRETCH: f32 = 1.25;
+/// How many points the camera may go until all sheets are made anew. The corners are numbers from
+/// where it began, and farther away those are too coarse for small things.
+const FAR: f32 = 50_000.0;
 
 /// What is drawn for this picture around or instead of an object.
 #[derive(Clone, Copy, Default)]
@@ -152,7 +155,8 @@ impl Drawing2 {
             ringed,
             moved: look.moved.map(|(id, at)| (id.clone(), at)),
         };
-        let old = old.filter(|old| old.serves(&made));
+        let near = |old: &&Drawing2| old.made.shift(look).by.iter().all(|by| by.abs() < FAR);
+        let old = old.filter(|old| old.serves(&made)).filter(near);
         let made = Made {
             camera: old.map_or(made.camera, |old| old.made.camera),
             size: old.map_or(made.size, |old| old.made.size),

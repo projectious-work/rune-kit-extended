@@ -1,6 +1,6 @@
 # Interface catalog of scene-speed (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
 package = "rune-kit-extended-scene"
 
 [poses]
