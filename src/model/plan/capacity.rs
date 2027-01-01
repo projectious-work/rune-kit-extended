@@ -7,6 +7,7 @@
 //! by resource, and no sum over days or members takes it away.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use super::{Cause, Loads, Plan, unique, week_start};
 use crate::model::base::{Id, ModelError};
@@ -189,9 +190,27 @@ struct Held {
     days: Vec<DayLoad>,
     over: Vec<OverDay>,
     without_days: usize,
+    /// How many days its assignments have, days off included.
+    counted: usize,
 }
 
 impl Held {
+    /// The same resource with the work of a plan, at most `room` days of it.
+    fn loaded(
+        mut self,
+        plan: &Plan,
+        loads: &Loads,
+        at: usize,
+        room: &mut usize,
+    ) -> Result<Held, ModelError> {
+        let before = *room;
+        self.days = day_loads(plan, loads, at, room)?;
+        self.counted = before - *room;
+        self.without_days = loads.without_days(at);
+        self.find_over(at);
+        Ok(self)
+    }
+
     fn capacity(&self, day: i64) -> i64 {
         let Some(date) = Date::from_day_number(day) else {
             return 0;
@@ -243,7 +262,8 @@ impl Held {
 #[derive(Clone, Debug, Default)]
 pub struct Capacity {
     lines: Vec<Line>,
-    held: Vec<Held>,
+    /// Shared, so that the analysis of a changed plan keeps what did not change.
+    held: Vec<Arc<Held>>,
 }
 
 /// The loads of assignments added up, in the order of the assignments.
@@ -368,18 +388,43 @@ impl Capacity {
         let mut held = Vec::with_capacity(plan.resources().len());
         for ((at, resource), allocations) in plan.resources().iter().enumerate().zip(allocations) {
             let own = resource.work_calendar().unwrap_or(&rules.calendar);
-            let mut one = Held {
+            let one = Held {
                 calendar: own.clone(),
                 minutes: resource.capacity(),
                 allocations,
-                days: day_loads(plan, &loads, at, &mut room)?,
-                over: Vec::new(),
-                without_days: loads.without_days(at),
+                ..Held::default()
             };
-            one.find_over(at);
-            held.push(one);
+            held.push(Arc::new(one.loaded(plan, &loads, at, &mut room)?));
         }
         Ok(Capacity { lines, held })
+    }
+
+    /// The analysis of a plan that differs from that of this one only for the resources `touched`, as
+    /// `Plan::touched` names them.
+    pub(crate) fn reworked(
+        &self,
+        plan: &Plan,
+        (zone, rules): (&Zone, &CapacityRules),
+        touched: &[usize],
+    ) -> Result<Capacity, ModelError> {
+        let loads = Loads::of(plan, zone, &rules.calendar, Some(touched));
+        let all = self.held.iter().enumerate();
+        let others = all.filter(|(at, _)| !touched.contains(at));
+        let taken: usize = others.map(|(_, held)| held.counted).sum();
+        let mut room = MOST_LOAD_DAYS.saturating_sub(taken);
+        let mut out = self.clone();
+        for &at in touched {
+            if let Some(held) = out.held.get_mut(at) {
+                let one = Held {
+                    calendar: held.calendar.clone(),
+                    minutes: held.minutes,
+                    allocations: held.allocations.clone(),
+                    ..Held::default()
+                };
+                *held = Arc::new(one.loaded(plan, &loads, at, &mut room)?);
+            }
+        }
+        Ok(out)
     }
 
     /// The groups and then the resources.
@@ -394,7 +439,7 @@ impl Capacity {
 
     fn members(&self, line: usize) -> impl Iterator<Item = &Held> {
         let members = self.lines.get(line).map_or(&[][..], |l| &l.members);
-        members.iter().map(|&at| &self.held[at])
+        members.iter().map(|&at| &*self.held[at])
     }
 
     /// The capacity of the resource at `resource` on a day, in thousandths of a minute.

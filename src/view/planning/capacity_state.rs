@@ -479,9 +479,14 @@ impl Moves for CapacityState {
 
     fn redraw(&mut self) {
         let change = desk::change(self);
-        let plan = change.and_then(|change| self.plan.worked(&change).ok());
-        self.preview = plan.and_then(|plan| {
-            let capacity = Capacity::new(&plan, &self.zone, &self.rules).ok()?;
+        self.preview = change.and_then(|change| {
+            let plan = self.plan.worked(&change).ok()?;
+            let rules = (&self.zone, &self.rules);
+            let capacity = match self.plan.touched(&change) {
+                Some(touched) => self.capacity.reworked(&plan, rules, &touched),
+                None => Capacity::new(&plan, rules.0, rules.1),
+            };
+            let capacity = capacity.ok()?;
             Some(Box::new((plan, capacity)))
         });
     }

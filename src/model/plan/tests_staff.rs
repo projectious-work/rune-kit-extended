@@ -1,6 +1,9 @@
-use super::{Assignment, Plan, Resource, Task, Units, WorkChange};
+use super::{
+    Assignment, Capacity, CapacityRules, Loads, Plan, PlanChange, Resource, Task, Timing, Units,
+    WorkChange,
+};
 use crate::model::base::{Id, ModelError};
-use crate::model::time::Date;
+use crate::model::time::{Date, WorkCalendar, Zone};
 
 fn id(text: &str) -> Id {
     Id::new(text)
@@ -74,4 +77,56 @@ fn plv072_a_change_of_unknown_work_is_refused() {
         plan.worked(&nothing),
         Err(ModelError::InvalidUnits { .. })
     ));
+}
+
+/// What a drag computes at each step is the same as an analysis from the start.
+#[test]
+fn plv073_cpa053_sums_that_follow_a_change_are_those_of_the_new_plan() {
+    let day = |day| Date::new(2026, 3, day).unwrap();
+    let own = plan();
+    let mut tasks: Vec<Task> = own.tasks().to_vec();
+    tasks.push(Task::group(id("sum"), "Sum"));
+    tasks.push(Task::days(id("part"), "Part", day(3), day(6)).parent(id("sum")));
+    let mut work = own.assignments().to_vec();
+    // The summary task and its part load different people.
+    work.push(Assignment::share(id("4"), id("sum"), id("ben"), 800));
+    work.push(Assignment::share(id("5"), id("part"), id("ana"), 400));
+    let plan = Plan::new(tasks, Vec::new()).unwrap();
+    let plan = plan.with_resources(own.resources().to_vec(), work).unwrap();
+    let time = |task: &str, [start, end]: [i8; 2]| {
+        let before = plan.task(&id(task)).and_then(Task::timing).unwrap();
+        let after = Timing::Days {
+            start: day(start),
+            end: day(end),
+        };
+        let task = id(task);
+        WorkChange::Plan(PlanChange::Time {
+            task,
+            before,
+            after,
+        })
+    };
+    let mut all = changes(&plan);
+    all.extend([time("a", [9, 20]), time("part", [12, 14])]);
+    let (zone, calendar, rules) = (
+        Zone::utc(),
+        WorkCalendar::default(),
+        CapacityRules::default(),
+    );
+    let loads = Loads::new(&plan, &zone, &calendar);
+    let capacity = Capacity::new(&plan, &zone, &rules).unwrap();
+    for change in all {
+        let after = plan.worked(&change).unwrap();
+        let Some(touched) = plan.touched(&change) else {
+            assert!(matches!(change, WorkChange::Unassign(_)));
+            continue;
+        };
+        let new = Loads::new(&after, &zone, &calendar);
+        let follows = loads.reworked(&after, (&zone, &calendar), &touched);
+        assert_eq!(format!("{follows:?}"), format!("{new:?}"), "{change:?}");
+        let new = Capacity::new(&after, &zone, &rules).unwrap();
+        let follows = capacity.reworked(&after, (&zone, &rules), &touched);
+        let follows = follows.unwrap();
+        assert_eq!(format!("{follows:?}"), format!("{new:?}"), "{change:?}");
+    }
 }
