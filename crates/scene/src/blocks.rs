@@ -623,7 +623,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl001_a_box_on_the_grid_stays_as_it_is() {
+    fn vxl001_a_box_on_the_grid_stays_as_it_is() {
         let blocks = blocks(1.0, &[cube(4.0)]);
         // The shell of a cube of 4 x 4 x 4.
         assert_eq!(blocks.len(), 64 - 8);
@@ -636,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl002_everything_on_a_surface_is_in_a_filled_cube() {
+    fn vxl002_everything_on_a_surface_is_in_a_filled_cube() {
         let mut turned = object(Mesh::cone(3.0, 1.0, 7.0).unwrap())
             .at([5.0, -3.0, 2.0])
             .turn_about([1.0, 2.0, 0.5], 0.8);
@@ -677,7 +677,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl003_what_is_enclosed_costs_nothing() {
+    fn vxl003_what_is_enclosed_costs_nothing() {
         let inside = cube(2.0).tone(Tone::Critical);
         let meshes = blocks(0.5, &[cube(6.0), inside]).meshes().unwrap();
         assert_eq!(meshes.len(), 1);
@@ -685,7 +685,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl004_each_cube_has_the_color_that_covers_the_most() {
+    fn vxl004_each_cube_has_the_color_that_covers_the_most() {
         let wall = object(Mesh::cuboid([8.0, 8.0, 1.0]).unwrap()).tone(Tone::Good);
         let sign = object(Mesh::cuboid([0.5, 0.5, 0.1]).unwrap())
             .tone(Tone::Critical)
@@ -698,7 +698,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl005_coarser_keeps_size_and_colors() {
+    fn vxl005_coarser_keeps_size_and_colors() {
         let objects = [
             cube(4.0).at([-4.0, 2.0, 0.0]).tone(Tone::Good),
             cube(4.0).at([4.0, 2.0, 0.0]).tone(Tone::Accent),
@@ -713,7 +713,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl006_points_and_what_is_transparent() {
+    fn vxl006_points_and_what_is_transparent() {
         let points = crate::solid::Points::new(vec![[0.1; 3], [0.2; 3], [5.0; 3]], None, 0.1);
         let cloud = Object3::new(Id::new("p"), "P", points.unwrap()).tone(Tone::Ramp);
         assert_eq!(blocks(1.0, &[cloud]).len(), 2);
@@ -722,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl010_limits_keep_the_grid_as_it_was() {
+    fn vxl010_limits_keep_the_grid_as_it_was() {
         let code = |r: Result<(), SceneError>| r.unwrap_err().code();
         assert_eq!(Blocks::new(0.0).unwrap_err().code(), "bad_shape");
         assert_eq!(Blocks::new(f32::NAN).unwrap_err().code(), "bad_number");
@@ -744,7 +744,7 @@ mod tests {
     }
 
     #[test]
-    fn dbl011_triangles_on_top_of_each_other_take_no_more_room() {
+    fn vxl011_triangles_on_top_of_each_other_take_no_more_room() {
         let side = 250.0;
         let points = vec![[0.0; 3], [side, side * 0.9, 0.0], [0.0, side * 0.9, side]];
         let mesh = |count| Mesh::new(points.clone(), None, None, vec![[0, 1, 2]; count]).unwrap();

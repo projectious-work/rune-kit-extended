@@ -1,6 +1,6 @@
 # distant-blocks: overview (feature, v1)
 
-Non-normative. Requirements (`DBL-NNN`) are in `requirements.md`; names in `interfaces.toml`.
+Non-normative. Requirements (`VXL-NNN`) are in `requirements.md`; names in `interfaces.toml`.
 
 ## Goal
 

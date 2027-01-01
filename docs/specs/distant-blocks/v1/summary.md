@@ -40,9 +40,9 @@ Distant houses, trees and machines are turned into a few meshes of small blocks.
 
 | Promise | Kept by |
 |---|---|
-| Size and colors stay. | `DBL-001`, `DBL-004` |
-| Nothing that was there is missing. | `DBL-002` |
-| A huge object cannot use up the memory. | `DBL-010` |
+| Size and colors stay. | `VXL-001`, `VXL-004` |
+| Nothing that was there is missing. | `VXL-002` |
+| A huge object cannot use up the memory. | `VXL-010` |
 
 ## The contract in prose
 
