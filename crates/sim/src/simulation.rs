@@ -302,7 +302,7 @@ impl<M: Model> Simulation<M> {
     }
 }
 
-fn digest<M: Model>(model: &M) -> u64 {
+pub(crate) fn digest<M: Model>(model: &M) -> u64 {
     let mut digest = Digest::default();
     model.digest(&mut digest);
     digest.value()
