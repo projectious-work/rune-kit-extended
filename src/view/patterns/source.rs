@@ -1,6 +1,8 @@
 //! `SourceEditor`: a source text with what can stand at the caret, a help and the place of a mistake
 //! (`edit-beside`).
 
+#[cfg(feature = "latex")]
+pub(in crate::view) mod code;
 mod draft;
 pub(in crate::view) mod tools;
 
@@ -16,7 +18,7 @@ use rune_kit::{
 
 use super::signs;
 use crate::model::base::effort::{brief, name};
-use crate::model::base::{SourceHint, SourceOption};
+use crate::model::base::{SourceHint, SourceMistake, SourceOption};
 use crate::view::messages::{SourceMessages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 pub use draft::SourceDraft;
@@ -45,6 +47,8 @@ struct Link<S> {
     suggest: Rc<Suggest>,
     /// The key of the field.
     field: String,
+    /// Whether the field shows signs beside its lines, which come before the text.
+    lined: bool,
 }
 
 impl<S> Clone for Link<S> {
@@ -54,11 +58,21 @@ impl<S> Clone for Link<S> {
             changed: Rc::clone(&self.changed),
             suggest: Rc::clone(&self.suggest),
             field: self.field.clone(),
+            lined: self.lined,
         }
     }
 }
 
 impl<S: 'static> Link<S> {
+    /// Goes to the text.
+    fn focus(&self, tx: &mut Tx, ring: bool) {
+        if self.lined {
+            tx.focus_in(self.field.clone(), INPUT, ring);
+        } else {
+            tx.focus(self.field.clone(), ring);
+        }
+    }
+
     /// The text changed by typing.
     fn typed(&self, s: &mut S, tx: &mut Tx) {
         if let Some(draft) = (self.draft)(s)
@@ -78,7 +92,7 @@ impl<S: 'static> Link<S> {
                 (link.changed)(s, tx);
             }
             if !tx.by_keys() {
-                tx.focus(link.field.clone(), false);
+                link.focus(tx, false);
             }
         })
     }
@@ -90,7 +104,7 @@ impl<S: 'static> Link<S> {
             if (link.draft)(s).is_some_and(&f) {
                 (link.changed)(s, tx);
             }
-            tx.focus(link.field.clone(), tx.by_keys());
+            link.focus(tx, tx.by_keys());
         })
     }
 
@@ -214,6 +228,9 @@ pub struct SourceEditor<'a, S> {
     guide: Vec<SourceHint>,
     suggest: Rc<Suggest>,
     wire: Option<(Reach<S>, Changed<S>)>,
+    /// What a field with the numbers of its lines has besides.
+    #[cfg(feature = "latex")]
+    code: Option<code::Code<S>>,
 }
 
 impl<'a, S: 'static> SourceEditor<'a, S> {
@@ -232,7 +249,38 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             guide: Vec::new(),
             suggest: Rc::new(|_, _| Vec::new()),
             wire: None,
+            #[cfg(feature = "latex")]
+            code: None,
         }
+    }
+
+    /// What is wrong with the text.
+    fn wrong(&self) -> Option<&SourceMistake> {
+        #[cfg(feature = "latex")]
+        if let Some(code) = &self.code {
+            return code.wrong.as_ref();
+        }
+        self.draft.mistake()
+    }
+
+    /// The line below the field: what is wrong, or that nothing is.
+    fn state(&self, texts: &SourceMessages, kit: &Kit) -> El {
+        #[cfg(feature = "latex")]
+        if let Some(code) = &self.code {
+            let words = self.mistake(texts).unwrap_or_else(|| code.fine.clone());
+            return line(&self.key, words, code.wrong.is_some(), kit);
+        }
+        let drawn = self.wrong().is_some_and(|mistake| mistake.drawn);
+        status(&self.key, self.mistake(texts), drawn, texts, kit)
+    }
+
+    /// The field, with the numbers of its lines if the host wants them.
+    fn field(&self, link: Option<&Link<S>>, texts: &SourceMessages, kit: &Kit) -> El {
+        #[cfg(feature = "latex")]
+        if let Some(code) = &self.code {
+            return self.numbered(code, link, texts, kit);
+        }
+        self.area(link, texts, kit)
     }
 
     /// How many lines the field shows, at least and at most. A longer text scrolls in it.
@@ -285,6 +333,10 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             changed,
             suggest: Rc::clone(&self.suggest),
             field,
+            #[cfg(feature = "latex")]
+            lined: self.code.is_some(),
+            #[cfg(not(feature = "latex"))]
+            lined: false,
         });
         let texts = kit.ext::<SourceMessages>();
         if let (Some(link), Some(choice)) = (&link, self.draft.open_choice())
@@ -298,7 +350,11 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .w_full()
             .gap(space.related)
             .child(self.head(link.as_ref(), &texts, kit))
-            .child(self.area(link.as_ref(), &texts, kit));
+            .child(self.field(link.as_ref(), &texts, kit));
+        #[cfg(feature = "latex")]
+        if self.code.is_some() {
+            out = out.grow(1.0).min_h(0.0);
+        }
         if let Some(link) = &link {
             out = out.child(self.next(link, &texts, kit));
         }
@@ -307,11 +363,23 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         } else if self.draft.is_slow() {
             line(&self.key, texts.shortened.clone(), false, kit)
         } else {
-            let drawn = self.draft.mistake().is_some_and(|mistake| mistake.drawn);
-            status(&self.key, self.mistake(&texts), drawn, &texts, kit)
+            self.state(&texts, kit)
         });
         if self.draft.help && !self.guide.is_empty() {
-            out = out.child(self.help(link.as_ref(), &texts, kit));
+            let help = self.help(link.as_ref(), &texts, kit);
+            // Beside a field that fills its place, the help has a part of it.
+            #[cfg(feature = "latex")]
+            let help = match &self.code {
+                Some(_) => col()
+                    .key(format!("{}/help-place", self.key))
+                    .self_stretch()
+                    .max_h(HEIGHT)
+                    .shrink()
+                    .scroll(rune::ScrollSpec::default())
+                    .child(help),
+                None => help,
+            };
+            out = out.child(help);
         }
         out
     }
@@ -374,7 +442,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             ..TextAreaMetrics::kit(kit)
         });
         let danger = kit.c.danger.fg;
-        let marks = self.draft.marked().map(|at| {
+        let marks = self.draft.marked(self.wrong()).map(|at| {
             Span::new(at.start, at.end)
                 .color(danger)
                 .bg(kit.alpha(danger, MARKED), 0.0)
@@ -403,7 +471,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .text_replacement(false)
             .max_len(self.most)
             .active_descendant(active)
-            .invalid(self.draft.mistake().is_some())
+            .invalid(self.wrong().is_some())
             .spans(marks.into_iter().collect::<Vec<_>>());
         if let Some(mistake) = self.mistake(texts) {
             area = area.description(mistake);
@@ -422,9 +490,9 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
 
     /// The mistake in words, with its place.
     fn mistake(&self, texts: &SourceMessages) -> Option<String> {
-        let mistake = self.draft.mistake()?;
+        let mistake = self.wrong()?;
         let words = brief(mistake.words.clone());
-        Some(match self.draft.place() {
+        Some(match self.draft.place(self.wrong()) {
             Some([line, column]) => fill(
                 &texts.mistake,
                 &[
@@ -584,7 +652,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 if taken.is_some_and(|(option, typed)| draft.take(&option, &typed)) {
                     (chooses.changed)(s, tx);
                 }
-                tx.focus(chooses.field.clone(), false);
+                chooses.focus(tx, false);
             })
             .on_close(move |s: &mut S| {
                 if let Some(draft) = (closes.draft)(s) {

@@ -177,7 +177,7 @@ fn whole(name: &str, inner: &str) -> String {
 
 /// What can stand at the byte `caret` of a source text: commands, environments, names of labels and
 /// entries, and within a formula what can stand there. `say` gives the details in the language of the
-/// user, such as [`LatexMessages::say`](crate::view::messages::LatexMessages::say).
+/// user, such as [`NotationMessages::say`](crate::view::messages::NotationMessages::say).
 pub fn suggest_latex(text: &str, caret: usize, say: Say<'_>) -> Vec<SourceOption> {
     let Some(mut aid) = Aid::at(text, caret, say) else {
         return Vec::new();

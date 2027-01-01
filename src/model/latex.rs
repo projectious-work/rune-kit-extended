@@ -41,7 +41,7 @@ pub const LATEX_SYNC: usize = 200_000_000;
 pub const LATEX_PLACES: usize = 5_000_000;
 
 /// A name of a file without what says that it is here.
-fn plain(name: &str) -> &str {
+pub(crate) fn plain(name: &str) -> &str {
     let name = name.trim().trim_matches('"');
     name.strip_prefix("./").unwrap_or(name)
 }

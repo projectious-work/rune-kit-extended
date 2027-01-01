@@ -48,6 +48,8 @@ mod chess;
 mod chords;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(feature = "latex")]
+mod latex;
 #[cfg(feature = "math")]
 mod math;
 #[cfg(feature = "viewers")]
@@ -137,6 +139,7 @@ const ORDER: &[&str] = &[
     "bibliography",
     "chords",
     "canvas",
+    "latex",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -182,6 +185,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(chemistry::stories());
         #[cfg(feature = "canvas")]
         all.extend(canvas::stories());
+        #[cfg(feature = "latex")]
+        all.extend(latex::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

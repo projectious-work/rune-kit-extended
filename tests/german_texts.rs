@@ -121,6 +121,7 @@ fn tables() -> Vec<Table> {
         ChordMessages
         EditorMessages
         CommentMessages
+        LatexMessages
         MarkMessages
         ExportMessages
         GridTexts

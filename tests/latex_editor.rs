@@ -1,0 +1,268 @@
+//! The editor for LaTeX: problems at their lines, the way between a page and its source, a quick look.
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used)]
+#![cfg(feature = "latex")]
+
+#[path = "support/editor_window.rs"]
+mod window;
+
+use rune_kit_extended::model::base::Loadable;
+use rune_kit_extended::model::latex::{LatexNote, LatexNoteKind, PageSync, read_latex_log};
+use rune_kit_extended::model::viewers::{PageDocument, PageSize};
+use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Pixels, Runtime, Tx, col, row};
+use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::latex::{LatexEditor, LatexEvent, LatexState};
+use rune_kit_extended::view::viewers::{PageContent, PageView, PageViewEvent, PageViewState};
+use window::{COMMAND, chord, click, nodes, press, save, settle, write};
+
+const SIZE: (f32, f32) = (1240.0, 820.0);
+
+struct Host {
+    kit: Kit,
+    letter: LatexState,
+    pages: PageViewState,
+    sync: PageSync,
+    events: Vec<LatexEvent>,
+}
+
+/// A text of 120 lines, in which a command is not known at line 90, and a formula is at line 6.
+fn source() -> String {
+    let mut lines = vec![String::new(); 120];
+    lines[0] = "\\documentclass{article}".into();
+    lines[1] = "\\begin{document}".into();
+    lines[3] = "\\section{Offer} % the first part".into();
+    lines[5] = "The sum is $\\frac{a}{b} + \\sqrt{x}$ today.".into();
+    for (at, line) in lines.iter_mut().enumerate().skip(8).step_by(3) {
+        *line = format!(
+            "Words of line {} that are set as a paragraph of their own.",
+            at + 1
+        );
+    }
+    lines[89] = "Here is \\helo a command.".into();
+    lines[119] = "\\end{document}".into();
+    lines.join("\n")
+}
+
+const LOG: &str = "(./offer.tex (./parts/end.tex\n! Missing $ inserted.\nl.7 a_\n       b\n)\nLaTeX Warning: Reference `x' on page 1 undefined on input line 9.\n\n! Undefined control sequence.\nl.90 Here is \\helo\n                  a command.\n)";
+
+/// Line `n` of the source is a box at `n` times 6 points from the top of the page.
+fn sync() -> PageSync {
+    let mut text = String::from(
+        "SyncTeX Version:1\nInput:1:./offer.tex\nOutput:pdf\nMagnification:1000\nUnit:1\nX Offset:0\nY Offset:0\nContent:\n!1\n{1\n",
+    );
+    let point = 65_781.76_f64;
+    for line in 1..=120 {
+        let y = (f64::from(line) * 6.0 * point) as i64;
+        let (x, wide, high) = (
+            (72.0 * point) as i64,
+            (300.0 * point) as i64,
+            (5.0 * point) as i64,
+        );
+        text.push_str(&format!("(1,{line}:{x},{y}:{wide},{high},0\n)\n"));
+    }
+    text.push_str("}1\nPostamble:\nCount:1\n");
+    PageSync::parse(&text).unwrap()
+}
+
+fn view(s: &Host, _: &mut Cx<Host>) -> El {
+    let mut layer = Vec::new();
+    let editor = LatexEditor::new("tex", |s: &mut Host| &mut s.letter)
+        .on_event(|s, event, _| {
+            if let LatexEvent::ShowOnPage { line } = &event
+                && let Some(place) = s.sync.place(s.letter.file(), *line, &[[595.0, 842.0]])
+            {
+                s.pages.show_place(place.page, place.areas);
+            }
+            s.events.push(event);
+        })
+        .build_in(&s.letter, &s.kit, &mut layer);
+    let pages = PageView::new("pdf", "Offer.pdf", |s: &Host| &s.pages, |s| &mut s.pages)
+        .on_event(|s, event, _| {
+            if let PageViewEvent::PagesNeeded { request, pages, .. } = event {
+                for page in pages {
+                    let picture = Pixels::from_rgba(2, 2, vec![255; 16]);
+                    let content = PageContent::new(picture, "The offer");
+                    let _ = s
+                        .pages
+                        .set_page(request, page, Loadable::Ready(content))
+                        .unwrap();
+                }
+            }
+        })
+        .on_place(|s, page, at, _| {
+            if let Some(found) = s.sync.source(page, at, [595.0, 842.0]) {
+                s.letter.go_to(found.line);
+            }
+        })
+        .build_in(s, &s.kit, &mut layer);
+    col()
+        .size(SIZE.0, SIZE.1)
+        .fill(s.kit.c.page)
+        .child(
+            row()
+                .grow(1.0)
+                .min_h(0.0)
+                .self_stretch()
+                .gap(16.0)
+                .padding(16.0)
+                .child(col().w(700.0).self_stretch().min_h(0.0).child(editor))
+                .child(pages),
+        )
+        .children(layer)
+}
+
+fn host(dark: bool) -> Runtime<Host> {
+    let document = PageDocument::new(vec![PageSize::new(595.0, 842.0)]).unwrap();
+    let host = Host {
+        kit: Kit::neutral(dark),
+        letter: LatexState::new("offer.tex", source()),
+        pages: PageViewState::new(document),
+        sync: sync(),
+        events: Vec::new(),
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(dark, 2.0));
+    settle(&mut rt);
+    rt
+}
+
+fn rect(rt: &mut Runtime<Host>, key: &str) -> [f32; 4] {
+    let all = rt.elements();
+    let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+    found.unwrap_or_else(|| panic!("no {key}")).rect
+}
+
+fn built(rt: &mut Runtime<Host>) {
+    click(rt, "tex/build");
+    assert_eq!(rt.state.events.last(), Some(&LatexEvent::Build));
+    assert!(rt.state.letter.is_building());
+    rt.state.letter.set_notes(read_latex_log(LOG));
+    settle(rt);
+}
+
+fn names(rt: &mut Runtime<Host>) -> Vec<String> {
+    let nodes = nodes(rt);
+    let names = nodes.iter().filter_map(|node| node["name"].as_str());
+    names.map(str::to_owned).collect()
+}
+
+fn shows(rt: &mut Runtime<Host>, words: &str) -> bool {
+    names(rt).iter().any(|name| name.contains(words))
+}
+
+/// `LTX-030`, `LTX-031`: the problems of a build are in a list and at their lines, a press leads to
+/// them, and they move with what is written.
+#[test]
+fn ltx030_problems_lead_to_their_lines() {
+    let mut rt = host(false);
+    assert!(!shows(&mut rt, "Undefined control"));
+    built(&mut rt);
+    save(
+        &mut rt,
+        "latex",
+        "problems.png",
+        (2.0 * SIZE.0, 2.0 * SIZE.1),
+    );
+    assert!(shows(&mut rt, "Errors: 2, warnings: 1"));
+    // Errors come in the order of the log; that of the open file is the last one.
+    let notes = rt.state.letter.notes().to_vec();
+    let at = notes.iter().position(|note| note.line == Some(90)).unwrap();
+    click(&mut rt, &format!("tex/problem/{at}"));
+    assert_eq!(rt.state.letter.line(), 90);
+    save(&mut rt, "latex", "line.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
+    // The field has the focus, and a line that is written above moves the problem.
+    write(&mut rt, "New");
+    assert!(rt.state.letter.text().contains("NewHere is"));
+    press(&mut rt, Key::Up);
+    press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.letter.notes()[at].line, Some(91));
+    assert!(rt.state.letter.is_old());
+    assert!(shows(&mut rt, "The pages show an earlier text."));
+    // A problem of another file is for the host.
+    let other = notes.iter().position(|note| note.line == Some(7)).unwrap();
+    click(&mut rt, &format!("tex/problem/{other}"));
+    let Some(LatexEvent::OpenFile { file, line }) = rt.state.events.last() else {
+        panic!("{:?}", rt.state.events.last());
+    };
+    assert!(file.ends_with("parts/end.tex"));
+    assert_eq!(*line, Some(7));
+}
+
+/// `LTX-032`: a line leads to its place on the page, and a place on the page to its line.
+#[test]
+fn ltx032_a_line_and_its_place_lead_to_each_other() {
+    let mut rt = host(false);
+    built(&mut rt);
+    rt.state.letter.go_to(6);
+    settle(&mut rt);
+    let mods = Mods {
+        shift: true,
+        ..COMMAND
+    };
+    chord(&mut rt, Key::Enter, mods);
+    assert_eq!(
+        rt.state.events.last(),
+        Some(&LatexEvent::ShowOnPage { line: 6 })
+    );
+    save(&mut rt, "latex", "page.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
+    let [x, y, w, h] = rect(&mut rt, "pdf/paper/0");
+    // Two presses on the box of line 30.
+    let (px, py) = (x + w * 0.3, y + h * (30.0 * 6.0 - 2.5) / 842.0);
+    for _ in 0..2 {
+        rt.pointer_down(px, py);
+        rt.pointer_up(px, py);
+        rt.frame(0.05);
+    }
+    settle(&mut rt);
+    assert_eq!(rt.state.letter.line(), 30);
+    save(&mut rt, "latex", "back.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
+    // With a key on the pages: the place in the upper part of the window.
+    rt.update(|_: &mut Host, tx: &mut Tx| tx.focus("pdf/pages", true));
+    settle(&mut rt);
+    press(&mut rt, Key::Enter);
+    let line = rt.state.letter.line();
+    assert!((30..70).contains(&line), "{line}");
+    chord(&mut rt, Key::Enter, COMMAND);
+    assert!(rt.state.letter.is_building());
+}
+
+/// `LTX-033`, `LTX-020`, `LTX-022`: the formula at the caret shows at once, what stays open is said
+/// while it is written, and the list at the caret works with the keys.
+#[test]
+fn ltx033_a_quick_look_and_help_while_writing() {
+    let mut rt = host(true);
+    assert!(!shows(&mut rt, "fraction"));
+    rt.state.letter.go_to(6);
+    settle(&mut rt);
+    for _ in 0..13 {
+        press(&mut rt, Key::Right);
+    }
+    assert!(shows(&mut rt, "fraction a over b"), "{:?}", names(&mut rt));
+    save(
+        &mut rt,
+        "latex",
+        "formula.png",
+        (2.0 * SIZE.0, 2.0 * SIZE.1),
+    );
+    rt.state.letter.go_to(8);
+    settle(&mut rt);
+    assert!(shows(&mut rt, "No open brackets"));
+    // A sign beside a line takes no focus from the text.
+    let note = LatexNote::new(LatexNoteKind::Warning, Some(9), "Something.");
+    rt.state.letter.set_notes(vec![note]);
+    settle(&mut rt);
+    for letter in ["\\", "b", "e", "g", "i", "n", "{", "i", "t"] {
+        write(&mut rt, letter);
+    }
+    save(&mut rt, "latex", "list.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
+    assert!(shows(&mut rt, "itemize"));
+    press(&mut rt, Key::Tab);
+    let text = rt.state.letter.text();
+    assert!(
+        text.contains("\\begin{itemize}\n  \\item \n\\end{itemize}"),
+        "{text}"
+    );
+    write(&mut rt, "\\textbf{");
+    assert!(shows(&mut rt, "Nothing closes this bracket"));
+    save(&mut rt, "latex", "open.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
+}

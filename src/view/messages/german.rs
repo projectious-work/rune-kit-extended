@@ -59,6 +59,8 @@ use super::ExportMessages;
 use super::GraphMessages;
 #[cfg(feature = "data-grid")]
 use super::GridTexts;
+#[cfg(feature = "latex")]
+use super::LatexMessages;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
 #[cfg(feature = "maps")]
@@ -165,6 +167,8 @@ mod export;
 #[cfg(feature = "data-grid")]
 mod grid;
 mod labels;
+#[cfg(feature = "latex")]
+mod latex;
 mod library;
 #[cfg(feature = "maps")]
 mod map;
@@ -287,6 +291,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CommentMessages::german())
         .with_ext(MarkMessages::german());
+    #[cfg(feature = "latex")]
+    let kit = kit.with_ext(LatexMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]

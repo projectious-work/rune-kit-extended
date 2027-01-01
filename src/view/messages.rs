@@ -137,6 +137,10 @@ mod comments;
 mod editor;
 #[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 pub use comments::CommentMessages;
+#[cfg(feature = "latex")]
+mod latex;
+#[cfg(feature = "latex")]
+pub use latex::LatexMessages;
 #[cfg(feature = "marks")]
 mod marks;
 #[cfg(feature = "editors")]

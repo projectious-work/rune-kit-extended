@@ -141,6 +141,9 @@ impl fmt::Debug for PageViewEvent {
     }
 }
 
+/// The most areas of a place.
+const PLACES: usize = 200;
+
 /// One page that was asked for.
 #[derive(Clone)]
 struct Slot {
@@ -185,6 +188,10 @@ pub struct PageViewState {
     pub(super) found: Found,
     /// The search whose first match is to come into view.
     pub(super) arrived: Option<RequestId>,
+    /// A place that the host shows, and whether it is still to come into view.
+    pub(super) place: Option<(usize, Vec<[f32; 4]>)>,
+    pub(super) places: u64,
+    pub(super) goes: bool,
     /// Whether the search shows in a narrow view.
     pub(super) finding: bool,
     /// The buttons of a narrow view.
@@ -221,9 +228,31 @@ impl PageViewState {
             search: TextEdit::default(),
             found: Found::Nothing,
             arrived: None,
+            place: None,
+            places: 0,
+            goes: false,
             finding: false,
             tools: Fold::default(),
         }
+    }
+
+    /// Brings a place into view and shows it, such as what a line of the source made: areas of a page,
+    /// each with its left and top edge, its width and its height in shares of the page. It stays until
+    /// [`Self::hide_place`]. Pages that are not there and areas that are no numbers show nothing.
+    pub fn show_place(&mut self, page: usize, mut areas: Vec<[f32; 4]>) {
+        areas.retain(|area| area.iter().all(|v| v.is_finite()));
+        areas.truncate(PLACES);
+        if page < self.document.pages().len() {
+            self.place = Some((page, areas));
+            self.places += 1;
+            self.goes = true;
+        }
+    }
+
+    /// Takes the place away that [`Self::show_place`] shows.
+    pub fn hide_place(&mut self) {
+        self.place = None;
+        self.goes = false;
     }
 
     /// The document.

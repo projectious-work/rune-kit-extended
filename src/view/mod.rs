@@ -35,6 +35,8 @@ pub mod files;
 pub mod graph;
 #[cfg(feature = "data-grid")]
 pub mod grid;
+#[cfg(feature = "latex")]
+pub mod latex;
 #[cfg(feature = "maps")]
 pub mod map;
 #[cfg(feature = "marks")]
