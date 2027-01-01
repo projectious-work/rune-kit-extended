@@ -2,6 +2,7 @@
 //! may stand without quotes, with single quotes, comments and a comma after the last value.
 
 use std::iter::Peekable;
+use std::ops::Range;
 use std::str::Chars;
 
 use crate::model::base::ModelError;
@@ -68,10 +69,11 @@ pub(super) enum Loose {
     Object(Vec<(String, Loose)>),
     List(Vec<Loose>),
     Text(String),
-    /// A whole number from 0 on, which is exact.
-    Whole(u64),
+    /// A whole number from 0 on, which is exact, and its bytes in the text.
+    Whole(u64, Range<usize>),
     Number(f64),
-    /// `true`, `false` and `null`.
+    Flag(bool),
+    /// `null`.
     Other,
 }
 
@@ -93,11 +95,16 @@ impl Loose {
 
     pub(super) fn number(&self) -> Option<f64> {
         match self {
-            Loose::Whole(n) => Some(*n as f64),
+            Loose::Whole(n, _) => Some(*n as f64),
             Loose::Number(n) => Some(*n),
             Loose::Text(words) => words.trim().parse().ok(),
             _ => None,
         }
+    }
+
+    /// Whether it is `true`.
+    pub(super) fn is_on(&self) -> bool {
+        *self == Loose::Flag(true)
     }
 
     /// The words of a text, a number, or a list such as `['tspan', {..}, 'words']`, which WaveDrom
@@ -105,20 +112,22 @@ impl Loose {
     pub(super) fn words(&self) -> String {
         match self {
             Loose::Text(words) => words.clone(),
-            Loose::Whole(n) => n.to_string(),
+            Loose::Whole(n, _) => n.to_string(),
             Loose::Number(n) => n.to_string(),
             Loose::List(all) => {
                 let sign = |v: &&Loose| matches!(v, Loose::Text(t) if t == "tspan" || t == "text");
                 let skip = usize::from(all.first().as_ref().is_some_and(sign));
                 all[skip..].iter().map(Loose::words).collect()
             }
-            Loose::Object(_) | Loose::Other => String::new(),
+            Loose::Object(_) | Loose::Flag(_) | Loose::Other => String::new(),
         }
     }
 }
 
 struct Reader<'a> {
     rest: Peekable<Chars<'a>>,
+    /// The bytes that were read.
+    at: usize,
     line: usize,
     column: usize,
     values: usize,
@@ -131,6 +140,7 @@ pub(super) fn read(text: &str) -> Result<Loose, WaveError> {
     }
     let mut reader = Reader {
         rest: text.chars().peekable(),
+        at: 0,
         line: 1,
         column: 1,
         values: 0,
@@ -157,6 +167,7 @@ pub(super) fn read(text: &str) -> Result<Loose, WaveError> {
 impl Reader<'_> {
     fn next(&mut self) -> Option<char> {
         let c = self.rest.next()?;
+        self.at += c.len_utf8();
         if c == '\n' {
             self.line += 1;
             self.column = 1;
@@ -239,16 +250,19 @@ impl Reader<'_> {
             }
             '"' | '\'' => self.quoted().map(Loose::Text),
             _ => {
+                let from = self.at;
                 let word = self.bare()?;
                 match word.as_str() {
-                    "true" | "false" | "null" | "undefined" => Ok(Loose::Other),
+                    "true" => Ok(Loose::Flag(true)),
+                    "false" => Ok(Loose::Flag(false)),
+                    "null" | "undefined" => Ok(Loose::Other),
                     word => {
                         let whole = match word.strip_prefix("0x") {
                             Some(hex) => u64::from_str_radix(hex, 16).ok(),
                             None => word.parse().ok(),
                         };
                         if let Some(whole) = whole {
-                            return Ok(Loose::Whole(whole));
+                            return Ok(Loose::Whole(whole, from..self.at));
                         }
                         let number = word.parse().ok().filter(|n: &f64| n.is_finite());
                         number.map(Loose::Number).ok_or(WaveFault::Syntax)

@@ -1,5 +1,7 @@
 //! Resources and who works on which task (`PLV-001`, `PLV-002`).
 
+use std::sync::Arc;
+
 use super::{Plan, unique};
 use crate::model::base::{Id, ModelError};
 use crate::model::time::WorkCalendar;
@@ -187,8 +189,8 @@ impl Plan {
         if let Some(index) = assignments.iter().position(|a| !a.in_range()) {
             return Err(ModelError::InvalidUnits { index });
         }
-        self.resources = resources;
-        self.assignments = assignments;
+        self.resources = Arc::new(resources);
+        self.assignments = Arc::new(assignments);
         self.assigned = assigned;
         Ok(self)
     }

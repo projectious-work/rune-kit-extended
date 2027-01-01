@@ -16,6 +16,7 @@ mod nets;
 mod symbols;
 #[cfg(test)]
 mod tests;
+mod text;
 pub(super) mod write;
 
 /// The most parts of a [`Circuit`].

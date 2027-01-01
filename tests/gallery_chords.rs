@@ -50,16 +50,16 @@ fn open(dark: bool, theme: Theme, size: (f32, f32)) -> Runtime<Gallery> {
 #[test]
 fn pictures() {
     let looks = [
-        ("light", false, Theme::Neutral, (1200.0, 3600.0)),
-        ("dark", true, Theme::Neutral, (1200.0, 3600.0)),
-        ("projectious", false, Theme::Projectious, (1200.0, 3600.0)),
+        ("light", false, Theme::Neutral, (1200.0, 4400.0)),
+        ("dark", true, Theme::Neutral, (1200.0, 4400.0)),
+        ("projectious", false, Theme::Projectious, (1200.0, 4400.0)),
         (
             "projectious-dark",
             true,
             Theme::Projectious,
-            (1200.0, 3600.0),
+            (1200.0, 4400.0),
         ),
-        ("phone", false, Theme::Neutral, (360.0, 4600.0)),
+        ("phone", false, Theme::Neutral, (360.0, 8400.0)),
     ];
     for (name, dark, theme, size) in looks {
         save(&mut open(dark, theme, size), size, "chords-page", name);
@@ -81,7 +81,7 @@ fn items(rt: &Runtime<Gallery>) -> Vec<String> {
 /// The song moves to another key, and other names and strings can be chosen.
 #[test]
 fn a_song_moves_to_another_key() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 3600.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 4400.0));
     rt.click("chord-song/higher");
     rt.click("chord-song/higher");
     settle(&mut rt);
@@ -101,7 +101,7 @@ fn a_song_moves_to_another_key() {
 /// The marked beat goes on and back.
 #[test]
 fn a_visitor_steps_through_the_beats() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 3600.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 4400.0));
     assert_eq!(shown(&rt, "riff/said"), "No beat is marked.");
     for _ in 0..3 {
         rt.click("riff/on");
@@ -117,7 +117,7 @@ fn a_visitor_steps_through_the_beats() {
 /// song.
 #[test]
 fn a_song_of_the_user() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 3600.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 4400.0));
     assert_eq!(shown(&rt, "own-song/said"), "Everything was read.");
     write(&mut rt, "La [Em]la");
     assert_eq!(shown(&rt, "own-song/said"), "Everything was read.");
@@ -131,7 +131,7 @@ fn a_song_of_the_user() {
 
 /// Writes over what the field holds.
 fn write(rt: &mut Runtime<Gallery>, text: &str) {
-    rt.click("own-song/field");
+    rt.click("own-song/source/text");
     let mut all = KeyEvent::from(Key::Command('a'));
     all.mods.ctrl = true;
     rt.key(all);

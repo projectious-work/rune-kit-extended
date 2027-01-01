@@ -3,11 +3,13 @@
 
 mod axes;
 mod draw;
+mod formula;
 mod mark;
 mod place;
 mod room;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use std::collections::BTreeMap;
 
@@ -17,6 +19,7 @@ pub use axes::SchoolAxes;
 pub use mark::{FigureMark, FigureTone};
 pub use place::FigurePoint;
 
+pub(super) use formula::FUNCTIONS;
 pub(crate) use mark::Kind;
 pub(crate) use room::{free_direction, wedge_distance};
 
@@ -58,6 +61,11 @@ impl Figure {
     /// finite number or too far away, and [`ModelError::InvalidDomain`] for a construction without
     /// a result, such as the crossing of parallel lines.
     pub fn new(points: Vec<FigurePoint>, marks: Vec<FigureMark>) -> Result<Figure, ModelError> {
+        Figure::unfitted(points, marks)?.fits()
+    }
+
+    /// The same without a check of how wide it is, which depends on the units.
+    fn unfitted(points: Vec<FigurePoint>, marks: Vec<FigureMark>) -> Result<Figure, ModelError> {
         let limit = |limit| Err(ModelError::LimitExceeded { limit });
         if points.len() > MOST_FIGURE_POINTS {
             return limit("figure_points");
@@ -106,7 +114,7 @@ impl Figure {
             unit_name: String::new(),
         };
         figure.check_marks()?;
-        figure.fits()
+        Ok(figure)
     }
 
     /// Adds axes as in a school book, which cross at zero. Curves end at their ranges.

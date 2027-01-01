@@ -1,218 +1,171 @@
-//! The figures and the diagrams of sets on the page `geometry`, with made-up data. The tests of the
-//! view draw them too.
-
-use rune_kit_extended::model::base::ModelError;
-use rune_kit_extended::model::drawing::{
-    Figure, FigureMark as Mark, FigurePoint as Point, FigureTone, SchoolAxes, SetItem, SetRegion,
-    Sets,
-};
-
-const BLUE: FigureTone = FigureTone::Series(0);
-const SECOND: FigureTone = FigureTone::Series(1);
-const THIRD: FigureTone = FigureTone::Series(2);
+//! The texts of the figures and the diagrams of sets on the page `geometry`, with made-up data. The tests
+//! of the view draw them too.
 
 /// A right triangle with its angles and lengths.
-pub fn triangle() -> Result<Figure, ModelError> {
-    let points = vec![
-        Point::at("A", [0.0, 0.0]),
-        Point::at("B", [4.0, 0.0]),
-        Point::at("C", [0.0, 3.0]),
-    ];
-    let marks = vec![
-        Mark::polygon(&["A", "B", "C"]).filled().tone(BLUE),
-        Mark::angle(["B", "A", "C"]),
-        Mark::angle(["C", "B", "A"]).filled().tone(SECOND),
-        Mark::angle(["A", "C", "B"]).filled().tone(THIRD),
-        Mark::length(["A", "B"]),
-        Mark::length(["C", "A"]),
-        Mark::length(["B", "C"]),
-    ];
-    let figure = Figure::new(points, marks)?.units([68.0; 2])?;
-    Ok(figure.unit_name("cm"))
-}
+pub const TRIANGLE: &str = r#"scale 68
+unit "cm"
+
+A at 0, 0
+B at 4, 0
+C at 0, 3
+
+polygon A, B, C filled color 1
+angle B, A, C
+angle C, B, A filled color 2
+angle A, C, B filled color 3
+length A, B
+length C, A
+length B, C
+"#;
 
 /// The three medians of a triangle, which cross in one point, and one height.
-pub fn medians() -> Result<Figure, ModelError> {
-    let points = vec![
-        Point::at("A", [0.0, 0.0]),
-        Point::at("B", [6.0, 0.0]),
-        Point::at("C", [2.0, 4.0]),
-        Point::between("D", ["A", "B"], 0.5),
-        Point::between("E", ["B", "C"], 0.5),
-        Point::between("F", ["C", "A"], 0.5),
-        Point::crossing("S", ["A", "E"], ["B", "F"]).dot(),
-        Point::foot("H", "C", ["A", "B"]),
-    ];
-    let marks = vec![
-        Mark::polygon(&["A", "B", "C"]),
-        Mark::segment(["A", "E"]).tone(BLUE),
-        Mark::segment(["B", "F"]).tone(BLUE),
-        Mark::segment(["C", "D"]).tone(BLUE),
-        Mark::segment(["C", "H"])
-            .tone(FigureTone::Help)
-            .dashed()
-            .text("h"),
-        Mark::angle(["B", "H", "C"]),
-        Mark::equal(["A", "D"], 1),
-        Mark::equal(["D", "B"], 1),
-        Mark::equal(["B", "E"], 2),
-        Mark::equal(["E", "C"], 2),
-        Mark::equal(["C", "F"], 3),
-        Mark::equal(["F", "A"], 3),
-        Mark::brace(["A", "B"], "c = 6"),
-    ];
-    Figure::new(points, marks)?.units([54.0; 2])
-}
+pub const MEDIANS: &str = r#"scale 54
+
+A at 0, 0
+B at 6, 0
+C at 2, 4
+D between A, B 0.5
+E between B, C 0.5
+F between C, A 0.5
+S crossing A, E and B, F dot
+H foot C on A, B
+
+polygon A, B, C
+segment A, E color 1
+segment B, F color 1
+segment C, D color 1
+segment C, H "h" help dashed
+angle B, H, C
+equal A, D
+equal D, B
+equal B, E strokes 2
+equal E, C strokes 2
+equal C, F strokes 3
+equal F, A strokes 3
+brace A, B "c = 6"
+"#;
 
 /// The first construction of Euclid: two circles give a triangle with three equal sides.
-pub fn euclid() -> Result<Figure, ModelError> {
-    let points = vec![
-        Point::at("A", [0.0, 0.0]),
-        Point::at("B", [2.5, 0.0]),
-        Point::circles("C", ["A", "B"], ["B", "A"]),
-    ];
-    let marks = vec![
-        Mark::circle("A", "B").tone(FigureTone::Help),
-        Mark::circle("B", "A").tone(FigureTone::Help),
-        Mark::polygon(&["A", "B", "C"]).filled().tone(BLUE),
-        Mark::equal(["A", "B"], 1),
-        Mark::equal(["B", "C"], 1),
-        Mark::equal(["C", "A"], 1),
-    ];
-    Figure::new(points, marks)
-}
+pub const EUCLID: &str = r#"A at 0, 0
+B at 2.5, 0
+C circles A, B and B, A
+
+circle A, B help
+circle B, A help
+polygon A, B, C filled color 1
+equal A, B
+equal B, C
+equal C, A
+"#;
 
 /// Sine and cosine in the unit circle.
-pub fn unit_circle() -> Result<Figure, ModelError> {
-    let points = vec![
-        Point::at("O", [0.0, 0.0]).name(""),
-        Point::at("I", [1.0, 0.0]).name(""),
-        Point::turned("P", "I", "O", 35.0).dot(),
-        Point::foot("Q", "P", ["O", "I"]).name(""),
-    ];
-    let marks = vec![
-        Mark::circle("O", "I"),
-        Mark::angle(["I", "O", "P"]).text("α").filled().tone(THIRD),
-        Mark::segment(["O", "P"]).text("1"),
-        Mark::segment(["O", "Q"])
-            .text("cos α")
-            .tone(BLUE)
-            .other_side(),
-        Mark::segment(["Q", "P"])
-            .text("sin α")
-            .tone(SECOND)
-            .other_side(),
-    ];
-    let axes = SchoolAxes::new([-1.4, 1.4], [-1.2, 1.2]).grid();
-    Figure::new(points, marks)?.axes(axes)?.units([140.0; 2])
-}
+pub const UNIT_CIRCLE: &str = r#"scale 140
+axes -1.4 to 1.4, -1.2 to 1.2 grid
+
+O at 0, 0 ""
+I at 1, 0 ""
+P turned I about O 35 dot
+Q foot P on O, I ""
+
+circle O, I
+angle I, O, P "α" filled color 3
+segment O, P "1"
+segment O, Q "cos α" color 1 other-side
+segment Q, P "sin α" color 2 other-side
+"#;
 
 /// Three functions on the axes of a school book.
-pub fn curves() -> Result<Figure, ModelError> {
-    let points = vec![
-        Point::at("S", [1.0, -1.0]).dot(),
-        Point::at("N", [1.0 + 2f64.sqrt(), 0.0]).name("").dot(),
-        Point::at("M", [1.0 - 2f64.sqrt(), 0.0]).name("").dot(),
-    ];
-    let marks = vec![
-        Mark::function([-3.0, 5.0], |x| 0.5 * (x - 1.0).powi(2) - 1.0)
-            .text("f")
-            .tone(BLUE),
-        Mark::function([-3.0, 5.0], |x| 1.0 / x)
-            .text("g")
-            .tone(SECOND),
-        Mark::function([-3.0, 5.0], |x| 0.5 * x + 1.0)
-            .text("h")
-            .tone(THIRD)
-            .dashed(),
-    ];
-    let axes = SchoolAxes::new([-3.0, 5.0], [-2.5, 4.0]).grid();
-    Figure::new(points, marks)?.axes(axes)
-}
+pub const CURVES: &str = r#"axes -3 to 5, -2.5 to 4 grid
+
+S at 1, -1 dot
+N at 2.414214, 0 "" dot
+M at -0.414214, 0 "" dot
+
+curve 0.5(x - 1)^2 - 1 from -3 to 5 "f" color 1
+curve 1/x from -3 to 5 "g" color 2
+curve 0.5x + 1 from -3 to 5 "h" dashed color 3
+"#;
 
 /// The sum of two vectors.
-pub fn vectors() -> Result<Figure, ModelError> {
-    let points = vec![
-        Point::at("O", [0.0, 0.0]),
-        Point::at("A", [3.0, 1.0]).name(""),
-        Point::at("B", [1.0, 2.5]).name(""),
-        Point::at("C", [4.0, 3.5]).name(""),
-    ];
-    let marks = vec![
-        Mark::arrow(["O", "A"]).text("a").tone(BLUE),
-        Mark::arrow(["O", "B"]).text("b").tone(SECOND),
-        Mark::arrow(["O", "C"]).text("a + b").tone(THIRD),
-        Mark::segment(["A", "C"]).tone(FigureTone::Help).dashed(),
-        Mark::segment(["B", "C"]).tone(FigureTone::Help).dashed(),
-        Mark::angle(["A", "O", "B"]),
-    ];
-    Figure::new(points, marks)?.units([68.0; 2])
-}
+pub const VECTORS: &str = r#"scale 68
 
-fn items(names: &[&str]) -> Vec<SetItem> {
-    names.iter().map(|n| SetItem::new(*n, *n)).collect()
-}
+O at 0, 0
+A at 3, 1 ""
+B at 1, 2.5 ""
+C at 4, 3.5 ""
+
+arrow O, A "a" color 1
+arrow O, B "b" color 2
+arrow O, C "a + b" color 3
+segment A, C help dashed
+segment B, C help dashed
+angle A, O, B
+"#;
 
 /// Two sets with what is in them.
-pub fn animals() -> Result<Sets, ModelError> {
-    let regions = vec![
-        SetRegion::new(&["Mammals"]).entries(&["Horse", "Fox", "Mouse"]),
-        SetRegion::new(&["Swimmers"]).entries(&["Trout", "Shark"]),
-        SetRegion::new(&["Mammals", "Swimmers"]).entries(&["Dolphin", "Whale"]),
-        SetRegion::new(&[]).entries(&["Eagle"]),
-    ];
-    Ok(Sets::new(items(&["Mammals", "Swimmers"]), regions)?.around("Animals"))
-}
+pub const ANIMALS: &str = r#"around "Animals"
+M set "Mammals"
+S set "Swimmers"
+
+in M: Horse, Fox, Mouse
+in S: Trout, Shark
+in M, S: Dolphin, Whale
+outside: Eagle
+"#;
 
 /// Three sets of ideas, counted.
-pub fn ideas() -> Result<Sets, ModelError> {
-    let sets = ["Useful", "Possible", "Affordable"];
-    let [u, p, a] = sets;
-    let regions = vec![
-        SetRegion::new(&[u]).value(12.0),
-        SetRegion::new(&[p]).value(9.0),
-        SetRegion::new(&[a]).value(7.0),
-        SetRegion::new(&[u, p]).value(5.0),
-        SetRegion::new(&[u, a]).value(3.0),
-        SetRegion::new(&[p, a]).value(4.0),
-        SetRegion::new(&[u, p, a])
-            .value(2.0)
-            .entries(&["Build these now"]),
-    ];
-    Sets::new(items(&sets), regions)
-}
+pub const IDEAS: &str = r#"U set "Useful"
+P set "Possible"
+A set "Affordable"
+
+in U value 12
+in P value 9
+in A value 7
+in U, P value 5
+in U, A value 3
+in P, A value 4
+in U, P, A value 2: Build these now
+"#;
 
 /// What four people can do, for each combination of them.
-pub fn skills() -> Result<Sets, ModelError> {
-    let sets = ["Ada", "Ben", "Cleo", "Dan"];
-    let counts = [6, 5, 3, 4, 2, 4, 1, 7, 3, 2, 1, 5, 2, 1, 2];
-    let region = |(at, count): (usize, i32)| {
-        let mask = at + 1;
-        let inside = (0..sets.len()).filter(|n| mask & (1 << n) != 0);
-        let inside: Vec<&str> = inside.map(|n| sets[n]).collect();
-        SetRegion::new(&inside).value(f64::from(count))
-    };
-    let regions = counts.into_iter().enumerate().map(region).collect();
-    Sets::new(items(&sets), regions)
-}
+pub const SKILLS: &str = r#"Ada set
+Ben set
+Cleo set
+Dan set
+
+in Ada value 6
+in Ben value 5
+in Ada, Ben value 3
+in Cleo value 4
+in Ada, Cleo value 2
+in Ben, Cleo value 4
+in Ada, Ben, Cleo value 1
+in Dan value 7
+in Ada, Dan value 3
+in Ben, Dan value 2
+in Ada, Ben, Dan value 1
+in Cleo, Dan value 5
+in Ada, Cleo, Dan value 2
+in Ben, Cleo, Dan value 1
+in Ada, Ben, Cleo, Dan value 2
+"#;
 
 /// Two sets with areas as large as their numbers.
-pub fn readers() -> Result<Sets, ModelError> {
-    let (letter, shop) = ("Newsletter", "Customers");
-    let regions = vec![
-        SetRegion::new(&[letter]).value(1200.0),
-        SetRegion::new(&[shop]).value(340.0),
-        SetRegion::new(&[letter, shop]).value(160.0),
-    ];
-    Sets::in_proportion(items(&[letter, shop]), regions)
-}
+pub const READERS: &str = r#"in-proportion
+N set "Newsletter"
+C set "Customers"
+
+in N value 1200
+in C value 340
+in N, C value 160
+"#;
 
 /// What is in the first set and in at least one of the others.
-pub fn result() -> Result<Sets, ModelError> {
-    let regions = vec![
-        SetRegion::new(&["A", "B"]).marked(),
-        SetRegion::new(&["A", "C"]).marked(),
-        SetRegion::new(&["A", "B", "C"]).marked(),
-    ];
-    Sets::new(items(&["A", "B", "C"]), regions)
-}
+pub const RESULT: &str = r#"A set
+B set
+C set
+
+in A, B marked
+in A, C marked
+in A, B, C marked
+"#;

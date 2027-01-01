@@ -78,9 +78,17 @@ fn every_sample_is_drawn_light_dark_and_narrow() {
         ("dark", true, WIDE),
         ("narrow", false, NARROW),
     ] {
-        let mut rt = open(dark, size);
         for sample in 0..5 {
-            click(&mut rt, &format!("circuits/pick/{sample}"));
+            let mut rt = open(dark, size);
+            // The choice walks by arrow keys, because it rolls sideways on a phone.
+            click(&mut rt, "circuits/pick/0");
+            for _ in 0..sample {
+                rt.key(KeyEvent {
+                    key: Key::Right,
+                    mods: Mods::default(),
+                });
+                settle(&mut rt);
+            }
             for norm in ["us", "iec"] {
                 click(&mut rt, "circuits/do/norm");
                 picture(&mut rt, size, &format!("{sample}-{norm}-{name}"));
@@ -94,30 +102,30 @@ fn every_sample_is_drawn_light_dark_and_narrow() {
 fn cir012_the_inputs_change_the_values() {
     let mut rt = open(false, WIDE);
     click(&mut rt, "circuits/pick/2");
-    click(&mut rt, "circuits/do/c");
+    click(&mut rt, "circuits/do/set/C");
     assert_eq!(said(&rt, "circuits/said"), "Sum 1, Carry 1");
     click(&mut rt, "circuits/do/norm");
-    click(&mut rt, "circuits/do/a");
+    click(&mut rt, "circuits/do/set/A");
     assert_eq!(said(&rt, "circuits/said"), "Sum 0, Carry 1");
     // The latch: S goes away, Q stays; R clears it.
     click(&mut rt, "circuits/pick/3");
     for (input, told) in [
-        ("s", "Q 1, not Q 0"),
-        ("r", "Q 0, not Q 1"),
-        ("r", "Q 0, not Q 1"),
+        ("S", "Q 1, not Q 0"),
+        ("R", "Q 0, not Q 1"),
+        ("R", "Q 0, not Q 1"),
     ] {
-        click(&mut rt, &format!("circuits/do/{input}"));
+        click(&mut rt, &format!("circuits/do/set/{input}"));
         assert_eq!(said(&rt, "circuits/said"), told);
     }
     // The flip-flop follows D only while it is enabled.
     click(&mut rt, "circuits/pick/4");
     for (input, told) in [
-        ("d", "Q 0, not Q 1"),
-        ("enable", "Q 0, not Q 1"),
-        ("d", "Q 0, not Q 1"),
-        ("enable", "Q 1, not Q 0"),
+        ("D", "Q 0, not Q 1"),
+        ("Enable", "Q 0, not Q 1"),
+        ("D", "Q 0, not Q 1"),
+        ("Enable", "Q 1, not Q 0"),
     ] {
-        click(&mut rt, &format!("circuits/do/{input}"));
+        click(&mut rt, &format!("circuits/do/set/{input}"));
         assert_eq!(said(&rt, "circuits/said"), told);
     }
 }

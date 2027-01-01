@@ -1,5 +1,7 @@
 //! [`DiagramView`]: Mermaid text of the host, drawn by Rune's renderer.
 
+mod aid;
+
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;

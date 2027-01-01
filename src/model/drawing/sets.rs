@@ -6,6 +6,7 @@ mod outline;
 mod regions;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use crate::model::base::{Id, ModelError};
 

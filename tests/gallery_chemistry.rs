@@ -61,7 +61,7 @@ fn said(rt: &Runtime<Gallery>, key: &str) -> String {
 
 /// Puts `words` into the field in place of what it holds.
 fn write(rt: &mut Runtime<Gallery>, words: &str) {
-    rt.click("chemistry/source");
+    rt.click("chemistry/source/text");
     rest(rt);
     let mut all = KeyEvent::from(Key::Command('a'));
     all.mods.ctrl = true;
@@ -80,7 +80,7 @@ fn themed(theme: Theme, dark: bool, size: (u32, u32)) -> Runtime<Gallery> {
 /// `GAL-115`: the page shows its examples and draws what is written.
 #[test]
 fn gal115_the_page_draws_what_is_written() {
-    let mut rt = open(false, (1200, 3400));
+    let mut rt = open(false, (1200, 4600));
     for key in [
         "chemistry-balance",
         "chemistry-molecule-0",
@@ -91,22 +91,17 @@ fn gal115_the_page_draws_what_is_written() {
     ] {
         assert!(rt.find(key).is_some(), "{key}");
     }
-    assert_eq!(
-        said(&rt, "chemistry/said"),
-        "The drawing follows what you write."
-    );
+    assert_eq!(said(&rt, "chemistry/source/status"), "Drawn as written");
     write(&mut rt, "COc1cc(C=O)ccc1Zz");
     assert_eq!(
-        said(&rt, "chemistry/said"),
-        "There is no element with this name (character 16)."
+        said(&rt, "chemistry/source/status"),
+        "Line 1, column 16: There is no element with this symbol. The drawing shows the last state without \
+         a mistake."
     );
     // The last drawing stays.
     assert!(rt.find("chemistry-own").is_some());
     write(&mut rt, "c1ccccc1");
-    assert_eq!(
-        said(&rt, "chemistry/said"),
-        "The drawing follows what you write."
-    );
+    assert_eq!(said(&rt, "chemistry/source/status"), "Drawn as written");
 }
 
 /// The pictures of the specification: one example alone, two pixels for a point.
@@ -140,7 +135,7 @@ fn pictures_in_light_dark_and_narrow() {
             for dark in [false, true] {
                 scope.spawn(move || {
                     let shade = if dark { "dark" } else { "light" };
-                    for (size, name) in [((1200, 3300), "wide"), ((360, 5200), "narrow")] {
+                    for (size, name) in [((1200, 4600), "wide"), ((360, 8800), "narrow")] {
                         let mut rt = themed(theme, dark, size);
                         save(
                             &mut rt,

@@ -50,16 +50,16 @@ fn open(dark: bool, theme: Theme, size: (f32, f32)) -> Runtime<Gallery> {
 #[test]
 fn pictures() {
     let looks = [
-        ("light", false, Theme::Neutral, (1200.0, 2300.0)),
-        ("dark", true, Theme::Neutral, (1200.0, 2300.0)),
-        ("projectious", false, Theme::Projectious, (1200.0, 2300.0)),
+        ("light", false, Theme::Neutral, (1200.0, 3600.0)),
+        ("dark", true, Theme::Neutral, (1200.0, 3600.0)),
+        ("projectious", false, Theme::Projectious, (1200.0, 3600.0)),
         (
             "projectious-dark",
             true,
             Theme::Projectious,
-            (1200.0, 2300.0),
+            (1200.0, 3600.0),
         ),
-        ("phone", false, Theme::Neutral, (360.0, 3700.0)),
+        ("phone", false, Theme::Neutral, (360.0, 6900.0)),
     ];
     for (name, dark, theme, size) in looks {
         save(&mut open(dark, theme, size), size, "formulas-page", name);
@@ -74,7 +74,7 @@ fn shown(rt: &Runtime<Gallery>, key: &str) -> String {
 
 /// Writes over what the field holds.
 fn write(rt: &mut Runtime<Gallery>, text: &str) {
-    rt.click("formulas/field");
+    rt.click("formulas/source/text");
     let mut all = KeyEvent::from(Key::Command('a'));
     all.mods.ctrl = true;
     rt.key(all);
@@ -85,12 +85,12 @@ fn write(rt: &mut Runtime<Gallery>, text: &str) {
 /// What the user writes is shown and said; a mistake is named, and the last formula stays.
 #[test]
 fn a_formula_of_the_user() {
-    let mut rt = open(false, Theme::Neutral, (1200.0, 2300.0));
+    let mut rt = open(false, Theme::Neutral, (1200.0, 3600.0));
     assert!(shown(&rt, "formulas/said").ends_with("equals 0"));
     write(&mut rt, r"\sqrt{2}");
     assert_eq!(shown(&rt, "formulas/said"), "square root of 2");
     write(&mut rt, r"\sqrt{2");
-    assert_eq!(shown(&rt, "formulas/said"), "A brace has no partner.");
+    assert!(shown(&rt, "formulas/source/status").contains("A brace has no partner."));
     let all = rt.elements();
     let formula = all
         .iter()

@@ -39,6 +39,17 @@ pub(super) fn diagram(text: &str) -> Result<TimingDiagram, WaveError> {
     if let Some(wide) = number("config", "hscale") {
         diagram.wide = wide.clamp(1.0, 4.0) as f32;
     }
+    if let Some(long) = number("config", "step") {
+        let unit = part("config", "unit").map(Loose::words);
+        diagram = diagram.step(long, unit.unwrap_or_default());
+    }
+    for guide in root.get("guides").and_then(Loose::list).unwrap_or_default() {
+        let own = guide.list().unwrap_or(std::slice::from_ref(guide));
+        if let Some(at) = own.first().and_then(Loose::number) {
+            let words = own.get(1).map(Loose::words).unwrap_or_default();
+            diagram = diagram.guide(at as f32, words);
+        }
+    }
     Ok(diagram)
 }
 
@@ -82,6 +93,7 @@ impl Lanes {
     fn signal(&mut self, one: &Loose) -> Result<TimingSignal, WaveError> {
         let name = one.get("name").map(Loose::words).unwrap_or_default();
         let mut signal = TimingSignal::new(format!("signal-{}", self.signals), name);
+        signal.active_low = one.get("activeLow").is_some_and(Loose::is_on);
         let number = |name: &str| one.get(name).and_then(Loose::number);
         let period = number("period").unwrap_or(1.0) as f32;
         let mut data = match one.get("data") {
@@ -92,7 +104,7 @@ impl Lanes {
         .into_iter();
         let wave = match one.get("wave") {
             Some(Loose::Text(wave)) => wave.as_str(),
-            Some(Loose::Number(_) | Loose::Whole(_)) => {
+            Some(Loose::Number(_) | Loose::Whole(..)) => {
                 return Err(WaveFault::Missing("wave").into());
             }
             _ => "",

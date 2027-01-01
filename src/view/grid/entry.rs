@@ -260,6 +260,12 @@ impl<S: 'static> EntryEditor<S> {
             .child(head(&state.key, &self.label, tools, &texts, kit))
             .child(grid)
             .child(buttons)
-            .child(status(&state.key, state.mistake.clone(), &texts, kit))
+            .child(status(
+                &state.key,
+                state.mistake.clone(),
+                false,
+                &texts,
+                kit,
+            ))
     }
 }

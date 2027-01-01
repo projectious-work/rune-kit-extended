@@ -164,7 +164,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "algorithms" "Algorithms" >}} | Pseudocode with numbered lines, blocks and formulas, to read and to walk through |
 | {{< gallery-link "timing" "Timing and bit fields" >}} | Signals over time as in a data sheet, and registers and packets bit by bit |
 | {{< gallery-link "references" "References" >}} | Theorems, proofs, formulas, figures and tables with numbers, and references that follow them |
-| {{< gallery-link "alignment" "Alignment" >}} | Sequences of proteins or genes below each other, shaded by what they share |
+| {{< gallery-link "alignment" "Alignment" >}} | Proteins or genes row by row, shaded by what they share |
 | {{< gallery-link "membrane" "Membrane protein" >}} | The chain of a protein through a membrane, and each helix from above |
 | {{< gallery-link "phylogeny" "Phylogeny" >}} | Who descends from whom, and how long ago |
 | {{< gallery-link "pedigree" "Pedigree" >}} | A family over generations and who has a condition |

@@ -1,179 +1,121 @@
 //! The page `quantum-circuits`: well-known quantum circuits.
 
-use rune_kit_extended::model::base::ModelError;
-use rune_kit_extended::model::drawing::{
-    QuantumBracket, QuantumCircuit, QuantumFrame, QuantumStep as Step, QuantumWire as Wire, Tone,
-};
-use rune_kit_extended::view::graph::DrawingState;
+use rune_kit_extended::model::drawing::QuantumCircuit;
 
-use super::{Sample, Shelf};
+use super::Shelf;
+use super::written::Texts;
 
-struct Circuits {
-    samples: Vec<Sample>,
-}
+/// Moves a state to another qubit with a shared pair and two bits.
+const TELEPORT: &str = r#"message qubit "$|\psi\rangle$"
+alice qubit "$|0\rangle$"
+bob qubit "$|0\rangle$" end "$|\psi\rangle$"
 
-impl Shelf for Circuits {
-    fn samples(&self) -> &[Sample] {
-        &self.samples
-    }
+h1 gate "$H$" on alice
+pair not on bob if alice
+join not on alice if message
+h2 gate "$H$" on message
+m1 measure on message
+m2 measure on alice
+x gate "$X$" on bob if alice
+z gate "$Z$" on bob if message
 
-    fn samples_mut(&mut self) -> &mut [Sample] {
-        &mut self.samples
-    }
-}
+shared frame "Shared pair" from h1 to pair color 1
+bell frame "Bell measurement" from join to m2 color 2
+"#;
 
-type Made = Result<QuantumCircuit, ModelError>;
+/// The quantum Fourier transform of three qubits.
+const FOURIER: &str = r#"q1 qubit "$|x_1\rangle$"
+q2 qubit "$|x_2\rangle$"
+q3 qubit "$|x_3\rangle$"
+
+h1 gate "$H$" on q1
+r12 gate "$R_2$" on q1 if q2
+r13 gate "$R_3$" on q1 if q3
+first slice "First qubit"
+h2 gate "$H$" on q2
+r23 gate "$R_2$" on q2 if q3
+second slice "Second qubit"
+h3 gate "$H$" on q3
+order swap on q1, q3 note "Order"
+
+bracket after q1 to q3 "$\mathrm{QFT}|x\rangle$"
+"#;
+
+/// Whether a function of one bit is constant, with a single question.
+const DEUTSCH: &str = r#"x qubit "$|0\rangle$"
+y qubit "$|1\rangle$"
+c bit "$c$" end "$f(0)\oplus f(1)$"
+
+h1 gate "$H$" on x
+h2 gate "$H$" on y
+oracle gate "$U_f$" on x, y color 1 ports "$x$", "$y$" -> "$x$", "$y\oplus f(x)$"
+h3 gate "$H$" on x
+rest discard on y
+result measure on x into c
+"#;
+
+/// Reads the phase that a gate gives to a state, bit by bit.
+const PHASE: &str = r#"t1 qubit "$|0\rangle$"
+more wires-left-out
+t2 qubit "$|0\rangle$"
+t3 qubit "$|0\rangle$"
+u qubit "$|u\rangle$" end "$|u\rangle$" many "$m$"
+
+h1 gate "$H$" on t1
+h2 gate "$H$" on t2
+h3 gate "$H$" on t3
+u1 gate "$U^{2^0}$" on u if t3
+u2 gate "$U^{2^1}$" on u if t2
+dots steps-left-out
+u3 gate "$U^{2^{t-1}}$" on u if t1
+inverse gate "$\mathrm{QFT}^\dagger$" on t1, t2, t3 color 1
+m1 measure on t1
+m2 measure on t2
+m3 measure on t3
+
+bracket before t1 to t3 "$t$ qubits"
+bracket after t1 to t3 "$\tilde{\varphi}$"
+"#;
+
+/// Finds a flipped bit with two more qubits and turns it back.
+const ERRORS: &str = r#"a qubit "$|\psi\rangle$" end "$|\psi\rangle$"
+b qubit "$|0\rangle$"
+c qubit "$|0\rangle$"
+s1 qubit "" later
+s2 qubit "" later
+
+e1 not on b if a
+e2 not on c if a
+noise gate "Noise" on a, b, c bad
+p1 prepare "$|0\rangle$" on s1
+p2 prepare "$|0\rangle$" on s2
+s1a not on s1 if a
+s1b not on s1 if b
+s2b not on s2 if b
+s2c not on s2 if c
+m1 measure on s1
+m2 measure on s2
+xa gate "$X$" on a if s1 if-not s2
+xb gate "$X$" on b if s1, s2
+xc gate "$X$" on c if s2 if-not s1
+
+encode frame "Encode" from e1 to e2 color 1
+find frame "Find the error" from p1 to m2 color 2
+mend frame "Turn it back" from xa to xc color 3
+"#;
 
 /// The drawings of the page.
 pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
-    let made: [(&str, &str, Made); 5] = [
-        ("Teleport", "quantum-teleport", teleport()),
-        ("Fourier", "quantum-fourier", fourier()),
-        ("Deutsch", "quantum-deutsch", deutsch()),
-        ("Phase", "quantum-phase", estimate()),
-        ("Errors", "quantum-errors", errors()),
+    let all = [
+        ("Teleport", "quantum-teleport", TELEPORT),
+        ("Fourier", "quantum-fourier", FOURIER),
+        ("Deutsch", "quantum-deutsch", DEUTSCH),
+        ("Phase", "quantum-phase", PHASE),
+        ("Errors", "quantum-errors", ERRORS),
     ];
-    let samples = made.into_iter().map(|(name, key, circuit)| {
-        let circuit = circuit.ok()?.formulas();
-        Some(Sample::new(name, DrawingState::new(key, circuit)))
+    let mut texts = all.into_iter();
+    let page = texts.try_fold(Texts::default(), |page, (name, key, text)| {
+        page.with::<QuantumCircuit>(name, key, text)
     });
-    let samples = samples.collect::<Option<Vec<_>>>()?;
-    Some(Box::new(Circuits { samples }))
-}
-
-const ZERO: &str = r"$|0\rangle$";
-
-/// Moves a state to another qubit with a shared pair and two bits.
-fn teleport() -> Made {
-    let wires = vec![
-        Wire::qubit("message", r"$|\psi\rangle$"),
-        Wire::qubit("alice", ZERO),
-        Wire::qubit("bob", ZERO).ending(r"$|\psi\rangle$"),
-    ];
-    let steps = vec![
-        Step::gate("h1", "$H$", ["alice"]),
-        Step::not("pair", ["bob"]).controlled_by(["alice"]),
-        Step::not("join", ["alice"]).controlled_by(["message"]),
-        Step::gate("h2", "$H$", ["message"]),
-        Step::measure("m1", ["message"]),
-        Step::measure("m2", ["alice"]),
-        Step::gate("x", "$X$", ["bob"]).controlled_by(["alice"]),
-        Step::gate("z", "$Z$", ["bob"]).controlled_by(["message"]),
-    ];
-    let frames = vec![
-        QuantumFrame::new("shared", "Shared pair", "h1", "pair").tone(Tone::Series(0)),
-        QuantumFrame::new("bell", "Bell measurement", "join", "m2").tone(Tone::Series(1)),
-    ];
-    QuantumCircuit::new(wires, steps)?.framed(frames)
-}
-
-/// The quantum Fourier transform of three qubits.
-fn fourier() -> Made {
-    let wires = (1..=3)
-        .map(|n| Wire::qubit(format!("q{n}"), format!(r"$|x_{n}\rangle$")))
-        .collect();
-    let turn = |id: &str, by: usize, on: &str, control: &str| {
-        Step::gate(id, format!("$R_{by}$"), [on]).controlled_by([control])
-    };
-    let steps = vec![
-        Step::gate("h1", "$H$", ["q1"]),
-        turn("r12", 2, "q1", "q2"),
-        turn("r13", 3, "q1", "q3"),
-        Step::slice("first", "First qubit"),
-        Step::gate("h2", "$H$", ["q2"]),
-        turn("r23", 2, "q2", "q3"),
-        Step::slice("second", "Second qubit"),
-        Step::gate("h3", "$H$", ["q3"]),
-        Step::swap("order", "q1", "q3").noted("Order"),
-    ];
-    let out = QuantumBracket::after(r"$\mathrm{QFT}|x\rangle$", "q1", "q3");
-    QuantumCircuit::new(wires, steps)?.bracketed(vec![out])
-}
-
-/// Whether a function of one bit is constant, with a single question.
-fn deutsch() -> Made {
-    let wires = vec![
-        Wire::qubit("x", ZERO),
-        Wire::qubit("y", r"$|1\rangle$"),
-        Wire::bit("c", "$c$").ending(r"$f(0)\oplus f(1)$"),
-    ];
-    let steps = vec![
-        Step::gate("h1", "$H$", ["x"]),
-        Step::gate("h2", "$H$", ["y"]),
-        Step::gate("oracle", "$U_f$", ["x", "y"])
-            .ports(["$x$", "$y$"], ["$x$", r"$y\oplus f(x)$"])
-            .tone(Tone::Series(0)),
-        Step::gate("h3", "$H$", ["x"]),
-        Step::discard("rest", "y"),
-        Step::measure("result", ["x"]).into_bit("c"),
-    ];
-    QuantumCircuit::new(wires, steps)
-}
-
-/// Reads the phase that a gate gives to a state, bit by bit.
-fn estimate() -> Made {
-    let wires = vec![
-        Wire::qubit("t1", ZERO),
-        Wire::omitted("more"),
-        Wire::qubit("t2", ZERO),
-        Wire::qubit("t3", ZERO),
-        Wire::qubit("u", r"$|u\rangle$")
-            .many("$m$")
-            .ending(r"$|u\rangle$"),
-    ];
-    let steps = vec![
-        Step::gate("h1", "$H$", ["t1"]),
-        Step::gate("h2", "$H$", ["t2"]),
-        Step::gate("h3", "$H$", ["t3"]),
-        Step::gate("u1", "$U^{2^0}$", ["u"]).controlled_by(["t3"]),
-        Step::gate("u2", "$U^{2^1}$", ["u"]).controlled_by(["t2"]),
-        Step::omitted("dots"),
-        Step::gate("u3", "$U^{2^{t-1}}$", ["u"]).controlled_by(["t1"]),
-        Step::gate("inverse", r"$\mathrm{QFT}^\dagger$", ["t1", "t2", "t3"]).tone(Tone::Series(0)),
-        Step::measure("m1", ["t1"]),
-        Step::measure("m2", ["t2"]),
-        Step::measure("m3", ["t3"]),
-    ];
-    let counted = QuantumBracket::before("$t$ qubits", "t1", "t3");
-    let phase = QuantumBracket::after(r"$\tilde{\varphi}$", "t1", "t3");
-    QuantumCircuit::new(wires, steps)?.bracketed(vec![counted, phase])
-}
-
-/// Finds a flipped bit with two more qubits and turns it back.
-fn errors() -> Made {
-    let wires = vec![
-        Wire::qubit("a", r"$|\psi\rangle$").ending(r"$|\psi\rangle$"),
-        Wire::qubit("b", ZERO),
-        Wire::qubit("c", ZERO),
-        Wire::qubit("s1", "").later(),
-        Wire::qubit("s2", "").later(),
-    ];
-    let cnot = |id: &str, on: &str, control: &str| Step::not(id, [on]).controlled_by([control]);
-    let fix = |id: &str, on: &str| Step::gate(id, "$X$", [on]);
-    let steps = vec![
-        cnot("e1", "b", "a"),
-        cnot("e2", "c", "a"),
-        Step::gate("noise", "Noise", ["a", "b", "c"]).tone(Tone::Bad),
-        Step::prepare("p1", ZERO, "s1"),
-        Step::prepare("p2", ZERO, "s2"),
-        cnot("s1a", "s1", "a"),
-        cnot("s1b", "s1", "b"),
-        cnot("s2b", "s2", "b"),
-        cnot("s2c", "s2", "c"),
-        Step::measure("m1", ["s1"]),
-        Step::measure("m2", ["s2"]),
-        fix("xa", "a")
-            .controlled_by(["s1"])
-            .controlled_by_zero(["s2"]),
-        fix("xb", "b").controlled_by(["s1", "s2"]),
-        fix("xc", "c")
-            .controlled_by(["s2"])
-            .controlled_by_zero(["s1"]),
-    ];
-    let frames = vec![
-        QuantumFrame::new("encode", "Encode", "e1", "e2").tone(Tone::Series(0)),
-        QuantumFrame::new("find", "Find the error", "p1", "m2").tone(Tone::Series(1)),
-        QuantumFrame::new("mend", "Turn it back", "xa", "xc").tone(Tone::Series(2)),
-    ];
-    QuantumCircuit::new(wires, steps)?.framed(frames)
+    Some(Box::new(page?))
 }

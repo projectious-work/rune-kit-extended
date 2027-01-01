@@ -1,16 +1,26 @@
 //! The page `algorithms`: pseudocode with numbered lines, blocks and formulas (`algorithms@v1`).
 
-use rune::{El, TextEdit, Tx, col};
-use rune_kit_extended::model::algorithm::{Algorithm, Step, StepKind};
-use rune_kit_extended::rune_kit::{Kit, TextArea};
+use rune::{El, col};
+use rune_kit_extended::model::algorithm::Algorithm;
+use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::algorithm::AlgorithmView;
 use rune_kit_extended::view::messages::AlgorithmMessages;
 
 use super::patterns::{button, note, words};
+use super::written::{self, COLUMN_ROWS, Kind, Written};
 use super::{Gallery, export, layout, shell, space};
 
 /// The two numbers of the walk.
 const NUMBERS: (u32, u32) = (48, 18);
+
+const EUCLID: &str = r"\caption{Greatest common divisor}
+\Input two whole numbers $a$ and $b$
+\While{$b \ne 0$}
+  \State $r \gets a \bmod b$ \Comment{what is left of the division}
+  \State $a \gets b$
+  \State $b \gets r$
+\EndWhile
+\State \Return $a$";
 
 const SEARCH: &str = r"\caption{Binary search}
 \Require a sorted list $A$ of $n$ numbers and a number $x$
@@ -38,31 +48,43 @@ const FIRST: &str = r"\caption{Sum of a list}
 \EndFor
 \State \Return $s$";
 
-/// The state of the page.
-pub struct Algorithms {
-    euclid: Option<Algorithm>,
-    walked: usize,
-    search: Option<Algorithm>,
-    numbers: bool,
-    ends: bool,
-    edit: TextEdit,
-    /// The last text that was an algorithm.
-    shown: Option<Algorithm>,
-    wrong: Option<String>,
+static CODE: Kind<Algorithm> = Kind {
+    label: "Algorithm",
+    read: |text| {
+        let words = AlgorithmMessages::default();
+        Algorithm::parse(text).map_err(|error| error.mistake(text, words.reason(error.fault())))
+    },
+    suggest: |text, caret| Algorithm::suggest(text, caret, &str::to_owned),
+    hints: |_| Algorithm::hints(&str::to_owned),
+};
+
+/// A text with the last algorithm that it was.
+struct Shown {
+    text: Written<Algorithm>,
+    last: Option<Algorithm>,
 }
 
-/// The algorithm as a host builds it from steps.
-fn euclid() -> Option<Algorithm> {
-    let steps = [
-        Step::new(StepKind::Input, "two whole numbers $a$ and $b$"),
-        Step::new(StepKind::While, r"$b \ne 0$"),
-        Step::new(StepKind::State, r"$r \gets a \bmod b$").comment("what is left of the division"),
-        Step::new(StepKind::State, r"$a \gets b$"),
-        Step::new(StepKind::State, r"$b \gets r$"),
-        Step::new(StepKind::EndWhile, ""),
-        Step::new(StepKind::Return, "$a$"),
-    ];
-    Algorithm::new("Greatest common divisor", &steps).ok()
+impl Shown {
+    fn new(mut text: Written<Algorithm>) -> Shown {
+        let last = text.read();
+        Shown { text, last }
+    }
+
+    fn draw(&mut self) {
+        if let Some(algorithm) = self.text.read() {
+            self.last = Some(algorithm);
+        }
+    }
+}
+
+/// The state of the page.
+pub struct Algorithms {
+    euclid: Shown,
+    walked: usize,
+    search: Shown,
+    numbers: bool,
+    ends: bool,
+    own: Shown,
 }
 
 /// Every step of the walk: the line that runs next, and what is known before it runs.
@@ -98,24 +120,25 @@ impl Algorithms {
     /// The page as it is first shown.
     pub fn new() -> Algorithms {
         Algorithms {
-            euclid: euclid(),
+            euclid: Shown::new(Written::new(&CODE, EUCLID).with_help()),
             walked: 0,
-            search: Algorithm::parse(SEARCH).ok(),
+            search: Shown::new(Written::new(&CODE, SEARCH)),
             numbers: true,
             ends: true,
-            edit: TextEdit::new(FIRST),
-            shown: Algorithm::parse(FIRST).ok(),
-            wrong: None,
+            own: Shown::new(Written::new(&CODE, FIRST)),
         }
     }
 
-    fn read(&mut self) {
-        match Algorithm::parse(&self.edit.text) {
-            Ok(algorithm) => {
-                self.shown = Some(algorithm);
-                self.wrong = None;
+    /// The steps of the walk. Only the algorithm of the page is run; another one is gone through line by
+    /// line.
+    fn steps(&self) -> Vec<(usize, String)> {
+        match &self.euclid.last {
+            Some(algorithm) if self.euclid.text.draft.is_changed() => {
+                let count = algorithm.lines().len();
+                let line = |at: usize| (at, format!("Line {} of {count}", at + 1));
+                (0..count).map(line).collect()
             }
-            Err(error) => self.wrong = Some(AlgorithmMessages::default().fault(&error)),
+            _ => walk_steps(),
         }
     }
 }
@@ -136,11 +159,11 @@ fn stacked(k: &Kit, parts: impl IntoIterator<Item = El>) -> El {
 
 /// An algorithm that a visitor walks through, line by line.
 pub fn walk(state: &Gallery, k: &Kit) -> El {
-    let steps = walk_steps();
     let page = own(state);
+    let steps = page.steps();
     let at = page.walked.min(steps.len() - 1);
     let (line, said) = &steps[at];
-    let view = page.euclid.as_ref().map(|algorithm| {
+    let view = page.euclid.last.as_ref().map(|algorithm| {
         let view = AlgorithmView::new(algorithm)
             .current(Some(*line))
             .build("algorithm-walk", k);
@@ -148,7 +171,7 @@ pub fn walk(state: &Gallery, k: &Kit) -> El {
             state,
             k,
             "algorithm-walk",
-            |g| drawn(own(g).euclid.as_ref()),
+            |g| drawn(own(g).euclid.last.as_ref()),
             view,
         )
     });
@@ -173,17 +196,32 @@ pub fn walk(state: &Gallery, k: &Kit) -> El {
         ],
     );
     let lead = "The host names the line that runs. The marked line is said to a screen reader too.";
-    let mut parts = vec![words(k, lead), controls];
-    parts.extend(view);
-    parts.push(note(k, "algorithm-walk/said", said));
-    stacked(k, parts)
+    let text = written::editor(
+        state,
+        k,
+        ("algorithm-walk/source", COLUMN_ROWS),
+        &page.euclid.text,
+        |g| Some(&mut g.algorithms.euclid.text),
+        |g| {
+            g.algorithms.euclid.draw();
+            g.algorithms.walked = 0;
+        },
+    );
+    let said = note(k, "algorithm-walk/said", said);
+    let view = col()
+        .self_stretch()
+        .gap(space::of(k).group)
+        .children(view)
+        .child(said);
+    let both = layout::with_values(k, view, text);
+    stacked(k, [words(k, lead), controls, both])
 }
 
 /// An algorithm with everything that a line can have.
 pub fn search(state: &Gallery, k: &Kit) -> El {
     let page = own(state);
     let (numbers, ends) = (page.numbers, page.ends);
-    let view = page.search.as_ref().map(|algorithm| {
+    let view = page.search.last.as_ref().map(|algorithm| {
         let view = AlgorithmView::new(algorithm)
             .numbers(numbers)
             .ends(ends)
@@ -192,7 +230,7 @@ pub fn search(state: &Gallery, k: &Kit) -> El {
             state,
             k,
             "algorithm-search",
-            |g| drawn(own(g).search.as_ref()),
+            |g| drawn(own(g).search.last.as_ref()),
             view,
         )
     });
@@ -206,40 +244,39 @@ pub fn search(state: &Gallery, k: &Kit) -> El {
         .on_toggle(|g: &mut Gallery| g.algorithms.ends ^= true)
         .build(k)
         .key("algorithm-search/ends");
-    let mut parts = vec![layout::controls(k, [numbers, ends])];
-    parts.extend(view);
-    stacked(k, parts)
+    let text = written::editor(
+        state,
+        k,
+        ("algorithm-search/source", COLUMN_ROWS),
+        &page.search.text,
+        |g| Some(&mut g.algorithms.search.text),
+        |g| g.algorithms.search.draw(),
+    );
+    let view = col().self_stretch().children(view);
+    let controls = layout::controls(k, [numbers, ends]);
+    stacked(k, [controls, layout::with_values(k, view, text)])
 }
 
 /// A field for an algorithm of the user, and the algorithm.
 pub fn yours(state: &Gallery, k: &Kit) -> El {
     let page = own(state);
-    let mut field = TextArea::new(&page.edit)
-        .label("Algorithm")
-        .auto_grow(6, 14)
-        .width(None)
-        .on_edit(|g: &mut Gallery| &mut g.algorithms.edit)
-        .on_change(|g: &mut Gallery, _: &mut Tx| g.algorithms.read());
-    if page.wrong.is_some() {
-        field = field.invalid(true);
-    }
-    let said = page
-        .wrong
-        .as_deref()
-        .unwrap_or("The algorithm is complete.");
+    let field = written::editor(
+        state,
+        k,
+        ("own-algorithm/source", COLUMN_ROWS),
+        &page.own.text,
+        |g| Some(&mut g.algorithms.own.text),
+        |g| g.algorithms.own.draw(),
+    );
     let lead = r"Known are \State, \If, \ElsIf, \Else, \For, \ForAll, \While, \Repeat, \Until, \Loop, \Function, \Procedure, \Return and \Comment.";
-    let mut parts = vec![
-        words(k, lead),
-        field.build(k).self_stretch().key("own-algorithm/field"),
-        note(k, "own-algorithm/said", said),
-    ];
-    let view = page.shown.as_ref().map(|algorithm| {
+    let mut parts = vec![words(k, lead), field];
+    let view = page.own.last.as_ref().map(|algorithm| {
         let view = AlgorithmView::new(algorithm).build("own-algorithm", k);
         export::on(
             state,
             k,
             "own-algorithm",
-            |g| drawn(own(g).shown.as_ref()),
+            |g| drawn(own(g).own.last.as_ref()),
             view,
         )
     });

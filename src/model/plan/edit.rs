@@ -288,7 +288,7 @@ impl Plan {
             PlanChange::Place { task, after, .. } => return self.moved_to(task, after),
             PlanChange::Add(branch) => return self.with_branch(branch),
             PlanChange::Remove(branch) => return self.without_branch(branch),
-            PlanChange::Time { task, after, .. } => tasks[at(task)?].retime(*after),
+            PlanChange::Time { task, after, .. } => return self.timed(at(task)?, *after),
             PlanChange::Progress { task, after, .. } => tasks[at(task)?].progress = *after,
             PlanChange::Pauses { task, after, .. } => {
                 let task = &mut tasks[at(task)?];
@@ -308,6 +308,15 @@ impl Plan {
         }
         // None of these touches a resource or moves a task in the list, so the assignments stay valid.
         Plan::new(tasks, dependencies).map(|plan| plan.keeping_resources(self))
+    }
+
+    /// The plan with another time of one task. Only that task can become wrong, so nothing else is
+    /// checked again: a drag in a large plan asks for this at each step.
+    fn timed(&self, at: usize, after: Timing) -> Result<Plan, ModelError> {
+        let mut plan = self.clone();
+        plan.tasks[at].retime(after);
+        plan.tasks[at].check(at)?;
+        Ok(plan)
     }
 
     /// The plan with every task that has a time `days` later; see `Portfolio::moved`.
