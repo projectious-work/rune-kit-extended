@@ -177,6 +177,32 @@ fn gal070_every_example_is_drawn_inside_its_frame() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// In a browser Rune keeps 24 diagrams, so the page with more may not draw all of them at once.
+#[test]
+fn the_page_of_diagrams_draws_those_in_view_in_a_browser() {
+    let mut rt = window(false, Theme::Neutral, (1_400, 850));
+    rt.state.near.only = true;
+    open(&mut rt, "rune-diagrams");
+    let drawn = |rt: &Rt| -> Vec<bool> {
+        let all = rt.elements();
+        let ids = examples(Page::from_id("rune-diagrams").unwrap()).iter();
+        let there = |id: &str| {
+            let key = format!("example/{id}");
+            all.iter().any(|e| e.key.as_deref() == Some(&*key))
+        };
+        ids.map(|e| there(e.id)).collect()
+    };
+    let first = drawn(&rt);
+    assert!(first[0] && first[1] && !first[12], "{first:?}");
+    assert!(first.iter().filter(|d| **d).count() <= 7, "{first:?}");
+    rt.update(|_, tx| tx.scroll_into_view("far/12"));
+    settle(&mut rt);
+    settle(&mut rt);
+    let last = drawn(&rt);
+    assert!(last[12] && !last[0], "{last:?}");
+    assert!(last.iter().filter(|d| **d).count() <= 7, "{last:?}");
+}
+
 #[test]
 fn gal070_the_tables_show_their_rows() {
     let mut rt = window(false, Theme::Neutral, (1200, 6000));
