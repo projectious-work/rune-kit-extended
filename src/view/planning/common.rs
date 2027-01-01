@@ -15,7 +15,7 @@ use super::parts::{button, month_name, words};
 use super::portfolio_edit::PortfolioProposal;
 use super::staff::WorkProposal;
 use super::text::{Dates, written, written_short};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::time::Date;
 use crate::view::messages::{
     GanttDetailMessages, Locale, Messages, NetworkEditMessages, PlanEditMessages, PlanWorkMessages,
@@ -272,7 +272,11 @@ pub(super) fn some_titles<'a>(
     messages: &Messages,
 ) -> String {
     let count = titles.len();
-    let mut list = titles.take(3).collect::<Vec<_>>().join(", ");
+    let mut list = titles
+        .take(3)
+        .map(effort::name)
+        .collect::<Vec<_>>()
+        .join(", ");
     if count > 3 {
         let more = (count - 3).to_string();
         let more = fill(&messages.plan_and_more, &[("count", &more)]);

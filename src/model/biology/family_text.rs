@@ -10,6 +10,8 @@ use crate::model::base::{SourceHint, SourceMistake, SourceOption};
 
 /// The most bytes of the text of a family.
 const TEXT: usize = 200_000;
+/// The most names that are offered at once.
+const MOST: usize = 200;
 
 const PERSON: [Entry; 9] = [
     ("female", "a circle", "female"),
@@ -315,6 +317,7 @@ impl Others {
     /// Reads the lines of `text` but the one that begins at `own`; lines with a mistake are left out.
     fn read(text: &str, own: usize) -> Others {
         let mut others = Others::default();
+        let mut seen = BTreeSet::new();
         let mut start = 0;
         for line in text.split_inclusive('\n') {
             let words = words(line, start).unwrap_or_default();
@@ -324,7 +327,7 @@ impl Others {
                 continue;
             };
             if !words.get(1).is_some_and(|w| w.is("+")) {
-                if !others.people.contains(&first.text) {
+                if seen.insert(first.text.clone()) {
                     others.people.push(first.text.clone());
                 }
                 continue;
@@ -340,20 +343,17 @@ impl Others {
         others
     }
 
-    /// Whether `name` can be a child of this couple: without parents, and no ancestor of either.
-    fn can_descend(&self, name: &str, couple: [&str; 2]) -> bool {
+    /// The couple with all ancestors of both.
+    fn ancestors<'a>(&'a self, couple: [&'a str; 2]) -> BTreeSet<&'a str> {
         let mut seen = BTreeSet::new();
         let mut open: Vec<&str> = couple.into();
         while let Some(one) = open.pop() {
-            if one == name {
-                return false;
-            }
             if seen.insert(one) {
                 let parents = self.parents.get(one).into_iter().flatten();
                 open.extend(parents.map(String::as_str));
             }
         }
-        !self.parents.contains_key(name)
+        seen
     }
 
     /// Whether `name` can be a twin beside `twin`: a child of the same couple.
@@ -505,7 +505,8 @@ impl Pedigree {
         let typed = typed.map_or(aid.here(), |w| w.at);
         let others = Others::read(text, from);
         let people = &others.people;
-        let used = |name: &String| before.iter().any(|w| w.text == *name);
+        let begun = aid.before[typed.clone()].to_lowercase();
+        let begun = |name: &&String| short(name).to_lowercase().contains(&begun);
         let Some(first) = before.first() else {
             if typed.is_empty() {
                 aid.add(&typed, "name female", "a new person", "‸ female");
@@ -514,7 +515,7 @@ impl Pedigree {
                 aid.add(&aid.here(), "male", "a new person", " male");
             }
             if people.len() > 1 {
-                for name in people {
+                for name in people.iter().filter(begun).take(MOST) {
                     let insert = format!("{} + ", written(name));
                     let label = format!("{} +", short(name));
                     aid.add(&typed, &label, "a couple", &insert);
@@ -540,12 +541,18 @@ impl Pedigree {
         let names = before.iter().skip_while(|w| !w.is(":")).nth(1);
         let children = before.iter().any(|w| w.is(":"));
         if wants {
-            let fits = |name: &str| match before.get(2) {
-                _ if twins => others.is_twin(name, names),
-                Some(other) if children => others.can_descend(name, [&first.text, &other.text]),
-                _ => true,
+            let used: BTreeSet<&str> = before.iter().map(|w| w.text.as_str()).collect();
+            // A child has no parents yet and is no ancestor of the couple.
+            let older = before.get(2).filter(|_| children && !twins);
+            let older = older.map(|other| others.ancestors([&first.text, &other.text]));
+            let fits = |name: &&String| {
+                let name = name.as_str();
+                let child = older.as_ref().is_none_or(|older| {
+                    !older.contains(name) && !others.parents.contains_key(name)
+                });
+                !used.contains(name) && child && (!twins || others.is_twin(name, names))
             };
-            for name in people.iter().filter(|name| !used(name) && fits(name)) {
+            for name in people.iter().filter(fits).filter(begun).take(MOST) {
                 apart(&mut aid, &typed, &short(name), "a person", &written(name));
             }
             return aid.done();

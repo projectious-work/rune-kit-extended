@@ -1,7 +1,7 @@
 //! Changes of the tree of a plan: where a task stands, and tasks that come and go with all that
 //! hangs on them (`gantt-editing`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Assignment, Dependency, Plan, Task};
 use crate::model::base::{Id, ModelError};
@@ -70,20 +70,21 @@ fn placed(mut rest: Vec<Task>, mut moved: Vec<Task>, place: &TreePlace) -> Vec<T
             // Behind the last task below the parent, so that a plan in the order of its tree stays
             // so. A part may stand before what it is part of, so the parts are looked for until
             // there are no more.
-            let mut below = BTreeSet::from([parent]);
-            loop {
-                let known = below.len();
-                let parts = rest.iter().filter(|t| {
-                    let parent = t.parent.as_ref();
-                    parent.is_some_and(|p| below.contains(p))
-                });
-                let parts: Vec<&Id> = parts.map(|t| &t.id).collect();
-                below.extend(parts);
-                if below.len() == known {
-                    break;
+            let mut parts: BTreeMap<&Id, Vec<usize>> = BTreeMap::new();
+            for (at, task) in rest.iter().enumerate() {
+                if let Some(parent) = &task.parent {
+                    parts.entry(parent).or_default().push(at);
                 }
             }
-            let last = rest.iter().rposition(|t| below.contains(&t.id));
+            let mut last = rest.iter().position(|t| t.id == *parent);
+            let mut open = vec![parent];
+            while let Some(above) = open.pop() {
+                // Taken out, so that wrong data cannot lead in a circle.
+                for at in parts.remove(above).unwrap_or_default() {
+                    last = last.max(Some(at));
+                    open.push(&rest[at].id);
+                }
+            }
             last.map_or(rest.len(), |last| last + 1)
         }
     });

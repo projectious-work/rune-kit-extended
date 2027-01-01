@@ -8,7 +8,7 @@ use rune::Tx;
 use super::common::{Link, amount};
 use super::desk::{Act, Moves, Shift, title};
 use super::edit::{Notice, PlanProposal, Refusal};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::plan::{
     Assignment, Kind, Part, Plan, PlanChange, Task, Units, WorkChange, days_of,
 };
@@ -254,10 +254,11 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
     pub(super) fn staffed(&self, state: &T, shift: &Shift) -> Option<String> {
         let plan = state.plan();
         let own = ("title", &*title(plan, &shift.task));
-        let name = |at: usize| plan.resources().get(at).map(|r| r.name());
+        let name = |at: usize| plan.resources().get(at).map(|r| effort::name(r.name()));
         let hand = shift.work.as_ref().and_then(|work| hand_of(plan, work));
         let who = shift.lane.or(hand)?;
-        let named = ("name", name(who)?);
+        let who_named = name(who)?;
+        let named = ("name", &*who_named);
         let already = shift.lane.is_some_and(|to| works(plan, &shift.task, to));
         let said = match shift.act {
             _ if already => return Some(fill(&self.work.already, &[named, own])),
@@ -267,8 +268,8 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
                 fill(&self.work.takes, &[named, own, ("amount", &value)])
             }
             Act::Time => {
-                let from = ("from", name(hand?)?);
-                fill(&self.work.given, &[own, from, ("to", named.1)])
+                let from = name(hand?)?;
+                fill(&self.work.given, &[own, ("from", &from), ("to", named.1)])
             }
         };
         Some(self.strain(state, who, said))
@@ -343,9 +344,10 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
         };
         let plan = state.plan();
         let name = hand_of(plan, &work).map_or("", |at| plan.resources()[at].name());
+        let name = effort::name(name);
         let said = fill(
             &self.work.left,
-            &[("name", name), ("title", &title(plan, &task))],
+            &[("name", &name), ("title", &title(plan, &task))],
         );
         self.propose(s, WorkChange::Unassign(work), said, tx);
     }

@@ -4,6 +4,19 @@ use super::super::tests::{measure, number};
 use super::super::{Mark, Sketch, Spacing};
 use super::*;
 
+/// Points along a line that lie close together.
+fn dense(line: &[[f32; 2]]) -> impl Iterator<Item = [f32; 2]> {
+    line.windows(2).flat_map(|pair| {
+        let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
+        let steps = ((bx - ax).hypot(by - ay) / 6.0).ceil().clamp(1.0, 1_000.0);
+        let at = move |n: u16| {
+            let share = f32::from(n) / steps;
+            [ax + (bx - ax) * share, ay + (by - ay) * share]
+        };
+        (0..=steps as u16).map(at)
+    })
+}
+
 const R: f32 = 20.0;
 
 fn disc(x: f32, y: f32) -> Node {

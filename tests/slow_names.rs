@@ -4,8 +4,11 @@
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(all(
+    feature = "assistant",
     feature = "biology",
     feature = "canvas",
+    feature = "charts-special",
+    feature = "data-grid",
     feature = "document-view",
     feature = "drawings",
     feature = "maps",
@@ -21,11 +24,23 @@ use std::time::Instant as Clock;
 use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
-use rune_kit_extended::model::drawing::Automaton;
+use rune_kit_extended::model::chart::{
+    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, FlowGraph, FlowLink,
+    FlowNode, Funnel, Gauge, Goal, GoalBand, Goals, Hierarchy, HierarchyItem, Horizon, Marimekko,
+    Pie, PieSlice, Polar, PolarMark, PolarSeries, Quality, Radar, RadarAxis, Record, Records,
+    Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, Ternary,
+    TernaryPoint, Variable, Xy, XySeries,
+};
+use rune_kit_extended::model::drawing::{
+    Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
+    NetPlace, NetTransition, PetriNet, Relation, State, Transition,
+};
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
     TreeItem,
 };
+use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
+use rune_kit_extended::model::log::{LogEntry, LogLevel, LogLimits};
 use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
@@ -33,30 +48,40 @@ use rune_kit_extended::model::plan::{
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
+use rune_kit_extended::view::assistant::{
+    AnswerEnd, Conversation, ConversationLimits, ConversationState, Source, Step,
+};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
+use rune_kit_extended::view::charts::{
+    HierarchyChart, HierarchyKind, HierarchyState, SankeyChart, SankeyState, SpecialChart,
+    SpecialState,
+};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
     DrawingState, DrawingView, NetworkMapState, NetworkMapView, TopologySelection, TopologyState,
     TopologyView, TreeDiagramState, TreeDiagramView,
 };
+use rune_kit_extended::view::grid::{EntryEditor, EntryState};
 use rune_kit_extended::view::map::{MapState, MapView};
 use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
 };
 use rune_kit_extended::view::operations::{
-    Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
+    LogState, LogView, Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
+    Usage,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Crumb, KanbanBoard, SourceDraft, SourceEditor,
+    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, KanbanBoard, SourceDraft,
+    SourceEditor,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
-    NetworkView, PortfolioState, PortfolioView, ResourceState, ResourceView, RoadmapState,
-    RoadmapView,
+    NetworkView, PortfolioMode, PortfolioState, PortfolioView, ResourceState, ResourceView,
+    RoadmapState, RoadmapView,
 };
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
 
@@ -64,6 +89,9 @@ const SIZE: (f32, f32) = (1_100.0, 700.0);
 /// Far more than it takes, because the tests of other programs run beside this one. Without
 /// optimization everything takes about ten times as long.
 const SECONDS: f32 = if cfg!(debug_assertions) { 15.0 } else { 1.5 };
+/// Turns of the wheel: a page down, and pages up from the end of a view that starts there.
+const DOWN: [f32; 1] = [-600.0];
+const UP: [f32; 6] = [600.0; 6];
 /// Everyday names, very long ones, and as many as fill a view of the densest that others could send.
 const COUNT: usize = 40;
 
@@ -83,9 +111,10 @@ fn view<S>(host: &Host<S>, _: &mut Cx<Host<S>>) -> El {
         .child(page.child((host.page)(host)))
 }
 
-/// The longest of the first frames and of those after the wheel was turned.
+/// How long the first frames take, all of those after the wheel was turned, and a zoom where there is one.
+/// Nothing if none is too long.
 fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
-    draw_with(name, state, page, None)
+    draw_with(name, state, page, None, &DOWN)
 }
 
 /// The same after a press on an element, which has to show another one.
@@ -94,6 +123,7 @@ fn draw_with<S: 'static>(
     state: S,
     page: Page<S>,
     press: Option<[&str; 2]>,
+    turns: &[f32],
 ) -> Option<String> {
     let host = Host {
         kit: Kit::neutral(false),
@@ -103,6 +133,8 @@ fn draw_with<S: 'static>(
     let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
     let begun = Clock::now();
     for _ in 0..2 {
+        // Some views are drawn by the build after the one that tells their size.
+        rt.invalidate();
         rt.frame(1.0 / 60.0);
     }
     if let Some([key, shown]) = press {
@@ -114,13 +146,30 @@ fn draw_with<S: 'static>(
     }
     let first = begun.elapsed().as_secs_f32();
     let begun = Clock::now();
-    rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -600.0);
-    for _ in 0..2 {
-        rt.frame(1.0 / 60.0);
+    // A chart says more about what is below the pointer.
+    rt.pointer_move(SIZE.0 / 2.0, SIZE.1 / 2.0);
+    for turn in turns {
+        rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, *turn);
+        for _ in 0..2 {
+            rt.frame(1.0 / 60.0);
+        }
     }
     let next = begun.elapsed().as_secs_f32();
-    println!("{name}: {first:.2} s, {next:.2} s");
-    (first.max(next) > SECONDS).then(|| format!("{name}: {first:.2} s, {next:.2} s"))
+    let begun = Clock::now();
+    let keys = rt.elements().into_iter().filter_map(|e| e.key);
+    let closer = keys
+        .into_iter()
+        .find(|key| key.ends_with("/in") || key.ends_with("/zoom-in"));
+    // A narrow toolbar may have the button in its menu only.
+    if closer.is_some_and(|key| rt.try_click(&key).is_ok()) {
+        for _ in 0..2 {
+            rt.frame(1.0 / 60.0);
+        }
+    }
+    let zoom = begun.elapsed().as_secs_f32();
+    println!("{name}: {first:.2} s, {next:.2} s, {zoom:.2} s");
+    let slow = first.max(next).max(zoom) > SECONDS;
+    slow.then(|| format!("{name}: {first:.2} s, {next:.2} s, {zoom:.2} s"))
 }
 
 fn plan(text: &str) -> Plan {
@@ -240,6 +289,7 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
                 .build(h, &h.kit)
             },
             Some(press),
+            &DOWN,
         ));
     }
     let mut roadmap = RoadmapState::new("r", plan(text), Zone::utc());
@@ -257,6 +307,7 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
             .build(h, &h.kit)
         },
         Some(["r/edit/move", "r/preview"]),
+        &DOWN,
     ));
     let mut month = CalendarState::new("c", plan(text), Zone::utc());
     month.go_to(&own);
@@ -273,8 +324,163 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
             .build(h, &h.kit)
         },
         Some(["c/edit/move", "c/preview"]),
+        &DOWN,
     ));
     out
+}
+
+/// The longest step of a few keys after a press on an element. `None` where all are quick.
+fn keys<S: 'static>(
+    name: &str,
+    state: S,
+    page: Page<S>,
+    press: &str,
+    (keys, done): (&[Key], fn(&S) -> bool),
+) -> Option<String> {
+    let host = Host {
+        kit: Kit::neutral(false),
+        state,
+        page,
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+    for _ in 0..60 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+    let mut longest = 0.0_f32;
+    for at in 0..=keys.len() {
+        let begun = Clock::now();
+        match at.checked_sub(1).map(|at| keys[at].clone()) {
+            None => rt.click(press),
+            Some(key) => rt.key(KeyEvent {
+                key,
+                mods: Mods::default(),
+            }),
+        }
+        for _ in 0..2 {
+            rt.frame(1.0 / 60.0);
+        }
+        longest = longest.max(begun.elapsed().as_secs_f32());
+    }
+    println!("{name}: {longest:.2} s");
+    assert!(done(&rt.state.state), "{name}: the keys do something else");
+    (longest > SECONDS).then(|| format!("{name}: {longest:.2} s"))
+}
+
+/// Whether the work of the second task went to other days and to someone else.
+fn changed(plan: &Plan) -> bool {
+    let task = Id::new("t1");
+    let (old, new) = (self::plan(""), plan);
+    let moved = old.task(&task).unwrap().timing() != new.task(&task).unwrap().timing();
+    let before = old.assignments()[1].resource();
+    let mut of = new.assignments().iter().filter(|a| *a.task() == task);
+    moved && of.all(|a| a.resource() != before)
+}
+
+/// Work that gets another person, another time or another amount, and a cell with its tasks.
+fn work_edits(text: &str) -> [Option<String>; 2] {
+    let own = Id::new("t1");
+    let letter = |letter: &str| Key::Text(letter.into());
+    let steps = |moves: &str| {
+        [
+            letter(moves),
+            Key::Right,
+            Key::Enter,
+            letter(moves),
+            Key::Down,
+            Key::Enter,
+            letter("g"),
+            Key::Down,
+            Key::Enter,
+            letter("a"),
+            Key::Right,
+            Key::Enter,
+            Key::Delete,
+        ]
+    };
+    let mut people = ResourceState::new("w", plan(text), Zone::utc());
+    people.go_to(&own);
+    let rules = CapacityRules::default();
+    let mut load = CapacityState::new("k", plan(text), Zone::utc(), rules).unwrap();
+    load.go_to(&own);
+    [
+        keys(
+            "people, changing",
+            people,
+            |h| {
+                ResourceView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .editable(true)
+                .on_proposal(|h: &mut Host<ResourceState>, proposal, _| {
+                    let plan = h.state.plan().worked(&proposal.change).unwrap();
+                    let _ = h.state.accept(proposal.number);
+                    h.state.set_plan(plan);
+                })
+                .build(h, &h.kit)
+            },
+            "w/cell/w1/20601",
+            (&steps("m"), |s| changed(s.plan())),
+        ),
+        keys(
+            "capacity, changing",
+            load,
+            |h| {
+                CapacityView::new(
+                    "Plan",
+                    |h: &Host<_>| &h.state,
+                    |h: &mut Host<_>| &mut h.state,
+                )
+                .editable(true)
+                .on_proposal(|h: &mut Host<CapacityState>, proposal, _| {
+                    let plan = h.state.plan().worked(&proposal.change).unwrap();
+                    let _ = h.state.accept(proposal.number);
+                    h.state.set_data(plan, CapacityRules::default()).unwrap();
+                })
+                .build(h, &h.kit)
+            },
+            "k/cell/1/20598",
+            (&steps("v"), |s| changed(s.plan())),
+        ),
+    ]
+}
+
+/// The use of each person in a portfolio over many years.
+#[test]
+fn sec006_a_long_portfolio_takes_no_time() {
+    let day = |at: i64| Date::from_day_number(20_600 + at).unwrap();
+    let id = |kind: &str, at: usize| Id::new(format!("{kind}{at}"));
+    let tasks = [0, 2_900_000].map(|at| {
+        let [start, end] = [at, at + 3].map(day);
+        Task::days(Id::new(format!("t{at}")), "Task", start, end)
+    });
+    let workers = (0..COUNT).map(|at| Worker::new(id("w", at), "Person", 480));
+    let work = (0..COUNT).map(|at| Assignment::share(id("a", at), id("t", 0), id("w", at), 1_500));
+    let plan = Plan::new(tasks.to_vec(), Vec::new()).unwrap();
+    let plan = plan
+        .with_resources(workers.collect(), work.collect())
+        .unwrap();
+    let project = Project::new(Id::new("p"), "Project", plan);
+    let portfolio = Portfolio::new(vec![project]).unwrap();
+    let scenario = Scenario::new(Id::new("s"), "Plan", portfolio);
+    let rules = CapacityRules::default();
+    let slow = keys(
+        "portfolio, capacity",
+        PortfolioState::new("o", vec![scenario], Zone::utc(), rules).unwrap(),
+        |h| {
+            PortfolioView::new(
+                "Plan",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        },
+        "o/toolbar/capacity",
+        (&[], |s| s.mode() == PortfolioMode::Capacity),
+    );
+    assert_eq!(slow, None);
 }
 
 /// The form of an appointment, and the bar that names the chosen one.
@@ -310,6 +516,7 @@ fn appointment(text: &str) -> [Option<String>; 2] {
             bar,
             page,
             Some(["s/item/a", "s/edit"]),
+            &DOWN,
         ),
     ]
 }
@@ -406,7 +613,7 @@ fn graph_edits(text: &str) -> Vec<Option<String>> {
             .on_edit(|_, _, _| {})
             .build(h, &h.kit)
         };
-        out.push(draw_with(press[0], tree(text), page, Some(press)));
+        out.push(draw_with(press[0], tree(text), page, Some(press), &DOWN));
     }
     for press in [["n/edit/rename", "n/name/0"], ["n/edit/link", "n/choice"]] {
         let page = |h: &Host<NetworkMapState>| {
@@ -418,7 +625,7 @@ fn graph_edits(text: &str) -> Vec<Option<String>> {
             .on_edit(|_, _, _| {})
             .build(h, &h.kit)
         };
-        out.push(draw_with(press[0], network(text), page, Some(press)));
+        out.push(draw_with(press[0], network(text), page, Some(press), &DOWN));
     }
     for press in [["y/edit/rename", "y/name/0"], ["y/edit/place", "y/choice"]] {
         let page = |h: &Host<TopologyState>| {
@@ -430,7 +637,13 @@ fn graph_edits(text: &str) -> Vec<Option<String>> {
             .on_edit(|_, _, _| {})
             .build(h, &h.kit)
         };
-        out.push(draw_with(press[0], topology(text), page, Some(press)));
+        out.push(draw_with(
+            press[0],
+            topology(text),
+            page,
+            Some(press),
+            &DOWN,
+        ));
     }
     out
 }
@@ -495,10 +708,6 @@ fn others(text: &str) -> Vec<Option<String>> {
         label: "Project".into(),
     };
     let files = FileManagerState::new(root, Loadable::Ready(entries.collect())).unwrap();
-    let mut catalog = CatalogState::new("r");
-    let resources = (0..COUNT)
-        .map(|at| Resource::new(format!("r{at}"), text, "Database", ResourceStatus::Healthy));
-    catalog.set_resources(resources.collect()).unwrap();
     vec![
         draw("notices", (clock(), notices.collect::<Vec<_>>()), |h| {
             NoticeCenter::<Host<(NoticeClock, Vec<Notice>)>>::new("n", &h.state.1, &h.state.0)
@@ -534,11 +743,40 @@ fn others(text: &str) -> Vec<Option<String>> {
             )
             .build(h, &h.kit, &mut Vec::new())
         }),
-        draw("catalog", catalog, |h| {
-            ResourceCatalog::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
-                .build(h, &h.kit)
-        }),
     ]
+}
+
+/// Cards with all the texts that they can have, which come into view one after the other.
+fn catalog(text: &str) -> Option<String> {
+    let resource = |at: usize| {
+        let own = |part: &str| format!("{part}{at}{text}");
+        let all = Resource::new(own("r"), own("n"), own("k"), ResourceStatus::Healthy);
+        let all = all.place(own("p")).note(own("t"));
+        ["a", "b", "c"].into_iter().fold(all, |all, part| {
+            all.usage(Usage::new(own(part), 0.5, own(&part.repeat(2))))
+        })
+    };
+    let mut catalog = CatalogState::new("r");
+    catalog
+        .set_resources((0..COUNT).map(resource).collect())
+        .unwrap();
+    rolled("catalog", catalog, |h| {
+        ResourceCatalog::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+            .build(h, &h.kit)
+    })
+}
+
+/// The lines of a log, which stands at its end, so that the older ones come into view.
+fn log(text: &str) -> Option<String> {
+    let mut log = LogState::new("l", LogLimits::default());
+    for at in 0..5 * COUNT {
+        let line = LogEntry::new(LogLevel::Info, format!("{at}{text}"));
+        let line = line.source(format!("s{at}{text}"));
+        log.push(&line.time(format!("t{at}{text}")));
+    }
+    rolled_by(400.0, "log", log, |h| {
+        LogView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    })
 }
 
 fn drawings(text: &str) -> Vec<Option<String>> {
@@ -580,9 +818,55 @@ fn drawings(text: &str) -> Vec<Option<String>> {
             .build(h, &h.kit)
         }),
         sketch("canvas", canvas),
-        draw("map", MapState::new("m", spec).unwrap(), |h| {
-            MapView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
-        }),
+        world("map", spec),
+    ]
+}
+
+/// A text of its own for each place, with a letter in it now and then: what was laid out before costs little
+/// and would hide a slow view.
+fn another(text: &str, seed: &mut u32) -> String {
+    let units: Vec<char> = text.chars().take(600).collect();
+    let mut out = seed.to_string();
+    for unit in units.chunks((units.len() / 60).max(1)) {
+        *seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        out.push(char::from(b'a' + u8::try_from((*seed >> 20) % 26).unwrap()));
+        out.extend(unit);
+    }
+    out
+}
+
+/// A conversation in which no text is too much alone, read upwards, and the steps of its last answer.
+fn conversation(text: &str) -> [Option<String>; 3] {
+    let mut seed = 7;
+    let mut any = || another(text, &mut seed);
+    let new = || ConversationState::new("c", ConversationLimits::default());
+    let (mut talk, mut names, mut steps) = (new(), new(), new());
+    for at in 0..COUNT {
+        talk.ask(format!("q{at}"), any(), Vec::new()).unwrap();
+        talk.begin(format!("a{at}")).unwrap();
+        talk.source(Source::new("s", any()).place(any())).unwrap();
+        talk.append(&any()).unwrap();
+        talk.finish(AnswerEnd::Done);
+        names.begin(format!("a{at}")).unwrap();
+        for source in 0..15 {
+            let source = Source::new(format!("s{source}"), any());
+            names.source(source).unwrap();
+        }
+        names.finish(AnswerEnd::Done);
+    }
+    steps.begin("a").unwrap();
+    for at in 0..100 {
+        let step = Step::new(format!("s{at}"), any()).detail(any());
+        steps.step(step).unwrap();
+    }
+    let page: Page<ConversationState> = |h| {
+        Conversation::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    };
+    let press = ["c/message/a/steps", "c/message/a/steps/list"];
+    [
+        draw_with("conversation", talk, page, None, &UP),
+        draw_with("conversation, sources", names, page, None, &UP[..1]),
+        draw_with("conversation, steps", steps, page, Some(press), &DOWN),
     ]
 }
 
@@ -643,6 +927,12 @@ fn sources(text: &str) -> Vec<Option<String>> {
     slow
 }
 
+fn world(name: &str, spec: MapSpec) -> Option<String> {
+    draw(name, MapState::new("m", spec).unwrap(), |h| {
+        MapView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    })
+}
+
 fn sketch(name: &str, canvas: Canvas) -> Option<String> {
     draw(name, CanvasState::new(canvas), |h| {
         CanvasView::new(
@@ -688,19 +978,393 @@ fn sec006_no_drawing_of_others_stops_the_application() {
     assert!(slow.is_empty(), "{slow:#?}");
 }
 
+/// The data of each kind of special chart whose names come from a table.
+fn special_data(text: &str) -> Vec<(&'static str, SpecialSpec)> {
+    let id = |at: usize| format!("i{at}");
+    // No two are equal, because a text that is measured twice takes no time.
+    let named = |id: &str| format!("{id}{text}");
+    let value = |at: usize| f64::from(u16::try_from(at % 9 + 1).unwrap());
+    let all = || (0..COUNT).map(move |at| (id(at), value(at)));
+    let values = || all().map(|(_, v)| Some(v)).collect::<Vec<_>>();
+    let places = || all().map(|(id, v)| (id, v, [1.0, 2.0, 3.0].map(|p| p * v)));
+    let goal = |id: String, v: f64| {
+        let bands = [(5.0, Quality::Poor), (10.0, Quality::Good)];
+        let bands = bands.map(|(to, quality)| GoalBand::new(text, to, quality));
+        let goal = Goal::new(&*id, named(&id), Some(v), [0.0, 10.0]).target(6.0);
+        goal.bands(bands.to_vec())
+    };
+    let series = || all().map(|(id, _)| SpecialSeries::new(&*id, named(&id), values()));
+    let titles = || (0..COUNT).map(|at| named(&id(at))).collect::<Vec<_>>();
+    let steps = || values().into_iter().enumerate();
+    let points = || steps().map(|(at, v)| (f64::from(u16::try_from(at).unwrap()), v));
+    let axes = titles()
+        .into_iter()
+        .map(|t| RadarAxis::new(t).scale(0.0, 10.0))
+        .collect();
+    let boxes = all().map(|(id, _)| BoxGroup {
+        title: named(&id),
+        id: Id::new(id),
+        values: values().into(),
+    });
+    let records = all().enumerate().map(|(at, (id, v))| {
+        let values = [v, v * v % 7.0, 10.0 - v, v * 3.0 % 8.0].map(Some);
+        Record::new(&*id, named(&id), values.to_vec()).group(at)
+    });
+    let records = Records::new(vec![Variable::new(text); 4], titles(), records.collect());
+    let parts = [text, text, text].map(String::from);
+    let soils = places().enumerate().map(|(at, (id, v, parts))| {
+        TernaryPoint::new(&*id, named(&id), [parts[0], parts[1], 20.0 - v]).group(at)
+    });
+    let sweep = |v: f64| vec![SmithPoint::new(Some(v), 10.0 * v, 5.0 * v); 2];
+    let smith = all().map(|(id, v)| SmithSeries::new(&*id, named(&id), sweep(v)));
+    let polar = all().map(|(id, _)| {
+        let turned = points().map(|(at, v)| (at * 9.0, v)).collect();
+        PolarSeries::new(&*id, named(&id), PolarMark::Line, turned)
+    });
+    let times: Vec<_> = points().map(|p| p.0).collect();
+    let slices = all()
+        .map(|(id, _)| PieSlice::new(&*id, named(&id)))
+        .collect();
+    let stages = all().map(|(id, v)| Stage::new(&*id, named(&id), Some(v)));
+    let rows = all().map(|(id, v)| Dumbbell::new(&*id, named(&id), Some(v), Some(v + 1.0)));
+    let events = all().map(|(id, v)| EventRow::new(&*id, named(&id), vec![v, v + 1.0]));
+    let groups = all().map(|(id, _)| TallyGroup::new(&*id, named(&id), 3));
+    let lines = all().map(|(id, _)| XySeries::new(&*id, named(&id), points().collect::<Vec<_>>()));
+    let gauge = Gauge::new(goal(id(0), 4.0)).unwrap();
+    let goals = Goals::new(all().map(|(id, v)| goal(id, v)).collect()).unwrap();
+    let horizon = Horizon::new(times, AxisKind::Linear, series().collect()).unwrap();
+    let whole = Marimekko::new(titles(), series().collect()).unwrap();
+    let ends = [text, text].map(String::from);
+    macro_rules! specs {
+        ($($name:literal: $data:expr),+ $(,)?) => {
+            vec![$(($name, SpecialSpec::new(text, $data).axes(text, text).unit("h"))),+]
+        };
+    }
+    specs![
+        "gauge": gauge,
+        "goals": goals,
+        "funnel": Funnel::new(stages.collect()).unwrap(),
+        "radar": Radar::new(axes, series().collect()).unwrap(),
+        "distribution": Distribution::new(boxes.collect()).unwrap(),
+        "marimekko": whole,
+        "horizon": horizon,
+        "records": records.unwrap(),
+        "polar": Polar::new(polar.collect()).unwrap(),
+        "ternary": Ternary::new(parts, titles(), soils.collect()).unwrap(),
+        "smith": Smith::new(50.0, smith.collect()).unwrap(),
+        "dumbbells": Dumbbells::new(rows.collect(), ends).unwrap(),
+        "events": Events::new(events.collect(), AxisKind::Linear).unwrap(),
+        "tally": Tally::new(groups.collect()).unwrap().of(text),
+        "pie": Pie::new(slices, values()).unwrap(),
+        "lines": Xy::new(lines.collect()).unwrap(),
+    ]
+}
+
+/// The special charts in each of their looks and as a table.
+fn special_charts(text: &str) -> Vec<Option<String>> {
+    let mut out = Vec::new();
+    for (name, spec) in special_data(text) {
+        for look in 0.. {
+            let mut state = SpecialState::new("s", spec.clone());
+            // A kind with one look only does not count it.
+            if look > 0 && !state.set_shape(look) {
+                break;
+            }
+            out.push(special(&format!("{name}, look {look}"), state));
+        }
+        let mut state = SpecialState::new("s", spec);
+        state.set_table(true);
+        out.push(special(&format!("{name}, table"), state));
+    }
+    out
+}
+
+/// Rows that come into view one after the other, with a unit that is as long as the names.
+fn rolled_tables(text: &str) -> Vec<Option<String>> {
+    let text = &text[..text.floor_char_boundary(4_000)];
+    let one = |(name, spec): (&str, SpecialSpec)| {
+        let mut state = SpecialState::new("s", spec.unit(text));
+        state.set_table(true);
+        rolled(&format!("{name}, rolled"), state, special_page)
+    };
+    special_data(text).into_iter().map(one).collect()
+}
+
+/// The longest of several steps of the wheel. A chart knows its size only after some of them.
+fn rolled<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
+    rolled_by(-400.0, name, state, page)
+}
+
+fn rolled_by<S: 'static>(by: f32, name: &str, state: S, page: Page<S>) -> Option<String> {
+    let host = Host {
+        kit: Kit::neutral(false),
+        state,
+        page,
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+    let mut longest = 0.0_f32;
+    for _ in 0..5 {
+        let begun = Clock::now();
+        for _ in 0..2 {
+            // A chart is drawn by the build after the one that tells its size.
+            rt.invalidate();
+            rt.frame(1.0 / 60.0);
+        }
+        longest = longest.max(begun.elapsed().as_secs_f32());
+        rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, by);
+    }
+    println!("{name}: {longest:.2} s");
+    (longest > SECONDS).then(|| format!("{name}: {longest:.2} s"))
+}
+
+fn special_page(h: &Host<SpecialState>) -> El {
+    SpecialChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+}
+
+fn special(name: &str, state: SpecialState) -> Option<String> {
+    draw(name, state, special_page)
+}
+
+/// The parts of a whole and the flows between places, whose names stand on them.
+fn networks(text: &str) -> Vec<Option<String>> {
+    let text = &text.repeat(2);
+    let id = |at: usize| format!("i{at}");
+    let items = (0..COUNT).map(|at| {
+        let item = HierarchyItem::new(id(at), format!("{at}{text}"));
+        match at {
+            0..4 => item,
+            _ => item.parent(id(at % 4)).value(1.0),
+        }
+    });
+    let parts = Hierarchy::new(items.collect()).unwrap();
+    let nodes = (0..COUNT)
+        .map(|at| FlowNode::new(id(at), format!("{at}{text}")))
+        .collect();
+    let half = COUNT / 2;
+    let links = (0..half).map(|at| FlowLink::new(id(at), id(half + at), 1.0));
+    let flows = FlowGraph::new(nodes, links.collect()).unwrap();
+    let mut out: Vec<_> = [HierarchyKind::Treemap, HierarchyKind::Sunburst]
+        .map(|kind| {
+            let mut state = HierarchyState::new("h", text, parts.clone());
+            state.set_kind(kind);
+            rolled(&format!("{kind:?}"), state, |h| {
+                HierarchyChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+                    .build(h, &h.kit)
+            })
+        })
+        .into();
+    out.push(rolled("flows", SankeyState::new("f", text, flows), |h| {
+        SankeyChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    }));
+    out
+}
+
+/// The path to a place, whose names are those of its groups.
+fn path(text: &str) -> Option<String> {
+    let crumb = |at: usize| Crumb {
+        id: Id::new(format!("c{at}")),
+        label: format!("{at}{text}"),
+    };
+    draw("path", (0..8).map(crumb).collect::<Vec<_>>(), |h| {
+        Breadcrumbs::new("path", &h.state)
+            .expanded(true)
+            .on_event(|_: &mut Host<Vec<Crumb>>, _, _| {})
+            .build(&h.kit)
+    })
+}
+
+/// The table beside a chart, in which the names are written.
+fn entries(text: &str) -> Option<String> {
+    let columns = ["a", "b", "c"].map(|id| ColumnSpec {
+        id: Id::new(id),
+        title: id.into(),
+        width: 160.0,
+        editor: Some(Editor::Text),
+        aggregate: None,
+    });
+    let row = |at| ["a", "b", "c"].map(|id| CellValue::Text(format!("{id}{at}{text}")));
+    let rows = (0..COUNT).map(|at| row(at).to_vec()).collect();
+    let table = EntryTable::new(columns.to_vec(), rows).unwrap();
+    draw("table of entries", EntryState::new("e", table), |h| {
+        EntryEditor::new(
+            "Values",
+            |h: &Host<_>| &h.state,
+            |h: &mut Host<_>| &mut h.state,
+            |_, _| {},
+        )
+        .build(h, &h.kit)
+    })
+}
+
 fn all(text: &str) {
     let mut slow = planning(text);
     slow.extend(plan_edits(text));
+    slow.extend(work_edits(text));
     slow.extend(schedule(text));
     slow.extend(appointment(text));
     slow.push(board(text));
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.push(catalog(text));
+    slow.push(log(text));
+    slow.extend(conversation(text));
     slow.extend(drawings(text));
+    slow.extend(special_charts(text));
+    slow.extend(rolled_tables(text));
+    slow.push(entries(text));
+    slow.push(path(text));
+    slow.extend(networks(text));
     slow.extend(sources(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
+}
+
+/// Each arrow looks for a way around all nodes, however far it has to go.
+#[test]
+fn sec006_arrows_over_long_ways_take_no_time() {
+    let count = 200_u16;
+    let id = |at: u16| format!("n{at}");
+    let ends = move |at: u16| (at, (at * 7 + 1) % count);
+    let place = |at: u16| [at * 37, at * 91].map(|v| f32::from(v % 1_000));
+    let states = (0..count).map(|at| {
+        let [x, y] = place(at);
+        State::new(id(at), id(at)).at(x, y)
+    });
+    let arrows = (0..count).map(|at| {
+        let (from, to) = ends(at);
+        Transition::new(id(from), id(to), "a")
+    });
+    let arrows: Vec<Transition> = arrows.collect();
+    let automaton = Automaton::new(states.collect(), &arrows).unwrap();
+    let places = (0..count).map(|at| {
+        let [x, y] = place(at);
+        NetPlace::new(id(at), id(at)).at(x, y)
+    });
+    let gates = (0..count).map(|at| {
+        let [x, y] = place(at);
+        NetTransition::new(format!("t{at}"), "t").at(y, x)
+    });
+    let arcs = (0..count).map(|at| NetArc::new(id(at), format!("t{}", ends(at).1)));
+    let arcs: Vec<NetArc> = arcs.collect();
+    let net = PetriNet::new(places.collect(), gates.collect(), &arcs).unwrap();
+    let slow = [
+        draw("automaton", DrawingState::new("d", automaton), picture),
+        draw("net", DrawingState::new("d", net), picture),
+    ];
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// Every number and role looks for room among all that is drawn.
+#[test]
+fn sec006_large_entity_diagrams_take_no_time() {
+    let attributes = || (0..40).map(|at| Attribute::new(format!("a{at}")));
+    let entities = [Entity::new("a", "A"), Entity::new("b", "B")];
+    let relations = (0..400).map(|at| {
+        let ends = (0..6).fold(Relation::new(format!("r{at}"), "r"), |r, end| {
+            let entity = if end == 0 { "a" } else { "b" };
+            r.end(entity, Cardinality::ZeroOrMore).role("role")
+        });
+        attributes().fold(ends, Relation::with)
+    });
+    let diagram = EntityDiagram::new(entities.to_vec(), relations.collect()).unwrap();
+    let chen = diagram.clone().notation(EntityNotation::Chen);
+    // Many entities with long roles, and many with attributes around them.
+    let spread = |ends: usize, role: &str, count: usize| {
+        let attributes = || (0..count).map(|at| Attribute::new(format!("a{at}")));
+        let entities = (0..200).map(|at| {
+            let entity = Entity::new(format!("e{at}"), "E");
+            attributes().fold(entity, Entity::with)
+        });
+        let relations = (0..400).map(|at| {
+            let relation = Relation::new(format!("r{at}"), "r");
+            let ends = (0..ends).fold(relation, |r, end| {
+                let entity = (at * [1, 3, 7, 11, 13, 17][end] + end + at / 200) % 200;
+                let count = Cardinality::ZeroOrMore;
+                r.end(format!("e{entity}"), count).role(role)
+            });
+            attributes().fold(ends, Relation::with)
+        });
+        EntityDiagram::new(entities.collect(), relations.collect()).unwrap()
+    };
+    let roles = spread(6, "a role with a name of many words", 0);
+    let ovals = spread(3, "role", 5).notation(EntityNotation::Chen);
+    let slow = [
+        draw("feet", DrawingState::new("d", diagram), picture),
+        draw("chen", DrawingState::new("d", chen), picture),
+        draw("long roles", DrawingState::new("d", roles), picture),
+        draw("many attributes", DrawingState::new("d", ovals), picture),
+    ];
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// Many everyday names in a script whose letters are much work to draw, in views that can be enlarged.
+#[test]
+fn sec006_a_zoom_takes_no_time() {
+    let name = "తెలుగు భాషలో వ్రాసిన పాఠ్యం ఇది";
+    let points = (0..240).map(|at| {
+        let [x, y] = [at % 40, at / 4];
+        format!("P{at} at {x}, {} \"{name}\" dot\n", f64::from(y) / 10.0)
+    });
+    let text = format!("scale 12\n{}", points.collect::<String>());
+    let figure = Figure::parse(&text).unwrap();
+    let mut canvas = Canvas::new();
+    for at in 0..240_u8 {
+        let area = [at % 5, at / 5].map(f32::from);
+        let area = [area[0] * 210.0, area[1] * 14.0, 200.0, 12.0];
+        let words = Form::Text(Words::new(name));
+        let element = Element::new(Id::new(format!("e{at}")), words, area);
+        canvas.add(element).unwrap();
+    }
+    let places = |name: &str| {
+        let places = (0..200_u32).map(|at| {
+            let place = [at * 7919 % 360, at * 104_729 % 140].map(f64::from);
+            let name = format!("{at} {name}");
+            MapPlace::new(format!("p{at}"), name, [place[0] - 180.0, place[1] - 60.0]).value(3.0)
+        });
+        MapSpec::new("Places", MapShapes::world()).places("Size", places.collect())
+    };
+    let slow = [
+        draw("figure", DrawingState::new("d", figure), picture),
+        sketch("sentences", canvas),
+        world("places", places(name)),
+        world("places with many marks", places(&"క్ష్మ్యై".repeat(30))),
+    ];
+    let slow: Vec<_> = slow.into_iter().flatten().collect();
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// Lines that cross each other very often, in dashes, filled and behind what is selected.
+#[test]
+fn sec006_lines_that_cross_often_are_drawn_quickly() {
+    let mut slow = Vec::new();
+    for how in ["dashed", "filled", ""] {
+        let points = (0..400_u32).map(|at| {
+            let [x, y] = [at * 7919 % 997, at * 104_729 % 499].map(|v| f64::from(v) / 5.0);
+            format!("P{at} at {x}, {y} dot\n")
+        });
+        let points: String = points.collect();
+        let lines = (0..10).map(|line| {
+            let names = (0..400).map(|at| format!("P{}", at * (2 * line + 1) % 400));
+            format!("polygon {} {how}\n", names.collect::<Vec<_>>().join(", "))
+        });
+        let text = points + &lines.collect::<String>();
+        let mut state = DrawingState::new("d", Figure::parse(&text).unwrap());
+        state.select(Some(&Id::new("mark/3")));
+        slow.extend(draw(how, state, picture));
+    }
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+fn picture(host: &Host<DrawingState>) -> El {
+    DrawingView::new(
+        "Drawing",
+        |h: &Host<_>| &h.state,
+        |h: &mut Host<_>| &mut h.state,
+    )
+    .build(host, &host.kit)
 }
 
 #[test]

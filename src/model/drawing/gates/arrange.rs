@@ -202,69 +202,128 @@ fn columns(logic: &Logic) -> Vec<usize> {
     column
 }
 
+/// The heights of the pins at one side of a column, by signal.
+#[derive(Clone, Debug, Default)]
+struct Ends {
+    /// Where the heights of each signal begin, and the end of the last one.
+    first: Vec<usize>,
+    heights: Vec<f32>,
+}
+
+impl Ends {
+    fn new(signals: usize, pins: &[(usize, f32)]) -> Ends {
+        let mut first = vec![0; signals + 1];
+        pins.iter().for_each(|(signal, _)| first[signal + 1] += 1);
+        (0..signals).for_each(|signal| first[signal + 1] += first[signal]);
+        let (mut next, mut heights) = (first.clone(), vec![0.0; pins.len()]);
+        for (signal, y) in pins {
+            heights[next[*signal]] = *y;
+            next[*signal] += 1;
+        }
+        Ends { first, heights }
+    }
+
+    fn of(&self, signal: usize) -> &[f32] {
+        &self.heights[self.first[signal]..self.first[signal + 1]]
+    }
+}
+
+/// The space between two columns, as one of them sees it.
+#[derive(Clone, Copy)]
+struct Channel<'a> {
+    own: &'a Ends,
+    other: &'a Ends,
+    /// Whether it lies at the right of the column.
+    right: bool,
+}
+
+type Cells = Vec<(Cell, f32)>;
+
 struct Draft<'a> {
     logic: &'a Logic,
     shapes: &'a [Measured],
     /// The cells of each column with their middle lines, from top to bottom.
-    columns: Vec<Vec<(Cell, f32)>>,
+    columns: Vec<Cells>,
+    /// The pins of each column at its left and at its right, always those of `columns`.
+    ends: Vec<[Ends; 2]>,
 }
 
 impl Draft<'_> {
-    /// The pins of a cell towards the right or the left: the signal and the distance from the middle.
-    fn pins(&self, cell: Cell, right: bool) -> Vec<(usize, f32)> {
+    /// Goes through the pins of a cell towards the right or the left: the signal and the distance from
+    /// the middle.
+    fn pins(&self, cell: Cell, right: bool, mut each: impl FnMut(usize, f32)) {
         match cell {
-            Cell::Lane(signal) => vec![(signal, 0.0)],
+            Cell::Lane(signal) => each(signal, 0.0),
             Cell::Part(at) if right => {
                 let first = self.logic.first[at];
                 let outputs = self.shapes[at].outputs.iter().enumerate();
-                outputs.map(|(pin, y)| (first + pin, *y)).collect()
+                outputs.for_each(|(pin, y)| each(first + pin, *y));
             }
             Cell::Part(at) => {
-                let inputs = self.logic.links[at].iter().copied();
-                inputs.zip(self.shapes[at].inputs.iter().copied()).collect()
+                let inputs = self.logic.links[at].iter().zip(&self.shapes[at].inputs);
+                inputs.for_each(|(signal, y)| each(*signal, *y));
             }
         }
     }
 
-    /// The signals between a column and the next one, by number.
-    fn nets(&self, channel: usize) -> Vec<Option<Net>> {
-        let mut nets: Vec<Option<Net>> = vec![None; self.logic.source.len()];
-        for (column, right) in [(channel, true), (channel + 1, false)] {
-            for &(cell, y) in self.columns.get(column).into_iter().flatten() {
-                for (signal, offset) in self.pins(cell, right) {
-                    let net = nets[signal].get_or_insert_with(Net::default);
-                    let ends = if right { &mut net.left } else { &mut net.right };
-                    ends.push(y + offset);
-                }
+    /// The pins of a column, at its left and at its right.
+    fn ends_of(&self, cells: &[(Cell, f32)]) -> [Ends; 2] {
+        [false, true].map(|right| {
+            let mut pins = Vec::with_capacity(cells.len());
+            for &(cell, y) in cells {
+                self.pins(cell, right, |signal, offset| {
+                    pins.push((signal, y + offset))
+                });
             }
-        }
-        for net in &mut nets {
-            net.take_if(|net| net.left.len() + net.right.len() < 2);
-        }
-        nets
+            Ends::new(self.logic.source.len(), &pins)
+        })
     }
 
-    /// Where the pins of a cell would like its middle line to be, looking at one channel beside it.
-    fn wishes(&self, (cell, y): (Cell, f32), right: bool, nets: &[Option<Net>]) -> Vec<f32> {
-        let mut wishes = Vec::new();
-        for (signal, offset) in self.pins(cell, right) {
-            let Some(net) = &nets[signal] else { continue };
-            let (own, other) = if right {
-                (&net.left, &net.right)
-            } else {
-                (&net.right, &net.left)
-            };
-            let ends: Vec<f32> = if other.is_empty() {
+    /// Gives a column its cells and tells whether that changes anything.
+    fn set(&mut self, column: usize, cells: Cells) -> bool {
+        if self.columns[column] == cells {
+            return false;
+        }
+        self.ends[column] = self.ends_of(&cells);
+        self.columns[column] = cells;
+        true
+    }
+
+    fn set_all(&mut self, columns: Vec<Cells>) {
+        self.ends = columns.iter().map(|cells| self.ends_of(cells)).collect();
+        self.columns = columns;
+    }
+
+    /// The signals between a column and the next one, with their numbers.
+    fn nets(&self, channel: usize) -> impl Iterator<Item = (usize, Net<'_>)> {
+        let ends = move |column: usize, side: usize, signal: usize| {
+            let ends = self.ends.get(column);
+            ends.map_or(&[][..], |ends| ends[side].of(signal))
+        };
+        let all = (0..self.logic.source.len()).map(move |signal| {
+            let (left, right) = (ends(channel, 1, signal), ends(channel + 1, 0, signal));
+            (signal, Net::new(left, right))
+        });
+        all.filter(|(_, net)| net.left.len() + net.right.len() > 1)
+    }
+
+    /// Adds where the pins of a cell would like its middle line to be, looking at one channel beside it:
+    /// at its `own` pins there and at the `other` ones across.
+    fn wishes(&self, (cell, y): (Cell, f32), channel: Channel<'_>, wishes: &mut Vec<f32>) {
+        let Channel { own, other, right } = channel;
+        self.pins(cell, right, |signal, offset| {
+            let other = other.of(signal);
+            let (sum, count) = if other.is_empty() {
                 let same = |end: &&f32| (**end - y - offset).abs() > 0.1;
-                own.iter().filter(same).copied().collect()
+                let ends = own.of(signal).iter().filter(same);
+                (ends.clone().sum::<f32>(), ends.count())
             } else {
-                other.clone()
+                (other.iter().sum(), other.len())
             };
-            if !ends.is_empty() {
-                wishes.push(ends.iter().sum::<f32>() / ends.len() as f32 - offset);
+            if count > 0 {
+                wishes.push(sum / count as f32 - offset);
             }
-        }
-        wishes
+        });
     }
 
     fn reach(&self, cell: Cell) -> (f32, f32) {
@@ -296,19 +355,30 @@ impl Draft<'_> {
     }
 
     /// Moves the cells of a column to where `left` and `right` of them pull; `sort` may also change
-    /// their order.
-    fn pull(&mut self, column: usize, left: bool, right: bool, sort: bool) {
+    /// their order. Tells whether a cell moved.
+    fn pull(&mut self, column: usize, left: bool, right: bool, sort: bool) -> bool {
+        // Its own pins and those on the other side of the channel, for each side that pulls.
         let before = column.checked_sub(1).filter(|_| left);
-        let before = before.map(|channel| self.nets(channel));
-        let after = right.then(|| self.nets(column));
+        let before = before.map(|before| Channel {
+            own: &self.ends[column][0],
+            other: &self.ends[before][1],
+            right: false,
+        });
+        // Behind the last column nothing stands, but lines may turn back there.
+        let nothing = Ends::new(self.logic.source.len(), &[]);
+        let next = self.ends.get(column + 1).map_or(&nothing, |next| &next[0]);
+        let after = right.then(|| Channel {
+            own: &self.ends[column][1],
+            other: next,
+            right: true,
+        });
+        let mut wishes = Vec::new();
         let mut cells: Vec<(Cell, f32, f32)> = self.columns[column]
             .iter()
             .map(|&(cell, y)| {
-                let mut wishes = Vec::new();
-                for (nets, right) in [(&before, false), (&after, true)] {
-                    if let Some(nets) = nets {
-                        wishes.extend(self.wishes((cell, y), right, nets));
-                    }
+                wishes.clear();
+                for channel in before.into_iter().chain(after) {
+                    self.wishes((cell, y), channel, &mut wishes);
                 }
                 let weight = wishes.len() as f32;
                 if wishes.is_empty() {
@@ -321,7 +391,8 @@ impl Draft<'_> {
         if sort {
             cells.sort_by(|a, b| a.1.total_cmp(&b.1));
         }
-        self.columns[column] = self.spread(&cells);
+        let cells = self.spread(&cells);
+        self.set(column, cells)
     }
 
     /// The places nearest to the wishes that keep the order and the distances: wishes that come too
@@ -354,23 +425,24 @@ impl Draft<'_> {
 
     /// Moves single cells within the room that their neighbors leave them, where that takes a bend
     /// out of a wire. With `follow` the wires from the left count more, so that a whole chain moves.
-    fn straighten(&mut self, column: usize, follow: bool) {
-        let before = column.checked_sub(1).map(|channel| self.nets(channel));
-        let after = Some(self.nets(column));
-        for at in 0..self.columns[column].len() {
-            let (cell, y) = self.columns[column][at];
+    /// Tells whether a cell moved.
+    fn straighten(&mut self, column: usize, follow: bool) -> bool {
+        let mut cells = self.columns[column].clone();
+        let before = column
+            .checked_sub(1)
+            .map(|before| (&self.ends[before][1], false));
+        let after = self.ends.get(column + 1).map(|after| (&after[0], true));
+        for at in 0..cells.len() {
+            let (cell, y) = cells[at];
             // Every end that a pin of the cell could be level with, as a place of its middle line.
             let mut goals: Vec<(f32, usize)> = Vec::new();
-            for (nets, right) in [(&before, false), (&after, true)] {
-                let Some(nets) = nets else { continue };
-                for (signal, offset) in self.pins(cell, right) {
-                    let Some(net) = &nets[signal] else { continue };
-                    let ends = if right { &net.right } else { &net.left };
-                    let weight = if follow && !right { 2 } else { 1 };
-                    goals.extend(ends.iter().map(|end| (end - offset, weight)));
-                }
+            for (ends, right) in before.into_iter().chain(after) {
+                let weight = if follow && !right { 2 } else { 1 };
+                self.pins(cell, right, |signal, offset| {
+                    let ends = ends.of(signal).iter();
+                    goals.extend(ends.map(|end| (end - offset, weight)));
+                });
             }
-            let cells = &self.columns[column];
             let above = at.checked_sub(1).map(|n| cells[n]);
             let low = above.map_or(f32::NEG_INFINITY, |(c, y)| y + self.apart(c, cell));
             let below = cells.get(at + 1);
@@ -388,9 +460,10 @@ impl Draft<'_> {
                 level(**a).cmp(&level(**b)).then(near)
             });
             if let Some(place) = best.copied() {
-                self.columns[column][at].1 = place;
+                cells[at].1 = place;
             }
         }
+        self.set(column, cells)
     }
 
     /// The height of the topmost part.
@@ -404,9 +477,9 @@ impl Draft<'_> {
     /// How hard the wires are to follow: crossings first, then their length.
     fn effort(&self) -> f32 {
         let channels = 0..self.columns.len();
-        let nets = channels.map(|c| self.nets(c).into_iter().flatten().collect::<Vec<_>>());
+        let nets = channels.map(|c| self.nets(c).map(|(_, net)| net).collect::<Vec<_>>());
         nets.map(|nets| {
-            let length: f32 = nets.iter().map(|net| net.span()[1] - net.span()[0]).sum();
+            let length: f32 = nets.iter().map(|net| net.span[1] - net.span[0]).sum();
             crossings(&nets) as f32 * 1_000.0 + length
         })
         .sum()
@@ -440,15 +513,14 @@ fn draft<'a>(logic: &'a Logic, shapes: &'a [Measured], column: &[usize]) -> Draf
     let mut draft = Draft {
         logic,
         shapes,
-        columns,
+        columns: Vec::new(),
+        ends: Vec::new(),
     };
-    for column in 0..count {
-        let cells: Vec<_> = draft.columns[column]
-            .iter()
-            .map(|&(cell, _)| (cell, 0.0, 1.0))
-            .collect();
-        draft.columns[column] = draft.spread(&cells);
+    for cells in &mut columns {
+        let even = cells.iter().map(|&(cell, _)| (cell, 0.0, 1.0));
+        *cells = draft.spread(&even.collect::<Vec<_>>());
     }
+    draft.set_all(columns);
     draft
 }
 
@@ -508,7 +580,8 @@ fn placed<'a>(before: &Draft<'a>, column: &mut [usize], top: f32) -> Draft<'a> {
         }
     }
     let mut draft = draft(logic, before.shapes, column);
-    for (column, cells) in draft.columns.iter_mut().enumerate() {
+    let mut columns = std::mem::take(&mut draft.columns);
+    for (column, cells) in columns.iter_mut().enumerate() {
         let wish = |signal: usize| {
             let source = middle[logic.source[signal]];
             passed.get(&(column, signal)).copied().unwrap_or(source)
@@ -552,6 +625,7 @@ fn placed<'a>(before: &Draft<'a>, column: &mut [usize], top: f32) -> Draft<'a> {
         }
         cells.sort_by(|a, b| a.1.total_cmp(&b.1));
     }
+    draft.set_all(columns);
     draft
 }
 
@@ -570,25 +644,35 @@ fn arranged<'a>(logic: &'a Logic, shapes: &'a [Measured], column: &[usize]) -> D
         for column in (0..count).rev() {
             draft.pull(column, round % 3 == 2, true, column > 0);
         }
-        let mut settled = draft.columns.clone();
-        std::mem::swap(&mut draft.columns, &mut settled);
+        let settled = draft.columns.clone();
         for _ in 0..3 {
+            let mut moved = false;
             for column in (0..count).chain((0..count).rev()) {
-                draft.pull(column, true, true, false);
+                moved |= draft.pull(column, true, true, false);
+            }
+            // The next time would do the same.
+            if !moved {
+                break;
             }
         }
         let effort = draft.effort();
         if effort < best.0 {
             best = (effort, draft.columns.clone());
         }
-        draft.columns = settled;
+        draft.set_all(settled);
     }
-    draft.columns = best.1;
+    draft.set_all(best.1);
     for _ in 0..3 {
-        (0..count)
-            .rev()
-            .for_each(|column| draft.straighten(column, false));
-        (0..count).for_each(|column| draft.straighten(column, true));
+        let mut moved = false;
+        for column in (0..count).rev() {
+            moved |= draft.straighten(column, false);
+        }
+        for column in 0..count {
+            moved |= draft.straighten(column, true);
+        }
+        if !moved {
+            break;
+        }
     }
     draft
 }
@@ -625,24 +709,23 @@ fn finish(draft: &Draft<'_>, shapes: &[Measured]) -> LogicPlaces {
                         let line = vec![[left, y + pin], [left + depth, y + pin]];
                         places.wires[*signal].lines.push(line);
                     }
-                    let pins = draft.pins(cell, true).into_iter();
-                    starts.extend(pins.map(|(signal, pin)| (signal, y + pin, left + end)));
+                    draft.pins(cell, true, |signal, pin| {
+                        starts.push((signal, y + pin, left + end));
+                    });
                 }
                 Cell::Lane(signal) => {
                     places.wires[signal].lines.push(vec![[x, y], [right, y]]);
                 }
             }
         }
-        let nets = draft.nets(column);
+        let (numbers, nets): (Vec<usize>, Vec<Net<'_>>) = draft.nets(column).unzip();
         for (signal, y, start) in starts {
-            if nets[signal].is_some() && start < right {
+            if numbers.binary_search(&signal).is_ok() && start < right {
                 places.wires[signal]
                     .lines
                     .push(vec![[start, y], [right, y]]);
             }
         }
-        let numbers: Vec<usize> = (0..nets.len()).filter(|at| nets[*at].is_some()).collect();
-        let nets: Vec<Net> = nets.into_iter().flatten().collect();
         let Routed { width, wires } = route(&nets);
         for (signal, wire) in numbers.into_iter().zip(wires) {
             let into = &mut places.wires[signal];
@@ -660,31 +743,99 @@ fn finish(draft: &Draft<'_>, shapes: &[Measured]) -> LogicPlaces {
     places
 }
 
+fn near(a: [f32; 2], b: [f32; 2]) -> bool {
+    (a[0] - b[0]).abs() < 0.01 && (a[1] - b[1]).abs() < 0.01
+}
+
+/// Which lines begin or end in each of many strips from left to right, by their numbers.
+struct Tips {
+    left: f32,
+    wide: f32,
+    strips: Vec<Vec<([f32; 2], usize)>>,
+}
+
+impl Tips {
+    fn new(lines: &[Vec<[f32; 2]>]) -> Tips {
+        let across = || {
+            lines
+                .iter()
+                .flat_map(|line| Tips::both(line))
+                .map(|tip| tip[0])
+        };
+        let left = across().fold(f32::INFINITY, f32::min);
+        let right = across().fold(f32::NEG_INFINITY, f32::max);
+        let mut tips = Tips {
+            left,
+            wide: ((right - left) / lines.len().max(1) as f32).max(1.0),
+            strips: vec![Vec::new(); lines.len() + 1],
+        };
+        for (number, line) in lines.iter().enumerate() {
+            tips.add(line, number);
+        }
+        tips
+    }
+
+    fn both(line: &[[f32; 2]]) -> [[f32; 2]; 2] {
+        [line[0], line[line.len() - 1]]
+    }
+
+    fn strip(&self, x: f32) -> usize {
+        (((x - self.left) / self.wide) as usize).min(self.strips.len() - 1)
+    }
+
+    fn add(&mut self, line: &[[f32; 2]], number: usize) {
+        for tip in Tips::both(line) {
+            let strip = self.strip(tip[0]);
+            self.strips[strip].push((tip, number));
+        }
+    }
+
+    fn remove(&mut self, line: &[[f32; 2]], number: usize) {
+        for tip in Tips::both(line) {
+            let strip = self.strip(tip[0]);
+            self.strips[strip].retain(|(_, other)| *other != number);
+        }
+    }
+
+    /// The only line but `own` with a tip at a place; `None` if there are none or several.
+    fn only(&self, at: [f32; 2], own: usize) -> Option<usize> {
+        // What is near may lie in the next strip. The steps are wider than `near`, for the rounding.
+        let strips = self.strip(at[0] - 0.02)..=self.strip(at[0] + 0.02);
+        let tips = self.strips[strips].iter().flatten();
+        let mut met = tips.filter(|(tip, number)| *number != own && near(*tip, at));
+        let (_, first) = *met.next()?;
+        met.all(|(_, number)| *number == first).then_some(first)
+    }
+}
+
 /// Joins lines that only continue each other.
 fn join(lines: &mut Vec<Vec<[f32; 2]>>) {
-    let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 0.01 && (a[1] - b[1]).abs() < 0.01;
     lines.retain(|line| line.windows(2).any(|w| !near(w[0], w[1])));
+    let mut tips = Tips::new(lines);
     let mut at = 0;
     while at < lines.len() {
         let end = lines[at][lines[at].len() - 1];
-        let touching: Vec<usize> = (0..lines.len())
-            .filter(|other| {
-                *other != at
-                    && (near(lines[*other][0], end)
-                        || near(lines[*other][lines[*other].len() - 1], end))
-            })
-            .collect();
-        let &[other] = &touching[..] else {
+        let Some(other) = tips.only(end, at) else {
             at += 1;
             continue;
         };
-        let mut rest = lines[other].clone();
+        let last = lines.len() - 1;
+        tips.remove(&lines[at], at);
+        tips.remove(&lines[other], other);
+        let mut rest = lines.swap_remove(other);
+        // The last line has the number of the other one now.
+        if let Some(moved) = lines.get(other) {
+            tips.remove(moved, last);
+            if at != last {
+                tips.add(moved, other);
+            }
+        }
+        at = if at == last { other } else { at };
         if !near(rest[0], end) {
             rest.reverse();
         }
         lines[at].extend(rest.into_iter().skip(1));
-        lines.swap_remove(other);
-        at = if at == lines.len() { other } else { at };
+        tips.add(&lines[at], at);
     }
     for line in lines {
         let mut at = 1;
