@@ -11,6 +11,7 @@ group lists what is available first, then what is built, in progress and planned
 
 - **Available:** in a published version. Items since v0.1.0 are still waiting for a review of their evidence.
 - **Built:** the code is finished on the main branch, but no published version has it yet.
+  "Done — awaiting release" means that its evidence is complete too.
 - **In progress:** somebody works on it.
 - **Planned:** agreed, but not started.
 - **Idea:** a candidate that nobody has committed to.

@@ -16,12 +16,13 @@
 {{- $groups := slice }}
 {{- $all := slice }}
 {{- range $group := .groups }}
-  {{- $title := replaceRE `^E\d+ ` "" .title }}
+  {{- /* A bar in a text would end the cell of the table. */ -}}
+  {{- $title := replace (replaceRE `^E\d+ ` "" .title) "|" "\\|" }}
   {{- $summary := "" }}
   {{- $items := slice }}
   {{- range $place, $item := .items }}
     {{- if eq .kind "phase" }}
-      {{- $summary = .summary }}
+      {{- $summary = replace .summary "|" "\\|" }}
     {{- else }}
       {{- $state := "progress" }}
       {{- $version := .target | default "" }}
@@ -34,8 +35,10 @@
         {{- with .builtIn }}
           {{- if eq . "main" }}
             {{- $state = "built" }}{{ $label = "Built" }}
-          {{- else }}
+          {{- else if findRE `^v\d+\.\d+\.\d+$` . }}
             {{- $state = "available" }}{{ $version = . }}
+          {{- else }}
+            {{- errorf "roadmap shortcode: builtIn of %s is %q; it has to be main or a version such as v1.0.0" $item.id . }}
           {{- end }}
         {{- end }}
       {{- else if eq .status "planned" }}
@@ -60,7 +63,7 @@
       {{- end }}
       {{- $rank := 0 }}
       {{- range $i, $s := $states }}{{ if eq $s.key $state }}{{ $rank = $i }}{{ end }}{{ end }}
-      {{- $entry := dict "id" .id "title" .title "summary" .summary "state" $state "label" $label "group" $group.id
+      {{- $entry := dict "id" .id "title" (replace .title "|" "\\|") "summary" (replace .summary "|" "\\|") "state" $state "label" $label "group" $group.id
         "groupTitle" $title "version" ($version | default $unscheduled) "time" $time
         "order" (printf "%d %s %03d" $rank $time $place) }}
       {{- $items = $items | append $entry }}
