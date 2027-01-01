@@ -49,9 +49,9 @@ A picture of more than about 12 MB on the canvas is therefore too large for this
 ## What to know before you write your own
 
 - Only the canvas has texts for its changes (`write_message`, `read_message`). For the others, `wire.rs` shows a way.
-- `JointBlocks::document` is made for a reader and can differ from what everyone has: it lowers levels that no item
-  above gives, and adds a block to an empty document. Whoever joins with it alone drifts apart from the others.
-  `wire/blocks.rs` sends the difference too.
+- Whoever joins begins with `JointBlocks::blocks` and `JointBlocks::from_blocks`, not with
+  `JointBlocks::document`. That one is made for a reader: it lowers levels that no item above gives, and adds a
+  block to an empty document, so the documents would drift apart.
 - A place of someone may arrive before or after the text that it is for. The components take that.
 - Comments, votes, planning poker and the session timer of the canvas are events of their own (`CanvasEvent`), which
   this example does not send. The pictures of the canvas go with its changes.

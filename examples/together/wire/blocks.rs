@@ -4,10 +4,10 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use rune_kit_extended::model::base::{Id, Joint};
+use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::editor::{
-    BlockChange, BlockDocument, BlockId, BlockKind, BlockLimits, BlockTable, CellAlign, DEEPEST,
-    DocumentBlock, JointBlocks, RichDelta, RichText, StyleChange, StyledRange, TextStyle,
+    BlockChange, BlockId, BlockKind, BlockLimits, BlockTable, CellAlign, DEEPEST, DocumentBlock,
+    JointBlocks, RichDelta, RichText, StyleChange, StyledRange, TextStyle,
 };
 use serde_json::{Value, json};
 
@@ -343,44 +343,17 @@ fn read_change(value: &Value) -> Read<BlockChange> {
 }
 
 impl Wire for JointBlocks {
-    /// `JointBlocks::document` is made for a reader: it lowers levels that no item above gives, and adds a
-    /// block where everyone took theirs away. `back` leads from there to what all windows have.
+    /// The blocks as everyone has them. `JointBlocks::document` is made for a reader and can differ.
     fn write(&self) -> Value {
-        let document = self.document();
-        let (mut now, mut back) = (self.clone(), Vec::new());
-        for change in self.changes_to(&document) {
-            back.extend(now.inverse(&change));
-            now.apply(&change);
-        }
-        let blocks = document.blocks().iter().map(|block| write_block(block));
-        json!({
-            "blocks": blocks.collect::<Value>(),
-            "back": back.iter().rev().map(write_change).collect::<Value>(),
-        })
+        self.blocks()
+            .iter()
+            .map(|block| write_block(block))
+            .collect()
     }
 
-    /// Only changes give a block the identity that it has for everyone, so the document is built with them.
     fn read(value: &Value) -> Read<JointBlocks> {
-        let mut out = JointBlocks::new(BlockDocument::new([]), BlockLimits::default());
-        let mut make = |change: &BlockChange| out.apply(change).then_some(());
-        let fits = |made: Option<()>| made.ok_or_else(|| wrong("document"));
-        for block in BlockDocument::new([]).blocks() {
-            fits(make(&BlockChange::Remove {
-                block: block.id,
-                after: None,
-            }))?;
-        }
-        let mut after = None;
-        for block in list(&value["blocks"])? {
-            let block = read_block(block)?;
-            let id = block.id;
-            fits(make(&BlockChange::Insert { block, after }))?;
-            after = Some(id);
-        }
-        for change in list(&value["back"])? {
-            fits(make(&read_change(change)?))?;
-        }
-        Ok(out)
+        let blocks = all(value, read_block)?;
+        JointBlocks::from_blocks(blocks, BlockLimits::default()).map_err(|_| wrong("document"))
     }
 
     fn write_change(change: &BlockChange) -> Value {
