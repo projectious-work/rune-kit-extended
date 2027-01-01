@@ -86,7 +86,8 @@ only after `structure(true)`. Until you turn these on, a plan proposes what it d
 
 - `line_of` in `model::plan` returns only the points of the line, without the direction of its end.
 - `CalendarEvent` and `RoadmapEvent` can be compared with `==`, but no longer implement `Eq`.
-- `FormEdits` can no longer be sent to another thread. Keep it with the other state of the window.
+- `FormEdits` can no longer be sent to another thread, because forms now have date fields and Rune ties the state of a date
+  field to the thread of the window. Keep it there; the values of the form, `FormState`, are not affected.
 
 ## What behaves differently
 
