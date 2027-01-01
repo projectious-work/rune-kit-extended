@@ -10,7 +10,7 @@ use super::{
     BlockDocument, BlockId, BlockKind, BlockLimits, BlockPlace, BlockTable, CellAlign,
     DocumentBlock,
 };
-use crate::model::base::{Id, Joint};
+use crate::model::base::{Id, Joint, ModelError};
 
 /// One change of a document of blocks. Its debug output does not contain the text.
 #[derive(Clone, PartialEq, Eq)]
@@ -1025,6 +1025,12 @@ impl BlockDocument {
         out
     }
 
+    /// The first number after those of all blocks.
+    fn unused(&self) -> u64 {
+        let last = self.blocks.iter().map(|b| b.id.0).max();
+        last.map_or(1, |last| last.saturating_add(1))
+    }
+
     /// Whether these are the same blocks, with their identities.
     pub(crate) fn is(&self, other: &BlockDocument) -> bool {
         self.blocks == other.blocks
@@ -1082,11 +1088,61 @@ impl JointBlocks {
         JointBlocks { document, limits }
     }
 
-    /// The document as it can be shown and stored.
+    /// A document of the blocks that [`JointBlocks::blocks`] gives in another program, with their
+    /// identities. Who joins over a network begins with it.
+    ///
+    /// # Errors
+    ///
+    /// Two blocks with one identity, the identity `u64::MAX`, which no block has, and more than the limits
+    /// allow.
+    pub fn from_blocks(
+        blocks: Vec<Arc<DocumentBlock>>,
+        limits: BlockLimits,
+    ) -> Result<JointBlocks, ModelError> {
+        let mut known = HashSet::with_capacity(blocks.len());
+        for block in &blocks {
+            if block.id.0 == u64::MAX {
+                return Err(ModelError::LimitExceeded { limit: "block_id" });
+            }
+            if !known.insert(block.id) {
+                let id = Id::new(block.id.0.to_string());
+                return Err(ModelError::DuplicateId { id });
+            }
+        }
+        let mut document = BlockDocument { blocks, next: 1 };
+        document.next = document.unused();
+        document.check(&limits)?;
+        Ok(JointBlocks { document, limits })
+    }
+
+    /// The blocks exactly as everyone has them, to send or to store the snapshot of a
+    /// [`Shared`](crate::model::base::Shared). There can be none, and an item can be deeper than the one
+    /// above it gives, until someone changes that.
+    ///
+    /// ```
+    /// # use rune_kit_extended::model::base::{Id, Shared, Snapshot};
+    /// # use rune_kit_extended::model::editor::{BlockDocument, BlockKind, BlockLimits, JointBlocks};
+    /// # let words = (BlockKind::Paragraph, 0, "The parts arrive.".into());
+    /// # let limits = BlockLimits::default();
+    /// # let server = Shared::new(Id::new("server"), JointBlocks::new(BlockDocument::new([words]), limits));
+    /// let start = server.snapshot();
+    /// // The application sends the blocks, each with its identity, and the rest of the snapshot.
+    /// let blocks = start.data.blocks().to_vec();
+    /// let data = JointBlocks::from_blocks(blocks, limits)?;
+    /// let ann = Shared::join(Id::new("ann"), Snapshot { data, ..start });
+    /// assert_eq!(ann.data(), server.data());
+    /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
+    /// ```
+    pub fn blocks(&self) -> &[Arc<DocumentBlock>] {
+        &self.document.blocks
+    }
+
+    /// The document as it can be shown: levels that no item above gives are lower, and there is at least
+    /// one block. It can therefore differ from what everyone has. Who joins begins with
+    /// [`JointBlocks::blocks`] instead, or the documents drift apart.
     pub fn document(&self) -> BlockDocument {
-        let last = self.document.blocks.iter().map(|b| b.id.0).max();
         let mut out = self.document.clone();
-        out.next = last.map_or(1, |last| last.saturating_add(1));
+        out.next = out.unused();
         out.settle();
         out
     }
@@ -1195,7 +1251,7 @@ impl Joint for JointBlocks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::base::{Received, Sent, Shared};
+    use crate::model::base::{Received, Sent, Shared, Snapshot};
     use crate::model::editor::{StyleChange, StyledRange, TextChange, TextDelta, TextStyle};
 
     /// Numbers that look random and are the same on each run.
@@ -1805,5 +1861,110 @@ mod tests {
             }
             a.data().document().number_for(&Id::new("a"));
         }
+    }
+
+    /// Who joins with the blocks of the server has what everyone has, also where the document that is
+    /// shown has lower levels or a block more, and all go on alike.
+    #[test]
+    fn coe012_blocks_lead_to_the_same_document_in_another_program() {
+        let limits = BlockLimits::default();
+        for seed in 0..60 {
+            let mut dice = Dice(seed);
+            let words = [
+                (BlockKind::Bullet, 0, "one".into()),
+                (BlockKind::Bullet, 1, "two".into()),
+            ];
+            let start = JointBlocks::new(BlockDocument::new(words), limits);
+            let mut server = Shared::new(Id::new("server"), start);
+            let mut differs = false;
+            for step in 0..60 {
+                let blocks = server.data().blocks();
+                let change = match blocks.len() {
+                    0 => None,
+                    count if dice.below(3) == 0 => Some(BlockChange::Remove {
+                        block: blocks[dice.below(count)].id,
+                        after: None,
+                    }),
+                    count => Some(BlockChange::Depth {
+                        block: blocks[dice.below(count)].id,
+                        depth: 2,
+                    }),
+                };
+                let changes = if dice.below(3) == 0 {
+                    change.into_iter().collect()
+                } else {
+                    let mut document = server.data().document();
+                    dice.act(&mut document, "word ");
+                    server.data().changes_to(&document)
+                };
+                for change in changes {
+                    server.change(change, false);
+                }
+                while let Some(message) = server.outgoing() {
+                    server.receive(message);
+                }
+                let snapshot = server.snapshot();
+                // As from a network: words and styles one by one.
+                let read = snapshot.data.blocks().iter().map(|block| {
+                    let mut block = DocumentBlock::clone(block);
+                    let styles = block.text.styles().to_vec();
+                    block.text = RichText::with_styles(block.text.text(), styles);
+                    Arc::new(block)
+                });
+                let data = JointBlocks::from_blocks(read.collect(), limits).unwrap();
+                assert_eq!(data, snapshot.data, "seed {seed}, step {step}");
+                differs |= !data.document().is(&data.document);
+                let mut late = Shared::join(Id::new("late"), Snapshot { data, ..snapshot });
+                let id = BlockId((1 << 40) + step * 1_000);
+                let block = DocumentBlock {
+                    id,
+                    kind: BlockKind::Paragraph,
+                    depth: 0,
+                    text: "x".into(),
+                };
+                late.change(
+                    BlockChange::Insert {
+                        block: Arc::new(block),
+                        after: None,
+                    },
+                    false,
+                );
+                let message = late.outgoing().unwrap();
+                server.receive(message.clone());
+                late.receive(message);
+                assert_eq!(late.data(), server.data());
+            }
+            assert!(differs, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn coe012_blocks_that_no_document_has_are_refused() {
+        let block = |id| {
+            let (kind, text) = (BlockKind::Paragraph, "x".into());
+            Arc::new(DocumentBlock {
+                id: BlockId(id),
+                kind,
+                depth: 0,
+                text,
+            })
+        };
+        let limits = BlockLimits {
+            blocks: 2,
+            ..BlockLimits::default()
+        };
+        let read = |ids: &[u64]| {
+            let blocks = ids.iter().map(|id| block(*id)).collect();
+            JointBlocks::from_blocks(blocks, limits).map(|read| read.blocks().len())
+        };
+        assert_eq!(read(&[]), Ok(0));
+        assert_eq!(read(&[7, 3]), Ok(2));
+        assert_eq!(
+            read(&[7, 7]),
+            Err(ModelError::DuplicateId { id: Id::new("7") })
+        );
+        let limit = |limit| Err(ModelError::LimitExceeded { limit });
+        assert_eq!(read(&[1, 2, 3]), limit("blocks"));
+        assert_eq!(read(&[u64::MAX]), limit("block_id"));
     }
 }
