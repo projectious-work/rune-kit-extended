@@ -1,6 +1,7 @@
 //! The parts of a chart around and above its plot: toolbar, legend, tooltip, the labels of the
 //! reference marks and the markers (`CHT-020`, `CHT-030`, `CHT-042`).
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{Color, El, Tx, TxHandler, col, el, row, text};
@@ -12,6 +13,7 @@ use super::link::{Link, ZOOM};
 use super::notes::{NoteMode, line as note_line};
 use super::state::ChartState;
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::chart::{ChartSpec, Mark, Series, SeriesValue};
 use crate::model::plot::{
     Along, LINE, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
@@ -294,7 +296,7 @@ pub(super) fn tooltip<S: 'static>(
                 .full(words, spec, state.places(), [number, (*index)?]);
             let line = fill(
                 &messages.chart_value,
-                &[("series", &series.title), ("value", &value)],
+                &[("series", &effort::name(&series.title)), ("value", &value)],
             );
             let signed = state.several_bars();
             Some((Some(sign(spec, number, true, signed)), line))
@@ -322,6 +324,17 @@ pub(super) fn tooltip<S: 'static>(
 /// A line of a tooltip, with the sign of what it speaks of, if it has one.
 pub(in crate::view) type Line = (Option<Vec<Primitive>>, String);
 
+/// A line of a tooltip, shortened where it is long. Its name becomes shorter and not the value behind it.
+fn told_briefly(line: String) -> String {
+    if let Cow::Borrowed(_) = effort::name(&line) {
+        return line;
+    }
+    match line.rsplit_once(": ") {
+        Some((name, value)) => format!("{}: {}", effort::name(name), effort::name(value)),
+        None => effort::name(&line).into_owned(),
+    }
+}
+
 /// The tooltip of the chart under `key`: a title and lines, where `place` puts a box of its
 /// size. It has no handlers, so it takes no pointer input.
 pub(in crate::view) fn card(
@@ -331,6 +344,10 @@ pub(in crate::view) fn card(
     lines: Vec<Line>,
     place: impl FnOnce([f32; 2]) -> [f32; 2],
 ) -> El {
+    // Names and texts of others are shortened first, as in all views.
+    let title = told_briefly(title);
+    let lines = lines.into_iter();
+    let lines: Vec<Line> = lines.map(|(sign, l)| (sign, told_briefly(l))).collect();
     let layout = measures(kit);
     let (space, edge) = (layout.space, layout.shape.line);
     let line_height = measure(kit, "0").1.ceil();
@@ -456,7 +473,8 @@ pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
     let mut taken = Vec::new();
     let mut out = Vec::new();
     for r in spec.references() {
-        let wide = measure(kit, &r.label).0.ceil() + 2.0 * space.hairline;
+        let label = effort::name(&r.label);
+        let wide = measure(kit, &label).0.ceil() + 2.0 * space.hairline;
         let shift = if r.along == Along::X { shift } else { 0.0 };
         // Along which axis of the plot its values run.
         let upright = (r.along == Along::X) != across;
@@ -509,7 +527,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
         // The edge keeps the text readable over grid lines and areas.
         let key = format!("{}/note/{}", state.key, r.id);
         let label = edged_as(key, kit.c.text_muted, kit.c.bg_base, |ink| {
-            let label = text(r.label.clone()).font(caption(kit)).color(ink);
+            let label = text(label.to_string()).font(caption(kit)).color(ink);
             label.single_line()
         });
         out.push(label.absolute(offset + rect[0] + space.hairline, above + rect[1]));
@@ -691,7 +709,7 @@ pub(super) fn entry<S: 'static>(
     } else {
         kit.c.text_muted
     };
-    let words = name.to_owned();
+    let words = effort::name(name).into_owned();
     button
         .variant(ButtonVariant::Ghost)
         .leading(sign)
@@ -767,7 +785,7 @@ pub(super) fn titled_both(
     // The box of the plot keeps a ring of its own around it.
     let gap = (layout.space.control - layout.ring()).max(0.0);
     let words = |t: &str| {
-        text(t.to_owned())
+        text(effort::name(t).into_owned())
             .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line()
@@ -780,7 +798,7 @@ pub(super) fn titled_both(
     let below = (!below.is_empty()).then(|| {
         let line = row().key("axis-title-below").self_stretch();
         // A title longer than the plot has the whole width.
-        if text_width(below, caption(kit)) > wide {
+        if text_width(&effort::name(below), caption(kit)) > wide {
             return line.justify_center().child(words(below)).child(el());
         }
         let middle = row().w(wide).justify_center().child(words(below));
@@ -801,6 +819,29 @@ pub(super) fn titled_both(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cht030_the_value_stays_behind_every_name() {
+        let names = [
+            "ยอดขายและการจัดจำหน่ายภาคเหนือของประเทศไทยทั้งหมด",
+            "उत्तरी क्षेत्र की बिक्री और वितरण विभाग",
+            "יְרוּשָׁלַיִם וְהַסְּבִיבָה",
+            "North: sales",
+        ];
+        for name in names {
+            let line = format!("{name}: 1,234");
+            assert_eq!(
+                told_briefly(line.clone()),
+                line,
+                "an everyday name is whole"
+            );
+        }
+        for name in ["sales ".repeat(100), "తెలుగు ".repeat(100)] {
+            let line = told_briefly(format!("{name}: 1,234"));
+            assert!(line.ends_with("…: 1,234"), "{line}");
+            assert!(line.len() < name.len());
+        }
+    }
 
     #[test]
     fn cht020_bars_differ_by_their_fill_and_carry_no_sign() {

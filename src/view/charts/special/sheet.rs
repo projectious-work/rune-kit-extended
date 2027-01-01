@@ -8,6 +8,7 @@ use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
 use super::rail::Rail;
+use crate::model::base::effort;
 use crate::model::chart::{BESIDE, Quality, wider};
 use crate::model::plot::{
     Anchors, Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window,
@@ -35,8 +36,6 @@ const SEEN: f32 = 3.0;
 const TINT: f32 = 0.1;
 /// The angle of one straight piece of an arc, in turns.
 const ARC: f32 = 1.0 / 120.0;
-/// The most characters of a text that are measured.
-const MEASURED: usize = 200;
 
 /// What a color means.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1269,10 +1268,7 @@ pub(super) fn clipped_line(line: &[[f32; 2]], [x, y, w, h]: [f32; 4]) -> Vec<Vec
 
 /// The beginning of a text that is too long for any chart.
 fn short(words: &str) -> String {
-    match words.char_indices().nth(MEASURED) {
-        Some((end, _)) => format!("{}…", &words[..end]),
-        None => words.to_owned(),
-    }
+    effort::name(words).into_owned()
 }
 
 /// The place at a distance and an angle from the top, clockwise, in turns.
