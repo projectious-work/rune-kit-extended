@@ -242,6 +242,50 @@ fn a_long_text_gets_no_options() {
     assert!(!has(&mut rt, "Suggestions"));
 }
 
+/// A line of signs that are joined of many parts, which take seconds to draw.
+fn dense() -> String {
+    "క్ష్మీ".repeat(2_000)
+}
+
+#[test]
+fn a_text_that_is_slow_to_draw_is_taken_back() {
+    let mut rt = run("red", true);
+    click(&mut rt, "s/text");
+    press(&mut rt, Key::End);
+    rt.paste(dense());
+    settle(&mut rt);
+    assert_eq!((text(&rt).as_str(), rt.state.changes), ("red", 0));
+    let refused = "This was not taken: a line has too many signs that cannot be drawn quickly.";
+    assert_eq!(shown(&rt, "s/status"), refused);
+    // Redo does not bring it either, and neither does the host.
+    press_with(&mut rt, Key::Text("y".into()), CTRL);
+    assert!(!rt.state.draft.redo());
+    assert!(!rt.state.draft.replace(0..0, &dense()));
+    assert_eq!(text(&rt), "red");
+    type_text(&mut rt, "x");
+    assert_eq!((text(&rt).as_str(), rt.state.changes), ("redx", 1));
+    assert!(!shown(&rt, "s/status").contains("not taken"));
+}
+
+#[test]
+fn a_slow_text_of_the_host_shows_its_beginning_to_read() {
+    let mut rt = run(&dense(), true);
+    assert!(shown(&rt, "s/status").starts_with("This text can only be read"));
+    click(&mut rt, "s/text");
+    type_text(&mut rt, "x");
+    press_with(&mut rt, Key::Text(" ".into()), CTRL);
+    assert!(text(&rt) == dense() && rt.state.changes == 0);
+    assert!(!has(&mut rt, "Suggestions"));
+    // The host can give another one, and a reset does not lead back to the slow one.
+    assert!(rt.state.draft.replace(0..dense().len(), "red"));
+    settle(&mut rt);
+    click(&mut rt, "s/text");
+    type_text(&mut rt, "x");
+    assert_eq!(rt.state.changes, 1);
+    rt.state.draft.reset();
+    assert!(text(&rt).len() < 10);
+}
+
 #[test]
 fn a_value_is_typed_and_taken_back() {
     let mut rt = run("", true);

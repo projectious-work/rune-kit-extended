@@ -73,7 +73,7 @@ pub(in crate::view) fn status(
     texts: &SourceMessages,
     kit: &Kit,
 ) -> El {
-    let (line, color) = match mistake {
+    match mistake {
         Some(mistake) => {
             // Some words end with an example.
             let end = if mistake.ends_with(['.', '!', '?']) {
@@ -82,10 +82,19 @@ pub(in crate::view) fn status(
                 "."
             };
             let kept = if drawn { "" } else { texts.kept.as_str() };
-            let line = format!("{mistake}{end} {kept}");
-            (line.trim_end().to_owned(), kit.c.danger.fg)
+            let words = format!("{mistake}{end} {kept}");
+            line(key, words.trim_end().to_owned(), true, kit)
         }
-        None => (texts.fine.clone(), kit.c.text_muted),
+        None => line(key, texts.fine.clone(), false, kit),
+    }
+}
+
+/// A line below a text or table that is told when it changes, in red if something is `wrong`.
+pub(in crate::view) fn line(key: &str, line: String, wrong: bool, kit: &Kit) -> El {
+    let color = if wrong {
+        kit.c.danger.fg
+    } else {
+        kit.c.text_muted
     };
     col().self_stretch().child(
         words(line.clone())

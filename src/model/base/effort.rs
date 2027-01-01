@@ -9,7 +9,7 @@ use std::borrow::Cow;
 #[cfg(feature = "patterns")]
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-#[cfg(feature = "document-view")]
+#[cfg(feature = "patterns")]
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::OnceLock;
@@ -232,7 +232,7 @@ const PILED_ALL: usize = 500 * MARK_UNITS;
 
 /// The most marks of texts that do not break into lines and are laid out together. There letters without
 /// marks make no room, because they can stand beside the view.
-#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+#[cfg(feature = "patterns")]
 const PILED_BESIDE: usize = 2_000 * MARK_UNITS;
 
 /// How many letters without marks have a place in a line of unknown width: in a table and its headers,
@@ -593,7 +593,7 @@ fn layout_work(text: &str) -> usize {
 }
 
 /// The lines of code that are drawn together at most.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "patterns")]
 const LINES: usize = 64;
 
 /// The letters of a word that is much longer than a line.
@@ -623,7 +623,7 @@ fn letters_work(text: &str, letter: usize) -> usize {
 }
 
 /// The work of a line of code. Its letters never join, so only marks count.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "patterns")]
 fn code_work(line: &str) -> usize {
     if line.is_ascii() {
         return 0;
@@ -688,21 +688,21 @@ fn broken_letters(text: &str) -> usize {
 }
 
 /// Adds up the work of texts that are read or drawn together.
-#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+#[cfg(feature = "patterns")]
 #[derive(Default)]
 pub(crate) struct Sum {
     work: usize,
+    #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
     rare: Rare,
     #[cfg(feature = "document-view")]
     piled: Piled,
     /// The marks of the texts that do not break into lines.
     beside: usize,
     /// The marks of the last lines of code.
-    #[cfg(feature = "document-view")]
     lines: VecDeque<usize>,
 }
 
-#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+#[cfg(feature = "patterns")]
 impl Sum {
     /// Adds a text of a data block. Whether it is too much: several blocks are in view together, and
     /// each writes some of its texts more than once.
@@ -717,6 +717,7 @@ impl Sum {
 
     /// Adds a text that is in view with all the others, such as a label of a diagram. Whether it is
     /// too much.
+    #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
     pub(crate) fn text(&mut self, text: &str) -> bool {
         let work = layout_work(text).saturating_add(self.rare.work(text));
         self.work = self.work.saturating_add(work);
@@ -742,7 +743,6 @@ impl Sum {
     }
 
     /// Adds a line of code that is laid out with those near it. Whether they are too much.
-    #[cfg(feature = "document-view")]
     pub(crate) fn code(&mut self, line: &str) -> bool {
         if !line.is_ascii() {
             let letters = line.chars().filter(|c| !c.is_ascii()).count();
@@ -793,7 +793,6 @@ impl Sum {
     }
 
     /// Adds a line of code that stands between the paragraphs. Whether it is too much.
-    #[cfg(feature = "document-view")]
     pub(crate) fn code_line(&mut self, line: &str) -> bool {
         let marks = line.chars().map(mark_units).sum();
         self.beside += marks;
@@ -878,6 +877,18 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
     let mut text: String = text.chars().take(letters).collect();
     text.push('…');
     Cow::Owned(text)
+}
+
+/// How many everyday letters a text counts as when it gets another size. Those of scripts that join, or
+/// that carry their vowels, are more work.
+#[cfg(feature = "diagrams")]
+pub(crate) fn letters(text: &str) -> usize {
+    let one = |c: char| match u32::from(c) {
+        0x0900..=0x109F | 0x1700..=0x1CFF | 0xA800..=0xABFF | 0x1_0A00..=0x1_EFFF => 40,
+        0x0300..=0x036F | 0x0590..=0x08FF | 0x1100..=0x16FF | 0xFB1D..=0xFEFF | 0x1_F000.. => 8,
+        _ => 1,
+    };
+    text.chars().map(one).sum()
 }
 
 /// What the texts that one view shows at the same time may cost together.
@@ -1088,7 +1099,7 @@ pub(crate) fn slow_layout(text: &str) -> bool {
 }
 
 /// Whether a text of lines, of which those near the view are laid out together, is too much work.
-#[cfg(feature = "editors")]
+#[cfg(feature = "patterns")]
 pub(crate) fn slow_code(text: &str) -> bool {
     let mut sum = Sum::default();
     if text.lines().any(|line| sum.code_line(line)) {

@@ -215,12 +215,6 @@ impl Network {
         if nodes.is_empty() && links.is_empty() {
             return Err(ModelError::InvalidDomain);
         }
-        check_points(nodes.iter().map(|new| &new.middle))?;
-        check_points(links.iter().flat_map(|new| &new.way))?;
-        for new in nodes {
-            check_name(new.node.name())?;
-            check_name(new.node.group_name().unwrap_or_default())?;
-        }
         let mut all = self.placed();
         let new = nodes
             .iter()
@@ -279,8 +273,6 @@ impl Network {
         if nodes.is_empty() || ways.iter().any(|(at, _)| *at >= self.links().len()) {
             return Err(ModelError::InvalidDomain);
         }
-        check_points(nodes.iter().map(|(_, middle)| middle))?;
-        check_points(ways.iter().flat_map(|(_, way)| way))?;
         let mut moved = vec![None; self.nodes().len()];
         for (id, middle) in nodes {
             moved[self.position(id).ok_or_else(|| unknown(id))?] = Some(*middle);
@@ -316,6 +308,28 @@ impl Network {
     }
 }
 
+/// Refuses names that are too long and places that are too far away or no numbers.
+fn check(change: &NetworkChange) -> Result<(), ModelError> {
+    let both = |name: &str, group: Option<&str>| {
+        check_name(name)?;
+        check_name(group.unwrap_or_default())
+    };
+    match change {
+        NetworkChange::Add { nodes, links } => {
+            check_points(nodes.iter().map(|new| &new.middle))?;
+            check_points(links.iter().flat_map(|new| &new.way))?;
+            let mut nodes = nodes.iter().map(|new| &new.node);
+            nodes.try_for_each(|node| both(node.name(), node.group_name()))
+        }
+        NetworkChange::Move { nodes, ways } => {
+            check_points(nodes.iter().map(|(_, middle)| middle))?;
+            check_points(ways.iter().flat_map(|(_, way)| way))
+        }
+        NetworkChange::Rename { name, group, .. } => both(name, group.as_deref()),
+        NetworkChange::Remove { .. } | NetworkChange::Arrange(_) => Ok(()),
+    }
+}
+
 impl Editable for Network {
     type Change = NetworkChange;
 
@@ -328,14 +342,17 @@ impl Editable for Network {
     ///
     /// [`MOST_GRAPH_NAME`]: super::MOST_GRAPH_NAME
     fn apply(&mut self, change: &NetworkChange) -> Result<NetworkChange, ModelError> {
+        check(change)?;
+        self.restore(change)
+    }
+
+    fn restore(&mut self, change: &NetworkChange) -> Result<NetworkChange, ModelError> {
         let (next, back) = match change {
             NetworkChange::Add { nodes, links } => self.add(nodes, links)?,
             NetworkChange::Remove { nodes, links } => self.remove(nodes, links)?,
             NetworkChange::Move { nodes, ways } => return self.move_nodes(nodes, ways),
             NetworkChange::Rename { id, name, group } => {
                 let at = self.position(id).ok_or_else(|| unknown(id))?;
-                check_name(name)?;
-                check_name(group.as_deref().unwrap_or_default())?;
                 let mut nodes = self.placed();
                 let node = &mut nodes[at].0;
                 let back = NetworkChange::Rename {

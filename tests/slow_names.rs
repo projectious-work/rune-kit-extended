@@ -18,10 +18,10 @@
 
 use std::time::Instant as Clock;
 
-use rune_kit_extended::model::base::{Id, Loadable};
+use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
-use rune_kit_extended::model::drawing::Tikz;
+use rune_kit_extended::model::drawing::{Automaton, Tikz};
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
     TreeItem,
@@ -51,7 +51,7 @@ use rune_kit_extended::view::operations::{
     Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Crumb, KanbanBoard,
+    Board, BoardCard, BoardColumn, BoardState, Crumb, KanbanBoard, SourceDraft, SourceEditor,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
@@ -599,6 +599,63 @@ fn drawings(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+struct Written {
+    draft: SourceDraft,
+    drawing: DrawingState,
+}
+
+/// The names in a source text: in the suggestions, the help, a mistake and the drawing.
+fn sources(text: &str) -> Vec<Option<String>> {
+    let short: String = text.chars().take(6_000).collect();
+    let many = (0..COUNT).map(|at| format!("\"{at}{}\" at {at}, 0\n", short));
+    let texts = [
+        (
+            "a name",
+            format!("\"{text}\" start at 0, 0\nq1 at 1, 0\n\"{text}\" -> q1: a\n"),
+        ),
+        (
+            "a label",
+            format!("q0 \"{text}\" start at 0, 0\nq1 at 1, 0\n"),
+        ),
+        (
+            "a symbol",
+            format!("q0 at 0, 0\nq1 at 1, 0\nq0 -> q1: \"{text}\"\n"),
+        ),
+        ("names", many.collect()),
+    ];
+    let mut slow = Vec::new();
+    for (name, text) in texts {
+        let read = Automaton::parse(&text);
+        let mut draft = SourceDraft::new(text);
+        draft.set_mistake(read.is_err().then(|| SourceMistake::anywhere(&short)));
+        let picture = read.unwrap_or_else(|_| Automaton::parse("q0").unwrap());
+        let state = Written {
+            draft,
+            drawing: DrawingState::new("d", picture),
+        };
+        slow.push(draw(name, state, |h| {
+            let mut layer = Vec::new();
+            let editor = SourceEditor::new("s", "Text", &h.state.draft)
+                .suggest(|text, caret| Automaton::suggest(text, caret, &str::to_owned))
+                .on_change(|h: &mut Host<Written>| Some(&mut h.state.draft), |_, _| {})
+                .build_in(&h.kit, &mut layer);
+            let drawing = DrawingView::new(
+                "Drawing",
+                |h: &Host<Written>| &h.state.drawing,
+                |h: &mut Host<Written>| &mut h.state.drawing,
+            )
+            .editable(true)
+            .build(h, &h.kit);
+            col()
+                .size(SIZE.0, SIZE.1)
+                .child(editor)
+                .child(drawing)
+                .children(layer)
+        }));
+    }
+    slow
+}
+
 fn sketch(name: &str, canvas: Canvas) -> Option<String> {
     draw(name, CanvasState::new(canvas), |h| {
         CanvasView::new(
@@ -654,6 +711,7 @@ fn all(text: &str) {
     slow.extend(graph_edits(text));
     slow.extend(others(text));
     slow.extend(drawings(text));
+    slow.extend(sources(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
 }

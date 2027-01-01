@@ -24,6 +24,18 @@ pub trait Editable {
     ///
     /// The [`ModelError`] that says why the change does not fit.
     fn apply(&mut self, change: &Self::Change) -> Result<Self::Change, ModelError>;
+
+    /// Makes a step of an [`EditHistory`] back or forth. It only brings what was there before, also what
+    /// is longer or farther away than [`Editable::apply`] takes from a user.
+    ///
+    /// Not for what a user enters or others send: that goes through [`Editable::apply`], which checks it.
+    ///
+    /// # Errors
+    ///
+    /// The [`ModelError`] that says why the step does not fit any more; then nothing changes.
+    fn restore(&mut self, change: &Self::Change) -> Result<Self::Change, ModelError> {
+        self.apply(change)
+    }
 }
 
 /// Something [`Editable`] with the steps back and forth. The host keeps it and gives it each change that
@@ -113,7 +125,7 @@ fn step<G: Editable>(now: &mut G, from: &mut Vec<G::Change>, to: &mut Vec<G::Cha
     let Some(change) = from.pop() else {
         return false;
     };
-    let Ok(back) = now.apply(&change) else {
+    let Ok(back) = now.restore(&change) else {
         // The host changed what the step names; it stays for the time when it fits again.
         from.push(change);
         return false;
@@ -123,7 +135,7 @@ fn step<G: Editable>(now: &mut G, from: &mut Vec<G::Change>, to: &mut Vec<G::Cha
 }
 
 /// Refuses a name that is too long to be one.
-pub(super) fn check_name(name: &str) -> Result<(), ModelError> {
+pub(crate) fn check_name(name: &str) -> Result<(), ModelError> {
     // Letters are counted only where the bytes could be too many.
     if name.len() > MOST_GRAPH_NAME && name.chars().count() > MOST_GRAPH_NAME {
         return Err(ModelError::LimitExceeded {
@@ -135,7 +147,7 @@ pub(super) fn check_name(name: &str) -> Result<(), ModelError> {
 
 /// Puts things at their positions in the list that comes out; one beyond the end stands last. Gives the
 /// positions where they stand.
-pub(super) fn insert<T: Clone>(list: &mut Vec<T>, new: &[(usize, T)]) -> Vec<usize> {
+pub(crate) fn insert<T: Clone>(list: &mut Vec<T>, new: &[(usize, T)]) -> Vec<usize> {
     let mut new: Vec<&(usize, T)> = new.iter().collect();
     new.sort_by_key(|(at, _)| *at);
     let mut old = std::mem::take(list).into_iter();
@@ -150,7 +162,7 @@ pub(super) fn insert<T: Clone>(list: &mut Vec<T>, new: &[(usize, T)]) -> Vec<usi
 }
 
 /// Takes things out of a list and gives them with their positions.
-pub(super) fn take<T>(list: &mut Vec<T>, goes: impl Fn(usize) -> bool) -> Vec<(usize, T)> {
+pub(crate) fn take<T>(list: &mut Vec<T>, goes: impl Fn(usize) -> bool) -> Vec<(usize, T)> {
     let mut gone = Vec::new();
     let mut stay = Vec::with_capacity(list.len());
     for (at, item) in std::mem::take(list).into_iter().enumerate() {
@@ -165,12 +177,12 @@ pub(super) fn take<T>(list: &mut Vec<T>, goes: impl Fn(usize) -> bool) -> Vec<(u
 }
 
 /// An identity that nothing has yet.
-pub(super) fn free_id(prefix: &str, taken: impl Fn(&Id) -> bool) -> Id {
+pub(crate) fn free_id(prefix: &str, taken: impl Fn(&Id) -> bool) -> Id {
     let ids = (1_usize..).map(|n| Id::new(format!("{prefix}-{n}")));
     let mut free = ids.skip_while(|id| taken(id));
     free.next().unwrap_or_else(|| Id::new(prefix))
 }
 
-pub(super) fn unknown(id: &Id) -> ModelError {
+pub(crate) fn unknown(id: &Id) -> ModelError {
     ModelError::UnknownId { id: id.clone() }
 }
