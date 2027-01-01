@@ -1148,6 +1148,31 @@ impl JointBlocks {
         out
     }
 
+    /// Whether new lines would make a table larger than the limit. It is asked before they get a cell for
+    /// each line of the other side.
+    fn too_large(&self, change: &BlockChange) -> bool {
+        let BlockChange::Lines {
+            block,
+            columns,
+            gone,
+            new,
+            ..
+        } = change
+        else {
+            return false;
+        };
+        let Some(BlockKind::Table(table)) = self.document.get(*block).map(|b| &b.kind) else {
+            return false;
+        };
+        let (own, other) = if *columns {
+            (table.columns(), table.rows())
+        } else {
+            (table.rows(), table.columns())
+        };
+        let lines = own.saturating_sub(*gone).saturating_add(new.len());
+        lines.saturating_mul(other) > self.limits.table_cells
+    }
+
     /// The changes that make this document of it.
     pub fn changes_to(&self, document: &BlockDocument) -> Vec<BlockChange> {
         self.document.changes_to(document)
@@ -1167,6 +1192,9 @@ impl Joint for JointBlocks {
     type Change = BlockChange;
 
     fn apply(&mut self, change: &BlockChange) -> bool {
+        if self.too_large(change) {
+            return false;
+        }
         let mut next = self.document.clone();
         if !next.make_change(change) {
             return false;
@@ -1200,7 +1228,10 @@ impl Joint for JointBlocks {
             BlockChange::Write { change, .. } => {
                 1 + change.words.parts().len() + change.styles.len()
             }
-            BlockChange::Lines { new, .. } => 1 + new.iter().map(Vec::len).sum::<usize>(),
+            // An empty line costs something too.
+            BlockChange::Lines { new, .. } => {
+                1 + new.iter().map(|line| line.len().max(1)).sum::<usize>()
+            }
             _ => 1,
         }
     }
@@ -1967,5 +1998,36 @@ mod tests {
         let limit = |limit| Err(ModelError::LimitExceeded { limit });
         assert_eq!(read(&[1, 2, 3]), limit("blocks"));
         assert_eq!(read(&[u64::MAX]), limit("block_id"));
+    }
+
+    #[test]
+    fn coe028_a_table_above_the_limit_is_refused_before_it_grows() {
+        // Long enough to fill the memory of any computer if they became cells.
+        let many = vec![Vec::new(); 4_000_000];
+        let limits = BlockLimits {
+            table_cells: 2_000,
+            ..BlockLimits::default()
+        };
+        for columns in [false, true] {
+            let size = if columns { (1, 999) } else { (1_000, 0) };
+            let table = BlockKind::Table(BlockTable::empty(size.0, size.1));
+            let document = BlockDocument::new([(table, 0, RichText::default())]);
+            let block = document.blocks()[0].id;
+            let mut joint = JointBlocks::new(document, limits);
+            let before = joint.clone();
+            let lines = |new: &[Vec<RichText>]| BlockChange::Lines {
+                block,
+                columns,
+                at: 1,
+                gone: 0,
+                new: new.to_vec(),
+                align: Vec::new(),
+            };
+            assert!(!joint.apply(&lines(&many)));
+            assert!(!joint.apply(&lines(&many[..2])));
+            assert_eq!(joint, before);
+            assert!(joint.apply(&lines(&many[..1])));
+            assert_eq!(JointBlocks::weight(&lines(&many[..7])), 8);
+        }
     }
 }
