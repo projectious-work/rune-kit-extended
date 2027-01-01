@@ -5,7 +5,7 @@ use rune_kit::{Kit, glyphs};
 
 use super::conversation::Link;
 use super::message::{Message, Step, StepState};
-use super::parts::{quiet, shown, whole};
+use super::parts::{named, part, quiet};
 use crate::model::base::effort::Room;
 use crate::view::messages::{AssistantMessages, fill};
 use crate::view::tokens::measures;
@@ -32,11 +32,16 @@ fn name(messages: &AssistantMessages, state: StepState) -> &str {
     }
 }
 
-fn line(kit: &Kit, messages: &AssistantMessages, step: &Step) -> El {
+fn line(
+    (kit, room): (&Kit, &Room),
+    messages: &AssistantMessages,
+    message: &Message,
+    step: &Step,
+) -> El {
     let layout = measures(kit);
     let (glyph, color) = look(kit, step.state);
     let state = name(messages, step.state);
-    let title = shown(&step.title);
+    let title = named(message, &step.title);
     let head = row()
         .self_stretch()
         .min_w(0.0)
@@ -57,7 +62,7 @@ fn line(kit: &Kit, messages: &AssistantMessages, step: &Step) -> El {
         .gap(layout.space.hairline)
         .child(head);
     if !step.detail.is_empty() {
-        let detail = whole(kit, &Room::new(), &step.detail).into_iter();
+        let detail = part(kit, room, message, &step.detail).into_iter();
         words = words.children(detail.map(|part| part.color(kit.c.text_muted)));
     }
     row()
@@ -75,7 +80,7 @@ fn line(kit: &Kit, messages: &AssistantMessages, step: &Step) -> El {
 pub(super) fn steps<S: 'static>(
     link: &Link<S>,
     message: &Message,
-    kit: &Kit,
+    (kit, room): (&Kit, &Room),
     messages: &AssistantMessages,
 ) -> Option<El> {
     if message.steps.is_empty() {
@@ -100,7 +105,7 @@ pub(super) fn steps<S: 'static>(
         said = format!("{said}, {failed}");
     }
     if let Some(step) = running {
-        said = format!("{said}, {}", shown(&step.title));
+        said = format!("{said}, {}", named(message, &step.title));
     }
     let turn: &'static Icon = if open {
         &glyphs::CHEVRON_DOWN
@@ -131,7 +136,10 @@ pub(super) fn steps<S: 'static>(
         .child(icon(turn, layout.icon.regular).color(kit.c.icon_muted))
         .child(quiet(kit, said).single_line().min_w(0.0).shrink());
     let list = open.then(|| {
-        let lines = message.steps.iter().map(|step| line(kit, messages, step));
+        let lines = message
+            .steps
+            .iter()
+            .map(|step| line((kit, room), messages, message, step));
         col()
             .key(format!("{key}/list"))
             .role("list")

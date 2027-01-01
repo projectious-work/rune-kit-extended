@@ -11,7 +11,7 @@ use super::painter::Painter;
 use super::state::{DataGridEvent, DataGridState};
 use super::surface::align_of;
 use super::ticks;
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{Id, ModelError, effort};
 use crate::model::grid::{
     CellValue, FormatRule, Formats, Look, Mark, PlanRow, RowSource, ValueBar,
 };
@@ -241,7 +241,7 @@ pub(super) fn head(
             .color(tokens.header_text)
             .single_line()
     };
-    let title = quiet(&spec.title).truncate().min_w(0.0);
+    let title = quiet(&effort::name(&spec.title)).truncate().min_w(0.0);
     let title = row().h(half).items_center().child(title);
     let title = match align {
         Align::End => title.justify_end(),
@@ -254,7 +254,7 @@ pub(super) fn head(
             weight: 600.0,
             ..caption(kit)
         };
-        let name = quiet(&group.title).font(strong).key("group");
+        let name = quiet(&effort::name(&group.title)).font(strong).key("group");
         el().pin(Some(-pad), Some(0.0), Some(-pad), None)
             .h(half)
             .clip_soft(0.0)
