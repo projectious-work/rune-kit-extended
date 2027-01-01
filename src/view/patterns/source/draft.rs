@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use rune::TextEdit;
 
+use crate::model::base::effort::slow_code;
 use crate::model::base::{MOST_AIDED, SourceMistake, SourceOption, fitting};
 
 /// Gives what can stand at the caret, from the text and the byte of the caret.
@@ -46,7 +47,13 @@ const MOST_SHOWN: usize = 50;
 pub struct SourceDraft {
     pub(super) edit: TextEdit,
     first: String,
+    /// The last text that was quick to draw, with its caret.
+    good: (String, usize),
     mistake: Option<SourceMistake>,
+    /// Whether the text takes too long to draw. It is then shown in part and cannot be typed in.
+    slow: bool,
+    /// Whether the last change was taken back for that reason.
+    refused: bool,
     pub(super) choice: Option<Choice>,
     pub(super) help: bool,
     /// Where the caret was at the last key. While a text changes, nobody knows its place.
@@ -60,11 +67,15 @@ impl fmt::Debug for SourceDraft {
 }
 
 impl SourceDraft {
-    /// A draft that starts with this text, to which a reset leads back.
+    /// A draft that starts with this text, to which a reset leads back. A text with lines that take
+    /// too long to draw is kept, but the editor shows only its beginning, to read.
     pub fn new(text: impl Into<String>) -> SourceDraft {
         let first = text.into();
         SourceDraft {
+            slow: slow_code(&first),
+            refused: false,
             edit: TextEdit::new(first.clone()),
+            good: (first.clone(), 0),
             first,
             mistake: None,
             choice: None,
@@ -100,8 +111,8 @@ impl SourceDraft {
     }
 
     /// Replaces a part of the text as one step of undo, such as the place of what was dragged. The
-    /// caret stays where it is if it stands before the part. A range that is no part of the text
-    /// changes nothing and gives `false`.
+    /// caret stays where it is if it stands before the part. A range that is no part of the text, or
+    /// a text that takes too long to draw, changes nothing and gives `false`.
     pub fn replace(&mut self, range: Range<usize>, by: &str) -> bool {
         if self.edit.text.get(range.clone()).is_none() {
             return false;
@@ -112,8 +123,7 @@ impl SourceDraft {
         } else {
             caret.min(range.start)
         };
-        self.write(range, by, caret);
-        true
+        self.write(range, by, caret)
     }
 
     /// Whether the text is another one than at first.
@@ -125,24 +135,75 @@ impl SourceDraft {
     pub fn reset(&mut self) {
         if self.is_changed() {
             let first = self.first.clone();
-            self.write(0..self.edit.text.len(), &first, 0);
+            let _ = self.write(0..self.edit.text.len(), &first, 0);
         }
     }
 
     /// Takes back the last step; `false` if there is none.
     pub fn undo(&mut self) -> bool {
-        let some = self.edit.history_len().0 > 0;
-        self.choice = None;
-        self.edit.undo();
-        some
+        self.step(self.edit.history_len().0, TextEdit::undo, TextEdit::redo)
     }
 
     /// Takes the last step again that was taken back; `false` if there is none.
     pub fn redo(&mut self) -> bool {
-        let some = self.edit.history_len().1 > 0;
+        self.step(self.edit.history_len().1, TextEdit::redo, TextEdit::undo)
+    }
+
+    /// Goes one of `steps` through the history. What was taken back because it is slow does not come
+    /// again.
+    fn step(&mut self, steps: usize, go: fn(&mut TextEdit), back: fn(&mut TextEdit)) -> bool {
+        if steps == 0 {
+            return false;
+        }
         self.choice = None;
-        self.edit.redo();
-        some
+        go(&mut self.edit);
+        let slow = slow_code(&self.edit.text);
+        self.refused = slow && !self.slow;
+        if self.refused {
+            back(&mut self.edit);
+            return false;
+        }
+        self.slow = slow;
+        self.keep();
+        true
+    }
+
+    /// Keeps the text for the case that the next change is taken back.
+    fn keep(&mut self) {
+        self.good = (self.text().to_owned(), self.caret());
+    }
+
+    /// Reads what the user typed, pasted or dropped. What makes a text take too long to draw is
+    /// taken back; `false` then.
+    pub(super) fn typed(&mut self) -> bool {
+        self.slow = false;
+        self.refused = slow_code(&self.edit.text);
+        if self.refused {
+            self.choice = None;
+            self.edit.undo();
+            // One step of undo holds all that was typed without a pause. Only its last sign goes.
+            let (text, caret) = &self.good;
+            if *self.edit.text != **text {
+                self.edit.undo_group(|edit| {
+                    edit.set_selection(0, edit.text.len());
+                    edit.insert(text);
+                    edit.set_selection(*caret, *caret);
+                });
+            }
+        } else {
+            self.keep();
+        }
+        !self.refused
+    }
+
+    /// Whether the text shows only in part and cannot be typed in.
+    pub(super) fn is_slow(&self) -> bool {
+        self.slow
+    }
+
+    /// Whether the last change was taken back.
+    pub(super) fn is_refused(&self) -> bool {
+        self.refused
     }
 
     /// Says what is wrong with the text, or that nothing is. The host reads the text after each
@@ -156,14 +217,24 @@ impl SourceDraft {
         self.mistake.as_ref()
     }
 
-    fn write(&mut self, range: Range<usize>, by: &str, caret: usize) {
+    /// Puts `by` in place of the range, unless the text would take too long to draw.
+    fn write(&mut self, range: Range<usize>, by: &str, caret: usize) -> bool {
         self.choice = None;
+        let mut text = self.edit.text.to_string();
+        text.replace_range(range.clone(), by);
+        self.refused = slow_code(&text);
+        if self.refused {
+            return false;
+        }
+        self.slow = false;
         self.edit.clear_extra_carets();
         self.edit.undo_group(|edit| {
             edit.set_selection(range.start, range.end);
             edit.insert(by);
             edit.set_selection(caret, caret);
         });
+        self.keep();
+        true
     }
 
     /// Puts an option at the caret, if what was typed when it was offered still stands before the caret.
@@ -172,8 +243,7 @@ impl SourceDraft {
             return false;
         }
         let caret = option.replace.start + option.caret;
-        self.write(option.replace.clone(), &option.insert, caret);
-        true
+        self.write(option.replace.clone(), &option.insert, caret)
     }
 
     /// Ends the line, and begins the next one as far in as this one (`drag-parts`). `false` leaves it to
@@ -192,9 +262,9 @@ impl SourceDraft {
     }
 
     /// Puts a line of the help in place of the selection.
-    pub(super) fn put(&mut self, words: &str) {
+    pub(super) fn put(&mut self, words: &str) -> bool {
         let (from, to) = self.edit.range();
-        self.write(from..to, words, from + words.len());
+        self.write(from..to, words, from + words.len())
     }
 
     /// What can stand at the caret and fits what is typed.
@@ -206,7 +276,7 @@ impl SourceDraft {
     fn here(&self, suggest: &Suggest) -> Vec<SourceOption> {
         let (text, caret) = (self.text(), self.caret());
         let (from, to) = self.edit.range();
-        if from != to || text.len() > MOST_AIDED {
+        if self.slow || from != to || text.len() > MOST_AIDED {
             return Vec::new();
         }
         let options = suggest(text, caret);
@@ -266,5 +336,40 @@ impl SourceDraft {
         let line = before.rfind('\n').map_or(0, |at| at + 1);
         let lines = before.matches('\n').count();
         Some([lines + 1, before[line..].chars().count() + 1])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_last_sign_of_a_run_is_taken_back() {
+        const SIGN: &str = "క్";
+        let count = (1..5_000)
+            .rev()
+            .step_by(16)
+            .find(|n| !slow_code(&SIGN.repeat(*n)));
+        let begin = SIGN.repeat(count.unwrap());
+        let mut draft = SourceDraft::new(&begin);
+        draft.edit.set_selection(begin.len(), begin.len());
+        // Typed without a pause, until no more is taken.
+        let mut good = begin.clone();
+        loop {
+            let key = rune::KeyEvent {
+                key: rune::Key::Text(SIGN.into()),
+                mods: rune::Mods::default(),
+            };
+            let _ = draft.edit.key(&key, None);
+            if !draft.typed() {
+                break;
+            }
+            good.push_str(SIGN);
+        }
+        assert!(good.len() > begin.len());
+        assert_eq!((draft.text(), draft.caret()), (&*good, good.len()));
+        assert!(!draft.redo());
+        assert!(draft.undo());
+        assert_eq!(draft.text(), begin);
     }
 }
