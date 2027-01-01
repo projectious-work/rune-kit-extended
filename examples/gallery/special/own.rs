@@ -4,9 +4,11 @@
 use rune_kit_extended::model::chart::{
     Dumbbell, Dumbbells, Shade, SpecialData, SpecialSpec, Xy, XyMark, XySeries,
 };
+use rune_kit_extended::model::grid::CellValue;
+use rune_kit_extended::view::charts::{MovedPart, SpecialMove};
 
 use super::super::tabled::{First, Made, Read, cells, name, names, numbers, short, typed, with};
-use super::super::values::Row;
+use super::super::values::{Row, number};
 use super::data::{self, Kind, Tone};
 
 /// How many seconds the sound has, and the highest frequency that its samples can hold.
@@ -219,6 +221,16 @@ pub fn reading(rows: &Read<'_>) -> Made<[(SpecialSpec, String); ROWS]> {
     let made = rows.rows().map(row).collect::<Made<Vec<_>>>()?;
     made.try_into()
         .map_err(|_| "Four rows are shown here, no more and no fewer".into())
+}
+
+/// The cell of a value that the user moved in one of the four rows.
+pub fn reading_cell(
+    rows: &Read<'_>,
+    at: usize,
+    moved: &SpecialMove,
+) -> Option<(usize, usize, CellValue)> {
+    let column = 1 + usize::from(moved.part == MovedPart::To);
+    Some((rows.rows().nth(at)?.place(), column, number(moved.to)))
 }
 
 fn means(half: f64, nearly: f64) -> String {
