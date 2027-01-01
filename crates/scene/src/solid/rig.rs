@@ -257,7 +257,8 @@ impl Skin {
     }
 }
 
-/// What moves a mesh with a skin. Give it to an [`super::Object3`].
+/// What moves a mesh with a skin. Give it to an [`super::Object3`]. If only a few of its joints
+/// mirror the mesh, the parts on them show their inside.
 #[derive(Clone, PartialEq)]
 pub struct Posture {
     pub(crate) joints: Vec<Affine3A>,
