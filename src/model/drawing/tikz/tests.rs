@@ -310,45 +310,6 @@ pub(super) fn greedy() -> Vec<String> {
     ]
 }
 
-/// Each of these lies in itself as often as it is asked to.
-fn deep(times: usize) -> Vec<String> {
-    let own = |a: &str, m: &str, b: &str| a.repeat(times) + m + &b.repeat(times);
-    vec![
-        format!(r"\node{} {{x}};", own("[label={", "y", "}]")),
-        format!(r"\node[label={}] {{x}};", own("{[label=", "y", "]z}")),
-        format!(r"\draw (0,0) -- ({}0,0);", "0,0|-".repeat(times)),
-        format!(r"\draw (0,0) -- ({}1,1);", "[]".repeat(times)),
-        format!(r"\draw (0,0) -- ({}1,1);", own("[shift={(", "1,1", ")}]")),
-        format!(r"\draw (0,0) -- ({});", own("$(", "1,1", ")$")),
-        format!(r"\draw[{}] (0,0) -- (1,1);", own("style={", "red", "}")),
-        format!(r"\draw[{}] (0,0) -- (1,1);", own("x={([", "red", "]1,1)}")),
-        format!(r"\draw[{}circle] (0,0) -- (1,1);", "shape=".repeat(times)),
-        format!(
-            r"{}\draw (0,0) -- (1,1);{}",
-            "{".repeat(times),
-            "}".repeat(times)
-        ),
-        r"\node[label=a] {b};".replace("label=a", &"label=a,".repeat(times)),
-    ]
-}
-
-/// A small stack is enough for whatever lies within each other.
-#[test]
-fn deep_code_needs_little_stack() {
-    let run = || {
-        for text in [3, 400, 5_000].into_iter().flat_map(deep) {
-            if let Ok(tikz) = Tikz::parse(&text) {
-                let _ = drawn(&tikz);
-            }
-        }
-        for text in deep(3) {
-            assert!(Tikz::parse(&text).is_ok(), "{text}");
-        }
-    };
-    let small = std::thread::Builder::new().stack_size(1 << 20);
-    small.spawn(run).unwrap().join().unwrap();
-}
-
 #[test]
 fn what_is_copied_or_laid_out_counts() {
     let refused = |text: &str| assert!(Tikz::parse(text).is_err(), "{}", &text[..40]);

@@ -675,7 +675,7 @@ impl Page {
             Page::Phones => "A frame with navigation at the bottom, tables as cards, dashboards as a stack and toolbars that fold.",
             Page::TaskList => "Rows below rows, details, conditions with and and or, saved views, and actions that first show what they change.",
             Page::Budget => "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells.",
-            Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
+            Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected and edited.",
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
             Page::BlockEditor => "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures.",
             Page::Bibliography => "Reads a BibTeX file, writes the citations of a text in the chosen style, and leads from each to its work and back.",

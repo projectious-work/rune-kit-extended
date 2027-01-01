@@ -822,7 +822,9 @@ fn sec006_a_formula_keeps_its_limits() {
 
 #[cfg(feature = "drawings")]
 mod tikz {
-    use rune_kit_extended::model::drawing::{MOST_TIKZ_BYTES, Tikz};
+    use rune_kit_extended::model::drawing::{
+        MOST_TIKZ_BYTES, Picture, Sketch, Spacing, Tikz, Type,
+    };
     use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
     use rune_kit_extended::rune_kit::Kit;
     use rune_kit_extended::view::graph::{DrawingState, DrawingView};
@@ -862,6 +864,49 @@ mod tikz {
         for code in refused {
             assert!(Tikz::parse(&code).is_err(), "{}", &code[..40]);
         }
+    }
+
+    /// Each of these lies in itself as often as it is asked to.
+    fn deep(times: usize) -> Vec<String> {
+        let own = |a: &str, m: &str, b: &str| a.repeat(times) + m + &b.repeat(times);
+        vec![
+            format!(r"\node{} {{x}};", own("[label={", "y", "}]")),
+            format!(r"\node[label={}] {{x}};", own("{[label=", "y", "]z}")),
+            format!(r"\draw (0,0) -- ({}0,0);", "0,0|-".repeat(times)),
+            format!(r"\draw (0,0) -- ({}1,1);", "[]".repeat(times)),
+            format!(r"\draw (0,0) -- ({}1,1);", own("[shift={(", "1,1", ")}]")),
+            format!(r"\draw (0,0) -- ({});", own("$(", "1,1", ")$")),
+            format!(r"\draw[{}] (0,0) -- (1,1);", own("style={", "red", "}")),
+            format!(r"\draw[{}] (0,0) -- (1,1);", own("x={([", "red", "]1,1)}")),
+            format!(r"\draw[{}circle] (0,0) -- (1,1);", "shape=".repeat(times)),
+            format!(
+                r"{}\draw (0,0) -- (1,1);{}",
+                "{".repeat(times),
+                "}".repeat(times)
+            ),
+            r"\node[label=a] {b};".replace("label=a", &"label=a,".repeat(times)),
+        ]
+    }
+
+    /// A small stack is enough for whatever lies within each other.
+    #[test]
+    fn sec006_deep_code_of_tikz_needs_little_stack() {
+        let run = || {
+            for text in [3, 400, 5_000].into_iter().flat_map(deep) {
+                if let Ok(tikz) = Tikz::parse(&text) {
+                    let measure = |words: &str, _: Type| [words.len() as f32 * 6.0, 16.0];
+                    let number = |value: f64, decimals: usize| format!("{value:.decimals$}");
+                    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+                    tikz.sketch(&mut pen);
+                    let _ = pen.finish();
+                }
+            }
+            for text in deep(3) {
+                assert!(Tikz::parse(&text).is_ok(), "{text}");
+            }
+        };
+        let small = std::thread::Builder::new().stack_size(1 << 20);
+        small.spawn(run).unwrap().join().unwrap();
     }
 
     /// Nothing in the code names a file that is read: such a command is only named as left out.
