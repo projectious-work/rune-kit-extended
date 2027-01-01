@@ -15,9 +15,16 @@ use crate::model::base::effort::Room;
 #[allow(dead_code, reason = "not every feature shows texts of others")]
 pub(in crate::view) fn whole_copy(words: String, room: &Room) -> El {
     let shown = room.text(words.clone());
-    if shown == words {
-        return text(shown);
-    }
+    let shown = (shown != words).then_some(shown);
+    shortened(words, shown)
+}
+
+/// The same where it is known what is drawn in place of `words`, if they are not drawn themselves.
+#[allow(dead_code, reason = "not every feature shows texts of others")]
+pub(in crate::view) fn shortened(words: String, shown: Option<String>) -> El {
+    let Some(shown) = shown else {
+        return text(words);
+    };
     let all = 0..words.len();
     text(words).replace_range(all, shown.clone()).label(shown)
 }

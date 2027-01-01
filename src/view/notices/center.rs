@@ -482,7 +482,7 @@ pub(super) fn line(kit: &Kit) -> El {
 }
 
 /// The day above its entries.
-fn day_heading(kit: &Kit, name: String, first: bool) -> El {
+pub(super) fn day_heading(kit: &Kit, name: String, first: bool) -> El {
     let space = measures(kit).space;
     text(name)
         .role("heading")
