@@ -82,22 +82,26 @@ fn read(text: &str) -> Result<GraphData, SourceMistake> {
     GraphData::new(nodes, links).map_err(|error| SourceMistake::anywhere(error.to_string()))
 }
 
-/// The end of a link and its name, as in `users: asks`.
+/// The end of a link and its name, as in `users: asks`. A name such as `a:b` has a colon of its own.
 fn named(end: &str) -> (&str, Option<&str>) {
-    match end.split_once(':') {
-        Some((end, name)) => (
-            end.trim(),
-            Some(name.trim()).filter(|name| !name.is_empty()),
-        ),
+    match end.trim().split_once(": ") {
+        Some((end, name)) => (end.trim(), Some(name.trim())),
         None => (end.trim(), None),
     }
 }
 
-/// The text after a change in the drawing. Lines that still hold and remarks stay as they are, what is
-/// new follows the nodes or the links.
-pub fn rewritten(text: &str, data: &GraphData) -> String {
-    let mut nodes: Vec<&GraphNode> = data.nodes().iter().collect();
-    let mut links: Vec<String> = data.links().iter().map(link_line).collect();
+/// The text after a change in the drawing from `before` to `now`. Only the lines of what changed are
+/// others: remarks stay, and so does what is half written and not drawn yet. What is new follows the
+/// nodes or the links.
+pub fn rewritten(text: &str, before: &GraphData, now: &GraphData) -> String {
+    let links = |data: &GraphData| data.links().iter().map(link_line).collect::<Vec<_>>();
+    let (mut gone, mut new) = (links(before), Vec::new());
+    for link in links(now) {
+        match gone.iter().position(|old| *old == link) {
+            Some(at) => drop(gone.swap_remove(at)),
+            None => new.push(link),
+        }
+    }
     let (mut first, mut second) = (Vec::new(), Vec::new());
     // The remarks and the empty lines go with the line below them.
     let mut waiting = Vec::new();
@@ -108,30 +112,36 @@ pub fn rewritten(text: &str, data: &GraphData) -> String {
         } else if let Some((one, other)) = own.split_once("->") {
             second.append(&mut waiting);
             let (other, name) = named(other);
-            let same = link_text(one.trim(), other, name);
-            if let Some(at) = links.iter().position(|link| *link == same) {
-                links.remove(at);
-                second.push(line.to_owned());
+            let link = link_text(one.trim(), other, name);
+            match gone.iter().position(|old| *old == link) {
+                Some(at) => drop(gone.swap_remove(at)),
+                None => second.push(line.to_owned()),
             }
         } else {
             first.append(&mut waiting);
-            let old = node(own);
-            let here = |new: &&GraphNode| old.as_ref().is_some_and(|old| old.id() == new.id());
-            if let Some(at) = nodes.iter().position(here) {
-                let new = node_line(nodes.remove(at));
-                let same = old.is_some_and(|old| node_line(&old) == new);
-                first.push(if same { line.to_owned() } else { new });
+            let id = own.split('"').next().unwrap_or(own).trim();
+            let line_in = |data| found(data, id).map(node_line);
+            match (line_in(before), line_in(now)) {
+                (Some(old), Some(new)) if old != new => first.push(new),
+                (Some(_), None) => {}
+                _ => first.push(line.to_owned()),
             }
         }
     }
-    first.extend(nodes.into_iter().map(node_line));
-    if second.is_empty() && !links.is_empty() {
+    let added = now.nodes().iter();
+    let added = added.filter(|node| found(before, node.id().as_str()).is_none());
+    first.extend(added.map(node_line));
+    if second.is_empty() && !new.is_empty() {
         second.push(String::new());
     }
-    second.extend(links);
+    second.extend(new);
     second.append(&mut waiting);
     first.append(&mut second);
     first.join("\n") + "\n"
+}
+
+fn found<'a>(data: &'a GraphData, id: &str) -> Option<&'a GraphNode> {
+    data.nodes().iter().find(|node| node.id().as_str() == id)
 }
 
 fn node_line(node: &GraphNode) -> String {
@@ -155,6 +165,8 @@ fn link_line(link: &GraphLink) -> String {
 }
 
 fn link_text(from: &str, to: &str, name: Option<&str>) -> String {
+    // As it is read again.
+    let name = name.map(str::trim).filter(|name| !name.is_empty());
     match name {
         Some(name) => format!("{from} -> {to}: {name}"),
         None => format!("{from} -> {to}"),

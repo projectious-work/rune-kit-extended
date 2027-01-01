@@ -178,6 +178,7 @@ impl Diagrams {
     }
 
     fn edit(&mut self, change: &GraphEdit<GraphChange>) {
+        let before = self.history.now().clone();
         let said = edit(&mut self.history, change, |change| {
             let services = |count| some(count, "service", "services");
             let links = |count| some(count, "link", "links");
@@ -201,7 +202,7 @@ impl Diagrams {
             self.said = format!("Reported: {said}");
         }
         self.graph.show(&self.history);
-        let text = wired::rewritten(self.services.text(), self.history.now());
+        let text = wired::rewritten(self.services.text(), &before, self.history.now());
         if text != self.services.text() {
             self.services.rewrite(&text);
             self.services.read();

@@ -277,6 +277,20 @@ fn a_service_goes_with_its_links_and_the_graph_comes_back() {
     picture(&mut rt, phone, "diagrams-phone");
 }
 
+/// Writes over the text of the graph.
+fn write(rt: &mut Runtime<Gallery>, text: &str) {
+    click(rt, "diagrams/graph-text/text");
+    rt.key(KeyEvent {
+        key: Key::Command('a'),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    });
+    rt.paste(text);
+    settle(rt);
+}
+
 /// The drawing and its text are one: what is changed in one of them shows in the other.
 #[test]
 fn a_graph_and_its_text_change_together() {
@@ -303,16 +317,10 @@ fn a_graph_and_its_text_change_together() {
     click(&mut rt, "diagrams/graph/edit/undo");
     assert!(text(&rt).contains("orders -> users"));
 
-    click(&mut rt, "diagrams/graph-text/text");
-    rt.key(KeyEvent {
-        key: Key::Command('a'),
-        mods: Mods {
-            ctrl: true,
-            ..Mods::default()
-        },
-    });
-    rt.paste("# Two\na \"A\" x at 0, 0\nb \"B\" at 1, 0.5\na -> b: asks\n");
-    settle(&mut rt);
+    write(
+        &mut rt,
+        "# Two\na \"A\" x at 0, 0\nb \"B\" at 1, 0.5\na -> b: asks\n",
+    );
     assert!(is_gone(&rt, "diagrams/graph/node/orders"));
     click(&mut rt, "diagrams/graph/node/b");
     click(&mut rt, "diagrams/graph/edit/add");
@@ -321,6 +329,16 @@ fn a_graph_and_its_text_change_together() {
     let now = text(&rt);
     assert!(now.starts_with(lines), "{now}");
     assert!(now.contains("a -> b: asks\nb -> node-1"), "{now}");
+
+    // What is half written stays when the drawing changes.
+    write(&mut rt, "a:b \"A\" x at 0, 0\nb \"B\" at 1, 0\nb -> a:b\n");
+    assert_eq!(said(&rt, "diagrams/graph-text/status"), "Drawn as written");
+    let half = "a:b \"A\" x at 0, 0\nb \"B2\" at 1, 0\nc \"C\" at 2, 0\nb -> c\nc -> \n";
+    write(&mut rt, half);
+    click(&mut rt, "diagrams/graph/node/a:b");
+    click(&mut rt, "diagrams/graph/edit/delete");
+    let rest = "b \"B2\" at 1, 0\nc \"C\" at 2, 0\nb -> c\nc -> \n";
+    assert_eq!(text(&rt), rest);
     click(&mut rt, "diagrams/graph/reset");
     assert_eq!(text(&rt), before);
 }
