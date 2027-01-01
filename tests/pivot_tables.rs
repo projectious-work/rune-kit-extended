@@ -964,6 +964,33 @@ fn tcw021_a_column_of_values_keeps_its_width_while_others_come() {
 }
 
 #[test]
+fn tcw015_wide_row_headers_leave_room_for_the_values() {
+    let mut rt = run(app());
+    let edges = |rt: &Runtime<App>| {
+        let all = rt.elements();
+        let sides = all.iter().filter(|e| {
+            let key = e.key.as_deref().unwrap_or_default();
+            key.starts_with("sales/edge/row/")
+        });
+        sides.map(|e| e.rect).collect::<Vec<_>>()
+    };
+    let [x, y, w, h] = *edges(&rt).last().expect("an edge");
+    let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 1_900.0, y);
+    rt.pointer_up(x + 1_900.0, y);
+    settle(&mut rt);
+    glide(&mut rt);
+    let all = rt.elements();
+    let grid = all.iter().find(|e| e.key.as_deref() == Some("sales/grid"));
+    let [left, _, wide, _] = grid.unwrap().rect;
+    let now = edges(&rt).last().unwrap()[0];
+    assert!(now > x + 100.0, "it got wider: {now}");
+    assert!(now < left + wide - 60.0, "{now} of {wide}");
+}
+
+#[test]
 fn tcw001_long_members_and_titles_stay_in_their_boxes() {
     let long = "The very long name of a region that nobody can read in one short column";
     let mut columns = columns();

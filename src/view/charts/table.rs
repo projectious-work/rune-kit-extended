@@ -20,8 +20,9 @@ const DASH: &str = "–";
 
 /// The most width that a column takes by itself. A longer text must not push the others out of sight.
 const WIDEST: f32 = 220.0;
-/// How many rows say how wide the columns have to be at least.
-const MEASURED: usize = 30;
+/// How many of the first rows say how wide the columns have to be at least, and how many of the
+/// others, because numbers may grow.
+const MEASURED: [usize; 2] = [20, 10];
 
 /// What a cell says and what it shows.
 pub(in crate::view) type Said = (String, String);
@@ -160,7 +161,7 @@ impl<S: 'static, T: 'static, C: Fn(&T, usize) -> Vec<Said> + 'static> Sheet<'_, 
             .iter()
             .map(|title| measure(kit, &effort::name(title)).0)
             .collect();
-        for at in 0..self.count.min(MEASURED) {
+        for at in measured(self.count) {
             let mut texts = RowTexts::new();
             for (most, (_, shown)) in out.iter_mut().zip((self.cells)(state, at)) {
                 // What is longer gets no more room anyway, and measuring it takes time.
@@ -174,6 +175,15 @@ impl<S: 'static, T: 'static, C: Fn(&T, usize) -> Vec<Said> + 'static> Sheet<'_, 
             .map(|w| (w.ceil().min(WIDEST) + around).max(COLUMN[0]))
             .collect()
     }
+}
+
+/// The rows that are measured: the first, and some up to the last.
+fn measured(count: usize) -> impl Iterator<Item = usize> {
+    let [first, more] = MEASURED;
+    let rest = count.saturating_sub(first);
+    let some = rest.min(more);
+    let others = (1..=some).map(move |at| first + rest * at / some - 1);
+    (0..count.min(first)).chain(others)
 }
 
 /// The keys that scroll the table of the chart `key`.
@@ -289,4 +299,19 @@ pub(super) fn table<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit) -
         cells: move |state: &ChartState, at| cells(&of_rows, state, &kit_of_rows, at),
     }
     .build(state, kit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tcw003_the_last_row_is_measured_too() {
+        let rows = |count| measured(count).collect::<Vec<_>>();
+        assert_eq!(rows(3), [0, 1, 2]);
+        assert_eq!(rows(22)[18..], [18, 19, 20, 21]);
+        let many = rows(1_000);
+        assert_eq!((many.len(), many[19], many[29]), (30, 19, 999));
+        assert!(many.is_sorted_by(|a, b| a < b));
+    }
 }

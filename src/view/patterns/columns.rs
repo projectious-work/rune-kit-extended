@@ -55,6 +55,7 @@ impl Edge<'_> {
     ) -> El {
         let layout = measures(kit);
         let (now, [least, most]) = (self.width, self.range);
+        let most = most.max(least);
         let to = move |width: f32| Resize::To(width.clamp(least, most));
         let reach = if layout.target > 0.0 { TOUCH } else { REACH };
         let line = el()

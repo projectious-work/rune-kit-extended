@@ -49,8 +49,14 @@ pub(super) fn sides(state: &PivotState, sizes: Sizes) -> Sides {
     };
     let count = fields.len().max(1);
     let view = state.viewport[0];
+    // The headers stay in place while the values scroll, so a width from a wider view must leave
+    // room for a column of values, and the edge in reach.
+    let capped = |across: f32, usual: f32| {
+        let room = (view - sizes.value).max(usual);
+        if view > 0.0 { across.min(room) } else { across }
+    };
     if count > 1 && view > 0.0 && view < sizes.shared_below {
-        let across = wide(fields.first());
+        let across = capped(wide(fields.first()), sizes.side);
         let indent = sizes.indent.min(across / (2.0 * count as f32));
         return Sides {
             starts: (0..count).map(|level| indent * level as f32).collect(),
@@ -58,10 +64,12 @@ pub(super) fn sides(state: &PivotState, sizes: Sizes) -> Sides {
             shared: true,
         };
     }
+    let all: f32 = (0..count).map(|side| wide(fields.get(side))).sum();
+    let share = capped(all, sizes.side * count as f32) / all.max(1.0);
     let mut across = 0.0;
     let starts = (0..count).map(|side| {
         let start = across;
-        across += wide(fields.get(side));
+        across += wide(fields.get(side)) * share;
         start
     });
     let starts = starts.collect();
