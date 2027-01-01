@@ -798,7 +798,7 @@ pub(super) fn titled_both(
     let below = (!below.is_empty()).then(|| {
         let line = row().key("axis-title-below").self_stretch();
         // A title longer than the plot has the whole width.
-        if text_width(below, caption(kit)) > wide {
+        if text_width(&effort::name(below), caption(kit)) > wide {
             return line.justify_center().child(words(below)).child(el());
         }
         let middle = row().w(wide).justify_center().child(words(below));
