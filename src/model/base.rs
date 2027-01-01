@@ -20,6 +20,20 @@ use std::fmt;
     feature = "math",
     feature = "viewers",
 ))]
+// Each notation uses a part of it.
+#[cfg_attr(
+    not(all(
+        feature = "algorithms",
+        feature = "biology",
+        feature = "chemistry",
+        feature = "chess",
+        feature = "chords",
+        feature = "diagrams",
+        feature = "drawings",
+        feature = "viewers"
+    )),
+    allow(dead_code)
+)]
 pub(crate) mod aid;
 mod block;
 #[cfg(any(
@@ -32,6 +46,8 @@ pub(crate) mod effort;
 mod joint;
 mod link;
 #[cfg(any(feature = "drawings", feature = "viewers"))]
+// Only the texts of timing diagrams and bit fields ask for the path.
+#[cfg_attr(not(feature = "drawings"), allow(dead_code))]
 pub(crate) mod nested;
 mod people;
 mod presence;

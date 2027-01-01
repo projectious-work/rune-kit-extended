@@ -2,7 +2,7 @@ slug = "notation-source"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v7"]
+basis = ["rune-kit-extended-architecture@v8"]
 roadmap = ["F-151"]
 
 [answers]

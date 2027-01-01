@@ -95,7 +95,7 @@ fn gal115_the_page_draws_what_is_written() {
     write(&mut rt, "COc1cc(C=O)ccc1Zz");
     assert_eq!(
         said(&rt, "chemistry/source/status"),
-        "Line 1, column 16: There is no element with this symbol. The drawing shows the last text without \
+        "Line 1, column 16: There is no element with this symbol. The drawing shows the last state without \
          a mistake."
     );
     // The last drawing stays.
