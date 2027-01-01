@@ -14,6 +14,14 @@ Scenes keep what did not change, leave out what does not show and draw small thi
 | Clouds with a million points | Whole balls, all of them | The side one sees, only where the camera looks |
 | Object under the pointer | A look at every triangle | A few steps through boxes |
 
+## What it looks like
+
+The pictures look as before; a test compares them. What changes is the time that they take. Objects that a simulation moves get their new places in one step:
+
+```rust
+scene.set_poses(0, &[Pose3 { at: [0.0, 1.0, 0.0], turn: [0.0, 0.0, 0.0, 1.0] }])?;
+```
+
 ## What you decide
 
 | Point | What it means |
