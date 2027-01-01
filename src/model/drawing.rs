@@ -20,6 +20,7 @@ mod mindmap_label;
 mod mindmap_places;
 #[cfg(test)]
 mod mindmap_tests;
+mod notation;
 mod petri;
 mod proof;
 mod quantum;
@@ -60,6 +61,7 @@ pub use gates::{
 pub use lines::{arc, bezier, bow, corners, middle};
 pub use loose::{MOST_TEXT, WaveError, WaveFault};
 pub use mindmap::{MOST_CONCEPTS, Mindmap};
+pub use notation::{MOST_NOTATION_BYTES, NotationError};
 pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
 pub use proof::{MOST_DEPTH, MOST_STEPS, Proof, ProofLine, ProofStep};
 pub use quantum::{

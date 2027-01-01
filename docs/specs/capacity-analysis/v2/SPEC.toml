@@ -1,7 +1,7 @@
 slug = "capacity-analysis"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "capacity-analysis@v1"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-151"]

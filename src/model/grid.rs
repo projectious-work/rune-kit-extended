@@ -10,6 +10,7 @@ mod condition;
 mod config;
 mod decimal;
 mod edit;
+mod entry;
 mod fill;
 mod formats;
 mod groups;
@@ -36,6 +37,7 @@ pub use config::{
 };
 pub use decimal::Decimal;
 pub use edit::{CellChange, copy, paste, table};
+pub use entry::{EntryTable, MOST_ENTRY_ROWS};
 pub use fill::{BlockFacts, CellBlock, Toward, block_facts, clear, fill, paste_over};
 pub use formats::{FormatRule, FormatStyle, Formats, Look, Mark, ValueBar};
 pub use groups::{GroupPath, shown};

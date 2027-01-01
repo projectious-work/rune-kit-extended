@@ -1,9 +1,9 @@
 //! The page `syntax-diagrams`: the rules of three small languages as text and as railroads.
 
-use rune::TextEdit;
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::drawing::{Grammar, GrammarError, SyntaxDiagram};
+use rune_kit_extended::model::drawing::{Grammar, SyntaxDiagram};
 use rune_kit_extended::view::graph::DrawingState;
+use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::{Sample, Shelf, Source};
 
@@ -63,10 +63,9 @@ date = 4 * digit, \"-\", 2 * digit,
 
 /// The rules of one example.
 struct Language {
-    text: TextEdit,
+    draft: SourceDraft,
     /// The rules as last read, to find where a selected box leads.
     diagram: SyntaxDiagram,
-    mistake: Option<String>,
 }
 
 struct Languages {
@@ -81,9 +80,8 @@ pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
         let diagram = SyntaxDiagram::new(Grammar::parse(text).ok()?);
         samples.push(Sample::new(name, DrawingState::new(key, diagram.clone())));
         languages.push(Language {
-            text: TextEdit::new(text),
+            draft: SourceDraft::new(text).with_help(),
             diagram,
-            mistake: None,
         });
     }
     Some(Box::new(Languages { samples, languages }))
@@ -120,45 +118,31 @@ impl Shelf for Languages {
         let language = &self.languages[shown];
         Some(Source {
             label: "Rules in EBNF",
-            text: &language.text,
-            mistake: language.mistake.as_deref(),
+            draft: &language.draft,
+            suggest: |text, caret| Grammar::suggest(text, caret, &str::to_owned),
+            guide: Grammar::hints(language.draft.text(), &str::to_owned),
         })
     }
 
-    fn source_mut(&mut self, shown: usize) -> Option<&mut TextEdit> {
-        Some(&mut self.languages[shown].text)
+    fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
+        Some(&mut self.languages[shown].draft)
     }
 
-    /// A text with a mistake leaves the last drawing.
     fn typed(&mut self, shown: usize) -> Option<String> {
         let language = &mut self.languages[shown];
-        match Grammar::parse(&language.text.text) {
-            Ok(grammar) => {
-                let missing = grammar.unknown().join(", ");
-                language.diagram = SyntaxDiagram::new(grammar);
-                language.mistake = None;
-                let picture = language.diagram.clone();
-                self.samples[shown].state.set_picture(picture);
-                Some(if missing.is_empty() {
-                    "Every name has a rule.".into()
-                } else {
-                    format!("Without a rule: {missing}")
-                })
-            }
-            Err(error) => {
-                language.mistake = Some(told(&error));
-                None
-            }
-        }
-    }
-}
-
-/// An error in the words of the page.
-fn told(error: &GrammarError) -> String {
-    match error {
-        GrammarError::Empty => "Write a rule, such as: digit = \"0\" | \"1\" ;".into(),
-        GrammarError::Unexpected { at } => format!("Something is wrong at {at}."),
-        GrammarError::Unclosed { at } => format!("Nothing closes what begins at {at}."),
-        other => format!("This cannot be drawn: {other}."),
+        let read = Grammar::parse(language.draft.text());
+        let mistake = read.as_ref().err();
+        let mistake = mistake.map(|error| error.mistake(language.draft.text(), &str::to_owned));
+        language.draft.set_mistake(mistake);
+        let grammar = read.ok()?;
+        let missing = grammar.unknown().join(", ");
+        language.diagram = SyntaxDiagram::new(grammar);
+        let picture = language.diagram.clone();
+        self.samples[shown].state.set_picture(picture);
+        Some(if missing.is_empty() {
+            "Every name has a rule.".into()
+        } else {
+            format!("Without a rule: {missing}")
+        })
     }
 }

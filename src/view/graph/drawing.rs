@@ -2,6 +2,7 @@
 //! read (`drawings@v1`).
 
 mod formulas;
+mod grab;
 mod inks;
 
 use std::cell::{Cell, RefCell};
@@ -9,7 +10,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, LiveRegion, TextStyle, Tx, col, el, text};
+use rune::{Cursor, El, Key, KeyEvent, LiveRegion, TextStyle, Tx, col, el, text};
 use rune_kit::Kit;
 
 use super::board::{self, Board, Reach, Start, Tap, scaled, touch};
@@ -22,6 +23,7 @@ use crate::view::patterns::{StatePanel, loadable};
 use crate::view::render::{drawing, text_size};
 use crate::view::tokens::{caption, measures, text_roles};
 
+use grab::Grabbed;
 use inks::Inks;
 
 /// Below this scale texts are left out: they could not be read.
@@ -39,6 +41,29 @@ pub enum DrawingEvent {
     Selected(Option<Id>),
     /// The selected part was opened, by Enter or a double press.
     Activated(Id),
+    /// The user dragged a part, or moved it with Alt and an arrow key. The host changes its data and
+    /// shows the new picture, or leaves the part where it was. Only a view that is
+    /// [editable](DrawingView::editable) tells it.
+    Moved {
+        /// The part.
+        id: Id,
+        /// How far it went.
+        by: PartShift,
+    },
+}
+
+/// How far the user moved a part, in units of its place such as columns and rows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PartShift([f32; 2]);
+
+// Only a move makes one, and it is always a number.
+impl Eq for PartShift {}
+
+impl PartShift {
+    /// To the right and down; below 0 to the left and up.
+    pub fn get(self) -> [f32; 2] {
+        self.0
+    }
 }
 
 /// The fonts and distances of a drawing: what changes its places.
@@ -83,6 +108,8 @@ pub struct DrawingState {
     picture: Rc<dyn Picture>,
     board: Board,
     selected: Option<Id>,
+    /// The part that the user drags.
+    grabbed: Option<Grabbed>,
     /// The drawing as last made, with what it was made for.
     made: RefCell<Option<(Letters, Said, Rc<Drawing>)>>,
     /// The width that it was made for.
@@ -117,6 +144,7 @@ impl DrawingState {
             picture: Rc::new(picture),
             board: Board::default(),
             selected: None,
+            grabbed: None,
             made: RefCell::new(None),
             room: Cell::new(0.0),
         }
@@ -287,6 +315,10 @@ struct Hands<S> {
     near: f32,
     /// What a voice says for a text with formulas.
     speak: Rc<dyn Fn(&str) -> String>,
+    /// Whether parts can be moved.
+    edits: bool,
+    /// For the size of a drawing that the host changed.
+    kit: Rc<Kit>,
 }
 
 impl<S> Clone for Hands<S> {
@@ -296,6 +328,8 @@ impl<S> Clone for Hands<S> {
             report: self.report.clone(),
             near: self.near,
             speak: Rc::clone(&self.speak),
+            edits: self.edits,
+            kit: Rc::clone(&self.kit),
         }
     }
 }
@@ -357,7 +391,13 @@ impl<S: 'static> Hands<S> {
     }
 
     fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
+        if self.nudge(s, event, tx) {
+            return true;
+        }
         let state = (self.get_mut)(s);
+        if event.key == Key::Escape && state.grabbed.take_if(|g| g.is_moving()).is_some() {
+            return true;
+        }
         if let Some(step) = pane::step_of(event, by, true) {
             state.board.step(step, tx);
             return true;
@@ -418,6 +458,7 @@ pub struct DrawingView<S> {
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
     data: Loadable<()>,
+    edits: bool,
 }
 
 impl<S: 'static> DrawingView<S> {
@@ -433,7 +474,15 @@ impl<S: 'static> DrawingView<S> {
             get_mut: Rc::new(get_mut),
             report: None,
             data: Loadable::Ready(()),
+            edits: false,
         }
+    }
+
+    /// Lets the user move the parts that the picture says are [movable](Sketch::movable), by a drag or
+    /// with Alt and the arrow keys. The host gets [`DrawingEvent::Moved`]. Off if nothing is said.
+    pub fn editable(mut self, edits: bool) -> Self {
+        self.edits = edits;
+        self
     }
 
     /// What the host does with the user's actions.
@@ -485,6 +534,8 @@ impl<S: 'static> DrawingView<S> {
                 let kit = kit.clone();
                 Rc::new(move |words| formulas::spoken(words, &kit))
             },
+            edits: self.edits,
+            kit: Rc::new(kit.clone()),
         };
         let get_mut = Rc::clone(&self.get_mut);
         let reach: Reach<S> = Rc::new(move |s: &mut S| &mut get_mut(s).board);
@@ -493,20 +544,22 @@ impl<S: 'static> DrawingView<S> {
         look(state, &drawing, viewport, kit);
         let said = state.said();
         let label = format!("{}: {}", self.label, aloud(&drawing, &said, kit));
-        let (taps, keys, by) = (hands.clone(), hands, pane::pan_step(kit));
+        let (grabs, taps) = (hands.clone(), hands.clone());
+        let (keys, by) = (hands, pane::pan_step(kit));
         let mut view = board::pane(
             &key,
             label,
             &state.board,
             &reach,
-            None,
-            move |s, tap, tx| {
-                taps.tap(s, tap, tx);
-            },
+            Some(Rc::new(move |s, drag, tx| grabs.grab(s, drag, tx))),
+            move |s, tap, tx| taps.tap(s, tap, tx),
         )
         .role("listbox")
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx))
         .children(contents(state, &drawing, kit));
+        if state.grabbed.as_ref().is_some_and(Grabbed::is_moving) {
+            view = view.cursor(Cursor::Grabbing);
+        }
         if state.board.overview_shows(kit) {
             let ink = kit.c.icon_muted;
             let nodes = drawing.parts().iter();
@@ -579,6 +632,9 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
     let mut drawn = Vec::new();
     if let Some(at) = current {
         inks.select(&drawing.parts()[at].area, &mut drawn);
+    }
+    if let Some(area) = state.grabbed.as_ref().and_then(|g| g.shadow(drawing)) {
+        inks.select(&area, &mut drawn);
     }
     let near = |[x, y, w, h]: [f32; 4]| touch([x, y, x + w, y + h], seen);
     let letters = Letters::of(kit);

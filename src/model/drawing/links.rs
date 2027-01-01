@@ -84,6 +84,40 @@ pub(super) struct Link {
     pub(super) tone: Tone,
 }
 
+/// The room between two nodes, across and down.
+fn gap(links: &[Link], pen: &Sketch<'_>) -> [f32; 2] {
+    let space = pen.spacing();
+    let widest = links.iter().map(|l| pen.measure(&l.words, Type::Small)[0]);
+    let widest = widest.fold(0.0, f32::max);
+    [
+        space.section.max(widest + 2.0 * space.group),
+        space.section * 0.8,
+    ]
+}
+
+/// How far a column and a row are from the next one, where the host gives the places.
+pub(super) fn pitch(forms: &[Form], links: &[Link], pen: &Sketch<'_>) -> [f32; 2] {
+    let most = |i: usize| forms.iter().map(|f| 2.0 * f.half()[i]).fold(0.0, f32::max);
+    let gap = gap(links, pen);
+    [most(0) + gap[0], most(1) + gap[1]]
+}
+
+/// The places in columns and rows where some nodes have one: the others stand in a row below them, so
+/// that a node that is new in a text does not move all of them. Without any, all are arranged.
+pub(super) fn completed(given: impl Iterator<Item = Option<[f32; 2]>>) -> Vec<Option<[f32; 2]>> {
+    let mut given: Vec<_> = given.collect();
+    let set = given.iter().flatten();
+    let low = set.clone().map(|[_, row]| *row).reduce(f32::max);
+    let first = set.map(|[column, _]| *column).reduce(f32::min);
+    if let (Some(low), Some(mut column)) = (low, first) {
+        for place in given.iter_mut().filter(|place| place.is_none()) {
+            *place = Some([column, low + 1.0]);
+            column += 1.0;
+        }
+    }
+    given
+}
+
 /// Where the nodes stand: at the places that the host gives in columns and rows, or in layers from
 /// left to right if one has none.
 pub(super) fn places(
@@ -92,16 +126,8 @@ pub(super) fn places(
     links: &[Link],
     pen: &Sketch<'_>,
 ) -> Result<Vec<Node>, ModelError> {
-    let space = pen.spacing();
-    let widest = links.iter().map(|l| pen.measure(&l.words, Type::Small)[0]);
-    let widest = widest.fold(0.0, f32::max);
-    let gap = [
-        space.section.max(widest + 2.0 * space.group),
-        space.section * 0.8,
-    ];
     if let Some(given) = given.iter().copied().collect::<Option<Vec<[f32; 2]>>>() {
-        let most = |i: usize| forms.iter().map(|f| 2.0 * f.half()[i]).fold(0.0, f32::max);
-        let pitch = [most(0) + gap[0], most(1) + gap[1]];
+        let pitch = pitch(forms, links, pen);
         let at = |[column, row]: [f32; 2]| [column * pitch[0], row * pitch[1]];
         let nodes = given.into_iter().zip(forms);
         return Ok(nodes
@@ -113,7 +139,12 @@ pub(super) fn places(
     }
     let sizes: Vec<_> = forms.iter().map(|f| f.half().map(|v| 2.0 * v)).collect();
     let ends: Vec<_> = links.iter().map(|l| l.ends).collect();
-    let done = arrange(Arrangement::Layers(Direction::Right), &sizes, &ends, gap)?;
+    let done = arrange(
+        Arrangement::Layers(Direction::Right),
+        &sizes,
+        &ends,
+        gap(links, pen),
+    )?;
     let nodes = done.places().iter().zip(forms);
     Ok(nodes
         .map(|([x, y], form)| {

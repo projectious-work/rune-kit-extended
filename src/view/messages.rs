@@ -110,6 +110,10 @@ pub use canvas_presence::CanvasPresenceMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "patterns")]
+mod source;
+#[cfg(feature = "patterns")]
+pub use source::SourceMessages;
 #[cfg(feature = "math")]
 mod math_input;
 #[cfg(feature = "math")]

@@ -62,6 +62,14 @@ impl CellValue {
         }
     }
 
+    /// An Integer, Decimal or Float as a number for a drawing, close to the exact one.
+    pub fn number(&self) -> Option<f64> {
+        match self {
+            CellValue::Float(value) => Some(value.get()),
+            other => other.exact()?.to_string().parse().ok(),
+        }
+    }
+
     /// The place of the kind in the order of different kinds.
     fn rank(&self) -> u8 {
         match self {
