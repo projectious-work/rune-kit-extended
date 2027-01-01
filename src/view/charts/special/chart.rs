@@ -13,7 +13,7 @@ use super::rail::{Carried, SpecialMove};
 use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice, arc};
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
-use crate::model::base::Loadable;
+use crate::model::base::{Loadable, effort};
 use crate::model::plot::{MarkerShape, PlotInput, Primitive, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::grip::{RING, arrows, grip};
@@ -501,7 +501,7 @@ fn column(
     let cells = (0..kind.count().min(MEASURED)).flat_map(|at| kind.cells(at, &words));
     let widths = cells
         .chain(headers.iter().cloned())
-        .map(|c| measure(kit, &c).0);
+        .map(|c| measure(kit, &effort::name(&c)).0);
     let widest = widths.fold(0.0, f32::max).ceil();
     // A long text must not push all others out of sight.
     widest.min(WIDEST) + 2.0 * measures(kit).space.related
