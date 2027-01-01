@@ -364,6 +364,33 @@ fn tnw065_a_task_gets_another_title() {
 }
 
 #[test]
+fn tnw065_a_long_title_comes_back_whole() {
+    let long = "Words of a long title ".repeat(15).trim_end().to_owned();
+    let texts = Task::days(id("texts"), long.clone(), march(5), march(7));
+    let plan = Plan::new(vec![texts], Vec::new()).unwrap();
+    let mut app = app();
+    app.network = NetworkState::new("net", plan, Zone::utc()).unwrap();
+    let mut rt = run(app);
+    choose(&mut rt, "texts");
+    // Nothing was written, so nothing changes.
+    typed(&mut rt, "r");
+    settle(&mut rt);
+    press(&mut rt, Key::Enter);
+    none(&rt);
+    typed(&mut rt, "r");
+    write(&mut rt, "Words");
+    settle(&mut rt);
+    press(&mut rt, Key::Enter);
+    let proposal = one(&mut rt);
+    accept(&mut rt, &proposal);
+    let title = |plan: &Plan| plan.task(&id("texts")).unwrap().title().to_owned();
+    assert_eq!(title(rt.state.network.plan()), "Words");
+    let back = proposal.change.inverse();
+    let plan = rt.state.network.plan().applied(&back).unwrap();
+    assert_eq!(title(&plan), long);
+}
+
+#[test]
 fn tnw066_the_host_turns_on_what_can_change() {
     let mut rt = run(App {
         editable: false,
