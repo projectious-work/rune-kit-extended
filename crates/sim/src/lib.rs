@@ -4,8 +4,11 @@
 //! and speed, read-only [`Snapshot`]s, and a [`Recording`] of seed and commands from which the same
 //! run can be repeated and checked step by step.
 //!
-//! The crate reads no clock, starts no thread and opens no file. The host says how much real time
-//! has passed.
+//! A run can go back to an earlier [`Moment`] and take another way from there. Options add a scene
+//! tree, physics and building blocks for games.
+//!
+//! The crate reads no clock and opens no file. The host says how much real time has passed. Only the
+//! option `physics-threads` starts threads.
 //!
 //! ```
 //! use std::time::Duration;
@@ -47,6 +50,7 @@
 mod clock;
 mod digest;
 mod error;
+mod moment;
 mod random;
 mod recording;
 mod simulation;
@@ -61,6 +65,7 @@ pub mod tree;
 pub use clock::{Advance, MAX_FRAME, SPEEDS, STEPS, SimClock, SimTime};
 pub use digest::Digest;
 pub use error::SimError;
+pub use moment::{Moment, Moments};
 pub use random::{Random, Streams};
 pub use recording::{Limits, Recorded, Recording};
 pub use simulation::{Model, Settings, Simulation, Snapshot, Step};
