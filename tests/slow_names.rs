@@ -23,10 +23,11 @@ use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
 use rune_kit_extended::model::chart::{
-    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, Funnel, Gauge, Goal,
-    GoalBand, Goals, Horizon, Marimekko, Pie, PieSlice, Polar, PolarMark, PolarSeries, Quality,
-    Radar, RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec,
-    Stage, Tally, TallyGroup, Ternary, TernaryPoint, Variable, Xy, XySeries,
+    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, FlowGraph, FlowLink,
+    FlowNode, Funnel, Gauge, Goal, GoalBand, Goals, Hierarchy, HierarchyItem, Horizon, Marimekko,
+    Pie, PieSlice, Polar, PolarMark, PolarSeries, Quality, Radar, RadarAxis, Record, Records,
+    Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, Ternary,
+    TernaryPoint, Variable, Xy, XySeries,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -44,7 +45,10 @@ use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
-use rune_kit_extended::view::charts::{SpecialChart, SpecialState};
+use rune_kit_extended::view::charts::{
+    HierarchyChart, HierarchyKind, HierarchyState, SankeyChart, SankeyState, SpecialChart,
+    SpecialState,
+};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
@@ -771,6 +775,40 @@ fn special(name: &str, state: SpecialState) -> Option<String> {
     draw(name, state, special_page)
 }
 
+/// The parts of a whole and the flows between places, whose names stand on them.
+fn networks(text: &str) -> Vec<Option<String>> {
+    let text = &text.repeat(2);
+    let id = |at: usize| format!("i{at}");
+    let items = (0..COUNT).map(|at| {
+        let item = HierarchyItem::new(id(at), text);
+        match at {
+            0..4 => item,
+            _ => item.parent(id(at % 4)).value(1.0),
+        }
+    });
+    let parts = Hierarchy::new(items.collect()).unwrap();
+    let nodes = (0..COUNT).map(|at| FlowNode::new(id(at), text)).collect();
+    let half = COUNT / 2;
+    let links = (0..half).map(|at| FlowLink::new(id(at), id(half + at), 1.0));
+    let flows = FlowGraph::new(nodes, links.collect()).unwrap();
+    let mut out: Vec<_> = [HierarchyKind::Treemap, HierarchyKind::Sunburst]
+        .map(|kind| {
+            let mut state = HierarchyState::new("h", text, parts.clone());
+            state.set_kind(kind);
+            // As after a press on a group, whose path then stands above.
+            state.set_focus(Some(&Id::new("i1")));
+            draw(&format!("{kind:?}"), state, |h| {
+                HierarchyChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+                    .build(h, &h.kit)
+            })
+        })
+        .into();
+    out.push(draw("flows", SankeyState::new("f", text, flows), |h| {
+        SankeyChart::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    }));
+    out
+}
+
 /// The path to a place, whose names are those of its groups.
 fn path(text: &str) -> Option<String> {
     let crumb = |at: usize| Crumb {
@@ -822,6 +860,7 @@ fn all(text: &str) {
     slow.extend(rolled_tables(text));
     slow.push(entries(text));
     slow.push(path(text));
+    slow.extend(networks(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
 }
