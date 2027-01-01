@@ -153,6 +153,8 @@ required-features = [
     "biology",
     "bibliography",
     "chords",
+    "marks",
+    "latex",
     "stories",
     "theme-projectious",
     "themes",

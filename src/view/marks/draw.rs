@@ -89,8 +89,9 @@ fn shape(kind: MarkKind, tint: u8, boxes: &[Area], strong: bool, kit: &Kit) -> V
                     .fill(color.alpha(color.a * more))
             })
             .collect(),
+        // Below the box, because a small page has no room between its letters and that edge.
         MarkKind::Underline => boxes
-            .map(|[x, y, w, h]| at([x, y + h - width, w, width]).fill(line))
+            .map(|[x, y, w, h]| at([x, y + h, w, width]).fill(line))
             .collect(),
         MarkKind::Frame => boxes
             .map(|area| {

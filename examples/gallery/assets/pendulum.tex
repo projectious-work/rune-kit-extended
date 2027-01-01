@@ -1,0 +1,31 @@
+\documentclass[11pt]{article}
+\usepackage[a5paper,margin=18mm]{geometry}
+\usepackage{amsmath,lmodern}
+\begin{document}
+\section{How long a pendulum swings}
+A weight hangs on a string of the length $l$. We pull it aside by a small
+angle and let it go. It swings back and forth, and each swing takes the
+same time.
+
+For small angles the time of one swing is
+\begin{equation}
+  T = 2\pi \sqrt{\frac{l}{g}} \label{eq:time}
+\end{equation}
+where $g$ is the acceleration of a falling body, about
+$9.81\,\mathrm{m/s^2}$.
+
+\subsection{What follows from it}
+\begin{itemize}
+  \item The weight is not in equation \eqref{eq:time}: a heavy one swings as
+    fast as a light one.
+  \item A string that is four times as long swings half as fast.
+\end{itemize}
+
+\subsection{A measurement}
+With a string of one metre we counted ten swings in \textbff{20.1 seconds}.
+The equation gives
+\[
+  10 \cdot T = 20 \pi \sqrt{\frac{1}{9.81}} \approx 20.06 .
+\]
+The difference is smaller than what we can measure by hand.
+\end{document}

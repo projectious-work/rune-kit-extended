@@ -35,7 +35,10 @@ mod tests {
     fn ltx030_commands_and_remarks_have_colors() {
         let text = "\\textbf{a} 5\\% ä\\ü % rest \\x\n\\";
         let spans = colors(text, &Kit::neutral(false));
-        let parts: Vec<&str> = spans.iter().map(|s| &text[s.start..s.end]).collect();
+        let parts: Vec<&str> = spans
+            .iter()
+            .map(|s| &text[s.start as usize..s.end as usize])
+            .collect();
         assert_eq!(parts, ["\\textbf", "\\%", "\\ü", "% rest \\x", "\\"]);
     }
 }
