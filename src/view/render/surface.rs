@@ -1,5 +1,6 @@
 //! The element that shows a plot (`surface`).
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{El, Tx, canvas, col, el, memo, row, text};
@@ -10,6 +11,7 @@ use super::input::wire_by;
 use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, Numbers, place};
 use super::paint::{Paints, shape};
+use crate::model::base::effort::name;
 use crate::model::plot::{AXIS, Axis, PaintRole, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
@@ -530,7 +532,7 @@ impl<'a> PlotSurface<'a> {
         let numbers = Numbers::of(kit);
         let places = numbers.places();
         let format = |value, step, axis, before| match &self.format {
-            Some(f) => f(value, step, axis),
+            Some(f) => fitting(f(value, step, axis)),
             None => numbers.axis(value, step, axis, before),
         };
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
@@ -566,9 +568,9 @@ impl<'a> PlotSurface<'a> {
         let x = place(
             scene.x_ticks().iter().copied(),
             |value, before| match &self.x_format {
-                Some(f) => f(value, x_step, x_axis, before),
+                Some(f) => fitting(f(value, x_step, x_axis, before)),
                 None => match &self.format {
-                    Some(f) => f(value, x_step, x_axis),
+                    Some(f) => fitting(f(value, x_step, x_axis)),
                     None => places.axis(value, x_step, x_axis, before),
                 },
             },
@@ -605,6 +607,14 @@ impl<'a> PlotSurface<'a> {
     fn inner(&self, kit: &Kit, name: &str, label: Label) -> El {
         self.text(kit, name, &label)
             .absolute(label.at[0], label.at[1])
+    }
+}
+
+/// The words of a host at a tick, such as a category that someone else named: no longer than a line shows.
+fn fitting(words: String) -> String {
+    match name(&words) {
+        Cow::Borrowed(_) => words,
+        Cow::Owned(short) => short,
     }
 }
 

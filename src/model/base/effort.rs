@@ -858,6 +858,41 @@ pub(crate) fn brief(mut text: String) -> String {
 /// so a view needs no [`Room`] for them.
 #[cfg(feature = "patterns")]
 pub(crate) fn name(text: &str) -> Cow<'_, str> {
+    name_of(text, MARKS, NAME).0
+}
+
+/// The texts in one row of a table or on one card, of which a view shows many at the same time.
+/// Together they have about as many marks that cost much as one name, and each of them may have
+/// [`RowTexts::LEAST`]. So a row looks the same wherever it stands in the view.
+#[cfg(any(feature = "charts-core", feature = "operations"))]
+pub(crate) struct RowTexts(usize);
+
+#[cfg(any(feature = "charts-core", feature = "operations"))]
+impl RowTexts {
+    const LEAST: usize = 3;
+
+    pub(crate) fn new() -> RowTexts {
+        RowTexts(MARKS)
+    }
+
+    /// The next text of the row, which ends early as a [`name`] does.
+    pub(crate) fn next<'t>(&mut self, text: &'t str) -> Cow<'t, str> {
+        self.next_of(text, NAME)
+    }
+
+    /// The next text of the row, of which everyday letters are shown up to this many.
+    pub(crate) fn next_of<'t>(&mut self, text: &'t str, letters: usize) -> Cow<'t, str> {
+        let (text, marks) = name_of(text, self.0.clamp(Self::LEAST, MARKS), letters);
+        self.0 = self.0.saturating_sub(marks);
+        text
+    }
+}
+
+/// A name with at most this many marks that cost much and this many letters, and how many of the marks it
+/// has.
+#[cfg(feature = "patterns")]
+fn name_of(text: &str, most: usize, letters: usize) -> (Cow<'_, str>, usize) {
+    let mut marks = 0;
     let (mut measure, mut piled, mut rare, mut wide) = (Measure::new(), Piled::default(), 0, 0);
     let fits = text.chars().take_while(|&c| {
         measure.add(c);
@@ -870,19 +905,24 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
             }
         }
         rare += usize::from(is_rare(c));
-        measure.long <= NAME
-            && rare + measure.alone / RARE_WORK <= MARKS
+        let now = rare + measure.alone / RARE_WORK;
+        let fits = measure.long <= letters
+            && now <= most
             && measure.work().saturating_sub(measure.alone) <= LITTLE
             && piled.over <= PILED / NAMES
-            && piled.all() <= PILED_ALL / NAMES
+            && piled.all() <= PILED_ALL / NAMES;
+        if fits {
+            marks = now;
+        }
+        fits
     });
     let letters = fits.count();
     if text.chars().nth(letters).is_none() {
-        return Cow::Borrowed(text);
+        return (Cow::Borrowed(text), marks);
     }
     let mut text: String = text.chars().take(letters).collect();
     text.push('…');
-    Cow::Owned(text)
+    (Cow::Owned(text), marks)
 }
 
 /// All that one document may hold of marks that cost much, in the parts of [`density`].
@@ -1303,6 +1343,30 @@ mod tests {
 
     fn slow_layout(text: &str) -> bool {
         layout_work(text) > MOST
+    }
+
+    #[cfg(any(feature = "charts-core", feature = "operations"))]
+    #[test]
+    fn sec006_the_texts_of_a_row_share_the_marks_that_cost_much() {
+        let dense = "క్ష్మ్యై".repeat(50);
+        let mut row = RowTexts::new();
+        let shown = [0; 6].map(|_| row.next(&dense).chars().count());
+        assert_eq!(shown[0], name(&dense).chars().count());
+        assert!(shown[1..].iter().all(|&n| (2..shown[0]).contains(&n)));
+        // Everyday texts behind them stay whole, and a value keeps its number.
+        for text in ["Tiếng Việt miền Bắc", "ภาคเหนือของประเทศไทย", "1,234 kg"]
+        {
+            assert_eq!(row.next(text), text);
+        }
+        assert!(row.next(&format!("1,234 {dense}")).starts_with("1,234 "));
+        // So do everyday rows of scripts with many of these marks.
+        for texts in [
+            ["ఆంధ్ర ప్రదేశ్", "ఉత్తర ప్రాంతం", "అమ్మకాలు: 1,234"],
+            ["ရန်ကုန်မြို့", "မန္တလေး", "1,234 ကီလို"],
+        ] {
+            let mut row = RowTexts::new();
+            assert_eq!(texts.map(|text| row.next(text).into_owned()), texts);
+        }
     }
 
     #[test]
