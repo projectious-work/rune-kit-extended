@@ -506,7 +506,9 @@ fn tcw001_a_long_name_does_not_run_into_the_number_beside_it() {
     click(&mut rt, "chart/toolbar/table");
     let cells = |rt: &Runtime<App>| {
         let all = rt.elements();
-        let texts = all.iter().filter(|e| e.text.is_some() && e.path.contains("row%2F0"));
+        let texts = all
+            .iter()
+            .filter(|e| e.text.is_some() && e.path.contains("row%2F0"));
         let texts = texts.map(|e| (e.rect, e.text_cut));
         texts.collect::<Vec<_>>()
     };
@@ -518,7 +520,9 @@ fn tcw001_a_long_name_does_not_run_into_the_number_beside_it() {
 
     // Pulled far enough, the column shows all of it, and the next one moves.
     let all = rt.elements();
-    let edge = all.iter().find(|e| e.key.as_deref() == Some("chart/table/edge/0"));
+    let edge = all
+        .iter()
+        .find(|e| e.key.as_deref() == Some("chart/table/edge/0"));
     let [x, y, w, h] = edge.unwrap().rect;
     let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
     rt.pointer_move(x, y);
@@ -530,5 +534,8 @@ fn tcw001_a_long_name_does_not_run_into_the_number_beside_it() {
     }
     let after = cells(&rt);
     assert!(!after[0].1, "{after:?}");
-    assert!((after[1].0[0] - before[1].0[0] - 320.0).abs() < 2.0, "{before:?} {after:?}");
+    assert!(
+        (after[1].0[0] - before[1].0[0] - 320.0).abs() < 2.0,
+        "{before:?} {after:?}"
+    );
 }

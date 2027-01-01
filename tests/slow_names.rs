@@ -4,6 +4,7 @@
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(all(
+    feature = "assistant",
     feature = "biology",
     feature = "canvas",
     feature = "charts-special",
@@ -49,6 +50,9 @@ use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
+use rune_kit_extended::view::assistant::{
+    AnswerEnd, Conversation, ConversationLimits, ConversationState, Source, Step,
+};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
 use rune_kit_extended::view::charts::{
@@ -85,6 +89,9 @@ const SIZE: (f32, f32) = (1_100.0, 700.0);
 /// Far more than it takes, because the tests of other programs run beside this one. Without
 /// optimization everything takes about ten times as long.
 const SECONDS: f32 = if cfg!(debug_assertions) { 15.0 } else { 1.5 };
+/// Turns of the wheel: a page down, and pages up from the end of a view that starts there.
+const DOWN: [f32; 1] = [-600.0];
+const UP: [f32; 6] = [600.0; 6];
 /// Everyday names, very long ones, and as many as fill a view of the densest that others could send.
 const COUNT: usize = 40;
 
@@ -104,9 +111,10 @@ fn view<S>(host: &Host<S>, _: &mut Cx<Host<S>>) -> El {
         .child(page.child((host.page)(host)))
 }
 
-/// The longest of the first frames, of those after the wheel was turned, and of a zoom where there is one.
+/// How long the first frames take, all of those after the wheel was turned, and a zoom where there is one.
+/// Nothing if none is too long.
 fn draw<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
-    draw_with(name, state, page, None)
+    draw_with(name, state, page, None, &DOWN)
 }
 
 /// The same after a press on an element, which has to show another one.
@@ -115,6 +123,7 @@ fn draw_with<S: 'static>(
     state: S,
     page: Page<S>,
     press: Option<[&str; 2]>,
+    turns: &[f32],
 ) -> Option<String> {
     let host = Host {
         kit: Kit::neutral(false),
@@ -139,9 +148,11 @@ fn draw_with<S: 'static>(
     let begun = Clock::now();
     // A chart says more about what is below the pointer.
     rt.pointer_move(SIZE.0 / 2.0, SIZE.1 / 2.0);
-    rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -600.0);
-    for _ in 0..2 {
-        rt.frame(1.0 / 60.0);
+    for turn in turns {
+        rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, *turn);
+        for _ in 0..2 {
+            rt.frame(1.0 / 60.0);
+        }
     }
     let next = begun.elapsed().as_secs_f32();
     let begun = Clock::now();
@@ -278,6 +289,7 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
                 .build(h, &h.kit)
             },
             Some(press),
+            &DOWN,
         ));
     }
     let mut roadmap = RoadmapState::new("r", plan(text), Zone::utc());
@@ -295,6 +307,7 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
             .build(h, &h.kit)
         },
         Some(["r/edit/move", "r/preview"]),
+        &DOWN,
     ));
     let mut month = CalendarState::new("c", plan(text), Zone::utc());
     month.go_to(&own);
@@ -311,6 +324,7 @@ fn plan_edits(text: &str) -> Vec<Option<String>> {
             .build(h, &h.kit)
         },
         Some(["c/edit/move", "c/preview"]),
+        &DOWN,
     ));
     out
 }
@@ -502,6 +516,7 @@ fn appointment(text: &str) -> [Option<String>; 2] {
             bar,
             page,
             Some(["s/item/a", "s/edit"]),
+            &DOWN,
         ),
     ]
 }
@@ -598,7 +613,7 @@ fn graph_edits(text: &str) -> Vec<Option<String>> {
             .on_edit(|_, _, _| {})
             .build(h, &h.kit)
         };
-        out.push(draw_with(press[0], tree(text), page, Some(press)));
+        out.push(draw_with(press[0], tree(text), page, Some(press), &DOWN));
     }
     for press in [["n/edit/rename", "n/name/0"], ["n/edit/link", "n/choice"]] {
         let page = |h: &Host<NetworkMapState>| {
@@ -610,7 +625,7 @@ fn graph_edits(text: &str) -> Vec<Option<String>> {
             .on_edit(|_, _, _| {})
             .build(h, &h.kit)
         };
-        out.push(draw_with(press[0], network(text), page, Some(press)));
+        out.push(draw_with(press[0], network(text), page, Some(press), &DOWN));
     }
     for press in [["y/edit/rename", "y/name/0"], ["y/edit/place", "y/choice"]] {
         let page = |h: &Host<TopologyState>| {
@@ -622,7 +637,13 @@ fn graph_edits(text: &str) -> Vec<Option<String>> {
             .on_edit(|_, _, _| {})
             .build(h, &h.kit)
         };
-        out.push(draw_with(press[0], topology(text), page, Some(press)));
+        out.push(draw_with(
+            press[0],
+            topology(text),
+            page,
+            Some(press),
+            &DOWN,
+        ));
     }
     out
 }
@@ -798,6 +819,54 @@ fn drawings(text: &str) -> Vec<Option<String>> {
         }),
         sketch("canvas", canvas),
         world("map", spec),
+    ]
+}
+
+/// A text of its own for each place, with a letter in it now and then: what was laid out before costs little
+/// and would hide a slow view.
+fn another(text: &str, seed: &mut u32) -> String {
+    let units: Vec<char> = text.chars().take(600).collect();
+    let mut out = seed.to_string();
+    for unit in units.chunks((units.len() / 60).max(1)) {
+        *seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        out.push(char::from(b'a' + u8::try_from((*seed >> 20) % 26).unwrap()));
+        out.extend(unit);
+    }
+    out
+}
+
+/// A conversation in which no text is too much alone, read upwards, and the steps of its last answer.
+fn conversation(text: &str) -> [Option<String>; 3] {
+    let mut seed = 7;
+    let mut any = || another(text, &mut seed);
+    let new = || ConversationState::new("c", ConversationLimits::default());
+    let (mut talk, mut names, mut steps) = (new(), new(), new());
+    for at in 0..COUNT {
+        talk.ask(format!("q{at}"), any(), Vec::new()).unwrap();
+        talk.begin(format!("a{at}")).unwrap();
+        talk.source(Source::new("s", any()).place(any())).unwrap();
+        talk.append(&any()).unwrap();
+        talk.finish(AnswerEnd::Done);
+        names.begin(format!("a{at}")).unwrap();
+        for source in 0..15 {
+            let source = Source::new(format!("s{source}"), any());
+            names.source(source).unwrap();
+        }
+        names.finish(AnswerEnd::Done);
+    }
+    steps.begin("a").unwrap();
+    for at in 0..100 {
+        let step = Step::new(format!("s{at}"), any()).detail(any());
+        steps.step(step).unwrap();
+    }
+    let page: Page<ConversationState> = |h| {
+        Conversation::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    };
+    let press = ["c/message/a/steps", "c/message/a/steps/list"];
+    [
+        draw_with("conversation", talk, page, None, &UP),
+        draw_with("conversation, sources", names, page, None, &UP[..1]),
+        draw_with("conversation, steps", steps, page, Some(press), &DOWN),
     ]
 }
 
@@ -1139,6 +1208,7 @@ fn all(text: &str) {
     slow.extend(others(text));
     slow.push(catalog(text));
     slow.push(log(text));
+    slow.extend(conversation(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));

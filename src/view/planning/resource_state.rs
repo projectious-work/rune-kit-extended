@@ -4,8 +4,8 @@ use rune::Tx;
 
 use super::common::Link;
 use super::desk::{self, Act, Desk, Grab, Moves};
-use super::staff::{self, WorkProposal};
 use super::resource::{COLUMN, NAMES};
+use super::staff::{self, WorkProposal};
 use super::words;
 use crate::model::base::{Applied, Id};
 use crate::model::plan::{Loads, Part, Plan, Scheduled, days_of, week_start};

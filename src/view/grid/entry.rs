@@ -7,7 +7,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::{DataGrid, DataGridEvent, DataGridState};
 use crate::model::base::Id;
-use crate::model::base::effort::brief;
+use crate::model::base::effort::name;
 use crate::model::grid::{CellValue, EntryTable};
 use crate::view::messages::SourceMessages;
 use crate::view::patterns::signs;
@@ -254,6 +254,11 @@ impl<S: 'static> EntryEditor<S> {
             .self_stretch()
             .h(height)
             .child(self.grid().totals(false).build(s, kit));
+        // It may name what someone else wrote, in any script.
+        let mistake = state
+            .mistake
+            .as_deref()
+            .map(|words| name(words).into_owned());
         col()
             .key(state.key.clone())
             .w_full()
@@ -261,12 +266,6 @@ impl<S: 'static> EntryEditor<S> {
             .child(head(&state.key, &self.label, tools, &texts, kit))
             .child(grid)
             .child(buttons)
-            .child(status(
-                &state.key,
-                state.mistake.clone().map(brief),
-                false,
-                &texts,
-                kit,
-            ))
+            .child(status(&state.key, mistake, false, &texts, kit))
     }
 }

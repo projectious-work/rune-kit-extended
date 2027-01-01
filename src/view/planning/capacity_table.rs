@@ -72,12 +72,7 @@ fn line(kit: &Kit, height: f32, cells: Vec<El>) -> El {
 }
 
 /// The titles of the columns, with the edges that change their widths.
-fn heads<S: 'static>(
-    link: &Ties<S>,
-    state: &CapacityState,
-    kit: &Kit,
-    titles: [String; 5],
-) -> El {
+fn heads<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, titles: [String; 5]) -> El {
     let kept = state.widths.kept(WIDTHS.len());
     let cells = cells(kit, true, link.high.head, kept, titles.clone());
     let cells = cells.zip(titles).enumerate().map(|(at, (cell, title))| {
@@ -87,9 +82,15 @@ fn heads<S: 'static>(
         let key = format!("{}/table/column/{at}", state.key);
         let (lays, get_mut) = (link.get_mut, link.get_mut);
         let wide = (state.widths.now(at, WIDTHS[at]), columns::COLUMN);
-        with_edge(kit, cell, (&key, &title), wide, move |s: &mut S, what, _| {
-            get_mut(s).widths.change(at, what, &WIDTHS);
-        })
+        with_edge(
+            kit,
+            cell,
+            (&key, &title),
+            wide,
+            move |s: &mut S, what, _| {
+                get_mut(s).widths.change(at, what, &WIDTHS);
+            },
+        )
         .on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
             if !lays(s).widths.lay(at, WIDTHS.len(), width) {
                 tx.live_only();

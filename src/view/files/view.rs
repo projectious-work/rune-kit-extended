@@ -357,12 +357,7 @@ impl Arrangement {
         !self.tiles && !self.narrow
     }
 
-    fn new(
-        layout: &Measures,
-        width: f32,
-        tiles: bool,
-        own: Option<[f32; 2]>,
-    ) -> Arrangement {
+    fn new(layout: &Measures, width: f32, tiles: bool, own: Option<[f32; 2]>) -> Arrangement {
         let narrow = width < NARROW;
         let gap = layout.space.related;
         let room = (width - 2.0 * gap + gap) / (TILE[0] + gap);
@@ -653,21 +648,16 @@ fn orders<S: 'static>(
             .gap(layout.space.group)
             // Above the names, not above their signs.
             .child(row().w(signs))
-            .child(
-                row()
-                    .grow(1.0)
-                    .w(0.0)
-                    .min_w(0.0)
-                    .child(name)
-                    .child(edge(0, "name", &messages.name)),
-            )
-            .child(
-                row()
-                    .w(size_width)
-                    .justify_end()
-                    .child(size)
-                    .child(edge(1, "size", &messages.size)),
-            )
+            .child(row().grow(1.0).w(0.0).min_w(0.0).child(name).child(edge(
+                0,
+                "name",
+                &messages.name,
+            )))
+            .child(row().w(size_width).justify_end().child(size).child(edge(
+                1,
+                "size",
+                &messages.size,
+            )))
             .child(row().w(changed_width).child(changed))
     } else {
         line.child(name).child(size).child(changed)

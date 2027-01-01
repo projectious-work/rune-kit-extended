@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::map::{
     Camera, Classes, Coarse, Frame, Layout, MapError, MapItem, MapLink, MapSpec, MapViewport,
     RegionShape, Stretch, Toward, nearest,
 };
+use crate::view::patterns::columns::Widths;
 use crate::view::render::MapArea;
 
 use super::moving::{Carried, PlaceMove};

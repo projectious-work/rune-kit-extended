@@ -37,7 +37,7 @@ The module `tools`, the tools of `SceneView3`, and reading of glTF 2.0.
 
 ## Open points
 
-None beyond `scene-trial`.
+None.
 
 ## Release and rollback
 

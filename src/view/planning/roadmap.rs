@@ -3,7 +3,10 @@
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
-use super::common::{Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way, with_edge, with_locked, with_pending};
+use super::common::{
+    Emit, Link, choice, grouped_toolbar, handled, month_of, say, shell, waiting_outline, way,
+    with_edge, with_locked, with_pending,
+};
 use super::desk::{Moves, after, part_at, refuses};
 use super::desk_line::{FADED, GRIP_PLACE, ghost, grip};
 use super::parts::words;
@@ -297,14 +300,17 @@ fn heads<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
     if link.live {
         let (get_mut, range) = (link.get_mut, state.names.range(LANES, LEAST));
         let place = (state.key.as_str(), messages.plan_lane.as_str());
-        corner = with_edge(kit, corner, place, (wide, range), move |s: &mut S, what, _| {
-            get_mut(s).widen(what);
-        });
+        corner = with_edge(
+            kit,
+            corner,
+            place,
+            (wide, range),
+            move |s: &mut S, what, _| {
+                get_mut(s).widen(what);
+            },
+        );
     }
-    row()
-        .self_stretch()
-        .child(corner)
-        .child(axis)
+    row().self_stretch().child(corner).child(axis)
 }
 
 /// The time that a task takes, with its open part.
@@ -682,9 +688,9 @@ impl<S: 'static> RoadmapView<S> {
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
         let mut layer = Vec::new();
-        let (above, below) = self
-            .link
-            .around(state, kit, state.size[0] + state.beside(), &mut layer);
+        let (above, below) =
+            self.link
+                .around(state, kit, state.size[0] + state.beside(), &mut layer);
         root.children(above)
             .child(self.grid(state, kit))
             .children(below)

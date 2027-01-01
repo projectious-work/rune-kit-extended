@@ -8,7 +8,11 @@ use rune_kit::Kit;
 
 use super::capacity_state::{CapacityEvent, CapacityMode, CapacityState};
 use super::capacity_table;
-use super::common::{Emit, Entry, Link, ListAction, PAGE, amount, choice, handled, head_line, is_narrow, month_of, rule, say, shell, some_titles, task_list, waiting_outline, way, wide_choice, with_edge, with_pending};
+use super::common::{
+    Emit, Entry, Link, ListAction, PAGE, amount, choice, handled, head_line, is_narrow, month_of,
+    rule, say, shell, some_titles, task_list, waiting_outline, way, wide_choice, with_edge,
+    with_pending,
+};
 use super::desk::Shift;
 use super::desk_line::goes;
 use super::parts::words;
@@ -467,9 +471,15 @@ fn heads<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: 
     if link.live {
         let (get_mut, range) = (link.get_mut, state.names.range(NAMES, COLUMN));
         let place = (state.key.as_str(), title.as_str());
-        names = with_edge(kit, names, place, (wide, range), move |s: &mut S, what, _| {
-            get_mut(s).widen(what);
-        });
+        names = with_edge(
+            kit,
+            names,
+            place,
+            (wide, range),
+            move |s: &mut S, what, _| {
+                get_mut(s).widen(what);
+            },
+        );
     }
     let mut out = vec![names];
     for &from in columns {
@@ -963,7 +973,9 @@ impl<S: 'static> CapacityView<S> {
         }
         let count = state.over_count().to_string();
         let summary = fill(&self.link.messages.capacity_summary, &[("count", &count)]);
-        let (above, under) = self.link.around(state, kit, state.size[0] + state.beside(), layer);
+        let (above, under) = self
+            .link
+            .around(state, kit, state.size[0] + state.beside(), layer);
         let escape = self.link.clone();
         let content = match state.mode {
             CapacityMode::Histogram => self.grid(state, kit, self.link.clone()),

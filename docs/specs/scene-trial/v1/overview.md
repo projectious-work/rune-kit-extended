@@ -38,9 +38,7 @@ The page Trial of the example `scene-gallery`, the script `scripts/scene-gallery
 
 ## Open points
 
-| Point | Who decides | By when |
-|---|---|---|
-| The results on the Mac and in a browser | The owner of the library | Before the specification is frozen |
+None. The results and the verdict are in `docs/performance.md`.
 
 ## Release and rollback
 

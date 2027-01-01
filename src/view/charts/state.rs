@@ -18,7 +18,6 @@ use overview::Overview;
 pub(super) use overview::Part;
 
 use super::window::change_x;
-use crate::view::patterns::columns::Widths;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
     AxisKind, ChartSpec, ChartSummary, ChartTable, Feed, Mark, Orders, Places, Reach, Series,
@@ -27,6 +26,7 @@ use crate::model::chart::{
 use crate::model::plot::{
     DragMode, Layer, PlotInput, PlotState, Sample, Scale, Upright, Viewport, Window,
 };
+use crate::view::patterns::columns::Widths;
 
 /// What the user did with a chart. Everything but [`ChartEvent::Activated`] is in the
 /// [`ChartState`] already when it is reported.

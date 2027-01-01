@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use feed::Following;
 
-use crate::view::patterns::columns::Widths;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{FinancialSpec, FinancialSummary, Period, PeriodMark};
 use crate::model::plot::{Axis, Candle, Layer, PlotInput, PlotState, Sample, Viewport, Window};
+use crate::view::patterns::columns::Widths;
 
 /// The x units of one period where each takes one slot.
 pub(super) const SLOT: i64 = 1000;

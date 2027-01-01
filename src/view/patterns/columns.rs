@@ -82,11 +82,7 @@ impl Edge<'_> {
             .justify_center()
             .cursor(Cursor::ResizeColumn)
             .focusable(true)
-            .focus_ring(
-                layout.focus_width,
-                -layout.focus_width,
-                kit.c.border_focus,
-            )
+            .focus_ring(layout.focus_width, -layout.focus_width, kit.c.border_focus)
             .child(line)
             .on_drag(move |s: &mut S, drag: &mut Drag, tx| {
                 if drag.phase == Phase::Down {

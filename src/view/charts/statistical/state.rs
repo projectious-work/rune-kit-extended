@@ -1,11 +1,11 @@
 //! `StatisticalState`: what the host keeps of one chart, and what each action does to it.
 
 use super::shape::{Frame, bounds, cell_of, count, frame, item_at};
-use crate::view::patterns::columns::Widths;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{Figures, StatSpec};
 use crate::model::plot::{Axis, PlotState, Scale, Viewport, Window};
 use crate::view::charts::window::change_x;
+use crate::view::patterns::columns::Widths;
 
 /// One item of a statistical chart, as the host knows it.
 #[derive(Clone, Debug, PartialEq)]

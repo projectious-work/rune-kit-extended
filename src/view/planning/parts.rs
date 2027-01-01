@@ -255,9 +255,15 @@ pub(super) fn column_heads<S: 'static>(
         let (link, given) = (link.clone(), tree.given.clone());
         let place = (format!("{}/column/{at}", state.key), label.as_str());
         let wide = (width, tree.range(at));
-        with_edge(kit, head, (&place.0, place.1), wide, move |s: &mut S, what, _| {
-            link.state(s).widths.change(at, what, &given);
-        })
+        with_edge(
+            kit,
+            head,
+            (&place.0, place.1),
+            wide,
+            move |s: &mut S, what, _| {
+                link.state(s).widths.change(at, what, &given);
+            },
+        )
     });
     let heads: Vec<El> = heads.collect();
     row().w(tree.wide()).h_full().children(heads)
@@ -411,7 +417,13 @@ fn title_field<S: 'static>(link: &Link<S>, kit: &Kit, naming: &Naming, key: Stri
 
 /// Where a held row would be dropped: a line between two rows, or an edge around the task that it
 /// becomes a part of, and the title at the pointer.
-fn drop_marks(state: &GanttState, kit: &Kit, frame: &Frame, tree: &Tree, held: &Carried) -> Vec<El> {
+fn drop_marks(
+    state: &GanttState,
+    kit: &Kit,
+    frame: &Frame,
+    tree: &Tree,
+    held: &Carried,
+) -> Vec<El> {
     let (tree, title) = (tree.wide(), tree.title());
     let layout = measures(kit);
     let ink = kit.ext::<PlanningTokens>().preview;
@@ -495,7 +507,10 @@ fn tree_row<S: 'static>(
     let (signs, edge) = people::inline(kit, state.presence().at(task.id())).unzip();
     let mut cells = vec![head.children(signs)];
     if !tree.dates().is_empty() {
-        for (value, &width) in columns(scheduled, &link.dates).into_iter().zip(tree.dates()) {
+        for (value, &width) in columns(scheduled, &link.dates)
+            .into_iter()
+            .zip(tree.dates())
+        {
             let cell = row()
                 .w(width)
                 .h_full()

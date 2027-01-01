@@ -60,11 +60,7 @@ fn seen(e: &ElementInfo) -> Option<[f32; 4]> {
 
 /// Where a text covers another one on purpose: below the set formula stands the field with its text,
 /// the numbers of an isotope stand close above each other, and the hours scroll below the names.
-const MEANT: [&str; 3] = [
-    "page%2Fblock-editor",
-    "page%2Fchemistry",
-    "rooms%2Fscroll",
-];
+const MEANT: [&str; 3] = ["page%2Fblock-editor", "page%2Fchemistry", "rooms%2Fscroll"];
 
 fn clashes(rt: &Runtime<Gallery>) -> Vec<String> {
     let all = rt.elements();
@@ -176,7 +172,9 @@ fn edges(page: &str, size: (f32, f32), tables: &[&str]) -> Vec<String> {
         let mut check = |rt: &Runtime<Gallery>, what: &str, to: f32| {
             let now = end(rt, edge);
             if (now - to).abs() > 1.5 {
-                out.push(format!("{page}: {edge}, {what}: {begin} to {now}, not {to}"));
+                out.push(format!(
+                    "{page}: {edge}, {what}: {begin} to {now}, not {to}"
+                ));
             }
         };
         pull(&mut rt, edge, 24.0);

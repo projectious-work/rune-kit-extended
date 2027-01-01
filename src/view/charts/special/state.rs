@@ -14,11 +14,11 @@ use super::rail::Carried;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
 use super::zoom::Move;
-use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::chart::{Records, SpecialData, SpecialSpec, Variable};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
+use crate::view::patterns::columns::Widths;
 
 /// How near a pointer must be to an item without an area: half of what a finger needs.
 pub(super) const REACH: f32 = 22.0;

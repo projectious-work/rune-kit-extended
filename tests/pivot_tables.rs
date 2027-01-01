@@ -962,3 +962,34 @@ fn tcw021_a_column_of_values_keeps_its_width_while_others_come() {
     glide(&mut rt);
     assert_eq!(place(&rt, "sales/measure/2")[2], before[2][2]);
 }
+
+#[test]
+fn tcw001_long_members_and_titles_stay_in_their_boxes() {
+    let long = "The very long name of a region that nobody can read in one short column";
+    let mut columns = columns();
+    columns[3].title = long.into();
+    let rows = rows(vec![record(long, "Bonn", 2025, 10)]);
+    let mut pivot = PivotState::new("sales", columns);
+    pivot.set_layout(layout(), &rows).unwrap();
+    let mut rt = run(App {
+        rows,
+        pivot,
+        events: Vec::new(),
+        dark: false,
+    });
+    settle(&mut rt);
+    let all = rt.elements();
+    let mut found = 0;
+    for e in all.iter().filter(|e| e.path.contains("sales%2Fgrid")) {
+        let (true, Some(up)) = (e.text.is_some(), e.parent) else {
+            continue;
+        };
+        let (own, place) = (e.rect, all[up].rect);
+        assert!(
+            own[0] >= place[0] && own[0] + own[2] <= place[0] + place[2] + 0.5,
+            "{e:?}"
+        );
+        found += usize::from(e.text_cut);
+    }
+    assert!(found >= 2, "both names are shortened");
+}

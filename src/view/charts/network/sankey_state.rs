@@ -2,9 +2,9 @@
 
 use std::rc::Rc;
 
-use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::chart::{FlowGraph, FlowLayout, FlowSizes, flow_layout};
+use crate::view::patterns::columns::Widths;
 
 /// One node or link of a Sankey diagram.
 #[derive(Clone, Debug, PartialEq)]

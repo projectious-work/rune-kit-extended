@@ -613,9 +613,7 @@ impl<S: 'static> SankeyChart<S> {
             get_mut: Rc::new(self.link.get_mut),
             widths: |state| &state.widths,
             widths_mut: |state| &mut state.widths,
-            cells: move |state: &SankeyState, at| {
-                row_cells(state, at, &Texts::<Messages>::of(&of))
-            },
+            cells: move |state: &SankeyState, at| row_cells(state, at, &Texts::<Messages>::of(&of)),
         }
         .build(state, kit)
     }

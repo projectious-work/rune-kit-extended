@@ -303,7 +303,7 @@ fn name<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, at: usize, shared: usize) -
                         .color(kit.c.danger.icon)
                         .a11y_hidden(),
                 )
-                .child(line(kit, conflict).color(kit.c.danger.fg)),
+                .child(line(kit, conflict).color(kit.c.danger.fg).shrink()),
         ),
         None => resource.detail_text().map(|detail| quiet(kit, detail)),
     };

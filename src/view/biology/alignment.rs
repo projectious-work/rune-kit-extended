@@ -549,13 +549,7 @@ impl Parts for AlignmentState {
             let mut sheet = Sheet::default();
             let at = [0.0, 0.0, cut.names, cut.line];
             let name = shortened(&look.kit, &look.words.consensus, cut.names);
-            sheet.text(
-                look,
-                name,
-                at,
-                Hold::Left,
-                look.quiet(),
-            );
+            sheet.text(look, name, at, Hold::Left, look.quiet());
             let letter = |c: usize| self.alignment.columns()[c].consensus(SHARE).unwrap_or(' ');
             let text = columns.clone().map(letter).collect();
             sheet.words.push(cut.letters(text, cut.at(0), look.quiet()));

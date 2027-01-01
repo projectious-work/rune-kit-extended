@@ -299,3 +299,44 @@ fn sec006_no_values_take_long_for_telugu() {
 fn sec006_no_values_take_long_for_burmese() {
     all(&"ကြွေ့ှို့".repeat(400));
 }
+
+/// Ordinary vowel and tone signs are no reason to end a mistake in the middle.
+#[test]
+fn a_mistake_that_names_a_thai_value_stays_whole() {
+    let words = "ชื่อนี้มีอยู่แล้ว: เชียงใหม่ พื้นที่ที่ตั้งอยู่ทางเหนือ. It is there twice";
+    let text = CellValue::Text("a".into());
+    let column = ColumnSpec {
+        id: Id::new("a"),
+        title: "A".into(),
+        width: 160.0,
+        editor: Some(Editor::Text),
+        aggregate: None,
+    };
+    let mut state = EntryState::new(
+        "v",
+        EntryTable::new(vec![column], vec![vec![text]]).unwrap(),
+    );
+    state.set_mistake(Some(words.to_owned()));
+    let host = Host {
+        kit: Kit::neutral(false),
+        state,
+        page: |h: &Host<EntryState>| {
+            EntryEditor::new(
+                "Values",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+                |_, _| {},
+            )
+            .build(h, &h.kit)
+        },
+    };
+    let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
+    rt.frame(1.0 / 60.0);
+    let shown = rt.elements();
+    let shown = shown
+        .iter()
+        .find(|e| e.key.as_deref() == Some("v/status"))
+        .unwrap();
+    let said = shown.text.as_deref().unwrap();
+    assert!(said.contains(words), "{said}");
+}

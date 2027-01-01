@@ -6,7 +6,11 @@ use std::collections::BTreeSet;
 use rune::{Color, El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
-use super::common::{Emit, Entry, Heights, Link, ListAction, PAGE, amount, choice, grouped_toolbar, handled, say, shell, some_titles, task_list, waiting_outline, way, with_edge, with_pending, with_pending_count};
+use super::common::{
+    Emit, Entry, Heights, Link, ListAction, PAGE, amount, choice, grouped_toolbar, handled, say,
+    shell, some_titles, task_list, waiting_outline, way, with_edge, with_pending,
+    with_pending_count,
+};
 use super::desk::Shift;
 use super::desk_line::goes;
 use super::parts::words;
@@ -332,9 +336,15 @@ fn heads<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
     if link.live {
         let (get_mut, range) = (link.get_mut, draw.state.names.range(NAMES, COLUMN));
         let place = (draw.state.key.as_str(), title.as_str());
-        names = with_edge(kit, names, place, (wide, range), move |s: &mut S, what, _| {
-            get_mut(s).widen(what);
-        });
+        names = with_edge(
+            kit,
+            names,
+            place,
+            (wide, range),
+            move |s: &mut S, what, _| {
+                get_mut(s).widen(what);
+            },
+        );
     }
     let mut out = vec![names];
     for &from in &draw.columns {
@@ -713,9 +723,9 @@ impl<S: 'static> ResourceView<S> {
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
         let mut layer = Vec::new();
-        let (above, below) = self
-            .link
-            .around(state, kit, state.size[0] + state.beside(), &mut layer);
+        let (above, below) =
+            self.link
+                .around(state, kit, state.size[0] + state.beside(), &mut layer);
         let link = self.link.clone();
         let escape = self.link.clone();
         root.on_key(move |s: &mut S, event, tx| {

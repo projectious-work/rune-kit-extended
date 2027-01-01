@@ -636,11 +636,17 @@ impl<S: 'static> Says<'_, S> {
         } else {
             &self.texts.project
         };
-        let mut names = row().w(plot.names).px(space.related).child(head(first).shrink());
+        let mut names = row()
+            .w(plot.names)
+            .px(space.related)
+            .child(head(first).shrink());
         if self.link.live {
             let get_mut = self.link.get_mut;
             let range = self.state.names.range(NAMES, REMARKS + AXIS);
-            let (place, width) = ((self.state.key.as_str(), first.as_str()), (plot.names, range));
+            let (place, width) = (
+                (self.state.key.as_str(), first.as_str()),
+                (plot.names, range),
+            );
             names = with_edge(self.kit, names, place, width, move |s: &mut S, what, _| {
                 get_mut(s).names.change(what);
             });
@@ -663,9 +669,15 @@ impl<S: 'static> Says<'_, S> {
         let range = [COLUMN[0], (plot.wide - others).max(wide)];
         let key = format!("{}/column/{at}", self.state.key);
         let get_mut = self.link.get_mut;
-        with_edge(self.kit, head, (&key, name), (wide, range), move |s: &mut S, what, _| {
-            get_mut(s).widths.change(at, what, &least);
-        })
+        with_edge(
+            self.kit,
+            head,
+            (&key, name),
+            (wide, range),
+            move |s: &mut S, what, _| {
+                get_mut(s).widths.change(at, what, &least);
+            },
+        )
     }
 
     /// The heading of a column of the axis: a day with its month where one begins.

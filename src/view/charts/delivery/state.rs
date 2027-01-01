@@ -1,10 +1,10 @@
 //! `FlowState`: what the host keeps of one cumulative flow.
 
-use crate::view::patterns::columns::Widths;
 use crate::model::base::ModelError;
 use crate::model::chart::{BESIDE, FlowDay, wider};
 use crate::model::plot::{Axis, PlotInput, PlotState, Scale, Viewport, Window};
 use crate::model::time::Date;
+use crate::view::patterns::columns::Widths;
 
 /// The room above the highest band, as a share of it.
 const HEADROOM: f64 = 1.05;

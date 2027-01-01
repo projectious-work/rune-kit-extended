@@ -5,9 +5,9 @@ use std::f64::consts::TAU;
 use std::rc::Rc;
 
 use super::geometry::{Piece, of_sector, of_tile, under};
-use crate::view::patterns::columns::Widths;
 use crate::model::base::Id;
 use crate::model::chart::{Amount, Hierarchy, Part, sunburst, treemap};
+use crate::view::patterns::columns::Widths;
 
 /// The rings of a sunburst at most.
 const RINGS: usize = 4;
