@@ -12,7 +12,7 @@ use super::conditions::{Entry, Group, Node, Op, Part, Test};
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use super::words::Words;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::grid::{CONDITION_DEPTH, Editor, FilterSpec, Join, RowSource};
 use crate::view::messages::{GridTexts, fill};
 use crate::view::tokens::{caption, measures};
@@ -318,7 +318,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
     fn column(&self, state: &DataGridState, kit: &Kit, layer: &mut Vec<El>, test: &Test) -> El {
         let texts = &*kit.ext::<GridTexts>();
         let columns = state.columns().iter();
-        let options = columns.map(|c| SelectOption::new(c.id.as_str(), c.title.clone()));
+        let options = columns.map(|c| SelectOption::new(c.id.as_str(), effort::name(&c.title)));
         let (link, id) = (self.link.clone(), test.id);
         let part = (test, Part::Column);
         self.choice(state, kit, part, &texts.condition_column, options.collect())

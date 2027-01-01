@@ -13,7 +13,7 @@ use super::Report;
 use super::center::{day_heading, edge, pressed, quiet, small};
 use super::clock::NoticeClock;
 use crate::model::base::Id;
-use crate::model::base::effort::{Room, brief, name};
+use crate::model::base::effort::{Room, name};
 use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
@@ -215,7 +215,7 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         // The mark before the name keeps a person called "all" apart from everybody.
         let people = names
             .iter()
-            .map(|name| SelectOption::new(format!("@{name}"), (*name).to_owned()));
+            .map(|who| SelectOption::new(format!("@{who}"), name(who).into_owned()));
         let current = state.actor.as_ref().map(|name| format!("@{name}"));
         let (get, open, report) = (self.get.clone(), self.get.clone(), self.report.clone());
         let select = Select::options(
@@ -285,13 +285,6 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
     }
 }
 
-/// An activity that shows, and what is drawn in place of a text that is too much work.
-struct Deed {
-    activity: Activity,
-    what: Option<String>,
-    detail: Option<String>,
-}
-
 /// The activities that show, from which the rows in view are built later.
 struct Entries<S> {
     key: String,
@@ -300,7 +293,7 @@ struct Entries<S> {
     report: Report<S, ActivityEvent>,
     picture: bool,
     /// The newest first.
-    deeds: Vec<Deed>,
+    deeds: Vec<Activity>,
     /// The days and where their activities stand in `deeds`.
     days: Vec<(i64, Range<usize>)>,
 }
@@ -311,22 +304,13 @@ impl<S: 'static> Entries<S> {
         let mut shown: Vec<&Activity> = history.activities.iter().filter(wanted).collect();
         shown.sort_by_key(|a| std::cmp::Reverse(a.at));
         let days = by_day(shown.iter().map(|a| history.clock.day(a.at)));
-        // All of them share one room in their order, so that a text looks the same whenever its row
-        // is built.
-        let room = Room::new();
-        let short = |words: &String| (!room.takes(words)).then(|| brief(words.clone()));
-        let deeds = shown.into_iter().map(|activity| Deed {
-            what: short(&activity.what),
-            detail: activity.detail.as_ref().and_then(short),
-            activity: activity.clone(),
-        });
         Rc::new(Entries {
             key: history.key.clone(),
             kit: kit.clone(),
             clock: history.clock.clone(),
             report: history.report.clone(),
             picture: history.picture,
-            deeds: deeds.collect(),
+            deeds: shown.into_iter().cloned().collect(),
             days,
         })
     }
@@ -391,7 +375,7 @@ impl<S: 'static> Entries<S> {
                     count,
                     self.least(),
                     move |_: &S, at| match keys.deeds.get(first + at) {
-                        Some(deed) => keys.entry_key(&deed.activity.id).into(),
+                        Some(deed) => keys.entry_key(&deed.id).into(),
                         None => format!("{}/gone/{at}", keys.key).into(),
                     },
                     move |_: &S, at| rows.entry(first + at, at > 0),
@@ -410,17 +394,22 @@ impl<S: 'static> Entries<S> {
 
     /// The activity at a place in `deeds`; a line divides it from the one before on its day.
     fn entry(&self, at: usize, divided: bool) -> El {
-        let Some(deed) = self.deeds.get(at) else {
+        let Some(activity) = self.deeds.get(at) else {
             return row();
         };
-        let (kit, activity) = (&self.kit, &deed.activity);
+        let kit = &self.kit;
         let messages = kit.ext::<NoticeMessages>();
         let layout = measures(kit);
         let space = layout.space;
         let key = self.entry_key(&activity.id);
         let time = self.clock.time(activity.at, kit);
         let roles = text_roles(kit);
-        let what = shortened(activity.what.clone(), deed.what.clone())
+        let room = Room::of_row();
+        let drawn = |words: &String| {
+            let shown = room.row_text(words.clone());
+            shortened(words.clone(), (shown != *words).then_some(shown))
+        };
+        let what = drawn(&activity.what)
             .font(roles.style(roles.body))
             .color(kit.c.text_base)
             .selectable(true)
@@ -437,8 +426,8 @@ impl<S: 'static> Entries<S> {
             .children(
                 activity
                     .detail
-                    .clone()
-                    .map(|words| small(kit, shortened(words, deed.detail.clone()))),
+                    .as_ref()
+                    .map(|words| small(kit, drawn(words))),
             )
             .child(quiet(kit, time.clone()));
         let open = activity.target.as_ref().map(|target| {

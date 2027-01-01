@@ -11,7 +11,7 @@ use rune_kit::{
 use super::fold::{Stage, stages};
 use super::item::{Kind, RibbonGroup, RibbonItem, RibbonTab};
 use super::{Open, RibbonEvent, RibbonState};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::{WorkbenchMessages, fill};
 use crate::view::patterns::{FoldedToolbar, Motion, ToolChoice};
 use crate::view::tokens::{Design, Measures, caption, measures};
@@ -525,7 +525,7 @@ impl<S: 'static> Ribbon<S> {
 
     fn choice(&self, choice: &ToolChoice, icon: Option<&'static Icon>, disabled: bool) -> MenuItem {
         let (close, send, id) = (Rc::clone(&self.get_mut), self.send(), choice.id.clone());
-        let mut item = MenuItem::new(choice.label.clone())
+        let mut item = MenuItem::new(effort::name(&choice.label))
             .key(choice.id.key_part())
             .aria_disabled(disabled);
         if let Some(on) = choice.checked {

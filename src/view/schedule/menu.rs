@@ -11,7 +11,7 @@ use super::month::dot;
 use super::over::{Quick, Submenu, Target, Then};
 use super::sheet::reminder_text;
 use super::state::{SCALES, ScheduleEvent, ScheduleMode, ScheduleState};
-use crate::model::base::effort::name;
+use crate::model::base::effort::{self, name};
 use crate::model::schedule::{Answer, Busy, OccurrenceId, Scope, When};
 use crate::view::messages::{DateStyle, InputMessages, ScheduleMessages, fill};
 use crate::view::tokens::{Design, measures};
@@ -196,7 +196,7 @@ impl<S: 'static> Entries<'_, S> {
         if !names.is_empty() {
             let all = names.iter().enumerate().map(|(at, name)| {
                 let entry = self
-                    .item(&format!("category/{at}"), name, "")
+                    .item(&format!("category/{at}"), &effort::name(name), "")
                     .lead(dot(self.kit, at));
                 self.sets(id, entry, item.color_number() == at, Quick::Color(at))
             });
