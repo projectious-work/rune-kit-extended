@@ -8,8 +8,6 @@ mod regions;
 mod tests;
 mod text;
 
-use std::sync::OnceLock;
-
 use crate::model::base::{Id, ModelError};
 
 pub(crate) use outline::Outline;
@@ -166,17 +164,7 @@ impl Sets {
             content[mask] = Some(region);
         }
         let outlines = outline::usual(items.len(), RADIUS);
-        // Always the same for so many sets, and too slow to find for each letter that is typed.
-        static USUAL: [OnceLock<Vec<Option<Region>>>; MOST_SETS] =
-            [const { OnceLock::new() }; MOST_SETS];
-        let regions = USUAL[items.len() - 1].get_or_init(|| regions::find(&outlines));
-        Ok(Sets {
-            regions: regions.clone(),
-            items,
-            content,
-            outlines,
-            around: None,
-        })
+        Ok(Sets::placed(items, content, outlines))
     }
 
     /// Two circles whose areas, and the area that they share, are in proportion to the values. One
@@ -198,11 +186,7 @@ impl Sets {
             .then(|| outline::in_proportion(values, RADIUS, APART))
             .flatten()
             .ok_or(ModelError::InvalidDomain)?;
-        let sets = Sets {
-            regions: regions::find(&outlines),
-            outlines,
-            ..sets
-        };
+        let sets = Sets::placed(sets.items, sets.content, outlines);
         // What has no place would be missing without a word.
         let lost = |mask: usize| {
             let content = sets.content(mask);
@@ -214,6 +198,21 @@ impl Sets {
             return Err(ModelError::InvalidDomain);
         }
         Ok(sets)
+    }
+
+    fn placed(
+        items: Vec<SetItem>,
+        content: Vec<Option<SetRegion>>,
+        outlines: Vec<Outline>,
+    ) -> Sets {
+        let regions = regions::find(&outlines);
+        Sets {
+            items,
+            content,
+            outlines,
+            regions,
+            around: None,
+        }
     }
 
     /// Draws a frame around all sets with the name of what they are taken from.
