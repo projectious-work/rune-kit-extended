@@ -36,6 +36,7 @@ use rune_kit_extended::model::graph::{
     TreeItem,
 };
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
+use rune_kit_extended::model::log::{LogEntry, LogLevel, LogLimits};
 use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
@@ -63,7 +64,8 @@ use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
 };
 use rune_kit_extended::view::operations::{
-    Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus, Usage,
+    LogState, LogView, Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
+    Usage,
 };
 use rune_kit_extended::view::patterns::{
     Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, KanbanBoard, SourceDraft,
@@ -573,6 +575,19 @@ fn catalog(text: &str) -> Option<String> {
     })
 }
 
+/// The lines of a log, which stands at its end, so that the older ones come into view.
+fn log(text: &str) -> Option<String> {
+    let mut log = LogState::new("l", LogLimits::default());
+    for at in 0..5 * COUNT {
+        let line = LogEntry::new(LogLevel::Info, format!("{at}{text}"));
+        let line = line.source(format!("s{at}{text}"));
+        log.push(&line.time(format!("t{at}{text}")));
+    }
+    rolled_by(400.0, "log", log, |h| {
+        LogView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    })
+}
+
 fn drawings(text: &str) -> Vec<Option<String>> {
     // Neither a bracket nor a comma may stand in a name of the Newick format without quotes.
     let taxa = vec![format!("'{text}'"); COUNT].join(",");
@@ -834,6 +849,10 @@ fn rolled_tables(text: &str) -> Vec<Option<String>> {
 
 /// The longest of several steps of the wheel. A chart knows its size only after some of them.
 fn rolled<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
+    rolled_by(-400.0, name, state, page)
+}
+
+fn rolled_by<S: 'static>(by: f32, name: &str, state: S, page: Page<S>) -> Option<String> {
     let host = Host {
         kit: Kit::neutral(false),
         state,
@@ -849,7 +868,7 @@ fn rolled<S: 'static>(name: &str, state: S, page: Page<S>) -> Option<String> {
             rt.frame(1.0 / 60.0);
         }
         longest = longest.max(begun.elapsed().as_secs_f32());
-        rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, -400.0);
+        rt.wheel(SIZE.0 / 2.0, SIZE.1 / 2.0, by);
     }
     println!("{name}: {longest:.2} s");
     (longest > SECONDS).then(|| format!("{name}: {longest:.2} s"))
@@ -944,6 +963,7 @@ fn all(text: &str) {
     slow.extend(graph_edits(text));
     slow.extend(others(text));
     slow.push(catalog(text));
+    slow.push(log(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));
