@@ -1,0 +1,30 @@
+# Interface catalog of scene-tree (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "tree; serde adds serialization of `Branch`"
+
+[place]
+Placing = "sealed trait of Place2 and Place3: Point, Turn, Matrix; at(Point), turned(Turn), scaled(Point), matrix()"
+Place2 = "{ at: [f32; 2], turn: f32, scale: [f32; 2] }; Default is no change"
+Place3 = "{ at: [f32; 3], turn: [f32; 4] as x, y, z, w, scale: [f32; 3] }; Default is no change"
+Matrix2 = "([[f32; 2]; 3]): x axis, y axis, origin; origin(), point(at), direction(d)"
+Matrix3 = "([[f32; 3]; 4]): x, y and z axis, origin; origin(), point(at), direction(d)"
+
+[tree]
+NodeId = "Copy, Eq, Ord, Hash"
+Node = "{ name: String, place: P, hidden: bool, data: T }; new(data), named(name), at(point), turned(turn), scaled(scale), placed(P), hidden()"
+Tree = "new(), len(), is_empty(), contains(id), insert(parent: Option<NodeId>, Node<T, P>) -> Result<NodeId, SimError>, remove(id) -> Result<Removed<T, P>, SimError>, get(id), get_mut(id) -> Option<&mut T>, place(id), set_place(id, P), set_hidden(id, bool), rename(id, name), parent(id), children(id), roots(), walk(), branch(id), find(from, path) -> Option<NodeId>, move_under(id, parent), hand_to(id, parent), set_order(id, index), matrix(id), is_shown(id), follow(places), copy(id) -> Option<Branch<T, P>>, paste(parent, &Branch<T, P>) -> Result<NodeId, SimError>, frame() -> TreeFrame<P>, digest(&mut Digest, data)"
+Branch = "new(Node), add(parent: usize, Node) -> Result<usize, SimError>, nodes()"
+
+[frame]
+TreeFrame = "layout() -> u64, len(), is_empty(), ids(), parents() -> &[u32], matrices(), shown() -> &[bool], position(id) -> Option<usize>, blend(&next, part: f64) -> TreeFrame<P>"
+NO_PARENT = "u32::MAX"
+
+[limits]
+MAX_NODES = 1000000
+MAX_DEPTH = 256
+MAX_NUMBER = 1000000.0
+
+[errors]
+codes = ["invalid_number", "limit_exceeded", "unknown_id", "cycle", "invalid_shape"]

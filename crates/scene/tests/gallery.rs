@@ -37,6 +37,7 @@ fn play(app: &mut App, seconds: f64) {
         match app.page {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
+            Page::Playground => app.playground.frame(clock),
             _ => return,
         };
     }
@@ -91,6 +92,62 @@ fn ctd012_the_pictures_of_the_charts() {
 fn gbl040_the_pictures_of_the_game() {
     pictures(Page::Game);
     pictures(Page::Trial);
+}
+
+#[test]
+fn stg040_the_pictures_of_the_playground() {
+    pictures(Page::Playground);
+}
+
+/// Lets the playground go on, and looks at it at the end.
+fn go(window: &mut Window<App>, from: f64, seconds: f64, name: &str) -> f64 {
+    for frame in 0..(seconds * 60.0) as u32 {
+        let clock = from + f64::from(frame + 1) / 60.0;
+        window.rt.state.playground.frame(clock);
+    }
+    let pixels = window.settled();
+    window.save(&pixels, &format!("playground-{name}"));
+    from + seconds
+}
+
+#[test]
+fn stg041_a_walk_a_drive_and_back_in_time() {
+    let app = on_page(Page::Playground, 1);
+    let stage = app.stage.clone();
+    let size = (1200, 800);
+    let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp()) else {
+        return;
+    };
+    window.settled();
+    let hold = |window: &mut Window<App>, key: u16, down: bool| {
+        window.rt.state.playground.hold(key, down);
+    };
+    let words = |window: &Window<App>| window.rt.state.playground.words();
+    let mut clock = go(&mut window, 0.0, 1.0, "1-start");
+    assert!(words(&window).starts_with("On foot"), "{}", words(&window));
+    hold(&mut window, 3, true);
+    clock = go(&mut window, clock, 0.6, "2-walk");
+    hold(&mut window, 3, false);
+    clock = go(&mut window, clock, 0.2, "3-near");
+    assert!(words(&window).starts_with("Press E"), "{}", words(&window));
+    hold(&mut window, 5, true);
+    hold(&mut window, 5, false);
+    hold(&mut window, 1, true);
+    clock = go(&mut window, clock, 1.5, "4-drive");
+    assert!(words(&window).contains("km/h"), "{}", words(&window));
+    clock = go(&mut window, clock, 1.7, "5-bridge");
+    clock = go(&mut window, clock, 1.5, "6-over");
+    hold(&mut window, 1, false);
+    hold(&mut window, 6, true);
+    clock = go(&mut window, clock, 4.0, "7-back");
+    assert!(
+        words(&window).starts_with("Going back · 0.0"),
+        "{}",
+        words(&window)
+    );
+    hold(&mut window, 6, false);
+    go(&mut window, clock, 0.5, "8-again");
+    assert!(words(&window).starts_with("On foot"), "{}", words(&window));
 }
 
 fn run(page: Page) -> Runtime<App> {
