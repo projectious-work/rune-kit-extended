@@ -1,22 +1,127 @@
-{{- /* Renders the canonical roadmap.yaml, which hugo.yaml mounts as site data: one section per group, its phase first, then its features. */ -}}
-{{- $labels := dict "idea" "Idea" "planned" "Planned" "in_progress" "In progress" "done" "Done — awaiting release" "released" "Released" "cancelled" "Cancelled" -}}
+{{- /* Renders the canonical roadmap.yaml, which hugo.yaml mounts as site data: the versions in order of time, the groups
+       with a count for each state, then each group with its items, the available ones first. It writes Markdown, so call it
+       with percent signs: only then do the groups appear in "On this page".
+
+       The state of an item comes from `status` and, while that is `in_progress`, from the optional field `builtIn`: the
+       first version that contains the finished code, or `main` if no version has it yet. */ -}}
+{{- $states := slice
+  (dict "key" "available" "title" "Available")
+  (dict "key" "built" "title" "Built")
+  (dict "key" "progress" "title" "In progress")
+  (dict "key" "planned" "title" "Planned")
+  (dict "key" "idea" "title" "Idea")
+  (dict "key" "cancelled" "title" "Cancelled") -}}
+{{- $unscheduled := "None yet" -}}
 {{- with hugo.Data.roadmap }}
-{{- range .groups }}
-<h2 id="{{ .id }}">{{ .title }}</h2>
-{{- range where .items "kind" "phase" }}
-<p>{{ .summary }} <strong>Status:</strong> {{ index $labels .status }}{{ with .release }} in {{ . }}{{ end }}.</p>
+{{- $groups := slice }}
+{{- $all := slice }}
+{{- range $group := .groups }}
+  {{- /* A bar in a text would end the cell of the table. */ -}}
+  {{- $title := replace (replaceRE `^E\d+ ` "" .title) "|" "\\|" }}
+  {{- $summary := "" }}
+  {{- $items := slice }}
+  {{- range $place, $item := .items }}
+    {{- if eq .kind "phase" }}
+      {{- $summary = replace .summary "|" "\\|" }}
+    {{- else }}
+      {{- $state := "progress" }}
+      {{- $version := .target | default "" }}
+      {{- $label := "In progress" }}
+      {{- if eq .status "released" }}
+        {{- $state = "available" }}{{ $version = .release }}
+      {{- else if eq .status "done" }}
+        {{- $state = "built" }}{{ $label = "Done — awaiting release" }}
+      {{- else if eq .status "in_progress" }}
+        {{- with .builtIn }}
+          {{- if eq . "main" }}
+            {{- $state = "built" }}{{ $label = "Built" }}
+          {{- else if findRE `^v\d+\.\d+\.\d+$` . }}
+            {{- $state = "available" }}{{ $version = . }}
+          {{- else }}
+            {{- errorf "roadmap shortcode: builtIn of %s is %q; it has to be main or a version such as v1.0.0" $item.id . }}
+          {{- end }}
+        {{- end }}
+      {{- else if eq .status "planned" }}
+        {{- $state = "planned" }}{{ $label = "Planned" }}
+      {{- else if eq .status "idea" }}
+        {{- $state = "idea" }}{{ $label = "Idea" }}
+      {{- else if eq .status "cancelled" }}
+        {{- $state = "cancelled" }}{{ $label = "Cancelled" }}{{ $version = "" }}
+      {{- else }}
+        {{- errorf "roadmap shortcode: %s has the unknown status %q" .id .status }}
+      {{- end }}
+      {{- if eq $state "available" }}
+        {{- $label = printf "Available since %s" $version }}
+      {{- else if $version }}
+        {{- $label = printf "%s, for %s" $label $version }}
+      {{- end }}
+      {{- /* Versions sort by number, so that v0.10.0 comes after v0.9.0; items without one come last. */ -}}
+      {{- $time := "999.999.999" }}
+      {{- with findRESubmatch `^v(\d+)\.(\d+)\.(\d+)$` $version }}
+        {{- $n := index . 0 }}
+        {{- $time = printf "%03d.%03d.%03d" (int (index $n 1)) (int (index $n 2)) (int (index $n 3)) }}
+      {{- end }}
+      {{- $rank := 0 }}
+      {{- range $i, $s := $states }}{{ if eq $s.key $state }}{{ $rank = $i }}{{ end }}{{ end }}
+      {{- $entry := dict "id" .id "title" (replace .title "|" "\\|") "summary" (replace .summary "|" "\\|") "state" $state "label" $label "group" $group.id
+        "groupTitle" $title "version" ($version | default $unscheduled) "time" $time
+        "order" (printf "%d %s %03d" $rank $time $place) }}
+      {{- $items = $items | append $entry }}
+      {{- $all = $all | append $entry }}
+    {{- end }}
+  {{- end }}
+  {{- $groups = $groups | append (dict "id" .id "title" $title "summary" $summary "items" (sort $items "order")) }}
 {{- end }}
-{{- with where .items "kind" "!=" "phase" }}
-<table>
-<thead><tr><th>Item</th><th>Outcome</th><th>Status</th></tr></thead>
-<tbody>
-{{- range . }}
-<tr><td>{{ .id }}: {{ .title }}</td><td>{{ .summary }}</td><td>{{ index $labels .status }}{{ with .release }} in {{ . }}{{ end }}</td></tr>
+{{- $all = where $all "state" "ne" "cancelled" }}
+
+## Versions in order {#versions}
+
+| Version | State | Items | Groups |
+| :-- | :-- | --: | :-- |
+{{- $next := true }}
+{{- $times := slice }}
+{{- range $all }}{{ $times = $times | append .time }}{{ end }}
+{{- range $time := sort (uniq $times) }}
+  {{- $items := where $all "time" $time }}
+  {{- $version := (index $items 0).version }}
+  {{- $state := "Later" }}
+  {{- if where $items "state" "available" }}
+    {{- $state = "Published" }}
+  {{- else if eq $version $unscheduled }}
+    {{- $state = "Open" }}
+  {{- else if $next }}
+    {{- $state = "Next" }}{{ $next = false }}
+  {{- end }}
+  {{- $links := slice }}
+  {{- range $groups }}
+    {{- with where $items "group" .id }}
+      {{- $links = $links | append (printf "[%s](#%s) (%d)" (index . 0).groupTitle (index . 0).group (len .)) }}
+    {{- end }}
+  {{- end }}
+| {{ $version }} | {{ $state }} | {{ len $items }} | {{ delimit $links ", " }} |
 {{- end }}
-</tbody>
-</table>
+
+## Groups at a glance {#groups}
+
+{{ $shown := slice }}
+{{- range $states }}{{ if where $all "state" .key }}{{ $shown = $shown | append . }}{{ end }}{{ end -}}
+| Group |{{ range $shown }} {{ .title }} |{{ end }} What it brings |
+| :-- |{{ range $shown }} --: |{{ end }} :-- |
+{{- range $group := $groups }}
+| [{{ .title }}](#{{ .id }}) |{{ range $shown }} {{ with where $group.items "state" .key }}{{ len . }}{{ else }}–{{ end }} |{{ end }} {{ .summary }} |
 {{- end }}
+| **All groups** |{{ range $shown }} **{{ len (where $all "state" .key) }}** |{{ end }} |
+{{ range $groups }}
+## {{ .title }} {#{{ .id }}}
+
+{{ .summary }}
+
+| Item | Outcome | State |
+| :-- | :-- | :-- |
+{{- range .items }}
+| {{ .id }}: {{ .title }} | {{ .summary }} | {{ .label }} |
 {{- end }}
+{{ end }}
 {{- else }}
 {{- errorf "roadmap shortcode: roadmap.yaml is not mounted" }}
 {{- end }}

@@ -173,3 +173,34 @@ fn dtw002_one_selection_for_scene_table_chart_and_plan() {
             .contains("Switch on Mill")
     );
 }
+
+#[test]
+fn dtw003_pause_speed_and_the_switch_of_a_machine() {
+    let mut rt = run(Page::Twin);
+    let steps = |rt: &mut Runtime<App>| {
+        let before = rt.state.twin.pace().0;
+        play(&mut rt.state, 1.0);
+        rt.state.twin.pace().0 - before
+    };
+    let usual = steps(&mut rt);
+    assert!(usual > 0);
+    click(&mut rt, "twin/run");
+    assert_eq!(steps(&mut rt), 0, "it stands still");
+    click(&mut rt, "twin/run");
+    rt.click_by_role_in("twin/speed", "radio", "4×");
+    settle(&mut rt);
+    assert_eq!(rt.state.twin.pace().1, 4.0);
+    assert!(steps(&mut rt) > 3 * usual);
+    // The machine that broke down runs again after its repair.
+    click(&mut rt, "twin/scene/objects");
+    let says = |rt: &Runtime<App>, words: &str| rt.accessibility_json().to_string().contains(words);
+    let broken = (0..5).find(|at| {
+        click(&mut rt, &format!("twin/scene/object/{at}"));
+        says(&rt, "Repair ")
+    });
+    assert!(broken.is_some(), "one machine is broken");
+    click(&mut rt, "twin/toggle");
+    play(&mut rt.state, 0.1);
+    settle(&mut rt);
+    assert!(says(&rt, "Switch off ") && !says(&rt, "Repair "));
+}

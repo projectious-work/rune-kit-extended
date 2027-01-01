@@ -157,7 +157,7 @@ fn discs(count: usize, time: f32) -> Vec<Object2> {
     (0..count).map(disc).collect()
 }
 
-/// 708 times 708 places make a little more than a million triangles.
+/// 708 times 708 places make a little less than a million triangles.
 fn surface() -> Result<Mesh, SceneError> {
     const SIDE: u16 = 708;
     let places: Vec<f32> = (0..SIDE).map(|i| f32::from(i) * 0.03).collect();

@@ -1,7 +1,7 @@
 slug = "scene-tools"
 kind = "feature"
 version = 1
-status = "draft"
+status = "frozen"
 basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-119"]
 decisions = ["ADR-0008"]
