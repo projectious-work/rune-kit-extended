@@ -561,3 +561,23 @@ pub(super) fn sprites() -> String {
 pub(super) fn lines() -> String {
     [start(true), VIEW, LINES].concat()
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lsc052_no_shader_needs_compute_or_storage() {
+        let all = [
+            super::flat(),
+            super::solid(true),
+            super::lit(true),
+            super::points(true),
+            super::lit_points(true),
+            super::sprites(),
+            super::lines(),
+            super::PLACE.to_owned(),
+        ];
+        for source in all {
+            assert!(!source.contains("@compute") && !source.contains("var<storage"));
+        }
+    }
+}

@@ -42,7 +42,7 @@ Normative, *EARS* style. IDs `LSC-NNN` are unique in this slug and never reused.
 - **LSC-032** Spots and lamps SHALL cast shadows within `MAX_SHADOW_FACES`; a spot takes one and a lamp six. Lamps beyond
   that SHALL light without shadows, in the order of the lamps.
 - **LSC-033** A lit surface SHALL NOT show a pattern of its own shadow, and a shadow SHALL start at the foot of an object.
-- **LSC-034** What the section cuts away, see-through objects and sprites SHALL cast no shadow.
+- **LSC-034** What the section cuts away, see-through objects, clouds of points and sprites SHALL cast no shadow.
 - **LSC-035** A shadow SHALL be computed anew only if the scene or what it covers changed.
 
 ## Sprites
@@ -60,8 +60,8 @@ Normative, *EARS* style. IDs `LSC-NNN` are unique in this slug and never reused.
 
 ## Quality
 
-- **Performance efficiency (time behaviour):** on the reference desktop 95 of 100 frames come within 1.5 intervals of the
-  screen for 10,000 textured objects with sun, shadows and 64 lamps.
+- **Performance efficiency (time behaviour):** on the reference desktop 95 of 100 frames need at most 16.7 ms of the
+  application and at most 16.7 ms of the GPU for 10,000 textured objects with sun, shadows and 64 lamps.
 - **Performance efficiency (resource utilization):** 0 paintings while nothing changes (`SCV-003`).
 
 ## Security and data

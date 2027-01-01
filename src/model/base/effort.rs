@@ -528,6 +528,12 @@ struct Measure {
     orphans: Orphans,
 }
 
+impl Default for Measure {
+    fn default() -> Measure {
+        Measure::new()
+    }
+}
+
 impl Measure {
     fn new() -> Measure {
         Measure {
@@ -877,6 +883,107 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
     let mut text: String = text.chars().take(letters).collect();
     text.push('…');
     Cow::Owned(text)
+}
+
+/// All that one document may hold of marks that cost much, in the parts of [`density`].
+#[cfg(feature = "assistant")]
+pub(crate) const DENSE: usize = 1_000;
+
+/// From this part on a text counts with the others of its view. Everyday text stays below it in every script.
+#[cfg(feature = "assistant")]
+const DENSE_LEAST: usize = DENSE / NAMES;
+
+/// How much a text that breaks into lines takes of what one document may hold of marks that no letter makes
+/// room for, in parts of [`DENSE`]. Everyday text takes nothing, however long it is: each letter makes a
+/// little more room here than in a document, where the marks of a long text may add up.
+#[cfg(feature = "assistant")]
+pub(crate) fn density(text: &str) -> usize {
+    if text.is_ascii() {
+        return 0;
+    }
+    let (mut dense, mut alone) = (Dense::default(), 0);
+    let mut most = 0;
+    for line in text.lines() {
+        dense.begin_line();
+        for c in line.chars() {
+            dense.add(c);
+            most = most.max(dense.part());
+        }
+        alone += dense.measure.alone;
+    }
+    most = most.max(alone.saturating_mul(DENSE) / MOST);
+    if most < DENSE_LEAST { 0 } else { most }
+}
+
+/// The text with a code in place of each mark that no letter makes room for, but for a few. It is then as
+/// quick to draw as everyday text, and nothing of it is lost.
+#[cfg(feature = "assistant")]
+pub(crate) fn thinned(text: &str) -> String {
+    thinned_from(text, DENSE_LEAST, MARKS)
+}
+
+/// The same for a name that stands with hundreds of others: fewer of its marks stay.
+#[cfg(feature = "assistant")]
+pub(crate) fn thinned_name(text: &str) -> String {
+    thinned_from(text, DENSE_LEAST / 2, 2)
+}
+
+#[cfg(feature = "assistant")]
+fn thinned_from(text: &str, least: usize, most_alone: usize) -> String {
+    let (mut dense, mut alone) = (Dense::default(), 0);
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        dense.begin_line();
+        for c in line.chars() {
+            let (piled, before) = (dense.piled, dense.measure.alone);
+            dense.add(c);
+            let stands_alone = dense.measure.alone > before;
+            if dense.part() >= least || (stands_alone && alone >= most_alone) {
+                dense.piled = piled;
+                out.push_str(&code(c));
+            } else {
+                alone += usize::from(stands_alone);
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
+/// The marks of a text so far.
+#[cfg(feature = "assistant")]
+#[derive(Default)]
+struct Dense {
+    piled: Piled,
+    /// Of the line.
+    measure: Measure,
+    letters: u8,
+}
+
+#[cfg(feature = "assistant")]
+impl Dense {
+    fn begin_line(&mut self) {
+        self.measure = Measure::new();
+        (self.piled.word, self.piled.after_space) = (0, false);
+    }
+
+    fn add(&mut self, c: char) {
+        self.measure.add(c);
+        self.piled.add_letter(c);
+        if takes_room(c) {
+            self.letters = (self.letters + 1) % 3;
+            self.piled.over -= usize::from(self.letters == 0 && self.piled.over > 0);
+            if let Some(pile) = self.piled.all.iter_mut().find(|pile| pile.units > 0) {
+                pile.units -= 1;
+            }
+        }
+    }
+
+    /// The marks that no letter made room for.
+    fn part(&self) -> usize {
+        let over = self.piled.over * DENSE / PILED;
+        over.max(self.piled.all() * DENSE / PILED_ALL)
+    }
 }
 
 /// How many everyday letters a text counts as when it gets another size. Those of scripts that join, or
@@ -1637,5 +1744,48 @@ mod tests {
         let short = "\u{f76} ".repeat(100);
         assert!(!sum.paragraph(&short, 0));
         assert!((0..100).any(|_| sum.paragraph(&short, 0)));
+    }
+
+    #[cfg(feature = "assistant")]
+    #[test]
+    fn everyday_text_takes_nothing_of_a_conversation() {
+        for part in [
+            "మానవులెల్లరును జన్మతః స్వతంత్రులును సమానులును ",
+            "လူတိုင်းသည် တူညီ လွတ်လပ်သော ဂုဏ်သိက္ခာဖြင့် ",
+            "འགྲོ་བ་མིའི་རིགས་རྒྱུད་ཡོངས་ལ་ ",
+            "ᬲᬓᬮ᭄ᬯᬶᬃ ᬫᬦᬸᬲᬦᬾ ",
+            "मुझे हिन्दी में प्रश्न पूछने हैं ",
+            "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ ",
+            "בְּרֵאשִׁית עוֹלָם ",
+            "มนุษย์ทั้งหลายเกิดมามีอิสระ",
+            "Cafe\u{301}, tiếng Việt\n\n",
+        ] {
+            let text = part.repeat(2_000);
+            assert_eq!(density(&text), 0, "{part}");
+            assert_eq!(thinned(&text), text, "{part}");
+            assert_eq!(thinned_name(part), part);
+        }
+    }
+
+    #[cfg(feature = "assistant")]
+    #[test]
+    fn a_dense_text_keeps_all_of_it_and_is_everyday_work_when_thinned() {
+        for part in [
+            "క్ష్మ్యై",
+            "ကြွေ့ှို့",
+            "abcde\u{c4d}",
+            "\u{f76} ",
+            "a\u{301}\u{301}\n",
+        ] {
+            let text = part.repeat(500);
+            assert!(density(&text) > DENSE / 4, "{part}: {}", density(&text));
+            let thin = thinned(&text);
+            assert_eq!(density(&thin), 0, "{part}");
+            let mut back = thin;
+            for c in part.chars() {
+                back = back.replace(&code(c), &c.to_string());
+            }
+            assert_eq!(back, text, "{part}");
+        }
     }
 }

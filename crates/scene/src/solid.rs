@@ -31,7 +31,7 @@ pub use material::Material;
 pub use mesh::{MAX_TRIANGLES, MAX_VERTICES, Mesh, Points};
 pub use motion::{Clip, Keys, MAX_KEYS, Player, Track, Way};
 pub use pick::Hit3;
-pub use rig::{Joint, MAX_JOINTS, Place3, Pose, Posture, Rig, Skin};
+pub use rig::{Joint, MAX_JOINTS, MAX_POSED, MAX_RIG, Place3, Pose, Posture, Rig, Skin};
 pub use sprite::{MAX_SPRITES, Sprite3, Sprites};
 pub(crate) use tree::neighborhood;
 
@@ -40,6 +40,16 @@ use crate::flat::MAX_OBJECTS;
 use crate::tone::Tone;
 
 static REVISION: AtomicU64 = AtomicU64::new(1);
+
+/// How many joints the postures of a scene have together with one more object.
+fn with_posture(posed: usize, object: &Object3) -> Result<usize, SceneError> {
+    let own = object.posture.as_ref().map_or(0, |own| own.joints.len());
+    if posed + own > MAX_POSED {
+        let (what, limit) = ("joints of figures", MAX_POSED);
+        return Err(SceneError::TooMany { what, limit });
+    }
+    Ok(posed + own)
+}
 
 /// A number that no scene, mesh or picture had before.
 pub(crate) fn next_revision() -> u64 {
@@ -360,6 +370,8 @@ pub struct Scene3 {
     grid: Option<f32>,
     lighting: Option<Arc<Lighting>>,
     sprites: Vec<Sprites>,
+    /// The joints of all postures together.
+    posed: usize,
     revision: u64,
     history: History,
     known: Known,
@@ -376,6 +388,7 @@ impl Default for Scene3 {
             grid: None,
             lighting: None,
             sprites: Vec::new(),
+            posed: 0,
             revision,
             history: History::new(revision),
             known: Known::default(),
@@ -481,8 +494,10 @@ impl Scene3 {
             let (what, limit) = ("objects", MAX_OBJECTS);
             return Err(SceneError::TooMany { what, limit });
         }
+        let mut posed = 0;
         for object in &objects {
             object.check()?;
+            posed = with_posture(posed, object)?;
         }
         self.known.labelled = OnceLock::new();
         let old = &self.objects;
@@ -492,6 +507,7 @@ impl Scene3 {
             // The same objects moved on: a view changes what it has instead of starting afresh.
             let alike = old.iter().zip(&objects).all(|(a, b)| a.draws_like(b));
             self.objects = objects;
+            self.posed = posed;
             self.touch(0..self.objects.len());
             if !alike {
                 self.history.restart(self.revision);
@@ -506,6 +522,7 @@ impl Scene3 {
         }
         self.objects = objects;
         self.places = places;
+        self.posed = posed;
         self.touch(0..0);
         self.history.restart(self.revision);
         Ok(())
@@ -542,6 +559,8 @@ impl Scene3 {
         with(&mut changed);
         changed.id = object.id.clone();
         changed.check()?;
+        let others = self.posed - object.posture.as_ref().map_or(0, |own| own.joints.len());
+        self.posed = with_posture(others, &changed)?;
         let alike = object.draws_like(&changed);
         if object.labelled != changed.labelled {
             self.known.labelled = OnceLock::new();

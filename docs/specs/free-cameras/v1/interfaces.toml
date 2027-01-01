@@ -1,0 +1,15 @@
+# Interface catalog of free-cameras (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[camera]
+Camera3 = "field lean; between(place, target) -> Option<_>, ahead(), turn_head(around, up), go([right, up, ahead])"
+Flight = "{ speed, soft, level }; new(speed), level(), is_moving(), step(&mut Camera3, wish, seconds)"
+Chase = "{ distance, up, above, soft }; new(distance), step(&mut Camera3, at, ahead, seconds)"
+
+[view]
+SceneView3 = "flying(), guided()"
+Tool = "Fly"
+SceneMessages = "fly, fly_how"
+keys = "<key>/fly"

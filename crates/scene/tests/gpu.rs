@@ -13,7 +13,7 @@ use rune_kit_extended::rune::{Cx, El, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended_scene::chart::{Chart3, ChartAxis, Series};
 use rune_kit_extended_scene::flat::{Figure, Object2, Polygon, Scene2};
-use rune_kit_extended_scene::solid::{Mesh, Object3, Points, Scene3};
+use rune_kit_extended_scene::solid::{Mesh, Object3, Points, Pose3, Scene3};
 use rune_kit_extended_scene::{
     SceneState2, SceneState3, SceneView2, SceneView3, Stage, Tone, Tool,
 };
@@ -315,4 +315,80 @@ fn scv003_the_graphics_card_paints_a_scene_only_when_it_changed() {
     window.rt.state.solid = Scene3::new(Vec::new()).unwrap();
     window.settled();
     assert!(window.rt.state.stage.painted() > before, "a new picture");
+}
+
+/// The mean difference of two pictures in steps of a color.
+fn apart(a: &[u8], b: &[u8]) -> f64 {
+    let sum: u64 = a
+        .iter()
+        .zip(b)
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    sum as f64 / a.len() as f64
+}
+
+/// A window on a 3D scene, drawn once.
+fn drawn(scene: Scene3) -> Option<Window<App>> {
+    let mut app = app(false);
+    app.solid = scene;
+    let mut window = window(app, solid_view, (480, 360))?;
+    window.settled();
+    Some(window)
+}
+
+#[test]
+fn spd004_a_ball_of_a_cloud_looks_like_a_ball() {
+    let places = [[-1.0, 0.0, 0.0], [0.4, 0.3, 0.9], [1.0, -0.4, -0.5]];
+    let scale = [1.0, 1.4, 0.7];
+    let balls = places.iter().zip(["a", "b", "c"]).map(|(at, name)| {
+        let at = std::array::from_fn(|i| at[i] * scale[i]);
+        let ball = Mesh::ball(0.45).unwrap();
+        let one = Object3::new(id(name), name, ball).at(at).scale(scale);
+        one.tone(Tone::Accent)
+    });
+    let points = Points::new(places.to_vec(), None, 0.45).unwrap();
+    let cloud = Object3::new(id("cloud"), "Cloud", points).scale(scale);
+    let balls = Scene3::new(balls.collect()).unwrap();
+    let cloud = Scene3::new(vec![cloud.tone(Tone::Accent)]).unwrap();
+    let (Some(mut balls), Some(mut cloud)) = (drawn(balls), drawn(cloud)) else {
+        return;
+    };
+    let (a, b) = (balls.frame(), cloud.frame());
+    balls.save(&a, "balls");
+    cloud.save(&b, "cloud");
+    assert!(apart(&a, &b) < 0.6, "{}", apart(&a, &b));
+}
+
+#[test]
+fn spd001_a_scene_that_changed_looks_like_a_new_one() {
+    let cube = Arc::new(Mesh::cuboid([0.7; 3]).unwrap());
+    let one = |at: usize| {
+        let place = [(at % 20) as f32 - 10.0, 0.0, (at / 20) as f32 - 10.0];
+        let object = Object3::new(id(&at.to_string()), "Cube", Arc::clone(&cube));
+        object.at(place).tone(Tone::Series((at % 5) as u8))
+    };
+    let Some(mut window) = drawn(Scene3::new((0..400).map(one).collect()).unwrap()) else {
+        return;
+    };
+    let scene = &mut window.rt.state.solid;
+    for at in [3, 77, 78, 399] {
+        let change = |own: &mut Object3| {
+            own.at[1] += 1.5;
+            own.tone = Tone::Critical;
+        };
+        scene.change(&id(&at.to_string()), change).unwrap();
+    }
+    let pose = |at: usize| Pose3 {
+        at: [(at % 20) as f32 - 10.0, 1.0, (at / 20) as f32 - 10.0],
+        turn: [0.0, 0.38, 0.0, 0.92],
+    };
+    let poses: Vec<Pose3> = (200..260).map(pose).collect();
+    scene.set_poses(200, &poses).unwrap();
+    let whole = Scene3::new(scene.objects().to_vec()).unwrap();
+    let now = window.settled();
+    let mut fresh = drawn(whole).unwrap();
+    let anew = fresh.settled();
+    window.save(&now, "changed");
+    fresh.save(&anew, "anew");
+    assert!(apart(&now, &anew) < 0.01, "{}", apart(&now, &anew));
 }

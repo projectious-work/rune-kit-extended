@@ -109,7 +109,7 @@ impl Lights {
         self.group.as_ref()
     }
 
-    /// Brings the light of a drawing to the GPU and draws the shadows that changed.
+    /// Brings the light of a drawing to the GPU and draws the shadows that changed; says how many.
     pub(super) fn paint(
         &mut self,
         f: &mut PaintFrame<'_>,
@@ -118,7 +118,7 @@ impl Lights {
         (joints, bodies): (&wgpu::TextureView, Option<wgpu::BufferSlice<'_>>),
         drawing: &Drawing3,
         light: &Light3,
-    ) {
+    ) -> u64 {
         f.write_buffer(&self.data, 0, bytemuck::bytes_of(&light.data));
         if !light.lamps.is_empty() {
             f.write_buffer(&self.lamps, 0, bytemuck::cast_slice(&light.lamps));
@@ -138,16 +138,18 @@ impl Lights {
         if changed || self.group.is_none() {
             self.group = self.bind(f.device, pipelines);
         }
-        for (at, face) in light.faces.iter().enumerate() {
+        let faces = light.faces.iter().enumerate();
+        let drawn = faces.filter(|(at, face)| {
             self.face(
                 f,
                 pipelines,
                 uploads,
                 (joints, bodies),
                 (drawing, light, face),
-                at,
-            );
-        }
+                *at,
+            )
+        });
+        drawn.count() as u64
     }
 
     fn bind(&self, device: &wgpu::Device, pipelines: &Pipelines) -> Option<wgpu::BindGroup> {
@@ -168,7 +170,7 @@ impl Lights {
         }))
     }
 
-    /// Draws one picture of shadows, if it does not show the same already.
+    /// Draws one picture of shadows, if it does not show the same already; says whether it did.
     fn face(
         &mut self,
         f: &mut PaintFrame<'_>,
@@ -177,7 +179,7 @@ impl Lights {
         (joints, bodies): (&wgpu::TextureView, Option<wgpu::BufferSlice<'_>>),
         (drawing, light, face): (&Drawing3, &Light3, &Face),
         at: usize,
-    ) {
+    ) -> bool {
         let layers = if face.sun {
             &mut self.sun
         } else {
@@ -188,17 +190,17 @@ impl Lights {
         let layer = face.layer as usize;
         let (Some(target), Some(shows)) = (layers.each.get(layer), layers.shows.get_mut(layer))
         else {
-            return;
+            return false;
         };
         if *shows == now {
-            return;
+            return false;
         }
         *shows = now;
         while self.views.len() <= at {
             self.views.push(ViewBuffer::new(f.device));
         }
         let Some(view) = self.views.get_mut(at) else {
-            return;
+            return false;
         };
         view.write(f, &face.view(drawing));
         let view = view.group(f.device, pipelines, joints);
@@ -218,12 +220,14 @@ impl Lights {
             multiview_mask: None,
         });
         let Some(instances) = bodies else {
-            return;
+            // Without anything that casts a shadow the cleared picture is right.
+            return true;
         };
         pass.set_bind_group(0, view, &[]);
         pass.set_vertex_buffer(1, instances);
         let is_cut = drawing.is_cut();
         let want = |run: &Run| Want::shadow(run, is_cut);
         super::meshes(&mut pass, pipelines, uploads, &face.casters, want);
+        true
     }
 }

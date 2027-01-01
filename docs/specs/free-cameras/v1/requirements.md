@@ -14,7 +14,7 @@ Normative, *EARS* style. IDs `FCM-NNN` are unique in this slug and never reused.
 
 - **FCM-010** WHEN the tool Fly is chosen, dragging SHALL turn the head, and wheel and two fingers SHALL go ahead or back.
 - **FCM-011** With the focus in the scene and the tool Fly, W, A, S, D and the arrow keys SHALL go, E and Q SHALL rise and
-  sink, and Shift SHALL make the step larger. All other keys SHALL do what `SCV-034` says.
+  sink, Alt with an arrow key SHALL turn the head, and Shift SHALL make the step larger. All other keys SHALL do what `SCV-034` says.
 - **FCM-012** The view SHALL offer the tool Fly only if the host asks for it.
 - **FCM-013** The host SHALL be able to switch off that people move the camera, so that it guides the camera alone. Choosing
   SHALL stay possible.

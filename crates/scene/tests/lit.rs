@@ -775,3 +775,30 @@ fn lsc010_clouds_of_points_are_lit() {
     let (bright, dark) = (shot.bright([0.7, 0.0, 0.5]), shot.bright([-0.7, 0.0, 0.5]));
     assert!(bright > 150 && dark < 10, "{bright} {dark}");
 }
+
+#[test]
+fn lsc035_shadows_are_computed_anew_only_when_something_changed() {
+    let scene = lit(
+        box_above(),
+        only(vec![Lamp::new([0.0, 5.0, 0.0], 20.0, 15.0).shadows()]),
+    );
+    let camera = from([5.0, 6.0, 8.0], [0.0; 3]);
+    let Some(mut shot) = Shot::new(scene, camera, "again") else {
+        return;
+    };
+    let painted = |shot: &Shot| {
+        let stage = &shot.window.rt.state.stage;
+        (stage.painted(), stage.shadows_painted())
+    };
+    assert_eq!(painted(&shot).1, 6, "six sides of the lamp");
+    let before = painted(&shot);
+    shot.again(|app| app.state.set_camera(from([-5.0, 6.0, 8.0], [0.0; 3])));
+    let after = painted(&shot);
+    assert!(after.0 > before.0, "the view is new");
+    assert_eq!(after.1, before.1, "what the lamp shines on is the same");
+    shot.again(|app| {
+        let id = Id::new("box");
+        app.scene.change(&id, |own| own.at[0] = 1.0).unwrap();
+    });
+    assert_eq!(painted(&shot).1, before.1 + 6);
+}

@@ -100,8 +100,8 @@ fn thinned(picture: &Picture, most: u32) -> Option<([u32; 2], Vec<u8>)> {
     let size = [width.div_ceil(every), height.div_ceil(every)];
     let rows = picture.pixels().chunks_exact(width as usize * 4);
     let rows = rows.step_by(every as usize);
-    let pixels = rows.flat_map(|row| row.chunks_exact(4).step_by(every as usize).flatten());
-    Some((size, pixels.copied().collect()))
+    let pixels = rows.flat_map(|row| row.as_chunks::<4>().0.iter().step_by(every as usize));
+    Some((size, pixels.flatten().copied().collect()))
 }
 
 impl Surfaces {
@@ -278,4 +278,20 @@ fn group(
             entry(5, wgpu::BindingResource::Sampler(repeating)),
         ],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::thinned;
+    use crate::flat::Picture;
+
+    #[test]
+    fn lsc051_a_picture_that_is_too_large_gets_smaller() {
+        let pixels = (0..10_u8).flat_map(|at| [at; 4]).collect();
+        let picture = Picture::new(5, 2, pixels).unwrap();
+        assert!(thinned(&picture, 5).is_none());
+        let (size, pixels) = thinned(&picture, 3).unwrap();
+        assert_eq!(size, [3, 1]);
+        assert_eq!(pixels, [[0_u8; 4], [2; 4], [4; 4]].concat());
+    }
 }

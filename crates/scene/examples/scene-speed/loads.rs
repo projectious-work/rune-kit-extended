@@ -6,13 +6,15 @@ use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune::{Cx, El, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended_scene::flat::{Camera2, Figure, Object2, Scene2};
-use rune_kit_extended_scene::solid::{Mesh, Object3, Points, Pose3, Scene3, Shape};
+use rune_kit_extended_scene::solid::{Lighting, Mesh, Object3, Points, Pose3, Scene3, Shape};
 use rune_kit_extended_scene::{
     SceneError, SceneState2, SceneState3, SceneView2, SceneView3, Stage, Tone,
 };
 
+use crate::lit::{self, Crowd};
+
 /// What plays; the names are the first column of the result.
-pub const LOADS: [&str; 13] = [
+pub const LOADS: [&str; 15] = [
     "3D, 1 000 cubes",
     "3D, 10 000 cubes",
     "3D, 100 000 cubes",
@@ -26,9 +28,12 @@ pub const LOADS: [&str; 13] = [
     "2D, 100 000 figures",
     "2D, 10 000 moving figures",
     "3D, 10 000 cubes moved by poses",
+    "3D, 10 000 cubes with pictures, sun, shadows and 64 lamps",
+    "3D, 200 moving figures with 40 joints each",
 ];
 
 pub struct App {
+    crowd: Option<Crowd>,
     load: usize,
     cube: Arc<Mesh>,
     stage: Stage,
@@ -114,11 +119,14 @@ impl App {
     pub fn new(load: usize, stage: Stage) -> Result<App, SceneError> {
         let one = |shape: Shape| vec![Object3::new(Id::new("one"), "One", shape).tone(Tone::Ramp)];
         let cube = Arc::new(Mesh::cuboid([0.7; 3])?);
+        let crowd = (load == 14).then(Crowd::new).transpose()?;
         let solid = match load {
             0 => bodies(1_000, 0.0, &cube),
             1 | 4 | 12 => bodies(10_000, 0.0, &cube),
             2 | 3 | 5 => bodies(100_000, 0.0, &cube),
             6 => bodies(10_000, 0.0, &Arc::new(Mesh::ball(0.4)?)),
+            13 => lit::painted(bodies(10_000, 0.0, &cube))?,
+            14 => crowd.as_ref().map_or(Ok(Vec::new()), |own| own.at(0.0))?,
             7 => one(surface()?.into()),
             8 => one(cloud()?.into()),
             _ => Vec::new(),
@@ -128,8 +136,15 @@ impl App {
             10 => figures(100_000, 0.0),
             _ => Vec::new(),
         };
-        let solid = Scene3::new(solid)?;
+        let light = match load {
+            13 => Some(lit::lamps()),
+            14 => Some(Lighting::new()),
+            _ => None,
+        };
+        let mut solid = Scene3::new(solid)?;
+        solid.set_lighting(light)?;
         Ok(App {
+            crowd,
             load,
             cube,
             stage,
@@ -176,6 +191,11 @@ impl App {
                     })
                     .collect();
                 self.solid.set_poses(0, &poses)?;
+            }
+            14 => {
+                if let Some(crowd) = &self.crowd {
+                    self.solid.set(crowd.at(time)?)?;
+                }
             }
             _ => {}
         }

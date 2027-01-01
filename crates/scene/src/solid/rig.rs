@@ -7,8 +7,12 @@ use glam::{Affine3A, Mat4, Quat, Vec3};
 use super::{Mesh, next_revision};
 use crate::error::{SceneError, check};
 
-/// The most joints of one rig.
+/// The most joints that one mesh follows.
 pub const MAX_JOINTS: usize = 4096;
+/// The most joints of one [`Rig`].
+pub const MAX_RIG: usize = 65_536;
+/// The most joints of all figures of one scene together.
+pub const MAX_POSED: usize = 1_000_000;
 
 /// Where a joint is, relative to its parent.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,8 +95,8 @@ pub struct Rig {
 impl Rig {
     /// A rig from its joints.
     pub fn new(joints: Vec<Joint>) -> Result<Rig, SceneError> {
-        if joints.len() > MAX_JOINTS {
-            let (what, limit) = ("joints", MAX_JOINTS);
+        if joints.len() > MAX_RIG {
+            let (what, limit) = ("joints", MAX_RIG);
             return Err(SceneError::TooMany { what, limit });
         }
         for (at, joint) in joints.iter().enumerate() {
@@ -216,6 +220,11 @@ impl Skin {
     /// simulation: the columns x axis, y axis, z axis and origin for each joint of the rig.
     pub fn posture_at(&self, places: &[[[f32; 3]; 4]]) -> Result<Arc<Posture>, SceneError> {
         self.follow(places, Affine3A::from_cols_array_2d)
+    }
+
+    /// How many joints it has.
+    pub(crate) fn joint_count(&self) -> usize {
+        self.joints.len()
     }
 
     pub(crate) fn follow<T>(

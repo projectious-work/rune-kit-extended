@@ -6,14 +6,16 @@
 //! `host` is the time for changing the scene, `view` that of Rune and the scene view, `paint` that
 //! of filling buffers and commands, `gpu` the wait until the graphics card is done.
 
-// The example measures; its numbers are small and known.
+// The example measures with the clock and is set by variables; its numbers are small and known.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
+    clippy::disallowed_methods,
     clippy::print_stdout
 )]
 
+mod lit;
 mod loads;
 
 use std::time::Instant;
@@ -106,12 +108,14 @@ fn main() -> Result<(), Failure> {
         "release"
     };
     println!(
-        "scene speed 1 | {} | {build} | {} x {} pixels",
+        "scene speed 2 | {} | {build} | {} x {} pixels",
         std::env::consts::OS,
         POINTS.0 * scale,
         POINTS.1 * scale
     );
-    println!("scene | host ms | view ms | paint ms | gpu ms | cpu p95 ms | frames/s possible");
+    println!(
+        "scene | host ms | view ms | paint ms | gpu ms | cpu p95 ms | gpu p95 ms | frames/s possible"
+    );
     for (load, name) in LOADS.iter().enumerate() {
         if !name.contains(&wanted) {
             continue;
@@ -126,9 +130,10 @@ fn main() -> Result<(), Failure> {
         let long = percentile(&cpu, 50).max(percentile(&of(3), 50));
         let parts: Vec<String> = parts.iter().map(|ms| format!("{ms:.2}")).collect();
         println!(
-            "{name} | {} | {:.2} | {:.0}",
+            "{name} | {} | {:.2} | {:.2} | {:.0}",
             parts.join(" | "),
             percentile(&cpu, 95),
+            percentile(&of(3), 95),
             1000.0 / long.max(1e-3)
         );
     }

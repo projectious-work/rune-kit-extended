@@ -1,0 +1,45 @@
+slug = "lit-scenes"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-156"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A courtyard by day"
+caption = "Stones and bricks with pictures, a sun with shadows, a fire with smoke."
+alt = "A courtyard with a stone floor, brick walls and a tower under a blue sky. Figures walk around a fire and cast short shadows; six lanterns stand between them."
+file = "design/courtyard-day.png"
+
+[[view]]
+kind = "screen"
+title = "The same courtyard in the evening"
+caption = "A low sun, haze and the light of the fire."
+alt = "The same courtyard in warm light with long shadows. The far walls fade into grey haze, and the ground around the fire glows orange."
+file = "design/courtyard-evening.png"
+
+[[view]]
+kind = "screen"
+title = "Surfaces from smooth to rough"
+caption = "Two rows of balls before a brick wall."
+alt = "Ten orange balls in two rows, the front row of metal. From left to right the highlights grow from small and sharp to none. Behind them stands a brick wall, on the right a see-through block."
+file = "design/surfaces.png"
