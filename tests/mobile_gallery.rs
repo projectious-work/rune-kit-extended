@@ -474,3 +474,30 @@ fn mog020_mog023_the_app_is_only_an_entry() {
         assert!(file.lines().count() < 50, "pages belong to the gallery");
     }
 }
+
+/// The features in the list that follows `start` in the text of a manifest, in order.
+fn features<'a>(manifest: &'a str, start: &str) -> Vec<&'a str> {
+    let list = manifest.split_once(start).unwrap().1;
+    let list = list.split_once("features = [").unwrap().1;
+    let mut names: Vec<_> = list
+        .split_once(']')
+        .unwrap()
+        .0
+        .split(',')
+        .map(|name| name.trim().trim_matches('"'))
+        .filter(|name| !name.is_empty())
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+// The app has the same pages, so it does not build without a feature that the example needs.
+#[test]
+fn mog020_the_app_has_every_feature_of_the_gallery() {
+    let app = include_str!("../examples/mobile/Cargo.toml");
+    let root = include_str!("../Cargo.toml");
+    assert_eq!(
+        features(app, "[dependencies.rune-kit-extended]"),
+        features(root, "name = \"gallery\"\n")
+    );
+}
