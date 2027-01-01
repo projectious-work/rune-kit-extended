@@ -535,7 +535,10 @@ fn points(like: &SpecialSpec, xy: &Xy, rows: &Read<'_>) -> Made<SpecialSpec> {
             all[at].push((rows.need(row, 1)?, row.number(2)));
         }
         for (at, (title, points)) in titles.into_iter().zip(all).enumerate() {
-            let mark = xy.series().get(at).map_or(XyMark::Both, XySeries::drawn_as);
+            // A series that goes takes its signs along; a new name has those of its place.
+            let known = xy.series().iter().find(|s| s.title == title);
+            let like = known.or_else(|| xy.series().get(at));
+            let mark = like.map_or(XyMark::Both, XySeries::drawn_as);
             series.push(XySeries::new(&*title, &*title, points).mark(mark));
         }
     }

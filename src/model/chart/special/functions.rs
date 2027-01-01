@@ -216,7 +216,7 @@ impl Functions {
             // Two ends without a variable.
             if rest.trim().is_empty() {
                 out.push(put("for", part, "for 0 to 10"));
-                if !rule.contains(',') || !is_course(rule) {
+                if !is_course(rule) {
                     out.push(put("fill", filled, "fill 0 to 1"));
                 }
             } else {
@@ -506,6 +506,51 @@ mod tests {
             let error = Functions::parse(text).unwrap_err();
             assert_eq!(&text[error.at.clone()], wrong, "{text}: {error}");
         }
+    }
+
+    /// What was read is drawn, also with ends that hardly differ and with values out of every scale.
+    #[test]
+    fn what_is_read_is_taken_by_the_chart() {
+        let mut lost = Vec::new();
+        for ends in [
+            "0 to 1e-300",
+            "0 to 1e-30",
+            "1e12 - 0.001 to 1e12",
+            "1 to 1 + 1e-15",
+            "1 to 1 + 1e-6",
+            "-1e12 to 1e12",
+            "1e12 - 1 to 1e12",
+            "-1e-300 to 1e-300",
+            "1e12 - 1000 to 1e12",
+        ] {
+            for rule in [
+                "x; for",
+                "x; fill",
+                "1; for",
+                "exp(x); for",
+                "1/x; fill",
+                "t, t; for",
+                "1, 1; for",
+                "exp(exp(t)), t; for",
+                "1/0, 1/0; for",
+                "x; fill 0 to 1; for",
+            ] {
+                for other in [
+                    "",
+                    "\nother = 1e300 x",
+                    "\nother = 5, 1e300 t",
+                    "\nother = x; for 1e12 - 1 to 1e12",
+                ] {
+                    let text = format!("a = {rule} {ends}{other}");
+                    if let Ok(functions) = Functions::parse(&text)
+                        && Xy::new(functions.series()).is_err()
+                    {
+                        lost.push(text);
+                    }
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{} {lost:#?}", lost.len());
     }
 
     #[test]

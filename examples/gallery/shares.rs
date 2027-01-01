@@ -160,7 +160,7 @@ impl Shares {
             ),
             said: [
                 "Open a region with Enter or a press, and go back by the path above.".into(),
-                "The same data as rings.".into(),
+                "Press a ring to look into it.".into(),
                 "Choose a node or a flow.".into(),
             ],
         })

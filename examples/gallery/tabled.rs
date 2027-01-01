@@ -191,8 +191,7 @@ impl<'t> Read<'t> {
         let places = self.places(at)?;
         let rows = places.into_iter().zip(&self.rows);
         let rows = rows.map(|(place, row)| (place, *row, *row)).collect();
-        let what = self.columns.get(at).map_or("", |c| c.title.as_str());
-        let rows = values::ordered(rows, &what.to_lowercase())?;
+        let rows = values::ordered(rows, "value")?;
         self.rows = rows.into_iter().map(|(_, row)| row).collect();
         Ok(self)
     }
