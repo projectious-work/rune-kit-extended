@@ -15,6 +15,8 @@ fn failure(k: &Kit) -> El {
         .color(k.c.text_base)
         .wrap()
         .role("status")
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// The clip with its controls, or the message where it cannot be played.

@@ -333,7 +333,13 @@ pub fn page(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
     let record = row()
         .gap(space::of(k).related)
         .items_center()
-        .child(text(RECORD.1).font(k.ty.ui).color(k.c.text_base))
+        .child(
+            text(RECORD.1)
+                .font(k.ty.ui)
+                .color(k.c.text_base)
+                .selectable(true)
+                .selection_color(k.selection()),
+        )
         .child(badge);
     let controls = Some(layout::controls(k, [record]));
     if phone::compact(k).on {

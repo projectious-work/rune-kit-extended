@@ -358,6 +358,8 @@ fn words(k: &Kit, key: impl Into<String>, line: impl Into<String>) -> El {
         .font(k.ty.small)
         .color(k.c.text_muted)
         .single_line()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// The buttons that play the server, and the requests that wait for it.

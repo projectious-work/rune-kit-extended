@@ -254,7 +254,9 @@ fn assumption<S: Host>(
     let shown = text(value)
         .key(format!("report/value/{}", ids[0]))
         .font(k.ty.body_medium)
-        .color(k.c.text_base);
+        .color(k.c.text_base)
+        .selectable(true)
+        .selection_color(k.selection());
     let name = |word: &str| format!("{word}: {label}");
     let buttons = row().gap(space.related).items_center().children([
         button::<S>(k, ids[0], "Less", &name("Less"), room[0]),
@@ -262,7 +264,9 @@ fn assumption<S: Host>(
     ]);
     let label = text(label.to_owned())
         .font(k.ty.small)
-        .color(k.c.text_muted);
+        .color(k.c.text_muted)
+        .selectable(true)
+        .selection_color(k.selection());
     col()
         .gap(space.related)
         .children([col().gap(space.hairline).children([label, shown]), buttons])
@@ -290,7 +294,9 @@ fn panel<S: Host>(k: &Kit, own: &Report) -> El {
         .key("report/said")
         .role("status")
         .font(k.ty.small)
-        .color(k.c.text_muted);
+        .color(k.c.text_muted)
+        .selectable(true)
+        .selection_color(k.selection());
     col()
         .key("report/assumptions")
         .role("group")

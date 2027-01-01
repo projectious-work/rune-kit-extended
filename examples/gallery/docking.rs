@@ -244,7 +244,12 @@ fn panel(id: &Id, k: &Kit) -> El {
             let roles = k.ext::<Design>().text;
             let style = roles.style(roles.code);
             let words = if words.is_empty() { " " } else { words };
-            text(words).font(style).color(k.c.text_base).wrap()
+            text(words)
+                .font(style)
+                .color(k.c.text_base)
+                .wrap()
+                .selectable(true)
+                .selection_color(k.selection())
         })),
         "preview" => body.gap(space.group).children(preview(k)),
         "checks" => body.gap(space.related).children(pairs(k, &CHECKS)),
@@ -254,6 +259,7 @@ fn panel(id: &Id, k: &Kit) -> El {
     };
     col()
         .key(format!("docking-{id}"))
+        .selection_group(true)
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -262,7 +268,12 @@ fn panel(id: &Id, k: &Kit) -> El {
 }
 
 fn line(k: &Kit, words: &'static str) -> El {
-    text(words).font(k.ty.body).color(k.c.text_base).wrap()
+    text(words)
+        .font(k.ty.body)
+        .color(k.c.text_base)
+        .wrap()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// Names with what belongs to them at the right.
@@ -288,6 +299,8 @@ fn preview(k: &Kit) -> Vec<El> {
             .color(k.c.text_base)
             .wrap()
             .role("heading")
+            .selectable(true)
+            .selection_color(k.selection())
     };
     let quiet = |words: &'static str| line(k, words).color(k.c.text_muted);
     vec![

@@ -75,6 +75,8 @@ fn note(k: &Kit, words: &str) -> El {
         .font(k.ty.body)
         .color(k.c.text_base)
         .wrap()
+        .selectable(true)
+        .selection_color(k.selection())
 }
 
 /// The made-up application. On a phone the gallery itself stands in such a frame.

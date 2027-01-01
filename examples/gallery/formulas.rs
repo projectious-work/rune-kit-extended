@@ -177,6 +177,8 @@ fn card(state: &Gallery, k: &Kit, known: &Several<Formula>, at: usize) -> El {
             .self_stretch()
             .font(k.ty.mono)
             .color(k.c.text_muted)
+            .selectable(true)
+            .selection_color(k.selection())
     });
     col()
         .self_stretch()
@@ -231,6 +233,9 @@ pub fn within(state: &Gallery, k: &Kit) -> El {
         math_line(line, body, k.c.text_strong, k)
             .wrap()
             .self_stretch()
+            .selectable(true)
+            .selection_color(k.selection())
+            .copy_breaks(2, 2)
     });
     let text = written::editor(
         state,
@@ -247,6 +252,7 @@ pub fn within(state: &Gallery, k: &Kit) -> El {
     col()
         .self_stretch()
         .gap(space::of(k).group)
+        .selection_group(true)
         .children(lines.collect::<Vec<_>>())
         .child(text)
 }
