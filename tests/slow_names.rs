@@ -21,6 +21,7 @@ use std::time::Instant as Clock;
 use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
+use rune_kit_extended::model::chart::Audit;
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
     NetPlace, NetTransition, PetriNet, Relation, State, Transition,
@@ -40,6 +41,7 @@ use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
+use rune_kit_extended::view::charts::delivery_notes;
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
@@ -711,6 +713,46 @@ fn others(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+type Deeds = (NoticeClock, Vec<Activity>, ActivityState);
+
+/// Longer lists than a view has room for, and a report of records with such names.
+fn long_lists(text: &str) -> Vec<Option<String>> {
+    // Each text differs, because one that was measured before is no work.
+    let part = &text[..text.floor_char_boundary(1_000)];
+    let activities = (0..1_000).map(|at| {
+        let what = format!("{at} {part}");
+        Activity::new(format!("a{at}"), "Mira", what, instant(at)).detail(format!("{part} {at}"))
+    });
+    let clock = NoticeClock::new(instant(1_000), Zone::utc());
+    let id = |at: usize| Id::new(format!("{at} {text}"));
+    let ids = |from: usize| (from..from + 12).map(id).collect::<Vec<_>>();
+    let audit = Audit {
+        reopened: ids(0),
+        without_start: ids(20),
+        without_points: ids(40),
+        ..Audit::default()
+    };
+    vec![
+        draw(
+            "long history",
+            (
+                clock,
+                activities.collect::<Vec<_>>(),
+                ActivityState::default(),
+            ),
+            |h| {
+                let (clock, all, state) = &h.state;
+                ActivityHistory::<Host<Deeds>>::new("a", all, clock, |h| &mut h.state.2).build(
+                    state,
+                    &h.kit,
+                    &mut Vec::new(),
+                )
+            },
+        ),
+        draw("delivery", audit, |h| delivery_notes("d", &h.state, &h.kit)),
+    ]
+}
+
 fn drawings(text: &str) -> Vec<Option<String>> {
     // Neither a bracket nor a comma may stand in a name of the Newick format without quotes.
     let taxa = vec![format!("'{text}'"); COUNT].join(",");
@@ -872,6 +914,7 @@ fn all(text: &str) {
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.extend(long_lists(text));
     slow.extend(drawings(text));
     slow.extend(sources(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
