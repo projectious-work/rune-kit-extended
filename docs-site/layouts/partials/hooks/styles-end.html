@@ -1,3 +1,8 @@
 {{- /* GitHub Pages sends no security headers, so the policy is in the page. The site hosts all its files
        itself. Style attributes are allowed because the diagrams and the theme set them. */ -}}
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+{{- /* On a phone the overviews of the roadmap scroll sideways. Without a smallest width, the sentences in their last
+       column would stand in one word a line and make each row as tall as the screen. */ -}}
+{{- if .HasShortcode "roadmap" }}
+<style>#versions+.tablewrap td:last-child,#groups+.tablewrap td:last-child{min-width:17rem}</style>
+{{- end }}
