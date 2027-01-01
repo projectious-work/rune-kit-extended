@@ -23,5 +23,7 @@ pub mod d3;
 
 /// The most bodies in a world.
 pub const MAX_BODIES: usize = 20_000;
+/// The most points that all soft bodies of a world have together.
+pub const MAX_SOFT_POINTS: usize = 10_000;
 /// The largest distance, speed or size that a world takes, far below where `f32` loses its use.
 pub const MAX_NUMBER: f32 = 1.0e6;

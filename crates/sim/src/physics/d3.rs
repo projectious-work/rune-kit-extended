@@ -2,7 +2,7 @@
 
 use rapier3d as rapier;
 
-use rapier::prelude::{ColliderBuilder, Rotation, Vector};
+use rapier::prelude::{ColliderBuilder, Rotation, SoftBodyBuilder, Vector};
 
 use crate::Digest;
 
@@ -33,7 +33,34 @@ pub(super) fn cuboid(half: Vector) -> ColliderBuilder {
     ColliderBuilder::cuboid(half.x, half.y, half.z)
 }
 
+/// How many points a part of the outside of a soft body has.
+pub(super) const FACE: usize = 3;
+
+/// How many points stand along a side, so that they are at most `spacing` apart.
+fn along(half: f32, spacing: f32) -> usize {
+    (half * 2.0 / spacing).ceil() as usize + 1
+}
+
+pub(super) fn soft_block(half: Vector, spacing: f32) -> SoftBodyBuilder {
+    let [x, y, z] = half.to_array().map(|side| along(side, spacing));
+    SoftBodyBuilder::cuboid(Vector::ZERO, half, x, y, z)
+}
+
+pub(super) fn soft_ball(radius: f32, spacing: f32) -> SoftBodyBuilder {
+    // The edges of an icosahedron are 1.05 times its radius; each refinement halves them.
+    let refinements = (1.05 * radius / spacing).log2().ceil().clamp(1.0, 5.0);
+    SoftBodyBuilder::sphere(Vector::ZERO, radius, refinements as usize)
+}
+
+pub(super) fn soft_cloth([x, z]: [f32; 2], spacing: f32) -> SoftBodyBuilder {
+    let (nx, nz) = (along(x, spacing), along(z, spacing));
+    let step = |half: f32, count: usize| 2.0 * half / (count - 1).max(1) as f32;
+    let corner = Vector::new(-x, 0.0, -z);
+    let (across, deep) = (Vector::X * step(x, nx), Vector::Z * step(z, nz));
+    SoftBodyBuilder::cloth(corner, across, deep, nx, nz)
+}
+
 #[path = "world.rs"]
 mod world;
 
-pub use world::{Body, Contact, Placement, RayHit, Shape, World};
+pub use world::{Body, Contact, Placement, RayHit, Shape, SoftBody, SoftShape, World};
