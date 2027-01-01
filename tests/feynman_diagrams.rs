@@ -173,7 +173,8 @@ fn fey032_names_are_read_as_formulas() {
     let mut rt = open(false, WIDE);
     click(&mut rt, "feynman/pick/1");
     let mut told = String::new();
-    parts(&rt.accessibility_json(), &mut told);
+    let tree = rt.accessibility_json().to_string();
+    parts(&serde_json::from_str(&tree).unwrap(), &mut told);
     assert!(told.contains("nu"), "the names are there");
     assert!(!told.contains('$') && !told.contains("\\bar"), "{told}");
 }

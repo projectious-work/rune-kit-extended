@@ -34,7 +34,7 @@ impl<T: Debug + PartialEq> Tried<T> {
         let back = (self.parse)(&again).unwrap_or_else(|e| panic!("{e}\n{again}"));
         assert_eq!((self.write)(&back), again);
         // A gap in a curve is no number, which is not the same as itself.
-        if read == read {
+        if !again.contains("gap") {
             assert_eq!(back, read, "{again}");
         }
     }
