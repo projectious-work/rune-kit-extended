@@ -13,7 +13,7 @@ use crate::model::base::Loadable;
 use crate::model::base::effort::Room;
 use crate::model::form::Version;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures, segments};
+use crate::view::tokens::{caption, measures, segments, whole_copy};
 
 /// A sentence in the place of a comparison.
 fn said(key: &str, words: &str, kit: &Kit) -> El {
@@ -30,6 +30,8 @@ fn said(key: &str, words: &str, kit: &Kit) -> El {
             text(words.to_owned())
                 .font(kit.ty.body)
                 .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection())
                 .wrap(),
         )
 }
@@ -97,21 +99,26 @@ fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
         .flatten()
         .map(String::as_str)
         .collect();
-    let title = text(room.text(title))
+    let title = whole_copy(title, &room)
         .role("heading")
         .font(kit.ty.body_medium)
         .color(kit.c.text_base)
+        .selectable(true)
+        .selection_color(kit.selection())
         .wrap()
         .self_stretch();
     let mut out = col()
+        .selection_group(true)
         .self_stretch()
         .gap(measures(kit).space.hairline)
         .child(title);
     if !about.is_empty() {
         out = out.child(
-            text(room.text(about.join(" · ")))
+            whole_copy(about.join(" · "), &room)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection())
                 .wrap()
                 .self_stretch(),
         );

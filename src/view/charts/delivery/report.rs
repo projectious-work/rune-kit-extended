@@ -90,8 +90,11 @@ pub fn delivery_notes(key: impl Into<String>, audit: &Audit, kit: &Kit) -> El {
                 .label(line)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection())
         });
     col()
+        .selection_group(true)
         .key(key.clone())
         .role("list")
         .label(messages.delivery_report.clone())

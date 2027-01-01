@@ -11,7 +11,7 @@ use super::state::DocumentState;
 use crate::model::base::effort::Room;
 use crate::model::base::{BlockError, BlockFault};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{DocumentTokens, caption, measures, text_roles};
+use crate::view::tokens::{DocumentTokens, caption, measures, text_roles, whole_copy};
 
 /// The most bytes of a refused block that are drawn.
 const SHOWN: usize = 4_096;
@@ -294,7 +294,16 @@ impl<S: 'static> Drawing<S> {
     }
 
     fn line(&self, words: String, color: rune::Color) -> El {
-        text(words).font(caption(&self.kit)).color(color).wrap()
+        self.small(text(words), color)
+    }
+
+    fn small(&self, words: El, color: rune::Color) -> El {
+        words
+            .font(caption(&self.kit))
+            .color(color)
+            .wrap()
+            .selectable(true)
+            .selection_color(self.kit.selection())
     }
 
     fn caption(&self, words: String) -> El {
@@ -303,6 +312,8 @@ impl<S: 'static> Drawing<S> {
             .font(roles.style(roles.h5))
             .color(self.kit.c.text_base)
             .wrap()
+            .selectable(true)
+            .selection_color(self.kit.selection())
     }
 
     fn drawn(&self, shown: &Shown, face: BlockFace) -> El {
@@ -330,7 +341,10 @@ impl<S: 'static> Drawing<S> {
         };
         self.frame(shown, face.caption.clone(), tokens.embed_frame, face.focus)
             .child(self.caption(face.caption))
-            .child(self.line(Room::of_block().text(face.summary), self.kit.c.text_muted))
+            .child(self.small(
+                whole_copy(face.summary, &Room::of_block()),
+                self.kit.c.text_muted,
+            ))
             .child(place.child(body))
     }
 
@@ -388,7 +402,8 @@ impl<S: 'static> Drawing<S> {
                 .color(self.kit.c.text_base)
                 // Data has long stretches without a space, which must not leave the frame.
                 .wrap_anywhere()
-                .selectable(true),
+                .selectable(true)
+                .selection_color(self.kit.selection()),
         );
         if end < shown.source.len() {
             frame = frame.child(self.line(messages.block_shortened.clone(), self.kit.c.text_muted));
