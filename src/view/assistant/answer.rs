@@ -4,8 +4,8 @@ use rune::{El, LiveRegion, Tx, col, icon, row, text};
 use rune_kit::{ButtonVariant, Kit, glyphs};
 
 use super::conversation::{ConversationEvent, Link};
-use super::message::{AnswerEnd, Author, Message, StepState};
-use super::parts::{file, quiet, shown, whole, word_button};
+use super::message::{AnswerEnd, Author, Message, StepState, Thin};
+use super::parts::{file, named, quiet, shown, whole, word_button};
 use super::sources::{card_key, cited, sources};
 use super::steps::steps;
 use crate::model::base::effort::Room;
@@ -22,9 +22,9 @@ fn question(message: &Message, kit: &Kit, room: &Room, messages: &AssistantMessa
     let files = (!message.files.is_empty()).then(|| {
         let all = message.files.iter();
         let all = all.map(|f| {
-            file(kit, &f.name, &f.detail)
+            file(kit, &named(message, &f.name), &named(message, &f.detail))
                 .role("listitem")
-                .label(shown(&f.name))
+                .label(named(message, &f.name))
         });
         row()
             .role("list")
@@ -35,6 +35,10 @@ fn question(message: &Message, kit: &Kit, room: &Room, messages: &AssistantMessa
             .gap(layout.space.related)
             .children(all.collect::<Vec<_>>())
     });
+    let words = match &message.thin {
+        Some(Thin::Plain(words)) => words,
+        Some(Thin::Document(_)) | None => &message.question,
+    };
     let bubble = (!message.question.is_empty()).then(|| {
         col()
             .max_w_frac(QUESTION)
@@ -42,7 +46,7 @@ fn question(message: &Message, kit: &Kit, room: &Room, messages: &AssistantMessa
             .padding(layout.space.group)
             .radius(layout.shape.overlay)
             .fill(kit.c.hover)
-            .children(whole(kit, room, &message.question))
+            .children(whole(kit, room, words))
     });
     col()
         .self_stretch()
@@ -156,14 +160,21 @@ fn foot<S: 'static>(
 fn answer<S: 'static>(
     link: &Link<S>,
     message: &Message,
-    kit: &Kit,
+    (kit, room): (&Kit, &Room),
     messages: &AssistantMessages,
 ) -> El {
     let layout = measures(kit);
     let runs = message.end.is_none();
     let words = (!message.text().trim().is_empty()).then(|| {
         let (link, id) = (link.clone(), message.id.clone());
-        passage(&message.text, kit, runs, move |s: &mut S, target, tx| {
+        let document = match &message.thin {
+            Some(Thin::Plain(words)) => {
+                return col().self_stretch().children(whole(kit, room, words));
+            }
+            Some(Thin::Document(document)) => document,
+            None => &message.text,
+        };
+        passage(document, kit, runs, move |s: &mut S, target, tx| {
             follow(&link, s, &id, target, tx);
         })
         .self_stretch()
@@ -176,10 +187,10 @@ fn answer<S: 'static>(
         .self_stretch()
         .gap(layout.space.group)
         .busy(runs)
-        .children(steps(link, message, kit, messages))
+        .children(steps(link, message, (kit, room), messages))
         .children(words)
         .children(waits)
-        .children(sources(link, message, kit, messages))
+        .children(sources(link, message, (kit, room), messages))
         .children(foot(link, message, kit, messages))
 }
 
@@ -192,7 +203,10 @@ pub(super) fn message<S: 'static>(
 ) -> El {
     let (author, content) = match message.author {
         Author::User => (&messages.you, question(message, kit, room, messages)),
-        Author::Assistant => (&messages.assistant, answer(link, message, kit, messages)),
+        Author::Assistant => (
+            &messages.assistant,
+            answer(link, message, (kit, room), messages),
+        ),
     };
     let layout = measures(kit);
     let mut all = col()

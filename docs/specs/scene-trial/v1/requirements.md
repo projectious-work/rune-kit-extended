@@ -6,7 +6,7 @@ Normative, *EARS* style. IDs `SCT-NNN` are unique in this slug and never reused.
 ## Measuring
 
 - **SCT-001** The trial SHALL play these scenes: in 3D 1, 1,000 and 10,000 objects, 1,000 moving objects, a surface
-  with 1,000,000 triangles and 100,000 points; in 2D 10,000 objects and 1,000 moving objects.
+  with about 1,000,000 triangles and 100,000 points; in 2D 10,000 objects and 1,000 moving objects.
 - **SCT-002** Each scene SHALL play for 1 second before it counts and then for 5 seconds. The camera SHALL move, so
   that every frame is drawn anew.
 - **SCT-003** A scene SHALL count as fast enough if 95 of 100 frames come within 1.5 intervals of the screen. A screen
