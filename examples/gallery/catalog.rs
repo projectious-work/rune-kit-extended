@@ -86,10 +86,10 @@ examples! {
 examples! {
     delivery, DELIVERY: [
     example("burn-down", "Burn-down", delivery::burn_down),
-    example("burn-up", "Burn-up", delivery::chart::<1>),
+    example("burn-up", "Burn-up", delivery::with_values::<1>),
     example("flow", "Cumulative flow", delivery::flow),
-    example("cycle-time", "Cycle time", delivery::chart::<2>),
-    example("throughput", "Throughput", delivery::chart::<3>),
+    example("cycle-time", "Cycle time", delivery::with_values::<2>),
+    example("throughput", "Throughput", delivery::with_values::<3>),
 ]
 }
 examples! {
@@ -320,10 +320,10 @@ examples! {
 }
 examples! {
     charts, CHARTS: [
-    example("daily", "Lines and area", chart!(charts::chart::<0>)),
-    example("regions", "Bars", chart!(charts::region_chart)),
-    example("points", "Points", chart!(charts::chart::<2>)),
-    example("growth", "Logarithmic", chart!(charts::chart::<3>)),
+    example("daily", "Lines and area", chart!(charts::with_values::<0>)),
+    example("regions", "Bars", chart!(charts::with_values::<1>)),
+    example("points", "Points", chart!(charts::with_values::<2>)),
+    example("growth", "Logarithmic", chart!(charts::with_values::<3>)),
 ]
 }
 examples! {
