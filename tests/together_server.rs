@@ -25,8 +25,8 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rune_kit_extended::model::base::{Id, Shared};
-use rune_kit_extended::model::canvas::{Element, Form};
+use rune_kit_extended::model::base::{Edit, Id, Shared};
+use rune_kit_extended::model::canvas::{CanvasImage, Element, Form};
 use rune_kit_extended::model::editor::{
     BlockKind, BlockTable, RichText, StyledRange, TextChange, TextStyle,
 };
@@ -441,6 +441,54 @@ fn too_long_lines_and_too_many_connections_are_closed() {
     // The others stay.
     all[0].say("nonsense");
     assert!(all[0].hear("refused").is_some());
+}
+
+#[test]
+fn a_change_that_is_too_large_is_said_and_does_not_come_again() {
+    let server = serve();
+    let mut ann = desk("Ann", server.address());
+    agree(&mut [&mut ann]);
+    ann.canvas.edit(|canvas| {
+        let image = CanvasImage {
+            mime: "image/png".into(),
+            bytes: vec![7; 13_000_000].into(),
+        };
+        canvas.add_image(Id::new("large"), image).unwrap();
+        let form = Form::Image(Id::new("large"));
+        canvas
+            .add(Element::new(
+                Id::new("picture"),
+                form,
+                [0.0, 0.0, 90.0, 60.0],
+            ))
+            .unwrap();
+    });
+    until(&mut [&mut ann], "said", |desks| desks[0].said().is_some());
+    agree(&mut [&mut ann]);
+    assert!(ann.said().is_some_and(|said| said.contains("too large")));
+    assert_eq!(ann.canvas.canvas().elements().len(), 0);
+    // And it goes on.
+    add_box(&mut ann, 0.0);
+    agree(&mut [&mut ann]);
+    assert_eq!(ann.canvas.canvas().elements().len(), 1);
+}
+
+#[test]
+fn a_change_of_the_board_that_no_longer_fits_is_said() {
+    let server = serve();
+    let (mut ann, mut ben) = (desk("Ann", server.address()), desk("Ben", server.address()));
+    agree(&mut [&mut ann, &mut ben]);
+    ben.set_off(true);
+    until(&mut [&mut ben], "offline", |desks| !desks[0].is_online());
+    assert!(ann.cards.change(Edit::Take(Id::new("boxes")), false));
+    agree(&mut [&mut ann]);
+    assert!(ben.cards.change(Edit::Take(Id::new("boxes")), false));
+    ben.set_off(false);
+    agree(&mut [&mut ann, &mut ben]);
+    assert!(
+        ben.said()
+            .is_some_and(|said| said.contains("no longer fits"))
+    );
 }
 
 #[test]

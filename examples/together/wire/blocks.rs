@@ -4,14 +4,14 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use rune_kit_extended::model::base::Joint;
+use rune_kit_extended::model::base::{Id, Joint};
 use rune_kit_extended::model::editor::{
     BlockChange, BlockDocument, BlockId, BlockKind, BlockLimits, BlockTable, CellAlign, DEEPEST,
     DocumentBlock, JointBlocks, RichDelta, RichText, StyleChange, StyledRange, TextStyle,
 };
 use serde_json::{Value, json};
 
-use super::{Read, Wire, all, id, list, read_delta, size, words, write_delta, wrong};
+use super::{Read, Wire, all, list, read_delta, size, words, write_delta, wrong};
 
 /// As text, because a block has a number that not every reader of JSON keeps exactly.
 fn name(block: BlockId) -> Value {
@@ -60,7 +60,7 @@ fn read_style(value: &Value) -> Read<TextStyle> {
         Some("code") => TextStyle::Code,
         Some(_) => return Err(wrong("style")),
         None if value["link"].is_string() => TextStyle::Link(words(&value["link"])?),
-        None => TextStyle::Mention(id(&value["mention"])?),
+        None => TextStyle::Mention(Id::new(words(&value["mention"])?)),
     })
 }
 

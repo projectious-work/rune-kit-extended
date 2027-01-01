@@ -4,7 +4,7 @@
 use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::lines;
 
@@ -139,10 +139,12 @@ fn keep(server: SocketAddr, shared: &Shared, send: &Sender<News>, wake: &Wake) {
         };
         // The thread that writes ends when the window lets go of its sender.
         if lines::write(&stream, lines).is_ok() && tell(News::Open(write)) {
-            lines::read(&stream, lines::TO_WINDOW, |line| {
+            let since = Instant::now();
+            lines::read(&stream, lines::TO_WINDOW, |line| tell(News::Line(line)));
+            // One that ends at once again and again gets rarer, whatever the reason.
+            if since.elapsed() > LATER {
                 pause = Duration::ZERO;
-                tell(News::Line(line))
-            });
+            }
             tell(News::Closed);
         }
     }

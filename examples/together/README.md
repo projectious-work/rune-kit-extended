@@ -20,7 +20,7 @@ began anew, because it stores nothing. `--port <n>` uses another port than 7878,
 **Not for the internet.** The server has no sign-in and no encryption: whoever reaches it reads and changes
 everything. So it listens to this computer only (127.0.0.1) and refuses to start on any other address. It takes at most
 50 connections and 16 MB in one message; beyond that it closes the connection.
-A picture of more than about 12 MB on the canvas is therefore too large for this example.
+A picture of more than about 12 MB on the canvas is therefore too large for this example: the window says so and begins anew.
 
 ## The files
 

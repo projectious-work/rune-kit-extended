@@ -21,6 +21,7 @@ use rune_kit_extended::view::patterns::{
 use rune_kit_extended::view::tokens::Design;
 use serde_json::{Value, json};
 
+use super::lines;
 use super::link::{Link, News, Wake};
 use super::wire::{At, Message, Read, Room, Thing, VERSION, id, list, number, words, wrong};
 
@@ -142,11 +143,7 @@ impl Desk {
                 }
                 News::Line(line) => {
                     if let Err(reason) = self.take(&line, now) {
-                        self.said = Some(format!("The server sent something wrong: {reason}"));
-                        self.seat = None;
-                        self.send = None;
-                        self.online = false;
-                        self.link.set_off(self.off);
+                        self.start_over(format!("The server sent something wrong: {reason}"));
                     }
                 }
                 News::Closed => {
@@ -275,6 +272,11 @@ impl Desk {
             Message::Notes(sent) => matches!(self.notes.receive(sent), None | Some(Received::Gap)),
             Message::Board(sent) => {
                 let received = self.cards.receive(sent);
+                // The editors and the canvas say it themselves.
+                if self.cards.lost() {
+                    self.said =
+                        Some("A change of yours no longer fits the board and is gone.".into());
+                }
                 if matches!(received, Received::Others(_)) {
                     self.board.set_board(self.cards.data().clone());
                 }
@@ -297,8 +299,24 @@ impl Desk {
             self.canvas.outgoing().map(Message::Canvas),
         ];
         for message in all.into_iter().flatten() {
-            self.line(message.line());
+            let line = message.line();
+            // The server would close the connection, and the message would come again and again.
+            if line.len() as u64 >= lines::TO_SERVER {
+                let what = "Your last change was too large for the server. It and what you did after it are gone.";
+                self.start_over(what.into());
+                return;
+            }
+            self.line(line);
         }
+    }
+
+    /// Gives up what the server does not have and takes everything from it anew.
+    fn start_over(&mut self, why: String) {
+        self.said = Some(why);
+        self.seat = None;
+        self.send = None;
+        self.online = false;
+        self.link.set_off(self.off);
     }
 
     /// Says where the user is, but not too often. Gives how long the next time has to wait.
