@@ -1,6 +1,7 @@
 //! A figure as text: one line for each point, mark and setting (`figure-texts`).
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use super::formula::Formula;
 use super::mark::Kind;
@@ -10,7 +11,8 @@ use super::{
     MOST_FIGURE_POINTS, SchoolAxes, WIDEST, is_same,
 };
 use crate::model::base::{Id, ModelError, SourceHint, SourceOption};
-use crate::model::drawing::notation::{NotationError, exact, quotes};
+use crate::model::drawing::notation::{Kind as WordKind, NotationError, exact, quotes};
+use crate::model::drawing::parts::readable;
 use crate::model::drawing::phrase::{
     Extra, Form, Read, Say, Scale, Slot, Speech, Start, Value, add_words, all_numbers, listed,
     names, numbers, placed, points, text, texts,
@@ -421,6 +423,35 @@ impl Figure {
         out
     }
 
+    /// The change of a text that moves a point, after the user dragged it: the bytes to replace, and by
+    /// what. `part` is the part of the drawing, and `by` is how far it went to the right and down, in the
+    /// units of the figure. What is constructed from the point follows it. `None` if its place is
+    /// constructed itself, or if something would have no place any more.
+    pub fn moved(text: &str, part: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)> {
+        let figure = Figure::parse(text).ok()?;
+        let at = part
+            .as_str()
+            .strip_prefix("point/")?
+            .parse::<usize>()
+            .ok()?;
+        let id = figure.points().get(at)?.id();
+        // Upwards is more.
+        let by = [by[0], -by[1]];
+        by.iter().all(|v| v.is_finite()).then_some(())?;
+        let own = readable(text).find_map(|words| {
+            let [name, at, x, comma, y, ..] = words.as_slice() else {
+                return None;
+            };
+            let own = name.name() == Some(id.as_str()) && at.kind == WordKind::Plain && at.is("at");
+            (own && comma.is(",")).then(|| [x.clone(), y.clone()])
+        })?;
+        let [x, y] = [0, 1].map(|i| sum(&own[i].text, by[i]));
+        let change = (own[0].at.start..own[1].at.end, placed([x?, y?]));
+        let mut next = text.to_owned();
+        next.replace_range(change.0.clone(), &change.1);
+        Figure::parse(&next).ok().map(|_| change)
+    }
+
     /// What can stand at the byte `caret` of the text of a figure. `say` gives the details in the
     /// language of the user, such as
     /// [`DrawingMessages::say`](crate::view::messages::DrawingMessages::say).
@@ -602,6 +633,16 @@ fn written_axes(axes: &SchoolAxes) -> String {
     out
 }
 
+/// A number of the text and a way, with no more digits than these two have.
+fn sum(number: &str, by: f32) -> Option<f64> {
+    let digits = |text: &str| text.split_once('.').map_or(0, |(_, behind)| behind.len());
+    let number = number.parse::<f64>().ok()?;
+    // Six digits are more than a drag has, and fewer than those that are not exact.
+    let by = format!("{by:.5e}").parse::<f64>().ok()?;
+    let most = digits(&number.to_string()).max(digits(&by.to_string()));
+    format!("{:.most$}", number + by).parse().ok()
+}
+
 fn written_point(point: &FigurePoint) -> String {
     let id = point.id().as_str();
     let pair = |ids: &[Id; 2]| listed(ids.iter().map(Id::as_str));
@@ -736,6 +777,26 @@ path 0, 0 -> 1, 0.5 -> gap -> 2, 1e3
             ..tried
         }
         .holds();
+    }
+
+    #[test]
+    fn a_drag_changes_only_the_place_of_a_free_point() {
+        let text = "A at 0, 0.25 # here\nB at 3, 0\nM between A, B 0.5\n\"at\" at 1, 1";
+        let after = |part: &str, by: [f32; 2]| {
+            let (range, with) = Figure::moved(text, &Id::new(part), by)?;
+            let mut text = text.to_owned();
+            text.replace_range(range, &with);
+            Some(text)
+        };
+        let moved = after("point/0", [0.700_000_05, -0.3]).unwrap();
+        assert_eq!(moved, text.replace("0, 0.25", "0.7, 0.55"));
+        let moved = after("point/3", [-2.0, 2.0]).unwrap();
+        assert_eq!(moved, text.replace("1, 1", "-1, -1"));
+        // What is constructed follows, and has no place of its own. A has to stay apart from B.
+        assert_eq!(after("point/2", [1.0, 0.0]), None);
+        assert_eq!(after("point/9", [1.0, 0.0]), None);
+        assert_eq!(after("point/0", [f32::NAN, 0.0]), None);
+        assert_eq!(after("point/0", [1e9, 0.0]), None);
     }
 
     #[test]

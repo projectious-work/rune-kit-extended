@@ -102,4 +102,16 @@ pub(super) const GERMAN: super::Texts = &[
         "another output of a block than the first one",
         "ein anderer Ausgang eines Blocks als der erste",
     ),
+    (
+        "a part in column 2 and row 4; or drag it in the drawing",
+        "ein Teil in Spalte 2 und Zeile 4; oder ziehen Sie es in der Zeichnung",
+    ),
+    (
+        "The column and the row are numbers up to 400.",
+        "Spalte und Zeile sind Zahlen bis 400.",
+    ),
+    (
+        "The column is a whole number from 0 to 60.",
+        "Die Spalte ist eine ganze Zahl von 0 bis 60.",
+    ),
 ];

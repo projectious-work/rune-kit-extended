@@ -583,7 +583,8 @@ pub(super) trait Hand<S: 'static>: Clone + 'static {
                 carried.moved |= drag.dx.hypot(drag.dy) >= DRAG_THRESHOLD;
                 if carried.moved {
                     tx.instant();
-                    self.follow_edge(s, drag, tx);
+                    let kit = self.kit();
+                    self.state(s).board_mut().follow_edge(drag, kit, tx);
                     let state = self.state(s);
                     carried.at = state.board().content([drag.x, drag.y]);
                     self.land(s, &mut carried);
@@ -626,26 +627,6 @@ pub(super) trait Hand<S: 'static>: Clone + 'static {
                 }
                 true
             }
-        }
-    }
-
-    /// Lets the drawing follow while something is held near the edge of the pane.
-    fn follow_edge(&self, s: &mut S, drag: &Drag, tx: &mut Tx) {
-        let layout = measures(self.kit());
-        let (edge, step) = (layout.space.section, layout.space.control);
-        let by = [(drag.x, drag.w), (drag.y, drag.h)].map(|(at, far)| {
-            if far < 4.0 * edge {
-                0.0
-            } else if at < edge {
-                step
-            } else if at > far - edge {
-                -step
-            } else {
-                0.0
-            }
-        });
-        if by != [0.0; 2] {
-            self.state(s).board_mut().nudge(by, tx);
         }
     }
 

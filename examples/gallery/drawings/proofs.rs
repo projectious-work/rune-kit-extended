@@ -6,7 +6,7 @@ use rune_kit_extended::model::drawing::{CommutativeDiagram, DiagramArrow, Proof}
 use rune_kit_extended::view::patterns::SourceDraft;
 
 use super::written::{Notation, Written};
-use super::{Action, Sample, Shelf, Source};
+use super::{Action, Goal, Sample, Shelf, Source};
 
 /// A way through a diagram: the identity of its button, the label of it and the arrows.
 type Way = (
@@ -261,6 +261,11 @@ impl Shelf for Proofs {
 
     fn source_mut(&mut self, shown: usize) -> Option<&mut SourceDraft> {
         Some(&mut self.texts.get_mut(shown)?.draft)
+    }
+
+    fn moved(&mut self, shown: usize, part: &Id, to: Goal<'_>) -> bool {
+        let text = self.texts.get_mut(shown);
+        text.is_some_and(|text| text.moved(part, to))
     }
 
     /// A way that is shown stays, if its arrows are still there.

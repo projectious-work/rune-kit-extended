@@ -240,6 +240,31 @@ impl Sets {
         self.content.get(mask)?.as_ref()
     }
 
+    /// The identity of an entry in the drawing: its text, and a number behind it from the second one on
+    /// with the same text. So it stays the same one where it goes to another region.
+    fn entry_id(&self, mask: usize, n: usize) -> Option<Id> {
+        let words = self.content(mask)?.entries.get(n)?;
+        let before = self
+            .all_entries()
+            .take_while(|(m, at, _)| (*m, *at) != (mask, n));
+        let same = before.filter(|(.., other)| *other == words).count();
+        Some(Id::new(match same {
+            0 => format!("entry/{words}"),
+            // No text holds the end of a line before a number by chance.
+            _ => format!("entry/{words}\n{}", same + 1),
+        }))
+    }
+
+    /// Every entry with its region and its number there.
+    fn all_entries(&self) -> impl Iterator<Item = (usize, usize, &String)> {
+        let regions = self.content.iter().enumerate();
+        let regions = regions.filter_map(|(mask, region)| Some((mask, region.as_ref()?)));
+        regions.flat_map(|(mask, region)| {
+            let entries = region.entries.iter().enumerate();
+            entries.map(move |(n, words)| (mask, n, words))
+        })
+    }
+
     pub(crate) fn outlines(&self) -> &[Outline] {
         &self.outlines
     }

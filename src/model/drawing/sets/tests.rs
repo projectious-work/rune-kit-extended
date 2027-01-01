@@ -203,7 +203,14 @@ fn gmf_041_every_region_says_what_it_is() {
         let part = found.unwrap();
         (part.name.as_str(), part.detail.as_str())
     };
-    assert_eq!(drawing.parts().len(), 8);
+    let regions = drawing.parts().iter();
+    let regions = regions.filter(|p| p.id.as_str().starts_with("region/"));
+    assert_eq!(regions.count(), 8);
+    // Each entry is a part too, which can go to each other region.
+    assert_eq!(part("entry/More\n4").1, "A ∩ B \\ C");
+    let id = Id::new("entry/More\n4");
+    assert_eq!(drawing.targets(&id).count(), 7);
+    assert!(drawing.targets(&id).all(|to| to.as_str() != "region/3"));
     assert_eq!(part("region/7").0, "A ∩ B ∩ C");
     assert_eq!(part("region/3"), ("A ∩ B \\ C", "Something long, More"));
     assert_eq!(part("region/1").0, "A \\ (B ∪ C)");

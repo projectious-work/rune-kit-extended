@@ -1,13 +1,15 @@
 //! A Feynman diagram as text: one line for each point and each particle (`figure-texts`).
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use super::{
     FARTHEST_VERTEX, FeynmanDiagram, FeynmanLine, FeynmanVertex, MOST_PARTICLES, MOST_VERTICES,
     Particle, Role, VertexLook,
 };
-use crate::model::base::{SourceHint, SourceOption};
+use crate::model::base::{Id, SourceHint, SourceOption};
 use crate::model::drawing::notation::{NotationError, exact, quotes, written};
+use crate::model::drawing::parts::{moved, readable};
 use crate::model::drawing::phrase::{
     Extra, Form, Read, Say, Scale, Slot, Speech, Start, TONES, add_words, names, numbers, point,
     text, tone, written_tone,
@@ -141,7 +143,7 @@ pub(super) const HINTS: [(&str, &str); 10] = [
     ("a -> b bend 40", "bends to the left; a minus to the right"),
     (
         "a vertex at 1, 0.5",
-        "its column and row; with one for all points nothing is arranged",
+        "its column and row; or drag it in the drawing",
     ),
     ("# note", "only for the reader"),
 ];
@@ -250,6 +252,24 @@ impl FeynmanDiagram {
             out.push_str(&written_line(line, &mut same));
         }
         out
+    }
+
+    /// The change of a text that moves the point `id` by columns and rows, after the user dragged it: the
+    /// bytes to replace, and by what. While the library arranges the points, all of them get the place at
+    /// which they stand, so that only this one moves.
+    pub fn moved(text: &str, id: &Id, by: [f32; 2]) -> Option<(Range<usize>, String)> {
+        let diagram = FeynmanDiagram::parse(text).ok()?;
+        let shown = |name: &str| diagram.place(&Id::new(name));
+        let lines = readable(text).filter(|words| !words.get(1).is_some_and(|w| w.is("->")));
+        let lines = lines.map(|words| (words, 1));
+        moved(
+            text,
+            lines,
+            shown,
+            id,
+            by,
+            [[-FARTHEST_VERTEX, FARTHEST_VERTEX]; 2],
+        )
     }
 
     /// What can stand at the byte `caret` of the text of a diagram. `say` gives the details in the
@@ -381,6 +401,32 @@ b -> a
 a -> b quiet
 b -> out ghost
 "#;
+
+    #[test]
+    fn a_drag_gives_each_point_its_place() {
+        let after = |text: &str, id: &str, by: [f32; 2]| {
+            let (range, with) = FeynmanDiagram::moved(text, &Id::new(id), by)?;
+            let mut text = text.to_owned();
+            text.replace_range(range, &with);
+            Some(text)
+        };
+        let text = "a in\nb vertex # here\nc out\na -> b\nb -> c";
+        let moved = after(text, "b", [0.5, 1.0]).unwrap();
+        assert_eq!(moved.matches(" at ").count(), 3, "{moved}");
+        assert!(moved.contains(" # here\n"), "{moved}");
+        let places = |text: &str| {
+            let diagram = FeynmanDiagram::parse(text).unwrap();
+            ["a", "b", "c"].map(|id| diagram.place(&Id::new(id)).unwrap())
+        };
+        let (old, new) = (places(text), places(&moved));
+        assert_eq!((old[0], old[2]), (new[0], new[2]));
+        assert!((new[1][0] - old[1][0] - 0.5).abs() < 0.01, "{new:?}");
+        assert!((new[1][1] - old[1][1] - 1.0).abs() < 0.01, "{new:?}");
+        // From then on only its own line changes.
+        let again = after(&moved, "b", [-0.5, 0.0]).unwrap();
+        let changed = moved.lines().zip(again.lines()).filter(|(a, b)| a != b);
+        assert_eq!(changed.count(), 1);
+    }
 
     #[test]
     fn a_diagram_is_read_as_it_is_written() {

@@ -2,13 +2,14 @@
 //! (`diagram-texts`).
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use super::super::notation::{MOST_NOTATION_BYTES, NotationError, quoted, quotes};
-use super::super::parts::{Aid, NOT_DRAWN, Say, free, guide};
+use super::super::parts::{Aid, NOT_DRAWN, Say, as_one, free, guide};
 #[cfg(test)]
 use super::super::parts::{helps, offered};
 use super::{MOST_CONCEPTS, Mindmap};
-use crate::model::base::{MOST_AIDED, SourceHint, SourceOption};
+use crate::model::base::{Id, MOST_AIDED, SourceHint, SourceOption};
 use crate::model::graph::TreeItem;
 
 /// A place where a word may be broken. It cannot be seen, so that it is written as `\-`.
@@ -176,6 +177,81 @@ impl Mindmap {
             out.push('\n');
         }
         out
+    }
+
+    /// The change of a text that hangs a concept, with all that hangs on it, on another one, after the user
+    /// dropped it there: the bytes to replace, and by what. It becomes the last one there. `None` if one of
+    /// them is not there, if it hangs there already, or if the other one hangs on it.
+    pub fn moved_onto(text: &str, id: &Id, onto: &Id) -> Option<(Range<usize>, String)> {
+        let map = Mindmap::parse(text).ok()?;
+        let tree = map.concepts();
+        // The concepts stand in the order of their lines.
+        let number = |id: &Id| tree.items().iter().position(|item| item.id() == id);
+        let (own, target) = (number(id)?, number(onto)?);
+        let end = |of: usize| {
+            let deeper =
+                (of + 1..tree.items().len()).take_while(|at| tree.level(*at) > tree.level(of));
+            deeper.last().unwrap_or(of)
+        };
+        let last = end(own);
+        if tree.parent(own).is_none_or(|parent| parent == target) || (own..=last).contains(&target)
+        {
+            return None;
+        }
+        // Each line that names a concept, without its end.
+        let (mut lines, mut from) = (Vec::new(), 0);
+        for line in text.split_inclusive('\n') {
+            if let Ok(Some(_)) = entry(line, from) {
+                lines.push(from..from + line.trim_end_matches(['\n', '\r']).len());
+            }
+            from += line.len();
+        }
+        let space = |at: usize| {
+            let line = &text[lines[at].clone()];
+            let line = line.trim_start_matches('\u{feff}');
+            &line[..line.len() - line.trim_start().len()]
+        };
+        // As deep as the last one there, or a little deeper than what it hangs on.
+        let to = match tree.children(target).last() {
+            Some(beside) => space(*beside).to_owned(),
+            None if space(target).contains('\t') => format!("{}\t", space(target)),
+            None => format!("{}  ", space(target)),
+        };
+        let block = lines[own].start..lines[last].end;
+        let before = column(space(own));
+        let lines_of = || text[block.clone()].lines();
+        // Tabs stay tabs; where both are mixed, only spaces keep what stands below what.
+        let tabs = |space: &str| space.chars().all(|c| c == '\t');
+        let start = |line: &str| line.len() - line.trim_start().len();
+        let tabs = tabs(&to) && lines_of().all(|line| tabs(&line[..start(line)]));
+        let (sign, wide) = if tabs { ("\t", TAB) } else { (" ", 1) };
+        let mut moved = String::new();
+        for line in lines_of() {
+            let content = line.trim_start();
+            let deep = column(&to) + column(line).saturating_sub(before);
+            let line = match content {
+                "" => String::new(),
+                _ => format!("{}{content}", sign.repeat(deep / wide)),
+            };
+            moved.push_str(&format!("\n{line}"));
+        }
+        let at = lines[end(target)].end;
+        // The line goes with its end, or with the one before it if it is the last one.
+        let behind = text[block.end..].find('\n').map(|n| block.end + n + 1);
+        let gone = match behind {
+            Some(behind) => block.start..behind,
+            None => text[..block.start].rfind('\n')?..block.end,
+        };
+        let changes = if gone.start < at && at < gone.end {
+            // It stays where it is, and only stands less deep.
+            vec![(block, moved[1..].to_owned())]
+        } else {
+            vec![(at..at, moved), (gone, String::new())]
+        };
+        let change = as_one(text, changes)?;
+        let mut next = text.to_owned();
+        next.replace_range(change.0.clone(), &change.1);
+        Mindmap::parse(&next).ok().map(|_| change)
     }
 
     /// What can stand at the byte `caret` of the text of a mind map: where a new line begins, and what a
@@ -452,6 +528,60 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "Garden\n  Spring\n    - Roses {.quiet detail=\"in \\\"March\\\"\"}\n\t* Straw\\-berries\n# note\n  Autumn {#fall}\n    Roses\n";
+
+    #[test]
+    fn a_concept_goes_to_another_one_with_what_hangs_on_it() {
+        let after = |text: &str, id: &str, onto: &str| {
+            let (range, with) = Mindmap::moved_onto(text, &Id::new(id), &Id::new(onto))?;
+            let mut text = text.to_owned();
+            text.replace_range(range, &with);
+            Some(text)
+        };
+        let text = "T\n  A\n    a\n      deep\n  # note\n  B\n    b\n  C";
+        for (id, onto, then) in [
+            (
+                "a",
+                "B",
+                "T\n  A\n  # note\n  B\n    b\n    a\n      deep\n  C",
+            ),
+            (
+                "A",
+                "C",
+                "T\n  # note\n  B\n    b\n  C\n    A\n      a\n        deep",
+            ),
+            (
+                "C",
+                "b",
+                "T\n  A\n    a\n      deep\n  # note\n  B\n    b\n      C",
+            ),
+            (
+                "deep",
+                "T",
+                "T\n  A\n    a\n  # note\n  B\n    b\n  C\n  deep",
+            ),
+            (
+                "deep",
+                "A",
+                "T\n  A\n    a\n    deep\n  # note\n  B\n    b\n  C",
+            ),
+        ] {
+            assert_eq!(after(text, id, onto).as_deref(), Some(then), "{id} {onto}");
+        }
+        // Neither the middle, nor to where it hangs, nor on itself.
+        for (id, onto) in [
+            ("T", "A"),
+            ("A", "T"),
+            ("A", "deep"),
+            ("A", "A"),
+            ("x", "A"),
+        ] {
+            assert_eq!(after(text, id, onto), None, "{id} {onto}");
+        }
+        // Those before it can stand deeper than the last one.
+        let uneven = "T\n\tA\n\t\t\ta\n\t\tb\n\tB\n";
+        let moved = after(uneven, "B", "A").unwrap();
+        assert_eq!(moved, "T\n\tA\n\t\t\ta\n\t\tb\n\t\tB\n");
+    }
 
     #[test]
     fn an_outline_is_read_and_written() {
