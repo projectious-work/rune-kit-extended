@@ -19,6 +19,8 @@ mod proofs;
 mod quantum;
 #[path = "drawings/syntax.rs"]
 mod syntax;
+#[path = "drawings/tikz.rs"]
+mod tikz;
 #[path = "drawings/timing.rs"]
 mod timing;
 #[path = "drawings/written.rs"]
@@ -34,7 +36,7 @@ use super::written::{COLUMN_ROWS, EDIT, Written, column};
 use super::{Gallery, Page, export, layout, phone, space};
 
 /// The pages, each with the identity that its keys begin with.
-const PAGES: [(Page, &str); 10] = [
+const PAGES: [(Page, &str); 11] = [
     (Page::Machines, "machines"),
     (Page::Syntax, "syntax"),
     (Page::MindMaps, "mind-maps"),
@@ -45,6 +47,7 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Proofs, "proofs"),
     (Page::Feynman, "feynman"),
     (Page::Quantum, "quantum"),
+    (Page::Tikz, "tikz"),
 ];
 
 /// What the line beside the buttons says until something happened.
@@ -185,6 +188,7 @@ impl Drawings {
             Page::Proofs => proofs::shelf(),
             Page::Feynman => feynman::shelf(),
             Page::Quantum => quantum::shelf(),
+            Page::Tikz => tikz::shelf(),
             _ => geometry::shelf(),
         };
         self.pages[at] = shelf.map(|shelf| Open {
