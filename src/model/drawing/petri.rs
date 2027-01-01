@@ -349,6 +349,23 @@ fn dots(count: u32) -> Vec<[f32; 2]> {
     out
 }
 
+impl PetriNet {
+    /// How much there is of each, for those who do not see the drawing.
+    fn summary(&self, pen: &Sketch<'_>) -> String {
+        let tokens: u64 = self.now.iter().map(|n| u64::from(*n)).sum();
+        let values = [
+            ("places", self.places.len().to_string()),
+            ("transitions", self.gates.len().to_string()),
+            ("tokens", tokens.to_string()),
+        ];
+        let values = values
+            .each_ref()
+            .map(|(name, value)| (*name, value.as_str()));
+        let said = "Places: {places}, transitions: {transitions}, tokens: {tokens}";
+        pen.words(said, &values)
+    }
+}
+
 impl Picture for PetriNet {
     fn sketch(&self, pen: &mut Sketch<'_>) {
         let space = pen.spacing();
@@ -445,16 +462,6 @@ impl Picture for PetriNet {
             let detail = self.gate_detail(at, can, pen);
             pen.part(&gate.id, gate.name.clone(), detail, area);
         }
-        let tokens: u64 = self.now.iter().map(|n| u64::from(*n)).sum();
-        let values = [
-            ("places", count.to_string()),
-            ("transitions", self.gates.len().to_string()),
-            ("tokens", tokens.to_string()),
-        ];
-        let values = values
-            .each_ref()
-            .map(|(name, value)| (*name, value.as_str()));
-        let said = "Places: {places}, transitions: {transitions}, tokens: {tokens}";
-        pen.summarize(pen.words(said, &values));
+        pen.summarize(self.summary(pen));
     }
 }

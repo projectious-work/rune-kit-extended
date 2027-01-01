@@ -204,74 +204,7 @@ impl Circuit {
         }
         let below = text[below..].find('\n').map_or(text.len(), |at| below + at);
 
-        let all = circuit.parts.iter().filter(|other| other.id != *id);
-        let terminals: Vec<_> = all.clone().flat_map(CircuitPart::terminals).collect();
-        let bodies: Vec<_> = all.chain([&moved]).flat_map(body).collect();
-        let mut added = Vec::new();
-        for (from, to) in part.terminals().into_iter().zip(moved.terminals()) {
-            let ends =
-                |wire: &Wire| [wire.points.first(), wire.points.last()].map(|p| p == Some(&from));
-            let here: Vec<_> = (0..wires.len())
-                .filter(|w| meets(&wires[*w].points, from))
-                .collect();
-            let parts = terminals.iter().filter(|at| **at == from).count();
-            if here.is_empty() && parts == 0 {
-                continue;
-            }
-            // Everything that a new way should keep away from, but for the wire that is changed.
-            let others = |without: Option<usize>| {
-                let wires = wires
-                    .iter()
-                    .enumerate()
-                    .filter(|(at, _)| Some(*at) != without);
-                let lines = wires.map(|(_, wire)| wire.points.as_slice());
-                let lines = lines.chain(added.iter().map(Vec::as_slice));
-                let mut others = Others {
-                    ends: moved.terminals(),
-                    joined: terminals.clone(),
-                    lines: bodies.clone(),
-                };
-                for line in lines {
-                    others.joined.extend(line.first());
-                    others.joined.extend(line.last());
-                    others
-                        .lines
-                        .extend(line.windows(2).map(|pair| [pair[0], pair[1]]));
-                }
-                others.ends.extend(&others.joined);
-                others
-            };
-            let follows = match here.as_slice() {
-                [one] if parts == 0 && ends(&wires[*one]) != [false; 2] => {
-                    let others = others(Some(*one));
-                    let mut points = wires[*one].points.clone();
-                    let last = ends(&wires[*one])[1];
-                    if last {
-                        points.reverse();
-                    }
-                    followed(&points, to, &others).map(|mut points| {
-                        if last {
-                            points.reverse();
-                        }
-                        (*one, points)
-                    })
-                }
-                _ => None,
-            };
-            if let Some((at, points)) = follows {
-                wires[at].points = points;
-                wires[at].changed = true;
-                continue;
-            }
-            if here.iter().any(|w| meets(&wires[*w].points, to)) {
-                // It only went along its wire.
-                continue;
-            }
-            let others = others(None);
-            let best = ways(from, to).into_iter().map(|way| simple(way, &[]));
-            let best = best.filter(|way| way.iter().flatten().all(inside));
-            added.push(best.min_by_key(|way| others.cost(way, &[from, to]))?);
-        }
+        let added = rewired(&circuit, [part, &moved], &mut wires)?;
         for wire in wires.iter().filter(|wire| wire.changed) {
             if wire.points.len() > 1 {
                 changes.push((wire.at.clone(), said(&wire.points)));
@@ -293,6 +226,86 @@ impl Circuit {
         next.replace_range(change.0.clone(), &change.1);
         Circuit::parse(&next).ok().map(|_| change)
     }
+}
+
+/// Leads the wires at the old ends of a part to its new ones, and gives the new wires that it takes.
+/// `None` if one of them would leave the grid.
+fn rewired(
+    circuit: &Circuit,
+    [part, moved]: [&CircuitPart; 2],
+    wires: &mut [Wire],
+) -> Option<Vec<Vec<GridPoint>>> {
+    let far = super::FARTHEST_GRID_POINT;
+    let inside = |v: &i32| (-far..=far).contains(v);
+    let all = circuit.parts.iter().filter(|other| other.id != part.id);
+    let terminals: Vec<_> = all.clone().flat_map(CircuitPart::terminals).collect();
+    let bodies: Vec<_> = all.chain([moved]).flat_map(body).collect();
+    let mut added = Vec::new();
+    for (from, to) in part.terminals().into_iter().zip(moved.terminals()) {
+        let ends =
+            |wire: &Wire| [wire.points.first(), wire.points.last()].map(|p| p == Some(&from));
+        let here: Vec<_> = (0..wires.len())
+            .filter(|w| meets(&wires[*w].points, from))
+            .collect();
+        let parts = terminals.iter().filter(|at| **at == from).count();
+        if here.is_empty() && parts == 0 {
+            continue;
+        }
+        // Everything that a new way should keep away from, but for the wire that is changed.
+        let others = |without: Option<usize>| {
+            let wires = wires
+                .iter()
+                .enumerate()
+                .filter(|(at, _)| Some(*at) != without);
+            let lines = wires.map(|(_, wire)| wire.points.as_slice());
+            let lines = lines.chain(added.iter().map(Vec::as_slice));
+            let mut others = Others {
+                ends: moved.terminals(),
+                joined: terminals.clone(),
+                lines: bodies.clone(),
+            };
+            for line in lines {
+                others.joined.extend(line.first());
+                others.joined.extend(line.last());
+                others
+                    .lines
+                    .extend(line.windows(2).map(|pair| [pair[0], pair[1]]));
+            }
+            others.ends.extend(&others.joined);
+            others
+        };
+        let follows = match here.as_slice() {
+            [one] if parts == 0 && ends(&wires[*one]) != [false; 2] => {
+                let others = others(Some(*one));
+                let mut points = wires[*one].points.clone();
+                let last = ends(&wires[*one])[1];
+                if last {
+                    points.reverse();
+                }
+                followed(&points, to, &others).map(|mut points| {
+                    if last {
+                        points.reverse();
+                    }
+                    (*one, points)
+                })
+            }
+            _ => None,
+        };
+        if let Some((at, points)) = follows {
+            wires[at].points = points;
+            wires[at].changed = true;
+            continue;
+        }
+        if here.iter().any(|w| meets(&wires[*w].points, to)) {
+            // It only went along its wire.
+            continue;
+        }
+        let others = others(None);
+        let best = ways(from, to).into_iter().map(|way| simple(way, &[]));
+        let best = best.filter(|way| way.iter().flatten().all(inside));
+        added.push(best.min_by_key(|way| others.cost(way, &[from, to]))?);
+    }
+    Some(added)
 }
 
 /// A wire whose first end goes to another place. `None` if something joins its first piece, which
