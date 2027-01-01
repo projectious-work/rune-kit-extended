@@ -3,13 +3,13 @@
 
 use std::ops::Range;
 
-use super::super::rapier::prelude::{
+use super::rapier::prelude::{
     ActiveCollisionTypes, ActiveEvents, ColliderBuilder, SoftBodyBuilder, SoftBodyCellModel,
     SoftBodyEdgeKind, SoftBodyHandle, SoftBodyMaterial, SpringCoefficients, Vector,
 };
-use super::super::{FACE, Point, Turn, UPRIGHT, soft_ball, soft_block, soft_cloth, to_rotation};
-use super::{World, size_of, vector};
-use crate::physics::MAX_SOFT_POINTS;
+use super::world::World;
+use super::{FACE, Point, Turn, UPRIGHT, soft_ball, soft_block, soft_cloth, to_rotation, vector};
+use crate::physics::{MAX_SOFT_POINTS, size_of};
 use crate::{Digest, SimError};
 
 /// How many oscillations a second a soft body may spring back with.
@@ -386,7 +386,7 @@ impl<K: Clone + Ord> World<K> {
     fn pieces<'a>(
         &'a self,
         pieces: &'a [SoftBodyHandle],
-    ) -> impl Iterator<Item = &'a super::super::rapier::prelude::SoftBody> {
+    ) -> impl Iterator<Item = &'a super::rapier::prelude::SoftBody> {
         pieces
             .iter()
             .filter_map(|piece| self.physics.soft_bodies.get(*piece))

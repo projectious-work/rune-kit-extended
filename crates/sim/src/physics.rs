@@ -1,4 +1,4 @@
-//! Rigid bodies and questions about collisions, in two and in three dimensions (features
+//! Rigid bodies, joints, figures that walk, vehicles and questions about collisions, in two and in three dimensions (features
 //! `physics-2d` and `physics-3d`), on *Rapier*.
 //!
 //! Both modules have the same names. Lengths are metres, masses kilograms, times seconds; +Y is up.
@@ -7,7 +7,7 @@
 //! The solver runs with `enhanced-determinism`: the same calls in the same order give the same
 //! bits on every platform whose floating point follows IEEE 754.
 
-// `world.rs` is compiled for each number of dimensions.
+// `world.rs` and its neighbours are compiled for each number of dimensions.
 #![cfg_attr(
     all(feature = "physics-2d", feature = "physics-3d"),
     allow(
@@ -25,5 +25,25 @@ pub mod d3;
 pub const MAX_BODIES: usize = 20_000;
 /// The most points that all soft bodies of a world have together.
 pub const MAX_SOFT_POINTS: usize = 10_000;
+/// The most joints in a world.
+pub const MAX_JOINTS: usize = 20_000;
+/// The most forms that a world takes in.
+pub const MAX_FORMS: usize = 10_000;
+/// The most points and the most faces of a mesh. A hull takes a hundredth of it.
+pub const MAX_CORNERS: usize = 1_000_000;
+/// The most parts of a group.
+pub const MAX_PARTS: usize = 1_000;
+/// The most wheels of a vehicle.
+pub const MAX_WHEELS: usize = 64;
+/// The most threads that a world starts.
+#[cfg(feature = "physics-threads")]
+pub const MAX_THREADS: usize = 256;
 /// The largest distance, speed or size that a world takes, far below where `f32` loses its use.
 pub const MAX_NUMBER: f32 = 1.0e6;
+
+/// A size that is neither too small nor too large to compute with.
+fn size_of(number: f32, what: &'static str) -> Result<f32, crate::SimError> {
+    let fits = (1.0e-4..=MAX_NUMBER).contains(&number);
+    fits.then_some(number)
+        .ok_or(crate::SimError::InvalidNumber { what })
+}

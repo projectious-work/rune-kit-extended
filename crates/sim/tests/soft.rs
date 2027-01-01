@@ -272,6 +272,25 @@ fn sft011_a_run_repeats_to_the_bit() {
     assert_eq!(again.latest().digest, run.latest().digest);
 }
 
+#[test]
+fn sft012_a_copy_goes_on_to_the_bit() {
+    let digest = |world: &d3::World<u8>| {
+        let mut digest = Digest::default();
+        world.digest(&mut digest);
+        digest.value()
+    };
+    let mut world = Yard::new().0;
+    for _ in 0..90 {
+        world.step();
+    }
+    let mut copy = world.clone();
+    for step in 0..120 {
+        assert_eq!(world.step(), copy.step());
+        assert_eq!(digest(&world), digest(&copy), "step {step}");
+        assert_eq!(world.torn(), copy.torn());
+    }
+}
+
 /// How long a step with many points takes: `cargo test --release -- --ignored --nocapture sft_speed`.
 #[test]
 #[ignore = "a measurement, not a check"]

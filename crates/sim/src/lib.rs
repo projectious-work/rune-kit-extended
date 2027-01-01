@@ -59,6 +59,8 @@ pub mod physics;
 pub mod regions;
 #[cfg(feature = "together")]
 pub mod together;
+#[cfg(feature = "tree")]
+pub mod tree;
 
 pub use clock::{Advance, MAX_FRAME, SPEEDS, STEPS, SimClock, SimTime};
 pub use digest::Digest;

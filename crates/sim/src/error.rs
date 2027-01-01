@@ -54,6 +54,30 @@ pub enum SimError {
     /// The state has not come from the server yet.
     #[error("the state has not come from the server yet")]
     NotJoined,
+    /// A node cannot stand below itself.
+    #[error("a node cannot stand below itself")]
+    Cycle,
+    /// The points of a shape, or the parts of a branch, do not fit together.
+    #[error("the shape is not valid: {reason}")]
+    InvalidShape {
+        /// What is wrong.
+        reason: &'static str,
+    },
+    /// The body is of a kind that cannot do this.
+    #[error("the body must be {needed}")]
+    WrongKind {
+        /// The kind that is needed.
+        needed: &'static str,
+    },
+    /// A moment does not belong to this run.
+    #[error("the moment does not belong to this run")]
+    UnknownMoment,
+    /// Steps that were made again gave another state, so the model is not repeatable.
+    #[error("step {tick} gave another state when it was repeated")]
+    Diverged {
+        /// The first such step.
+        tick: u64,
+    },
 }
 
 impl SimError {
@@ -71,6 +95,11 @@ impl SimError {
             SimError::UnknownId => "unknown_id",
             SimError::InvalidMessage { .. } => "invalid_message",
             SimError::NotJoined => "not_joined",
+            SimError::Cycle => "cycle",
+            SimError::InvalidShape { .. } => "invalid_shape",
+            SimError::WrongKind { .. } => "wrong_kind",
+            SimError::UnknownMoment => "unknown_moment",
+            SimError::Diverged { .. } => "diverged",
         }
     }
 }
