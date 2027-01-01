@@ -2,7 +2,7 @@
 
 use rune::{El, Tx, col, row};
 use rune_kit_extended::model::chess::{
-    ChessGame, ChessLimits, ChessMark, ChessPosition, ChessSide, Square,
+    ChessGame, ChessLimits, ChessMark, ChessPosition, ChessSide, Ply, Square,
 };
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::chess::{ChessDiagram, ChessEvent, ChessState, ChessView};
@@ -35,18 +35,16 @@ queens go.}) 8... c6 9. Bg5 b5? 10. Nxb5! cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. 
 {[%csl Re8]} 1-0
 "#;
 
-/// Texts with a game.
-static GAME: Kind<ChessGame> = Kind {
+/// Texts with games. The page shows the first one.
+static GAME: Kind<Vec<ChessGame>> = Kind {
     label: "Game in PGN",
     read: |text| {
         let read = ChessGame::parse(text, &ChessLimits::default());
         let mut games = read.map_err(|error| error.mistake(text, &str::to_owned))?;
-        // The page shows one game, also of a text with several, and an empty one of an empty text.
-        Ok(if games.is_empty() {
-            ChessGame::default()
-        } else {
-            games.swap_remove(0)
-        })
+        if games.is_empty() {
+            games.push(ChessGame::default());
+        }
+        Ok(games)
     },
     suggest: |text, caret| ChessGame::suggest(text, caret, &str::to_owned),
     hints: |_| ChessGame::hints(&str::to_owned),
@@ -91,7 +89,9 @@ const PRINTED: [(&str, &str, &str); 4] = [
 pub struct Chess {
     games: [ChessState; 2],
     /// The text of each game. A move on the board is written into it.
-    texts: [Written<ChessGame>; 2],
+    texts: [Written<Vec<ChessGame>>; 2],
+    /// The games of each text when it was last without a mistake, and the place that was shown then.
+    read: [(Vec<ChessGame>, Ply); 2],
     printed: Several<Printed>,
     /// What the user did last with each.
     said: [String; 2],
@@ -104,7 +104,8 @@ impl Chess {
             Written::new(&GAME, OPERA.trim_start()).with_help(),
             Written::new(&GAME, ChessGame::default().pgn()),
         ];
-        let mut opera = ChessState::new("chess-game", texts[0].read()?);
+        let games = texts[0].read()?;
+        let mut opera = ChessState::new("chess-game", games.first()?.clone());
         let seventh = opera.game().main_line().get(12).copied()?;
         opera.go_to(seventh);
         let both = [ChessSide::White, ChessSide::Black];
@@ -114,6 +115,7 @@ impl Chess {
                 ChessState::new("chess-board", ChessGame::default()).plays(&both),
             ],
             texts,
+            read: [(games, seventh), (vec![ChessGame::default()], Ply::START)],
             printed: Several::new(&POSITION, PRINTED.map(|(_, _, text)| text))?,
             said: [
                 "Press a move, or go through the game with the arrow keys.".into(),
@@ -124,22 +126,38 @@ impl Chess {
 
     /// Shows the text of a game after a change, at the move before the caret.
     fn typed(&mut self, at: usize) {
-        let Some(game) = self.texts[at].read() else {
+        let Some(games) = self.texts[at].read() else {
             return;
         };
+        let Some(game) = games.first().cloned() else {
+            return;
+        };
+        self.read[at].0 = games;
         let (text, caret) = (self.texts[at].text(), self.texts[at].draft.caret());
         let place = ChessGame::place_at(text, caret, &ChessLimits::default());
         self.games[at].edit(|own| *own = game);
         if let Some(place) = place {
             self.games[at].go_to(place);
         }
+        self.read[at].1 = self.games[at].at();
         self.said[at] = "Shown: the move before the caret".into();
     }
 
-    /// Writes what was done on the board into the text.
-    fn write(&mut self, at: usize) {
-        self.texts[at].rewrite(&self.games[at].game().pgn());
-        self.texts[at].draft.set_mistake(None);
+    /// Writes what was done on the board into the text, in front of its further games. While the text has
+    /// a mistake, the board goes back instead, and the answer is `false`.
+    fn write(&mut self, at: usize) -> bool {
+        let (games, place) = &mut self.read[at];
+        if self.texts[at].draft.mistake().is_some() {
+            let (first, place) = (games.first().cloned().unwrap_or_default(), *place);
+            self.games[at].edit(|own| *own = first);
+            self.games[at].go_to(place);
+            return false;
+        }
+        games.splice(..1, [self.games[at].game().clone()]);
+        *place = self.games[at].at();
+        let all: Vec<String> = games.iter().map(ChessGame::pgn).collect();
+        self.texts[at].rewrite(&all.join("\n"));
+        true
     }
 }
 
@@ -154,9 +172,12 @@ fn own_mut(g: &mut Gallery) -> &mut Chess {
 
 fn told<const N: usize>(g: &mut Gallery, event: ChessEvent, _: &mut Tx) {
     let own = own_mut(g);
-    if matches!(event, ChessEvent::Played(_) | ChessEvent::Changed) {
-        own.write(N);
+    let changed = matches!(event, ChessEvent::Played(_) | ChessEvent::Changed);
+    if changed && !own.write(N) {
+        own.said[N] = "Correct the text first; the move was taken back.".into();
+        return;
     }
+    own.read[N].1 = own.games[N].at();
     let san = |at| own.games[N].game().san(at);
     own.said[N] = match event {
         ChessEvent::Played(at) => format!("Played: {}", san(at)),

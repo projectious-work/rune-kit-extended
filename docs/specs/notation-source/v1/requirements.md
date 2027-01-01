@@ -32,7 +32,8 @@ prevails for them.
 - **NTS-010** Each example of the 15 pages SHALL follow its text with each change. A button SHALL bring back the first text.
 - **NTS-011** IF a text has a mistake, THEN the page SHALL say the mistake and keep the last drawing.
 - **NTS-012** WHEN the user changes the drawing itself, such as by a move on the chess board or a bit in a register, the text SHALL
-  follow as one step of undo.
+  follow as one step of undo. Further games of the text SHALL stay. WHILE the text has a mistake, a move SHALL be taken back, the
+  text SHALL stay as it is, and the page SHALL say so.
 - **NTS-013** One example of each page SHALL begin with its help open. Where a page lists many small examples, a button SHALL open the
   text of one.
 - **NTS-014** At a width of 360 points the text SHALL stand below the drawing, or a button SHALL switch between both.

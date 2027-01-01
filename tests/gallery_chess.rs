@@ -12,7 +12,7 @@ use std::path::Path;
 
 use app::{Appearance, Gallery, Theme};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
-use rune::{Env, Runtime};
+use rune::{Env, Key, KeyEvent, Runtime};
 
 fn rest(rt: &mut Runtime<Gallery>) {
     for _ in 0..40 {
@@ -71,6 +71,62 @@ fn the_page_goes_through_a_game_and_plays_one() {
         }
     }
     assert_eq!(said(&rt, "chess-board/said"), "Played: e5");
+}
+
+/// `NTS-012`: a move on the board stands in the text, in front of its further games, and takes nothing
+/// away from a text with a mistake.
+#[test]
+fn a_move_keeps_the_rest_of_the_text() {
+    let mut rt = open(false, (1200, 3000));
+    // The field of the board is the second one with this name.
+    let text = |rt: &Runtime<Gallery>| {
+        fn look(node: &serde_json::Value, found: &mut Vec<String>) {
+            if node["name"] == "Game in PGN" && node["value"].is_string() {
+                found.push(node["value"].as_str().unwrap().to_owned());
+            }
+            for child in node["children"].as_array().into_iter().flatten() {
+                look(child, found);
+            }
+        }
+        let tree = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+        let mut found = Vec::new();
+        look(&tree, &mut found);
+        assert_eq!(found.len(), 2);
+        found.remove(1)
+    };
+    let said = |rt: &Runtime<Gallery>| {
+        let details = rt.element_details("chess-board/said").unwrap();
+        details.displayed_text().unwrap_or_default().to_owned()
+    };
+    let write = |rt: &mut Runtime<Gallery>, words: &str| {
+        rt.click("chess-board/pgn/text");
+        let mut all = KeyEvent::from(Key::Command('a'));
+        all.mods.ctrl = true;
+        rt.key(all);
+        rt.paste(words);
+        rt.key(KeyEvent::from(Key::Escape));
+        rest(rt);
+    };
+    let play = |rt: &mut Runtime<Gallery>, squares: [&str; 2]| {
+        for square in squares {
+            rt.click(&format!("chess-board/square/{square}"));
+            rest(rt);
+        }
+    };
+    write(&mut rt, "1. e4 e5 * 1. d4 *");
+    rt.click("chess-board/last");
+    rest(&mut rt);
+    play(&mut rt, ["g1", "f3"]);
+    assert!(text(&rt).contains("1. e4 e5 2. Nf3 *"), "{}", text(&rt));
+    assert!(text(&rt).contains("1. d4 *"), "{}", text(&rt));
+    write(&mut rt, "1. e4 e5 2. Nf3 Xx");
+    play(&mut rt, ["b8", "c6"]);
+    assert_eq!(text(&rt), "1. e4 e5 2. Nf3 Xx");
+    assert!(
+        said(&rt).starts_with("Correct the text first"),
+        "{}",
+        said(&rt)
+    );
 }
 
 #[test]

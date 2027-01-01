@@ -602,7 +602,7 @@ impl Page {
             Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
             Page::Algorithms => about("algorithms", "Algorithms", &signs::PSEUDOCODE, "Pseudocode with numbered lines, blocks and formulas, to read and to walk through."),
             Page::References => about("references", "References", &signs::THEOREM, "Theorems, proofs, formulas, figures and tables with numbers, and references that follow them."),
-            Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Sequences of proteins or genes below each other, shaded by what they share."),
+            Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Proteins or genes row by row, shaded by what they share."),
             Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
             Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
             Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
