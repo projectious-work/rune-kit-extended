@@ -25,6 +25,7 @@
 |---|---|---|
 | `TXC-001`, `TXC-002`, `TXC-006` | test | `tests/math_typesetting.rs`; for documents `tests/document_formulas.rs` |
 | `TXC-003`, `TXC-005` | test | `tests/algorithms.rs` |
+| `TXC-007` | test | `tests/drawings.rs` |
 | `TXC-004` | test | `tests/comments.rs` |
 | `TXC-010` | test | `tests/gallery_copying.rs` |
 | `TXC-001`, `TXC-002` | demonstration | The web gallery in Chromium, with the mouse and with a finger |

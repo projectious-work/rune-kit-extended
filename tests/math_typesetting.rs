@@ -293,7 +293,7 @@ fn mth021_what_is_no_formula_stays_in_the_text() {
     let line = math_line(r"a $\frac{1$ b $x$ \$c", style, kit.c.text_strong, &kit);
     let shown = line.text.as_ref().map(|t| t.content.to_string());
     // A formula that can be read is there with its source too, for a copy; its picture stands over it.
-    assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b $x$ $c"));
+    assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b $x$ \$c"));
 }
 
 /// What a triple click at this place selects and Ctrl+C copies.
@@ -330,7 +330,7 @@ fn txc001_a_formula_is_copied_as_its_source() {
 #[test]
 fn txc002_a_line_is_copied_as_it_is_written() {
     const START: &str = "Energie $E = mc^2$";
-    let text = "Energie $E = mc^2$ in J, $$a\n+ b$$ und \\$5";
+    let text = "Energie $E = mc^2$ in J, $$a\n+ b$$ und \\$5$y$ \\$";
     let view = |text: &&str, _: &mut Cx<&str>| {
         let kit = Kit::neutral(false);
         let style = TextStyle::new(14.0, 400.0);
@@ -346,7 +346,7 @@ fn txc002_a_line_is_copied_as_it_is_written() {
         rt
     };
     let mut rt = open();
-    assert_eq!(copied(&mut rt, (10.0, 12.0)), text.replace("\\$", "$"));
+    assert_eq!(copied(&mut rt, (10.0, 12.0)), text);
     let mut rt = open();
     // From the first letter to the end of the first formula.
     let style = TextStyle::new(14.0, 400.0);

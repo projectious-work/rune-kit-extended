@@ -7,6 +7,8 @@ mod export;
 #[cfg(feature = "stories")]
 mod story;
 
+use std::rc::Rc;
+
 use rune::{El, TextStyle, col, row, text};
 use rune_kit::Kit;
 
@@ -165,6 +167,7 @@ impl Look<'_> {
         let statement = Composed::line(line, self);
         let remark = Composed::remark(line.comment(), self);
         let said = self.said(line, number, current, &[statement.said(), remark.said()]);
+        let depth: Rc<str> = "    ".repeat(line.depth()).into();
         let mut words = row()
             .grow(1.0)
             .min_w(0.0)
@@ -175,11 +178,12 @@ impl Look<'_> {
             .child(
                 statement
                     .element(self, kit.c.text_base)
-                    .copy_prefix("    ".repeat(line.depth())),
+                    .copy_prefix(depth.clone()),
             );
         if !remark.is_empty() {
             // Its room is no gap, so that nothing opens between the two where they wrap.
-            let remark = remark.element(self, kit.c.text_muted);
+            // Where it stands below, a copy has it on a line of its own, as far in as the statement.
+            let remark = remark.element(self, kit.c.text_muted).copy_prefix(depth);
             words = words.child(row().max_w_full().pl(layout.space.group).child(remark));
         }
         // The lines beside a block show how far it goes; they touch from row to row.

@@ -211,6 +211,35 @@ fn txc003_the_lines_are_copied_with_their_formulas_as_source() {
     );
 }
 
+/// A comment that has no room beside its line is copied below it, as far in.
+#[test]
+fn txc003_a_comment_below_its_line_is_copied_as_far_in() {
+    let copy = |width: f32| {
+        let mut rt = open(app(SEARCH), (width, 1200.0));
+        let all = rt.elements();
+        let line = all.iter().find(|e| {
+            let words = e.text.as_deref().unwrap_or_default();
+            words.contains("$m$")
+        });
+        let [x, y, _, h] = line.unwrap().rect;
+        rt.pointer_down(x + 5.0, y + h / 2.0);
+        rt.pointer_up(x + 5.0, y + h / 2.0);
+        for letter in ['a', 'c'] {
+            let mut keys = KeyEvent::from(Key::Command(letter));
+            keys.mods.cmd = true;
+            rt.key(keys);
+            settle(&mut rt);
+        }
+        let copy = rt.take_copy_request().unwrap();
+        copy.content().text().to_owned()
+    };
+    let wide = copy(1400.0);
+    assert!(wide.contains("$\t        \u{25b7} the middle\n"), "{wide}");
+    let narrow = copy(380.0);
+    let below = "$r \\gets m - 1$\n            \u{25b7} go on in the left half";
+    assert!(narrow.contains(below), "{narrow}");
+}
+
 /// A line that is too much work is drawn shorter, and copied whole.
 #[test]
 fn txc005_a_line_that_is_drawn_shorter_is_copied_whole() {

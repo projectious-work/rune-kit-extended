@@ -8,12 +8,14 @@ them.
 - **TXC-001** The user SHALL be able to select a formula of its own as one sign, wherever they point at it. A copy SHALL be its source
   without the signs around it; in a document it SHALL be the source with `$$` on lines of their own.
 - **TXC-002** WHERE the application makes a text with formulas selectable, a copy of it, whole or in part, SHALL hold each formula as it
-  is written, with the signs around it.
+  is written, with the signs around it, and a dollar sign that opens no formula with its backslash.
 - **TXC-003** The user SHALL be able to select the lines of an algorithm together. A copy SHALL have one line for each, four spaces for
-  each step of depth, formulas as they are written, and no line numbers.
+  each step of depth, formulas as they are written, and no line numbers. WHERE a comment stands below its line because the
+  room is narrow, it SHALL be a line of its own with the same depth.
 - **TXC-004** The user SHALL be able to select the words of a comment.
 - **TXC-005** IF a text is drawn shorter than it is, THEN a copy SHALL hold all of it.
 - **TXC-006** What is selected SHALL stand on the selection color of the theme, a formula over its whole height.
+- **TXC-007** A picture, an SVG and a PDF SHALL show what the window shows, never the source of a formula beside it.
 
 ## The gallery
 

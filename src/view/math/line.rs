@@ -40,30 +40,50 @@ pub fn math_inline(formula: &Formula, size: f32, color: Color, kit: &Kit) -> (In
     (slot(formula, size), element)
 }
 
-/// A text as it is copied, and each formula with the place of its source among it.
+/// What is drawn in place of a part of a text.
+enum Drawn {
+    Formula(Formula),
+    /// A dollar sign, which stands behind a backslash where it opens no formula.
+    Dollar,
+}
+
+/// A text as it is copied, and the parts of it that are drawn in another way.
 struct Line {
     text: String,
-    formulas: Vec<(Range<usize>, Formula)>,
+    parts: Vec<(Range<usize>, Drawn)>,
 }
 
 impl Line {
     /// The text with each formula in words.
     fn said(&self, kit: &Kit) -> String {
         let mut said = self.text.clone();
-        for (at, formula) in self.formulas.iter().rev() {
-            said.replace_range(at.clone(), &math_words(formula, kit));
+        for (at, drawn) in self.parts.iter().rev() {
+            match drawn {
+                Drawn::Formula(formula) => {
+                    said.replace_range(at.clone(), &math_words(formula, kit));
+                }
+                Drawn::Dollar => said.replace_range(at.clone(), "$"),
+            }
         }
         said
+    }
+
+    fn formulas(&self) -> bool {
+        let formula = |(_, drawn): &(_, Drawn)| matches!(drawn, Drawn::Formula(_));
+        self.parts.iter().any(formula)
     }
 
     /// What is drawn as letters, and the rooms of the formulas among them.
     fn drawn(&self, size: f32) -> (String, Vec<(usize, InlineBox)>) {
         let mut words = String::with_capacity(self.text.len());
-        let mut boxes = Vec::with_capacity(self.formulas.len());
+        let mut boxes = Vec::with_capacity(self.parts.len());
         let mut from = 0;
-        for (at, formula) in &self.formulas {
+        for (at, drawn) in &self.parts {
             words.push_str(&self.text[from..at.start]);
-            boxes.push((words.len(), slot(formula, size)));
+            match drawn {
+                Drawn::Formula(formula) => boxes.push((words.len(), slot(formula, size))),
+                Drawn::Dollar => words.push('$'),
+            }
             from = at.end;
         }
         words.push_str(&self.text[from..]);
@@ -78,18 +98,27 @@ pub fn math_line_words(text: &str, kit: &Kit) -> String {
 
 fn read(text: &str) -> Line {
     let mut line = Line {
-        text: String::with_capacity(text.len()),
-        formulas: Vec::new(),
+        text: text.to_owned(),
+        parts: Vec::new(),
     };
+    let (mut at, mut formulas) = (0, 0);
     for part in math_parts(text) {
         match part {
-            MathPart::Words(words) => line.text.push_str(words),
+            MathPart::Words(words) => {
+                // The backslash before a dollar sign is in no part.
+                if words.starts_with('$') && text[at..].starts_with('\\') {
+                    line.parts.push((at..at + 2, Drawn::Dollar));
+                    at += 1;
+                }
+                at += words.len();
+            }
             MathPart::Formula { tex, style, source } => {
-                let room = line.formulas.len() < MOST;
-                let from = line.text.len();
-                line.text.push_str(source);
+                let from = at;
+                at += source.len();
+                let room = formulas < MOST;
                 if let Some(Ok(formula)) = room.then(|| math(tex, style)) {
-                    line.formulas.push((from..line.text.len(), formula));
+                    line.parts.push((from..at, Drawn::Formula(formula)));
+                    formulas += 1;
                 }
             }
         }
@@ -103,20 +132,20 @@ fn read(text: &str) -> Line {
 pub fn math_line(text_: &str, style: TextStyle, color: Color, kit: &Kit) -> El {
     let line = read(text_);
     let said = line.said(kit);
+    let formulas = line.formulas();
     let words = text(line.text)
         .font(style)
         .color(color)
         .selection_color(kit.selection());
-    let whole = line.formulas.iter().fold(words, |words, (at, formula)| {
+    let whole = line.parts.iter().fold(words, |words, (at, drawn)| {
+        let Drawn::Formula(formula) = drawn else {
+            return words.replace_range(at.clone(), "$");
+        };
         let drawing = formula_drawing(formula, style.size * WITHIN, color, style);
         let slot = slot(formula, style.size);
         in_place(words, at.clone(), slot, drawing.a11y_hidden())
     });
-    if line.formulas.is_empty() {
-        whole
-    } else {
-        whole.label(said)
-    }
+    if formulas { whole.label(said) } else { whole }
 }
 
 /// The width and height of [`math_line`] on one line, in points.

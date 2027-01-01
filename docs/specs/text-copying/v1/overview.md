@@ -39,6 +39,9 @@ with v0.2.1; names on buttons, tabs and in lists, where a press does something e
 - **Each view says it, not the window.** Rune can make every text of a window selectable at once. Then a drag on a button or a card
   would select words where it should move something.
 
+- **An algorithm is copied as it reads.** Its keywords may be in German and the commands around them are gone, so a dollar sign in its
+  words stays a dollar sign.
+
 ## Risks
 
 | Risk | Level | Response |
