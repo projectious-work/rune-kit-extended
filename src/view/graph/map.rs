@@ -94,7 +94,13 @@ impl NetworkMapState {
         if moved > 1 && 2 * moved > new.nodes().len() {
             self.board.forget();
         }
+        let origin = self.network.origin();
+        let there = self.board.place(origin);
         self.replace(new.clone());
+        if self.board.held() {
+            self.board.begin_at(self.network.origin());
+            self.board.stay(self.network.size(), origin, there);
+        }
     }
 
     fn replace(&mut self, network: Network) {

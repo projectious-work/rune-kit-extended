@@ -63,7 +63,8 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 - **DGM-035** WHEN a node is deleted, its links SHALL go too, and one undo SHALL bring back all of them.
 - **DGM-036** WHILE editing is on, an empty graph SHALL show the pane and the buttons instead of the preset.
 - **DGM-037** WHILE editing is on, a double press on the ground SHALL still fit, and a drag there SHALL still pan.
-- **DGM-038** A change that leads beyond `edited_most`, or to data that `DGM-021` refuses, SHALL be refused as a whole.
+- **DGM-038** A change that leads beyond `edited_most`, or to data that `DGM-021` refuses, SHALL be refused as a whole. An
+  undo SHALL bring back what the application gave, also beyond these limits.
 
 ## Quality
 

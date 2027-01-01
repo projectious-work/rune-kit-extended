@@ -345,3 +345,58 @@ fn gre_012_a_history_keeps_two_hundred_steps() {
     assert_eq!(steps, 200);
     assert_eq!(history.now().items()[0].name(), "4");
 }
+
+/// What the host gave comes back, also where it is longer than what a user may type.
+#[test]
+fn gre_010_undo_brings_back_long_names() {
+    fn back<G: Editable + Clone + PartialEq>(start: G, changes: [G::Change; 2]) {
+        let mut history = EditHistory::new(start.clone());
+        for change in changes {
+            history.apply(&change).expect("a change");
+            assert!(history.undo() && *history.now() == start);
+            assert!(history.redo() && history.undo());
+        }
+    }
+    let long = "x".repeat(MOST_GRAPH_NAME + 1);
+    let (id, name) = (id("a"), "Short".to_owned());
+    let changes = [
+        TreeChange::Rename {
+            id: id.clone(),
+            name: name.clone(),
+            detail: None,
+        },
+        TreeChange::Remove(vec![id.clone()]),
+    ];
+    let items = vec![TreeItem::new("a", &long), TreeItem::new("b", "B")];
+    back(Tree::new(items).expect("a tree"), changes);
+    let changes = [
+        NetworkChange::Rename {
+            id: id.clone(),
+            name: name.clone(),
+            group: None,
+        },
+        NetworkChange::Remove {
+            nodes: vec![id.clone()],
+            links: Vec::new(),
+        },
+    ];
+    let nodes = vec![NetworkNode::new("a", &long), NetworkNode::new("b", "B")];
+    let network = Network::new(nodes, &[], Arrangement::Circle);
+    back(network.expect("a network"), changes);
+    let changes = [
+        TopologyChange::Rename {
+            id: id.clone(),
+            name,
+        },
+        TopologyChange::Remove {
+            parts: vec![id],
+            connections: Vec::new(),
+        },
+    ];
+    let systems = vec![
+        System::new("a", &long, Health::Ok),
+        System::new("b", "B", Health::Ok),
+    ];
+    let topology = Topology::new(Vec::new(), systems, Vec::new());
+    back(topology.expect("a topology"), changes);
+}

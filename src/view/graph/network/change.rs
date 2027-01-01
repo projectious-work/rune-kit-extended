@@ -94,19 +94,20 @@ impl GraphData {
         &mut self,
         nodes: &[(usize, GraphNode)],
         links: &[(usize, GraphLink)],
+        takes_back: bool,
     ) -> Result<GraphChange, ModelError> {
         for (_, node) in nodes {
-            check_name(&node.name)?;
-            check_name(node.detail.as_deref().unwrap_or_default())?;
+            check_name(&node.name, takes_back)?;
+            check_name(node.detail.as_deref().unwrap_or_default(), takes_back)?;
         }
         for (_, link) in links {
-            check_name(link.label.as_deref().unwrap_or_default())?;
+            check_name(link.label.as_deref().unwrap_or_default(), takes_back)?;
         }
         for (count, most, limit) in [
             (self.nodes.len() + nodes.len(), MOST_NODES, "graph_nodes"),
             (self.links.len() + links.len(), MOST_LINKS, "graph_links"),
         ] {
-            if count > most {
+            if count > most && !takes_back {
                 return Err(ModelError::LimitExceeded { limit });
             }
         }
@@ -168,13 +169,23 @@ impl Editable for GraphData {
     type Change = GraphChange;
 
     fn apply(&mut self, change: &GraphChange) -> Result<GraphChange, ModelError> {
+        self.make(change, false)
+    }
+
+    fn take_back(&mut self, change: &GraphChange) -> Result<GraphChange, ModelError> {
+        self.make(change, true)
+    }
+}
+
+impl GraphData {
+    fn make(&mut self, change: &GraphChange, takes_back: bool) -> Result<GraphChange, ModelError> {
         match change {
-            GraphChange::Add { nodes, links } => self.add(nodes, links),
+            GraphChange::Add { nodes, links } => self.add(nodes, links, takes_back),
             GraphChange::Remove { nodes, links } => self.remove(nodes, links),
             GraphChange::Move(places) => self.put(places),
             GraphChange::Rename { id, name, detail } => {
-                check_name(name)?;
-                check_name(detail.as_deref().unwrap_or_default())?;
+                check_name(name, takes_back)?;
+                check_name(detail.as_deref().unwrap_or_default(), takes_back)?;
                 let node = self.node(id)?;
                 Ok(GraphChange::Rename {
                     id: id.clone(),
@@ -183,7 +194,7 @@ impl Editable for GraphData {
                 })
             }
             GraphChange::Label { id, label } => {
-                check_name(label.as_deref().unwrap_or_default())?;
+                check_name(label.as_deref().unwrap_or_default(), takes_back)?;
                 let mut links = self.links.iter_mut();
                 let link = links.find(|link| link.id == *id);
                 let link = link.ok_or_else(|| unknown(id))?;

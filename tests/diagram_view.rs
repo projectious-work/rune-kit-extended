@@ -723,6 +723,27 @@ fn j4_thousands_of_nodes_build_only_those_near_the_pane() {
     assert!(tree(&mut rt).contains("Node 9999"));
 }
 
+/// A zoomed graph keeps what is in the middle of its pane when the window changes its size.
+#[test]
+fn j3_another_size_of_the_window_keeps_the_middle() {
+    let mut rt = run(wide(40));
+    for _ in 0..3 {
+        click(&mut rt, "graph/in");
+    }
+    let off = |rt: &Runtime<App>| {
+        let ([x, y, w, h], [a, b, ..]) = (rect(rt, "graph/pane"), rect(rt, "graph/node/n20"));
+        [a - x - w / 2.0, b - y - h / 2.0]
+    };
+    let before = off(&rt);
+    rt.set_viewport((1_300.0, 1_100.0), 1.0);
+    settle(&mut rt);
+    let after = off(&rt);
+    assert!(
+        near(before[0], after[0]) && near(before[1], after[1]),
+        "{before:?} {after:?}"
+    );
+}
+
 #[test]
 fn j4_bad_data_is_refused_and_the_graph_stays() {
     let mut rt = run(app(true));

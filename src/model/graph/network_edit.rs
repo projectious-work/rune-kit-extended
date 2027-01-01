@@ -211,6 +211,7 @@ impl Network {
         &self,
         nodes: &[PlacedNode],
         links: &[PlacedLink],
+        takes_back: bool,
     ) -> Result<(Network, NetworkChange), ModelError> {
         if nodes.is_empty() && links.is_empty() {
             return Err(ModelError::InvalidDomain);
@@ -218,8 +219,8 @@ impl Network {
         check_points(nodes.iter().map(|new| &new.middle))?;
         check_points(links.iter().flat_map(|new| &new.way))?;
         for new in nodes {
-            check_name(new.node.name())?;
-            check_name(new.node.group_name().unwrap_or_default())?;
+            check_name(new.node.name(), takes_back)?;
+            check_name(new.node.group_name().unwrap_or_default(), takes_back)?;
         }
         let mut all = self.placed();
         let new = nodes
@@ -328,14 +329,28 @@ impl Editable for Network {
     ///
     /// [`MOST_GRAPH_NAME`]: super::MOST_GRAPH_NAME
     fn apply(&mut self, change: &NetworkChange) -> Result<NetworkChange, ModelError> {
+        self.make(change, false)
+    }
+
+    fn take_back(&mut self, change: &NetworkChange) -> Result<NetworkChange, ModelError> {
+        self.make(change, true)
+    }
+}
+
+impl Network {
+    fn make(
+        &mut self,
+        change: &NetworkChange,
+        takes_back: bool,
+    ) -> Result<NetworkChange, ModelError> {
         let (next, back) = match change {
-            NetworkChange::Add { nodes, links } => self.add(nodes, links)?,
+            NetworkChange::Add { nodes, links } => self.add(nodes, links, takes_back)?,
             NetworkChange::Remove { nodes, links } => self.remove(nodes, links)?,
             NetworkChange::Move { nodes, ways } => return self.move_nodes(nodes, ways),
             NetworkChange::Rename { id, name, group } => {
                 let at = self.position(id).ok_or_else(|| unknown(id))?;
-                check_name(name)?;
-                check_name(group.as_deref().unwrap_or_default())?;
+                check_name(name, takes_back)?;
+                check_name(group.as_deref().unwrap_or_default(), takes_back)?;
                 let mut nodes = self.placed();
                 let node = &mut nodes[at].0;
                 let back = NetworkChange::Rename {

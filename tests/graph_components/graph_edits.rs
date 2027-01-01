@@ -342,6 +342,48 @@ fn dgm_038_changes_fit_or_leave_no_trace() {
     }
 }
 
+/// What the host gave comes back, also where it is longer than what a user may type.
+#[test]
+fn dgm_038_undo_brings_back_long_names_and_many_nodes() {
+    let long = "x".repeat(MOST_GRAPH_NAME + 1);
+    let mut nodes: Vec<_> = (0..20_002)
+        .map(|n| GraphNode::new(format!("n{n}"), "Node", [0.0, n as f32]))
+        .collect();
+    nodes[0] = GraphNode::new("n0", &long, [0.0; 2]);
+    let start = GraphData::new(nodes, Vec::new()).unwrap();
+    let mut history = EditHistory::new(start.clone());
+    let rename = GraphChange::Rename {
+        id: Id::new("n0"),
+        name: "Short".into(),
+        detail: None,
+    };
+    let remove = GraphChange::Remove {
+        nodes: vec![Id::new("n0")],
+        links: Vec::new(),
+    };
+    for change in [rename, remove] {
+        history.apply(&change).unwrap();
+        let after = history.now().clone();
+        assert!(history.undo() && *history.now() == start);
+        assert!(history.redo() && *history.now() == after);
+        assert!(history.undo());
+    }
+}
+
+/// A change by someone else leaves the others where they are.
+#[test]
+fn dgm_030_a_change_from_outside_keeps_the_view() {
+    let mut rt = start();
+    click(&mut rt, "graph/in");
+    let before = place(&rt, "api");
+    let change = GraphChange::Move(vec![(Id::new("web"), [-200.0, -90.0])]);
+    rt.state.own.history.apply(&change).unwrap();
+    let own = &mut rt.state.own;
+    own.graph.show(&own.history);
+    settle(&mut rt);
+    assert!(near(place(&rt, "api"), before));
+}
+
 #[test]
 fn dgm_038_random_changes_go_back_to_where_they_began() {
     let id = |id: &str| Id::new(id);

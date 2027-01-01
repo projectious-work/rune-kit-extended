@@ -532,6 +532,7 @@ impl<S: 'static> GraphView<S> {
         let viewport = pane::viewport(&key, kit);
         let (corner, size) = content(&state.graph, node);
         state.board.begin_at(corner);
+        state.board.keep_middle(!hands.edits());
         state
             .board
             .measure(size, viewport, measures(kit).space.group, None);

@@ -41,8 +41,14 @@ impl GraphState {
                 self.board.forget();
             }
             let (corner, _) = content(&self.graph, self.node_size.get());
-            self.stays = Some((corner, self.board.place(corner)));
+            let there = self.board.place(corner);
+            self.stays = Some((corner, there));
             self.replace(graph);
+            if self.board.held() {
+                let (begin, size) = content(&self.graph, self.node_size.get());
+                self.board.begin_at(begin);
+                self.board.stay(size, corner, there);
+            }
         }
     }
 

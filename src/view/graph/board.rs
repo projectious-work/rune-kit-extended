@@ -38,6 +38,8 @@ pub(super) struct Board {
     slip: [f32; 2],
     /// The size of the pane for which the user chose the look; none where all of it shows.
     anchor: Option<[f32; 2]>,
+    /// Whether a pane that changes its size keeps its middle instead of its top left corner.
+    middle_stays: Cell<bool>,
     /// The line of buttons above the pane.
     pub(super) tools: Fold,
 }
@@ -122,6 +124,16 @@ impl Board {
         self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
     }
 
+    /// Keeps what is in the middle of the pane when it changes its size, and not its corner.
+    pub(super) fn keep_middle(&self, keeps: bool) {
+        self.middle_stays.set(keeps);
+    }
+
+    /// Whether the user chose the look, so that it is not that of all the content.
+    pub(super) fn held(&self) -> bool {
+        self.anchor.is_some()
+    }
+
     /// Says where the content begins, for one that does not begin at 0, 0.
     pub(super) fn begin_at(&self, origin: [f32; 2]) {
         self.origin.set(origin);
@@ -149,7 +161,8 @@ impl Board {
             bounds: CanvasBounds::Bounded,
         });
         // Rune holds the middle of the pane. When a list below it grows, the drawing must not move.
-        let moved = self.anchor.map_or([0.0; 2], |before| {
+        let anchor = self.anchor.filter(|_| !self.middle_stays.get());
+        let moved = anchor.map_or([0.0; 2], |before| {
             [0, 1].map(|i| (before[i] - viewport[i]) / 2.0)
         });
         self.shift.set(moved);
@@ -241,10 +254,19 @@ impl Board {
     pub(super) fn pin(&mut self, content: [f32; 2], at: [f32; 2], there: [f32; 2], tx: &mut Tx) {
         let geom = self.zoom.geom();
         self.measure(content, geom.viewport, geom.padding, None);
+        self.slip = [0.0; 2];
         let here = self.place(at);
         self.zoom
             .pan_by([there[0] - here[0], there[1] - here[1]], tx);
         // Rune keeps content that fits in the middle; the rest of the way is ours.
+        let here = self.place(at);
+        self.slip = [0, 1].map(|i| there[i] - here[i]);
+    }
+
+    /// Like [`Board::pin`] for content that changes outside of a handler of this view.
+    pub(super) fn stay(&mut self, content: [f32; 2], at: [f32; 2], there: [f32; 2]) {
+        let geom = self.zoom.geom();
+        self.measure(content, geom.viewport, geom.padding, None);
         let here = self.place(at);
         self.slip = [0, 1].map(|i| self.slip[i] + there[i] - here[i]);
     }

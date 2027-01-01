@@ -26,6 +26,8 @@ change = "GraphChange::{Add { nodes: Vec<(usize, GraphNode)>, links: Vec<(usize,
 state = "GraphState::show(&EditHistory<GraphData>)"
 view = "GraphView::on_edit(Fn(&mut S, GraphEdit<GraphChange>, &mut Tx))"
 
+history = "Editable::take_back(&Change) -> Result<Change, ModelError>, provided: an undo or redo brings back what exceeds the limits for what a user adds"
+
 [errors]
 codes = ["limit_exceeded (limit diagram_bytes, paragraph_effort, graph_name, graph_nodes or graph_links)", "duplicate_id", "unknown_id", "non_finite", "invalid_domain"]
 

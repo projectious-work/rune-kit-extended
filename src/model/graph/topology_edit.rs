@@ -155,6 +155,20 @@ impl Editable for Topology {
     ///
     /// [`MOST_GRAPH_NAME`]: super::MOST_GRAPH_NAME
     fn apply(&mut self, change: &TopologyChange) -> Result<TopologyChange, ModelError> {
+        self.make(change, false)
+    }
+
+    fn take_back(&mut self, change: &TopologyChange) -> Result<TopologyChange, ModelError> {
+        self.make(change, true)
+    }
+}
+
+impl Topology {
+    fn make(
+        &mut self,
+        change: &TopologyChange,
+        takes_back: bool,
+    ) -> Result<TopologyChange, ModelError> {
         let find = |id: &Id| self.parts().position(id).ok_or_else(|| unknown(id));
         let (mut groups, mut systems, mut links) = self.taken_apart();
         let count = groups.len();
@@ -174,7 +188,7 @@ impl Editable for Topology {
                     .filter_map(|(_, system)| system.detail.as_deref());
                 let labels = connections.iter().filter_map(|(_, link)| link.title());
                 for name in names.chain(details).chain(labels) {
-                    check_name(name)?;
+                    check_name(name, takes_back)?;
                 }
                 insert(&mut groups, more);
                 insert(&mut systems, new);
@@ -230,7 +244,7 @@ impl Editable for Topology {
                 }
             }
             TopologyChange::Rename { id, name } => {
-                check_name(name)?;
+                check_name(name, takes_back)?;
                 let at = find(id)?;
                 let old = if at < count {
                     &mut groups[at].name
@@ -243,7 +257,7 @@ impl Editable for Topology {
                 }
             }
             TopologyChange::Label { id, name } => {
-                check_name(name.as_deref().unwrap_or_default())?;
+                check_name(name.as_deref().unwrap_or_default(), takes_back)?;
                 let link = links.iter_mut().find(|link| link.id == *id);
                 let link = link.ok_or_else(|| unknown(id))?;
                 TopologyChange::Label {
