@@ -1200,7 +1200,7 @@ impl<'a> Sheet<'a> {
 /// How many ticks a scale needs to be read.
 const ENOUGH: usize = 3;
 /// The most letters that can be narrower than an ellipsis together.
-const NARROW: usize = 8;
+const NARROW: usize = 32;
 
 /// How often π is halved for a tick at most.
 const PARTS_OF_PI: i32 = 5;

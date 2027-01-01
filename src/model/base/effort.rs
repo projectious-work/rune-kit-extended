@@ -855,15 +855,15 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
     name_of(text, MARKS).0
 }
 
-/// The texts in one row of a table or on one card, of which a view shows many at the same time. Together they have at
-/// most as many marks that cost much as one name, and each of them at least [`RowTexts::LEAST`]. So a row
-/// looks the same wherever it stands in the view.
+/// The texts in one row of a table or on one card, of which a view shows many at the same time.
+/// Together they have about as many marks that cost much as one name, and each of them may have
+/// [`RowTexts::LEAST`]. So a row looks the same wherever it stands in the view.
 #[cfg(any(feature = "charts-core", feature = "operations"))]
 pub(crate) struct RowTexts(usize);
 
 #[cfg(any(feature = "charts-core", feature = "operations"))]
 impl RowTexts {
-    const LEAST: usize = 1;
+    const LEAST: usize = 3;
 
     pub(crate) fn new() -> RowTexts {
         RowTexts(MARKS)
@@ -1246,6 +1246,14 @@ mod tests {
             assert_eq!(row.next(text), text);
         }
         assert!(row.next(&format!("1,234 {dense}")).starts_with("1,234 "));
+        // So do everyday rows of scripts with many of these marks.
+        for texts in [
+            ["ఆంధ్ర ప్రదేశ్", "ఉత్తర ప్రాంతం", "అమ్మకాలు: 1,234"],
+            ["ရန်ကုန်မြို့", "မန္တလေး", "1,234 ကီလို"],
+        ] {
+            let mut row = RowTexts::new();
+            assert_eq!(texts.map(|text| row.next(text).into_owned()), texts);
+        }
     }
 
     #[test]
