@@ -152,8 +152,10 @@ fn spd002_what_stays_looks_like_what_is_made_anew() {
 #[test]
 fn spd002_only_what_changed_is_made_anew() {
     let mut scene = scene();
-    let mut view = View::default();
-    view.camera = Camera2::fit(scene.bounds().unwrap(), SIZE, 0.0);
+    let mut view = View {
+        camera: Camera2::fit(scene.bounds().unwrap(), SIZE, 0.0),
+        ..View::default()
+    };
     let first = view.draw(&scene, None);
     let count = first.sheets.len();
     view.camera.pan([30.0, 10.0]);

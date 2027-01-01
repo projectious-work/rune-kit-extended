@@ -65,7 +65,7 @@ mod tests {
         history.note(9, 4..8);
         let since = |history: &History, at| history.since(at).map(Iterator::collect::<Vec<_>>);
         assert_eq!(since(&history, 5), Some(vec![1..2, 4..8]));
-        assert_eq!(since(&history, 7), Some(vec![4..8]));
+        assert_eq!(since(&history, 7), Some(std::iter::once(4..8).collect()));
         assert_eq!(since(&history, 9), Some(Vec::new()));
         // Another copy of the scene had this one.
         assert_eq!(since(&history, 8), None);

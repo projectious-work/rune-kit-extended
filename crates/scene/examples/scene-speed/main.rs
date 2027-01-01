@@ -6,14 +6,16 @@
 //! `host` is the time for changing the scene, `view` that of Rune and the scene view, `paint` that
 //! of filling buffers and commands, `gpu` the wait until the graphics card is done.
 
-// The example measures; its numbers are small and known.
+// The example measures with the clock and is set by variables; its numbers are small and known.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
+    clippy::disallowed_methods,
     clippy::print_stdout
 )]
 
+mod lit;
 mod loads;
 
 use std::time::Instant;
