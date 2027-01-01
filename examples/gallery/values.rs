@@ -2,12 +2,19 @@
 //! the words that say why nothing can be drawn from them. A page turns its table into a chart; what it
 //! refuses leaves the chart as it is.
 
+use rune::{El, KeyEvent, Tx, col};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::ChartSpec;
-use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
+use rune_kit_extended::model::grid::{
+    CellChange, CellValue, ColumnSpec, Editor, EntryTable, RowSource,
+};
 use rune_kit_extended::model::time::Date;
-use rune_kit_extended::view::charts::ChartState;
+use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::charts::{ChartState, ValueMove};
 use rune_kit_extended::view::grid::EntryState;
+
+use super::patterns::words;
+use super::{Gallery, space};
 
 /// The length of a day on a time axis, which counts milliseconds.
 pub const DAY_MS: f64 = 86_400_000.0;
@@ -59,6 +66,11 @@ pub fn rows(table: &EntryTable) -> impl Iterator<Item = Row<'_>> {
 }
 
 impl<'a> Row<'a> {
+    /// Its place in the table, among the empty rows too.
+    pub fn place(self) -> usize {
+        self.at
+    }
+
     pub fn text(self, column: usize) -> Option<&'a str> {
         match self.cells.get(column)? {
             CellValue::Text(text) => Some(text),
@@ -160,4 +172,108 @@ pub fn draw(chart: &mut ChartState, spec: Result<ChartSpec, String>) -> Option<S
         chart.reset_viewport();
     }
     drawn.err()
+}
+
+/// How the values of a chart lie in its table, so that one that the user moved finds its cell.
+#[derive(Clone, Copy)]
+pub enum Order {
+    /// A column for each series, and the rows in the order of the table.
+    Listed,
+    /// The same with the rows in the order of their first column.
+    Sorted,
+    /// A row for each value, with the name of its series, its place and its height.
+    Grouped,
+}
+
+/// The cells of a value that the user moved (`value-dragging@v1`) and what shall stand there. `name` is
+/// that of the series in the table.
+pub fn cells_of(
+    table: &EntryTable,
+    order: Order,
+    name: &str,
+    moved: &ValueMove,
+) -> Option<Vec<(usize, usize, CellValue)>> {
+    let named = |row: &Row<'_>| row.text(0).unwrap_or_default().trim() == name.trim();
+    let row = match order {
+        Order::Listed => rows(table).nth(moved.index)?,
+        Order::Grouped => rows(table).filter(named).nth(moved.index)?,
+        Order::Sorted => {
+            let place = |row: Row<'_>| {
+                let day = row.date(0).map(|day| day.day_number() as f64);
+                day.or(row.number(0))
+            };
+            let mut all: Vec<_> = rows(table).filter_map(|r| Some((place(r)?, r))).collect();
+            all.sort_by(|a, b| a.0.total_cmp(&b.0));
+            all.get(moved.index)?.1
+        }
+    };
+    let value = cell(moved.to.y, number);
+    // The cell still has what the chart shows.
+    let holds = |at: usize| row.number(at) == moved.from.y;
+    if let Order::Grouped = order {
+        if row.number(1) != Some(moved.from.x) || !holds(2) {
+            return None;
+        }
+        let place = (row.at, 1, number(moved.to.x));
+        return Some(vec![place, (row.at, 2, value)]);
+    }
+    let mut columns = table.columns().iter().skip(1);
+    let at = 1 + columns.position(|c| c.id.as_str() == name || c.title == name)?;
+    holds(at).then(|| vec![(row.at, at, value)])
+}
+
+/// Writes into cells as one step that the table takes back. Whether something is different now. While
+/// the table has a mistake, the drawing shows other rows than the table, and nothing is written.
+pub fn write(state: &mut EntryState, cells: &[(usize, usize, CellValue)]) -> bool {
+    if state.mistake().is_some() {
+        return false;
+    }
+    let table = state.table();
+    let change = |(row, column, after): &(usize, usize, CellValue)| {
+        let before = table.rows().nth(*row)?.get(*column)?.clone();
+        Some(CellChange {
+            row: table.id(*row).clone(),
+            column: table.columns().get(*column)?.id.clone(),
+            before,
+            after: after.clone(),
+        })
+    };
+    let changes: Vec<CellChange> = cells.iter().filter_map(change).collect();
+    let mut done = false;
+    state.change(|table| done = table.apply(&changes));
+    done
+}
+
+/// What a page says below a chart whose values the user moves.
+pub const MOVES: &str = "Drag a value to change it, or choose it and press Alt with an arrow key. \
+    On a phone, tap it and pull its ring.";
+
+/// A drawing whose values the user moves into a table: the words that say how, and the keys that take a
+/// step back or do it again, as in the table itself. `step` does that, and `true` stands for back.
+pub fn movable(
+    k: &Kit,
+    drawing: El,
+    hint: &'static str,
+    step: impl Fn(&mut Gallery, bool) + 'static,
+) -> El {
+    let drawing = drawing.on_key(move |g: &mut Gallery, event: &KeyEvent, _: &mut Tx| {
+        let again = event.is_command('y') || (event.is_command('z') && event.mods.shift);
+        let asked = !event.mods.alt && (again || event.is_command('z'));
+        if asked {
+            step(g, !again);
+        }
+        asked
+    });
+    col()
+        .self_stretch()
+        .gap(space::of(k).related)
+        .child(drawing)
+        .child(words(k, hint))
+}
+
+/// Takes back the last step of a table, or does it again. Whether there was one.
+pub fn step(state: &mut EntryState, back: bool) -> bool {
+    let mut done = false;
+    state.change(|table| done = if back { table.undo() } else { table.redo() });
+    done
 }

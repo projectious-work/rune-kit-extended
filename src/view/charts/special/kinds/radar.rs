@@ -3,6 +3,7 @@
 use crate::model::chart::Radar;
 use crate::model::plot::Axis;
 use crate::view::charts::special::kind::{Entry, Kind, Look, Sign, Step, grid, looks};
+use crate::view::charts::special::rail::{MovedPart, Rail, Way};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, outward, polar, ticks};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
@@ -127,6 +128,19 @@ impl Kind for Radar {
                         sheet.sign(at, gaps.sign, shape, Paint::Series(s));
                     }
                     sheet.spot(s * axes + a, Area::Dot(at), at);
+                    if let Some(value) = self.series()[s].values[a] {
+                        sheet.rail(Rail {
+                            item: s * axes + a,
+                            part: MovedPart::Value,
+                            value,
+                            way: Way::Line {
+                                places: [center, polar(center, radius, self.turn(a))],
+                                ends: self.scales()[a],
+                                open: false,
+                            },
+                            mark: [at; 2],
+                        });
+                    }
                 }
             }
         }

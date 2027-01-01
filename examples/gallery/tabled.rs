@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use rune::{El, Tx};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{ChartSpec, Mark, Series};
-use rune_kit_extended::model::grid::{ColumnSpec, Editor, EntryTable};
+use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
 use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::charts::ChartState;
+use rune_kit_extended::view::charts::{ChartState, ValueMove};
 use rune_kit_extended::view::grid::{EntryEditor, EntryState};
 
-use super::values::{self, DAY_MS, Row};
+use super::values::{self, DAY_MS, Order, Row};
 use super::{Gallery, compare, layout, maps, shares, special, spreadsheet, trends};
 
 /// The width of a column of names, of one of short names and of one of numbers.
@@ -324,6 +324,36 @@ pub fn beside(g: &Gallery, k: &Kit, id: &'static str, chart: El) -> El {
         return chart;
     }
     layout::with_values(k, chart, table(g, k, id))
+}
+
+/// A chart whose values the user moves, with its table. The chart hands each of them to [`moved`] or
+/// [`put`].
+pub fn movable(g: &Gallery, k: &Kit, id: &'static str, chart: El) -> El {
+    beside(g, k, id, moving(k, id, values::MOVES, chart))
+}
+
+/// The same without the table.
+pub fn moving(k: &Kit, id: &'static str, hint: &'static str, chart: El) -> El {
+    values::movable(k, chart, hint, move |g, back| {
+        if g.tabled.0.contains_key(id) && values::step(state_mut(g, id), back) {
+            redraw(g, id);
+        }
+    })
+}
+
+/// Writes a value that the user moved in a chart into the table, as one step, and draws it. `name` is
+/// that of the series in the table.
+pub fn moved(g: &mut Gallery, id: &'static str, order: Order, name: &str, moved: &ValueMove) {
+    if let Some(cells) = values::cells_of(state(g, id).table(), order, name, moved) {
+        put(g, id, &cells);
+    }
+}
+
+/// Writes into the cells of these rows and columns, as one step, and draws the table.
+pub fn put(g: &mut Gallery, id: &'static str, cells: &[(usize, usize, CellValue)]) {
+    if values::write(state_mut(g, id), cells) {
+        redraw(g, id);
+    }
 }
 
 /// Hands a paste of the window to the table that has the focus.

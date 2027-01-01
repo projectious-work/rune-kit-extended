@@ -6,6 +6,8 @@ use rune_kit::Kit;
 
 use super::state::{MapState, Target};
 use crate::model::map::{RegionShape, Stretch, between};
+use crate::model::plot::Primitive;
+use crate::view::charts::shared::arrows;
 use crate::view::render::{MapMark, map_drawing};
 use crate::view::tokens::{ChartTokens, MapTokens, measures};
 
@@ -313,7 +315,46 @@ fn mark(state: &MapState, target: Target, width: f32, look: &Look, out: &mut Vec
 }
 
 /// The drawing of the map and, above it, of the marks.
-pub(super) fn drawings(state: &MapState, look: &Look, hovered: Option<Target>) -> [El; 2] {
+/// An arrow at a place that can be moved, in each direction.
+fn arrows_at(at: [f32; 2], radius: f32, look: &Look, out: &mut Vec<MapMark>) {
+    let directions = [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]];
+    let drawn = arrows(at, radius, &directions);
+    let lines = || {
+        drawn.iter().filter_map(|line| match line {
+            &Primitive::Segment { from, to, .. } => Some(vec![from, to]),
+            _ => None,
+        })
+    };
+    // With a seam, so that they are seen on any region.
+    out.extend(lines().map(|l| MapMark::Line(l, 3.0 * look.mark, look.tokens.border)));
+    out.extend(lines().map(|l| MapMark::Line(l, look.mark, look.strong)));
+}
+
+/// Where the place under way would be, and the way there.
+fn carried(state: &MapState, look: &Look, out: &mut Vec<MapMark>) {
+    let Some((carried, to)) = state.carried.zip(state.carried_to()) else {
+        return;
+    };
+    let [most, plain] = look.circle;
+    let value = state.spec().places[carried.place].value;
+    let radius = state.radius(value, most, plain);
+    if let Some(from) = state.anchor(Target::Place(carried.place)) {
+        out.push(MapMark::Line(vec![from, to], look.mark, look.strong));
+    }
+    out.push(MapMark::Circle(
+        to,
+        radius + look.line + look.mark,
+        look.strong,
+    ));
+    out.push(MapMark::Circle(to, radius, look.tokens.place));
+}
+
+pub(super) fn drawings(
+    state: &MapState,
+    look: &Look,
+    hovered: Option<Target>,
+    moves: bool,
+) -> [El; 2] {
     let frame = &state.frame;
     let origin = frame.to_view([0.0, 0.0]);
     let place = [frame.scale() as f32, origin[0], origin[1]];
@@ -330,10 +371,22 @@ pub(super) fn drawings(state: &MapState, look: &Look, hovered: Option<Target>) -
         }
         if let Some(target) = state.current() {
             mark(state, target, look.mark, look, &mut marks);
+            if let (true, Target::Place(at), None) = (moves, target, state.carried)
+                && let Some(middle) = state.anchor(target)
+            {
+                let radius = state.radius(
+                    state.spec().places[at].value,
+                    look.circle[0],
+                    look.circle[1],
+                );
+                arrows_at(middle, radius, look, &mut marks);
+            }
         }
+        carried(state, look, &mut marks);
         marks
     };
-    let over = (&version, hovered, state.current());
+    let to = state.carried.map(|c| c.to.map(f64::to_bits));
+    let over = (&version, hovered, state.current(), (moves, to));
     [
         map_drawing(key("ground"), &version, place, || ground(state, look)),
         map_drawing(key("marks"), over, place, marks),

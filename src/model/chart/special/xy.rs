@@ -391,6 +391,11 @@ impl XyAxis {
         if self.log { Axis::Log } else { Axis::Linear }
     }
 
+    /// The ends that the host set.
+    pub(crate) fn given(&self) -> Option<[f64; 2]> {
+        self.ends
+    }
+
     fn check(&self) -> Result<(), ModelError> {
         let Some([from, to]) = self.ends else {
             return Ok(());

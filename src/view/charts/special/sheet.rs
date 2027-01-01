@@ -7,6 +7,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
+use super::rail::Rail;
 use crate::model::chart::{BESIDE, Quality, wider};
 use crate::model::plot::{
     Anchors, Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window,
@@ -382,6 +383,8 @@ pub(super) struct Picture {
     pub(super) spots: Vec<Spot>,
     /// The axes along which ranges are chosen: x, and the top and bottom.
     pub(super) sliders: Vec<[f32; 3]>,
+    /// The values that the user can move.
+    pub(super) rails: Vec<Rail>,
     /// The axes of a chart that zooms.
     pub(super) plot: Option<Axes>,
     /// The axes of the picture beside it that shows a part larger.
@@ -420,6 +423,7 @@ impl Picture {
         for [x, top, bottom] in &mut self.sliders {
             (*x, *top, *bottom) = (*x + by[0], *top + by[1], *bottom + by[1]);
         }
+        self.rails.iter_mut().for_each(|rail| rail.shift(by));
         for axes in [&mut self.plot, &mut self.part].into_iter().flatten() {
             to_rect(&mut axes.rect);
         }
@@ -561,6 +565,11 @@ impl Axes {
             _ => v,
         });
         Some(Anchors::of(ends, self.rect[2])?.moved(self.rect[0]))
+    }
+
+    /// Whether the vertical axis has a place for a value.
+    pub(super) fn shows_y(&self, value: f64) -> bool {
+        self.kinds[1] != Axis::Log || value > 0.0
     }
 
     /// Whether a place is between the axes, with their edges.
@@ -712,6 +721,7 @@ impl<'a> Sheet<'a> {
         own.captions.extend(part.captions);
         own.spots.extend(part.spots);
         own.sliders.extend(part.sliders);
+        own.rails.extend(part.rails);
     }
 
     /// The picture as it is now.
@@ -880,6 +890,11 @@ impl<'a> Sheet<'a> {
 
     pub(super) fn spot(&mut self, item: usize, area: Area, anchor: [f32; 2]) {
         self.picture.spots.push(Spot { item, area, anchor });
+    }
+
+    /// Says that the user can move a value.
+    pub(super) fn rail(&mut self, rail: Rail) {
+        self.picture.rails.push(rail);
     }
 
     /// Writes a text where there is room for it: with the share `align` of its size left of and above
