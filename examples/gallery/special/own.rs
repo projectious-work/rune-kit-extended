@@ -8,7 +8,7 @@ use rune_kit_extended::model::grid::CellValue;
 use rune_kit_extended::view::charts::{MovedPart, SpecialMove};
 
 use super::super::tabled::{First, Made, Read, cells, name, names, numbers, short, typed, with};
-use super::super::values::{Row, number};
+use super::super::values::Row;
 use super::data::{self, Kind, Tone};
 use super::tables::written;
 
