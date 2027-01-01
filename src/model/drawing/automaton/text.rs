@@ -1,5 +1,6 @@
 //! An automaton as text: one line for each state and each transition (`edit-beside`).
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use super::super::links::completed;
@@ -166,10 +167,11 @@ impl Automaton {
                     }),
                 );
                 if typed.is_empty() {
+                    let taken: BTreeSet<&str> = known.iter().map(String::as_str).collect();
                     let count = known.len();
                     let free = (count..)
                         .map(|n| format!("q{n}"))
-                        .find(|n| !known.contains(n));
+                        .find(|n| !taken.contains(n.as_str()));
                     let free = free.unwrap_or_else(|| "q".into());
                     out.push(put(&free, "a new state", &free));
                 } else {

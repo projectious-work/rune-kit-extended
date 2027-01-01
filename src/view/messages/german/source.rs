@@ -18,6 +18,8 @@ german_texts! {
         fine: "Gezeichnet wie geschrieben",
         mistake: "Zeile {line}, Spalte {column}: {words}",
         kept: "Die Zeichnung zeigt den letzten Stand ohne Fehler.",
+        refused: "Das wurde nicht übernommen: Eine Zeile hat zu viele Zeichen, die sich nicht schnell zeichnen lassen.",
+        shortened: "Dieser Text lässt sich nur lesen, und nur sein Anfang ist zu sehen: Er hat zu viele Zeichen, die sich nicht schnell zeichnen lassen.",
         add_row: "Zeile einfügen",
         remove_row: "Zeile entfernen",
     }
