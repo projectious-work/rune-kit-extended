@@ -287,7 +287,7 @@ fn liv053_every_text_of_a_live_chart_comes_from_the_messages() {
     assert_eq!(follow_text(&rt), own.live_follow);
     zoom_old(&mut rt);
     assert_eq!(follow_text(&rt), own.live_paused);
-    assert_eq!(said(&mut rt), [own.live_paused_said.clone()]);
+    assert_eq!(said(&mut rt), std::slice::from_ref(&own.live_paused_said));
     append(&mut rt, "a", &wave(200, 210));
     assert_eq!(
         follow_text(&rt),
@@ -295,7 +295,10 @@ fn liv053_every_text_of_a_live_chart_comes_from_the_messages() {
     );
     rt.click("chart/toolbar/follow");
     settle(&mut rt);
-    assert_eq!(said(&mut rt), [own.live_following_said.clone()]);
+    assert_eq!(
+        said(&mut rt),
+        std::slice::from_ref(&own.live_following_said)
+    );
     for (own, english) in [
         (own.live_follow, english.live_follow),
         (own.live_paused, english.live_paused),
