@@ -61,8 +61,9 @@ Normative, *EARS* style. IDs `PHY-NNN` are unique in this slug and never reused.
   SHALL start no thread.
 - **PHY-034** Both dimensions SHALL count angles of hinges in the same way.
 - **PHY-035** With `serde`, a stored world SHALL go on like the original, to the bit.
-- **PHY-036** IF the version of a stored world is unknown or its bodies, joints and vehicles do not fit together, THEN
-  reading SHALL fail with a reason. The documentation SHALL say that worlds are read only from a trusted source.
+- **PHY-036** IF the version of a stored world is unknown, it holds more than a limit allows, or its bodies,
+  joints and vehicles do not fit together, THEN reading SHALL fail with a reason. The documentation SHALL say that
+  worlds are read only from a trusted source.
 
 ## Quality
 

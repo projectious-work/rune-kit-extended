@@ -134,6 +134,10 @@ mod vehicle {
         pub fn step(&mut self, _: &mut PhysicsWorld) {}
         pub fn digest(&self, _: &mut Digest) {}
         #[cfg(feature = "serde")]
+        pub fn most_wheels(&self) -> usize {
+            0
+        }
+        #[cfg(feature = "serde")]
         pub fn fit(
             &self,
             _: impl Fn(&K) -> Option<super::rapier::prelude::RigidBodyHandle>,

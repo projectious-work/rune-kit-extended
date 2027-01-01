@@ -909,6 +909,11 @@ fn phy036_a_stored_world_that_does_not_fit_is_refused() {
             .unwrap_err()
             .contains("version 9")
     );
+    let many = read(|v| {
+        let wheels = &mut v["vehicles"][0][1]["wheels"];
+        *wheels = vec![wheels[0].clone(); MAX_WHEELS + 1].into();
+    });
+    assert!(many.unwrap_err().contains("wheels: more than 64"));
     let changes: [fn(&mut serde_json::Value); 6] = [
         |v| v["bodies"][1] = v["bodies"][0].clone(),
         |v| v["bodies"] = serde_json::json!([]),
