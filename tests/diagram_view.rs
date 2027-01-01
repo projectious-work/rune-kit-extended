@@ -1,4 +1,4 @@
-//! The diagram and graph views (`diagram-view@v2`) without a window.
+//! The diagram and graph views (`diagram-view@v3`) without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -721,6 +721,127 @@ fn j4_thousands_of_nodes_build_only_those_near_the_pane() {
     );
     assert!(keys(&rt).iter().any(|k| k == "graph/node/n9999"));
     assert!(tree(&mut rt).contains("Node 9999"));
+}
+
+#[test]
+fn j3_the_names_keep_their_places_during_a_zoom() {
+    let mut rt = run(app(true));
+    let there = |rt: &Runtime<App>| {
+        let keys = ["graph/node/web", "graph/node/mail", "graph/link/w-a"];
+        keys.map(|key| rt.presented(key).unwrap().0)
+    };
+    let before = there(&rt);
+    rt.click("graph/in");
+    // The next picture, before anything has had time to glide.
+    rt.frame(1.0 / 60.0);
+    let at_once = there(&rt);
+    settle(&mut rt);
+    assert_ne!(before, at_once);
+    assert_eq!(at_once, there(&rt));
+    let wider = at_once[0][2] / before[0][2];
+    assert!(wider > 1.1);
+    assert!(near(at_once[0][3], before[0][3] * wider));
+}
+
+#[test]
+fn j3_the_list_shows_the_beginning_of_a_long_name_and_says_all_of_it() {
+    let long = "Service ".repeat(100);
+    let mut app = app(true);
+    let nodes = vec![node("a", &long, 0.0, 0.0)];
+    app.graph.set_data(nodes, Vec::new()).unwrap();
+    let mut rt = run(app);
+    let tree = tree(&mut rt);
+    assert!(tree.contains(long.trim()));
+    let shown = texts(&rt).into_iter().map(|text| text.len());
+    assert!(shown.max().unwrap() < 300);
+}
+
+/// The texts that are drawn.
+fn texts(rt: &Runtime<App>) -> Vec<String> {
+    rt.elements().into_iter().filter_map(|e| e.text).collect()
+}
+
+#[test]
+fn j4_many_names_on_one_spot_leave_room_for_the_selection() {
+    let count = 600;
+    let named = |at: usize, place| node(&format!("n{at}"), &format!("{at} పాఠ్యం వ్రాసిన"), 0.0, place);
+    let mut app = app(true);
+    let nodes: Vec<_> = (0..count).map(|at| named(at, 0.0)).collect();
+    app.graph.set_data(nodes, Vec::new()).unwrap();
+    let last = GraphItem::Node(Id::new("n599"));
+    app.graph.select(Some(last));
+    let mut rt = run(app);
+    let drawn = |rt: &Runtime<App>, name: &str| {
+        let all = texts(rt);
+        all.iter().filter(|text| text.ends_with(name)).count()
+    };
+    let names = drawn(&rt, "వ్రాసిన");
+    assert!((100..count).contains(&names), "{names}");
+    // Once in the picture, and in the list with its button.
+    assert!(drawn(&rt, "599 పాఠ్యం వ్రాసిన") >= 2);
+    assert!(rt.find("graph/node/n300").is_some());
+
+    // Where the nodes stand apart, each one in the pane has its name.
+    let nodes: Vec<_> = (0..8).map(|at| named(at, at as f32 * 80.0)).collect();
+    rt.state.graph.set_data(nodes, Vec::new()).unwrap();
+    settle(&mut rt);
+    for at in 0..8 {
+        assert!(drawn(&rt, &format!("{at} పాఠ్యం వ్రాసిన")) >= 2, "{at}");
+    }
+}
+
+#[test]
+fn j3_the_name_of_a_long_line_stays_while_it_shows() {
+    let mut app = app(true);
+    let nodes = vec![
+        node("a", "A", 0.0, 0.0),
+        node("b", "B", 1_500.0, 0.0),
+        node("c", "C", 0.0, 400.0),
+    ];
+    let name =
+        "a name in the middle of a very long line, wider than a node of the graph and than two";
+    let links = vec![GraphLink::new("a-b", "a", "b").label(name)];
+    app.graph.set_data(nodes, links).unwrap();
+    let mut rt = run(app);
+    while rt.state.graph.scale() < 2.0 {
+        click(&mut rt, "graph/in");
+    }
+    drag(&mut rt, [800.0, 150.0], [0.0, 420.0]);
+    let pane = rect(&rt, "graph/pane");
+    let mut cut = 0;
+    for _ in 0..40 {
+        let [x, y, w, _] = rt.presented("graph/link/a-b").unwrap().0;
+        let shown = texts(&rt).iter().any(|text| text == name);
+        // Its letters end before the place to press does.
+        if x < pane[0] + pane[2] && x + w > pane[0] && y > pane[1] && y < pane[1] + pane[3] {
+            assert!(shown, "{x} {w}");
+            cut += usize::from(x + w / 2.0 < pane[0] - 200.0);
+        }
+        assert!(w > 1_000.0, "{w}");
+        drag(&mut rt, [800.0, 400.0], [-60.0, 0.0]);
+    }
+    assert!(cut > 0);
+}
+
+/// A zoomed graph keeps what is in the middle of its pane when the window changes its size.
+#[test]
+fn j3_another_size_of_the_window_keeps_the_middle() {
+    let mut rt = run(wide(40));
+    for _ in 0..3 {
+        click(&mut rt, "graph/in");
+    }
+    let off = |rt: &Runtime<App>| {
+        let ([x, y, w, h], [a, b, ..]) = (rect(rt, "graph/pane"), rect(rt, "graph/node/n20"));
+        [a - x - w / 2.0, b - y - h / 2.0]
+    };
+    let before = off(&rt);
+    rt.set_viewport((1_300.0, 1_100.0), 1.0);
+    settle(&mut rt);
+    let after = off(&rt);
+    assert!(
+        near(before[0], after[0]) && near(before[1], after[1]),
+        "{before:?} {after:?}"
+    );
 }
 
 #[test]
