@@ -83,6 +83,7 @@ mod standard;
 #[path = "../standard_components/mod.rs"]
 mod standard_components;
 mod statistics;
+mod tabled;
 mod tables;
 mod task_list;
 mod themes;
@@ -221,6 +222,8 @@ pub struct Gallery {
     totals: Option<pivot::Totals>,
     /// On the heap: a debug build moves the gallery over its stack several times.
     tables: Option<Box<tables::Tables>>,
+    /// The values beside the charts of several pages.
+    tabled: tabled::Tabled,
     shares: Option<shares::Shares>,
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
@@ -330,6 +333,7 @@ impl Gallery {
             folio: None,
             totals: None,
             tables: None,
+            tabled: tabled::Tabled::default(),
             shares: None,
             special: None,
             maps: None,

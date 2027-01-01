@@ -4,23 +4,30 @@
 
 mod data;
 mod orders;
+mod own;
+pub mod tables;
 
-use rune::{El, TextEdit, Tx, col, row, text};
-use rune_kit_extended::model::base::ModelError;
+use rune::{El, Tx, col, row, text};
+use rune_kit_extended::model::base::{ModelError, SourceMistake};
 use rune_kit_extended::model::chart::{
-    BuilderTable, BuiltChart, Formula, FormulaError, SpecialSpec,
+    BuilderColumn, BuilderTable, BuilderValues, BuiltChart, Formula, Functions, SpecialData,
+    SpecialSpec,
 };
 use rune_kit_extended::model::map::{MapShapes, MapSpec};
-use rune_kit_extended::rune_kit::{Kit, SegmentedControl, TextInput};
+use rune_kit_extended::model::time::Date;
+use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 use rune_kit_extended::view::charts::{
     BuilderEvent, BuilderState, ChartBuilder, SpecialChart, SpecialEvent, SpecialItem, SpecialState,
 };
 use rune_kit_extended::view::map::{MapState, MapView};
+use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
 use super::patterns::{note, words};
-use super::{Gallery, export, layout, space};
+use super::tabled::{First, Made, Read, Table, Tabled};
+use super::values::DAY_MS;
+use super::{Gallery, export, layout, space, tabled};
 
-/// One example: its sample, the picture of it that is shown first, its height and what it says.
+/// One example: its first chart, the picture of it that is shown first, its height and what it says.
 struct Sample {
     id: &'static str,
     make: fn() -> Result<SpecialSpec, ModelError>,
@@ -48,9 +55,33 @@ const fn sample(
 const COUNT: usize = 36;
 /// How high a row alone is: its words may stand above it on a phone.
 const ROW: f32 = 40.0;
-/// Where the function of the user stands in [`SAMPLES`].
+/// Where the function of the user, and the four rows to read, stand in [`SAMPLES`].
 const OWN: usize = 24;
-const FIRST_FORMULA: &str = "2 sin(x) + x/3";
+const READING: usize = 20;
+/// The first letters of the names of the tables, before the name of the example.
+const NAMED: &str = "special-";
+
+/// The examples that are drawn from functions, and their first texts.
+const FUNCTIONS: [(usize, &str); 5] = [
+    (OWN, "2 sin(x) + x/3\n"),
+    (
+        25,
+        "sin x = sin(x); fill 0 to pi\ncos x = cos(x)\nsin x / x = sin(x)/x\n",
+    ),
+    (
+        27,
+        "Circle = cos(t), sin(t)\nLissajous figure = sin(3t), sin(2t)\n",
+    ),
+    (
+        28,
+        "Limit 100 Hz = 1/sqrt(1 + (x/100)^4)\nLimit 1 kHz = 1/sqrt(1 + (x/1000)^4)\n",
+    ),
+    (
+        34,
+        "With ringing = 8 (1 - exp(-x/45)) + 1.6 exp(-x/3) sin(2.6x); for 0 to 200\n\
+         Without = 8 (1 - exp(-x/45)); for 0 to 200\n",
+    ),
+];
 
 /// The examples, in the order of the pages. `catalog.rs` names them by their place.
 #[rustfmt::skip] // One example to a line reads as the table it is.
@@ -79,7 +110,7 @@ const SAMPLES: [Sample; COUNT] = [
     sample("reading-2", || data::reading(1), 0, ROW, "Both points stand on the right: everybody waits, every time."),
     sample("reading-3", || data::reading(2), 0, ROW, "The points stand far apart: most people wait shortly, a few very long."),
     sample("reading-4", || data::reading(3), 0, ROW, "Half already wait a second, and the others up to twice as long."),
-    sample("own", first_function, 0, 440.0, "Write a function of x, such as sqrt(x), x^2 - 3 or exp(-x) cos(5x)."),
+    sample("own", first_function, 0, 440.0, "Write a function of x on each line, such as sqrt(x), x^2 - 3 or exp(-x) cos(5x)."),
     sample("waves", data::waves, 0, 440.0, "The axes cross at zero and count in parts of π. Drag to move, turn the wheel or pinch to zoom."),
     sample("spring", data::spring, 0, 440.0, "Measured points and the law that describes them."),
     sample("courses", data::courses, 0, 440.0, "Curves that go back and cross themselves. A unit is as long on both axes."),
@@ -98,24 +129,27 @@ pub struct Special {
     charts: Vec<SpecialState>,
     /// What the user did last with each chart.
     said: Vec<String>,
-    /// The function that the user writes, and what is wrong with it.
-    formula: TextEdit,
-    wrong: Option<String>,
+    /// The texts of [`FUNCTIONS`].
+    texts: Vec<SourceDraft>,
+    /// What the four rows to read mean.
+    means: [String; own::ROWS],
     builder: BuilderState,
-    /// The table that the builder has, of [`TABLES`].
+    /// The table that the builder has, of [`BUILDER`].
     table: usize,
     /// The countries of the builder, while its chart is a map.
     map: Option<MapState>,
     built: String,
+    /// Whether the page of the builder shows the values in place of the chart.
+    values: bool,
 }
 
 /// The tables that the user can choose for the builder: the choice, what its rows are, and the table.
-type Table = (
+type Choice = (
     &'static str,
     &'static str,
     fn() -> Result<BuilderTable, ModelError>,
 );
-const TABLES: [Table; 4] = [
+const BUILDER: [Choice; 4] = [
     ("Orders", "orders", orders::orders),
     ("Share", "days", orders::prices),
     ("Hotel", "countries", orders::guests),
@@ -123,37 +157,235 @@ const TABLES: [Table; 4] = [
 ];
 /// The width of their choice.
 const TABLES_WIDE: f32 = 360.0;
+/// The width of the choice between the chart and its values.
+const SHOWN_WIDE: f32 = 200.0;
+
+/// The names of their values among the tables of the gallery.
+const VALUES: [&str; 4] = [
+    "builder-orders",
+    "builder-share",
+    "builder-hotel",
+    "builder-plate",
+];
+
+const fn example(id: &'static str) -> Table {
+    Table {
+        id,
+        first: first_rows,
+        draw: draw_rows,
+    }
+}
+
+const fn choice(id: &'static str) -> Table {
+    Table {
+        id,
+        first: |id| builder_first(&(BUILDER[choice_of(id)?].2)().ok()?),
+        draw: |g, id, rows| {
+            let at = choice_of(id).ok_or("There is no such table")?;
+            let table = builder_rows(&(BUILDER[at].2)()?, rows)?;
+            let special = own_mut(g);
+            special.builder.set_table(table);
+            special.follow();
+            Ok(())
+        },
+    }
+}
+
+/// The tables of the pages. An example without one is drawn from a text.
+pub static TABLES: [Table; 32] = [
+    example("special-gauge"),
+    example("special-goals"),
+    example("special-funnel"),
+    example("special-radar"),
+    example("special-violins"),
+    example("special-ridgelines"),
+    example("special-swarm"),
+    example("special-marimekko"),
+    example("special-horizon"),
+    example("special-matrix"),
+    example("special-parallel"),
+    example("special-contours"),
+    example("special-spectrogram"),
+    example("special-hexagons"),
+    example("special-wind"),
+    example("special-antennas"),
+    example("special-soils"),
+    example("special-matching"),
+    example("special-requests"),
+    example("special-events"),
+    example("special-spring"),
+    example("special-sent"),
+    example("special-push"),
+    example("special-arrows"),
+    example("special-streamlines"),
+    example("special-answers"),
+    example("special-lap"),
+    Table {
+        id: "special-reading",
+        first: |_| own::reading_first(),
+        draw: |g, _, rows| {
+            let special = own_mut(g);
+            for (at, (spec, means)) in own::reading(rows)?.into_iter().enumerate() {
+                special.charts[READING + at].set_spec(spec);
+                special.means[at] = means;
+            }
+            Ok(())
+        },
+    },
+    choice(VALUES[0]),
+    choice(VALUES[1]),
+    choice(VALUES[2]),
+    choice(VALUES[3]),
+];
+
+/// The place of an example by the name of its table.
+fn sample_of(id: &str) -> Option<usize> {
+    let id = id.strip_prefix(NAMED)?;
+    SAMPLES.iter().position(|sample| sample.id == id)
+}
+
+fn choice_of(id: &str) -> Option<usize> {
+    VALUES.iter().position(|one| *one == id)
+}
+
+fn first_rows(id: &'static str) -> Option<First> {
+    let sample = &SAMPLES[sample_of(id)?];
+    match sample.id {
+        "spectrogram" => Some(own::sound_first()),
+        "hexagons" => Some(own::parts_first()),
+        "spring" => own::spring_first(),
+        "sent" => Some(own::sent_first()),
+        "lap" => own::lap_first(),
+        _ => tables::first(&(sample.make)().ok()?),
+    }
+}
+
+/// An example from the rows of its table.
+fn from_rows(sample: &Sample, rows: &Read<'_>) -> Made<SpecialSpec> {
+    match sample.id {
+        "spectrogram" => own::sound(rows),
+        "hexagons" => own::parts(rows),
+        "spring" => own::spring(rows),
+        "sent" => own::sent(rows),
+        "lap" => own::lap(rows),
+        _ => tables::drawn(&(sample.make)()?, rows),
+    }
+}
+
+fn draw_rows(g: &mut Gallery, id: &'static str, rows: &Read<'_>) -> Made<()> {
+    let at = sample_of(id).ok_or("There is no such chart")?;
+    let spec = from_rows(&SAMPLES[at], rows)?;
+    own_mut(g).charts[at].set_spec(spec);
+    Ok(())
+}
+
+/// An example from its functions.
+fn from_text(sample: &Sample, text: &str) -> Result<SpecialSpec, SourceMistake> {
+    let functions = Functions::parse(text).map_err(|error| error.mistake(&str::to_owned))?;
+    let drawn = (sample.make)().map_err(Into::into).and_then(|like| {
+        let SpecialData::Xy(xy) = like.data() else {
+            return Err("This chart has no functions".into());
+        };
+        tables::along(&like, xy, functions.series())
+    });
+    drawn.map_err(|wrong| SourceMistake::new(0..0, wrong.0))
+}
+
+/// The columns and rows of a table of the builder.
+fn builder_first(table: &BuilderTable) -> Option<First> {
+    let column = |column: &BuilderColumn| match &column.values {
+        BuilderValues::Names(_) => tabled::names(&column.title),
+        BuilderValues::Times(_) => tabled::dates(&column.title),
+        // Also what a later version adds.
+        _ => tabled::numbers(&column.title),
+    };
+    let cell = |column: &BuilderColumn, row: usize| match &column.values {
+        BuilderValues::Names(names) => names[row].clone(),
+        BuilderValues::Numbers(all) => tabled::typed(all[row]),
+        BuilderValues::Times(all) => {
+            let day = all[row].map(|at| (at / DAY_MS).floor() as i64);
+            let day = day.and_then(Date::from_day_number);
+            day.map_or_else(String::new, |day| day.to_string())
+        }
+        _ => String::new(),
+    };
+    let columns = table.columns();
+    let row = |row| columns.iter().map(|column| cell(column, row)).collect();
+    Some(First {
+        columns: columns.iter().map(column).collect(),
+        rows: (0..table.rows()).map(row).collect(),
+    })
+}
+
+/// The table `like` with other rows.
+fn builder_rows(like: &BuilderTable, rows: &Read<'_>) -> Made<BuilderTable> {
+    let column = |(at, column): (usize, &BuilderColumn)| BuilderColumn {
+        values: match column.values {
+            BuilderValues::Names(_) => BuilderValues::Names(rows.names(at).into()),
+            BuilderValues::Numbers(_) => BuilderValues::Numbers(rows.numbers(at).into()),
+            // Also what a later version adds.
+            _ => {
+                let days = rows.rows().map(|row| row.date(at));
+                let days = days.map(|day| Some(day?.day_number() as f64 * DAY_MS));
+                BuilderValues::Times(days.collect())
+            }
+        },
+        ..column.clone()
+    };
+    let columns = like.columns().iter().enumerate().map(column);
+    Ok(BuilderTable::new(columns.collect())?)
+}
 
 /// A builder with this table, which offers maps too.
-fn builder_of(which: usize) -> Option<BuilderState> {
-    let (title, _, table) = TABLES.get(which)?;
-    let builder = BuilderState::new("chart-builder", *title, table().ok()?).ok()?;
+fn builder_of(which: usize, tables: &Tabled) -> Option<BuilderState> {
+    let (title, _, like) = BUILDER.get(which)?;
+    let table = builder_rows(&like().ok()?, &tables.read(VALUES[which])?).ok()?;
+    let builder = BuilderState::new("chart-builder", *title, table).ok()?;
     Some(builder.with_maps())
 }
 
 fn first_function() -> Result<SpecialSpec, ModelError> {
-    let formula = Formula::new(FIRST_FORMULA).map_err(|_| ModelError::InvalidDomain)?;
+    let formula = Formula::new("x").map_err(|_| ModelError::InvalidDomain)?;
     data::plotted(formula)
 }
 
 impl Special {
     /// The pages as they are first shown. `None` would be a mistake in this folder.
-    pub fn new() -> Option<Special> {
-        let chart = |sample: &Sample| {
-            let key = format!("special-{}", sample.id);
-            let mut state = SpecialState::new(key, (sample.make)().ok()?);
+    pub fn new(tables: &Tabled) -> Option<Special> {
+        let reading = own::reading(&tables.read("special-reading")?).ok()?;
+        let chart = |(at, sample): (usize, &Sample)| {
+            let key = format!("{NAMED}{}", sample.id);
+            let text = FUNCTIONS.iter().find(|(place, _)| *place == at);
+            let spec = match (text, at.checked_sub(READING).and_then(|at| reading.get(at))) {
+                (Some((_, text)), _) => from_text(sample, text).ok()?,
+                (None, Some((spec, _))) => spec.clone(),
+                (None, None) => from_rows(sample, &tables.read(&key)?).ok()?,
+            };
+            let mut state = SpecialState::new(key, spec);
             state.set_shape(sample.shape);
             Some(state)
         };
         Some(Special {
-            charts: SAMPLES.iter().map(chart).collect::<Option<_>>()?,
+            charts: SAMPLES
+                .iter()
+                .enumerate()
+                .map(chart)
+                .collect::<Option<_>>()?,
             said: vec!["Read with the arrow keys, choose with Enter.".into(); COUNT],
-            formula: TextEdit::new(FIRST_FORMULA),
-            wrong: None,
-            builder: builder_of(0)?,
+            texts: FUNCTIONS
+                .iter()
+                .map(|(at, text)| {
+                    let draft = SourceDraft::new(*text);
+                    // The first one shows how a function is written.
+                    if *at == OWN { draft.with_help() } else { draft }
+                })
+                .collect(),
+            means: reading.map(|(_, means)| means),
+            builder: builder_of(0, tables)?,
             table: 0,
             map: None,
             built: "Choose a kind of chart and its columns.".into(),
+            values: false,
         })
     }
 }
@@ -196,12 +428,36 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let Sample { id, lead, .. } = &SAMPLES[N];
+    let picture = picture::<N>(state, k);
+    let whole = if let Some(at) = FUNCTIONS.iter().position(|(place, _)| *place == N) {
+        layout::with_values(k, picture, functions(state, k, at))
+    } else {
+        let table = TABLES.iter().find(|table| sample_of(table.id) == Some(N));
+        match table {
+            Some(table) => tabled::beside(state, k, table.id, picture),
+            None => picture,
+        }
+    };
     col()
         .self_stretch()
         .gap(space::of(k).group)
         .child(words(k, *lead))
-        .child(picture::<N>(state, k))
+        .child(whole)
         .child(note(k, &format!("special/{id}"), &special.said[N]))
+}
+
+/// The editor of the text at this place of [`FUNCTIONS`].
+fn functions(state: &Gallery, k: &Kit, at: usize) -> El {
+    let key = format!("special/{}/functions", SAMPLES[FUNCTIONS[at].0].id);
+    SourceEditor::new(key, "Functions", &own(state).texts[at])
+        .rows(3, 10)
+        .suggest(|text, caret| Functions::suggest(text, caret, &str::to_owned))
+        .guide(Functions::hints(&str::to_owned))
+        .on_change(
+            move |g: &mut Gallery| own_mut(g).texts.get_mut(at),
+            move |g: &mut Gallery, _: &mut Tx| own_mut(g).plot(at),
+        )
+        .build_in(k, &mut state.layers.borrow_mut())
 }
 
 fn picture<const N: usize>(state: &Gallery, k: &Kit) -> El {
@@ -244,11 +500,11 @@ fn case<const N: usize>(state: &Gallery, k: &Kit) -> El {
         .h(SAMPLES[N].height)
         .self_stretch()
         .child(drawn::<N>(state, k));
-    let whole =
-        col()
-            .self_stretch()
-            .gap(gaps.related)
-            .children([head, picture, words(k, SAMPLES[N].lead)]);
+    let whole = col().self_stretch().gap(gaps.related).children([
+        head,
+        picture,
+        words(k, own(state).means[N - READING].as_str()),
+    ]);
     export::on(state, k, SAMPLES[N].id, |g| &own(g).charts[N], whole)
 }
 
@@ -257,6 +513,12 @@ pub fn reading(state: &Gallery, k: &Kit) -> El {
     if state.special.is_none() {
         return col();
     }
+    let rows = col().self_stretch().gap(space::of(k).group).children([
+        case::<20>(state, k),
+        case::<21>(state, k),
+        case::<22>(state, k),
+        case::<23>(state, k),
+    ]);
     col()
         .self_stretch()
         .gap(space::of(k).group)
@@ -264,46 +526,16 @@ pub fn reading(state: &Gallery, k: &Kit) -> El {
             k,
             "The hollow point: half are faster. The filled point: 95 of 100 are faster. All rows share one scale from 0 to 2 seconds.",
         ))
-        .child(case::<20>(state, k))
-        .child(case::<21>(state, k))
-        .child(case::<22>(state, k))
-        .child(case::<23>(state, k))
-}
-
-/// A field for a function of the user, and its picture.
-pub fn plotter(state: &Gallery, k: &Kit) -> El {
-    let Some(special) = &state.special else {
-        return col();
-    };
-    let mut field = TextInput::new(&special.formula)
-        .label("Function of x")
-        .width(None)
-        .on_edit(|g: &mut Gallery| &mut own_mut(g).formula)
-        .on_change(|g: &mut Gallery, _: &mut Tx| own_mut(g).plot());
-    if let Some(wrong) = &special.wrong {
-        field = field.invalid(true).description(wrong.clone());
-    }
-    let said = special.wrong.as_deref().unwrap_or(&special.said[OWN]);
-    col()
-        .self_stretch()
-        .gap(space::of(k).group)
-        .child(words(k, SAMPLES[OWN].lead))
-        .child(field.build(k).self_stretch().key("special/formula"))
-        .child(picture::<OWN>(state, k))
-        .child(note(k, "special/own", said))
+        .child(tabled::beside(state, k, "special-reading", rows))
 }
 
 impl Special {
-    /// Draws what the field holds. A text that is no function leaves the last picture.
-    fn plot(&mut self) {
-        let made = Formula::new(&self.formula.text);
-        self.wrong = made.as_ref().err().map(|error| match error {
-            FormulaError::Empty => "Write a function of x.".to_owned(),
-            other => format!("This cannot be drawn: {other}."),
-        });
-        if let Some(spec) = made.ok().and_then(|f| data::plotted(f).ok()) {
-            self.charts[OWN].set_spec(spec);
-        }
+    /// Draws a changed text. One with a mistake leaves the last picture.
+    fn plot(&mut self, at: usize) {
+        let place = FUNCTIONS[at].0;
+        let made = from_text(&SAMPLES[place], self.texts[at].text());
+        let mistake = made.map(|spec| self.charts[place].set_spec(spec)).err();
+        self.texts[at].set_mistake(mistake);
     }
 }
 
@@ -312,14 +544,18 @@ pub fn builder(state: &Gallery, k: &Kit) -> El {
     let Some(special) = &state.special else {
         return col();
     };
-    // The open lists go above the whole window.
-    let builder = make().build(state, k, &mut state.layers.borrow_mut());
-    let builder = match &special.map {
-        // The map is the gallery's own, and so is its file.
-        Some(_) => builder,
-        None => export::on(state, k, "chart-builder", |g| &own(g).builder, builder),
+    let main = if special.values {
+        tabled::table(state, k, VALUES[special.table])
+    } else {
+        // The open lists go above the whole window.
+        let builder = make().build(state, k, &mut state.layers.borrow_mut());
+        match &special.map {
+            // The map is the gallery's own, and so is its file.
+            Some(_) => builder,
+            None => export::on(state, k, "chart-builder", |g| &own(g).builder, builder),
+        }
     };
-    let titles = TABLES.map(|t| t.0);
+    let titles = BUILDER.map(|t| t.0);
     let tables = SegmentedControl::new(&titles, Some(special.table))
         .label("Table")
         .key("chart-builder/table");
@@ -327,10 +563,17 @@ pub fn builder(state: &Gallery, k: &Kit) -> El {
     for at in 0..titles.len() {
         tables = tables.segment_key(at, format!("chart-builder/table/{at}"));
     }
-    let tables = tables.on_pick(|g: &mut Gallery, at, _| own_mut(g).take_table(at));
-    let controls = layout::controls(k, [tables.build(k)]);
+    let tables = tables.on_pick(|g: &mut Gallery, at, _| take_table(g, at));
+    let shown = SegmentedControl::new(&["Chart", "Values"], Some(usize::from(special.values)))
+        .label("Shown")
+        .key("chart-builder/shown");
+    let shown = layout::choice(k, shown, SHOWN_WIDE)
+        .segment_key(0, "chart-builder/shown/0")
+        .segment_key(1, "chart-builder/shown/1")
+        .on_pick(|g: &mut Gallery, at, _| own_mut(g).values = at == 1);
+    let controls = layout::controls(k, [tables.build(k), shown.build(k)]);
     let said = layout::status(k, "chart-builder/said", &special.built);
-    layout::told(k, Some(controls), said, builder, None)
+    layout::told(k, Some(controls), said, main, None)
 }
 
 fn shown(g: &Gallery) -> &MapState {
@@ -347,14 +590,16 @@ fn map(state: &Gallery, k: &Kit) -> El {
     export::on(state, k, "chart-builder/map", shown, map.build(state, k))
 }
 
-impl Special {
-    fn take_table(&mut self, at: usize) {
-        if let Some(builder) = builder_of(at) {
-            (self.builder, self.table, self.map) = (builder, at, None);
-            self.built = "Choose a kind of chart and its columns.".into();
-        }
-    }
+fn take_table(g: &mut Gallery, at: usize) {
+    let Some(builder) = builder_of(at, &g.tabled) else {
+        return;
+    };
+    let special = own_mut(g);
+    (special.builder, special.table, special.map) = (builder, at, None);
+    special.built = "Choose a kind of chart and its columns.".into();
+}
 
+impl Special {
     /// Follows the choices of the user.
     fn follow(&mut self) {
         self.map = None;
@@ -373,7 +618,7 @@ impl Special {
                     n => format!("{n} names are no country"),
                 }
             }
-            Ok(_) => format!("From {rows} {}", TABLES[self.table].1),
+            Ok(_) => format!("From {rows} {}", BUILDER[self.table].1),
             Err(_) => "Choose the missing columns.".into(),
         };
     }
