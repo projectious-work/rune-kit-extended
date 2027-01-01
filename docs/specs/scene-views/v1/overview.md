@@ -42,9 +42,7 @@ The package `rune-kit-extended-scene`: models `flat` and `solid`, the views, cam
 
 ## Open points
 
-| Point | Who decides | By when |
-|---|---|---|
-| Is it fast enough? The verdict of `scene-trial` | The owner of the library | Before the specification is frozen |
+None. `scene-trial` was fast enough on the Mac and in a browser (`docs/performance.md`, 2027-01-01).
 
 ## Release and rollback
 
