@@ -857,7 +857,7 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
 }
 
 /// The texts in one row of a table, of which a view shows many at the same time. Together they have at
-/// most as many marks that cost much as two names, and each of them at least [`RowTexts::LEAST`]. So a row
+/// most as many marks that cost much as one name, and each of them at least [`RowTexts::LEAST`]. So a row
 /// looks the same wherever it stands in the view.
 #[cfg(feature = "charts-core")]
 pub(crate) struct RowTexts(usize);
@@ -867,7 +867,7 @@ impl RowTexts {
     const LEAST: usize = 1;
 
     pub(crate) fn new() -> RowTexts {
-        RowTexts(2 * MARKS)
+        RowTexts(MARKS)
     }
 
     /// The next text of the row, which ends early as a [`name`] does.
@@ -1240,8 +1240,7 @@ mod tests {
         let mut row = RowTexts::new();
         let shown = [0; 6].map(|_| row.next(&dense).chars().count());
         assert_eq!(shown[0], name(&dense).chars().count());
-        assert_eq!(shown[0], shown[1]);
-        assert!(shown[2..].iter().all(|&n| (2..shown[0]).contains(&n)));
+        assert!(shown[1..].iter().all(|&n| (2..shown[0]).contains(&n)));
         // Everyday texts behind them stay whole, and a value keeps its number.
         for text in ["Tiếng Việt miền Bắc", "ภาคเหนือของประเทศไทย", "1,234 kg"]
         {

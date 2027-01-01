@@ -60,7 +60,7 @@ use rune_kit_extended::view::operations::{
     Resource, ResourceCatalog, ResourceState as CatalogState, ResourceStatus,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Crumb, KanbanBoard,
+    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, KanbanBoard,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
@@ -771,6 +771,20 @@ fn special(name: &str, state: SpecialState) -> Option<String> {
     draw(name, state, special_page)
 }
 
+/// The path to a place, whose names are those of its groups.
+fn path(text: &str) -> Option<String> {
+    let crumb = |at: usize| Crumb {
+        id: Id::new(format!("c{at}")),
+        label: text.to_owned(),
+    };
+    draw("path", (0..8).map(crumb).collect::<Vec<_>>(), |h| {
+        Breadcrumbs::new("path", &h.state)
+            .expanded(true)
+            .on_event(|_: &mut Host<Vec<Crumb>>, _, _| {})
+            .build(&h.kit)
+    })
+}
+
 /// The table beside a chart, in which the names are written.
 fn entries(text: &str) -> Option<String> {
     let columns = ["a", "b", "c"].map(|id| ColumnSpec {
@@ -807,6 +821,7 @@ fn all(text: &str) {
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));
     slow.push(entries(text));
+    slow.push(path(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
 }
