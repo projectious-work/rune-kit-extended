@@ -880,6 +880,18 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
     Cow::Owned(text)
 }
 
+/// How many everyday letters a text counts as when it gets another size. Those of scripts that join, or
+/// that carry their vowels, are more work.
+#[cfg(feature = "diagrams")]
+pub(crate) fn letters(text: &str) -> usize {
+    let one = |c: char| match u32::from(c) {
+        0x0900..=0x109F | 0x1700..=0x1CFF | 0xA800..=0xABFF | 0x1_0A00..=0x1_EFFF => 40,
+        0x0300..=0x036F | 0x0590..=0x08FF | 0x1100..=0x16FF | 0xFB1D..=0xFEFF | 0x1_F000.. => 8,
+        _ => 1,
+    };
+    text.chars().map(one).sum()
+}
+
 /// What the texts that one view shows at the same time may cost together.
 #[cfg(feature = "patterns")]
 pub(crate) struct Room(Cell<usize>, RefCell<Rare>, Cell<Piled>);

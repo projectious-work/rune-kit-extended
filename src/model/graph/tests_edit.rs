@@ -345,3 +345,58 @@ fn gre_012_a_history_keeps_two_hundred_steps() {
     assert_eq!(steps, 200);
     assert_eq!(history.now().items()[0].name(), "4");
 }
+
+/// Takes away what `change` names, and gives whether an undo brings it back.
+fn comes_back<G: Editable>(whole: G, change: &G::Change) -> bool {
+    let mut history = EditHistory::new(whole);
+    history.apply(change).expect("a change");
+    history.undo() && history.redo() && history.undo()
+}
+
+#[test]
+fn gre_012_an_undo_brings_back_what_no_user_could_write() {
+    let long = "x".repeat(MOST_GRAPH_NAME + 1);
+    let ids = || vec![id("a")];
+    let item = || Tree::new(vec![TreeItem::new("a", long.clone())]).expect("a tree");
+    assert!(comes_back(item(), &TreeChange::Remove(ids())));
+    let short = TreeChange::Rename {
+        id: id("a"),
+        name: "a".into(),
+        detail: None,
+    };
+    assert!(comes_back(item(), &short));
+
+    let system = System::new("a", long.clone(), Health::Ok);
+    let topology = Topology::new(Vec::new(), vec![system], Vec::new()).expect("a topology");
+    let gone = TopologyChange::Remove {
+        parts: ids(),
+        connections: Vec::new(),
+    };
+    assert!(comes_back(topology, &gone));
+
+    // Long names, and a chain that reaches farther than a million points.
+    let count = 6_000;
+    let name = |at: usize| {
+        if at == 0 {
+            "a".into()
+        } else {
+            format!("n{at}")
+        }
+    };
+    let nodes = (0..count).map(|at| NetworkNode::new(name(at), long.clone()));
+    let links: Vec<_> = (1..count)
+        .map(|at| (id(&name(at - 1)), id(&name(at))))
+        .collect();
+    let how = Arrangement::Layers(Direction::Right);
+    let mut work = Network::prepare(nodes.collect(), &links, how).expect("a network");
+    while !work.advance(200) {}
+    let network = work.finish();
+    assert!(network.size()[0] > 1_000_000.0, "{:?}", network.size());
+    for end in [0, count - 1] {
+        let gone = NetworkChange::Remove {
+            nodes: vec![id(&name(end))],
+            links: Vec::new(),
+        };
+        assert!(comes_back(network.clone(), &gone));
+    }
+}
