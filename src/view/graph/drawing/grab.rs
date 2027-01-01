@@ -8,7 +8,7 @@ use rune::{Drag, Key, KeyEvent, Phase, Tx};
 use rune_kit::zoom_pan::DRAG_THRESHOLD;
 
 use super::super::board::Tap;
-use super::{DrawingEvent, Hands, PartShift, middle_of};
+use super::{DrawingEvent, Hands, PartShift, look, middle_of};
 use crate::model::base::Id;
 use crate::model::drawing::grip::Grip;
 use crate::model::drawing::{Area, Drawing, Part};
@@ -240,6 +240,8 @@ impl<S: 'static> Hands<S> {
         if !Rc::ptr_eq(&before, &after) {
             let (a, b) = (before.origin(), after.origin());
             let at = [a[0] - b[0], a[1] - b[1]];
+            // The new drawing can have another edge around it.
+            look(state, &after, state.board.viewport(), &self.kit);
             state.board.pin(after.size(), at, there, tx);
         }
         tx.instant();
