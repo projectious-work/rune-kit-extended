@@ -3,7 +3,7 @@
 use rune::{ScrollPos, TextEdit};
 
 use super::message::{AnswerEnd, AttachedFile, Author, Message, Source, Step, StepState};
-use crate::model::base::effort::slow_layout;
+use crate::model::base::effort::{DENSE, density, slow_layout};
 use crate::model::base::{Id, ModelError};
 use crate::view::document::DocumentLimits;
 
@@ -62,6 +62,21 @@ impl ConversationState {
         }
     }
 
+    /// Decides which messages are drawn with codes for their marks. The marks that no letter makes room for
+    /// count over the whole conversation, as they do in one document, so that no place of it is slow.
+    fn settle(&mut self) {
+        let mut sum = 0_usize;
+        for message in &mut self.messages {
+            let with = sum.saturating_add(message.density());
+            if message.density() == 0 || with <= DENSE {
+                sum = with;
+                message.thin = None;
+            } else if message.thin.is_none() {
+                message.make_thin();
+            }
+        }
+    }
+
     fn free(&self, id: &Id) -> Result<(), ModelError> {
         match self.find(id) {
             Some(_) => Err(ModelError::DuplicateId { id: id.clone() }),
@@ -89,7 +104,10 @@ impl ConversationState {
         let mut message = Message::new(&self.key, id, Author::User);
         message.question = text.into();
         message.files = files;
+        message.measure();
+        message.measure_names();
         self.messages.push(message);
+        self.settle();
         self.following = true;
         Ok(())
     }
@@ -113,6 +131,7 @@ impl ConversationState {
             .ok_or_else(|| ModelError::UnknownId { id: id.clone() })?;
         self.finish(AnswerEnd::Stopped);
         self.messages[at] = Message::new(&self.key, id.clone(), Author::Assistant);
+        self.settle();
         Ok(())
     }
 
@@ -146,6 +165,8 @@ impl ConversationState {
         text.push_str(part);
         let set = answer.text.set_source(text, &DocumentLimits::default());
         answer.cut = set.is_err();
+        answer.measure();
+        self.settle();
         set
     }
 
@@ -156,13 +177,18 @@ impl ConversationState {
             return Ok(());
         };
         let full = answer.steps.len() >= most;
-        match answer.steps.iter_mut().find(|s| s.id == step.id) {
-            Some(known) => *known = step,
-            None if full => {
-                return Err(ModelError::LimitExceeded { limit: "parts" });
-            }
+        let known = answer.steps.iter().position(|s| s.id == step.id);
+        if known.is_none() && full {
+            return Err(ModelError::LimitExceeded { limit: "parts" });
+        }
+        let before = known.map_or(0, |at| density(&answer.steps[at].detail));
+        answer.exchange(before, &step.detail);
+        match known {
+            Some(at) => answer.steps[at] = step,
             None => answer.steps.push(step),
         }
+        answer.measure_names();
+        self.settle();
         Ok(())
     }
 
@@ -173,13 +199,18 @@ impl ConversationState {
             return Ok(());
         };
         let full = answer.sources.len() >= most;
-        match answer.sources.iter_mut().find(|s| s.id == source.id) {
-            Some(known) => *known = source,
-            None if full => {
-                return Err(ModelError::LimitExceeded { limit: "parts" });
-            }
+        let known = answer.sources.iter().position(|s| s.id == source.id);
+        if known.is_none() && full {
+            return Err(ModelError::LimitExceeded { limit: "parts" });
+        }
+        let before = known.map_or(0, |at| density(&answer.sources[at].passage));
+        answer.exchange(before, &source.passage);
+        match known {
+            Some(at) => answer.sources[at] = source,
             None => answer.sources.push(source),
         }
+        answer.measure_names();
+        self.settle();
         Ok(())
     }
 
@@ -204,6 +235,7 @@ impl ConversationState {
     /// Removes a message. The host does so when it takes a question back.
     pub fn remove(&mut self, id: &Id) {
         self.messages.retain(|message| message.id != *id);
+        self.settle();
     }
 
     /// Removes every message. The draft stays.
@@ -391,5 +423,62 @@ mod tests {
         assert!(state.draft().is_empty() && state.files().is_empty());
         state.set_draft(" \n ");
         assert!(state.take_draft().is_none(), "nothing to send");
+    }
+
+    #[test]
+    fn aic013_dense_marks_count_over_the_whole_conversation() {
+        let mut state = ConversationState::new("c", ConversationLimits::default());
+        let (dense, everyday) = ("క్ష్మ్యై".repeat(60), "మానవులెల్లరును జన్మతః ".repeat(60));
+        for at in 0..20 {
+            let text = if at % 2 == 0 { &dense } else { &everyday };
+            assert!(state.ask(format!("q{at}"), text, Vec::new()).is_ok());
+            assert!(state.begin(format!("a{at}")).is_ok());
+            assert!(state.append(text).is_ok());
+        }
+        let thin = |state: &ConversationState| -> Vec<bool> {
+            state.messages.iter().map(|m| m.thin.is_some()).collect()
+        };
+        let found = thin(&state);
+        assert!(!found[0] && found[36] && found[37], "the first ones fit");
+        for (at, pair) in found.chunks(2).enumerate() {
+            assert!(at % 2 == 0 || pair == [false, false], "everyday text");
+        }
+        for (at, message) in state.messages().iter().enumerate() {
+            let text = if at / 2 % 2 == 0 { &dense } else { &everyday };
+            assert_eq!(message.text(), text, "what is copied stays");
+        }
+        // Without the messages before it, the last dense one fits.
+        for at in 0..18 {
+            state.remove(&Id::new(format!("q{at}")));
+            state.remove(&Id::new(format!("a{at}")));
+        }
+        assert_eq!(thin(&state), [false; 4]);
+    }
+
+    #[test]
+    fn aic013_details_and_passages_count_too_and_a_replaced_one_no_more() {
+        let mut state = state();
+        let dense = "క్ష్మ్యై".repeat(60);
+        for at in 0..10 {
+            let step = Step::new(format!("s{at}"), "Read").detail(&dense);
+            assert!(state.step(step).is_ok());
+            let source = Source::new(format!("o{at}"), "Order").passage(&dense);
+            assert!(state.source(source).is_ok());
+        }
+        assert!(state.messages[1].thin.is_some());
+        for at in 0..200 {
+            // None of these names is much alone.
+            let name = format!("{at} {dense}");
+            let step = Step::new(format!("s{at}"), &name);
+            assert!(state.step(step).is_ok());
+            assert!(state.source(Source::new(format!("o{at}"), &name)).is_ok());
+        }
+        assert!(state.messages[1].thin.is_some());
+        for at in 0..200 {
+            assert!(state.step(Step::new(format!("s{at}"), "Read")).is_ok());
+            assert!(state.source(Source::new(format!("o{at}"), "Order")).is_ok());
+        }
+        assert_eq!(state.messages[1].density(), 0);
+        assert!(state.messages[1].thin.is_none());
     }
 }

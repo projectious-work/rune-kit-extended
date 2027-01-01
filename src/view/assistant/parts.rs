@@ -3,7 +3,8 @@
 use rune::{El, Icon, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
-use crate::model::base::effort::{Room, brief};
+use super::message::Message;
+use crate::model::base::effort::{Room, brief, thinned, thinned_name};
 use crate::model::form::revealed;
 use crate::view::tokens::{caption, measures};
 
@@ -17,6 +18,16 @@ pub(super) fn quiet(kit: &Kit, words: impl Into<String>) -> El {
 /// One line of a stranger, with a sign for each character that a reader could miss.
 pub(super) fn shown(words: &str) -> String {
     brief(revealed(words.trim()).into_owned())
+}
+
+/// The same for a name in a message, with codes for its marks where the message is too much with the others.
+pub(super) fn named(message: &Message, words: &str) -> String {
+    let words = shown(words);
+    if message.thin.is_some() {
+        thinned_name(&words)
+    } else {
+        words
+    }
 }
 
 /// All of a stranger's text. One long paragraph could stop the window, so it comes in pieces.
@@ -35,6 +46,15 @@ pub(super) fn whole(kit: &Kit, room: &Room, words: &str) -> Vec<El> {
                 .min_w(0.0)
         })
         .collect()
+}
+
+/// The same for a part of a message, with codes for the marks of one that is too much with the others.
+pub(super) fn part(kit: &Kit, room: &Room, message: &Message, words: &str) -> Vec<El> {
+    if message.thin.is_some() {
+        whole(kit, room, &thinned(words))
+    } else {
+        whole(kit, room, words)
+    }
 }
 
 /// A small button with words.
