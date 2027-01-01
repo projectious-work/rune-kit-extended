@@ -154,6 +154,7 @@ fn chosen(rt: &mut Runtime<App>) -> String {
     found.map_or_else(String::new, |n| n["name"].as_str().unwrap().to_string())
 }
 
+/// `CMD-001`, `CMD-003` to `CMD-005`, `CMD-021`, `CMD-024`.
 #[test]
 fn j1_find_and_run_by_keyboard() {
     let mut rt = opened(app());
@@ -172,6 +173,7 @@ fn j1_find_and_run_by_keyboard() {
     assert_eq!(chosen(&mut rt), "New file");
 }
 
+/// `CMD-004`, `CMD-005`, `CMD-021`.
 #[test]
 fn j1_the_keys_choose_and_the_pointer_runs() {
     let mut rt = opened(app());
@@ -199,6 +201,7 @@ fn j1_the_keys_choose_and_the_pointer_runs() {
     assert_eq!(rt.presented_focus_key(), Some("trigger"));
 }
 
+/// `CMD-022`, `CMD-023`.
 #[test]
 fn j2_a_disabled_command_says_why_and_does_not_run() {
     let mut rt = opened(app());
@@ -216,6 +219,7 @@ fn j2_a_disabled_command_says_why_and_does_not_run() {
     );
 }
 
+/// `CMD-012`.
 #[test]
 fn j3_nothing_found_and_nothing_there() {
     let mut rt = opened(app());
@@ -246,6 +250,7 @@ fn cmd025_a_search_announces_the_number_of_matches() {
     assert!(said(&mut rt, "zebra").contains(&count("0")));
 }
 
+/// `CMD-030`.
 #[test]
 fn j4_only_the_rows_in_view_are_built() {
     let mut many = app();
@@ -276,6 +281,7 @@ fn j4_only_the_rows_in_view_are_built() {
     assert_eq!(chosen(&mut rt), "Command 4321");
 }
 
+/// `CMD-004`, `CMD-006`.
 #[test]
 fn j5_escape_and_a_press_outside_close_and_return_the_focus() {
     let mut rt = opened(app());
@@ -293,6 +299,7 @@ fn j5_escape_and_a_press_outside_close_and_return_the_focus() {
     assert_eq!(rt.presented_focus_key(), Some("trigger"));
 }
 
+/// `CMD-031`; the check `no-literal-color` of `cargo xtask` covers its colors.
 #[test]
 fn j6_every_text_can_be_replaced() {
     let mut german = app();

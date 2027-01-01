@@ -1,4 +1,6 @@
-//! Connection and session states (`connection-states@v1`), without a window.
+//! Connection and session states (`connection-states@v1`), without a window. The host of these tests
+//! holds all state (`CNS-001`); that the library reads no clock and opens no connection is the check
+//! `no-ambient-access` of `cargo xtask`.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]

@@ -187,8 +187,9 @@ accept a change, ask for changes, defer it or decline it with a reason.
 Maintainers release from `main`, as the
 [branching standard](.standards/git-branching-and-releases.md#releases-and-tags) says:
 
-1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
-   dependencies. For each known vulnerability, look up whether it is used in attacks;
+1. Run `cargo xtask check`, `cargo xtask platform`, `cargo test --workspace
+   --all-features --locked`, `scripts/release-evidence.py trace` and `scripts/check-licenses.sh`,
+   which also audits the dependencies. For each known vulnerability, look up whether it is used in attacks;
    those come first (`SSC-036`).
    A reviewer who did not write the change tests the surfaces that
    take outside data, such as documents, pasted text and stored files (`SCT-022`,
@@ -200,8 +201,8 @@ Maintainers release from `main`, as the
    `DOC-061`, so that the approval covers them (`GIT-036`).
 3. After the squash merge, set the tag with `python3 .standards/standards.py
    release-tag`, which checks the merged commit against the approved one (`GIT-077`).
-   Push it, and publish the GitHub release with the approved text, a software bill of
-   materials and its checksum.
+   Push it. On the tag, run `scripts/release-evidence.py bundle vX.Y.Z`, and publish the
+   GitHub release with the approved text and all files that it wrote.
 4. Publish the documentation site with `scripts/docs-deploy.sh`. Then set the
    statuses in `roadmap.yaml` in a pull request of their own.
 

@@ -1,5 +1,6 @@
 //! Live charts (`live-charts@v1`) without a window: journeys J1 to J5. It also writes pictures to
-//! `target/gallery/live-charts/`.
+//! `target/gallery/live-charts/`. That the library reads no clock and starts no thread (`LIV-008`) is
+//! the check `no-ambient-access` of `cargo xtask`.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -16,6 +17,7 @@ use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, el, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{ChartEvent, ChartState, ChartView};
+use rune_kit_extended::view::messages::german;
 
 const SIZE: (u32, u32) = (800, 600);
 
@@ -23,11 +25,15 @@ struct App {
     chart: ChartState,
     events: Vec<ChartEvent>,
     dark: bool,
+    german: bool,
 }
 
 /// The chart between other elements of a page.
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    let kit = Kit::neutral(app.dark);
+    let mut kit = Kit::neutral(app.dark);
+    if app.german {
+        kit = german(kit);
+    }
     let chart = ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
         .on_event(|a: &mut App, event, _| a.events.push(event))
         // Values as an application writes them: by default they are exact (`RKA-033`).
@@ -91,6 +97,7 @@ fn run(chart: ChartState) -> Runtime<App> {
         chart,
         events: Vec::new(),
         dark: false,
+        german: false,
     };
     let size = (SIZE.0 as f32, SIZE.1 as f32);
     let mut rt = Runtime::new(app, view, size, Env::new(false, 1.0));
@@ -269,6 +276,27 @@ fn liv006_appending_copies_no_series() {
 
 // --- J2: keep a view while data arrive ---
 
+#[test]
+fn liv053_what_the_toggle_says_comes_from_the_texts() {
+    let mut rt = run(one(wave(0, 200), Live::new()));
+    rt.state.german = true;
+    settle(&mut rt);
+    let english = ["Follow", "Paused", "Paused, 10 new"];
+    let mut shown = vec![follow_text(&rt)];
+    zoom_old(&mut rt);
+    shown.push(follow_text(&rt));
+    append(&mut rt, "a", &wave(200, 210));
+    shown.push(follow_text(&rt));
+    assert!(
+        shown
+            .iter()
+            .zip(english)
+            .all(|(own, old)| !own.is_empty() && own != old),
+        "{shown:?}"
+    );
+}
+
+/// `LIV-022`.
 #[test]
 fn liv011_a_zoomed_view_stays_exactly_and_says_what_is_new() {
     let mut rt = run(one(wave(0, 200), Live::new()));
@@ -846,6 +874,19 @@ mod prices {
         assert!(state.follows());
         assert_eq!(times(&state), (85, 104));
         assert_eq!(state.summary().periods, 100);
+    }
+
+    #[test]
+    fn liv044_averages_and_summary_are_those_of_the_periods_held() {
+        let mut live = state(100);
+        live.set_history(Some(50)).unwrap();
+        live.update(&periods(100, 120)).unwrap();
+        let held = live.spec().clone();
+        assert_eq!(held.periods().len(), 50);
+        let fresh = FinancialState::new("chart", held).unwrap();
+        assert_eq!(live.summary(), fresh.summary());
+        // The first average needs three periods, and none of those that were dropped counts.
+        assert_eq!(live.spec().averages()[0][..2], [None, None]);
     }
 
     #[test]

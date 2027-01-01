@@ -1,0 +1,30 @@
+slug = "release-evidence"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-34"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The library stays as it is; a script for maintainers and files beside a release are added."
+module = "No module of the library is added."
+network = "The script reads only the packages that Cargo fetches anyway."
+data = "Nothing about users is stored."
+process = "One command writes the files; there is no branch for the person who uses it."
+messages = "Nobody exchanges messages."
+code = false
+breaking = "It adds files beside a release; applications have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Checking a download"
+caption = "The names and sums of all files of a release are compared with one command."
+file = "design/check.txt"
+alt = "A terminal: sha256sum checks the files of release v1.0.0 and says OK for release.json and each list of parts."

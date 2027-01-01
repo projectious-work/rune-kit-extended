@@ -1,0 +1,51 @@
+# release-evidence: interface catalog (feature, v1). Prevails for the names, paths and texts it holds.
+catalog_version = 1
+
+[[command]]
+name = "trace"
+call = "scripts/release-evidence.py trace"
+prints = "a table Item, Contract, Requirements, Named in code, By the contract, and one line with the sums"
+fails = "exit 1 and one line on standard error for each requirement without a proof and each missing file"
+requirements = ["RLE-001", "RLE-002"]
+
+[[command]]
+name = "bundle"
+call = "scripts/release-evidence.py bundle vX.Y.Z [--out FOLDER] [--trial]"
+folder = "target/release-evidence/vX.Y.Z unless --out names another; it has to be empty"
+prints = "the number of packages and files, and the folder"
+fails = "exit 1 and every reason on standard error"
+needs = ["python3 3.11 or newer", "git", "cargo", "cargo-cyclonedx"]
+requirements = ["RLE-010", "RLE-011", "RLE-012", "RLE-013", "RLE-014"]
+
+[proof]
+named = "the number of the requirement in a .rs file below tests, src, crates, xtask, trial or upstream: RLE-001, or rle001_ or rle_001_ in the name of a test"
+by_contract = "the number in journeys.md of the contract or of a later version of it; `A-001` to `A-009` covers the numbers between"
+requirements = ["RLE-001"]
+
+[[file]]
+name = "<package>-v<version of the package>.cdx.json"
+content = "bill of materials in CycloneDX JSON, all features, all targets, without packages that only tests use; the properties source:commit and toolchain"
+requirements = ["RLE-010", "RLE-012"]
+
+[[file]]
+name = "release.json"
+content = "schema, release, trial, source (git, commit, tree), toolchain (rust, msrv), tools, rune (git, rev), theme (package, git, rev, tag), packages, contracts, platforms; faults only with trial"
+requirements = ["RLE-011"]
+
+[[file]]
+name = "SHA256SUMS"
+content = "one line in the format of sha256sum for each other file, sorted by name"
+requirements = ["RLE-012"]
+
+[[refusal]]
+when = "the working copy has changes"
+[[refusal]]
+when = "the version in Cargo.toml, compatibility.toml or a platform entry differs from the tag"
+[[refusal]]
+when = "compatibility.toml names a theme without its tag"
+
+[page]
+source = "docs-site/content/docs/check-a-release.md"
+title = "Check a release"
+sections = ["Check the files", "What the release contains", "How it was built", "Where it was tested", "How a theme uses it", "What is not proven"]
+requirements = ["RLE-020"]
