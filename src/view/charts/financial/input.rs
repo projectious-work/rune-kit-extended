@@ -1,5 +1,6 @@
 //! How input reaches the host: one event for each completed action (`FIN-021` to `FIN-024`).
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{Key, KeyEvent, LiveRegion, Tx};
@@ -163,7 +164,8 @@ impl<S: 'static> Link<S> {
     /// Says the readout of the current mark (`FIN-031`).
     fn announce(&self, s: &S, messages: &Messages, tx: &mut Tx) {
         let state = (self.get)(s);
-        let Some((mark, lines)) = super::parts::readout_lines(state, &self.formats, messages)
+        let Some((mark, lines)) =
+            super::parts::readout_lines(state, &self.formats, messages, |name| Cow::Borrowed(name))
         else {
             return;
         };
