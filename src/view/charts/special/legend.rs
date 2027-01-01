@@ -7,6 +7,7 @@ use super::input::Link;
 use super::kind::{Entry, Sign, looks};
 use super::sheet::{Inks, Paint};
 use super::state::SpecialState;
+use crate::model::base::effort;
 use crate::model::plot::{MarkerShape, StrokePattern};
 use crate::view::charts::parts::entry as toggle;
 use crate::view::charts::texts::Texts;
@@ -82,8 +83,8 @@ fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
     }
 }
 
-fn label(kit: &Kit, words: String) -> El {
-    text(words)
+fn label(kit: &Kit, words: &str) -> El {
+    text(effort::name(words).into_owned())
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()
@@ -99,7 +100,7 @@ fn ramp(key: &str, [low, high]: [String; 2], colors: Vec<Color>, kit: &Kit) -> E
         .max_w_full()
         .items_center()
         .gap(measures(kit).space.control)
-        .child(label(kit, low))
+        .child(label(kit, &low))
         // On a phone the colors get narrower, so that the words of both ends are whole.
         .child(
             row()
@@ -108,7 +109,7 @@ fn ramp(key: &str, [low, high]: [String; 2], colors: Vec<Color>, kit: &Kit) -> E
                 .min_w(0.0)
                 .children(steps.collect::<Vec<_>>()),
         )
-        .child(label(kit, high))
+        .child(label(kit, &high))
 }
 
 /// The legend; `None` for a chart that needs none.
@@ -143,7 +144,7 @@ pub(super) fn legend<S: 'static>(
                 .items_center()
                 .gap(space.control)
                 .child(sign)
-                .child(label(kit, entry.words));
+                .child(label(kit, &entry.words));
         };
         let link = link.clone();
         let press = move |s: &mut S, tx: &mut Tx| {

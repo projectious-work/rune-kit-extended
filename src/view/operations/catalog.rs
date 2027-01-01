@@ -10,7 +10,7 @@ use super::parts::{quiet, search, status_name};
 use super::resource::{Resource, ResourceStatus};
 use super::resource_card::{card, card_size};
 use super::status_card::StatusCard;
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{Id, ModelError, effort};
 use crate::model::log::matches;
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::patterns::StatePanel;
@@ -480,7 +480,8 @@ impl<S: 'static> ResourceCatalog<S> {
         // One kind is no choice.
         let choice = (kinds.len() > 1).then(|| {
             let names = std::iter::once(&messages.catalog_all_kinds).chain(&kinds);
-            let names: Vec<&str> = names.map(String::as_str).collect();
+            let names: Vec<_> = names.map(|name| effort::name(name)).collect();
+            let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
             let chosen = state.kind.as_ref();
             let chosen = chosen.map_or(Some(0), |own| {
                 kinds.iter().position(|kind| kind == own).map(|at| at + 1)

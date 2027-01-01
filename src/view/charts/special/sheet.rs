@@ -8,6 +8,7 @@ use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
 use super::rail::Rail;
+use crate::model::base::effort;
 use crate::model::chart::{BESIDE, Quality, wider};
 use crate::model::plot::{
     Anchors, Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window,
@@ -35,8 +36,6 @@ const SEEN: f32 = 3.0;
 const TINT: f32 = 0.1;
 /// The angle of one straight piece of an arc, in turns.
 const ARC: f32 = 1.0 / 120.0;
-/// The most characters of a text that are measured.
-const MEASURED: usize = 200;
 
 /// What a color means.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -736,7 +735,7 @@ impl<'a> Sheet<'a> {
     }
 
     pub(super) fn width(&self, words: &str, voice: Voice) -> f32 {
-        width_of(words, voice.font(self.kit)).ceil()
+        width_of(&effort::name(words), voice.font(self.kit)).ceil()
     }
 
     pub(super) fn height(&self, voice: Voice) -> f32 {
@@ -758,15 +757,25 @@ impl<'a> Sheet<'a> {
     /// The text, or its beginning with a sign where it is wider than `room`.
     pub(super) fn fitted(&self, words: &str, voice: Voice, room: f32) -> String {
         let words = short(words);
-        if self.width(&words, voice) <= room {
-            return words;
-        }
         let ends: Vec<usize> = words.char_indices().map(|(i, _)| i).collect();
         let cut = |n: usize| format!("{}…", words[..ends[n]].trim_end());
+        let fits = |words: &str| self.width(words, voice) <= room;
+        // About as many letters as have room. To measure all of a much longer text takes longer.
         let (mut low, mut high) = (0, ends.len());
+        let mut next = (room / voice.font(self.kit).size * 2.0) as usize + 8;
+        while next + NARROW < high {
+            if fits(&cut(next)) {
+                (low, next) = (next, 2 * next);
+            } else {
+                high = next;
+            }
+        }
+        if high == ends.len() && fits(&words) {
+            return words;
+        }
         while low + 1 < high {
             let middle = usize::midpoint(low, high);
-            if self.width(&cut(middle), voice) <= room {
+            if fits(&cut(middle)) {
                 low = middle;
             } else {
                 high = middle;
@@ -1190,6 +1199,8 @@ impl<'a> Sheet<'a> {
 
 /// How many ticks a scale needs to be read.
 const ENOUGH: usize = 3;
+/// The most letters that can be narrower than an ellipsis together.
+const NARROW: usize = 32;
 
 /// How often π is halved for a tick at most.
 const PARTS_OF_PI: i32 = 5;
@@ -1269,10 +1280,7 @@ pub(super) fn clipped_line(line: &[[f32; 2]], [x, y, w, h]: [f32; 4]) -> Vec<Vec
 
 /// The beginning of a text that is too long for any chart.
 fn short(words: &str) -> String {
-    match words.char_indices().nth(MEASURED) {
-        Some((end, _)) => format!("{}…", &words[..end]),
-        None => words.to_owned(),
-    }
+    effort::name(words).into_owned()
 }
 
 /// The place at a distance and an angle from the top, clockwise, in turns.

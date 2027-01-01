@@ -29,7 +29,8 @@ The example shows how the parts work together: five machines run in a simulation
 | Step | State | Deviation |
 |---|---|---|
 | Code and its tests | done | None |
-| Trial on the Mac and in a browser | not started | None |
+| Speed of scenes on the Mac and in a browser | done | None; `scene-trial@v1` (2027-01-01) |
+| Trial of this part by people | not started | None |
 
 ## What you or others have to do
 

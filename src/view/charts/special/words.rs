@@ -1,5 +1,6 @@
 //! How the special charts write values.
 
+use crate::model::base::effort;
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
 use crate::view::render::Numbers;
@@ -40,7 +41,10 @@ impl Words<'_> {
         if unit.is_empty() {
             return value;
         }
-        fill(&self.texts.with_unit, &[("value", &value), ("unit", unit)])
+        fill(
+            &self.texts.with_unit,
+            &[("value", &value), ("unit", &effort::name(unit))],
+        )
     }
 
     /// A value of the host, with all its digits.
@@ -115,7 +119,10 @@ impl Words<'_> {
     }
 
     pub(super) fn pair(&self, name: &str, value: &str) -> String {
-        fill(&self.texts.pair, &[("name", name), ("value", value)])
+        fill(
+            &self.texts.pair,
+            &[("name", &effort::name(name)), ("value", value)],
+        )
     }
 
     pub(super) fn both(&self, first: &str, second: &str) -> String {

@@ -14,7 +14,7 @@ use super::state::{DataGridEvent, DataGridState, Notice};
 use super::ticks::{self, BOXES};
 use super::totals;
 use super::words::{Format, Words};
-use crate::model::base::effort::Room;
+use crate::model::base::effort::{Room, name};
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{GridTexts, Messages};
@@ -561,7 +561,7 @@ fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table
         let Some(spec) = state.column_spec(&view.id) else {
             continue;
         };
-        let mut column = TableColumn::new(spec.id.as_str(), &spec.title)
+        let mut column = TableColumn::new(spec.id.as_str(), name(&spec.title))
             .width(spec.width)
             .align(align_of(state, &spec.id))
             .label(state.column_name(&spec.id, &spec.title))
