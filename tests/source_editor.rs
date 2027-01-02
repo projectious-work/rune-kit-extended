@@ -73,7 +73,9 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let mut layer = Vec::new();
     let mut editor = SourceEditor::new("s", "Color", &app.draft)
         .suggest(|text, caret| {
-            let from = text[..caret].rfind('\n').map_or(0, |at| at + 1);
+            let from = text[..caret]
+                .rfind(['\n', '\t', ' '])
+                .map_or(0, |at| at + 1);
             NAMES
                 .map(|name| SourceOption::new(name, "a color", from..caret, name))
                 .into()
@@ -176,6 +178,31 @@ fn the_list_stands_at_a_word_typed_without_keys() {
             let near = (0..2).all(|i| (found[i] - by_keys[i]).abs() < 2.0);
             assert!(near, "{text:?} {settled}: {found:?}, not {by_keys:?}");
         }
+    }
+}
+
+#[test]
+fn the_list_stands_at_a_word_after_tabs_and_wide_signs() {
+    for before in ["\t\t", "red\t", "漢字漢字 "] {
+        let mut rt = run(before, true);
+        click(&mut rt, "s/text");
+        press_with(&mut rt, Key::End, CTRL);
+        let left = |rt: &mut Runtime<App>| {
+            let list = node(rt, "list-box", "Suggestions");
+            list["bounds"][0].as_f64().unwrap() as f32
+        };
+        for sign in ["g", "r"] {
+            rt.ime(Ime::Commit(sign.into()));
+        }
+        settle(&mut rt);
+        let typed = left(&mut rt);
+        press(&mut rt, Key::Escape);
+        press_with(&mut rt, Key::Text(" ".into()), CTRL);
+        settle(&mut rt);
+        // The list that is asked for stands at the caret, two letters after the word.
+        let asked = left(&mut rt);
+        let apart = asked - typed;
+        assert!((-2.0..=20.0).contains(&apart), "{before:?}: {apart}");
     }
 }
 

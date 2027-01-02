@@ -181,8 +181,8 @@ pub struct Gallery {
     system_dark: Cell<bool>,
     /// What Rune had drawn of the diagrams at the last frame.
     diagrams_ready: u64,
-    /// Which examples of a page with many diagrams are drawn.
-    pub near: near::Near,
+    /// Whether only the examples near the visible part are drawn, as in a browser.
+    pub near_only: bool,
     /// The Kit of the theme `neutral`.
     kit_of: fn(bool) -> Kit,
     themes: themes::Themes,
@@ -303,7 +303,7 @@ impl Gallery {
             choice: Choice::System,
             system_dark: Cell::new(false),
             diagrams_ready: 0,
-            near: near::Near::default(),
+            near_only: cfg!(target_arch = "wasm32"),
             kit_of: kit::neutral,
             themes: themes::Themes::default(),
             navigation: None,
@@ -453,7 +453,6 @@ impl Gallery {
         for part in self.loading.all() {
             (part.opened)(self, example.unwrap_or(page.id()));
         }
-        self.near.start();
         if another {
             if let Some(group) = page.group()
                 && !self.unfolded(group.id)

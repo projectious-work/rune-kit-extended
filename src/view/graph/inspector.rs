@@ -15,7 +15,8 @@ use crate::view::tokens::{caption, measures};
 fn port_name(flow: &Flow, port: &PortRef, words: &GraphMessages) -> String {
     let node = flow.node(&port.node).map_or("", |node| node.name());
     let name = flow.port(port).map_or("", |port| port.name());
-    fill(&words.port_of, &[("name", node), ("port", name)])
+    let [node, name] = [node, name].map(effort::name);
+    fill(&words.port_of, &[("name", &node), ("port", &name)])
 }
 
 fn link_name(flow: &Flow, link: &FlowLink, words: &GraphMessages) -> String {
@@ -236,12 +237,13 @@ fn ports<S: 'static>(
 }
 
 fn said(port: &FlowPort, words: &GraphMessages) -> String {
+    let own = effort::name(port.name());
     let name = match port.content() {
         Some(content) => {
-            let with = [("port", port.name()), ("content", content)];
+            let with = [("port", &*own), ("content", &effort::name(content))];
             fill(&words.port_with, &with)
         }
-        None => port.name().to_owned(),
+        None => own.into_owned(),
     };
     let way = match port.way() {
         PortWay::In => &words.input,

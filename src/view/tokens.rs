@@ -123,7 +123,7 @@ pub(in crate::view) use legible::cells_hard_to_read;
 pub(in crate::view) use legible::under_words;
 #[cfg(feature = "patterns")]
 #[allow(unused_imports, reason = "not every feature uses all")]
-pub(in crate::view) use legible::{edged, edged_as, ink_on};
+pub(in crate::view) use legible::{edged, edged_as, ink_on, whole_copy};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "marks")]
