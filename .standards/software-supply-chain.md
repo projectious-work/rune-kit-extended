@@ -77,7 +77,7 @@ Supported dependency versions are tested in the release test matrix
 
   | ID | Category | Examples | Use |
   |---|---|---|---|
-  | **SSC-008** | Permissive | MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0 (Boost), PSF-2.0, CC0-1.0, Unlicense, BlueOak-1.0.0, Unicode-3.0, Unicode-DFS-2016; for fonts and media also OFL-1.1 and CC-BY-4.0 | Allowed, with the required notices. |
+  | **SSC-008** | Permissive | MIT, MIT-0, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0 (Boost), PSF-2.0, CC0-1.0, Unlicense, BlueOak-1.0.0, Unicode-3.0, Unicode-DFS-2016; for fonts and media also OFL-1.1 and CC-BY-4.0 | Allowed, with the required notices. |
   | **SSC-009** | Weak copyleft | LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only, LGPL-3.0-or-later, MPL-2.0, EPL-2.0 | Allowed after a recorded review of how the component is linked, modified, and distributed. |
   | **SSC-010** | Strong or network copyleft, source-available | GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, BUSL-1.1, SSPL-1.0, and licences that restrict field of use, such as CC-BY-NC-4.0 and the other CC-BY-NC licences | Only with recorded owner approval. |
   | **SSC-011** | Unknown or none | No licence, unclear licence, or a licence not listed here | Forbidden until classified into a row above. |

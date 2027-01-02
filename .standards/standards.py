@@ -28,6 +28,8 @@ Usage (from a checkout of the standards repository at a release tag):
                                                 # fails on open placeholders;
                                                 # --base adds checks against a ref
     python3 scripts/standards.py check-specs [--base <ref>]
+    python3 scripts/standards.py new-project <dir> --language <key> [--name <name>]
+        [--module <path>] [--allow-unreleased]  # start a project from a template
 
 Usage inside a consumer repository:
 
@@ -41,13 +43,18 @@ Usage inside a consumer repository:
                                             # what cites a rule
     python3 .standards/standards.py change-review --base <ref> [--check <record>]
                                             # files of a change and their review
+    python3 .standards/standards.py adherence [--since <ref>]
+                                            # skills used or missed, broken rules
     python3 .standards/standards.py model-charts [--check]
                                             # draw docs/models/ from models.toml
     python3 .standards/standards.py spec-page <slug>@v<N>... [--findings <file>]
             [--translation <slug>@v<N>:<language>=<file>]... [--hosted] > review.html
                                             # HTML page for an approval
+    python3 .standards/standards.py check-plan [<occasion>
+        [--base <ref>] [--proof <file> | --commit <ref>]]  # checks due, or check a proof
     python3 .standards/standards.py release-tag <version> --approved <commit>
-        --approver <name> --channel <text> [--metadata <file>]... [--sign] [--check]
+        --approver <name> --channel <text> [--metadata <file>]... [--proof <file>]
+        [--sign] [--check]
                                             # check a merged release and tag it
 
 Every command accepts -h/--help; --version prints the bundle version; `--`
@@ -72,7 +79,8 @@ subset), harness pointer files that link AGENTS.md, the product design file
 (`DESIGN.md`: sections and brand version) for the `ui` profile or a
 `[design]` table, the module map `modules.toml` when
 `architecture.modularization` is `advanced`, the flag registry `flags.toml`
-when it exists, the choice of models `models.toml` when it exists, and
+when it exists, the choice of models `models.toml` when it exists, the table
+`[checks]` with its core, and
 warnings for overdue feature flags, an old choice of models, a missing `[agents]`
 table, color literals in the design file, and TODO/FIXME markers without a
 ticket.
@@ -105,10 +113,31 @@ nothing.
 the matrix of `models.toml` to `docs/models/`; `--check` only compares.
 
 `change-review`, here and in a consumer repository, prints the empty review record
-of the commits between `<ref>` and HEAD: one entry for each changed file. The
+of the commits between `<ref>` and HEAD: one entry for each changed file, and one for
+each test or check that the change touches, for example a test that is now skipped. The
 reviewer fills it in; `--check` fails until each file is reviewed, or skipped with a
-reason. It writes nothing and does not judge the change. Uncommitted work is not
-part of it.
+reason, and each touched test or check is called harmless or approved. It writes nothing
+and does not judge the change. Uncommitted work is not part of it.
+
+`adherence`, here and in a consumer repository, counts what the messages of the last
+5,000 merges say: skills that were used or missed, rules that were found broken, and
+skipped checks. It also lists the exceptions of `standards.toml`. Agents write these
+lines where `adherence.record` is true. `--since` leaves out what the ref contains. It
+writes nothing, and its exit code does not depend on the counts.
+
+`check-plan`, here and in a consumer repository, prints which checks a push, a merge,
+or a release needs: from `checks.toml` of the bundle and the table `[checks]` of
+`standards.toml`. With an occasion (push, merge, merge-lts, release, release-lts) it
+prints only the checks that are due. With `--base`, the branch that the change goes to, a
+check that this branch asks for stays due when the change switches it off. `--proof` compares a proof, the lines that the
+entry point of the repository printed, with them and with the files of HEAD;
+`--commit` does the same with the message of a commit. It runs no check, writes
+nothing, and cannot see whether a check really ran.
+
+`new-project` copies the template `templates/projects/<language>/` into a new or empty
+folder, puts in the name of the project, and installs the standards there. It starts no
+package manager; the output names the next steps. If it fails, it removes what it
+created. `--module` is the module path of a Go project.
 
 `release-tag`, here and in a consumer repository, finds the merged commit
 `chore(release): <version>` on `main` or an `lts/*` line, checks it, and sets the
@@ -116,17 +145,20 @@ annotated tag in this clone. `--approved` is the commit the person approved, tha
 is, the head of the release branch; its tree must equal the release. `--approver`
 and `--channel` say who approved and where; both stand in the tag, which becomes
 public with the repository. `--metadata` names a further file that holds the
-version. `--sign` signs the tag with the key of git, and `--check` sets no tag. The
+version. If `standards.toml` has the table `[checks]`, the message of the release commit,
+or the file of `--proof`, must hold a complete proof of the checks, which then stands in
+the tag. `--sign` signs the tag with the key of git, and `--check` sets no tag. The
 command contacts no server: run `git fetch origin --tags` before, and push the tag
 after.
 
 Never edit `.standards/` or the generated views by hand: change the standard
 upstream, release it, and install the new version.
 """
-import base64, contextlib, datetime, difflib, graphlib, hashlib, html, importlib, io, json, math, os, re, shutil, subprocess, sys, unicodedata
+import base64, collections, contextlib, datetime, difflib, graphlib, hashlib, html, importlib, io, json, math, os, re, shlex, shutil, subprocess, sys, unicodedata, zlib
 from collections import Counter
 from decimal import Decimal
 from fractions import Fraction
+from functools import partial
 from html.parser import HTMLParser
 from itertools import groupby
 from itertools import zip_longest
@@ -134,59 +166,86 @@ from pathlib import Path
 from pathlib import PurePosixPath
 
 
-# ---------- foundation/files: Reading, writing, and confining file access to a root ----------
+# ---------- adherence/records: Records in the message of one change, and their sum over many ----------
 
-def read(path):
-    return path.read_text(encoding="utf-8")
-
-
-def write(path, text):
-    path.write_text(text, encoding="utf-8", newline="\n")
-
-
-def inside(repo, path):
-    """True when path, after resolving symlinks, lies within repo."""
-    return path.resolve().is_relative_to(repo.resolve())
+CAUSES = ("not-offered", "left-out", "direct", "description", "overlooked")
+FINDERS = ("check", "review", "later")
+SKILL_LINE = re.compile(rf"Skill: ([a-z0-9-]{{1,64}})(?: missed: ({'|'.join(CAUSES)}))?")
+FINDING_LINE = re.compile(
+    rf"Finding: ([A-Z]{{2,4}}(?:-[A-Z]{{1,4}})?-[0-9]{{3}}) ({'|'.join(FINDERS)})")
 
 
-NOT_UTF8 = "not UTF-8 text; fix: save it as UTF-8"
+class Tally:
+    """Counts over all changes. In one change, each thing counts once."""
 
-def read_inside(repo, path):
-    """The text of a file of `repo`; ValueError when it lies outside (SEC-007)."""
-    if not inside(repo, path):
-        raise ValueError(OUTSIDE)
-    return read(path)
+    def __init__(self):
+        self.changes = self.recorded = 0
+        self.used, self.missed, self.causes = Counter(), Counter(), Counter()
+        self.rules, self.skipped = Counter(), Counter()
+        self.unreadable = []   # (commit, line number)
+
+    def add(self, commit, message, skipped):
+        used, missed, found = set(), {}, set()
+        for number, line in enumerate(message.replace("\r\n", "\n").split("\n"), 1):
+            if not line.startswith(("Skill: ", "Finding: ")):
+                continue
+            skill, finding = SKILL_LINE.fullmatch(line), FINDING_LINE.fullmatch(line)
+            if finding:
+                found.add(finding.groups())
+            elif skill and skill[2]:
+                missed.setdefault(skill[1], set()).add(skill[2])
+            elif skill:
+                used.add(skill[1])
+            else:
+                self.unreadable.append((commit, number))
+        self.changes += 1
+        self.recorded += bool(used or missed or found)
+        self.used.update(used)
+        for name in missed.keys() - used:
+            self.missed[name] += 1
+            self.causes[name, min(missed[name], key=CAUSES.index)] += 1
+        self.rules.update(found)
+        self.skipped.update(set(skipped))
+
+    def skills(self):
+        """Names of the skills in the records, those named most first."""
+        return sorted({*self.used, *self.missed},
+                      key=lambda s: (-self.used[s] - self.missed[s], s))
+
+    def why(self, skill):
+        """'description 2, overlooked 1': the causes, the most frequent first."""
+        found = [(c, self.causes[skill, c]) for c in CAUSES if self.causes[skill, c]]
+        return ", ".join(f"{c} {n}" for c, n in sorted(found, key=lambda e: -e[1]))
+
+    def broken(self):
+        """[(rule, check, review, later)]: what a check does not find comes first."""
+        rows = [(rule, *(self.rules[rule, place] for place in FINDERS))
+                for rule in {rule for rule, _ in self.rules}]
+        return sorted(rows, key=lambda r: (-r[2] - r[3], -r[1], r[0]))
 
 
-OUTSIDE = ("resolves outside the repository; fix: replace the symlink with a "
-           "file inside the repository (SEC-007)")
+# ---------- foundation/names: Names and paths that several modules share ----------
 
+VENDOR_DIR = ".standards"
+LOCK = "lock.json"
+SETTINGS = "standards.toml"
+SETTINGS_SCHEMA = "schemas/repository-settings-v1.schema.json"
+MANIFEST = "bundle.toml"
+MANIFEST_SCHEMA = "schemas/bundle-v1.schema.json"
+TEMPLATES = "templates"
+SOURCE_PREFIX = "standards/"      # bundle root of a source repository
 
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+# Skill name prefix (ABL-042) and prefixes of skills generated by older versions.
+SKILL_PREFIX = "s-"
 
-
-SYMLINK_CAUSE = "write target is a symlink or leaves the root"
-SYMLINK_FIX = "replace it with a regular file or directory"
-
-
-def symlink_finding(path):
-    return f"{path}: {SYMLINK_CAUSE}; fix: {SYMLINK_FIX}"
-
-
-def unsafe_target(root, path):
-    """True when `path` or one of its parents below `root` is a symlink, or
-    when it resolves outside `root` (SAU-036)."""
-    cur = root
-    try:
-        parts = path.relative_to(root).parts
-    except ValueError:
-        return True
-    for part in parts:
-        cur = cur / part
-        if cur.is_symlink():
-            return True
-    return not path.resolve().is_relative_to(root.resolve())
+LEGACY_SKILL_PREFIXES = ("standard-",)
+ROADMAP = "roadmap.yaml"
+DEV_NOTES = "docs/dev-notes"
+ADRS = "docs/adrs"
+HANDOVER = ".agents/handover.md"
+INDEX_FILES = {"README.md", "index.md"}
+SPEC_ROOT = "docs/specs"
+SPEC_REF = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*)@v([1-9][0-9]*)")  # fullmatch
 
 
 # ---------- foundation/console: Usage texts, findings, and exit codes ----------
@@ -199,14 +258,19 @@ usage (standards repository):
   standards.py config [<key>] [--explain] [--json]
   standards.py impact <rule ID> [--json]
   standards.py change-review --base <ref> [--check <record>]
+  standards.py adherence [--since <ref>]
   standards.py spec-page <slug>@v<N>... [--findings <file>]
                          [--translation <slug>@v<N>:<language>=<file>]... [--hosted]
   standards.py model-charts [--check]
+  standards.py check-plan [<occasion> [--base <ref>] [--proof <file> | --commit <ref>]]
   standards.py release-tag <version> --approved <commit> --approver <name>
-                           --channel <text> [--metadata <file>]... [--sign] [--check]
+                           --channel <text> [--metadata <file>]... [--proof <file>]
+                           [--sign] [--check]
   standards.py new-standard --file <name> --prefix <PFX> --kind <kind> --title <text>
                             [--skill <name> | --on-demand <skill>]
   standards.py new-bundle <dir> --name <slug> --owner <text>
+  standards.py new-project <dir> --language <key> [--name <name>] [--module <path>]
+                           [--allow-unreleased]
 options: -h, --help   show this help; --version   print the bundle version"""
 
 USAGE_CONSUMER = """\
@@ -215,10 +279,13 @@ usage (consumer repository, as .standards/standards.py):
                config [<key>] [--explain] [--json] |
                impact <rule ID> [--json] | model-charts [--check] |
                change-review --base <ref> [--check <record>] |
+               adherence [--since <ref>] |
                spec-page <slug>@v<N>... [--findings <file>]
                          [--translation <slug>@v<N>:<language>=<file>]... [--hosted] |
+               check-plan [<occasion> [--base <ref>] [--proof <file> | --commit <ref>]] |
                release-tag <version> --approved <commit> --approver <name>
-                           --channel <text> [--metadata <file>]... [--sign] [--check]
+                           --channel <text> [--metadata <file>]... [--proof <file>]
+                           [--sign] [--check]
 options: -h, --help   show this help; --version   print the bundle version"""
 
 EXAMPLES_SOURCE = """\
@@ -234,6 +301,7 @@ examples:
   python3 .standards/standards.py check                 # in a consumer repository
   python3 .standards/standards.py check-specs --base main
   python3 .standards/standards.py config agents.review_rounds
+  python3 .standards/standards.py check-plan merge --base origin/main --proof ../proof.txt
   python3 .standards/standards.py spec-page payments-api@v2 --findings review.md > review.html
 """
 
@@ -243,6 +311,11 @@ CONSUMER_MODE = False   # set by main(): lock.json beside the script
 def set_consumer_mode(consumer):
     global CONSUMER_MODE
     CONSUMER_MODE = consumer
+
+
+def bundle_of(repo):
+    """The bundle that this tool belongs to, in the repository it works on."""
+    return repo / (VENDOR_DIR if CONSUMER_MODE else SOURCE_PREFIX)
 
 
 def usage_text():
@@ -279,7 +352,7 @@ def usage_error(msg):
 
 def qualify(problems, prefix):
     """Prefix bundle-relative findings with the bundle root (repository
-    relative paths, SAU-006); findings without a file are left as they are."""
+    relative paths, STA-040); findings without a file are left as they are."""
     return [p if p.startswith(("always-on context", "--")) else prefix + p
             for p in problems]
 
@@ -302,112 +375,89 @@ def printed(value):
     return value if value.isprintable() else shown(value)
 
 
-# ---------- foundation/git: The only place that starts a process: git ----------
+# ---------- foundation/files: Reading, writing, and confining file access to a root ----------
 
-GIT_TIMEOUT = 300
+def read(path):
+    return path.read_text(encoding="utf-8")
 
 
-def git(repo, *args, stdin=None, strip=True, exact=None):
-    """Run git with an argument list; return stdout, or None on failure.
-    Output is decoded as UTF-8 whatever the locale; undecodable bytes are
-    kept as surrogate escapes so paths still round-trip. `exact` is for
-    git_exact: a further environment; the finished process is returned, in bytes."""
-    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0",
-           **(exact or {})}
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
-                "GIT_COMMON_DIR"):
-        # git -C <repo> would resolve a relative path against <repo>.
-        if env.get(var) and not os.path.isabs(env[var]):
-            env[var] = os.path.abspath(env[var])
-    text = {} if exact else {"encoding": "utf-8", "errors": "surrogateescape"}
+def write(path, text):
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def inside(repo, path):
+    """True when path, after resolving symlinks, lies within repo."""
+    return path.resolve().is_relative_to(repo.resolve())
+
+
+NOT_UTF8 = "not UTF-8 text; fix: save it as UTF-8"
+
+def read_inside(repo, path):
+    """The text of a file of `repo`; ValueError when it lies outside (SEC-007)."""
+    if not inside(repo, path):
+        raise ValueError(OUTSIDE)
+    return read(path)
+
+
+OUTSIDE = ("resolves outside the repository; fix: replace the symlink with a "
+           "file inside the repository (SEC-007)")
+
+
+def read_bytes(name, limit):
+    """The bytes of a file that a caller names; None when it is missing, no regular
+    file, not readable, or larger than the limit."""
     try:
-        r = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off",
-                            *args], input=stdin, capture_output=True,
-                           timeout=GIT_TIMEOUT, stdin=None if stdin is not None
-                           else subprocess.DEVNULL,
-                           env=env, **text)
-    except FileNotFoundError:
-        fail("git is required but was not found; install git and rerun")
-    except subprocess.TimeoutExpired:
-        fail(f"git {args[0]} in {repo} timed out after {GIT_TIMEOUT} s; fix: "
-             "check the repository (for example a lock or a slow filesystem) "
-             "and rerun")
-    if exact:
-        return r
-    if r.returncode != 0:
+        path = Path(name)
+        if not path.is_file() or path.stat().st_size > limit:
+            return None
+        return path.read_bytes()
+    except (OSError, ValueError):
         return None
-    return r.stdout.strip() if strip else r.stdout
 
 
-def git_exact(repo, *args):
-    """(stdout or None, stderr) of git on exactly what the commits hold: every byte
-    of a path, a carriage return included, without local replacements and grafts, and
-    without fetching what a partial clone lacks."""
-    r = git(repo, *args, exact={
-        "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull,
-        "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C"})
-    out, err = (raw.decode("utf-8", "surrogateescape") for raw in (r.stdout, r.stderr))
-    return out if r.returncode == 0 else None, err
+def links_outside(repo, start):
+    """`start` and the paths below it that a symlink leads out of `repo`, in
+    order; directories behind a link inside `repo` count as below. A link to
+    nothing and a directory without access cannot be read and are left out."""
+    found, seen, todo = [], set(), [start]
+    while todo:
+        path = todo.pop()
+        if path.is_symlink() and os.path.exists(path) and not inside(repo, path):
+            found.append(path)
+        elif os.path.isdir(path) and os.path.realpath(path) not in seen:
+            seen.add(os.path.realpath(path))
+            try:
+                todo += [path / name for name in os.listdir(path)]
+            except OSError:
+                continue
+    return sorted(found)
 
 
-# ---------- foundation/names: Names and paths that several modules share ----------
-
-VENDOR_DIR = ".standards"
-LOCK = "lock.json"
-SETTINGS = "standards.toml"
-SETTINGS_SCHEMA = "schemas/repository-settings-v1.schema.json"
-MANIFEST = "bundle.toml"
-MANIFEST_SCHEMA = "schemas/bundle-v1.schema.json"
-TEMPLATES = "templates"
-SOURCE_PREFIX = "standards/"      # bundle root of a source repository
-
-# Skill name prefix (ABL-042) and prefixes of skills generated by older versions.
-SKILL_PREFIX = "s-"
-
-LEGACY_SKILL_PREFIXES = ("standard-",)
-ROADMAP = "roadmap.yaml"
-DEV_NOTES = "docs/dev-notes"
-ADRS = "docs/adrs"
-HANDOVER = ".agents/handover.md"
-INDEX_FILES = {"README.md", "index.md"}
-SPEC_ROOT = "docs/specs"
-SPEC_REF = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*)@v([1-9][0-9]*)")  # fullmatch
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# ---------- bundle/lock: The lock file of a vendored bundle ----------
-
-def bundle_files(bundle):
-    return sorted(p for p in bundle.rglob("*")
-                  if p.is_file() and p.name != LOCK and "__pycache__" not in p.parts)
+SYMLINK_CAUSE = "write target is a symlink or leaves the root"
+SYMLINK_FIX = "replace it with a regular file or directory"
 
 
-def lock_data(bundle, version, commit, source):
-    return {"source": source, "version": version, "commit": commit,
-            "files": {p.relative_to(bundle).as_posix(): digest(p)
-                      for p in bundle_files(bundle)}}
+def symlink_finding(path):
+    return f"{path}: {SYMLINK_CAUSE}; fix: {SYMLINK_FIX}"
 
 
-def ignored_files(bundle):
-    """Bundle-relative paths that Git ignores (for example .DS_Store);
-    empty outside a Git work tree."""
-    out = git(bundle, "ls-files", "-z", "--others", "--ignored",
-              "--exclude-standard", "--", ".", strip=False)
-    return {f for f in (out or "").split("\0") if f}
-
-
-def verify_lock(bundle, lock):
-    ok = True
-    actual = lock_data(bundle, lock["version"], lock["commit"],
-                       lock.get("source"))["files"]
-    extra = set(actual) - set(lock["files"])
-    if extra:
-        for name in extra & ignored_files(bundle):
-            del actual[name]
-    for name in sorted(set(lock["files"]) | set(actual)):
-        if lock["files"].get(name) != actual.get(name):
-            print(f"modified: {VENDOR_DIR}/{name}; fix: reinstall a release")
-            ok = False
-    return ok
+def unsafe_target(root, path):
+    """True when `path` or one of its parents below `root` is a symlink, or
+    when it resolves outside `root` (SAU-036)."""
+    cur = root
+    try:
+        parts = path.relative_to(root).parts
+    except ValueError:
+        return True
+    for part in parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return True
+    return not path.resolve().is_relative_to(root.resolve())
 
 
 # ---------- bundle/sources: The files of a bundle, on disk or in memory ----------
@@ -481,6 +531,15 @@ def standard_files(bundle):
     return sorted(p for p in bundle.rglob("*.md")
                   if p.is_file() and not p.is_symlink()
                   and not {"sources", "schemas"} & set(p.relative_to(bundle).parts))
+
+
+def require_inside(repo, *names):
+    """Refuse a link that leads out of `repo` in the named files and directories
+    of the bundle, before anything of them is read (STA-051)."""
+    outside = [p.relative_to(repo).as_posix()
+               for n in names for p in links_outside(repo, repo / n)]
+    if outside:
+        finding_exit([f"{n}: {OUTSIDE}" for n in outside])
 
 
 def rel(bundle, path):
@@ -866,14 +925,1210 @@ def lint_manifest(bundle, m, extra_files=()):
     return problems, warnings
 
 
+# ---------- checks/matrix: The matrix of checks: its data in the bundle, and the table [checks] of a repository ----------
+
+CHECK_DATA = "checks.toml"
+DUE = "always"
+STRENGTH = ("never", "changed", DUE)   # from weak to strong
+
+
+def read_check_data(bundle):
+    """(data, schema errors) of the bundle's matrix; (None, []) without one."""
+    path = bundle / CHECK_DATA
+    if not path.is_file():
+        return None, []
+    if not (bundle / SETTINGS_SCHEMA).is_file():
+        return None, [("(top level)", f"{SETTINGS_SCHEMA} is missing", "reinstall the standards")]
+    try:
+        data = load_toml(read_inside(bundle, path))
+    except ValueError as e:
+        return None, [("(top level)", f"cannot be read ({e})", "correct the file")]
+    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
+    validate(data, schema["$defs"]["check_matrix"], schema, [], errors)
+    return data, errors
+
+
+def lint_check_data(bundle, defined):
+    """Findings in the bundle's matrix; none for a bundle without one."""
+    data, errors = read_check_data(bundle)
+    if data is not None and not errors:
+        known = json.loads(read(bundle / SETTINGS_SCHEMA))["$defs"]
+        errors += missing_names(data, known)
+        rules = [("core_rule", data["core_rule"])]
+        presets = tuple(known["check_matrix"]["properties"]["check"]["items"]["properties"])
+        for row in data["check"]:
+            rules.append((row["id"], row["rule"]))
+            errors += [(row["id"], f"belongs to the core at {o}, but is {row[p][o]} in {p}",
+                        "set it to always") for p in presets if isinstance(row.get(p), dict)
+                       for o in row.get("core", []) if row[p][o] != DUE]
+        errors += [(at, f"{shown(rule)} is not a defined rule ID", "name a rule of the standards")
+                   for at, rule in rules if rule not in defined]
+    return [f"{CHECK_DATA}: {a}: {c}; fix: {f}" for a, c, f in errors]
+
+
+def missing_names(data, known):
+    """Names that the settings schema knows and the data lacks, or holds twice."""
+    ids = [row["id"] for row in data["check"]]
+    errors = [(name, "listed twice", "keep one entry")
+              for i, name in enumerate(ids) if name in ids[:i]]
+    for what, names, wanted in (
+            ("check", ids, known["check_values"]["properties"]),
+            ("occasion", data["occasions"], known["check_preset"]["properties"])):
+        errors += [(name, f"is a key of {SETTINGS_SCHEMA}, but no {what} here",
+                    "add it, or remove the key") for name in wanted if name not in names]
+    return errors
+
+
+def has_exception(settings, rule, today):
+    """Whether an exception to the rule is in force. Entries with a wrong form do not
+    count; the schema reports them."""
+    repository = settings.get("repository")
+    entries = repository.get("exceptions", []) if isinstance(repository, dict) else []
+    return any(e["rule"] == rule and datetime.date.fromisoformat(e["expires"]) >= today
+               for e in entries)
+
+
+def preset_name(settings, bundle):
+    """The preset that applies: the one named in [checks], else the schema's default."""
+    schema = json.loads(read(bundle / SETTINGS_SCHEMA))
+    default = schema["properties"]["checks"]["properties"]["preset"]["default"]
+    return settings.get("checks", {}).get("preset", default)
+
+
+def weak_cells(data, settings, today):
+    """[(occasion, check, value)] of the core cells that are weakened without an
+    exception; these values do not apply."""
+    if has_exception(settings, data["core_rule"], today):
+        return []
+    table = settings.get("checks", {})
+    return [(o, row["id"], table[o][row["id"]]) for o in data["occasions"]
+            for row in data["check"] if o in row.get("core", [])
+            and table.get(o, {}).get(row["id"], DUE) != DUE]
+
+
+def plan_of(data, settings, preset, today):
+    """{check: {occasion: value in force}}. `settings` fits the schema."""
+    table = settings.get("checks", {})
+    refused = {(o, check) for o, check, _ in weak_cells(data, settings, today)}
+    return {row["id"]: {o: row[preset][o] if (o, row["id"]) in refused
+                        else table.get(o, {}).get(row["id"], row[preset][o])
+                        for o in data["occasions"]} for row in data["check"]}
+
+
+def target_settings(data, content):
+    """What counts of the settings of a target branch, in the form of the schema, whatever
+    release wrote them; None if they cannot be read. Names that this bundle does not know
+    are left out, and values that it does not know count as the strongest one."""
+    table = content.get("checks", {})
+    if not isinstance(table, dict):
+        return None
+    if "checks" not in content:
+        return {}
+    ids = [row["id"] for row in data["check"]]
+    checks = {o: {check: value if value in STRENGTH else DUE for check, value in (
+                  table[o].items() if isinstance(table[o], dict) else [(i, DUE) for i in ids])
+                  if check in ids} for o in data["occasions"] if o in table}
+    preset = table.get("preset")
+    if isinstance(preset, str) and isinstance(data["check"][0].get(preset), dict):
+        checks["preset"] = preset
+    repository = content.get("repository")
+    entries = repository.get("exceptions") if isinstance(repository, dict) else None
+    return {"checks": checks, "repository": {"exceptions": [
+        e for e in (entries if isinstance(entries, list) else [])
+        if isinstance(e, dict) and isinstance(e.get("rule"), str) and is_day(e.get("expires"))]}}
+
+
+def is_day(value):
+    try:
+        return isinstance(value, str) and bool(datetime.date.fromisoformat(value))
+    except ValueError:
+        return False
+
+
+def compared_plan(data, settings, target, bundle, today):
+    """(plan, {check: {occasion: (value here, value in the target)}} where the target is
+    stronger). `target` holds its settings, or None if there is nothing to compare with.
+    If only one side has a table [checks], the other one asks for nothing."""
+    target = target or {}
+    nothing = {row["id"]: dict.fromkeys(data["occasions"], STRENGTH[0]) for row in data["check"]}
+    if "checks" not in target:
+        return plan_of(data, settings, preset_name(settings, bundle), today), {}
+    there = plan_of(data, target, preset_name(target, bundle), today)
+    here = (plan_of(data, settings, preset_name(settings, bundle), today)
+            if "checks" in settings else nothing)
+    plan, weaker = {}, {}
+    for check, cells in here.items():
+        plan[check] = {o: max(value, there[check][o], key=STRENGTH.index)
+                       for o, value in cells.items()}
+        weaker[check] = {o: (value, there[check][o]) for o, value in cells.items()
+                         if plan[check][o] != value}
+    return plan, weaker
+
+
+def is_entry_point(repo, path):
+    try:
+        return path.is_file() and inside(repo, path)
+    except (OSError, ValueError):   # no possible file name
+        return False
+
+
+def check_table(repo, bundle, settings, today):
+    """(key path, cause, fix) of each problem of the table [checks]."""
+    table = settings.get("checks")
+    if table is None:
+        return []
+    errors = []
+    if not is_entry_point(repo, repo / table["runner"]):
+        errors.append(("checks.runner", f"{shown(table['runner'])} is no file in this repository",
+                       "create the entry point (VER-067) or correct the path"))
+    data, broken = read_check_data(bundle)
+    if data is None and not broken:
+        errors.append(("checks", f"the installed standards have no {CHECK_DATA}",
+                       "install a release that has it, or remove the table"))
+    elif not broken:
+        errors += [(f"checks.{o}.{check}", f"{value} is weaker than the core", "remove it, or "
+                    f"add a reviewed exception to {data['core_rule']} (PRF-005)")
+                   for o, check, value in weak_cells(data, settings, today)]
+    return errors
+
+
+# ---------- checks/proof: The proof of the checks: lines of text that name an occasion, a tree, and results ----------
+
+PROOF_BYTES = 1_000_000
+RELEASES = ("release", "release-lts")
+HEAD_START, ENTRY_START = "Checks: ", "Check: "
+HEAD_FORM = re.compile(r"Checks: (\S+) ([0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
+RESULTS = {"passed": re.compile(r"passed [1-9][0-9]{0,8}"),
+           "empty": re.compile(r"passed 0: (?P<reason>.*)", re.S),
+           "not applicable": re.compile(r"not-applicable: (?P<reason>.*)", re.S),
+           "skipped": re.compile(r"skipped by (?P<name>[^:]*): (?P<reason>.*)", re.S)}
+REASON_MAX = 200
+CHECK_ID = re.compile(r"[a-z0-9-]{1,64}")
+
+
+def no_matrix():
+    return "this bundle has no checks.toml; fix: install a release of the standards that has it"
+
+
+def bad_text(value):
+    """Whether a name or reason breaks the format."""
+    return (not 1 <= len(value) <= REASON_MAX or not value.isprintable()
+            or value != value.strip(" "))
+
+
+def parse_entry(line, checks):
+    """({check, result, name, reason}, None) of a line 'Check: ', or (None, cause)."""
+    check, _, rest = line.removeprefix(ENTRY_START).partition(" ")
+    if check not in checks:
+        return None, f"{shown(check)} is no check"
+    for result, form in RESULTS.items():
+        m = form.fullmatch(rest)
+        if m:
+            texts = m.groupdict()
+            wrong = [key for key, value in texts.items() if bad_text(value)]
+            if wrong:
+                return None, (f"the {wrong[0]} is not 1 to {REASON_MAX} printable characters: "
+                              f"{shown(texts[wrong[0]][:REASON_MAX])}")
+            return {"check": check, "result": result, "line": line, **texts}, None
+    return None, f"{shown(rest[:REASON_MAX])} is no result"
+
+
+def skipped_checks(text):
+    """The checks that a commit message calls skipped, each once, in the order of the
+    text: whatever the rest of the proof says, and also checks this bundle does not know."""
+    found = {}   # a dict, because a message can hold very many
+    for _, line in proof_lines(text):
+        check = line.removeprefix(ENTRY_START).partition(" ")[0]
+        entry = (parse_entry(line, {check})[0]
+                 if line.startswith(ENTRY_START) and CHECK_ID.fullmatch(check) else None)
+        if entry and entry["result"] == "skipped":
+            found[check] = None
+    return list(found)
+
+
+def proof_lines(text):
+    """[(number, line)] of the proof in a text; only a line feed ends a line."""
+    lines = text.split("\n")
+    lines = [line.removesuffix("\r") for line in lines[:-1]] + lines[-1:]
+    return [(n, line) for n, line in enumerate(lines, 1) if line.startswith((HEAD_START, ENTRY_START))]
+
+
+def read_proof(lines, occasions, checks):
+    """((occasion, tree) or None, entries, checks that a faulty line names, findings)."""
+    head, entries, named, findings = None, [], set(), []
+    for number, line in lines:
+        if line.startswith(HEAD_START):
+            m = HEAD_FORM.fullmatch(line)
+            if m and m.group(1) in occasions:
+                head, cause = (m.group(1), m.group(2).lower()), None
+            else:
+                cause = (f"{shown(m.group(1)[:REASON_MAX])} is no occasion" if m else
+                         "it does not name one occasion and one tree")
+        else:
+            entry, cause = parse_entry(line, checks)
+            if entry:
+                entries.append(entry)
+            else:
+                named.add(line.removeprefix(ENTRY_START).partition(" ")[0])
+        if cause:
+            findings.append(f"line {number}: {cause}; fix: write the line as VER-068 shows")
+    return head, entries, named, findings
+
+
+def entry_problem(row, value, occasion, occasions, found):
+    """(cause, fix) of the results of one check, or None."""
+    core = occasion in row.get("core", []) and value == DUE
+    if len(found) > 1:
+        return "has more than one result", "keep the one of the last run"
+    if not found:
+        return None if value == "never" else ("has no result", "run the entry point again")
+    result = found[0]["result"]
+    if result == "not applicable" and value == DUE:
+        return f"was not run, but always runs at {occasion}", "run the check"
+    if result == "empty" and core and not row.get("may_be_empty"):
+        return "passed 0 items, but belongs to the core", "make the check select its items"
+    if result == "skipped" and core and (
+            occasion in RELEASES or set(row["core"]) == set(occasions)):
+        return f"belongs to the core and cannot be skipped at {occasion}", "run the check"
+    return None
+
+
+def judge_proof(text, name, occasion, tree, settings, bundle, today, target=None, base=None):
+    """(findings, lines of the proof) of a text: first the line 'Checks: ', then the
+    others in their order. `text` holds the bytes,
+    or None where there are none to read; `name` is what the caller calls them.
+    `settings` is a standards.toml that fits the schema; `target` holds what counts of the
+    settings of the target branch, which the caller calls `base`."""
+    data, broken = read_check_data(bundle)
+    if data is None or broken:
+        return [no_matrix()], []
+    try:
+        content = text.decode("utf-8") if text is not None and len(text) <= PROOF_BYTES else None
+    except ValueError:
+        content = None
+    if content is None:
+        return [f"{shown(name)} is missing, no regular file, no UTF-8 text, or larger than "
+                f"{PROOF_BYTES:,} bytes; fix: name the text with the proof"], []
+    lines = proof_lines(content)
+    heads = sum(line.startswith(HEAD_START) for _, line in lines)
+    if heads != 1:
+        return [f"{shown(name)} holds " + (
+            "more than one line 'Checks: '; fix: keep the proof of this state only" if heads else
+            "no line 'Checks: '; fix: run the entry point and use the lines it prints")], []
+    head, entries, named, findings = read_proof(lines, data["occasions"],
+                                                {row["id"] for row in data["check"]})
+    if head and head[0] != occasion:
+        return [*findings, f"the proof is for {head[0]}, not for {occasion}; fix: run the entry "
+                f"point with {occasion}"], []
+    if head and head[1] != tree:
+        findings.append(f"the proof belongs to other files (tree {head[1][:12]}, here "
+                        f"{tree[:12]}); fix: run the checks on this commit")
+    plan, weaker = compared_plan(data, settings, target, bundle, today)
+    for row in data["check"]:
+        found = [e for e in entries if e["check"] == row["id"]]
+        problem = None if row["id"] in named else entry_problem(
+            row, plan[row["id"]][occasion], occasion, data["occasions"], found)
+        if problem and not found and weaker.get(row["id"], {}).get(occasion, ("",))[0] == "never":
+            problem = problem[0], f"run the entry point with --base {shown(base)}"
+        if problem:
+            findings.append(f"{row['id']}: {problem[0]}; fix: {problem[1]}")
+    return findings, [next(line for _, line in lines if line.startswith(HEAD_START)),
+                      *(e["line"] for e in entries)]
+
+
+# ---------- foundation/git: The only place that starts a process: git ----------
+
+GIT_TIMEOUT = 300
+# The environment of git_exact and git_blobs.
+EXACT = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull,
+         "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C"}
+
+
+def git(repo, *args, stdin=None, strip=True, exact=None):
+    """Run git with an argument list; return stdout, or None on failure.
+    Output is decoded as UTF-8 whatever the locale; undecodable bytes are
+    kept as surrogate escapes so paths still round-trip. `exact` is for
+    git_exact: a further environment; the finished process is returned, in bytes."""
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0",
+           **(exact or {})}
+    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
+                "GIT_COMMON_DIR"):
+        # git -C <repo> would resolve a relative path against <repo>.
+        if env.get(var) and not os.path.isabs(env[var]):
+            env[var] = os.path.abspath(env[var])
+    text = {} if exact else {"encoding": "utf-8", "errors": "surrogateescape"}
+    try:
+        r = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off",
+                            *args], input=stdin, capture_output=True,
+                           timeout=GIT_TIMEOUT, stdin=None if stdin is not None
+                           else subprocess.DEVNULL,
+                           env=env, **text)
+    except FileNotFoundError:
+        fail("git is required but was not found; install git and rerun")
+    except subprocess.TimeoutExpired:
+        fail(f"git {args[0]} in {repo} timed out after {GIT_TIMEOUT} s; fix: "
+             "check the repository (for example a lock or a slow filesystem) "
+             "and rerun")
+    if exact:
+        return r
+    if r.returncode != 0:
+        return None
+    return r.stdout.strip() if strip else r.stdout
+
+
+def git_exact(repo, *args):
+    """(stdout or None, stderr) of git on exactly what the commits hold: every byte
+    of a path, a carriage return included, without local replacements and grafts, and
+    without fetching what a partial clone lacks."""
+    r = git(repo, *args, exact=EXACT)
+    out, err = (raw.decode("utf-8", "surrogateescape") for raw in (r.stdout, r.stderr))
+    return out if r.returncode == 0 else None, err
+
+
+def commit_message(repo, commit):
+    """The message of a commit as the bytes that git holds, or None."""
+    raw = git_exact(repo, "cat-file", "commit", commit)[0]
+    if raw is None:
+        return None
+    return raw.partition("\n\n")[2].encode("utf-8", "surrogateescape")
+
+
+def git_blobs(repo, ids, limit):
+    """{ID: bytes} of the named files as git holds them; True in place of a file over
+    `limit` bytes, None in place of one that this clone lacks."""
+    ids = sorted(set(ids))
+    asked = "".join(f"{i}\n" for i in ids).encode("ascii")
+    sizes = git(repo, "cat-file", "--batch-check=%(objectname) %(objectsize)", stdin=asked,
+                exact=EXACT).stdout.decode("ascii").splitlines()
+    size = {i: int(n) for i, n in (line.split(" ") for line in sizes) if n.isdigit()}
+    small = [i for i in ids if size.get(i, limit + 1) <= limit]
+    out = git(repo, "cat-file", "--batch", stdin="".join(f"{i}\n" for i in small).encode("ascii"),
+              exact=EXACT).stdout
+    blobs, at = {i: True if i in size else None for i in ids}, 0
+    for i in small:
+        start = out.index(b"\n", at) + 1
+        blobs[i], at = out[start:start + size[i]], start + size[i] + 1
+    return blobs
+
+
+# ---------- foundation/options: Options with values, for the commands that take several ----------
+
+def parse_options(cmd, rest, valued, flags=(), repeated=()):
+    """Split arguments into ({--option: value}, operands). A value is the
+    next argument, whatever it looks like, or follows `=`. A flag has the
+    value True; a repeated option has the list of its values."""
+    opts, operands, i = {}, [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a.startswith("-") and a != "-":
+            name, eq, value = a.partition("=")
+            if name in flags and not eq and name not in opts:
+                opts[name] = True
+                i += 1
+                continue
+            if name not in (*valued, *repeated, *flags) or (name in flags and eq):
+                usage_error(f"{cmd}: unknown option {shown(name)}")
+            if name in opts and name not in repeated:
+                usage_error(f"{cmd}: {name} given twice")
+            if not eq:
+                i += 1
+                if i >= len(rest):
+                    usage_error(f"{cmd}: {name} needs a value")
+                value = rest[i]
+            if name in repeated:
+                opts.setdefault(name, []).append(value)
+            else:
+                opts[name] = value
+        else:
+            operands.append(a)
+        i += 1
+    return opts, operands
+
+
+# ---------- repository/tunable: Settings with a default in the bundle: their list, layers, and policy ----------
+
+SETTING_DATA = "settings.toml"
+COMPANY = "company default"
+
+
+def load_setting_list(bundle):
+    """The entries of the bundle's list; none when the bundle has no file, or
+    one that lint_setting_data rejects."""
+    data, errors = read_setting_list(bundle)
+    return [] if errors else data["setting"]
+
+
+def read_setting_list(bundle):
+    """(data, schema errors) of the bundle's list."""
+    path = bundle / SETTING_DATA
+    if not path.is_file():
+        return {"setting": []}, []
+    try:
+        data = load_toml(read(path))
+    except ValueError as e:
+        return None, [("(top level)", f"not valid TOML ({e})", "correct the syntax")]
+    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
+    validate(data, schema["$defs"]["setting_list"], schema, [], errors)
+    return data, errors
+
+
+def lookup(data, key):
+    """The value at a dotted key, or None."""
+    for part in key.split("."):
+        if not isinstance(data, dict) or part not in data:
+            return None
+        data = data[part]
+    return data
+
+
+def weaker(entry, value, limit):
+    return value > limit if entry["stricter"] == "lower" else value < limit
+
+
+def exception_expiry(entry, data, today):
+    """The last expiry date of an exception to the rule of the setting, or
+    None. Without a date for today an expired one counts too, so that generated
+    text does not depend on the clock."""
+    dates = [e["expires"] for e in data.get("repository", {}).get("exceptions", [])
+             if e["rule"] == entry["rule"]]
+    last = max(dates, default=None)
+    expired = last and today and datetime.date.fromisoformat(last) < today
+    return None if expired else last
+
+
+def default_of(entry, data):
+    """(default, origin): the strictest default of the declared profiles and
+    overlays, else the company default."""
+    repository, own = data.get("repository", {}), entry.get("profiles", {})
+    found = [(own[p], f"profile {p}") for p in
+             repository.get("profiles", []) + repository.get("overlays", []) if p in own]
+    if not found:
+        return entry["default"], COMPANY
+    best = found[0]
+    for other in found[1:]:
+        if "stricter" in entry and weaker(entry, best[0], other[0]):
+            best = other
+    return best
+
+
+def resolve(entry, data, today):
+    """(value in force, origin, finding or None) of one setting. `data` is a
+    standards.toml that fits the schema."""
+    default, origin = default_of(entry, data)
+    value = lookup(data, entry["key"])
+    if value is None:
+        return default, origin, None
+    if entry["policy"] == "stricter-only" and weaker(entry, value, default):
+        if not exception_expiry(entry, data, today):
+            bound = "most" if entry["stricter"] == "lower" else "least"
+            return default, origin, (
+                entry["key"], f"{value} is weaker than the {origin} {default}",
+                f"use at {bound} {default}, or add a reviewed exception to "
+                f"{entry['rule']} (PRF-040)")
+        return value, f"{SETTINGS}, exception to {entry['rule']}", None
+    return value, SETTINGS, None
+
+
+def writing_language(repo):
+    """The language of the texts for people: writing.language of standards.toml,
+    else the company default."""
+    path = repo / SETTINGS
+    try:
+        value = lookup(load_toml(read_inside(repo, path)), "writing.language") \
+            if path.is_file() else None
+    except ValueError:
+        value = None
+    return value if isinstance(value, str) and value else "en"
+
+
+def policy_findings(bundle, data, today):
+    """(key path, cause, fix) of each value that is weaker than allowed."""
+    found = [resolve(e, data, today)[2] for e in load_setting_list(bundle)]
+    return [f for f in found if f]
+
+
+def setting_notes(repo, bundle):
+    """{standard: sentence} for the generated views: the numbers in force that
+    differ from the company default. None for a file that breaks the schema."""
+    path = repo / SETTINGS
+    try:
+        data = load_toml(read_inside(repo, path)) if path.is_file() else {}
+    except ValueError:
+        return {}
+    if settings_schema_errors(bundle, data):
+        return {}
+    notes = {}
+    for entry in load_setting_list(bundle):
+        value, origin, _ = resolve(entry, data, None)
+        if isinstance(value, int) and value != entry["default"]:
+            until = ""
+            if "exception" in origin:
+                until = (f", exception until {exception_expiry(entry, data, None)}, "
+                         f"then {default_of(entry, data)[0]}")
+            notes.setdefault(entry["standard"], []).append(
+                f"`{entry['key']}` = {value} (`{entry['rule']}`{until})")
+    return {f: "Values in force in this repository: " + ", ".join(n) + "."
+            for f, n in notes.items()}
+
+
+def settings_schema_errors(bundle, data):
+    """(key path, cause, fix) of each violation of the settings schema."""
+    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
+    validate(data, schema, schema, [], errors)
+    return errors
+
+
+def lint_setting_data(bundle, defined, shown_standards):
+    """Findings in the bundle's list of settings."""
+    data, errors = read_setting_list(bundle)
+    if not errors:
+        schema = json.loads(read(bundle / SETTINGS_SCHEMA))
+        keys = [e["key"] for e in data["setting"]]
+        for i, entry in enumerate(data["setting"]):
+            lint_setting(bundle, schema, defined, shown_standards, entry, errors)
+            if entry["key"] in keys[:i]:
+                errors.append((entry["key"], "listed twice", "keep one entry"))
+    return list_findings(errors)
+
+
+def list_findings(errors):
+    return [f"{SETTING_DATA}: {a}: {c}; fix: {f}" for a, c, f in errors]
+
+
+def lint_setting(bundle, schema, defined, shown_standards, entry, errors):
+    key, found = entry["key"], schema
+    for part in key.split("."):
+        found = found.get("properties", {}).get(part, {})
+    if not found:
+        errors.append((key, f"not a key of {SETTINGS_SCHEMA}", "add it there"))
+        return
+    own = entry.get("profiles", {})
+    for value in (entry["default"], *own.values()):
+        validate(value, found, schema, [key], errors)
+    if "default" in found and found["default"] != entry["default"]:
+        errors.append((key, f"default {entry['default']!r} differs from "
+                       f"{found['default']!r} in {SETTINGS_SCHEMA}", "use one default"))
+    standard = entry["standard"]
+    if entry["rule"] not in defined or standard not in shown_standards \
+            or f"**{entry['rule']}**" not in read(bundle / standard):
+        errors.append((key, f"{entry['rule']} is not a rule of {standard} in a skill "
+                       "or the always-on block", "name the standard that owns the rule"))
+    repository = schema["properties"]["repository"]["properties"]
+    known = [n for k in ("profiles", "overlays") for n in repository[k]["items"]["enum"]]
+    errors += [(key, f"unknown profile {p}", "use a profile or overlay of the schema")
+               for p in own if p not in known]
+    if "stricter" in entry:
+        if not all(isinstance(v, int) for v in (entry["default"], *own.values())):
+            errors.append((key, "stricter needs whole numbers", "remove stricter"))
+    elif entry["policy"] == "stricter-only" or len(set(own.values())) > 1:
+        errors.append((key, "no order for a stricter-only setting or for profiles "
+                       "that differ", "add stricter"))
+
+
+# ---------- repository/config: The command config ----------
+
+def parse_config(rest):
+    """(key or None, explain, json) of the arguments."""
+    options = [a for a in rest if a.startswith("-")]
+    keys = [a for a in rest if not a.startswith("-")]
+    if not set(options) <= {"--explain", "--json"} or len(set(options)) < len(options) \
+            or len(keys) > 1:
+        usage_error(f"config: unexpected arguments {' '.join(rest)}; expected "
+                    "[<key>] [--explain] [--json]")
+    return keys[0] if keys else None, "--explain" in options, "--json" in options
+
+
+def settings_data(repo, bundle):
+    """The repository's standards.toml; exit 1 when it is not valid."""
+    path = repo / SETTINGS
+    if path.is_symlink() and not path.exists() or path.is_dir():
+        finding_exit([f"{SETTINGS}: is not a regular file; fix: replace it with one"])
+    if not path.is_file():
+        print(f"warning: {SETTINGS}: missing, the defaults apply; fix: create it "
+              "(PRF-001)", file=sys.stderr)
+        return {}
+    if not inside(repo, path):
+        finding_exit([f"{SETTINGS}: {OUTSIDE}"])
+    try:
+        data = load_toml(read(path))
+    except OSError as e:
+        finding_exit([f"{SETTINGS}: cannot be read ({e.strerror}); fix: correct its "
+                      "access rights"])
+    except ValueError as e:
+        finding_exit([f"{SETTINGS}: not valid TOML ({e}); fix: correct the syntax"])
+    errors = settings_schema_errors(bundle, data)
+    if errors:
+        finding_exit([f"{SETTINGS}: {a}: {c}; fix: {f}" for a, c, f in errors])
+    return data
+
+
+def cmd_config(repo, bundle, rest, today=None):
+    """Print the values in force, one setting or all of them."""
+    key, explain, as_json = parse_config(rest)
+    listed, errors = read_setting_list(bundle)
+    if errors:
+        finding_exit(list_findings(errors))
+    entries = listed["setting"]
+    if not entries:
+        finding_exit(["config: this bundle has no settings.toml; fix: read "
+                      f"{SETTINGS}"])
+    if key is not None:
+        entries = [e for e in entries if e["key"] == key]
+        if not entries:
+            finding_exit([f"config: unknown setting {shown(key)}; fix: run config "
+                          "without a key to list all"])
+    data, rows = settings_data(repo, bundle), []
+    for entry in entries:
+        value, origin, finding = resolve(entry, data, today or datetime.date.today())
+        if finding:
+            print("warning: {}: {}: {}; fix: {}".format(SETTINGS, *finding),
+                  file=sys.stderr)
+        rows.append({"key": entry["key"], "value": value, "origin": origin,
+                     "company_default": entry["default"], "rule": entry["rule"],
+                     "policy": entry["policy"], "stricter": entry.get("stricter"),
+                     "title": entry["title"]})
+    if as_json:
+        print(json.dumps(rows if key is None else rows[0], indent=2))
+        return
+    for row in rows:
+        value = json.dumps(row["value"])
+        if explain:
+            policy = row["policy"] + (f", {row['stricter']} is stricter"
+                                      if row["stricter"] else "")
+            print(f"{row['key']} = {value}\n  {row['title']}\n  from: {row['origin']}; "
+                  f"company default: {json.dumps(row['company_default'])}\n  rule: "
+                  f"{row['rule']}; policy: {policy}")
+        elif key is None:
+            print(f"{row['key']} = {value}")
+        else:
+            print(shown(row["value"]) if isinstance(row["value"], str) else value)
+
+
+# ---------- adherence/command: The command adherence ----------
+
+MAX_CHANGES = 5000
+NAMES_IN_LINE = 5
+TEXT_COLUMNS = ("why missed", "until")
+
+
+def full_commit(repo, ref):
+    """The commit ID of a name of this clone; exit 1 when it names none."""
+    out = git_exact(repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                    f"{ref}^{{commit}}")[0]
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", (out or "").strip()):
+        finding_exit([f"adherence: {shown(ref)} names no commit here; fix: fetch it or "
+                      "correct the name"])
+    return out.strip()
+
+
+def messages(repo, since):
+    """([(commit, message)] of the newest changes, whether older ones were left out)."""
+    head = full_commit(repo, "HEAD")
+    without = [f"^{full_commit(repo, since)}"] if since is not None else []
+    out = git_exact(repo, "log", "-z", "--first-parent", "--no-show-signature", "--no-notes",
+                    "--no-color", "--encoding=UTF-8", "--format=tformat:%H%n%B",
+                    f"--max-count={MAX_CHANGES + 1}", head, *without, "--")[0]
+    if out is None:
+        finding_exit(["adherence: git cannot read the history; fix: run git fsck"])
+    found = [tuple(entry.split("\n", 1)) for entry in out.split("\0") if entry]
+    return found[:MAX_CHANGES], len(found) > MAX_CHANGES
+
+
+def counted(number, one, many):
+    return f"{number} {one if number == 1 else many}"
+
+
+def exceptions(data, today):
+    """[(rule, 'last day, days left')] of standards.toml."""
+    rows = []
+    entries = data.get("repository", {}).get("exceptions", [])
+    for rule, last in sorted((e["rule"], e["expires"]) for e in entries):
+        left = (datetime.date.fromisoformat(last) - today).days
+        rows.append((rule, f"{last}, " + ("expired" if left < 0 else
+                                          counted(left, "day left", "days left"))))
+    return rows
+
+
+def aligned(width, heading, rows):
+    """Lines with aligned columns: names and texts to the left, numbers to the right."""
+    lines = []
+    for name, *cells in (heading, *rows):
+        cells = [str(cell) if title in TEXT_COLUMNS else f"{cell:>{len(title)}}"
+                 for title, cell in zip(heading[1:], cells)]
+        lines.append((f"{name:<{width}}" + "  ".join(cells)).rstrip())
+    return lines
+
+
+def unnamed(skills):
+    """Lines with the skills that no change names."""
+    if not skills:
+        return []
+    rows = [", ".join(skills[i:i + NAMES_IN_LINE])
+            for i in range(0, len(skills), NAMES_IN_LINE)]
+    return [counted(len(skills), "skill is", "skills are") + " named in no change:",
+            *(",\n".join(f"  {row}" for row in rows).split("\n"))]
+
+
+def report_parts(tally, bundle_skills, excepted, since, older, shallow):
+    """The parts of the report, each a list of lines."""
+    named, broken, skipped = tally.skills(), tally.broken(), sorted(tally.skipped.items())
+    width = 2 + max(map(len, ["exception", *named, *(r[0] for r in broken),
+                              *(r[0] for r in skipped), *(r[0] for r in excepted)]))
+    yield [f"adherence: {counted(tally.changes, 'change', 'changes')}"
+           + (f" since {shown(since)}" if since is not None else "")
+           + f", {tally.recorded} with records"]
+    if older:
+        yield [f"older changes were left out: only the newest {MAX_CHANGES:,} are read"]
+    if shallow:
+        yield ["this clone is shallow: older changes are missing"]
+    if named:
+        yield aligned(width, ("skill", "used", "missed", "why missed"),
+                    [(s, tally.used[s], tally.missed[s], tally.why(s)) for s in named]) \
+            + unnamed(sorted(set(bundle_skills) - set(named)))
+    if broken:
+        yield aligned(width, ("rule", "check", "review", "later"), broken)
+    if skipped:
+        yield aligned(width, ("check", "skipped"), skipped)
+    if excepted:
+        yield aligned(width, ("exception", "until"), excepted)
+    if tally.unreadable:
+        places = ", ".join(f"{c[:12]} line {n}" for c, n in tally.unreadable[:3])
+        yield [counted(len(tally.unreadable), "line is", "lines are")
+               + f" not readable: {places}"]
+    yield [counted(tally.changes - tally.recorded, "change has", "changes have")
+           + " no records. A skill or rule that is not listed may still have been used or "
+             "broken."]
+
+
+def cmd_adherence(repo, bundle, rest, today=None):
+    """Print what the changes of this clone say about skills, rules, and checks."""
+    opts, operands = parse_options("adherence", rest, ("--since",))
+    if operands:
+        usage_error(f"adherence: unexpected argument {shown(operands[0])}")
+    since = opts.get("--since")
+    if since == "":
+        usage_error("adherence: --since needs a value")
+    found, older = messages(repo, since)
+    data = settings_data(repo, bundle)
+    manifest = require_manifest(bundle, bundle.relative_to(repo).as_posix() + "/")
+    tally = Tally()
+    for commit, message in found:
+        tally.add(commit, message, skipped_checks(message))
+    shallow = git_exact(repo, "rev-parse", "--is-shallow-repository")[0]
+    parts = report_parts(tally, manifest.skill_names(),
+                         exceptions(data, today or datetime.date.today()), since, older,
+                         (shallow or "").strip() == "true")
+    print("\n\n".join("\n".join(part) for part in parts))
+
+
+# ---------- bundle/lock: The lock file of a vendored bundle ----------
+
+def bundle_files(bundle):
+    return sorted(p for p in bundle.rglob("*")
+                  if p.is_file() and p.name != LOCK and "__pycache__" not in p.parts)
+
+
+def lock_data(bundle, version, commit, source):
+    return {"source": source, "version": version, "commit": commit,
+            "files": {p.relative_to(bundle).as_posix(): digest(p)
+                      for p in bundle_files(bundle)}}
+
+
+def ignored_files(bundle):
+    """Bundle-relative paths that Git ignores (for example .DS_Store);
+    empty outside a Git work tree."""
+    out = git(bundle, "ls-files", "-z", "--others", "--ignored",
+              "--exclude-standard", "--", ".", strip=False)
+    return {f for f in (out or "").split("\0") if f}
+
+
+def verify_lock(bundle, lock):
+    ok = True
+    actual = lock_data(bundle, lock["version"], lock["commit"],
+                       lock.get("source"))["files"]
+    extra = set(actual) - set(lock["files"])
+    if extra:
+        for name in extra & ignored_files(bundle):
+            del actual[name]
+    for name in sorted(set(lock["files"]) | set(actual)):
+        if lock["files"].get(name) != actual.get(name):
+            print(f"modified: {VENDOR_DIR}/{name}; fix: reinstall a release")
+            ok = False
+    return ok
+
+
+# ---------- changes/places: Where a change touches a test or a check: a comparison of the text of each file ----------
+
+PLACE_KINDS = ("test removed", "test skipped", "fewer assertions", "test changed",
+         "check settings changed", "finding suppressed", "not read")
+FILE_BYTES = 1_000_000
+SEARCHED = 1_000        # characters of a line in which patterns are searched
+ITEMS, ITEM_LENGTH = 10, 100
+INDENTED = ("python", "yaml", "ansible")   # languages in which indentation has a meaning
+OUTSIDE_TESTS = "outside the named tests"
+GROUP = re.compile(r"\s*[xf]?(?:describe|suite)\b")   # its table of cases is no test
+COMMENT = re.compile(r"\s*//")
+ACTION = re.compile(r"(\buses:\s*[^@\s]{1,200})@[^\s,}]+(?:\s+#.*)?")
+
+Test = collections.namedtuple("Test", "name plain_name lines same_as skips assertions")
+# plain_name: without the number of an equal name. same_as: the lines with the name replaced
+# and the number of marks, to recognize a test that moved; a mark can be a part of the name.
+Side = collections.namedtuple("Side", "tests rest rest_skips marks lines")
+
+
+def width(line):
+    return len(line) - len(line.lstrip())
+
+
+def squeezed(lines, indented):
+    """Lines without blank ones and without differences in white space; where
+    indentation has a meaning, with the one relative to the first line."""
+    if not indented:
+        return [text for line in lines if (text := " ".join(line.split()))]
+    lines = [line.expandtabs(4) for line in lines if line.strip()]
+    first = width(lines[0]) if lines else 0
+    return [f"{width(line) - first}|{' '.join(line.split())}" for line in lines]
+
+
+class Patterns:
+    """Line patterns with the results of one file: many files repeat their lines."""
+
+    def __init__(self, patterns):
+        self.patterns, self.known = patterns, {}
+
+    def marks(self, line):
+        """The texts of all matches in a line, in their order, equal ones at the same
+        place once."""
+        head = line[:SEARCHED]
+        if head not in self.known:
+            self.known[head] = [mark for _, mark in sorted(
+                {(m.start(), m.group().strip()) for p in self.patterns for m in p.finditer(head)})
+                if mark]
+        return self.known[head]
+
+    def match(self, line):
+        """Whether one of the patterns is found, also with an empty text."""
+        return any(p.search(line[:SEARCHED]) for p in self.patterns)
+
+
+def attribute_start(lines, i, patterns, tests):
+    """The first line of the attributes that stand directly above line i. A line that
+    holds a test of its own ends them."""
+    start, level = i, width(lines[i])
+    while start > 0:
+        k = start - 1
+        if not patterns.match(lines[k]):   # the end of an attribute over several lines
+            while k > 0 and (width(lines[k]) > level or (
+                    k == start - 1 and lines[k].lstrip()[0] in ")]}")):
+                k -= 1
+            if k == start - 1 or width(lines[k]) != level or not patterns.match(lines[k]):
+                break
+        if any(p.search(lines[k][:SEARCHED]) for p in tests):
+            break
+        start = k
+    return start
+
+
+def test_end(lines, i):
+    """The line after a test that begins at line i. A line at its own indentation
+    belongs to it when it begins with a closing bracket or an opening brace."""
+    level, end = width(lines[i]), i + 1
+    for n in range(i + 1, len(lines)):
+        text = lines[n].lstrip()
+        here = len(lines[n]) - len(text)
+        if here < level or (here == level and text[0] not in "{)}]"):
+            break
+        end = n + 1
+    return end
+
+
+class Tests:
+    """Finds named tests with the patterns of the languages of a file."""
+
+    def __init__(self, languages):
+        self.rules = [(language["test"], Patterns(language["attribute"]),
+                       Patterns(language["needed_attribute"])) for language in languages
+                      if language["test"]]
+        self.plain = set()   # lines in which no pattern was found
+
+    def at(self, lines, i):
+        """(name, first line with the attributes) if a named test begins at line i."""
+        head = lines[i][:SEARCHED]
+        if head in self.plain:
+            return None
+        self.plain.add(head)
+        for patterns, attribute, needed in self.rules:
+            for m in filter(None, (p.search(head) for p in patterns)):
+                self.plain.discard(head)
+                start = attribute_start(lines, i, attribute, patterns)
+                if start < i and GROUP.match(lines[start]):
+                    continue
+                if not needed.patterns or any(map(needed.match, lines[start:i + 1])):
+                    return " ".join(m["name"].split()), start
+        return None
+
+
+def analyzed(text, languages, anywhere):
+    """What one state of a file holds."""
+    lines = [line for line in text.replace("\r\n", "\n").split("\n") if line.strip()]
+    indented = any(language["id"] in INDENTED for language in languages)
+    skip, assertion, mute = (Patterns([p for language in languages for p in language[key]])
+                             for key in ("skip", "assertion", "suppression"))
+    mute.patterns += anywhere if languages else []
+    tests, names, taken, i, end = {}, collections.Counter(), set(), 0, 0
+    search = Tests(languages)
+    while search.rules and i < len(lines):
+        named = search.at(lines, i)
+        if not named:
+            i += 1
+            continue
+        name, start = named
+        start, end = max(start, end), test_end(lines, i)
+        # A comment above a test is not a part of it, also when it holds a mark.
+        above = [n for n in range(start, i) if not COMMENT.match(lines[n])]
+        own = [*(lines[n] for n in above), *lines[i:end]]
+        plain = [*(lines[n] for n in above), lines[i].replace(name, "\0", 1), *lines[i + 1:end]]
+        names[name] += 1
+        key, skips = name if names[name] == 1 else f"{name} #{names[name]}", marks_of(own, skip)
+        tests[key] = Test(key, name, squeezed(own, indented),
+                          (*squeezed(plain, indented), sum(skips.values())), skips,
+                          sum(bool(assertion.marks(line)) for line in own))
+        taken.update(above, range(i, end))
+        i = end
+    rest = [line for n, line in enumerate(lines) if n not in taken]
+    return Side(tests, squeezed(rest, indented), marks_of(rest, skip), marks_of(lines, mute),
+                squeezed(lines, indented))
+
+
+def marks_of(lines, patterns):
+    return collections.Counter(mark for line in lines for mark in patterns.marks(line))
+
+
+def more(before, after):
+    """The marks that stand more often in `after`, in their order there."""
+    return [mark for mark, n in after.items() if n > before.get(mark, 0)]
+
+
+def lost(before, after):
+    """Whether a line of `before` is missing in `after`, or stands there less often."""
+    return bool(collections.Counter(before) - collections.Counter(after))
+
+
+def detail_of(items):
+    """The items as the record holds them: few, short, and on one line."""
+    items = [printed(i) for i in dict.fromkeys(items)]
+    short = [i if len(i) <= ITEM_LENGTH else i[:ITEM_LENGTH - 3] + "..." for i in items[:ITEMS]]
+    if len(items) > ITEMS:
+        short.append(f"and {len(items) - ITEMS} more")
+    return ", ".join(short)
+
+
+def settings_lines(text, languages):
+    """The lines of a settings file; the version of an action does not count."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    script = lines[0].startswith("#!") and "python" in lines[0]
+    indented = script or any(language["id"] in INDENTED for language in languages)
+    return squeezed([ACTION.sub(r"\1", line) for line in lines], indented)
+
+
+def parts_of(text, row):
+    """{part: value} of a file that holds more than checks; None if it does not parse."""
+    if row["form"] == "lines":
+        patterns = Patterns([re.compile(p) for p in row["parts"]])
+        return {"changed lines": squeezed([line for line in text.split("\n")
+                                           if patterns.match(line)], False)}
+    try:
+        data = (load_toml if row["form"] == "toml" else json.loads)(text or (
+            "" if row["form"] == "toml" else "{}"))
+    except (ValueError, RecursionError):
+        return None
+    parts = {}
+    for part in row["parts"]:
+        value = data
+        for key in part.split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        parts[part] = value
+    return parts
+
+
+def equal(a, b):
+    """Whether two values from a file are the same; True and 1 are not."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(equal(a[key], b[key]) for key in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(map(equal, a, b))
+    return a == b or (a != a and b != b)
+
+
+def pairs(before, after):
+    """(pairs, tests that are gone, new tests) of a file. Of several tests with one name,
+    equal ones belong together, so that a new one in front changes nothing."""
+    together, gone, arrived = [], list(before.values()), list(after.values())
+    for key in (lambda t: (t.plain_name, *t.lines)), (lambda t: t.plain_name):
+        waiting = collections.defaultdict(collections.deque)
+        for test in arrived:
+            waiting[key(test)].append(test)
+        rest = []
+        for test in gone:
+            same = waiting[key(test)]
+            if same:
+                together.append((test, same.popleft()))
+            else:
+                rest.append(test)
+        gone, left = rest, {id(t) for same in waiting.values() for t in same}
+        arrived = [t for t in arrived if id(t) in left]
+    return together, gone, arrived
+
+
+def shared_items(before, after, row):
+    """The parts for checks that differ."""
+    old, new = parts_of(before or "", row), parts_of(after or "", row)
+    try:
+        if old is not None and new is not None:
+            return [part for part in old if not equal(old[part], new[part])]
+    except RecursionError:   # nested so deep that only the text can be compared
+        pass
+    old, new = (squeezed((text or "").split("\n"), False) for text in (before, after))
+    return [] if old == new else ["not parsed"]
+
+
+class Comparison:
+    """Collects the places of a change, one file after the other. What moved between
+    files is settled at the end."""
+
+    def __init__(self, safeguards, entry_points=()):
+        self.data, self.entry_points = safeguards, tuple(entry_points)
+        self.items = collections.defaultdict(list)   # {(path, kind): [text]}
+        self.gone, self.new = [], []                 # [(path, is test file, Test)]
+        self.gone_files, self.new_files = [], []     # [(path, its lines)]
+
+    def is_settings(self, path):
+        return self.data.is_settings(path) or any(
+            path.startswith(e) and "/" not in path[len(e):] for e in self.entry_points)
+
+    def is_relevant(self, path):
+        return bool(self.data.is_test(path) or self.is_settings(path)
+                    or self.data.languages_of(path) or self.data.shared_of(path))
+
+    def unreadable(self, path, existed, raws):
+        """Whether a state of the file cannot be compared; notes it. Only size and
+        encoding decide, never the time it takes."""
+        if not existed and not self.data.languages_of(path):
+            return False
+        for raw in raws:
+            cause = None
+            if raw is not None and (raw is True or len(raw) > FILE_BYTES):
+                cause = f"larger than {FILE_BYTES} bytes"
+            elif raw is not None:
+                try:
+                    raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    cause = "not UTF-8"
+            if cause:
+                self.items[path, "not read"].append(cause)
+        return bool(self.items.get((path, "not read")))
+
+    def add(self, path, before, after):
+        """Compare a file. A state is its bytes, None if there is none, or True if it is
+        too large to be read."""
+        if self.unreadable(path, before is not None, (before, after)):
+            return
+        if after is True:   # a new file of no language: there is nothing to look for
+            self.items[path, "check settings changed"] += ["added"] * self.is_settings(path)
+            return
+        languages = self.data.languages_of(path)
+        old, new = (None if raw is None else raw.decode("utf-8", "replace")
+                    for raw in (before, after))
+        self.settings(path, old, new, languages)
+        if languages or self.data.is_test(path):
+            self.tests(path, *(None if text is None else analyzed(
+                text, languages, self.data.anywhere) for text in (old, new)))
+
+    def settings(self, path, old, new, languages):
+        row = self.data.shared_of(path)
+        if self.is_settings(path):
+            if old is None or new is None:
+                items = ["added" if old is None else "deleted"]
+            else:
+                items = ["changed"] * (settings_lines(old, languages)
+                                       != settings_lines(new, languages))
+        else:
+            items = shared_items(old, new, row) if row else []
+        self.items[path, "check settings changed"] += items
+
+    def tests(self, path, old, new):
+        is_test, none = self.data.is_test(path), Side({}, [], {}, {}, [])
+        before, after = old or none, new or none
+        self.items[path, "finding suppressed"] += [
+            f"{mark} ({before.marks.get(mark, 0)} to {after.marks[mark]})"
+            for mark in more(before.marks, after.marks)]
+        together, gone, arrived = pairs(before.tests, after.tests)
+        self.gone += [(path, is_test, test) for test in gone]
+        self.new += [(path, is_test, test) for test in arrived]
+        for one, other in together:
+            self.same_test(path, one, other)
+        if not is_test:
+            return
+        if new and new.rest_skips:
+            self.items[path, "test skipped"] += [
+                f"{OUTSIDE_TESTS}: {mark}" for mark in more(before.rest_skips, new.rest_skips)]
+        if old and new:
+            if old.tests and lost(old.rest, new.rest):
+                self.items[path, "test changed"].append(f"lines {OUTSIDE_TESTS}")
+            elif not old.tests and lost(old.lines, new.lines):
+                self.items[path, "test changed"].append("lines of a file without named tests")
+        elif old and not old.tests:
+            self.gone_files.append((path, old.lines))
+        elif new and not new.tests:
+            self.new_files.append(new.lines)
+
+    def same_test(self, path, old, new):
+        self.items[path, "test skipped"] += [f"{new.name}: {mark}"
+                                            for mark in more(old.skips, new.skips)]
+        if new.assertions < old.assertions:
+            self.items[path, "fewer assertions"].append(
+                f"{new.name} ({old.assertions} to {new.assertions})")
+        if lost(old.lines, new.lines):
+            self.items[path, "test changed"].append(new.name)
+
+    def places(self):
+        """[(path, kind, detail)], sorted."""
+        arrived = collections.defaultdict(list)
+        for entry in self.new:
+            arrived[entry[2].same_as].append(entry)
+        moved = set()
+        for path, was_test, test in self.gone:
+            target = next((e for e in arrived[test.same_as] if e[1] or not was_test), None)
+            if target:
+                arrived[test.same_as].remove(target)
+                moved.add((target[0], target[2].name))
+            else:
+                self.items[path, "test removed"].append(test.name)
+        for path, _, test in self.new:
+            if (path, test.name) not in moved:
+                self.items[path, "test skipped"] += [f"{test.name}: {m}" for m in test.skips]
+        for path, lines in self.gone_files:
+            if lines in self.new_files:
+                self.new_files.remove(lines)
+            else:
+                self.items[path, "test removed"].append("whole file")
+        return [(path, kind, detail_of(items)) for (path, kind), items in sorted(
+            self.items.items(), key=lambda e: (e[0][0], PLACE_KINDS.index(e[0][1]))) if items]
+
+
 # ---------- changes/record: The review record of a change: its empty form and its check ----------
 
 FILE_STATES = ("open", "reviewed", "skipped")
+SAFEGUARD_STATES = ("open", "harmless", "approved")
 FINDING_STATES = ("open", "fixed", "accepted", "refuted")
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 FIELDS = {  # table: {key: (type, required)}
     "file": {"path": (str, True), "change": (str, True), "state": (str, True),
              "reason": (str, False)},
+    "safeguard": {"file": (str, True), "kind": (str, True), "detail": (str, True),
+                  "state": (str, True), "reason": (str, False), "approver": (str, False)},
     "finding": {"file": (str, True), "case": (str, True), "severity": (str, True),
                 "state": (str, True), "reason": (str, False), "line": (int, False)},
     "question": {"file": (str, True), "text": (str, True), "line": (int, False)},
@@ -887,6 +2142,8 @@ MAX_LINE = 10**9
 ENCODED = "bytes:"   # start of a path in percent encoding
 HELP = """\
 # Review record. Give each file the state "reviewed", or "skipped" with a reason.
+# Give each safeguard, a touched test or check, the state "harmless" with a reason,
+# or "approved" with a reason and an approver who did not write the change (GIT-076).
 # Add each finding, question, and changed behavior as a table of its own:
 #
 # [[finding]]
@@ -932,11 +2189,21 @@ def record_path(path):
     return ENCODED + percent_encoded(raw) if path.startswith(ENCODED) else path
 
 
-def empty_record(base, head, files):
-    """The record of a change before the review, as TOML."""
+NOT_LOOKED_FOR = """\
+# This bundle has no safeguards.toml, so touched tests and checks are not looked for.
+"""
+
+
+def empty_record(base, head, files, places):
+    """The record of a change before the review, as TOML. `places` are the touched tests
+    and checks, None if nobody looked for them."""
     tables = [f"\n[[file]]\npath = {toml_string(path)}\nchange = \"{change}\"\n"
               'state = "open"\n' for path, change in files.items()]
-    return f'{HELP}\nbase = "{base}"\nhead = "{head}"\n' + "".join(tables)
+    tables += [f"\n[[safeguard]]\nfile = {toml_string(path)}\nkind = \"{kind}\"\n"
+               f'detail = {toml_string(detail)}\nstate = "open"\n'
+               for path, kind, detail in places or []]
+    note = NOT_LOOKED_FOR if places is None else ""
+    return f'{HELP}{note}\nbase = "{base}"\nhead = "{head}"\n' + "".join(tables)
 
 
 def has_type(value, kind):
@@ -1031,6 +2298,38 @@ def check_files(record, sound, files):
     return problems
 
 
+def check_safeguards(record, sound, places):
+    """Findings about the touched tests and checks: complete, once each, and answered."""
+    problems, seen = [], set()
+    details = {(path, kind): detail for path, kind, detail in places}
+    for _, entry in sound:
+        at = entry["file"], entry["kind"]
+        where = f"{shown(at[0])}: {shown(at[1])}"
+        if at in seen:
+            problems.append(f"{where}: listed twice; fix: keep one entry")
+            continue
+        seen.add(at)
+        if at not in details:
+            problems.append(f"{where}: not part of the change; fix: remove the entry")
+            continue
+        if entry["detail"] != details[at]:
+            problems.append(f"{where}: detail is not {shown(details[at])}; fix: correct it")
+        problems += allowed_value(where, "state", entry["state"], SAFEGUARD_STATES)
+        if entry["state"] == "open":
+            problems.append(f"{where}: state is open; fix: say why it is harmless, or have it "
+                            "approved")
+        problems += needs_reason(where, entry, SAFEGUARD_STATES[1:])
+        if entry["state"] == "approved" and not entry.get("approver", "").strip():
+            problems.append(f"{where}: approved without an approver; fix: name who approved it")
+    entries = record.get("safeguard", [])
+    named = {(e.get("file"), e.get("kind")) for e in (entries if isinstance(entries, list) else [])
+             if isinstance(e, dict) and isinstance(e.get("file"), str)
+             and isinstance(e.get("kind"), str)}
+    return problems + [f"{shown(path)}: {kind}: missing in the record; fix: add it with the "
+                       f"detail {shown(detail)}" for path, kind, detail in places
+                       if (path, kind) not in named]
+
+
 def check_notes(sound, known):
     """Findings about the entries of the tables `finding`, `question`, `behavior`."""
     problems = []
@@ -1047,44 +2346,108 @@ def check_notes(sound, known):
     return problems
 
 
-# ---------- foundation/options: Options with values, for the commands that take several ----------
+# ---------- changes/safeguards: How tests and checks look in each language: the data of the bundle and its lint ----------
 
-def parse_options(cmd, rest, valued, flags=(), repeated=()):
-    """Split arguments into ({--option: value}, operands). A value is the
-    next argument, whatever it looks like, or follows `=`. A flag has the
-    value True; a repeated option has the list of its values."""
-    opts, operands, i = {}, [], 0
-    while i < len(rest):
-        a = rest[i]
-        if a.startswith("-") and a != "-":
-            name, eq, value = a.partition("=")
-            if name in flags and not eq and name not in opts:
-                opts[name] = True
-                i += 1
+SAFEGUARD_DATA = "safeguards.toml"
+LINE_KEYS = ("test", "attribute", "needed_attribute", "skip", "assertion", "suppression")
+WILDCARDS = {"**": ".*", "*": "[^/]*", "?": "[^/]"}
+
+
+def read_safeguard_data(bundle):
+    """(data, errors) of the bundle; (None, []) without the file."""
+    path = bundle / SAFEGUARD_DATA
+    if not path.is_file():
+        return None, []
+    if not (bundle / SETTINGS_SCHEMA).is_file():
+        return None, [("(top level)", f"{SETTINGS_SCHEMA} is missing", "reinstall the standards")]
+    try:
+        data = load_toml(read_inside(bundle, path))
+    except ValueError as e:
+        return None, [("(top level)", f"cannot be read ({e})", "correct the file")]
+    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
+    validate(data, schema["$defs"]["safeguards"], schema, [], errors)
+    return data, errors or [*pattern_errors(data), *language_errors(data, schema)]
+
+
+def pattern_errors(data):
+    lines = [("suppression", data["suppression"])]
+    lines += [(f"{row['id']}.{key}", row.get(key, [])) for row in data["language"]
+              for key in LINE_KEYS]
+    lines += [(f"shared.{row['files'][0]}", row["parts"]) for row in data["shared"]
+              if row["form"] == "lines"]
+    errors = []
+    for at, patterns in lines:
+        for pattern in patterns:
+            try:
+                names = re.compile(pattern).groupindex
+            except (re.error, OverflowError, RecursionError) as e:
+                errors.append((at, f"{shown(pattern)} is not valid ({e})", "correct it"))
                 continue
-            if name not in (*valued, *repeated, *flags) or (name in flags and eq):
-                usage_error(f"{cmd}: unknown option {shown(name)}")
-            if name in opts and name not in repeated:
-                usage_error(f"{cmd}: {name} given twice")
-            if not eq:
-                i += 1
-                if i >= len(rest):
-                    usage_error(f"{cmd}: {name} needs a value")
-                value = rest[i]
-            if name in repeated:
-                opts.setdefault(name, []).append(value)
-            else:
-                opts[name] = value
-        else:
-            operands.append(a)
-        i += 1
-    return opts, operands
+            if at.endswith(".test") and "name" not in names:
+                errors.append((at, f"{shown(pattern)} has no group name", "add (?P<name>...)"))
+    return errors
+
+
+def language_errors(data, schema):
+    known = schema["properties"]["repository"]["properties"]["languages"]["items"]["enum"]
+    ids = [row["id"] for row in data["language"]]
+    return ([(name, "has no entry", "add [[language]] for it") for name in known if name not in ids]
+            + [(shown(name), "is no language of the settings", "remove the entry")
+               for name in ids if name not in known]
+            + [(name, "listed twice", "keep one entry") for i, name in enumerate(ids)
+               if name in ids[:i]])
+
+
+def lint_safeguards(bundle):
+    """Findings in the data; none for a bundle without it."""
+    return [f"{SAFEGUARD_DATA}: {a}: {c}; fix: {f}" for a, c, f in read_safeguard_data(bundle)[1]]
+
+
+def path_test(patterns):
+    """A function that says whether a path fits one of the path patterns."""
+    def expression(pattern):
+        return "".join(WILDCARDS.get(p) or re.escape(p)
+                       for p in re.split(r"(\*\*|\*|\?)", pattern))
+    whole = [expression(p) for p in patterns if "/" in p]
+    names = [expression(p) for p in patterns if "/" not in p]
+    form = re.compile("|".join([f"(?:{p})" for p in whole] + [f"(?:.*/)?(?:{p})" for p in names]),
+                      re.S)
+    return lambda path: form.fullmatch(path) is not None
+
+
+class Safeguards:
+    """The data, ready for the comparison of files."""
+
+    def __init__(self, data):
+        self.is_test = path_test(data["tests"])
+        self.is_settings = path_test([p for row in data["settings"] for p in row["files"]])
+        self.anywhere = [re.compile(p) for p in data["suppression"]]
+        self.languages = [(path_test(row["files"]), {
+            "id": row["id"], **{key: [re.compile(p) for p in row.get(key, [])]
+                                for key in LINE_KEYS}}) for row in data["language"]]
+        self.shared = [(path_test(row["files"]), row) for row in data["shared"]]
+
+    def languages_of(self, path):
+        return [language for fits, language in self.languages if fits(path)]
+
+    def shared_of(self, path):
+        return next((row for fits, row in self.shared if fits(path)), None)
+
+
+def load_safeguards(bundle):
+    """The data of a bundle whose lint found nothing in it; None without the file."""
+    data, errors = read_safeguard_data(bundle)
+    if errors:
+        raise ValueError(lint_safeguards(bundle)[0])
+    return Safeguards(data) if data is not None else None
 
 
 # ---------- changes/command: The command change-review ----------
 
 CHANGE_KINDS = {"A": "added", "M": "modified", "D": "deleted", "T": "type changed"}
 RECORD_BYTES = 50_000_000
+TOGETHER = 200   # files whose text is in memory at the same time
+SUBMODULE = "160000"
 LACKS_OBJECTS = ("change-review: this clone does not hold all files of the two commits; "
                  "fix: use a full clone, or fetch what is missing")
 
@@ -1136,6 +2499,53 @@ def change_files(repo, base, head):
                        for kind, path in zip(parts[::2], parts[1::2])))
 
 
+def entry_points(repo, commits):
+    """The paths of [checks] runner in the settings of these commits. Settings that
+    cannot be read name none; other commands report them."""
+    for commit in commits:
+        text = git_exact(repo, "cat-file", "blob", f"{commit}:{SETTINGS}")[0]
+        try:
+            checks = load_toml(text or "").get("checks")
+        except (ValueError, RecursionError):
+            continue
+        runner = checks.get("runner") if isinstance(checks, dict) else None
+        if isinstance(runner, str) and runner.strip():
+            yield runner.removeprefix("./")
+
+
+def touched(repo, safeguards, base, head):
+    """[(path as in the record, kind, detail)]: the tests and checks that the change
+    touches."""
+    out = git_exact(repo, "diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-renames",
+                    "--ignore-submodules=none", base, head)[0]
+    if out is None:
+        fail(LACKS_OBJECTS)
+    comparison = Comparison(safeguards, entry_points(repo, (base, head)))
+    parts, files = out.split("\0")[:-1], []
+    for state, path in zip(parts[::2], parts[1::2]):
+        modes, ids = state[1:].split(" ")[:2], state.split(" ")[2:4]
+        if comparison.is_relevant(path):
+            # Only zeros stand for a file that is not there.
+            files.append((path, [i if m != SUBMODULE and i.strip("0") else None
+                                 for m, i in zip(modes, ids)]))
+    for n in range(0, len(files), TOGETHER):
+        chunk = files[n:n + TOGETHER]
+        blobs = git_blobs(repo, [i for _, ids in chunk for i in ids if i], FILE_BYTES)
+        if None in blobs.values():
+            fail(LACKS_OBJECTS)
+        for path, ids in chunk:
+            before, after = (blobs[i] if i else None for i in ids)
+            if before is not None or after is not None:
+                comparison.add(path, before, after)
+    return sorted_places(comparison.places())
+
+
+def sorted_places(places):
+    """With the paths of the record, in the order of its files."""
+    return sorted(((record_path(path), kind, detail) for path, kind, detail in places),
+                  key=lambda place: place[0])
+
+
 def read_record(name):
     try:
         size = Path(name).stat().st_size if Path(name).is_file() else None
@@ -1162,7 +2572,7 @@ def known_files(repo, head, files):
     return {*files, *map(record_path, out.split("\0"))}
 
 
-def record_problems(repo, record, base, head, files):
+def record_problems(repo, record, base, head, files, places):
     """Every finding about the record. An entry with a wrong form is not read further,
     and neither is a record of another change."""
     problems, sound = check_form(record)
@@ -1173,6 +2583,7 @@ def record_problems(repo, record, base, head, files):
                 f"{shown(record['head'][:12])}, but the change is {base[:12]} to "
                 f"{head[:12]}; fix: make a new record and review what changed since"]
     problems += check_files(record, sound["file"], files)
+    problems += check_safeguards(record, sound["safeguard"], places or [])
     if any(sound[table] for table in NOTES):
         problems += check_notes(sound, known_files(repo, head, files))
     return problems
@@ -1199,8 +2610,10 @@ def write_utf8(text):
     sys.stdout.buffer.flush()
 
 
-def summary(record, ref, base, head):
-    """The lines that are printed for a complete record."""
+def summary(record, ref, base, head, looked):
+    """The lines that are printed for a complete record. `looked` says whether touched
+    tests and checks were looked for."""
+    safeguards = record.get("safeguard", [])
     entries, findings = record["file"], record.get("finding", [])
     questions, behaviors = record.get("question", []), record.get("behavior", [])
     yield f"change: {base} to {head}"
@@ -1209,6 +2622,12 @@ def summary(record, ref, base, head):
     for entry in entries:
         if entry["state"] == "skipped":
             yield f"  skipped: {path_text(entry['path'])}: {printed(entry['reason'])}"
+    yield ("tests and checks: "
+           + (stated(safeguards, SAFEGUARD_STATES) if looked else "not looked for"))
+    for e in safeguards:
+        who = f" by {printed(e['approver'])}" if e["state"] == "approved" else ""
+        yield (f"  {e['state']}{who}: {path_text(e['file'])}: {e['kind']}: "
+               f"{printed(e['detail'])} (reason: {printed(e['reason'])})")
     yield f"findings: {stated(findings, FINDING_STATES)}"
     for state in ("open", "accepted"):
         for severity in SEVERITIES:
@@ -1225,22 +2644,213 @@ def summary(record, ref, base, head):
                f"{printed(e['before'])} -> {printed(e['after'])}")
 
 
-def cmd_change_review(repo, rest):
+def cmd_change_review(repo, bundle, rest):
     """Print the empty review record of a change, or check a filled one."""
     opts, operands = parse_options("change-review", rest, ("--base", "--check"))
     if operands or "--base" not in opts:
         usage_error("change-review: expected --base <ref> [--check <record>]")
     base, head = commits(repo, opts["--base"])
     files = change_files(repo, base, head)
+    try:
+        safeguards = load_safeguards(bundle)
+    except ValueError as e:
+        fail(f"change-review: {e}")
+    places = touched(repo, safeguards, base, head) if safeguards else None
+    if places is None:
+        print("note: change-review: this bundle has no safeguards.toml, so touched tests and "
+              "checks are not listed", file=sys.stderr)
     if "--check" not in opts:
-        write_utf8(empty_record(base, head, files))
+        write_utf8(empty_record(base, head, files, places))
         return
     record = read_record(opts["--check"])
-    problems = record_problems(repo, record, base, head, files)
+    problems = record_problems(repo, record, base, head, files, places)
     if problems:
         finding_exit([f"change-review: {p}" for p in problems])
-    lines = summary(record, opts["--base"], base, head)
+    lines = summary(record, opts["--base"], base, head, places is not None)
     write_utf8("".join(f"{line}\n" for line in lines))
+
+
+# ---------- checks/command: The command check-plan ----------
+
+USAGE = "check-plan: expected [<occasion> [--base <ref>] [--proof <file> | --commit <ref>]]"
+CELL = 8   # the longest value with its star
+
+
+def stop(findings):
+    finding_exit([f"check-plan: {f}" for f in findings])
+
+
+def parse_check_plan(rest):
+    """(occasion or None, options)."""
+    opts, operands = parse_options("check-plan", rest, ("--base", "--proof", "--commit"))
+    if len(operands) > 1 or {"--proof", "--commit"} <= set(opts) or (opts and not operands):
+        usage_error(USAGE)
+    return operands[0] if operands else None, opts
+
+
+def commit_and_tree(repo, ref):
+    """(commit, tree) that a name means; exit 1 when it means none."""
+    out, err = git_exact(repo, "-c", "core.warnAmbiguousRefs=true", "rev-parse", "--verify",
+                         "--end-of-options", f"{ref}^{{commit}}")
+    if ref != "HEAD" and "is ambiguous" in err:
+        stop([f"{shown(ref)} has more than one meaning in this clone; fix: give the full name, "
+              "for example refs/heads/main"])
+    tree = git_exact(repo, "rev-parse", "--verify", f"{out.strip()}^{{tree}}")[0] if out else None
+    if not tree:
+        stop([f"{shown(ref)} names no commit here; fix: fetch it or correct the name"])
+    return out.strip(), tree.strip()
+
+
+def valid_settings(text, bundle):
+    """standards.toml as data; exit 1 with its errors when it breaks its form."""
+    try:
+        text.encode("utf-8")   # bytes of a commit that are no UTF-8 fail here
+        data = load_toml(text)
+    except ValueError as e:
+        finding_exit([f"{SETTINGS}: not valid TOML ({e}); fix: correct the syntax"])
+    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
+    validate(data, schema, schema, [], errors)
+    if errors:
+        finding_exit([f"{SETTINGS}: {a}: {c}; fix: {f}" for a, c, f in errors])
+    return data
+
+
+def settings_here(repo, bundle):
+    """The settings of the work tree."""
+    path = repo / SETTINGS
+    if not path.is_file():
+        return {}
+    if not inside(repo, path):
+        finding_exit([f"{SETTINGS}: {OUTSIDE}"])
+    try:
+        text = read(path)
+    except UnicodeDecodeError:
+        finding_exit([f"{SETTINGS}: {NOT_UTF8}"])
+    return valid_settings(text, bundle)
+
+
+def settings_at(repo, bundle, commit):
+    """The settings of a commit."""
+    if not git_exact(repo, "ls-tree", "--full-tree", commit, "--", SETTINGS)[0]:
+        return {}
+    text = git_exact(repo, "cat-file", "blob", f"{commit}:{SETTINGS}")[0]
+    if text is None:
+        finding_exit([f"{SETTINGS}: cannot be read in {commit[:12]}; fix: make it a regular "
+                      "file, and fetch what this clone lacks"])
+    return valid_settings(text, bundle)
+
+
+def settings_of_target(repo, data, ref):
+    """(commit, what counts of its settings, or None if they cannot be read)."""
+    commit = commit_and_tree(repo, ref)[0]
+    listed = git_exact(repo, "ls-tree", "--full-tree", commit, "--", SETTINGS)[0]
+    if listed == "":
+        return commit, {}
+    text = git_exact(repo, "cat-file", "blob", f"{commit}:{SETTINGS}")[0]
+    if text is None and listed and " blob " not in listed:
+        text = "="   # a directory: no more to read than in a broken file
+    if text is None:
+        stop([f"this clone does not hold {SETTINGS} of {shown(ref)}; fix: use a full clone, or "
+              "fetch what is missing"])
+    try:
+        text.encode("utf-8")
+        target = target_settings(data, load_toml(text))
+    except (ValueError, RecursionError):
+        target = None
+    if target is None:
+        note(f"{SETTINGS} of {shown(ref)} cannot be read, so only the values here count; fix: "
+             "repair it there")
+    return commit, target
+
+
+def note(text):
+    print(f"note: check-plan: {text}", file=sys.stderr)
+
+
+def note_weaker(weaker, occasion, ref):
+    for check, cells in weaker.items():
+        if occasion in cells:
+            here, there = cells[occasion]
+            note(f"{check}: {here} here, but {there} in {shown(ref)}; the stronger value applies")
+
+
+def print_matrix(data, plan, preset, changed):
+    note = f", {changed} values changed in {SETTINGS}" if changed else ""
+    print(f"preset: {preset}{note}")
+    names = ["check", *plan]
+    rows = [["check", *data["occasions"]]]
+    for row in data["check"]:
+        core = row.get("core", [])
+        rows.append([row["id"], *(value + ("*" if o in core else "")
+                                  for o, value in plan[row["id"]].items())])
+    widths = [max(map(len, names))] + [max(len(o), CELL) for o in data["occasions"]]
+    for row in rows:
+        print("  ".join(text.ljust(w) for text, w in zip(row, widths)).rstrip())
+    print(f"* core: another value needs an exception to {data['core_rule']}")
+
+
+def print_accepted(data, occasion, tree, lines, weaker, compared):
+    checks = {row["id"] for row in data["check"]}
+    entries = [parse_entry(line, checks)[0] for line in lines[1:]]
+    counts = {what: sum(e["result"] in results for e in entries) for what, results in (
+        ("passed", ("passed", "empty")), ("not applicable", ("not applicable",)),
+        ("skipped", ("skipped",)))}
+    print(f"checks: {occasion}, tree {tree[:12]}: accepted "
+          f"({', '.join(f'{n} {what}' for what, n in counts.items())})")
+    by_check = {e["check"]: e for e in entries}
+    for row in data["check"]:
+        entry = by_check.get(row["id"], {})
+        if entry.get("result") == "skipped":
+            print(f"  skipped: {row['id']} by {entry['name']}: {entry['reason']}")
+        elif entry.get("result") == "empty":
+            print(f"  empty: {row['id']}: {entry['reason']}")
+        if occasion in weaker.get(row["id"], {}):
+            here, there = weaker[row["id"]][occasion]
+            print(f"  weaker here: {row['id']}: {here}, but {there} in {compared[0]}")
+    print(f"compared with: {' '.join(compared)}")
+
+
+def cmd_check_plan(repo, bundle, rest):
+    """Print the checks that are due, or compare a proof with them."""
+    occasion, opts = parse_check_plan(rest)
+    data, broken = read_check_data(bundle)
+    if broken:
+        stop([f"{CHECK_DATA}: {a}: {c}; fix: {f}" for a, c, f in broken])
+    if data is None:
+        stop([no_matrix()])
+    if occasion is not None and occasion not in data["occasions"]:
+        usage_error(f"check-plan: {shown(occasion)} is none of {', '.join(data['occasions'])}")
+    today = datetime.date.today()
+    ref, target, compared = opts.pop("--base", None), None, ["nothing"]
+    if ref is not None:
+        base, target = settings_of_target(repo, data, ref)
+        unread = f", whose {SETTINGS} cannot be read" if target is None else ""
+        compared = [shown(ref), f"({base[:12]}){unread}"]
+    if opts:
+        (option, name), = opts.items()
+        commit, tree = commit_and_tree(repo, name if option == "--commit" else "HEAD")
+        settings = settings_at(repo, bundle, commit)
+        text = (commit_message(repo, commit) if option == "--commit"
+                else read_bytes(name, PROOF_BYTES))
+        findings, lines = judge_proof(text, name, occasion, tree, settings, bundle, today,
+                                      target, ref)
+        weaker = compared_plan(data, settings, target, bundle, today)[1]
+        if findings:
+            note_weaker(weaker, occasion, ref)
+            stop(findings)
+        return print_accepted(data, occasion, tree, lines, weaker, compared)
+    settings = settings_here(repo, bundle)
+    if occasion is None:
+        preset = preset_name(settings, bundle)
+        plan = plan_of(data, settings, preset, today)
+        changed = sum(value != row[preset][o] for row in data["check"]
+                      for o, value in plan[row["id"]].items())
+        return print_matrix(data, plan, preset, changed)
+    plan, weaker = compared_plan(data, settings, target, bundle, today)
+    note_weaker(weaker, occasion, ref)
+    for check, cells in plan.items():
+        if cells[occasion] != "never":
+            print(f"{check} {cells[occasion]}")
 
 
 # ---------- commands/arguments: Arguments of sync, check-specs, model-charts, and install ----------
@@ -1308,6 +2918,65 @@ def split_operands(rest):
         before, after = rest, []
     opts = [a for a in before if a.startswith("-")]
     return opts, [a for a in before if not a.startswith("-")] + after
+
+
+# ---------- adherence/request: The text of the bundle that asks agents for records ----------
+
+REQUEST_DATA = "adherence.toml"
+REQUEST_WORDS = 60
+
+
+def read_request(bundle):
+    """(text or None, (cause, fix) or None) of the bundle's file. A bundle without the
+    file has no text."""
+    path = bundle / REQUEST_DATA
+    if not path.exists() and not path.is_symlink():
+        return None, None
+    if not path.is_file():
+        return None, ("not a regular file", "replace it with one, or remove it")
+    if not inside(bundle, path):
+        return None, OUTSIDE.split("; fix: ")
+    try:
+        data = load_toml(read(path))
+    except UnicodeDecodeError:
+        return None, NOT_UTF8.split("; fix: ")
+    except OSError as e:
+        return None, (f"cannot be read ({e.strerror})", "correct its access rights")
+    except ValueError as e:
+        return None, (f"not valid TOML ({e})", "correct the syntax")
+    schema, text = data.get("schema"), data.get("text")
+    if set(data) != {"schema", "text"} or type(schema) is not int or schema != 1:
+        return None, ("not the form that this version knows",
+                      "write schema = 1 and one text, and nothing else")
+    if not isinstance(text, str) or not text.isprintable():
+        return None, ("text is not one line of text", "write it as one line")
+    if not 1 <= len(text.split()) <= REQUEST_WORDS:
+        return None, (f"text has {len(text.split())} words, allowed are 1 to "
+                      f"{REQUEST_WORDS}", "shorten it, or remove the file")
+    if "<!--" in text or "-->" in text:
+        return None, ("text holds the mark of a comment, which would break AGENTS.md",
+                      "remove it")
+    return text, None
+
+
+def lint_request(bundle):
+    """Findings in the bundle's file, without the bundle root."""
+    finding = read_request(bundle)[1]
+    return ["{}: {}; fix: {}".format(REQUEST_DATA, *finding)] if finding else []
+
+
+def request_text(repo, bundle, prefix):
+    """The paragraph for AGENTS.md, or None: only while the repository records."""
+    path = repo / SETTINGS
+    try:
+        data = load_toml(read_inside(repo, path)) if path.is_file() else {}
+    except ValueError:   # check reports it
+        return None
+    table = data.get("adherence")
+    if not isinstance(table, dict) or table.get("record") is not True:
+        return None
+    text = read_request(bundle)[0]
+    return text and text.replace("{prefix}", prefix)
 
 
 # ---------- foundation/markdown: Markdown: fences, code spans, sections, tables, and heading anchors ----------
@@ -2020,186 +3689,6 @@ class Choice:
                 if found[t] > 0}
 
 
-# ---------- repository/tunable: Settings with a default in the bundle: their list, layers, and policy ----------
-
-SETTING_DATA = "settings.toml"
-COMPANY = "company default"
-
-
-def load_setting_list(bundle):
-    """The entries of the bundle's list; none when the bundle has no file, or
-    one that lint_setting_data rejects."""
-    data, errors = read_setting_list(bundle)
-    return [] if errors else data["setting"]
-
-
-def read_setting_list(bundle):
-    """(data, schema errors) of the bundle's list."""
-    path = bundle / SETTING_DATA
-    if not path.is_file():
-        return {"setting": []}, []
-    try:
-        data = load_toml(read(path))
-    except ValueError as e:
-        return None, [("(top level)", f"not valid TOML ({e})", "correct the syntax")]
-    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
-    validate(data, schema["$defs"]["setting_list"], schema, [], errors)
-    return data, errors
-
-
-def lookup(data, key):
-    """The value at a dotted key, or None."""
-    for part in key.split("."):
-        if not isinstance(data, dict) or part not in data:
-            return None
-        data = data[part]
-    return data
-
-
-def weaker(entry, value, limit):
-    return value > limit if entry["stricter"] == "lower" else value < limit
-
-
-def exception_expiry(entry, data, today):
-    """The last expiry date of an exception to the rule of the setting, or
-    None. Without a date for today an expired one counts too, so that generated
-    text does not depend on the clock."""
-    dates = [e["expires"] for e in data.get("repository", {}).get("exceptions", [])
-             if e["rule"] == entry["rule"]]
-    last = max(dates, default=None)
-    expired = last and today and datetime.date.fromisoformat(last) < today
-    return None if expired else last
-
-
-def default_of(entry, data):
-    """(default, origin): the strictest default of the declared profiles and
-    overlays, else the company default."""
-    repository, own = data.get("repository", {}), entry.get("profiles", {})
-    found = [(own[p], f"profile {p}") for p in
-             repository.get("profiles", []) + repository.get("overlays", []) if p in own]
-    if not found:
-        return entry["default"], COMPANY
-    best = found[0]
-    for other in found[1:]:
-        if "stricter" in entry and weaker(entry, best[0], other[0]):
-            best = other
-    return best
-
-
-def resolve(entry, data, today):
-    """(value in force, origin, finding or None) of one setting. `data` is a
-    standards.toml that fits the schema."""
-    default, origin = default_of(entry, data)
-    value = lookup(data, entry["key"])
-    if value is None:
-        return default, origin, None
-    if entry["policy"] == "stricter-only" and weaker(entry, value, default):
-        if not exception_expiry(entry, data, today):
-            bound = "most" if entry["stricter"] == "lower" else "least"
-            return default, origin, (
-                entry["key"], f"{value} is weaker than the {origin} {default}",
-                f"use at {bound} {default}, or add a reviewed exception to "
-                f"{entry['rule']} (PRF-040)")
-        return value, f"{SETTINGS}, exception to {entry['rule']}", None
-    return value, SETTINGS, None
-
-
-def writing_language(repo):
-    """The language of the texts for people: writing.language of standards.toml,
-    else the company default."""
-    path = repo / SETTINGS
-    try:
-        value = lookup(load_toml(read_inside(repo, path)), "writing.language") \
-            if path.is_file() else None
-    except ValueError:
-        value = None
-    return value if isinstance(value, str) and value else "en"
-
-
-def policy_findings(bundle, data, today):
-    """(key path, cause, fix) of each value that is weaker than allowed."""
-    found = [resolve(e, data, today)[2] for e in load_setting_list(bundle)]
-    return [f for f in found if f]
-
-
-def setting_notes(repo, bundle):
-    """{standard: sentence} for the generated views: the numbers in force that
-    differ from the company default. None for a file that breaks the schema."""
-    path = repo / SETTINGS
-    try:
-        data = load_toml(read_inside(repo, path)) if path.is_file() else {}
-    except ValueError:
-        return {}
-    if settings_schema_errors(bundle, data):
-        return {}
-    notes = {}
-    for entry in load_setting_list(bundle):
-        value, origin, _ = resolve(entry, data, None)
-        if isinstance(value, int) and value != entry["default"]:
-            until = ""
-            if "exception" in origin:
-                until = (f", exception until {exception_expiry(entry, data, None)}, "
-                         f"then {default_of(entry, data)[0]}")
-            notes.setdefault(entry["standard"], []).append(
-                f"`{entry['key']}` = {value} (`{entry['rule']}`{until})")
-    return {f: "Values in force in this repository: " + ", ".join(n) + "."
-            for f, n in notes.items()}
-
-
-def settings_schema_errors(bundle, data):
-    """(key path, cause, fix) of each violation of the settings schema."""
-    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
-    validate(data, schema, schema, [], errors)
-    return errors
-
-
-def lint_setting_data(bundle, defined, shown_standards):
-    """Findings in the bundle's list of settings."""
-    data, errors = read_setting_list(bundle)
-    if not errors:
-        schema = json.loads(read(bundle / SETTINGS_SCHEMA))
-        keys = [e["key"] for e in data["setting"]]
-        for i, entry in enumerate(data["setting"]):
-            lint_setting(bundle, schema, defined, shown_standards, entry, errors)
-            if entry["key"] in keys[:i]:
-                errors.append((entry["key"], "listed twice", "keep one entry"))
-    return list_findings(errors)
-
-
-def list_findings(errors):
-    return [f"{SETTING_DATA}: {a}: {c}; fix: {f}" for a, c, f in errors]
-
-
-def lint_setting(bundle, schema, defined, shown_standards, entry, errors):
-    key, found = entry["key"], schema
-    for part in key.split("."):
-        found = found.get("properties", {}).get(part, {})
-    if not found:
-        errors.append((key, f"not a key of {SETTINGS_SCHEMA}", "add it there"))
-        return
-    own = entry.get("profiles", {})
-    for value in (entry["default"], *own.values()):
-        validate(value, found, schema, [key], errors)
-    if "default" in found and found["default"] != entry["default"]:
-        errors.append((key, f"default {entry['default']!r} differs from "
-                       f"{found['default']!r} in {SETTINGS_SCHEMA}", "use one default"))
-    standard = entry["standard"]
-    if entry["rule"] not in defined or standard not in shown_standards \
-            or f"**{entry['rule']}**" not in read(bundle / standard):
-        errors.append((key, f"{entry['rule']} is not a rule of {standard} in a skill "
-                       "or the always-on block", "name the standard that owns the rule"))
-    repository = schema["properties"]["repository"]["properties"]
-    known = [n for k in ("profiles", "overlays") for n in repository[k]["items"]["enum"]]
-    errors += [(key, f"unknown profile {p}", "use a profile or overlay of the schema")
-               for p in own if p not in known]
-    if "stricter" in entry:
-        if not all(isinstance(v, int) for v in (entry["default"], *own.values())):
-            errors.append((key, "stricter needs whole numbers", "remove stricter"))
-    elif entry["policy"] == "stricter-only" or len(set(own.values())) > 1:
-        errors.append((key, "no order for a stricter-only setting or for profiles "
-                       "that differ", "add stricter"))
-
-
 # ---------- repository/settings: The repository's standards.toml ----------
 
 SETTINGS_EXAMPLE = """\
@@ -2234,6 +3723,7 @@ def check_settings(repo, bundle, defined, retired, today=None):
     today = today or datetime.date.today()
     if not errors:
         errors += policy_findings(bundle, data, today)
+        errors += check_table(repo, bundle, data, today)
     repository = data.get("repository")
     exceptions = (repository.get("exceptions", [])
                   if isinstance(repository, dict) else [])
@@ -2264,7 +3754,6 @@ def check_settings(repo, bundle, defined, retired, today=None):
 # ---------- specs/rulebook: The rulebook of the page: which parts there are and when each is there ----------
 
 RULEBOOK = "review-parts.toml"
-ALWAYS = ("changes", "look", "open", "risks", "decide")
 # part: (area, its question; None for the parts that are always there, and "" for the
 # part review, which stands and falls with --findings)
 KNOWN_PARTS = {
@@ -2622,6 +4111,9 @@ def neutral_theme(bundle, errors):
     """The theme of the bundle, or None; without the file no error."""
     if not (bundle / THEME).is_file():
         return None
+    if bundle.is_symlink() and not inside(bundle.parent, bundle):   # git-graph.py
+        errors.append("resolves outside the repository")
+        return None
     return theme_at(bundle, THEME, "the bundle", errors)
 
 
@@ -2657,6 +4149,9 @@ def lint_and_settings(repo, bundle, m, prefix, settings):
     problems += lint_model_data(bundle)
     problems += lint_setting_data(bundle, defined, {f for _, f in m.always_on}
                                   | {f for _, _, files in m.skills for f in files})
+    problems += lint_request(bundle)
+    problems += lint_check_data(bundle, defined)
+    problems += lint_safeguards(bundle)
     load_rulebook(bundle, problems)
     found = []
     neutral_theme(bundle, found)
@@ -2683,6 +4178,149 @@ def gate_manifest(bundle, m, prefix):
     if problems:
         report(qualify(problems, prefix), qualify(warnings, prefix))
         sys.exit(1)
+
+
+# ---------- views/render: Text of the generated skills and the AGENTS.md block ----------
+
+LEGACY_BLOCK = re.compile(r"<!-- BEGIN ALWAYS_ON\b.*?<!-- END ALWAYS_ON -->\n?", re.S)
+
+
+BLOCK_END = "end of the AGENTS.md block"   # key of `notes` in expected_outputs
+
+
+def skill_text(src, prefix, m, skill, desc, files, notes=()):
+    parts = [f"---\nname: {skill}\ndescription: {desc}\n---\n",
+             f"# {skill}\n", m.generated + "\n",
+             "Binding company standard. The rules below are the summary; the "
+             "linked file is authoritative. Read only the section the task "
+             "needs.\n"]
+    for f in files:
+        if not src.has(f):
+            fail(f"{f} not found; restore it or remove it from the manifest")
+        text = src.read(f)
+        parts.append(f"## {title(f, text)}\n")
+        parts.append(briefing(src, f).strip() + "\n")
+        if f in notes:
+            parts.append(notes[f] + "\n")
+        parts.append(f"Full standard: `{prefix}{f}`. Sections:\n")
+        parts.append("\n".join(f"- {s}" for s in sections(text)) + "\n")
+    extra = sorted({p for g in m.on_demand.get(skill, []) for p in src.glob(g)})
+    if extra:
+        parts.append("## Read on demand\n")
+        parts.append("Read only the file the task needs:\n")
+        parts.append("\n".join(
+            f"- {title(p, src.read(p))}: `{prefix}{p}`" for p in extra) + "\n")
+    return "\n".join(parts)
+
+
+def block_text(src, prefix, m, version, consumer, notes):
+    if consumer:
+        intro = (f"{m.title} {version} from <{m.source}>, vendored in "
+                 f"`{prefix}` (license: `{prefix}README.md`). `s-*` "
+                 "skills load on demand; the full standard they name is "
+                 f"authoritative. *Italic* terms are [Semantic Anchors]({m.catalog}): "
+                 "canonical meaning applies; standards state only deviations. "
+                 f"Never edit `{prefix}`, the skills, or this block; run "
+                 f"`python3 {prefix}standards.py check`.")
+    else:
+        intro = ("Generated from `standards/` by `scripts/standards.py sync`; "
+                 "`s-*` skills load on demand. *Italic* terms are "
+                 f"[Semantic Anchors]({m.catalog}): canonical meaning applies; "
+                 "standards state only deviations.")
+    lines = [m.begin, "", intro, ""]
+    for heading, f in m.always_on:
+        lines += [f"### Always on: {heading}", "",
+                  briefing(src, f).strip(), *([notes[f]] if f in notes else []),
+                  f"Details: `{prefix}{f}`.", ""]
+    if BLOCK_END in notes:
+        lines += [notes[BLOCK_END], ""]
+    lines.append(m.end)
+    return "\n".join(lines) + "\n"
+
+
+def agents_text(agents_path, block, m):
+    text = read(agents_path) if agents_path.exists() else "# AGENTS.md\n"
+    text = LEGACY_BLOCK.sub("", text)
+    nb, ne = text.count(m.begin), text.count(m.end)
+    if nb == 0 and ne == 0:
+        return text.rstrip("\n") + f"\n\n## {m.title}\n\n" + block
+    if nb != 1 or ne != 1:
+        fail(f"{agents_path}: {m.marker} markers must appear once each; "
+             "remove the extra markers")
+    if text.index(m.end) < text.index(m.begin):
+        fail(f"{agents_path}: {m.marker} END marker comes before BEGIN; "
+             "swap them")
+    pre, rest = text.split(m.begin)
+    _, post = rest.split(m.end, 1)
+    return pre + block.rstrip("\n") + post
+
+
+MD_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+
+
+def unlink(text, prefix):
+    """Rewrite relative Markdown links for a skill file, which lives outside
+    the bundle: a link to a file becomes its text and the bundle path, a link
+    to an anchor becomes its text. Absolute URLs stay links."""
+    def repl(m):
+        label, target = m.groups()
+        if re.match(r"[a-z][a-z0-9+.-]*:", target, re.I):
+            return m.group(0)
+        if target.startswith("#"):
+            return label
+        return f"{label} (`{prefix}{target}`)"
+    return MD_LINK.sub(repl, text)
+
+
+def procedure_text(src, prefix, m, skill, desc, f, section, sub):
+    if not src.has(f):
+        fail(f"{f} not found; restore it or remove skill {skill} from the manifest")
+    text = src.read(f)
+    s = re.search(rf"^## {re.escape(section)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not s:
+        fail(f"{f} has no '## {section}' section for skill {skill}")
+    body = s.group(1)
+    intro = re.split(r"^### ", body, maxsplit=1, flags=re.M)[0].strip()
+    head = [f"---\nname: {skill}\ndescription: {desc}\n---\n",
+            f"# {skill}\n", m.generated + "\n",
+            f"Binding company procedure from `{prefix}{f}` ({section}). Follow "
+            "the rules in order.\n",
+            unlink(intro, prefix) + "\n"]
+    if sub is None:
+        rest = body[len(re.split(r"^### ", body, maxsplit=1, flags=re.M)[0]):]
+        return "\n".join(head + ([unlink(rest.strip(), prefix) + "\n"]
+                                 if rest.strip() else []))
+    t = re.search(rf"^### {re.escape(sub)}\n(.*?)(?=^### |\Z)", body, re.M | re.S)
+    if not t:
+        fail(f"{f} has no '### {sub}' subsection for skill {skill}")
+    return "\n".join(head + [f"## {sub}\n", unlink(t.group(1).strip(), prefix) + "\n"])
+
+
+def expected_outputs(target, src, prefix, m, version, consumer, notes=None):
+    """{path: text} of the views. `notes` maps a standard to a sentence that
+    follows its briefing, and BLOCK_END to the last paragraph of the block."""
+    out, notes = {}, notes or {}
+    for skill, desc, files in m.skills:
+        out[target / ".agents/skills" / skill / "SKILL.md"] = \
+            skill_text(src, prefix, m, skill, desc, files, notes)
+    for skill, desc, f, section, sub in m.procedures:
+        out[target / ".agents/skills" / skill / "SKILL.md"] = \
+            procedure_text(src, prefix, m, skill, desc, f, section, sub)
+    out[target / "AGENTS.md"] = agents_text(
+        target / "AGENTS.md", block_text(src, prefix, m, version, consumer, notes), m)
+    return out
+
+
+def link_dest(skill):
+    return Path("../../.agents/skills") / skill
+
+
+# ---------- commands/notes: What the settings of a repository add to its generated views ----------
+
+def view_notes(repo, bundle, prefix):
+    """{place: text}: a standard, or the end of the AGENTS.md block."""
+    request = request_text(repo, bundle, prefix)
+    return {**setting_notes(repo, bundle), **({BLOCK_END: request} if request else {})}
 
 
 # ---------- impact/citations: Where a text defines and cites a rule ID ----------
@@ -2812,7 +4450,7 @@ def repository_texts(repo, prefix, m):
     for path in sorted(set(listed.split("\0")) - {""}):
         if path.startswith((prefix, *(f"{v}/" for v in views))) or path in views:
             continue
-        text = text_of(repo / path)
+        text = text_of(repo / path) if inside(repo, repo / path) else None
         if text is None:
             continue
         if path == "AGENTS.md" and m.begin in text and m.end in text:
@@ -3794,7 +5432,7 @@ def draw_all(choice, theme):
 def drawn(repo, name):
     """The present text of a generated file, or None."""
     try:
-        return read(repo / name)
+        return read_inside(repo, repo / name)
     except (OSError, ValueError):
         return None
 
@@ -4407,6 +6045,58 @@ def check_approver(mode, approvers, findings, approver):
     return findings
 
 
+# ---------- releases/gates: Whether the release has a proof of its checks ----------
+
+PROOF_LIMIT = 1_000_000
+OWN_KEYS = re.compile(r"(?:checks|repository\.exceptions)(?![^.\[])")   # what this check reads
+
+
+def table_errors(bundle, data):
+    """The errors of the settings schema in the keys that this check reads."""
+    errors, schema = [], json.loads(read(bundle / SETTINGS_SCHEMA))
+    validate(data, schema, schema, [], errors)
+    return [f"{SETTINGS}: {at}: {cause}; fix: {fix}" for at, cause, fix in errors
+            if OWN_KEYS.match(at)]
+
+
+def is_utf8(text):
+    """Whether git read the text from UTF-8; it keeps other bytes as surrogates."""
+    try:
+        return text.encode("utf-8") is not None
+    except UnicodeEncodeError:
+        return False
+
+
+def check_proof(repo, bundle, commit, line, tree, name):
+    """(findings, proof lines for the tag). The findings are None when the release
+    commit has no table [checks], or no readable settings."""
+    settings = file_at(repo, commit, SETTINGS) or ""
+    try:
+        data = load_toml(settings)
+    except ValueError:   # a finding of the approver
+        return None, []
+    if "checks" not in data:
+        return None, []
+    if not is_utf8(settings):
+        return [f"{SETTINGS} at {commit[:12]} is {NOT_UTF8}"], []
+    errors = table_errors(bundle, data)
+    if errors:
+        return errors, []
+    occasion = ("release-lts" if line.removeprefix("origin/").startswith("lts/")
+                else "release")
+    text = commit_message(repo, commit) if name is None else read_bytes(name, PROOF_LIMIT)
+    findings, lines = judge_proof(text, commit[:12] if name is None else name, occasion, tree,
+                                  data, bundle, datetime.date.today())
+    return [with_option(f) for f in findings], lines
+
+
+def with_option(finding):
+    """The merged message cannot be changed, so a missing proof comes as a file."""
+    cause, _, _ = finding.partition("; fix: run the entry point and use")
+    return finding if cause == finding else (
+        f"{cause}; fix: run the entry point on this state and name its output with --proof")
+
+
 # ---------- releases/command: The command release-tag ----------
 
 STAGE = re.compile(r"(?:alpha|beta|rc)\.[1-9][0-9]*")
@@ -4417,7 +6107,7 @@ NO_HOOKS = ("-c", f"core.hooksPath={os.devnull}")   # a hook may be repository c
 
 def parse_release_tag(rest):
     """(version, options) of the arguments."""
-    opts, operands = parse_options("release-tag", rest, REQUIRED,
+    opts, operands = parse_options("release-tag", rest, (*REQUIRED, "--proof"),
                                    flags=("--check", "--sign"), repeated=("--metadata",))
     if len(operands) != 1:
         usage_error("release-tag: expected one version, for example v1.4.0")
@@ -4458,14 +6148,15 @@ def find_release(repo, version):
     return commit, line, parents
 
 
-def tag_message(version, line, approved, tree, mode, opts):
+def tag_message(version, line, approved, tree, mode, opts, proof):
     return (f"{version}\n\n"
             f"Release-line: {line.removeprefix('origin/')}\n"
             f"Approved-commit: {approved}\n"
             f"Approved-tree: {tree}\n"
             f"Approved-by: {opts['--approver']}\n"
             f"Approval-mode: {mode}\n"
-            f"Approval-channel: {opts['--channel']}\n")
+            f"Approval-channel: {opts['--channel']}\n"
+            + "".join(f"{line}\n" for line in proof))
 
 
 def create_tag(repo, version, commit, message, sign):
@@ -4502,6 +6193,8 @@ def cmd_release_tag(repo, rest):
                       "example refs/pull/<number>/head after fetching it"])
     metadata = opts.get("--metadata", [])
     mode, approvers, findings = approval_mode(repo, commit)
+    tree = git(repo, "rev-parse", f"{commit}^{{tree}}")
+    unproven, proof = check_proof(repo, bundle_of(repo), commit, line, tree, opts.get("--proof"))
     results = {
         "squash commit": check_squash(commit, parents),
         "version line": check_line(version, line),
@@ -4512,6 +6205,7 @@ def cmd_release_tag(repo, rest):
         "release content": check_content(repo, commit, parents, metadata),
         "release candidate": check_candidate(repo, version, commit, metadata),
         "approver": check_approver(mode, approvers, findings, opts["--approver"]),
+        "checks": unproven,
     }
     print(f"release: {version}, commit {commit} on {line}")
     for name, problems in results.items():
@@ -4523,9 +6217,9 @@ def cmd_release_tag(repo, rest):
     if "--check" in opts:
         print(f"{version}: ready, no tag set (--check)")
         return
-    tree = git(repo, "rev-parse", f"{commit}^{{tree}}")
     create_tag(repo, version, commit,
-               tag_message(version, line, approved, tree, mode, opts), "--sign" in opts)
+               tag_message(version, line, approved, tree, mode, opts, proof),
+               "--sign" in opts)
     print(f"{version}: tag set in this clone\nnext: git push origin refs/tags/{version}")
 
 
@@ -5165,8 +6859,8 @@ def load_yaml(text, subset=False):
         return yaml.load(text.removeprefix("\ufeff"), Loader=yaml_loader(yaml))
     except RecursionError:
         raise ValueError("the YAML is nested too deeply") from None
-    except (yaml.YAMLError if yaml else ()) as e:
-        raise ValueError(str(e).replace("\n", " "))
+    except (yaml.YAMLError if yaml else ()) as e:  # noqa: B030 - PyYAML is optional
+        raise ValueError(str(e).replace("\n", " ")) from e
 
 
 # ---------- repository/roadmap: roadmap.yaml: schema and references ----------
@@ -5302,7 +6996,8 @@ def tracked_text_files(repo, exclude):
         return []
     return sorted(f for f in set(out.split("\0")) if f
                   and not any(f == e or f.startswith(e + "/") for e in exclude)
-                  and (repo / f).is_file() and not (repo / f).is_symlink())
+                  and (repo / f).is_file() and not (repo / f).is_symlink()
+                  and inside(repo, repo / f))
 
 
 def check_todos(repo, exclude, warnings):
@@ -5366,80 +7061,6 @@ def check_repository(repo, bundle, exclude, m):
     check_theme(repo, bundle, problems)
     check_todos(repo, list(exclude) + generated_paths(repo, m), warnings)
     return problems, warnings
-
-
-# ---------- repository/config: The command config ----------
-
-def parse_config(rest):
-    """(key or None, explain, json) of the arguments."""
-    options = [a for a in rest if a.startswith("-")]
-    keys = [a for a in rest if not a.startswith("-")]
-    if not set(options) <= {"--explain", "--json"} or len(set(options)) < len(options) \
-            or len(keys) > 1:
-        usage_error(f"config: unexpected arguments {' '.join(rest)}; expected "
-                    "[<key>] [--explain] [--json]")
-    return keys[0] if keys else None, "--explain" in options, "--json" in options
-
-
-def settings_data(repo, bundle):
-    """The repository's standards.toml; exit 1 when it is not valid."""
-    path = repo / SETTINGS
-    if not path.is_file():
-        print(f"warning: {SETTINGS}: missing, the defaults apply; fix: create it "
-              "(PRF-001)", file=sys.stderr)
-        return {}
-    if not inside(repo, path):
-        finding_exit([f"{SETTINGS}: {OUTSIDE}"])
-    try:
-        data = load_toml(read(path))
-    except ValueError as e:
-        finding_exit([f"{SETTINGS}: not valid TOML ({e}); fix: correct the syntax"])
-    errors = settings_schema_errors(bundle, data)
-    if errors:
-        finding_exit([f"{SETTINGS}: {a}: {c}; fix: {f}" for a, c, f in errors])
-    return data
-
-
-def cmd_config(repo, bundle, rest, today=None):
-    """Print the values in force, one setting or all of them."""
-    key, explain, as_json = parse_config(rest)
-    listed, errors = read_setting_list(bundle)
-    if errors:
-        finding_exit(list_findings(errors))
-    entries = listed["setting"]
-    if not entries:
-        finding_exit(["config: this bundle has no settings.toml; fix: read "
-                      f"{SETTINGS}"])
-    if key is not None:
-        entries = [e for e in entries if e["key"] == key]
-        if not entries:
-            finding_exit([f"config: unknown setting {shown(key)}; fix: run config "
-                          "without a key to list all"])
-    data, rows = settings_data(repo, bundle), []
-    for entry in entries:
-        value, origin, finding = resolve(entry, data, today or datetime.date.today())
-        if finding:
-            print("warning: {}: {}: {}; fix: {}".format(SETTINGS, *finding),
-                  file=sys.stderr)
-        rows.append({"key": entry["key"], "value": value, "origin": origin,
-                     "company_default": entry["default"], "rule": entry["rule"],
-                     "policy": entry["policy"], "stricter": entry.get("stricter"),
-                     "title": entry["title"]})
-    if as_json:
-        print(json.dumps(rows if key is None else rows[0], indent=2))
-        return
-    for row in rows:
-        value = json.dumps(row["value"])
-        if explain:
-            policy = row["policy"] + (f", {row['stricter']} is stricter"
-                                      if row["stricter"] else "")
-            print(f"{row['key']} = {value}\n  {row['title']}\n  from: {row['origin']}; "
-                  f"company default: {json.dumps(row['company_default'])}\n  rule: "
-                  f"{row['rule']}; policy: {policy}")
-        elif key is None:
-            print(f"{row['key']} = {value}")
-        else:
-            print(shown(row["value"]) if isinstance(row["value"], str) else value)
 
 
 # ---------- review/blocks: The Markdown subset of the page: which blocks a text consists of ----------
@@ -6468,7 +8089,8 @@ SPEC_SYMLINK_FIX = ("fix: replace it with a regular file or directory; "
 
 def scan_specs(root, errors):
     """Return {slug: [N, ...]} of well-formed slug and version directories.
-    Symlinked slug or version directories are reported and skipped."""
+    Symlinked slug or version directories are reported and skipped, and so are
+    versions with a link that leads out of the repository."""
     spec_root, slugs = root / SPEC_ROOT, {}
     parts = Path(SPEC_ROOT).parts
     for i in range(1, len(parts) + 1):
@@ -6516,7 +8138,8 @@ def scan_specs(root, errors):
                 errors.append(f"{where}/v{n}/{name!r}: file name contains a "
                               "control character; fix: rename it (file names "
                               "in specifications are printable)")
-        slugs[sdir.name] = [n for n in versions if n not in bad]
+        slugs[sdir.name] = [n for n in versions if n not in bad
+                            and not links_outside(root, sdir / f"v{n}")]
     return slugs
 
 
@@ -8056,7 +9679,7 @@ def options_html(page, v, body):
         sorts = o.get("sorts") or [k for k, _ in o["items"]]
         items = list(zip(sorts, o["items"]))
 
-        def points(sort, css):
+        def points(sort, css, items=items):
             own = [item for k, item in items if k == sort]
             title = writer.inline(own[0][0]) if own else sort
             texts = "".join(f"<li>{writer.inline(t)}</li>" for _, t in own)
@@ -9676,7 +11299,7 @@ def load_reviewed(root, book, slug, n, errors):
     places = (where, f"{SPEC_ROOT}/{slug}/v{n - 1}")
     problems = [f for f in found if f.startswith(tuple(p + c for p in places for c in "/:"))
                 or f.startswith(f"{SPEC_ROOT}/{slug}: is a symlink")]
-    if not exists:
+    if not exists or links_outside(root, root / places[1]):     # reported by scan_specs
         errors.extend(problems)
         return None
     vdir = root / where
@@ -10149,136 +11772,6 @@ def cmd_check_specs(root, bundle, base):
     sys.exit(1 if errors else 0)
 
 
-# ---------- views/render: Text of the generated skills and the AGENTS.md block ----------
-
-LEGACY_BLOCK = re.compile(r"<!-- BEGIN ALWAYS_ON\b.*?<!-- END ALWAYS_ON -->\n?", re.S)
-
-
-def skill_text(src, prefix, m, skill, desc, files, notes=()):
-    parts = [f"---\nname: {skill}\ndescription: {desc}\n---\n",
-             f"# {skill}\n", m.generated + "\n",
-             "Binding company standard. The rules below are the summary; the "
-             "linked file is authoritative. Read only the section the task "
-             "needs.\n"]
-    for f in files:
-        if not src.has(f):
-            fail(f"{f} not found; restore it or remove it from the manifest")
-        text = src.read(f)
-        parts.append(f"## {title(f, text)}\n")
-        parts.append(briefing(src, f).strip() + "\n")
-        if f in notes:
-            parts.append(notes[f] + "\n")
-        parts.append(f"Full standard: `{prefix}{f}`. Sections:\n")
-        parts.append("\n".join(f"- {s}" for s in sections(text)) + "\n")
-    extra = sorted({p for g in m.on_demand.get(skill, []) for p in src.glob(g)})
-    if extra:
-        parts.append("## Read on demand\n")
-        parts.append("Read only the file the task needs:\n")
-        parts.append("\n".join(
-            f"- {title(p, src.read(p))}: `{prefix}{p}`" for p in extra) + "\n")
-    return "\n".join(parts)
-
-
-def block_text(src, prefix, m, version, consumer, notes):
-    if consumer:
-        intro = (f"{m.title} {version} from <{m.source}>, vendored in "
-                 f"`{prefix}` (license: `{prefix}README.md`). `s-*` "
-                 "skills load on demand; the full standard they name is "
-                 f"authoritative. *Italic* terms are [Semantic Anchors]({m.catalog}): "
-                 "canonical meaning applies; standards state only deviations. "
-                 f"Never edit `{prefix}`, the skills, or this block; run "
-                 f"`python3 {prefix}standards.py check`.")
-    else:
-        intro = ("Generated from `standards/` by `scripts/standards.py sync`; "
-                 "`s-*` skills load on demand. *Italic* terms are "
-                 f"[Semantic Anchors]({m.catalog}): canonical meaning applies; "
-                 "standards state only deviations.")
-    lines = [m.begin, "", intro, ""]
-    for heading, f in m.always_on:
-        lines += [f"### Always on: {heading}", "",
-                  briefing(src, f).strip(), *([notes[f]] if f in notes else []),
-                  f"Details: `{prefix}{f}`.", ""]
-    lines.append(m.end)
-    return "\n".join(lines) + "\n"
-
-
-def agents_text(agents_path, block, m):
-    text = read(agents_path) if agents_path.exists() else "# AGENTS.md\n"
-    text = LEGACY_BLOCK.sub("", text)
-    nb, ne = text.count(m.begin), text.count(m.end)
-    if nb == 0 and ne == 0:
-        return text.rstrip("\n") + f"\n\n## {m.title}\n\n" + block
-    if nb != 1 or ne != 1:
-        fail(f"{agents_path}: {m.marker} markers must appear once each; "
-             "remove the extra markers")
-    if text.index(m.end) < text.index(m.begin):
-        fail(f"{agents_path}: {m.marker} END marker comes before BEGIN; "
-             "swap them")
-    pre, rest = text.split(m.begin)
-    _, post = rest.split(m.end, 1)
-    return pre + block.rstrip("\n") + post
-
-
-MD_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
-
-
-def unlink(text, prefix):
-    """Rewrite relative Markdown links for a skill file, which lives outside
-    the bundle: a link to a file becomes its text and the bundle path, a link
-    to an anchor becomes its text. Absolute URLs stay links."""
-    def repl(m):
-        label, target = m.groups()
-        if re.match(r"[a-z][a-z0-9+.-]*:", target, re.I):
-            return m.group(0)
-        if target.startswith("#"):
-            return label
-        return f"{label} (`{prefix}{target}`)"
-    return MD_LINK.sub(repl, text)
-
-
-def procedure_text(src, prefix, m, skill, desc, f, section, sub):
-    if not src.has(f):
-        fail(f"{f} not found; restore it or remove skill {skill} from the manifest")
-    text = src.read(f)
-    s = re.search(rf"^## {re.escape(section)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not s:
-        fail(f"{f} has no '## {section}' section for skill {skill}")
-    body = s.group(1)
-    intro = re.split(r"^### ", body, maxsplit=1, flags=re.M)[0].strip()
-    head = [f"---\nname: {skill}\ndescription: {desc}\n---\n",
-            f"# {skill}\n", m.generated + "\n",
-            f"Binding company procedure from `{prefix}{f}` ({section}). Follow "
-            "the rules in order.\n",
-            unlink(intro, prefix) + "\n"]
-    if sub is None:
-        rest = body[len(re.split(r"^### ", body, maxsplit=1, flags=re.M)[0]):]
-        return "\n".join(head + ([unlink(rest.strip(), prefix) + "\n"]
-                                 if rest.strip() else []))
-    t = re.search(rf"^### {re.escape(sub)}\n(.*?)(?=^### |\Z)", body, re.M | re.S)
-    if not t:
-        fail(f"{f} has no '### {sub}' subsection for skill {skill}")
-    return "\n".join(head + [f"## {sub}\n", unlink(t.group(1).strip(), prefix) + "\n"])
-
-
-def expected_outputs(target, src, prefix, m, version, consumer, notes=None):
-    """{path: text} of the views. `notes` maps a standard to a sentence that
-    follows its briefing."""
-    out, notes = {}, notes or {}
-    for skill, desc, files in m.skills:
-        out[target / ".agents/skills" / skill / "SKILL.md"] = \
-            skill_text(src, prefix, m, skill, desc, files, notes)
-    for skill, desc, f, section, sub in m.procedures:
-        out[target / ".agents/skills" / skill / "SKILL.md"] = \
-            procedure_text(src, prefix, m, skill, desc, f, section, sub)
-    out[target / "AGENTS.md"] = agents_text(
-        target / "AGENTS.md", block_text(src, prefix, m, version, consumer, notes), m)
-    return out
-
-
-def link_dest(skill):
-    return Path("../../.agents/skills") / skill
-
-
 # ---------- views/plan: Comparing and writing the generated views ----------
 
 def require_view_roots(target):
@@ -10292,7 +11785,8 @@ def require_view_roots(target):
 
 def is_generated_skill_dir(d, m):
     skill = d / "SKILL.md"
-    return (d.is_dir() and not d.is_symlink() and skill.is_file()
+    return (d.is_dir() and not d.is_symlink()
+            and skill.is_file() and not skill.is_symlink()
             and [p.name for p in d.iterdir()] == ["SKILL.md"]
             and m.generated in read(skill))
 
@@ -10305,6 +11799,9 @@ def plan_views(target, src, prefix, m, version, consumer, notes=None):
     """Actions that bring the generated views of `target` up to date:
     [(kind, path, argument)]; kind is write, link, rmdir, or unlink."""
     require_view_roots(target)
+    agents = target / "AGENTS.md"
+    if agents.is_symlink():     # expected_outputs reads it
+        fail(f"{agents} is not a regular file; remove it and rerun")
     outputs = expected_outputs(target, src, prefix, m, version, consumer, notes)
     known = set(m.skill_names())
     actions = []
@@ -10376,6 +11873,7 @@ def consumer_context():
     lock_path = bundle / LOCK
     if not lock_path.is_file():
         fail(f"{lock_path} not found; install the standards first")
+    require_inside(bundle.parent, bundle.name)
     return bundle.parent, bundle, json.loads(read(lock_path))
 
 
@@ -10398,7 +11896,7 @@ def consumer_main(cmd, rest):
                 report(qualify(missing, prefix))
                 failed.append("manifest invalid")
             elif not apply(target, bundle, prefix, m, lock["version"], True,
-                           check=True, notes=setting_notes(target, bundle)):
+                           check=True, notes=view_notes(target, bundle, prefix)):
                 failed.append("generated views stale")
             lint_ok, settings_ok, counts = lint_and_settings(
                 target, bundle, m, prefix, settings=True)
@@ -10421,7 +11919,7 @@ def consumer_main(cmd, rest):
         m = require_manifest(bundle, prefix)
         gate_manifest(bundle, m, prefix)
         apply(target, bundle, prefix, m, lock["version"], True, check=False,
-              notes=setting_notes(target, bundle))
+              notes=view_notes(target, bundle, prefix))
         lint_ok, settings_ok, _ = lint_and_settings(target, bundle, m, prefix,
                                                     settings=False)
         sys.exit(0 if lint_ok and settings_ok else 1)
@@ -10429,12 +11927,16 @@ def consumer_main(cmd, rest):
         return cmd_config(target, bundle, rest)
     if cmd == "spec-page":
         return cmd_spec_page(target, bundle, rest)
+    if cmd == "adherence":
+        return cmd_adherence(target, bundle, rest)
     if cmd == "change-review":
-        return cmd_change_review(target, rest)
+        return cmd_change_review(target, bundle, rest)
     if cmd == "impact":
         return cmd_impact(target, bundle, prefix, rest)
     if cmd == "model-charts":
         return cmd_model_charts(target, bundle, parse_charts(rest))
+    if cmd == "check-plan":
+        return cmd_check_plan(target, bundle, rest)
     if cmd == "release-tag":
         return cmd_release_tag(target, rest)
     if cmd == "check-specs":
@@ -10466,23 +11968,80 @@ def bundle_sources(source_root):
 
 # ---------- commands/install: The install command ----------
 
+class NotInstallable(Exception):
+    """Why this checkout cannot be installed; `short` is the text without its path."""
+
+    def __init__(self, text, short):
+        super().__init__(text)
+        self.short = short
+
+
+def release_state(source_root, allow_unreleased):
+    """(version, commit) of the checkout; NotInstallable when it is not clean, or
+    no release and that is not allowed."""
+    status = git(source_root, "status", "--porcelain")
+    if status != "":
+        raise NotInstallable(
+            f"{source_root}: not a clean git checkout; commit or discard "
+            "changes and rerun",
+            "git cannot read the standards repository; fix: run from a complete checkout"
+            if status is None else
+            "the standards repository is not a clean checkout; fix: commit or discard "
+            "its changes")
+    commit = git(source_root, "rev-parse", "HEAD")
+    version = release_tag(source_root)
+    if not version:
+        if not allow_unreleased:
+            raise NotInstallable(
+                "HEAD is not a release tag (vMAJOR.MINOR.PATCH); check out a "
+                "tag or pass --allow-unreleased",
+                "HEAD is no release; fix: check out a release tag, or pass "
+                "--allow-unreleased")
+        version = f"unreleased-{commit[:12]}"
+    return version, commit
+
+
+def checkout_problem(source_root, allow_unreleased):
+    """The first reason why this checkout cannot be installed, or None."""
+    try:
+        release_state(source_root, allow_unreleased)
+    except NotInstallable as e:
+        return e.short
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said):
+            require_manifest(source_root / "standards", SOURCE_PREFIX)
+            bundle_sources(source_root)
+    except SystemExit as e:
+        text = e.code if isinstance(e.code, str) else said.getvalue()
+        cause = text.strip().split("\n")[0].removeprefix("error: ").split("; ")[0]
+        return f"{cause}; fix: run from a complete checkout"
+    return None
+
+
+def install_quietly(source_root, target, allow_unreleased):
+    """Install without the lines for each view; return what was installed."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        return install(source_root, target, allow_unreleased)
+
+
 def cmd_install(source_root, target, allow_unreleased):
+    installed = install(source_root, target, allow_unreleased)
+    print(f"installed {installed} into {target / VENDOR_DIR}")
+
+
+def install(source_root, target, allow_unreleased):
+    """Install the bundle into `target`; return its title, version, and commit."""
     m = require_manifest(source_root / "standards", SOURCE_PREFIX)
     if not target.is_dir():
         fail(f"target {target} is not a directory; pass a repository path")
     if target == source_root:
         fail("install into a consumer repository, not into the standards "
              "repository itself (use 'sync' here)")
-    if git(source_root, "status", "--porcelain") != "":
-        fail(f"{source_root}: not a clean git checkout; commit or discard "
-             "changes and rerun")
-    commit = git(source_root, "rev-parse", "HEAD")
-    version = release_tag(source_root)
-    if not version:
-        if not allow_unreleased:
-            fail("HEAD is not a release tag (vMAJOR.MINOR.PATCH); check out a "
-                 "tag or pass --allow-unreleased")
-        version = f"unreleased-{commit[:12]}"
+    try:
+        version, commit = release_state(source_root, allow_unreleased)
+    except NotInstallable as e:
+        fail(e)
     files = bundle_sources(source_root)
     require_view_roots(target)
     dest = target / VENDOR_DIR
@@ -10491,7 +12050,7 @@ def cmd_install(source_root, target, allow_unreleased):
     if dest.exists():
         lock = dest / LOCK
         try:
-            ours = json.loads(read(lock)).get("source") == m.source
+            ours = json.loads(read_inside(target, lock)).get("source") == m.source
         except (OSError, ValueError):
             ours = False
         if not ours:
@@ -10510,9 +12069,8 @@ def cmd_install(source_root, target, allow_unreleased):
     write(dest / LOCK, json.dumps(lock_data(dest, version, commit, m.source),
                                   indent=2) + "\n")
     apply(target, dest, f"{VENDOR_DIR}/", m, version, True, check=False,
-          notes=setting_notes(target, dest))
-    print(f"installed {m.title.lower()} {version} ({commit[:12]}) "
-          f"into {target / VENDOR_DIR}")
+          notes=view_notes(target, dest, f"{VENDOR_DIR}/"))
+    return f"{m.title.lower()} {version} ({commit[:12]})"
 
 
 # ---------- lint/duplicates: Rules that repeat another rule ----------
@@ -10630,7 +12188,6 @@ NAME_RE = re.compile(r"[a-z][a-z0-9-]*")
 TEXT_MAX = 80
 MD_SPECIAL = "\\`*_{}[]<>"
 LINE_ENDS = "\n\r\v\f\x1c\x1d\x1e\x85  "
-PLACEHOLDER_LICENCE = "{{decide: licence for this bundle's text}}"
 PLACEHOLDER_SOURCE = "{{decide: repository URL of this bundle}}"
 
 
@@ -10845,6 +12402,318 @@ def cmd_new_bundle(root, rest):
     sys.exit(0)
 
 
+# ---------- scaffold/new_project: The files of a new project: a template of one language with another name ----------
+
+PROJECTS = f"{TEMPLATES}/projects"
+TEMPLATE_MANIFEST = "template.toml"
+PROJECT_NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")   # fullmatch
+PROJECT_NAME_FORM = "[a-z][a-z0-9]*(-[a-z0-9]+)*"
+NAME_MIN, NAME_MAX, MODULE_MAX = 2, 30, 200
+MODULE_LABEL = r"[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+MODULE_PATH = re.compile(   # fullmatch
+    rf"{MODULE_LABEL}(\.{MODULE_LABEL})+(/[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)*")
+MODULE_REFUSED = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?", re.I)   # by Go
+KEPT = {".git", "LICENSE"}   # what an existing folder may hold
+REPLACED = re.compile(r"example\.com/starter-app|starter-app|starter_app|STARTER_APP")
+FINGERPRINT = re.compile(r"(\.fingerprint = )0x[0-9a-f]+")
+PROJECT_FAILURES = (OSError, SystemExit, KeyboardInterrupt)
+INSTALLED = (VENDOR_DIR, ".agents", ".claude")   # what the installation adds
+
+
+class ProjectOptions:
+    """The arguments of new-project; a usage error ends the command."""
+
+    def __init__(self, rest):
+        opts, operands = parse_options("new-project", rest,
+                                       {"--language", "--name", "--module"},
+                                       {"--allow-unreleased"})
+        if not operands or not operands[0]:
+            usage_error("new-project: <dir> is required")
+        if len(operands) > 1:
+            usage_error(f"new-project: unexpected operand {shown(operands[1])}")
+        if "--language" not in opts:
+            usage_error("new-project: --language is required")
+        self.shown_dir, self.language = operands[0], opts["--language"]
+        if "--module" in opts and self.language != "go":
+            usage_error("new-project: --module is only for the language go")
+        self.dir = Path(os.path.abspath(operands[0]))
+        self.name = opts.get("--name", self.dir.name)
+        self.module = opts.get("--module")
+        self.allow_unreleased = "--allow-unreleased" in opts
+
+
+def template_languages(root):
+    """The languages with a tracked manifest, sorted; None if git cannot read HEAD."""
+    found = git(root, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--",
+                f"{PROJECTS}/", strip=False)
+    if found is None:
+        return None
+    parts = [p.split("/") for p in found.split("\0")]
+    return sorted(p[2] for p in parts if len(p) == 4 and p[3] == TEMPLATE_MANIFEST)
+
+
+def template_files(root, language):
+    """({path in the template: (text, executable)} as git holds them at HEAD, what is
+    wrong with the first path that is no file, or None). The text can hold undecodable
+    bytes."""
+    prefix, files, problem = f"{PROJECTS}/{language}/", {}, None
+    listed = git(root, "ls-tree", "-r", "-z", "HEAD", "--", prefix, strip=False) or ""
+    for entry in filter(None, listed.split("\0")):
+        head, path = entry.split("\t", 1)
+        mode, _, blob = head.split()
+        if mode not in ("100644", "100755"):
+            problem = problem or f"{shown(path)} is a symlink"
+            continue
+        text, _ = git_exact(root, "cat-file", "blob", blob)
+        if text is None:
+            problem = problem or f"{shown(path)} is missing in git"
+            continue
+        files[path[len(prefix):]] = text, mode == "100755"
+    return files, problem
+
+
+def is_words(value):
+    """True for a list of texts that are not empty."""
+    return isinstance(value, list) and all(isinstance(v, str) and v for v in value)
+
+
+def template_manifest(text, language):
+    """The manifest of a template; ValueError names the first key that is wrong."""
+    try:
+        data = load_toml(text)
+    except ValueError:
+        raise ValueError(f"{TEMPLATE_MANIFEST} is not valid: no TOML") from None
+    fault = data.get("fault")
+    right = {
+        "schema": type(data.get("schema")) is int and data["schema"] == 1,
+        "language": data.get("language") == language,
+        "needs": is_words(data.get("needs")),
+        "setup": isinstance(data.get("setup"), list)
+        and all(c and is_words(c) for c in data["setup"]),
+        "gate": bool(data.get("gate")) and is_words(data["gate"]),
+        "reserved": is_words(data.get("reserved")),
+        "fault": isinstance(fault, dict) and set(fault) == {"file", "content", "reports"}
+        and is_words(list(fault.values())),
+    }
+    wrong = [k for k in data if k not in right] + [k for k, ok in right.items() if not ok]
+    if wrong:
+        raise ValueError(f"{TEMPLATE_MANIFEST} is not valid: {shown(wrong[0])}")
+    return data
+
+
+def folder_problem(root, target):
+    """Why the folder cannot become a project, or None. OSError if it cannot be read."""
+    if target.is_symlink():
+        return "is a symlink"
+    if not target.parent.is_dir():
+        return "has no parent folder"
+    real, here = target.parent.resolve() / target.name, root.resolve()
+    if real == here or here in real.parents or real in here.parents:
+        return "is inside or contains the standards repository"
+    if target.exists():
+        if not target.is_dir():
+            return "is not a folder"
+        if not {p.name for p in target.iterdir()} <= KEPT:
+            return "is not empty"
+    return None
+
+
+def name_problem(name, language, reserved):
+    if not (PROJECT_NAME.fullmatch(name) and NAME_MIN <= len(name) <= NAME_MAX):
+        return f"does not match {PROJECT_NAME_FORM} with {NAME_MIN} to {NAME_MAX} characters"
+    if {name, name.replace("-", "_")} & set(reserved):
+        return f"is a reserved word of {language}"
+    return None
+
+
+def module_ok(module):
+    return (len(module) <= MODULE_MAX and MODULE_PATH.fullmatch(module) is not None
+            and not any(MODULE_REFUSED.fullmatch(p) for p in module.split("/")))
+
+
+def zig_fingerprint(identifier):
+    """The compiler requires the CRC-32 of the name in the upper half and refuses
+    0 and 0xffffffff in the lower half."""
+    raw = identifier.encode("ascii")
+    low = int.from_bytes(hashlib.sha256(raw).digest()[:4], "big")
+    return zlib.crc32(raw) << 32 | (1 if low in (0, 0xffffffff) else low)
+
+
+def renamed(text, name, module):
+    """The text with the name of the project, in one pass."""
+    identifier = name.replace("-", "_")
+    new = {"example.com/starter-app": module, "starter-app": name,
+           "starter_app": identifier, "STARTER_APP": identifier.upper()}
+    return REPLACED.sub(lambda m: new[m.group()], text)
+
+
+def project_files(files, options):
+    """{path: (bytes, executable)} of the new project."""
+    name = options.name
+    module = options.module or f"example.com/{name}"
+    out = {}
+    for path, (text, executable) in files.items():
+        if path == TEMPLATE_MANIFEST:
+            continue
+        text = renamed(text, name, module)
+        if options.language == "zig" and path == "build.zig.zon":
+            value = zig_fingerprint(name.replace("-", "_"))
+            text = FINGERPRINT.sub(rf"\g<1>0x{value:x}", text)
+        out[renamed(path, name, module)] = (text.encode("utf-8", "surrogateescape"),
+                                            executable)
+    return dict(sorted(out.items()))
+
+
+class Creation:
+    """What the command creates in a folder, so that a failure removes that and nothing
+    else. Whatever exists already belongs to somebody else."""
+
+    def __init__(self, target):
+        self.target = target
+        self.paths = []   # in the order of their creation
+
+    def folder(self, path):
+        if path != self.target.parent and not path.is_dir():
+            self.folder(path.parent)
+            path.mkdir()
+            self.paths.append(path)
+
+    def file(self, path, data, executable):
+        self.folder(path.parent)
+        with open(path, "xb") as f:   # never through a link, never over a file
+            self.paths.append(path)
+            f.write(data)
+        if executable:
+            path.chmod(path.stat().st_mode | 0o111)
+
+    def write(self, files):
+        for path, (data, executable) in files.items():
+            self.file(self.target / path, data, executable)
+
+    def install(self, install, allow_unreleased):
+        """Run the installation; its new folders belong to the command."""
+        added = [p for name in INSTALLED
+                 if not os.path.lexists(p := self.target / name)]
+        try:
+            return install(self.target, allow_unreleased)
+        finally:
+            for top in added:
+                if top.is_dir() and not top.is_symlink():
+                    self.paths.append(top)
+                    for folder, folders, names in os.walk(top):
+                        self.paths += [Path(folder, n) for n in folders + names]
+
+    def undo(self):
+        """Remove what was created; return what could not be removed."""
+        left = []
+        for path in reversed(self.paths):
+            try:
+                if path.is_dir() and not path.is_symlink():
+                    path.rmdir()
+                elif os.path.lexists(path):
+                    path.unlink()
+            except OSError:
+                if not any(path in p.parents for p in left):
+                    left.append(path)
+        return sorted(left)
+
+
+def shell_word(text):
+    """The text as one word of a POSIX shell, on one line."""
+    if text.startswith("-"):
+        text = f"./{text}"
+    if text.isprintable():
+        return shlex.quote(text)
+    raw = os.fsencode(text)
+    return "$'" + "".join(chr(b) if 32 <= b < 127 and b not in b"'\\" else f"\\{b:03o}"
+                          for b in raw) + "'"
+
+
+def next_steps(shown_dir, manifest):
+    steps = [f"cd {shell_word(shown_dir)}", "git init, unless the folder is a clone"]
+    if manifest["setup"]:
+        steps.append(" && ".join(shlex.join(c) for c in manifest["setup"]))
+    steps += [shlex.join(manifest["gate"]),
+              "choose a licence, then replace the example; README.md says where"]
+    return "\n".join(["next steps:", *(f"  {i}. {s}" for i, s in enumerate(steps, 1))])
+
+
+def write_problem(options, cause, left):
+    kept = ("nothing was kept" if not left else
+            "could not be removed: " + ", ".join(shown(str(p)) for p in left))
+    return (f"{shown(options.shown_dir)}: cannot be written ({plain(cause)}); fix: check "
+            f"the folder; {kept}")
+
+
+def plan_project(root, options, checkout_problem):
+    """(manifest, files), or exit 1 with every finding of the arguments."""
+    languages = template_languages(root)
+    if languages is None:
+        finding_exit([f"new-project: {checkout_problem(options.allow_unreleased)}"])
+    if not languages:
+        finding_exit(["new-project: this repository has no project templates; fix: use "
+                      "a checkout of the company standards"])
+    findings, manifest, files = [], None, {}
+    if options.language not in languages:
+        findings.append(f"--language {shown(options.language)} has no template; fix: "
+                        f"use one of {', '.join(languages)}")
+    else:
+        files, problem = template_files(root, options.language)
+        try:
+            manifest = template_manifest(files.get(TEMPLATE_MANIFEST, ("[",))[0],
+                                         options.language)
+        except ValueError as e:
+            problem = e
+        if problem:
+            findings.append(f"{PROJECTS}/{options.language}: {problem}; fix: run from a "
+                            "complete checkout of the standards repository")
+    try:
+        problem = folder_problem(root, options.dir)
+        if problem:
+            findings.append(f"{shown(options.shown_dir)} {problem}; fix: name a new or "
+                            "empty folder")
+    except OSError as e:
+        findings.append(write_problem(options, e.strerror or str(e), []))
+    problem = name_problem(options.name, options.language,
+                           manifest["reserved"] if manifest else [])
+    if problem:
+        findings.append(f"--name {shown(options.name)} {problem}; fix: choose another name")
+    if options.module is not None and not module_ok(options.module):
+        findings.append(f"--module {shown(options.module)} is not a module path; fix: use "
+                        "the address of the repository, such as example.com/team/billing")
+    problem = checkout_problem(options.allow_unreleased)
+    if problem:
+        findings.append(problem)
+    if findings:
+        finding_exit([f"new-project: {f}" for f in findings])
+    return manifest, project_files(files, options)
+
+
+def create_project(root, rest, checkout_problem, install):
+    """The command new-project. `checkout_problem(allow_unreleased)` says why the
+    standards cannot be installed, or None; `install(folder, allow_unreleased)`
+    installs them and returns what was installed."""
+    options = ProjectOptions(rest)
+    manifest, files = plan_project(root, options, checkout_problem)
+    creation = Creation(options.dir.parent.resolve() / options.dir.name)
+    try:
+        creation.write(files)
+        installed = creation.install(install, options.allow_unreleased)
+    except BaseException as e:
+        left = creation.undo()
+        if not isinstance(e, PROJECT_FAILURES):
+            raise
+        cause = str(e).removeprefix("error: ") or type(e).__name__
+        finding_exit([f"new-project: {write_problem(options, cause, left)}"])
+    sys.stdout.reconfigure(errors="backslashreplace")   # the project exists: say so
+    for path in files:
+        print(f"created: {path}")
+    folder = options.shown_dir.rstrip("/") or "/"
+    print(f"installed {installed} into {printed(folder)}/{VENDOR_DIR}")
+    print(next_steps(options.shown_dir, manifest))
+    sys.exit(0)
+
+
 # ---------- scaffold/edits: Edits of README.md and bundle.toml ----------
 
 def prefix_owner(bundle, prefix):
@@ -10994,6 +12863,13 @@ def cmd_new_standard(root, rest):
         usage_error(f"new-standard: --skill or --on-demand is required for kind {kind}")
     file_, prefix, title_ = opts["--file"], opts["--prefix"], opts["--title"]
     bundle = root / "standards"
+    linked = [symlink_finding(p.relative_to(root).as_posix())
+              for p in (bundle / "README.md", bundle / MANIFEST,
+                        *([bundle / "languages"] if kind == "language" else []))
+              if unsafe_target(root, p)]
+    if linked:
+        finding_exit(linked)
+    require_inside(root, "standards", TEMPLATES)
     m = require_manifest(bundle, SOURCE_PREFIX)
     lang = kind == "language"
     file_rx, prefix_rx = ((LANG_FILE_RE, LANG_PREFIX_RE) if lang
@@ -11096,6 +12972,10 @@ def cmd_new_standard(root, rest):
 
 # ---------- commands/source: Commands in the standards repository ----------
 
+# What the commands read or copy besides the repository's own files.
+SOURCES = ("standards", TEMPLATES, "LICENSE-CODE", "scripts/git-graph.py")
+
+
 def cmd_sync(root, check, release, base):
     bundle = root / "standards"
     m = require_manifest(bundle, SOURCE_PREFIX)
@@ -11107,7 +12987,7 @@ def cmd_sync(root, check, release, base):
             finding_exit([f"--base {shown(base)}: ref does not resolve; fix: "
                           "use an existing branch, tag, or commit"])
     ok = apply(root, bundle, SOURCE_PREFIX, m, "", False, check=check,
-               notes=setting_notes(root, bundle))
+               notes=view_notes(root, bundle, SOURCE_PREFIX))
     lint_ok, settings_ok, counts = lint_and_settings(root, bundle, m, SOURCE_PREFIX,
                                                      settings=check)
     ok = ok and lint_ok and settings_ok
@@ -11126,6 +13006,8 @@ def cmd_sync(root, check, release, base):
 
 
 def source_main(root, cmd, rest):
+    if cmd != "new-standard":   # it names a symlinked write target first
+        require_inside(root, *SOURCES)
     if cmd == "install":
         opts, operands = split_operands(rest)
         if len(operands) != 1 or not set(opts) <= {"--allow-unreleased"}:
@@ -11137,14 +13019,18 @@ def source_main(root, cmd, rest):
         return cmd_check_specs(root, root / "standards", parse_base(rest))
     if cmd == "spec-page":
         return cmd_spec_page(root, root / "standards", rest)
+    if cmd == "adherence":
+        return cmd_adherence(root, root / "standards", rest)
     if cmd == "change-review":
-        return cmd_change_review(root, rest)
+        return cmd_change_review(root, root / "standards", rest)
     if cmd == "impact":
         return cmd_impact(root, root / "standards", SOURCE_PREFIX, rest)
     if cmd == "model-charts":
         return cmd_model_charts(root, root / "standards", parse_charts(rest))
     if cmd == "config":
         return cmd_config(root, root / "standards", rest)
+    if cmd == "check-plan":
+        return cmd_check_plan(root, root / "standards", rest)
     if cmd == "release-tag":
         return cmd_release_tag(root, rest)
     if cmd == "sync":
@@ -11153,6 +13039,9 @@ def source_main(root, cmd, rest):
         return cmd_new_standard(root, rest)
     if cmd == "new-bundle":
         return cmd_new_bundle(root, rest)
+    if cmd == "new-project":
+        return create_project(root, rest, partial(checkout_problem, root),
+                              partial(install_quietly, root))
     usage_error(f"unknown command or arguments: {' '.join([cmd, *rest]).strip()}")
 
 
@@ -11185,7 +13074,7 @@ def main(argv):
     if cmd != "install" and "--" in rest:
         i = rest.index("--")
         if rest[i + 1:]:
-            usage_error(f"{cmd}: unexpected operands {' '.join(rest[i + 1:])}")
+            usage_error(f"{cmd}: unexpected operands {' '.join(map(shown, rest[i + 1:]))}")
         rest = rest[:i]
     if consumer:
         return consumer_main(cmd, rest)
