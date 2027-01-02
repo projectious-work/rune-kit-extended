@@ -137,7 +137,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     DeskOutput::Ask(_, list) => {
                         for action in list.actions() {
                             let title = action.text("title").unwrap_or_default();
-                            let who = desk.asking().map_or("", |program| program.name());
+                            let who = desk.asking().map(|program| program.name());
+                            let who = who.filter(|name| !name.is_empty()).unwrap_or("A program");
                             say(&format!(
                                 "{who}: {} {title:?}? Type yes or no:",
                                 action.title()

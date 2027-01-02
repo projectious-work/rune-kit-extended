@@ -238,6 +238,8 @@ fn hcm_056_a_program_that_never_stops_leaves_room_for_the_person() {
             assert!(taken <= 32, "the application cannot do anything else");
         }
     }
+    // Calls do not pile up, or what the person does would wait behind them.
+    assert!(woken.try_iter().count() <= 1);
     drop(door);
     flood.join().unwrap();
 }

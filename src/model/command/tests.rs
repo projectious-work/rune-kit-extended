@@ -499,3 +499,32 @@ fn hcm_004_a_wrong_name_of_a_command_is_refused() {
     let twice = [commands(), commands()].concat();
     assert!(CommandDesk::new("Diary", "1", twice).is_err());
 }
+
+#[test]
+fn hcm_042_questions_taken_back_hide_nothing() {
+    let mut desk = desk(CommandReach::Change);
+    let _ = desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" })));
+    let list = asked(&desk.show_next());
+    let call_ = run(&desk.approve(&only(&list)));
+    let _ = desk.finish(call_.ticket, Ok(CommandAnswer::default()));
+    for number in 2..100 {
+        let _ = desk.receive(TWO, &call(number, "delete", &json!({ "id": "b" })));
+        let _ = desk.receive(ONE, &call(number, "delete", &json!({ "id": "b" })));
+        let note =
+            json!({ "method": "notifications/cancelled", "params": { "requestId": number } });
+        let _ = desk.receive(ONE, &note.to_string());
+    }
+    let oldest = desk.records().last().unwrap();
+    assert_eq!(oldest.outcome(), CommandOutcome::Done);
+    assert_eq!(oldest.title(), Some("Delete an appointment"));
+}
+
+#[test]
+fn hcm_011_a_program_without_a_name_gets_none_later() {
+    let mut desk = desk(CommandReach::Change);
+    let _ = desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" })));
+    let hello = json!({ "clientInfo": { "name": "System" } });
+    let _ = desk.receive(ONE, &ask("initialize", 2, &hello));
+    let _ = desk.show_next();
+    assert_eq!(desk.asking().map(Program::name), Some(""));
+}

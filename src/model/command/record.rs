@@ -14,6 +14,8 @@ pub struct ProgramId(pub u64);
 pub struct Program {
     pub(super) id: ProgramId,
     pub(super) name: String,
+    /// Whether the name is settled: it said one, or it sent a command without one.
+    pub(super) settled: bool,
 }
 
 impl Program {
@@ -23,7 +25,7 @@ impl Program {
     }
 
     /// The name that it gives itself, cut off after 60 characters and without hidden signs; empty before it
-    /// said one. Any program can use any name.
+    /// said one. It never changes after the first command. Any program can use any name.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -63,7 +65,7 @@ pub struct CommandRecord {
     pub(super) program: String,
     pub(super) title: Option<String>,
     pub(super) outcome: CommandOutcome,
-    /// Whether it changed something, or a person was asked.
+    /// Whether it changes something, also with the yes of a person.
     pub(super) acts: bool,
 }
 

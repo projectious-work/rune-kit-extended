@@ -28,8 +28,8 @@ pub const ANSWER_BYTES: usize = 1_048_576;
 pub const PROGRAMS: usize = 8;
 /// The most commands of one program that are not answered yet.
 pub const CALLS: usize = 16;
-/// How many of the last commands the desk remembers: one half for those that change something or ask, the
-/// other for those that read or were refused.
+/// How many of the last commands the desk remembers: one half for those that change something, the
+/// other for those that read, wait or came to nothing.
 pub const RECORDS: usize = 50;
 
 /// What a command does to the data of the application.

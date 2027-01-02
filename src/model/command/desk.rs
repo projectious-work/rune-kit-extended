@@ -211,6 +211,7 @@ impl CommandDesk {
         self.programs.push(Program {
             id: program,
             name: String::new(),
+            settled: false,
         });
         Vec::new()
     }
@@ -252,11 +253,11 @@ impl CommandDesk {
         };
         let answer = match method.as_str() {
             "initialize" => {
-                let said = short(protocol::introduced(&values));
                 // The first name stays, so that a program is no other one while a person decides.
                 let mut all = self.programs.iter_mut();
-                if let Some(known) = all.find(|p| p.id == program && p.name.is_empty()) {
-                    known.name = said;
+                if let Some(known) = all.find(|p| p.id == program && !p.settled) {
+                    known.name = short(protocol::introduced(&values));
+                    known.settled = true;
                 }
                 protocol::welcome(&name, &values, [&self.title, &self.version])
             }
@@ -275,6 +276,9 @@ impl CommandDesk {
         values: &serde_json::Value,
     ) -> Vec<DeskOutput> {
         let send = |line| vec![DeskOutput::Send(program, line)];
+        for known in self.programs.iter_mut().filter(|p| p.id == program) {
+            known.settled = true;
+        }
         let own = self.calls.iter().filter(|c| c.program == program);
         if own.clone().any(|c| !c.dropped && c.name == name) {
             return send(protocol::repeated(&name));
@@ -377,7 +381,11 @@ impl CommandDesk {
         call.waits = None;
         let (ticket, program) = (call.ticket, call.program);
         self.asking = false;
-        self.mark(ticket, CommandOutcome::Running);
+        // From now on it is a change, which others cannot push out, and it is the newest one.
+        let title = Some(action.title().to_owned());
+        self.records.retain(|r| r.number != ticket.0);
+        let (running, effect) = (CommandOutcome::Running, CommandEffect::Changes);
+        self.note(ticket, program, title, running, Some(effect));
         vec![DeskOutput::Run(CommandCall {
             ticket,
             program,
@@ -474,7 +482,7 @@ impl CommandDesk {
         effect: Option<CommandEffect>,
     ) {
         let known = self.programs.iter().find(|p| p.id == program);
-        let acts = outcome != CommandOutcome::Refused && effect != Some(CommandEffect::Reads);
+        let acts = outcome != CommandOutcome::Refused && effect == Some(CommandEffect::Changes);
         self.records.push_back(CommandRecord {
             number: ticket.0,
             program: known.map(|p| p.name.clone()).unwrap_or_default(),
@@ -482,7 +490,7 @@ impl CommandDesk {
             outcome,
             acts,
         });
-        // What only reads or was refused has a part of its own, so that it cannot push out a change.
+        // What changed nothing has a part of its own, so that it cannot push out a change.
         let same = self.records.iter().filter(|r| r.acts == acts).count();
         if same > RECORDS / 2 {
             let oldest = self.records.iter().position(|r| r.acts == acts);

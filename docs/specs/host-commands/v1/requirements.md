@@ -17,7 +17,7 @@ them.
 - **HCM-010** The list of commands SHALL name each one with its title, its description, a schema of its values, whether it only reads and
   whether it asks.
 - **HCM-011** The desk SHALL speak the versions of MCP in `interfaces.toml`. It SHALL keep the name that a program gives itself without
-  hidden signs and with at most 60 characters. A name that it gives later SHALL NOT replace the first.
+  hidden signs and with at most 60 characters. A name that it gives later, or after its first command, SHALL NOT count.
 - **HCM-012** IF a line is no valid message, THEN the desk SHALL answer with the error of JSON-RPC and go on. A note SHALL get no answer.
 
 ## Commands
@@ -46,7 +46,8 @@ them.
 - **HCM-040** The desk SHALL hold the limits in `interfaces.toml`, and answer what goes beyond them with an error.
 - **HCM-041** Debug output of the desk, its outputs and the events of the door SHALL NOT hold values or messages.
 
-- **HCM-042** Commands that only read or were refused SHALL NOT push commands that change something or ask out of the last commands.
+- **HCM-042** Commands that changed nothing SHALL NOT push commands that change something, also with the yes of a person, out of the last
+  commands.
 
 ## The door
 
@@ -57,7 +58,8 @@ them.
 - **HCM-052** The door SHALL pass on lines in their order, and end a connection after the lines before.
 - **HCM-053** IF a line is longer than `message_bytes`, THEN the connection SHALL end after it was reported.
 - **HCM-054** The application SHALL never wait for a program. A program that does not read SHALL lose its connection.
-- **HCM-056** After 32 events in a row the door SHALL let the application do its other work, and wake it for the rest.
+- **HCM-056** After 32 events in a row the door SHALL let the application do its other work, and wake it for the rest. It SHALL NOT
+  wake the application again before that has taken everything.
 - **HCM-057** The number of a program SHALL never be used twice, also not by another door of the same application.
 - **HCM-055** On a system without such sockets the door SHALL say that it is not supported.
 

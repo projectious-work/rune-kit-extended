@@ -32,6 +32,21 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// The number of the next program, over all doors: none is used twice.
 static NUMBER: AtomicU64 = AtomicU64::new(1);
 
+/// Wakes the host once until it has taken everything, so that no row of calls stands before the person.
+#[derive(Clone)]
+struct Bell {
+    wake: Arc<dyn Fn() + Send + Sync>,
+    rung: Arc<AtomicBool>,
+}
+
+impl Bell {
+    fn ring(&self) {
+        if !self.rung.swap(true, Ordering::SeqCst) {
+            (self.wake)();
+        }
+    }
+}
+
 enum Out {
     Line(String),
     End,
@@ -50,7 +65,7 @@ pub struct Door {
     made: (u64, u64),
     /// The events, and how many the host took since it last went back to its other work.
     events: Mutex<(Receiver<DoorEvent>, usize)>,
-    wake: Arc<dyn Fn() + Send + Sync>,
+    bell: Bell,
     writers: Writers,
     closed: Arc<AtomicBool>,
 }
@@ -104,7 +119,8 @@ pub fn connect(path: &Path) -> io::Result<(UnixStream, UnixStream)> {
 
 impl Door {
     /// Opens the door at this path, such as that of [`default_path`]. Only the owner of its folder may enter
-    /// the folder. `wake` is called whenever [`Door::next`] has something, from other threads and from `next` itself.
+    /// the folder. `wake` is called when [`Door::next`] has something, from other threads and
+    /// from `next` itself, and then not again before `next` gave `None`. So the host calls `next` until then.
     ///
     /// # Errors
     ///
@@ -132,13 +148,16 @@ impl Door {
             let _ = fs::remove_file(path);
             return Err(DoorError::OpenFolder);
         }
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(wake);
+        let bell = Bell {
+            wake: Arc::new(wake),
+            rung: Arc::default(),
+        };
         let (send, events) = sync_channel(EVENTS);
         let writers = Writers::default();
         let closed = Arc::new(AtomicBool::new(false));
         let hall = Hall {
             send,
-            wake: Arc::clone(&wake),
+            bell: bell.clone(),
             writers: Arc::clone(&writers),
             closed: Arc::clone(&closed),
         };
@@ -149,7 +168,7 @@ impl Door {
             path: path.to_owned(),
             made: (about.dev(), about.ino()),
             events: Mutex::new((events, 0)),
-            wake,
+            bell,
             writers,
             closed,
         })
@@ -161,13 +180,18 @@ impl Door {
     pub fn next(&self) -> Option<DoorEvent> {
         let mut events = held(&self.events);
         if events.1 < TURN {
-            let next = events.0.try_recv().ok();
+            let next = events.0.try_recv().ok().or_else(|| {
+                self.bell.rung.store(false, Ordering::SeqCst);
+                // One that came just before did not ring.
+                events.0.try_recv().ok()
+            });
             events.1 = if next.is_some() { events.1 + 1 } else { 0 };
             return next;
         }
         events.1 = 0;
         drop(events);
-        (self.wake)();
+        self.bell.rung.store(true, Ordering::SeqCst);
+        (self.bell.wake)();
         None
     }
 
@@ -207,17 +231,15 @@ impl Drop for Door {
 #[derive(Clone)]
 struct Hall {
     send: SyncSender<DoorEvent>,
-    wake: Arc<dyn Fn() + Send + Sync>,
+    bell: Bell,
     writers: Writers,
     closed: Arc<AtomicBool>,
 }
 
 impl Hall {
     fn tell(&self, event: DoorEvent) -> bool {
-        // The host first learns that something comes, in case the queue is full.
-        (self.wake)();
         let told = self.send.send(event).is_ok();
-        (self.wake)();
+        self.bell.ring();
         told
     }
 

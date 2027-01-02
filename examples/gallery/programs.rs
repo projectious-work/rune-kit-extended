@@ -238,7 +238,8 @@ pub(super) fn view(state: &Gallery, k: &Kit) -> El {
                 programs.carry_out(outputs);
             },
         );
-        let who = desk.asking().map_or("", |program| program.name());
+        let who = desk.asking().map(|program| program.name());
+        let who = who.filter(|name| !name.is_empty()).unwrap_or("A program");
         let who = format!("{who} asks for this:");
         children.push(section(
             k,
