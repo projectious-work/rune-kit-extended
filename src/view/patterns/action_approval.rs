@@ -283,7 +283,9 @@ impl<'a> ActionApproval<'a> {
             .role("status")
             .label(title.clone())
             .font(roles.style(roles.h4))
-            .color(kit.c.text_base);
+            .color(kit.c.text_base)
+            .selectable(true)
+            .selection_color(kit.selection());
         let room = Room::new();
         let cards = open.list.actions().iter().enumerate();
         let cards = cards.map(|(at, action)| self.card(kit, &messages, &room, open, at, action));
@@ -340,13 +342,21 @@ impl<'a> ActionApproval<'a> {
                 .fields()
                 .iter()
                 .map(|f| field_row(kit, messages, room, f));
-            card = card.child(col().self_stretch().gap(space.control).children(rows));
+            card = card.child(
+                col()
+                    .selection_group(true)
+                    .self_stretch()
+                    .gap(space.control)
+                    .children(rows),
+            );
         }
         if !included {
             let note = text(messages.action_left_out.clone())
                 .key(format!("{key}/left-out"))
                 .font(caption(kit))
-                .color(kit.c.text_muted);
+                .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection());
             card = card.child(note);
         }
         card
@@ -421,7 +431,9 @@ fn warning_line(kit: &Kit, warning: &str) -> El {
                 .grow(1.0)
                 .min_w(0.0)
                 .font(kit.ty.body)
-                .color(kit.c.text_base),
+                .color(kit.c.text_base)
+                .selectable(true)
+                .selection_color(kit.selection()),
         )
 }
 
@@ -438,7 +450,15 @@ fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &CheckedField) 
         Some(ActionValue::Choice(option)) => Ok(option.label.clone()),
     };
     let label = field.label();
-    let words = |s: String| text(s).wrap_anywhere().grow(1.0).w(0.0).min_w(0.0);
+    let words = |s: String| {
+        text(s)
+            .wrap_anywhere()
+            .selectable(true)
+            .selection_color(kit.selection())
+            .grow(1.0)
+            .w(0.0)
+            .min_w(0.0)
+    };
     let (name, value) = match shown {
         Ok(value) => {
             // A line break is said, or a value could sound like further fields.
@@ -455,7 +475,10 @@ fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &CheckedField) 
                     .children(many.iter().map(|piece| {
                         let piece = text((*piece).to_owned()).wrap_anywhere();
                         let piece = piece.self_stretch().min_w(0.0).font(kit.ty.body);
-                        piece.color(kit.c.text_base)
+                        piece
+                            .color(kit.c.text_base)
+                            .selectable(true)
+                            .selection_color(kit.selection())
                     })),
             };
             (name, whole.color(kit.c.text_base))
@@ -488,6 +511,8 @@ fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &CheckedField) 
                 .min_w(measures(kit).size.touch * 1.5)
                 .font(kit.ty.body)
                 .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection())
                 .a11y_hidden(),
         )
         .child(

@@ -13,7 +13,7 @@ use super::link::{DockingEvent, Link, TabDrag};
 use super::moves::PanelTarget;
 use super::place::SMALLEST;
 use super::state::DockingState;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::{WorkbenchMessages, fill};
 use crate::view::tokens::{Design, measures};
 use crate::view::workbench::layout::PanelSide;
@@ -97,7 +97,8 @@ impl<'a, S: 'static> Docking<'a, S> {
 
     /// The title of a panel. Without one the identity is shown.
     pub fn title(mut self, panel: Id, title: impl Into<String>) -> Docking<'a, S> {
-        self.titles.insert(panel, title.into());
+        self.titles
+            .insert(panel, effort::name(&title.into()).into_owned());
         self
     }
 

@@ -105,7 +105,9 @@ impl<'a> AccessList<'a> {
             .role("status")
             .label(title)
             .font(kit.ty.body)
-            .color(kit.c.text_base);
+            .color(kit.c.text_base)
+            .selectable(true)
+            .selection_color(kit.selection());
         let all = col()
             .key(self.key.clone())
             .self_stretch()
@@ -116,7 +118,9 @@ impl<'a> AccessList<'a> {
                 .wrap()
                 .self_stretch()
                 .font(kit.ty.body)
-                .color(kit.c.text_muted);
+                .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection());
             return all.child(none);
         }
         let mut rows = Vec::with_capacity(self.accesses.len() * 2);
@@ -160,11 +164,18 @@ impl<'a> AccessList<'a> {
             &messages.access_facts,
             &[("kind", &access.kind), ("state", state)],
         );
-        let line = |s: String| text(s).wrap().self_stretch();
+        let line = |s: String| {
+            text(s)
+                .wrap()
+                .self_stretch()
+                .selectable(true)
+                .selection_color(kit.selection())
+        };
         let small = |s: String, color| line(s).font(caption(kit)).color(color);
         let roles = text_roles(kit);
         let title = roles.style(roles.h5);
         let lines = col()
+            .selection_group(true)
             .grow(1.0)
             .min_w(0.0)
             .gap(space.hairline)
