@@ -1,5 +1,6 @@
 //! `Pagination`: the pages of a long list.
 
+use crate::view::tokens::Readable;
 use rune::{Current, El, Tx, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, Kit, glyphs};
 
@@ -77,9 +78,14 @@ impl Pagination {
         let back = (self.page > 1).then(|| self.page - 1);
         let on = (self.page < self.pages).then(|| self.page + 1);
         let mut items = vec![self.arrow(kit, "previous", &messages.previous_page, back)];
-        items.extend(shown(self.page, self.pages).into_iter().map(|n| match n {
-            Some(number) => self.number(kit, &messages.page, number),
-            None => text("…").font(kit.ty.body).color(kit.c.text_muted),
+        items.extend(shown(self.page, self.pages).into_iter().map(|n| {
+            match n {
+                Some(number) => self.number(kit, &messages.page, number),
+                None => text("…")
+                    .readable(kit)
+                    .font(kit.ty.body)
+                    .color(kit.c.text_muted),
+            }
         }));
         items.push(self.arrow(kit, "next", &messages.next_page, on));
         row()

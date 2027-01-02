@@ -217,6 +217,7 @@ pub(super) fn names(
         row()
             .key(format!("{editor}/name/{}", person.id().key_part()))
             .role("button")
+            .selection_enabled(false)
             .label(words.unwrap_or_default())
             .min_h(layout.target.max(people::small(kit)))
             .items_center()

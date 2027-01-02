@@ -1,5 +1,6 @@
 //! One message as it is drawn.
 
+use crate::view::tokens::Readable;
 use rune::{El, LiveRegion, Tx, col, icon, row, text};
 use rune_kit::{ButtonVariant, Kit, glyphs};
 
@@ -96,6 +97,7 @@ fn foot<S: 'static>(
             .child(icon(&glyphs::WARNING, layout.icon.regular).color(kit.c.warning.icon))
             .child(
                 text(words)
+                    .readable(kit)
                     .font(kit.ty.ui)
                     .color(kit.c.text_base)
                     .wrap()
@@ -218,6 +220,7 @@ pub(super) fn message<S: 'static>(
         .gap(layout.space.related);
     if message.author == Author::Assistant {
         let name = text(author.clone())
+            .readable(kit)
             .font(kit.ty.ui_medium)
             .color(kit.c.text_base);
         all = all.child(

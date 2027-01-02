@@ -1,5 +1,6 @@
 //! The menu of a canvas at the pointer, and the list of its keys.
 
+use crate::view::tokens::Readable;
 use rune::{El, PointerPress, Tx, col, row, text};
 use rune_kit::{Dialog, Kit, Menu, MenuEntry, MenuItem, context_menu};
 
@@ -389,8 +390,13 @@ pub(super) fn keys<S: 'static>(link: &Link<S>, kit: &Kit, layer: &mut Vec<El>) {
             .gap(layout.space.group)
             .justify_between()
             .items_center()
-            .child(text(name).font(body).color(kit.c.text_base))
-            .child(text(keys).font(caption(kit)).color(kit.c.text_muted))
+            .child(text(name).readable(kit).font(body).color(kit.c.text_base))
+            .child(
+                text(keys)
+                    .readable(kit)
+                    .font(caption(kit))
+                    .color(kit.c.text_muted),
+            )
     });
     let get_mut = link.get_mut;
     let list = col().w_full().gap(layout.space.related).children(lines);

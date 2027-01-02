@@ -1,5 +1,6 @@
 //! `ChemistryView`: a drawing with its title and its buttons.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, Tx, TxHandler, col, row, text};
@@ -226,6 +227,7 @@ impl<S: 'static> ChemistryView<S> {
             let count = unshown.to_string();
             root = root.child(
                 text(fill(&words.unshown, &[("count", &count)]))
+                    .readable(kit)
                     .key(format!("{}/unshown", state.key))
                     .font(caption(kit))
                     .color(quiet(kit))
@@ -263,6 +265,7 @@ impl<S: 'static> ChemistryView<S> {
         let roles = text_roles(kit);
         let title = (self.title && !state.title.is_empty()).then(|| {
             text(state.title.clone())
+                .readable(kit)
                 .key(format!("{}/title", state.key))
                 .font(roles.style(roles.h5))
                 .color(kit.c.text_base)

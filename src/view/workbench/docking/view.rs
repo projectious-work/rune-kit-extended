@@ -1,5 +1,6 @@
 //! `Docking`: draws a [`DockingState`] and turns input into events.
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -330,10 +331,11 @@ impl<'a, S: 'static> Docking<'a, S> {
 
     fn dock(&self, kit: &Kit, key: &str, layout: &DockingLayout, pane: &dyn Fn(&u32) -> El) -> El {
         let messages = kit.ext::<WorkbenchMessages>();
-        let empty = col()
-            .key(format!("{key}/empty"))
-            .center()
-            .child(text(messages.docking_empty.clone()).color(kit.c.text_muted));
+        let empty = col().key(format!("{key}/empty")).center().child(
+            text(messages.docking_empty.clone())
+                .readable(kit)
+                .color(kit.c.text_muted),
+        );
         let (resize, drop) = (self.link.clone(), self.link.clone());
         let between = measures(kit).space.related;
         let (own, accepted) = (key.to_owned(), key.to_owned());

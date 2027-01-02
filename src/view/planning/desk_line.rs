@@ -1,6 +1,7 @@
 //! What moving tasks adds to the views that show no tree: the line of buttons, the message, the
 //! box where a task would go and the grips at the ends of the current one.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, El, Icon, Tx, col, el, row, text};
@@ -100,7 +101,7 @@ impl<S: 'static, T: Moves> Link<S, T, T::Event> {
             .min_h(layout.size.row.max(layout.target))
             .items_center()
             .gap(layout.space.related);
-        let small = |value: String| text(value).font(caption(kit)).wrap();
+        let small = |value: String| text(value).readable(kit).font(caption(kit)).wrap();
         if state.current().is_none() {
             let choose = small(messages.gantt_choose.clone()).color(kit.c.text_muted);
             return line.child(choose.key(format!("{}/edit/choose", state.key())));
@@ -296,6 +297,7 @@ impl<S: 'static, T, E> Link<S, T, E> {
             dismiss,
         );
         let line = text(said.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.danger.fg)
             .wrap()

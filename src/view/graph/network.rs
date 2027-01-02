@@ -6,6 +6,7 @@ mod change;
 #[cfg(feature = "node-editor")]
 mod editing;
 
+use crate::view::tokens::Readable;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -509,6 +510,7 @@ impl<S: 'static> GraphView<S> {
         if left_out {
             frame = frame.child(
                 text(hands.messages.graph_not_all.clone())
+                    .readable(kit)
                     .key(format!("{}/not-all", state.key))
                     .role("status")
                     .font(caption(kit))
@@ -635,6 +637,7 @@ fn list<S: 'static>(state: &GraphState, hands: &Hands<S>, kit: &Kit) -> El {
         .self_stretch()
         .child(
             text(effort::brief(said))
+                .readable(kit)
                 .key(format!("{}/summary", state.key))
                 .role("status")
                 .font(caption(kit))
@@ -693,6 +696,7 @@ fn pages<S: 'static>(
         .child(turn("before", &messages.graph_previous, before))
         .child(
             text(range)
+                .readable(kit)
                 .key(format!("{}/range", state.key))
                 .font(caption(kit))
                 .color(kit.c.text_muted),

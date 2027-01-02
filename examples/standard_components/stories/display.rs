@@ -40,7 +40,7 @@ pub(super) fn list_with_add(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             row()
                 .px(8.0)
                 .py(6.0)
-                .child(text("Add item").font(TextStyle::new(14.0, 500.0).lh(21.0)).color(k.c.text_strong)),
+                .child(text("Add item").selectable(true).selection_color(k.selection()).font(TextStyle::new(14.0, 500.0).lh(21.0)).color(k.c.text_strong)),
         )
         .build(k)
 }
@@ -62,7 +62,7 @@ fn accordion_content(k: &Kit, s: &str) -> El {
         .px(header.header_padding_x)
         .pt(header.header_padding_y + 4.0)
         .pb(header.header_padding_y + 8.0)
-        .child(text(s).font(k.ty.body).color(k.c.text_weak).wrap())
+        .child(text(s).selectable(true).selection_color(k.selection()).font(k.ty.body).color(k.c.text_weak).wrap())
 }
 
 /// The web story's `value="first"` arrives as a control arg and renders closed; so does this.
@@ -120,7 +120,7 @@ pub(super) fn collapsible_basic(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     Collapsible::new("Details", !s.is("c"))
         .child(
             row().pt(8.0).child(
-                text("Optional details sit here.").font(TextStyle::new(13.0, 440.0).lh(24.0)).color(k.c.text_weak),
+                text("Optional details sit here.").selectable(true).selection_color(k.selection()).font(TextStyle::new(13.0, 440.0).lh(24.0)).color(k.c.text_weak),
             ),
         )
         .on_toggle(flip("c"))
@@ -131,7 +131,7 @@ pub(super) fn collapsible_ghost(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     Collapsible::new("Ghost trigger", s.is("c"))
         .ghost()
         .child(
-            row().pt(8.0).child(text("Ghost content.").font(TextStyle::new(13.0, 440.0).lh(24.0)).color(k.c.text_weak)),
+            row().pt(8.0).child(text("Ghost content.").selectable(true).selection_color(k.selection()).font(TextStyle::new(13.0, 440.0).lh(24.0)).color(k.c.text_weak)),
         )
         .on_toggle(flip("c"))
         .build(k)
@@ -210,8 +210,8 @@ pub(super) fn keybind_symbols(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 row()
                     .gap(16.0)
                     .center_y()
-                    .child(text(label).w(96.0).font(TextStyle::new(11.0, 440.0).lh(16.0)).color(k.c.text_faint))
-                    .child(text(SAMPLE).font(font).color(k.c.text_base)),
+                    .child(text(label).selectable(true).selection_color(k.selection()).w(96.0).font(TextStyle::new(11.0, 440.0).lh(16.0)).color(k.c.text_faint))
+                    .child(text(SAMPLE).selectable(true).selection_color(k.selection()).font(font).color(k.c.text_base)),
             );
         }
         let mut kk = k.clone();
@@ -219,7 +219,7 @@ pub(super) fn keybind_symbols(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
             kk.ty.small_medium = kk.ty.small_medium.mono();
         }
         let mut caps = row().gap(12.0).center_y().child(
-            text(if mono { "Plex Mono caps" } else { "Inter caps" })
+            text(if mono { "Plex Mono caps" } else { "Inter caps" }).selectable(true).selection_color(k.selection())
                 .w(96.0)
                 .font(TextStyle::new(11.0, 440.0).lh(16.0))
                 .color(k.c.text_faint),
@@ -243,7 +243,7 @@ pub(super) fn keybind_keep_case(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
         row()
             .gap(16.0)
             .center_y()
-            .child(text(name).w(96.0).font(TextStyle::new(11.0, 440.0).lh(16.0)).color(k.c.text_faint))
+            .child(text(name).selectable(true).selection_color(k.selection()).w(96.0).font(TextStyle::new(11.0, 440.0).lh(16.0)).color(k.c.text_faint))
             .child(cap(&["g"]))
             .child(cap(&["g", "g"]))
             .child(cap(&["G"]))
@@ -341,7 +341,7 @@ pub(super) fn segmented_rich(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             col()
                 .gap(6.0)
                 .items_start()
-                .child(text("Icons, trailing badge & status dot, shortcut tooltips").font(k.ty.small_medium).color(k.c.text_weak))
+                .child(text("Icons, trailing badge & status dot, shortcut tooltips").selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_weak))
                 .child(
                     SegmentedControl::new(&["Comments", "Checks", "Sound", "Versions"], Some(view))
                         .label("Inspector view")
@@ -369,7 +369,7 @@ pub(super) fn segmented_rich(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             col()
                 .gap(6.0)
                 .items_start()
-                .child(text("Icon-only segments (tooltip names each segment)").font(k.ty.small_medium).color(k.c.text_weak))
+                .child(text("Icon-only segments (tooltip names each segment)").selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_weak))
                 .child(
                     SegmentedControl::new(&["", "", ""], Some(icon_view))
                         .label("Layout mode")
@@ -393,7 +393,7 @@ pub(super) fn segmented_rich(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .w(360.0)
                 .gap(8.0)
                 .items_start()
-                .child(text("Tablist mode (.as_tabs() + .controls())").font(k.ty.small_medium).color(k.c.text_weak))
+                .child(text("Tablist mode (.as_tabs() + .controls())").selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_weak))
                 .child(
                     SegmentedControl::new(&["General", "Network", "Security"], Some(tab))
                         .label("Settings sections")
@@ -421,7 +421,7 @@ pub(super) fn segmented_rich(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                         .radius(k.radius.md)
                         .fill(k.c.layer_01)
                         .border(1.0, k.c.border_weak)
-                        .child(text(tab_copy).font(k.ty.small).color(k.c.text_base).wrap()),
+                        .child(text(tab_copy).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_base).wrap()),
                 ),
         )
 }
@@ -433,7 +433,7 @@ pub(super) fn rolling_text_basic(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let label = if step == 0 { "Copy password".to_owned() } else { format!("Copied, clears in 0:{:02}", 31 - step.min(31)) };
     let count = format!("0:{:02}", 30 - step.min(30));
     let big = TextStyle::new(28.0, 600.0);
-    let line = |name: &str, e: El| row().gap(12.0).center_y().child(text(name).font(k.ty.small).color(k.c.text_faint).w(56.0)).child(e);
+    let line = |name: &str, e: El| row().gap(12.0).center_y().child(text(name).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_faint).w(56.0)).child(e);
     col()
         .gap(14.0)
         .child(
@@ -462,7 +462,7 @@ pub(super) fn rolling_text_basic(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
 /// the pointer is over the list or it scrolls.
 pub(super) fn scroll_view_thumb(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let rows = (1..=24).map(|i| row().key(format!("row{i}")).h(28.0).px(12.0).center_y()
-        .child(text(format!("Row {i}")).font(k.ty.ui_compact).color(k.c.text_base)));
+        .child(text(format!("Row {i}")).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base)));
     col().key("list").w(240.0).h(180.0).radius(k.radius.md).fill(k.c.bg_base).border(1.0, k.c.border_weak)
         .scroll(rune::ScrollSpec { stick_bottom: false })
         .child(col().children(rows))

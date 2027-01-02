@@ -1,5 +1,6 @@
 //! `ActivityHistory`: who did what, by day.
 
+use crate::view::tokens::Readable;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -256,6 +257,7 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         };
         let words = |words: &String| {
             text(words.clone())
+                .readable(kit)
                 .role("status")
                 .font(kit.ty.body)
                 .color(kit.c.text_muted)
@@ -498,6 +500,7 @@ fn mark(kit: &Kit, actor: &str) -> El {
         .fill(kit.c.layer_02)
         .child(
             text(letters.to_uppercase())
+                .readable(kit)
                 .font(kit.ty.small_medium)
                 .color(kit.c.text_base)
                 .single_line(),

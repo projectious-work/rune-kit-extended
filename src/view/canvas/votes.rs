@@ -1,5 +1,6 @@
 //! Votings in the panel and at the elements of the drawing.
 
+use crate::view::tokens::Readable;
 use std::collections::HashMap;
 
 use rune::{El, Icon, LiveRegion, Tx, col, row, text};
@@ -292,6 +293,7 @@ fn number(count: String, own: bool, kit: &Kit) -> El {
         .fill(ground)
         .child(
             text(count)
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(ink)
                 .single_line()
@@ -453,6 +455,7 @@ fn setting<S: 'static>(
         .child(step(&glyphs::MINUS, &messages.fewer, set.each - 1, "fewer"))
         .child(
             text(set.each.to_string())
+                .readable(kit)
                 .key(format!("{}/session/each", link.key))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base),
@@ -599,6 +602,7 @@ fn entry<S: 'static>(link: &Link<S>, id: &Id, name: &str, kit: &Kit) -> El {
     row()
         .key(format!("{}/session/show/{}", link.key, id.key_part()))
         .role("button")
+        .selection_enabled(false)
         .label(name.to_owned())
         .focusable(true)
         .min_w(0.0)
@@ -609,6 +613,7 @@ fn entry<S: 'static>(link: &Link<S>, id: &Id, name: &str, kit: &Kit) -> El {
         .on_press(move |s: &mut S, _: &mut Tx| (shows.get_mut)(s).reveal(&id_))
         .child(
             text(name.to_owned())
+                .readable(kit)
                 .font(kit.ty.ui)
                 .color(kit.c.text_base)
                 .single_line()

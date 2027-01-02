@@ -1,5 +1,6 @@
 //! Formulas on paper: within the lines of a text, and on a line of their own.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, text};
 use rune_kit::Kit;
 
@@ -56,6 +57,7 @@ impl SetLine {
             said.insert_str(*at, &math_words(formula, kit));
         }
         let words = text(self.words.clone())
+            .readable(kit)
             .font(self.style(kit, face))
             .color(color)
             .single_line()

@@ -4,6 +4,7 @@
 //! [`CommandPaletteState::open`], puts the layer of [`CommandPalette::build`] over its content and
 //! runs what the event names.
 
+use crate::view::tokens::Readable;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -311,19 +312,22 @@ pub(in crate::view) fn command_row(kit: &Kit, command: &Command, active: bool) -
     } else {
         kit.c.text_base
     };
-    let mut name = col()
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .child(text(command.title.clone()).font(kit.ty.body).color(ink));
+    let mut name = col().grow(1.0).shrink().min_w(0.0).child(
+        text(command.title.clone())
+            .readable(kit)
+            .font(kit.ty.body)
+            .color(ink),
+    );
     if let Some(reason) = &command.disabled {
         name = name.child(
             text(reason.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted),
         );
     }
     let group = text(command.group.clone())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.ext::<PatternTokens>().section_label);
     let layout = measures(kit);

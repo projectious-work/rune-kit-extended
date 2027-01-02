@@ -1,6 +1,7 @@
 //! What changing a plan adds to its network: the line of buttons, the message, and what is drawn while
 //! a dependency goes from box to box (`task-network`, `TNW-060` to `TNW-069`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, Tx, col, el, row, text, text_input};
@@ -65,6 +66,7 @@ impl<S: 'static> Ties<S> {
         }
         let hint = state.selected().is_none().then(|| {
             text(self.net.choose.clone())
+                .readable(kit)
                 .key(format!("{}/edit/choose", state.key))
                 .font(caption(kit))
                 .color(kit.c.text_muted)
@@ -102,6 +104,7 @@ impl<S: 'static> Ties<S> {
             })
         };
         let said = text(self.draft_said(state).unwrap_or_default())
+            .readable(kit)
             .key(format!("{}/preview", state.key))
             .font(caption(kit))
             .color(kit.c.text_base)

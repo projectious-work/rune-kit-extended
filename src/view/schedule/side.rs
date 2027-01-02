@@ -1,6 +1,7 @@
 //! The column beside a calendar: the search, a small month and the categories (`CHR-060` to
 //! `CHR-062`).
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, TextInput, glyphs};
 
@@ -130,6 +131,7 @@ fn search<S: 'static>(link: &Ties<S>, state: &ScheduleState, kit: &Kit) -> El {
     if state.missed {
         out = out.child(
             text(own.found_none.clone())
+                .readable(kit)
                 .key(format!("{}/side/none", state.key))
                 .role("status")
                 .font(caption(kit))

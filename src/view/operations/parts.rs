@@ -1,5 +1,6 @@
 //! Signs and controls that the views of this module share.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, Icon, Tx, icon, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, TextInput, glyphs,
@@ -75,6 +76,7 @@ pub(super) fn brief(words: String) -> String {
 /// Small quiet text.
 pub(super) fn quiet(kit: &Kit, words: impl Into<String>) -> El {
     text(words.into())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
 }

@@ -1,6 +1,7 @@
 //! How a chart shows the notes on its values: numbers on the plot, and the texts with the field
 //! for a new one below it (`chart-notes`).
 
+use crate::view::tokens::Readable;
 use rune::{El, Key, KeyEvent, LiveRegion, ScrollSpec, Tx, TxHandler, col, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, TextInput, glyphs,
@@ -44,6 +45,7 @@ fn sign(kit: &Kit, number: usize) -> El {
         .fill(kit.c.text_base)
         .child(
             text(label)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.bg_base)
                 .single_line(),
@@ -160,12 +162,14 @@ fn entry<S: 'static>(
         .min_w(0.0)
         .child(
             text(place)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line(),
         )
         .child(
             text(note.text.clone())
+                .readable(kit)
                 .key(format!("{}/notes/{}/text", state.key, note.id))
                 .color(kit.c.text_base)
                 .wrap(),
@@ -269,6 +273,7 @@ fn field<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool, 
         .padding(layout.ring())
         .child(
             text(label)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line()

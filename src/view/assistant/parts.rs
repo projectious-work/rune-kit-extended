@@ -1,5 +1,6 @@
 //! Controls that the parts of a conversation share.
 
+use crate::view::tokens::Readable;
 use rune::{El, Icon, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
@@ -11,6 +12,7 @@ use crate::view::tokens::{caption, measures};
 /// Small quiet text.
 pub(super) fn quiet(kit: &Kit, words: impl Into<String>) -> El {
     text(words.into())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
 }
@@ -93,6 +95,7 @@ pub(super) fn file(kit: &Kit, name: &str, detail: &str) -> El {
         .child(icon(sign, layout.icon.small).color(kit.c.icon_muted))
         .child(
             text(shown(name))
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_base)
                 .single_line()

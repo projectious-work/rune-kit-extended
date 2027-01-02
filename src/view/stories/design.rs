@@ -1,5 +1,6 @@
 //! One story for each group of the design layer: its fields by name, with what they look like.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, col, el, row, text};
 use rune_kit::Kit;
 
@@ -31,6 +32,7 @@ fn line(kit: &Kit, story: &str, name: &str, show: Show) -> El {
     let key = format!("{story}/{name}");
     let small = |s: String| {
         text(s)
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_base)
             .single_line()
@@ -158,6 +160,7 @@ fn text_styles(kit: &Kit) -> El {
         .fill(kit.c.bg_base)
         .children(all.map(|(name, style)| {
             text(name)
+                .readable(kit)
                 .font(t.style(style))
                 .color(kit.c.text_base)
                 .single_line()
@@ -192,7 +195,12 @@ fn levels(kit: &Kit) -> El {
                 .radius(shape.panel)
                 .fill(level.surface)
                 .border(shape.line, kit.c.border_muted)
-                .child(text(name).font(caption(kit)).color(kit.c.text_base));
+                .child(
+                    text(name)
+                        .readable(kit)
+                        .font(caption(kit))
+                        .color(kit.c.text_base),
+                );
             level
                 .rim
                 .iter()

@@ -1,6 +1,7 @@
 //! [`PivotView`]: the table of a pivot. Both headers stay in place while the values scroll, and only
 //! what is near the shown part is built.
 
+use crate::view::tokens::Readable;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -243,6 +244,7 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
         }
         if state.layout().measures.is_empty() {
             return text(messages.pivot_no_measure.clone())
+                .readable(kit)
                 .key(place)
                 .role("status")
                 .font(kit.ty.ui)

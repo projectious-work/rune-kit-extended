@@ -3,6 +3,7 @@
 //! Rune's reader finds them and keeps their source as it was written (`RKA-042`), so `$5 to $10`
 //! stays text here exactly where it does there. This module sets them and says where they stand.
 
+use crate::view::tokens::Readable;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -384,6 +385,7 @@ fn alone(
 pub(in crate::view) fn numbered(formula: El, number: String, ink: Color, kit: &Kit) -> El {
     let side = || row().grow(1.0).flex_basis(0.0);
     let number = text(number)
+        .readable(kit)
         .font(kit.ty.body)
         .color(ink)
         .single_line()

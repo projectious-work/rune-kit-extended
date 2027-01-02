@@ -1,5 +1,6 @@
 //! The drawing of a formula: the outlines of its letters, its lines and its areas.
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -282,6 +283,7 @@ pub(crate) fn formula_drawing(formula: &Formula, em: f32, around: Color, font: T
         };
         // The baseline of one line of text lies at about four fifths of its height.
         rune::text(sign.to_string())
+            .readable_by(color(ink, around))
             .font(style)
             .color(color(ink, around))
             .absolute(x * em, y * em - 0.8 * size)

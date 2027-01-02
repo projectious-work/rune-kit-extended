@@ -1,5 +1,6 @@
 //! The chosen version beside the present one.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, TxHandler, col, el, row, text};
 use rune_kit::diff::{DiffLabel, DiffView, FoldRow, LineKind};
 use rune_kit::{Button, Kit, SegmentedControl};
@@ -346,6 +347,7 @@ fn legend(kit: &Kit, messages: &Messages) -> El {
             .fill(color)
             .a11y_hidden();
         let words = text(words.to_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted);
         row()

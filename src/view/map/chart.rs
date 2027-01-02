@@ -1,5 +1,6 @@
 //! `MapView`: the builder and the parts of a map.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, El, Tx, col, el, text};
@@ -307,6 +308,8 @@ impl<S: 'static> MapView<S> {
                 link.input(s, input, finger, tx);
             };
             let slide = move |s: &mut S, by, tx: &mut Tx| slide.slide(s, by, tx);
+            // A finger that rests here tells the values (`TCH-010`), also on a text.
+            surface = surface.selection_enabled(!kit.touch_controls());
             surface = map_input(surface, state.key.clone(), self.page, input, slide);
         }
         if moves {
@@ -376,6 +379,7 @@ fn note(state: &MapState, words: &Words<'_>, kit: &Kit) -> Option<El> {
     let said = fill(&words.messages.off_map, &[("count", &off.to_string())]);
     (off > 0).then(|| {
         text(said)
+            .readable(kit)
             .key(format!("{}/note", state.key))
             .font(caption(kit))
             .color(kit.c.text_muted)

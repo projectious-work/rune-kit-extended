@@ -240,12 +240,16 @@ fn tile(k: &Kit, page: Page) -> El {
         .child(icon(page.icon(), space::ICON_TILE).color(k.c.icon_accent))
         .child(
             text(page.title())
+                .selectable(true)
+                .selection_color(k.selection())
                 .font(space::heading(k, |t| t.h5))
                 .color(k.c.text_base)
                 .single_line(),
         )
         .child(
             text(page.adds().unwrap_or(page.lead()))
+                .selectable(true)
+                .selection_color(k.selection())
                 .font(k.ty.text_small)
                 .color(k.c.text_muted)
                 .wrap(),
