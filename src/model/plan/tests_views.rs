@@ -83,7 +83,7 @@ fn plv005_plv006_work_is_spread_exactly_over_working_days() {
 }
 
 #[test]
-fn plv007_overlap_within_capacity_is_no_conflict_and_more_is() {
+fn plv007_plv009_overlap_within_capacity_is_no_conflict_and_more_is() {
     // Half a day each on two overlapping tasks fills Tuesday; 61 minutes more are too much.
     let tasks = vec![task("a", 2, 4), task("b", 3, 5), task("c", 3, 4)];
     let mut assignments = vec![share("1", "a", 500), share("2", "b", 500)];

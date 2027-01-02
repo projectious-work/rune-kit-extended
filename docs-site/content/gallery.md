@@ -175,6 +175,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "proofs" "Diagrams and proofs" >}} | Commutative diagrams with formulas on their arrows, and proofs as trees |
 | {{< gallery-link "feynman" "Feynman diagrams" >}} | Particles that meet, change and part, as lines and vertices |
 | {{< gallery-link "quantum-circuits" "Quantum circuits" >}} | Qubits, the gates that act on them, and what a measurement does |
+| {{< gallery-link "tikz" "TikZ" >}} | Pictures from the code of TikZ, as papers and lecture notes have it |
 | {{< gallery-link "formula-input" "Formula input" >}} | Write a formula in TeX and see it while typing |
 | {{< gallery-link "latex" "LaTeX" >}} | Write LaTeX with its problems at the line, beside the page it makes |
 | {{< gallery-link "chords" "Chords" >}} | Words with chords over them, tablature, and how the fingers stand |

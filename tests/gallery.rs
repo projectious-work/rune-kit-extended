@@ -1408,7 +1408,7 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
 /// `adds` of the interface catalog: the marked pages with their sentences.
 #[allow(clippy::disallowed_methods)]
 fn catalog_of_the_mark() -> Vec<(String, String)> {
-    let path = "docs/specs/gallery-application/v6/interfaces.toml";
+    let path = "docs/specs/gallery-application/v7/interfaces.toml";
     let text = std::fs::read_to_string(path).unwrap();
     let quoted = |line: &str| line.split('"').nth(1).unwrap().to_owned();
     let entries = text.split("[[adds]]\n").skip(1).map(|entry| {

@@ -35,7 +35,7 @@ use rune_kit_extended::model::chart::{
 };
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
-    NetPlace, NetTransition, PetriNet, Relation, State, Transition,
+    NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -864,7 +864,20 @@ fn drawings(text: &str) -> Vec<Option<String>> {
         MapPlace::new(format!("p{at}"), text, place)
     });
     let spec = MapSpec::new(text, MapShapes::world()).places(text, places.collect());
+    // The names of a picture from code of others; no sign in them means anything to TikZ.
+    let short: String = text.chars().take(700).collect();
+    let node = |at: usize| format!("\\node at ({},{}) {{{short}}};", at % 5, at / 5);
+    let code: String = (0..COUNT).map(node).collect();
+    let code = Tikz::parse(&code).unwrap();
     vec![
+        draw("tikz", DrawingState::new("t", code), |h| {
+            DrawingView::new(
+                "Code",
+                |h: &Host<_>| &h.state,
+                |h: &mut Host<_>| &mut h.state,
+            )
+            .build(h, &h.kit)
+        }),
         draw("phylogeny", PhylogenyState::new("p", phylogeny), |h| {
             NotationView::new(
                 "Tree",
