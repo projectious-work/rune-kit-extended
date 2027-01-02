@@ -72,6 +72,9 @@ fn linked<S: 'static>(
 }
 
 fn finish(state: &DocumentState, kit: &Kit, text: Markdown) -> El {
+    // Only the formulas have something to keep.
+    #[cfg(not(feature = "math"))]
+    let _ = state;
     #[cfg(feature = "math")]
     let text = state
         .formulas
