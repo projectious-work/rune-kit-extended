@@ -11,11 +11,17 @@ use super::Gallery;
 use super::catalog::{self, Example};
 use super::pages::Page;
 
+/// The page whose diagrams are more than Rune keeps.
+const MANY: &str = "rune-diagrams";
 /// The height of an example that was not drawn yet.
 const HEIGHT: f32 = 480.0;
 
-/// The examples of a page below each other. With `only` those far from the visible part are not
-/// built; Rune remembers their height and keeps what is read in its place.
+/// The examples of a page below each other. With `only` those far from the visible part are neither laid
+/// out nor drawn; Rune remembers their height and keeps what is read in its place.
+///
+/// The view still builds each of them, because an example puts its open lists and windows into
+/// `Gallery::layers`, which the view collects. Only the diagrams, which have none, are built when they
+/// come near.
 pub fn examples(
     state: &Gallery,
     k: &Kit,
@@ -32,8 +38,13 @@ pub fn examples(
     if !only {
         return list.children(all.iter().map(|e| one(state, k, page, e)));
     }
+    let list = list.growth(GrowthSpec::default());
+    if page.id() != MANY {
+        let rows = all.iter().map(|e| one(state, k, page, e));
+        return list.virtualize(HEIGHT).children(rows);
+    }
     let k = k.clone();
-    list.growth(GrowthSpec::default()).virtual_rows(
+    list.virtual_rows(
         all.len(),
         HEIGHT,
         move |_: &Gallery, at| key(&all[at]).into(),

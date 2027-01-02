@@ -246,6 +246,51 @@ fn a_browser_reaches_every_example_of_a_page_and_keeps_its_place() {
 }
 
 #[test]
+fn a_browser_opens_and_closes_lists_at_once() {
+    /// The options and windows in view.
+    fn opened(rt: &Rt) -> Vec<(String, Option<String>)> {
+        let of = ["option", "listbox", "dialog", "menu", "menuitem"];
+        let all = rt.elements().into_iter();
+        all.filter(|e| of.contains(&e.role) && e.visible[3] > 1.0)
+            .map(|e| (e.role.to_string(), e.accessible_name.clone()))
+            .collect()
+    }
+    for id in ["rune-form", "rune-selects", "rune-dates", "rune-popovers"] {
+        let seen = [false, true].map(|only| {
+            let mut rt = window(false, Theme::Neutral, (1_400, 850));
+            rt.state.near_only = only;
+            open(&mut rt, id);
+            let all = rt.elements();
+            let here = |e: &&ElementInfo| {
+                e.key.as_deref().is_some_and(|k| k.ends_with("-trigger"))
+                    && e.visible[3] > 1.0
+                    // Below the title bar.
+                    && (60.0..600.0).contains(&e.rect[1])
+            };
+            let triggers: Vec<String> = all
+                .iter()
+                .filter(here)
+                .map(|e| e.path.clone())
+                .take(3)
+                .collect();
+            assert!(!triggers.is_empty(), "{id}");
+            let mut seen = Vec::new();
+            for trigger in &triggers {
+                click(&mut rt, trigger);
+                seen.push(opened(&rt));
+                press(&mut rt, Key::Escape);
+                seen.push(opened(&rt));
+            }
+            seen
+        });
+        assert_eq!(seen[0], seen[1], "{id}");
+        if id == "rune-form" {
+            assert!(seen[1][0].len() > seen[1][1].len(), "{:?}", seen[1]);
+        }
+    }
+}
+
+#[test]
 fn gal070_the_tables_show_their_rows() {
     let mut rt = window(false, Theme::Neutral, (1200, 6000));
     open(&mut rt, "rune-tables");
