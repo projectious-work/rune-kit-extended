@@ -18,6 +18,7 @@ mod support;
 
 mod algorithms;
 mod bibliography;
+mod bibliography_view;
 mod common;
 mod formula_editors;
 mod formula_input;
