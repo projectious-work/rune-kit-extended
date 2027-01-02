@@ -19,6 +19,13 @@ mod document_blocks;
 #[cfg(feature = "math")]
 mod document_formulas;
 mod document_viewer;
+mod joint_texts;
+mod joint_types;
 mod markdown_actions;
 mod markdown_editor;
+mod people;
+mod people_views;
 mod places;
+mod shared_changes;
+mod together;
+mod writing_together;
