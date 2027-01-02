@@ -3,6 +3,65 @@
 All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] - Unreleased
+
+### Added
+
+- F-155: Scene tree with parents, handing over and finished frames (`tree`). Joints, more shapes, collision layers, a
+  walking figure and vehicles in the physics. Going back to earlier moments of a simulation. Worlds can be copied and
+  stored and go on bit by bit. Physics on several processor cores (`physics-threads`).
+- F-156: 3D scenes can have light: a sun, lamps, shadows, sky and haze, and bodies with pictures, relief, metal and
+  glow. Figures with joints move; `tools::load_model` reads them from glTF files with their pictures and motions.
+  People can fly through a 3D scene with pointer, touch and keys, and applications can guide its camera.
+- F-157: Path finding on grids and navigation meshes, tile maps with a reader for Tiled, particles, gamepad events and
+  spatial hearing in `rune-kit-extended-sim`; tile maps, sparks and lamps with shadows in 2D scenes; the package
+  `rune-kit-extended-devices` for speakers and gamepads.
+- F-158: Ropes, cloth, cushions and balloons that push rigid bodies and can tear (`physics-2d`, `physics-3d`); several
+  players in one run with a server that decides, over bad lines (`together`), and a feed of what is near; worlds that
+  load in parts, with an origin that moves along (`regions`); many distant objects as a few meshes of blocks
+  (`blocks`). The scene gallery has the pages Soft bodies, Large world and Together.
+- F-159: Marks on every view (`MarkLayer`, feature `marks`): numbered points, circles, underlines, highlights and
+  frames with comments, by mouse, finger or keyboard. They stay at their place through zoom, sorting and changes, or
+  say that the place is gone. `write_marks` and `read_marks` store them.
+- F-160: An editor for LaTeX (`LatexEditor`, feature `latex`) with problems at their lines, suggestions, a quick look
+  at the formula or TikZ drawing at the caret, and the way between a line and its place on the page. The application
+  runs LaTeX.
+- F-160: `PageView` reports a chosen place and shows one (`on_place`, `show_place`), and pages can bring their words
+  with their places (`PageContent::with_words`).
+- F-161: `Mesh::with_levels`, `set_poses` for 2D and 3D scenes, and the examples `scene-speed` and `gallery_speed`.
+- F-163: The gallery takes `--control <socket>`, so that scripts and agents can use it by command in a debug build.
+  Every control of the library has a name of its own, and a guide shows how to use them.
+- F-164: Applications can offer commands to scripts and AI agents on the same device (`CommandDesk`, `CommandPanel`,
+  `CommandSign`, feature `commands`; package `rune-kit-extended-adapter-commands` with an MCP server). The access is
+  off until a person turns it on, and commands that ask wait for their approval.
+- F-168: A mailbox (`MailboxView`, `MailComposer`, feature `mailbox`): messages by day and thread with actions of the
+  application, also as a swipe; a reading pane that blocks pictures from outside until the user allows them; and a
+  form to write with recipients as chips, files and the quoted text. The application fetches and sends.
+- F-169: Conversations between people (`TalkView`, `ChannelList`, `QuestionPage`, feature `talks`): messages with
+  threads, reactions, mentions, files and states, a list of channels with unread numbers, and a plain form for forums
+  with votes and a best answer. Older messages load on scrolling up without a jump, and new ones do not pull the view
+  away. The application sends and stores the messages.
+- F-169: `AttachmentStrip` shows files with their state, to open, save, remove or try again.
+- F-170: Users can put a form together without code (`FormDesigner`, feature `form-designer`): fields, repeated
+  groups, sections and pages by drag or by keys, settings and conditions for each field, and the real form as a
+  preview. The form is data (`FormDesign`) with changes that can be undone; before a change loses answers, the
+  designer asks.
+- F-170: `Form` can have pages, sections and two columns (`FormLayout`), number fields (`FieldKind::Number`), limits
+  for numbers and days (`Rule::Range`, `Rule::Days`) and values to start with.
+- F-171: Users write rules in the form of a sentence (`RuleEditor`, feature `rule-editor`): a trigger, conditions,
+  actions in order and branches with otherwise. Values of the trigger go into the fields of actions, steps move by
+  pointer and keyboard, and a trial run shows for an example what the rule would do. The application runs the rules.
+  `RuleLine` shows one on a line.
+- F-171: Conditions on any values that the application names, without a table (`ConditionEditor`, feature
+  `conditions`).
+
+### Changed
+
+- F-155: The fingerprint of a physics world also covers spin; old recordings with physics name a difference.
+- F-159: The button of a conversation without comments says "Add" instead of "Reply".
+- F-161: Scenes keep what did not change and leave out what does not show; a data grid with a provider builds keys of
+  missing rows faster.
+
 ## [Unreleased]
 
 ### Added

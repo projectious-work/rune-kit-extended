@@ -61,7 +61,7 @@ groups:
         title: Discovery
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
         status: in_progress
-        specs: [upstream-inventory@v2, workspace-and-checks@v5, rendering-trial@v2, platform-build-trial@v1, gallery-application@v7]
+        specs: [upstream-inventory@v2, workspace-and-checks@v5, rendering-trial@v2, platform-build-trial@v1, gallery-application@v8]
         kind: phase
         dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
@@ -101,7 +101,7 @@ groups:
         topic: foundation
         status: in_progress
         builtIn: v0.1.0
-        specs: [gallery-application@v7]
+        specs: [gallery-application@v8]
         dependencies: [F-02, F-03]
       - id: F-46
         title: Rune upgrade routine
@@ -584,7 +584,7 @@ groups:
         target: "v0.2.0"
         release: v0.2.1
         devNote: docs/dev-notes/2026-12-25-release-v0-2-1.md
-        specs: [projectious-theme@v2, gallery-application@v6]
+        specs: [projectious-theme@v3, gallery-application@v8]
         dependencies: [F-04, F-44]
   - id: e5-stable-release
     title: E5 Stable release
@@ -999,7 +999,7 @@ groups:
         summary: Components for special cases are available, each with a verified example.
         status: in_progress
         target: "v1.0.0"
-        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v2, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v7, purposeful-motion@v1, charts-3d@v1, scene-tools@v1]
+        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v2, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v8, purposeful-motion@v1, charts-3d@v1, scene-tools@v1]
         kind: phase
         dependencies: [E10, F-93, F-94, F-95, F-96, F-97, F-98, F-99, F-100, F-101, F-102, F-103, F-104, F-105, F-106, F-107, F-108, F-109, F-110, F-111, F-112, F-113, F-114, F-115, F-116, F-117, F-118, F-119]
       - id: F-93
@@ -1234,7 +1234,7 @@ groups:
         status: in_progress
         builtIn: main
         target: "v1.0.0"
-        specs: [gallery-application@v7, purposeful-motion@v1]
+        specs: [gallery-application@v8, purposeful-motion@v1]
         dependencies: [F-04]
       - id: F-119
         title: 3D tools
@@ -1639,15 +1639,19 @@ groups:
         title: Marks in every view
         summary: Users mark anything with numbered pins, circles, underlines, highlights and frames, and comment on the marks; all marks have one storage format.
         topic: workspaces
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
+        specs: [marks@v1, projectious-theme@v3]
         dependencies: [F-108, F-151]
       - id: F-160
         title: LaTeX editor beside the pages
         summary: Users write LaTeX with errors shown at the line, and jump between the source and the page.
         topic: documents
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
+        specs: [latex-workbench@v1]
         dependencies: [F-48, F-159]
       - id: F-162
         title: Changes of every component as text
@@ -1670,15 +1674,19 @@ groups:
         title: Controlling the gallery from outside
         summary: Scripts, tests and agents can open every page of the gallery and use every control by command, and every text field has a name of its own.
         topic: operations
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
+        specs: [outside-control@v1]
         dependencies: [F-151]
       - id: F-164
         title: Commands for scripts and agents
         summary: An application declares which commands a script or agent on the same device may run; access is off until the user turns it on, and approvals stay with a person.
         topic: operations
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
+        specs: [host-commands@v1]
         dependencies: [F-62, F-63, F-163]
   - id: e17-selectable-parts
     title: E17 Selectable parts
@@ -1711,33 +1719,41 @@ groups:
         title: Mail view
         summary: Users read, sort and write messages in a list with the open one beside it.
         topic: documents
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
         issues: [261]
+        specs: [mailbox@v1]
         dependencies: [F-87]
       - id: F-169
         title: Conversation between people
         summary: Teams talk in channels and threads, with replies, reactions, mentions and what is unread.
         topic: documents
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
         issues: [262]
+        specs: [talks@v1]
         dependencies: [F-150]
       - id: F-170
         title: Designer for forms
         summary: Users put forms together without code, with conditions and a preview that is the real form.
         topic: forms
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
         issues: [263]
+        specs: [form-designer@v1]
         dependencies: [F-26, F-171]
       - id: F-171
         title: Editor for rules
         summary: Users describe what happens when, under which conditions, as sentences that an application runs.
         topic: forms
-        status: planned
+        status: in_progress
+        builtIn: main
         target: "v1.1.0"
         issues: [264]
+        specs: [rule-editor@v1]
         dependencies: [F-72]
       - id: F-172
         title: Structured data changed in its tree
