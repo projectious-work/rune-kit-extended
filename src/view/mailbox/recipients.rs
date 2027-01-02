@@ -42,7 +42,7 @@ pub(super) fn field<S: 'static>(
         col()
             .key(format!("{key}/chips"))
             .self_stretch()
-            .max_h(layout.size.row.max(layout.target) * HEIGHT + 2.0 * layout.space.control)
+            .max_h(layout.size.row.max(layout.target) * HEIGHT + 2.0 * layout.space.related)
             .scroll(ScrollSpec::default())
             .scroll_edge_fade(layout.space.group)
             .child(
@@ -51,7 +51,7 @@ pub(super) fn field<S: 'static>(
                     .label(name.clone())
                     .w_full()
                     .flex_wrap()
-                    .gap(layout.space.control)
+                    .gap(layout.space.related)
                     .children(all.map(|(at, one)| chip(wire, &key, field, at, one, kit, words))),
             )
     });
@@ -70,7 +70,7 @@ pub(super) fn field<S: 'static>(
     let content = col()
         .key(key.clone())
         .min_w(0.0)
-        .gap(layout.space.control)
+        .gap(layout.space.related)
         .children(chips)
         .child(input(wire, state, field, &key, name, kit))
         .children(errors.collect::<Vec<_>>());

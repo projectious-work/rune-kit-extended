@@ -222,7 +222,7 @@ impl<S: 'static> MailComposer<S> {
             .key(format!("{}/fields", state.key))
             .self_stretch()
             .min_w(0.0)
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .px(layout.space.related);
         for field in MailField::ALL {
             if state.field(field).shown {
