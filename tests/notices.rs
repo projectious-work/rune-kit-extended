@@ -373,6 +373,70 @@ fn ach_j3_earlier_activities_are_asked_for_and_a_failure_is_shown() {
     assert!(rt.find("history/empty").is_some());
 }
 
+/// The places of the activities that are built, by their keys.
+fn built(rt: &Rt) -> Vec<usize> {
+    let all = rt.elements();
+    let keys = all.iter().filter(|e| e.role == "listitem");
+    keys.filter_map(|e| {
+        let key = e.key.as_deref()?.strip_prefix("history/activity/n")?;
+        key.parse().ok()
+    })
+    .collect()
+}
+
+/// However many there are, and whether on one day or on many, only those near the view are built, and
+/// the user comes past each of them in order.
+#[test]
+fn ach_j3_a_long_history_is_built_bit_by_bit() {
+    const MANY: usize = 600;
+    const HOUR: usize = 3_600_000;
+    let now = at("2026-05-04T15:00:00Z").millis();
+    // All within half an hour, several on each day, and each on a day of its own.
+    for step in [HOUR / 2 / MANY, 5 * HOUR, 30 * HOUR] {
+        let mut app = app();
+        app.history = true;
+        app.more = ActivityMore::Available;
+        let deeds = (0..MANY).map(|n| {
+            let ago = i64::try_from(n * step).unwrap();
+            let when = Instant::from_millis(now - ago).unwrap();
+            // Of different heights.
+            let what = format!("Mira Vale changed order {n}. ").repeat(1 + n % 7);
+            Activity::new(format!("n{n}"), "Mira Vale", what, when).target("Order")
+        });
+        app.activities = deeds.collect();
+        let mut rt = start(app);
+        let mut next = 0;
+        let mut wheels = 0;
+        loop {
+            let there = built(&rt);
+            assert!(there.len() < 150, "{} are built", there.len());
+            assert!(there.windows(2).all(|two| two[0] + 1 == two[1]));
+            assert!(there.first().is_some_and(|first| *first <= next));
+            next = next.max(there.last().unwrap() + 1);
+            let end = rect(&rt, "history/more");
+            if next == MANY && end[1] + end[3] <= 600.0 {
+                break;
+            }
+            wheels += 1;
+            assert!(wheels < 400, "{next} after {wheels} turns");
+            rt.wheel(350.0, 400.0, -400.0);
+            for _ in 0..4 {
+                rt.frame(1.0 / 60.0);
+            }
+        }
+        settle(&mut rt);
+        // What a row reports is its own, and the last one stands above the button for more.
+        let last = format!("history/activity/n{}", MANY - 1);
+        let ([_, y, _, h], more) = (rect(&rt, &last), rect(&rt, "history/more"));
+        assert!(y + h <= more[1], "{y} + {h}, {more:?}");
+        click(&mut rt, &format!("{last}/open"));
+        click(&mut rt, "history/more");
+        let id = Id::new(format!("n{}", MANY - 1));
+        let want = [ActivityEvent::Opened(id), ActivityEvent::More];
+        assert_eq!(rt.state.did, want);
+    }
+}
+
 #[test]
 fn ach_j4_on_a_phone_everything_fits_and_is_large_enough_for_a_finger() {
     let mut app = app();

@@ -17,7 +17,7 @@ use super::inspector;
 use super::listing::quiet;
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use super::parts::{self, CardSizes};
-use crate::model::base::{Id, Loadable, Presence, Spot};
+use crate::model::base::{Id, Loadable, Presence, Spot, effort};
 use crate::model::graph::{Flow, FlowChange, FlowHistory, PortRef};
 use crate::view::messages::{GraphMessages, fill};
 use crate::view::patterns::people::{self, with_presence};
@@ -848,7 +848,7 @@ fn palette<S: 'static>(state: &NodeEditorState, hands: &Hands<S>, kit: &Kit) -> 
         let id = kind.id().clone();
         let said = fill(&words.add_kind, &[("kind", kind.name())]);
         let hands = hands.clone();
-        Button::new(kind.name().to_owned())
+        Button::new(effort::name(kind.name()))
             .variant(ButtonVariant::Ghost)
             .leading(rune::icon(&glyphs::PLUS, layout.icon.small).color(kit.c.icon_muted))
             .press_on_return(true)

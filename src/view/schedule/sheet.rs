@@ -16,7 +16,7 @@ use super::menu::{REMINDERS, busy_text, covering, date_field};
 use super::over::{Then, from_field, to_field};
 use super::state::ScheduleState;
 use super::words::MINUTE_MS;
-use crate::model::base::effort::{Room, brief};
+use crate::model::base::effort::{self, Room, brief};
 use crate::model::schedule::{
     Answer, Appointment, Busy, Guest, OccurrenceId, Repeat, Rule, Scope, When,
 };
@@ -509,7 +509,7 @@ impl<S: 'static> Form<'_, S> {
         };
         let shown: Vec<_> = options
             .iter()
-            .map(|(id, name)| SelectOption::new(id.clone(), name.clone()))
+            .map(|(id, name)| SelectOption::new(id.clone(), effort::name(name)))
             .collect();
         let get_mut = self.link.get_mut;
         let at = list as usize;
