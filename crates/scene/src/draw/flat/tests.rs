@@ -173,3 +173,38 @@ fn spd002_only_what_changed_is_made_anew() {
     scene.set(copy.objects().to_vec()).unwrap();
     assert!(scene.changed(copy.revision()).is_some(), "the same objects");
 }
+
+#[test]
+fn spd002_after_a_long_way_figures_stand_where_a_new_picture_has_them() {
+    let small = |at: usize| {
+        let (width, height, corner) = (1.13, 1.0, 0.0);
+        let figure = Figure::Box {
+            width,
+            height,
+            corner,
+        };
+        Object2::new(id(at), "Figure", figure).at([at as f32 * 1.537 + 0.01, 0.0])
+    };
+    let scene = Scene2::new((0..20).map(small).collect()).unwrap();
+    let at = |x: f32| View {
+        camera: Camera2 {
+            center: [x, 0.0],
+            zoom: 20.0,
+        },
+        ..View::default()
+    };
+    let mut kept = at(3.0e5).draw(&scene, None);
+    for step in (0..30_u8).rev() {
+        kept = at(f32::from(step) * 1.0e4 + 2.3).draw(&scene, Some(&kept));
+    }
+    let places = |drawing: &Drawing2| -> Vec<[f32; 2]> {
+        let all = drawing.sheets.iter().flat_map(|own| own.vertices.iter());
+        all.map(|own| drawing.shift.to_view(own.at)).collect()
+    };
+    let (kept, new) = (places(&kept), places(&at(2.3).draw(&scene, None)));
+    assert!(!new.is_empty() && kept.len() == new.len());
+    for (a, b) in kept.iter().zip(&new) {
+        let off = (a[0] - b[0]).abs().max((a[1] - b[1]).abs());
+        assert!(off < 0.02, "{off}");
+    }
+}

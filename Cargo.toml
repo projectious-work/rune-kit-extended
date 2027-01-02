@@ -157,6 +157,50 @@ required-features = [
     "serde",
 ]
 
+# How long a frame of each page of the gallery takes (`scene-speed@v1`).
+[[example]]
+name = "gallery_speed"
+required-features = [
+    "patterns",
+    "workbench",
+    "data-grid",
+    "charts-core",
+    "charts-financial",
+    "charts-statistical",
+    "charts-network",
+    "planning",
+    "scheduling",
+    "document-view",
+    "diagrams",
+    "embeds",
+    "export",
+    "charts-special",
+    "special-inputs",
+    "mobile",
+    "node-editor",
+    "drawings",
+    "maps",
+    "chess",
+    "chemistry",
+    "exchange",
+    "print",
+    "editors",
+    "viewers",
+    "notices",
+    "assistant",
+    "operations",
+    "canvas",
+    "math",
+    "algorithms",
+    "biology",
+    "bibliography",
+    "chords",
+    "stories",
+    "theme-projectious",
+    "themes",
+    "serde",
+]
+
 # Every look of the canvas as a picture, without a window (`cnv100` to `cnv116`).
 [[example]]
 name = "canvas_strokes"

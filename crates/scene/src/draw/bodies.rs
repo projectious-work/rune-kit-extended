@@ -11,7 +11,7 @@ use glam::{Affine3A, Vec3, Vec4, Vec4Swizzles};
 
 use super::bytes;
 use super::solid::{Instance3, Run};
-use crate::solid::{Object3, Scene3, Shape, next_revision};
+use crate::solid::{Object3, Scene3, Shape, neighborhood, next_revision};
 use crate::tone::{SceneTokens, Tone, srgb};
 
 /// How many objects a block has at most.
@@ -259,21 +259,6 @@ pub(crate) fn placed(at: u32, object: &Object3, moved: Moved) -> Affine3A {
     placement
 }
 
-/// Spreads the lowest ten bits so that two others fit between each of them.
-fn spread_bits(n: u32) -> u32 {
-    let n = (n | n << 16) & 0x0300_00ff;
-    let n = (n | n << 8) & 0x0300_f00f;
-    let n = (n | n << 4) & 0x030c_30c3;
-    (n | n << 2) & 0x0924_9249
-}
-
-/// A number for a place within a box that is alike for places near to each other.
-pub(crate) fn neighborhood(place: Vec3, low: Vec3, size: Vec3) -> u32 {
-    let part = ((place - low) / size.max(Vec3::splat(1e-12))).clamp(Vec3::ZERO, Vec3::ONE);
-    let [x, y, z] = (part * 1023.0).to_array().map(|n| spread_bits(n as u32));
-    x | y << 1 | z << 2
-}
-
 impl Bodies {
     /// The objects of a scene. `colors` is the fingerprint of the tokens.
     pub(crate) fn new(scene: &Scene3, tokens: &SceneTokens, colors: u64, moved: Moved) -> Bodies {
@@ -512,5 +497,109 @@ impl Bodies {
             }
         }
         runs
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rune_kit::{Kit, KitExt as _};
+    use rune_kit_extended::model::base::Id;
+
+    use super::*;
+    use crate::solid::{Mesh, Pose3};
+
+    fn field(mesh: &Arc<Mesh>) -> Scene3 {
+        let one = |at: usize| {
+            let place = [(at % 100) as f32, 0.0, (at / 100) as f32];
+            Object3::new(Id::new(at.to_string()), "One", Arc::clone(mesh)).at(place)
+        };
+        Scene3::new((0..10_000).map(one).collect()).unwrap()
+    }
+
+    fn bodies(scene: &Scene3) -> Bodies {
+        let tokens = SceneTokens::derive(&Kit::neutral(false));
+        Bodies::new(scene, &tokens, 0, None)
+    }
+
+    fn count(runs: &[Run]) -> u32 {
+        runs.iter().map(|run| run.count).sum()
+    }
+
+    #[test]
+    fn spd012_what_lies_beside_the_view_is_left_out() {
+        let scene = field(&Arc::new(Mesh::cuboid([0.5; 3]).unwrap()));
+        let bodies = bodies(&scene);
+        let all = bodies.within(&Space::default(), None);
+        assert_eq!((all.len(), count(&all)), (1, 10_000));
+        // A corner of ten times ten, of which all show and some neighbours.
+        let corner = Space::new([
+            Vec4::new(-1.0, 0.0, 0.0, 9.5),
+            Vec4::new(0.0, 0.0, -1.0, 9.5),
+        ]);
+        let some = bodies.within(&corner, None);
+        assert!((100..1_000).contains(&count(&some)), "{}", count(&some));
+        let shown = |at: u32| {
+            let inside = |run: &Run| (run.first..run.first + run.count).contains(&at);
+            some.iter().any(inside)
+        };
+        for (at, own) in (0..).zip(&bodies.instances) {
+            let [x, _, z] = own.rows.map(|row| row[3]);
+            assert!(shown(at) || x > 9.5 || z > 9.5, "{x} {z}");
+        }
+    }
+
+    #[test]
+    fn spd010_bodies_far_away_have_fewer_triangles() {
+        let ball = Arc::new(Mesh::ball(0.4).unwrap());
+        let bodies = bodies(&field(&ball));
+        let triangles = |points: f32| {
+            let detail = Detail {
+                eye: Vec3::ZERO,
+                points,
+                near: 0.0,
+            };
+            let runs = bodies.within(&Space::default(), Some(&detail));
+            assert_eq!(count(&runs), 10_000);
+            runs.iter().map(|run| run.mesh.triangle_count()).max()
+        };
+        assert_eq!(triangles(1_000.0), Some(ball.triangle_count()));
+        assert!(triangles(20.0) < Some(ball.triangle_count() / 3));
+        assert!(triangles(1.0) < triangles(20.0));
+    }
+
+    #[test]
+    fn spd003_poses_move_only_what_they_name() {
+        let mut scene = field(&Arc::new(Mesh::cuboid([0.5; 3]).unwrap()));
+        let mut kept = bodies(&scene);
+        let pose = Pose3 {
+            at: [1.5, 2.0, 3.0],
+            turn: [0.0, 0.0, 0.0, 1.0],
+        };
+        let wrong = Pose3 {
+            at: [f32::NAN; 3],
+            ..pose
+        };
+        let before = scene.revision();
+        assert!(scene.set_poses(9_999, &[pose; 2]).is_err());
+        assert!(scene.set_poses(usize::MAX, &[pose; 2]).is_err());
+        assert!(scene.set_poses(5, &[pose, wrong]).is_err());
+        assert_eq!(scene.revision(), before);
+        scene.set_poses(5, &[pose; 3]).unwrap();
+        let tokens = SceneTokens::derive(&Kit::neutral(false));
+        kept.follow(&scene, &tokens, 0, None);
+        let (_, changed) = &kept.before;
+        assert!(changed.iter().map(ExactSizeIterator::len).sum::<usize>() < 200);
+        let there = |own: &&Instance3| own.rows.map(|row| row[3]) == pose.at;
+        assert_eq!(kept.instances.iter().filter(there).count(), 3);
+    }
+
+    #[test]
+    fn spd004_the_same_objects_set_again_are_a_change() {
+        let mut scene = field(&Arc::new(Mesh::cuboid([0.5; 3]).unwrap()));
+        let (before, objects) = (scene.revision(), scene.objects().to_vec());
+        scene.set(objects.clone()).unwrap();
+        assert!(scene.changed(before).is_some());
+        scene.set(objects.into_iter().rev().collect()).unwrap();
+        assert!(scene.changed(before).is_none());
     }
 }

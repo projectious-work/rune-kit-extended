@@ -114,6 +114,62 @@ Mean of 120 steps, in milliseconds. The results with one and with four threads w
 
 A tree of 100,000 nodes: a frame 2.98, a frame between two others 1.71, taking over the places of 10,000 bodies 2.45.
 
+## Large scenes
+
+The example `scene-speed` (`scene-speed@v1`; roadmap F-161) plays scenes without a window and gives the median of each
+part of a frame. Start it with `scripts/scene-gallery.sh speed`; the result goes to `target/scene-speed.txt`.
+
+- **view** is the time of the library for a frame: what changed, what shows and the work for the graphics card. **host**
+  is the time in which the example moves its objects, **paint** that of Rune.
+
+### Before and after, in the cloud, not evidence
+
+2027-01-01: release build on a cloud computer without a graphics card, 15 frames each. The times of the processor show
+what the work saves. They say nothing about the Mac, where the same run is still to be made.
+
+| scene | view before, ms | view after, ms |
+|---|---|---|
+| 3D, 10,000 cubes | 2.67 | 0.80 |
+| 3D, 100,000 cubes | 22.08 | 0.86 |
+| 3D, 100,000 cubes, camera among them | 18.38 | 0.82 |
+| 3D, 10,000 moving cubes | 2.44 | 1.52 |
+| 3D, 100,000 cubes, 100 of them moving | 21.68 | 1.22 |
+| 2D, 10,000 figures | 3.78 | 0.40 |
+| 2D, 100,000 figures | 21.87 | 0.93 |
+| 2D, 10,000 moving figures | 4.09 | 2.70 |
+
+With `set_poses` instead of `set`, moving 10,000 cubes takes the host 0.53 ms instead of 2.85 ms.
+
+The work of the graphics card was compared with a program that stands in for one (SwiftShader, 2400 x 1600 pixels), so
+only the ratio counts: 10,000 balls 4.5 times as fast, a surface with 1,000,000 triangles 2.5 times, 1,000,000 points
+1.6 times.
+
+### Beside the best renderers
+
+Their figures come from other computers and other scenes, so they show the distance only roughly.
+
+| renderer | published figure | here |
+|---|---|---|
+| [Bevy 0.16](https://bevy.org/news/bevy-0-16/) | Large still scenes: 127,515 objects cost 0.1 ms for their places (M4 Max); the city "Caldera" takes 10.2 ms a frame | 100,000 still cubes cost 0.86 ms of the processor, for everything that the view does (cloud) |
+| [Zed](https://zed.dev/blog/120fps) | 120 frames/s, so 8.3 ms a frame | 1,000,000 points and 100,000 objects are meant for 8.3 ms (`scene-speed@v1`); not yet measured on the Mac |
+
+What they do in the same way: leave out groups that do not show, draw far things in a simpler form, send only what
+changed, and draw equal bodies in one call. What is missing here:
+
+- **The graphics card chooses what it draws.** Bevy lets it leave out what stands behind something else. This needs
+  compute shaders, which WebGL2 does not have; as an extra path for other computers it would pay for scenes with millions
+  of bodies, many of them hidden.
+- **Work on several cores.** The view works on one. At about 1 ms a frame this is no limit yet.
+
+## Pages of the gallery
+
+`cargo run --release --example gallery_speed --all-features` builds each page and example anew in every frame, as while
+somebody types or drags. A page at rest costs nothing.
+
+2027-01-01, in the cloud, not evidence: all 324 pages and examples stay below 16.7 ms, 1200 x 800 points at scale 2.0.
+Most take about 4 ms. The slowest is the table with 100,000 orders from a provider with 11 ms (14.2 ms before its keys
+were built faster), then the data table with 6.8 ms.
+
 ## Building blocks for games
 
 The times that `pathfinding`, `particles` and `scene-light` promise, each the slowest of several runs. Repeat them with:

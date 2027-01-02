@@ -11,6 +11,7 @@ use rune::wgpu::util::DeviceExt;
 use super::pipelines::Pipelines;
 use super::surfaces::Surfaces;
 use crate::draw::bodies::Bodies;
+use crate::draw::clouds::{Cloud3, DOMES, order};
 use crate::draw::flat::{Drawing2, Sheet, Shift};
 use crate::draw::solid::{Drawing3, Instance3, Run, View};
 use crate::flat::Picture;
@@ -18,7 +19,7 @@ use crate::solid::{Mesh, Points};
 use crate::stage::Drawing;
 
 /// The bytes of the shaders' `Cloud`.
-const CLOUD_BYTES: u64 = 96;
+const CLOUD_BYTES: u64 = 112;
 
 /// A buffer that grows when it has to.
 pub(super) struct Growing {
@@ -252,6 +253,8 @@ pub(super) struct Buffers {
     posed: Option<u64>,
     dots: Growing,
     clouds: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    /// Which of them each part of the clouds takes.
+    cloud_uses: Vec<usize>,
     cloud_layout: wgpu::BindGroupLayout,
 }
 
@@ -294,6 +297,7 @@ impl Buffers {
             posed: None,
             dots: Growing::new(vertex),
             clouds: Vec::new(),
+            cloud_uses: Vec::new(),
             cloud_layout: pipelines.bodies.cloud_layout.clone(),
         }
     }
@@ -328,8 +332,11 @@ impl Buffers {
         self.dots.slice()
     }
 
-    pub(super) fn cloud(&self, at: usize) -> Option<&wgpu::BindGroup> {
-        self.clouds.get(at).map(|(_, group)| group)
+    /// What the shaders know of a part of the clouds, by its number among all parts.
+    pub(super) fn cloud(&self, part: usize) -> Option<&wgpu::BindGroup> {
+        self.clouds
+            .get(*self.cloud_uses.get(part)?)
+            .map(|(_, group)| group)
     }
 
     pub(super) fn write(&mut self, f: &mut PaintFrame<'_>, drawing: &Drawing) {
@@ -408,21 +415,45 @@ impl Buffers {
     }
 
     fn write_clouds(&mut self, f: &mut PaintFrame<'_>, drawing: &Drawing3) {
-        while self.clouds.len() < drawing.clouds.len() {
+        let all = drawing.clouds.iter();
+        let uses = all.flat_map(|cloud| cloud.balls.iter().map(move |balls| (cloud, balls)));
+        let mut written: Vec<(u32, f32)> = Vec::new();
+        self.cloud_uses.clear();
+        for (cloud, balls) in uses {
+            let same = (cloud.own, balls.grow);
+            let known = written.iter().position(|own| *own == same);
+            let at = known.unwrap_or(written.len());
+            if known.is_none() {
+                written.push(same);
+                self.write_cloud(f, at, drawing, cloud, balls.grow);
+            }
+            self.cloud_uses.push(at);
+        }
+    }
+
+    /// Writes what the shaders know of a cloud whose balls grow by a factor.
+    fn write_cloud(
+        &mut self,
+        f: &mut PaintFrame<'_>,
+        at: usize,
+        drawing: &Drawing3,
+        cloud: &Cloud3,
+        grow: f32,
+    ) {
+        if self.clouds.len() <= at {
             let buffer = uniform(f.device, CLOUD_BYTES);
             let group = group(f.device, &self.cloud_layout, buffer.as_entire_binding());
             self.clouds.push((buffer, group));
         }
-        for ((buffer, _), (_, at)) in self.clouds.iter().zip(&drawing.clouds) {
-            let Some(own) = drawing.instances.get(*at as usize) else {
-                continue;
-            };
-            let color = |bytes: [u8; 4]| bytes.map(|part| f32::from(part) / 255.0);
-            let [x, y, z] = own.rows;
-            let extra = [own.opacity, own.grow, 0.0, 0.0];
-            let data = [x, y, z, color(own.low), color(own.high), extra];
-            f.write_buffer(buffer, 0, bytemuck::cast_slice(&data));
-        }
+        let own = drawing.instances.get(cloud.own as usize);
+        let (Some(own), Some((buffer, _))) = (own, self.clouds.get(at)) else {
+            return;
+        };
+        let color = |bytes: [u8; 4]| bytes.map(|part| f32::from(part) / 255.0);
+        let [x, y, z] = own.rows;
+        let extra = [own.opacity, own.grow * grow, 0.0, 0.0];
+        let data = [x, y, z, color(own.low), color(own.high), extra, cloud.eye];
+        f.write_buffer(buffer, 0, bytemuck::cast_slice(&data));
     }
 }
 
@@ -520,17 +551,14 @@ pub(super) struct Kept<T> {
 pub(super) struct Uploads {
     frame: u64,
     meshes: HashMap<u64, Kept<MeshBuffers>>,
-    points: HashMap<u64, Kept<(wgpu::Buffer, u32)>>,
+    points: HashMap<u64, Kept<wgpu::Buffer>>,
     pictures: HashMap<u64, Kept<wgpu::BindGroup>>,
     /// One white pixel, for figures without a picture.
     white: wgpu::BindGroup,
-    /// Balls for clouds with few, more and many points.
-    balls: Vec<MeshBuffers>,
+    /// The domes of clouds, from the coarsest to the finest.
+    domes: Vec<MeshBuffers>,
     pub(super) surfaces: Surfaces,
 }
-
-/// Up to how many points each of the balls is for; the last is for all others.
-const BALLS: [(usize, u32, u32); 3] = [(2_000, 20, 10), (50_000, 10, 6), (usize::MAX, 5, 3)];
 
 /// After how many frames without use something is dropped.
 const KEEP: u64 = 240;
@@ -541,9 +569,9 @@ impl Uploads {
         queue: &wgpu::Queue,
         pipelines: &Pipelines,
     ) -> Uploads {
-        let balls = BALLS.iter().filter_map(|(_, sides, rings)| {
-            let ball = Mesh::rough_ball(1.0, *sides, *rings).ok()?;
-            Some(MeshBuffers::new(device, &ball))
+        let domes = DOMES.iter().filter_map(|dome| {
+            let mesh = Mesh::dome(dome.sides, dome.rings).ok()?;
+            Some(MeshBuffers::new(device, &mesh))
         });
         Uploads {
             frame: 0,
@@ -551,7 +579,7 @@ impl Uploads {
             points: HashMap::new(),
             pictures: HashMap::new(),
             white: picture(device, queue, pipelines, [1, 1], &[255; 4]),
-            balls: balls.collect(),
+            domes: domes.collect(),
             surfaces: Surfaces::new(device, queue, &pipelines.bodies),
         }
     }
@@ -595,7 +623,7 @@ impl Uploads {
                 for run in runs(drawing) {
                     mark(&mut self.meshes, run.mesh.number(), frame);
                 }
-                for (points, _) in &drawing.clouds {
+                for points in drawing.clouds.iter().map(|cloud| &cloud.points) {
                     mark(&mut self.points, points.number(), frame);
                 }
             }
@@ -624,7 +652,7 @@ impl Uploads {
                             frame,
                         });
                 }
-                for (points, _) in &drawing.clouds {
+                for points in drawing.clouds.iter().map(|cloud| &cloud.points) {
                     self.points.entry(points.number()).or_insert_with(|| Kept {
                         item: cloud(f.device, points),
                         frame,
@@ -638,9 +666,8 @@ impl Uploads {
         self.meshes.get(&number).map(|kept| &kept.item)
     }
 
-    pub(super) fn points(&self, number: u64) -> Option<(&wgpu::Buffer, u32)> {
-        let kept = self.points.get(&number)?;
-        Some((&kept.item.0, kept.item.1))
+    pub(super) fn points(&self, number: u64) -> Option<&wgpu::Buffer> {
+        self.points.get(&number).map(|kept| &kept.item)
     }
 
     pub(super) fn picture(&self, picture: Option<&Picture>) -> &wgpu::BindGroup {
@@ -648,10 +675,9 @@ impl Uploads {
         kept.map_or(&self.white, |kept| &kept.item)
     }
 
-    /// The ball for a cloud with this many points.
-    pub(super) fn ball(&self, count: usize) -> Option<&MeshBuffers> {
-        let at = BALLS.iter().position(|(most, ..)| count <= *most)?;
-        self.balls.get(at)
+    /// The mesh of one of [`DOMES`].
+    pub(super) fn dome(&self, number: usize) -> Option<&MeshBuffers> {
+        self.domes.get(number)
     }
 }
 
@@ -669,12 +695,15 @@ pub(super) fn mark<K: Eq + Hash, T>(all: &mut HashMap<K, Kept<T>>, number: K, fr
     }
 }
 
-fn cloud(device: &wgpu::Device, points: &Points) -> (wgpu::Buffer, u32) {
-    let places = points.places.iter().zip(&points.values);
-    let data: Vec<[f32; 4]> = places.map(|([x, y, z], v)| [*x, *y, *z, *v]).collect();
+fn cloud(device: &wgpu::Device, points: &Points) -> wgpu::Buffer {
+    let place = |at: u32| {
+        let at = at as usize;
+        let [x, y, z] = points.places.get(at).copied().unwrap_or_default();
+        [x, y, z, points.values.get(at).copied().unwrap_or_default()]
+    };
+    let data: Vec<[f32; 4]> = order(points).into_iter().map(place).collect();
     let contents = bytemuck::cast_slice(&data);
-    let buffer = filled(device, contents, wgpu::BufferUsages::VERTEX);
-    (buffer, data.len() as u32)
+    filled(device, contents, wgpu::BufferUsages::VERTEX)
 }
 
 fn picture(

@@ -1,7 +1,6 @@
 //! `DataGrid`: draws a [`DataGridState`] with Rune's table and turns input into events.
 
 use crate::view::tokens::Readable;
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -283,7 +282,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             move |s: &S| &(get.get)(s).table,
             move |s: &mut S| &mut (get_mut.get_mut)(s).table,
             move |s: &S| (len.get)(s).line_count(),
-            move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).into_owned()),
+            move |s: &S, line| (ids.get)(s).line_key(line),
         )
         .name(self.name)
         .selectable_cells(true)

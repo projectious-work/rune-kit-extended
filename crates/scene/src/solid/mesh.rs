@@ -1,11 +1,12 @@
 //! Triangles and clouds of points, checked once and then shared.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
 
 use super::next_revision;
+use super::tree::{Box3, Tree};
 use crate::error::{SceneError, check};
 
 /// The most corners of one mesh and the most points of one cloud.
@@ -15,7 +16,7 @@ pub const MAX_TRIANGLES: usize = 4_000_000;
 
 /// The triangles of an object. Share it with an `Arc` between objects that look alike: they are
 /// drawn together.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct Mesh {
     pub(crate) positions: Vec<[f32; 3]>,
     /// The direction of the surface at each corner, for the light.
@@ -37,9 +38,20 @@ pub struct Mesh {
     bounds: [[f32; 3]; 2],
     /// Coarser meshes of the same body, each with how far it is off at most, from the finest on.
     levels: Vec<(f32, Arc<Mesh>)>,
+    /// Boxes around its triangles, once somebody looks for one on a ray.
+    tree: OnceLock<Tree>,
     number: u64,
 }
 
+/// A mesh is the same as its copies. Every change gives it a new number.
+impl PartialEq for Mesh {
+    fn eq(&self, other: &Mesh) -> bool {
+        self.number == other.number
+    }
+}
+
+/// From how many triangles on a mesh gets boxes around them.
+const MANY: usize = 128;
 /// How many points of the view a coarser mesh may differ from the real one.
 const OFF: f32 = 0.25;
 
@@ -144,6 +156,7 @@ impl Mesh {
             outward: Vec::new(),
             triangles,
             levels: Vec::new(),
+            tree: OnceLock::new(),
             uvs: Vec::new(),
             colors: Vec::new(),
             skin: None,
@@ -199,6 +212,7 @@ impl Mesh {
     pub fn with_uvs(mut self, uvs: Vec<[f32; 2]>) -> Result<Mesh, SceneError> {
         check(uvs.as_flattened(), "a mesh")?;
         self.uvs = self.spread(uvs)?;
+        self.levels.clear();
         self.number = next_revision();
         Ok(self)
     }
@@ -208,6 +222,7 @@ impl Mesh {
     /// not count yet.
     pub fn with_colors(mut self, colors: Vec<[u8; 4]>) -> Result<Mesh, SceneError> {
         self.colors = self.spread(colors)?;
+        self.levels.clear();
         self.number = next_revision();
         Ok(self)
     }
@@ -254,8 +269,55 @@ impl Mesh {
             weights,
             boxes,
         });
+        self.levels.clear();
         self.number = next_revision();
         Ok(self)
+    }
+
+    /// Gives it coarser meshes of the same body for views in which it is small. Each comes with how
+    /// far it is off at most, in units of the mesh, and they go from the finest to the coarsest. A
+    /// view takes the coarsest one that is off by less than a quarter of a point there. The balls,
+    /// cylinders, cones, arrows and large surfaces of this crate have some already.
+    ///
+    /// Call it last: a change of the mesh drops them.
+    pub fn with_levels(mut self, levels: Vec<(f32, Mesh)>) -> Result<Mesh, SceneError> {
+        let mut last = 0.0;
+        for (off, mesh) in &levels {
+            check(&[*off], "a mesh")?;
+            let moves =
+                mesh.has_skin() == self.has_skin() && mesh.joint_count() <= self.joint_count();
+            if *off < last || !moves {
+                let reason = "coarser meshes go from the finest on and follow no other joints";
+                return Err(SceneError::BadShape { reason });
+            }
+            last = *off;
+        }
+        let shared = |(off, mesh)| (off, Arc::new(mesh));
+        self.levels = levels.into_iter().map(shared).collect();
+        self.number = next_revision();
+        Ok(self)
+    }
+
+    /// The boxes around its triangles, if it has so many that they help.
+    pub(crate) fn tree(&self) -> Option<&Tree> {
+        if self.triangles.len() < MANY {
+            return None;
+        }
+        let corner = |at: u32| {
+            let at = self.positions.get(at as usize).copied();
+            Vec3::from(at.unwrap_or_default())
+        };
+        Some(self.tree.get_or_init(|| {
+            Tree::new(self.triangles.len(), |at| {
+                let [a, b, c] = self
+                    .triangles
+                    .get(at)
+                    .copied()
+                    .unwrap_or_default()
+                    .map(corner);
+                [a.min(b).min(c), a.max(b).max(c)]
+            })
+        }))
     }
 
     /// The smallest box around it: its lowest and its highest corner.
@@ -293,13 +355,22 @@ impl Mesh {
 }
 
 /// Many places with a value each, drawn as small balls of one size.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct Points {
     pub(crate) places: Vec<[f32; 3]>,
     pub(crate) values: Vec<f32>,
     pub(crate) radius: f32,
     bounds: [[f32; 3]; 2],
+    /// Boxes around the balls, once somebody draws them or looks for one on a ray.
+    tree: OnceLock<Tree>,
     number: u64,
+}
+
+/// Points are the same as their copies.
+impl PartialEq for Points {
+    fn eq(&self, other: &Points) -> bool {
+        self.number == other.number
+    }
 }
 
 impl std::fmt::Debug for Points {
@@ -334,6 +405,7 @@ impl Points {
             values: values.unwrap_or_else(|| vec![0.0; places.len()]),
             places,
             radius,
+            tree: OnceLock::new(),
             number: next_revision(),
         })
     }
@@ -341,6 +413,15 @@ impl Points {
     /// The smallest box around all balls.
     pub fn bounds(&self) -> [[f32; 3]; 2] {
         self.bounds
+    }
+
+    /// The boxes around the balls.
+    pub(crate) fn tree(&self) -> &Tree {
+        let ball = |at: usize| -> Box3 {
+            let place = Vec3::from(self.places.get(at).copied().unwrap_or_default());
+            [place - self.radius, place + self.radius]
+        };
+        self.tree.get_or_init(|| Tree::new(self.places.len(), ball))
     }
 
     /// The places in the order in which they were given.
