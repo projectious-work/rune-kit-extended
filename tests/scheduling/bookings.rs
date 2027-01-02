@@ -3,7 +3,7 @@
 use rune_kit_extended::model::base::{Applied, Id};
 use rune_kit_extended::model::schedule::{Appointment, Bookable, OccurrenceId, Schedule};
 use rune_kit_extended::rune::render::cpu_boot::attach_text;
-use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, TouchPhase, col};
 use rune_kit_extended::view::schedule::{
     BookingEvent, BookingState, BookingView, BookingZoom, ScheduleProposal,
 };
@@ -300,11 +300,34 @@ fn rsc023_the_keys_and_buttons_move_a_booking() {
     assert_eq!(proposal.change.after, times((2, 10, 0), (2, 11, 45)));
 }
 
+/// A finger that lands on an element, moves it so far to the side, rests and is lifted.
+fn pan(rt: &mut Runtime<App>, key: &str, by: f32) {
+    let [x, y] = middle(rt, key);
+    let moved = (1..=10_u8).map(|step| (TouchPhase::Moved, f32::from(step) / 10.0));
+    let all = std::iter::once((TouchPhase::Started, 0.0))
+        .chain(moved)
+        .chain([(TouchPhase::Moved, 1.0), (TouchPhase::Ended, 1.0)]);
+    for ((phase, part), time) in all.zip([
+        0.0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.14, 0.16, 0.18, 0.2, 0.6, 0.8,
+    ]) {
+        rt.touch(1, phase, x + by * part, y, time);
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+    settle(rt);
+}
+
 #[test]
 fn rsc024_a_finger_pans_until_a_booking_is_chosen_and_has_room() {
     let mut rt = run(app(PHONE));
-    drag(&mut rt, REVIEW, [40.0, 0.0]);
-    assert_eq!(proposals(&mut rt), []);
+    // The view goes along with the finger and no further, also from the edge of the view.
+    for by in [18.0, -40.0] {
+        let before = place(&rt, REVIEW)[0];
+        pan(&mut rt, REVIEW, by);
+        assert_eq!(proposals(&mut rt), []);
+        let moved = (place(&rt, REVIEW)[0] - before) / by;
+        assert!((0.4..=1.05).contains(&moved), "{moved} of {by}");
+    }
     click(&mut rt, REVIEW);
     for act in ["move", "end"] {
         let [x, _, w, h] = place(&rt, &format!("plan/edit/{act}"));
