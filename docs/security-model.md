@@ -114,8 +114,8 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 3. **Measured limits.** `paragraph_effort` is a measure for the fonts and the Rune revision that this library is tested
    with. Scripts for which a computer has no font take the longest; the limits count on that. Where only a very
    large font has a script, everyday text in it can take more than half a second for each page that is scrolled,
-   and in a window that fills a large screen more than a second. An application that shows text from others in
-   elements of its own has to limit it itself.
+   and on single pages, or in a window that fills a large screen, more than a second. An application that shows
+   text from others in elements of its own has to limit it itself.
 4. **Scripts with very many marks.** Long documents, from a few thousand letters on, are refused in Shan, in Khün in the
    Tai Tham script, and in Sanskrit with the accents of the Vedas. Their texts have as many marks on each letter as the
    prepared documents that stop the window while it scrolls. Applications for them have to split such a document.
