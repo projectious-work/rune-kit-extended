@@ -117,7 +117,7 @@ pub(super) fn menu_submenu_small_window(s: &G, k: &Kit, layer: &mut Vec<El>) -> 
                         .on_press(|s: &mut G| s.flip("submenu-short"))
                         .build(k),
                 )
-                .child(text(format!("Picked: {picked}")).font(k.ty.small).color(k.c.text_muted)),
+                .child(text(format!("Picked: {picked}")).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted)),
         )
         .child(trigger)
 }
@@ -171,5 +171,5 @@ pub(super) fn menu_field_menu_fallback(s: &G, k: &Kit, layer: &mut Vec<El>) -> E
         .gap(12.0)
         .child(field)
         .child(row().gap(8.0).center_y().child(preview))
-        .child(text(status).font(k.ty.small).color(k.c.text_muted))
+        .child(text(status).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted))
 }

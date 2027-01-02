@@ -1,5 +1,6 @@
 //! `SavedViews`: arrangements of a grid under a name (`saved-views`). The host keeps the list.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, KeyEvent, TextEdit, Tx, col, row, text};
@@ -191,6 +192,7 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
         };
         let note = note.map(|words| {
             text(words.clone())
+                .readable(kit)
                 .key(format!("{}/views/lost", state.key))
                 .role("status")
                 .font(caption(kit))
@@ -416,6 +418,7 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
                 NameRefusal::TooLong => texts.view_name_long.clone(),
                 NameRefusal::Taken => texts.view_name_taken.clone(),
             })
+            .readable(kit)
             .key(format!("{}/views/refused", state.key))
             .role("alert")
             .font(caption(kit))

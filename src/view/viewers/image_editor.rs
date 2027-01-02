@@ -1,5 +1,6 @@
 //! `ImageEditor`: cut, turn and mark an image (`image-editing`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -443,6 +444,7 @@ fn options<S: 'static>(
         None => help(messages, tool).clone(),
     };
     let help = text(words)
+        .readable(kit)
         .key(format!("{}/help", link.key))
         .role("status")
         .live_region(LiveRegion::Polite)

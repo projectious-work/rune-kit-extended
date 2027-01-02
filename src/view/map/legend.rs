@@ -1,5 +1,6 @@
 //! The legend: the classes of values with their colors, and what a circle and a line stand for.
 
+use crate::view::tokens::Readable;
 use rune::{El, el, row, text};
 use rune_kit::Kit;
 
@@ -14,6 +15,7 @@ const SIGN: [f32; 2] = [16.0, 12.0];
 
 fn words_of(kit: &Kit, said: String) -> El {
     text(name(&said))
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()
@@ -21,6 +23,7 @@ fn words_of(kit: &Kit, said: String) -> El {
 
 fn heading(kit: &Kit, said: &str) -> El {
     text(name(said))
+        .readable(kit)
         .font(overline(kit))
         .color(kit.c.text_base)
         .single_line()

@@ -10,9 +10,9 @@ The [gallery](../gallery.md) shows the components in your browser.
 
 ## Cargo features
 
-{{< callout type="info" title="Ahead of v0.2.1" >}}
+{{< callout type="info" title="Ahead of v0.2.2" >}}
 This table describes the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
-under "Unreleased" what is not in v0.2.1.
+under "Unreleased" what is not in v0.2.2.
 {{< /callout >}}
 
 No feature is on by default. Each one turns on the features it needs.
@@ -80,12 +80,12 @@ cargo doc -p rune-kit-extended --no-deps --open
 
 ## Compatibility
 
-[`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.1/compatibility.toml)
-names the Rune revision, the Rust version and how far each platform was tested. v0.2.1
+[`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.2/compatibility.toml)
+names the Rune revision, the Rust version and how far each platform was tested. v0.2.2
 needs Rune `6e57ad774e94b3409cd24ba138678b43e7e9ff5a` and Rust 1.99.1.
 
 ## Design tokens
 
-The [token contract](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.1/docs/token-contract.md)
+The [token contract](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.2/docs/token-contract.md)
 lists every token with its purpose, unit and default. The
 [architecture](architecture.md#design-tokens) explains how a theme overrides them.

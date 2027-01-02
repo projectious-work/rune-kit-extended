@@ -1,5 +1,6 @@
 //! The question before a version is restored, and what the host says about it.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit, glyphs};
 
@@ -52,6 +53,7 @@ pub(super) fn ask<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, layer: &mut Vec<
         .body_padded(true)
         .child(
             text(messages.history_ask_detail.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base)
                 .wrap()
@@ -102,6 +104,8 @@ pub(super) fn notice(state: &VersionHistoryState, kit: &Kit, messages: &Messages
                 text(words)
                     .font(kit.ty.body)
                     .color(kit.c.text_base)
+                    .selectable(true)
+                    .selection_color(kit.selection())
                     .wrap()
                     .self_stretch(),
             ),

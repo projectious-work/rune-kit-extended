@@ -1,5 +1,6 @@
 //! The lines of a log, of which only those in view are built.
 
+use crate::view::tokens::Readable;
 use rune::{
     El, GrowthSpec, Key, KeyEvent, ScrollPos, ScrollSpec, TextHighlight, Tx, TxHandler, col, icon,
     row, text,
@@ -116,10 +117,12 @@ impl Rows {
             .into_iter()
             .map(|range| TextHighlight::new(range, kit.c.warning.bg));
         let words = text(shown)
+            .readable(kit)
             .font(roles.style(roles.code))
             .color(kit.c.text_base)
             .text_highlights(marks)
             .single_line()
+            .truncate()
             .min_w(0.0)
             .shrink();
         let row = row()
@@ -146,10 +149,12 @@ impl Rows {
         let (glyph, sign, ink) = level_look(kit, line.level());
         let sign = icon(glyph, layout.icon.small).color(sign);
         let level = quiet(kit, level_name(&self.messages, line.level())).color(ink);
+        let level = level.single_line().truncate().min_w(0.0);
         // The message comes first, so that the others take nothing from it.
         let mut texts = RowTexts::new();
         let message = self.message(line, &mut texts);
-        let source = quiet(kit, texts.next(line.source())).single_line();
+        let source = quiet(kit, texts.next(line.source()));
+        let source = source.single_line().truncate();
         // Figures of one width keep the columns in line.
         let time = quiet(kit, texts.next(line.time()))
             .single_line()
@@ -174,7 +179,7 @@ impl Rows {
                 .w(width * LEVEL)
                 .items_center()
                 .gap(layout.space.related)
-                .children([sign, level]);
+                .children([sign, level.shrink()]);
             row()
                 .grow(1.0)
                 .min_w(0.0)

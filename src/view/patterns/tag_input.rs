@@ -1,5 +1,6 @@
 //! `TagInput`: a list of short texts that the user adds and removes (`advanced-inputs`).
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -450,6 +451,7 @@ impl<'a> TagInput<'a> {
             .border(layout.shape.line, kit.c.border_base)
             .child(
                 text(tag.to_string())
+                    .readable(kit)
                     .font(kit.ty.body)
                     .color(kit.c.text_base),
             )
@@ -472,7 +474,12 @@ impl<'a> TagInput<'a> {
                 .radius(layout.shape.control)
                 .focusable(false)
                 .preserve_focus_on_press(true)
-                .child(text(tag.clone()).font(kit.ty.body).color(kit.c.text_base));
+                .child(
+                    text(tag.clone())
+                        .readable(kit)
+                        .font(kit.ty.body)
+                        .color(kit.c.text_base),
+                );
             if chosen == Some(at) {
                 line = line
                     .fill(kit.c.hover)

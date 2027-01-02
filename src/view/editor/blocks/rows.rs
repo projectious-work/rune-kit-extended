@@ -1,5 +1,6 @@
 //! One block of the document.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::edit::RichStyle;
@@ -107,6 +108,7 @@ impl<S: 'static> Rows<S> {
                 let words = self.words(state, field, &block.kind, room);
                 let name = (!language.is_empty()).then(|| {
                     text(language.clone())
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_muted)
                         .single_line()
@@ -172,6 +174,7 @@ impl<S: 'static> Rows<S> {
         let sign = |words: String| {
             let roles = text_roles(kit);
             text(words)
+                .readable(kit)
                 .font(roles.style(roles.body))
                 .color(kit.c.text_muted)
                 .a11y_hidden()
@@ -441,6 +444,7 @@ impl<S: 'static> Rows<S> {
             .child(icon(&super::super::icons::IMAGE, layout.icon.regular).color(kit.c.icon_muted))
             .child(
                 text(words.clone())
+                    .readable(kit)
                     .font(kit.ty.ui)
                     .color(kit.c.text_muted)
                     .wrap(),

@@ -1,5 +1,6 @@
 //! `RepeatField`: how something repeats, chosen without a rule to type (`REC-030` to `REC-034`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Tx, TxHandler, col, row, text};
@@ -122,6 +123,7 @@ impl<S: 'static> RepeatField<S> {
         let said = self.words.rule(&rule);
         out.child(self.end(kit, &rule)).child(
             text(said)
+                .readable(kit)
                 .key(format!("{}/said", self.key))
                 .role("status")
                 .font(caption(kit))
@@ -151,6 +153,7 @@ impl<S: 'static> RepeatField<S> {
     /// A label above its controls.
     fn labelled(kit: &Kit, label: &str, controls: El) -> El {
         let label = text(label.to_owned())
+            .readable(kit)
             .font(kit.ty.ui_medium)
             .color(kit.c.text_base)
             .single_line()
@@ -222,6 +225,7 @@ impl<S: 'static> RepeatField<S> {
         };
         let layout = measures(kit);
         let value = text(shown)
+            .readable(kit)
             .key(format!("{}/{name}/value", self.key))
             .role("status")
             .font(kit.ty.ui)

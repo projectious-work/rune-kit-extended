@@ -5,6 +5,7 @@ mod formulas;
 mod grab;
 mod inks;
 
+use crate::view::tokens::Readable;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
@@ -610,7 +611,10 @@ impl<S: 'static> DrawingView<S> {
             if drawing.has_formulas_in_names() {
                 formulas::line(&said, caption(kit), kit.c.text_base, kit).wrap()
             } else {
-                text(brief(said)).font(caption(kit)).color(kit.c.text_base)
+                text(brief(said))
+                    .readable(kit)
+                    .font(caption(kit))
+                    .color(kit.c.text_base)
             }
             .key(format!("{}/summary", state.key))
             .role("status"),
@@ -687,6 +691,7 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
                     words.push(
                         placed(*rect).child(
                             text(room.text(short(said)))
+                                .readable_by(color)
                                 .font(letters.at_scale(*style, scale))
                                 .color(color)
                                 .single_line()

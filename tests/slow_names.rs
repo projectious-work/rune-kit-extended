@@ -19,21 +19,25 @@
     feature = "viewers"
 ))]
 
+use std::rc::Rc;
 use std::time::Instant as Clock;
 
 use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
 use rune_kit_extended::model::chart::{
-    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, FlowGraph, FlowLink,
-    FlowNode, Funnel, Gauge, Goal, GoalBand, Goals, Hierarchy, HierarchyItem, Horizon, Marimekko,
-    Pie, PieSlice, Polar, PolarMark, PolarSeries, Quality, Radar, RadarAxis, Record, Records,
-    Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, Ternary,
-    TernaryPoint, Variable, Xy, XySeries,
+    Audit, AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, FlowGraph,
+    FlowLink, FlowNode, Funnel, Gauge, Goal, GoalBand, Goals, Hierarchy, HierarchyItem, Horizon,
+    Marimekko, Pie, PieSlice, Polar, PolarMark, PolarSeries, Quality, Radar, RadarAxis, Record,
+    Records, Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup,
+    Ternary, TernaryPoint, Variable, Xy, XySeries,
 };
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
+};
+use rune_kit_extended::model::form::{
+    ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn, RecordList,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -57,7 +61,7 @@ use rune_kit_extended::view::biology::{NotationView, PhylogenyState};
 use rune_kit_extended::view::canvas::{CanvasState, CanvasView};
 use rune_kit_extended::view::charts::{
     HierarchyChart, HierarchyKind, HierarchyState, SankeyChart, SankeyState, SpecialChart,
-    SpecialState,
+    SpecialState, delivery_notes,
 };
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
@@ -75,8 +79,8 @@ use rune_kit_extended::view::operations::{
     Usage,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, KanbanBoard, SourceDraft,
-    SourceEditor,
+    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, Form as FormView, FormEdits,
+    KanbanBoard, RecordDraft, RecordPicker, SourceDraft, SourceEditor,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
@@ -746,6 +750,108 @@ fn others(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+type Deeds = (NoticeClock, Vec<Activity>, ActivityState);
+
+/// So many steps of `instant` are more than a day.
+const DAYS: usize = 30;
+
+fn history(h: &Host<Deeds>) -> El {
+    let (clock, all, state) = &h.state;
+    let mut layer = Vec::new();
+    let history = ActivityHistory::<Host<Deeds>>::new("a", all, clock, |h| &mut h.state.2)
+        .build(state, &h.kit, &mut layer);
+    rune_kit::root(history, layer)
+}
+
+type Fields = (FormState, FormEdits);
+type Picked = (Rc<RecordList>, RecordDraft);
+
+/// A list that opens and a field that finds a record, both of data with such names.
+fn choices(text: &str) -> [Option<String>; 2] {
+    let text = &text[..text.floor_char_boundary(4_000)];
+    let options = (0..300).map(|at| ChoiceOption {
+        id: Id::new(format!("o{at}")),
+        label: format!("{at} {text}"),
+    });
+    let list = FieldSpec::new("list", "List", FieldKind::List(options.collect()));
+    let form = FormState::new(vec![list]).unwrap();
+    let edits = FormEdits::new(&form);
+    let records = (0..300).map(|at| {
+        let cells = [format!("{at} {text}"), format!("{text} {at}")];
+        FormRecord::new(format!("r{at}"), cells)
+    });
+    let columns = vec![RecordColumn::new("Name"), RecordColumn::new("Place")];
+    let records = Rc::new(RecordList::new(columns, records.collect()).unwrap());
+    let list = draw_with(
+        "list of a form",
+        (form, edits),
+        |h| {
+            let mut layer = Vec::new();
+            let form = FormView::new("f", &h.state.0, &h.state.1)
+                .on_event(
+                    |h: &mut Host<Fields>| &mut h.state.1,
+                    |_: &mut Host<Fields>, _, _| {},
+                )
+                .build_in(&h.kit, &mut layer);
+            rune_kit::root(form, layer)
+        },
+        Some(["f/field/list/list-trigger", "f/field/list/list-option-o0"]),
+        &[-600.0],
+    );
+    let records = draw_with(
+        "records",
+        (records, RecordDraft::default()),
+        |h| {
+            let mut layer = Vec::new();
+            let picker = RecordPicker::new("r", "Record", &h.state.0, &h.state.1)
+                .on_event(
+                    |h: &mut Host<Picked>| &mut h.state.1,
+                    |_: &mut Host<Picked>, _, _| {},
+                )
+                .build(&h.kit, &mut layer);
+            rune_kit::root(picker, layer)
+        },
+        Some(["r-value-trigger", "r/list"]),
+        &[-600.0],
+    );
+    [list, records]
+}
+
+/// Longer lists than a view has room for, and a report of records with such names.
+fn long_lists(text: &str) -> Vec<Option<String>> {
+    let part = &text[..text.floor_char_boundary(1_000)];
+    // Each text differs, because one that was measured before is no work.
+    let deeds = |apart: usize, who: &str| {
+        let all = (0..1_000).map(|at| {
+            let (who, what) = (format!("{who}{at}"), format!("{at} {part}"));
+            let when = instant(at * apart);
+            Activity::new(format!("a{at}"), who, what, when).detail(format!("{part} {at}"))
+        });
+        let clock = NoticeClock::new(instant(1_000 * apart), Zone::utc());
+        (clock, all.collect::<Vec<_>>(), ActivityState::default())
+    };
+    let id = |at: usize| Id::new(format!("{at} {text}"));
+    let ids = |from: usize| (from..from + 12).map(id).collect::<Vec<_>>();
+    let audit = Audit {
+        reopened: ids(0),
+        without_start: ids(20),
+        without_points: ids(40),
+        ..Audit::default()
+    };
+    vec![
+        rolled("long history", deeds(1, "Mira"), history),
+        rolled("history of many days", deeds(DAYS, "Mira"), history),
+        draw_with(
+            "people of a history",
+            deeds(1, text),
+            history,
+            Some(["a/actor-trigger", "a/actor-option-all"]),
+            &[-600.0],
+        ),
+        draw("delivery", audit, |h| delivery_notes("d", &h.state, &h.kit)),
+    ]
+}
+
 /// Cards with all the texts that they can have, which come into view one after the other.
 fn catalog(text: &str) -> Option<String> {
     let resource = |at: usize| {
@@ -1219,6 +1325,8 @@ fn all(text: &str) {
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.extend(long_lists(text));
+    slow.extend(choices(text));
     slow.push(catalog(text));
     slow.push(log(text));
     slow.extend(conversation(text));

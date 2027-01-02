@@ -67,7 +67,7 @@ pub(super) fn menu_popup_menu_fallback(s: &G, k: &Kit, _layer: &mut Vec<El>) -> 
                 s.popup_menu_last = Some(picked.unwrap_or("(dismissed)").into());
             });
         })
-        .child(text("Right-click here for an app context menu (with Share submenu)").font(k.ty.small).color(k.c.text_base));
+        .child(text("Right-click here for an app context menu (with Share submenu)").selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_base));
     let selectable = text("Select part of this line and right-click for Rune's Copy menu.")
         .key("pm-selectable")
         .font(k.ty.small)
@@ -88,5 +88,5 @@ pub(super) fn menu_popup_menu_fallback(s: &G, k: &Kit, _layer: &mut Vec<El>) -> 
         .child(ctx_area)
         .child(selectable)
         .child(link_line)
-        .child(text(status).font(k.ty.small).color(k.c.text_muted))
+        .child(text(status).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted))
 }

@@ -1,5 +1,6 @@
 //! `Dashboard`: draws a [`DashboardState`] with Rune Kit's `Dock` and turns input into events.
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -318,10 +319,11 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         presence: &Presence,
     ) -> El {
         let messages = kit.ext::<Messages>();
-        let empty = col()
-            .key(format!("{key}/empty"))
-            .center()
-            .child(text(messages.dashboard_empty.clone()).color(kit.c.text_muted));
+        let empty = col().key(format!("{key}/empty")).center().child(
+            text(messages.dashboard_empty.clone())
+                .readable(kit)
+                .color(kit.c.text_muted),
+        );
         let (resize, drop) = (self.link.clone(), self.link.clone());
         let between = measures(kit).space.group;
         let (own, accepted) = (key.to_owned(), key.to_owned());
@@ -392,6 +394,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .on_double_press(move |s: &mut S, tx: &mut Tx| double.double_click(s, tx))
             .child(
                 text(title.clone())
+                    .readable(kit)
                     .font(roles.style(roles.h5))
                     .color(kit.c.text_base)
                     .truncate()

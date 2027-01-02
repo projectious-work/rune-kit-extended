@@ -1,5 +1,6 @@
 //! `AccessList` and `AccessSummary`: what the application can reach, and the way to end it.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
@@ -105,7 +106,9 @@ impl<'a> AccessList<'a> {
             .role("status")
             .label(title)
             .font(kit.ty.body)
-            .color(kit.c.text_base);
+            .color(kit.c.text_base)
+            .selectable(true)
+            .selection_color(kit.selection());
         let all = col()
             .key(self.key.clone())
             .self_stretch()
@@ -116,7 +119,9 @@ impl<'a> AccessList<'a> {
                 .wrap()
                 .self_stretch()
                 .font(kit.ty.body)
-                .color(kit.c.text_muted);
+                .color(kit.c.text_muted)
+                .selectable(true)
+                .selection_color(kit.selection());
             return all.child(none);
         }
         let mut rows = Vec::with_capacity(self.accesses.len() * 2);
@@ -160,11 +165,18 @@ impl<'a> AccessList<'a> {
             &messages.access_facts,
             &[("kind", &access.kind), ("state", state)],
         );
-        let line = |s: String| text(s).wrap().self_stretch();
+        let line = |s: String| {
+            text(s)
+                .wrap()
+                .self_stretch()
+                .selectable(true)
+                .selection_color(kit.selection())
+        };
         let small = |s: String, color| line(s).font(caption(kit)).color(color);
         let roles = text_roles(kit);
         let title = roles.style(roles.h5);
         let lines = col()
+            .selection_group(true)
             .grow(1.0)
             .min_w(0.0)
             .gap(space.hairline)
@@ -277,9 +289,15 @@ impl<'a> AccessSummary<'a> {
             .items_center()
             .gap(space.control)
             .child(sign.build(kit))
-            .child(text(title).font(kit.ty.small).color(kit.c.text_base))
+            .child(
+                text(title)
+                    .readable(kit)
+                    .font(kit.ty.small)
+                    .color(kit.c.text_base),
+            )
             .children((!names.is_empty()).then(|| {
                 text(names)
+                    .readable(kit)
                     .truncate()
                     .shrink()
                     .min_w(0.0)

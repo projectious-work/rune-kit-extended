@@ -1,5 +1,6 @@
 //! The preview with its buttons, and the stage on which pages are drawn.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, ScrollSpec, Tx, TxHandler, col, el, row, text};
@@ -86,6 +87,7 @@ impl<S: 'static> PrintView<S> {
             .label(messages.preview.clone());
         let Ok(layout) = state.layout(&paper) else {
             let words = text(messages.too_long.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base);
             return root.child(col().padding(measures(kit).space.section).child(words));
@@ -333,6 +335,7 @@ impl<S: 'static> PrintView<S> {
             ))
             .child(
                 text(count)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line()
@@ -381,6 +384,7 @@ impl<S: 'static> PrintView<S> {
             .gap(measures(kit).space.related)
             .child(
                 text(words)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line()

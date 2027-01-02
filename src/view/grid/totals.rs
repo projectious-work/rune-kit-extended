@@ -1,5 +1,6 @@
 //! The totals that stay below the table.
 
+use crate::view::tokens::Readable;
 use rune::{El, TextStyle, row, text};
 use rune_kit::{Kit, TableStyle};
 
@@ -49,6 +50,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
             ],
         );
         let entry = text(all)
+            .readable_by(tokens.total_text)
             .key(format!("{}/total/{}", state.key, id.key_part()))
             .font(font)
             .color(tokens.total_text)
@@ -75,7 +77,12 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         .fill(tokens.total_bg)
         // A line, not a heavy color, parts the totals from the rows.
         .border_sides([layout.shape.line, 0.0, 0.0, 0.0], tokens.line)
-        .child(text(title).font(kit.ty.ui).color(tokens.header_text))
+        .child(
+            text(title)
+                .readable(kit)
+                .font(kit.ty.ui)
+                .color(tokens.header_text),
+        )
         .children(entries);
     Some(band)
 }

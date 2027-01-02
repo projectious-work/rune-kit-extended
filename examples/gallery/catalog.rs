@@ -1,14 +1,14 @@
 //! What each component page shows: its examples, each in a frame and alone on a subpage.
 
-use rune::{El, col};
-use rune_kit_extended::rune_kit::{Callout, Kit};
+use rune::{El, col, text};
+use rune_kit_extended::rune_kit::Kit;
 
 use super::pages::Page;
 use super::{
     Gallery, access, algorithms, approval, charts, chemistry, chess, chords, compare, delivery,
-    diagrams, entries, export, formula_input, formulas, inputs, inspector, live_demo, maps, motion,
-    overview, patterns, references, shares, special, spreadsheet, statistics, trends, versions,
-    video_view, viewers,
+    diagrams, entries, export, formula_input, formulas, inputs, inspector, layout, live_demo, maps,
+    motion, overview, patterns, references, shares, space, special, spreadsheet, statistics,
+    trends, versions, video_view, viewers,
 };
 
 /// What draws an example.
@@ -409,8 +409,18 @@ pub fn examples(page: Page) -> &'static [Example] {
 
 /// The notice of `planned_notice`; no placeholder component.
 pub fn planned(k: &Kit, roadmap: &str) -> El {
-    Callout::neutral()
-        .title("Not built yet")
-        .description(format!("Planned: {roadmap}."))
-        .build(k)
+    col()
+        .w_full()
+        .padding(space::of(k).panel)
+        .gap(space::of(k).related)
+        .radius(k.radius.lg)
+        .fill(k.c.bg_base)
+        .border(1.0, k.c.border_muted)
+        .child(layout::heading(k, "Not built yet"))
+        .child(
+            text(format!("Planned: {roadmap}."))
+                .font(k.ty.body)
+                .color(k.c.text_muted)
+                .wrap(),
+        )
 }

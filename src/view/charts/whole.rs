@@ -9,9 +9,10 @@ use rune_kit::Kit;
 use super::chart::{TITLE, TOOLBAR};
 use super::head::{Bar, Tool, head, tool};
 use super::parts::{Line, card};
-use super::table::{data_row, frame, header_row};
+use super::table::{Sheet, scroll_table};
 use crate::model::base::Loadable;
 use crate::model::plot::PlotInput;
+use crate::view::patterns::columns::Widths;
 use crate::view::patterns::loadable;
 use crate::view::render::{clipped, listening};
 use crate::view::tokens::measures;
@@ -22,6 +23,8 @@ pub(super) struct Frame {
     pub(super) key: String,
     pub(super) title: String,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<usize>,
     /// What is under the pointer.
     pub(super) hovered: Option<usize>,
@@ -39,6 +42,7 @@ impl Frame {
             key,
             title,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             hovered: None,
             pressed: None,
@@ -195,17 +199,7 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
     }
 
     fn table_key(&self, s: &mut S, key: &Key, row: f32, tx: &mut Tx) -> bool {
-        let rows = format!("{}/table/rows", (self.get)(s).frame().key);
-        match key {
-            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(row))),
-            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(row))),
-            Key::PageUp => tx.scroll_page(rows, -1),
-            Key::PageDown => tx.scroll_page(rows, 1),
-            Key::Home => tx.scroll_to(rows, 0.0, 0.0),
-            Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
-            _ => return false,
-        }
-        true
+        scroll_table(&(self.get)(s).frame().key, row, key, tx)
     }
 
     /// The keys of the chart. `true` keeps the key from what is around it.
@@ -335,6 +329,8 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
         if live {
             let link = self.clone();
             let target = layout.target;
+            // A finger that rests here tells the values (`TCH-010`), also on a text.
+            area = area.selection_enabled(!kit.touch_controls());
             area = listening(area, move |s: &mut S, input, tx| {
                 (link.get_mut)(s).frame_mut().target = target;
                 link.input(s, input, tx);
@@ -355,21 +351,25 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
     }
 
     fn table(&self, state: &T, kit: &Kit) -> El {
-        let frame_of = state.frame();
+        let frame = state.frame();
         let (titles, count) = state.table(kit);
-        let (get, row, of) = (Rc::clone(&self.get), measures(kit).size.row, kit.clone());
-        frame(
-            &frame_of.key,
-            frame_of.title.clone(),
-            header_row(kit, &frame_of.key, titles),
+        let of = kit.clone();
+        Sheet {
+            key: &frame.key,
+            label: frame.title.clone(),
+            titles,
             count,
-            row,
-            move |s: &S, at| {
-                let state = get(s);
-                let cells = state.row(at, &of).into_iter().map(|t| (t.clone(), t));
-                data_row(&of, &state.frame().key, at, row, cells.collect())
+            row: measures(kit).size.row,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
+            widths: |state: &T| &state.frame().widths,
+            widths_mut: |state: &mut T| &mut state.frame_mut().widths,
+            cells: move |state: &T, at| {
+                let cells = state.row(at, &of).into_iter();
+                cells.map(|t| (t.clone(), t)).collect()
             },
-        )
+        }
+        .build(state, kit)
     }
 }
 

@@ -1,6 +1,7 @@
 //! `RecordPicker`: a list with columns that opens, to choose a record by several of its values
 //! (`record-picker`).
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -14,7 +15,7 @@ use rune_kit::{
 };
 
 use super::super::field_frame::{Frame, frame_setters};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::form::{Record, RecordList};
 use crate::view::messages::{InputMessages, Messages, fill};
 use crate::view::tokens::{caption, measures};
@@ -383,7 +384,7 @@ impl<'a> RecordPicker<'a> {
             chosen: self.chosen.cloned(),
         });
         let open = self.draft.open && wire.is_some();
-        let name = self.name();
+        let name = self.name().map(|own| effort::name(&own).into_owned());
         let trigger = Select::new::<&str>(format!("{}-value", parts.key), &[])
             .current(name.as_deref())
             .placeholder(texts.list_placeholder.clone())
@@ -482,6 +483,7 @@ impl<'a> RecordPicker<'a> {
         let count = count.unwrap_or_else(|| fill(&texts.record_count, &counts));
         body.child(
             text(count)
+                .readable(kit)
                 .key(format!("{}/count", parts.key))
                 .role("status")
                 .font(caption(kit))
@@ -513,6 +515,7 @@ impl<'a> RecordPicker<'a> {
             });
         if found.is_empty() {
             let none = text(texts.record_none.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_muted);
             return list
@@ -603,7 +606,8 @@ fn mark(kit: &Kit, chosen: bool) -> El {
 /// The names of the columns. A screen reader hears them with each record instead.
 fn headings(kit: &Kit, list: &RecordList) -> El {
     let cells = list.columns().iter().map(|column| {
-        let name = text(column.label.clone())
+        let name = text(effort::name(&column.label))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .truncate();
@@ -638,8 +642,13 @@ fn record_line(kit: &Kit, list: &RecordList, record: &Record, marks: Marks, line
     };
     let mut out = line_frame(kit);
     if line.stacked {
-        let name = text(record.name()).font(kit.ty.body).color(strong);
-        let more = text(details.clone()).font(kit.ty.small);
+        let name = text(effort::name(record.name()))
+            .readable(kit)
+            .font(kit.ty.body)
+            .color(strong);
+        let more = text(effort::name(&details))
+            .readable(kit)
+            .font(kit.ty.small);
         out = out.child(
             col()
                 .grow(1.0)
@@ -650,7 +659,11 @@ fn record_line(kit: &Kit, list: &RecordList, record: &Record, marks: Marks, line
     } else {
         for (at, (column, value)) in list.columns().iter().zip(&record.values).enumerate() {
             let ink = if at == 0 { strong } else { plain };
-            let value = text(value.clone()).font(kit.ty.body).color(ink).truncate();
+            let value = text(effort::name(value))
+                .readable(kit)
+                .font(kit.ty.body)
+                .color(ink)
+                .truncate();
             let cell = cell(column.share).child(value);
             out = out.child(if column.at_end {
                 cell.items_end()

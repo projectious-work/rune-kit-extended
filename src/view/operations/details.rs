@@ -1,5 +1,6 @@
 //! The whole text of the selected line.
 
+use crate::view::tokens::Readable;
 use rune::{El, LiveRegion, ScrollSpec, Tx, col, icon, row, text};
 use rune_kit::Kit;
 
@@ -43,6 +44,7 @@ pub(super) fn details<S: 'static>(
         .child(icon(glyph, layout.icon.regular).color(sign))
         .child(
             text(level_name(messages, line.level()).to_owned())
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(ink),
         )
