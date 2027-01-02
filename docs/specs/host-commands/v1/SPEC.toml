@@ -1,7 +1,7 @@
 slug = "host-commands"
 kind = "feature"
 version = 1
-status = "draft"
+status = "frozen"
 basis = ["rune-kit-extended-architecture@v9"]
 roadmap = ["F-164"]
 
