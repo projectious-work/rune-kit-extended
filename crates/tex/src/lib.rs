@@ -5,6 +5,8 @@
 //! and no clock by itself: a [`Host`] gives it the files, and [`Limits`] end a document that would
 //! run for ever.
 
+#![forbid(unsafe_code)]
+
 mod arith;
 mod condition;
 mod define;
