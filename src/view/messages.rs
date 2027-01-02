@@ -193,6 +193,10 @@ mod schedule;
 #[cfg(feature = "scheduling")]
 pub use schedule::ScheduleMessages;
 #[cfg(feature = "patterns")]
+mod attachments;
+#[cfg(feature = "patterns")]
+pub use attachments::AttachmentMessages;
+#[cfg(feature = "patterns")]
 mod board;
 #[cfg(feature = "planning")]
 mod network_edit;

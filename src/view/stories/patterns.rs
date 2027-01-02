@@ -14,9 +14,9 @@ use crate::view::patterns::{
     Access, AccessList, AccessState, AccessSummary, Board, BoardCard, BoardColumn, Breadcrumbs,
     Command, Conflict, ConflictList, ConflictVersion, ConnectionState, ConnectionStatus, Crumb,
     Motion, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
-    StepState, Stepper, command_panel, command_row, story_approval, story_board, story_files,
-    story_form, story_history, story_inspector, story_number, story_tags, story_toolbar,
-    story_transfer, story_tree,
+    StepState, Stepper, command_panel, command_row, story_approval, story_attachments, story_board,
+    story_files, story_form, story_history, story_inspector, story_number, story_tags,
+    story_toolbar, story_transfer, story_tree,
 };
 use crate::view::tokens::measures;
 
@@ -124,6 +124,17 @@ fn inputs() -> Vec<Story> {
                 "NumberInput",
                 "invalid",
                 number_input,
+            )
+        },
+        Story {
+            states: &["there", "on its way", "failed"],
+            controls: &["Tab", "Enter"],
+            expected: &[("list", "Attachments"), ("list-item", "offer.pdf")],
+            ..story(
+                "patterns.attachment-strip.states",
+                "AttachmentStrip",
+                "states",
+                attachments,
             )
         },
         Story {
@@ -589,6 +600,10 @@ fn kanban(kit: &Kit) -> El {
 
 fn number_input(kit: &Kit) -> El {
     page(kit, story_number(kit))
+}
+
+fn attachments(kit: &Kit) -> El {
+    page(kit, story_attachments(kit))
 }
 
 fn tag_input(kit: &Kit) -> El {
