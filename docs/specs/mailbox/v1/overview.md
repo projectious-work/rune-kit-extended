@@ -49,7 +49,9 @@ parts; a picker for the time of a snooze.
 
 ## Open points
 
-- The concept has no requirement for a mailbox yet. The capability matrix names it beside the nearest one.
+| Point | Who decides | By when |
+|---|---|---|
+| The concept has no requirement for a mailbox yet. The capability matrix names it beside the nearest one. | The owner | With the next version of the concept |
 
 ## Release and rollback
 
