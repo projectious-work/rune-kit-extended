@@ -24,6 +24,7 @@ pub enum Scope {
 
 /// An edit that a user asks for. The host takes it over with [`Schedule::edited`], or not.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ScheduleEdit {
     /// A new appointment.
     Add(Appointment),

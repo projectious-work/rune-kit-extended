@@ -7,6 +7,7 @@ use crate::model::base::{Id, ModelError};
 
 /// One axis of a heatmap.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum HeatAxis {
     /// Named categories.
     Categories(Arc<[String]>),
@@ -56,6 +57,7 @@ pub struct HeatCell {
 
 /// Where the values of a heatmap come from.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum HeatData {
     /// A value for each cell; a cell not listed is missing.
     Values(Arc<[HeatCell]>),
@@ -65,6 +67,7 @@ pub enum HeatData {
 
 /// How values become colors.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ColorScale {
     /// From the smallest value to the largest.
     Sequential,

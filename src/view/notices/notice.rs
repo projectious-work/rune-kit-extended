@@ -11,6 +11,7 @@ pub const MAX_SHOWN: usize = 200;
 
 /// How much a message matters.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NoticeLevel {
     /// Good to know.
     #[default]

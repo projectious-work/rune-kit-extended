@@ -9,6 +9,7 @@ use crate::view::patterns::columns::Widths;
 
 /// One item of a statistical chart, as the host knows it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum StatItem {
     /// A bin of a histogram.
     Bin(usize),

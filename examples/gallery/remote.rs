@@ -58,7 +58,7 @@ impl Server {
             let planned = plan(&self.orders, columns, &config).unwrap_or_default();
             let rows = planned.rows.into_iter().filter_map(|row| match row {
                 PlanRow::Data { row } => Some(row),
-                PlanRow::Group { .. } => None,
+                _ => None,
             });
             self.shown = rows.collect();
             self.query = Some(request.query.clone());

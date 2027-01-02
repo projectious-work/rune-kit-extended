@@ -43,6 +43,7 @@ const SHARE: f32 = 0.45;
 
 /// A panel beside the drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CanvasPanel {
     /// Shapes, objects and templates to put on the canvas.
     Create,

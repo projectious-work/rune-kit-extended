@@ -12,6 +12,7 @@ use super::types::Window;
 
 /// Where [`PlotState::step`] goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Step {
     /// The next present item of the layer; at its last item, that one again.
     Next,

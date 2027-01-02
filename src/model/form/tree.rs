@@ -96,6 +96,7 @@ enum Row {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TreeEvent {
     /// Searched for this text.
     Searched(String),
@@ -113,6 +114,7 @@ pub enum TreeEvent {
 
 /// What the host has to do after a call.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TreeOutput {
     /// Get the children and call [`TreeState::answer`].
     NeedChildren {

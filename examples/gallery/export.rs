@@ -161,7 +161,7 @@ fn chart_file(g: &mut Gallery, format: ExportFormat, tx: &mut Tx) {
 fn row_of(row: &PlanRow) -> Option<usize> {
     match row {
         PlanRow::Data { row } => Some(*row),
-        PlanRow::Group { .. } => None,
+        _ => None,
     }
 }
 

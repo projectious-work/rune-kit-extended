@@ -436,7 +436,8 @@ fn taken<C>(received: &Received<C>) -> Taken {
         // Who sent one too late has to hear of it.
         Received::Others(_) | Received::Own | Received::Late => Taken::Passes,
         Received::Known => Taken::Known,
-        Received::Gap => Taken::Gap,
+        // Whatever else the library says, sending everything again is safe.
+        _ => Taken::Gap,
     }
 }
 

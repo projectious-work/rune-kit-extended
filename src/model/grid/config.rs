@@ -23,6 +23,7 @@ pub struct SortSpec {
 /// What a filter accepts. A missing value passes `Missing`, an `Is` that lists it and the opposites
 /// `IsNot` and `NotContains`.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Filter {
     /// One of these values; numbers are equal whatever their scale.
     Is(Vec<CellValue>),

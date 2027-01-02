@@ -6,6 +6,7 @@ mod tests;
 
 /// Where a shape stands among the others when a user looks for one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum OutlineGroup {
     /// The usual shapes.
     Basic,

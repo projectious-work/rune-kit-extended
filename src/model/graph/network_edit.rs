@@ -43,6 +43,7 @@ pub struct NetworkPlaces {
 
 /// One step of a user in a [`Network`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum NetworkChange {
     /// New nodes and links.
     Add {

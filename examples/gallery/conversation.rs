@@ -196,6 +196,7 @@ impl Talk {
                     LinkTarget::Relative(place) | LinkTarget::Anchor(place) => {
                         format!("The host would look for {place}")
                     }
+                    _ => "The host would not open this link".into(),
                 };
             }
             ConversationEvent::Source { source, .. } => {

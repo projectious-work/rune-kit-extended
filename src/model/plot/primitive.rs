@@ -15,6 +15,7 @@ pub(crate) const JOIN: f32 = 5.0;
 
 /// What a shape means; the view picks the color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PaintRole {
     /// The plot's ground.
     Background,
@@ -77,6 +78,7 @@ pub enum PaintRole {
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StrokePattern {
     /// Unbroken.
     Solid,
@@ -88,6 +90,7 @@ pub enum StrokePattern {
 
 /// The outline of a marker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MarkerShape {
     /// A disc.
     Circle,
@@ -101,6 +104,7 @@ pub enum MarkerShape {
 
 /// One shape, in points from the plot's top-left corner.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Primitive {
     /// A filled rectangle `[x, y, width, height]`.
     Rect {

@@ -23,6 +23,7 @@ pub struct FileRules {
 
 /// Why a file was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FileRefusal {
     /// Its ending is not allowed.
     Ending,
