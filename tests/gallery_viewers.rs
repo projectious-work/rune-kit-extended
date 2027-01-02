@@ -163,7 +163,10 @@ fn a_change_of_the_files_is_undone() {
 fn broken_json_says_where() {
     let mut rt = open("json-tree", false, (1200.0, 800.0), 1.0);
     click(&mut rt, "json-data/broken");
-    assert!(tree(&rt).contains("The text is no JSON"));
+    let shown = tree(&rt);
+    assert!(shown.contains("This text is broken on purpose"));
+    assert!(shown.contains("The text ends too early"), "what is wrong");
+    assert!(shown.contains("order: 2048"), "the data from before stay");
     click(&mut rt, "json-data/log");
     assert!(tree(&rt).contains("List, 20000"), "{}", tree(&rt));
 }
