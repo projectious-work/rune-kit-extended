@@ -120,6 +120,10 @@ Verdict 2027-01-02: five places keep the pace of a 60 Hz screen. The graphics ca
 it has for a frame. For 120 Hz, 8.3 ms each, both the card and the application are slightly too slow at detail High. Not
 measured: lower details, a larger window, the browser.
 
+Since then the application decides faster what shows: near trees and smaller plants are sorted into small squares. In the
+cloud this part took 13 to 18 ms before and 0.9 to 1.3 ms after (median, 10 million trees, detail High, five places,
+`speed_of_a_look` in `src/draw/land/tests.rs`), with the same plants in every list. It is not yet measured on the Mac.
+
 ## Large scenes
 
 The example `scene-speed` (`scene-speed@v1`; roadmap F-161) plays scenes without a window and gives the median of each

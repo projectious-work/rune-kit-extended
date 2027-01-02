@@ -6,7 +6,7 @@ use super::noise::{cells, hills};
 use super::*;
 
 /// Growing takes some seconds in a build for tests, so all share one.
-fn land() -> &'static Landscape {
+pub(crate) fn land() -> &'static Landscape {
     static LAND: OnceLock<Landscape> = OnceLock::new();
     LAND.get_or_init(|| Landscape::grow(LandPlan::new().trees(60_000)).unwrap())
 }

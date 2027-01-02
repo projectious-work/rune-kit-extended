@@ -20,6 +20,7 @@
 | `LND-011` | test, inspection | `tests/land.rs`. The 107 pictures of the other tests from before and after this change were compared once; only the new button in the row of pages differed |
 | `LND-012`, `LND-013`, `LND-015` | inspection | Pictures of all places in `design/`, J1 |
 | `LND-040` | inspection | `Plant` in `src/land/woods.rs` |
+| `LND-041` | test | `src/draw/land/tests.rs` |
 | `LND-021` | test | Unit test of `draw/wgsl.rs` |
 | `LND-022` | inspection | `src/land/`: no file is read, and the package names no new dependency |
 | `LND-030`, `LND-031`, `LND-032`, `LND-033` | test | `tests/gallery.rs`, J1, J2 |

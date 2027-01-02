@@ -52,7 +52,9 @@ fit, and `MAX_TREES` bounds the memory for trees to 96 MB.
 
 ## Quality
 
-- **LND-040** A landscape SHALL hold no more than 8 bytes for each tree.
+- **LND-040** A landscape SHALL hold no more than 8 bytes for each tree, besides what it sorts of the at most 48
+  blocks around the eye.
+- **LND-041** Sorting near trees SHALL only save time: WHEN a tree is near and in the view, it SHALL show.
 
 How many frames per second a landscape has to reach is not part of this version: it is measured with `LND-031` on the
 reference desktop first.

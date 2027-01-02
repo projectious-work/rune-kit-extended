@@ -70,10 +70,97 @@ pub(crate) struct Shown {
     pub(crate) shades: Vec<Shade>,
 }
 
+/// A plant near the eye with what every frame asks of it.
+#[derive(Clone, Copy, Debug)]
+struct Near {
+    foot: Vec3,
+    high: f32,
+    plant: Plant,
+}
+
+/// Trees of a small square that follow each other, and the box around them.
+#[derive(Clone, Debug)]
+struct Cell {
+    low: Vec3,
+    high: Vec3,
+    range: Range<usize>,
+}
+
+/// Squares along each side of a block of trees.
+const CELLS: usize = 8;
+/// The most blocks that a walk keeps sorted into squares.
+const GROVES: usize = 48;
+
+/// The trees of a near block, sorted into squares: most of them are left out with one look.
+#[derive(Debug)]
+struct Grove {
+    trees: Vec<Near>,
+    cells: Vec<Cell>,
+    /// The frame that asked for it last.
+    used: u32,
+}
+
+impl Grove {
+    fn new(land: &Landscape, at: usize, block: &Block) -> Grove {
+        let corner = corner(at);
+        let mut squares = vec![Vec::new(); CELLS * CELLS];
+        for plant in block_trees(&land.woods.trees, block) {
+            let [x, z] = plant.place();
+            let Some(model) = land.country.trees.get(usize::from(plant.model)) else {
+                continue;
+            };
+            let side = |n: f32| ((n * CELLS as f32 / BLOCK).max(0.0) as usize).min(CELLS - 1);
+            let square = side(z - corner.y) * CELLS + side(x - corner.x);
+            if let Some(square) = squares.get_mut(square) {
+                square.push(Near {
+                    foot: Vec3::new(x, land.country.fine.height(x, z), z),
+                    high: model.high * plant.scale(),
+                    plant: *plant,
+                });
+            }
+        }
+        let mut trees = Vec::with_capacity(block.count as usize);
+        let mut cells = Vec::with_capacity(CELLS * CELLS);
+        for square in squares {
+            let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
+            for tree in &square {
+                // As wide as the ball that a tree is looked for with.
+                let room = Vec3::splat(tree.high * 0.58);
+                let middle = tree.foot + Vec3::Y * tree.high / 2.0;
+                low = low.min(middle - room);
+                high = high.max(middle + room);
+            }
+            if !square.is_empty() {
+                let range = trees.len()..trees.len() + square.len();
+                trees.extend(square);
+                cells.push(Cell { low, high, range });
+            }
+        }
+        Grove {
+            trees,
+            cells,
+            used: 0,
+        }
+    }
+
+    fn of(&self, cell: &Cell) -> &[Near] {
+        self.trees.get(cell.range.clone()).unwrap_or_default()
+    }
+}
+
+/// The smaller plants of a bed, and the middle of its ground.
+#[derive(Debug)]
+struct Bed {
+    middle: Vec3,
+    plants: Vec<Near>,
+}
+
 /// What a view remembers of the frames before.
 #[derive(Default)]
 pub(crate) struct Walk {
-    beds: HashMap<(i32, i32), Vec<Plant>>,
+    groves: HashMap<usize, Grove>,
+    lists: Lists,
+    beds: HashMap<(i32, i32), Bed>,
     /// The landscape that they belong to.
     number: u64,
     frame: u32,
@@ -102,6 +189,15 @@ impl Eye {
     fn sees(&self, middle: Vec3, radius: f32) -> bool {
         let at = middle.extend(1.0);
         self.planes.iter().all(|plane| plane.dot(at) > -radius)
+    }
+
+    /// Whether all of a box shows.
+    fn holds(&self, low: Vec3, high: Vec3) -> bool {
+        self.planes.iter().all(|plane| {
+            let way = plane.truncate();
+            let near = Vec3::select(way.cmpgt(Vec3::ZERO), low, high);
+            way.dot(near) + plane.w > 0.0
+        })
     }
 
     /// Whether a box may show.
@@ -173,13 +269,15 @@ struct Lists {
 
 const MODELS: usize = TREES + small::COUNT;
 
-impl Lists {
-    fn new() -> Lists {
+impl Default for Lists {
+    fn default() -> Lists {
         Lists {
             each: vec![Vec::new(); MODELS * GRADES],
         }
     }
+}
 
+impl Lists {
     fn add(&mut self, plant: Plant, grade: usize) {
         if let Some(list) = self.each.get_mut(usize::from(plant.model) * GRADES + grade) {
             list.push(plant);
@@ -187,12 +285,12 @@ impl Lists {
     }
 
     /// Moves everything to the list of all plants.
-    fn pour(self, plants: &mut Vec<Plant>) -> Vec<Group> {
+    fn pour(&mut self, plants: &mut Vec<Plant>) -> Vec<Group> {
         let mut groups = Vec::new();
-        for (at, list) in self.each.into_iter().enumerate() {
+        for (at, list) in self.each.iter_mut().enumerate() {
             if !list.is_empty() {
                 let first = plants.len() as u32;
-                plants.extend(list);
+                plants.append(list);
                 groups.push(Group {
                     model: (at / GRADES) as u8,
                     grade: (at % GRADES) as u8,
@@ -233,7 +331,40 @@ impl Tile {
 const TILE: f32 = 32.0;
 const TILE_REACH: f32 = 2.6;
 
+impl Bed {
+    fn middle(map: &Map, bx: i32, bz: i32) -> Vec3 {
+        let [x, z] = [bx, bz].map(|n| (n as f32 + 0.5) * BED);
+        Vec3::new(x, map.height(x, z) + 1.0, z)
+    }
+
+    fn new(map: &Map, bx: i32, bz: i32, seed: u32) -> Bed {
+        let near = |own: Plant| {
+            let [x, z] = own.place();
+            Near {
+                foot: Vec3::new(x, map.height(x, z), z),
+                high: 0.0,
+                plant: Plant {
+                    model: own.model + TREES as u8,
+                    ..own
+                },
+            }
+        };
+        Bed {
+            middle: Bed::middle(map, bx, bz),
+            plants: bed(map, bx, bz, seed).into_iter().map(near).collect(),
+        }
+    }
+}
+
 impl Walk {
+    /// The trees of a near block.
+    fn grove(&mut self, land: &Landscape, at: usize, block: &Block) -> &Grove {
+        let own = self.groves.entry(at);
+        let own = own.or_insert_with(|| Grove::new(land, at, block));
+        own.used = self.frame;
+        own
+    }
+
     /// Decides what shows of the landscape.
     pub(crate) fn look(&mut self, drawing: &Drawing3, land: &Land3, matrix: Mat4) -> Eye {
         let [x, y, z, _] = drawing.eye;
@@ -241,6 +372,7 @@ impl Walk {
         if self.number != land.land.number {
             (self.number, self.frame) = (land.land.number, 0);
             self.beds.clear();
+            self.groves.clear();
             self.shades.clear();
         }
         let detail = land.weather.detail;
@@ -266,17 +398,83 @@ impl Walk {
             grass(&mut shown.grass, &eye, &land.land.country.fine, end);
         }
         shown.plants.clear();
-        let mut lists = Lists::new();
-        let pictures = trees(&mut shown, &mut lists, &eye, land);
+        let mut lists = std::mem::take(&mut self.lists);
+        let pictures = self.trees(&mut shown, &mut lists, &eye, land);
         self.beds(&mut lists, &eye, land);
         shown.groups = lists.pour(&mut shown.plants);
+        self.lists = lists;
         let first = shown.plants.len() as u32;
         shown.plants.extend(pictures);
         shown.pictures = first..shown.plants.len() as u32;
         self.shades(&mut shown, &eye, land, drawing);
         self.shown = shown;
+        if self.groves.len() > GROVES {
+            let now = self.frame;
+            // Some shadows are drawn only every other frame.
+            self.groves.retain(|_, own| now.wrapping_sub(own.used) < 32);
+        }
         self.frame = self.frame.wrapping_add(1);
         eye
+    }
+
+    /// Trees: near ones each in its grade, far ones in whole blocks. Gives the near pictures.
+    fn trees(
+        &mut self,
+        shown: &mut Shown,
+        lists: &mut Lists,
+        eye: &Eye,
+        land: &Land3,
+    ) -> Vec<Plant> {
+        let reach = land.weather.detail.reach;
+        let near = tree_reach(land);
+        let ends = TREE_ENDS.map(|end| end * near);
+        let woods = &land.land.woods;
+        let full = full(&land.land, reach);
+        let mut pictures = Vec::new();
+        let mut far = Vec::new();
+        for (number, block) in woods.blocks.iter().enumerate() {
+            let Some((low, high)) = block_box(number, block) else {
+                continue;
+            };
+            if !eye.sees_box(low, high) {
+                continue;
+            }
+            let near = to_box(eye.at, low, Vec3::new(high.x, high.y, high.z));
+            if near > ends[GRADES - 1] {
+                let count = (stay(full, near) + 0.02) * block.count as f32;
+                let count = (count.ceil() as u32).min(block.count);
+                far.push((near, block.first..block.first + count));
+                continue;
+            }
+            let grove = self.grove(&land.land, number, block);
+            for cell in &grove.cells {
+                if !eye.sees_box(cell.low, cell.high) {
+                    continue;
+                }
+                let all = eye.holds(cell.low, cell.high);
+                for tree in grove.of(cell) {
+                    let middle = tree.foot + Vec3::Y * tree.high / 2.0;
+                    if !all && !eye.sees(middle, tree.high * 0.58) {
+                        continue;
+                    }
+                    let far = tree.foot.distance(eye.at);
+                    let mut from = 0.0;
+                    for (grade, end) in ends.into_iter().enumerate() {
+                        if far < end && far >= from {
+                            lists.add(tree.plant, grade);
+                        }
+                        from = end * (1.0 - FADE);
+                    }
+                    if far >= from {
+                        pictures.push(tree.plant);
+                    }
+                }
+            }
+        }
+        far.sort_by(|a, b| a.0.total_cmp(&b.0));
+        shown.blocks.clear();
+        shown.blocks.extend(far.into_iter().map(|(_, range)| range));
+        pictures
     }
 
     /// The smaller plants around the eye.
@@ -290,32 +488,32 @@ impl Walk {
         let seed = land.land.country.seed;
         let cells = (most / BED).ceil() as i32;
         let (cx, cz) = ((eye.at.x / BED) as i32, (eye.at.z / BED) as i32);
+        let ends: [[f32; 2]; small::COUNT] =
+            std::array::from_fn(|model| small_ends(model as u8).map(|end| end * detail.reach));
+        let kept = 0.35 + detail.grass * 0.65;
         for bz in cz - cells..=cz + cells {
             for bx in cx - cells..=cx + cells {
-                let corner = Vec2::new(bx as f32, bz as f32) * BED;
-                let ground = map.height(corner.x + BED / 2.0, corner.y + BED / 2.0);
-                let middle = Vec3::new(corner.x + BED / 2.0, ground + 1.0, corner.y + BED / 2.0);
+                let old = self.beds.get(&(bx, bz)).map(|own| own.middle);
+                let middle = old.unwrap_or_else(|| Bed::middle(map, bx, bz));
                 let far = middle.distance(eye.at);
                 if far > most + BED || !eye.sees(middle, BED * 0.95) {
                     continue;
                 }
                 let own = self.beds.entry((bx, bz));
-                let own = own.or_insert_with(|| bed(map, bx, bz, seed));
-                for plant in own {
-                    let ends = small_ends(plant.model).map(|end| end * detail.reach);
-                    let [x, z] = plant.place();
-                    let far = Vec3::new(x, map.height(x, z), z).distance(eye.at);
-                    let kept = f32::from(plant.rank) / 256.0 < 0.35 + detail.grass * 0.65;
-                    if far > ends[1] || !kept {
+                let own = own.or_insert_with(|| Bed::new(map, bx, bz, seed));
+                for own in &own.plants {
+                    let Some(ends) = ends.get(usize::from(own.plant.model) - TREES) else {
+                        continue;
+                    };
+                    let far = own.foot.distance(eye.at);
+                    if far > ends[1] || f32::from(own.plant.rank) / 256.0 >= kept {
                         continue;
                     }
-                    let model = plant.model + TREES as u8;
-                    let own = Plant { model, ..*plant };
                     if far < ends[0] {
-                        lists.add(own, 0);
+                        lists.add(own.plant, 0);
                     }
                     if far > ends[0] * (1.0 - FADE) {
-                        lists.add(own, 1);
+                        lists.add(own.plant, 1);
                     }
                 }
             }
@@ -379,7 +577,7 @@ impl Walk {
 
     /// What throws shadows into one picture.
     fn casters(
-        &self,
+        &mut self,
         shown: &mut Shown,
         shade: &mut Shade,
         land: &Land3,
@@ -387,15 +585,15 @@ impl Walk {
         middle: Vec3,
         reach: f32,
     ) {
-        let (country, woods) = (&land.land.country, &land.land.woods);
+        let woods = &land.land.woods;
         let inside = |place: Vec3, radius: f32| {
             let clip = shade.matrix * place.extend(1.0);
             let most = 1.0 + radius / reach;
             clip.x.abs() < most && clip.y.abs() < most
         };
-        let (mut lists, mut pictures) = (Lists::new(), Vec::new());
-        for block in &woods.blocks {
-            let Some((low, high)) = block_box(&woods.blocks, block) else {
+        let (mut lists, mut pictures) = (std::mem::take(&mut self.lists), Vec::new());
+        for (number, block) in woods.blocks.iter().enumerate() {
+            let Some((low, high)) = block_box(number, block) else {
                 continue;
             };
             let center = (low + high) / 2.0;
@@ -411,37 +609,42 @@ impl Walk {
                     .push(block.first..block.first + count.min(block.count));
                 continue;
             }
-            for tree in block_trees(&woods.trees, block) {
-                let [x, z] = tree.place();
-                if Vec2::new(x - middle.x, z - middle.z).length() > reach * 3.5 + 40.0 {
+            let flat = |place: Vec3| Vec2::new(place.x - middle.x, place.z - middle.z).length();
+            let grove = self.grove(&land.land, number, block);
+            for cell in &grove.cells {
+                let center = (cell.low + cell.high) / 2.0;
+                if !inside(center, cell.low.distance(cell.high) / 2.0) {
                     continue;
                 }
-                let Some(model) = country.trees.get(usize::from(tree.model)) else {
-                    continue;
-                };
-                let high = model.high * tree.scale();
-                let place = Vec3::new(x, country.fine.height(x, z) + high / 2.0, z);
-                if inside(place, high * 0.55) {
+                for tree in grove.of(cell) {
+                    let far = flat(tree.foot);
+                    let place = tree.foot + Vec3::Y * tree.high / 2.0;
+                    if far > reach * 3.5 + 40.0 || !inside(place, tree.high * 0.55) {
+                        continue;
+                    }
                     // Only what stands close throws shadows that need all its branches.
-                    if at == 0 && Vec2::new(x - middle.x, z - middle.z).length() < reach * 1.2 {
-                        lists.add(*tree, 1);
+                    if at == 0 && far < reach * 1.2 {
+                        lists.add(tree.plant, 1);
                     } else {
-                        pictures.push(*tree);
+                        pictures.push(tree.plant);
                     }
                 }
             }
         }
         if at == 0 {
-            for plant in self.beds.values().flatten() {
-                let [x, z] = plant.place();
-                let place = Vec3::new(x, country.fine.height(x, z), z);
-                if inside(place, 1.2) && plant.model != small::HERB {
-                    let model = plant.model + TREES as u8;
-                    lists.add(Plant { model, ..*plant }, 1);
+            for bed in self.beds.values() {
+                if !inside(bed.middle, BED * 1.5) {
+                    continue;
+                }
+                for own in &bed.plants {
+                    if inside(own.foot, 1.2) && own.plant.model != small::HERB + TREES as u8 {
+                        lists.add(own.plant, 1);
+                    }
                 }
             }
         }
         shade.groups = lists.pour(&mut shown.plants);
+        self.lists = lists;
         let first = shown.plants.len() as u32;
         shown.plants.extend(pictures);
         shade.pictures = first..shown.plants.len() as u32;
@@ -463,71 +666,22 @@ fn block_trees<'a>(trees: &'a [Plant], block: &Block) -> &'a [Plant] {
     trees.get(range).unwrap_or_default()
 }
 
+/// Where a block begins.
+fn corner(at: usize) -> Vec2 {
+    let n = |n: usize| n as f32 * BLOCK - LAND / 2.0;
+    Vec2::new(n(at % BLOCKS), n(at / BLOCKS))
+}
+
 /// The box around the trees of a block.
-fn block_box(blocks: &[Block], block: &Block) -> Option<(Vec3, Vec3)> {
+fn block_box(at: usize, block: &Block) -> Option<(Vec3, Vec3)> {
     if block.count == 0 {
         return None;
     }
-    // The place of a block follows from its first tree, whose block starts with it.
-    let at = blocks.partition_point(|own| own.first + own.count <= block.first);
-    let corner = [at % BLOCKS, at / BLOCKS].map(|n| n as f32 * BLOCK - LAND / 2.0);
+    let corner = corner(at);
     Some((
-        Vec3::new(corner[0] - 4.0, block.low, corner[1] - 4.0),
-        Vec3::new(corner[0] + BLOCK + 4.0, block.high, corner[1] + BLOCK + 4.0),
+        Vec3::new(corner.x - 4.0, block.low, corner.y - 4.0),
+        Vec3::new(corner.x + BLOCK + 4.0, block.high, corner.y + BLOCK + 4.0),
     ))
-}
-
-/// Trees: near ones each in its grade, far ones in whole blocks. Gives the near pictures.
-fn trees(shown: &mut Shown, lists: &mut Lists, eye: &Eye, land: &Land3) -> Vec<Plant> {
-    let reach = land.weather.detail.reach;
-    let near = tree_reach(land);
-    let ends = TREE_ENDS.map(|end| end * near);
-    let woods = &land.land.woods;
-    let map = &land.land.country.fine;
-    let full = full(&land.land, reach);
-    let mut pictures = Vec::new();
-    let mut far = Vec::new();
-    for block in &woods.blocks {
-        let Some((low, high)) = block_box(&woods.blocks, block) else {
-            continue;
-        };
-        if !eye.sees_box(low, high) {
-            continue;
-        }
-        let near = to_box(eye.at, low, Vec3::new(high.x, high.y, high.z));
-        if near > ends[GRADES - 1] {
-            let count = (stay(full, near) + 0.02) * block.count as f32;
-            let count = (count.ceil() as u32).min(block.count);
-            far.push((near, block.first..block.first + count));
-            continue;
-        }
-        for tree in block_trees(&woods.trees, block) {
-            let [x, z] = tree.place();
-            let foot = Vec3::new(x, map.height(x, z), z);
-            let far = foot.distance(eye.at);
-            let Some(model) = land.land.country.trees.get(usize::from(tree.model)) else {
-                continue;
-            };
-            let size = model.high * tree.scale();
-            if !eye.sees(foot + Vec3::Y * size / 2.0, size * 0.58) {
-                continue;
-            }
-            let mut from = 0.0;
-            for (grade, end) in ends.into_iter().enumerate() {
-                if far < end && far >= from {
-                    lists.add(*tree, grade);
-                }
-                from = end * (1.0 - FADE);
-            }
-            if far >= from {
-                pictures.push(*tree);
-            }
-        }
-    }
-    far.sort_by(|a, b| a.0.total_cmp(&b.0));
-    shown.blocks.clear();
-    shown.blocks.extend(far.into_iter().map(|(_, range)| range));
-    pictures
 }
 
 /// The tiles of the ground, finer near the eye.
@@ -776,3 +930,6 @@ impl Numbers {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
