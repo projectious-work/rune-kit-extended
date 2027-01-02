@@ -13,10 +13,11 @@ group lists what is available first, then what is built, in progress and planned
 - **Built:** the code is finished on the main branch, but no published version has it yet.
   "Done — awaiting release" means that its evidence is complete too.
 - **In progress:** somebody works on it.
-- **Planned:** agreed, but not started.
+- **Planned:** agreed, but nothing of it is on the main branch yet. Drafts may exist.
 - **Idea:** a candidate that nobody has committed to.
 
 A version behind an item that is not available yet is an aim, not a promise. There are no dates.
+Versions that only repair something, such as v0.2.2, are not listed.
 
 {{% roadmap %}}
 
