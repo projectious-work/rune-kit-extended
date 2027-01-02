@@ -1,0 +1,7 @@
+# Requirements that no test through the public interface can show, each with the reason.
+
+["gantt-view@v2"]
+GNT-078 = "The contract proves it by demonstration: whether thin lines separate the rows and the edges of the two rows of units are in line with the axis is seen in the gallery; no key, name or primitive of the public interface stands for these lines"
+
+["task-network@v2"]
+TNW-052 = "The contract proves it by inspection: that every text comes from Messages and every color and distance from tokens is a property of the source, which a review and the fitness check read"
