@@ -97,10 +97,16 @@ pub(super) fn preview<S: 'static>(
             .color(kit.c.text_muted)
             .wrap()
     };
+    // What is left out stands below the picture, where nothing has to be scrolled.
+    let mut less = Vec::new();
     let shown = match (piece.kind, formula) {
-        (LatexPieceKind::Drawing, _) => draws
-            .and_then(|draws| draws(&piece.code, kit))
-            .unwrap_or_else(|| sketch(link, state, texts, kit).unwrap_or_else(quiet)),
+        (LatexPieceKind::Drawing, _) => match draws.and_then(|draws| draws(&piece.code, kit)) {
+            Some(own) => own,
+            None => {
+                less = left_out(state, texts, kit);
+                sketch(link, state, texts, kit).unwrap_or_else(quiet)
+            }
+        },
         (_, Some(Ok(formula))) => {
             MathView::new(formula).build(format!("{}/formula", link.key), kit)
         }
@@ -120,7 +126,32 @@ pub(super) fn preview<S: 'static>(
         .scroll(ScrollSpec::default())
         .child(shown);
     let panel = panel(format!("{}/preview", link.key), texts.preview.clone(), kit);
-    Some(panel.child(shown))
+    Some(panel.child(shown).children(less.into_iter().map(quiet)))
+}
+
+/// What the picture of a drawing does not show: the first of it, and how much there is more.
+#[cfg(feature = "drawings")]
+fn left_out(state: &LatexState, texts: &LatexMessages, kit: &Kit) -> Vec<String> {
+    use crate::view::messages::DrawingMessages;
+
+    let Some(Ok(sketch)) = state.sketch() else {
+        return Vec::new();
+    };
+    let Some((word, reason, more)) = &sketch.left_out else {
+        return Vec::new();
+    };
+    let mut reason = kit.ext::<DrawingMessages>().say(reason).to_owned();
+    if !word.is_empty() {
+        reason = fill(&texts.near, &[("words", &reason), ("near", &name(word))]);
+    }
+    let more = (*more > 0).then(|| fill(&texts.more, &[("count", &more.to_string())]));
+    let first = fill(&texts.drawing_part, &[("reason", &reason)]);
+    std::iter::once(first).chain(more).collect()
+}
+
+#[cfg(not(feature = "drawings"))]
+fn left_out(_: &LatexState, _: &LatexMessages, _: &Kit) -> Vec<String> {
+    Vec::new()
 }
 
 /// A drawing as a whole, or a line that says why it does not show.
@@ -141,20 +172,7 @@ fn sketch<S: 'static>(
                 .map_or(HIGH * 2.0, |[wide, _]| wide);
             let room = [(wide - edge).max(1.0), HIGH - edge];
             let picture = crate::view::graph::whole_drawing(&sketch.state, room, kit);
-            let left_out = sketch.left_out.map(|words| {
-                let reason = kit.ext::<DrawingMessages>().say(words).to_owned();
-                fill(&texts.drawing_part, &[("reason", &reason)])
-            });
-            let left_out = left_out.map(|line| {
-                let line = words(line).font(caption(kit)).color(kit.c.text_muted);
-                line.wrap()
-            });
-            let gap = measures(kit).space.control;
-            Ok(col()
-                .self_stretch()
-                .gap(gap)
-                .child(picture)
-                .children(left_out))
+            Ok(picture)
         }
         Some(Err(words)) => {
             let reason = kit.ext::<DrawingMessages>().say(words).to_owned();

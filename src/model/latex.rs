@@ -26,6 +26,8 @@ mod tests;
 
 pub use aid::{latex_hints, suggest_latex};
 pub use log::{LatexNote, LatexNoteKind, read_latex_log};
+#[cfg(feature = "drawings")]
+pub(crate) use scan::definitions;
 pub use scan::{LatexFault, LatexFaultKind, LatexPiece, LatexPieceKind, check_latex, latex_piece};
 pub use sync::{PagePlace, PageSync, SourceLine};
 

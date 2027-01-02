@@ -257,3 +257,76 @@ fn ltx022_the_caret_gets_what_can_stand_there() {
         assert_eq!(check_latex(&hint.write), None, "{}", hint.write);
     }
 }
+
+/// `LTX-033`: a picture within a line is a drawing too, with a path or a group.
+#[test]
+fn ltx033_a_small_picture_is_a_drawing() {
+    let text = "A \\tikz[red] \\draw (0,0) node {a; b} -- (1,0); and \\tikz{\\fill (0,0);} or \\tikz none.";
+    let at = |word: &str| text.find(word).unwrap();
+    let code = |caret| latex_piece(text, caret).map(|piece| (piece.kind, piece.code));
+    let small = |code: &str| Some((LatexPieceKind::Drawing, code.to_owned()));
+    let first = small("\\tikz[red] \\draw (0,0) node {a; b} -- (1,0);");
+    assert_eq!(code(at("(1,0)")), first);
+    assert_eq!(code(at("\\fill")), small("\\tikz{\\fill (0,0);}"));
+    assert_eq!(code(at("none")), None);
+}
+
+/// `LTX-033`: the styles, colors and commands that count at a place, as TeX does with its groups.
+#[cfg(feature = "drawings")]
+#[test]
+fn ltx033_what_is_defined_before_a_drawing() {
+    let text = r"\newcommand{\logo}{\begin{tikzpicture}\node {L};\end{tikzpicture}}
+% \begin{document} \def\no{1}
+\tikzstyle{box}=[draw]
+\begin{document}
+\tikzset{a/.style={red}} {\def\in{1} \gdef\out{2}}
+\begin{center}\def\r{3}\end{center}
+\begin{tikzpicture}\def\own{4}\end{tikzpicture}
+\newcommand\s[1]{5} HERE \def\late{6}";
+    let found = definitions(text, text.find("HERE").unwrap());
+    let found: Vec<&str> = found.lines().collect();
+    assert_eq!(
+        found,
+        [
+            r"\tikzstyle{box}=[draw]",
+            r"\tikzset{a/.style={red}}",
+            r"\gdef\out{2}",
+            r"\newcommand\s[1]{5}",
+        ]
+    );
+}
+
+/// `LTX-020`: dense texts are read at once, also where nothing that opens is closed.
+#[test]
+fn ltx020_dense_texts_are_read_at_once() {
+    const LONG: usize = 200_000;
+    let dense = [
+        "{\n",
+        "$\n{",
+        "\\def{",
+        "\\def",
+        "\\newcommand{\\a}[",
+        "\\verb",
+        "\\tikz a",
+        "\\tikz[",
+        "\\begin{tikzpicture}",
+        "\\begin{a}",
+        "\\label{",
+    ];
+    let texts = dense.iter().map(|part| part.repeat(LONG / part.len()));
+    let turned = [
+        ("\\begin{tikzpicture}", "\\end{tikzpicture}"),
+        ("\\begin{a}", "\\end{b}"),
+    ];
+    let twice = turned.map(|(a, b)| a.repeat(LONG / 2 / a.len()) + &b.repeat(LONG / 2 / b.len()));
+    let labels = format!("$${}$$", "\\label{a}".repeat(LONG / 9));
+    let say = |words: &str| words.to_owned();
+    for text in texts.chain(twice).chain([labels]) {
+        let begun = std::time::Instant::now();
+        let _ = (check_latex(&text), latex_piece(&text, text.len() / 2));
+        let asks = format!("{text}\\ref{{");
+        let _ = suggest_latex(&asks, asks.len(), &say);
+        let took = begun.elapsed();
+        assert!(took.as_secs() < 5, "{}: {took:?}", &text[..12]);
+    }
+}

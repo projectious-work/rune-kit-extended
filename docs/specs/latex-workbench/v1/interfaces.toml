@@ -21,6 +21,8 @@ codes = ["limit_exceeded", "invalid_domain"]
 model = "LATEX_LOG 8_000_000 bytes, of a longer log its end; LATEX_NOTES 1_000; LATEX_SOURCE 2_000_000 bytes; LATEX_SYNC 200_000_000 bytes; LATEX_PLACES 5_000_000"
 view = "500_000 bytes that can be typed, 200 problems in the list, 200 areas of a place on a page; suggestions in texts up to 100_000 bytes"
 
+drawing = "a picture is a tikzpicture, \\tikz{..} or \\tikz ..; within a paragraph. Before it count \\tikzset, \\tikzstyle, \\definecolor, \\colorlet, \\pgfmathsetmacro and commands without values, unless their group is closed or they hold a picture"
+
 [view_latex]
 editor = "LatexEditor::new(key, state: fn(&mut S) -> &mut LatexState): on_event(..), drawing(Fn(&str, &Kit) -> Option<El>), build_in(&LatexState, &Kit, &mut Vec<El>) -> El"
 state = "LatexState: new(file, text), open(file, text), file(), text(), draft() -> &SourceDraft, line(), go_to(line), set_notes(Vec<LatexNote>), stop(), notes(), fault(), is_building(), is_old()"

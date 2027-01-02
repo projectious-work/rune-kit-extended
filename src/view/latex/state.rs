@@ -17,8 +17,8 @@ type Sketch = Result<Sketched, &'static str>;
 #[derive(Clone)]
 pub(super) struct Sketched {
     pub(super) state: std::rc::Rc<crate::view::graph::DrawingState>,
-    /// What the picture does not show, the first of it.
-    pub(super) left_out: Option<&'static str>,
+    /// What the picture does not show: the first of it with why, and how much there is more.
+    pub(super) left_out: Option<(String, &'static str, usize)>,
 }
 
 /// The open file of a source, what the last build found, and what the caret stands in. The host keeps
@@ -34,6 +34,8 @@ pub struct LatexState {
     built: bool,
     old: bool,
     building: bool,
+    /// The text that the running build sets.
+    sent: Option<String>,
     fault: Option<LatexFault>,
     piece: Option<LatexPiece>,
     formula: Option<Result<Formula, MathError>>,
@@ -62,6 +64,7 @@ impl LatexState {
             built: false,
             old: false,
             building: false,
+            sent: None,
             fault: None,
             piece: None,
             formula: None,
@@ -80,6 +83,8 @@ impl LatexState {
         self.file = file.into();
         self.draft.open(text.clone());
         self.seen = text;
+        // The build that runs sets the file as it was before.
+        self.sent = None;
         self.fault = check_latex(self.draft.text());
         self.look();
     }
@@ -115,16 +120,21 @@ impl LatexState {
     }
 
     /// What the build found, as the answer to [`LatexEvent::Build`](super::LatexEvent::Build). An empty
-    /// list says that all is well.
+    /// list says that all is well. Their lines are those of the text at the time of that event; what was
+    /// written since moves them.
     pub fn set_notes(&mut self, mut notes: Vec<LatexNote>) {
         notes.truncate(LATEX_NOTES);
         self.notes = notes;
+        if let Some(sent) = self.sent.take() {
+            self.follow(&sent);
+        }
         self.building = false;
         self.built = true;
     }
 
     /// Ends a build that gave nothing, such as one that the host could not run.
     pub fn stop(&mut self) {
+        self.sent = None;
         self.building = false;
     }
 
@@ -159,6 +169,7 @@ impl LatexState {
         }
         self.old = false;
         self.building = true;
+        self.sent = Some(self.text().to_owned());
         true
     }
 
@@ -185,12 +196,9 @@ impl LatexState {
         Some((self.piece.as_ref()?, self.formula.as_ref()))
     }
 
-    /// Reads the text after a change.
-    pub(super) fn read(&mut self) {
-        if self.seen == self.draft.text() {
-            return self.look();
-        }
-        let moved = Moved::between(&self.seen, self.draft.text());
+    /// Moves the notes of the open file from the lines of another text to those of this one.
+    fn follow(&mut self, old: &str) {
+        let moved = Moved::between(old, self.draft.text());
         let file = plain(&self.file).to_owned();
         for note in &mut self.notes {
             if note.file.as_deref().is_none_or(|own| plain(own) == file)
@@ -199,6 +207,15 @@ impl LatexState {
                 *line = moved.line(*line);
             }
         }
+    }
+
+    /// Reads the text after a change.
+    pub(super) fn read(&mut self) {
+        if self.seen == self.draft.text() {
+            return self.look();
+        }
+        let seen = std::mem::take(&mut self.seen);
+        self.follow(&seen);
         self.seen = self.draft.text().to_owned();
         self.old = true;
         self.fault = check_latex(self.draft.text());
@@ -232,30 +249,32 @@ impl LatexState {
             {
                 let drawing = |piece: &&LatexPiece| piece.kind == LatexPieceKind::Drawing;
                 let drawing = piece.as_ref().filter(drawing);
-                self.sketch =
-                    drawing.map(|piece| sketch(&self.file, self.draft.text(), &piece.code));
+                self.sketch = drawing.map(|piece| sketch(&self.file, self.draft.text(), piece));
             }
         }
         self.piece = piece;
     }
 }
 
-/// The picture of a drawing, with the styles, colors and macros that stand before the document.
+/// The picture of a drawing, with the styles, colors and macros that count where it begins.
 #[cfg(feature = "drawings")]
-fn sketch(file: &str, text: &str, code: &str) -> Sketch {
+fn sketch(file: &str, text: &str, piece: &LatexPiece) -> Sketch {
     use crate::model::drawing::Tikz;
 
-    let before = text.split_once("\\begin{document}");
-    let before = before.map_or("", |(before, _)| before);
-    let whole = Tikz::parse(&format!("{before}\n{code}"));
+    let before = crate::model::latex::definitions(text, piece.start);
+    let whole = Tikz::parse(&format!("{before}{}", piece.code));
     let (picture, from) = match whole {
         Ok(picture) => (picture, before.len()),
-        Err(_) => (Tikz::parse(code).map_err(|error| error.words)?, 0),
+        Err(_) => (Tikz::parse(&piece.code).map_err(|error| error.words)?, 0),
     };
-    let mut left_out = picture.left_out().iter();
-    let left_out = left_out.find(|error| error.at.start >= from);
+    let left_out = picture.left_out().iter();
+    let mut left_out = left_out.filter(|error| error.at.start >= from);
+    let left_out = left_out.next().map(|error| {
+        let word = picture.text().get(error.at.clone()).unwrap_or_default();
+        (word.trim().to_owned(), error.words, left_out.count())
+    });
     Ok(Sketched {
-        left_out: left_out.map(|error| error.words),
+        left_out,
         state: std::rc::Rc::new(crate::view::graph::DrawingState::new(
             format!("latex-sketch/{file}"),
             picture,
@@ -323,5 +342,28 @@ mod tests {
         assert_eq!(lines("a\nbc\nd\n"), [1, 2, 2, 3], "two that were joined");
         assert_eq!(lines("a\nb1\nb2\nc\nd\n"), [1, 2, 4, 5], "one in two");
         assert_eq!(lines(""), [1, 1, 1, 1]);
+    }
+
+    /// The program names the lines of the text that it got, while the user writes on.
+    #[test]
+    fn ltx031_problems_of_a_build_follow_what_was_written_during_it() {
+        let note = |line| {
+            let kind = crate::model::latex::LatexNoteKind::Error;
+            LatexNote::new(kind, Some(line), "Undefined control sequence.")
+        };
+        let mut state = LatexState::new("a.tex", "one\n\\bad\nthree");
+        state.set_notes(vec![note(3)]);
+        let write = |state: &mut LatexState, text: &str| {
+            state.draft.open(text);
+            state.read();
+        };
+        assert!(state.begin());
+        write(&mut state, "new\none\n\\bad\nthree");
+        assert_eq!(state.notes()[0].line, Some(4), "that of the build before");
+        state.set_notes(vec![note(2)]);
+        assert_eq!(state.notes()[0].line, Some(3));
+        assert!(state.is_old());
+        write(&mut state, "one\n\\bad\nthree");
+        assert_eq!(state.notes()[0].line, Some(2));
     }
 }

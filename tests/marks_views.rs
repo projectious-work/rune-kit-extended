@@ -16,7 +16,7 @@ mod window;
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark as Line, Series};
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, RowSource, SortSpec, ViewConfig};
-use rune_kit_extended::model::marks::{Mark, MarkAnchor, MarkKind};
+use rune_kit_extended::model::marks::{Mark, MarkAnchor, MarkBook, MarkKind, MarkSpot};
 use rune_kit_extended::model::plot::{Sample, Viewport, Window};
 use rune_kit_extended::model::time::Instant;
 use rune_kit_extended::rune::{Cx, El, Env, Pixels, Runtime, Tx, col};
@@ -41,6 +41,11 @@ enum Shows {
     Chart,
 }
 
+thread_local! {
+    /// How often a row was asked for its name.
+    static ASKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 struct Rows(Vec<(Id, [String; 3])>);
 
 impl RowSource for Rows {
@@ -48,6 +53,7 @@ impl RowSource for Rows {
         self.0.len()
     }
     fn id(&self, row: usize) -> &Id {
+        ASKED.with(|asked| asked.set(asked.get() + 1));
         &self.0[row].0
     }
     fn value(&self, row: usize, column: &Id) -> CellValue {
@@ -284,6 +290,34 @@ fn a_mark_stays_at_its_cell_when_rows_are_sorted_and_scrolled() {
     });
     settle(&mut rt);
     assert_eq!(stands(&rt, &mark), Some(MarkStanding::Lost));
+}
+
+/// Marks on rows that do not show are looked for together, not each by itself through all rows.
+#[test]
+fn many_marks_on_rows_that_do_not_show_cost_little() {
+    const MANY: usize = 1_000;
+    let mut rt = start(Shows::Grid);
+    rt.update(|s: &mut Host, _: &mut Tx| {
+        // The rows are in the source, but the table does not show them.
+        let more = (0..MANY).map(|n| (Id::new(format!("more{n}")), Default::default()));
+        s.rows.0.extend(more);
+        let marks = (0..MANY).map(|n| {
+            let spot = MarkSpot::new(MarkAnchor::Cell {
+                row: Id::new(format!("more{n}")),
+                column: Id::new("c1"),
+            });
+            Mark::new(Id::new(format!("m{n}")), MarkKind::Frame, spot)
+        });
+        s.marks.set_marks(MarkBook::of(marks.collect()).unwrap());
+    });
+    settle(&mut rt);
+    let last = Id::new(format!("m{}", MANY - 1));
+    assert_eq!(rt.state.marks.standing(&last), Some(MarkStanding::Away));
+    ASKED.with(|asked| asked.set(0));
+    rt.update(|_: &mut Host, _: &mut Tx| {});
+    rt.frame(0.02);
+    let asked = ASKED.with(std::cell::Cell::get);
+    assert!(asked < 20 * MANY, "{asked}");
 }
 
 #[test]

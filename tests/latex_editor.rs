@@ -274,21 +274,23 @@ fn ltx033_a_quick_look_and_help_while_writing() {
 fn ltx033_a_drawing_shows_at_the_caret() {
     let text = |inner: &str| {
         format!(
-            "\\documentclass[11pt]{{article}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{tikz}}\n\
+            "\\documentclass[11pt]{{article}}\n\\newsavebox\\logo\n\
+             \\savebox\\logo{{\\begin{{tikzpicture}}\\node {{LOGO}};\\end{{tikzpicture}}}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{tikz}}\n\
              \\tikzset{{box/.style={{draw, fill=blue!20}}}}\n\\title{{An offer}}\n\
-             \\begin{{document}}\nWords.\n\\begin{{tikzpicture}}\n{inner}\n\\end{{tikzpicture}}\n\\end{{document}}"
+             \\begin{{document}}\n\\tikzset{{thick box/.style={{box, thick}}}}\n\\begin{{tikzpicture}}\n{inner}\n\\end{{tikzpicture}}\n\\end{{document}}"
         )
     };
     let mut rt = host(false);
     let mut show = |inner: &str, file: &str| {
         rt.state.letter = LatexState::new("offer.tex", text(inner));
-        rt.state.letter.go_to(9);
+        rt.state.letter.go_to(11);
         settle(&mut rt);
         settle(&mut rt);
         save(&mut rt, "latex", file, (2.0 * SIZE.0, 2.0 * SIZE.1));
         names(&mut rt).join("\n")
     };
-    let good = "\\node[box] (a) {Start};\n\\node[box] (b) at (4,0) {End};\n\\draw[->] (a) -- (b);";
+    let good =
+        "\\node[box] (a) {Start};\n\\node[thick box] (b) at (4,0) {End};\n\\draw[->] (a) -- (b);";
     let said = show(good, "drawing.png");
     assert!(said.contains("Nodes: 2, lines: 1"), "{said}");
     assert!(
@@ -300,6 +302,14 @@ fn ltx033_a_drawing_shows_at_the_caret() {
         "drawing-fault.png",
     );
     assert!(said.contains("No quick look at this drawing: "), "{said}");
+    // A high picture leaves the line below it in view.
+    let odd = "\\node[box] (a) {Start};\n\\node[box, wobble=3] (b) at (0,-9) {End};\n\\wiggle{3};\n\\draw[->] (a) -- (b);";
+    let said = show(odd, "drawing-part.png");
+    assert!(said.contains("Not all of it shows here: "), "{said}");
+    assert!(
+        said.contains("wobble") && said.contains("And 1 more"),
+        "{said}"
+    );
 }
 
 /// Each sign of a book of five thousand lines shows at once.

@@ -32,8 +32,8 @@
 |---|---|---|
 | `MRK-001`, `MRK-002`, `MRK-010` to `MRK-013`, `MRK-015` | test | `tests/marks.rs` |
 | `MRK-003`, `MRK-030`, `MRK-031`, `MRK-033` | test | `tests/marks.rs` |
-| `MRK-005`, `MRK-006`, `MRK-034` | test | `tests/marks_pages.rs`, `tests/marks_views.rs` |
-| `MRK-035`, `MRK-036` | test | `tests/marks_views.rs`, `tests/marks_planes.rs` |
+| `MRK-005`, `MRK-006`, `MRK-034` | test | `tests/marks_pages.rs`, `tests/marks_views.rs`, `tests/marks_pivot.rs` |
+| `MRK-035`, `MRK-036` | test | `tests/marks_views.rs`, `tests/marks_planes.rs`, `tests/marks_charts.rs` |
 | `MRK-001`, every view of the library | test | `tests/marks_everywhere.rs` |
 | `MRK-004`, `MRK-014`, `MRK-032` | test | `tests/marks.rs` |
 | `MRK-020` to `MRK-023` | test | `tests/marks.rs` |

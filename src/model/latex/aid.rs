@@ -155,10 +155,15 @@ const NAMES: [(&str, &str); 9] = [
     ("citet", "\\bibitem{"),
 ];
 
+/// The most bytes of a name.
+const LONG: usize = 1_000;
+
 /// The names that stand in a text after a command.
 fn names(text: &str, after: &str) -> BTreeSet<String> {
     let all = text.match_indices(after).filter_map(|(at, _)| {
         let rest = &text[at + after.len()..];
+        // A name is not that long, and a text with many that stay open is read at once.
+        let rest = &rest[..rest.floor_char_boundary(LONG)];
         let name = &rest[..rest.find(['}', '\n'])?];
         (!name.trim().is_empty()).then(|| short(name))
     });
