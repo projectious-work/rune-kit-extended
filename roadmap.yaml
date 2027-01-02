@@ -1580,7 +1580,7 @@ groups:
         title: Engine core for games and simulations
         summary: Developers can build 2D and 3D games and simulations on an engine core without an editor, drawn beside grids and charts in the same window.
         status: planned
-        target: "v1.1.0"
+        target: "v1.2.0"
         kind: phase
         dependencies: [E6, F-155, F-156, F-157, F-158, F-161, F-167]
       - id: F-155
@@ -1623,7 +1623,7 @@ groups:
         summary: Developers show large landscapes with terrain, trees and grass, and a demo measures how fast the engine draws them.
         topic: scenes
         status: planned
-        target: "v1.1.0"
+        target: "v1.2.0"
         dependencies: [F-156, F-161]
   - id: e15-marks-and-writing
     title: E15 Marks and technical writing
@@ -1632,7 +1632,7 @@ groups:
         title: Marks and technical writing
         summary: Users mark and comment on everything they see, and write technical documents beside their pages.
         status: planned
-        target: "v1.1.0"
+        target: "v1.2.0"
         kind: phase
         dependencies: [E13, F-159, F-160, F-162]
       - id: F-159
@@ -1658,7 +1658,7 @@ groups:
         summary: Developers can send and store the changes of every component in one documented text form.
         topic: documents
         status: planned
-        target: "v1.1.0"
+        target: "v1.2.0"
         dependencies: [F-150]
   - id: e16-outside-control
     title: E16 Control from outside
@@ -1695,7 +1695,7 @@ groups:
         title: Selectable parts
         summary: Applications compile only the parts of the library that they use.
         status: planned
-        target: "v1.1.0"
+        target: "v1.2.0"
         kind: phase
         dependencies: [E13, F-165]
       - id: F-165
@@ -1703,7 +1703,7 @@ groups:
         summary: Developers turn every part of the library on or off with a feature of its own, and one feature turns on everything.
         topic: foundation
         status: planned
-        target: "v1.1.0"
+        target: "v1.2.0"
         dependencies: [F-33]
   - id: e18-application-parts
     title: E18 Parts for applications
