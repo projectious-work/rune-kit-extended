@@ -7,7 +7,7 @@ features = ["conditions", "rule-editor"]
 field = "FactField::new(id, label, kind: FactKind); FactKind::{Text, Lines, Number, Flag, Choice(Vec<ChoiceOption>), Day}"
 value = "Fact::{Text, Number, Flag, Choice(Id), Day(String)}; a day is YYYY-MM-DD"
 test = "FieldTest { number, field, op: TestOp, value: Option<Fact> }; TestOp::{Is, IsNot, Contains, ContainsNot, AtLeast, AtMost, Missing, Present}"
-conditions = "Conditions::new(TestGroup { number, join: Join, parts: Vec<TestPart> }); holds(answer), outcomes(answer) -> (bool, Vec<(u32, bool)>), problems(fields) -> Vec<TestProblem>; answer: Fn(&Id) -> FactAnswer::{Unknown, Empty, Value(Fact)}"
+conditions = "Conditions::new(TestGroup { number, join: Join, parts: Vec<TestPart> }); holds(fields, answer), outcomes(fields, answer) -> (bool, Vec<(u32, bool)>), problems(fields) -> Vec<TestProblem>; answer: Fn(&Id) -> FactAnswer::{Unknown, Empty, Value(Fact)}"
 
 [model_rule]
 catalog = "RuleCatalog::new(triggers: Vec<RuleTrigger>, actions: Vec<RuleAction>), with_values(Vec<FactField>), values_for(&Rule)"

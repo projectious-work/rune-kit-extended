@@ -216,6 +216,18 @@ fn rul020_the_first_letter_in_an_empty_field_begins_the_step() {
 }
 
 #[test]
+fn rul021_another_field_begins_without_what_was_typed() {
+    let mut rt = run(all(vec![test(1, "total", TestOp::AtLeast, None)]));
+    click(&mut rt, "c/1/value");
+    enter(&mut rt, "abc");
+    assert!(says(&mut rt, "abc"));
+    choose(&mut rt, "c/1/field", "city");
+    assert!(!says(&mut rt, "abc"));
+    choose(&mut rt, "c/1/field", "total");
+    assert!(!says(&mut rt, "abc"));
+}
+
+#[test]
 fn rul021_what_is_no_value_stays_in_its_field() {
     let ten = Some(Fact::Number(Number::whole(10)));
     let mut rt = run(all(vec![

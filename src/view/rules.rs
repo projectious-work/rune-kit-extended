@@ -30,6 +30,7 @@ use crate::model::rule::{
 };
 use crate::view::messages::RuleMessages;
 use crate::view::patterns::conditions::{ConditionEditor, Drafts, mistake};
+use crate::view::patterns::joined::inset;
 use crate::view::tokens::{Readable, caption, measures, text_roles};
 
 /// What the user is typing, which list is open, which step is carried, and which example is chosen.
@@ -343,10 +344,10 @@ fn open(fault: &RuleFault) -> bool {
 }
 
 /// A part of the rule on a surface of its own.
-fn card(kit: &Kit, part: El) -> El {
+fn card(kit: &Kit, depth: usize, part: El) -> El {
     let layout = measures(kit);
     part.w_full()
-        .padding(layout.space.panel)
+        .padding(inset(kit, depth))
         .radius(layout.shape.panel)
         .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_muted)
@@ -405,7 +406,7 @@ impl<S: 'static> Link<S> {
             .w_full()
             .gap(layout.space.related)
             .child(draw.heading(self.part("when"), &draw.words.when, false))
-            .child(card(kit, inner))
+            .child(card(kit, 1, inner))
     }
 
     /// The conditions and the steps of a branch.
@@ -443,6 +444,7 @@ impl<S: 'static> Link<S> {
         );
         let conditions = conditions
             .fields(Rc::clone(&draw.values))
+            .around(depth.saturating_sub(1).max(1))
             .full(draw.full.1)
             .marks(draw.test_marks(&self.of(number, "if"), number, branch))
             .proposing(propose);
@@ -468,7 +470,7 @@ impl<S: 'static> Link<S> {
                 .child(part)
         };
         let head = draw.heading(self.of(number, "if-heading"), &draw.words.only_if, nested);
-        let ifs = if nested { ifs } else { card(kit, ifs) };
+        let ifs = if nested { ifs } else { card(kit, 1, ifs) };
         let mut all = col()
             .key(self.of(number, "branch"))
             .w_full()

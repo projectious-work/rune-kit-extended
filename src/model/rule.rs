@@ -35,6 +35,7 @@ pub const SETTING_LIMIT: usize = 100;
 pub const RULE_LENGTH: usize = 200_000;
 
 /// A part of a text with values in it.
+#[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextPiece {
     /// Words as they are.
@@ -159,6 +160,7 @@ pub struct RuleStep {
 }
 
 /// What a step does.
+#[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleDeed {
     /// An action of the host.

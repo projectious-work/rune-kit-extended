@@ -67,9 +67,11 @@ fn rul002_and_and_or_come_together_as_written() {
         Join::All,
         vec![cities, test(4, "total", TestOp::AtLeast, whole(100))],
     );
-    assert!(both.holds(order("Bonn", 100)) && both.holds(order("Berlin", 200)));
-    assert!(!both.holds(order("Bonn", 99)) && !both.holds(order("Ulm", 500)));
-    let (holds, told) = both.outcomes(order("Bonn", 99));
+    assert!(
+        both.holds(&fields(), order("Bonn", 100)) && both.holds(&fields(), order("Berlin", 200))
+    );
+    assert!(!both.holds(&fields(), order("Bonn", 99)) && !both.holds(&fields(), order("Ulm", 500)));
+    let (holds, told) = both.outcomes(&fields(), order("Bonn", 99));
     assert!(!holds);
     assert_eq!(told, [(2, true), (3, false), (1, true), (4, false)]);
 }
@@ -77,10 +79,10 @@ fn rul002_and_and_or_come_together_as_written() {
 #[test]
 fn rul003_an_empty_group_has_no_say() {
     let empty = || TestPart::Group(group(1, Join::Any, vec![]));
-    assert!(Conditions::default().holds(order("", 0)));
-    assert!(of(Join::Any, vec![empty()]).holds(order("", 0)));
+    assert!(Conditions::default().holds(&fields(), order("", 0)));
+    assert!(of(Join::Any, vec![empty()]).holds(&fields(), order("", 0)));
     let no = test(2, "city", TestOp::Is, text("Ulm"));
-    assert!(!of(Join::Any, vec![empty(), no]).holds(order("Bonn", 0)));
+    assert!(!of(Join::Any, vec![empty(), no]).holds(&fields(), order("Bonn", 0)));
 }
 
 #[test]
@@ -92,8 +94,10 @@ fn rul004_opposites_are_exact_where_the_field_is_known() {
     ];
     for (one, other) in pairs {
         for city in ["Bonn", "Ulm", ""] {
-            let holds =
-                |op| of(Join::All, vec![test(1, "city", op, text("Bonn"))]).holds(order(city, 0));
+            let holds = |op| {
+                of(Join::All, vec![test(1, "city", op, text("Bonn"))])
+                    .holds(&fields(), order(city, 0))
+            };
             assert_ne!(holds(one), holds(other), "{one:?} for {city:?}");
         }
     }
@@ -103,7 +107,7 @@ fn rul004_opposites_are_exact_where_the_field_is_known() {
 fn rul005_no_test_of_an_unknown_field_holds() {
     for op in TestOp::ALL {
         let gone = of(Join::All, vec![test(1, "gone", op, text("x"))]);
-        assert!(!gone.holds(order("Bonn", 1)), "{op:?}");
+        assert!(!gone.holds(&fields(), order("Bonn", 1)), "{op:?}");
     }
 }
 
@@ -112,18 +116,18 @@ fn rul006_a_test_that_is_not_complete_holds_for_nothing() {
     for op in TestOp::ALL.into_iter().filter(|op| op.takes_value()) {
         for value in [None, text("")] {
             let open = of(Join::All, vec![test(1, "city", op, value)]);
-            assert!(!open.holds(order("Bonn", 1)), "{op:?}");
-            assert!(!open.holds(order("", 1)), "{op:?}");
+            assert!(!open.holds(&fields(), order("Bonn", 1)), "{op:?}");
+            assert!(!open.holds(&fields(), order("", 1)), "{op:?}");
         }
     }
     // Neither does a comparison with what is no day, nor one of two kinds.
     for op in [TestOp::IsNot, TestOp::AtLeast] {
         let day = Some(Fact::Day("2026-02-30".into()));
-        assert!(!of(Join::All, vec![test(1, "day", op, day)]).holds(order("", 1)));
+        assert!(!of(Join::All, vec![test(1, "day", op, day)]).holds(&fields(), order("", 1)));
     }
     for op in [TestOp::AtLeast, TestOp::IsNot, TestOp::ContainsNot] {
         let kinds = of(Join::All, vec![test(1, "city", op, whole(1))]);
-        assert!(!kinds.holds(order("Bonn", 1)), "{op:?}");
+        assert!(!kinds.holds(&fields(), order("Bonn", 1)), "{op:?}");
     }
 }
 
@@ -134,7 +138,7 @@ fn rul004_days_are_compared_by_the_calendar() {
             Join::All,
             vec![test(1, "day", op, Some(Fact::Day(day.into())))],
         )
-        .holds(order("", 0))
+        .holds(&fields(), order("", 0))
     };
     assert!(day(TestOp::AtLeast, "2026-03-01") && day(TestOp::AtLeast, "2026-02-28"));
     assert!(!day(TestOp::AtLeast, "2026-03-02") && day(TestOp::AtMost, "2026-12-31"));
@@ -250,5 +254,22 @@ fn rul009_stored_conditions_come_back_the_same() {
         let other = stored.replacen(from, to, 1);
         assert_ne!(other, stored);
         assert!(serde_json::from_str::<Conditions>(&other).is_err(), "{to}");
+    }
+}
+
+#[test]
+fn rul006_a_test_of_what_its_field_does_not_take_holds_for_nothing() {
+    let option = |id: &str| Some(Fact::Choice(Id::new(id)));
+    let post = |_: &Id| FactAnswer::Value(Fact::Choice(Id::new("post")));
+    for (op, value, holds) in [
+        (TestOp::Is, option("post"), true),
+        (TestOp::Is, option("train"), false),
+        (TestOp::IsNot, option("train"), false),
+        (TestOp::Contains, text("post"), false),
+        (TestOp::Present, None, true),
+    ] {
+        let way = of(Join::All, vec![test(1, "way", op, value)]);
+        assert_eq!(way.holds(&fields(), post), holds, "{op:?}");
+        assert_eq!(way.problems(&fields()).is_empty(), holds, "{op:?}");
     }
 }

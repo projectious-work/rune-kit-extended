@@ -73,7 +73,11 @@ pub(in crate::view) fn join_select<S: 'static>(
         }
         None => select.disabled(true),
     };
-    select.build(kit, layer).min_h(measures(kit).target)
+    select
+        .build(kit, layer)
+        .min_h(measures(kit).target)
+        .shrink()
+        .min_w(0.0)
 }
 
 /// A quiet button with words, such as the one that adds a condition.
@@ -113,14 +117,30 @@ pub(in crate::view) fn remove_button(
     button.build(kit).key(key)
 }
 
+/// The room within a frame inside `depth` others, the outermost being 1. Deep down it gets small, so that
+/// the parts keep their width on a phone.
+pub(in crate::view) fn inset(kit: &Kit, depth: usize) -> f32 {
+    let space = measures(kit).space;
+    match depth {
+        0..=2 => space.panel,
+        3..=4 => space.related,
+        _ => space.control,
+    }
+}
+
 /// A column of parts with the frame of an inner group around it.
-pub(in crate::view) fn group_frame(kit: &Kit, key: String, label: &str, parts: El) -> El {
+pub(in crate::view) fn group_frame(
+    kit: &Kit,
+    (key, label): (String, &str),
+    depth: usize,
+    parts: El,
+) -> El {
     let layout = measures(kit);
     parts
         .key(key)
         .role("group")
         .label(label.to_owned())
-        .padding(layout.space.panel)
+        .padding(inset(kit, depth))
         .radius(layout.shape.panel)
         .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_muted)

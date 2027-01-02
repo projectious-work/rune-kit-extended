@@ -265,6 +265,7 @@ impl Order {
                 let pieces = pieces.iter().map(|piece| match piece {
                     TextPiece::Words(words) => Some(words.clone()),
                     TextPiece::Value(id) => self.says(id),
+                    _ => None,
                 });
                 pieces.collect()
             }
@@ -291,8 +292,8 @@ impl Order {
         )
     }
 
-    fn walk(&self, number: u32, branch: &RuleBranch, trial: &mut Trial) {
-        let (held, tests) = branch.conditions.outcomes(|id| self.answer(id));
+    fn walk(&self, fields: &[FactField], (number, branch): (u32, &RuleBranch), trial: &mut Trial) {
+        let (held, tests) = branch.conditions.outcomes(fields, |id| self.answer(id));
         for test in branch.conditions.root().tests() {
             let held = tests.contains(&(test.number, true));
             let was = self.says(&test.field);
@@ -305,8 +306,12 @@ impl Order {
             &branch.otherwise
         } {
             match &step.deed {
-                RuleDeed::Branch(inner) => self.walk(step.number, inner, trial),
+                RuleDeed::Branch(inner) => self.walk(fields, (step.number, inner), trial),
                 RuleDeed::Act(call) => trial.step(step.number, self.would(call)),
+                _ => trial.step(
+                    step.number,
+                    StepOutcome::Fails("this step is not known here".into()),
+                ),
             }
         }
     }
@@ -331,7 +336,11 @@ fn tried(rule: &Rule, example: &Id) -> Loadable<Trial> {
         total,
         paid,
     };
-    order.walk(0, rule.body(), &mut trial);
+    order.walk(
+        &catalog().unwrap_or_default().values_for(rule),
+        (0, rule.body()),
+        &mut trial,
+    );
     Loadable::Ready(trial)
 }
 
@@ -440,8 +449,9 @@ pub(super) fn rule(state: &Gallery, k: &Kit) -> El {
 /// The example `customers`.
 pub(super) fn customers(state: &Gallery, k: &Kit) -> El {
     let group = &state.rules.group;
+    let fields = of_customers();
     let fits = CUSTOMERS.iter().filter(|(_, city, orders, news)| {
-        group.holds(|id| {
+        group.holds(&fields, |id| {
             FactAnswer::Value(match id.as_str() {
                 "city" => Fact::Text((*city).into()),
                 "orders" => number(*orders),
@@ -457,7 +467,6 @@ pub(super) fn customers(state: &Gallery, k: &Kit) -> El {
         CUSTOMERS.len(),
         names.join(", ")
     );
-    let fields = of_customers();
     let sentence = condition_words(group, &fields, k);
     let editor = ConditionEditor::new(
         "rules/group",
