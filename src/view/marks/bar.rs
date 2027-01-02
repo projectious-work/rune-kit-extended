@@ -128,6 +128,11 @@ fn drawn<S: 'static>(
     let mut line = FoldedLine::new(&key, messages.tools.clone(), move |s: &mut S| {
         &mut folds.get_mut(s).fold
     });
+    debug_assert!(
+        live || cfg!(feature = "stories"),
+        "only a story is a picture"
+    );
+    #[cfg(feature = "stories")]
     if !live {
         line = line.still();
     }
