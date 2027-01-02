@@ -68,5 +68,7 @@ pub mod schedule;
     feature = "viewers"
 ))]
 pub mod time;
+#[cfg(feature = "latex-engine")]
+pub mod typeset;
 #[cfg(feature = "viewers")]
 pub mod viewers;

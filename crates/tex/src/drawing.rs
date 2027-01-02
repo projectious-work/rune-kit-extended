@@ -4,7 +4,7 @@
 //! upper left corner of the page.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A point of a page.
 pub type Point = [f64; 2];
@@ -134,7 +134,7 @@ pub enum Paint {
     /// Red, green and blue from 0 to 1.
     Color([f32; 3]),
     /// Several colours.
-    Shading(Rc<Shading>),
+    Shading(Arc<Shading>),
 }
 
 /// What is drawn.
@@ -260,7 +260,7 @@ pub struct Picture {
     /// The name of the file.
     pub name: String,
     /// Its content: PNG or JPEG.
-    pub content: Rc<[u8]>,
+    pub content: Arc<[u8]>,
 }
 
 /// A place that links lead to.

@@ -3,8 +3,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
+use std::rc::Rc;
 
-use rune::{Pixels, TextEdit};
+use rune::{El, Pixels, TextEdit};
+use rune_kit::Kit;
 
 use crate::model::base::{Applied, Loadable, ModelError, RequestId};
 use crate::model::viewers::{PageDocument, PageMatch, PageZoom, SHARES};
@@ -33,7 +35,12 @@ pub struct PageContent {
     pub picture: Pixels,
     /// Its text in reading order, for those who do not see the picture. Empty if it has none.
     pub text: String,
+    /// Draws the page at a size instead of the picture.
+    pub(super) drawn: Option<DrawnPage>,
 }
+
+/// Gives a page at this share of its own size, under this key.
+pub(super) type DrawnPage = Rc<dyn Fn(String, f32, &Kit) -> El>;
 
 impl PageContent {
     /// A page with its picture and its text.
@@ -41,6 +48,23 @@ impl PageContent {
         PageContent {
             picture,
             text: text.into(),
+            drawn: None,
+        }
+    }
+
+    /// A page that Rune draws itself, so that it is sharp at every size and its text can be
+    /// selected: `draw` gets a key, the size as a share of the page's own one, and the kit. The view
+    /// still asks for the page again at a new size; the same answer will do.
+    ///
+    /// With the feature `latex-engine`, `view::typeset::SheetView` makes such pages.
+    pub fn drawn(
+        text: impl Into<String>,
+        draw: impl Fn(String, f32, &Kit) -> El + 'static,
+    ) -> PageContent {
+        PageContent {
+            picture: Pixels::from_rgba(1, 1, vec![255; 4]),
+            text: text.into(),
+            drawn: Some(Rc::new(draw)),
         }
     }
 }

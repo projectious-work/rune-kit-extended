@@ -60,6 +60,7 @@ pub mod print;
     feature = "chords",
     feature = "diagrams",
     feature = "export",
+    feature = "latex-engine",
     feature = "math",
     feature = "planning",
     feature = "print",
@@ -76,6 +77,8 @@ pub mod theme_projectious;
 #[cfg(feature = "themes")]
 pub mod themes;
 pub mod tokens;
+#[cfg(feature = "latex-engine")]
+pub mod typeset;
 #[cfg(feature = "viewers")]
 pub mod viewers;
 #[cfg(feature = "workbench")]

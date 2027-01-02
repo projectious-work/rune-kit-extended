@@ -1234,6 +1234,7 @@ dependencies = [
  "rune",
  "rune-font",
  "rune-kit",
+ "rune-kit-extended-tex",
  "rune-markdown",
  "rune-theme-projectious",
  "serde",

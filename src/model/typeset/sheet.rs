@@ -1,0 +1,597 @@
+//! A finished page as what a view draws: cut areas, letters with their outlines and lines of text
+//! to select.
+
+use std::sync::Arc;
+
+use rune_kit_extended_tex::drawing::{
+    Drawing, Item, Link, Page, Paint, Path, Pen, Segment, Shading, Shape, Transform, transformed,
+};
+
+use super::cut::{Point, Region, bounds};
+use super::outline::{area, covered, disc, path_of};
+
+/// How many circles stand for colours that go over into each other between two circles.
+const RINGS: u32 = 64;
+/// How many steps stand for the way from one colour to the next.
+const COLOR_STEPS: u32 = 8;
+/// Places that lie beside an edge by less are within it, in points.
+const AIR: f64 = 0.05;
+
+/// The outline of a letter, with the size 1 and `y` downwards.
+pub(crate) type Letter = Arc<[Segment]>;
+
+/// A thing to draw; later ones cover earlier ones.
+#[derive(Clone, Debug)]
+pub(crate) enum Mark {
+    Letter {
+        outline: Letter,
+        /// The font and the letter, and how the outline lies: the same for letters that look alike.
+        key: (usize, u8),
+        shape: [f64; 4],
+        at: Point,
+        color: [f32; 4],
+    },
+    Area {
+        path: Arc<[Segment]>,
+        even_odd: bool,
+        color: [f32; 4],
+    },
+    /// Colours along a line from the first point to the second.
+    Blend {
+        path: Arc<[Segment]>,
+        even_odd: bool,
+        from: Point,
+        to: Point,
+        stops: Arc<[(f32, [f32; 4])]>,
+    },
+    Line {
+        path: Arc<[Segment]>,
+        pen: Pen,
+        color: [f32; 4],
+    },
+    Picture {
+        content: Arc<[u8]>,
+        name: String,
+        at: Transform,
+        alpha: f32,
+        /// Left, top, right and bottom of what shows of it.
+        cut: Option<[f64; 4]>,
+    },
+}
+
+/// Text in one line, to select and to read out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetLine {
+    /// Its words.
+    pub text: String,
+    /// Left, top, right and bottom edge in points.
+    pub area: [f64; 4],
+}
+
+/// A finished page, ready to draw at any size.
+#[derive(Clone, Debug)]
+pub struct Sheet {
+    width: f64,
+    height: f64,
+    pub(crate) marks: Arc<[Mark]>,
+    lines: Arc<[SheetLine]>,
+    links: Arc<[Link]>,
+}
+
+impl Sheet {
+    /// The pages of a document.
+    #[must_use]
+    pub fn all(drawing: &Drawing) -> Vec<Sheet> {
+        let mut maker = Maker {
+            drawing,
+            letters: std::collections::HashMap::new(),
+        };
+        drawing.pages.iter().map(|page| maker.sheet(page)).collect()
+    }
+
+    /// Its width in points.
+    #[must_use]
+    pub fn width(&self) -> f64 {
+        self.width
+    }
+
+    /// Its height in points.
+    #[must_use]
+    pub fn height(&self) -> f64 {
+        self.height
+    }
+
+    /// Its lines of text in the order in which they were set.
+    #[must_use]
+    pub fn lines(&self) -> &[SheetLine] {
+        &self.lines
+    }
+
+    /// Its links.
+    #[must_use]
+    pub fn links(&self) -> &[Link] {
+        &self.links
+    }
+
+    /// All of its text, each line on one of its own.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let lines: Vec<&str> = self.lines.iter().map(|l| l.text.as_str()).collect();
+        lines.join("\n")
+    }
+
+    /// Whether both are the same page of the same run.
+    pub(crate) fn same(&self, other: &Sheet) -> bool {
+        Arc::ptr_eq(&self.marks, &other.marks)
+    }
+}
+
+/// What cuts a thing: the area and, if it is one, the rectangle.
+struct Cut {
+    region: Region,
+    bounds: [f64; 4],
+    is_rect: bool,
+}
+
+struct Maker<'a> {
+    drawing: &'a Drawing,
+    letters: std::collections::HashMap<(usize, u8), Option<Letter>>,
+}
+
+fn contains(outer: [f64; 4], inner: [f64; 4]) -> bool {
+    inner[0] >= outer[0] - AIR
+        && inner[1] >= outer[1] - AIR
+        && inner[2] <= outer[2] + AIR
+        && inner[3] <= outer[3] + AIR
+}
+
+fn apart(a: [f64; 4], b: [f64; 4]) -> bool {
+    a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3]
+}
+
+/// The bounds of an outline with the points that pull its curves.
+fn reach(path: &[Segment]) -> Option<[f64; 4]> {
+    bounds(path.iter().flat_map(|s| match s {
+        Segment::Move(p) | Segment::Line(p) => [*p; 3],
+        Segment::Curve(a, b, c) => [*a, *b, *c],
+        Segment::Close => [[f64::NAN; 2]; 3],
+    }))
+}
+
+fn with_alpha([r, g, b]: [f32; 3], a: f32) -> [f32; 4] {
+    [r, g, b, a]
+}
+
+impl Maker<'_> {
+    fn sheet(&mut self, page: &Page) -> Sheet {
+        let paper = [0.0, 0.0, page.width, page.height];
+        let cuts = self.cuts(page, paper);
+        let mut marks = Vec::with_capacity(page.items.len());
+        let mut text = Text::default();
+        for item in &page.items {
+            let cut = item.clip.and_then(|i| cuts.get(i));
+            self.item(item, cut, &mut marks, &mut text);
+        }
+        text.end();
+        Sheet {
+            width: page.width,
+            height: page.height,
+            marks: marks.into(),
+            lines: text.lines.into(),
+            links: page.links.clone().into(),
+        }
+    }
+
+    fn cuts(&self, page: &Page, paper: [f64; 4]) -> Vec<Cut> {
+        let mut cuts: Vec<Cut> = Vec::with_capacity(page.clips.len());
+        for clip in &page.clips {
+            let mut region = area(&clip.path, &Transform::SAME, clip.even_odd);
+            if let Some(outer) = clip.within.and_then(|i| cuts.get(i)) {
+                let inside = (region.bounds()).is_some_and(|b| contains(outer.bounds, b));
+                if !(outer.is_rect && inside) {
+                    region = region.within(&outer.region);
+                }
+            }
+            let bounds = region.bounds().unwrap_or([0.0; 4]);
+            cuts.push(Cut {
+                is_rect: region.rect().is_some(),
+                bounds: [
+                    bounds[0].max(paper[0]),
+                    bounds[1].max(paper[1]),
+                    bounds[2].min(paper[2]),
+                    bounds[3].min(paper[3]),
+                ],
+                region,
+            });
+        }
+        cuts
+    }
+
+    fn letter(&mut self, font: usize, code: u8) -> Option<Letter> {
+        let drawing = self.drawing;
+        let letter = self.letters.entry((font, code)).or_insert_with(|| {
+            let glyph = drawing.fonts.get(font)?.glyphs.get(&code)?;
+            let down = Transform([1.0, 0.0, 0.0, -1.0, 0.0, 0.0]);
+            Some(transformed(&glyph.outline, &down).into())
+        });
+        letter.clone()
+    }
+
+    fn item(&mut self, item: &Item, cut: Option<&Cut>, marks: &mut Vec<Mark>, text: &mut Text) {
+        let plain = match &item.paint {
+            Paint::Color(c) => Some(with_alpha(*c, item.alpha)),
+            Paint::Shading(_) => None,
+        };
+        match &item.shape {
+            Shape::Letter { font, code, at } => {
+                let Some(outline) = self.letter(*font, *code) else {
+                    return;
+                };
+                let glyph = self.drawing.fonts[*font].glyphs.get(code);
+                if let Some(glyph) = glyph {
+                    text.add(&glyph.text, glyph.width, at);
+                }
+                // The outline has `y` downwards here.
+                let [a, b, c, d, x, y] = at.0;
+                let upright = Transform([a, b, -c, -d, x, y]);
+                let within = cut.is_none_or(|cut| {
+                    let own = reach(&transformed(&outline, &upright));
+                    own.is_none_or(|own| cut.is_rect && contains(cut.bounds, own))
+                });
+                match plain {
+                    Some(color) if within => marks.push(Mark::Letter {
+                        outline,
+                        key: (*font, *code),
+                        shape: [a, b, -c, -d],
+                        at: [x, y],
+                        color,
+                    }),
+                    _ => self.fill(&transformed(&outline, &upright), false, item, cut, marks),
+                }
+            }
+            Shape::Fill { path, even_odd } => self.fill(path, *even_odd, item, cut, marks),
+            Shape::Stroke { path, pen } => {
+                let air = pen.width * pen.miter.max(1.0) / 2.0;
+                let own = reach(path).map(|[l, t, r, b]| [l - air, t - air, r + air, b + air]);
+                let Some(own) = own else { return };
+                if cut.is_some_and(|cut| apart(cut.bounds, own)) {
+                    return;
+                }
+                let within = cut.is_none_or(|cut| cut.is_rect && contains(cut.bounds, own));
+                if let (Some(color), true) = (plain, within) {
+                    marks.push(Mark::Line {
+                        path: path.clone().into(),
+                        pen: pen.clone(),
+                        color,
+                    });
+                    return;
+                }
+                // The thinnest line has a width of its own once it is an area.
+                let mut pen = pen.clone();
+                pen.width = pen.width.max(0.2);
+                self.paint(&covered(path, &pen), item, cut, marks);
+            }
+            Shape::Picture { picture, at } => {
+                let Some(picture) = self.drawing.pictures.get(*picture) else {
+                    return;
+                };
+                marks.push(Mark::Picture {
+                    content: Arc::clone(&picture.content),
+                    name: picture.name.clone(),
+                    at: *at,
+                    alpha: item.alpha,
+                    cut: cut.map(|cut| cut.bounds),
+                });
+            }
+        }
+    }
+
+    fn fill(
+        &self,
+        path: &Path,
+        even_odd: bool,
+        item: &Item,
+        cut: Option<&Cut>,
+        marks: &mut Vec<Mark>,
+    ) {
+        let Some(own) = reach(path) else { return };
+        if cut.is_some_and(|cut| apart(cut.bounds, own)) {
+            return;
+        }
+        let within = cut.is_none_or(|cut| cut.is_rect && contains(cut.bounds, own));
+        match &item.paint {
+            Paint::Color(c) if within => marks.push(Mark::Area {
+                path: path.clone().into(),
+                even_odd,
+                color: with_alpha(*c, item.alpha),
+            }),
+            _ => {
+                let region = area(path, &Transform::SAME, even_odd);
+                self.paint(&region, item, if within { None } else { cut }, marks);
+            }
+        }
+    }
+
+    /// Paints an area with straight edges.
+    fn paint(&self, region: &Region, item: &Item, cut: Option<&Cut>, marks: &mut Vec<Mark>) {
+        let region = match cut {
+            Some(cut) => region.within(&cut.region),
+            None => region.clone(),
+        };
+        if region.parts.is_empty() {
+            return;
+        }
+        match &item.paint {
+            Paint::Color(c) => marks.push(Mark::Area {
+                path: path_of(&region).into(),
+                even_odd: region.even_odd,
+                color: with_alpha(*c, item.alpha),
+            }),
+            Paint::Shading(shading) => shade(&region, shading, item.alpha, marks),
+        }
+    }
+}
+
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
+}
+
+fn color_at(stops: &[(f64, [f32; 3])], t: f64) -> [f32; 3] {
+    let Some(first) = stops.first() else {
+        return [0.0; 3];
+    };
+    let mut before = first;
+    for stop in stops {
+        if t <= stop.0 {
+            let long = stop.0 - before.0;
+            #[expect(clippy::cast_possible_truncation, reason = "a share from 0 to 1")]
+            let share = if long > 1e-9 {
+                ((t - before.0) / long) as f32
+            } else {
+                1.0
+            };
+            return mix(before.1, stop.1, share.clamp(0.0, 1.0));
+        }
+        before = stop;
+    }
+    before.1
+}
+
+fn shade(region: &Region, shading: &Shading, alpha: f32, marks: &mut Vec<Mark>) {
+    if shading.stops.is_empty() {
+        return;
+    }
+    match shading.circles {
+        None => blend(region, shading, alpha, marks),
+        Some(sizes) => rings(region, shading, sizes, alpha, marks),
+    }
+}
+
+/// Colours along a line. The places of equal colour stay straight lines on the page, but where the
+/// drawing was made oblique they no longer stand upright on the line between its ends.
+fn blend(region: &Region, shading: &Shading, alpha: f32, marks: &mut Vec<Mark>) {
+    let (from, to) = (shading.at.apply(shading.from), shading.at.apply(shading.to));
+    let along = [
+        shading.to[0] - shading.from[0],
+        shading.to[1] - shading.from[1],
+    ];
+    let across = Transform([
+        shading.at.0[0],
+        shading.at.0[1],
+        shading.at.0[2],
+        shading.at.0[3],
+        0.0,
+        0.0,
+    ])
+    .apply([-along[1], along[0]]);
+    let long = across[0].hypot(across[1]);
+    if long < 1e-9 {
+        return;
+    }
+    let upright = [-across[1] / long, across[0] / long];
+    let reach = (to[0] - from[0]) * upright[0] + (to[1] - from[1]) * upright[1];
+    let to = [from[0] + reach * upright[0], from[1] + reach * upright[1]];
+    let mut region = region.clone();
+    if !(shading.extend[0] && shading.extend[1]) {
+        // Only what lies between both ends gets a colour.
+        let Some([l, t, r, b]) = region.bounds() else {
+            return;
+        };
+        let far = (r - l) + (b - t) + reach.abs() + (from[0] - l).abs() + (from[1] - t).abs();
+        let sign = reach.signum();
+        let begin = if shading.extend[0] { -far } else { 0.0 } * sign;
+        let end = reach + if shading.extend[1] { far * sign } else { 0.0 };
+        let corner = |along: f64, side: f64| {
+            [
+                from[0] + along * upright[0] + side * across[0] / long,
+                from[1] + along * upright[1] + side * across[1] / long,
+            ]
+        };
+        let band = vec![
+            corner(begin, -far),
+            corner(end, -far),
+            corner(end, far),
+            corner(begin, far),
+        ];
+        region = region.within(&Region {
+            parts: vec![band],
+            even_odd: false,
+        });
+    }
+    let (first, last) = (shading.stops[0].0, shading.stops[shading.stops.len() - 1].0);
+    let mut stops = Vec::new();
+    // Rune mixes colours as light, PDF mixes their numbers; small steps make both alike.
+    let steps = COLOR_STEPS * u32::try_from(shading.stops.len()).unwrap_or(1).clamp(1, 7);
+    for i in 0..=steps {
+        let t = f64::from(i) / f64::from(steps);
+        let color = color_at(&shading.stops, first + t * (last - first));
+        #[expect(clippy::cast_possible_truncation, reason = "a share from 0 to 1")]
+        stops.push((t as f32, with_alpha(color, alpha)));
+    }
+    if !region.parts.is_empty() {
+        marks.push(Mark::Blend {
+            path: path_of(&region).into(),
+            even_odd: region.even_odd,
+            from,
+            to,
+            stops: stops.into(),
+        });
+    }
+}
+
+/// Colours between two circles, as circles that cover each other from the outer one inwards.
+fn rings(
+    region: &Region,
+    shading: &Shading,
+    [first, last]: [f64; 2],
+    alpha: f32,
+    marks: &mut Vec<Mark>,
+) {
+    let (from, to) = (shading.from, shading.to);
+    let grows = last >= first;
+    let (low, high) = (shading.stops[0].0, shading.stops[shading.stops.len() - 1].0);
+    let circle = |t: f64| {
+        let size = first + t * (last - first);
+        let middle = [
+            from[0] + t * (to[0] - from[0]),
+            from[1] + t * (to[1] - from[1]),
+        ];
+        let scale = shading.at.scale().max(1e-9);
+        let part = disc([0.0, 0.0], size.max(0.0) * scale);
+        let back = Transform([1.0 / scale, 0.0, 0.0, 1.0 / scale, middle[0], middle[1]]);
+        let at = back.then(&shading.at);
+        Region {
+            parts: vec![part.into_iter().map(|p| at.apply(p)).collect()],
+            even_odd: false,
+        }
+    };
+    let mut put = |region: Region, t: f64| {
+        if !region.parts.is_empty() {
+            marks.push(Mark::Area {
+                path: path_of(&region).into(),
+                even_odd: region.even_odd,
+                color: with_alpha(color_at(&shading.stops, low + t * (high - low)), alpha),
+            });
+        }
+    };
+    // Where what shows through would add up, each ring leaves out the next smaller circle.
+    let clear = alpha < 1.0;
+    let way = |i: u32| {
+        let share = f64::from(i) / f64::from(RINGS);
+        if grows { 1.0 - share } else { share }
+    };
+    let ring = |region: Region, inner: Option<u32>| match inner {
+        Some(i) if clear => {
+            let mut hole = circle(way(i));
+            if let Some([l, t, r, b]) = region.bounds() {
+                hole.parts.push(vec![
+                    [l - 1.0, t - 1.0],
+                    [r + 1.0, t - 1.0],
+                    [r + 1.0, b + 1.0],
+                    [l - 1.0, b + 1.0],
+                ]);
+            }
+            hole.even_odd = true;
+            region.within(&hole)
+        }
+        _ => region,
+    };
+    let (outer, inner) = if grows {
+        (shading.extend[1], shading.extend[0])
+    } else {
+        (shading.extend[0], shading.extend[1])
+    };
+    let smallest = if inner { RINGS } else { RINGS - 1 };
+    // Edges of equal areas on top of each other would look rough: what is covered whole is left out.
+    let whole = region.within(region).size();
+    let covers = |i: u32| region.within(&circle(way(i))).size() > whole * (1.0 - 1e-6);
+    let first = (0..=smallest).take_while(|i| covers(*i)).last();
+    if outer && first.is_none() {
+        put(ring(region.clone(), Some(0)), way(0));
+    }
+    for i in first.unwrap_or(0)..=smallest {
+        let part = region.within(&circle(way(i)));
+        put(ring(part, (i < RINGS).then_some(i + 1)), way(i));
+    }
+}
+
+/// Puts letters together to lines of text.
+#[derive(Default)]
+struct Text {
+    lines: Vec<SheetLine>,
+    now: Option<Now>,
+}
+
+struct Now {
+    line: SheetLine,
+    /// Where the next letter stands if nothing lies between.
+    end: Point,
+    /// The way along the line, of length 1.
+    way: Point,
+    size: f64,
+    /// How far down the line lies at its beginning.
+    base: f64,
+}
+
+impl Text {
+    fn end(&mut self) {
+        if let Some(now) = self.now.take() {
+            if !now.line.text.trim().is_empty() {
+                self.lines.push(now.line);
+            }
+        }
+    }
+
+    fn add(&mut self, text: &str, width: f64, at: &Transform) {
+        let [a, b, c, d, x, y] = at.0;
+        let long = a.hypot(b);
+        let size = c.hypot(d);
+        if text.is_empty() || long < 1e-6 || size < 1e-6 {
+            return;
+        }
+        let way = [a / long, b / long];
+        let end = at.apply([width, 0.0]);
+        // From the foot of the letters to their head.
+        let corners = [[0.0, -0.22], [width, -0.22], [0.0, 0.75], [width, 0.75]];
+        let own = bounds(corners.iter().map(|p| at.apply(*p))).unwrap_or([x, y, x, y]);
+        if let Some(now) = &mut self.now {
+            let gap = [x - now.end[0], y - now.end[1]];
+            let along = gap[0] * now.way[0] + gap[1] * now.way[1];
+            let across = gap[1] * now.way[0] - gap[0] * now.way[1];
+            let largest = now.size.max(size);
+            let same_way = way[0] * now.way[0] + way[1] * now.way[1] > 0.99;
+            let fits = same_way
+                && across.abs() < 0.6 * largest
+                && (y - now.base).abs() < 1.2 * largest
+                && along > -0.5 * largest
+                && along < 2.5 * largest;
+            if fits {
+                if along > 0.14 * largest && !now.line.text.ends_with(' ') {
+                    now.line.text.push(' ');
+                }
+                now.line.text.push_str(text);
+                let all = now.line.area;
+                now.line.area = [
+                    all[0].min(own[0]),
+                    all[1].min(own[1]),
+                    all[2].max(own[2]),
+                    all[3].max(own[3]),
+                ];
+                now.end = end;
+                now.size = largest;
+                return;
+            }
+        }
+        self.end();
+        self.now = Some(Now {
+            line: SheetLine {
+                text: text.to_owned(),
+                area: own,
+            },
+            end,
+            way,
+            size,
+            base: y,
+        });
+    }
+}

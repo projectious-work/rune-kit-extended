@@ -548,7 +548,7 @@ impl Machine<'_> {
                 } else {
                     self.drawing.pictures.push(Picture {
                         name: name.clone(),
-                        content: Rc::from(content),
+                        content: std::sync::Arc::from(content),
                     });
                     (false, self.drawing.pictures.len() - 1)
                 };

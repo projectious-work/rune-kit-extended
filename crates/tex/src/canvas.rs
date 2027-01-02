@@ -3,6 +3,7 @@
 use crate::drawing::{Clip, Item, Page, Paint, Path, Pen, Segment, Shading, Shape, Transform};
 use crate::pdf_file::{Dict, Reader, Value};
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// How deep drawings may lie in each other, and how often a state may be saved.
 const NESTED: usize = 30;
@@ -41,7 +42,7 @@ enum Ink {
 
 #[derive(Clone, Debug)]
 enum Pattern {
-    Shading(Rc<Shading>),
+    Shading(Arc<Shading>),
     Tiles {
         number: i32,
         dict: Dict,
@@ -563,7 +564,7 @@ impl Canvas {
                         path,
                         even_odd: false,
                     };
-                    self.push(shape, Paint::Shading(Rc::new(s)), self.state.fill_alpha);
+                    self.push(shape, Paint::Shading(Arc::new(s)), self.state.fill_alpha);
                 }
             }
             "Do" => {
@@ -620,7 +621,7 @@ impl Canvas {
         let dict = dict.dict()?;
         let at = matrix(objects.entry(dict, "Matrix")).then(&self.base);
         if let Some(s) = objects.entry(dict, "Shading") {
-            return Some(Pattern::Shading(Rc::new(shading(s.dict()?, at, objects)?)));
+            return Some(Pattern::Shading(Arc::new(shading(s.dict()?, at, objects)?)));
         }
         let Value::Ref(number) = value else {
             return None;

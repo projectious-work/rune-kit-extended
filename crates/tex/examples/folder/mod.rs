@@ -1,6 +1,6 @@
 //! Gives the engine the files of a folder and those of an installed TeX, where there is one.
 
-use rune_kit_extended_tex::{Clock, Host, Job, Limits, Outcome, run};
+use rune_kit_extended_tex::{Clock, Host, Job, Outcome, run};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -49,19 +49,16 @@ pub fn run_file(file: &Path) -> std::io::Result<Outcome> {
         path: file.parent().map(PathBuf::from).unwrap_or_default(),
         written: HashMap::new(),
     };
-    let job = Job {
-        source: &source,
-        name: &name,
-        clock: Clock {
-            year: 2027,
-            month: 1,
-            day: 2,
-            minutes: 720,
-        },
-        limits: Limits::default(),
-        bytes,
-        format: format.as_deref(),
+    let mut job = Job::new(&source);
+    job.name = &name;
+    job.clock = Clock {
+        year: 2027,
+        month: 1,
+        day: 2,
+        minutes: 720,
     };
+    job.bytes = bytes;
+    job.format = format.as_deref();
     let outcome = run(&mut host, &job);
     let found = host.found.iter().map(|(n, p)| format!("{n}\t{p}\n"));
     std::fs::write(places, found.collect::<String>())?;

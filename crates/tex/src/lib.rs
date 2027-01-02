@@ -56,6 +56,7 @@ pub use host::{Clock, Host, Limits, Stop};
 
 /// A document and how it is to be run.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Job<'a> {
     /// The text of the document.
     pub source: &'a [u8],
@@ -70,6 +71,26 @@ pub struct Job<'a> {
     pub bytes: bool,
     /// The state that an earlier run stored with `\dump` ([`Outcome::format`]).
     pub format: Option<&'a [u8]>,
+}
+
+impl<'a> Job<'a> {
+    /// A document without a name on the first day of 1970, whose files are read as UTF-8.
+    #[must_use]
+    pub fn new(source: &'a [u8]) -> Job<'a> {
+        Job {
+            source,
+            name: "texput",
+            clock: Clock {
+                year: 1970,
+                month: 1,
+                day: 1,
+                minutes: 0,
+            },
+            limits: Limits::default(),
+            bytes: false,
+            format: None,
+        }
+    }
 }
 
 /// What a run gave.

@@ -444,7 +444,15 @@ fn page<S: 'static>(
         .clip_soft(0.0)
         .border(measures(kit).shape.line, kit.c.border_base);
     let paper = match state.content(at) {
-        Some(Loadable::Ready(content)) => sheet(paper, content, name).children(marks(
+        Some(Loadable::Ready(content)) => sheet(
+            paper,
+            content,
+            name,
+            format!("{}/drawn/{at}", link.key),
+            share,
+            kit,
+        )
+        .children(marks(
             state,
             at,
             [w, h],
@@ -472,7 +480,14 @@ fn page<S: 'static>(
 }
 
 /// The picture of a page. Assistive technology reads its text.
-fn sheet(paper: El, content: &PageContent, name: String) -> El {
+fn sheet(paper: El, content: &PageContent, name: String, key: String, share: f32, kit: &Kit) -> El {
+    if let Some(draw) = &content.drawn {
+        // Its text can be read on the page itself.
+        return paper
+            .role("document")
+            .label(name)
+            .child(draw(key, share, kit));
+    }
     let mut spoken: String = content.text.trim().chars().take(SPOKEN).collect();
     if !spoken.is_empty() {
         spoken.insert_str(0, ": ");
