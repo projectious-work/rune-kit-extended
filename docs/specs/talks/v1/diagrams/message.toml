@@ -25,14 +25,14 @@ source = "TLK-001"
 [[node]]
 id = "sent"
 name = "Message is sent"
-column = 2
-row = 1
+column = 3
+row = 0
 source = "TLK-002"
 
 [[node]]
 id = "failed"
 name = "Message failed"
-column = 1
+column = 2
 row = 1
 source = "TLK-040"
 
