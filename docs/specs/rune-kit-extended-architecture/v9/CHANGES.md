@@ -13,5 +13,5 @@ for it. Conditions on values of the host stand without a table, so that other vi
 `model.rule` and `view.rules`; it enables `conditions`. No module that is there depends on the new ones, except `view.stories`. Feature
 specifications based on version 8 stay valid.
 
-**Files that differ from v8:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`,
-`summary.md`. `FREEZE.sha256` of v8 is not copied.
+**Files that differ from v8:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`.
+`FREEZE.sha256` of v8 is not copied.

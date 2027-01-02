@@ -25,7 +25,7 @@ with an example before it is used.
 | Point | What it means |
 |---|---|
 | A condition on something that is gone never holds | A rule rather does too little than too much. |
-| The library runs no rules | The application runs them and computes the trial run. |
+| The library runs no rules | The application names triggers, actions and values, stores the rules, runs them and computes the trial run. |
 | At most 100 steps in 5 levels | More are refused. |
 
 ## Status
@@ -36,12 +36,6 @@ with an example before it is used.
 | Page in the gallery | done | None |
 | Joint security test | not started | None |
 | Trial on a real phone and in a browser | not started | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications | Name triggers, actions and values, store the rules, and run them. |
 
 ## Promises
 
