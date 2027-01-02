@@ -83,6 +83,23 @@ only after `structure(true)`. Until you turn these on, a plan proposes what it d
 
 `PlanProposal` has the new field `breaks`, and applications cannot build it or `BoardProposal` themselves any more. Both come from the library.
 
+## Build form fields with `FieldSpec::new`
+
+`error[E0639]: cannot create non-exhaustive struct using struct expression`
+
+`FieldSpec` can get more fields in a later 1.x version, so an application can no longer write it field by field. Every field has a
+method:
+
+```rust
+FieldSpec::new("email", "Email", FieldKind::Text)
+    .rule(Rule::Required) // rules
+    .visible_if(Condition::Is(Id::new("contact"), FieldValue::Flag(true))) // condition
+    .checked() // checked
+    .help("We only use it for questions.") // help
+```
+
+You can still read and change each field of a value, such as `spec.rules = rules`. A pattern that takes a `FieldSpec` apart needs `..` at its end.
+
 ## Smaller changes of types
 
 - `line_of` in `model::plan` returns only the points of the line, without the direction of its end.
