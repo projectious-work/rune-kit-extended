@@ -20,6 +20,7 @@ use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, Zone, ticks};
 
 /// Whether a month or a week is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CalendarMode {
     /// The weeks of a month.
     #[default]

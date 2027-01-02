@@ -117,7 +117,7 @@ fn frame(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
             g.phones.place = place;
         }
         MobileEvent::Refresh => g.phones.said = "Asked to load again".into(),
-        MobileEvent::Back => {}
+        _ => {}
     });
     for (name, icon) in PLACES.into_iter().zip(icons) {
         let badge = if name == "Messages" { 3 } else { 0 };

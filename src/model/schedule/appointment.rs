@@ -159,6 +159,7 @@ impl When {
 
 /// What replaces one time of a repeated appointment.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Exception {
     /// It does not take place.
     Cancelled,

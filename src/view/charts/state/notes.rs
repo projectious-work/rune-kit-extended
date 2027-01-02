@@ -24,6 +24,18 @@ pub struct ChartNote {
     pub text: String,
 }
 
+impl ChartNote {
+    /// A note on the value of a series at `x`.
+    pub fn new(id: Id, series: Id, x: f64, text: impl Into<String>) -> ChartNote {
+        ChartNote {
+            id,
+            series,
+            x,
+            text: text.into(),
+        }
+    }
+}
+
 /// A note that is being written, on the value of a series at an x: the position of its sample
 /// changes when data come or go.
 #[derive(Clone, Debug)]

@@ -17,6 +17,7 @@ use crate::view::patterns::columns::{Lead, Resize, Widths};
 
 /// Whether the analysis is drawn or listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CapacityMode {
     /// A histogram for each row.
     #[default]

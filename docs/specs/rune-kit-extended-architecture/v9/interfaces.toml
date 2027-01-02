@@ -43,8 +43,8 @@ dev_dependencies = ["rune-headless", "serde_json", "procwatch (from the Rune rep
 [[companion]]
 package = "rune-kit-extended-sim"
 path = "crates/sim/"
-purpose = "simulation clock, commands, snapshots and replay; physics as options"
-may_depend_on = ["serde", "thiserror", "optional entity and physics libraries"]
+purpose = "simulation clock, commands, snapshots and replay; physics, path finding and building blocks for games as options"
+may_depend_on = ["serde", "thiserror", "optional entity, physics and path finding libraries", "glam (optional)", "serde_json (optional)"]
 uses_rune = false
 
 [[companion]]
@@ -59,6 +59,20 @@ package = "rune-kit-extended-adapter-<name>"
 path = "crates/adapter-<name>/"
 purpose = "connects the data requests of the crate with one source, such as an HTTP service or an SQLite file (RKE-112)"
 may_depend_on = ["rune-kit-extended", "the client library of its source", "serde", "serde_json", "thiserror"]
+uses_rune = false
+
+[[companion]]
+package = "rune-kit-extended-adapter-commands"
+path = "crates/adapter-commands/"
+purpose = "a local socket through which scripts and agents on the same device send commands to an application, and the program that connects them (host-commands)"
+may_depend_on = ["rune-kit-extended", "serde_json", "thiserror"]
+uses_rune = false
+
+[[companion]]
+package = "rune-kit-extended-devices"
+path = "crates/devices/"
+purpose = "sound and gamepads of the computer for the building blocks of games (game-devices)"
+may_depend_on = ["rune-kit-extended-sim", "kira (optional)", "gilrs (optional)", "thiserror"]
 uses_rune = false
 
 # Layers inside the crate (RKA-003). The model layer may use only the listed crates.
@@ -172,7 +186,7 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas", "model.references", "model.chords"]
+optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas", "model.references", "model.chords", "model.latex"]
 
 [[module]]
 id = "view.render"
@@ -196,7 +210,7 @@ optional_depends_on = ["view.export", "model.plot", "view.render", "model.chart"
 id = "view.charts"
 provides = ["ChartView", "ChartState", "ChartEvent", "Sparkline"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["view.export", "model.export", "model.graph"]
+optional_depends_on = ["view.export", "model.export", "model.graph", "model.marks", "view.marks"]
 
 [[module]]
 id = "view.planning"
@@ -214,7 +228,7 @@ optional_depends_on = ["model.math", "view.math"]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
 depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
-optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render", "view.math"]
+optional_depends_on = ["model.export", "view.export", "model.time", "model.plot", "model.graph", "model.drawing", "view.render", "view.math", "view.marks"]
 
 [[module]]
 id = "view.export"
@@ -236,7 +250,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry", "view.canvas", "view.chords", "view.talk"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry", "view.canvas", "view.chords", "view.latex", "view.marks", "view.commands", "view.rules", "model.form", "model.rule", "view.mailbox", "view.talk"]
 
 [[module]]
 id = "model.graph"
@@ -308,7 +322,7 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
-optional_depends_on = ["model.export", "view.export"]
+optional_depends_on = ["model.export", "view.export", "view.marks"]
 
 [[module]]
 id = "view.chemistry"
@@ -347,7 +361,7 @@ depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.t
 id = "view.canvas"
 provides = ["CanvasView", "CanvasState", "CanvasEvent"]
 depends_on = ["model.base", "model.canvas", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns", "view.comments"]
-optional_depends_on = ["model.export", "view.export"]
+optional_depends_on = ["model.export", "view.export", "view.marks"]
 
 [[module]]
 id = "view.notices"
@@ -370,16 +384,6 @@ optional_depends_on = ["model.export", "model.time", "view.export"]
 id = "view.assistant"
 provides = ["conversation with an AI service of the host: answers, sources, steps, attached files, approvals"]
 depends_on = ["model.base", "model.form", "view.tokens", "view.messages", "view.patterns", "view.document"]
-
-[[module]]
-id = "model.talk"
-provides = ["messages between people, their days and threads", "channels and talks", "questions with answers and votes"]
-depends_on = ["model.base", "model.form", "model.time"]
-
-[[module]]
-id = "view.talk"
-provides = ["TalkView with the messages and the field", "ChannelList", "QuestionPage"]
-depends_on = ["model.base", "model.form", "model.talk", "model.time", "view.tokens", "view.messages", "view.patterns"]
 
 [[module]]
 id = "view.operations"
@@ -442,6 +446,69 @@ depends_on = ["model.base"]
 id = "view.bibliography"
 provides = ["text with citations and its list of works", "list of the mistakes of a BibTeX file"]
 depends_on = ["model.base", "model.bibliography", "view.tokens", "view.messages", "view.patterns", "view.document"]
+
+[[module]]
+id = "model.latex"
+provides = ["what a log of LaTeX says", "the way between a page and its source", "what stays open in a source", "what can stand at its caret"]
+depends_on = ["model.base", "model.math"]
+
+[[module]]
+id = "view.latex"
+provides = ["LatexEditor", "LatexState", "LatexEvent"]
+depends_on = ["model.base", "model.latex", "model.math", "view.tokens", "view.messages", "view.patterns", "view.math"]
+optional_depends_on = ["model.drawing", "view.graph"]
+
+[[module]]
+id = "model.marks"
+provides = ["marks with comments, what they are on, and their format"]
+depends_on = ["model.base", "model.time"]
+
+[[module]]
+id = "view.marks"
+provides = ["MarkLayer around any view", "MarksState", "MarkMap for views that know their parts"]
+depends_on = ["model.base", "model.marks", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns", "view.comments"]
+optional_depends_on = ["view.viewers", "view.document", "view.grid", "model.grid"]
+
+[[module]]
+id = "model.command"
+provides = ["commands that an application offers to programs", "the desk that checks, asks and answers"]
+depends_on = ["model.base", "model.form"]
+
+[[module]]
+id = "view.commands"
+provides = ["CommandPanel with the switch, the programs and the last commands", "CommandSign"]
+depends_on = ["model.base", "model.command", "view.tokens", "view.messages", "view.patterns"]
+optional_depends_on = ["model.form"]
+
+[[module]]
+id = "model.rule"
+provides = ["rules with a trigger, conditions, steps and otherwise, what a host offers for them, and trial runs"]
+depends_on = ["model.base", "model.form"]
+
+[[module]]
+id = "view.rules"
+provides = ["RuleEditor", "RuleEditorState", "RuleEvent", "RuleLine"]
+depends_on = ["model.base", "model.form", "model.rule", "view.tokens", "view.messages", "view.patterns"]
+
+[[module]]
+id = "model.mailbox"
+provides = ["messages of a mailbox by day and thread", "mail addresses as people write them", "the text of a message"]
+depends_on = ["model.base", "model.form", "model.time"]
+
+[[module]]
+id = "view.mailbox"
+provides = ["MailboxView with the list and the open message", "MailComposer with recipients, text and files"]
+depends_on = ["model.base", "model.editor", "model.form", "model.mailbox", "model.time", "view.tokens", "view.messages", "view.patterns", "view.document", "view.editor"]
+
+[[module]]
+id = "model.talk"
+provides = ["messages between people, their days and threads", "channels and talks", "questions with answers and votes"]
+depends_on = ["model.base", "model.form", "model.time"]
+
+[[module]]
+id = "view.talk"
+provides = ["TalkView with the messages and the field", "ChannelList", "QuestionPage"]
+depends_on = ["model.base", "model.form", "model.talk", "model.time", "view.tokens", "view.messages", "view.patterns"]
 
 # --- Cargo features of the crate (RKA-007) ---
 
@@ -632,13 +699,6 @@ modules = ["view.assistant"]
 rune_kit_features = []
 
 [[feature]]
-name = "talks"
-enables = ["patterns"]
-modules = ["model.time", "model.talk", "view.talk"]
-rune_kit_features = []
-dependencies = ["jiff"]
-
-[[feature]]
 name = "operations"
 enables = ["patterns"]
 modules = ["model.log", "view.operations"]
@@ -705,6 +765,53 @@ enables = []
 modules = []
 rune_kit_features = []
 effect = "serialization of view configuration types"
+
+[[feature]]
+name = "marks"
+enables = ["patterns"]
+modules = ["model.time", "model.marks", "view.comments", "view.marks", "view.render"]
+rune_kit_features = []
+dependencies = ["jiff", "serde_json"]
+
+[[feature]]
+name = "latex"
+enables = ["math", "viewers"]
+modules = ["model.latex", "view.latex"]
+rune_kit_features = ["code-editor"]
+
+[[feature]]
+name = "commands"
+enables = ["patterns"]
+modules = ["model.command", "view.commands"]
+rune_kit_features = []
+dependencies = ["serde_json"]
+
+[[feature]]
+name = "conditions"
+enables = ["patterns"]
+modules = []
+rune_kit_features = []
+
+[[feature]]
+name = "rule-editor"
+enables = ["conditions"]
+modules = ["model.rule", "view.rules"]
+rune_kit_features = []
+rune_features = ["app-drag"]
+
+[[feature]]
+name = "mailbox"
+enables = ["editors"]
+modules = ["model.time", "model.mailbox", "view.mailbox"]
+rune_kit_features = ["swipe-row"]
+dependencies = ["jiff"]
+
+[[feature]]
+name = "talks"
+enables = ["patterns"]
+modules = ["model.time", "model.talk", "view.talk"]
+rune_kit_features = []
+dependencies = ["jiff"]
 
 # --- Shared shapes ---
 

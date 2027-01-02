@@ -52,6 +52,7 @@ impl Span {
 
 /// What a [`ScheduleView`](super::ScheduleView) shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ScheduleMode {
     /// One day by hours.
     Day,
@@ -82,6 +83,7 @@ impl ScheduleMode {
 
 /// What the user did in a [`ScheduleView`](super::ScheduleView), once for each action.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ScheduleEvent {
     /// The cursor is on another day or time.
     CursorMoved {

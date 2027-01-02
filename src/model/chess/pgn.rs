@@ -18,6 +18,7 @@ const ROSTER: [(&str, &str); 6] = [
 
 /// Why a text cannot be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ChessFault {
     /// A position that is no FEN.
     Position,

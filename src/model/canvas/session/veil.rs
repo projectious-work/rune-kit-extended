@@ -10,6 +10,7 @@ const NOTES: usize = 20_000;
 
 /// A change of what is hidden.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum VeilChange {
     /// From now on new notes are hidden from the others.
     Drawn {

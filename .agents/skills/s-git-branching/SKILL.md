@@ -1,6 +1,6 @@
 ---
 name: s-git-branching
-description: Git workflow: branch names, Conventional Commits, squash-merge titles, merge approval, risky changes, release/* branches, tags, lts/* lines, cherry-picks, git-graph. Not for release evidence (s-release-engineering) or changelogs (s-public-docs).
+description: Git workflow: branch names, Conventional Commits, squash-merge titles, merge approval, release/* branches, tags, lts/* lines, cherry-picks, git-graph. Not for release evidence (s-release-engineering) or changelogs (s-public-docs).
 ---
 
 # s-git-branching

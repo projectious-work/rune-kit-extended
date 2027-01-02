@@ -94,6 +94,7 @@ impl PropertyGroup {
 
 /// An entry of a sheet or of a group.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum Property {
     /// A group of entries.
     Group(PropertyGroup),
@@ -195,6 +196,7 @@ pub enum Reading {
 
 /// Why the value of a setting is not accepted.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Problem {
     /// The value does not fit the kind of the setting, such as an unknown option.
     Unreadable,

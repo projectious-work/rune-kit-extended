@@ -8,6 +8,7 @@ use crate::model::plot::Window;
 
 /// How the bins of a histogram or of a binned axis are made.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Binning {
     /// This many bins of equal width, from the smallest to the largest finite value. Where all
     /// values are one, or too close to be divided, the range reaches 0.5 to each side of their

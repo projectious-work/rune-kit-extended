@@ -9,6 +9,7 @@ use crate::view::messages::{Messages, fill};
 /// The saving of the user's changes as the host knows it. Only [`SaveState::Saved`] is ever shown as
 /// saved; every other state carries the count of changes that are not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SaveState {
     /// Nothing is left to save.
     Saved,
