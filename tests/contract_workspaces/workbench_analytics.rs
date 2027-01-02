@@ -4,10 +4,10 @@ use rune_kit_extended::rune::{Key, Runtime};
 use rune_kit_extended::view::messages::Messages;
 
 use crate::app::{Analytics, Gallery, Page};
-use crate::helpers::{self, CMD, press_at, says, texts};
+use crate::helpers::{self, CMD, CMD_ALONE, press_at, says, texts};
 use crate::pages::{
-    Rect, SIZE, buttons, choose_row, ends_with, named, new_texts, open, panel, press_button, reach,
-    rows, search, texts_in, write_cell,
+    Rect, SIZE, buttons, choose_row, ends_with, go_to, named, new_texts, open, panel, press_button,
+    reach, rows, search, texts_in, write_cell,
 };
 use crate::support;
 
@@ -72,7 +72,8 @@ fn rt_plan(rt: &Runtime<Gallery>) -> String {
 }
 
 /// `WBX-002`: each example is one file with its state, uses no other file of the gallery, and says
-/// at its head where data go in and which events it answers.
+/// at its head where data go in and which events it answers. That the head also names the parts
+/// which the example uses is left to a reader: the contract does not list them.
 #[test]
 // The contract names these files, so this test reads them.
 #[allow(clippy::disallowed_methods)]
@@ -117,14 +118,15 @@ fn wbx003_each_workbench_is_usable_in_a_small_window() {
     for id in BENCHES {
         let mut rt = open(page(id), (1_000.0, 700.0));
         helpers::all_within(&rt, 1_000.0);
-        let board = match id {
-            "workbench" => ("workbench-board", ["records", "history", "note"]),
-            "analytics" => (BOARD, ["orders", "months", "products"]),
-            "project" => ("project-board", ["plan", "work", "task"]),
-            _ => continue,
+        // The report is a document and no board.
+        let (board, names): (_, &[&str]) = match id {
+            "workbench" => ("workbench-board", &["records", "history", "note"]),
+            "analytics" => (BOARD, &["orders", "months", "products"]),
+            "project" => ("project-board", &["plan", "work", "task"]),
+            _ => ("", &[]),
         };
-        for name in board.1 {
-            let [left, top, width, height] = panel(&mut rt, board.0, name);
+        for name in names {
+            let [left, top, width, height] = panel(&mut rt, board, name);
             assert!(
                 left + width <= 1_001.0 && top + height <= 701.0,
                 "{id}: {name}"
@@ -161,10 +163,10 @@ fn wbx004_the_palette_leads_to_the_other_workbenches() {
     for (number, id) in BENCHES.into_iter().enumerate() {
         let mut rt = open(page(id), SIZE);
         assert!(commands(&rt).is_empty());
-        if number % 2 == 0 {
-            support::press_with(&mut rt, Key::Text("k".to_owned()), CMD);
-        } else {
-            press_button(&mut rt, &["commands"]);
+        match number {
+            0 => support::press_with(&mut rt, Key::Text("k".to_owned()), CMD),
+            1 => support::press_with(&mut rt, Key::Text("k".to_owned()), CMD_ALONE),
+            _ => press_button(&mut rt, &["commands"]),
         }
         let all = commands(&rt);
         assert!(all.len() > 3, "{id} has no action of its own: {all:?}");
@@ -341,6 +343,63 @@ fn wbx013_one_action_clears_everything() {
     assert!(grid.selection().is_empty());
     assert_eq!((data_rows(&rt), bench(&rt).by_product()), before);
     assert!(total(&bench(&rt).by_month()[1]).abs() < f64::EPSILON);
+}
+
+/// `WBX-003`, `WBX-013`: the action that clears everything works by keyboard alone.
+#[test]
+fn wbx003_everything_is_cleared_by_keyboard() {
+    let mut rt = analytics();
+    choose_item(&mut rt, "products");
+    assert!(bench(&rt).grid().config().is_filtered());
+    let clear = Messages::default().grid_clear_filters;
+    go_to(&mut rt, &["button"], &[&clear]);
+    support::press(&mut rt, Key::Enter);
+    assert!(!bench(&rt).grid().config().is_filtered());
+}
+
+/// `DSH-032`, quality: after a panel was maximized and all panels show again, the pages Analytics
+/// and Project look the same to the pixel. The button itself is left out, as it has the focus.
+#[test]
+fn dsh032_the_pages_look_the_same_after_maximizing() {
+    let drawn = |rt: &mut Runtime<Gallery>, button: Rect| {
+        rt.pointer_move(1.0, 1.0);
+        support::settle(rt);
+        support::settle(rt);
+        let mut picture = helpers::picture(rt, SIZE);
+        for (place, pixel) in picture.iter_mut().enumerate() {
+            let [x, y] = [place % 1_400, place / 1_400]
+                .map(|n| f32::from(u16::try_from(n).expect("a small picture")));
+            let [left, top, width, height] = button;
+            if x >= left - 6.0
+                && x <= left + width + 6.0
+                && y >= top - 6.0
+                && y <= top + height + 6.0
+            {
+                *pixel = [0; 4];
+            }
+        }
+        picture
+    };
+    for (id, board, names) in [
+        ("analytics", BOARD, ["orders", "months", "products"]),
+        ("project", "project-board", ["plan", "work", "task"]),
+    ] {
+        for name in names {
+            let mut rt = open(page(id), SIZE);
+            let key = format!("{board}/panel/{name}/maximize");
+            let button = support::rect(&rt, &key);
+            let before = drawn(&mut rt, button);
+            support::click(&mut rt, &key);
+            let large = drawn(&mut rt, button);
+            assert!(
+                helpers::differences(&before, &large) > 1_000,
+                "{id}: {name}"
+            );
+            support::click(&mut rt, &key);
+            let after = drawn(&mut rt, button);
+            assert_eq!(helpers::differences(&before, &after), 0, "{id}: {name}");
+        }
+    }
 }
 
 /// `WBX-014`: while no row passes, both charts say so instead of showing earlier values.

@@ -8,9 +8,10 @@ use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune::{Key, Mods, Runtime};
 
 use crate::app::{Gallery, Page, Project};
-use crate::helpers::{self, CMD, SHIFT, id, press_at, texts};
+use crate::helpers::{self, CMD, CMD_ALONE, SHIFT, id, press_at, texts};
 use crate::pages::{
-    Rect, SIZE, ends_with, named, new_texts, open, panel, press_button, replace_text, texts_in,
+    Rect, SIZE, ends_with, go_to, named, new_texts, open, panel, press_button, reach, replace_text,
+    texts_in,
 };
 use crate::support;
 
@@ -237,6 +238,11 @@ fn wbx021_one_history_by_keyboard() {
         redo(&mut rt);
         assert_eq!(&now(&rt), after);
     }
+    // On macOS *Cmd* comes without *Ctrl*.
+    support::press_with(&mut rt, Key::Text("z".to_owned()), CMD_ALONE);
+    assert_eq!(now(&rt), longer);
+    support::press_with(&mut rt, Key::Text("y".to_owned()), CMD_ALONE);
+    assert_eq!(now(&rt), shared);
 }
 
 /// `WBX-021`, J2.6: undo and redo work by buttons too; one button brings back the plan of the start,
@@ -324,6 +330,73 @@ fn wbx021_a_task_is_given_to_a_person() {
     assert_eq!(now(&rt), start);
 }
 
+/// `WBX-003`, `WBX-021`: the plan of the start comes back by keyboard alone.
+#[test]
+fn wbx003_the_plan_of_the_start_comes_back_by_keyboard() {
+    let mut rt = page();
+    let start = now(&rt);
+    let task = worked(&plan(&rt))[0].clone();
+    choose(&mut rt, &task);
+    key(&mut rt, "m");
+    support::press(&mut rt, Key::Right);
+    support::press(&mut rt, Key::Enter);
+    assert_ne!(now(&rt), start);
+    let words = ["reset", "plan of the start", "original plan", "start over"];
+    go_to(&mut rt, &["button"], &words);
+    support::press(&mut rt, Key::Enter);
+    assert_eq!(now(&rt), start);
+}
+
+/// `WBX-003`, `WBX-021`: a task is given to a person by keyboard alone. The contract does not name
+/// the control: the test takes one that names a person, or else one that is about people, and
+/// presses it, its first entries or the key *Space*.
+#[test]
+fn wbx003_a_task_is_given_by_keyboard() {
+    let people = plan(&page()).resources().len();
+    let work = |rt: &Runtime<Gallery>| format!("{:?}", plan(rt).assignments());
+    let given = (0..=people + 1).any(|down| {
+        let mut rt = page();
+        let task = worked(&plan(&rt))[0].clone();
+        choose(&mut rt, &task);
+        let before = work(&rt);
+        let place = panel(&mut rt, BOARD, "task");
+        let roles = [
+            "button", "option", "radio", "segment", "checkbox", "switch", "combobox",
+        ];
+        let plan_now = plan(&rt);
+        let others: Vec<_> = plan_now
+            .resources()
+            .iter()
+            .filter(|person| {
+                let mut all = plan_now.assignments().iter();
+                !all.any(|one| one.task() == &task && one.resource() == person.id())
+            })
+            .map(rune_kit_extended::model::plan::Resource::name)
+            .collect();
+        let words = ["person", "people", "give", "who", "assign"];
+        let mut all = named(&rt, &roles, &others);
+        all.extend(named(&rt, &roles, &words));
+        let inside = all.iter().find(|(_, rect)| helpers::contains(place, *rect));
+        let control = inside.or(all.first()).expect("a control gives the task").1;
+        reach(&mut rt, control);
+        support::press(&mut rt, Key::Enter);
+        if work(&rt) != before {
+            return true;
+        }
+        for _ in 0..down {
+            support::press(&mut rt, Key::Down);
+        }
+        for key in [Key::Enter, Key::Text(" ".to_owned())] {
+            support::press(&mut rt, key);
+            if work(&rt) != before {
+                return true;
+            }
+        }
+        false
+    });
+    assert!(given, "no key gives the task to a person");
+}
+
 /// `WBX-022`, J2.4: a value that cannot be read, and a change that the plan does not allow, change
 /// nothing and are answered with a reason.
 #[test]
@@ -343,7 +416,8 @@ fn wbx022_what_cannot_be_is_refused_with_a_reason() {
 }
 
 /// `WBX-022`: a change that the plan does not allow changes nothing. The page offers no sure way to
-/// a circle, so the test asks the state of the example itself, as its views do.
+/// a circle, so the test asks the state of the example itself, as its views do. Whether the page
+/// gives a reason for it can therefore not be seen here.
 #[test]
 fn wbx022_a_circle_changes_nothing() {
     let mut bench = Project::new().unwrap();
@@ -434,10 +508,24 @@ fn wbx023_the_page_names_who_has_too_much_work() {
         !bench(&rt).over().is_empty(),
         "whole days never come together in this plan"
     );
+    // What is said while nobody has too much goes with it and comes back after it. The same task is
+    // current each time.
+    let drawn = texts(&rt);
+    let gone: Vec<_> = nobody
+        .iter()
+        .filter(|text| !text.contains(|sign: char| sign.is_ascii_digit()))
+        .filter(|text| !drawn.contains(text))
+        .collect();
+    assert!(!gone.is_empty(), "nobody is still said, or never was");
+    for task in &tasks {
+        choose(&mut rt, task);
+        write(&mut rt, &words, "1");
+    }
+    assert!(bench(&rt).over().is_empty());
     let drawn = texts(&rt);
     assert!(
-        nobody.iter().any(|text| !drawn.contains(text)),
-        "nobody is still said"
+        gone.iter().any(|text| drawn.contains(text)),
+        "the page does not say again that nobody has too much: {gone:?}"
     );
 }
 
@@ -524,12 +612,23 @@ fn wbx025_work_is_changed_in_the_panel_of_the_people() {
         let mut rt = page();
         let start = now(&rt);
         let among = tasks(&rt);
-        choose_in_work(&mut rt, &among);
+        let chosen = choose_in_work(&mut rt, &among);
+        let holders = |rt: &Runtime<Gallery>| {
+            let plan = plan(rt);
+            let all = plan.assignments().iter();
+            let mut all: Vec<_> = all
+                .filter(|one| one.task() == &chosen)
+                .map(|one| one.resource().as_str().to_owned())
+                .collect();
+            all.sort();
+            all
+        };
+        let held = holders(&rt);
         let changed = [arrow.clone(), opposite(&arrow)].into_iter().any(|arrow| {
             key(&mut rt, sign);
             support::press(&mut rt, arrow);
             support::press(&mut rt, Key::Enter);
-            let changed = now(&rt) != start;
+            let changed = now(&rt) != start && (what != "given away" || holders(&rt) != held);
             support::press(&mut rt, Key::Escape);
             changed
         });

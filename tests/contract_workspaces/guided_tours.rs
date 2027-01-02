@@ -23,9 +23,12 @@ struct Host {
     pressed: usize,
     /// The place and the size of the element `near`.
     near: [f32; 4],
+    /// How much the page is enlarged.
+    zoom: f32,
 }
 
-fn view(s: &Host, _: &mut Cx<Host>) -> El {
+fn view(s: &Host, cx: &mut Cx<Host>) -> El {
+    cx.zoom(s.zoom);
     let kit = helpers::kit()
         .with_touch_controls(s.touch)
         .with_ext(s.messages.clone());
@@ -77,6 +80,7 @@ fn host(steps: Vec<TourStep>) -> Host {
         touch: false,
         pressed: 0,
         near: [300.0, 200.0, 120.0, 40.0],
+        zoom: 1.0,
     }
 }
 
@@ -222,7 +226,8 @@ fn gdt002_light_and_card_belong_to_the_target() {
 }
 
 /// `GDT-002`: without room on the named side the card stands on another one; light and card follow
-/// a target that moves and grows, also in an enlarged window.
+/// a target that moves and grows, also in an enlarged page and on a screen with two
+/// pixels for a point.
 #[test]
 fn gdt002_light_and_card_follow_the_target() {
     let apart = |one: [f32; 4], other: [f32; 4]| {
@@ -260,9 +265,18 @@ fn gdt002_light_and_card_follow_the_target() {
             "{card:?} and {target:?}"
         );
     }
-    rt.set_viewport(SIZE, 2.0);
-    support::settle(&mut rt);
-    assert!(within(light(&rt), support::rect(&rt, "near")));
+    for (zoom, scale) in [(1.5, 1.0), (1.0, 2.0)] {
+        rt.state.zoom = zoom;
+        rt.set_viewport(SIZE, scale);
+        support::settle(&mut rt);
+        let target = support::rect(&rt, "near");
+        assert!(
+            within(light(&rt), target),
+            "{:?} and {target:?}",
+            light(&rt)
+        );
+        assert!(light(&rt)[2] < target[2] + 60.0 && light(&rt)[3] < target[3] + 60.0);
+    }
 }
 
 /// `GDT-003`, J4.1: without a target, or with one that is not there, the card stands in the middle;

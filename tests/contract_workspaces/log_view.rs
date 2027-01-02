@@ -169,21 +169,25 @@ fn log021_the_details_show_and_copy_the_whole_line() {
         entry_bytes: 30,
         ..LogLimits::default()
     });
+    // Six short lines before it, so that its number, 7, stands nowhere else in the details.
+    for _ in 0..6 {
+        state.log.push(&entry(LogLevel::Info, "short"));
+    }
     state.log.push(&entry(
         LogLevel::Error,
-        "door opens\nsecond line 1234567890123",
+        "door opens\nsecond line abcdefghijklm",
     ));
     let mut rt = window(state, view, SIZE);
     assert!(!there(&rt, "log/details"));
-    support::click(&mut rt, &row(1));
-    assert_eq!(rt.state.log.selected(), Some(1));
+    support::click(&mut rt, &row(7));
+    assert_eq!(rt.state.log.selected(), Some(7));
     assert!(there(&rt, "log/details"));
     let drawn = inside(&rt, "log/details").join(" ");
     // 10 + 1 + 25 = 36 bytes, of which 30 are kept: 6 are missing.
-    let text = "door opens\nsecond line 1234567890123";
+    let text = "door opens\nsecond line abcdefghijklm";
     let missing = text.len() - 30;
     let kept = &text[..30];
-    for part in kept.lines().chain(["1", "12:30", "house"]) {
+    for part in kept.lines().chain(["7", "12:30", "house"]) {
         assert!(drawn.contains(part), "{part:?} is not in {drawn:?}");
     }
     assert!(drawn.contains(&messages().level_error), "{drawn}");

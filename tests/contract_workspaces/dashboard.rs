@@ -2,11 +2,12 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune::{Cx, El, Key, Runtime, TouchPhase, col, el, text};
+use rune_kit_extended::rune_kit::PaneState;
 use rune_kit_extended::view::messages::Messages;
 use rune_kit_extended::view::tokens::Design;
 use rune_kit_extended::view::workbench::{
     ClosedPanel, Dashboard, DashboardEvent, DashboardLayout, DashboardNode, DashboardState,
-    PanelAxis, PanelSide,
+    PanelAxis, PanelSide, application_shell, list_and_detail,
 };
 
 use crate::helpers::{
@@ -292,6 +293,9 @@ fn dsh002_a_wrong_layout_is_refused_and_changes_nothing() {
     large_share.closed.push(closed("b", 1.5));
     let mut small_share = layout_of(leaf("a"));
     small_share.closed.push(closed("b", -0.5));
+    // What is no number does not lie between 0 and 1 either.
+    let mut no_share = layout_of(leaf("a"));
+    no_share.closed.push(closed("b", f32::NAN));
     let faults = [
         (other_version, "unsupported_version"),
         (DashboardLayout::columns(ids(&["a", "z"])), "unknown_id"),
@@ -305,7 +309,12 @@ fn dsh002_a_wrong_layout_is_refused_and_changes_nothing() {
             layout_of(split(PanelAxis::Horizontal, -0.1, leaf("a"), leaf("b"))),
             "invalid_domain",
         ),
+        (
+            layout_of(split(PanelAxis::Horizontal, f32::NAN, leaf("a"), leaf("b"))),
+            "invalid_domain",
+        ),
         (large_share, "invalid_domain"),
+        (no_share, "invalid_domain"),
         (small_share, "invalid_domain"),
     ];
     let mut state = DashboardState::new("board", ids(&["a", "b"]), quarter()).unwrap();
@@ -786,6 +795,63 @@ fn marked_messages() -> Messages {
         dashboard_show_all,
         dashboard_show_all_hint,
     )
+}
+
+struct Frame {
+    left: PaneState,
+    right: PaneState,
+}
+
+fn frame(s: &Frame, _: &mut Cx<Frame>) -> El {
+    let messages = marked!(
+        Messages::default(),
+        shell_inspector,
+        shell_resize_inspector,
+        shell_resize_sidebar,
+        shell_sidebar,
+    );
+    let kit = helpers::kit().with_ext(messages);
+    let parts = list_and_detail("parts", text("The list"), text("The detail"), &kit);
+    let shell = application_shell(parts, &kit)
+        .sidebar(&s.left, |s: &mut Frame| &mut s.left, text("The way"))
+        .inspector(&s.right, |s: &mut Frame| &mut s.right, text("The facts"));
+    el().w_full().h_full().child(shell.build(&kit))
+}
+
+/// `DSH-014`: the frame of an application names its two sides and their grips with the texts of
+/// `Messages`, the grips are in reach of the keyboard, and everything of the host shows.
+#[test]
+fn dsh014_the_frame_takes_its_names_from_the_messages() {
+    let state = Frame {
+        left: PaneState::new(200.0),
+        right: PaneState::new(200.0),
+    };
+    let mut rt = window(state, frame, (1200.0, 700.0));
+    for words in ["The way", "The facts", "The list", "The detail"] {
+        assert!(says(&rt, words), "{words} in {:?}", texts(&rt));
+    }
+    let own = Messages::default();
+    let told = helpers::everything(&mut rt);
+    for words in [
+        own.shell_inspector,
+        own.shell_sidebar,
+        own.shell_resize_inspector.clone(),
+        own.shell_resize_sidebar.clone(),
+    ] {
+        let words = format!("{}{words}", helpers::MARK);
+        assert!(told.contains(&words), "{words} is not in {told}");
+    }
+    let mut reached = Vec::new();
+    for _ in 0..20 {
+        support::press(&mut rt, Key::Tab);
+        reached.push(helpers::focus(&rt).1);
+    }
+    for words in [own.shell_resize_inspector, own.shell_resize_sidebar] {
+        assert!(
+            reached.iter().any(|name| name.contains(&words)),
+            "{words} is not among {reached:?}"
+        );
+    }
 }
 
 /// `DSH-014`: the dashboard has the name of the host, each panel is a region named by its title,

@@ -660,8 +660,37 @@ fn aic034_too_much_text_is_taken_back() {
     assert_eq!(rt.state.talk.draft().len(), 100);
 }
 
-/// `AIC-040`, J4.1, J4.2: a usual link is reported with its answer and target, by pointer and by
-/// key; one with another scheme is plain text.
+/// `AIC-034`: what is typed above the limit is taken back too.
+#[test]
+fn aic034_typing_ends_at_the_limit() {
+    let mut rt = shown(host(ConversationLimits {
+        answer_bytes: 10,
+        ..ConversationLimits::default()
+    }));
+    write(&mut rt, "abcdefghij");
+    assert_eq!(rt.state.talk.draft(), "abcdefghij");
+    support::type_text(&mut rt, "k");
+    assert_eq!(rt.state.talk.draft(), "abcdefghij");
+    assert!(texts(&rt).iter().any(|text| fits(&all().refused, text)));
+}
+
+/// `AIC-034`, J3.5: a text within `answer_bytes` that is hard to lay out, as all its characters are
+/// marks on one letter, is taken back. How long it takes is not measured.
+#[test]
+fn aic034_a_hostile_text_within_the_limit_is_taken_back() {
+    let limits = ConversationLimits::default();
+    let hostile = format!("a{}", "\u{20d0}".repeat(80_000));
+    assert!(hostile.len() < limits.answer_bytes);
+    let mut rt = shown(host(limits));
+    write(&mut rt, "Before");
+    rt.paste(&hostile);
+    support::settle(&mut rt);
+    assert_eq!(rt.state.talk.draft(), "Before");
+    assert!(texts(&rt).iter().any(|text| fits(&all().refused, text)));
+}
+
+/// `AIC-040`, `AIC-062`, J4.1, J4.2: a usual link is reported with its answer and target, by pointer
+/// and by key, and is not passed on to be opened; one with another scheme is plain text.
 #[test]
 fn aic040_links_are_reported_and_open_nothing() {
     let text = "See [the page](https://example.org/a) or [a trap](javascript:alert(1)).";
@@ -676,6 +705,24 @@ fn aic040_links_are_reported_and_open_nothing() {
     };
     assert_eq!(rt.state.events, std::slice::from_ref(&event));
     assert!(rt.state.talk.messages().len() == 2);
+    assert!(rt.take_url_requests().is_empty(), "the link opens");
+
+    let mut rt = answered(text, Some(AnswerEnd::Done));
+    let on_link = |rt: &mut Runtime<Host>| {
+        let all = support::nodes(rt);
+        all.iter().any(|n| {
+            let name = n["name"].as_str().unwrap_or_default();
+            n["role"] == "link" && name.contains("the page") && helpers::is(n, "focused")
+        })
+    };
+    let reached = (0..60).any(|_| {
+        support::press(&mut rt, Key::Tab);
+        on_link(&mut rt)
+    });
+    assert!(reached, "Tab does not reach the link");
+    support::press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.events, std::slice::from_ref(&event));
+    assert!(rt.take_url_requests().is_empty(), "the link opens");
 }
 
 /// `AIC-041`, J4.1: HTML is text, and a picture is its description.

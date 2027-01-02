@@ -142,57 +142,99 @@ fn acc010_long_texts_wrap() {
     helpers::all_within(&rt, 320.0);
 }
 
-/// `ACC-003`: where only the state differs and its text is taken away, the drawn shapes still
-/// differ, whatever their color.
+/// The sign in a picture of one entry without its words and buttons: what is drawn in the box around
+/// all connected parts that are no larger than a sign.
+fn sign(drawn: &[bool], width: usize) -> (usize, Vec<bool>) {
+    const LARGEST: usize = 40;
+    let mut seen = vec![false; drawn.len()];
+    // The left, right, upper and lower end of the sign.
+    let mut ends: Option<[usize; 4]> = None;
+    for start in 0..drawn.len() {
+        if !drawn[start] || seen[start] {
+            continue;
+        }
+        let mut part = [usize::MAX, 0, usize::MAX, 0];
+        let mut open = vec![start];
+        seen[start] = true;
+        while let Some(place) = open.pop() {
+            let (x, y) = (place % width, place / width);
+            part = [
+                part[0].min(x),
+                part[1].max(x),
+                part[2].min(y),
+                part[3].max(y),
+            ];
+            let near = [
+                (x > 0).then(|| place - 1),
+                (x + 1 < width).then_some(place + 1),
+                place.checked_sub(width),
+                Some(place + width).filter(|next| *next < drawn.len()),
+            ];
+            for next in near.into_iter().flatten() {
+                if drawn[next] && !seen[next] {
+                    seen[next] = true;
+                    open.push(next);
+                }
+            }
+        }
+        if part[1] - part[0] < LARGEST && part[3] - part[2] < LARGEST {
+            ends = Some(ends.map_or(part, |all| {
+                [
+                    all[0].min(part[0]),
+                    all[1].max(part[1]),
+                    all[2].min(part[2]),
+                    all[3].max(part[3]),
+                ]
+            }));
+        }
+    }
+    let [left, right, top, bottom] = ends.expect("a sign is drawn");
+    let lines = (top..=bottom).flat_map(|y| &drawn[y * width + left..=y * width + right]);
+    (right + 1 - left, lines.copied().collect())
+}
+
+/// `ACC-003`: each of the four states has a sign of its own shape, whatever its color.
 #[test]
 fn acc003_each_state_has_a_sign_of_its_own_shape() {
     let drawn = |state| {
         let mut one = host(vec![access("folder", "directory", state)]);
-        for text in [
-            &mut one.messages.access_active,
-            &mut one.messages.access_ending,
-            &mut one.messages.access_remembered,
-            &mut one.messages.access_missing,
-        ] {
-            "same".clone_into(text);
-        }
         "count".clone_into(&mut one.messages.access_count);
         let mut rt = window(one, view, (400.0, 200.0));
         let mut shape = helpers::shape(&helpers::picture(&mut rt, (400.0, 200.0)));
-        // The button belongs to the action, not to the sign.
+        // Words and buttons belong to the text and to the action, not to the sign.
         let all = rt.elements();
-        for button in all.iter().filter(|e| e.role == "button") {
-            let [left, top, width, height] = button.rect;
+        for part in all
+            .iter()
+            .filter(|e| e.role == "button" || e.text.is_some())
+        {
+            let [left, top, width, height] = part.rect;
             for (place, drawn) in shape.iter_mut().enumerate() {
                 let (row, column) = (place / 400, place % 400);
                 let [x, y] = [column, row].map(|n| f32::from(u16::try_from(n).unwrap()));
-                let inside = x >= left - 3.0
-                    && x <= left + width + 3.0
-                    && y >= top - 3.0
-                    && y <= top + height + 3.0;
+                let inside = x >= left - 1.0
+                    && x <= left + width + 1.0
+                    && y >= top - 1.0
+                    && y <= top + height + 1.0;
                 *drawn = *drawn && !inside;
             }
         }
-        shape
+        sign(&shape, 400)
     };
-    let [active, ending, remembered, missing] = [
+    let states = [
         AccessState::Active,
         AccessState::Ending,
         AccessState::Remembered,
         AccessState::Missing,
-    ]
-    .map(drawn);
-    let differ =
-        |one: &[bool], other: &[bool]| one.iter().zip(other).filter(|(a, b)| a != b).count();
-    // The entries with a button may be laid out in another way than those without.
-    assert!(
-        differ(&active, &ending) > 5,
-        "active and ending look the same"
-    );
-    assert!(
-        differ(&remembered, &missing) > 5,
-        "remembered and missing look the same"
-    );
+    ];
+    let signs = states.map(|state| (state, drawn(state)));
+    for (number, (one, (width, shape))) in signs.iter().enumerate() {
+        for (other, (other_width, other_shape)) in &signs[number + 1..] {
+            assert!(
+                width != other_width || helpers::differences(shape, other_shape) > 5,
+                "{one:?} and {other:?} look the same"
+            );
+        }
+    }
 }
 
 /// `ACC-004`, `ACC-012`, `ACC-015`, `ACC-016`, J2.1, J2.2: only active accesses offer to end, by

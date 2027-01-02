@@ -4,7 +4,7 @@ use rune_kit_extended::rune::{Key, Runtime};
 
 use crate::app::{Gallery, Page};
 use crate::helpers::{self, press_at};
-use crate::pages::{Rect, named, open, press_button, texts_in};
+use crate::pages::{Rect, go_to, named, open, press_button, texts_in};
 use crate::support;
 
 /// High enough for the whole document.
@@ -133,13 +133,7 @@ fn wbx030_a_document_with_chart_plan_and_side_panel() {
 fn wbx031_the_report_follows_growth_and_delay() {
     let mut rt = page();
     let chart = part(&rt, &["/plot"]);
-    let plan = part(&rt, &["/grid"]);
-    let start = (
-        source(&mut rt),
-        cells(&mut rt),
-        drawn(&mut rt, chart),
-        drawn(&mut rt, plan),
-    );
+    let start = (source(&mut rt), cells(&mut rt), drawn(&mut rt, chart));
     assert!(!start.1.is_empty(), "the document has no table");
     let prose = |source: &str| -> Vec<String> {
         // The text without blocks, tables and headings.
@@ -165,14 +159,52 @@ fn wbx031_the_report_follows_growth_and_delay() {
         drawn(&mut rt, chart) != start.2,
         "the chart keeps the old values"
     );
+    // The growth may already have moved the plan to another place.
+    let plan = part(&rt, &["/grid"]);
+    let plan_before = drawn(&mut rt, plan);
     raise(&mut rt, "delay");
     let late = source(&mut rt);
     assert_ne!(prose(&late), prose(&grown), "the text keeps the old delay");
     let plan = part(&rt, &["/grid"]);
     assert!(
-        drawn(&mut rt, plan) != start.3,
+        drawn(&mut rt, plan) != plan_before,
         "the plan keeps the old delay"
     );
+}
+
+/// `WBX-003`, `WBX-031`, `WBX-032`: growth, delay and copying work by keyboard alone.
+#[test]
+fn wbx003_the_report_works_by_keyboard() {
+    let mut rt = page();
+    let before = source(&mut rt);
+    let roles = [
+        "slider",
+        "spinbutton",
+        "textbox",
+        "combobox",
+        "radio",
+        "segment",
+        "option",
+        "button",
+    ];
+    for word in ["growth", "delay"] {
+        let changed = [Key::Up, Key::Right, Key::Enter, Key::Text(" ".to_owned())]
+            .into_iter()
+            .any(|key| {
+                let mut rt = page();
+                go_to(&mut rt, &roles, &[word]);
+                support::press(&mut rt, key);
+                support::press(&mut rt, Key::Enter);
+                // Only reading the source uses the pointer here.
+                source(&mut rt) != before
+            });
+        assert!(changed, "no key changes the {word}");
+    }
+    let mut rt = page();
+    go_to(&mut rt, &["button"], &["copy"]);
+    support::press(&mut rt, Key::Enter);
+    let write = rt.take_copy_request().expect("the source is copied");
+    assert_eq!(write.content().text(), before);
 }
 
 /// `WBX-032`, J3.2: one action puts the source of the document, as it is now, on the clipboard.

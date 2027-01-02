@@ -26,6 +26,8 @@ struct Host {
     touch: bool,
     /// The text of the first large command.
     first: String,
+    /// So many more small commands are in the last group.
+    extra: usize,
 }
 
 fn groups(s: &Host) -> Vec<RibbonGroup> {
@@ -37,6 +39,12 @@ fn groups(s: &Host) -> Vec<RibbonGroup> {
         [big, small]
     };
     let action = |name: &str, label: &str| RibbonItem::action(id(name), label, &glyphs::CHECK);
+    let mut look = vec![
+        action("print", "Print it").large(),
+        RibbonItem::menu(id("zoom"), "Zoom level", &glyphs::CHEVRON_DOWN, choices()),
+        action("grid", "Grid lines"),
+    ];
+    look.extend((0..s.extra).map(|n| action(&format!("extra{n}"), &format!("Extra {n}"))));
     vec![
         RibbonGroup::new(
             id("clip"),
@@ -56,16 +64,7 @@ fn groups(s: &Host) -> Vec<RibbonGroup> {
                 action("gone", "Not today").disabled(true),
             ],
         ),
-        RibbonGroup::new(
-            id("look"),
-            "Appearance",
-            [
-                action("print", "Print it").large(),
-                RibbonItem::menu(id("zoom"), "Zoom level", &glyphs::CHEVRON_DOWN, choices()),
-                action("grid", "Grid lines"),
-            ],
-        )
-        .keep(5),
+        RibbonGroup::new(id("look"), "Appearance", look).keep(5),
     ]
 }
 
@@ -101,6 +100,7 @@ fn host() -> Host {
         messages: WorkbenchMessages::default(),
         touch: false,
         first: "Paste here".to_owned(),
+        extra: 0,
     }
 }
 
@@ -335,7 +335,9 @@ fn same_look(one: &[(String, [f32; 4])], other: &[(String, [f32; 4])]) {
 }
 
 /// `RIB-005`, `RIB-007`, J3.1: with less room groups get smaller one by one, those of the lowest
-/// rank first and of equal ones the last; no step makes one larger.
+/// rank first and of equal ones the last; no step makes one larger. Every group here has two small
+/// commands with texts that are wider than their signs, so no stage of it may be left out as no
+/// narrower.
 #[test]
 fn rib005_groups_get_smaller_by_their_rank() {
     let mut rt = shown(1300.0);
@@ -408,25 +410,25 @@ fn rib007_another_text_fits_the_ribbon_again() {
     same_look(&look(&rt), &before);
 }
 
-/// The widest window above the narrow form in which the group is one button.
-fn as_button(group: &str) -> Runtime<Host> {
+/// The widest window above the narrow form in which the group is one button, and its width.
+fn as_button(group: &str) -> (Runtime<Host>, f32) {
     let mut rt = shown(1300.0);
     let key = format!("rib/group/{group}/open");
     for step in 1..=64_u8 {
+        let width = 1300.0 - 10.0 * f32::from(step);
+        resize(&mut rt, (width, WIDE.1));
         if there(&rt, &key) {
-            return rt;
+            return (rt, width);
         }
-        resize(&mut rt, (1300.0 - 10.0 * f32::from(step), WIDE.1));
     }
-    assert!(there(&rt, &key), "{group} never is a button");
-    rt
+    panic!("{group} never is a button");
 }
 
 /// `RIB-006`, `RIB-009`, J4.1: a group that is one button holds its commands in the same order and
 /// with the same states; after it closes the focus is on its button.
 #[test]
 fn rib006_a_button_holds_all_commands_of_its_group() {
-    let mut rt = as_button("font");
+    let (mut rt, _) = as_button("font");
     let key = "rib/group/font/open";
     assert!(helpers::name_of(&mut rt, key).contains("Lettering"));
     support::click(&mut rt, key);
@@ -458,19 +460,13 @@ fn rib006_a_button_holds_all_commands_of_its_group() {
     assert_eq!(rt.state.events.len(), 1);
 }
 
-/// `RIB-006`: a menu inside a group that is one button can still be used.
+/// `RIB-006`: a menu inside a group that is one button can still be used. With 90 more commands the
+/// group does not fit into the window even where each of them is only a sign.
 #[test]
 fn rib006_a_menu_inside_a_button_can_be_used() {
     let mut state = host();
-    state.first = "Paste here".repeat(4);
+    state.extra = 90;
     let mut rt = window(state, view, (660.0, WIDE.1));
-    if !there(&rt, "rib/group/look/open") {
-        // There is room for this group: its menu stands in it.
-        support::click(&mut rt, "rib/item/zoom");
-        choose(&mut rt, "Small view");
-        assert_eq!(rt.state.events, [chosen("zoom-small")]);
-        return;
-    }
     support::click(&mut rt, "rib/group/look/open");
     let names: Vec<_> = entries(&rt).into_iter().map(|(name, _, _)| name).collect();
     assert!(names.contains(&"Print it".to_owned()) && names.contains(&"Grid lines".to_owned()));
@@ -484,7 +480,13 @@ fn rib006_a_menu_inside_a_button_can_be_used() {
 /// `RIB-007`, J4.1: an open menu closes when the room changes and does not come back.
 #[test]
 fn rib007_an_open_menu_closes_with_the_room() {
-    let mut rt = as_button("font");
+    let (mut rt, width) = as_button("font");
+    support::click(&mut rt, "rib/group/font/open");
+    assert!(!entries(&rt).is_empty());
+    // A little less room: the group stays a button, and its menu closes all the same.
+    resize(&mut rt, (width - 5.0, WIDE.1));
+    assert!(there(&rt, "rib/group/font/open"));
+    assert!(entries(&rt).is_empty(), "the menu stays open");
     support::click(&mut rt, "rib/group/font/open");
     assert!(!entries(&rt).is_empty());
     resize(&mut rt, WIDE);
@@ -538,6 +540,94 @@ fn rib009_every_command_is_reached_by_keyboard() {
     assert!(small > 0, "no width shows a command as a sign");
 }
 
+/// Goes by Tab and the arrows to what lies in this rectangle.
+#[track_caller]
+fn walk_to(rt: &mut Runtime<Host>, place: [f32; 4]) {
+    let here = |rt: &Runtime<Host>| {
+        let all = rt.elements();
+        all.iter().any(|e| e.focused && same_place(e.rect, place))
+    };
+    for _ in 0..25 {
+        support::press(rt, Key::Tab);
+        if here(rt) {
+            return;
+        }
+        if helpers::focus(rt).0 == "tab" {
+            continue;
+        }
+        for _ in 0..12 {
+            support::press(rt, Key::Right);
+            if here(rt) {
+                return;
+            }
+        }
+    }
+    panic!("no key leads to {place:?}");
+}
+
+/// What is reported when each of the first entries of a menu is chosen by keys, each in a fresh
+/// window. Of a menu inside it the first entry is chosen.
+fn chosen_by_keys(
+    make: &dyn Fn() -> Runtime<Host>,
+    button: &dyn Fn(&Runtime<Host>) -> [f32; 4],
+) -> Vec<RibbonEvent> {
+    let mut found = Vec::new();
+    for down in 0..12 {
+        let mut rt = make();
+        let place = button(&rt);
+        walk_to(&mut rt, place);
+        support::press(&mut rt, Key::Enter);
+        assert!(!entries(&rt).is_empty(), "Enter opens no menu");
+        for _ in 0..down {
+            support::press(&mut rt, Key::Down);
+        }
+        support::press(&mut rt, Key::Enter);
+        if rt.state.events.is_empty() && !entries(&rt).is_empty() {
+            support::press(&mut rt, Key::Enter);
+        }
+        found.append(&mut rt.state.events);
+    }
+    found
+}
+
+/// `RIB-009`, `RIB-006`: the commands in the menu of a group are chosen by keys.
+#[test]
+fn rib009_the_menu_of_a_group_works_by_keys() {
+    let (_, width) = as_button("font");
+    let found = chosen_by_keys(&|| shown(width), &|rt| {
+        support::rect(rt, "rib/group/font/open")
+    });
+    for name in ["bold", "thin"] {
+        assert!(found.contains(&chosen(name)), "{name}: {found:?}");
+    }
+    assert!(!found.contains(&chosen("gone")), "{found:?}");
+}
+
+/// `RIB-009`, `RIB-008`: in the narrow form too every command is in reach of the keyboard, in the
+/// line or in the menu at its end.
+#[test]
+fn rib009_the_narrow_line_works_by_keys() {
+    let in_line = reached(&mut shown(360.0));
+    let in_menu = chosen_by_keys(&|| shown(360.0), &|rt| {
+        let line = support::rect(rt, "rib/line");
+        let all = rt.elements().into_iter();
+        let buttons = all.filter(|e| e.role == "button" && contains(line, e.rect));
+        let last = buttons.max_by(|a, b| a.rect[0].total_cmp(&b.rect[0]));
+        last.expect("the line has a button at its end").rect
+    });
+    for name in ["paste", "cut", "copy", "bold", "thin", "print", "grid"] {
+        assert!(
+            in_line.contains(&format!("rib/item/{name}")) || in_menu.contains(&chosen(name)),
+            "{name} is neither in {in_line:?} nor in {in_menu:?}"
+        );
+    }
+    let zoom = ["zoom-big", "zoom-small"].map(chosen);
+    assert!(
+        in_line.contains("rib/item/zoom") || zoom.iter().any(|one| in_menu.contains(one)),
+        "the menu of a command is not reached: {in_menu:?}"
+    );
+}
+
 /// `RIB-009`: a menu of a command works by key, and the focus returns to it.
 #[test]
 fn rib009_the_focus_returns_to_the_button_of_a_menu() {
@@ -568,13 +658,12 @@ fn rib008_a_narrow_ribbon_is_one_line() {
             .iter()
             .filter(|e| e.role == "button" && !e.exiting && contains(line, e.rect))
             .collect();
-        let tops: BTreeSet<i32> = buttons
-            .iter()
-            .map(|e| (middle_y(e.rect) / 4.0).round() as i32)
-            .collect();
+        let heights: Vec<f32> = buttons.iter().map(|e| middle_y(e.rect)).collect();
+        let lowest = heights.iter().copied().fold(f32::MIN, f32::max);
+        let highest = heights.iter().copied().fold(f32::MAX, f32::min);
         assert!(
-            tops.len() <= 2,
-            "the commands stand in several lines: {tops:?}"
+            lowest - highest < 10.0,
+            "the commands stand in several lines: {heights:?}"
         );
         let mut names: Vec<String> = buttons
             .iter()

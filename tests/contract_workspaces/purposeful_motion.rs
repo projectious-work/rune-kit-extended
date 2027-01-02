@@ -1,6 +1,6 @@
 //! `purposeful-motion@v1`: four movements that answer a question of the user.
 
-use rune_kit_extended::rune::{Cx, El, Key, Runtime, col, el, row, text};
+use rune_kit_extended::rune::{Cx, Easing, El, Key, Runtime, col, el, row, text};
 use rune_kit_extended::view::patterns::Motion;
 use rune_kit_extended::view::tokens::{Density, Design, MotionRoles};
 
@@ -290,6 +290,45 @@ fn mot001_another_content_stays_in_its_place() {
         places.iter().all(|y| (y - rest[1]).abs() < 0.5),
         "{places:?}"
     );
+}
+
+/// `MOT-002`: the curves are those of the theme. A curve that begins slowly and one that begins
+/// quickly give other pictures of the same movement: `enter` and `leave`, as the catalog names them.
+#[test]
+fn mot002_curves_come_from_the_theme() {
+    type Change = fn(&mut Host);
+    // What moves, what is seen of it, whether it moves by `leave`, and the state before and after.
+    let ways: [(&str, bool, Change, Change); 6] = [
+        ("notice", false, |_| {}, |s| s.notice = true),
+        ("notice", true, |s| s.notice = true, |s| s.notice = false),
+        ("below", false, |_| {}, |s| s.open = true),
+        ("below", true, |s| s.open = true, |s| s.open = false),
+        ("a", false, |_| {}, |s| s.order = ["c", "b", "a"]),
+        ("second", false, |_| {}, |s| s.content = "second"),
+    ];
+    for (key, leaves, before, after) in ways {
+        let run = |curve: Easing| {
+            let mut design = all(0.4);
+            if leaves {
+                design.motion.leave = curve;
+            } else {
+                design.motion.enter = curve;
+            }
+            let mut state = host(design);
+            before(&mut state);
+            let mut rt = window(state, view, SIZE);
+            after(&mut rt.state);
+            film(&mut rt, key, 20)
+        };
+        let (slow, quick) = (run(Easing::EASE_IN), run(Easing::EASE_OUT));
+        let differ = slow
+            .iter()
+            .zip(&quick)
+            .any(|((one, seen), (other, shown))| {
+                (one[1] - other[1]).abs() > 1.0 || (seen - shown).abs() > 0.1
+            });
+        assert!(differ, "{key}, leaving {leaves}: {slow:?} and {quick:?}");
+    }
 }
 
 /// `MOT-003`, J2.1: with reduced motion no place and no height lies between start and end.

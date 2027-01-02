@@ -285,6 +285,15 @@ fn rca003_figures_outside_the_range_are_shown_as_written() {
         let drawn = inside(&rt, &card(name));
         assert!(!drawn.contains(&all.usage_critical) && !drawn.contains(&all.usage_high));
     }
+    // Outside 0 to 1 the nearer end is drawn: with the same words the pictures are the same.
+    let drawn = |share: f64| {
+        let mut rt = with(vec![use_of("same", Usage::new("Memory", share, "so much"))]);
+        helpers::picture(&mut rt, SIZE)
+    };
+    let (empty, full) = (drawn(0.0), drawn(1.0));
+    assert!(helpers::differences(&empty, &full) > 20, "no use is drawn");
+    assert_eq!(helpers::differences(&drawn(7.0), &full), 0);
+    assert_eq!(helpers::differences(&drawn(-1.0), &empty), 0);
     // Nothing is drawn beside its card.
     for element in rt.elements() {
         assert!(element.rect.iter().all(|n| n.is_finite()), "{element:?}");
@@ -341,6 +350,108 @@ fn rca012_the_search_looks_in_every_text() {
     support::type_text(&mut rt, "disk");
     assert_eq!(shown(&rt), ["disk"]);
     assert!(there(&rt, &card("disk")) && !there(&rt, &card("mail")));
+}
+
+/// The controls that choose this kind, the cards left out.
+fn kind_controls(rt: &Runtime<Host>, kind: &str) -> Vec<[f32; 4]> {
+    const ROLES: [&str; 9] = [
+        "option",
+        "menuitem",
+        "menuitemradio",
+        "menuitemcheckbox",
+        "radio",
+        "segment",
+        "button",
+        "checkbox",
+        "switch",
+    ];
+    let all = rt.elements().into_iter();
+    all.filter(|e| ROLES.contains(&e.role) && !e.exiting && e.rect[2] > 0.0 && e.rect[3] > 0.0)
+        .filter(|e| {
+            let key = e.key.as_deref().unwrap_or_default();
+            !key.starts_with("cat/resource/")
+        })
+        .filter(|e| {
+            let name = e.accessible_name.as_deref().or(e.label.as_deref());
+            name.or(e.text.as_deref())
+                .is_some_and(|name| name.contains(kind))
+        })
+        .map(|e| e.rect)
+        .collect()
+}
+
+/// Shows the kinds that the catalog offers: they stand among the controls, or a control about kinds
+/// opens them. The contract does not say which.
+fn offer_kinds(rt: &mut Runtime<Host>, one_of_them: &str) {
+    if !kind_controls(rt, one_of_them).is_empty() {
+        return;
+    }
+    let area = support::rect(rt, "cat/controls");
+    let all = messages();
+    let found = rt.elements().into_iter().find(|e| {
+        let words = [&e.accessible_name, &e.label, &e.text].map(|one| one.clone());
+        let words = words.into_iter().flatten().collect::<Vec<_>>().join(" ");
+        contains(area, e.rect)
+            && e.rect[2] > 0.0
+            && (words.contains(&all.catalog_kinds) || words.contains(&all.catalog_all_kinds))
+    });
+    let place = found.expect("the controls offer kinds").rect;
+    helpers::press_at(rt, place);
+}
+
+/// `RCA-012`: a press on a kind shows its resources only, and a press on all kinds shows all again.
+#[test]
+fn rca012_a_press_chooses_a_kind() {
+    for (kind, expected) in [
+        ("service", vec!["shop", "gate", "mail"]),
+        ("store", vec!["disk"]),
+        ("page", vec!["wiki"]),
+    ] {
+        let mut rt = with(mixed());
+        offer_kinds(&mut rt, kind);
+        let place = kind_controls(&rt, kind);
+        let place = *place.first().unwrap_or_else(|| panic!("{kind} is missing"));
+        helpers::press_at(&mut rt, place);
+        assert_eq!(shown(&rt), expected, "{kind}");
+        let all_kinds = messages().catalog_all_kinds;
+        if kind_controls(&rt, &all_kinds).is_empty() {
+            offer_kinds(&mut rt, kind);
+            let open = kind_controls(&rt, &all_kinds).is_empty();
+            if open {
+                // The control now names the chosen kind.
+                let place = kind_controls(&rt, kind)[0];
+                helpers::press_at(&mut rt, place);
+            }
+        }
+        let place = kind_controls(&rt, &all_kinds);
+        let place = *place.first().expect("all kinds are offered");
+        helpers::press_at(&mut rt, place);
+        assert_eq!(shown(&rt).len(), 5, "{kind}");
+    }
+}
+
+/// `RCA-012`: of 25 kinds the first 20 are offered.
+#[test]
+fn rca012_only_the_first_20_kinds_are_offered() {
+    let all = (0..25).map(|n| {
+        one(
+            &format!("r{n}"),
+            &format!("kind{n:02}"),
+            ResourceStatus::Healthy,
+        )
+    });
+    let mut rt = with(all.collect());
+    offer_kinds(&mut rt, "kind00");
+    let mut offered = Vec::new();
+    // A long list may have to be scrolled.
+    for key in [None, Some(Key::End)] {
+        if let Some(key) = key {
+            support::press(&mut rt, key);
+        }
+        offered.extend((0..25).filter(|n| !kind_controls(&rt, &format!("kind{n:02}")).is_empty()));
+    }
+    assert!(offered.contains(&0) && offered.contains(&19), "{offered:?}");
+    assert!(offered.iter().all(|n| *n < 20), "{offered:?}");
 }
 
 /// `RCA-012`: kinds are offered where there is more than one, and one of them filters.

@@ -2,7 +2,8 @@
 //!
 //! The contract does not say how a held request is named. The tests take it that the line of a
 //! request, or the name of its buttons, holds the name of its record and the word *note* for the
-//! note, as the user has to tell the requests apart to deliver them "in any order".
+//! note, as the user has to tell the requests apart to deliver them "in any order". It does not name
+//! the loading state either: the tests take it that its text holds the word *load*.
 
 use rune_kit_extended::rune::{Key, Runtime};
 use rune_kit_extended::view::messages::Messages;
@@ -392,7 +393,14 @@ fn lwb021_late_answers_are_discarded() {
         let before = texts(&rt);
         deliver(&mut rt, a, backwards);
         assert!(both_load(&mut rt));
-        assert!(!new_texts(&rt, &before).is_empty(), "the page says nothing");
+        // A line that only counts on does not say that an answer was thrown away.
+        let plain = |text: &String| text.replace(|sign: char| sign.is_ascii_digit(), "");
+        let known: Vec<_> = before.iter().map(plain).collect();
+        let new = new_texts(&rt, &before);
+        let told = new
+            .iter()
+            .any(|text| !known.contains(&plain(text)) || text.to_lowercase().contains("discard"));
+        assert!(told, "the page says nothing: {new:?}");
         let foreign = note(&mut rt)
             .into_iter()
             .filter(|text| !b.note.contains(text));
@@ -473,7 +481,10 @@ fn lwb023_a_failed_part_can_be_asked_for_again() {
     press_at(&mut rt, one.fail);
     let failed = history(&mut rt);
     assert!(!loads(&failed));
-    let reason = failed.iter().filter(|text| !before.contains(text));
+    // The button that asks again is no reason.
+    let reason = failed
+        .iter()
+        .filter(|text| !before.contains(text) && !text.to_lowercase().contains("retry"));
     assert!(reason.count() > 0, "no reason in {failed:?}");
     assert_eq!(note(&mut rt), note_before);
 
@@ -524,8 +535,8 @@ fn lwb023_an_outdated_failure_changes_nothing() {
     assert!(shows(&mut rt, &all[2]));
 }
 
-/// `LWB-024`, J2.5: turning the holding off delivers what is held, in the order it was asked; then
-/// each request is answered at once.
+/// `LWB-024`, J2.5: turning the holding off delivers what is held; then each request is answered at
+/// once. The order of the deliveries leaves no trace that the contract names, so it is not checked.
 #[test]
 fn lwb024_turning_it_off_delivers_what_is_held() {
     let all = records(&[0, 1, 2]);

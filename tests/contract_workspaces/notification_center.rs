@@ -399,7 +399,8 @@ fn ntf005_only_the_newest_200_messages_show() {
     assert!(!there(&rt, "c/notice/n200"));
     assert!(there(&rt, "c/limited"));
     let line = inside(&rt, "c/limited").join(" ");
-    assert!(line.contains("200") || line.contains("250"), "{line}");
+    // How many are shown, how many there are (250), or how many are left out.
+    assert!(line.contains("200") || line.contains("50"), "{line}");
     let mut rt = shown(many(200));
     scroll_to_end(&mut rt);
     assert!(there(&rt, "c/notice/n199") && !there(&rt, "c/limited"));

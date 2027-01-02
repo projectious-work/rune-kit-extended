@@ -22,12 +22,21 @@ pub const SHIFT: Mods = Mods {
     ctrl: false,
     logo: false,
 };
-/// The primary shortcut modifier, as Rune reports it off macOS.
+/// The primary shortcut modifier, as Rune reports it off macOS: *Ctrl*.
 pub const CMD: Mods = Mods {
     shift: false,
     cmd: true,
     alt: false,
     ctrl: true,
+    logo: false,
+};
+
+/// The primary shortcut modifier on macOS: *Cmd* alone.
+pub const CMD_ALONE: Mods = Mods {
+    shift: false,
+    cmd: true,
+    alt: false,
+    ctrl: false,
     logo: false,
 };
 

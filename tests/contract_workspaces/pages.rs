@@ -200,6 +200,21 @@ pub fn reach(rt: &mut Runtime<Gallery>, place: Rect) {
     panic!("Tab does not reach what is at {place:?}");
 }
 
+/// Goes with Tab to the first control of these roles whose name holds one of the words.
+#[track_caller]
+pub fn go_to(rt: &mut Runtime<Gallery>, roles: &[&str], words: &[&str]) {
+    for _ in 0..400 {
+        support::press(rt, Key::Tab);
+        let (role, name) = helpers::focus(rt);
+        let name = name.to_lowercase();
+        if roles.contains(&role.as_str()) && words.iter().any(|w| name.contains(&w.to_lowercase()))
+        {
+            return;
+        }
+    }
+    panic!("Tab reaches nothing about {words:?}");
+}
+
 /// The first place of a key that ends like this, inside a rectangle.
 #[track_caller]
 pub fn ends_with(rt: &Runtime<Gallery>, place: Rect, end: &str) -> Rect {

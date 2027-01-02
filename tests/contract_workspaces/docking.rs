@@ -292,6 +292,41 @@ fn dkg013_the_menu_reaches_every_place() {
     }
 }
 
+/// `DKG-013`, `DKG-003`: with a floating group and with windows the menu reaches those places too.
+#[test]
+fn dkg013_the_menu_reaches_floating_groups_and_windows() {
+    let make = || {
+        let mut desk = desk(floating(PLACE));
+        desk.windows = true;
+        window(desk, view, SIZE)
+    };
+    let outcomes = every_entry(&make, 2);
+    let found: Vec<_> = outcomes.iter().map(|o| sketched(&o.rt)).collect();
+    let start = sketch(&floating(PLACE));
+    let mut targets = vec![
+        PanelTarget::Tab(GroupId(1), 2),
+        PanelTarget::Tab(GroupId(3), 1),
+        PanelTarget::Float(PLACE),
+        PanelTarget::Window,
+    ];
+    for side in SIDES {
+        targets.extend([
+            PanelTarget::Edge(side),
+            PanelTarget::Beside(GroupId(3), side),
+        ]);
+    }
+    for target in targets {
+        let mut state = state(floating(PLACE));
+        state.move_panel(&id("c"), target).unwrap();
+        let place = sketch(state.layout());
+        // Where the panel stands already needs no entry.
+        assert!(
+            place == start || found.contains(&place),
+            "{place} is not among {found:#?}"
+        );
+    }
+}
+
 /// `DKG-013`, J3.1: the same by keyboard alone; `Enter`, `Space` and the arrow down open the menu.
 #[test]
 fn dkg013_the_menu_works_by_keyboard() {
@@ -463,7 +498,8 @@ fn dkg020_the_parts_have_roles_and_names() {
 fn dkg012_a_tab_joins_other_tabs() {
     let mut rt = shown(four());
     let goal = tab(&rt, "a");
-    let strip = [goal[0], goal[1], goal[2] * 2.0, goal[3]];
+    // The tab b, which makes room: what hangs at the pointer does not reach so far.
+    let strip = tab(&rt, "b");
     let before = helpers::crop(&helpers::picture(&mut rt, SIZE), 1000, strip);
     let (from, to) = (middle(tab(&rt, "c")), (goal[0] + 3.0, middle(goal).1));
     hold(&mut rt, from, to);
@@ -487,16 +523,29 @@ fn dkg012_a_tab_joins_other_tabs() {
 /// `DKG-003`, `DKG-012`, J2.1: a tab that is dragged to the side of a group stands beside it.
 #[test]
 fn dkg012_a_tab_goes_to_the_side_of_a_group() {
-    let mut pictures = Vec::new();
+    let mut corners = Vec::new();
     // The sides of group 2 that are no edges of the whole area: left and bottom.
     for (side, x, y) in [(PanelSide::Left, 0.1, 0.5), (PanelSide::Bottom, 0.5, 0.9)] {
         let mut rt = shown(four());
         let place = region(&rt, 2);
         let goal = (place[0] + place[2] * x, place[1] + place[3] * y);
         let from = middle(tab(&rt, "a"));
+        // Two corners of the group away from the pointer: the lower left one belongs to both sides,
+        // the upper left one to the left side only.
+        let part = |top: f32, high: f32| {
+            let [x, y, width, height] = place;
+            [x, y + height * top, width * 0.2, height * high]
+        };
+        let (upper, lower) = (part(0.15, 0.15), part(0.7, 0.3));
+        let before = helpers::picture(&mut rt, SIZE);
         hold(&mut rt, from, goal);
-        let picture = helpers::picture(&mut rt, SIZE);
-        pictures.push(helpers::crop(&picture, 1000, place));
+        let during = helpers::picture(&mut rt, SIZE);
+        let marked = helpers::differences(
+            &helpers::crop(&before, 1000, lower),
+            &helpers::crop(&during, 1000, lower),
+        );
+        assert!(marked > 50, "{side:?} does not show");
+        corners.push(helpers::crop(&during, 1000, upper));
         assert!(rt.state.events.is_empty());
         let_go(&mut rt, goal);
         assert_eq!(
@@ -505,7 +554,7 @@ fn dkg012_a_tab_goes_to_the_side_of_a_group() {
         );
         assert_eq!(rt.state.events.len(), 1);
     }
-    assert!(helpers::differences(&pictures[0], &pictures[1]) > 100);
+    assert!(helpers::differences(&corners[0], &corners[1]) > 50);
 }
 
 /// `DKG-003`, `DKG-012`: near the edge of the area a tab goes to that edge. The contract does not

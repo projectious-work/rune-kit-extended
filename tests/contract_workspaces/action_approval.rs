@@ -247,6 +247,10 @@ fn aca026_too_many_marks_show_as_codes() {
     let all: String = drawn.concat();
     assert!(all.contains("‹U+0301›"), "no code shows");
     assert!(
+        all.contains('\u{0301}'),
+        "the marks within the limit show as codes too"
+    );
+    assert!(
         all.replace("‹U+0301›", "\u{0301}") == words,
         "a part is missing"
     );
@@ -256,6 +260,11 @@ fn aca026_too_many_marks_show_as_codes() {
         assert!(signs <= 1_000, "a piece of {signs} characters");
     }
     assert_eq!(revealed(&words), words, "the value itself is not hidden");
+    // A usual text with a few marks stays as it is.
+    let usual = "Cre\u{0301}me bru\u{0302}le\u{0301}e for Zoe\u{0308}";
+    let rt = open(notes(&[("one", usual)]));
+    assert!(says(&rt, usual), "{:?}", texts(&rt));
+    assert!(!says(&rt, "‹U+"), "{:?}", texts(&rt));
 }
 
 /// `ACA-024`, `ACA-025`, `ACA-030`, J3.1: what has a warning starts left out; selecting reports
