@@ -5,43 +5,53 @@ Normative, *EARS* style. IDs `SPD-NNN` are unique in this slug and never reused.
 
 ## What stays between two pictures
 
-- **SPD-001** WHEN objects of a 3D scene changed, a view SHALL make only these anew, and the picture SHALL equal that of
-  a new scene with the same objects: over all pixels, red, green, blue and opacity differ by less than 0.01 of 255 steps on
-  average.
-- **SPD-002** WHILE only the camera of a 2D scene moves, a view SHALL use its triangles again. WHEN an object changed, it
-  SHALL make only the triangles of that object and its neighbours in the order anew. The picture SHALL look like one
-  that is made anew: figures stand at most 0.05 points beside their place there, also after a way of 300,000 units. In scenes
-  with more than 20,000 corners of triangles, lines and round edges MAY be up to a quarter wider or narrower after a zoom.
+- **SPD-001** WHEN objects of a 3D scene changed, the picture SHALL equal that of a new scene with the same objects: the
+  differences of all color values, on the scale from 0 to 255, are below 0.01 on average. WHERE only place, turn, size,
+  color, opacity between 0 and 1 or the joints of a posture changed, a view SHALL make only these objects anew. It MAY
+  make all anew after a change of shape, material or mirroring, when an object becomes solid, see-through or hidden or
+  gets or loses a posture, after more than 4,096 changes since the last picture, after other colors of the theme, and when objects
+  have moved far apart.
+- **SPD-002** WHEN a 2D scene or its camera changed, the picture SHALL equal one that is made anew, also after a way of
+  300,000 units: at most 1 of 200 pixels differs by more than 5 of 255 steps. WHILE the camera moves without a zoom, a
+  view SHALL use its triangles again, and WHEN objects changed in their layer, it SHALL make only these and up to 255
+  neighbours each in the order anew. It MAY make all anew after a way of 50,000 points, after a change of a layer, and
+  after each zoom in scenes with fewer than 20,000 corners of triangles. In larger ones it SHALL use its triangles for
+  zooms by a factor of 0.8 to 1.25; lines and round edges MAY then be up to a quarter wider or narrower, and
+  the limit for pixels does not count until the next larger zoom.
 - **SPD-003** `set_poses` SHALL move and turn neighbouring objects in the order of `objects()` without touching the
   others. On an error, or with more poses than objects, the scene SHALL stay as it was.
-- **SPD-004** `set` with the same ids in the same order SHALL count as a change of these objects and not as a new scene.
+- **SPD-004** `set` with the same ids in the same order SHALL count as a change of these objects and not as a new scene,
+  in 2D if their layers stay the same too, in 3D under the conditions of `SPD-001`.
 
 ## What does not show
 
 - **SPD-010** A mesh with coarser levels SHALL be drawn with the coarsest one that is off by at most a quarter of a point
-  of the view at the nearest place of its block. Balls, cylinders, cones, arrows and surfaces without holes SHALL have
-  such levels.
+  of the view at the nearest place of its block. Balls, cylinders, cones and arrows SHALL have such levels, and so SHALL
+  surfaces without holes from 2,048 corners on that have more than 4 rows and more than 4 columns.
 - **SPD-011** `with_levels` SHALL refuse levels that do not go from the finest on, or that do not follow the same joints as the
   mesh. The reasons are in `interfaces.toml`.
 - **SPD-012** Objects and points beside the view SHALL NOT reach the graphics card's list of work, apart from those in
   one block with something that shows.
-- **SPD-013** Balls of a cloud with a radius below 0.4 points SHALL be drawn as fewer and larger ones that cover the same
-  area. Larger ones SHALL all be drawn.
+- **SPD-013** Balls of a cloud with a radius below 0.4 points SHALL be drawn as fewer and larger ones. Together these SHALL
+  cover at most the same area and more than half of it. Larger balls SHALL all be drawn.
 
 ## Under the pointer
 
-- **SPD-020** The object, place and part under the pointer SHALL be the same as by a look at every triangle and point. A ray
-  along the side of a body meets it.
+- **SPD-020** The object, place and part under the pointer SHALL be the same as by a look at every triangle and point. At
+  the same distance the first object in `objects()` counts, and within a mesh the first triangle. A ray along the side of
+  a body that is not turned SHALL meet it.
 
 ## Measuring
 
 - **SPD-030** The example `scene-speed` SHALL play each scene without a window and print the times of the host, the view,
   the painter and the graphics card, each as the median, and the 95th percentile of processor and graphics card.
-- **SPD-031** The example `gallery_speed` SHALL print the time of a frame of each page of the gallery.
+- **SPD-031** The example `gallery_speed` SHALL print the time of a frame of each example of the gallery, and of each page
+  that has none.
 
 ## Quality
 
-On the reference desktop, release build, 2400 x 1600 pixels, as the median of `scene-speed`:
+On the reference desktop, release build, 2400 x 1600 pixels, as the median of `scene-speed`. These are goals; the measuring on the Mac is open
+(`overview.md`):
 
 - **Performance efficiency (time behaviour):** at most 1.5 ms of the processor for 100,000 objects in 2D or 3D while only
   the camera moves, and at most 4 ms while 10,000 objects move.

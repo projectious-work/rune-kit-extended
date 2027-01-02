@@ -20,3 +20,4 @@
 | `SPD-012`, `SPD-013` | test | Unit tests of `draw/clouds.rs`, `tests/gpu.rs` |
 | `SPD-020` | test | Unit tests of `solid/tree.rs` and `solid/pick.rs` |
 | `SPD-030`, `SPD-031` | demonstration | Results in `docs/performance.md` |
+| Quality | measuring | On the Mac with `scripts/scene-gallery.sh speed`; open |

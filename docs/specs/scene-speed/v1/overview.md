@@ -49,7 +49,10 @@ bodies, simpler forms of meshes from files that the host did not give, and the l
 
 | Point | Who decides | By when |
 |---|---|---|
-| Are the figures of the section Quality met on the reference desktop? | Bernhard, by running `scripts/scene-gallery.sh speed` on the Mac | Before the contract is frozen |
+| Are the figures of the section Quality met on the reference desktop? | Bernhard, by running `scripts/scene-gallery.sh speed` on the Mac | Before the pull request is merged |
+
+The lead of the roadmap set this time on 2027-01-02, as for `lit-scenes@v1`. If a figure is not met, the code gets faster or
+the contract a new version.
 
 ## Release and rollback
 
