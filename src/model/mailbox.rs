@@ -5,11 +5,14 @@
 //! by a stranger.
 
 mod address;
+mod letter;
 mod list;
 mod mail;
 #[cfg(test)]
 mod tests;
 
 pub use address::{MAX_ADDRESS, MailAddress, is_address, read_addresses};
+pub(crate) use letter::plain_as_markdown;
+pub use letter::{MailBody, MailLetter};
 pub use list::{MailList, MailPlace, MailRow, MailThread};
 pub use mail::{MailColleague, MailLabel, MailLabelTone, MailSummary};
