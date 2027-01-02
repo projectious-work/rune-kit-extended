@@ -282,6 +282,7 @@ impl FlowError {
 
 /// One step of a user.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum FlowChange {
     /// New nodes and links. The links may be at nodes that are there already.
     Add {

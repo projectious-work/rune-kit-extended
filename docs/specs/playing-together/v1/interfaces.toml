@@ -1,0 +1,93 @@
+# Interface catalog of playing-together (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "together"
+
+[model]
+PlayerId = "PlayerId(u32)"
+Turn = "Joined(PlayerId), Left(PlayerId), Does(PlayerId, C); a model has Command = Turn<C> and is Clone"
+
+[server]
+Server = "new(model, step, seed), join(PlayerId), leave(PlayerId), players(), confirmed(PlayerId), model(), clock_mut(), latest(), previous(), receive(PlayerId, ToServer), advance(Duration) -> Advance, step(), outgoing(PlayerId) -> Option<ToClient>"
+
+[client]
+Client = "new(PlayerId), player(), is_ready(), latest(), previous(), blend(), confirmed(), status(), take_correction(), send(C), outgoing() -> Option<ToServer>, receive(ToClient), advance(Duration) -> u32"
+Status = "{ lead, corrections, waiting, lost, welcomes }"
+Correction = "{ before, after }"
+
+[messages]
+ToServer = "{ welcome, number, confirmed, tick, first, commands: Vec<Said<C>>, lost }"
+ToClient = "Welcome(Box<Welcome<M>>), Ticks(Ticks<C>)"
+Ticks = "{ after, until, turns: Vec<(u64, Turn<C>)>, digest, heard, done, message, margin: i32 }"
+Welcome = "tick(), model, try_map(FnOnce(M) -> Result<N, E>)"
+Said = "{ tick, command }"
+written = "serde in the usual form of its derive; a Welcome has the fields number, stay, tick, step_nanos, streams, digest, heard, done, model"
+ToServer_fields = "welcome: number of the Welcome in use; number: of this message, from 1; confirmed: last step from the server; tick: step that is shown; first: number of the first command below, commands count from 1 in each stay; lost: needs the whole state"
+Ticks_fields = "after, until: the steps in it; digest: of the state after until; heard, done: how many commands of this player arrived and took part; message: number of the last message that arrived; margin: the least of ToServer.tick minus the step of the server on arrival, over the messages since the last answer"
+
+[step]
+order = "who joined and left, in the order of the calls; then the players by their numbers, each with its commands in the order in which they were given"
+each = "at most 16 commands of one player; the others wait for the next step"
+when = "the step in Said.tick, or the next one if that is past"
+start = "the server runs at once; the first state is that of step 0"
+
+[pace]
+first = "after a whole state a client is at least 3 steps ahead of it"
+aim = "messages arrive 3 steps before their time: margin 3"
+small = "up to 10 steps off: the clock runs 1 % faster for each missing step, slower for each one too many, at most 10 %"
+large = "more than 10 steps off: it makes the missing steps at once, or leaves out as many as are too many"
+waiting = "true if the last advance could not make all steps that were due because of MAX_LEAD"
+lead = "the step that is shown minus the confirmed one"
+correction = "counts only if a state after the same step has another digest; take_correction gives the newest one, once"
+
+[whole_state]
+when = ["the player joined", "its message says lost", "more steps are not confirmed than the server keeps, at most HISTORY", "more than MAX_TURNS commands are not confirmed"]
+again = "until a message of the player names it, each time after ceil(1 / step in seconds) steps; in between outgoing gives nothing"
+number = "each is higher than all before it from this server; a client ignores one that is not higher than its own"
+
+[from_a_player]
+refused = { limit_exceeded = "more than MAX_COMMANDS commands", invalid_message = "confirmed is higher than the step of the server", unknown_id = "the player is not there" }
+ignored = "another welcome than the last one of this player, or a number that is not higher than that of an earlier message; the answer is Ok"
+commands = "those with a number that was heard are left out; after a gap in the numbers, or when MAX_WAITING wait, the rest is not heard, and the client sends it again"
+time = "Said.tick is moved into the range from the next step, or the step of the command before it, to MAX_LEAD steps ahead"
+
+[from_the_server]
+whole_state = { invalid_step = "step_nanos is no step that SimClock takes", invalid_message = "tick is above u64::MAX / 2, digest is not that of the model, or done is above heard" }
+ticks = { invalid_message = "until is below after, more than HISTORY steps, turns that are not in order or lie outside the steps, or done is above heard" }
+ignored = "Ticks before the first whole state or whose after is above the confirmed step; of Ticks whose until is not above it only heard and the pace count; the answer is Ok"
+
+[keeping]
+states = "feed and mirror keep the last 32"
+first = "without a confirmed state that is still kept, base is none and everything is sent"
+confirm = "a step that was never shown, is no longer kept, or is not above the confirmed one changes nothing"
+receive = "false, and nothing changes, if tick is not above the latest or base is not kept"
+around = "before is the last state below the moment and after the next one at it or above it; before the first state both are the first and part is 1, after the last they are the last two and part is 1; nothing for NaN or without a state"
+same_key = "of things with the same key the last one counts"
+
+[gallery]
+page = "Together"
+keys = { "pair/line" = "Line between the computers: Good, Mobile, Bad", "pair/0" = "Left", "pair/1" = "Right", "pair/2" = "Up", "pair/3" = "Down" }
+
+[feed]
+Feed = "new(), show(tick, things), outgoing() -> Option<Changes>, confirm(tick)"
+Mirror = "new(), receive(Changes) -> Result<bool, SimError>, confirmed(), latest(), around(tick) -> Option<Around>"
+Around = "{ before, after, part }"
+
+[limits]
+HISTORY = 600
+MAX_COMMANDS = 64
+MAX_WAITING = 256
+MAX_TURNS = 8192
+MAX_LEAD = 60
+MAX_PLAYERS = 256
+MAX_SHOWN = 20000
+
+[errors]
+codes = ["invalid_message", "not_joined", "limit_exceeded", "duplicate_id", "unknown_id", "invalid_step"]
+invalid_step = "Server::new and a Welcome: a step that SimClock refuses"
+duplicate_id = "join: the player is there"
+unknown_id = "leave and Server::receive: the player is not there; outgoing and confirmed give nothing for them"
+not_joined = "Client::send before the first whole state; Client::outgoing gives nothing then"
+limit_exceeded = "join: more than MAX_PLAYERS; Client::send: MAX_WAITING own commands are not carried out yet; Server::receive: more than MAX_COMMANDS in the message; show and Mirror::receive: more than MAX_SHOWN"
+invalid_message = "what [from_a_player] and [from_the_server] name; show: a step that is not higher than the last one"

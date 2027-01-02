@@ -464,6 +464,39 @@ fn a_text_that_would_stop_the_text_engine_is_shown_in_part() {
     assert!(rt.find("h/field/a").is_some());
 }
 
+/// Presses where this text begins, selects what belongs to it and copies.
+fn copied(rt: &mut Runtime<App>, words: &str) -> String {
+    let all = rt.elements();
+    let found = all.iter().rfind(|e| e.text.as_deref() == Some(words));
+    let [x, y, _, _] = found.unwrap().rect;
+    rt.pointer_down(x + 5.0, y + 8.0);
+    rt.pointer_up(x + 5.0, y + 8.0);
+    for letter in ['a', 'c'] {
+        let mut keys = KeyEvent::from(Key::Command(letter));
+        keys.mods.cmd = true;
+        rt.key(keys);
+        settle(rt);
+    }
+    let copy = rt.take_copy_request().unwrap();
+    copy.content().text().to_owned()
+}
+
+/// A value that is drawn shorter is copied whole, and a field together with its values.
+#[test]
+fn txc009_a_field_is_copied_with_its_values() {
+    let mut app = app();
+    let slow = "<-".repeat(60_000);
+    let request = app.state.choose(Id::new("2"));
+    let field = |value: &str| [RecordField::new("a", "Date", value)];
+    let compared = VersionComparison::of_record(&field(&slow), &field("19 May")).unwrap();
+    let _ = app.state.show(request, Loadable::Ready(compared));
+    let mut rt = run(app);
+    let copy = copied(&mut rt, "Date");
+    assert!(copy.starts_with("Date"), "{}", copy.len());
+    assert!(copy.contains(&slow), "{}", copy.len());
+    assert!(copy.ends_with("19 May"), "{}", copy.len());
+}
+
 #[test]
 fn vhi051_separate_controls_stand_apart() {
     for (records, stacked) in [(false, false), (true, false), (false, true)] {

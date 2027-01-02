@@ -1,6 +1,7 @@
 //! The elements of a board with lanes: the headers of the columns stay at the top, and all lanes
 //! scroll together below them. Only the lines in view are built (`KAN-054`).
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 
 use rune::{El, GrowthSpec, ScrollPos, ScrollSpec, Tx, TxHandler, col, icon, row, text};
@@ -140,6 +141,7 @@ impl<S: 'static> Link<S> {
             .child(icon(sign, layout.icon.small).color(kit.c.text_muted))
             .child(
                 text(effort::name(title))
+                    .readable(kit)
                     .font(kit.ty.ui_medium)
                     .color(kit.c.text_base)
                     .single_line()
@@ -147,6 +149,7 @@ impl<S: 'static> Link<S> {
             )
             .child(
                 text(count)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line()

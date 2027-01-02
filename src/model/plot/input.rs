@@ -11,6 +11,7 @@ const HOUR_MS: f64 = 3_600_000.0;
 
 /// What happened at the plot, in points from its top-left corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PlotInput {
     /// The plot's size in points and the device pixels per point.
     Resize {
@@ -64,6 +65,7 @@ pub enum PlotInput {
 
 /// What a host learns from an input.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PlotEvent {
     /// The plot shows other windows now.
     Viewport(Viewport),
@@ -75,6 +77,7 @@ pub enum PlotEvent {
 
 /// What a drag on the plot does. In both modes a drag that starts on an interval moves it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DragMode {
     /// Moves the content.
     #[default]

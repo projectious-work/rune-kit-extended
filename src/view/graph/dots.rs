@@ -1,5 +1,6 @@
 //! The drawing of a large network: lines and dots on one surface, and names where there is room.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, col, el, text};
 use rune_kit::Kit;
 
@@ -376,7 +377,7 @@ impl Dots<'_> {
                     .items_center()
                     .a11y_hidden()
                     .child(edged(tokens.node_text, self.kit.c.bg_base, |ink| {
-                        let name = text(name.to_owned()).font(font);
+                        let name = text(name.to_owned()).readable_by(ink).font(font);
                         name.color(ink).truncate().min_w(0.0)
                     })),
             );

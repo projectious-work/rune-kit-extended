@@ -86,11 +86,12 @@ it, such as a timeline or a drawing. The content decides which views the page ha
   | `matrix` | two lists whose combinations each have a value | the value in words, not only as a color |
   | `history` | versions or changes with branches | the marks explained by a drawing, a filter, the details of each entry |
 
-- **HTM-008** A page that asks for a decision MUST also show five views in every case:
-  `changes` (before and after with the same points), `look` (how the result looks or
-  behaves), `open` (what is not decided, by whom and when it will be), `risks` (the main
-  ones, with level and response), and `decide` (what the reader decides). If one of them
-  is empty, one sentence says so.
+- **HTM-008** A page that asks for a decision MUST also show three views in every case:
+  `open` (what is not decided, by whom and when it will be), `risks` (the main ones, with
+  level and response), and `decide` (what the reader decides). If nothing is open or no
+  risk is known, one sentence says so. `changes` (before and after with the same points)
+  and `look` (how the result looks or behaves) are shown only when they tell the reader
+  something that no other view says.
 - **HTM-009** A view that another one brings with it follows directly after it. If a
   condition holds and the view is still left out, the handover names the reason.
 
@@ -330,6 +331,6 @@ document.getElementById("copy").addEventListener("click", async () => {
 > A result becomes one self-contained HTML file when the reader must compare, see a
 > structure, judge a look, or sort many items; else text. One reader, one purpose.
 > First screen: result and what is asked. The content decides the views (`HTM-007`);
-> decisions always show changes, look, open points, risks. Theme separate from content.
+> decisions always show open points, risks, what to decide. Theme separate from content.
 > SVG drawn for the reader. No network; light, dark, 320 px, keyboard; decisions export
 > as text. Escape foreign text. Check in a browser.

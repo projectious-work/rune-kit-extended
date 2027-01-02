@@ -7,6 +7,7 @@ use std::rc::Rc;
 use super::geometry::{Piece, of_sector, of_tile, under};
 use crate::model::base::Id;
 use crate::model::chart::{Amount, Hierarchy, Part, sunburst, treemap};
+use crate::view::patterns::columns::Widths;
 
 /// The rings of a sunburst at most.
 const RINGS: usize = 4;
@@ -15,6 +16,7 @@ const HOLE: f32 = 0.3;
 
 /// The picture of a hierarchy.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HierarchyKind {
     /// Rectangles within rectangles.
     #[default]
@@ -82,6 +84,8 @@ pub struct HierarchyState {
     focus: Option<usize>,
     kind: HierarchyKind,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     /// The current part among the parts of the focus.
     pub(super) current: Option<usize>,
     pub(super) pointer: Option<[f32; 2]>,
@@ -123,6 +127,7 @@ impl HierarchyState {
             focus: None,
             kind: HierarchyKind::default(),
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             pointer: None,
             pressed: None,

@@ -1,5 +1,7 @@
 //! The element that shows a plot (`surface`).
 
+use crate::view::tokens::Readable;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{El, Tx, canvas, col, el, memo, row, text};
@@ -10,6 +12,7 @@ use super::input::wire_by;
 use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, Numbers, place};
 use super::paint::{Paints, shape};
+use crate::model::base::effort::name;
 use crate::model::plot::{AXIS, Axis, PaintRole, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
@@ -148,6 +151,9 @@ pub struct PlotSurface<'a> {
     fills: Vec<([f32; 4], rune::Color)>,
     /// Drawn above the overlay.
     marks: Vec<Primitive>,
+    /// Texts above all, in the area itself, so that the pointer on one is still on the plot.
+    #[cfg(feature = "charts-core")]
+    words: Vec<El>,
     #[cfg(feature = "charts-core")]
     cursor: Option<rune::Cursor>,
     /// The least room of the y labels, so that surfaces above each other line up.
@@ -175,6 +181,8 @@ impl<'a> PlotSurface<'a> {
             #[cfg(feature = "charts-statistical")]
             fills: Vec::new(),
             marks: Vec::new(),
+            #[cfg(feature = "charts-core")]
+            words: Vec::new(),
             #[cfg(feature = "charts-core")]
             cursor: None,
             least_left: 0.0,
@@ -248,6 +256,14 @@ impl<'a> PlotSurface<'a> {
         self
     }
 
+    /// Writes these texts, each at its place in points of the plot area, above everything else. The user
+    /// can select them, and the plot hears of the pointer as if they were not there.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn words(mut self, words: Vec<El>) -> PlotSurface<'a> {
+        self.words = words;
+        self
+    }
+
     /// Puts the labels of the y axis right of the plot instead of left.
     #[cfg(feature = "charts-core")]
     pub(crate) fn y_at_right(mut self) -> PlotSurface<'a> {
@@ -304,7 +320,8 @@ impl<'a> PlotSurface<'a> {
     pub fn build(mut self, kit: &Kit) -> El {
         let paints = Paints::of(kit);
         let ticked = self.ticked(kit);
-        let area = self.area(paints);
+        // A finger that rests on the plot tells the values (`TCH-010`), also on a text.
+        let area = self.area(paints).selection_enabled(!kit.touch_controls());
         let name = std::mem::take(&mut self.name);
         let root = col()
             .key(self.key.clone())
@@ -342,6 +359,17 @@ impl<'a> PlotSurface<'a> {
         if !self.marks.is_empty() {
             let drawn = canvas(shape(&self.marks, self.plot.scene().anchors(), &paints));
             root = root.child(layer(drawn, format!("{}/marks", self.key)));
+        }
+        #[cfg(feature = "charts-core")]
+        if !self.words.is_empty() {
+            // With a key: what is drawn below them comes and goes while the user selects one.
+            let words = el()
+                .key(format!("{}/words", self.key))
+                .absolute(0.0, 0.0)
+                .w_full()
+                .h_full()
+                .children(std::mem::take(&mut self.words));
+            root = root.child(words);
         }
         #[cfg(feature = "charts-core")]
         if let Some(cursor) = self.cursor {
@@ -530,7 +558,7 @@ impl<'a> PlotSurface<'a> {
         let numbers = Numbers::of(kit);
         let places = numbers.places();
         let format = |value, step, axis, before| match &self.format {
-            Some(f) => f(value, step, axis),
+            Some(f) => fitting(f(value, step, axis)),
             None => numbers.axis(value, step, axis, before),
         };
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
@@ -566,9 +594,9 @@ impl<'a> PlotSurface<'a> {
         let x = place(
             scene.x_ticks().iter().copied(),
             |value, before| match &self.x_format {
-                Some(f) => f(value, x_step, x_axis, before),
+                Some(f) => fitting(f(value, x_step, x_axis, before)),
                 None => match &self.format {
-                    Some(f) => f(value, x_step, x_axis),
+                    Some(f) => fitting(f(value, x_step, x_axis)),
                     None => places.axis(value, x_step, x_axis, before),
                 },
             },
@@ -595,6 +623,7 @@ impl<'a> PlotSurface<'a> {
     /// The text of a label, without a place.
     fn text(&self, kit: &Kit, name: &str, label: &Label) -> El {
         text(label.text.clone())
+            .readable(kit)
             .key(format!("{}/{name}-{}", self.key, label.tick))
             .font(caption(kit))
             .color(kit.ext::<ChartTokens>().label)
@@ -605,6 +634,14 @@ impl<'a> PlotSurface<'a> {
     fn inner(&self, kit: &Kit, name: &str, label: Label) -> El {
         self.text(kit, name, &label)
             .absolute(label.at[0], label.at[1])
+    }
+}
+
+/// The words of a host at a tick, such as a category that someone else named: no longer than a line shows.
+fn fitting(words: String) -> String {
+    match name(&words) {
+        Cow::Borrowed(_) => words,
+        Cow::Owned(short) => short,
     }
 }
 

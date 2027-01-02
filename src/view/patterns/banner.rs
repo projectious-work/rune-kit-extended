@@ -59,7 +59,13 @@ impl Banner<'_> {
             Some(detail) => format!("{}. {detail}", self.title),
             None => self.title.clone(),
         };
-        let line = |s: String| text(s).wrap().self_stretch();
+        let line = |s: String| {
+            text(s)
+                .wrap()
+                .self_stretch()
+                .selectable(true)
+                .selection_color(kit.selection())
+        };
         let mut lines = vec![line(self.title).font(kit.ty.body).color(kit.c.text_base)];
         lines.extend(
             self.detail
@@ -68,6 +74,7 @@ impl Banner<'_> {
         let mut children = vec![
             sign,
             col()
+                .selection_group(true)
                 .grow(1.0)
                 .min_w(0.0)
                 .gap(space.hairline)

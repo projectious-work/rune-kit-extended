@@ -3,7 +3,7 @@
 use rapier2d as rapier;
 
 use rapier::parry::shape::{ConvexPolygon, HeightField, Polyline, SharedShape};
-use rapier::prelude::{Rotation, Vector};
+use rapier::prelude::{Rotation, SoftBodyBuilder, Vector};
 
 use super::MAX_NUMBER;
 use crate::{Digest, SimError};
@@ -34,6 +34,30 @@ fn digest_turn(turn: Turn, digest: &mut Digest) {
 
 fn cuboid(half: Vector) -> SharedShape {
     SharedShape::cuboid(half.x, half.y)
+}
+
+/// How many points a part of the outside of a soft body has.
+const FACE: usize = 2;
+
+/// How many points stand along a side, so that they are at most `spacing` apart.
+fn along(half: f32, spacing: f32) -> usize {
+    (half * 2.0 / spacing).ceil() as usize + 1
+}
+
+fn soft_block(half: Vector, spacing: f32) -> SoftBodyBuilder {
+    let [x, y] = half.to_array().map(|side| along(side, spacing));
+    SoftBodyBuilder::grid(Vector::ZERO, half, x, y)
+}
+
+fn soft_ball(radius: f32, spacing: f32) -> SoftBodyBuilder {
+    let around = (std::f32::consts::TAU * radius / spacing).ceil().max(8.0);
+    SoftBodyBuilder::disk(Vector::ZERO, radius, around as usize)
+}
+
+/// Cloth seen from its edge is a rope.
+fn soft_cloth([half, _]: [f32; 2], spacing: f32) -> SoftBodyBuilder {
+    let end = Vector::X * half;
+    SoftBodyBuilder::rope(-end, end, along(half, spacing))
 }
 
 fn from_spin(spin: Spin) -> Option<f32> {
@@ -146,6 +170,8 @@ mod vehicle {
         }
     }
 }
+#[path = "soft.rs"]
+mod soft;
 #[path = "walk.rs"]
 mod walk;
 #[path = "world.rs"]
@@ -155,5 +181,6 @@ pub use body::Body;
 pub use joint::{Joint, JointId, Motor};
 pub use search::{RayHit, Search};
 pub use shape::{Form, Shape, ShapeId};
+pub use soft::{SoftBody, SoftShape};
 pub use walk::{Walked, Walker};
 pub use world::{Contact, Placement, World};

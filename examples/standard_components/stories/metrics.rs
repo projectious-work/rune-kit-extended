@@ -108,7 +108,7 @@ fn sample_column(s: &G, title: &str, prefix: &'static str, k: &Kit) -> El {
         .child(
             Collapsible::new("Details", s.is(&col_key))
                 .on_toggle(move |s: &mut G| s.flip(&col_key))
-                .child(text("Metrics scale this header.").font(k.ty.small).color(k.c.text_muted))
+                .child(text("Metrics scale this header.").selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted))
                 .build(k),
         )
         .child(
@@ -117,7 +117,7 @@ fn sample_column(s: &G, title: &str, prefix: &'static str, k: &Kit) -> El {
                     AccordionItem::new("Section")
                         .expanded(s.is(&acc_key))
                         .on_toggle(move |s: &mut G| s.flip(&acc_key))
-                        .child(row().px(12.0).py(10.0).child(text("Accordion body.").font(k.ty.small).color(k.c.text_muted))),
+                        .child(row().px(12.0).py(10.0).child(text("Accordion body.").selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted))),
                 )
                 .build(k),
         )

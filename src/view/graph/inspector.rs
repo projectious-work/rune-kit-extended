@@ -1,6 +1,7 @@
 //! The panel below a node editor: what is selected, in words, and buttons for all that the pane does by
 //! dragging: moving, linking, copying and deleting.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, Kit, glyphs};
 
@@ -15,7 +16,8 @@ use crate::view::tokens::{caption, measures};
 fn port_name(flow: &Flow, port: &PortRef, words: &GraphMessages) -> String {
     let node = flow.node(&port.node).map_or("", |node| node.name());
     let name = flow.port(port).map_or("", |port| port.name());
-    fill(&words.port_of, &[("name", node), ("port", name)])
+    let [node, name] = [node, name].map(effort::name);
+    fill(&words.port_of, &[("name", &node), ("port", &name)])
 }
 
 fn link_name(flow: &Flow, link: &FlowLink, words: &GraphMessages) -> String {
@@ -66,6 +68,7 @@ pub(super) fn panel<S: 'static>(
     let layout = measures(kit);
     let (nodes, links) = state.selected();
     let summary = text(effort::brief(summary(state, kit)))
+        .readable(kit)
         .key(format!("{}/summary", state.key))
         .role("status")
         .font(caption(kit))
@@ -222,6 +225,7 @@ fn ports<S: 'static>(
             .gap(layout.space.related)
             .child(
                 text(said(port, &words))
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_base),
             )
@@ -236,12 +240,13 @@ fn ports<S: 'static>(
 }
 
 fn said(port: &FlowPort, words: &GraphMessages) -> String {
+    let own = effort::name(port.name());
     let name = match port.content() {
         Some(content) => {
-            let with = [("port", port.name()), ("content", content)];
+            let with = [("port", &*own), ("content", &effort::name(content))];
             fill(&words.port_with, &with)
         }
-        None => port.name().to_owned(),
+        None => own.into_owned(),
     };
     let way = match port.way() {
         PortWay::In => &words.input,
@@ -286,7 +291,12 @@ fn targets<S: 'static>(state: &NodeEditorState, from: &PortRef, hands: &Hands<S>
         .role("group")
         .label(title.clone())
         .gap(layout.space.related)
-        .child(text(title).font(caption(kit)).color(kit.c.text_base))
+        .child(
+            text(title)
+                .readable(kit)
+                .font(caption(kit))
+                .color(kit.c.text_base),
+        )
         .child(
             row()
                 .flex_wrap()

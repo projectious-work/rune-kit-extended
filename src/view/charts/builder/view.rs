@@ -1,5 +1,6 @@
 //! `ChartBuilder`: the choices beside or above the chart that follows from them.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, LiveRegion, ScrollSpec, Tx, col, row, text};
@@ -129,6 +130,7 @@ impl<S: 'static> ChartBuilder<S> {
                 let name = choice.name(chart, &texts).to_owned();
                 let select = self.select(state, at, choice, &name, kit).build(kit, layer);
                 let title = text(name)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line()
@@ -212,6 +214,7 @@ impl<S: 'static> ChartBuilder<S> {
         let texts = kit.ext::<SpecialMessages>();
         let quiet = |words: String| {
             text(words)
+                .readable(kit)
                 .wrap()
                 .font(caption(kit))
                 .color(kit.c.text_muted)

@@ -1,0 +1,39 @@
+# Interface catalog of distant-blocks (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[blocks]
+Blocks = "new(size) -> Result<Blocks, SceneError>, size(), len(), is_empty(), add(&Object3) -> Result<(), SceneError>, coarser() -> Blocks, meshes() -> Result<Vec<(Tone, Mesh)>, SceneError>"
+
+[filling]
+cube = "the cube i, j, k reaches from i x size to (i + 1) x size along x, and so on"
+border = "a surface on the border of two cubes belongs to the one behind it, against its normal; places within 0.01 cubes of a border may count for either"
+edge = "places nearer than 0.02 cubes to the edge of their triangle do not count"
+point = "floor(place / size)"
+empty = "triangles without an area fill nothing"
+len = "the cubes that surfaces and points touch; the inside of a solid is not filled"
+
+[tones]
+share = "the area of a triangle in units of a side of a cube, in equal parts for the cubes that it fills; a point counts 1"
+coarser = "the rule holds for a grid that got all its objects before it was made coarser"
+Value = "rounded to twelfths"
+Ramp = "becomes Value: the mean of the three corners, or the value of the point, rounded to twelfths"
+Fixed = "each channel rounded to eighths"
+Series = "number modulo 5"
+others = "as they are"
+meshes = "one for each tone that is seen, in the order in which the tones came in; places in the coordinates of the scene; none for an empty grid"
+
+[limits]
+places = "16,000,000 for one object: for each triangle the cubes of its bounding rectangle, seen along the axis that its normal is nearest to; added up"
+side = "4,000,000 cubes from zero along each axis"
+size = "0.001 to 1,000,000"
+MAX_BLOCKS = 1000000
+MAX_BOX = 32000000
+MAX_TONES = 256
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]
+bad_number = "new: size is not finite or beyond 1,000,000"
+bad_shape = "new: size is below 0.001"
+limit_exceeded = "add: more than MAX_BLOCKS filled cubes in the grid, a place beyond side, more than places, or more than MAX_TONES tones. meshes: the box around all cubes, with one free cube more on each side, has more than MAX_BOX"

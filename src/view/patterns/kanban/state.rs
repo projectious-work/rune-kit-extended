@@ -11,6 +11,7 @@ use crate::view::patterns::people::with_presence;
 /// A move that the user asks for. The host accepts it with [`BoardState::accept`] or rejects it
 /// with [`BoardState::reject`]; the view draws the host's board all along.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BoardProposal {
     /// Names this proposal in the answer.
     pub number: u64,
@@ -20,6 +21,7 @@ pub struct BoardProposal {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BoardEvent {
     /// Another card is selected.
     CurrentChanged(Id),

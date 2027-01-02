@@ -3,12 +3,24 @@
 //! On a known color a text takes the ink that reads best there. Over lines and other things it gets
 //! an edge of the color of the ground around its letters, as on maps.
 
-use rune::{Color, El, el, row};
+use rune::{Color, El, el, row, text};
 use rune_kit::Kit;
 
 #[cfg(feature = "charts-statistical")]
 use super::chart::ChartTokens;
 use super::design::{blend, contrast};
+
+/// A text of somebody that is copied whole, also where it would be too much work and is drawn as
+/// `shorten` gives it.
+#[allow(dead_code, reason = "not every feature shows texts of others")]
+pub(in crate::view) fn whole_copy(words: String, shorten: impl FnOnce(String) -> String) -> El {
+    let shown = shorten(words.clone());
+    if shown == words {
+        return text(shown);
+    }
+    let all = 0..words.len();
+    text(words).replace_range(all, shown.clone()).label(shown)
+}
 
 /// The least contrast of a text (WCAG 2.2, 1.4.3).
 const READABLE: f32 = 4.5;
@@ -126,7 +138,8 @@ fn around(words: El, ground: Color, write: impl Fn(Color) -> El) -> El {
     ];
     let edge = places.map(|[x, y]| {
         let copy = el().absolute(x, y).w_full().h_full();
-        copy.a11y_hidden().child(write(ground))
+        // Only the letters themselves are selected, not the edge behind them.
+        copy.a11y_hidden().child(write(ground).selectable(false))
     });
     row().min_w(0.0).children(edge.to_vec()).child(words)
 }

@@ -35,9 +35,9 @@ pub(super) fn flat_main(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .h_full()
         .padding(16.0)
         .gap(12.0)
-        .child(text(picked).font(k.ty.body_medium).color(c.text_base))
+        .child(text(picked).selectable(true).selection_color(k.selection()).font(k.ty.body_medium).color(c.text_base))
         .child(
-            text("Toggle flat_main to compare hairline pane dividers with the rounded card, and hover the sidebar toggle to inspect its localized tooltip.")
+            text("Toggle flat_main to compare hairline pane dividers with the rounded card, and hover the sidebar toggle to inspect its localized tooltip.").selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(c.text_muted)
                 .wrap(),
@@ -66,9 +66,9 @@ pub(super) fn flat_main(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .w_full()
         .padding(14.0)
         .gap(8.0)
-        .child(text("Inspector").font(k.ty.ui_medium).color(c.text_base))
+        .child(text("Inspector").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(c.text_base))
         .child(
-            text(if flat { "Mode: flat_main(true)" } else { "Mode: rounded card" })
+            text(if flat { "Mode: flat_main(true)" } else { "Mode: rounded card" }).selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(c.text_muted),
         )
@@ -77,7 +77,7 @@ pub(super) fn flat_main(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 "Toggle: Afficher / Masquer"
             } else {
                 "Toggle: Show / Hide sidebar"
-            })
+            }).selectable(true).selection_color(k.selection())
             .font(k.ty.small)
             .color(c.text_muted),
         );

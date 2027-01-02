@@ -209,6 +209,7 @@ impl Diary {
             ScheduleEdit::Remove { occurrence, .. } => {
                 ("Deleted", self.title(&occurrence.appointment))
             }
+            _ => ("Changed", "the calendar".to_owned()),
         };
         if let Ok(schedule) = self.state.schedule().edited(edit) {
             self.take(schedule);

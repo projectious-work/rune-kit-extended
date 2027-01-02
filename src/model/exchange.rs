@@ -70,6 +70,7 @@ pub enum ExchangeError {
 
 /// What was read.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ReadProject {
     /// The title of the project, or its name.
     pub name: String,

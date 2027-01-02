@@ -11,6 +11,7 @@ const LETTERS: usize = 32;
 
 /// A card.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum PokerCard {
     /// An estimate, such as `5` or `XL`.
     Value(String),
@@ -42,6 +43,7 @@ impl PokerCard {
 
 /// The usual decks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PokerSet {
     /// Each number is the sum of the two before: 0, 1, 2, 3, 5 up to 89.
     #[default]

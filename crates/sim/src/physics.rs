@@ -23,6 +23,12 @@ pub mod d3;
 
 /// The most bodies in a world.
 pub const MAX_BODIES: usize = 20_000;
+/// The most points that the soft bodies of a world may have together for another one to come in. Tearing
+/// makes more: each part that comes apart gets its own.
+pub const MAX_SOFT_POINTS: usize = 10_000;
+/// How many parts can meet in a point, so how many it can become: the 24 tetrahedra of a solid.
+#[cfg(feature = "serde")]
+const MAX_SPLIT: usize = 24;
 /// The most joints in a world.
 pub const MAX_JOINTS: usize = 20_000;
 /// The most forms that a world takes in.

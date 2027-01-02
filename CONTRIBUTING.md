@@ -42,7 +42,7 @@ so that the checks read the lock file as committed. Update the lock file first, 
 `cargo check`.
 
 `rust-toolchain.toml` pins the toolchain. The rules are in
-[`workspace-and-checks@v5`](docs/specs/workspace-and-checks/v5/).
+[`workspace-and-checks@v6`](docs/specs/workspace-and-checks/v6/).
 
 - All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. See
   [Upgrade Rune](#upgrade-rune).
@@ -61,6 +61,28 @@ another page fails the build.
 
 You need Hugo, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
+
+## Contract tests
+
+What a user can see is tested twice. Whoever writes the code writes its unit and component tests.
+The contract tests are written by someone else, from the frozen contract and the public interface
+alone, without looking at the code or its tests (`SDD-034` to `SDD-039` in
+`.standards/spec-driven-development-cycle.md`):
+
+1. Freeze the contract. Then code and contract tests start at the same time, in two sessions.
+2. The contract tests stand in `tests/contract_<package>/`, or in the same folder below
+   `crates/<crate>/tests/` or `xtask/tests/`. The name of each test begins with its requirement, as
+   in `flg004_a_condition_with_101_tests_is_refused`. What no test can show stands with its reason in
+   `not_tested.toml` beside them.
+3. A second person compares the tests with the contract before they run against the code.
+4. If a test fails, the contract decides. Correct the code if it breaks the contract, and the test
+   only if it asks for something else than the contract. Never weaken, skip or ignore a test. If the
+   contract is wrong, it gets a new version.
+5. Code and contract tests are merged together.
+
+`cargo test -p xtask --test contract_tests` fails if a requirement of a valid contract has neither a
+test nor a reason. `tests/contracts_open.toml` lists the older contracts that still lack them; it only
+gets shorter.
 
 ## Platform builds
 
@@ -88,6 +110,25 @@ CARGO_TARGET_DIR=target/mac cargo xtask platform
 Run it before a release, and after a change of the pinned Rune revision or the
 toolchain. It is not part of `cargo xtask check`. The results go into the table
 in [`docs/dev-notes/F-43-platform-build-trial.md`](docs/dev-notes/F-43-platform-build-trial.md).
+
+## Change the public interface
+
+[Stability](docs-site/content/docs/stability.md) is the promise to users, and
+[ADR-0011](docs/adrs/0011-stability-from-1-0.md) has the reasons.
+
+- Mark a new public enum `#[non_exhaustive]`, unless it is complete by its nature, such as the days of the week.
+- Give a struct that hosts build and that may grow a `new` or a `Default`.
+- Do not remove or rename an item in a minor version. Mark it `#[deprecated]` and name what replaces it.
+
+Compare the interface with the last release before you open a pull request that changes it:
+
+```bash
+cargo install cargo-semver-checks --locked   # once
+cargo semver-checks -p rune-kit-extended --all-features --baseline-rev v0.2.2 --release-type minor
+```
+
+Only one report may stay: `constructible_struct_adds_field` for a struct with `new` or `Default`, the design
+layer or a token group.
 
 ## Upgrade Rune
 
@@ -187,8 +228,9 @@ accept a change, ask for changes, defer it or decline it with a reason.
 Maintainers release from `main`, as the
 [branching standard](.standards/git-branching-and-releases.md#releases-and-tags) says:
 
-1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
-   dependencies. For each known vulnerability, look up whether it is used in attacks;
+1. Run `cargo xtask check`, `cargo xtask platform`, `scripts/release-evidence.py trace` and
+   `scripts/check-licenses.sh`, which also audits the dependencies. On a system where only `platform`
+   runs, run `cargo test --workspace --exclude rune-kit-extended --all-features --locked` too. For each known vulnerability, look up whether it is used in attacks;
    those come first (`SSC-036`).
    A reviewer who did not write the change tests the surfaces that
    take outside data, such as documents, pasted text and stored files (`SCT-022`,
@@ -200,8 +242,8 @@ Maintainers release from `main`, as the
    `DOC-061`, so that the approval covers them (`GIT-036`).
 3. After the squash merge, set the tag with `python3 .standards/standards.py
    release-tag`, which checks the merged commit against the approved one (`GIT-077`).
-   Push it, and publish the GitHub release with the approved text, a software bill of
-   materials and its checksum.
+   Push it. On the tag, run `scripts/release-evidence.py bundle vX.Y.Z`, and publish the
+   GitHub release with the approved text and all files that it wrote.
 4. Publish the documentation site with `scripts/docs-deploy.sh`. Then set the
    statuses in `roadmap.yaml` in a pull request of their own.
 

@@ -2,6 +2,7 @@
 
 mod editing;
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, LiveRegion, TextEdit, Tx, TxHandler, col, row, text};
@@ -651,7 +652,10 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
         let gap = layout.space.group;
         Button::new(name.clone())
             .label_with(move |font, color| {
-                let name = text(effort::name(&shown)).font(font).color(color);
+                let name = text(effort::name(&shown))
+                    .readable_by(color)
+                    .font(font)
+                    .color(color);
                 row()
                     .grow(1.0)
                     .min_w(0.0)
@@ -677,6 +681,7 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
         .gap(layout.space.related)
         .child(
             text(title)
+                .readable(kit)
                 .key(format!("{}/summary", state.key))
                 .role("status")
                 .font(caption(kit))

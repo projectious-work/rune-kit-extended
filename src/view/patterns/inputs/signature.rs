@@ -1,5 +1,6 @@
 //! `SignaturePad`: a place to sign by hand, or by name (`special-inputs`).
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -36,6 +37,7 @@ impl fmt::Debug for SignatureDraft {
 
 /// A finished signature. Its debug output names neither the lines nor the name.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SignatureValue {
     /// It was drawn.
     Drawn(Signature),
@@ -309,6 +311,7 @@ impl<'a> SignaturePad<'a> {
                     .py(layout.space.hairline)
                     .children(empty.then(|| {
                         text(texts.signature_hint.clone())
+                            .readable(kit)
                             .font(kit.ty.small)
                             .color(kit.c.text_muted)
                     })),

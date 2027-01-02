@@ -1,11 +1,12 @@
 //! What an answer is based on.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, col, row, text};
 use rune_kit::{ButtonVariant, Kit};
 
 use super::conversation::{ConversationEvent, Link};
 use super::message::{Message, Source};
-use super::parts::{quiet, shown, whole, word_button};
+use super::parts::{named, part, quiet, word_button};
 use crate::model::base::effort::Room;
 use crate::view::messages::{AssistantMessages, fill};
 use crate::view::tokens::measures;
@@ -33,24 +34,24 @@ fn card<S: 'static>(
     link: &Link<S>,
     message: &Message,
     (number, source): (usize, &Source),
-    kit: &Kit,
+    (kit, room): (&Kit, &Room),
     messages: &AssistantMessages,
 ) -> El {
     let layout = measures(kit);
     let at = card_key(message);
-    let title = shown(&source.title);
+    let title = named(message, &source.title);
     let name = fill(
         &messages.source,
         &[("number", &number.to_string()), ("title", &title)],
     );
     let place = (!source.place.is_empty()).then(|| {
         // The whole address: a reader decides by it whether to go there.
-        quiet(kit, shown(&source.place)).wrap_anywhere()
+        quiet(kit, named(message, &source.place)).wrap_anywhere()
     });
     let passage = if source.passage.trim().is_empty() {
         vec![quiet(kit, messages.no_passage.clone()).wrap()]
     } else {
-        whole(kit, &Room::new(), &source.passage)
+        part(kit, room, message, &source.passage)
     };
     let (opens, closes) = (link.clone(), link.clone());
     let (answer, id, of) = (message.id.clone(), source.id.clone(), message.id.clone());
@@ -90,6 +91,7 @@ fn card<S: 'static>(
         .border(layout.shape.line, kit.c.border_base)
         .child(
             text(title)
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap(),
@@ -109,7 +111,7 @@ fn card<S: 'static>(
 pub(super) fn sources<S: 'static>(
     link: &Link<S>,
     message: &Message,
-    kit: &Kit,
+    (kit, room): (&Kit, &Room),
     messages: &AssistantMessages,
 ) -> Option<El> {
     if message.sources.is_empty() {
@@ -121,7 +123,7 @@ pub(super) fn sources<S: 'static>(
     let numbered = || message.sources.iter().enumerate();
     let chips = numbered().map(|(at, source)| {
         let number = (at + 1).to_string();
-        let name = shown(&source.title);
+        let name = named(message, &source.title);
         let said = fill(&messages.source, &[("number", &number), ("title", &name)]);
         let open = message.source_open.as_ref() == Some(&source.id);
         let (link, of, id) = (link.clone(), message.id.clone(), source.id.clone());
@@ -145,7 +147,8 @@ pub(super) fn sources<S: 'static>(
         }
     });
     let open = numbered().find(|(_, s)| message.source_open.as_ref() == Some(&s.id));
-    let open = open.map(|(at, source)| card(link, message, (at + 1, source), kit, messages));
+    let open =
+        open.map(|(at, source)| card(link, message, (at + 1, source), (kit, room), messages));
     Some(
         col()
             .role("group")

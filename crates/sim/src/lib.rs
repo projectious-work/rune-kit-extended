@@ -1,5 +1,7 @@
 //! Simulation in fixed steps, without a window, a GPU or Rune (ADR-0008).
 //!
+//! This package is not stable yet: until its version 1.0, any new version can change the interface.
+//!
 //! A host writes its rules as a [`Model`] and lets a [`Simulation`] run it: with pause, single steps
 //! and speed, read-only [`Snapshot`]s, and a [`Recording`] of seed and commands from which the same
 //! run can be repeated and checked step by step.
@@ -59,6 +61,10 @@ mod simulation;
 pub mod game;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 pub mod physics;
+#[cfg(feature = "regions")]
+pub mod regions;
+#[cfg(feature = "together")]
+pub mod together;
 #[cfg(feature = "tree")]
 pub mod tree;
 

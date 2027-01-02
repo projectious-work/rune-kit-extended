@@ -29,6 +29,8 @@ mod design;
 mod document;
 #[cfg(feature = "editors")]
 mod editor;
+#[cfg(feature = "patterns")]
+mod field;
 #[cfg(feature = "diagrams")]
 mod graph;
 #[cfg(feature = "data-grid")]
@@ -51,6 +53,8 @@ mod people;
     feature = "viewers"
 ))]
 mod planning;
+#[cfg(feature = "patterns")]
+mod readable;
 #[cfg(feature = "viewers")]
 mod viewers;
 
@@ -105,6 +109,8 @@ pub(in crate::view) use design::{blend, contrast};
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
 pub use editor::EditorTokens;
+#[cfg(feature = "patterns")]
+pub(in crate::view) use field::Labelled;
 #[cfg(feature = "diagrams")]
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]
@@ -121,7 +127,7 @@ pub(in crate::view) use legible::cells_hard_to_read;
 pub(in crate::view) use legible::under_words;
 #[cfg(feature = "patterns")]
 #[allow(unused_imports, reason = "not every feature uses all")]
-pub(in crate::view) use legible::{edged, edged_as, ink_on};
+pub(in crate::view) use legible::{edged, edged_as, ink_on, whole_copy};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "patterns")]
@@ -138,5 +144,8 @@ pub use people::PeopleTokens;
 pub use planning::PlanningTokens;
 #[cfg(feature = "planning")]
 pub(in crate::view) use planning::entry_ground;
+#[cfg(feature = "patterns")]
+#[allow(unused_imports, reason = "not every feature shows texts")]
+pub(in crate::view) use readable::Readable;
 #[cfg(feature = "viewers")]
 pub use viewers::ViewerTokens;

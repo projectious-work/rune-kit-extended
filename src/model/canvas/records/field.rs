@@ -78,6 +78,7 @@ impl RecordChoice {
 
 /// What a field holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FieldKind {
     /// A text.
     #[default]
@@ -251,6 +252,7 @@ impl RecordField {
 
 /// What stands in a field of a record.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum RecordValue {
     /// A text.
     Text(String),

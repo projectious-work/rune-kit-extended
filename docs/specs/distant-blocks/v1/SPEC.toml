@@ -1,0 +1,31 @@
+slug = "distant-blocks"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-158"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Distant blocks"
+caption = "The page Large world in dark colors: everything from the middle to the horizon consists of blocks."
+alt = "A dark land with houses and trees. Near ones have slanted roofs and round trees, distant ones are made of small cubes with the same colors."
+file = "design/page-large-world-dark.png"

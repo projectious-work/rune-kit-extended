@@ -38,6 +38,9 @@ fn play(app: &mut App, seconds: f64) {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
             Page::Playground => app.playground.frame(clock),
+            Page::Soft => app.soft.frame(clock),
+            Page::Land => app.land.frame(clock),
+            Page::Pair => app.pair.frame(clock),
             _ => return,
         };
     }
@@ -150,6 +153,21 @@ fn stg041_a_walk_a_drive_and_back_in_time() {
     assert!(words(&window).starts_with("On foot"), "{}", words(&window));
 }
 
+#[test]
+fn sft020_the_pictures_of_the_soft_bodies() {
+    pictures(Page::Soft);
+}
+
+#[test]
+fn lwd030_the_pictures_of_the_large_world() {
+    pictures(Page::Land);
+}
+
+#[test]
+fn plt040_the_pictures_of_playing_together() {
+    pictures(Page::Pair);
+}
+
 fn run(page: Page) -> Runtime<App> {
     let app = on_page(page, 1);
     app.stage.install(&mut EffectRegistry::new());
@@ -219,4 +237,27 @@ fn dtw003_pause_speed_and_the_switch_of_a_machine() {
     play(&mut rt.state, 0.1);
     settle(&mut rt);
     assert!(says(&rt, "Switch off ") && !says(&rt, "Repair "));
+}
+
+/// How long a frame of the large world takes, with loading: `cargo test --release -- --ignored
+/// --nocapture lwd_speed`.
+#[test]
+#[ignore = "a measurement, not a check"]
+#[allow(clippy::disallowed_methods, reason = "it measures real time")]
+fn lwd_speed() {
+    let mut app = on_page(Page::Land, 1);
+    let mut times: Vec<f64> = (0..1_200_u32)
+        .map(|n| {
+            let start = std::time::Instant::now();
+            app.land.frame(f64::from(n) / 60.0);
+            start.elapsed().as_secs_f64() * 1e3
+        })
+        .collect();
+    let first = times.drain(..180).fold(0.0, f64::max);
+    times.sort_by(f64::total_cmp);
+    println!(
+        "first three seconds: at most {first:.1} ms; then half below {:.2} ms, at most {:.1} ms",
+        times[times.len() / 2],
+        times[times.len() - 1]
+    );
 }

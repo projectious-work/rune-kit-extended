@@ -1,6 +1,7 @@
 //! The formulas of fields that are not written in: they are set, and the field with their source
 //! lies unseen above them, so that a press, the keys and a screen reader find it as before.
 
+use crate::view::tokens::Readable;
 use std::ops::Range;
 
 use rune::{El, Span, col, rich};
@@ -234,6 +235,7 @@ impl<S: 'static> Rows<S> {
             Err(error) if active && !source.trim().is_empty() => Some(
                 col().child(
                     rune::text(kit.ext::<MathMessages>().fault(error))
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_muted)
                         .wrap(),

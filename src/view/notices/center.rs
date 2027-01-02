@@ -1,5 +1,6 @@
 //! `NoticeCenter`: the messages by day, the newest first.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
@@ -17,10 +18,11 @@ use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{Measures, caption, measures, segments, text_roles};
+use crate::view::tokens::{Measures, caption, measures, segments, text_roles, whole_copy};
 
 /// Which messages show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NoticeFilter {
     /// All of them.
     #[default]
@@ -245,15 +247,16 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
             Some(source) => format!("{} · {time}", name(&revealed_name(source))),
             None => time,
         };
-        let title = text(room.text(notice.title.clone()))
+        let title = whole_copy(notice.title.clone(), |words| room.text(words))
             .font(style)
             .color(kit.c.text_base)
+            .selectable(true)
+            .selection_color(kit.selection())
             .wrap()
             .self_stretch();
-        let detail = notice
-            .detail
-            .clone()
-            .map(|words| quiet(kit, room.text(words)).color(kit.c.text_base));
+        let detail = notice.detail.clone().map(|words| {
+            small(kit, whole_copy(words, |words| room.text(words))).color(kit.c.text_base)
+        });
         let action = notice.action.clone().map(|label| {
             let (report, id) = (self.report.clone(), notice.id.clone());
             let button = Button::new(label)
@@ -266,6 +269,7 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
             row().pt(space.control).child(button)
         });
         let lines = col()
+            .selection_group(true)
             .w(0.0)
             .grow(1.0)
             .min_w(0.0)
@@ -421,9 +425,16 @@ pub(super) fn strong(kit: &Kit, style: TextStyle) -> TextStyle {
 
 /// Small text in the quiet color.
 pub(super) fn quiet(kit: &Kit, words: String) -> El {
-    text(words)
+    small(kit, text(words))
+}
+
+/// The same for a text that is there already.
+pub(super) fn small(kit: &Kit, words: El) -> El {
+    words
         .font(caption(kit))
         .color(kit.c.text_muted)
+        .selectable(true)
+        .selection_color(kit.selection())
         .wrap()
         .self_stretch()
 }
@@ -472,9 +483,10 @@ pub(super) fn line(kit: &Kit) -> El {
 }
 
 /// The day above its entries.
-fn day_heading(kit: &Kit, name: String, first: bool) -> El {
+pub(super) fn day_heading(kit: &Kit, name: String, first: bool) -> El {
     let space = measures(kit).space;
     text(name)
+        .readable(kit)
         .role("heading")
         .font(kit.ty.small_medium)
         .color(kit.c.text_muted)

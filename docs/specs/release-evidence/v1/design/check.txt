@@ -1,0 +1,7 @@
+$ sha256sum --check SHA256SUMS
+release.json: OK
+rune-kit-extended-adapter-http-v1.0.0.cdx.json: OK
+rune-kit-extended-adapter-sqlite-v1.0.0.cdx.json: OK
+rune-kit-extended-scene-v1.0.0.cdx.json: OK
+rune-kit-extended-sim-v1.0.0.cdx.json: OK
+rune-kit-extended-v1.0.0.cdx.json: OK

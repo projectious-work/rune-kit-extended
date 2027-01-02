@@ -1,5 +1,6 @@
 //! A selected block of cells: extend it, fill it, empty it and see what it adds up to (`range-entry`).
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -671,6 +672,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let way = Words::of(kit);
         let words = |words: String| {
             text(words)
+                .readable(kit)
                 .font(caption(kit))
                 .color(tokens.total_text)
                 .single_line()

@@ -1,5 +1,6 @@
 //! The boxes and lines of a network view (`TNW-020`, `TNW-021`).
 
+use crate::view::tokens::Readable;
 use rune::{El, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -87,6 +88,7 @@ pub(super) fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: 
     }
     if zoom >= TITLE_ZOOM {
         let name = text(title(state, at))
+            .readable(kit)
             .font(kit.ty.ui_medium)
             .color(kit.c.text_base)
             .single_line()

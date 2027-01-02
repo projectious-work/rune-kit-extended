@@ -1,5 +1,6 @@
 //! The box that asks for the address of a link.
 
+use crate::view::tokens::Readable;
 use rune::{El, Key, TextEdit, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Popover, TextInput};
 
@@ -126,6 +127,7 @@ impl<F, I, L> AddressBox<'_, F, I, L> {
             .gap(space.control)
             .child(
                 text(messages.link_address.clone())
+                    .readable(kit)
                     .font(kit.ty.body)
                     .color(kit.c.text_base),
             )
@@ -133,6 +135,7 @@ impl<F, I, L> AddressBox<'_, F, I, L> {
         if self.refused {
             field = field.child(
                 text(messages.link_refused.clone())
+                    .readable(kit)
                     .key(format!("{key}/refused"))
                     .role("alert")
                     .label(messages.link_refused.clone())

@@ -45,6 +45,15 @@ pub enum SimError {
     /// Nothing has this identity.
     #[error("nothing has this identity")]
     UnknownId,
+    /// A message from another computer contradicts itself.
+    #[error("the message is not valid: {reason}")]
+    InvalidMessage {
+        /// What is wrong.
+        reason: &'static str,
+    },
+    /// The state has not come from the server yet.
+    #[error("the state has not come from the server yet")]
+    NotJoined,
     /// A node cannot stand below itself.
     #[error("a node cannot stand below itself")]
     Cycle,
@@ -84,6 +93,8 @@ impl SimError {
             SimError::InvalidNumber { .. } => "invalid_number",
             SimError::DuplicateId => "duplicate_id",
             SimError::UnknownId => "unknown_id",
+            SimError::InvalidMessage { .. } => "invalid_message",
+            SimError::NotJoined => "not_joined",
             SimError::Cycle => "cycle",
             SimError::InvalidShape { .. } => "invalid_shape",
             SimError::WrongKind { .. } => "wrong_kind",

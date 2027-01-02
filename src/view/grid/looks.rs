@@ -1,6 +1,7 @@
 //! The colors, bars and marks of cells, the columns that belong together and the pinned rows
 //! (`grid-formats`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 
 use rune::{Align, Color, El, TextStyle, col, el, icon, row, text};
@@ -11,7 +12,7 @@ use super::painter::Painter;
 use super::state::{DataGridEvent, DataGridState};
 use super::surface::align_of;
 use super::ticks;
-use crate::model::base::{Id, ModelError};
+use crate::model::base::{Id, ModelError, effort};
 use crate::model::grid::{
     CellValue, FormatRule, Formats, Look, Mark, PlanRow, RowSource, ValueBar,
 };
@@ -29,6 +30,16 @@ pub struct ColumnGroup {
     /// The columns. The title stands above every run of them, so it repeats when the user moves
     /// another column between them.
     pub columns: Vec<Id>,
+}
+
+impl ColumnGroup {
+    /// A group of these columns.
+    pub fn new(title: impl Into<String>, columns: impl IntoIterator<Item = Id>) -> ColumnGroup {
+        ColumnGroup {
+            title: title.into(),
+            columns: columns.into_iter().collect(),
+        }
+    }
 }
 
 /// What a grid shows besides the values.
@@ -237,11 +248,12 @@ pub(super) fn head(
     let half = height / 2.0;
     let quiet = |words: &str| {
         text(words.to_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(tokens.header_text)
             .single_line()
     };
-    let title = quiet(&spec.title).truncate().min_w(0.0);
+    let title = quiet(&effort::name(&spec.title)).truncate().min_w(0.0);
     let title = row().h(half).items_center().child(title);
     let title = match align {
         Align::End => title.justify_end(),
@@ -254,7 +266,7 @@ pub(super) fn head(
             weight: 600.0,
             ..caption(kit)
         };
-        let name = quiet(&group.title).font(strong).key("group");
+        let name = quiet(&effort::name(&group.title)).font(strong).key("group");
         el().pin(Some(-pad), Some(0.0), Some(-pad), None)
             .h(half)
             .clip_soft(0.0)

@@ -169,9 +169,9 @@ pub(super) fn decode(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .child(
                     col()
                         .gap(2.0)
-                        .child(text("Scaled raster decode & SVG intrinsic size").font(k.ty.ui_medium).color(c.text_strong))
+                        .child(text("Scaled raster decode & SVG intrinsic size").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(c.text_strong))
                         .child(
-                            text("Compare full decode against load_scaled, and inspect SVG intrinsic_size independent of raster resolution.")
+                            text("Compare full decode against load_scaled, and inspect SVG intrinsic_size independent of raster resolution.").selectable(true).selection_color(k.selection())
                                 .font(k.ty.small)
                                 .color(c.text_weak),
                         ),
@@ -214,9 +214,9 @@ pub(super) fn decode(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .radius(k.radius.md)
                 .fill(c.surface_base)
                 .border(1.0, c.border_weak)
-                .child(text("Opt-in image context menu (Markdown::image_frame + El::image_menu)").font(k.ty.ui_medium).color(c.text_strong))
+                .child(text("Opt-in image context menu (Markdown::image_frame + El::image_menu)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(c.text_strong))
                 .child(
-                    text("Right-click the Markdown image below for Save Image As… (verbatim SVG), Copy Image, and Copy Image Address.")
+                    text("Right-click the Markdown image below for Save Image As… (verbatim SVG), Copy Image, and Copy Image Address.").selectable(true).selection_color(k.selection())
                         .font(k.ty.small)
                         .color(c.text_weak),
                 )
@@ -279,12 +279,12 @@ fn image_card(
                 .justify_between()
                 .center_y()
                 .gap(8.0)
-                .child(text(title).font(k.ty.small_medium).color(c.text_strong))
+                .child(text(title).selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(c.text_strong))
                 .child(Badge::new(tag).variant(BadgeVariant::Subtle).build(k)),
         )
         .child(preview)
-        .child(text(size_text).font(k.ty.mono).color(c.text_base))
-        .child(text(intrinsic_text).font(k.ty.mono).color(c.text_weak))
+        .child(text(size_text).selectable(true).selection_color(k.selection()).font(k.ty.mono).color(c.text_base))
+        .child(text(intrinsic_text).selectable(true).selection_color(k.selection()).font(k.ty.mono).color(c.text_weak))
 }
 
 fn approx_mip_kib(w: u32, h: u32) -> f64 {
