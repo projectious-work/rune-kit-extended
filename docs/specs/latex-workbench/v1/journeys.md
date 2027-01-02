@@ -25,5 +25,6 @@
 | `LTX-001`, `LTX-002`, `LTX-010`, `LTX-011`, `LTX-020` to `LTX-022` | test | `src/model/latex/tests.rs` |
 | `LTX-030`, `LTX-031`, `LTX-034`, `LTX-035` | test | `tests/latex_editor.rs`, `src/view/latex/state.rs` |
 | `LTX-032`, `LTX-033` | test | `tests/latex_editor.rs`, `src/model/latex/tests.rs` |
+| `LTX-020` to `LTX-022`, dense texts | test | `tests/latex_editor.rs` |
 | `LTX-022`, in German and at every place | test | `tests/notation_source.rs` |
 | `LTX-030` to `LTX-033` | demonstration | The page LaTeX of the gallery in Chromium |

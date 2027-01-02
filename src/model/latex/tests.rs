@@ -295,38 +295,3 @@ fn ltx033_what_is_defined_before_a_drawing() {
         ]
     );
 }
-
-/// `LTX-020`: dense texts are read at once, also where nothing that opens is closed.
-#[test]
-fn ltx020_dense_texts_are_read_at_once() {
-    const LONG: usize = 200_000;
-    let dense = [
-        "{\n",
-        "$\n{",
-        "\\def{",
-        "\\def",
-        "\\newcommand{\\a}[",
-        "\\verb",
-        "\\tikz a",
-        "\\tikz[",
-        "\\begin{tikzpicture}",
-        "\\begin{a}",
-        "\\label{",
-    ];
-    let texts = dense.iter().map(|part| part.repeat(LONG / part.len()));
-    let turned = [
-        ("\\begin{tikzpicture}", "\\end{tikzpicture}"),
-        ("\\begin{a}", "\\end{b}"),
-    ];
-    let twice = turned.map(|(a, b)| a.repeat(LONG / 2 / a.len()) + &b.repeat(LONG / 2 / b.len()));
-    let labels = format!("$${}$$", "\\label{a}".repeat(LONG / 9));
-    let say = |words: &str| words.to_owned();
-    for text in texts.chain(twice).chain([labels]) {
-        let begun = std::time::Instant::now();
-        let _ = (check_latex(&text), latex_piece(&text, text.len() / 2));
-        let asks = format!("{text}\\ref{{");
-        let _ = suggest_latex(&asks, asks.len(), &say);
-        let took = begun.elapsed();
-        assert!(took.as_secs() < 5, "{}: {took:?}", &text[..12]);
-    }
-}
