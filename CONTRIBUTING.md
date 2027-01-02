@@ -42,7 +42,7 @@ so that the checks read the lock file as committed. Update the lock file first, 
 `cargo check`.
 
 `rust-toolchain.toml` pins the toolchain. The rules are in
-[`workspace-and-checks@v5`](docs/specs/workspace-and-checks/v5/).
+[`workspace-and-checks@v6`](docs/specs/workspace-and-checks/v6/).
 
 - All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. See
   [Upgrade Rune](#upgrade-rune).
@@ -61,6 +61,17 @@ another page fails the build.
 
 You need Hugo, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
+
+## Sound and gamepads on Linux
+
+`rune-kit-extended-devices` opens speakers and gamepads with its features `sound` and
+`gamepad`. On Linux these need two system packages to build, also for everything that
+runs with `--all-features`, such as `cargo xtask check`. macOS, Windows and the browser
+need none, and the scene gallery leaves both out on Linux:
+
+```bash
+sudo apt-get install libasound2-dev libudev-dev
+```
 
 ## Contract tests
 

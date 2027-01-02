@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
+members = ["crates/devices", "crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
 # Workspaces of their own, each with its own lock file on the same Rune revision (WSC-001).
 exclude = ["upstream", "trial", "examples/mobile"]
 resolver = "3"
@@ -116,6 +116,50 @@ procwatch = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b340
 [[example]]
 name = "gallery"
 path = "examples/gallery/main.rs"
+required-features = [
+    "patterns",
+    "workbench",
+    "data-grid",
+    "charts-core",
+    "charts-financial",
+    "charts-statistical",
+    "charts-network",
+    "planning",
+    "scheduling",
+    "document-view",
+    "diagrams",
+    "embeds",
+    "export",
+    "charts-special",
+    "special-inputs",
+    "mobile",
+    "node-editor",
+    "drawings",
+    "maps",
+    "chess",
+    "chemistry",
+    "exchange",
+    "print",
+    "editors",
+    "viewers",
+    "notices",
+    "assistant",
+    "operations",
+    "canvas",
+    "math",
+    "algorithms",
+    "biology",
+    "bibliography",
+    "chords",
+    "stories",
+    "theme-projectious",
+    "themes",
+    "serde",
+]
+
+# How long a frame of each page of the gallery takes (`scene-speed@v1`).
+[[example]]
+name = "gallery_speed"
 required-features = [
     "patterns",
     "workbench",

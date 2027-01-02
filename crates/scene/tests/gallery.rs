@@ -18,11 +18,15 @@ mod app;
 #[allow(unused_imports)]
 use app::Drawn;
 
+#[cfg(not(target_os = "linux"))]
+use app::Sounds;
 use app::{App, PAGES, Page};
 use common::Window;
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune::compose::EffectRegistry;
 use rune_kit_extended::rune::{Env, Runtime};
+#[cfg(not(target_os = "linux"))]
+use rune_kit_extended_devices::Speaker;
 
 fn on_page(page: Page, look: usize) -> App {
     let mut app = App::new().unwrap();
@@ -37,6 +41,12 @@ fn play(app: &mut App, seconds: f64) {
         match app.page {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
+            Page::Playground => app.playground.frame(clock),
+            Page::Yard => app.yard.frame(clock),
+            Page::Cave => app.cave.frame(clock),
+            Page::Soft => app.soft.frame(clock),
+            Page::Land => app.land.frame(clock),
+            Page::Pair => app.pair.frame(clock),
             _ => return,
         };
     }
@@ -91,6 +101,145 @@ fn ctd012_the_pictures_of_the_charts() {
 fn gbl040_the_pictures_of_the_game() {
     pictures(Page::Game);
     pictures(Page::Trial);
+}
+
+#[test]
+fn stg040_the_pictures_of_the_playground() {
+    pictures(Page::Playground);
+}
+
+/// Lets the playground go on, and looks at it at the end.
+fn go(window: &mut Window<App>, from: f64, seconds: f64, name: &str) -> f64 {
+    for frame in 0..(seconds * 60.0) as u32 {
+        let clock = from + f64::from(frame + 1) / 60.0;
+        window.rt.state.playground.frame(clock);
+    }
+    let pixels = window.settled();
+    window.save(&pixels, &format!("playground-{name}"));
+    from + seconds
+}
+
+#[test]
+fn stg041_a_walk_a_drive_and_back_in_time() {
+    let app = on_page(Page::Playground, 1);
+    let stage = app.stage.clone();
+    let size = (1200, 800);
+    let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp()) else {
+        return;
+    };
+    window.settled();
+    let hold = |window: &mut Window<App>, key: u16, down: bool| {
+        window.rt.state.playground.hold(key, down);
+    };
+    let words = |window: &Window<App>| window.rt.state.playground.words();
+    let mut clock = go(&mut window, 0.0, 1.0, "1-start");
+    assert!(words(&window).starts_with("On foot"), "{}", words(&window));
+    hold(&mut window, 3, true);
+    clock = go(&mut window, clock, 0.6, "2-walk");
+    hold(&mut window, 3, false);
+    clock = go(&mut window, clock, 0.2, "3-near");
+    assert!(words(&window).starts_with("Press E"), "{}", words(&window));
+    hold(&mut window, 5, true);
+    hold(&mut window, 5, false);
+    hold(&mut window, 1, true);
+    clock = go(&mut window, clock, 1.5, "4-drive");
+    assert!(words(&window).contains("km/h"), "{}", words(&window));
+    clock = go(&mut window, clock, 1.7, "5-bridge");
+    clock = go(&mut window, clock, 1.5, "6-over");
+    hold(&mut window, 1, false);
+    hold(&mut window, 6, true);
+    clock = go(&mut window, clock, 4.0, "7-back");
+    assert!(
+        words(&window).starts_with("Going back · 0.0"),
+        "{}",
+        words(&window)
+    );
+    hold(&mut window, 6, false);
+    go(&mut window, clock, 0.5, "8-again");
+    assert!(words(&window).starts_with("On foot"), "{}", words(&window));
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard() {
+    pictures(Page::Yard);
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard_in_the_evening_and_at_night() {
+    for (time, name) in [(1, "evening"), (2, "night")] {
+        let mut app = on_page(Page::Yard, 1);
+        (app.yard.time, app.yard.follows) = (time, time == 2);
+        let stage = app.stage.clone();
+        let size = (1200, 800);
+        let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp())
+        else {
+            return;
+        };
+        window.settled();
+        play(&mut window.rt.state, 1.5);
+        let pixels = window.settled();
+        window.save(&pixels, &format!("page-courtyard-{name}"));
+    }
+}
+
+#[test]
+fn slt030_the_pictures_of_the_cave() {
+    pictures(Page::Cave);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hears(app: &App) {
+    let speaker = Speaker::to_memory(24_000).unwrap();
+    let mut sounds = Sounds::with(speaker, 0).unwrap();
+    let heard = app.cave.listen(&mut sounds, 24_000);
+    let loud = |side: usize| heard.iter().map(|s| s[side].abs()).fold(0.0, f32::max);
+    assert!(loud(0) > 0.01 && loud(0) <= 1.0, "{}", loud(0));
+    // All others are to the right of it or as far to both sides.
+    assert!(loud(1) > loud(0) * 0.5);
+}
+
+#[test]
+fn slt031_someone_walks_to_the_crystals_and_hears_them() {
+    let mut app = on_page(Page::Cave, 1);
+    let crystals: Vec<[f32; 2]> = {
+        let all = app.cave.scene.objects().iter();
+        let all = all.filter(|o| o.id.as_str().starts_with("crystal"));
+        all.map(|o| o.at).collect()
+    };
+    assert_eq!(crystals.len(), 7);
+    let mut clock = 0.0;
+    let mut pass = |app: &mut App, seconds: f64| {
+        for _ in 0..(seconds * 60.0) as u32 {
+            clock += 1.0 / 60.0;
+            app.cave.frame(clock);
+        }
+    };
+    // The nearest crystal is in the same part of the cave, below the start.
+    let first = crystals.iter().find(|at| at[0] < 5.0 && at[1] < 10.0);
+    app.cave.go(*first.unwrap());
+    pass(&mut app, 4.0);
+    assert!(
+        app.cave.score().starts_with("1 of 7"),
+        "{}",
+        app.cave.score()
+    );
+    #[cfg(not(target_os = "linux"))]
+    hears(&app);
+}
+
+#[test]
+fn sft020_the_pictures_of_the_soft_bodies() {
+    pictures(Page::Soft);
+}
+
+#[test]
+fn lwd030_the_pictures_of_the_large_world() {
+    pictures(Page::Land);
+}
+
+#[test]
+fn plt040_the_pictures_of_playing_together() {
+    pictures(Page::Pair);
 }
 
 fn run(page: Page) -> Runtime<App> {
@@ -162,4 +311,41 @@ fn dtw003_pause_speed_and_the_switch_of_a_machine() {
     play(&mut rt.state, 0.1);
     settle(&mut rt);
     assert!(says(&rt, "Switch off ") && !says(&rt, "Repair "));
+}
+
+#[test]
+fn fcm012_the_picture_of_the_tool_that_flies() {
+    let app = on_page(Page::Yard, 1);
+    let stage = app.stage.clone();
+    let size = (1200, 800);
+    let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp()) else {
+        return;
+    };
+    window.settled();
+    window.rt.click("yard/fly");
+    let pixels = window.settled();
+    window.save(&pixels, "page-courtyard-fly");
+}
+
+/// How long a frame of the large world takes, with loading: `cargo test --release -- --ignored
+/// --nocapture lwd_speed`.
+#[test]
+#[ignore = "a measurement, not a check"]
+#[allow(clippy::disallowed_methods, reason = "it measures real time")]
+fn lwd_speed() {
+    let mut app = on_page(Page::Land, 1);
+    let mut times: Vec<f64> = (0..1_200_u32)
+        .map(|n| {
+            let start = std::time::Instant::now();
+            app.land.frame(f64::from(n) / 60.0);
+            start.elapsed().as_secs_f64() * 1e3
+        })
+        .collect();
+    let first = times.drain(..180).fold(0.0, f64::max);
+    times.sort_by(f64::total_cmp);
+    println!(
+        "first three seconds: at most {first:.1} ms; then half below {:.2} ms, at most {:.1} ms",
+        times[times.len() / 2],
+        times[times.len() - 1]
+    );
 }

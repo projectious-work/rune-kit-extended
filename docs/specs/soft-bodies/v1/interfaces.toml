@@ -1,0 +1,19 @@
+# Interface catalog of soft-bodies (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "physics-2d, physics-3d"
+
+[body]
+SoftBody = "rope(from, to, spacing), cloth(half: [f32; 2], spacing), block(half, spacing), ball(radius, spacing); at, turned, mass, stiffness, friction, thickness, tears_at, held_near(at, radius)"
+SoftShape = "{ points, faces, sections, parts, resting }"
+
+[world]
+World = "insert_soft(K, SoftBody), soft(&K) -> Option<SoftShape>, soft_ids(), soft_points(), push_soft(&K, impulse), tie(&K, at, radius, to: &K) -> Result<usize, SimError>, release(&K), torn() -> &[K]; remove(&K) takes soft bodies too"
+
+[limits]
+MAX_SOFT_POINTS = 10000
+stiffness = "0.1 to 1,000 oscillations a second"
+
+[errors]
+codes = ["invalid_number", "limit_exceeded", "duplicate_id", "unknown_id"]

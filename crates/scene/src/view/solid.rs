@@ -18,7 +18,7 @@ use super::parts;
 use super::state::Hold3;
 use crate::chart::Chart3;
 use crate::draw::solid::{Drawing3, Look3};
-use crate::solid::{Camera3, Object3, Scene3};
+use crate::solid::{Camera3, Lens, Object3, Scene3};
 use crate::stage::{Drawing, Print, SCENE_MARK, Stage};
 use crate::tone::SceneTokens;
 use crate::tools::{Axis, Handles, Measuring, handles};
@@ -35,6 +35,8 @@ pub enum Tool {
     Move,
     /// Measures between two places.
     Measure,
+    /// Selects; dragging turns the head of the camera, and the keys go through the scene.
+    Fly,
 }
 
 /// A 3D scene with its camera, a toolbar and a list of its objects.
@@ -62,6 +64,10 @@ struct Link<S> {
     lengths: Lengths,
     /// Whether the tools that move, measure and cut are there.
     tools: bool,
+    /// Whether the tool that flies is there.
+    flies: bool,
+    /// Whether only the host moves the camera.
+    guided: bool,
 }
 
 impl<S> Clone for Link<S> {
@@ -133,12 +139,13 @@ impl<S: 'static> Link<S> {
         };
         let arrows = self.handles(s);
         let place = camera.place();
-        let mut print = tokens
-            .print(Print::new())
+        let colors = tokens.print(Print::new());
+        let mut print = colors
             .number(scene.revision())
             .floats(&place)
             .floats(&camera.target)
-            .floats(&[camera.around, camera.unit(size)])
+            .floats(&[camera.around, camera.lean, camera.unit(size)])
+            .number(u64::from(camera.lens == Lens::Parallel))
             .floats(&size)
             .floats(&state.section.map_or([0.0; 4], |section| section.plane()))
             .number(match state.measuring {
@@ -158,8 +165,8 @@ impl<S: 'static> Link<S> {
                 .floats(&arrows.from)
                 .number(held.map_or(9, |axis| axis.index() as u64));
         }
-        self.base.stage.show(&shared.key, print.end(), || {
-            Drawing::Solid(Rc::new(Drawing3::new(&Look3 {
+        self.base.stage.show(&shared.key, print.end(), |old| {
+            let look = Look3 {
                 scene,
                 camera,
                 size,
@@ -170,7 +177,13 @@ impl<S: 'static> Link<S> {
                 measuring: state.measuring,
                 handles: arrows,
                 tokens,
-            })))
+                colors: colors.end(),
+            };
+            let old = match old {
+                Some(Drawing::Solid(old)) => Some(old),
+                _ => None,
+            };
+            Drawing::Solid(Rc::new(Drawing3::new(&look, old)))
         })
     }
 
@@ -186,8 +199,7 @@ impl<S: 'static> Link<S> {
         let shows = |at: [f32; 3]| state.section.is_none_or(|section| section.keeps(at));
         // The name under the pointer comes first, the others where there is room, nearest first.
         let under = hover.and_then(|id| scene.get(id));
-        let labelled = scene.objects().iter();
-        let labelled = labelled.filter(|o| o.labelled && hover != Some(&o.id));
+        let labelled = scene.labelled().filter(|o| hover != Some(&o.id));
         let from = camera.place();
         let far = |o: &Object3| (0..3).map(|i| (o.at[i] - from[i]).powi(2)).sum::<f32>();
         let mut labelled: Vec<&Object3> = labelled.collect();
@@ -249,6 +261,7 @@ impl<S: 'static> Link<S> {
             }
             (Tool::Move, _) if self.movable(s).is_none() => Some(texts.move_first),
             (Tool::Move, _) => Some(texts.move_how),
+            (Tool::Fly, _) if !self.guided => Some(texts.fly_how),
             _ => None,
         }
     }
@@ -337,6 +350,8 @@ impl<S: 'static> SceneView3<S> {
                 margin: 0.0,
                 lengths: Rc::new(|length| format!("{length:.2}")),
                 tools: false,
+                flies: false,
+                guided: false,
             },
             hud: Vec::new(),
             toolbar: true,
@@ -375,6 +390,20 @@ impl<S: 'static> SceneView3<S> {
     /// Offers the tools that move, measure and cut the scene open.
     pub fn tools(mut self) -> SceneView3<S> {
         self.link.tools = true;
+        self
+    }
+
+    /// Offers the tool that flies through the scene, and chooses nothing yet
+    /// ([`SceneState3::set_tool`] with [`Tool::Fly`] does).
+    pub fn flying(mut self) -> SceneView3<S> {
+        self.link.flies = true;
+        self
+    }
+
+    /// Leaves the camera to the host alone, for example to follow a figure. People can still choose
+    /// objects.
+    pub fn guided(mut self) -> SceneView3<S> {
+        self.link.guided = true;
         self
     }
 

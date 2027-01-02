@@ -217,6 +217,26 @@ pub struct DataGridState {
 
 with_presence!(DataGridState);
 
+/// The key of a row that is not there yet: `u/` and its number. Every picture asks for the key of
+/// every row, so this does without the slower `format!`.
+fn missing_key(row: usize) -> String {
+    let mut digits = [b'0'; 20];
+    let mut first = digits.len();
+    let mut rest = row;
+    for (at, digit) in digits.iter_mut().enumerate().rev() {
+        *digit = b'0' + (rest % 10) as u8;
+        first = at;
+        rest /= 10;
+        if rest == 0 {
+            break;
+        }
+    }
+    let mut key = String::with_capacity(2 + digits.len() - first);
+    key.push_str("u/");
+    key.extend(digits.iter().skip(first).copied().map(char::from));
+    key
+}
+
 impl DataGridState {
     /// The state of a grid with the element key `key` and these columns. It is empty until
     /// [`DataGridState::refresh`].
@@ -1081,7 +1101,7 @@ impl DataGridState {
             return match self.there.get(&row) {
                 Some(id) if detail => Cow::Owned(format!("d/{id}")),
                 Some(id) => Cow::Owned(self.row_key(id)),
-                None if row < self.plan.count => Cow::Owned(format!("u/{row}")),
+                None if row < self.plan.count => Cow::Owned(missing_key(row)),
                 None => Cow::Borrowed(""),
             };
         }
@@ -1509,4 +1529,16 @@ fn arrange(columns: &[ColumnSpec], config: &ViewConfig) -> Vec<ColumnView> {
 thread_local! {
     /// How often the columns were arranged, for the test of the work per frame.
     pub(super) static ARRANGED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::missing_key;
+
+    #[test]
+    fn gdp053_the_key_of_a_missing_row_is_its_number() {
+        for row in [0, 7, 10, 99, 100, 99_999, usize::MAX] {
+            assert_eq!(missing_key(row), format!("u/{row}"));
+        }
+    }
 }

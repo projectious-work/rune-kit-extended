@@ -7,6 +7,10 @@
 //! list, by pointer, touch and keyboard. [`chart::Chart3`] makes surfaces and clouds of points with
 //! axes, and [`tools`] cuts, measures and reads glTF files that the host has opened.
 //!
+//! A 3D scene keeps an even look, as a drawing has it, until it gets a [`solid::Lighting`] with sun,
+//! lamps and shadows. Then objects show their [`solid::Material`]. Figures bend with a
+//! [`solid::Rig`], move with a [`solid::Player`], and come from files with [`tools::load_model`].
+//!
 //! One [`Stage`] for the window draws all scenes. The host installs it once in Rune's registry of
 //! painters. Without a GPU 2D scenes still show; a 3D scene says so and lists its objects.
 //!
@@ -47,6 +51,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blocks;
 pub mod chart;
 mod draw;
 mod error;

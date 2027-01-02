@@ -50,6 +50,8 @@ pub struct Camera3 {
     pub distance: f32,
     /// How it draws distance.
     pub lens: Lens,
+    /// How far it leans to the right, in radians; 0 is upright.
+    pub lean: f32,
 }
 
 impl Default for Camera3 {
@@ -60,6 +62,7 @@ impl Default for Camera3 {
             up: PI / 6.0,
             distance: 10.0,
             lens: Lens::Perspective(0.7),
+            lean: 0.0,
         }
     }
 }
@@ -90,7 +93,74 @@ impl Camera3 {
         let back = self.back();
         let (sin, cos) = self.around.sin_cos();
         let right = Vec3::new(cos, 0.0, -sin);
-        [right, back.cross(right), back]
+        let up = back.cross(right);
+        if self.lean == 0.0 || !self.lean.is_finite() {
+            return [right, up, back];
+        }
+        let (sin, cos) = self.lean.sin_cos();
+        [right * cos - up * sin, up * cos + right * sin, back]
+    }
+
+    /// A camera at a place that looks at another one. The distance between both counts for
+    /// turning around it. Nothing if the two are the same.
+    pub fn between(place: [f32; 3], target: [f32; 3]) -> Option<Camera3> {
+        let back = Vec3::from(place) - Vec3::from(target);
+        let distance = back.length();
+        let back = back / distance;
+        let camera = Camera3 {
+            target,
+            around: if back.x.hypot(back.z) > 1e-6 {
+                back.x.atan2(back.z).rem_euclid(TAU)
+            } else {
+                0.0
+            },
+            up: back.y.clamp(-1.0, 1.0).asin(),
+            distance,
+            ..Camera3::default()
+        };
+        (distance >= Camera3::MIN && camera.is_usable()).then_some(camera)
+    }
+
+    /// Where the camera looks, with the length 1.
+    pub fn ahead(&self) -> [f32; 3] {
+        (-self.back()).to_array()
+    }
+
+    /// Whether its numbers are finite and not too large.
+    pub(crate) fn is_usable(&self) -> bool {
+        let numbers = [self.around, self.up, self.distance, self.lean];
+        let place = self.place();
+        let all = self.target.iter().chain(&numbers).chain(&place);
+        let mut all = all.map(|n| n.abs());
+        all.all(|n| n <= crate::MAX_NUMBER)
+    }
+
+    /// Takes a change if the camera is usable with it.
+    fn take(&mut self, next: Camera3) {
+        if next.is_usable() {
+            *self = next;
+        }
+    }
+
+    /// Looks around from where the camera is, by angles in radians: to the left and up.
+    pub fn turn_head(&mut self, around: f32, up: f32) {
+        let mut next = *self;
+        next.orbit(around, -up);
+        let moved = Vec3::from(self.place()) - Vec3::from(next.place());
+        next.target = (Vec3::from(next.target) + moved).to_array();
+        self.take(next);
+    }
+
+    /// Goes by units of the scene to the right, up and ahead, as the camera sees it.
+    pub fn go(&mut self, [right, up, ahead]: [f32; 3]) {
+        let [x, y, back] = self.axes();
+        self.go_by(x * right + y * up - back * ahead);
+    }
+
+    /// Goes by a way in the scene.
+    pub(super) fn go_by(&mut self, way: Vec3) {
+        let target = (Vec3::from(self.target) + way).to_array();
+        self.take(Camera3 { target, ..*self });
     }
 
     /// Where the camera is.
@@ -129,7 +199,7 @@ impl Camera3 {
     }
 
     /// The distance before the camera from which on something shows.
-    fn near(&self) -> f32 {
+    pub(crate) fn near(&self) -> f32 {
         self.distance * 0.01
     }
 

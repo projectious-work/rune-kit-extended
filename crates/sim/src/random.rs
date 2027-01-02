@@ -6,6 +6,7 @@ use crate::Digest;
 
 /// A stream of numbers that depends on its seed alone (*xoshiro256\*\**). It is not fit for secrets.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Random([u64; 4]);
 
 impl Random {
@@ -82,6 +83,7 @@ impl Random {
 /// The streams of a run, one for each purpose, so that one more number for the weather does not
 /// change the arrivals.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Streams {
     seed: u64,
     streams: BTreeMap<String, Random>,
@@ -93,6 +95,10 @@ impl Streams {
             seed,
             streams: BTreeMap::new(),
         }
+    }
+
+    pub(crate) fn seed(&self) -> u64 {
+        self.seed
     }
 
     /// The stream of `purpose`.
