@@ -1,7 +1,7 @@
 # game-devices: requirements (feature, v1)
 
-Normative, *EARS* style. IDs `GDV-NNN` are unique in this slug and never reused. Names are in
-`interfaces.toml`, which prevails for them.
+Normative, *EARS* style. IDs `GDV-NNN` are unique in this slug and never reused. Names, what they mean and
+the reasons for a refusal are in `interfaces.toml`, which prevails for them.
 
 ## Gamepads
 

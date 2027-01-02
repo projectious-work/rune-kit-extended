@@ -1,6 +1,6 @@
 # Interface catalog of scene-light (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-scene"
 
 [light]
@@ -22,6 +22,29 @@ page = "scene-gallery, page Cave"
 MAX_LIGHTS = 256
 MAX_TILES = 4194304
 MAX_SPARKS = 100000
+# Sides of outlines that count for one lamp.
+edges = 4096
 
 [errors]
 codes = ["limit_exceeded", "bad_number", "bad_shape"]
+
+# What the names mean. y grows downwards, and angles are clockwise from the right, in radians.
+[meaning]
+Light2 = "new(): white, strength 1, all around. color is in sRGB; its parts and strength go from 0 to 1. cone(direction, half) lights up to the angle half on both sides of the direction."
+Lighting = "everywhere is the light without lamps, in sRGB: black is night, white shows the scene as it is"
+light_at_a_place = "everywhere plus, for each lamp that reaches it, color * strength * (1 - (d / radius)^2)^2 with its distance d, all as sRGB numbers. If the largest of the three parts is over 1, all are divided by it. The color of a figure in sRGB is multiplied by this. The background of the scene and its grid are lit in the same way, so that a night without a lamp is black where no object glows."
+casts = "casting() sets it. Only these objects stop light; sparks never do. The sides of the outline that face the lamp let light in, those behind stop it, so that the object is lit and its shadow begins behind it. A line stops light along its middle. Of more sides than the limit, the nearest count."
+glows = "glowing() sets it. The object shows its own color at any light."
+Tiles = "tile: width and height in pixels of a tile in the picture; size: columns and rows; cells: row by row, 0 is empty, else the number of the tile from 1, counted row by row in the picture, with the bits 31, 30 and 29 as in tile-maps; cell: width and height in the scene. The place of the object is the left top corner of the map."
+opaque = "Asked once for each number as it stands in cells, with its bits. It works on an object that casts."
+Sparks = "Round with a sharp edge, drawn in their order, later ones above. Spark.at is counted from the place of the object, size goes from edge to edge, color is in sRGB with opacity."
+soft = "0 is sharp; 1 fades from the middle to the edge. Other numbers are brought into this range, and no number is 0."
+adding = "The color, times its opacity, is added to what is below, and light does not change it."
+picture = "part is left, top, width and height in pixels. The part is multiplied by the color and turned by turn."
+pick = "Scene2::pick gives a map only in a cell with a tile, and never sparks."
+
+# Codes of SceneError.
+[refusals]
+limit_exceeded = "more than MAX_LIGHTS, MAX_TILES or MAX_SPARKS"
+bad_number = "a number that is not finite or beyond 1,000,000, in lamps, sparks and the size of a map"
+bad_shape = "a lamp whose radius is not above 0; a cell or a tile without size; another number of cells than columns times rows, or none; a number of a tile that the picture has not; a part outside of its picture"

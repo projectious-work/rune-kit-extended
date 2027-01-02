@@ -307,6 +307,11 @@ fn way025_what_cannot_be_used_is_refused() {
     let mut odd = ground;
     odd.kinds = vec![63, 63];
     assert_eq!(code(&odd, &walker), "invalid_number");
+    let wall = vec![[1.0, 1.0], [2.0, 1.0], [2.0, 2.0]];
+    for radius in [0.0, -1.0, f32::NAN] {
+        let plane = PlaneMesh::new([0.0; 2], [9.0; 2], std::slice::from_ref(&wall), radius);
+        assert_eq!(plane.unwrap_err().code(), "invalid_number");
+    }
 }
 
 #[test]

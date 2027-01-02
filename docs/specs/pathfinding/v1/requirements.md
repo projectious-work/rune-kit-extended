@@ -1,16 +1,17 @@
 # pathfinding: requirements (feature, v1)
 
-Normative, *EARS* style. IDs `WAY-NNN` are unique in this slug and never reused. Names are in
-`interfaces.toml`, which prevails for them.
+Normative, *EARS* style. IDs `WAY-NNN` are unique in this slug and never reused. Names, what they mean and
+the reasons for a refusal are in `interfaces.toml`, which prevails for them.
 
 ## Grids
 
 - **WAY-001** `PathGrid::find` SHALL give the cheapest way between two cells, with both of them. With `Diagonal` it SHALL NOT
   pass between two cells of which one is blocked.
 - **WAY-002** The cost of a cell SHALL be paid when it is entered, and 0 SHALL block it.
-- **WAY-003** WHEN there is no way, the error SHALL say whether an end is blocked or outside, or whether no way leads there.
-- **WAY-004** `straighten` SHALL leave out cells between two that see each other. `sees` SHALL be true only if every cell that
-  the straight line touches is free.
+- **WAY-003** WHEN there is no way, the error SHALL say whether an end is not on free ground (`outside`), or whether no way leads
+  there (`unreachable`).
+- **WAY-004** `straighten` SHALL leave out cells between two that see each other. `sees` SHALL be true exactly if every cell
+  that the straight line touches is free and costs as much as the first one.
 - **WAY-010** A `DistanceField` SHALL give for each cell the cost to the nearest target and the next cell on the way.
 - **WAY-011** Blocked targets SHALL NOT count, and cells from which no way leads SHALL give nothing.
 
