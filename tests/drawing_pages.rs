@@ -16,7 +16,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
-const PAGES: [(&str, &str); 10] = [
+const PAGES: [(&str, &str); 11] = [
     ("state-machines", "machines"),
     ("syntax-diagrams", "syntax"),
     ("mind-maps", "mind-maps"),
@@ -27,6 +27,7 @@ const PAGES: [(&str, &str); 10] = [
     ("proofs", "proofs"),
     ("feynman", "feynman"),
     ("quantum-circuits", "quantum"),
+    ("tikz", "tikz"),
 ];
 
 fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {

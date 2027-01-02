@@ -32,6 +32,7 @@ const BYTES: usize = 4_000_000;
 
 /// How the records show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Layout {
     /// A line for each record.
     #[default]

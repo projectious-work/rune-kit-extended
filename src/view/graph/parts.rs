@@ -1,5 +1,6 @@
 //! The nodes and links of a [`Flow`] as Rune's node graph draws them, and their cards.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, row, text};
 use rune_kit::Kit;
 use rune_kit::node_graph::{
@@ -135,16 +136,17 @@ pub(super) fn card(node: &GraphNode, selected: bool, kit: &Kit) -> El {
     };
     let quiet = |words: String| {
         let words = text(effort::name(&words))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted);
-        words.truncate().min_w(0.0).unselectable()
+        words.truncate().min_w(0.0)
     };
     let name = text(effort::name(&node.title))
+        .readable(kit)
         .font(kit.ty.ui_medium)
         .color(tokens.node_text)
         .truncate()
-        .min_w(0.0)
-        .unselectable();
+        .min_w(0.0);
     let head = row()
         .h(sizes.head)
         .items_center()

@@ -1,5 +1,6 @@
 //! The block editor: the toolbar above the blocks.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::image::Image;
@@ -256,7 +257,8 @@ impl<S: 'static> BlockEditor<S> {
         });
         row()
             .self_stretch()
-            .items_center()
+            // Beside the first line of a toolbar that wraps.
+            .items_start()
             .padding(space.group)
             .gap(space.group)
             .child(tools.grow(1.0).w(0.0).min_w(0.0))
@@ -371,6 +373,7 @@ fn simplified(state: &BlockEditorState, kit: &Kit) -> El {
                 .child(icon(&glyphs::INFO, layout.icon.small).color(kit.c.icon_muted))
                 .child(
                     text(words)
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_muted)
                         .wrap()

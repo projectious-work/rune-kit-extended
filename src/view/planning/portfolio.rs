@@ -432,6 +432,7 @@ impl<S: 'static> PortfolioView<S> {
                 let state = (measure.get_mut)(s);
                 if (state.wide - width).abs() > 0.5 {
                     state.wide = width;
+                    state.names.lay(width);
                 } else {
                     tx.live_only();
                 }

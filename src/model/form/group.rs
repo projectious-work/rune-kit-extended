@@ -97,6 +97,7 @@ pub(super) fn full_id(group: &Id, row: u64, field: &Id) -> Id {
 
 /// A part of a form, in the order in which it shows.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum FormPart {
     /// One field.
     Field(FieldSpec),

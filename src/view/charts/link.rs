@@ -11,6 +11,7 @@ use super::state::{ChartEvent, ChartState, Step, ValueMove};
 use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::plot::{PlotEvent, PlotInput};
+use crate::view::charts::table::scroll_table;
 use crate::view::messages::{ChartMessages, Messages, fill};
 use crate::view::render::Pull;
 
@@ -419,17 +420,7 @@ impl<S: 'static> Link<S> {
 
     /// The keys that scroll the table.
     fn table_key(&self, s: &mut S, key: &Key, tx: &mut Tx) -> bool {
-        let rows = format!("{}/table/rows", (self.get)(s).key);
-        match key {
-            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(self.row))),
-            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(self.row))),
-            Key::PageUp => tx.scroll_page(rows, -1),
-            Key::PageDown => tx.scroll_page(rows, 1),
-            Key::Home => tx.scroll_to(rows, 0.0, 0.0),
-            Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
-            _ => return false,
-        }
-        true
+        scroll_table(&(self.get)(s).key, self.row, key, tx)
     }
 
     /// The keys of the chart. `true` keeps the key from what is around the chart.

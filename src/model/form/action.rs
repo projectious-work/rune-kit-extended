@@ -22,6 +22,7 @@ pub use refusal::{ActionFault, ActionRefusal};
 /// What a field of an action takes. There is no secret kind: a user cannot approve what they cannot
 /// read.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActionFieldKind {
     /// Text of at most `max` characters.
     Text {
@@ -359,6 +360,7 @@ impl ActionCatalog {
 
 /// A value as the agent gave it. Its debug output leaves the text out.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProposedValue {
     /// Text, or the identity of an option.
     Text(String),
@@ -432,6 +434,7 @@ impl ProposedAction {
 
 /// A checked value. Its debug output leaves it out.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ActionValue {
     /// Text.
     Text(String),

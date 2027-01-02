@@ -33,6 +33,7 @@ const BETWEEN: f64 = 36.0;
 
 /// What a box of a diagram stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SyntaxBoxKind {
     /// Letters that stand there exactly so: a box with round ends.
     Literal,
@@ -66,6 +67,7 @@ pub struct SyntaxTrack {
 
 /// The name of a rule over its diagram, or how often something is repeated.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SyntaxNote {
     /// The name of the rule with this index.
     Name(usize),

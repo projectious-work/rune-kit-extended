@@ -97,6 +97,7 @@ impl Reading {
 
 /// The data of one kind of chart.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum StatData {
     /// Raw values in bins.
     Histogram {
@@ -117,6 +118,7 @@ pub enum StatData {
 
 /// The numbers computed from the data of one kind.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Figures {
     /// Of a histogram.
     Histogram(HistogramFigures),

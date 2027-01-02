@@ -1,5 +1,6 @@
 //! The parts of the panel once the cards are shown, and the rounds before.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, col, el, row, text};
@@ -126,13 +127,17 @@ impl<S: 'static> Draw<'_, S> {
                 .radius(layout.shape.control)
                 .border(layout.shape.line, kit.c.border_base)
                 .child(self.face(card, BESIDE[0] - space.control));
-            let count = text(count).font(caption(kit)).color(kit.c.text_base);
+            let count = text(count)
+                .readable(kit)
+                .font(caption(kit))
+                .color(kit.c.text_base);
             let bar = row()
                 .items_center()
                 .gap(space.related)
                 .child(bar)
                 .child(count);
             let below = text(below)
+                .readable(kit)
                 .font(caption(kit))
                 .color(if end.is_some() {
                     kit.c.text_base

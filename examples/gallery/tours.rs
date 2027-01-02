@@ -174,6 +174,7 @@ fn part(k: &Kit, key: &str, title: &str, lines: impl IntoIterator<Item = El>) ->
         .padding(space::of(k).page)
         .gap(space::of(k).related)
         .radius(k.radius.lg)
+        .fill(k.c.bg_base)
         .border(1.0, k.c.border_muted)
         .child(layout::heading(k, title))
         .children(lines)

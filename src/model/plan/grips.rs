@@ -4,6 +4,7 @@ use super::Kind;
 
 /// What a pointer takes hold of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Grip {
     /// The bar, to move it.
     Move,

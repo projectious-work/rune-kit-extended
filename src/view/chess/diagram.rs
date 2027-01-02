@@ -1,5 +1,6 @@
 //! `ChessDiagram`: a position as a book prints it.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, text};
 use rune_kit::Kit;
 
@@ -140,6 +141,7 @@ impl ChessDiagram {
         if !below.is_empty() {
             out = out.child(
                 text(below.join("   "))
+                    .readable(kit)
                     .font(roles.style(roles.body))
                     .color(kit.c.text_base)
                     .w_full()

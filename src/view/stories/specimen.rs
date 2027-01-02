@@ -1,5 +1,6 @@
 //! One specimen for each token group: every field with its name and its value.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, col, el, row, text};
 use rune_kit::Kit;
 
@@ -29,6 +30,7 @@ fn swatch(kit: &Kit, key: String, color: Color) -> El {
 fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
     let key = format!("{story}/{field}");
     let name = text(field)
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_base)
         .single_line()

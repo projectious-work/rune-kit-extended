@@ -28,6 +28,8 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let picture = video.surface().unwrap_or_else(|| {
         col().w_full().h_full().center().child(
             text("Press Play to start the clip. It has no sound.")
+                .selectable(true)
+                .selection_color(k.selection())
                 .font(k.ty.ui)
                 .color(k.c.text_muted),
         )

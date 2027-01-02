@@ -17,6 +17,7 @@ pub struct RecordSort {
 
 /// What a record has to meet to be seen.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum FilterTest {
     /// The text of the field holds this one, whatever its letters are, large or small.
     Contains(String),

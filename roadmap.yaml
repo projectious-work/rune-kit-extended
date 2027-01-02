@@ -5,10 +5,54 @@
 # Each phase ends at a stop point: the owner tries the gallery (F-44) before the next phase starts.
 # E5 (stable release) depends on E3, so that the open-ended breadth of E4 does not delay it.
 # The number v0.2.0 was never published: v0.2.1 brought the items with the target v0.2.0.
-# E7 to E11 come from docs/ideas/2026-12-29-complete-library.md; their targets say in which release a part is due.
+# E7 to E11 come from docs/ideas/2026-12-29-complete-library.md; the versions v0.3.0 to v0.6.0 that they name were never cut.
 # The owner decided on 2026-12-29 to build all of them at the same time and to review them together before v1.0.0.
 # E6 (scenes, simulation and games) lives in packages of its own, so neither E5 nor any other area waits for it.
+# E14 continues E6; it is built beside the stable release and merged after it (ADR-0010, docs/ideas/2027-01-01-engine-core.md).
+# `builtIn` (RMP-021) names the first version that contains the finished code of an item in progress, or `main` if no
+# version has it yet. It says nothing about evidence; `status` does. Without it, an item is still being built.
+# `topic` (RMP-021) is the group of an item on the roadmap page, from the list `topics`. Every item except a phase has one.
 schemaVersion: 1
+topics:
+  - id: tables
+    title: Tables
+    summary: Users sort, filter, edit, sum up and export large tables.
+  - id: charts
+    title: Charts
+    summary: Users read, explore and build charts, from simple bars to scientific and financial ones.
+  - id: networks
+    title: Maps and networks
+    summary: Users explore places, systems, hierarchies and their connections.
+  - id: planning
+    title: Plans, boards and calendars
+    summary: Teams plan tasks, people and appointments, and see what is late or overbooked.
+  - id: documents
+    title: Documents, editors and files
+    summary: Users read, write, discuss and print documents, and view files and images.
+  - id: diagrams
+    title: Diagrams and notations
+    summary: Users read and draw diagrams, and the notations of technology, science, music and chess.
+  - id: forms
+    title: Forms and inputs
+    summary: Users enter and check values, and change the settings of an object.
+  - id: workspaces
+    title: Workspaces and navigation
+    summary: Users arrange the parts of an application, find commands and follow what happens in it.
+  - id: operations
+    title: AI and operations
+    summary: Users work with AI agents under control, and operators watch systems.
+  - id: mobile
+    title: Mobile
+    summary: Every component works by touch and in narrow windows, also on iOS and Android.
+  - id: scenes
+    title: Scenes, simulation and games
+    summary: Developers show 2D and 3D scenes, run simulations and build games.
+  - id: look
+    title: Design, themes and languages
+    summary: Every view follows one design, in many color themes and in English or German.
+  - id: foundation
+    title: Foundation and releases
+    summary: Developers can rely on tested platforms, a stable interface and releases with evidence.
 groups:
   - id: e0-discovery
     title: E0 Discovery
@@ -17,42 +61,54 @@ groups:
         title: Discovery
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
         status: in_progress
-        specs: [upstream-inventory@v2, workspace-and-checks@v5, rendering-trial@v2, platform-build-trial@v1, gallery-application@v6]
+        specs: [upstream-inventory@v2, workspace-and-checks@v5, rendering-trial@v2, platform-build-trial@v1, gallery-application@v7]
         kind: phase
         dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
         title: Upstream inventory
         summary: Developers can look up what Rune provides for E0 and E1 at the pinned revision, with compiled evidence, and a capability matrix shows what this library covers.
+        topic: foundation
         status: in_progress
+        builtIn: v0.1.0
         specs: [upstream-inventory@v2]
         dependencies: [F-02]
       - id: F-02
         title: Workspace and local checks
         summary: Contributors can build, test and check the crate with one command, and the structure rules are enforced.
+        topic: foundation
         status: in_progress
+        builtIn: v0.1.0
         specs: [workspace-and-checks@v5]
       - id: F-03
         title: Rendering and speed trial
         summary: Line, bar, scatter and candle marks and interactive Gantt bars share scales and hit tests, and measurements on a named computer show whether Rune draws them fast enough.
+        topic: foundation
         status: in_progress
+        builtIn: v0.1.0
         specs: [rendering-trial@v2]
         dependencies: [F-02]
       - id: F-43
         title: Platform build trial
         summary: Developers can see whether the crate with all its features builds for macOS, Windows, Linux and the web, and where its headless tests pass.
+        topic: foundation
         status: in_progress
+        builtIn: v0.1.0
         specs: [platform-build-trial@v1]
         dependencies: [F-02]
       - id: F-44
         title: Gallery application
         summary: Reviewers can try every available component in one application, in a desktop browser or as a native Mac application built by a script.
+        topic: foundation
         status: in_progress
-        specs: [gallery-application@v6]
+        builtIn: v0.1.0
+        specs: [gallery-application@v7]
         dependencies: [F-02, F-03]
       - id: F-46
         title: Rune upgrade routine
         summary: Contributors can move the library to a newer Rune revision in one reviewed change that shows what broke, at most once per phase.
+        topic: foundation
         status: in_progress
+        builtIn: v0.1.0
         specs: [workspace-and-checks@v5]
         dependencies: [F-02]
   - id: e1-foundation
@@ -68,49 +124,65 @@ groups:
       - id: F-36
         title: Compatibility record
         summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
+        topic: foundation
         status: in_progress
+        builtIn: v0.1.0
         specs: [compatibility-record@v3]
         dependencies: [F-02, F-43]
       - id: F-04
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
+        topic: look
         status: in_progress
+        builtIn: v0.1.0
         specs: [token-contract-and-stories@v3, design-layer@v5]
         dependencies: [F-01, F-02, F-36]
       - id: F-06
         title: Navigation and state patterns
         summary: Developers can use pagination, breadcrumbs, a stepper and standard empty, loading and error states.
+        topic: workspaces
         status: in_progress
+        builtIn: v0.1.0
         specs: [navigation-and-states@v1]
         dependencies: [F-04]
       - id: F-08
         title: Data grid
         summary: Users can sort, filter, select, edit, arrange and export large tables, and selection follows the row.
+        topic: tables
         status: in_progress
+        builtIn: v0.1.0
         specs: [data-grid@v5]
         dependencies: [F-04, F-06]
       - id: F-09
         title: Document viewer
         summary: Users can read Markdown documents with outline, search and safe links.
+        topic: documents
         status: in_progress
+        builtIn: v0.1.0
         specs: [document-viewer@v4]
         dependencies: [F-04, F-06]
       - id: F-10
         title: Plot engine
         summary: Charts and plans share scales, time axes, zoom, hit testing and drawing.
+        topic: charts
         status: in_progress
+        builtIn: v0.1.0
         specs: [plot-engine@v2]
         dependencies: [F-03, F-04]
       - id: F-11
         title: Core charts
         summary: Users can explore line, area, bar, scatter and sparkline charts by pointer and keyboard, and read them as a table.
+        topic: charts
         status: in_progress
+        builtIn: v0.1.0
         specs: [core-charts@v2]
         dependencies: [F-10]
       - id: F-45
         title: Linked workbench example
         summary: Users can edit, sort and filter records in a grid while a chart and a Markdown note follow the selected record, and late answers never show the wrong record.
+        topic: workspaces
         status: in_progress
+        builtIn: v0.1.0
         specs: [linked-workbench@v1]
         dependencies: [F-08, F-09, F-11, F-44]
   - id: e2-visualization
@@ -126,25 +198,33 @@ groups:
       - id: F-12
         title: Financial charts
         summary: Users can read candlesticks with volume and overlays in linked panes.
+        topic: charts
         status: in_progress
+        builtIn: v0.1.0
         specs: [financial-charts@v1]
         dependencies: [F-11]
       - id: F-13
         title: Gantt view
         summary: Users can read a task tree with milestones, progress and dependencies on a calendar axis.
+        topic: planning
         status: in_progress
+        builtIn: v0.1.0
         specs: [gantt-view@v2]
         dependencies: [F-10]
       - id: F-05
         title: Forms and validation
         summary: Developers can build forms with conditional fields and immediate, cross-field and asynchronous validation.
+        topic: forms
         status: in_progress
+        builtIn: v0.1.0
         specs: [forms-and-validation@v2]
         dependencies: [F-04]
       - id: F-07
         title: Property inspector
         summary: Users can edit the settings of an object in nested groups and reset them.
+        topic: forms
         status: in_progress
+        builtIn: v0.1.0
         specs: [property-inspector@v1]
         dependencies: [F-05]
   - id: e3-workbench
@@ -160,66 +240,87 @@ groups:
       - id: F-14
         title: Grid analysis
         summary: Users can group rows, see totals and facet counts, and undo edits.
+        topic: tables
         status: in_progress
+        builtIn: v0.1.0
         specs: [grid-analysis@v1]
         dependencies: [F-08]
       - id: F-15
         title: Grid data providers
         summary: Users can work with remote data that arrives in parts, without seeing outdated answers.
+        topic: tables
         status: in_progress
+        builtIn: v0.1.0
         specs: [grid-data-providers@v1]
         dependencies: [F-08]
       - id: F-16
         title: Live charts
         summary: Users can follow data as it arrives, or keep their view while it does.
+        topic: charts
         status: in_progress
+        builtIn: v0.1.0
         specs: [live-charts@v1]
         dependencies: [F-11]
       - id: F-17
         title: Statistical and business charts
         summary: Users can read distributions, heatmaps, waterfall and Pareto charts.
+        topic: charts
         status: in_progress
+        builtIn: v0.1.0
         specs: [statistical-charts@v2]
         dependencies: [F-11]
       - id: F-18
         title: Gantt editing
         summary: Users can move, resize and link tasks by pointer or keyboard, and the application decides about each change.
+        topic: planning
         status: in_progress
+        builtIn: v0.1.0
         specs: [gantt-editing@v2]
         dependencies: [F-13]
       - id: F-19
         title: Roadmap, calendar and resource views
         summary: Users can see one plan as a roadmap, a calendar or a resource allocation with conflicts.
+        topic: planning
         status: in_progress
+        builtIn: v0.1.0
         specs: [planning-views@v1]
         dependencies: [F-13]
       - id: F-20
         title: Charts and plans in documents
         summary: Documents can contain charts and plans that are drawn from checked data.
+        topic: documents
         status: in_progress
+        builtIn: v0.1.0
         specs: [document-blocks@v1]
         dependencies: [F-09, F-11, F-13]
       - id: F-21
         title: Workbench examples
         summary: Developers can start from complete analytics, planning and document applications.
+        topic: workspaces
         status: in_progress
+        builtIn: v0.1.0
         specs: [workbench-examples@v1]
         dependencies: [F-12, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-37]
       - id: F-37
         title: Dashboard layouts
         summary: Users can arrange grids, charts and plans in resizable panels that share filters and selection.
+        topic: workspaces
         status: in_progress
+        builtIn: v0.1.0
         specs: [dashboard-layouts@v2]
         dependencies: [F-06]
       - id: F-22
         title: Command palette
         summary: Users can find and run any command by keyboard.
+        topic: workspaces
         status: in_progress
+        builtIn: v0.1.0
         specs: [command-palette@v1]
         dependencies: [F-04]
       - id: F-26
         title: Advanced inputs
         summary: Users can pick from large hierarchies, move items between lists, enter tags, drop files and type numbers in their own locale.
+        topic: forms
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -229,6 +330,7 @@ groups:
       - id: F-38
         title: Task dependency network
         summary: Users can see a plan's tasks as a network and pick its critical links.
+        topic: planning
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -238,6 +340,7 @@ groups:
       - id: F-39
         title: Kanban board
         summary: Users can move cards between columns by pointer or keyboard.
+        topic: planning
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -247,6 +350,7 @@ groups:
       - id: F-23
         title: Diagram view
         summary: Users can zoom, pan and fit Mermaid diagrams and graphs.
+        topic: diagrams
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -256,6 +360,7 @@ groups:
       - id: F-24
         title: Delivery charts
         summary: Teams can see burn-down, cumulative flow, cycle time and throughput.
+        topic: charts
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -269,12 +374,14 @@ groups:
         title: Breadth
         summary: Pivot tables and advanced statistical, network and geographic charts are available, each with a verified example.
         status: in_progress
+        target: "v1.0.0"
         specs: [pivot-tables@v3, hierarchy-charts@v1, critical-path@v1, capacity-analysis@v1]
         kind: phase
         dependencies: [E3]
       - id: F-25
         title: Pivot tables
         summary: Users can arrange rows, columns and measures freely and drill into totals.
+        topic: tables
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -284,6 +391,7 @@ groups:
       - id: F-27
         title: Hierarchy and flow charts
         summary: Users can read treemaps, sunbursts and Sankey diagrams with exact values.
+        topic: charts
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -293,27 +401,34 @@ groups:
       - id: F-28
         title: Network layouts
         summary: Users can explore large graphs and task networks that are arranged automatically.
+        topic: networks
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [network-layouts@v2]
         dependencies: [F-10, F-23]
       - id: F-29
         title: Multidimensional and scientific charts
         summary: Users can compare many variables, and read contours and spectra.
+        topic: charts
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [scientific-charts@v1]
         dependencies: [F-17]
       - id: F-30
         title: Maps
         summary: Users can read values on maps that work offline.
+        topic: networks
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [maps@v1]
         dependencies: [F-11]
       - id: F-31
         title: Critical path and slack
         summary: Planners can see which tasks delay the end of a plan, under stated calendar rules.
+        topic: planning
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -323,13 +438,16 @@ groups:
       - id: F-32
         title: Markdown editor
         summary: Users can write Markdown beside a live preview.
+        topic: documents
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [markdown-editor@v1]
         dependencies: [F-09]
       - id: F-40
         title: Capacity analysis
         summary: Planners can see utilization and over-allocation of resources over time.
+        topic: planning
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -339,54 +457,69 @@ groups:
       - id: F-41
         title: Portfolio views
         summary: Planners can compare projects, scenarios and shared capacity.
+        topic: planning
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [portfolio-views@v1]
         dependencies: [F-19]
       - id: F-42
         title: Spreadsheet-style entry
         summary: Users can fill, copy and validate ranges of cells as in a spreadsheet, without formulas.
+        topic: tables
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [data-grid@v5, range-entry@v1]
         dependencies: [F-14]
       - id: F-47
         title: Excel export
         summary: Users can save grid data as an Excel workbook with exact numbers and dates; the host writes the file.
+        topic: tables
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [excel-export@v1]
         dependencies: [F-08]
       - id: F-48
         title: PDF page view
         summary: Users can read PDF pages beside other documents where the host supplies a PDF provider.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [page-view@v1]
         dependencies: [F-09]
       - id: F-55
         title: AI conversation and approval views
         summary: Users can follow a streamed answer, open its sources, see what an agent did and approve or reject its actions; the host talks to the AI service.
+        topic: operations
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [ai-conversation@v1]
         dependencies: [F-09, F-62]
       - id: F-56
         title: Connection and session states
         summary: Users can see that they are offline, what is still being saved, which changes conflict and why an action is not allowed; the host does the networking and the sign-in.
+        topic: workspaces
         status: in_progress
+        builtIn: v0.1.0
         specs: [connection-states@v1]
         dependencies: [F-06]
       - id: F-57
         title: Host adapters
         summary: Developers can add separate packages that connect data providers to common sources, such as an HTTP service or an SQLite file.
+        topic: foundation
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [host-adapters@v1]
         dependencies: [F-15]
       - id: F-59
         title: Standard color themes
         summary: Users can choose among well-known color themes, such as Tokyo Night and Catppuccin, in every component; the neutral look stays the default.
+        topic: look
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -396,6 +529,7 @@ groups:
       - id: F-60
         title: Maximize a dashboard panel
         summary: Users can enlarge one panel to the whole dashboard and return to the layout before, by pointer and keyboard.
+        topic: workspaces
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -405,6 +539,7 @@ groups:
       - id: F-61
         title: Gallery on the documentation site
         summary: Visitors can try the gallery in their browser from the documentation site, without building or downloading it.
+        topic: foundation
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -414,6 +549,7 @@ groups:
       - id: F-62
         title: Checked approval of agent actions
         summary: Users can read exactly what an AI agent wants to do and approve or reject it; actions that the host does not know never reach them.
+        topic: operations
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -423,6 +559,7 @@ groups:
       - id: F-63
         title: Access overview
         summary: Users can see what the application can reach right now, such as folders, services and agents, and end each access.
+        topic: operations
         status: released
         specs: [access-overview@v1]
         target: "v0.2.0"
@@ -432,6 +569,7 @@ groups:
       - id: F-64
         title: Version history
         summary: Users can look at earlier versions of a record or document, compare them with the present one and restore them.
+        topic: documents
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -441,6 +579,7 @@ groups:
       - id: F-65
         title: projectious.work theme and kitchen sink
         summary: Users can choose the projectious.work theme in every component, and the gallery shows Rune's standard components beside those of this library, which are marked.
+        topic: look
         status: released
         target: "v0.2.0"
         release: v0.2.1
@@ -453,31 +592,42 @@ groups:
       - id: E5
         title: Stable release
         summary: A versioned release has a public API and compatibility policy, migration guides, reproducible release evidence and an SBOM, and a theme has integrated it.
-        status: planned
+        status: in_progress
         target: "v1.0.0"
+        specs: [rune-kit-extended@v5, release-evidence@v1, design-layer@v5, navigation-and-states@v1]
         kind: phase
         dependencies: [E3, F-33, F-34, F-120]
       - id: F-33
         title: Stable interface
         summary: Developers can rely on a documented stability policy, supported platforms and migration guides.
-        status: planned
+        topic: foundation
+        status: in_progress
+        builtIn: main
         target: "v1.0.0"
+        specs: [rune-kit-extended@v5]
         dependencies: [F-21]
       - id: F-34
         title: Release evidence
         summary: Users can check how a release was built, what it contains (SBOM), on which systems it was tested and how a theme integrated it.
-        status: planned
+        topic: foundation
+        status: in_progress
+        builtIn: main
         target: "v1.0.0"
+        specs: [release-evidence@v1]
         dependencies: [F-21]
       - id: F-120
         title: Design review of all views
         summary: Every view follows one set of rules for spacing, type, color, contrast and narrow windows, and what broke them is corrected.
-        status: planned
+        topic: look
+        status: in_progress
+        builtIn: main
         target: "v1.0.0"
+        specs: [design-layer@v5, navigation-and-states@v1]
         dependencies: [E7, E8, E9, E10, E11, E12, E13]
       - id: F-35
         title: Publication on crates.io
         summary: Developers can add the library from the Rust package registry. This waits until Rune is published there.
+        topic: foundation
         status: idea
         dependencies: [F-33, F-34]
   - id: e6-scenes
@@ -487,46 +637,72 @@ groups:
         title: Scenes, simulation and games
         summary: Developers can show 2D and 3D scenes beside grids, charts and plans, run repeatable simulations and build games, with packages that other applications never pull in.
         status: in_progress
-        specs: [headless-simulation@v1, physics@v1, game-blocks@v1]
+        target: "v1.0.0"
+        specs: [headless-simulation@v1, physics@v1, game-blocks@v1, scene-trial@v1, scene-views@v1, digital-twin@v1]
         kind: phase
         dependencies: [E3, F-49, F-58, F-50, F-51, F-52, F-53, F-54]
       - id: F-49
         title: Headless simulation
         summary: Developers can run a simulation in fixed steps with pause, speed, snapshots and replay, and the same inputs give the same result.
+        topic: scenes
         status: in_progress
+        builtIn: main
+        target: "v1.0.0"
         specs: [headless-simulation@v1]
         dependencies: [E3]
       - id: F-58
         title: Scene drawing trial
         summary: Measurements on the reference desktop and in a browser show whether 2D and 3D scenes draw fast enough through Rune's compositor.
-        status: planned
+        topic: scenes
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [scene-trial@v1]
         dependencies: [E3]
       - id: F-50
         title: 2D scene view
         summary: Users can pan, zoom and select objects in a 2D scene whose selection is shared with grids and charts.
-        status: planned
+        topic: scenes
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [scene-views@v1]
         dependencies: [F-49, F-58]
       - id: F-51
         title: 3D scene view
         summary: Users can orbit, select and inspect objects in a 3D scene, and see a list of its objects where 3D cannot be drawn.
-        status: planned
+        topic: scenes
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [scene-views@v1]
         dependencies: [F-49, F-58]
       - id: F-52
         title: Physics
         summary: Developers can add 2D or 3D physics to a simulation as an option.
+        topic: scenes
         status: in_progress
+        builtIn: main
+        target: "v1.0.0"
         specs: [physics@v1]
         dependencies: [F-49]
       - id: F-53
         title: Game building blocks
         summary: Developers can use input mapping, sprites and animation, sound triggers, a heads-up display and saved games.
+        topic: scenes
         status: in_progress
+        builtIn: main
+        target: "v1.0.0"
         specs: [game-blocks@v1]
         dependencies: [F-50, F-51, F-52]
       - id: F-54
         title: Digital twin example
         summary: Users can follow a simulated plant in a 3D scene linked to a grid, live charts and a Gantt plan.
-        status: planned
+        topic: scenes
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [digital-twin@v1]
         dependencies: [F-51, F-52, F-45, F-18]
   - id: e7-mobile
     title: E7 Mobile
@@ -535,36 +711,44 @@ groups:
         title: Mobile
         summary: Every component works by touch and in narrow windows, and the gallery runs as an application on iOS and Android.
         status: in_progress
-        target: "v0.3.0"
+        target: "v1.0.0"
         specs: [touch-input@v1, narrow-layouts@v1, mobile-shell@v1, compatibility-record@v3, mobile-gallery@v1]
         kind: phase
         dependencies: [E3, F-66, F-67, F-68, F-69]
       - id: F-66
         title: Touch in charts, plans and tables
         summary: Users can zoom with two fingers, hold for details and use larger handles.
+        topic: mobile
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [touch-input@v1]
         dependencies: [F-10, F-08]
       - id: F-67
         title: Narrow layouts
         summary: Users can read tables as cards, stacked dashboards and folded toolbars in a narrow window.
+        topic: mobile
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [narrow-layouts@v1]
         dependencies: [F-08, F-37]
       - id: F-68
         title: Mobile application frame
         summary: Developers can build an application with navigation at the bottom that leaves room for the keyboard and the edges of the display.
+        topic: mobile
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [mobile-shell@v1]
         dependencies: [F-66]
       - id: F-69
         title: Gallery on iOS and Android
         summary: Reviewers can try every component on a phone or tablet, with measurements from real devices.
+        topic: mobile
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [compatibility-record@v3, mobile-gallery@v1]
         dependencies: [F-66, F-67, F-68]
   - id: e8-everyday
@@ -574,92 +758,116 @@ groups:
         title: Everyday work
         summary: The tables, forms, charts and calendars that most applications need are complete.
         status: in_progress
-        target: "v0.3.0"
+        target: "v1.0.0"
         specs: [chart-export@v1, data-grid@v5, detail-rows@v1, filter-groups@v1, saved-views@v1, forms-and-validation@v2, calendar-hours@v2, appointment-editing@v2, gantt-view@v2, german-texts@v1, stacked-charts@v1, point-charts@v1, band-charts@v1, calendar-heatmap@v1]
         kind: phase
         dependencies: [E3, F-70, F-71, F-72, F-73, F-74, F-75, F-76, F-77, F-78, F-79, F-80, F-81]
       - id: F-70
         title: Chart export
         summary: Users can save the data of a chart as CSV and its picture as PNG.
+        topic: charts
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chart-export@v1]
         dependencies: [F-11]
       - id: F-71
         title: Detail rows
         summary: Users can open a row of a table to see its details in place.
+        topic: tables
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [data-grid@v5, detail-rows@v1]
         dependencies: [F-08]
       - id: F-72
         title: Filters with and and or
         summary: Users can combine conditions into groups and see what a filter does.
+        topic: tables
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [data-grid@v5, filter-groups@v1]
         dependencies: [F-08]
       - id: F-73
         title: Saved views
         summary: Users can switch between arrangements of a table that the host keeps.
+        topic: tables
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [data-grid@v5, saved-views@v1]
         dependencies: [F-08]
       - id: F-74
         title: More form fields
         summary: Users can pick dates, choose from a list and write several lines in a form.
+        topic: forms
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [forms-and-validation@v2]
         dependencies: [F-05]
       - id: F-75
         title: Calendar with hours
         summary: Users can see and move appointments by time in a day or a week.
+        topic: planning
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [calendar-hours@v2, appointment-editing@v2]
         dependencies: [F-19]
       - id: F-76
         title: Critical path in the Gantt view
         summary: Planners can see critical tasks and slack where they edit the plan.
+        topic: planning
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [gantt-view@v2]
         dependencies: [F-31]
       - id: F-77
         title: German texts
         summary: Applications can show every text of the library in German.
+        topic: look
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [german-texts@v1]
         dependencies: [F-04]
       - id: F-78
         title: Stacked and horizontal bars and areas
         summary: Users can compare shares and rankings, also normalized to 100 percent.
+        topic: charts
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [stacked-charts@v1]
         dependencies: [F-11]
       - id: F-79
         title: Bubble, donut, dot and slope charts
         summary: Users can read a third value, a few shares and changes between two points in time.
+        topic: charts
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [point-charts@v1]
         dependencies: [F-11]
       - id: F-80
         title: Band and difference charts
         summary: Users can read ranges, forecasts and the gap between plan and actual.
+        topic: charts
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [band-charts@v1]
         dependencies: [F-11]
       - id: F-81
         title: Calendar heatmap
         summary: Users can see one value per day over a year.
+        topic: charts
         status: in_progress
-        target: "v0.3.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [calendar-heatmap@v1]
         dependencies: [F-17]
   - id: e9-editors
@@ -669,50 +877,62 @@ groups:
         title: Editors and work surfaces
         summary: Users can write, connect and arrange content in editors and dockable work surfaces.
         status: in_progress
-        target: "v0.4.0"
+        target: "v1.0.0"
         specs: [data-grid@v5, tree-table@v1, bulk-actions@v1, docking@v1, file-manager@v1, node-editor@v1, block-editor@v1]
         kind: phase
         dependencies: [E8, F-82, F-83, F-84, F-85, F-86, F-87]
       - id: F-82
         title: Tree table
         summary: Users can open and close a hierarchy of rows with columns.
+        topic: tables
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [data-grid@v5, tree-table@v1]
         dependencies: [F-08]
       - id: F-83
         title: Actions on many rows
         summary: Users can run an action on all selected rows and see what it will change.
+        topic: tables
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [bulk-actions@v1, data-grid@v5]
         dependencies: [F-08]
       - id: F-84
         title: Docking with tabs
         summary: Users can arrange panels in tabs, floating areas and windows of their own.
+        topic: workspaces
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [docking@v1]
         dependencies: [F-37]
       - id: F-85
         title: File manager
         summary: Users can browse, select and organize files that the host provides.
+        topic: documents
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [file-manager@v1]
         dependencies: [F-08]
       - id: F-86
         title: Node editor
         summary: Users can build and arrange a graph, with an overview map, automatic layout and undo.
+        topic: networks
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [node-editor@v1]
         dependencies: [F-23, F-28]
       - id: F-87
         title: Block editor
         summary: Users can write documents from blocks with tables, images, mentions and a command menu.
+        topic: documents
         status: in_progress
-        target: "v0.4.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [block-editor@v1]
         dependencies: [F-32]
   - id: e10-planning-cloud
@@ -722,43 +942,53 @@ groups:
         title: Planning, operations and breadth
         summary: Teams can schedule people and rooms, plan in detail and watch systems.
         status: in_progress
-        target: "v0.5.0"
+        target: "v1.0.0"
         specs: [resource-scheduler@v1, gantt-editing@v2, gantt-view@v2, range-overview@v1, topology-view@v2, log-view@v1]
         kind: phase
         dependencies: [E9, F-88, F-89, F-90, F-91, F-92]
       - id: F-88
         title: Resource scheduler
         summary: Planners can book people or rooms by the hour without overlaps.
+        topic: planning
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [resource-scheduler@v1]
         dependencies: [F-75]
       - id: F-89
         title: Detailed Gantt planning
         summary: Planners can use outline numbers, deadlines, constraints, split tasks and groups.
+        topic: planning
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [gantt-editing@v2, gantt-view@v2]
         dependencies: [F-18]
       - id: F-90
         title: Range overview
         summary: Users can choose the shown range of a chart in a small picture of all data.
+        topic: charts
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [range-overview@v1]
         dependencies: [F-10]
       - id: F-91
         title: Topology view
         summary: Operators can see systems, their groups, connections and states.
+        topic: networks
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [topology-view@v2]
         dependencies: [F-28]
       - id: F-92
         title: Log view
         summary: Operators can follow, filter and search log lines as they arrive.
+        topic: operations
         status: in_progress
-        target: "v0.5.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [log-view@v1]
         dependencies: [F-08]
   - id: e11-further
@@ -768,196 +998,252 @@ groups:
         title: Further components
         summary: Components for special cases are available, each with a verified example.
         status: in_progress
-        target: "v0.6.0"
-        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v2, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v6, purposeful-motion@v1]
+        target: "v1.0.0"
+        specs: [data-grid@v5, grid-formats@v1, chart-from-cells@v1, form-groups@v1, recurrence@v1, kanban-board@v2, project-exchange@v1, range-overview@v1, gauge-charts@v1, band-charts@v1, chart-notes@v1, tree-diagram@v2, distribution-charts@v1, polar-charts@v1, chart-builder@v1, activity-history@v1, notification-center@v1, comments@v1, print-view@v1, ribbon@v1, image-editing@v1, page-view@v1, resource-catalog@v1, guided-tours@v1, barcodes@v1, special-inputs@v1, json-tree@v1, media-views@v1, record-picker@v1, gallery-application@v7, purposeful-motion@v1, charts-3d@v1, scene-tools@v1]
         kind: phase
         dependencies: [E10, F-93, F-94, F-95, F-96, F-97, F-98, F-99, F-100, F-101, F-102, F-103, F-104, F-105, F-106, F-107, F-108, F-109, F-110, F-111, F-112, F-113, F-114, F-115, F-116, F-117, F-118, F-119]
       - id: F-93
         title: Column groups, pinned rows and conditional formats
         summary: Users can read wide tables by groups, fixed rows, color scales and bars.
+        topic: tables
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [data-grid@v5, grid-formats@v1]
         dependencies: [F-08]
       - id: F-94
         title: Chart from selected cells
         summary: Users can turn a selection in a table into a chart.
+        topic: tables
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chart-from-cells@v1, data-grid@v5]
         dependencies: [F-08, F-11]
       - id: F-95
         title: Repeated form groups
         summary: Users can add, remove and order groups of fields, such as invoice lines.
+        topic: forms
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [form-groups@v1]
         dependencies: [F-05]
       - id: F-96
         title: Recurring events, agenda, year and time zones
         summary: Users can plan repeated events and read a calendar as a list or a year in any time zone.
+        topic: planning
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [recurrence@v1]
         dependencies: [F-75]
       - id: F-97
         title: Kanban swimlanes
         summary: Teams can split a board into rows, such as one per team.
+        topic: planning
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [kanban-board@v2]
         dependencies: [F-39]
       - id: F-98
         title: Exchange with MS Project
         summary: Users can bring a plan from or to MS Project; the host reads and writes the file.
+        topic: planning
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [project-exchange@v1]
         dependencies: [F-89]
       - id: F-99
         title: Shared zoom
         summary: Users can zoom several charts together.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [range-overview@v1]
         dependencies: [F-10]
       - id: F-100
         title: Gauge, funnel, radar and bullet charts
         summary: Users can read progress to a goal, stages and profiles.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [gauge-charts@v1]
         dependencies: [F-11]
       - id: F-101
         title: Trend lines, error bars and notes
         summary: Users can see trends and uncertainty and add notes to a chart.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [band-charts@v1, chart-notes@v1]
         dependencies: [F-11]
       - id: F-102
         title: Tree diagram
         summary: Users can open and close a hierarchy, such as an organization chart.
+        topic: networks
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [tree-diagram@v2]
         dependencies: [F-28]
       - id: F-103
         title: Index, distribution, Marimekko and horizon charts
         summary: Users can compare many courses, distributions and shares.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chart-notes@v1, distribution-charts@v1]
         dependencies: [F-17]
       - id: F-104
         title: Polar, ternary and Smith charts
         summary: Engineers can read data in the coordinates of their field.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [polar-charts@v1]
         dependencies: [F-29]
       - id: F-105
         title: Chart builder
         summary: Users can put a chart together from their data without code.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chart-builder@v1]
         dependencies: [F-11]
       - id: F-106
         title: 3D charts
         summary: Users can turn surfaces and point clouds and read their values.
-        status: planned
-        target: "v0.6.0"
+        topic: charts
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [charts-3d@v1]
         dependencies: [F-51]
       - id: F-107
         title: Notification center and activity history
         summary: Users can find earlier messages and see who did what.
+        topic: workspaces
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [activity-history@v1, notification-center@v1]
         dependencies: [F-06]
       - id: F-108
         title: Comments
         summary: Users can discuss a place in a document or a record.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [comments@v1]
         dependencies: [F-09]
       - id: F-109
         title: Print view
         summary: Users can print tables, plans and reports; the host sends the pages.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [print-view@v1]
         dependencies: [F-08, F-13]
       - id: F-110
         title: Ribbon
         summary: Users can reach many commands in a toolbar that folds when room is short.
+        topic: workspaces
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [ribbon@v1]
         dependencies: [F-22]
       - id: F-111
         title: Image editing
         summary: Users can crop, turn and mark an image.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [image-editing@v1]
         dependencies: [F-26]
       - id: F-112
         title: Office file view
         summary: Users can read office files where the host supplies the converter.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [page-view@v1]
         dependencies: [F-48]
       - id: F-113
         title: Resource catalog and status cards
         summary: Operators can find resources and see their state and use.
+        topic: operations
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [resource-catalog@v1]
         dependencies: [F-08]
       - id: F-114
         title: Guided tours
         summary: Users can learn an application step by step.
+        topic: workspaces
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [guided-tours@v1]
         dependencies: [F-06]
       - id: F-115
         title: Signature, rating, one-time code, input masks and barcodes
         summary: Users can enter and show these values without a component from elsewhere.
+        topic: forms
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [barcodes@v1, special-inputs@v1]
         dependencies: [F-26]
       - id: F-116
         title: Image carousel, comparison slider and JSON tree
         summary: Users can browse and compare images and read structured data.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [json-tree@v1, media-views@v1]
         dependencies: [F-06]
       - id: F-117
         title: Choice list with columns
         summary: Users can choose a record by several of its values.
+        topic: forms
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [record-picker@v1]
         dependencies: [F-26]
       - id: F-118
         title: Purposeful motion
         summary: Users can follow changes through a few quiet animations, which stop when reduced motion is asked for.
+        topic: look
         status: in_progress
-        target: "v0.6.0"
-        specs: [gallery-application@v6, purposeful-motion@v1]
+        builtIn: main
+        target: "v1.0.0"
+        specs: [gallery-application@v7, purposeful-motion@v1]
         dependencies: [F-04]
       - id: F-119
         title: 3D tools
         summary: Users can move, cut and measure objects and load glTF models that the host provides.
-        status: planned
-        target: "v0.6.0"
+        topic: scenes
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [scene-tools@v1]
         dependencies: [F-51]
   - id: e12-owner-review
     title: E12 First look by the owner
@@ -966,57 +1252,71 @@ groups:
         title: First look by the owner
         summary: The wishes from the owner's first look at the gallery are built.
         status: in_progress
-        target: "v0.6.0"
+        target: "v1.0.0"
         specs: [chart-export@v1, range-charts@v1, xy-charts@v1, core-charts@v2, plot-engine@v2, statistical-charts@v2, maps@v1, gantt-view@v2, kanban-board@v2]
         kind: phase
         dependencies: [E11, F-121, F-122, F-123, F-124, F-125, F-126, F-127]
       - id: F-121
         title: Export of every chart and drawing
         summary: Users can save the data as CSV and the picture as PNG, SVG or PDF in every chart, map, graph, diagram and plan, unless the application turns it off.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chart-export@v1]
         dependencies: [F-70]
       - id: F-122
         title: Span chart
         summary: Users can compare a usual and a high value per row as a hollow and a filled point with a line between them.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [range-charts@v1]
         dependencies: [F-79]
       - id: F-123
         title: XY charts and function plots
         summary: Users can plot any pairs of numbers and the graph of a function.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [xy-charts@v1]
         dependencies: [F-11, F-29]
       - id: F-124
         title: Layout rules for charts
         summary: Users read charts whose ticks, labels and margins stand at even distances, after the patterns of Matplotlib.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2]
         dependencies: [F-11]
       - id: F-125
         title: Fluent maps in the browser
         summary: Users can move and zoom the map of the world without delay in a browser.
+        topic: networks
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [maps@v1]
         dependencies: [F-30]
       - id: F-126
         title: Calmer plan
         summary: Users can take in a Gantt plan at a glance, after the patterns of Microsoft Project.
+        topic: planning
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [gantt-view@v2]
         dependencies: [F-41]
       - id: F-127
         title: Cards in the hand
         summary: Users carry a card on a board with the pointer, see where it can be dropped and which columns are locked.
+        topic: planning
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [kanban-board@v2]
         dependencies: [F-76]
   - id: e13-figures-and-formulas
@@ -1026,175 +1326,423 @@ groups:
         title: Figures, formulas and notations
         summary: Charts and diagrams look like the figures of a good textbook, and formulas, notations and free drawings have views of their own.
         status: in_progress
-        target: "v0.6.0"
-        specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v2, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v2]
+        target: "v1.0.0"
+        specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3, drawings@v1, ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1, canvas@v2, chess-diagrams@v1, chemical-notation@v1, biological-notation@v1, syntax-diagrams@v1, mind-map@v1, relations-and-chains@v1, circuit-drawings@v1, geometry-figures@v1, tally-and-lens@v1, algorithms@v1, cross-references@v1, bibliography@v1, notation-diagrams@v1, timing-diagrams@v1, quantum-circuits@v1, feynman-diagrams@v1, chords@v1, spreadsheet-charts@v1, co-editing@v2, edit-beside@v1, graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2, diagram-view@v3, gantt-editing@v3, planning-views@v3, capacity-analysis@v2, task-network@v2, portfolio-views@v2, workbench-examples@v2, notation-source@v1, diagram-texts@v1, figure-texts@v1, function-text@v1, drag-parts@v1, value-dragging@v1, tikz-reader@v1, text-copying@v3, table-columns@v1]
         kind: phase
-        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150, F-151]
+        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140, F-141, F-142, F-143, F-144, F-145, F-146, F-147, F-148, F-149, F-150, F-151, F-152, F-153, F-154]
       - id: F-128
         title: Strong and even chart design
         summary: Users read charts whose lines, points, labels and axes have even weights, after the patterns of the TikZ and PGFPlots manual.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [core-charts@v2, plot-engine@v2, statistical-charts@v2, token-contract-and-stories@v3]
         dependencies: [F-124]
       - id: F-129
         title: State machines and Petri nets
         summary: Users can read and explore automata and Petri nets, drawn after the patterns of TikZ on a base that all such drawings share.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [drawings@v1]
         dependencies: [F-28, F-128]
       - id: F-130
         title: Rendering of formulas
         summary: Users see mathematical formulas, written in the notation of TeX, in texts, documents and labels.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [ai-conversation@v1, block-editor@v1, document-viewer@v4, formula-input@v1, math-typesetting@v1, print-view@v1]
         dependencies: [F-09, F-32]
       - id: F-131
         title: Free canvas
         summary: Users draw on an endless canvas and place notes, cards, tables, boards, timelines and mind maps on it, alone or with others, with a timer, votes and planning poker, after the patterns of Excalidraw and Miro.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [canvas@v2]
         dependencies: [F-86, F-111]
       - id: F-132
         title: Chess
         summary: Users see and play through positions and games in the usual chess notations.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chess-diagrams@v1]
         dependencies: [F-02]
       - id: F-133
         title: Chemical notation
         summary: Users see formulas, reactions and structures of chemistry.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chemical-notation@v1]
         dependencies: [F-02]
       - id: F-134
         title: Biological notation
         summary: Users see sequences beside each other, proteins in a membrane, and trees of species and families.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [biological-notation@v1]
         dependencies: [F-02]
       - id: F-135
         title: Syntax diagrams
         summary: Users can read a grammar as railroad diagrams.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [syntax-diagrams@v1]
         dependencies: [F-129]
       - id: F-136
         title: Mind maps
         summary: Users can read ideas around a center with branches.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [mind-map@v1]
         dependencies: [F-129]
       - id: F-137
         title: Entity diagrams and process chains
         summary: Users can read entities with their relations and the steps of a process as shapes in a row.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [relations-and-chains@v1]
         dependencies: [F-129]
       - id: F-138
         title: Circuits and logic gates
         summary: Users can read circuit plans and logic plans with the usual signs.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [circuit-drawings@v1]
         dependencies: [F-129]
       - id: F-139
         title: Geometric figures and sets
         summary: Users can read figures with angles and measures, textbook axes and set diagrams.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [geometry-figures@v1]
         dependencies: [F-129]
       - id: F-140
         title: Magnifier, segmented ring and colored lines
         summary: Users can enlarge a part of a chart, read shares as segments and see a value as the color of a line.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [tally-and-lens@v1]
         dependencies: [F-128]
       - id: F-141
         title: Algorithms
         summary: Users read algorithms as pseudocode with numbered lines, keywords and formulas.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [algorithms@v1]
         dependencies: [F-130]
       - id: F-142
         title: Numbered parts and references
         summary: Users read documents whose theorems, figures, tables and formulas have numbers, and follow references to them.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [cross-references@v1]
         dependencies: [F-09, F-130]
       - id: F-143
         title: Bibliography
         summary: Users see citations in a document and the list of its sources, read from BibTeX.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [bibliography@v1]
         dependencies: [F-09]
       - id: F-144
         title: Commutative diagrams and proof trees
         summary: Users can read diagrams of arrows and proofs as trees, with formulas as labels.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [notation-diagrams@v1]
         dependencies: [F-129, F-130]
       - id: F-145
         title: Timing diagrams and bit fields
         summary: Users can read signals over time and the layout of registers and packets.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [timing-diagrams@v1]
         dependencies: [F-129]
       - id: F-146
         title: Quantum circuits
         summary: Users can read circuits of quantum gates.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [quantum-circuits@v1]
         dependencies: [F-129, F-130]
       - id: F-147
         title: Feynman diagrams
         summary: Users can read diagrams of particles with their usual lines.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [feynman-diagrams@v1]
         dependencies: [F-129, F-130]
       - id: F-148
         title: Chords
         summary: Musicians can read chord charts, tablature and lyrics with chords.
+        topic: diagrams
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [chords@v1]
         dependencies: [F-128]
       - id: F-149
         title: Chart types of spreadsheets
         summary: Users find every flat chart type that they know from spreadsheets, also with bars that run from right to left, and can choose it in the chart builder.
+        topic: charts
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [spreadsheet-charts@v1]
         dependencies: [F-123, F-128]
       - id: F-150
         title: Working together in all editors
         summary: Users see who else works on a text, table, plan or form and at which place, by user name or pseudonym.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
+        builtIn: main
+        target: "v1.0.0"
         specs: [co-editing@v2]
         dependencies: [F-131]
       - id: F-151
         title: Editing in every view of the gallery
         summary: Users change what a view shows in the view itself, by dragging, with keys or in its source text beside it.
+        topic: documents
         status: in_progress
-        target: "v0.6.0"
-        specs: [edit-beside@v1, graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2, gantt-editing@v3, planning-views@v2]
+        builtIn: main
+        target: "v1.0.0"
+        specs: [edit-beside@v1, graph-editing@v1, tree-diagram@v2, network-layouts@v2, topology-view@v2, diagram-view@v3, gantt-editing@v3, planning-views@v3, capacity-analysis@v2, task-network@v2, portfolio-views@v2, workbench-examples@v2, notation-source@v1, diagram-texts@v1, figure-texts@v1, function-text@v1, drag-parts@v1, value-dragging@v1]
         dependencies: [F-131, F-150]
+      - id: F-152
+        title: Read the usual code of TikZ
+        summary: Users see pictures from the code of TikZ that papers and lecture notes have, and read what was left out.
+        topic: diagrams
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [tikz-reader@v1]
+        dependencies: [F-129, F-151]
+      - id: F-153
+        title: Copy texts and formulas
+        summary: Users select and copy formulas, algorithms, comments and the texts of every view, a formula as its source in LaTeX.
+        topic: documents
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [text-copying@v3]
+        dependencies: [F-130]
+      - id: F-154
+        title: Texts that stay in their cells, and column widths in every table
+        summary: Users read every table without texts that run into each other, and drag the width of each column.
+        topic: tables
+        status: in_progress
+        builtIn: main
+        target: "v1.0.0"
+        specs: [table-columns@v1]
+        dependencies: [F-08]
+  - id: e14-engine-core
+    title: E14 Engine core for games and simulations
+    items:
+      - id: E14
+        title: Engine core for games and simulations
+        summary: Developers can build 2D and 3D games and simulations on an engine core without an editor, drawn beside grids and charts in the same window.
+        status: planned
+        target: "v1.1.0"
+        kind: phase
+        dependencies: [E6, F-155, F-156, F-157, F-158, F-161, F-167]
+      - id: F-155
+        title: Simulation core
+        summary: Developers can build scenes as trees, connect bodies with joints, steer characters and vehicles, go back to an earlier moment and use several processor cores for physics.
+        topic: scenes
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-49, F-52]
+      - id: F-156
+        title: Renderer for large and lit scenes
+        summary: Users see large scenes with textures, lights, shadows, animated figures and free cameras.
+        topic: scenes
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-50, F-51, F-58, F-155, F-161]
+      - id: F-157
+        title: More building blocks for games
+        summary: Developers can use path finding, spatial sound, gamepads, particles and tile maps.
+        topic: scenes
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-53, F-155, F-156]
+      - id: F-158
+        title: Large worlds and play with others
+        summary: Users move through worlds that load in parts and show distant objects in simple form, meet soft bodies and play together over a network.
+        topic: scenes
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-155, F-156, F-157]
+      - id: F-161
+        title: Faster scenes and views
+        summary: Users see large scenes and busy pages smoothly, because hidden and distant objects cost little and what does not change is kept.
+        topic: scenes
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-50, F-51, F-58]
+      - id: F-167
+        title: Landscapes with forests and meadows
+        summary: Developers show large landscapes with terrain, trees and grass, and a demo measures how fast the engine draws them.
+        topic: scenes
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-156, F-161]
+  - id: e15-marks-and-writing
+    title: E15 Marks and technical writing
+    items:
+      - id: E15
+        title: Marks and technical writing
+        summary: Users mark and comment on everything they see, and write technical documents beside their pages.
+        status: planned
+        target: "v1.1.0"
+        kind: phase
+        dependencies: [E13, F-159, F-160, F-162, F-166]
+      - id: F-159
+        title: Marks in every view
+        summary: Users mark anything with numbered pins, circles, underlines, highlights and frames, and comment on the marks; all marks have one storage format.
+        topic: workspaces
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-108, F-151]
+      - id: F-160
+        title: LaTeX editor beside the pages
+        summary: Users write LaTeX with errors shown at the line, and jump between the source and the page.
+        topic: documents
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-48, F-159]
+      - id: F-162
+        title: Changes of every component as text
+        summary: Developers can send and store the changes of every component in one documented text form.
+        topic: documents
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-150]
+      - id: F-166
+        title: Own TeX engine, core
+        summary: Developers can set plain TeX into pages without an installed TeX, as the base of a LaTeX renderer that can be turned off.
+        topic: documents
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-160]
+  - id: e16-outside-control
+    title: E16 Control from outside
+    items:
+      - id: E16
+        title: Control from outside
+        summary: Scripts, tests and agents use the gallery and applications by command, and people decide what they may do.
+        status: planned
+        target: "v1.1.0"
+        kind: phase
+        dependencies: [E13, F-163, F-164]
+      - id: F-163
+        title: Controlling the gallery from outside
+        summary: Scripts, tests and agents can open every page of the gallery and use every control by command, and every text field has a name of its own.
+        topic: operations
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-151]
+      - id: F-164
+        title: Commands for scripts and agents
+        summary: An application declares which commands a script or agent on the same device may run; access is off until the user turns it on, and approvals stay with a person.
+        topic: operations
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-62, F-63, F-163]
+  - id: e17-selectable-parts
+    title: E17 Selectable parts
+    items:
+      - id: E17
+        title: Selectable parts
+        summary: Applications compile only the parts of the library that they use.
+        status: planned
+        target: "v1.1.0"
+        kind: phase
+        dependencies: [E13, F-165]
+      - id: F-165
+        title: A switch for every part
+        summary: Developers turn every part of the library on or off with a feature of its own, and one feature turns on everything.
+        topic: foundation
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-33]
+  - id: e18-application-parts
+    title: E18 Parts for applications
+    items:
+      - id: E18
+        title: Parts for applications
+        summary: Applications get the larger parts for mail, talks, forms and rules, which building blocks above this library need.
+        status: planned
+        target: "v1.1.0"
+        kind: phase
+        dependencies: [E13, F-168, F-169, F-170, F-171]
+      - id: F-168
+        title: Mail view
+        summary: Users read, sort and write messages in a list with the open one beside it.
+        topic: documents
+        status: planned
+        target: "v1.1.0"
+        issues: [261]
+        dependencies: [F-87]
+      - id: F-169
+        title: Conversation between people
+        summary: Teams talk in channels and threads, with replies, reactions, mentions and what is unread.
+        topic: documents
+        status: planned
+        target: "v1.1.0"
+        issues: [262]
+        dependencies: [F-150]
+      - id: F-170
+        title: Designer for forms
+        summary: Users put forms together without code, with conditions and a preview that is the real form.
+        topic: forms
+        status: planned
+        target: "v1.1.0"
+        issues: [263]
+        dependencies: [F-26, F-171]
+      - id: F-171
+        title: Editor for rules
+        summary: Users describe what happens when, under which conditions, as sentences that an application runs.
+        topic: forms
+        status: planned
+        target: "v1.1.0"
+        issues: [264]
+        dependencies: [F-72]

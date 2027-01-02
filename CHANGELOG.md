@@ -73,6 +73,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   records.
 - Working together: every editor shows who else is there and where, and merges what several people change at the same time,
   with undo of one's own steps (`Presence`, `Shared`, `PeopleBar`). The application passes the messages on.
+  `JointBlocks::blocks` and `JointBlocks::from_blocks` carry a shared document to someone who joins over a network,
+  exactly as everyone has it.
 - Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
   view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
   draws pages.
@@ -102,11 +104,46 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `EditHistory`).
 - The Gantt view creates, renames, deletes and arranges tasks (`structure`); the roadmap and the calendar move tasks and their
   ends by dragging, keys or buttons (`editable`).
+- The graph of nodes and links can be edited in the same way (`GraphView::on_edit`, `GraphData`, `GraphChange`).
+- The resource and capacity views move work, give it to others and change its amount; the network links, creates, renames and
+  deletes tasks; the portfolio moves projects.
+- Drawings are written and read as text, with suggestions, help and marked mistakes: Petri nets, mind maps, entity diagrams,
+  process chains, proofs and commutative diagrams (`diagram-texts`), circuits, logic diagrams, Feynman diagrams, quantum
+  circuits, figures and sets (`figure-texts`). Curves of a figure can be formulas.
+- Suggestions, help and marked mistakes for the source texts of notations, in English and German (`notation-source`). Families,
+  proteins with their crossings, reaction schemes and chess positions with marks are read from a text.
+- The functions of a chart can be written as text (`Functions`).
+- Values of charts and places of maps are changed by dragging, by touch and by keys (`on_move`, `ValueMove`, `SpecialMove`,
+  `PlaceMove`), and an application can ask an entry table for its mistake (`EntryState::mistake`).
+- Parts of Petri nets, commutative diagrams, Feynman diagrams, circuits, logic diagrams and figures are dragged, entries of sets
+  and concepts of a mind map go to another place, all with one change of the text (`drag-parts`).
+- The usual code of TikZ is read and drawn, and what is left out is named (`tikz-reader`).
+- Formulas, texts with formulas, algorithms and comments can be selected and copied; a formula gives its source in LaTeX
+  (`text-copying`).
+- Gallery: almost every page can be changed, in a text or a table beside the drawing, by dragging or by keys.
+- Each release has a bill of materials for every package, a record of its build and tests, and checksums; a page explains how
+  to check them.
+- An example of working together over a network: a small server and windows that share a document, notes, a board and a canvas
+  (`examples/together`).
+- The documentation says what stays stable from 1.0 and how to move from v0.2.1.
+- Structs that applications build and that may grow have a `new`, such as `ColumnSpec::new`, `Place::new` and `Access::new`.
+- The user changes the widths of the columns by mouse, finger or keys: in the tables of charts and maps, the Gantt view,
+  roadmap, resources, capacity, bookings and portfolio, pivot tables, the list of files and the tables of the block editor.
+  Small tables fade at the edge where more rows or columns are hidden.
+- Every text of the views can be selected and copied, also labels in charts and drawings and what approvals, notices and
+  the version history say. Cells of a table are copied together.
 
 ### Changed
 
 - **Breaking:** `PlanChange` has the variants `Rename`, `Place`, `Add` and `Remove`, so an exhaustive `match` needs arms for them.
   They arrive only with `structure(true)`. `RoadmapEvent` and `CalendarEvent` are no longer `Eq`.
+- **Breaking:** Enums that will grow, such as events, filters and kinds, are non-exhaustive: a `match` over them needs an arm for
+  the rest. `PlanProposal` and `BoardProposal` are built only by the library.
+- **Breaking:** `FieldSpec` is non-exhaustive, so that fields of forms can describe more later: build it with `FieldSpec::new`
+  and its methods instead of field by field.
+- **Breaking:** `Messages`, `ChartTokens`, `GraphTokens`, `Series`, `Look` and `PlanProposal` have new fields; `Filter`,
+  `FieldKind`, `FieldError`, `FormEvent`, `Mark`, `PaintRole` and `Primitive` have new values. `line_of` returns only points.
+- A small selected part of a drawing has a thin frame instead of a wide band.
 - In the calendar the keys 2 to 6 choose work week, week, month, agenda and year.
 - Pivot tables: fields float with the pointer to a visible place, a menu takes the place of the arrows, every function
   can be chosen by name and stands below the name of a value, and the list of fields can be folded away. Tabs of the
@@ -143,16 +180,45 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The look of projectious.work follows version 1.0.0 of its theme: links, selected rows and marks are blue, and buttons,
   switches and option fields are flat. Heat maps and maps run through the brand's color steps, and text follows the text size
   of the system. Cards, tables and fields stand on `c.bg_base`, a host fills its window with `c.page`.
+- The gallery in a browser draws only the examples near the visible part.
+- The activity history builds only the activities in view, so long histories open at once. The delivery notes shorten very
+  long names, and a copy still holds them whole.
 
 ### Fixed
 
 - Documents whose lines end with a carriage return alone, as in old files, are read like all others.
+- Dragging work in the resource and capacity views stays fast in very large plans.
+- The editor of source texts, charts and their tooltips stay fast with very long or dense texts and names.
+- A conversation with an AI has one limit for dense texts over all its messages; what is above it is shown with codes, and
+  copying an answer gives the original.
+- Selected text in answers of the AI conversation and in log entries is marked.
 - Choosing an appointment on another day no longer scrolls the calendar to its end.
 - A document with tens of thousands of formulas among as many links or paragraphs is refused with `paragraph_effort`.
 - Plans, boards, calendars and other views draw only the beginning of very long names, so that a file or text from others
   does not hold up the window. The data stay whole.
 - Names of people and files show characters that hide something, such as those that turn the direction of writing, by their
   code.
+- In a browser the list of suggestions of a source text stands below the typed word, and the first look at a wide diagram
+  begins where the diagram begins.
+- Long texts in table cells end with an ellipsis or wrap and no longer run into the numbers beside them. The search field of
+  the data grid stays in its card on a phone.
+- Chart titles no longer lie under their buttons, and the axis of a narrow Pareto chart no longer cuts its numbers.
+- Bars in the month of the planning calendar are no longer cut on a phone.
+- Toolbars, suggestions and choices that scroll show where they go on and no longer cut their edge.
+- Letters in a sequence logo, names of frames on the canvas, wrapped help and errors of fields, and long notes of a chart no
+  longer touch other text.
+
+## [0.2.2] - 2027-01-01
+
+For applications that use v0.2.1 and show documents or names from others. This release corrects how `DocumentView` reads two
+kinds of documents and how charts show very long names. It is built for the same Rune, `6e57ad774e94`, and changes no interface.
+
+### Fixed
+
+- Documents whose lines end with a carriage return alone, as in old files, are read like all others.
+- A document with tens of thousands of formulas among as many links or paragraphs is refused with `paragraph_effort`.
+- Charts show only the beginning of a very long name: in the legend, at the axes, at the pointer and in their tables. Titles of
+  columns in the data grid do the same. The data and the names for assistive technology stay whole.
 
 ## [0.2.1] - 2026-12-31
 
@@ -396,6 +462,7 @@ before version 1.0.
   compiled from Linux.
 - Some capabilities are partial; the [capability matrix](docs/capability-matrix.md) names them.
 
-[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.1...main
+[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.2...main
+[0.2.2]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.2
 [0.2.1]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1
 [0.1.0]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0

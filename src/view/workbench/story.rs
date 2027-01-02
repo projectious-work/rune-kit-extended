@@ -3,6 +3,7 @@
 //! A story is built from a `Kit` alone, so its layout is made here and the dashboard takes no
 //! input: its handlers expect the state in the host, which a story has not.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, text};
 use rune_kit::Kit;
 
@@ -48,9 +49,12 @@ pub(in crate::view) fn story_dashboard(kit: &Kit) -> El {
         |panel, kit| {
             let found = PANELS.iter().find(|(id, ..)| *id == panel.as_str());
             let line = found.map_or("", |(.., line)| line);
-            col()
-                .padding(measures(kit).space.control)
-                .child(text(line).font(kit.ty.ui).color(kit.c.text_base))
+            col().padding(measures(kit).space.control).child(
+                text(line)
+                    .readable(kit)
+                    .font(kit.ty.ui)
+                    .color(kit.c.text_base),
+            )
         },
     );
     for (id, title, _) in PANELS {

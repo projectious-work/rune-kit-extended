@@ -127,6 +127,7 @@ pub(super) fn line(
             .self_stretch()
             .padding(layout.ring())
             .scroll_x()
+            .scroll_edge_fade(layout.space.group)
     } else {
         line.children(groups).flex_wrap()
     }

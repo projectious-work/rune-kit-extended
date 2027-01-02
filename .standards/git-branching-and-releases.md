@@ -198,7 +198,8 @@ statuses change afterwards (`RMP-029`).
    push the branch and open its pull request (`GIT-073`). For a public repository,
    the pull request contains the title and description of the GitHub release in the
    structure of `DOC-061`; other repositories SHOULD do the same.
-3. After approval by a person, squash-merge the release branch.
+3. After approval by a person, squash-merge the release branch. In a repository with the
+   table `[checks]`, the message holds the proof of the checks (`VER-068`).
 4. Tag the squash commit on `main` (or `lts/*`) with `vX.Y.Z` (`GIT-077`), then
    publish the release with the approved description.
 5. Delete the release branch.
@@ -216,14 +217,15 @@ by a new version.
 **GIT-077** Release tags, prereleases included, SHOULD be set with
 `python3 .standards/standards.py release-tag` (in the standards repository:
 `python3 scripts/standards.py release-tag`). The command finds the squash commit,
-checks it against the approved commit and the rules of this section, records the
-approval in the annotated tag, and sets it in the clone. It replaces no approval
-(`GIT-074`).
+checks it against the approved commit and the rules of this section, in a repository
+with the table `[checks]` also the proof of the checks. It records both in the annotated
+tag and sets the tag in the clone. It replaces no approval (`GIT-074`).
 
 1. Fetch: `git fetch origin --tags`, and the approved head of the release branch, at
    GitHub `git fetch origin refs/pull/<number>/head`.
 2. `release-tag vX.Y.Z --approved FETCH_HEAD --approver <name> --channel <where>`.
-   `--check` only checks.
+   `--check` only checks. `--proof <file>` names the proof if the message lacks it.
+   A release of an older line is tagged from a checkout of that line.
 3. Push the tag with the command from the output. Where an agent may not push tags,
    a person runs steps 1 to 3 in their own clone.
 
@@ -285,6 +287,18 @@ the repository.
 | **GIT-055** | `dependency-patch` | a patch-level update of existing dependencies in manifests and lockfiles; no new dependency. |
 | **GIT-056** | `test-only` | added or corrected tests and test data; no test removed, skipped, or weakened. |
 | **GIT-057** | `formatting` | output of the repository's configured formatter, without behavior change. |
+| **GIT-079** | `small-fix` | the correction of one defect, with a test that fails without the fix (`VER-072`) and the matching documentation and changelog entry; within the limits below. |
+
+A `small-fix` restores behavior that is documented or evidently intended. It
+changes at most 50 lines, added and removed, outside tests and documentation.
+A change is not a `small-fix` if it:
+
+- adds a feature, or changes intended behavior or a public interface;
+- adds or updates a dependency;
+- removes, skips, or weakens a test or check (`GIT-076`);
+- changes a specification, a decision record, agent instructions, or
+  standards settings; or
+- leaves a security finding open, or asks someone to accept a risk.
 
 **GIT-074** Two kinds of change always need a person's approval (the owner,
 or a listed approver in `second-person` mode), in every mode (*Meaningful
@@ -304,12 +318,15 @@ assign with certainty to a pre-approved class is outside that class.
 **GIT-075** A failing required check is a repair job, not an approval request
 (`BUD-021`). An agent MUST NOT merge a change while a required check fails or
 is unexpectedly skipped (`VER-001`). Only a person MAY decide to merge it
-anyway, and that decision is recorded as an exception (`VER-042`).
+anyway, and that decision is recorded as an exception (`VER-042`). For a check of the
+matrix (`VER-064`), the line `skipped` in the proof is this record (`VER-069`).
 
 **GIT-076** Removing, skipping, or weakening a test or check is not a repair.
 A change that does so MUST be approved by a second model that did not write
 it, or by a person. This approval comes in addition to the one that
-`approval.mode` requires.
+`approval.mode` requires. The command `change-review` lists the places where a
+change touches a test or a check (`VER-048`). That a place is harmless is the
+judgment of the reviewer, not of the author.
 
 **GIT-059** Changes to the approval settings themselves (`approval` in
 `standards.toml`, branch protection, rulesets) need the owner's approval in

@@ -11,6 +11,7 @@ use super::zoom::ZOOM;
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
 use crate::view::charts::grip::{is_press, on_handle};
+use crate::view::charts::table::scroll_table;
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
 use crate::view::render::Pull;
@@ -491,7 +492,7 @@ impl<S: 'static> Link<S> {
         }
         let state = (self.get)(s);
         if state.shows_table() {
-            return table_key(&state.key, self.row, &event.key, tx);
+            return scroll_table(&state.key, self.row, &event.key, tx);
         }
         if state.kind().home().is_some()
             && let Key::Text(c) = &event.key
@@ -537,22 +538,4 @@ impl<S: 'static> Link<S> {
         }
         true
     }
-}
-
-/// The keys that scroll the table.
-fn table_key(key: &str, row: f32, pressed: &Key, tx: &mut Tx) -> bool {
-    let rows = format!("{key}/table/rows");
-    let row = f64::from(row);
-    match pressed {
-        Key::Up => tx.scroll_by_f64(rows, None, Some(-row)),
-        Key::Down => tx.scroll_by_f64(rows, None, Some(row)),
-        Key::Left => tx.scroll_by_f64(format!("{key}/table/across"), Some(-2.0 * row), None),
-        Key::Right => tx.scroll_by_f64(format!("{key}/table/across"), Some(2.0 * row), None),
-        Key::PageUp => tx.scroll_page(rows, -1),
-        Key::PageDown => tx.scroll_page(rows, 1),
-        Key::Home => tx.scroll_to(rows, 0.0, 0.0),
-        Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
-        _ => return false,
-    }
-    true
 }

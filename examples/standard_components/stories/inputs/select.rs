@@ -56,7 +56,7 @@ pub(in super::super) fn select_disabled(_: &G, k: &Kit, layer: &mut Vec<El>) -> 
 /// invalid and disabled.
 pub(in super::super) fn select_states(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
     let pick = |key: &'static str, st: State| Select::new(key, &FRUITS).label("Fruit").placeholder("Pick a fruit").current(Some("Banana")).state(st);
-    let line = |name: &str, e: El| row().gap(16.0).center_y().child(text(name.to_owned()).font(k.ty.small).color(k.c.text_faint).w(72.0)).child(e);
+    let line = |name: &str, e: El| row().gap(16.0).center_y().child(text(name.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_faint).w(72.0)).child(e);
     let field = |key: &'static str, st: State| pick(key, st).appearance(SelectAppearance::Field);
     col().gap(10.0)
         .child(line("Inline", pick("i1", State::Rest).trigger(k)))
@@ -114,7 +114,7 @@ pub(in super::super) fn select_step_closed(s: &G, k: &Kit, layer: &mut Vec<El>) 
         .items_start()
         .child(select)
         .child(
-            text(format!("Selected: {current} — Up/Down steps while closed; Alt+Down or Space opens."))
+            text(format!("Selected: {current} — Up/Down steps while closed; Alt+Down or Space opens.")).selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(k.c.text_muted),
         )
@@ -154,5 +154,5 @@ pub(in super::super) fn number_field_scrub(s: &G, k: &Kit, _: &mut Vec<El>) -> E
                 .child(axis(1, "Y", "scrub-y"))
                 .child(axis(2, "Z", "scrub-z")),
         )
-        .child(text(status).key("nf-scrub-status").font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(status).selectable(true).selection_color(k.selection()).key("nf-scrub-status").font(k.ty.small).color(k.c.text_muted).wrap())
 }

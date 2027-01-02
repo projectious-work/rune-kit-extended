@@ -1,5 +1,6 @@
 //! `Breadcrumbs`: the path to the current place.
 
+use crate::view::tokens::Readable;
 use rune::{Current, El, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Link, LinkVariant, glyphs};
 
@@ -20,8 +21,19 @@ pub struct Crumb {
     pub label: String,
 }
 
+impl Crumb {
+    /// A part of the path.
+    pub fn new(id: Id, label: impl Into<String>) -> Crumb {
+        Crumb {
+            id,
+            label: label.into(),
+        }
+    }
+}
+
 /// What the user did on the path.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum BreadcrumbEvent {
     /// The user chose a place.
     Selected(Id),
@@ -146,6 +158,7 @@ impl<'a> Breadcrumbs<'a> {
 
     fn here(&self, kit: &Kit, crumb: &Crumb) -> El {
         text(effort::name(&crumb.label).into_owned())
+            .readable(kit)
             .font(kit.ty.ui)
             .color(kit.c.text_base)
             .key(format!("{}/crumb/{}", self.key, crumb.id.key_part()))

@@ -2,6 +2,7 @@
 //! components draw where someone else is. All of them take it from here, so that a person looks
 //! the same in a table, on a board and in a text.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, TextStyle, Tx, TxHandler, col, el, icon, row, text};
@@ -95,6 +96,7 @@ fn sign(kit: &Kit, letters: String, ground: rune::Color, size: f32) -> El {
         .a11y_hidden()
         .child(
             text(letters)
+                .readable(kit)
                 .font(style)
                 .color(ink_on(kit, ground))
                 .single_line(),
@@ -132,6 +134,7 @@ fn label(kit: &Kit, person: &Person, words: String, writing: bool) -> El {
         .children(writing.then(|| icon(&PEN, size).color(ink)))
         .child(
             text(Room::new().text(words))
+                .readable(kit)
                 .font(caption(kit))
                 .color(ink)
                 .single_line()
@@ -362,6 +365,7 @@ pub fn attended(element: El, presence: &Presence, item: &Id, kit: &Kit) -> El {
 
 /// What the user did with the people.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PeopleEvent {
     /// Opened or closed the list.
     Opened(bool),
@@ -393,6 +397,7 @@ pub enum PeopleEvent {
 ///         PeopleEvent::Opened(open) => app.open = open,
 ///         PeopleEvent::Hidden(hidden) => app.presence.set_hidden(hidden),
 ///         PeopleEvent::Chosen(_) => {}
+///         _ => {}
 ///     })
 ///     .build(&Kit::neutral(false), &mut layer);
 /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
@@ -497,6 +502,7 @@ impl<'a, S: 'static> PeopleBar<'a, S> {
         row()
             .key(self.key.clone())
             .role("button")
+            .selection_enabled(false)
             .label(title.to_owned())
             .description(names.join(", "))
             .min_h(layout.size.row)
@@ -524,6 +530,7 @@ impl<'a, S: 'static> PeopleBar<'a, S> {
             .collect();
         let quiet = |words: String| {
             text(words)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap()
@@ -579,6 +586,7 @@ impl<'a, S: 'static> PeopleBar<'a, S> {
             .min_w(0.0)
             .child(
                 text(room.text(name.clone()))
+                    .readable(kit)
                     .font(kit.ty.body)
                     .color(kit.c.text_base)
                     .single_line()
@@ -586,6 +594,7 @@ impl<'a, S: 'static> PeopleBar<'a, S> {
             )
             .children((!does.is_empty()).then(|| {
                 text(does.clone())
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line()
@@ -606,6 +615,7 @@ impl<'a, S: 'static> PeopleBar<'a, S> {
         row().w_full().role("listitem").child(
             line.key(key)
                 .role("button")
+                .selection_enabled(false)
                 .label(fill(&messages.go, &[("name", &name)]))
                 .description(does)
                 .radius(layout.shape.control)

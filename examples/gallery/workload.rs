@@ -73,6 +73,7 @@ impl Workload {
                 let person = self.state.plan().resources().iter().find(|r| r.id() == id);
                 person.map_or_else(|| id.to_string(), |r| r.name().to_owned())
             }
+            _ => String::new(),
         }
     }
 

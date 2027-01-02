@@ -2,6 +2,7 @@
 //! what can be chosen for it and a menu that does the same by keyboard, touch and assistive
 //! technology.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -56,6 +57,7 @@ enum Face {
 fn grip(kit: &Kit, name: String) -> El {
     let layout = measures(kit);
     let words = text(name)
+        .readable(kit)
         .font(kit.ty.ui)
         .color(kit.c.text_base)
         .single_line()

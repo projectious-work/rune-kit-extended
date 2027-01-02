@@ -106,7 +106,7 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
             }
         }
         // The default text of the surface.
-        Axis::Linear | Axis::Log => {
+        _ => {
             let decimals = (-step.log10().floor()).clamp(0.0, 30.0) as usize;
             format!("{value:.decimals$}")
         }
@@ -153,6 +153,7 @@ fn panel(state: &Gallery, k: &Kit, scene: Scene) -> El {
         .padding(space::of(k).panel)
         .gap(space::of(k).related)
         .radius(k.radius.lg)
+        .fill(k.c.bg_base)
         .border(1.0, k.c.border_muted)
         .child(head(k, scene))
         .child(

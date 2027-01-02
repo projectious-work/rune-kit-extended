@@ -1,5 +1,6 @@
 //! The parts of the panel before the cards are shown.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Align, El, Icon, Tx, col, el, icon, row, text};
@@ -52,6 +53,7 @@ pub(super) struct Choice {
 impl<S: 'static> Draw<'_, S> {
     pub(super) fn label(&self, words: &str) -> El {
         text(words.to_owned())
+            .readable(self.kit)
             .font(caption(self.kit))
             .color(self.kit.c.text_muted)
             .wrap()
@@ -61,6 +63,7 @@ impl<S: 'static> Draw<'_, S> {
     pub(super) fn heading(&self, words: &str) -> El {
         let roles = text_roles(self.kit);
         text(words.to_owned())
+            .readable(self.kit)
             .role("heading")
             .font(roles.style(roles.h5))
             .color(self.kit.c.text_base)
@@ -71,6 +74,7 @@ impl<S: 'static> Draw<'_, S> {
     pub(super) fn body(&self, words: &str) -> El {
         let roles = text_roles(self.kit);
         text(words.to_owned())
+            .readable(self.kit)
             .font(roles.style(roles.body))
             .color(self.kit.c.text_base)
             .wrap()
@@ -116,6 +120,7 @@ impl<S: 'static> Draw<'_, S> {
         let short = words.chars().count() <= 3;
         let style = if short { roles.h5 } else { roles.caption };
         text(words.to_owned())
+            .readable(kit)
             .font(roles.style(style))
             .color(kit.c.text_base)
             .align(Align::Center)
@@ -263,10 +268,12 @@ impl<S: 'static> Draw<'_, S> {
         let line = |name: &str, cards: String| {
             let roles = text_roles(kit);
             let name = text(name.to_owned())
+                .readable(kit)
                 .font(roles.style(roles.body))
                 .color(kit.c.text_base);
             let cards = (!cards.is_empty()).then(|| {
                 text(cards)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .truncate()
@@ -551,6 +558,7 @@ impl<S: 'static> Draw<'_, S> {
             .children(sign)
             .child(
                 text(words.clone())
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted),
             )

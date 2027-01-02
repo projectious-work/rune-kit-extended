@@ -1,6 +1,7 @@
 //! Moving the projects of a portfolio (`portfolio-views`, `PFV-050` to `PFV-058`): the preview with
 //! its overload, the open proposals, the keys, the drag of a bar and the line of buttons.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, Key, KeyEvent, LiveRegion, Phase, Tx, col, row, text};
@@ -415,7 +416,13 @@ impl<S: 'static> Ties<S> {
             .min_h(layout.size.row.max(layout.target))
             .items_center()
             .gap(layout.space.related);
-        let small = |value: String| text(value).font(caption(kit)).wrap().min_w(0.0);
+        let small = |value: String| {
+            text(value)
+                .readable(kit)
+                .font(caption(kit))
+                .wrap()
+                .min_w(0.0)
+        };
         let buttons = |all: Vec<El>| {
             row()
                 .key(format!("{}/edit", state.key))

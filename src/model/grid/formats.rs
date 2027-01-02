@@ -8,6 +8,7 @@ use crate::model::base::Id;
 
 /// What a mark says about a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Mark {
     /// As it should be.
     Good,
@@ -19,6 +20,7 @@ pub enum Mark {
 
 /// How a column shows its values.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum FormatStyle {
     /// A color that gets stronger from the smallest value to the largest. With a middle there are two
     /// colors, one for each side of it.

@@ -130,7 +130,18 @@ pub(super) fn drawn(drawing: &ChemicalDrawing, width: f32, look: &Look, kit: &Ki
     let tokens = kit.ext::<ChemistryTokens>().into_owned();
     let sketch = drawing.sketch(width.max(1.0), look);
     let wide = sketch.size[0].ceil();
-    (sketched(sketch, look.font, move |ink| tokens.of(ink)), wide)
+    let source = drawing.text();
+    let element = sketched(sketch, look.font, move |ink| tokens.of(ink))
+        .selection_group(true)
+        // All of it is copied as plain text, a part with its letters as they follow each other.
+        .selection_copy(move |chosen| {
+            let texts = chosen.texts();
+            if texts.len() > 1 && texts.iter().all(|t| t.is_whole()) && source.is_some() {
+                return source.clone();
+            }
+            Some(texts.iter().map(|t| t.text()).collect())
+        });
+    (element, wide)
 }
 
 /// The width of the window without its margins: the most that anything can have.

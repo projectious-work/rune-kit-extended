@@ -65,7 +65,7 @@ pub(super) fn brand(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         col()
             .gap(4.0)
             .child(row().size(112.0, 48.0).radius(k.radius.md).fill(fill).border(1.0, c.border_base))
-            .child(text(name.to_owned()).font(k.ty.small).color(c.text_muted))
+            .child(text(name.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted))
     };
     let colours = flex(12.0).children(
         [
@@ -91,7 +91,7 @@ pub(super) fn brand(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                     .radius(k.radius.sm)
                     .fill(tone.bg)
                     .border(1.0, tone.border)
-                    .child(text(name).font(k.ty.ui).color(tone.fg))
+                    .child(text(name).selectable(true).selection_color(k.selection()).font(k.ty.ui).color(tone.fg))
             },
         ),
     );
@@ -109,7 +109,7 @@ pub(super) fn brand(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .child(line("IBM Plex Mono 0123456789 -> != {}", k.ty.mono));
     let box_ = |name: &str, radius: f32, shadows: &[rune::Shadow]| {
         let card = row().size(136.0, 72.0).center().radius(radius).fill(c.surface_raised);
-        k.elevate(card, shadows).child(text(name.to_owned()).font(k.ty.small).color(c.text_muted))
+        k.elevate(card, shadows).child(text(name.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted))
     };
     let shapes = flex(24.0)
         .child(box_("raised", k.radius.sm, &k.elevation.raised))
@@ -208,7 +208,7 @@ pub(super) fn number_pad(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let shown =
         if s.more.pin.is_empty() { "Enter 4 digits".to_owned() } else { "•".repeat(s.more.pin.chars().count()) };
     let pad = NumberPad::bind(&s.more.pin, |s: &mut G| &mut s.more.pin).max_len(4).build(k);
-    col().w(260.0).gap(12.0).child(text(shown).font(k.ty.body).color(k.c.text_base)).child(pad)
+    col().w(260.0).gap(12.0).child(text(shown).selectable(true).selection_color(k.selection()).font(k.ty.body).color(k.c.text_base)).child(pad)
 }
 
 pub(super) fn copy_button(s: &G, k: &Kit, _: &mut Vec<El>) -> El {

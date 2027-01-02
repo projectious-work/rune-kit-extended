@@ -411,6 +411,24 @@ fn j3_pareto_bars_are_sorted_and_shares_reach_the_whole() {
     );
 }
 
+/// The labels beside the plot get a third of the width; a share without room there is left out
+/// instead of cutting the start of its value.
+#[test]
+fn j3_shares_beside_the_axis_need_room() {
+    let shares = |width: f32| {
+        let mut app = app_of(pareto());
+        app.size[0] = width;
+        let mut rt = run(app);
+        settle(&mut rt);
+        let all = texts(&rt, "chart%2Fsurface");
+        let value = all.iter().any(|t| t.starts_with("100"));
+        assert!(value, "{all:?}");
+        all.iter().filter(|t| t.ends_with("%)")).count()
+    };
+    assert!(shares(600.0) > 1);
+    assert_eq!(shares(200.0), 0);
+}
+
 #[test]
 fn j4_the_keys_of_a_chart() {
     let mut rt = run(app_of(pareto()));

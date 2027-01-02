@@ -154,7 +154,13 @@ pub fn sparklines(state: &Gallery, k: &Kit) -> El {
         col()
             .w(180.0)
             .gap(space::of(k).control)
-            .child(text(name).font(k.ty.small).color(k.c.text_muted))
+            .child(
+                text(name)
+                    .selectable(true)
+                    .selection_color(k.selection())
+                    .font(k.ty.small)
+                    .color(k.c.text_muted),
+            )
             .child(col().h(40.0).self_stretch().child(line))
     });
     let lines = row()

@@ -205,6 +205,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
             PeopleEvent::Opened(open) => a.open = open,
             PeopleEvent::Hidden(hidden) => a.at().set_hidden(hidden),
             PeopleEvent::Chosen(person) => a.chosen = Some(person),
+            _ => {}
         })
         .build(kit, &mut layer);
     let element = match app.scene {
