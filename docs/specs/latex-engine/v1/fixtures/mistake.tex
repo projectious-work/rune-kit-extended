@@ -1,0 +1,7 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6
+\message{before}
+\hbox{\unknown A}
+\def\twice#1{#1#1}
+\message{\twice{after}}
+\showthe\count0
+\end

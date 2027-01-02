@@ -443,6 +443,7 @@ impl Machine<'_> {
         let name = self.scan_file_name()?;
         let found = self.find_file(&name);
         let Some((name, content)) = found else {
+            self.missing(&name);
             self.error(&format!("I can't find file `{name}'"))?;
             return Err(Stop::Fatal(format!("the file {name} is missing")));
         };

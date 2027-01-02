@@ -22,7 +22,7 @@ What else is missing stands under `left_out` in the catalog.
 
 - The documents under `compared` look as with pdfLaTeX.
 - A change in a document of 10 pages shows within a second.
-- No document from outside can stop or block the application.
+- No document from outside can stop the application or read its files.
 
 ## Assumptions and dependencies
 

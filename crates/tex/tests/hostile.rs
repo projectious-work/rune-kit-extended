@@ -28,6 +28,13 @@ impl Host for Files {
     }
 }
 
+/// The stack that the contract asks for (`stack` in the catalog of `latex-engine`).
+const STACK: usize = if cfg!(debug_assertions) {
+    16 << 20
+} else {
+    2 << 20
+};
+
 const BEGIN: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\$=3 \\catcode`\\&=4 \
     \\catcode`\\#=6 \\pdfoutput=1 \\hsize=200pt \\vsize=300pt \\output={\\shipout\\box255 }";
 
@@ -43,7 +50,7 @@ fn run_small(host: &mut Files, text: &str) -> Outcome {
 
 /// Nested commands need more stack than a test has, as long as the code is not optimized.
 fn with_stack(f: fn()) {
-    let thread = std::thread::Builder::new().stack_size(64 << 20);
+    let thread = std::thread::Builder::new().stack_size(STACK);
     #[expect(clippy::expect_used, reason = "a test without a thread has to fail")]
     let started = thread.spawn(f).expect("a thread");
     if let Err(panic) = started.join() {

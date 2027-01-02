@@ -56,7 +56,11 @@ impl SheetView {
 
     /// How much larger than its own size it shows.
     pub fn scale(mut self, scale: f32) -> Self {
-        self.scale = scale.clamp(0.01, 100.0);
+        self.scale = if scale.is_nan() {
+            1.0
+        } else {
+            scale.clamp(0.01, 100.0)
+        };
         self
     }
 

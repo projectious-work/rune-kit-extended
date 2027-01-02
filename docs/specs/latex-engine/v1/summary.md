@@ -25,6 +25,8 @@ Applications can show whole LaTeX documents that they set themselves. No other p
 
 ![A page of a LaTeX document](design/page.png)
 
+![From a document to a page](diagrams/flow.toml)
+
 ![Compared with pdfLaTeX](design/compared.png)
 
 ## Options with pros and cons
@@ -61,7 +63,12 @@ Nothing changes.
 | LaTeX itself is not included | The application brings the files of LaTeX and the fonts, and keeps to their licenses. |
 | Lua comes later, if at all | Documents that need LuaLaTeX do not work. |
 | No PDF file is written | Pages are shown. A PDF file would be a later step. |
-| Small differences stay | Some shadows and mixed colors on pictures are simpler than in a PDF file. |
+| We maintain the engine | The alternative, Tectonic, would bring foreign code that does not run everywhere. |
+| Up to 1 in 100 documents looks different | Some lines or pages can break elsewhere. A package can need a command that is missing; the mistake names it. |
+| Some things are missing | Writing from right to left, protected PDF files, and some rare kinds of pictures in PDF files. |
+| Some shadows and mixed colors are simpler | On pictures they do not look quite as in a PDF file. |
+| A large document takes time and memory | The application runs it beside its window, up to limits that it can lower. It can stop it between two paragraphs. |
+| The application checks file names | They come from the document, which others may have written. |
 
 ## Terms and idea explained
 
@@ -86,9 +93,9 @@ Example: Mia opens a paper on a tablet. The application sets it, and Mia copies 
 
 | Promise | Kept by |
 |---|---|
-| Lines and pages break as with pdfLaTeX. | `LXE-002` |
-| A mistake in a document does not stop it. | `LXE-003` |
-| A document from others cannot read files or block the application. | `LXE-040`, `LXE-042`, `LXE-043` |
+| Lines and pages break as with pdfLaTeX, apart from the differences that the contract names. | `LXE-002` |
+| A mistake does not stop a document; after 100 it ends and shows the finished pages. | `LXE-002`, `LXE-003` |
+| A document from others reads only what the application gives it, and ends at the limits. | `LXE-005`, `LXE-040`, `LXE-041`, `LXE-042` |
 | Who does not want it does not get it. | `LXE-045` |
 
 ## The contract in prose
@@ -103,4 +110,4 @@ The library draws a page itself. Letters are outlines, so a page is sharp at eve
 learns which link was pressed.
 
 A document can be wrong or come from someone who means harm. The engine reads and writes nothing by itself, and it stops when a
-document takes too much time or memory. The application can stop it at any time.
+document takes too many steps or too much memory. The application can stop it between two paragraphs.

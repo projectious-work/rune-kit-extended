@@ -133,7 +133,7 @@ impl Machine<'_> {
         self.streams.errors.push(format!("{number}: {message}"));
         self.streams.count += 1;
         if self.streams.count >= MOST_ERRORS {
-            return Err(Stop::Fatal("more than 100 errors".to_string()));
+            return Err(Stop::Fatal("100 errors".to_string()));
         }
         Ok(())
     }

@@ -1,0 +1,57 @@
+[[node]]
+id = "app"
+name = "Application"
+type = "built by a developer"
+text = "has the files and the fonts"
+column = 0
+row = 0
+role = "main"
+source = "LXE-005"
+
+[[node]]
+id = "tex"
+name = "TeX engine"
+type = "package, optional"
+text = "gives pages as plain data"
+column = 1
+row = 0
+role = "main"
+new = true
+source = "LXE-002"
+
+[[node]]
+id = "model"
+name = "model.typeset"
+type = "module, optional"
+text = "gets pages ready"
+column = 1
+row = 1
+role = "main"
+new = true
+source = "LXE-030"
+
+[[node]]
+id = "view"
+name = "view.typeset"
+type = "module, optional"
+text = "shows a page"
+column = 1
+row = 2
+role = "main"
+new = true
+source = "LXE-030"
+
+[[link]]
+from = "app"
+to = "tex"
+text = "document, files"
+
+[[link]]
+from = "model"
+to = "tex"
+text = "reads pages"
+
+[[link]]
+from = "view"
+to = "model"
+text = "draws"
