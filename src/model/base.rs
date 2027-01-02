@@ -103,6 +103,17 @@ impl fmt::Display for Id {
     }
 }
 
+#[cfg(any(feature = "conditions", feature = "data-grid"))]
+/// How the parts of a group come together.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Join {
+    /// Every part has to hold.
+    #[default]
+    All,
+    /// One part is enough.
+    Any,
+}
+
 /// The identity of a request to the host. It increases for each view (`RKA-020`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RequestId(pub u64);

@@ -119,7 +119,7 @@ impl FieldKind {
 
 /// Whether the text is a day of the calendar, written `YYYY-MM-DD`. It stands here because
 /// `model.time` is not compiled with `patterns` alone.
-fn is_day(text: &str) -> bool {
+pub(super) fn is_day(text: &str) -> bool {
     let bytes = text.as_bytes();
     let digits = |range: std::ops::Range<usize>| {
         let part = bytes.get(range)?;
