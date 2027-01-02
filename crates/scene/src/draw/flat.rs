@@ -1,33 +1,91 @@
-//! Triangles of a 2D scene in points of its view, the same for the GPU and the CPU.
+//! Triangles of a 2D scene, the same for the GPU and the CPU.
+//!
+//! They are made once, in sheets of objects that follow each other, and stay while only the camera
+//! moves. What depends on each picture comes on top: the grid, the lines around objects, and an
+//! object that somebody moves.
 
-use std::collections::BTreeSet;
-use std::f32::consts::TAU;
+mod lamps;
+mod many;
+mod shadow;
+mod sheet;
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use rune_kit_extended::model::base::Id;
 
+pub(crate) use self::shadow::Edge;
+pub(crate) use self::sheet::{Look, Sheet, Vertex2};
+use self::sheet::{Place, meets};
+use super::bodies::Palette;
 use super::{bytes, grid_step};
-use crate::flat::{Camera2, Figure, Object2, Picture, Scene2};
+use crate::flat::{Camera2, Object2, Picture, Scene2, corners};
+use crate::stage::Print;
 use crate::tone::{SceneTokens, srgb};
 
-/// A corner of a triangle.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub(crate) struct Vertex2 {
-    /// In points of the view.
-    pub(crate) at: [f32; 2],
-    /// In pixels of the picture.
-    pub(crate) uv: [f32; 2],
-    /// sRGB, not multiplied by its opacity.
-    pub(crate) color: [u8; 4],
-}
-
-/// Triangles that share a picture or have none.
+/// Triangles that share a sheet and a picture or have none.
 #[derive(Clone, Debug)]
-pub(crate) struct Batch {
+pub(crate) struct Step {
+    /// The number of a kept sheet, or nothing for what was made for this picture.
+    pub(crate) sheet: Option<u32>,
     pub(crate) picture: Option<Arc<Picture>>,
     pub(crate) corners: Range<u32>,
+}
+
+/// The light of a scene.
+#[derive(Clone, Debug)]
+pub(crate) struct Lit {
+    /// The light that is everywhere.
+    pub(crate) everywhere: [f32; 3],
+    /// What the lamps reach.
+    pub(crate) lamps: Rc<Sheet>,
+}
+
+/// From points for which the sheets were made to points of the view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Shift {
+    pub(crate) scale: f32,
+    pub(crate) by: [f32; 2],
+}
+
+impl Default for Shift {
+    fn default() -> Shift {
+        Shift {
+            scale: 1.0,
+            by: [0.0; 2],
+        }
+    }
+}
+
+impl Shift {
+    pub(crate) fn to_view(self, at: [f32; 2]) -> [f32; 2] {
+        [
+            at[0] * self.scale + self.by[0],
+            at[1] * self.scale + self.by[1],
+        ]
+    }
+
+    fn back(self, at: [f32; 2]) -> [f32; 2] {
+        [
+            (at[0] - self.by[0]) / self.scale,
+            (at[1] - self.by[1]) / self.scale,
+        ]
+    }
+}
+
+/// What the sheets were made from.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Made {
+    camera: Camera2,
+    size: [f32; 2],
+    revision: u64,
+    tokens: u64,
+    /// The fingerprint of the selection, if the sheets have the lines around it.
+    ringed: Option<u64>,
+    /// An object that lamps see at another place.
+    moved: Option<(Id, [f32; 2])>,
 }
 
 /// A 2D scene as triangles.
@@ -36,9 +94,14 @@ pub(crate) struct Drawing2 {
     pub(crate) background: [f32; 4],
     /// The size of the view in points.
     pub(crate) size: [f32; 2],
-    pub(crate) vertices: Vec<Vertex2>,
-    pub(crate) corners: Vec<u32>,
-    pub(crate) batches: Vec<Batch>,
+    pub(crate) shift: Shift,
+    pub(crate) sheets: Vec<Rc<Sheet>>,
+    /// What was made for this picture.
+    pub(crate) fresh: Option<Rc<Sheet>>,
+    pub(crate) steps: Vec<Step>,
+    pub(crate) lit: Option<Lit>,
+    made: Made,
+    palette: Option<Rc<Palette>>,
 }
 
 /// What a view shows of a 2D scene.
@@ -58,111 +121,242 @@ const RING: f32 = 2.5;
 const RING_GAP: f32 = 2.0;
 /// The least distance of grid lines in points.
 const GRID_LEAST: f32 = 12.0;
+/// Objects of one sheet. A change makes the sheet of the object anew.
+const SHEET: usize = 256;
+/// With more selected objects the sheets have the lines around them.
+const MAX_RINGS: usize = 256;
+/// With fewer vertices each other zoom makes the sheets anew, so that thin lines keep their width.
+const FEW: usize = 20_000;
+/// How much a zoom may stretch the sheets of a larger scene.
+const STRETCH: f32 = 1.25;
+
+/// What is drawn for this picture around or instead of an object.
+#[derive(Clone, Copy, Default)]
+struct Mark {
+    ring: Option<[u8; 4]>,
+    moved: Option<[f32; 2]>,
+}
 
 impl Drawing2 {
-    pub(crate) fn new(look: &Look2<'_>) -> Drawing2 {
-        let tokens = look.tokens;
-        let mut drawing = Drawing2 {
-            background: srgb(tokens.background),
+    /// The triangles for a look, with as much as possible from those of the picture before.
+    pub(crate) fn new(look: &Look2<'_>, old: Option<&Drawing2>) -> Drawing2 {
+        let ringed = (look.selection.len() > MAX_RINGS).then(|| {
+            let print = |print: Print, id: &Id| print.text(id.as_str());
+            look.selection.iter().fold(Print::new(), print).end()
+        });
+        let made = Made {
+            camera: look.camera,
             size: look.size,
+            revision: look.scene.revision(),
+            tokens: look.tokens.print(Print::new()).end(),
+            ringed,
+            moved: look.moved.map(|(id, at)| (id.clone(), at)),
+        };
+        let old = old.filter(|old| old.serves(&made));
+        let made = Made {
+            camera: old.map_or(made.camera, |old| old.made.camera),
+            size: old.map_or(made.size, |old| old.made.size),
+            ..made
+        };
+        let palette = old
+            .and_then(|old| old.palette.clone())
+            .unwrap_or_else(|| Rc::new(Palette::new(look.tokens)));
+        let shift = made.shift(look);
+        let [left, top] = shift.back([0.0; 2]);
+        let [right, bottom] = shift.back(look.size);
+        let seen = [left, top, right, bottom];
+        let mut drawing = Drawing2 {
+            background: srgb(look.tokens.background),
+            size: look.size,
+            shift,
+            sheets: sheets(look, &made, old, (seen, &palette)),
+            lit: lit(look, &made, old, seen),
+            made,
+            palette: Some(Rc::clone(&palette)),
             ..Drawing2::default()
         };
-        drawing.grid(look);
-        for object in look.scene.from_below() {
-            let at = match look.moved {
-                Some((id, at)) if *id == object.id => at,
-                _ => object.at,
-            };
-            let middle = look.camera.to_view(at, look.size);
-            let reach = object.figure.reach() * look.camera.zoom + RING + RING_GAP;
-            let shows = (0..2).all(|axis| {
-                let size = look.size.get(axis).copied().unwrap_or(0.0);
-                let middle = middle.get(axis).copied().unwrap_or(0.0);
-                middle + reach >= 0.0 && middle - reach <= size
-            });
-            if !shows {
-                continue;
-            }
-            let place = Place {
-                middle,
-                turn: object.turn.sin_cos(),
-                zoom: look.camera.zoom,
-            };
-            let ring = if look.selection.contains(&object.id) {
-                Some(tokens.selection)
-            } else if look.hover == Some(&object.id) {
-                Some(tokens.hover)
-            } else {
-                None
-            };
-            if let Some(ring) = ring {
-                drawing.ring(object, place, bytes(srgb(ring)));
-            }
-            let [color, _] = tokens.colors(object.tone);
-            drawing.figure(object, place, bytes(srgb(color)));
-        }
+        drawing.compose(look, seen, &palette);
         drawing
     }
 
-    fn vertex(&mut self, at: [f32; 2], color: [u8; 4]) -> u32 {
-        let uv = [0.0; 2];
-        self.vertices.push(Vertex2 { at, uv, color });
-        self.vertices.len() as u32 - 1
+    /// Whether its sheets fit a picture that is made from `made`, apart from objects that changed.
+    fn serves(&self, made: &Made) -> bool {
+        let own = &self.made;
+        let count: usize = self.sheets.iter().map(|sheet| sheet.vertices.len()).sum();
+        let factor = made.camera.zoom / own.camera.zoom;
+        let zooms = if count < FEW {
+            factor == 1.0
+        } else {
+            (1.0 / STRETCH..=STRETCH).contains(&factor)
+        };
+        zooms && own.tokens == made.tokens && own.ringed == made.ringed
     }
 
-    /// Adds corners of triangles to the batch of `picture`.
-    fn push(&mut self, picture: Option<&Arc<Picture>>, corners: impl IntoIterator<Item = u32>) {
-        let from = self.corners.len() as u32;
-        self.corners.extend(corners);
-        let to = self.corners.len() as u32;
-        let number = |picture: Option<&Arc<Picture>>| picture.map(|p| p.number());
-        match self.batches.last_mut() {
-            Some(last) if number(last.picture.as_ref()) == number(picture) => {
-                last.corners.end = to;
+    /// Puts what was made for this picture between the sheets.
+    fn compose(&mut self, look: &Look2<'_>, seen: [f32; 4], palette: &Palette) {
+        let [wide, high] = look.size;
+        let mut fresh = Sheet::new([0.0, 0.0, wide, high]);
+        if self.lit.is_some() {
+            // The ground is lit too, so it has to be a figure.
+            let ground = bytes(std::mem::take(&mut self.background));
+            fresh.fan(&corners([0.0, 0.0, wide, high]), ground);
+        }
+        fresh.grid(look);
+        let marks = look.marks(self.made.ringed.is_some());
+        let mut order = vec![(None, 0..fresh.end())];
+        for (number, sheet) in self.sheets.iter().enumerate() {
+            let (first, mut from) = ((number * SHEET) as u32, 0);
+            let end = first + SHEET as u32;
+            let own = Some(number as u32);
+            for (rank, mark) in marks.range(first..end) {
+                let at = (rank - first) as usize;
+                let (Some(object), Some(&start), Some(&next)) = (
+                    look.scene.ranked(*rank),
+                    sheet.starts.get(at),
+                    sheet.starts.get(at + 1),
+                ) else {
+                    continue;
+                };
+                order.push((own, from..start));
+                from = start;
+                let begin = fresh.end();
+                let place = look.camera.place(look.size, object, mark.moved);
+                let far = object.figure.reach() * look.camera.zoom + RING + RING_GAP;
+                if fresh.reaches(place.middle, far) {
+                    if mark.moved.is_some() {
+                        fresh.object(object, place, palette.colors(object.tone)[0], mark.ring);
+                    } else if let Some(ring) = mark.ring {
+                        fresh.look.own = 255;
+                        fresh.ring(object, place, ring);
+                        fresh.look = Look::default();
+                    }
+                }
+                order.push((None, begin..fresh.end()));
+                if mark.moved.is_some() {
+                    from = next;
+                }
             }
-            _ => self.batches.push(Batch {
+            if meets(sheet.hull, seen) {
+                order.push((own, from..sheet.end()));
+            }
+        }
+        if self.shift != Shift::default() {
+            for vertex in &mut fresh.vertices {
+                vertex.at = self.shift.back(vertex.at);
+            }
+        }
+        let fresh = fresh.done();
+        for (number, corners) in order {
+            let sheet = match number {
+                Some(number) => self.sheets.get(number as usize).map(|own| &**own),
+                None => Some(&fresh),
+            };
+            let parts = sheet.into_iter().flat_map(|own| own.parts(corners.clone()));
+            self.steps.extend(parts.map(|(picture, corners)| Step {
+                sheet: number,
                 picture: picture.cloned(),
-                corners: from..to,
-            }),
+                corners,
+            }));
+        }
+        self.fresh = Some(Rc::new(fresh));
+    }
+}
+
+impl Made {
+    /// From its points to those of a view.
+    fn shift(&self, look: &Look2<'_>) -> Shift {
+        let scale = look.camera.zoom / self.camera.zoom;
+        let by = |own: f32, now: f32, before: f32, size: f32| {
+            (own - now) * look.camera.zoom + size / 2.0 - before / 2.0 * scale
+        };
+        let ([x, y], [nx, ny]) = (self.camera.center, look.camera.center);
+        Shift {
+            scale,
+            by: [
+                by(x, nx, self.size[0], look.size[0]),
+                by(y, ny, self.size[1], look.size[1]),
+            ],
         }
     }
+}
 
-    /// Fills an outline whose corners all see its first one.
-    fn fan(&mut self, outline: &[[f32; 2]], color: [u8; 4]) {
-        let first = self.vertices.len() as u32;
-        for at in outline {
-            self.vertex(*at, color);
-        }
-        let count = outline.len() as u32;
-        self.push(
-            None,
-            (2..count).flat_map(|i| [first, first + i - 1, first + i]),
-        );
+/// The part of the view for which new sheets are made: what shows, and more around it if only the
+/// camera moves.
+fn room(old: Option<&Drawing2>, made: &Made, seen: [f32; 4]) -> [f32; 4] {
+    if old.is_none_or(|old| old.made.revision != made.revision) {
+        return seen;
     }
+    let [left, top, right, bottom] = seen;
+    let (x, y) = ((right - left) / 2.0, (bottom - top) / 2.0);
+    [left - x, top - y, right + x, bottom + y]
+}
 
-    /// Draws a line through points with square ends, `width` points wide.
-    fn line(&mut self, points: &[[f32; 2]], closed: bool, width: f32, color: [u8; 4]) {
-        let half = width / 2.0;
-        let close = closed.then(|| points.first()).flatten();
-        let next = points.iter().skip(1).chain(close);
-        for (&[ax, ay], &[bx, by]) in points.iter().zip(next) {
-            let (dx, dy) = (bx - ax, by - ay);
-            let long = dx.hypot(dy);
-            if long <= 0.0 {
-                continue;
+/// The objects in sheets. Those of the picture before stay where nothing changed.
+fn sheets(
+    look: &Look2<'_>,
+    made: &Made,
+    old: Option<&Drawing2>,
+    (seen, palette): ([f32; 4], &Palette),
+) -> Vec<Rc<Sheet>> {
+    let count = look.scene.objects().len().div_ceil(SHEET);
+    let mut kept: Vec<Option<&Rc<Sheet>>> = vec![None; count];
+    if let Some(old) = old
+        && let Some(changes) = look.scene.changed(old.made.revision)
+        && old.sheets.len() == count
+    {
+        kept = old.sheets.iter().map(Some).collect();
+        for at in changes.flatten() {
+            let rank = look.scene.rank(at) as usize;
+            if let Some(sheet) = kept.get_mut(rank / SHEET) {
+                *sheet = None;
             }
-            // Longer by half the width at both ends, so that corners close.
-            let (dx, dy) = (dx / long * half, dy / long * half);
-            let corners = [
-                [ax - dx - dy, ay - dy + dx],
-                [ax - dx + dy, ay - dy - dx],
-                [bx + dx + dy, by + dy - dx],
-                [bx + dx - dy, by + dy + dx],
-            ];
-            self.fan(&corners, color);
         }
     }
+    let room = room(old, made, seen);
+    let sheet = |(number, kept): (usize, Option<&Rc<Sheet>>)| {
+        if let Some(kept) = kept.filter(|own| own.shows(seen)) {
+            return Rc::clone(kept);
+        }
+        let mut sheet = Sheet::new(room);
+        for rank in number * SHEET..(number + 1) * SHEET {
+            let Some(object) = look.scene.ranked(rank as u32) else {
+                break;
+            };
+            sheet.starts.push(sheet.end());
+            let place = made.camera.place(made.size, object, None);
+            let far = object.figure.reach() * made.camera.zoom + RING + RING_GAP;
+            if sheet.reaches(place.middle, far) {
+                let selected = made.ringed.is_some() && look.selection.contains(&object.id);
+                let ring = selected.then(|| bytes(srgb(look.tokens.selection)));
+                sheet.object(object, place, palette.colors(object.tone)[0], ring);
+            }
+        }
+        sheet.starts.push(sheet.end());
+        Rc::new(sheet.done())
+    };
+    kept.into_iter().enumerate().map(sheet).collect()
+}
 
+/// The light of the scene. What the lamps reach stays while only the camera moves.
+fn lit(look: &Look2<'_>, made: &Made, old: Option<&Drawing2>, seen: [f32; 4]) -> Option<Lit> {
+    let lighting = look.scene.lighting()?;
+    let same = |old: &&Drawing2| old.made.revision == made.revision && old.made.moved == made.moved;
+    let kept = old.filter(same).and_then(|old| old.lit.as_ref());
+    let kept = kept.map(|lit| &lit.lamps).filter(|own| own.shows(seen));
+    Some(Lit {
+        everywhere: lighting.everywhere.map(|part| part.clamp(0.0, 1.0)),
+        lamps: kept.map_or_else(
+            || {
+                let mut sheet = Sheet::new(room(old, made, seen));
+                sheet.lamps(look, (made.camera, made.size), lighting);
+                Rc::new(sheet.done())
+            },
+            Rc::clone,
+        ),
+    })
+}
+
+impl Sheet {
     fn grid(&mut self, look: &Look2<'_>) {
         let Some(distance) = look.scene.grid_distance() else {
             return;
@@ -198,142 +392,53 @@ impl Drawing2 {
             }
         }
     }
-
-    fn figure(&mut self, object: &Object2, place: Place, color: [u8; 4]) {
-        match &object.figure {
-            Figure::Circle { radius } => self.fan(&place.circle(*radius), color),
-            Figure::Box {
-                width,
-                height,
-                corner,
-            } => self.fan(&place.rounded([*width, *height], *corner), color),
-            Figure::Polygon(polygon) => {
-                let first = self.vertices.len() as u32;
-                for corner in polygon.corners() {
-                    self.vertex(place.at(*corner), color);
-                }
-                let corners = polygon.triangles().as_flattened();
-                self.push(None, corners.iter().map(|i| first + i));
-            }
-            Figure::Line { points, width } => {
-                let points: Vec<_> = points.iter().map(|p| place.at(*p)).collect();
-                self.line(&points, false, (width * place.zoom).max(1.0), color);
-            }
-            Figure::Sprite {
-                picture,
-                part: [left, top, wide, high],
-                width,
-                height,
-                mirrored,
-            } => {
-                let first = self.vertices.len() as u32;
-                let (x, y) = (width / 2.0, height / 2.0);
-                let x = if *mirrored { -x } else { x };
-                let (u, v) = (*left as f32, *top as f32);
-                let (right, bottom) = (u + *wide as f32, v + *high as f32);
-                let corners = [
-                    ([-x, -y], [u, v]),
-                    ([x, -y], [right, v]),
-                    ([x, y], [right, bottom]),
-                    ([-x, y], [u, bottom]),
-                ];
-                for (corner, uv) in corners {
-                    let at = place.at(corner);
-                    let color = [255; 4];
-                    self.vertices.push(Vertex2 { at, uv, color });
-                }
-                self.push(Some(picture), [0, 1, 2, 0, 2, 3].map(|i| first + i));
-            }
-        }
-    }
-
-    /// The line around an object that is selected or under the pointer.
-    fn ring(&mut self, object: &Object2, place: Place, color: [u8; 4]) {
-        let gap = (RING_GAP + RING / 2.0) / place.zoom;
-        match &object.figure {
-            Figure::Circle { radius } => {
-                self.line(&place.circle(radius + gap), true, RING, color);
-            }
-            Figure::Box {
-                width,
-                height,
-                corner,
-            } => {
-                let size = [width + 2.0 * gap, height + 2.0 * gap];
-                let outline = place.rounded(size, corner + gap);
-                self.line(&outline, true, RING, color);
-            }
-            Figure::Sprite { width, height, .. } => {
-                let size = [width + 2.0 * gap, height + 2.0 * gap];
-                self.line(&place.rounded(size, 0.0), true, RING, color);
-            }
-            Figure::Polygon(polygon) => {
-                let corners = polygon.corners().iter();
-                let outline: Vec<_> = corners.map(|p| place.at(*p)).collect();
-                self.line(&outline, true, 2.0 * (RING + RING_GAP), color);
-            }
-            Figure::Line { points, width } => {
-                let points: Vec<_> = points.iter().map(|p| place.at(*p)).collect();
-                let width = width * place.zoom + 2.0 * (RING + RING_GAP);
-                self.line(&points, false, width, color);
-            }
-        }
-    }
 }
 
-/// Where an object is in the view.
-#[derive(Clone, Copy)]
-struct Place {
-    middle: [f32; 2],
-    /// Sine and cosine of the turn.
-    turn: (f32, f32),
-    zoom: f32,
-}
-
-impl Place {
-    fn at(self, [x, y]: [f32; 2]) -> [f32; 2] {
-        let (sin, cos) = self.turn;
-        [
-            self.middle[0] + (x * cos - y * sin) * self.zoom,
-            self.middle[1] + (x * sin + y * cos) * self.zoom,
-        ]
-    }
-
-    /// Enough parts that a circle of this radius looks round.
-    fn parts(self, radius: f32) -> u32 {
-        let points = radius * self.zoom;
-        ((points.max(0.0).sqrt() * 5.0) as u32).clamp(8, 128)
-    }
-
-    fn circle(self, radius: f32) -> Vec<[f32; 2]> {
-        let parts = self.parts(radius);
-        (0..parts)
-            .map(|part| {
-                let (sin, cos) = (TAU * part as f32 / parts as f32).sin_cos();
-                self.at([cos * radius, sin * radius])
-            })
-            .collect()
-    }
-
-    /// The outline of a rectangle with round corners.
-    fn rounded(self, [width, height]: [f32; 2], corner: f32) -> Vec<[f32; 2]> {
-        let corner = corner.clamp(0.0, width.min(height) / 2.0);
-        let (x, y) = (width / 2.0 - corner, height / 2.0 - corner);
-        let steps = if corner * self.zoom < 0.5 {
-            0
+impl Look2<'_> {
+    /// The objects with something of their own in this picture, by their rank from below.
+    /// `ringed` says that the lines around the selection are there already.
+    fn marks(&self, ringed: bool) -> BTreeMap<u32, Mark> {
+        let mut marks: BTreeMap<u32, Mark> = BTreeMap::new();
+        let rank = |id: &Id| {
+            let at = self.scene.place_of(id)?;
+            Some(self.scene.rank(at as u32))
+        };
+        let color = |color| Some(bytes(srgb(color)));
+        if let Some(rank) = self.hover.and_then(rank) {
+            marks.entry(rank).or_default().ring = color(self.tokens.hover);
+        }
+        if ringed {
+            if self.hover.is_some_and(|id| self.selection.contains(id)) {
+                marks.clear();
+            }
         } else {
-            self.parts(corner).div_ceil(4)
-        };
-        let quarter = |(turn, x, y): (f32, f32, f32)| {
-            (0..=steps).map(move |step| {
-                let angle = TAU / 4.0 * (turn + step as f32 / steps.max(1) as f32);
-                let (sin, cos) = angle.sin_cos();
-                self.at([x + cos * corner, y + sin * corner])
-            })
-        };
-        [(0.0, x, y), (1.0, -x, y), (2.0, -x, -y), (3.0, x, -y)]
-            .into_iter()
-            .flat_map(quarter)
-            .collect()
+            for rank in self.selection.iter().filter_map(rank) {
+                marks.entry(rank).or_default().ring = color(self.tokens.selection);
+            }
+        }
+        if let Some((id, at)) = self.moved
+            && let Some(rank) = rank(id)
+        {
+            let mark = marks.entry(rank).or_default();
+            mark.moved = Some(at);
+            if ringed && self.selection.contains(id) {
+                mark.ring = color(self.tokens.selection);
+            }
+        }
+        marks
     }
 }
+
+impl Camera2 {
+    /// Where an object is in a view of this size, also while it is moved.
+    fn place(&self, size: [f32; 2], object: &Object2, moved: Option<[f32; 2]>) -> Place {
+        Place {
+            middle: self.to_view(moved.unwrap_or(object.at), size),
+            turn: object.turn.sin_cos(),
+            zoom: self.zoom,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

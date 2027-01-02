@@ -52,8 +52,10 @@ impl EffectPainter for ScenePainter {
             self.gpu = Some((key, Gpu::new(f.device, f.queue)));
         }
         if let Some((_, gpu)) = &mut self.gpu {
-            let painted = gpu.paint(f, &wanted);
-            self.stage.0.borrow_mut().painted += painted;
+            let [painted, shadows] = gpu.paint(f, &wanted);
+            let mut stage = self.stage.0.borrow_mut();
+            stage.painted += painted;
+            stage.shadows += shadows;
         }
     }
 

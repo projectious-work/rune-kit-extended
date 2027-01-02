@@ -62,6 +62,10 @@ messages! {
     turn: "Turn", "Drehen";
     /// Dragging moves the look.
     pan: "Pan", "Schwenken";
+    /// The tool that flies through the scene.
+    fly: "Fly", "Fliegen";
+    /// How to fly.
+    fly_how: "Drag, or press Alt with an arrow key, to look around; W, A, S, D go, E and Q rise and sink", "Ziehen oder Alt mit einer Pfeiltaste zum Umsehen; W, A, S, D gehen, E und Q steigen und sinken";
     /// The tool that moves the selected object.
     move_tool: "Move", "Verschieben";
     /// The tool that measures.

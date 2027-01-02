@@ -16,6 +16,9 @@ const TURN: f32 = 0.008;
 const TURN_KEY: f32 = 0.15;
 /// How far an arrow key with Shift moves the look, in points.
 const PAN_KEY: f32 = 44.0;
+/// How far a key flies, as a part of the distance to the target, and how much more with Shift.
+const FLY_KEY: f32 = 0.06;
+const FLY_FAST: f32 = 4.0;
 /// How near a press has to be to an arrow, in points.
 const ARROW_NEAR: f32 = 10.0;
 
@@ -92,10 +95,14 @@ impl<S: 'static> Link<S> {
             if d.dx.hypot(d.dy) < SLOP {
                 return;
             }
+            if self.guided {
+                return;
+            }
             // Shift turns one way of dragging into the other.
             let own = (self.get)(s).tool;
             let tool = match (own == Tool::Pan, tx.mods().shift) {
                 (true, false) | (false, true) => Tool::Pan,
+                _ if own == Tool::Fly => Tool::Fly,
                 _ => Tool::Turn,
             };
             (self.get_mut)(s).hold = Hold3::Look([d.start_x, d.start_y], tool);
@@ -105,6 +112,11 @@ impl<S: 'static> Link<S> {
                 let way = [at[0] - last[0], at[1] - last[1]];
                 self.change_camera(s, tx, |camera, size| match tool {
                     Tool::Pan => camera.pan([-way[0], -way[1]], size),
+                    Tool::Fly => {
+                        // What is as far as the target stays under the pointer.
+                        let turn = camera.unit(size) / camera.distance;
+                        camera.turn_head(way[0] * turn, way[1] * turn);
+                    }
                     _ => camera.orbit(-way[0] * TURN, way[1] * TURN),
                 });
                 (self.get_mut)(s).hold = Hold3::Look(at, tool);
@@ -166,7 +178,7 @@ impl<S: 'static> Link<S> {
             Key::Right => [1.0, 0.0],
             Key::Up => [0.0, 1.0],
             Key::Down => [0.0, -1.0],
-            Key::Text(t) => return self.letter(s, t.as_str(), tx),
+            Key::Text(t) => return self.letter(s, t.as_str(), mods.shift, tx),
             Key::Enter => {
                 let Some(id) = (self.get)(s).shared.current.clone() else {
                     return false;
@@ -180,8 +192,21 @@ impl<S: 'static> Link<S> {
             }
             _ => return false,
         };
+        if self.flying(s) {
+            self.change_camera(s, tx, |camera, _| {
+                if mods.alt {
+                    camera.turn_head(-way[0] * TURN_KEY, way[1] * TURN_KEY);
+                } else {
+                    fly(camera, [way[0], 0.0, way[1]], mods.shift);
+                }
+            });
+            return true;
+        }
         if mods.alt {
             return self.nudge(s, way, mods.shift, tx);
+        }
+        if self.guided {
+            return false;
         }
         self.change_camera(s, tx, |camera, size| {
             if mods.shift {
@@ -193,7 +218,30 @@ impl<S: 'static> Link<S> {
         true
     }
 
-    fn letter(&self, s: &mut S, letter: &str, tx: &mut Tx) -> bool {
+    /// Whether keys and wheel fly.
+    fn flying(&self, s: &S) -> bool {
+        (self.get)(s).tool == Tool::Fly && !self.guided
+    }
+
+    fn letter(&self, s: &mut S, letter: &str, fast: bool, tx: &mut Tx) -> bool {
+        if self.guided {
+            return false;
+        }
+        if self.flying(s) {
+            let way = match letter.to_lowercase().as_str() {
+                "w" => Some([0.0, 0.0, 1.0]),
+                "s" => Some([0.0, 0.0, -1.0]),
+                "a" => Some([-1.0, 0.0, 0.0]),
+                "d" => Some([1.0, 0.0, 0.0]),
+                "e" => Some([0.0, 1.0, 0.0]),
+                "q" => Some([0.0, -1.0, 0.0]),
+                _ => None,
+            };
+            if let Some(way) = way {
+                self.change_camera(s, tx, |camera, _| fly(camera, way, fast));
+                return true;
+            }
+        }
         match letter {
             "+" | "=" => self.change_camera(s, tx, |camera, _| camera.zoom(ZOOM)),
             "-" => self.change_camera(s, tx, |camera, _| camera.zoom(1.0 / ZOOM)),
@@ -205,6 +253,20 @@ impl<S: 'static> Link<S> {
             _ => return false,
         }
         true
+    }
+
+    /// Goes nearer to what the view shows above 1, and farther away below.
+    fn nearer(&self, s: &mut S, factor: f32, tx: &mut Tx) {
+        let flies = self.flying(s);
+        self.change_camera(s, tx, |camera, _| {
+            if flies {
+                // The distance stays, so that every step is as long as the one before.
+                let part = 1.0 - 1.0 / factor.max(0.1);
+                camera.go([0.0, 0.0, part * camera.distance]);
+            } else {
+                camera.zoom(factor);
+            }
+        });
     }
 
     /// Asks to move the selected object by one step: along x or z, or along y with Shift.
@@ -250,19 +312,26 @@ impl<S: 'static> Link<S> {
             })
             .on_drag(move |s: &mut S, d: &mut Drag, tx| drag.drag(s, d, &drag_kit, tx))
             .on_wheel(move |s: &mut S, e: WheelEvent, tx| {
-                if !takes_wheel(&(wheel.get)(s).shared.key, &e, tx) {
+                if wheel.guided || !takes_wheel(&(wheel.get)(s).shared.key, &e, tx) {
                     return false;
                 }
                 let factor = (e.dy * 0.004).clamp(-1.0, 1.0).exp();
-                wheel.change_camera(s, tx, |camera, _| camera.zoom(factor));
+                wheel.nearer(s, factor, tx);
                 true
             })
             .on_magnify(move |s: &mut S, e: MagnifyEvent, tx| {
-                pinch.change_camera(s, tx, |camera, _| camera.zoom(1.0 + e.delta));
-                true
+                if !pinch.guided {
+                    pinch.nearer(s, 1.0 + e.delta, tx);
+                }
+                !pinch.guided
             })
             .on_key(move |s: &mut S, event, tx| keys.key(s, event, &key_kit, tx))
     }
+}
+
+fn fly(camera: &mut Camera3, way: [f32; 3], fast: bool) {
+    let step = camera.distance * FLY_KEY * if fast { FLY_FAST } else { 1.0 };
+    camera.go(way.map(|part| part * step));
 }
 
 fn along(mut place: [f32; 3], axis: Axis, by: f32) -> [f32; 3] {

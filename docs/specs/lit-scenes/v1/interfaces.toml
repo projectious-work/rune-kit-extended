@@ -1,0 +1,47 @@
+# Interface catalog of lit-scenes (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[surface]
+Material = "new(); each takes and gives a Material: color([f32; 4]), picture(Arc<Picture>), directions(Arc<Picture>), relief(f32), rough(f32), metal(f32), surface(Arc<Picture>), glow([f32; 3]), glow_picture(Arc<Picture>), cut_out(below: f32), tiles([f32; 2])"
+Object3 = "material(impl Into<Arc<Material>>), white(); fields material, posture"
+Mesh = "with_uvs(Vec<[f32; 2]>), with_colors(Vec<[u8; 4]>), in the order of the corners given to new; both -> Result<Mesh, SceneError>"
+
+[light]
+Lighting = "{ sun, sky, ground, around, lamps, exposure, shows_sky, haze }; new(), night(), sun(Option<Sun>), lamp(Lamp), with_sky(), with_haze(distance: f32)"
+Sun = "{ toward, color, strength, shadows, reach }; new(toward)"
+Lamp = "{ at, color, strength, reach, spot, shadows }; new(at, strength, reach), color([f32; 3]), spot(along, angle), shadows()"
+Spot = "{ along, angle, soft }"
+Scene3 = "set_lighting(Option<Lighting>) -> Result<(), SceneError>, lit(Lighting) -> Result<Scene3, SceneError>, lighting(), set_sprites(Vec<Sprites>) -> Result<(), SceneError>, sprites()"
+
+[sprites]
+Sprite3 = "{ at, size, turn, color }"
+Sprites = "new(Vec<Sprite3>, Option<Arc<Picture>>, glow: bool) -> Result<_, SceneError>, all()"
+
+[stage]
+Stage = "shadows_painted() -> u64"
+
+[limits]
+MAX_LAMPS = 256
+MAX_SHADOW_FACES = 12
+MAX_SPRITES = 200000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]
+
+# What the names mean. Lengths are in units of the scene, angles in radians, and colors in sRGB from 0 to 1.
+[meaning]
+Material = "new(): white, rough 0.6, no metal, relief 1, no glow, no cut-out, tiles 1 and 1. rough goes from 0 (a mirror) to 1 (chalk), metal from 0 to 1. directions is a picture as in glTF: x to the right, y up, z outward. In surface, red is how much light from all sides arrives, green is multiplied by rough and blue by metal. glow may be above 1. tiles: how often pictures repeat to the right and down."
+Object3 = "white() gives the object the color white, so that material and corners show as they are. Without a material its surface is that of Material::new()."
+with_uvs = "one place for each corner, from 0 to 1, first to the right and then down"
+with_colors = "one color for each corner in sRGB; the opacity does not count"
+Lighting = "new(): a sun from [0.45, 0.8, 0.4] with shadows, sky [0.72, 0.82, 0.95], ground [0.5, 0.46, 0.42], around 0.5, exposure 1, no lamps, no sky shown, no haze. night(): no sun, sky [0.2, 0.26, 0.4], ground [0.1, 0.1, 0.13], around 0.35, the rest as new(). sky and ground are the light from above and below, around is how bright both are. All light and all glow is multiplied by exposure. What is then brighter than 0.76 of full light is pressed softly below 1. Lighting::default() is new()."
+haze = "At a distance d, measured along the direction of the view, the part exp(-2 d / haze) of the own color is left, the rest is the background."
+Sun = "new(): white, strength 1, with shadows, without an end. toward points from the scene to the sun; its length does not count. reach: how far from the camera its shadows show; nothing means the whole scene. Without perspective its shadows always show in the whole scene."
+Lamp = "new(): white, everywhere, without shadows. At the distance d it lights with strength * (1 - (d / reach)^4)^2 / d^2, and from reach on not at all. 1 at the distance 1 lights as the sun with strength 1, without the part for reach."
+Spot = "along: where it shines to, its length does not count. angle: half of the opening, from 0.01 to below 1.55. soft: which part of it is the soft edge, from 0 to 1; spot() sets 0.2."
+Sprite3 = "at: its middle; size: height and width; turn: in the plane of the view; color: with opacity, multiplied by the picture"
+Sprites = "without a picture they are soft round dots. glow: they add their light to what is behind them, else they cover it. MAX_SPRITES holds for one list and for all lists of a scene together."
+shadows_painted = "how many pictures of shadows all scenes of the stage painted since it was made: up to three for the sun, one for a spot, six for a lamp"
+refused = "bad_number: not finite or beyond 1e6. limit_exceeded: more lamps or sprites than the limit. bad_shape: a negative light or color, a direction without length, a reach or haze not above zero, an angle outside of its range, a list that does not have one entry for each corner."

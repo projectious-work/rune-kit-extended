@@ -1,0 +1,31 @@
+slug = "free-cameras"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-156"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The tool Fly"
+caption = "Help for the keys stands in the scene."
+alt = "A courtyard with walking figures. The tool Fly is chosen in the toolbar, and a line of help in the scene names the keys."
+file = "design/courtyard-fly.png"
