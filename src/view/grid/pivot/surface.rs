@@ -109,7 +109,7 @@ fn part(
 /// Give it room to grow into: it takes the size its parent gives it.
 #[must_use = "build gives the element"]
 pub struct PivotView<S, R> {
-    link: Link<S, R>,
+    pub(super) link: Link<S, R>,
     name: String,
     format: Option<Format>,
     shared: bool,
@@ -257,12 +257,17 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
         self.table(s, kit)
     }
 
-    fn table(self, s: &S, kit: &Kit) -> El {
-        let state = (self.link.get)(s);
+    pub(super) fn sizes(&self, kit: &Kit) -> Sizes {
         let mut sizes = cells::sizes(kit);
         if self.shared {
             sizes.shared_below = kit.ext::<Design>().breakpoint.small;
         }
+        sizes
+    }
+
+    fn table(self, s: &S, kit: &Kit) -> El {
+        let state = (self.link.get)(s);
+        let sizes = self.sizes(kit);
         let room = [measures(kit).size.content, measures(kit).size.reading];
         let levels = state.pivot().fields(PivotAxis::Columns).len();
         let sides = sides(state, sizes);
@@ -823,7 +828,7 @@ fn drill<S: 'static, R: RowSource + 'static>(link: &Link<S, R>, s: &mut S, tx: &
 }
 
 /// Scrolls so that the cursor is in view beside the headers.
-fn reveal(state: &mut PivotState, sizes: Sizes, tx: &mut Tx) {
+pub(super) fn reveal(state: &mut PivotState, sizes: Sizes, tx: &mut Tx) {
     if state.viewport[0] <= 0.0 {
         return;
     }

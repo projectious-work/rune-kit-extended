@@ -159,6 +159,13 @@ impl<S: 'static> MapView<S> {
         self
     }
 
+    /// How the state is reached.
+    #[cfg(feature = "marks")]
+    #[allow(clippy::type_complexity)] // Two functions, as the host gave them.
+    pub(super) fn ways(&self) -> (fn(&S) -> &MapState, fn(&mut S) -> &mut MapState) {
+        (self.link.get, self.link.get_mut)
+    }
+
     /// The element.
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);

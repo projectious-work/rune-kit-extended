@@ -41,6 +41,8 @@ mod grid_formats;
 mod legible;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "patterns")]
@@ -130,6 +132,8 @@ pub(in crate::view) use legible::under_words;
 pub(in crate::view) use legible::{edged, edged_as, ink_on, whole_copy};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
+#[cfg(feature = "marks")]
+pub use marks::MarkTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
 #[cfg(feature = "patterns")]

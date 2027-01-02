@@ -724,6 +724,16 @@ impl ChartState {
         }
     }
 
+    /// Makes a value the current one and shows it.
+    #[cfg(feature = "marks")]
+    pub(super) fn show_value(&mut self, series: &Id, index: usize) {
+        self.current = Some(Current {
+            series: series.clone(),
+            index,
+        });
+        self.show_current();
+    }
+
     /// Extends the selection from the current item to the next one. Whether the selection
     /// changed.
     pub(super) fn extend(&mut self, step: Step) -> bool {

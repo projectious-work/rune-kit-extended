@@ -16,6 +16,8 @@ mod grip;
 mod landing;
 mod library_panel;
 mod look_panel;
+#[cfg(feature = "marks")]
+mod marked;
 mod menu;
 mod object;
 mod overview;

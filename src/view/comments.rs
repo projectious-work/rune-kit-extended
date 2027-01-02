@@ -10,6 +10,7 @@ mod state;
 mod story;
 mod view;
 
+#[cfg(any(feature = "canvas", feature = "editors"))]
 pub(in crate::view) use badge::COMMENT;
 pub use badge::CommentBadge;
 pub use state::{Comment, CommentFilter, CommentLimits, CommentThread, CommentsState};

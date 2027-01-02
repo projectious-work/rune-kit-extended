@@ -18,6 +18,8 @@ mod link;
 mod looks;
 mod painter;
 mod pivot;
+#[cfg(feature = "marks")]
+mod places;
 mod saved;
 mod state;
 mod surface;
@@ -37,6 +39,10 @@ pub use looks::{ColumnGroup, PINNED_ROWS};
 #[cfg(feature = "stories")]
 pub(in crate::view) use pivot::story as story_pivot;
 pub use pivot::{PivotEvent, PivotFields, PivotState, PivotTarget, PivotView};
+#[cfg(feature = "marks")]
+pub(in crate::view) use pivot::{PivotPlace, PivotPlaces};
+#[cfg(feature = "marks")]
+pub(in crate::view) use places::GridCells;
 pub use saved::{SavedViewEvent, SavedViews};
 pub use state::{DataGridEvent, DataGridState};
 pub use surface::DataGrid;

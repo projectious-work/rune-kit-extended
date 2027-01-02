@@ -47,7 +47,7 @@ use super::ChemistryMessages;
 use super::ChessMessages;
 #[cfg(feature = "chords")]
 use super::ChordMessages;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 use super::CommentMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
@@ -59,10 +59,14 @@ use super::ExportMessages;
 use super::GraphMessages;
 #[cfg(feature = "data-grid")]
 use super::GridTexts;
+#[cfg(feature = "latex")]
+use super::LatexMessages;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
 #[cfg(feature = "maps")]
 use super::MapMessages;
+#[cfg(feature = "marks")]
+use super::MarkMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
@@ -154,7 +158,7 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
@@ -163,9 +167,13 @@ mod export;
 #[cfg(feature = "data-grid")]
 mod grid;
 mod labels;
+#[cfg(feature = "latex")]
+mod latex;
 mod library;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "math")]
 mod math_input;
 #[cfg(feature = "patterns")]
@@ -275,10 +283,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(BibliographyMessages::german());
     #[cfg(feature = "chemistry")]
     let kit = kit.with_ext(ChemistryMessages::german());
-    #[cfg(feature = "editors")]
-    let kit = kit
-        .with_ext(CommentMessages::german())
-        .with_ext(EditorMessages::german());
+    let kit = german_documents(kit);
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]
@@ -325,5 +330,20 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    kit
+}
+
+/// The texts of what one reads, writes and marks.
+fn german_documents(kit: Kit) -> Kit {
+    #[cfg(feature = "editors")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(EditorMessages::german());
+    #[cfg(feature = "marks")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(MarkMessages::german());
+    #[cfg(feature = "latex")]
+    let kit = kit.with_ext(LatexMessages::german());
     kit
 }

@@ -1,6 +1,8 @@
 //! [`TopologyView`]: systems, their groups, connections and states (`topology-view@v2`).
 
 mod editing;
+#[cfg(feature = "marks")]
+mod marked;
 
 use crate::view::tokens::Readable;
 use std::cell::RefCell;

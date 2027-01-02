@@ -66,6 +66,8 @@ math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-pars
 algorithms = ["math"]
 biology = ["charts-core"]
 chords = ["patterns"]
+marks = ["patterns", "dep:jiff", "dep:serde_json"]
+latex = ["math", "viewers", "rune-kit/code-editor"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -151,6 +153,8 @@ required-features = [
     "biology",
     "bibliography",
     "chords",
+    "marks",
+    "latex",
     "stories",
     "theme-projectious",
     "themes",

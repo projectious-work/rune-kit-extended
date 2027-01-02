@@ -25,12 +25,14 @@ const SPOKEN: usize = 2_000;
 const MARKED: f32 = 0.3;
 
 type Handler<S> = Rc<dyn Fn(&mut S, PageViewEvent, &mut Tx)>;
+type Placed<S> = Rc<dyn Fn(&mut S, usize, [f32; 2], &mut Tx)>;
 
-struct Link<S> {
+pub(in crate::view) struct Link<S> {
     key: Rc<str>,
-    get: fn(&S) -> &PageViewState,
+    pub(in crate::view) get: fn(&S) -> &PageViewState,
     get_mut: fn(&mut S) -> &mut PageViewState,
     emit: Option<Handler<S>>,
+    place: Option<Placed<S>>,
 }
 
 impl<S> Clone for Link<S> {
@@ -38,6 +40,7 @@ impl<S> Clone for Link<S> {
         Link {
             key: Rc::clone(&self.key),
             emit: self.emit.clone(),
+            place: self.place.clone(),
             ..*self
         }
     }
@@ -95,6 +98,31 @@ impl<S: 'static> Link<S> {
         }
     }
 
+    /// Shows a place of a page, which is this share of its height below its top.
+    pub(in crate::view) fn show(&self, s: &mut S, page: usize, top: f32, tx: &mut Tx) {
+        self.go(s, page, tx);
+        let state = (self.get)(s);
+        let size = state.document().pages().get(page);
+        let Some(size) = size.filter(|_| !state.text_only) else {
+            return;
+        };
+        let down = top * size.height * state.share() - state.window[1] / 3.0;
+        if down > 0.0 {
+            let y = state.place(page) + f64::from(down);
+            self.move_to(s, None, y, tx);
+        }
+    }
+
+    /// The key of the picture of a page.
+    pub(in crate::view) fn paper(&self, page: usize) -> String {
+        format!("{}/paper/{page}", self.key)
+    }
+
+    /// The key of the text of a page.
+    pub(in crate::view) fn article(&self, page: usize) -> String {
+        format!("{}/article/{page}", self.key)
+    }
+
     fn step(&self, s: &mut S, back: bool, tx: &mut Tx) {
         let page = (self.get)(s).page();
         self.go(
@@ -146,6 +174,40 @@ impl<S: 'static> Link<S> {
         self.move_to(s, Some(x), y, tx);
     }
 
+    /// Brings the place into view that the host shows.
+    fn show_place(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        state.goes = false;
+        let Some((page, areas)) = &state.place else {
+            return;
+        };
+        let (page, top) = (*page, areas.iter().map(|area| area[1]));
+        let top = top.fold(f32::INFINITY, f32::min);
+        self.show(s, page, if top.is_finite() { top } else { 0.0 }, tx);
+    }
+
+    /// The user chose a place of a page, in shares of it.
+    fn placed(&self, s: &mut S, page: usize, at: [f32; 2], tx: &mut Tx) {
+        if let Some(place) = &self.place {
+            place(s, page, at.map(|v| v.clamp(0.0, 1.0)), tx);
+        }
+    }
+
+    /// The place in the upper part of the window, for someone without a pointer.
+    fn place_in_view(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let state = (self.get)(s);
+        let page = state.page();
+        let size = state.document().pages().get(page);
+        let Some(size) = size.filter(|_| self.place.is_some() && !state.text_only) else {
+            return false;
+        };
+        let high = f64::from(size.height * state.share()).max(1.0);
+        let third = f64::from(state.window[1]) / 3.0;
+        let down = (state.offset + third - state.place(page)) / high;
+        self.placed(s, page, [0.5, down as f32], tx);
+        true
+    }
+
     /// Enter searches a new text and goes on in the matches of the same.
     fn search(&self, s: &mut S, back: bool, tx: &mut Tx) {
         let state = (self.get_mut)(s);
@@ -175,6 +237,7 @@ impl<S: 'static> Link<S> {
                 Key::Right => self.step(s, false, tx),
                 Key::Home => self.go(s, 0, tx),
                 Key::End => self.go(s, usize::MAX, tx),
+                Key::Enter => return self.place_in_view(s, tx),
                 // The rest scrolls.
                 _ => return false,
             }
@@ -239,6 +302,7 @@ impl<S: 'static> PageView<S> {
                 get: state,
                 get_mut: state_mut,
                 emit: None,
+                place: None,
             },
             label: label.into(),
             notice: None,
@@ -250,6 +314,24 @@ impl<S: 'static> PageView<S> {
     pub fn on_event(mut self, f: impl Fn(&mut S, PageViewEvent, &mut Tx) + 'static) -> PageView<S> {
         self.link.emit = Some(Rc::new(f));
         self
+    }
+
+    /// Reports a place of a page that the user chose with a double press, or with a press while Cmd or
+    /// Ctrl is held: the page, from 0, and the place from its left and top edge in shares of it. Enter
+    /// chooses the place in the upper part of the window. A host leads from there to the source of the
+    /// page, for example.
+    pub fn on_place(
+        mut self,
+        f: impl Fn(&mut S, usize, [f32; 2], &mut Tx) + 'static,
+    ) -> PageView<S> {
+        self.link.place = Some(Rc::new(f));
+        self
+    }
+
+    /// How to find and show its pages.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn link(&self) -> Link<S> {
+        self.link.clone()
     }
 
     /// Offers a search, which the host does.
@@ -301,6 +383,7 @@ impl<S: 'static> PageView<S> {
             parts.push(needs);
         }
         parts.extend(arrives(link, state));
+        parts.extend(places(link, state));
         col()
             .key(link.key.to_string())
             .grow(1.0)
@@ -336,6 +419,38 @@ fn needs<S: 'static>(link: &Link<S>, state: &PageViewState, gap: f32) -> Option<
             asks.act(s, tx, PageViewState::need);
         });
     Some(element)
+}
+
+/// Brings the place into view that the host shows.
+fn places<S: 'static>(link: &Link<S>, state: &PageViewState) -> Option<El> {
+    let laid_out = state.goes && state.window != [0.0; 2];
+    let shows = link.clone();
+    laid_out.then(|| {
+        el().key(format!("{}/place/{}", link.key, state.places))
+            .absolute(0.0, 0.0)
+            .on_mount(move |s: &mut S, tx: &mut Tx| shows.show_place(s, tx))
+    })
+}
+
+/// The areas of that place on one page.
+fn place_marks(
+    state: &PageViewState,
+    page: usize,
+    [w, h]: [f32; 2],
+    tokens: &ViewerTokens,
+    line: f32,
+) -> Vec<El> {
+    let place = state.place.as_ref().filter(|(at, _)| *at == page);
+    let air = 2.0 * line;
+    let areas = place.into_iter().flat_map(|(_, areas)| areas);
+    let mark = |[x, y, wide, high]: &[f32; 4]| {
+        // The line around it leaves the letters free.
+        el().absolute(x * w - air, y * h - air)
+            .size(wide * w + 2.0 * air, high * h + 2.0 * air)
+            .fill(tokens.search_current.alpha(MARKED))
+            .border(line, tokens.search_current)
+    };
+    areas.map(mark).collect()
 }
 
 /// Brings the first match of a search into view, once the host has answered.
@@ -439,18 +554,18 @@ fn page<S: 'static>(
     let name = page_name(state, messages, at);
     let tokens = kit.ext::<ViewerTokens>();
     let paper = col()
+        .key(link.paper(at))
         .size(w, h)
         .fill(tokens.paper)
         .clip_soft(0.0)
         .border(measures(kit).shape.line, kit.c.border_base);
     let paper = match state.content(at) {
-        Some(Loadable::Ready(content)) => sheet(paper, content, name).children(marks(
-            state,
-            at,
-            [w, h],
-            &tokens,
-            measures(kit).shape.line_strong,
-        )),
+        Some(Loadable::Ready(content)) => {
+            let line = measures(kit).shape.line_strong;
+            sheet(paper, content, name)
+                .children(marks(state, at, [w, h], &tokens, line))
+                .children(place_marks(state, at, [w, h], &tokens, line))
+        }
         Some(Loadable::Failed(reason)) => paper
             .fill(kit.c.bg_base)
             .items_center()
@@ -462,6 +577,20 @@ fn page<S: 'static>(
             .items_center()
             .justify_center()
             .child(StatePanel::loading(format!("{}/wait/{at}", link.key)).build(kit)),
+    };
+    let paper = match &link.place {
+        Some(_) => {
+            let chooses = link.clone();
+            paper.on_press(move |s: &mut S, tx: &mut Tx| {
+                let mods = tx.mods();
+                let chosen = tx.press_clicks() == 2 || mods.cmd || mods.ctrl;
+                if let Some(point) = tx.press_point().filter(|_| chosen) {
+                    let share = [point.x / point.w.max(1.0), point.y / point.h.max(1.0)];
+                    chooses.placed(s, at, share, tx);
+                }
+            })
+        }
+        None => paper,
     };
     col()
         .w_full()
@@ -584,7 +713,7 @@ fn words<S: 'static>(
     };
     let keys = link.clone();
     let article = col()
-        .key(format!("{}/article/{at}", link.key))
+        .key(link.article(at))
         .role("article")
         .label(page_name(state, messages, at))
         .w_full()

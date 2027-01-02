@@ -214,6 +214,12 @@ impl Layout {
         Ok(layout)
     }
 
+    /// The length of a degree of the equator, in units of the map.
+    #[cfg(feature = "marks")]
+    pub(crate) fn degree(&self) -> f32 {
+        self.unit.to_radians() as f32
+    }
+
     /// Where a place of the earth is, in units of the map.
     pub(crate) fn place(&self, at: [f64; 2]) -> Option<[f32; 2]> {
         let at = self.projection.to_map(at)?;

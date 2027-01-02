@@ -34,10 +34,14 @@ pub mod form;
 pub mod graph;
 #[cfg(feature = "data-grid")]
 pub mod grid;
+#[cfg(feature = "latex")]
+pub mod latex;
 #[cfg(feature = "operations")]
 pub mod log;
 #[cfg(feature = "maps")]
 pub mod map;
+#[cfg(feature = "marks")]
+pub mod marks;
 #[cfg(feature = "math")]
 pub mod math;
 #[cfg(feature = "planning")]
@@ -60,6 +64,7 @@ pub mod schedule;
     feature = "charts-core",
     feature = "data-grid",
     feature = "export",
+    feature = "marks",
     feature = "node-editor",
     feature = "notices",
     feature = "planning",

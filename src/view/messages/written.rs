@@ -98,6 +98,36 @@ impl Written {
         self.fill(&self.day_short, year, month, day)
     }
 
+    /// When something was said: `09:05` today, otherwise with the day.
+    #[cfg(feature = "marks")]
+    pub(crate) fn moment(
+        &self,
+        when: crate::model::time::Instant,
+        now: Option<crate::model::time::Instant>,
+        zone: &crate::model::time::Zone,
+    ) -> String {
+        use crate::model::time::{DAY_MS, Date};
+        let wall = zone.wall_millis(when);
+        let day = |wall: i64| Date::from_day_number(wall.div_euclid(DAY_MS));
+        let Some(date) = day(wall) else {
+            return String::new();
+        };
+        let today = now.and_then(|now| day(zone.wall_millis(now)));
+        let minutes = wall.rem_euclid(DAY_MS) / 60_000;
+        let clock = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+        if today == Some(date) {
+            return clock;
+        }
+        let year = i32::from(date.year());
+        let [month, of_month] = [date.month(), date.day()].map(|v| v.unsigned_abs());
+        let day = if today.is_some_and(|today| today.year() == date.year()) {
+            self.day_short(year, month, of_month)
+        } else {
+            self.day(year, month, of_month)
+        };
+        format!("{day}, {clock}")
+    }
+
     /// `Mar 2026`.
     pub(crate) fn month(&self, year: i32, month: u8) -> String {
         self.fill(&self.month, year, month, 1)

@@ -505,6 +505,12 @@ impl CommentsState {
         format!("{}/open", self.thread_key(id))
     }
 
+    /// The field for an answer in a conversation.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn reply_key(&self, id: &Id) -> String {
+        format!("{}/reply", self.thread_key(id))
+    }
+
     pub(super) fn thread_key(&self, id: &Id) -> String {
         format!("{}/thread/{}", self.key, id.key_part())
     }

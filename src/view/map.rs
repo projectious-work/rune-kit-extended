@@ -11,6 +11,8 @@ mod export;
 mod labels;
 mod legend;
 mod link;
+#[cfg(feature = "marks")]
+mod marked;
 mod moving;
 mod state;
 #[cfg(feature = "stories")]

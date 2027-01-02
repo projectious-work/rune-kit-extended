@@ -136,6 +136,7 @@ pub enum Page {
     Quantum,
     /// A field for a formula in TeX.
     FormulaInput,
+    Latex,
     /// Songs with chords, tablature and fingerings.
     Chords,
     /// Panels in tabs that the user arranges.
@@ -160,6 +161,7 @@ pub enum Page {
     /// The block editor.
     BlockEditor,
     Comments,
+    Marks,
     /// Two windows of two people with the same document and the same board.
     Together,
     /// A text with citations and its list of works.
@@ -368,6 +370,7 @@ const GROUPS: [Group; 10] = [
             Page::MarkdownEditor,
             Page::BlockEditor,
             Page::Comments,
+            Page::Marks,
             Page::Together,
             Page::Diagrams,
             Page::JsonTree,
@@ -467,6 +470,7 @@ const GROUPS: [Group; 10] = [
             Page::Quantum,
             Page::Tikz,
             Page::FormulaInput,
+            Page::Latex,
             Page::Chords,
         ],
     },
@@ -573,6 +577,7 @@ impl Page {
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::Together => about("working-together", "Working together", &signs::TWO, "Two people in one document or on one board."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
+            Page::Marks => about("marks", "Marks", &signs::CIRCLED, "Circle, underline and comment what you see, in any view."),
             Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
             Page::Whiteboard => about("whiteboard", "Whiteboard", &signs::STICKY, "Notes, a board of tasks, a table and a mind map side by side."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
@@ -588,7 +593,7 @@ impl Page {
             Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
             Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
             Page::Formulas | Page::Algorithms | Page::References | Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree | Page::Chess
-            | Page::Proofs | Page::Feynman | Page::Quantum | Page::Tikz | Page::FormulaInput | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
+            | Page::Proofs | Page::Feynman | Page::Quantum | Page::Tikz | Page::FormulaInput | Page::Latex | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -614,6 +619,7 @@ impl Page {
             Page::Tikz => about("tikz", "TikZ", &signs::TIKZ, "Pictures from the code of TikZ, as papers and lecture notes have it."),
             Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
+            Page::Latex => about("latex", "LaTeX", &signs::SOURCE, "Write LaTeX with its problems at the line, and go from a page to its source."),
             Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
             Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
             Page::Timing => about("timing", "Timing and bit fields", &signs::TIMING, "Signals over time as in a data sheet, and registers and packets bit by bit."),
@@ -737,6 +743,8 @@ impl Page {
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
             Page::Canvas => "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application.",
             Page::Whiteboard => "What a team needs for a workshop, all of it on one canvas and with cards that snap into their column.",
+            Page::Marks => "One layer that goes around any view. A mark stays at its word, cell, value or thing when that moves, and says so when it is gone.",
+            Page::Latex => "Numbers of lines, problems from the log, a quick look at the formula at the caret, and the way between a line and its place on the page.",
             Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
             Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
@@ -796,6 +804,8 @@ impl Page {
                 | Page::MarkdownEditor
                 | Page::BlockEditor
                 | Page::Comments
+                | Page::Marks
+                | Page::Latex
                 | Page::Together
                 | Page::Bibliography
                 | Page::JsonTree

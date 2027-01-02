@@ -565,6 +565,13 @@ pub struct CanvasView<S> {
     today: Option<i64>,
 }
 
+#[cfg(feature = "marks")]
+impl<S: 'static> crate::view::marks::Zooms<S> for CanvasView<S> {
+    fn plane(&self, _s: &S) -> crate::view::marks::Way<S> {
+        super::marked::way(format!("{}/stage", self.key), self.get, self.get_mut)
+    }
+}
+
 impl<S: 'static> CanvasView<S> {
     /// The view of the host's state. `label` says what is drawn.
     pub fn new(

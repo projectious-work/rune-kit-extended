@@ -44,7 +44,7 @@ impl CarouselState {
 
 type Handler<S> = Rc<dyn Fn(&mut S, Id, &mut Tx)>;
 
-struct Link<S> {
+pub(in crate::view) struct Link<S> {
     key: Rc<str>,
     get: fn(&S) -> &CarouselState,
     get_mut: fn(&mut S) -> &mut CarouselState,
@@ -68,7 +68,7 @@ impl<S: 'static> Link<S> {
     }
 
     /// Shows the image at a place, or the last one.
-    fn go(&self, s: &mut S, at: usize, tx: &mut Tx) {
+    pub(in crate::view) fn go(&self, s: &mut S, at: usize, tx: &mut Tx) {
         let items = (self.items)(s);
         let now = (self.get)(s).place(items);
         let at = at.min(items.len().saturating_sub(1));
@@ -83,6 +83,36 @@ impl<S: 'static> Link<S> {
         if let Some(emit) = &self.emit {
             emit(s, id, tx);
         }
+    }
+
+    /// The key of the place for the image.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn stage(&self) -> String {
+        format!("{}/stage", self.key)
+    }
+
+    /// The image that shows, and where it is in its place, in shares of that.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn image<'a>(&self, s: &'a S) -> Option<(&'a MediaItem, [f32; 4])> {
+        let items = (self.items)(s);
+        let item = items.get((self.get)(s).place(items))?;
+        let Loadable::Ready(pixels) = &item.image else {
+            return None;
+        };
+        let (w, h) = pixels.size();
+        // The image is as wide or as high as the place.
+        let shape = w as f32 / h.max(1) as f32 / SHAPE;
+        let (w, h) = (
+            shape.min(1.0),
+            (1.0 / shape.max(f32::MIN_POSITIVE)).min(1.0),
+        );
+        Some((item, [(1.0 - w) / 2.0, (1.0 - h) / 2.0, w, h]))
+    }
+
+    /// The place of an image among all.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn find(&self, s: &S, id: &Id) -> Option<usize> {
+        (self.items)(s).iter().position(|item| item.id == *id)
     }
 
     fn step(&self, s: &mut S, back: bool, tx: &mut Tx) {
@@ -160,6 +190,12 @@ impl<S: 'static> Carousel<S> {
     pub fn on_shown(mut self, f: impl Fn(&mut S, Id, &mut Tx) + 'static) -> Carousel<S> {
         self.link.emit = Some(Rc::new(f));
         self
+    }
+
+    /// How to find and show its images.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn link(&self) -> Link<S> {
+        self.link.clone()
     }
 
     /// The element. It takes the width that it gets, and its height follows.

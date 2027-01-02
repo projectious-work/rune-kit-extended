@@ -97,7 +97,7 @@ impl Scale {
     }
 
     /// The width of the window in the units of [`Scale::transform`].
-    pub(super) fn span(&self) -> f64 {
+    pub(crate) fn span(&self) -> f64 {
         self.transform(self.window.end()) - self.transform(self.window.start())
     }
 
