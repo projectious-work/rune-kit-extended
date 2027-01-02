@@ -1,6 +1,6 @@
 ---
 name: s-spec-driven-development
-description: Spec-driven cycle and specification layout. Use for concept, architecture, and feature specs, basis, requirements, work packages, freezing, tags, docs/specs/<slug>/vN/, SPEC.toml, Spec: references, phase evidence. Not for ADRs (s-architecture) or roadmap status (s-roadmap).
+description: Spec-driven cycle and specification layout. Use for concept, architecture, and feature specs, basis, requirements, work packages, freezing, docs/specs/<slug>/vN/, SPEC.toml, phase evidence. Not for ADRs (s-architecture) or roadmap status (s-roadmap).
 ---
 
 # s-spec-driven-development

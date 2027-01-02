@@ -19,8 +19,21 @@ pub struct SavedView {
     pub fixed: bool,
 }
 
+impl SavedView {
+    /// A view that the user may rename and delete.
+    pub fn new(id: Id, name: impl Into<String>, config: ViewConfig) -> SavedView {
+        SavedView {
+            id,
+            name: name.into(),
+            config,
+            fixed: false,
+        }
+    }
+}
+
 /// Why a text is no name for a view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NameRefusal {
     /// It has no visible character.
     Empty,

@@ -22,6 +22,7 @@ const TWIN: f32 = 1.75;
 
 /// The line between premises and conclusion.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ProofLine {
     /// One step.
     #[default]

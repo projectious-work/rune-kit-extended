@@ -694,9 +694,8 @@ impl Gallery {
     /// Passes what happened on a plot to its state.
     pub fn plot_input(&mut self, scene: Scene, input: PlotInput) {
         let (event, decided) = self.plots.input(scene, input);
-        match event {
-            Some(PlotEvent::Viewport(view)) => self.record_viewport(scene, view),
-            Some(PlotEvent::Proposal(_) | PlotEvent::Range(_)) | None => {}
+        if let Some(PlotEvent::Viewport(view)) = event {
+            self.record_viewport(scene, view);
         }
         if let Some(decided) = decided {
             self.record_proposal(&decided);

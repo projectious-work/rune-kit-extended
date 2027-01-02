@@ -89,6 +89,7 @@ fn run(action: &CheckedAction) -> String {
             ActionValue::Whole(number) => number.to_string(),
             ActionValue::Flag(set) => set.to_string(),
             ActionValue::Choice(option) => option.id.to_string(),
+            _ => "a value of a kind not known here".to_owned(),
         };
         // One line for each action.
         Some(format!("{}: {}", field.id(), value.replace('\n', " ")))

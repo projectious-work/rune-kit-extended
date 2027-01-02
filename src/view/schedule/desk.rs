@@ -15,6 +15,7 @@ pub(super) const STEP_MS: i64 = 15 * MINUTE_MS;
 /// A change that the user asks for. The view draws the schedule of the host all along; the host
 /// answers with `accept` or `reject` by the number.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScheduleProposal {
     /// Names this proposal in the answer.
     pub number: u64,

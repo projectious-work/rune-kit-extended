@@ -15,6 +15,7 @@ pub enum PolarZero {
 
 /// How a series is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PolarMark {
     /// From point to point.
     Line,

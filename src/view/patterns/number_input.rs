@@ -73,6 +73,7 @@ pub struct NumberReading {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NumberEvent {
     /// Typed, or stepped with a key.
     Changed(NumberReading),

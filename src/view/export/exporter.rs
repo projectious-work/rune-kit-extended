@@ -55,6 +55,7 @@ pub trait Exportable {
 
 /// A finished file in memory. The host asks where it goes and writes it.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ExportFile {
     /// The name with its ending, without characters that a file system refuses.
     pub name: String,

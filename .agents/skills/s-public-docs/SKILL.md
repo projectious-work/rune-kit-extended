@@ -1,6 +1,6 @@
 ---
 name: s-public-docs
-description: Documentation and generative discovery. Use for README, docs site, docs/ layout, community files, changelog, release notes, writing language, gh-pages, llms.txt, MCP resource content. Not for UI design (s-ui-design) or development notes (s-roadmap).
+description: Public documentation: README, docs site, docs/ layout, community files, changelog, release notes, writing language, gh-pages, llms.txt, MCP resource content. Not for UI design (s-ui-design) or development notes (s-roadmap).
 ---
 
 # s-public-docs
