@@ -11,6 +11,7 @@ use crate::model::base::{Applied, Id, Spot};
 use crate::model::plan::week_start;
 use crate::model::schedule::{Bookable, Found, Occurrence, OccurrenceId, Schedule, When};
 use crate::model::time::{DAY_MS, Date, Zone};
+use crate::view::patterns::columns::Lead;
 use crate::view::patterns::people::with_presence;
 
 const HOUR_MS: i64 = 3_600_000;
@@ -87,6 +88,8 @@ pub struct BookingState {
     /// Whether the view is built with all it holds, not only with what is in view, for a picture.
     pub(super) whole: Cell<bool>,
     pub(super) look: Cell<Look>,
+    /// The width of the names.
+    pub(super) names: Lead,
     found: RefCell<Option<([i64; 2], Rc<Rows>)>>,
 }
 
@@ -139,6 +142,7 @@ impl BookingState {
                 slot: 30,
                 first: 0,
             }),
+            names: Lead::default(),
             found: RefCell::default(),
         }
     }

@@ -1044,6 +1044,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         let k = k.with_ext(phone::Compact {
             on: true,
             aside: state.phone.aside,
+            narrow: true,
         });
         let frame = phone::frame(state, cx, &k, &mut layer);
         let window = window(&k).child(frame);
@@ -1056,6 +1057,10 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         (true, false) => space::NAV_NARROW,
     };
     state.room.set(size.0 - nav);
+    let k = k.with_ext(phone::Compact {
+        narrow: size.0 - nav < space::NARROW,
+        ..phone::Compact::default()
+    });
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));

@@ -5,10 +5,12 @@ use rune::Tx;
 use super::common::Link;
 use super::desk::{self, Desk, Grab, Moves};
 use super::edit::PlanProposal;
+use super::roadmap::{LANES, LEAST};
 use super::words;
 use crate::model::base::{Applied, Id};
 use crate::model::plan::{Lane, Part, Plan, RoadRow, Scheduled, Spans, default_lanes, pack};
 use crate::model::time::{DAY_MS, Unit, Zone};
+use crate::view::patterns::columns::{Lead, Resize};
 
 /// The least width of a mark, which holds the beginning of its title.
 pub(super) const ROOM: f64 = 96.0;
@@ -90,6 +92,8 @@ pub struct RoadmapState {
     pub(super) left: f64,
     pub(super) top: f64,
     pub(super) size: [f32; 2],
+    /// The width of the names.
+    pub(super) names: Lead,
     /// The height of a row, of the `Kit` of the last build.
     pub(super) row_height: f32,
     pub(super) current: Option<Id>,
@@ -125,6 +129,7 @@ impl RoadmapState {
             left: 0.0,
             top: 0.0,
             size: [0.0, 0.0],
+            names: Lead::default(),
             row_height: 0.0,
             current: None,
             at: None,
@@ -260,6 +265,24 @@ impl RoadmapState {
         self.current = Some(id.clone());
         self.reveal();
         Some(id)
+    }
+
+    /// The width of the names beside the cells.
+    pub(super) fn beside(&self) -> f32 {
+        self.names.width(LANES, LEAST)
+    }
+
+    /// Takes the width of the whole view and the height of the cells.
+    pub(super) fn lay(&mut self, [full, height]: [f32; 2], row_height: f32) {
+        self.names.lay(full);
+        self.resize([(full - self.beside()).max(0.0), height], row_height);
+    }
+
+    /// Takes a new width of the names; the cells get the rest.
+    pub(super) fn widen(&mut self, what: Resize) {
+        let before = self.beside();
+        self.names.change(what);
+        self.size[0] = (self.size[0] + before - self.beside()).max(0.0);
     }
 
     /// Takes the room of the rows; a task gone to before the first layout is shown now.

@@ -24,6 +24,8 @@ pub struct Compact {
     pub on: bool,
     /// Whether what stands beside a component elsewhere has its place now.
     pub aside: bool,
+    /// Whether a table of values has no room beside its chart.
+    pub narrow: bool,
 }
 
 /// How the page is drawn, on a phone or not.

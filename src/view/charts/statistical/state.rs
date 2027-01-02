@@ -5,6 +5,7 @@ use crate::model::base::{Id, ModelError};
 use crate::model::chart::{Figures, StatSpec};
 use crate::model::plot::{Axis, PlotState, Scale, Viewport, Window};
 use crate::view::charts::window::change_x;
+use crate::view::patterns::columns::Widths;
 
 /// One item of a statistical chart, as the host knows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +63,8 @@ pub struct StatisticalState {
     pub(super) frame: Frame,
     plot: PlotState,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<usize>,
     chosen: Option<StatItem>,
     /// The place of the pointer in the plot.
@@ -101,6 +104,7 @@ impl StatisticalState {
             figures,
             frame,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             chosen: None,
             pointer: None,
