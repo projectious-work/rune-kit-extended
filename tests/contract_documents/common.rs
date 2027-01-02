@@ -343,3 +343,53 @@ pub fn controls_have_names<S: 'static>(rt: &Runtime<S>) {
         }
     }
 }
+
+/// The elements that draw these words and can be seen, the smallest ones first.
+pub fn drawing<S: 'static>(rt: &Runtime<S>, words: &str) -> Vec<[f32; 4]> {
+    let mut found: Vec<[f32; 4]> = rt
+        .elements()
+        .iter()
+        .filter(|e| !e.exiting && e.text.as_deref().is_some_and(|t| t.contains(words)))
+        .map(|e| e.visible)
+        .filter(|[_, _, width, height]| *width > 0.5 && *height > 0.5)
+        .collect();
+    found.sort_by(|a, b| (a[2] * a[3]).total_cmp(&(b[2] * b[3])));
+    found
+}
+
+/// Drags over everything from the start of the first words to the end of the other ones, and gives the copy.
+pub fn copy_across<S: 'static>(rt: &mut Runtime<S>, from: &str, to: &str) -> String {
+    let place = |words: &str| {
+        let found = drawing(rt, words);
+        *found
+            .first()
+            .unwrap_or_else(|| panic!("{words} is not drawn"))
+    };
+    let [left, top, _, height] = place(from);
+    let [end_left, end_top, end_width, end_height] = place(to);
+    let start = (left + 1.0, top + height.min(16.0) / 2.0);
+    let end = (
+        end_left + end_width - 0.5,
+        end_top + end_height - end_height.min(16.0) / 2.0,
+    );
+    drag(rt, start, end);
+    copied(rt)
+}
+
+/// Puts the pointer into the text with these words, selects everything that goes with it, and gives the copy.
+pub fn copy_all<S: 'static>(rt: &mut Runtime<S>, words: &str) -> String {
+    let found = drawing(rt, words);
+    let [left, top, width, height] = *found
+        .first()
+        .unwrap_or_else(|| panic!("{words} is not drawn"));
+    let at = (left + width.min(24.0) / 2.0, top + height.min(16.0) / 2.0);
+    triple_click(rt, at);
+    command(rt, 'a');
+    copied(rt)
+}
+
+/// Three clicks on the text with these words, and the copy.
+pub fn copy_text<S: 'static>(rt: &mut Runtime<S>, words: &str) -> String {
+    select_text(rt, words);
+    copied(rt)
+}

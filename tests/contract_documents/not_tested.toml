@@ -1,0 +1,17 @@
+# Requirements without a test, and why no test through the public interface can show them.
+
+["markdown-editor@v1"]
+MDE-001 = "Inspection: who owns the state and that nothing is stored follows from the types of the interface; no run can show that nothing is ever stored."
+
+["block-editor@v1"]
+BLE-001 = "Inspection: who owns the state and that nothing is stored follows from the types of the interface; no run can show that nothing is ever stored."
+
+["comments@v1"]
+COM-002 = "Inspection: that the library stores and sends nothing is the absence of files and connections, which no run through the interface can show."
+
+["version-history@v2"]
+VHI-001 = "Inspection: that the library stores and changes nothing and reads no clock is an absence, which no run through the interface can show."
+VHI-042 = "Inspection: a duty of the host, which keeps the present version and checks the right; the library has no part in it that could be observed."
+
+["text-copying@v3"]
+TXC-017 = "Inspection: an edge of another color is no element of its own in the interface, so a test cannot tell it from the letters that it stands around."

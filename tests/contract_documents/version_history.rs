@@ -11,8 +11,8 @@ use rune_kit_extended::view::patterns::{
 use rune_kit_extended::view::tokens::Design;
 
 use crate::common::{
-    built, controls_have_names, drawn_in, enabled, fits, focus_in, light, limit, page, rest, root, says, shows,
-    shows_in, window,
+    built, controls_have_names, drawn_in, enabled, fits, focus_in, light, limit, page, rest, root,
+    says, shows, shows_in, window,
 };
 use crate::support;
 
@@ -28,9 +28,13 @@ struct Host {
 
 fn view(s: &Host, _: &mut Cx<Host>) -> El {
     let mut layer = Vec::new();
-    let mut history = VersionHistory::new(|s: &Host| &s.ver, |s: &mut Host| &mut s.ver, |s| &s.versions)
-        .stacked(s.stacked)
-        .restorable(s.restorable);
+    let mut history = VersionHistory::new(
+        |s: &Host| &s.ver,
+        |s: &mut Host| &mut s.ver,
+        |s| &s.versions,
+    )
+    .stacked(s.stacked)
+    .restorable(s.restorable);
     if s.handler {
         history = history.on_event(|s: &mut Host, event, _| s.heard.push(event));
     }
@@ -42,7 +46,9 @@ fn view(s: &Host, _: &mut Cx<Host>) -> El {
 fn versions() -> Vec<Version> {
     vec![
         Version::new("v3", "Today").present(),
-        Version::new("v2", "Yesterday").author("Ada").note("Second try"),
+        Version::new("v2", "Yesterday")
+            .author("Ada")
+            .note("Second try"),
         Version::new("v1", "Last week"),
     ]
 }
@@ -70,7 +76,9 @@ fn text(earlier: &str, present: &str) -> VersionComparison {
 
 fn last(rt: &Runtime<Host>) -> (RequestId, String) {
     let found = rt.state.heard.iter().rev().find_map(|event| match event {
-        VersionHistoryEvent::Chosen { request, version } => Some((*request, version.as_str().to_owned())),
+        VersionHistoryEvent::Chosen { request, version } => {
+            Some((*request, version.as_str().to_owned()))
+        }
         _ => None,
     });
     found.expect("the history reported a choice")
@@ -146,7 +154,12 @@ fn vhi010_records_are_compared_by_identity() {
         FieldDifference::Changed { earlier, present } if earlier == "3" && present == "three"));
     assert!(matches!(&of("gone").difference, FieldDifference::OnlyEarlier(value) if value == "2"));
     assert!(matches!(&of("new").difference, FieldDifference::OnlyPresent(value) if value == "5"));
-    let turned = [present[2].clone(), present[1].clone(), present[0].clone(), present[3].clone()];
+    let turned = [
+        present[2].clone(),
+        present[1].clone(),
+        present[0].clone(),
+        present[3].clone(),
+    ];
     let same = VersionComparison::of_record(&present, &turned).unwrap_or_else(|_| panic!("right"));
     assert!(same.is_equal(), "the order is no difference");
 }
@@ -176,8 +189,16 @@ fn vhi020_every_byte_counts() {
         let rt = &mut compared(host(), text(earlier, present));
         assert!(says(rt, &m.history_line_breaks) && !says(rt, &m.history_equal));
     }
-    for (earlier, present) in [("a", "a "), ("a", "a\n"), ("é", "e\u{301}"), ("a\u{200b}", "a")] {
-        assert!(!text(earlier, present).is_equal(), "{earlier:?} and {present:?}");
+    for (earlier, present) in [
+        ("a", "a "),
+        ("a", "a\n"),
+        ("é", "e\u{301}"),
+        ("a\u{200b}", "a"),
+    ] {
+        assert!(
+            !text(earlier, present).is_equal(),
+            "{earlier:?} and {present:?}"
+        );
         let rt = &mut compared(host(), text(earlier, present));
         assert!(!says(rt, &m.history_equal));
     }
@@ -189,7 +210,10 @@ fn vhi020_every_byte_counts() {
 fn vhi020_lines_say_their_difference() {
     let mut rt = compared(
         host(),
-        text("same line\nold words here\nlast", "same line\nnew words here\nlast"),
+        text(
+            "same line\nold words here\nlast",
+            "same line\nnew words here\nlast",
+        ),
     );
     rt.state.ver.set_unfolded(true);
     support::settle(&mut rt);
@@ -200,12 +224,21 @@ fn vhi020_lines_say_their_difference() {
         let found = nodes.iter().filter_map(|n| n["name"].as_str());
         let mut found: Vec<&str> = found.filter(|name| name.contains(words)).collect();
         found.sort_by_key(|name| name.len());
-        let name = found.first().unwrap_or_else(|| panic!("{words} is not said"));
+        let name = found
+            .first()
+            .unwrap_or_else(|| panic!("{words} is not said"));
         let digits = |c: char| c.is_ascii_digit();
         name.replace(words, "").replace(digits, "")
     };
-    let (old, new, same) = (kind("old words here"), kind("new words here"), kind("same line"));
-    assert!(old != new && old != same && new != same, "{old} / {new} / {same}");
+    let (old, new, same) = (
+        kind("old words here"),
+        kind("new words here"),
+        kind("same line"),
+    );
+    assert!(
+        old != new && old != same && new != same,
+        "{old} / {new} / {same}"
+    );
 }
 
 /// `VHI-021`: a null character hides no difference and is drawn as a visible sign.
@@ -217,10 +250,17 @@ fn vhi021_a_null_character_is_visible() {
     let drawn = drawn_in(&rt, "ver/text");
     assert!(!drawn.iter().any(|text| text.contains('\0')));
     let long = drawn.iter().any(|text| {
-        let inner = text.split_once('a').and_then(|(_, rest)| rest.split_once('b'));
+        let inner = text
+            .split_once('a')
+            .and_then(|(_, rest)| rest.split_once('b'));
         inner.is_some_and(|(sign, _)| !sign.is_empty() && sign.chars().all(|c| !c.is_control()))
     });
-    assert!(long || drawn.iter().any(|text| text.contains('␀') || text.contains('\u{fffd}')), "{drawn:?}");
+    assert!(
+        long || drawn
+            .iter()
+            .any(|text| text.contains('␀') || text.contains('\u{fffd}')),
+        "{drawn:?}"
+    );
 }
 
 /// `VHI-022`: a text of exactly `document_bytes` is compared; one more byte on either side gives `limit_exceeded`.
@@ -229,8 +269,14 @@ fn vhi022_texts_have_a_limit() {
     assert_eq!(VersionLimits::default().document_bytes, 8_388_608);
     let limits = VersionLimits { document_bytes: 5 };
     assert!(VersionComparison::of_text("12345", "1234ä".get(..4).unwrap(), &limits).is_ok());
-    assert_eq!(limit(VersionComparison::of_text("123456", "1", &limits)), "document_bytes");
-    assert_eq!(limit(VersionComparison::of_text("1", "1234ä", &limits)), "document_bytes");
+    assert_eq!(
+        limit(VersionComparison::of_text("123456", "1", &limits)),
+        "document_bytes"
+    );
+    assert_eq!(
+        limit(VersionComparison::of_text("1", "1234ä", &limits)),
+        "document_bytes"
+    );
 }
 
 /// `VHI-023`: the host compares in a thread of its own and hands the result over.
@@ -308,13 +354,22 @@ fn vhi033_the_list_shows_its_state() {
     };
     assert!(role(Loadable::Loading, "").0);
     assert!(role(Loadable::Empty, "").0);
-    assert!(role(Loadable::Failed("The store is closed".into()), "The store is closed").1);
+    assert!(
+        role(
+            Loadable::Failed("The store is closed".into()),
+            "The store is closed"
+        )
+        .1
+    );
 }
 
 /// `VHI-033`, `VHI-045`, VJ5: the comparison shows empty and failed; then nothing can be restored.
 #[test]
 fn vhi033_the_comparison_shows_its_state() {
-    for state in [Loadable::Empty, Loadable::Failed("The content is gone".into())] {
+    for state in [
+        Loadable::Empty,
+        Loadable::Failed("The content is gone".into()),
+    ] {
         let failed = matches!(state, Loadable::Failed(_));
         let mut rt = window(host(), view);
         support::click(&mut rt, "ver/version/v2");
@@ -392,7 +447,8 @@ fn vhi040_restoring_asks_first() {
         assert!(says(&mut rt, &m.history_ask));
         let named = rt.elements().into_iter().any(|e| {
             let text = e.text.unwrap_or_default();
-            text.contains("Yesterday") && (fits(&m.history_ask, &text) || fits(&m.history_ask_detail, &text))
+            text.contains("Yesterday")
+                && (fits(&m.history_ask, &text) || fits(&m.history_ask_detail, &text))
         });
         assert!(named, "the question names the time");
         if by_key {
@@ -405,7 +461,9 @@ fn vhi040_restoring_asks_first() {
     support::click(&mut rt, "ver/restore");
     support::click(&mut rt, "ver/ask/confirm");
     assert_eq!(restores(&rt), 1);
-    assert!(matches!(rt.state.heard.last(), Some(VersionHistoryEvent::Restore(id)) if *id == Id::new("v2")));
+    assert!(
+        matches!(rt.state.heard.last(), Some(VersionHistoryEvent::Restore(id)) if *id == Id::new("v2"))
+    );
     assert!(rt.state.ver.restoring() && !enabled(&rt, "ver/restore"));
     support::click(&mut rt, "ver/version/v1");
     if last(&rt).1 == "v1" {
@@ -450,7 +508,10 @@ fn vhi045_not_every_history_offers_restoring() {
     let mut s = host();
     s.handler = false;
     let request = s.ver.choose(Id::new("v2"));
-    assert_eq!(s.ver.show(request, Loadable::Ready(text("old", "new"))), Applied::Accepted);
+    assert_eq!(
+        s.ver.show(request, Loadable::Ready(text("old", "new"))),
+        Applied::Accepted
+    );
     let rt = window(s, view);
     assert!(shows(&rt, "old") && !enabled(&rt, "ver/restore"));
 }
@@ -462,13 +523,21 @@ fn vhi050_the_list_stands_beside_or_above() {
         let mut s = host();
         s.stacked = stacked;
         let rt = compared(s, text("old", "new"));
-        (support::rect(&rt, "ver/list"), support::rect(&rt, "ver/text"))
+        (
+            support::rect(&rt, "ver/list"),
+            support::rect(&rt, "ver/text"),
+        )
     };
     let (list, text) = rects(false);
     assert!(list[0] + list[2] <= text[0] || text[0] + text[2] <= list[0]);
     let (list, text) = rects(true);
     assert!(list[1] + list[3] <= text[1]);
-    assert!(list[2] > 850.0 && text[2] > 850.0, "of 1000: {} and {}", list[2], text[2]);
+    assert!(
+        list[2] > 850.0 && text[2] > 850.0,
+        "of 1000: {} and {}",
+        list[2],
+        text[2]
+    );
 }
 
 /// `VHI-051`: separate controls stand apart by `space.related`.
@@ -481,7 +550,10 @@ fn vhi051_controls_stand_apart_by_the_design() {
         let related = design.space.related;
         s.kit = s.kit.with_ext(design);
         let rt = compared(s, text("old", "new"));
-        let (one, two) = (support::rect(&rt, "ver/previous"), support::rect(&rt, "ver/next"));
+        let (one, two) = (
+            support::rect(&rt, "ver/previous"),
+            support::rect(&rt, "ver/next"),
+        );
         let gap = two[0] - one[0] - one[2];
         assert!((gap - related).abs() < 1.0, "{gap} instead of {related}");
     }
@@ -494,7 +566,8 @@ fn vhi054_fields_that_are_alike_are_folded() {
     let m = words();
     let earlier = [field("a", "one"), field("b", "two"), field("c", "three")];
     let present = [field("a", "one"), field("b", "zwei"), field("d", "four")];
-    let record = VersionComparison::of_record(&earlier, &present).unwrap_or_else(|_| panic!("right"));
+    let record =
+        VersionComparison::of_record(&earlier, &present).unwrap_or_else(|_| panic!("right"));
     assert!(!record.is_equal());
     let mut rt = compared(host(), record);
     assert!(built(&rt, "ver/fields") && !built(&rt, "ver/field/a"));
@@ -513,7 +586,10 @@ fn vhi054_fields_that_are_alike_are_folded() {
     for id in ["b", "c", "d"] {
         let label = format!("Label {id}");
         let said = support::nodes(&mut rt);
-        assert!(said.iter().any(|n| n["name"].as_str().is_some_and(|name| name.contains(&label))));
+        assert!(
+            said.iter()
+                .any(|n| n["name"].as_str().is_some_and(|name| name.contains(&label)))
+        );
     }
     support::click(&mut rt, "ver/unfold");
     assert!(shows_in(&rt, "ver/field/a", "one") && rt.state.ver.unfolded());
@@ -538,7 +614,10 @@ fn vhi054_lines_that_are_alike_are_folded() {
     let mut rt = compared(host(), long());
     let has = |rt: &Runtime<Host>, words: &str| shows_in(rt, "ver/text", words);
     assert!(has(&rt, "neu10.") && has(&rt, "neu200.") && !has(&rt, "line100."));
-    assert!(!has(&rt, "line1."), "nine lines before the first difference");
+    assert!(
+        !has(&rt, "line1."),
+        "nine lines before the first difference"
+    );
     support::click(&mut rt, "ver/unfold");
     assert!(has(&rt, "line1.") && has(&rt, "line2."));
     support::click(&mut rt, "ver/unfold");
@@ -554,10 +633,16 @@ fn vhi054_the_user_goes_from_difference_to_difference() {
     let place = |rt: &Runtime<Host>, words: &str| {
         let all = rt.elements().into_iter();
         let found = all.filter(|e| e.text.as_deref().is_some_and(|text| text.contains(words)));
-        found.map(|e| e.rect).next_back().unwrap_or_else(|| panic!("{words} is not drawn"))
+        found
+            .map(|e| e.rect)
+            .next_back()
+            .unwrap_or_else(|| panic!("{words} is not drawn"))
     };
     let (old, new) = (place(&rt, "old10."), place(&rt, "neu10."));
-    assert!((old[1] - new[1]).abs() < 1.0 && old[0] < new[0], "side by side");
+    assert!(
+        (old[1] - new[1]).abs() < 1.0 && old[0] < new[0],
+        "side by side"
+    );
     support::click(&mut rt, "ver/layout/one");
     assert!(!rt.state.ver.two_columns());
     let (old, new) = (place(&rt, "old10."), place(&rt, "neu10."));
@@ -605,9 +690,16 @@ fn vhi053_everything_works_with_the_keyboard_alone() {
     for _ in 0..40 {
         support::press(&mut rt, Key::Tab);
         let all = rt.elements();
-        let name = all.iter().find(|e| e.focused).and_then(|e| e.accessible_name.clone());
+        let name = all
+            .iter()
+            .find(|e| e.focused)
+            .and_then(|e| e.accessible_name.clone());
         let name = name.unwrap_or_default();
-        let messages = [&m.history_show_hidden, &m.history_show_above, &m.history_show_below];
+        let messages = [
+            &m.history_show_hidden,
+            &m.history_show_above,
+            &m.history_show_below,
+        ];
         if messages.iter().any(|message| fits(message, &name)) {
             let before = drawn_in(&rt, "ver/text").len();
             support::press(&mut rt, Key::Enter);
@@ -651,14 +743,19 @@ fn vhi060_only_what_is_in_view_is_built() {
 fn vhi062_slow_texts_show_their_beginning() {
     let hard = "start".to_owned() + &"\u{20d0}".repeat(5_000);
     let fields = |end: &str| -> Vec<RecordField> {
-        (0..60).map(|n| field(&format!("f{n}"), &format!("{hard}{end}"))).collect()
+        (0..60)
+            .map(|n| field(&format!("f{n}"), &format!("{hard}{end}")))
+            .collect()
     };
     let record = VersionComparison::of_record(&fields("one"), &fields("two"));
     let record = record.unwrap_or_else(|_| panic!("records have no limit of their own"));
     assert!(!record.is_equal());
     let rt = compared(host(), record);
     let shown = drawn_in(&rt, "ver/field/f0");
-    let cut = shown.iter().find(|text| text.contains("start")).expect("the beginning shows");
+    let cut = shown
+        .iter()
+        .find(|text| text.contains("start"))
+        .expect("the beginning shows");
     assert!(cut.contains('…') && cut.chars().count() < 5_000);
 }
 
@@ -670,7 +767,11 @@ fn vhi062_an_everyday_text_is_shown_whole() {
     assert_eq!(value.chars().count(), 3_000);
     let record = VersionComparison::of_record(&[], &[field("a", &value)]);
     let rt = compared(host(), record.unwrap_or_else(|_| panic!("right")));
-    assert!(drawn_in(&rt, "ver/field/a").iter().any(|text| text.contains(&value)));
+    assert!(
+        drawn_in(&rt, "ver/field/a")
+            .iter()
+            .any(|text| text.contains(&value))
+    );
 }
 
 /// `VHI-061`: the debug output of the state and of a comparison holds no content of a version.

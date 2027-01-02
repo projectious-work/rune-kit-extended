@@ -27,6 +27,12 @@ mod people;
 mod people_views;
 mod places;
 mod shared_changes;
+mod text_copying;
+mod text_data;
+#[cfg(feature = "math")]
+mod text_formulas;
+#[cfg(feature = "algorithms")]
+mod text_lines;
 mod together;
-mod writing_together;
 mod version_history;
+mod writing_together;
