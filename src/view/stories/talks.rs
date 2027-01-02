@@ -48,8 +48,8 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["unread", "muted", "chosen"],
             controls: &["Tab", "Up", "Down", "Enter"],
             expected: &[
-                ("list", "Conversations"),
-                ("button", "Sales, 3 unread, 1 for you"),
+                ("tree", "Conversations"),
+                ("tree-item", "Sales, 3 unread, 1 for you"),
             ],
             ..story("talks.channels.unread", "ChannelList", "unread", |kit| {
                 page(kit, story_channels(kit))
