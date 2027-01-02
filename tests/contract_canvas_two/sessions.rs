@@ -422,3 +422,19 @@ fn cnv354_cnv356_cnv357_a_veil_hides_the_notes_of_others() {
         assert!(!hides(&own, "n1", who));
     }
 }
+
+/// `CNV-341`: the names of 20,000 notes may have 3,000,000 bytes together, but not 5,000,000.
+#[test]
+fn cnv341_a_veil_has_at_most_4000000_bytes_of_text() {
+    let drawn = |bytes: usize| {
+        SessionChange::Veil(VeilChange::Drawn {
+            stamp: Stamp {
+                by: id("ada"),
+                number: 1,
+            },
+            open: (0..20_000).map(|n| id(&format!("{n:0bytes$}"))).collect(),
+        })
+    };
+    assert!(Session::default().apply(&drawn(150), &id("ada")));
+    assert!(!Session::default().apply(&drawn(250), &id("ada")));
+}

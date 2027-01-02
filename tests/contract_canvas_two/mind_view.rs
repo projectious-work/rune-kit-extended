@@ -8,9 +8,9 @@ use serde_json::Value;
 
 use crate::minds::{sample, topic};
 use crate::rig::{
-    ALT, App, CTRL, Setup, act, announced, assert_targets, canvas, close, control, controls,
-    double_at, drag, drawing, drawn, edit, fits, has_words, hold, holds, id, middle, object,
-    object_of, open, open_with, press_at, press_ground, spot, spots, times,
+    ALT, App, CTRL, Picture, Setup, act, announced, assert_targets, canvas, close, control,
+    controls, double_at, drag, drawing, drawn, edit, fits, has_words, hold, holds, id, middle,
+    object, object_of, open, open_with, overlap, press_at, press_ground, spot, spots, times,
 };
 use crate::support::{focused, nodes, press, press_with, settle, type_text};
 
@@ -213,7 +213,7 @@ fn cnv274_shift_enter_begins_a_new_line() {
     assert_eq!(last.text, "one\ntwo");
 }
 
-/// `CNV-275`: a dragged topic is at the pointer, with a mark for its new place, and goes there.
+/// `CNV-275`: a dragged topic is at the pointer and goes where it is let go.
 #[test]
 fn cnv275_a_dragged_topic_shows_where_it_goes() {
     let mut rt = inside(sample(), MindFlow::Right);
@@ -359,4 +359,77 @@ fn cnv279_the_drawing_follows_the_keys() {
     press(&mut rt, Key::Enter);
     assert!(holds(window, spot(&rt, "last")));
     let _ = control(&rt, &words().remove);
+}
+
+/// `CNV-274`: a letter begins to write, as F2 does.
+#[test]
+fn cnv274_a_letter_begins_to_write() {
+    let mut rt = inside(sample(), MindFlow::Right);
+    pick(&mut rt, "B");
+    type_text(&mut rt, "quay");
+    press(&mut rt, Key::Enter);
+    let now = &mind(&rt).get(&[1]).unwrap().text;
+    assert!(now.contains("quay"), "{now}");
+}
+
+/// `CNV-276`: the bar adds a topic beside the chosen one and gives it a color.
+#[test]
+fn cnv276_the_bar_adds_beside_and_colors() {
+    let words = words();
+    let mut rt = inside(sample(), MindFlow::Right);
+    pick(&mut rt, "B");
+    act(&mut rt, &words.add_beside);
+    type_text(&mut rt, "next");
+    press(&mut rt, Key::Enter);
+    let all = mind(&rt).root.topics.iter().map(|t| t.text.as_str());
+    assert_eq!(all.collect::<Vec<_>>(), ["A", "B", "next", "C"]);
+    pick(&mut rt, "B");
+    assert_eq!(mind(&rt).get(&[1]).unwrap().color, None);
+    let stops = |rt: &Runtime<App>| -> Vec<([f32; 4], String)> {
+        let all = rt.elements().into_iter();
+        let all = all.filter(|e| e.focusable && !e.exiting && !e.disabled);
+        all.map(|e| {
+            let own = e.accessible_name.as_deref().or(e.label.as_deref());
+            (e.rect, own.unwrap_or_default().to_owned())
+        })
+        .collect()
+    };
+    // The names of the colors are not said: each that comes with the press is one, but for "no color".
+    let before = stops(&rt);
+    act(&mut rt, &words.color);
+    let new = stops(&rt).into_iter().find(|(rect, name)| {
+        !name.is_empty() && *name != words.no_color && !before.iter().any(|b| b.0 == *rect)
+    });
+    let (rect, name) = new.expect("colors to choose from");
+    press_at(&mut rt, middle(rect));
+    let color = mind(&rt).get(&[1]).unwrap().color;
+    assert!(color.is_some(), "{name} gives no color");
+}
+
+/// `CNV-275`: while a topic is dragged, a mark shows where it would go.
+#[test]
+fn cnv275_a_mark_shows_where_a_topic_would_go() {
+    let mut rt = inside(sample(), MindFlow::Right);
+    pick(&mut rt, "C1");
+    let (from, [x, y, w, h]) = (middle(spot(&rt, "C1")), spot(&rt, "B"));
+    let to = (x + w - 3.0, y + h / 2.0);
+    let before = Picture::of(&mut rt, crate::rig::SIZE);
+    hold(&mut rt, from, to);
+    let during = Picture::of(&mut rt, crate::rig::SIZE);
+    // What floats at the pointer, with room for its edge and its shadow.
+    let wide = |r: [f32; 4]| [r[0] - 24.0, r[1] - 24.0, r[2] + 48.0, r[3] + 48.0];
+    let all = spots(&rt, "C1").into_iter().map(wide);
+    let floating: Vec<[f32; 4]> = all.filter(|r| holds(*r, [to.0, to.1, 0.0, 0.0])).collect();
+    assert!(!floating.is_empty());
+    // Around the topic "B", in parts of 4 by 4 points.
+    let mut changed = 0;
+    for row in 0..((h + 40.0) / 4.0) as u16 {
+        for column in 0..((w + 140.0) / 4.0) as u16 {
+            let left = x - 20.0 + f32::from(column) * 4.0;
+            let part = [left, y - 20.0 + f32::from(row) * 4.0, 4.0, 4.0];
+            let free = !floating.iter().any(|r| overlap(*r, part));
+            changed += usize::from(free && before.part(part) != during.part(part));
+        }
+    }
+    assert!(changed > 0, "nothing marks the place");
 }

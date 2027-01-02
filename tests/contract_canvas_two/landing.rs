@@ -59,6 +59,7 @@ fn cnv370_a_note_becomes_an_entry() {
     let mut rt = open(beside(two()));
     let whole = canvas(&rt).clone();
     let (from, to) = (at(&rt, "n1"), before_gamma(&rt));
+    let below = spot(&rt, "Gamma")[1];
     hold(&mut rt, from, to);
     let near = |r: &[f32; 4]| {
         let wide = [r[0] - 40.0, r[1] - 40.0, r[2] + 80.0, r[3] + 80.0];
@@ -66,6 +67,22 @@ fn cnv370_a_note_becomes_an_entry() {
     };
     let floating = spots(&rt, "First");
     assert!(floating.iter().any(near), "{floating:?} at {to:?}");
+    // It is a card of the list and no longer a note of 160 by 160 points.
+    let side = 160.0 * rt.state.state.scale();
+    let all = rt.elements();
+    let mut notes = all.iter().filter(|e| {
+        let names = [&e.accessible_name, &e.label, &e.text];
+        let named = names
+            .iter()
+            .any(|n| n.as_deref().is_some_and(|n| has_words(n, "First")));
+        let square = (e.rect[2] - side).abs() < 1.0 && (e.rect[3] - side).abs() < 1.0;
+        named && square && near(&e.rect)
+    });
+    assert!(notes.next().is_none(), "it is still a note");
+    assert!(
+        spot(&rt, "Gamma")[1] > below + 10.0,
+        "there is a gap above the card that follows"
+    );
     assert_eq!(
         records(&rt, "l").records().len(),
         2,
@@ -382,14 +399,20 @@ fn cnv376_the_head_opens_the_column() {
     assert_eq!(column(&rt).limit, Some(7));
 }
 
-/// `CNV-376`: a press on a color and a written name change the column.
+/// `CNV-376`: a written name and a written rule change the column.
 #[test]
-fn cnv376_the_name_of_a_column_changes() {
+fn cnv376_the_name_and_the_rule_of_a_column_change() {
     let mut rt = head_of_list(limited(1));
     let name = field(&rt, &words().name).expect("a field for the name");
     write(&mut rt, name, "Waiting");
     press(&mut rt, Key::Enter);
     assert_eq!(column(&rt).name, "Waiting");
+    let rule = field(&rt, &words().rule).expect("a field for the rule");
+    write(&mut rt, rule, "Ask first");
+    // Which key ends a field that may have several lines is not said; Tab leaves every field.
+    press(&mut rt, Key::Tab);
+    let now = column(&rt).rule;
+    assert!(now.trim() == "Ask first", "{now:?}");
     assert_eq!(records(&rt, "l").records().len(), 3);
 }
 
@@ -410,31 +433,71 @@ fn find_setting(rt: &mut Runtime<App>, name: &str) {
     );
 }
 
-/// `CNV-377`: the settings lead to each column, also to one that has no entries, and name the estimate.
+/// Everything with this name that takes the keys.
+fn named_stops(rt: &Runtime<App>, name: &str) -> Vec<[f32; 4]> {
+    let all = rt.elements().into_iter().filter(|e| {
+        let own = e.accessible_name.as_deref().or(e.label.as_deref());
+        e.focusable && !e.exiting && own.is_some_and(|n| has_words(n, name))
+    });
+    all.map(|e| e.rect).collect()
+}
+
+/// `CNV-377`: the settings lead to each column, also to one that has no entries.
 #[test]
 fn cnv377_the_settings_lead_to_every_column() {
     let words = words();
-    let mut rt = open(on(
-        limited(1),
-        Layout::Columns,
-        [20.0, 20.0, 1_100.0, 700.0],
-    ));
-    go_in(&mut rt);
-    find_setting(&mut rt, &words.estimate);
-    assert!(shows(&mut rt, &words.estimate));
-    find_setting(&mut rt, &words.column_rules);
-    if controls(&rt, &words.column_rules)
-        .iter()
-        .any(|c| !c.disabled)
-    {
-        act(&mut rt, &words.column_rules);
-    }
     for name in ["To do", "Doing", "Done"] {
-        let all = rt.elements().into_iter().filter(|e| {
-            let own = e.accessible_name.as_deref().or(e.label.as_deref());
-            e.focusable && own.is_some_and(|n| has_words(n, name))
-        });
-        assert!(all.count() > 0, "{name}");
+        let area = [20.0, 20.0, 1_100.0, 700.0];
+        let mut rt = open(on(limited(1), Layout::Columns, area));
+        go_in(&mut rt);
+        // The heads on the canvas have these names, too, so only what comes with the settings counts.
+        let before = named_stops(&rt, name);
+        find_setting(&mut rt, &words.column_rules);
+        let entry = |rt: &Runtime<App>| {
+            let now = named_stops(rt, name).into_iter();
+            let mut new = now.filter(|r| !before.iter().any(|b| b == r));
+            new.next()
+        };
+        if entry(&rt).is_none() {
+            act(&mut rt, &words.column_rules);
+        }
+        let entry = entry(&rt).unwrap_or_else(|| panic!("no way to {name}"));
+        press_at(&mut rt, middle(entry));
+        assert!(field(&rt, &words.limit).is_some(), "{name} opens");
+    }
+}
+
+/// Opens the settings of the list and takes this field for the estimate.
+fn take_estimate(rt: &mut Runtime<App>, names: &[&str]) {
+    let words = words();
+    find_setting(rt, &words.estimate);
+    let choice = |rt: &Runtime<App>| {
+        let all = names.iter().flat_map(|name| controls(rt, name));
+        all.map(|c| c.middle()).next()
+    };
+    if choice(rt).is_none() {
+        act(rt, &words.estimate);
+    }
+    let at = choice(rt).unwrap_or_else(|| panic!("none of {names:?} is offered"));
+    press_at(rt, at);
+}
+
+/// `CNV-377`: the settings choose the field with the estimate, or none.
+#[test]
+fn cnv377_the_settings_choose_the_estimate() {
+    let words = words();
+    let mut list = limited(1);
+    let hours = list.add_field("Hours", FieldKind::Number).unwrap();
+    for (names, wanted) in [
+        (vec!["Hours"], Some(hours)),
+        (vec![words.none.as_str(), words.without.as_str()], None),
+    ] {
+        let area = [20.0, 20.0, 1_100.0, 700.0];
+        let mut rt = open(on(list.clone(), Layout::Columns, area));
+        go_in(&mut rt);
+        assert_eq!(records(&rt, "l").estimate, Some(id("size")));
+        take_estimate(&mut rt, &names);
+        assert_eq!(records(&rt, "l").estimate, wanted);
     }
 }
 
@@ -590,4 +653,63 @@ fn cnv388_targets_for_fingers() {
     go_in(&mut rt);
     assert!((rt.state.state.scale() - 1.0).abs() < 0.01);
     assert_targets(&rt, |c| !c.disabled);
+}
+
+/// `CNV-378`: the sheet writes a step anew and takes one away.
+#[test]
+fn cnv378_the_sheet_writes_and_removes_steps() {
+    let words = words();
+    let mut rt = open(with_steps());
+    open_sheet(&mut rt);
+    let of = |rt: &Runtime<App>, roles: &[&str], text: &str| {
+        let all = rt.elements();
+        let found = all.iter().find(|e| {
+            let names = [&e.text, &e.accessible_name, &e.label];
+            let named = names
+                .iter()
+                .any(|n| n.as_deref().is_some_and(|n| has_words(n, text)));
+            (roles.is_empty() || roles.contains(&e.role)) && named && !e.exiting
+        });
+        found.map(|e| e.rect)
+    };
+    let field = of(&rt, &["textbox"], "Cut").or_else(|| {
+        // A text that becomes a field when it is pressed; the tick has the same name.
+        let all = rt.elements();
+        let own = all.iter().find(|e| {
+            e.text.as_deref() == Some("Cut") && !["checkbox", "switch"].contains(&e.role)
+        });
+        own.map(|e| e.rect)
+    });
+    write(&mut rt, field.expect("the text of a step"), "Saw");
+    press(&mut rt, Key::Enter);
+    assert_eq!(steps(&rt)[1], ("Saw".to_owned(), false));
+    let line = of(&rt, &[], "Paint").expect("the last step");
+    let mut all = controls(&rt, &words.remove);
+    all.sort_by(|a, b| {
+        let by = |c: &crate::rig::Control| (c.middle().1 - middle(line).1).abs();
+        by(a).total_cmp(&by(b))
+    });
+    press_at(&mut rt, all.first().expect("a button to remove").middle());
+    let texts: Vec<_> = steps(&rt).into_iter().map(|s| s.0).collect();
+    assert_eq!(texts[..2], ["Measure", "Saw"]);
+    assert!(!texts.contains(&"Paint".to_owned()), "{texts:?}");
+}
+
+/// `CNV-373`: of two lists the nearer one takes the thing.
+#[test]
+fn cnv373_the_nearest_list_takes_a_note() {
+    for (x, near, far) in [(480.0, "l", "m"), (580.0, "m", "l")] {
+        let list = |name: &str, left: f32| {
+            let area = [left, 40.0, 400.0, 400.0];
+            object(name, Object::Records(two()), area)
+        };
+        let mut own = note("n1", "First", [x, 160.0]);
+        own.area = [x, 160.0, 60.0, 60.0];
+        let mut rt = open(drawing([list("l", 40.0), list("m", 680.0), own]));
+        let at = at(&rt, "n1");
+        press_at(&mut rt, at);
+        press_with(&mut rt, Key::Enter, ALT);
+        assert!(entry(&rt, near, "First").is_some(), "{near} is nearer");
+        assert!(entry(&rt, far, "First").is_none());
+    }
 }

@@ -127,8 +127,25 @@ fn cnv291_the_search_finds_things_of_all_kinds() {
         said.iter().any(|t| has_words(t, &tiles.to_string())),
         "{said:?} {tiles}"
     );
+    // The first is the one on the left of the upper line. Things of two kinds may have the same name.
+    let all = CreateKind::ALL.iter().flat_map(|kind| items(&words, *kind));
+    let all: Vec<(CreateItem, String)> = all.collect();
+    let first = names.iter().flat_map(|name| {
+        let own = controls(&rt, name).into_iter();
+        own.map(move |c| (c.rect[1].round(), c.rect[0].round(), name))
+    });
+    let first = first.min_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
+    let first = first.expect("something was found").2;
     press(&mut rt, Key::Enter);
     assert_eq!(rt.state.picked.len(), 1);
+    let picked = all
+        .iter()
+        .find(|(item, name)| *item == rt.state.picked[0] && name == first);
+    assert!(
+        picked.is_some(),
+        "{:?} is not {first}, the first",
+        rt.state.picked
+    );
     press(&mut rt, Key::Escape);
     assert!(
         !controls(&rt, &words.cloud).is_empty(),
@@ -340,6 +357,42 @@ fn cnv385_the_picture_of_a_template_is_its_own() {
         assert!(colors.len() > 2, "{:?}", boards[n]);
         for other in &pictures[n + 1..] {
             assert!(one != other, "{:?} looks like another board", boards[n]);
+        }
+    }
+}
+
+/// `CNV-290`: each tile has a picture above or beside its name, so more than the color of its ground is
+/// where the name is not.
+#[test]
+fn cnv290_each_tile_has_a_picture() {
+    let size = (400.0, 6_000.0);
+    for kind in CreateKind::ALL {
+        let mut rt = open_panel(kind, size, false, false, KitTheme::neutral());
+        let all = tiles(&rt, kind);
+        let picture = crate::rig::Picture::of(&mut rt, size);
+        for (item, tile) in all {
+            let name = &items(&words(), kind)
+                .into_iter()
+                .find(|(own, _)| *own == item)
+                .unwrap()
+                .1;
+            let [x, y, w, h] = tile.rect;
+            let inner = [x + 3.0, y + 3.0, w - 6.0, h - 6.0];
+            let elements = rt.elements();
+            let text = elements.iter().find(|e| {
+                e.text.as_deref() == Some(name.as_str()) && crate::rig::overlap(e.rect, tile.rect)
+            });
+            // Without a text that shows, all of the tile is the picture.
+            let part = text.map_or(inner, |e| {
+                let above = [inner[0], inner[1], inner[2], e.rect[1] - inner[1]];
+                let beside = [inner[0], inner[1], e.rect[0] - inner[0], inner[3]];
+                if above[3] * above[2] > beside[2] * beside[3] {
+                    above
+                } else {
+                    beside
+                }
+            });
+            assert!(picture.contrast(part) > 1.1, "{name} has no picture");
         }
     }
 }

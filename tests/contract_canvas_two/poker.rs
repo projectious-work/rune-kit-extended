@@ -137,6 +137,13 @@ fn cnv361_no_change_tells_a_hidden_card() {
         assert!(!text.contains("ostrich"), "{text}");
     }
     let whole = table.of("ben").whole();
+    // The deck names each of its cards as often as any other, so one more would be the hidden one.
+    let text = write_poker(&whole);
+    let count = ["zebra", "ostrich", "lynx"].map(|card| text.matches(card).count());
+    assert!(
+        count[1] == count[0] && count[1] == count[2],
+        "{count:?} in {text}"
+    );
     let ada = table.of("ada");
     let round = ada.round().unwrap();
     assert!(round.has_chosen(&id("ben")) && !round.has_chosen(&id("ada")));
@@ -337,6 +344,10 @@ fn cnv364_the_estimate_of_an_entry_goes_into_a_field() {
             .iter()
             .all(|(_, kind)| !matches!(kind, FieldKind::Date | FieldKind::Check))
     );
+    assert!(
+        fields.iter().any(|(own, _)| *own == id("size")),
+        "a number fits into the field for numbers: {fields:?}"
+    );
     let old = list_of(&canvas).fields().len();
     assert!(set_estimate_field(&mut canvas, &subject, &value("5"), None, "Points").unwrap());
     let list = list_of(&canvas);
@@ -492,11 +503,10 @@ fn cnv367_a_round_has_limits() {
         ready: true,
         step,
     };
-    for n in 1..=500 {
+    // Who began is one of the 500, whether the others count that person or not.
+    own.choose(&me, Some(value("M"))).unwrap();
+    for n in 1..500 {
         own.apply(&chose(1), &id(&format!("p{n}")), &me).unwrap();
-        if own.round().unwrap().chosen().count() == 500 {
-            break;
-        }
     }
     assert_eq!(own.round().unwrap().chosen().count(), 500);
     assert!(own.apply(&chose(1), &id("more"), &me).is_err());
@@ -519,4 +529,22 @@ fn cnv367_changes_are_the_same_after_their_way_as_text() {
     assert!(read_poker("no such thing").is_err());
     let padded = format!("{}{}", write_poker(&closed), " ".repeat(16_000_001));
     assert!(read_poker(&padded).is_err());
+}
+
+/// `CNV-364`: a locked list stays as it is.
+#[test]
+fn cnv364_a_locked_list_gets_no_estimate() {
+    let mut records = crate::lists::list();
+    crate::lists::fill(&mut records, &[("Entry", "todo")]);
+    let record = records.records()[0].id.clone();
+    let mut board = object("l", Object::Records(records), [0.0, 0.0, 600.0, 400.0]);
+    board.locked = true;
+    let mut canvas = drawing([board]);
+    let before = canvas.clone();
+    let subject = PokerSubject::new("Entry").at(id("l"), Some(record));
+    for field in [None, Some(&id("size"))] {
+        let done = set_estimate_field(&mut canvas, &subject, &value("5"), field, "Points");
+        assert!(!matches!(done, Ok(true)));
+        assert_eq!(canvas, before);
+    }
 }

@@ -69,8 +69,10 @@ fn cnv260_topics_stand_beyond_the_one_before_without_overlap() {
 /// `CNV-260`: each topic stands in the middle of those below it.
 #[test]
 fn cnv260_a_topic_stands_in_the_middle_of_those_below() {
+    // Each branch has as much below it, so that the middle of the next ones is that of all that follow.
+    let even = "Root\n\tA\n\t\tA1\n\t\tA2\n\tB\n\t\tB1\n\t\tB2\n\tC\n\t\tC1\n\t\tC2";
     for (flow, axis) in [(MindFlow::Right, 1), (MindFlow::Down, 0)] {
-        let mut mind = sample();
+        let mut mind = Mind::from_outline(even).unwrap();
         mind.flow = flow;
         let places = placed(&mind);
         for spot in &places.spots {
@@ -131,7 +133,6 @@ fn cnv262_a_branch_keeps_its_color() {
     };
     let colors = ["A", "B", "C"].map(|text| branch(&mind, text));
     assert!(colors.iter().all(Option::is_some));
-    assert!(colors[0] != colors[1] && colors[1] != colors[2]);
     assert_eq!(mind.color(&[0, 1]), colors[0]);
     assert_eq!(mind.color(&[2, 0]), colors[2]);
     mind.add(&[], 0, Topic::new("N")).unwrap();

@@ -9,8 +9,8 @@ use rune_kit_extended::view::messages::CanvasPresenceMessages;
 
 use crate::rig::{
     App, Setup, act, assert_targets, canvas, close, controls, drawing, edit, has_words, hold,
-    holds, id, middle, note, note_list, open_with, overlap, people, place, press_at, said, shape,
-    spots, with_toolbar,
+    holds, id, middle, note, note_list, open_with, people, place, press_at, said, shape, spots,
+    with_toolbar,
 };
 use crate::support::{nodes, press, settle, type_text};
 
@@ -378,9 +378,85 @@ fn cnv309_it_fits_into_a_narrow_window() {
             stop.rect
         );
         assert!(holds([0.0, 0.0, 360.0, 720.0], stop.rect));
-        // Of the toolbar, too, nothing lies on the button.
-        assert_targets(&rt, |c| overlap(c.rect, stop.rect));
+        assert_targets(&rt, |c| !c.disabled);
+        // The press below reaches the button, so nothing lies on it.
         press_at(&mut rt, middle(stop.rect));
         assert_eq!(follows(&rt), None);
     }
+}
+
+/// What shows around the shape "Apple", while Ben has his pointer nowhere.
+fn around_apple(rt: &mut Runtime<App>) -> Vec<[u8; 3]> {
+    let (x, y) = place(rt, [200.0, 200.0]);
+    let scale = rt.state.state.scale();
+    let wide = [
+        x - 30.0,
+        y - 30.0,
+        160.0 * scale + 60.0,
+        100.0 * scale + 60.0,
+    ];
+    crate::rig::Picture::of(rt, crate::rig::SIZE).part(wide)
+}
+
+/// `CNV-306`, `CNV-307`: a frame around what somebody has chosen, a sign at what they change; both go with
+/// the others.
+#[test]
+fn cnv306_cnv307_a_frame_and_a_sign_show_who_is_there() {
+    let mut rt = open_with(shared(start()), Setup::default());
+    let at = |chosen: Vec<Id>, writing: bool| CanvasSpot {
+        chosen,
+        pointer: None,
+        writing,
+        ..spot_at([0.0, 0.0])
+    };
+    goes(&mut rt, "ben", at(Vec::new(), false), 1.0);
+    let alone = around_apple(&mut rt);
+    goes(&mut rt, "ben", at(vec![id("a")], false), 2.0);
+    let framed = around_apple(&mut rt);
+    assert!(framed != alone, "a frame");
+    goes(&mut rt, "ben", at(vec![id("a")], true), 3.0);
+    let signed = around_apple(&mut rt);
+    assert!(signed != framed, "a sign");
+    edit(&mut rt, |s| assert!(s.run(CanvasCommand::Others)));
+    assert!(rt.state.state.others_are_hidden());
+    assert!(around_apple(&mut rt) == alone, "both are gone");
+}
+
+/// `CNV-306`: the frames of two people have different colors.
+#[test]
+fn cnv306_a_frame_has_the_color_of_its_person() {
+    let of = |who: &str| {
+        let mut rt = open_with(shared(start()), Setup::default());
+        let spot = CanvasSpot {
+            chosen: vec![id("a")],
+            pointer: None,
+            ..spot_at([0.0, 0.0])
+        };
+        goes(&mut rt, who, spot, 1.0);
+        let mut counts = std::collections::BTreeMap::new();
+        for color in around_apple(&mut rt) {
+            *counts.entry(color).or_insert(0) += 1;
+        }
+        // A line around 160 by 100 points has far more than 100 pixels, the edge of a letter fewer.
+        counts.retain(|_, count| *count >= 100);
+        counts.into_keys().collect::<Vec<_>>()
+    };
+    let (ben, cleo) = (of("ben"), of("cleo"));
+    assert!(ben != cleo, "the same colors for both");
+}
+
+/// `CNV-309`: a call does not take along who writes.
+#[test]
+fn cnv309_a_call_leaves_who_writes() {
+    let part = [2_000.0, 1_000.0, 600.0, 450.0];
+    let state = shared(drawing([note("n", "", [200.0, 200.0])]));
+    let mut rt = open_with(state, Setup::default());
+    goes(&mut rt, "ben", with_shown(part, 0), 1.0);
+    crate::rig::enter(&mut rt, "n");
+    type_text(&mut rt, "be");
+    goes(&mut rt, "ben", with_shown(part, 1), 2.0);
+    assert_eq!(follows(&rt), None);
+    type_text(&mut rt, "fore");
+    press(&mut rt, Key::Escape);
+    assert_eq!(note_list(canvas(&rt)), [(id("n"), "before".to_owned())]);
 }

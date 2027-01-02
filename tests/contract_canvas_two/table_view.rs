@@ -329,6 +329,17 @@ fn cnv236_columns_and_rows_share_the_new_size() {
     assert!(columns.iter().all(|w| close(*w, 250.0, 1.0)));
     let (rows, _, letters) = sizes([0.0, 0.0, 1_000.0, 6.0]);
     assert!(rows.iter().all(|h| *h >= letters), "{rows:?}");
+    // Five lines need at least five times the height of the letters.
+    let mut high = placed(3, 4);
+    assert!(high.write([1, 2], "one\ntwo\nthree\nfour\nfive"));
+    let canvas = on_canvas(high);
+    let now = fitted(canvas.get(&id("t")).unwrap(), [0.0, 0.0, 1_000.0, 6.0]);
+    let canvas = drawing([now]);
+    let Object::Table(table) = object_of(&canvas, "t") else {
+        panic!("a table");
+    };
+    let rows = table.sizes(TableAxis::Rows);
+    assert!(rows[1] >= 5.0 * table.letters, "{rows:?}");
 }
 
 /// `CNV-237`: only the cells that show are built, and the drawing moves to the cell of the keys.

@@ -233,8 +233,8 @@ fn cnv332_the_laser_pointer_draws_a_trail() {
     let during = Picture::of(&mut rt, SIZE).part(halfway);
     assert!(during != before, "a trail shows");
     rt.pointer_up(to.0, to.1);
-    // 36 pictures of a sixtieth are 0.6 seconds.
-    for _ in 0..36 {
+    // 31 pictures of a sixtieth are a little more than half a second.
+    for _ in 0..31 {
         rt.frame(1.0 / 60.0);
     }
     let after = Picture::of(&mut rt, SIZE).part(halfway);
@@ -467,37 +467,37 @@ fn cnv338_the_keys_move_the_view_by_a_quarter() {
     }
 }
 
-/// `CNV-335`: of many elements the map draws the largest ones.
-#[test]
-fn cnv335_the_map_draws_the_largest_elements() {
-    // 2,000 small ones would take all the room of the map, if it took the first ones.
-    let small = (0..2_000_u16).map(|n| {
-        let at = [f32::from(n % 50) * 20.0, f32::from(n / 50) * 20.0];
-        shape(&format!("s{n}"), "", [at[0], at[1], 4.0, 4.0])
-    });
-    let mut canvas = drawing(small);
-    let mut large = shape("large", "", [3_000.0, 2_000.0, 1_000.0, 1_000.0]);
-    large.look.fill = Some(crate::rig::named(
-        rune_kit_extended::model::canvas::Hue::Red,
-    ));
-    canvas.add(large).unwrap();
+/// The map of this many large elements, two of which reach to the edges on the right and below, and of a
+/// little smaller red one in the corner that is free otherwise, or without that one.
+fn map_of(large: u16, smaller: bool) -> Vec<[u8; 3]> {
+    let heap = (0..large - 2).map(|n| [f32::from(n % 50) * 4.0, f32::from(n / 50) * 4.0]);
+    let all = heap.chain([[600.0, 250.0], [250.0, 500.0]]);
+    let all = (0..).zip(all);
+    let mut canvas =
+        drawing(all.map(|(n, [x, y])| shape(&format!("s{n}"), "", [x, y, 100.0, 100.0])));
+    if smaller {
+        let mut own = shape("smaller", "", [605.0, 505.0, 90.0, 90.0]);
+        own.look.fill = Some(crate::rig::named(
+            rune_kit_extended::model::canvas::Hue::Red,
+        ));
+        canvas.add(own).unwrap();
+    }
     let mut rt = open(canvas, Deck::new(), Part::Map);
     let map = map_rect(&rt);
-    let picture = Picture::of(&mut rt, SIZE);
-    // The last quarter on the right and below holds nothing but the large one.
-    let corner = [
-        map[0] + map[2] * 0.8,
-        map[1] + map[3] * 0.72,
-        map[2] * 0.12,
-        map[3] * 0.16,
-    ];
-    let empty = [
-        map[0] + map[2] * 0.8,
-        map[1] + map[3] * 0.2,
-        map[2] * 0.12,
-        map[3] * 0.16,
-    ];
-    assert!(picture.part(corner) != picture.part(empty));
+    Picture::of(&mut rt, SIZE).part(map)
+}
+
+/// `CNV-335`: the map draws 2,000 elements and no more, and leaves out the smallest.
+#[test]
+fn cnv335_the_map_draws_the_2000_largest_elements() {
+    assert!(
+        map_of(1_999, true) != map_of(1_999, false),
+        "the last of 2,000 shows"
+    );
+    assert!(
+        map_of(2_000, true) == map_of(2_000, false),
+        "the smallest of 2,001 does not, although it stands in front"
+    );
 }
 
 fn long() -> Canvas {

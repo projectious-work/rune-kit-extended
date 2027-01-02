@@ -517,3 +517,125 @@ fn cnv312_a_conversation_says_that_its_element_is_gone() {
     });
     assert!(!shows(&mut rt, &gone));
 }
+
+/// Opens the panel with one open conversation of Ben and a resolved one of Cleo.
+fn with_panel() -> Runtime<App> {
+    let mut state = start();
+    talk(&mut state, "t1", "ben", [300.0, 200.0], "Question one");
+    talk(&mut state, "t2", "cleo", [700.0, 600.0], "Settled two");
+    let done = state.remarks().change(RemarkAct::Resolve(id("t2"), true));
+    state.apply_remark(&done, &id("cleo")).unwrap();
+    let mut rt = with_toolbar(state);
+    edit(&mut rt, |s| s.set_panel(CanvasPanel::Remarks, true));
+    rt
+}
+
+/// `CNV-316`: the marks on the drawing are those of the list.
+#[test]
+fn cnv316_the_marks_are_those_of_the_list() {
+    let words = CommentMessages::default();
+    let mut rt = with_panel();
+    assert_eq!(marks(&rt).len(), 1);
+    let open = marks(&rt)[0].rect;
+    for (filter, count) in [(&words.resolved, 1), (&words.all, 2)] {
+        if controls(&rt, filter).is_empty() {
+            crate::rig::act(&mut rt, &words.filter);
+        }
+        crate::rig::act(&mut rt, filter);
+        let all = marks(&rt);
+        assert_eq!(all.len(), count, "{filter}");
+        let has_open = all.iter().any(|m| m.rect == open);
+        assert_eq!(has_open, count == 2, "{filter}");
+    }
+}
+
+/// Presses what has this name in the panel, after opening the conversation where that is needed.
+fn in_thread(rt: &mut Runtime<App>, name: &str) {
+    if controls(rt, name).is_empty() {
+        let at = crate::rig::middle(crate::rig::spot(rt, "Question one"));
+        press_at(rt, at);
+    }
+    crate::rig::act(rt, name);
+}
+
+/// `CNV-316`: a conversation is answered and resolved in the panel, as in the comments of documents.
+#[test]
+fn cnv316_the_panel_answers_and_resolves() {
+    let words = CommentMessages::default();
+    let mut rt = with_panel();
+    in_thread(&mut rt, &words.reply);
+    if !in_a_field(&mut rt) {
+        crate::rig::act(&mut rt, &words.reply);
+    }
+    type_text(&mut rt, "An answer");
+    send(&mut rt);
+    let notes = |rt: &Runtime<App>| -> Vec<String> {
+        let thread = rt.state.state.remarks().get(&id("t1")).unwrap();
+        thread.notes().iter().map(|n| n.note.text.clone()).collect()
+    };
+    assert_eq!(notes(&rt), ["Question one", "An answer"]);
+    in_thread(&mut rt, &words.resolve);
+    let thread = rt.state.state.remarks().get(&id("t1")).unwrap();
+    assert!(thread.is_resolved());
+    let acts: Vec<_> = said(&rt).into_iter().map(|c| c.act).collect();
+    assert!(
+        matches!(
+            acts[..],
+            [RemarkAct::Answer(..), RemarkAct::Resolve(_, true)]
+        ),
+        "{acts:?}"
+    );
+}
+
+/// `CNV-317`: the mark has the letters of who began the conversation.
+#[test]
+fn cnv317_a_mark_has_the_letters_of_its_person() {
+    for (who, letter, both) in [("ben", "B", "BO"), ("cleo", "C", "CM")] {
+        let mut state = start();
+        talk(&mut state, "t1", who, [300.0, 200.0], "One");
+        let rt = open_with(state, Setup::default());
+        let mark = marks(&rt)[0].rect;
+        let all = rt.elements();
+        let found = all.iter().any(|e| {
+            let text = e.text.as_deref().map(str::trim);
+            let inside = crate::rig::overlap(e.rect, mark);
+            inside && text.is_some_and(|t| t == letter || t == both)
+        });
+        assert!(found, "{who}");
+    }
+}
+
+/// `CNV-316`: the own words are changed and removed in the panel, the latter after a question (`COM-012`).
+#[test]
+fn cnv316_the_panel_changes_and_removes() {
+    let words = CommentMessages::default();
+    let mut state = start();
+    talk(&mut state, "t1", "ada", [300.0, 200.0], "Question one");
+    let mut rt = with_toolbar(state);
+    edit(&mut rt, |s| s.set_panel(CanvasPanel::Remarks, true));
+    in_thread(&mut rt, &words.edit);
+    assert!(in_a_field(&mut rt));
+    press_with(&mut rt, Key::Command('a'), CTRL);
+    type_text(&mut rt, "Other words");
+    send(&mut rt);
+    let thread = rt.state.state.remarks().get(&id("t1")).unwrap();
+    assert_eq!(thread.notes()[0].note.text, "Other words");
+    if controls(&rt, &words.delete).is_empty() {
+        let at = crate::rig::middle(crate::rig::spot(&rt, "Other words"));
+        press_at(&mut rt, at);
+    }
+    let before: Vec<[f32; 4]> = controls(&rt, &words.delete)
+        .iter()
+        .map(|c| c.rect)
+        .collect();
+    crate::rig::act(&mut rt, &words.delete);
+    let there = |rt: &Runtime<App>| rt.state.state.remarks().get(&id("t1")).is_some();
+    assert!(there(&rt), "first there is a question");
+    assert!(shows(&mut rt, &words.delete_all_question));
+    // The answer has the same name, at another place or at the same one.
+    let all = controls(&rt, &words.delete);
+    let answer = all.iter().find(|c| !before.contains(&c.rect));
+    let answer = answer.or(all.first()).expect("an answer").middle();
+    press_at(&mut rt, answer);
+    assert!(!there(&rt));
+}

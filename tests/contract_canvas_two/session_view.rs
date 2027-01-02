@@ -2,7 +2,7 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::canvas::{
-    Canvas, Form, Object, Session, SessionChange, Tag, TimerRun,
+    Canvas, Form, NoteReaction, Object, ReactionSign, Session, SessionChange, Tag, TimerRun,
 };
 use rune_kit_extended::model::export::{Delimiter, WriteOptions};
 use rune_kit_extended::model::time::{Instant, Zone};
@@ -176,11 +176,11 @@ fn cnv346_the_end_of_the_time_is_announced_once() {
 #[test]
 fn cnv347_without_a_time_there_is_no_timer() {
     let words = words();
-    let rt = panel(start(false));
-    assert!(controls(&rt, &words.start_minutes).is_empty());
-    assert!(controls(&rt, &words.length).is_empty());
-    let rt = panel(start(true));
-    assert!(!controls(&rt, &words.start_minutes).is_empty());
+    for time in [false, true] {
+        let mut rt = panel(start(time));
+        assert_eq!(!controls(&rt, &words.start_minutes).is_empty(), time);
+        assert_eq!(shows(&mut rt, &words.length), time);
+    }
 }
 
 /// `CNV-348`: a voting is about all notes, or about what is chosen.
@@ -289,6 +289,8 @@ fn cnv350_an_open_voting_shows_who_voted_for_what() {
 fn cnv352_the_result_shows_until_it_is_hidden() {
     let words = words();
     let mut rt = panel(start(true));
+    // Before the voting the names stand on the notes only.
+    let notes = ["Apples", "Bananas"].map(|name| spot(&rt, name));
     act(&mut rt, &words.start);
     vote(&mut rt, "ben", "b");
     vote(&mut rt, "cleo", "b");
@@ -302,12 +304,26 @@ fn cnv352_the_result_shows_until_it_is_hidden() {
         let own = elements
             .iter()
             .filter(|e| e.text.as_deref().is_some_and(|t| t.contains(name)));
-        own.map(|e| e.rect).collect::<Vec<_>>()
+        let beside = |r: &[f32; 4]| notes.iter().all(|n| !crate::rig::overlap(*r, *n));
+        own.map(|e| e.rect).filter(beside).collect::<Vec<_>>()
     };
     let (bananas, apples) = (rows("Bananas"), rows("Apples"));
     assert!(bananas.iter().any(|b| apples.iter().any(|a| b[1] < a[1])));
+    // Each note shows its number. The notes are 400 points apart, so what is within 170 is at this one.
+    let numbered = |rt: &Runtime<App>, at: [f32; 4], number: &str| {
+        let ((x, y), by) = (middle(at), 170.0 * rt.state.state.scale());
+        rt.elements().iter().any(|e| {
+            let (left, top) = middle(e.rect);
+            let near = (left - x).abs() <= by && (top - y).abs() <= by;
+            let names = [&e.text, &e.accessible_name, &e.label];
+            let mut names = names.iter().filter_map(|n| n.as_deref());
+            near && names.any(|n| crate::rig::has_words(n, number))
+        })
+    };
+    assert!(numbered(&rt, notes[0], "1") && numbered(&rt, notes[1], "2"));
     act(&mut rt, &words.close_result);
     assert!(!shows(&mut rt, &words.result));
+    assert!(!numbered(&rt, notes[0], "1") && !numbered(&rt, notes[1], "2"));
 }
 
 /// `CNV-352`: the result of a secret voting names nobody.
@@ -334,8 +350,13 @@ fn veiled() -> Runtime<App> {
     if let Form::Object(object) = &mut secret.form
         && let Object::Note(note) = &mut **object
     {
-        note.author = Some("Ben Okafor".into());
+        note.author = Some("Quentin Vale".into());
         note.tags = vec![Tag::named("hushed")];
+        note.reactions = vec![NoteReaction {
+            sign: ReactionSign::Idea,
+            count: 4_711,
+            mine: false,
+        }];
     }
     state.edit(|canvas| canvas.add(secret.clone()).unwrap());
     let mut rt = with_toolbar(state);
@@ -352,8 +373,8 @@ fn veiled() -> Runtime<App> {
 
 fn leaks(rt: &mut Runtime<App>) -> bool {
     let all = all_words(rt);
-    all.iter()
-        .any(|t| t.contains("Secret words") || t.contains("hushed"))
+    let own = ["Secret words", "hushed", "Quentin Vale", "4711", "4,711"];
+    all.iter().any(|t| own.iter().any(|o| t.contains(o)))
 }
 
 /// `CNV-354`, `CNV-355`: neither the drawing, a screen reader nor the contents give the text of others.
@@ -425,7 +446,10 @@ fn cnv356_showing_the_notes_shows_them_to_everyone() {
     edit(&mut rt, |s| s.set_panel(CanvasPanel::Session, true));
     act(&mut rt, &words.show);
     assert!(!rt.state.state.session().veil.is_drawn());
-    assert!(shows(&mut rt, "Secret words"));
+    // All of it shows, so the tests above would see what is not hidden.
+    for own in ["Secret words", "hushed", "Quentin Vale", "4711"] {
+        assert!(shows(&mut rt, own), "{own}");
+    }
 }
 
 /// `CNV-358`: the acts work with the keys, and what others start and end is announced.
@@ -457,6 +481,14 @@ fn cnv358_keys_and_announcements() {
         let all = announced(rt);
         assert!(all.iter().any(|t| fits(template, t)), "{template}: {all:?}");
     };
+    other(&mut rt, "ben", |s, who| {
+        Some(SessionChange::Timer(s.timer.start(who, NOW, 5 * MINUTE)))
+    });
+    assert!(!announced(&mut rt).is_empty(), "a timer started");
+    other(&mut rt, "ben", |s, who| {
+        s.timer.stop(who).map(SessionChange::Timer)
+    });
+    assert!(!announced(&mut rt).is_empty(), "a timer stopped");
     begin(&mut rt, "ben", true);
     heard(&mut rt, &words.began);
     other(&mut rt, "ben", |s, who| {

@@ -355,3 +355,76 @@ fn cnv259_a_list_grows_with_its_records() {
     let height = canvas(&rt).get(&id("l")).unwrap().area[3];
     assert!(height > 200.0, "{height}");
 }
+
+/// `CNV-254`: while a card is dragged, its place in the column shows, so the card that follows makes room.
+#[test]
+fn cnv254_the_place_of_a_dragged_card_shows() {
+    let (list, _) = three();
+    let mut rt = inside(list, Layout::Columns);
+    let [x, y, w, _] = spot(&rt, "Gamma");
+    let from = middle(spot(&rt, "Alpha"));
+    hold(&mut rt, from, (x + w / 2.0, y - 2.0));
+    assert!(spot(&rt, "Gamma")[1] > y + 10.0, "a gap above the card");
+    rt.pointer_up(x + w / 2.0, y - 2.0);
+    settle(&mut rt);
+    assert!(spot(&rt, "Alpha")[1] < spot(&rt, "Gamma")[1]);
+}
+
+/// `CNV-255`: the first day of a bar moves alone, and not beyond the last one.
+#[test]
+fn cnv255_a_dragged_beginning_moves_one_day() {
+    let (list, ids) = three();
+    let mut rt = inside(list, Layout::Timeline);
+    let (day, _) = days(&rt);
+    let both = |rt: &Runtime<App>| records(rt).days_of(records(rt).record(&ids[0]).unwrap());
+    let [x, y, _, h] = bar(&rt, "Alpha");
+    let begin = (x + 2.0, y + h / 2.0);
+    drag(&mut rt, begin, (begin.0 + day * 2.0, begin.1));
+    assert_eq!(both(&rt), Some([START + 2, START + 4]));
+    let [x, y, _, h] = bar(&rt, "Alpha");
+    let begin = (x + 2.0, y + h / 2.0);
+    drag(&mut rt, begin, (begin.0 + day * 7.0, begin.1));
+    assert_eq!(both(&rt), Some([START + 4, START + 4]));
+}
+
+/// `CNV-245`, `CNV-257`: a line goes into another section, whose value it takes.
+#[test]
+fn cnv257_a_line_goes_into_another_section() {
+    let (mut list, ids) = three();
+    list.sections = Some(id("state"));
+    let mut rt = inside(list, Layout::Table);
+    let before = canvas(&rt).clone();
+    let (from, to) = (spot(&rt, "Alpha"), spot(&rt, "Gamma"));
+    let x = from[0] + 4.0;
+    let end = (x, to[1] + to[3] - 2.0);
+    drag(&mut rt, (x, from[1] + from[3] / 2.0), end);
+    assert_eq!(value(&rt, &ids[0], "state"), Some(choice("done")));
+    assert_eq!(records(&rt).records().len(), 3);
+    edit(&mut rt, |s| assert!(s.undo()));
+    assert_eq!(*canvas(&rt), before);
+}
+
+/// `CNV-259`: a list that the user made smaller than its records need does not grow with a new one.
+#[test]
+fn cnv259_a_list_that_was_made_smaller_stays_so() {
+    let mut list = list();
+    let all: Vec<String> = (10..50).map(|n| format!("Rec{n}")).collect();
+    let all: Vec<(&str, &str)> = all.iter().map(|name| (name.as_str(), "todo")).collect();
+    fill(&mut list, &all);
+    let mut rt = open(on(list, Layout::Table, [40.0, 40.0, 800.0, 800.0]));
+    edit(&mut rt, |s| s.choose([id("l")]));
+    let [x, y, w, h] = canvas(&rt).get(&id("l")).unwrap().area;
+    let from = place(&rt, [x + w / 2.0, y + h]);
+    let to = place(&rt, [x + w / 2.0, y + 300.0]);
+    drag(&mut rt, from, to);
+    let height = |rt: &Runtime<App>| canvas(rt).get(&id("l")).unwrap().area[3];
+    // 40 lines need more than 300 points, if each is at least 8 points high.
+    let small = height(&rt);
+    assert!(close(small, 300.0, 12.0), "{small}");
+    enter(&mut rt, "l");
+    act(&mut rt, &words().add);
+    type_text(&mut rt, "More");
+    press(&mut rt, Key::Enter);
+    assert!(records(&rt).records().len() > 40);
+    assert!(close(height(&rt), small, 0.5), "{}", height(&rt));
+}

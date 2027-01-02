@@ -119,8 +119,21 @@ fn cnv221_moving_keeps_the_others() {
         for at in 0..4_u8 {
             table.set_size(axis, at.into(), 120.0 + f32::from(at) * 10.0);
         }
+        // The cell [0, 0] moves, the cell [3, 3] may only make room.
+        table.change(CellRange::one([0, 0]), |cell| cell.bold = true);
+        table.change(CellRange::one([3, 3]), |cell| {
+            cell.fill = Some(named(Hue::Teal));
+        });
+        let before = table.clone();
         let now = table.shift(axis, 0..=0, 2).expect("it moves");
         assert_ne!(now, 0);
+        let last = if now == 3 { 2 } else { 3 };
+        let at = |own: usize, other: usize| match axis {
+            TableAxis::Rows => [own, other],
+            TableAxis::Columns => [other, own],
+        };
+        assert_eq!(table.cell(at(now, 0)), before.cell([0, 0]));
+        assert_eq!(table.cell(at(last, 3)), before.cell([3, 3]));
         let line = |table: &Table| match axis {
             TableAxis::Rows => column(table, 0),
             TableAxis::Columns => grid(table)[0].clone(),
