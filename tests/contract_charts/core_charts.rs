@@ -611,7 +611,8 @@ fn cht021_reference_marks_are_drawn_below_the_series() {
     }
 }
 
-/// `CHT-060`: moving over 100,000 samples runs the overlay step only, and summary and table stay the same.
+/// `CHT-060`: moving over 100,000 samples runs the overlay step only. That summary and table are not computed
+/// again cannot be seen in full: one place shows only that no new one was made.
 #[test]
 fn cht060_moving_runs_the_overlay_step_only() {
     let data: Arc<[Sample]> = (0..100_000_u32)

@@ -2,7 +2,9 @@
 
 use rune_kit_extended::model::base::Loadable;
 use rune_kit_extended::model::chart::{AxisKind, ChartSpec, Mark, Reference};
+use rune_kit_extended::model::export::SheetCell;
 use rune_kit_extended::model::plot::{Along, PlotInput, Sample};
+use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune::a11y::Role;
 use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, ScrollSpec, col, text};
 use rune_kit_extended::rune_kit::Kit;
@@ -105,6 +107,34 @@ fn cht008_shown_numbers_have_the_separators_of_the_kit() {
     let (x, y) = spot(&rt, 1.0, 1_234_567.5);
     point_at(&mut rt, x + 1.0, y);
     holds(&shown_in(&rt, "c/tooltip"), &["1.234.567,5"]);
+}
+
+/// `CHT-008`, `PLE-008`: sheets have the plain values also with German texts: no groups, a point, a hyphen,
+/// and an exponent only below 10^-6 or above 2^53.
+#[test]
+fn cht008_sheets_have_the_plain_values() {
+    let within = [
+        1_234_567.5,
+        -1_234_567.5,
+        0.000_001,
+        9_007_199_254_740_992.0,
+    ];
+    let beyond = [0.000_000_15, 1.5e300];
+    let data: Vec<_> = (0_u8..)
+        .zip(within.iter().chain(&beyond))
+        .map(|(n, y)| at(f64::from(n), *y))
+        .collect();
+    let chart = ChartState::new("c", linear().series(series("a", Mark::Line, &data))).unwrap();
+    let sheet = chart.sheet(&Zone::utc(), &Messages::german());
+    let words: Vec<String> = sheet.rows.iter().flatten().map(SheetCell::words).collect();
+    for wanted in ["1234567.5", "-1234567.5", "0.000001", "9007199254740992"] {
+        assert!(words.iter().any(|w| w == wanted), "{wanted} in {words:?}");
+    }
+    // With an exponent or without, the text stands for the value that the host gave.
+    for value in beyond {
+        let found = words.iter().any(|w| w.parse::<f64>() == Ok(value));
+        assert!(found, "{value} in {words:?}");
+    }
 }
 
 /// `CHT-013`, `CHT-043`, `CHT-031`, J4.1: of 100,000 rows only those near the visible part are built, and

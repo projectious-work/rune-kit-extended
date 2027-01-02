@@ -216,8 +216,12 @@ fn liv031_the_readout_stays_on_its_sample() {
     append(&mut rt, 101, 105);
     let words = shown_in(&rt, "c/tooltip");
     assert!(words.contains("95") && !words.contains("100"), "{words}");
+    // The next move names what is there now. The window went on by 5, so this place is at 100.
+    point_at(&mut rt, x + 1.0, y);
+    let words = shown_in(&rt, "c/tooltip");
+    assert!(words.contains("100") && !words.contains("95"), "{words}");
     append(&mut rt, 106, 140);
-    assert!(!there(&rt, "c/tooltip"), "95 is before 120");
+    assert!(!there(&rt, "c/tooltip"), "100 is before 120");
 }
 
 /// `LIV-030`, J3.1: the current item stays too, with its readout.
@@ -273,6 +277,22 @@ fn shares(s: &F, _: &mut Cx<F>) -> El {
 
 fn day(n: i64) -> Period {
     period(n, [20.0, 21.0, 19.0, 20.0], Some(10.0))
+}
+
+/// `LIV-044`: periods are grouped as far as those held ask for it. 3,000 have no slot of 7 points each, the
+/// last 30 have.
+#[test]
+fn liv044_the_grouping_is_that_of_the_periods_held() {
+    let state = FinancialState::new("f", prices((0..3000).map(day).collect())).unwrap();
+    let mut rt = open_with(Host::new(state), shares, SIZE);
+    let _ = rt.state.chart.show_all();
+    settle(&mut rt);
+    assert!(rt.state.chart.grouping() > 1);
+    rt.state.chart.set_history(Some(30)).unwrap();
+    let _ = rt.state.chart.show_all();
+    settle(&mut rt);
+    assert_eq!(rt.state.chart.shown_periods(), Some((0, 29)));
+    assert_eq!(rt.state.chart.grouping(), 1);
 }
 
 /// `LIV-042`, `LIV-041`, `LIV-052`, J5.1: the toggle and `F` of a financial chart, and a change of the window

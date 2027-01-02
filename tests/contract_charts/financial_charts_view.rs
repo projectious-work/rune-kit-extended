@@ -2,7 +2,9 @@
 
 use rune_kit_extended::model::base::Loadable;
 use rune_kit_extended::model::chart::{Average, FinancialSpec, Period};
+use rune_kit_extended::model::export::SheetCell;
 use rune_kit_extended::model::plot::{PaintRole, PlotState, Primitive, StrokePattern, Viewport};
+use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune::a11y::Role;
 use rune_kit_extended::rune::{Cx, El, Key, Mods, Runtime, ScrollSpec, col};
 use rune_kit_extended::rune_kit::Kit;
@@ -12,9 +14,9 @@ use rune_kit_extended::view::stories::stories;
 use rune_kit_extended::view::tokens::ChartTokens;
 
 use crate::common::{
-    Host, PRIMARY, Shot, alike, all_texts, areas, bytes, close, drag, fact, facts, fixed, holds,
-    id, named, only, open_with, place_in, point_at, press_at, said, says, shown, shown_in, taken,
-    there, translated, turn,
+    Host, PRIMARY, Shot, alike, all_texts, areas, bytes, close, counts, drag, fact, facts, fixed,
+    holds, id, named, only, open_with, place_in, point_at, press_at, said, says, shown, shown_in,
+    taken, there, translated, turn,
 };
 use crate::financial_charts::{average, period, prices, week};
 use crate::support::{click, focused, press, rect, settle, tab_to, type_text};
@@ -691,6 +693,43 @@ fn fin032_only_rows_near_the_visible_part_are_built() {
     assert!(there(&rt, "f/plot") && there(&rt, "f/price"));
 }
 
+/// `CHT-008`, `FIN-032`: the sheet of a financial chart has the plain values also with German texts.
+#[test]
+fn cht008_the_sheet_of_prices_has_the_plain_values() {
+    let one = period(
+        0,
+        [-1_234_567.5, 1_234_568.5, -1_234_569.5, 1.25],
+        Some(7_654_321.5),
+    );
+    let state = FinancialState::new("f", prices(vec![one])).unwrap();
+    let sheet = state.sheet(&Zone::utc(), &Messages::german());
+    let words: Vec<String> = sheet.rows.iter().flatten().map(SheetCell::words).collect();
+    for wanted in ["-1234567.5", "1234568.5", "-1234569.5", "1.25", "7654321.5"] {
+        assert!(words.iter().any(|w| w == wanted), "{wanted} in {words:?}");
+    }
+}
+
+/// `interfaces.marks.averages`: an average has the decimals of the closes, at least 2 and at most 8.
+#[test]
+fn fin020_averages_have_the_decimals_of_the_closes() {
+    // (8 + 8 + 13) / 3 = 9.6666…; (1.125 + 1.25 + 1.5) / 3 = 1.291666…;
+    // (0.1234567891 + 0.2 + 0.3) / 3 = 0.2078189297.
+    for (closes, wanted, longer) in [
+        ([8.0, 8.0, 13.0], "9.67", "9.667"),
+        ([1.125, 1.25, 1.5], "1.292", "1.2917"),
+        ([0.123_456_789_1, 0.2, 0.3], "0.20781893", "0.20781893"),
+    ] {
+        let days = (0..).zip(closes).map(|(n, c)| period(n, [c; 4], None));
+        let spec = prices(days.collect()).overlay(average("slow", Average::Simple(3)));
+        let mut rt = open(spec);
+        let (x, y) = in_pane(&rt, 0, 2.5 / 3.0);
+        point_at(&mut rt, x, y);
+        let words = shown_in(&rt, "f/readout");
+        counts(&words, &[wanted]);
+        assert!(wanted == longer || !words.contains(longer), "{words}");
+    }
+}
+
 fn formatted(s: &H, _: &mut Cx<H>) -> El {
     let chart = chart_of(s)
         .format_time(|t| format!("T{}T", t / 86_400_000))
@@ -780,7 +819,7 @@ fn fin025_appended_periods_keep_the_view() {
     assert_eq!(shown_now(&rt), (32, 41));
 }
 
-/// `FIN-041`, J3.1: panning does not build the marks again, hiding an overlay does.
+/// `FIN-041`, J3.1: panning does not build the marks again.
 #[test]
 fn fin041_marks_are_built_only_when_they_change() {
     let mut rt = open(prices(falling(5000)).overlay(average("a", Average::Simple(9))));

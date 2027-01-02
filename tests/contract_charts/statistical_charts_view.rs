@@ -5,6 +5,7 @@ use rune_kit_extended::model::base::Loadable;
 use rune_kit_extended::model::chart::{
     Binning, ColorScale, HeatAxis, HeatData, Heatmap, StatSpec, WaterfallKind,
 };
+use rune_kit_extended::model::export::SheetCell;
 use rune_kit_extended::model::plot::{PaintRole, Primitive};
 use rune_kit_extended::rune::a11y::Role;
 use rune_kit_extended::rune::{Cx, El, Key, Mods, Pick, Runtime, ScrollSpec, col};
@@ -18,8 +19,8 @@ use rune_kit_extended::view::tokens::{ChartTokens, Design};
 
 use crate::common::{
     Host, PRIMARY, Shot, alike, all_texts, area, bytes, close, drag, fact, facts, fixed, holds, id,
-    labels, named, one_color, only, open_with, overlaps, point_at, press_at, said, says, shown,
-    shown_in, taken, there, translated, turn, words,
+    labels, named, one_color, only, open_with, overlaps, place_in, point_at, press_at, said, says,
+    shown, shown_in, taken, there, translated, turn, words,
 };
 use crate::statistical_charts::{cells, flow, group, histogram, names, pareto};
 use crate::support::{click, press, rect, settle, tab_to, type_text};
@@ -930,7 +931,8 @@ fn sta073_texts_and_formats_come_from_the_host() {
     holds(&shown_in(&rt, "s/table"), &["888888"]);
 }
 
-/// `STA-080`: moving, zooming and the table do not compute the statistics again.
+/// `STA-080`: moving, zooming and the table do not build the data again. That the statistics are not computed
+/// again cannot be seen in full: one place shows only that no new figures were made.
 #[test]
 fn sta080_statistics_are_computed_for_new_data_only() {
     let mut rt = open(steps());
@@ -943,6 +945,48 @@ fn sta080_statistics_are_computed_for_new_data_only() {
     type_text(&mut rt, "+0tt");
     assert!(std::ptr::eq(figures, rt.state.chart.figures()));
     assert_eq!(rt.state.chart.plot().stats().data, data);
+}
+
+/// `CHT-008`, `STA-067`: the sheet of a waterfall has the plain values also with German texts.
+#[test]
+fn cht008_the_sheet_of_steps_has_the_plain_values() {
+    use WaterfallKind::{Change, Start};
+    let spec = flow(&[("a", Start(1_234_567.5)), ("b", Change(Some(-2_345_678.5)))]);
+    let state = StatisticalState::new("s", spec).unwrap();
+    let sheet = state.sheet(&Messages::german());
+    let words: Vec<String> = sheet.rows.iter().flatten().map(SheetCell::words).collect();
+    for wanted in ["1234567.5", "-2345678.5"] {
+        assert!(words.iter().any(|w| w == wanted), "{wanted} in {words:?}");
+    }
+}
+
+/// `PLE-048`, `interfaces.stroke.outline`, `STA-021`: a whisker is 1.5 points wide.
+#[test]
+fn ple048_a_whisker_has_the_width_of_an_outline() {
+    // Of 0, 4, 4, 6, 8, 8, 14 the box is 4 to 8 and the upper whisker 8 to 14.
+    let values = [0.0, 4.0, 4.0, 6.0, 8.0, 8.0, 14.0].map(Some);
+    let spec = StatSpec::box_plot("Chart", vec![group("a", &values)]);
+    let mut rt = open_as(spec, one_color(), without_values, SIZE);
+    let (place, view) = (area(&rt), rt.state.chart.plot().viewport());
+    let shot = Shot::of(&mut rt, SIZE);
+    let middle = place[0] + place[2] / 2.0;
+    let mut widths: Vec<f32> = (0..7_u8)
+        .map(|n| {
+            let at = 9.5 + f64::from(n) / 2.0;
+            let (_, y) = place_in(place, view, view.x.start(), at);
+            // 20 points around the middle. What differs from the ground, as parts of the strongest pixel.
+            let ground = shot.at(middle - 10.0, y)[1];
+            let ink: Vec<f32> = (0..40_u8)
+                .map(|n| shot.at(middle - 10.0 + f32::from(n) / 2.0 + 0.1, y)[1])
+                .map(|pixel| f32::from(pixel.abs_diff(ground)))
+                .collect();
+            let most = ink.iter().copied().fold(1.0, f32::max);
+            ink.iter().sum::<f32>() / most / 2.0
+        })
+        .collect();
+    // A grid line may cross one of the seven places.
+    widths.sort_by(f32::total_cmp);
+    close(f64::from(widths[3]), 1.5, 0.15);
 }
 
 /// `STA-081`, J4.2: no data, no size and no key make a chart panic.

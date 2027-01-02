@@ -169,6 +169,18 @@ pub fn holds(text: &str, parts: &[&str]) {
     }
 }
 
+/// Checks that a text has these numbers as wholes: 10 is not in 110.
+#[track_caller]
+pub fn counts(text: &str, numbers: &[&str]) {
+    let all: Vec<_> = text
+        .split(|c: char| !c.is_ascii_digit() && c != '.')
+        .map(|part| part.trim_matches('.'))
+        .collect();
+    for number in numbers {
+        assert!(all.contains(number), "{number} is not in {text}");
+    }
+}
+
 /// Checks that a text has all fixed texts of a template.
 #[track_caller]
 pub fn says(text: &str, template: &str) {

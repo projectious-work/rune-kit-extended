@@ -13,8 +13,8 @@ use rune_kit_extended::view::messages::{Locale, Messages};
 use rune_kit_extended::view::stories::stories;
 
 use crate::common::{
-    Host, Shot, all_texts, facts, holds, id, named, one_color, only, open_with, point_at, press_at,
-    said, says, shown, taken, translated,
+    Host, Shot, all_texts, counts, facts, holds, id, named, one_color, only, open_with, point_at,
+    press_at, said, says, shown, taken, translated,
 };
 use crate::hierarchy_charts::{graph, item, spending, tree};
 use crate::support::{click, press, rect, settle, tab_to, type_text};
@@ -243,6 +243,37 @@ fn hrc015_both_pictures_share_one_state() {
     assert_eq!(only(&mut rt), wanted);
 }
 
+/// `HRC-012`: the sunburst begins at the top and goes clockwise: right of the top is the largest part, left
+/// of it the last.
+#[test]
+fn hrc012_the_largest_part_begins_at_the_top() {
+    // South has 60 of 110 and north 50, so each side of the top belongs to one of them or to its parts.
+    for (side, wanted) in [(1.0, ["south", "c"]), (-1.0, ["north", "a"])] {
+        let mut rt = open(spending());
+        rt.state.chart.set_kind(HierarchyKind::Sunburst);
+        settle(&mut rt);
+        let (x, y) = inside(&rt, "Spending", 0.5, 0.5);
+        let (_, top) = inside(&rt, "Spending", 0.5, 0.0);
+        let mut events = Vec::new();
+        // Up from the centre, beside the middle, until a part answers.
+        for step in 5..19_u8 {
+            let up = (y - top) * f32::from(step) / 20.0;
+            press_at(&mut rt, x + side * up * 0.2, y - up);
+            events = taken(&mut rt);
+            if !events.is_empty() {
+                break;
+            }
+        }
+        let found = match events.first() {
+            Some(HierarchyEvent::FocusChanged(Some(part)) | HierarchyEvent::Activated(part)) => {
+                part
+            }
+            other => panic!("a part: {other:?}"),
+        };
+        assert!(wanted.iter().any(|w| *found == id(w)), "{side}: {found}");
+    }
+}
+
 /// `HRC-013`, `HRC-016`, `HRC-051`, J1.1: small parts are "Other (n)", the note says how many, and Enter on
 /// them shows the table, which has each.
 #[test]
@@ -282,7 +313,8 @@ fn hrc051_the_table_has_every_item() {
     ] {
         holds(&words, &[name]);
     }
-    holds(&words, &["20", "30", "50", "60", "10", "5"]);
+    // South has 60 of its own and 50 in its parts: 10 is the difference.
+    counts(&words, &["20", "30", "50", "60", "10", "5"]);
     for text in [
         texts().net_missing,
         texts().net_negative,
@@ -343,7 +375,42 @@ fn hrc053_what_is_not_assigned_is_striped() {
             (Shot::of(&mut rt, SIZE), place)
         };
         let ((one, place), (other, _)) = (shot(rest()), shot(named_so()));
-        assert!(one.changed_in(&other, place).is_some(), "{kind:?}");
+        assert!(one.changed_in(&other, middle(place)).is_some(), "{kind:?}");
+    }
+}
+
+/// The middle of the drawing, without path and note, whose words differ.
+fn middle([x, y, width, height]: [f32; 4]) -> [f32; 4] {
+    [x + width * 0.2, y + height * 0.2, width * 0.6, height * 0.6]
+}
+
+/// `HRC-053`, `HRC-013`: with one color for all, "Other" still differs from a part of that name and size by
+/// its stripes.
+#[test]
+fn hrc053_what_is_merged_is_striped() {
+    // 320 parts of 1/16 are 20 of 100. Each is 1/1600 of the picture, less than a square of 14 points.
+    let merged = || {
+        let mut items = vec![item("g", "", None), item("a", "g", Some(80.0))];
+        items.extend((0..320).map(|n| item(&format!("t{n}"), "g", Some(0.0625))));
+        Hierarchy::new(items).unwrap()
+    };
+    let named_so = || {
+        let mut same = item("b", "g", Some(20.0));
+        same.title = texts().net_other.replace("{count}", "320");
+        let items = vec![item("g", "", None), item("a", "g", Some(80.0)), same];
+        Hierarchy::new(items).unwrap()
+    };
+    for kind in [HierarchyKind::Treemap, HierarchyKind::Sunburst] {
+        let shot = |data: Hierarchy| {
+            let mut rt = open_as(data, one_color());
+            rt.state.chart.set_kind(kind);
+            assert!(rt.state.chart.set_focus(Some(&id("g"))));
+            settle(&mut rt);
+            let place = rect(&rt, &named(&rt, "Spending").key);
+            (Shot::of(&mut rt, SIZE), place)
+        };
+        let ((one, place), (other, _)) = (shot(merged()), shot(named_so()));
+        assert!(one.changed_in(&other, middle(place)).is_some(), "{kind:?}");
     }
 }
 
@@ -385,10 +452,14 @@ fn hrc050_values_are_written_in_full() {
     press(&mut rt, Key::Right);
     holds(&said(&mut rt), &["0.12345678902"]);
     type_text(&mut rt, "t");
+    let all = shown(&rt);
     holds(
-        &shown(&rt),
+        &all,
         &["0.30000000000000004", "0.12345678902", "0.12345678901"],
     );
+    // `CHT-008` of the other charts allows an exponent this far below zero; both say the value in full.
+    let small = ["0.00000000001", "1e-11", "1E-11"];
+    assert!(small.iter().any(|s| all.contains(s)), "{all}");
 
     let mut rt = flow(graph(&["a", "b"], &[("a", "b", Some(exact))]));
     focus(&mut rt, "Budget");
@@ -428,8 +499,10 @@ fn hrc052_the_flow_is_read_by_keyboard() {
     ] {
         assert!(seen.contains(&wanted), "{wanted:?} in {seen:?}");
     }
-    press(&mut rt, Key::Left);
-    assert_ne!(rt.state.chart.current().as_ref(), seen.last());
+    for key in [Key::Home, Key::Right, Key::Left] {
+        press(&mut rt, key);
+    }
+    assert_eq!(rt.state.chart.current().as_ref(), seen.first());
     assert!(taken(&mut rt).is_empty());
     press(&mut rt, Key::Home);
     press(&mut rt, Key::Enter);
@@ -440,6 +513,32 @@ fn hrc052_the_flow_is_read_by_keyboard() {
     type_text(&mut rt, "t");
     assert_eq!(only(&mut rt), SankeyEvent::TableToggled(true));
     assert!(rt.state.chart.shows_table());
+}
+
+/// `HRC-051`, `HRC-054`, J3.2: the pointer shows the readout of a link and of a node, and a click reports it.
+#[test]
+fn hrc051_the_flow_is_read_by_pointer() {
+    let data = || graph(&["a", "b"], &[("a", "b", Some(12.5))]);
+    let mut rt = flow(data());
+    // One link between two nodes: the middle of the drawing is on it.
+    let (x, y) = inside(&rt, "Budget", 0.5, 0.5);
+    let before = shown(&rt).matches("12.5").count();
+    point_at(&mut rt, x, y);
+    assert!(shown(&rt).matches("12.5").count() > before || said(&mut rt).contains("12.5"));
+    press_at(&mut rt, x, y);
+    assert_eq!(only(&mut rt), SankeyEvent::Activated(FlowItem::Link(0)));
+    // From the left edge to the right the first part is the node "a".
+    let mut rt = flow(data());
+    for step in 0..100_u8 {
+        let (x, y) = inside(&rt, "Budget", f32::from(step) / 200.0, 0.5);
+        press_at(&mut rt, x, y);
+        let events = taken(&mut rt);
+        if !events.is_empty() {
+            assert_eq!(events, [SankeyEvent::Activated(FlowItem::Node(id("a")))]);
+            return;
+        }
+    }
+    panic!("no node was hit");
 }
 
 /// `HRC-052`, `keys.sankey`: Up and Down go through the nodes of one layer.
@@ -491,10 +590,12 @@ fn hrc035_a_difference_is_shown_everywhere() {
         }
     }
     let words = said(&mut rt);
-    holds(&words, &["POOL", "10", "7", "3"]);
+    holds(&words, &["POOL"]);
+    counts(&words, &["10", "7", "3"]);
     type_text(&mut rt, "t");
     let words = shown(&rt);
-    holds(&words, &["TAX", "POOL", "ROADS", "PARKS", "10", "7", "3"]);
+    holds(&words, &["TAX", "POOL", "ROADS", "PARKS"]);
+    counts(&words, &["10", "7", "3"]);
     says(&words, &texts().net_missing);
 }
 

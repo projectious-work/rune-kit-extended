@@ -588,7 +588,11 @@ fn liv010_an_empty_chart_begins_with_its_first_samples() {
 /// `LIV-022`: values far outside do not move the y window of a paused chart; following again fits it.
 #[test]
 fn liv022_the_y_window_of_a_paused_chart_stays() {
-    let mut chart = live(ramp(10), Live::new());
+    // 0 and 1 have one value, so that it is the same whether the window is 0 to 11 or keeps its width of 10.
+    let mut data = ramp_from(0, 10);
+    data[1].y = Some(0.0);
+    let spec = linear().series(series("a", Mark::Line, &data));
+    let mut chart = live(spec, Live::new());
     chart.set_follow(false);
     let before = y(&chart);
     chart.append(&id("a"), &[at(11.0, 1000.0)]).unwrap();

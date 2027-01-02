@@ -519,6 +519,40 @@ fn ple030_a_short_drag_clears_the_selection() {
     assert_eq!(pull(&mut plot, 300.0, 300.0), None);
 }
 
+/// `PLE-030`, `drag_mode.intervals`: in both modes a drag that starts on an interval moves it, and selects
+/// nothing.
+#[test]
+fn ple030_a_drag_on_an_interval_moves_it_in_both_modes() {
+    for mode in [DragMode::Pan, DragMode::Select] {
+        let span = Span {
+            start_ms: 0,
+            end_ms: 86_400_000,
+        };
+        let item = IntervalItem {
+            id: id("i"),
+            row: 0,
+            span,
+        };
+        // 100 points for a day, one row.
+        let mut plot = PlotState::new(Axis::Time, Axis::Band, port((0.0, 4.0 * DAY), (0.0, 1.0)));
+        plot.add_layer(Layer::intervals(id("rows"), Arc::from([item])).unwrap())
+            .unwrap();
+        let mut plot = sized(plot, 400.0, 100.0);
+        plot.set_drag_mode(mode);
+        let before = plot.viewport();
+        let Some(PlotEvent::Proposal(found)) = pull(&mut plot, 50.0, 250.0) else {
+            panic!("{mode:?}: a proposal");
+        };
+        assert_eq!((found.id, found.before), (id("i"), span));
+        // Two days later.
+        #[allow(clippy::cast_precision_loss)]
+        let start = found.after.start_ms as f64;
+        close(start, 2.0 * DAY, 60_000.0);
+        assert_eq!(found.after.end_ms - found.after.start_ms, 86_400_000);
+        assert_eq!((plot.selection(), plot.viewport()), (None, before));
+    }
+}
+
 /// `PLE-031`, J4.1: a cancelled drag leaves the earlier selection.
 #[test]
 fn ple031_a_cancelled_drag_changes_nothing() {

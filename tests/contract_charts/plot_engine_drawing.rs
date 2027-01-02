@@ -3,20 +3,21 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use rune_kit_extended::model::chart::{AxisKind, Mark};
 use rune_kit_extended::model::plot::{
     Along, Axis, Candle, DragMode, IntervalItem, Layer, PlotInput, PlotState, Sample, Span,
     Viewport,
 };
-use rune_kit_extended::rune::{Color, Cx, El, Env, Runtime, col};
+use rune_kit_extended::rune::{Color, Cx, El, Env, Key, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::render::{LabelPlace, PlotSurface};
 use rune_kit_extended::view::tokens::{ChartTokens, Design, PlanningTokens};
 
 use crate::common::{
     DAY, Shot, Word, alike, area, at, bytes, close, contrast, gap, id, inside, label_texts, labels,
-    port, win,
+    open_chart, port, sales, series, win,
 };
-use crate::support::{rect, settle};
+use crate::support::{press, rect, settle};
 
 const SIZE: (f32, f32) = (640.0, 240.0);
 /// 2026-01-01T00:00:00Z.
@@ -139,6 +140,22 @@ fn ple007_labels_of_hours_say_the_day_once() {
     for text in &found[1..] {
         let seconds = text.strip_prefix("13:05:").expect(text);
         assert_eq!(seconds.parse::<u32>().unwrap() % 5, 0, "{found:?}");
+    }
+}
+
+/// `PLE-007`, `time_labels.below_a_minute`: the day stands again where it differs from that of the label
+/// before. The name of midnight, "2 Mar", is given for steps of a minute and more only.
+#[test]
+fn ple007_labels_of_seconds_say_a_new_day() {
+    // 23:59:45 on 2 March to 00:00:31 on 3 March are 46 seconds: every 5.
+    let midnight = Y2026 + 61.0 * DAY;
+    let found = times(midnight - 15_000.0, midnight + 31_000.0);
+    let new = found.iter().position(|t| !t.contains("23:59:"));
+    let new = new.unwrap_or_else(|| panic!("labels of the new day: {found:?}"));
+    assert!(found[new].starts_with("3 Mar 00:00:"), "{found:?}");
+    assert!(found.len() > new + 1, "{found:?}");
+    for text in &found[new + 1..] {
+        assert!(text.starts_with("00:00:"), "{found:?}");
     }
 }
 
@@ -706,6 +723,43 @@ fn ple049_all_labels_have_one_size() {
     assert!(all.iter().all(|l| l.size == all[0].size && l.size > 0.0));
 }
 
+/// `PLE-049`: over lines the letters have an edge in the color of the ground, and no box stands behind them.
+#[test]
+fn ple049_letters_over_lines_have_an_edge() {
+    let (chart, _, kit) = loud();
+    // Two samples for each point, from the bottom to the top: the line covers the whole plot.
+    let dense: Vec<_> = (0..=1280_u16)
+        .map(|n| at(f64::from(n) / 2.0, f64::from(n % 2 * 10)))
+        .collect();
+    let mut plot = PlotState::new(Axis::Linear, Axis::Linear, port((0.0, 640.0), (0.0, 10.0)));
+    plot.add_layer(line("a", &dense)).unwrap();
+    let mut state = host(plot, kit);
+    state.place = LabelPlace::Inside;
+    let mut rt = open(state, SIZE);
+    let (shot, r) = (Shot::of(&mut rt, SIZE), area(&rt));
+    let (ground, drawn) = (bytes(chart.background), bytes(chart.series[0]));
+    assert!(alike(
+        shot.at(r[0] + r[2] * 0.513, r[1] + r[3] * 0.513),
+        drawn
+    ));
+    let all: Vec<_> = labels(&rt, "y")
+        .into_iter()
+        .filter(|l| inside(l.rect, r))
+        .collect();
+    assert!(!all.is_empty(), "labels inside the plot");
+    for label in all {
+        let [x, y, width, height] = label.rect;
+        let has = |color: [u8; 3]| {
+            (0..1600_u16).any(|n| {
+                let (across, down) = (f32::from(n % 80) / 80.0, f32::from(n / 80) / 20.0);
+                alike(shot.at(x + width * across, y + height * down), color)
+            })
+        };
+        assert!(has(ground), "no edge: {label:?}");
+        assert!(has(drawn), "a box: {label:?}");
+    }
+}
+
 /// `PLE-030`: with the pointer, a drag in the mode `Select` arrives as a selection of the plot.
 #[test]
 fn ple030_the_surface_passes_a_drag_on() {
@@ -717,4 +771,30 @@ fn ple030_the_surface_passes_a_drag_on() {
     let found = rt.state.plot.selection().unwrap();
     close(found.start(), 25.0, 0.2);
     close(found.end(), 50.0, 0.2);
+}
+
+/// `PLE-031`, J4.1: Escape during a drag leaves the earlier selection, also when the pointer is let go later.
+#[test]
+fn ple031_escape_ends_a_drag() {
+    let data = [at(0.0, 0.0), at(100.0, 10.0)];
+    let spec = sales(AxisKind::Linear, AxisKind::Linear).series(series("a", Mark::Line, &data));
+    let mut rt = open_chart(spec, (640.0, 400.0));
+    rt.state.chart.plot_mut().set_drag_mode(DragMode::Select);
+    settle(&mut rt);
+    let r = area(&rt);
+    let place = |part: f32| (r[0] + r[2] * part, r[1] + r[3] * 0.25);
+    crate::common::drag(&mut rt, place(0.25), place(0.5));
+    let before = rt.state.chart.plot().selection();
+    assert!(before.is_some());
+    let (from, to) = (place(0.6), place(0.9));
+    rt.pointer_move(from.0, from.1);
+    rt.pointer_down(from.0, from.1);
+    settle(&mut rt);
+    rt.pointer_move(to.0, to.1);
+    settle(&mut rt);
+    press(&mut rt, Key::Escape);
+    assert_eq!(rt.state.chart.plot().selection(), before);
+    rt.pointer_up(to.0, to.1);
+    settle(&mut rt);
+    assert_eq!(rt.state.chart.plot().selection(), before);
 }

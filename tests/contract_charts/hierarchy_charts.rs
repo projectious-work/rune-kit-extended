@@ -567,15 +567,14 @@ fn hrc032_long_links_take_room_between() {
     let pair = long
         .edge
         .windows(2)
-        .find(|p| p[0][0] <= middle && middle <= p[1][0]);
-    if let Some(pair) = pair {
-        let part = (middle - pair[0][0]) / (pair[1][0] - pair[0][0]).max(1e-9);
-        let y = pair[0][1] + (pair[1][1] - pair[0][1]) * part;
-        assert!(
-            y <= b[1] + 1e-6 || y >= b[1] + b[3] - 1e-6,
-            "{y} goes through {b:?}"
-        );
-    }
+        .find(|p| p[0][0] <= middle && middle <= p[1][0])
+        .expect("the long link passes the layer of b");
+    let part = (middle - pair[0][0]) / (pair[1][0] - pair[0][0]).max(1e-9);
+    let y = pair[0][1] + (pair[1][1] - pair[0][1]) * part;
+    assert!(
+        y <= b[1] + 1e-6 || y >= b[1] + b[3] - 1e-6,
+        "{y} goes through {b:?}"
+    );
 }
 
 /// `HRC-034`: a link that would be too thin has the smallest width and is counted; where all does not fit,

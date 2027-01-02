@@ -8,7 +8,7 @@ use rune_kit_extended::model::chart::{
 use rune_kit_extended::model::plot::StrokePattern;
 use rune_kit_extended::model::time::{Date, Instant, WorkCalendar, Zone};
 use rune_kit_extended::rune::a11y::Role;
-use rune_kit_extended::rune::{Cx, El, Key, Runtime, col};
+use rune_kit_extended::rune::{Color, Cx, El, Key, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
     ChartState, FlowChart, FlowEvent, FlowState, burn_down_spec, burn_up_spec, cycle_time_spec,
@@ -16,10 +16,11 @@ use rune_kit_extended::view::charts::{
 };
 use rune_kit_extended::view::messages::Messages;
 use rune_kit_extended::view::stories::stories;
+use rune_kit_extended::view::tokens::ChartTokens;
 
 use crate::common::{
-    Host, Shot, all_texts, close, facts, fixed, holds, id, named, one_color, only, open_chart,
-    open_with, press_at, said, says, shown, taken, translated, words,
+    Host, Shot, all_texts, close, counts, facts, fixed, holds, id, named, one_color, only,
+    open_chart, open_with, press_at, said, says, shown, taken, translated, words,
 };
 use crate::support::{click, press, rect, settle, tab_to, type_text};
 
@@ -478,7 +479,20 @@ fn dlv040_burn_charts_show_scope_and_ideal_line() {
         assert!(!said(&mut rt).is_empty());
         rt.state.chart.set_table(true);
         settle(&mut rt);
-        assert!(shown(&rt).contains('7'), "the scope of the 6th");
+    }
+    // A scope that is no day and no other value of the table.
+    let sized: Vec<_> = [item("a", 1).points(5.25), item("b", 1).points(2.0)].into();
+    let found = Delivery::new(&sized, range(5, 9, 8), Measure::Points).unwrap();
+    let days = found.burn(&WorkCalendar::default());
+    for spec in [
+        burn_down_spec("Sprint", &days, Measure::Points, &texts()),
+        burn_up_spec("Sprint", &days, Measure::Points, &texts()),
+    ] {
+        assert_eq!(line(&spec, &texts().delivery_scope)[0], 7.25);
+        let mut rt = open_chart(spec, SIZE);
+        rt.state.chart.set_table(true);
+        settle(&mut rt);
+        counts(&shown(&rt), &["7.25"]);
     }
 }
 
@@ -635,7 +649,13 @@ fn dlv022_bands_differ_by_more_than_color() {
 fn dlv042_the_flow_describes_itself() {
     let rt = open(days(), Kit::neutral(false));
     let about = named(&rt, "Flow").description;
-    holds(&about, &["28", "20", "112"]);
+    counts(&about, &["28", "20", "112"]);
+    // The range: 1 to 12 March, with or without a zero in front.
+    let days: Vec<u32> = about
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    assert!(days.contains(&1) && days.contains(&12), "{about}");
     says(&about, &texts().delivery_flow_summary);
 }
 
@@ -670,6 +690,52 @@ fn dlv043_all_texts_come_from_the_kit() {
     assert_eq!(line(&spec, &german.delivery_remaining).len(), 5);
 }
 
+/// `DLV-043`: the colors of the bands come from tokens or the `Kit`: with another theme and other tokens none
+/// of them stays.
+#[test]
+fn dlv043_all_colors_come_from_tokens_or_the_kit() {
+    let dark = Kit::neutral(true);
+    let mut tokens = dark.ext::<ChartTokens>().into_owned();
+    tokens.series = [
+        0x00D0_0000,
+        0x0000_A000,
+        0x0000_00C0,
+        0x0080_8000,
+        0x0080_0080,
+    ]
+    .map(Color::srgb);
+    (tokens.gain, tokens.loss) = (tokens.series[1], tokens.series[0]);
+    tokens.annotation = tokens.series[2];
+    let other = dark.with_ext(tokens);
+    for band in 0..3 {
+        let often = |kit: Kit| {
+            let part = |n| if n == band { 50.0 } else { 0.0 };
+            let days = (1..=5).map(|d| flow_day(d, part(0), part(1), part(2)));
+            let mut rt = open(days.collect(), kit);
+            let [x, y, width, height] = rect(&rt, &named(&rt, "Flow").key);
+            let shot = Shot::of(&mut rt, SIZE);
+            // 40 by 40 places in the middle of the band; a color of one in 20 of them belongs to it.
+            let mut found: Vec<([u8; 3], usize)> = Vec::new();
+            for n in 0..1600_u16 {
+                let (across, down) = (f32::from(n % 40) / 100.0, f32::from(n / 40) / 100.0);
+                let color = shot.at(x + width * (0.3 + across), y + height * (0.3 + down));
+                match found.iter_mut().find(|(c, _)| *c == color) {
+                    Some((_, count)) => *count += 1,
+                    None => found.push((color, 1)),
+                }
+            }
+            found.retain(|(_, count)| *count >= 80);
+            found
+                .into_iter()
+                .map(|(color, _)| color)
+                .collect::<Vec<_>>()
+        };
+        let (one, two) = (often(Kit::neutral(false)), often(other.clone()));
+        assert!(!one.is_empty() && !two.is_empty());
+        assert!(one.iter().all(|c| !two.contains(c)), "band {band}: {one:?}");
+    }
+}
+
 fn notes(s: &Host<Delivery, ()>, _: &mut Cx<Host<Delivery, ()>>) -> El {
     let notes = delivery_notes("notes", s.chart.audit(), &s.kit);
     col().w_full().h_full().child(notes)
@@ -678,25 +744,26 @@ fn notes(s: &Host<Delivery, ()>, _: &mut Cx<Host<Delivery, ()>>) -> El {
 /// `DLV-044`, J1: a line names at most ten identities and how many more there are; the audit has all.
 #[test]
 fn dlv044_the_report_is_a_list_of_lines() {
-    let mut items: Vec<_> = (0..13)
+    let mut items: Vec<_> = (0..17)
         .map(|n| item(&format!("wrong{n}x"), 4).started(march(3)))
         .collect();
     items.push(item("again", 1).started(march(2)).reopened());
     items.push(item("later", 20));
     let found = delivery(&items);
-    assert_eq!((found.audit().left_out.len(), found.audit().later), (13, 1));
+    assert_eq!((found.audit().left_out.len(), found.audit().later), (17, 1));
     let rt = open_with(Host::<_, ()>::new(found), notes, (900.0, 600.0));
     let lines: Vec<_> = words(&rt).into_iter().map(|w| w.text).collect();
     let all = lines.join("\n");
-    let named = (0..13)
+    let named = (0..17)
         .filter(|n| all.contains(&format!("wrong{n}x")))
         .count();
     assert_eq!(named, 10, "{all}");
     let mut rest = all.clone();
-    for n in 0..13 {
+    for n in 0..17 {
         rest = rest.replace(&format!("wrong{n}x"), "");
     }
-    assert!(rest.contains('3'), "3 more: {rest}");
+    // 17 less the 10 that are named.
+    counts(&rest, &["7"]);
     holds(&all, &["again"]);
     says(&all, &texts().delivery_reopened);
     says(&all, &texts().delivery_later);
