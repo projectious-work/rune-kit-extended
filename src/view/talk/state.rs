@@ -271,23 +271,31 @@ impl TalkState {
         let weight = self.take_in(&mut message);
         self.messages.push(message);
         self.weights.push(weight);
-        // What the user reads above stays as long as it can.
-        let most = if self.following {
+        self.trim();
+        self.arrange();
+        Ok(())
+    }
+
+    /// Takes the oldest messages away that are too many. Whether there were any.
+    fn trim(&mut self) -> bool {
+        // What the user reads above stays as long as it can, and so does the message before which a
+        // page is on its way.
+        let most = if self.following && self.older != Older::Loading {
             self.limits.messages
         } else {
             self.most()
         };
         let above = self.messages.len().saturating_sub(most);
-        if above > 0 {
-            self.messages.drain(..above);
-            self.weights.drain(..above);
-            self.seen = self.seen.and_then(|seen| seen.checked_sub(above));
-            if self.older == Older::None {
-                self.older = Older::More;
-            }
+        if above == 0 {
+            return false;
         }
-        self.arrange();
-        Ok(())
+        self.messages.drain(..above);
+        self.weights.drain(..above);
+        self.seen = self.seen.and_then(|seen| seen.checked_sub(above));
+        if self.older == Older::None {
+            self.older = Older::More;
+        }
+        true
     }
 
     /// Puts a message in the place of the one with the identity `id`: with other words, other signs,
@@ -348,6 +356,7 @@ impl TalkState {
         let checked = self.check(&messages, true, self.most());
         if matches!(checked, Err(ModelError::LimitExceeded { .. })) {
             self.older = Older::None;
+            self.trim();
             self.arrange();
         }
         checked?;
@@ -505,6 +514,10 @@ impl TalkState {
         self.following = end;
         if end {
             self.unseen = 0;
+            if self.trim() {
+                self.arrange();
+                return true;
+            }
         }
         changed
     }
@@ -609,6 +622,31 @@ mod tests {
         state.following = true;
         assert!(state.push(message(5, "bob")).is_ok());
         assert_eq!(ids(&state), ["m3", "m4", "m5"]);
+        assert_eq!(state.older, Older::More);
+    }
+
+    #[test]
+    fn tlk003_no_message_is_missing_after_a_page_that_came_late() {
+        let mut state = state(3..6);
+        state.limits.messages = 3;
+        state.older = Older::Loading;
+        // The user is at the end when a new one comes, and the page comes after it.
+        assert!(state.push(message(6, "bob")).is_ok());
+        let page = (0..3).map(|at| message(at, "ann")).collect();
+        assert!(state.prepend(page, true).is_err(), "more than twice");
+        assert_eq!(ids(&state), ["m4", "m5", "m6"]);
+        assert_eq!(state.older, Older::More);
+        state.older = Older::Loading;
+        assert!(state.push(message(7, "bob")).is_ok());
+        let page = vec![message(2, "ann"), message(3, "ann")];
+        assert!(state.prepend(page, true).is_ok());
+        assert_eq!(ids(&state), ["m2", "m3", "m4", "m5", "m6", "m7"]);
+        // Back at the end, the oldest go and can be loaded again.
+        state.following = false;
+        assert!(state.prepend(vec![message(1, "ann")], true).is_err());
+        assert_eq!(state.older, Older::None);
+        assert!(state.scrolled(ScrollPos::default(), 1.0));
+        assert_eq!(ids(&state), ["m5", "m6", "m7"]);
         assert_eq!(state.older, Older::More);
     }
 
