@@ -677,7 +677,9 @@ fn sec006_no_repeated_sign_takes_long() {
         let _ = read_blocks(&text.repeat(4));
         let took = begun.elapsed().as_secs_f32();
         println!("{part:?}: {took:.1} s");
-        assert!(took < 10.0, "{part:?} took {took} s");
+        // Without optimization everything takes longer, and the tests of other programs run beside this one.
+        let most = if cfg!(debug_assertions) { 30.0 } else { 10.0 };
+        assert!(took < most, "{part:?} took {took} s");
     }
 }
 

@@ -25,12 +25,13 @@ const HEIGHT: f32 = 380.0;
 
 /// The charts of the page.
 pub struct DeliveryCharts {
-    /// Burn-down, burn-up, cycle time and throughput.
-    lines: [ChartState; 4],
+    /// Burn-down, burn-up, cycle time and throughput. On the heap one by one, as all that is large for the
+    /// stack of a debug build.
+    lines: Box<[ChartState; 4]>,
     flow: FlowState,
     /// The table beside each chart, in the order of the page: burn-down, burn-up, cycle time,
     /// throughput and flow. Those of the same records hold the same rows.
-    values: [EntryState; 5],
+    values: Vec<EntryState>,
     /// What the records of the sprint left out, and why.
     audit: Audit,
     said: String,
@@ -174,25 +175,31 @@ impl DeliveryCharts {
     /// this file, which the tests of the page would show.
     pub fn new() -> Option<DeliveryCharts> {
         let (sprint, quarter) = (sprint_work()?, quarter_work()?);
-        let values = [
-            table("delivery-burn-down-values", &sprint).ok()?,
-            table("delivery-burn-up-values", &sprint).ok()?,
-            table("delivery-cycle-values", &quarter).ok()?,
-            table("delivery-throughput-values", &quarter).ok()?,
-            table("delivery-flow-values", &quarter).ok()?,
-        ];
+        let mut values = Vec::with_capacity(5);
+        for (key, work) in [
+            ("delivery-burn-down-values", &sprint),
+            ("delivery-burn-up-values", &sprint),
+            ("delivery-cycle-values", &quarter),
+            ("delivery-throughput-values", &quarter),
+            ("delivery-flow-values", &quarter),
+        ] {
+            values.push(table(key, work).ok()?);
+        }
         let sprint = delivery(values[0].table(), SPRINT).ok()?;
         let quarter = delivery(values[2].table(), QUARTER).ok()?;
         let [down, up] = burn_specs(&sprint);
         let [cycle, weeks] = quarter_specs(&quarter).ok()?;
-        let lines = [
-            ChartState::new("delivery-burn-down", down).ok()?,
-            ChartState::new("delivery-burn-up", up).ok()?,
-            ChartState::new("delivery-cycle", cycle).ok()?,
-            ChartState::new("delivery-throughput", weeks).ok()?,
-        ];
+        let mut lines = Vec::with_capacity(4);
+        for (key, spec) in [
+            ("delivery-burn-down", down),
+            ("delivery-burn-up", up),
+            ("delivery-cycle", cycle),
+            ("delivery-throughput", weeks),
+        ] {
+            lines.push(ChartState::new(key, spec).ok()?);
+        }
         Some(DeliveryCharts {
-            lines,
+            lines: lines.try_into().ok()?,
             flow: FlowState::new("delivery-flow", quarter.flow()).ok()?,
             values,
             audit: sprint.audit().clone(),
@@ -224,7 +231,7 @@ impl DeliveryCharts {
             Err(mistake) => return Some(mistake),
         };
         let [down, up] = burn_specs(&sprint);
-        let [chart, second, ..] = &mut self.lines;
+        let [chart, second, ..] = &mut *self.lines;
         let mistake = values::draw(chart, Ok(down)).or(values::draw(second, Ok(up)));
         if mistake.is_none() {
             self.audit = sprint.audit().clone();
@@ -243,7 +250,7 @@ impl DeliveryCharts {
             Ok(specs) => specs,
             Err(mistake) => return Some(mistake),
         };
-        let [.., first, second] = &mut self.lines;
+        let [.., first, second] = &mut *self.lines;
         values::draw(first, Ok(cycle)).or(values::draw(second, Ok(weeks)))
     }
 }

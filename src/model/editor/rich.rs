@@ -82,6 +82,11 @@ impl fmt::Debug for RichText {
     }
 }
 
+/// The order of styles: where they begin, the longer ones first.
+fn order(s: &StyledRange) -> (usize, usize, u8) {
+    (s.range.start, usize::MAX - s.range.end, s.style.rank())
+}
+
 impl From<&str> for RichText {
     fn from(text: &str) -> RichText {
         RichText::new(text)
@@ -161,7 +166,7 @@ impl RichText {
             }
             out.push(next);
         }
-        out.sort_by_key(|s| (s.range.start, usize::MAX - s.range.end, s.style.rank()));
+        out.sort_by_key(order);
         self.styles = out;
     }
 
@@ -176,8 +181,11 @@ impl RichText {
                 style: s.style.clone(),
             })
         });
+        let mut styles: Vec<StyledRange> = styles.collect();
+        // Those that began at different places can begin at the same one now.
+        styles.sort_by_key(order);
         RichText {
-            styles: styles.collect(),
+            styles,
             text: self.text[range].to_owned(),
         }
     }

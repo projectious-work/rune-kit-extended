@@ -24,7 +24,11 @@ pub struct BlockTable {
 }
 
 impl BlockTable {
-    /// A table of these rows, the first being the header. Short rows get empty cells.
+    /// A table of these rows, the first being the header. Short rows get empty cells, so one long row among
+    /// many short ones makes a table that is far larger than what was given.
+    ///
+    /// Before this takes rows from a file or a network, compare their number times the longest of them with
+    /// [`BlockLimits::table_cells`](super::BlockLimits::table_cells).
     pub fn new(mut rows: Vec<Vec<RichText>>) -> BlockTable {
         if rows.is_empty() {
             rows.push(Vec::new());

@@ -56,7 +56,7 @@ pub struct SourceDraft {
     refused: bool,
     pub(super) choice: Option<Choice>,
     pub(super) help: bool,
-    /// Where the caret was at the last key. While a text changes, nobody knows its place.
+    /// Where the caret is, if a key asked for it. While a text changes, nobody knows its place.
     pub(super) spot: Option<[f32; 4]>,
 }
 
@@ -308,6 +308,24 @@ impl SourceDraft {
             asked,
             spot,
         });
+    }
+
+    /// Where the word of the open list begins, if the list has no place yet.
+    pub(super) fn unplaced(&self) -> Option<usize> {
+        let choice = self.choice.as_ref().filter(|c| c.spot.is_none())?;
+        choice.options.first().map(|o| o.replace.start)
+    }
+
+    /// Gives the open list its place, if it is still that of the word at this byte.
+    pub(super) fn put_list(&mut self, word: usize, spot: [f32; 4]) {
+        if let Some(choice) = &mut self.choice
+            && choice
+                .options
+                .first()
+                .is_some_and(|o| o.replace.start == word)
+        {
+            choice.spot = Some(spot);
+        }
     }
 
     /// The open list, unless the caret has left its place.
