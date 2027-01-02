@@ -7,6 +7,12 @@ use rune_kit::Kit;
 use crate::view::tokens::measures;
 
 /// The least and the most width of a column.
+#[cfg(any(
+    feature = "charts-core",
+    feature = "data-grid",
+    feature = "editors",
+    feature = "planning"
+))]
 pub(in crate::view) const COLUMN: [f32; 2] = [40.0, 2_000.0];
 /// How far one key moves the edge, and how far with Shift, as in the data grid.
 const STEP: f32 = 16.0;
@@ -38,6 +44,12 @@ pub(in crate::view) struct Edge<'a> {
 
 impl Edge<'_> {
     /// The element. `change` gets what the user does, also while they drag.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "data-grid",
+        feature = "editors",
+        feature = "planning"
+    ))]
     pub(in crate::view) fn build<S: 'static>(
         self,
         kit: &Kit,
@@ -134,6 +146,7 @@ impl Edge<'_> {
 ///
 /// Until the user changes one, the columns share the room of the table. From then on each keeps the
 /// width that it has, and the table scrolls sideways where they do not fit.
+#[cfg(any(feature = "charts-core", feature = "editors", feature = "planning"))]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::view) struct Widths {
     /// As the columns were laid out last.
@@ -144,6 +157,7 @@ pub(in crate::view) struct Widths {
     own: Vec<bool>,
 }
 
+#[cfg(any(feature = "charts-core", feature = "editors", feature = "planning"))]
 impl Widths {
     /// The widths that the columns keep, if there are as many.
     pub(in crate::view) fn kept(&self, count: usize) -> Option<&[f32]> {
@@ -198,15 +212,15 @@ impl Widths {
 }
 
 /// The width of the names beside an axis or a grid of times, which the user can change.
+#[cfg(feature = "planning")]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[cfg_attr(not(feature = "planning"), allow(dead_code))]
 pub(in crate::view) struct Lead {
     own: Option<f32>,
     /// The room of the names and of what stands beside them, zero until it is laid out.
     full: f32,
 }
 
-#[cfg_attr(not(feature = "planning"), allow(dead_code))]
+#[cfg(feature = "planning")]
 impl Lead {
     /// The least width of the names.
     const LEAST: f32 = 60.0;
@@ -241,7 +255,8 @@ impl Lead {
     }
 }
 
-#[cfg(test)]
+// With `planning` all parts of the module are there.
+#[cfg(all(test, feature = "planning"))]
 mod tests {
     use super::*;
 
