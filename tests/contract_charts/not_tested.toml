@@ -1,0 +1,11 @@
+# Requirements of this package that no test through the public interface can show, each with the reason.
+
+["plot-engine@v2"]
+PLE-050 = "compares the time of a frame with that of an earlier build, which a test of one build cannot see"
+
+["live-charts@v1"]
+LIV-043 = "a permission, which no behavior can violate"
+LIV-008 = "that no timer or thread is started and no clock is read leaves no trace in the public interface"
+
+["hierarchy-charts@v1"]
+HRC-055 = "the contract names a review of the code as its proof; no count of computed layouts is public"
