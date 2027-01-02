@@ -10,6 +10,7 @@ use crate::model::form::{Conditions, Number, TestGroup, TestPart};
 
 /// A page, section, group or field with all that it holds.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum DesignNode {
     /// A page.
     Page(DesignPage),
@@ -200,6 +201,19 @@ pub struct AnsweredField {
     pub harm: AnswerHarm,
 }
 
+/// The places after this one, or those before it from the nearest on.
+fn step(
+    all: &[DesignPlace],
+    at: usize,
+    forward: bool,
+) -> Box<dyn Iterator<Item = &DesignPlace> + '_> {
+    if forward {
+        Box::new(all.iter().skip(at + 1))
+    } else {
+        Box::new(all.iter().take(at).rev())
+    }
+}
+
 fn unknown(id: &Id) -> ModelError {
     ModelError::UnknownId { id: id.clone() }
 }
@@ -357,6 +371,44 @@ impl FormDesign {
     /// move it go: a field also goes into a group, out of it, and to the next section or page. `None`
     /// at the end.
     pub fn next_place(&self, id: &Id, forward: bool) -> Option<DesignPlace> {
+        let (all, at) = self.places(id)?;
+        step(&all, at, forward).next().cloned()
+    }
+
+    /// The same without a way into a group or out of one, where a field would lose its answers.
+    pub(crate) fn next_place_beside(&self, id: &Id, forward: bool) -> Option<DesignPlace> {
+        let (all, at) = self.places(id)?;
+        let home = self.in_group(all.get(at)?);
+        let mut steps = step(&all, at, forward);
+        steps
+            .find(|place| match home {
+                Some(group) => self.in_group(place) == Some(group),
+                None => self.in_group(place).is_none(),
+            })
+            .cloned()
+    }
+
+    /// The nearest place in a group for a field outside, and the nearest outside for one in a group:
+    /// first those after it. The group is the one that it goes into.
+    pub(crate) fn across(&self, id: &Id) -> Option<(DesignPlace, Option<&DesignGroup>)> {
+        let (all, at) = self.places(id)?;
+        let inside = self.in_group(all.get(at)?).is_some();
+        let mut steps = step(&all, at, true).chain(step(&all, at, false));
+        let to = steps.find(|place| self.in_group(place).is_some() != inside)?;
+        Some((to.clone(), self.in_group(to)))
+    }
+
+    /// The group that a place is in.
+    fn in_group(&self, place: &DesignPlace) -> Option<&DesignGroup> {
+        let inside = place.inside.as_ref()?;
+        self.parts().find_map(|part| match part {
+            DesignPart::Group(group) if group.id == *inside => Some(group),
+            _ => None,
+        })
+    }
+
+    /// All places for something of this kind, in order, and which of them it has.
+    fn places(&self, id: &Id) -> Option<(Vec<DesignPlace>, usize)> {
         let mut without = self.clone();
         let (node, now) = without.take(id)?;
         let mut all = Vec::new();
@@ -392,12 +444,7 @@ impl FormDesign {
             }
         }
         let at = all.iter().position(|place| *place == now)?;
-        let to = if forward {
-            at.checked_add(1)?
-        } else {
-            at.checked_sub(1)?
-        };
-        all.get(to).cloned()
+        Some((all, at))
     }
 
     /// The group that a field is in.

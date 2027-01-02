@@ -13,6 +13,15 @@ use crate::model::form::{Conditions, FieldValue};
 /// The kind of a part that is a group.
 const GROUP: &str = "group";
 const SHOWN_IF: &str = "shown_if";
+/// The other settings of a field or group that a newer release may write in another way.
+const SETTINGS: [&str; 9] = [
+    "help", "required", "least", "most", "start", "wide", "item", "min", "max",
+];
+/// The rows of a group that does not say how many it has.
+const FEWEST: usize = 0;
+const MOST: usize = 20;
+/// The greatest number that new identities go on from. More would come from no user.
+pub(super) const LAST: u64 = 1_000_000_000_000_000;
 
 /// An object that is read entry by entry; what is left at the end is unknown.
 struct Object(Map<String, Value>);
@@ -47,6 +56,20 @@ impl Object {
         Ok(text.unwrap_or_default())
     }
 
+    /// A setting. One that cannot be read, such as one of a newer release, stays with what is unknown,
+    /// and [`FormDesign::problems`] names it.
+    fn setting<T>(&mut self, name: &str, read: impl FnOnce(&Value) -> Option<T>) -> Option<T> {
+        let value = read(self.0.get(name)?)?;
+        self.0.remove(name);
+        Some(value)
+    }
+
+    /// A setting that is a text.
+    fn words(&mut self, name: &str) -> String {
+        let text = self.setting(name, |value| value.as_str().map(str::to_owned));
+        text.unwrap_or_default()
+    }
+
     /// An identity, which has to be there.
     fn id(&mut self) -> Result<Id, ModelError> {
         let id = self.text("id")?;
@@ -56,13 +79,13 @@ impl Object {
         Ok(Id::new(id))
     }
 
-    fn flag(&mut self, name: &str) -> Result<bool, ModelError> {
-        Ok(self.take(name, |value| value.as_bool())?.unwrap_or(false))
+    fn flag(&mut self, name: &str) -> bool {
+        self.setting(name, Value::as_bool).unwrap_or(false)
     }
 
-    fn count(&mut self, name: &str, usual: usize) -> Result<usize, ModelError> {
-        let count = |value: Value| usize::try_from(value.as_u64()?).ok();
-        Ok(self.take(name, count)?.unwrap_or(usual))
+    fn count(&mut self, name: &str, usual: usize) -> usize {
+        let count = |value: &Value| usize::try_from(value.as_u64()?).ok();
+        self.setting(name, count).unwrap_or(usual)
     }
 
     fn list<T>(
@@ -108,10 +131,19 @@ fn section(value: Value) -> Result<DesignSection, ModelError> {
     Ok(DesignSection {
         id: from.id()?,
         title: from.text("title")?,
-        two_columns: from.count("columns", 1)? == 2,
+        two_columns: from.setting("columns", two_columns).unwrap_or(false),
         parts: from.list("parts", part)?,
         rest: from.rest(),
     })
+}
+
+/// Whether fields stand in two columns; another number is one of a newer release.
+fn two_columns(value: &Value) -> Option<bool> {
+    match value.as_u64()? {
+        1 => Some(false),
+        2 => Some(true),
+        _ => None,
+    }
 }
 
 fn part(value: Value) -> Result<DesignPart, ModelError> {
@@ -124,9 +156,9 @@ fn part(value: Value) -> Result<DesignPart, ModelError> {
     Ok(DesignPart::Group(DesignGroup {
         id: from.id()?,
         label: from.text("label")?,
-        item: from.text("item")?,
-        min: from.count("min", 0)?,
-        max: from.count("max", 20)?,
+        item: from.words("item"),
+        min: from.count("min", FEWEST),
+        max: from.count("max", MOST),
         fields: from.list("fields", field)?,
         shown_if: from.conditions(),
         rest: from.rest(),
@@ -140,22 +172,22 @@ fn field(value: Value) -> Result<DesignField, ModelError> {
     let mut out = DesignField::new(id.as_str(), label, kind);
     // The settings of an unknown kind can mean anything, so they are kept as they are.
     if !matches!(out.kind, DesignKind::Other(_)) {
-        out.help = from.text("help")?;
-        out.required = from.flag("required")?;
-        out.least = from.text("least")?;
-        out.most = from.text("most")?;
+        out.help = from.words("help");
+        out.required = from.flag("required");
+        out.least = from.words("least");
+        out.most = from.words("most");
         out.options = from.list("options", option)?;
         let kind = out.kind.clone();
-        out.start = from.take("start", |value| match value {
+        out.start = from.setting("start", |value| match value {
             Value::String(text) if kind.has_options() => {
-                Some(FieldValue::Choice(Some(Id::new(text))))
+                Some(FieldValue::Choice(Some(Id::new(text.as_str()))))
             }
-            Value::String(text) => Some(FieldValue::Text(text)),
-            Value::Bool(set) => Some(FieldValue::Flag(set)),
+            Value::String(text) => Some(FieldValue::Text(text.clone())),
+            Value::Bool(set) => Some(FieldValue::Flag(*set)),
             _ => None,
-        })?;
+        });
         out.shown_if = from.conditions();
-        out.wide = from.flag("wide")?;
+        out.wide = from.flag("wide");
     }
     out.rest = from.rest();
     Ok(out)
@@ -234,13 +266,20 @@ fn write_part(part: &DesignPart) -> Value {
         DesignPart::Field(field) => return write_field(field),
         DesignPart::Group(group) => group,
     };
+    // A number that could not be read stays until the user sets another one.
+    let rows = |name: &str, count: usize, usual: usize| {
+        if count == usual && group.rest.0.contains_key(name) {
+            return Value::Null;
+        }
+        json!(count)
+    };
     let known = vec![
         ("id", json!(group.id.as_str())),
         ("kind", json!(GROUP)),
         ("label", json!(group.label)),
         ("item", json!(group.item)),
-        ("min", json!(group.min)),
-        ("max", json!(group.max)),
+        ("min", rows("min", group.min, FEWEST)),
+        ("max", rows("max", group.max, MOST)),
         ("fields", all(&group.fields, write_field)),
         (SHOWN_IF, write_conditions(&group.shown_if)),
     ];
@@ -275,6 +314,11 @@ impl Rest {
     /// Whether a condition was stored that this release cannot read.
     pub(super) fn has_condition(&self) -> bool {
         self.0.contains_key(SHOWN_IF)
+    }
+
+    /// Whether another setting was stored that this release cannot read.
+    pub(super) fn has_setting(&self) -> bool {
+        SETTINGS.iter().any(|name| self.0.contains_key(*name))
     }
 }
 
@@ -311,7 +355,10 @@ impl FormDesign {
         let mut design = FormDesign {
             version: version.ok_or(WRONG)?.max(SCHEMA_VERSION),
             title: from.text("title")?,
-            next: from.take("next", |value| value.as_u64())?.unwrap_or(1),
+            next: from
+                .take("next", |value| value.as_u64())?
+                .unwrap_or(1)
+                .min(LAST),
             pages: from.list("pages", page)?,
             rest: from.rest(),
         };

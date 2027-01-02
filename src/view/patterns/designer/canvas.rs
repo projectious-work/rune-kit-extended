@@ -626,7 +626,15 @@ fn more<S: 'static>(link: &Link<S>, draw: &Draw<'_>, id: &Id, name: &str, part: 
                 act(&link, s, &id, tx);
             })
         };
-        let can = |forward| draw.design.next_place(id, forward).is_some();
+        let answered = draw.answers_of(id) > 0 && draw.design.field(id).is_some();
+        let can = |forward| {
+            let to = if answered {
+                draw.design.next_place_beside(id, forward)
+            } else {
+                draw.design.next_place(id, forward)
+            };
+            to.is_some()
+        };
         menu = menu
             .item(item(
                 "up",
@@ -642,6 +650,17 @@ fn more<S: 'static>(link: &Link<S>, draw: &Draw<'_>, id: &Id, name: &str, part: 
                 can(true),
                 |link, s, id, tx| link.shift(s, id, true, tx),
             ));
+        let across = draw.design.across(id).filter(|_| answered);
+        if let Some((_, group)) = across {
+            let words = group.map_or_else(
+                || texts.move_out.clone(),
+                |group| {
+                    let name = draw.name(&group.label, &texts.unnamed);
+                    fill(&texts.move_into, &[("group", &name)])
+                },
+            );
+            menu = menu.item(item("across", words::sign(None), &words, true, Link::cross));
+        }
         if part {
             menu = menu.item(item(
                 "duplicate",

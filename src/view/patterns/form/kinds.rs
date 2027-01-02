@@ -255,7 +255,9 @@ impl Form<'_> {
         let mut edit = self.edits.texts.get(id).unwrap_or(&empty);
         let written;
         if self.edits.unwritten.contains(id) {
-            written = TextEdit::new(written_number(&edit.text, &format));
+            let mut shown = edit.clone();
+            shown.replace_text(written_number(&edit.text, &format));
+            written = shown;
             edit = &written;
         }
         let input = TextInput::new(edit)

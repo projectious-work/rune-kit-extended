@@ -6,7 +6,7 @@ use std::rc::Rc;
 use rune::{LiveRegion, Tx};
 
 use super::words;
-use super::{FormDesignerEvent, FormDesignerState, Held, Notice, Pending};
+use super::{FormDesignerEvent, FormDesignerState, Held, Notice, Pending, Step};
 use crate::model::base::{Id, ModelError};
 use crate::model::form::{
     DesignChange, DesignField, DesignGroup, DesignKind, DesignNode, DesignOption, DesignPage,
@@ -105,7 +105,8 @@ impl<S: 'static> Link<S> {
         tx: &mut Tx,
     ) -> Proposed {
         let design = (self.design)(s);
-        if let Err(error) = design.clone().apply(change.clone()) {
+        let mut next = design.clone();
+        if let Err(error) = next.apply(change.clone()) {
             let notice = match error {
                 ModelError::LimitExceeded { limit: "form_rows" } => Notice::Rows,
                 ModelError::LimitExceeded { .. } => Notice::Full,
@@ -120,33 +121,36 @@ impl<S: 'static> Link<S> {
             Some(answers) => design.answered(&change, answers(s)),
             None => Vec::new(),
         };
+        // After a step of someone else the next letter is a step of its own.
+        let joins = joins && (self.get)(s).left.as_ref() == Some(design);
         let asks = affected.iter().any(|field| field.harm.loses_answers());
+        let of = asks.then(|| design.clone());
         let state = (self.get_mut)(s);
         state.menu = None;
-        if asks {
+        if let Some(of) = of {
             state.pending = Some(Pending {
-                change,
-                affected,
-                after,
+                of,
+                step: Step {
+                    change,
+                    affected,
+                    after,
+                },
             });
             return Proposed::Asked;
         }
-        self.carry_out(
-            s,
-            Pending {
-                change,
-                affected,
-                after,
-            },
-            joins,
-            tx,
-        );
+        state.left = Some(next);
+        let step = Step {
+            change,
+            affected,
+            after,
+        };
+        self.carry_out(s, step, joins, tx);
         Proposed::Sent
     }
 
     /// Hands a change to the host.
-    pub(super) fn carry_out(&self, s: &mut S, step: Pending, joins: bool, tx: &mut Tx) {
-        let Pending {
+    pub(super) fn carry_out(&self, s: &mut S, step: Step, joins: bool, tx: &mut Tx) {
+        let Step {
             change,
             affected,
             after,
@@ -206,7 +210,29 @@ impl<S: 'static> Link<S> {
 
     /// Moves something one place on, or back.
     pub(super) fn shift(&self, s: &mut S, id: &Id, forward: bool, tx: &mut Tx) {
-        if let Some(to) = (self.design)(s).next_place(id, forward) {
+        if let Some(to) = self.next(s, id, forward) {
+            self.place(s, id.clone(), to, tx);
+        }
+    }
+
+    /// The next place for something. A field with answers goes past groups, where it would lose them.
+    pub(super) fn next(&self, s: &S, id: &Id, forward: bool) -> Option<DesignPlace> {
+        let design = (self.design)(s);
+        if self.is_answered(s, id) {
+            return design.next_place_beside(id, forward);
+        }
+        design.next_place(id, forward)
+    }
+
+    /// Whether it is a field with answers.
+    pub(super) fn is_answered(&self, s: &S, id: &Id) -> bool {
+        let answers = self.answers.as_ref().and_then(|all| all(s).get(id));
+        answers.is_some_and(|count| *count > 0) && (self.design)(s).field(id).is_some()
+    }
+
+    /// Moves a field into the nearest group, or out of its own.
+    pub(super) fn cross(&self, s: &mut S, id: &Id, tx: &mut Tx) {
+        if let Some((to, _)) = (self.design)(s).across(id) {
             self.place(s, id.clone(), to, tx);
         }
     }

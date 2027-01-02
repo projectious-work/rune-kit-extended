@@ -54,6 +54,7 @@ pub(super) fn fault(texts: &FormDesignerMessages, fault: DesignFault) -> String 
         DesignFault::LimitsCrossed => &texts.fault_crossed,
         DesignFault::StartRefused => &texts.fault_start,
         DesignFault::Condition => &texts.fault_condition,
+        DesignFault::NewerSetting => &texts.fault_setting,
         DesignFault::OtherKind => &texts.fault_kind,
         DesignFault::EmptyGroup => &texts.fault_empty_group,
     }

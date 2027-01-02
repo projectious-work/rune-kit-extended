@@ -74,6 +74,10 @@ message_set! {
         move_up: "Move up",
         /// An entry of that menu.
         move_down: "Move down",
+        /// An entry of that menu, for a field with answers; knows `{group}`.
+        move_into: "Move into {group}",
+        /// An entry of that menu, for a field with answers.
+        move_out: "Move out of the group",
         /// An entry of that menu.
         duplicate: "Duplicate",
         /// An entry of that menu, and the button that removes answered fields all the same.
@@ -152,6 +156,8 @@ message_set! {
         fault_start: "The starting value does not fit the field",
         /// What is wrong with a part.
         fault_condition: "The condition is not complete or asks for a field that does not stand before this one",
+        /// What is wrong with a part.
+        fault_setting: "A setting is from a newer version. It is kept but has no effect here.",
         /// What is wrong with a part.
         fault_kind: "This version does not know the kind. The field is kept, but the form leaves it out.",
         /// What is wrong with a part.

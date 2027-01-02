@@ -36,6 +36,8 @@ pub enum DesignFault {
     /// A condition is not complete, names a field that is not before this one, or is of a newer
     /// release.
     Condition,
+    /// A setting is of a newer release and has no effect here. It is kept until the user sets another.
+    NewerSetting,
     /// This release does not know the kind. The form leaves the field out.
     OtherKind,
     /// A group has no fields.
@@ -192,6 +194,9 @@ impl DesignField {
             if names().any(|name| !name.is_empty() && !seen.insert(name)) {
                 out.push(DesignFault::SameOption);
             }
+        }
+        if self.rest.has_setting() {
+            out.push(DesignFault::NewerSetting);
         }
         let limit = self.limit_fault();
         out.extend(limit);
@@ -429,5 +434,14 @@ fn group_faults(group: &DesignGroup, condition: Option<DesignFault>) -> Vec<Desi
         .is_empty()
         .then_some(DesignFault::NoLabel);
     let empty = group.fields.is_empty().then_some(DesignFault::EmptyGroup);
-    unnamed.into_iter().chain(empty).chain(condition).collect()
+    let newer = group
+        .rest
+        .has_setting()
+        .then_some(DesignFault::NewerSetting);
+    unnamed
+        .into_iter()
+        .chain(empty)
+        .chain(newer)
+        .chain(condition)
+        .collect()
 }

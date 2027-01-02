@@ -106,7 +106,9 @@ impl FormEdits {
             }
             if field.spec().kind == FieldKind::Number {
                 if self.told.get(&id) != Some(value) {
-                    self.texts.insert(id.clone(), TextEdit::new(value.clone()));
+                    // The same edit, so that the field keeps the focus.
+                    let edit = self.texts.entry(id.clone()).or_default();
+                    edit.replace_text(value.clone());
                     self.told.insert(id.clone(), value.clone());
                     self.unwritten.insert(id);
                 }

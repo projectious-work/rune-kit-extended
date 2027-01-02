@@ -97,6 +97,14 @@ enum Notice {
 /// A change that waits for the user to confirm it.
 #[derive(Clone, Debug)]
 struct Pending {
+    /// The design that the question is about. Once the host has another one, it is void.
+    of: FormDesign,
+    step: Step,
+}
+
+/// A change with what it does to answers and what comes after it.
+#[derive(Clone, Debug)]
+struct Step {
     change: DesignChange,
     affected: Vec<AnsweredField>,
     after: link::After,
@@ -122,6 +130,8 @@ pub struct FormDesignerState {
     phone: bool,
     /// The setting that the user types in since the last change.
     typing: Option<Id>,
+    /// The design as the last change leaves it, to notice changes of others.
+    left: Option<FormDesign>,
 }
 
 impl FormDesignerState {
@@ -141,6 +151,7 @@ impl FormDesignerState {
             shows_preview: false,
             phone: false,
             typing: None,
+            left: None,
         }
     }
 

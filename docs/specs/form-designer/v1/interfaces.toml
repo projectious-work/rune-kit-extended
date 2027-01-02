@@ -11,7 +11,7 @@ DesignKind = ["Text", "Lines", "Email", "Number", "Date", "Flag", "Choice", "Lis
 DesignChange = ["Titled(String)", "Inserted { node, to }", "Removed(Id)", "Moved { id, to }", "Edited(DesignNode)"]
 AnsweredField = "AnsweredField { field, label, answers, harm }"
 AnswerHarm = ["Removed", "OtherKind", "OptionsGone(Vec<String>)", "Regrouped", "Stricter"]
-DesignFault = ["NoLabel", "NoOptions", "EmptyOption", "SameOption", "LimitUnread", "LimitsCrossed", "StartRefused", "Condition", "OtherKind", "EmptyGroup"]
+DesignFault = ["NoLabel", "NoOptions", "EmptyOption", "SameOption", "LimitUnread", "LimitsCrossed", "StartRefused", "Condition", "NewerSetting", "OtherKind", "EmptyGroup"]
 limits = { DESIGN_PARTS = 500, DESIGN_SECTIONS = 200, DESIGN_PAGES = 50, DESIGN_OPTIONS = 200, DESIGN_TEXT = 2000, DESIGN_BYTES = 2000000 }
 
 [form]

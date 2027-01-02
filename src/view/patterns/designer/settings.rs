@@ -50,6 +50,18 @@ impl Of {
         }
         Of::Node(node)
     }
+
+    /// Whether the other one is of the same page, section, group or field, of the same kind.
+    fn is_same_part(&self, other: &Of) -> bool {
+        match (self, other) {
+            (Of::Form(_), Of::Form(_)) => true,
+            (Of::Node(DesignNode::Field(a)), Of::Node(DesignNode::Field(b))) => {
+                (&a.id, &a.kind) == (&b.id, &b.kind)
+            }
+            (Of::Node(a), Of::Node(b)) => a.id() == b.id(),
+            _ => false,
+        }
+    }
 }
 
 /// The settings as the user types them.
@@ -147,6 +159,27 @@ impl Settings {
         }
     }
 
+    /// The settings of a design that the host has changed. Where they are still of the same part, the
+    /// field that the user types in keeps the focus.
+    fn following(
+        before: Option<&Settings>,
+        of: Of,
+        columns: bool,
+        texts: &FormDesignerMessages,
+    ) -> Settings {
+        let mut now = Settings::new(of, columns, texts);
+        let Some(before) = before.filter(|before| before.of.is_same_part(&now.of)) else {
+            return now;
+        };
+        for ((edits, form), old) in now.edits.iter_mut().zip(&now.forms).zip(&before.edits) {
+            if let Some(form) = form {
+                *edits = old.clone();
+                edits.sync(form);
+            }
+        }
+        now
+    }
+
     fn fits(&self, of: &Of, columns: bool, texts: &FormDesignerMessages) -> bool {
         self.columns == columns && self.language == texts.settings_form && self.of == *of
     }
@@ -203,7 +236,7 @@ impl Settings {
                 keep(&mut field.least, self.limit("least", &field.kind));
                 keep(&mut field.most, self.limit("most", &field.kind));
                 self.write_options(field, design);
-                self.write_start(field);
+                self.write_start(field, texts);
                 let kind = match self.value(Part::Settings, "kind") {
                     Some(FieldValue::Choice(Some(kind))) => kind.as_str(),
                     _ => return,
@@ -239,18 +272,25 @@ impl Settings {
                 all.push(option);
             }
         }
-        field.options = all;
+        let before = std::mem::replace(&mut field.options, all);
         if let Some(FieldValue::Choice(Some(start))) = &field.start
+            && before.iter().any(|option| option.id == *start)
             && !field.options.iter().any(|option| option.id == *start)
         {
             field.start = None;
         }
     }
 
-    fn write_start(&self, field: &mut DesignField) {
+    fn write_start(&self, field: &mut DesignField, texts: &FormDesignerMessages) {
         let Some(value) = self.value(Part::Start, "start") else {
             return;
         };
+        // A value that cannot be shown stays until the user sets another one.
+        let now = start_form(field, texts);
+        let now = now.as_ref().and_then(|form| form.field("start"));
+        if now.is_some_and(|now| now.value() == value) {
+            return;
+        }
         field.start = match value {
             FieldValue::Flag(set) => set.then_some(FieldValue::Flag(true)),
             FieldValue::Text(text) if text.is_empty() => None,
@@ -405,7 +445,9 @@ impl<S: 'static> Link<S> {
         let state = (self.get_mut)(s);
         if !fits {
             // The host has changed the design, so the next step is one of its own.
-            (state.settings, state.typing) = (None, None);
+            let now =
+                Settings::following(state.settings.as_ref(), of.clone(), columns, &self.texts);
+            (state.settings, state.typing) = (Some(now), None);
         }
         state
             .settings
@@ -481,7 +523,14 @@ pub(super) fn view<S: 'static>(link: &Link<S>, draw: &Draw<'_>, s: &S) -> El {
     let fits = state.settings.as_ref();
     let fits = fits.filter(|now| now.fits(&of, columns, texts));
     let settings = fits.map_or_else(
-        || Cow::Owned(Settings::new(of, columns, texts)),
+        || {
+            Cow::Owned(Settings::following(
+                state.settings.as_ref(),
+                of,
+                columns,
+                texts,
+            ))
+        },
         Cow::Borrowed,
     );
     let title = match &draw.chosen {

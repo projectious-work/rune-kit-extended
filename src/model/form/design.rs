@@ -37,6 +37,9 @@ pub const DESIGN_TEXT: usize = 2_000;
 /// The most bytes of a whole design, as [`FormDesign::to_json`] writes it.
 pub const DESIGN_BYTES: usize = 2_000_000;
 
+/// More than one change adds at once.
+const NEW: u64 = 10_000;
+
 /// The layout of stored designs that this release writes.
 const SCHEMA_VERSION: u32 = 1;
 
@@ -294,6 +297,7 @@ impl DesignGroup {
 
 /// What stands in a section.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum DesignPart {
     /// One field.
     Field(DesignField),
@@ -539,7 +543,9 @@ impl FormDesign {
     fn count_on(&mut self) {
         let number = |id: &Id| {
             let (_, number) = id.as_str().rsplit_once('-')?;
-            number.parse::<u64>().ok()
+            let number = number.parse::<u64>().ok()?;
+            // A greater one that someone wrote by hand would leave no room for more.
+            (number <= stored::LAST.max(self.next.saturating_add(NEW))).then_some(number)
         };
         let options = self.fields().flat_map(|field| &field.options);
         let ids = self

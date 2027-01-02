@@ -555,3 +555,90 @@ fn fds044_the_condition_of_a_field() {
     save(&mut rt, WIDE, "form-designer", "condition-fault");
     assert_eq!(rt.state.design.problems().len(), 1);
 }
+
+/// The host renames a field itself.
+fn rename(rt: &mut Runtime<App>, name: &str, label: &str) {
+    let mut changed = field(rt, name).clone();
+    changed.label = label.into();
+    let change = DesignChange::Edited(DesignNode::Field(changed));
+    let undo = rt.state.design.apply(change).unwrap();
+    rt.state.undo.push(undo);
+    settle(rt);
+}
+
+/// `FDS-042`: an open question is void once the host has changed the form.
+#[test]
+fn fds042_a_question_ends_when_the_form_changes() {
+    let mut rt = run();
+    rt.state.answers = BTreeMap::from([(id("room"), 7)]);
+    on_line(&mut rt, "room");
+    click(&mut rt, "d/settings/group/options/row/1/remove");
+    assert!(rt.find("d/ask/go-on").is_some());
+    rename(&mut rt, "room", "By another");
+    assert!(!rt.find("d/ask/go-on").is_some());
+    let room = field(&rt, "room");
+    assert_eq!((room.label.as_str(), room.options.len()), ("By another", 2));
+}
+
+/// `FDS-032`: with the keys a field with answers goes past a group without a question, and the menu
+/// takes it into the group.
+#[test]
+fn fds032_a_field_with_answers_goes_past_a_group() {
+    let mut rt = run();
+    rt.state.answers = BTreeMap::from([(id("room"), 7)]);
+    on_line(&mut rt, "room");
+    alt(&mut rt, Key::Down);
+    assert_eq!(parts(&rt.state.design, "more"), ["room", "children"]);
+    alt(&mut rt, Key::Down);
+    assert_eq!(parts(&rt.state.design, "more"), ["children", "room"]);
+    assert!(!rt.find("d/ask/go-on").is_some());
+    click(&mut rt, "d/part/room/more");
+    click(&mut rt, "d/part/room/more/across");
+    assert!(
+        rt.find("d/ask/go-on").is_some(),
+        "there it loses its answers"
+    );
+    click(&mut rt, "d/ask/go-on");
+    let inside = rt.state.design.place_of(&id("room")).unwrap().inside;
+    assert_eq!(inside, Some(id("children")));
+}
+
+/// `FDS-043`, `FDS-045`: a step of someone else ends the step of typing, and the field that the user
+/// types in keeps the focus.
+#[test]
+fn fds045_typing_goes_on_after_a_step_of_someone_else() {
+    let mut rt = run();
+    on_line(&mut rt, "room");
+    click(&mut rt, "d/settings/field/label/input");
+    press(&mut rt, Key::End);
+    type_text(&mut rt, "ab");
+    assert_eq!(rt.state.undo.len(), 1);
+    let title = DesignChange::Titled("By another".into());
+    let undo = rt.state.design.apply(title).unwrap();
+    rt.state.undo.push(undo);
+    settle(&mut rt);
+    type_text(&mut rt, "c");
+    assert_eq!(field(&rt, "room").label, "Roomabc");
+    assert_eq!(rt.state.undo.len(), 3);
+    rename(&mut rt, "room", "Bed");
+    type_text(&mut rt, "s");
+    assert_eq!(field(&rt, "room").label.len(), 4, "the letter is there");
+}
+
+/// `FDS-012`: a value to start with that is not there stays, and is named, until the user sets one.
+#[test]
+fn fds012_an_unknown_start_stays() {
+    let mut design = design();
+    let mut room = design.field(&id("room")).unwrap().clone();
+    room.start = Some(FieldValue::Choice(Some(id("gone"))));
+    let start = room.start.clone();
+    design
+        .apply(DesignChange::Edited(DesignNode::Field(room)))
+        .unwrap();
+    let mut rt = run_at(app(design), WIDE);
+    on_line(&mut rt, "room");
+    click(&mut rt, "d/settings/field/help/input");
+    type_text(&mut rt, "Help");
+    assert_eq!(field(&rt, "room").help, "Help");
+    assert_eq!(field(&rt, "room").start, start);
+}

@@ -560,3 +560,80 @@ fn fds009_a_field_steps_through_all_places() {
     );
     assert_eq!(design.next_place(&id("two"), true), None);
 }
+
+/// `FDS-003`: a setting that a newer release writes in another way is kept and named, until the user
+/// sets another one.
+#[test]
+fn fds003_a_setting_written_in_another_way_survives() {
+    let field =
+        r#"{"id":"a","kind":"list","label":"A","least":1,"required":"if","start":["o"],"wide":2}"#;
+    let group = r#"{"id":"g","kind":"group","label":"G","item":"I","min":"few","max":5}"#;
+    let text = format!(
+        r#"{{"schema_version":1,"next":9,"pages":[{{"id":"p","sections":[{{"id":"s","columns":3,"parts":[{field},{group}]}}]}}]}}"#
+    );
+    let mut design = FormDesign::from_json(&text).unwrap();
+    let pages =
+        |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap()["pages"].clone();
+    assert_eq!(pages(&design.to_json()), pages(&text));
+    let newer = |design: &FormDesign| {
+        let all = design.problems().into_iter();
+        let newer = all.filter(|p| p.fault == DesignFault::NewerSetting);
+        newer.map(|p| p.at.to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(newer(&design), ["a", "g"]);
+    let mut section = design.sections().next().unwrap().clone();
+    section.two_columns = true;
+    design
+        .apply(DesignChange::Edited(DesignNode::Section(section)))
+        .unwrap();
+    let change = edited(&design, "a", |field| {
+        field.required = true;
+        field.help = "Help".into();
+    });
+    design.apply(change).unwrap();
+    let written = pages(&design.to_json());
+    let section = &written[0]["sections"][0];
+    assert_eq!(section["columns"], 2);
+    assert_eq!(section["parts"][0]["required"], true);
+    assert_eq!(section["parts"][0]["start"], serde_json::json!(["o"]));
+}
+
+/// `FDS-008`: an identity with a number beyond all others leaves room for more.
+#[test]
+fn fds008_a_number_without_end_does_not_stop_new_identities() {
+    let last = u64::MAX;
+    let text = format!(
+        r#"{{"schema_version":1,"next":{last},"pages":[{{"id":"page-{last}","sections":[{{"id":"s","parts":[]}}]}}]}}"#
+    );
+    let mut design = FormDesign::from_json(&text).unwrap();
+    for at in 0..3 {
+        let id = design.new_id("field");
+        let to = DesignPlace::inside(Id::new("s"), at);
+        let node = DesignNode::Field(field(id.as_str(), DesignKind::Text));
+        design.apply(DesignChange::Inserted { node, to }).unwrap();
+    }
+    assert_eq!(design.fields().count(), 3);
+}
+
+/// `FDS-009`, `FDS-014`: a field with answers goes past a group and keeps them.
+#[test]
+fn fds009_a_way_past_groups() {
+    let inner = field("inner", DesignKind::Text);
+    let group = DesignGroup::new("g", "G", "I", vec![inner]);
+    let parts = vec![
+        field("a", DesignKind::Text).into(),
+        group.into(),
+        field("b", DesignKind::Text).into(),
+    ];
+    let section = DesignSection::new("s", "", parts);
+    let design = FormDesign::new("", vec![DesignPage::new("p", "", vec![section])]).unwrap();
+    let inside = |id: &str, at| Some(DesignPlace::inside(Id::new(id), at));
+    assert_eq!(design.next_place(&id("a"), true), inside("g", 0));
+    assert_eq!(design.next_place_beside(&id("a"), true), inside("s", 1));
+    assert_eq!(design.next_place_beside(&id("b"), false), inside("s", 1));
+    assert_eq!(design.next_place_beside(&id("inner"), true), None);
+    let (to, group) = design.across(&id("b")).unwrap();
+    assert_eq!((Some(to), group.is_some()), (inside("g", 1), true));
+    let (to, group) = design.across(&id("inner")).unwrap();
+    assert_eq!((Some(to), group.is_some()), (inside("s", 2), false));
+}

@@ -15,12 +15,14 @@ const NAMED: usize = 4;
 
 /// Adds the open question to the layer.
 pub(super) fn ask<S: 'static>(link: &Link<S>, draw: &Draw<'_>) {
-    let Some(pending) = &draw.state.pending else {
+    let pending = draw.state.pending.as_ref();
+    let Some(pending) = pending.filter(|pending| pending.of == *draw.design) else {
         return;
     };
+    let step = &pending.step;
     let (kit, texts) = (&draw.kit, &draw.texts);
     let key = draw.key("ask");
-    let lost = || pending.affected.iter().filter(|f| f.harm.loses_answers());
+    let lost = || step.affected.iter().filter(|f| f.harm.loses_answers());
     let mut lines: Vec<String> = lost().take(NAMED).map(|f| words::harm(texts, f)).collect();
     let more = lost().count().saturating_sub(NAMED);
     if more > 0 {
@@ -51,14 +53,20 @@ pub(super) fn ask<S: 'static>(link: &Link<S>, draw: &Draw<'_>) {
     let go_on = move |s: &mut S, tx: &mut Tx| {
         let state = (goes.get_mut)(s);
         state.settings = None;
-        let Some(mut pending) = state.pending.take() else {
+        let Some(pending) = state.pending.take() else {
             return;
         };
-        if pending.after.focus.is_none() {
-            let chosen = state.chosen.as_ref();
-            pending.after.focus = chosen.map(|id| handle(&state.key, id));
+        // The host may have changed the design since this was drawn.
+        if pending.of != *(goes.design)(s) {
+            return;
         }
-        goes.carry_out(s, pending, false, tx);
+        let state = (goes.get)(s);
+        let mut step = pending.step;
+        if step.after.focus.is_none() {
+            let chosen = state.chosen.as_ref();
+            step.after.focus = chosen.map(|id| handle(&state.key, id));
+        }
+        goes.carry_out(s, step, false, tx);
     };
     let cancel = Button::new(texts.harm_keep.clone())
         .press_on_return(true)

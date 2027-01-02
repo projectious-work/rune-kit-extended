@@ -8,7 +8,9 @@ which prevails for them.
 - **FDS-001** A design SHALL hold a title, pages, sections, fields and groups with their settings, without answers.
 - **FDS-002** Two designs SHALL be comparable, and a design that is written and read again SHALL be equal to the first.
 - **FDS-003** Settings, kinds of fields and conditions that this release does not know SHALL survive reading, changing and
-  writing. A field of an unknown kind SHALL be named as such and SHALL NOT appear in the form.
+  writing. A setting that is written in a way that this release does not know SHALL be kept until the user sets another
+  one, and SHALL be named as a problem of its field or group. A field of an unknown kind SHALL be named as such and SHALL
+  NOT appear in the form.
 - **FDS-004** IF a stored text is no design, has an identity twice, or exceeds a limit of `interfaces.toml`, THEN reading
   SHALL refuse it with the cause and change nothing.
 - **FDS-005** Each change that is applied SHALL give the change that undoes it, and that one SHALL give the first again.
@@ -47,18 +49,21 @@ which prevails for them.
 - **FDS-031** Fields and groups SHALL move by the pointer, and new ones SHALL come in by it. The place where they would land
   SHALL be shown. A group SHALL NOT go into a group.
 - **FDS-032** Alt with the arrow keys SHALL move the chosen field or group through all places; Delete SHALL remove it. Each
-  step SHALL be announced.
+  step SHALL be announced. A field with answers SHALL go past groups, because it would lose them there; its menu SHALL offer
+  the way into the nearest group or out of its own.
 - **FDS-033** Pages and sections SHALL be added, named, moved and removed.
 - **FDS-034** A menu at each part SHALL offer all that the keys do, and a copy.
 - **FDS-040** The settings of the chosen part SHALL offer its name, kind, help, whether it is required, limits and the
   value to start with, each only where the kind has it.
 - **FDS-041** Options SHALL be added, named, ordered and removed. An option SHALL count once it has a name.
 - **FDS-042** IF a change loses answers, THEN the designer SHALL name the fields and the number of their answers and SHALL
-  propose the change only once the user says so.
+  propose the change only once the user says so. IF the application changes the design meanwhile, THEN the question SHALL end
+  without a change.
 - **FDS-043** The designer SHALL show what the application has. What the application refuses SHALL NOT stay in the settings.
+  WHEN the application changes the chosen part, the setting that the user types in SHALL keep the focus.
 - **FDS-044** The condition of a field or group SHALL be made with the editor of `rule-editor`, with the fields before it.
 - **FDS-045** Each change SHALL be a proposal to the application; the designer SHALL change nothing itself. Letters typed in
-  one setting SHALL be marked as one step for undo.
+  one setting SHALL be marked as one step for undo, until the design changes in another way.
 - **FDS-050** The preview SHALL be the `Form` itself with its pages, rules, conditions and groups, as wide as the place or
   as wide as a phone. What is entered there SHALL stay there.
 - **FDS-051** At 360 points all actions SHALL be possible, the settings SHALL stand below the chosen part, and nothing SHALL
