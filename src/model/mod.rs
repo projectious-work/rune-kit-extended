@@ -18,6 +18,8 @@ pub mod chemistry;
 pub mod chess;
 #[cfg(feature = "chords")]
 pub mod chords;
+#[cfg(feature = "commands")]
+pub mod command;
 #[cfg(feature = "drawings")]
 pub mod drawing;
 #[cfg(feature = "editors")]

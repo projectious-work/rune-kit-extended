@@ -1,0 +1,76 @@
+# Interface catalog of host-commands (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+
+[feature]
+name = "commands"
+modules = ["model.command", "view.commands"]
+
+[protocol]
+transport = "one JSON message on each line, UTF-8, ended by a line feed"
+base = "JSON-RPC 2.0"
+mcp_versions = ["2025-06-18", "2025-03-26", "2024-11-05"]
+methods = ["initialize", "ping", "tools/list", "tools/call"]
+notes_in = ["notifications/initialized", "notifications/cancelled"]
+notes_out = ["notifications/tools/list_changed"]
+error_codes = { no_json = -32700, no_request = -32600, no_method = -32601, wrong_values = -32602, closed = -32000 }
+
+[limits]
+message_bytes = 262144
+answer_bytes = 1048576
+programs = 8
+calls = "16 of one program that are not answered yet, and 128 of all, those of programs that left included"
+records = 50
+program_name = "60 characters"
+command_name = "1 to 64 of a-z, A-Z, 0-9, _ and -"
+
+[[type]]
+id = "RemoteCommand"
+module = "model.command"
+made_of = ["ActionSpec", "CommandEffect", "a description for the program"]
+
+[[type]]
+id = "CommandEffect"
+values = ["Reads", "Changes", "Asks"]
+
+[[type]]
+id = "CommandReach"
+values = ["Off", "Read", "Change"]
+
+[[type]]
+id = "CommandDesk"
+calls = ["new", "commands", "is_open", "reach", "programs", "records", "set_reach", "join", "leave", "receive", "finish", "approve", "reject"]
+
+[[type]]
+id = "DeskOutput"
+values = ["Send", "Run", "Ask", "Withdraw", "Close"]
+
+[[type]]
+id = "CommandOutcome"
+values = ["Running", "Waiting", "Done", "Failed", "Rejected", "Withdrawn", "Refused"]
+
+[[type]]
+id = "CommandPanel"
+module = "view.commands"
+events = ["CommandEvent::Reach", "CommandEvent::End"]
+
+[[type]]
+id = "CommandSign"
+module = "view.commands"
+events = ["on_open"]
+
+[element_keys]
+reach = "<key>/reach/<off|read|change>"
+end = "<key>/programs/access/<program>/end"
+show = "<key>/show"
+
+[package]
+name = "rune-kit-extended-commands"
+types = ["Door", "DoorEvent", "DoorError"]
+default_socket = "$XDG_RUNTIME_DIR/commands/<application>.sock, or $HOME/.rune-kit-extended/commands/<application>.sock"
+systems = ["macOS", "Linux"]
+
+[program]
+name = "rune-kit-extended-commands"
+usage = "<application or socket> [list | call <command> [<values>]]"
+exit_codes = { done = 0, not_done = 1, not_there_or_wrong_use = 2 }

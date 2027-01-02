@@ -1,0 +1,44 @@
+slug = "host-commands"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-164"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The architecture names the new package and the two modules; this fills them."
+module = "Version 9 of the architecture adds the modules."
+network = "No network: the socket can be reached on the same device only, and only by the same user."
+data = "Nothing is stored. The last 50 commands stay in memory."
+process = true
+messages = "One program and the application exchange one request and one answer."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The access is on"
+caption = "One program is connected and has sent two commands. The data are invented."
+alt = "The settings Commands from other programs. A switch with the steps Off, Read, and Read and change stands on the last. Above it a line says that programs can read and change. Below are two commands on offer, each with what it does, then the connected program Planner with the button End access, and the last commands: one waits for the user, one is done."
+file = "design/panel.png"
+
+[[view]]
+kind = "screen"
+title = "The access is off"
+caption = "This is how every application starts."
+alt = "The same settings with the switch at Off. The text says that no program can connect, and every command on offer is closed."
+file = "design/off.png"
+
+[[view]]
+kind = "flow"
+title = "The way of a command"
+caption = "What asks runs only after a person said yes."
+alt = "A program sends a command. The library checks whether the access is open for it and whether its values are valid. A command that asks goes to a person first. The application runs the command, and the answer goes back to the program."
+file = "diagrams/command.toml"

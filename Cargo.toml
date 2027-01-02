@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
+members = ["crates/commands", "crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
 # Workspaces of their own, each with its own lock file on the same Rune revision (WSC-001).
 exclude = ["upstream", "trial", "examples/mobile"]
 resolver = "3"
@@ -52,6 +52,7 @@ node-editor = ["diagrams", "dep:jiff"]
 drawings = ["node-editor"]
 maps = ["charts-core", "dep:serde_json"]
 chess = ["patterns"]
+commands = ["patterns", "dep:serde_json"]
 chemistry = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
@@ -151,6 +152,7 @@ required-features = [
     "biology",
     "bibliography",
     "chords",
+    "commands",
     "stories",
     "theme-projectious",
     "themes",

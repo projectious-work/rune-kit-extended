@@ -17,6 +17,7 @@
     feature = "exchange",
     feature = "chess",
     feature = "chords",
+    feature = "commands",
     feature = "maps",
     feature = "math",
     feature = "mobile",
@@ -40,7 +41,7 @@ use rune_kit_extended::view::messages::{
     CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
-    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    CommandMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
     MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
@@ -110,6 +111,7 @@ fn tables() -> Vec<Table> {
         CanvasPresenceMessages
         CanvasRemarkMessages
         SwimlaneMessages
+        CommandMessages
         PeopleMessages
         MoveMessages
         SourceMessages

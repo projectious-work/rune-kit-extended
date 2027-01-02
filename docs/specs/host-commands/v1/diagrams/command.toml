@@ -1,0 +1,58 @@
+[[node]]
+id = "program"
+name = "Program sends a command"
+column = 0
+row = 0
+source = "HCM-020"
+
+[[node]]
+id = "check"
+name = "Library checks it"
+column = 1
+row = 0
+new = true
+source = "HCM-021"
+
+[[node]]
+id = "person"
+name = "Person says yes"
+type = "person"
+column = 2
+row = 0
+role = "person"
+source = "HCM-030"
+
+[[node]]
+id = "run"
+name = "Application does it"
+column = 2
+row = 1
+source = "HCM-020"
+
+[[node]]
+id = "answer"
+name = "Program gets the answer"
+column = 1
+row = 1
+new = true
+source = "HCM-022"
+
+[[link]]
+from = "program"
+to = "check"
+text = "request"
+
+[[link]]
+from = "check"
+to = "person"
+text = "if it asks"
+
+[[link]]
+from = "person"
+to = "run"
+text = "approved"
+
+[[link]]
+from = "run"
+to = "answer"
+text = "result"
