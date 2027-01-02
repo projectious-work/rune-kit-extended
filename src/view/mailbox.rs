@@ -1,0 +1,1 @@
+//! Module `view.mailbox`.

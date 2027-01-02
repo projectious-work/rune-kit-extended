@@ -20,6 +20,8 @@ mod assistant;
 mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "bibliography")]
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "chords")]
@@ -35,6 +37,7 @@ mod references;
     feature = "charts-core",
     feature = "chords",
     feature = "document-view",
+    feature = "mailbox",
     feature = "operations",
     feature = "print"
 ))]
@@ -49,6 +52,8 @@ pub use assistant::AssistantMessages;
 pub use biology::BiologyMessages;
 #[cfg(feature = "chords")]
 pub use chords::ChordMessages;
+#[cfg(feature = "mailbox")]
+pub use mailbox::MailMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
 #[cfg(feature = "chess")]

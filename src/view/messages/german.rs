@@ -61,6 +61,8 @@ use super::GraphMessages;
 use super::GridTexts;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
+#[cfg(feature = "mailbox")]
+use super::MailMessages;
 #[cfg(feature = "maps")]
 use super::MapMessages;
 use super::Messages;
@@ -164,6 +166,8 @@ mod export;
 mod grid;
 mod labels;
 mod library;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "math")]
@@ -240,6 +244,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
+    #[cfg(feature = "mailbox")]
+    let kit = kit.with_ext(MailMessages::german());
     #[cfg(feature = "patterns")]
     let kit = kit
         .with_ext(PeopleMessages::german())

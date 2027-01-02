@@ -17,6 +17,7 @@
     feature = "exchange",
     feature = "chess",
     feature = "chords",
+    feature = "mailbox",
     feature = "maps",
     feature = "math",
     feature = "mobile",
@@ -42,11 +43,12 @@ use rune_kit_extended::view::messages::{
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
     CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
-    InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
-    MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
-    PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages,
-    PrintMessages, ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    InputMessages, Locale, MailMessages, MapMessages, MathInputMessages, MathMessages, Messages,
+    MobileMessages, MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages,
+    OperationsMessages, PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages,
+    PortfolioMessages, PrintMessages, ReferenceMessages, ScheduleMessages, SourceMessages,
+    SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german,
+    german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -97,6 +99,7 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        MailMessages
         BiologyMessages
         CanvasMessages
         CanvasRecordsMessages

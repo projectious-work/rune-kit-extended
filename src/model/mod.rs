@@ -36,6 +36,8 @@ pub mod graph;
 pub mod grid;
 #[cfg(feature = "operations")]
 pub mod log;
+#[cfg(feature = "mailbox")]
+pub mod mailbox;
 #[cfg(feature = "maps")]
 pub mod map;
 #[cfg(feature = "math")]
@@ -60,6 +62,7 @@ pub mod schedule;
     feature = "charts-core",
     feature = "data-grid",
     feature = "export",
+    feature = "mailbox",
     feature = "node-editor",
     feature = "notices",
     feature = "planning",
