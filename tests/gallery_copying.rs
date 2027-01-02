@@ -1,7 +1,7 @@
-//! Which texts of the gallery the user can select and copy (`text-copying@v1`).
+//! Which texts of the gallery the user can select and copy (`text-copying@v2`).
 
 // Helpers of a test are test code too.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(all(feature = "charts-core", feature = "math", feature = "planning"))]
 
 #[path = "../examples/gallery/app.rs"]
@@ -109,4 +109,50 @@ fn txc010_the_formulas_of_the_gallery_can_be_copied() {
         words.starts_with(r"The area of a circle with the radius $r$ is $A = \pi r^2$, its"),
         "{words}"
     );
+}
+
+/// What the application and other people say, in views that hold buttons too.
+#[test]
+fn txc008_what_views_say_can_be_copied() {
+    let pages: [(&str, &[&str]); 6] = [
+        (
+            "approvals",
+            &[
+                "Actions to approve: 3",
+                "ada.park@example.org",
+                "The file cannot be brought back.",
+            ],
+        ),
+        (
+            "states",
+            &[
+                "28 December",
+                "Only owners may delete orders.",
+                "Read and change all files in it",
+                "All changes saved",
+            ],
+        ),
+        (
+            "versions",
+            &["Dora · Customer called", "Amount", "1,240.00"],
+        ),
+        (
+            "activity",
+            &["From 3.90 to 4.20", "Theo Brandt added a recipe"],
+        ),
+        (
+            "notifications",
+            &["The mail server does not answer.", "Mail · 13:30"],
+        ),
+        ("delivery", &["Records counted: 22."]),
+    ];
+    for (id, all) in pages {
+        let mut rt = open(Page::from_id(id).unwrap());
+        for words in all {
+            let all = rt.elements();
+            let found = all.iter().rfind(|e| e.text.as_deref() == Some(words));
+            let [x, y, _, h] = found.expect(words).rect;
+            assert_eq!(copied(&mut rt, [x + 5.0, y + h / 2.0]), **words, "{id}");
+        }
+    }
 }
