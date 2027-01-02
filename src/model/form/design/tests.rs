@@ -476,6 +476,25 @@ fn fds016_conditions_decide_what_the_form_shows() {
     assert_eq!((shown(1), shown(2)), (false, true));
 }
 
+/// `FDS-016`: a test of an option that is gone holds for nothing, also not as the opposite.
+#[test]
+fn fds016_a_test_of_an_option_that_is_gone_never_holds() {
+    let shown = |option: &str| {
+        let mut design = design();
+        let other = only_if("pet", TestOp::IsNot, Some(Fact::Choice(id(option))));
+        design
+            .apply(edited(&design, "day", |f| f.shown_if = other))
+            .unwrap();
+        let mut form = design.form_state().unwrap();
+        form.set("pet", FieldValue::Choice(Some(id("cat"))));
+        form.field("day").unwrap().visible()
+    };
+    assert_eq!(
+        (shown("dog"), shown("cat"), shown("gone")),
+        (true, false, false)
+    );
+}
+
 /// `FDS-013`, `FDS-017`: a condition names only what stands before it, and a copy of a group names its
 /// own fields.
 #[test]

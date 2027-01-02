@@ -30,6 +30,7 @@ which prevails for them.
 - **FDS-014** For a change and the number of answers that each field has, the design SHALL say which fields lose answers.
 - **FDS-015** It SHALL also say which fields have answers that may break a stricter rule.
 - **FDS-016** WHILE the condition of a field or group does not hold, the form SHALL NOT show it, also in the rows of a group.
+  A test of a field or option that is gone SHALL hold for nothing.
 - **FDS-017** A copy of a group SHALL read its own fields in its conditions, not those of the first one.
 
 ## Pages of a form

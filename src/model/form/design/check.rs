@@ -1,7 +1,6 @@
 //! What is wrong with a design, and the form that it describes.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use super::{
     DESIGN_BYTES, DESIGN_OPTIONS, DESIGN_PAGES, DESIGN_PARTS, DESIGN_SECTIONS, DESIGN_TEXT,
@@ -10,9 +9,9 @@ use super::{
 use crate::model::base::{Id, ModelError};
 use crate::model::form::spec::is_day;
 use crate::model::form::{
-    Condition, Conditions, Fact, FactAnswer, FactField, FactKind, FieldKind, FieldSpec, FieldValue,
-    FormLayout, FormPage, FormPart, FormSection, FormState, GroupSpec, Number, ROW_LIMIT, Rule,
-    Values,
+    ChoiceOption, Condition, Conditions, Fact, FactAnswer, FactField, FactKind, FieldKind,
+    FieldSpec, FieldValue, FormLayout, FormPage, FormPart, FormSection, FormState, GroupSpec,
+    Number, ROW_LIMIT, Rule, Values,
 };
 
 /// Why a part of a design does not work as the user meant it. The form still works without it.
@@ -174,6 +173,20 @@ impl DesignField {
         Some(FactField::new(self.id.as_str(), self.label.clone(), kind))
     }
 
+    /// The field as the tests of one condition see it, with no more than the options that they name.
+    fn fact_of(&self, named: &BTreeSet<&Id>) -> Option<FactField> {
+        if !self.kind.has_options() {
+            return self.fact();
+        }
+        let options = self.options.iter().filter(|o| named.contains(&o.id));
+        let options = options.map(|o| ChoiceOption {
+            id: o.id.clone(),
+            label: String::new(),
+        });
+        let kind = FactKind::Choice(options.collect());
+        Some(FactField::new(self.id.as_str(), "", kind))
+    }
+
     fn faults(&self) -> Vec<DesignFault> {
         let mut out = Vec::new();
         if let DesignKind::Other(_) = self.kind {
@@ -207,19 +220,30 @@ impl DesignField {
     }
 }
 
-/// Turns a condition of the design into one of the form. `kinds` says which texts are numbers and
-/// days.
-fn condition(conditions: &Conditions, kinds: &Arc<BTreeMap<Id, DesignKind>>) -> Option<Condition> {
+/// Turns a condition of the design into one of the form. `all` are the fields of the design.
+fn condition(conditions: &Conditions, all: &BTreeMap<&Id, &DesignField>) -> Option<Condition> {
     if conditions.is_empty() {
         return None;
     }
-    let (conditions, kinds) = (conditions.clone(), Arc::clone(kinds));
+    let mut named: BTreeMap<&Id, BTreeSet<&Id>> = BTreeMap::new();
+    for test in conditions.root().tests() {
+        let options = named.entry(&test.field).or_default();
+        if let Some(Fact::Choice(option)) = &test.value {
+            options.insert(option);
+        }
+    }
+    let facts = named.into_iter();
+    let facts: Vec<FactField> = facts
+        .filter_map(|(id, options)| all.get(id)?.fact_of(&options))
+        .collect();
+    let conditions = conditions.clone();
     Some(Condition::custom("design", move |values| {
-        conditions.holds(|id| answer(id, kinds.get(id), values))
+        conditions.holds(&facts, |id| answer(id, &facts, values))
     }))
 }
 
-fn answer(id: &Id, kind: Option<&DesignKind>, values: &Values<'_>) -> FactAnswer {
+fn answer(id: &Id, facts: &[FactField], values: &Values<'_>) -> FactAnswer {
+    let kind = facts.iter().find(|fact| fact.id == *id).map(|f| &f.kind);
     let Some(value) = values.get(id.as_str()) else {
         return FactAnswer::Unknown;
     };
@@ -227,8 +251,8 @@ fn answer(id: &Id, kind: Option<&DesignKind>, values: &Values<'_>) -> FactAnswer
         (FieldValue::Flag(set), _) => return FactAnswer::Value(Fact::Flag(*set)),
         (value, _) if value.is_empty() => None,
         (FieldValue::Choice(choice), _) => choice.clone().map(Fact::Choice),
-        (FieldValue::Text(text), Some(DesignKind::Number)) => Number::parse(text).map(Fact::Number),
-        (FieldValue::Text(text), Some(DesignKind::Date)) => {
+        (FieldValue::Text(text), Some(FactKind::Number)) => Number::parse(text).map(Fact::Number),
+        (FieldValue::Text(text), Some(FactKind::Day)) => {
             is_day(text).then(|| Fact::Day(text.clone()))
         }
         (FieldValue::Text(text), _) => Some(Fact::Text(text.clone())),
@@ -371,11 +395,10 @@ impl FormDesign {
 
     /// The parts of the form, without those of an unknown kind.
     pub fn form_parts(&self) -> Vec<FormPart> {
-        let kinds = self.fields().map(|f| (f.id.clone(), f.kind.clone()));
-        let kinds: Arc<BTreeMap<Id, DesignKind>> = Arc::new(kinds.collect());
+        let all: BTreeMap<&Id, &DesignField> = self.fields().map(|f| (&f.id, f)).collect();
         let spec = |field: &DesignField| {
             let mut spec = field.spec()?;
-            spec.condition = condition(&field.shown_if, &kinds);
+            spec.condition = condition(&field.shown_if, &all);
             Some(spec)
         };
         let parts = self.parts().filter_map(|part| match part {
@@ -390,7 +413,7 @@ impl FormDesign {
                 };
                 let mut out = GroupSpec::new(id, group.label.clone(), item.clone(), fields)
                     .rows(group.min, group.max);
-                out.condition = condition(&group.shown_if, &kinds);
+                out.condition = condition(&group.shown_if, &all);
                 Some(FormPart::Group(out))
             }
         });
