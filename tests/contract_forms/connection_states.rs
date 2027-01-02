@@ -374,12 +374,33 @@ fn cns003_signs_have_their_own_shape() {
         (SaveState::Failed { count: 1 }, &texts.save_failed),
     ]
     .map(|(state, text)| sign(&mut saving(state), text));
-    for group in [&connections[..], &saves[..]] {
+    let mut contested = app(conflicts);
+    contested.conflicts = two();
+    let notices = [
+        (contested, &texts.conflicts),
+        (app(permission), &texts.permission_denied),
+        (app(session), &texts.session_expired),
+    ]
+    .map(|(app, text)| without_edges(sign(&mut show(app), text)));
+    for group in [&connections[..], &saves[..], &notices[..]] {
         for (at, one) in group.iter().enumerate() {
             assert!(!one.is_empty(), "no sign for state {at}");
             assert!(group[at + 1..].iter().all(|other| other != one), "{at}");
         }
     }
+}
+
+/// Without the columns that are full from top to bottom, which are the edges of a box.
+fn without_edges(sign: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    let height = sign.iter().map(|p| p.1 + 1).max().unwrap_or(0);
+    let full = |x: usize| sign.iter().filter(|p| p.0 == x).count() == height;
+    let edges: Vec<_> = sign.iter().map(|p| p.0).filter(|x| full(*x)).collect();
+    let left: Vec<_> = sign.into_iter().filter(|p| !edges.contains(&p.0)).collect();
+    let (x, y) = (
+        left.iter().map(|p| p.0).min().unwrap_or(0),
+        left.iter().map(|p| p.1).min().unwrap_or(0),
+    );
+    left.into_iter().map(|p| (p.0 - x, p.1 - y)).collect()
 }
 
 /// The places of the pixels of a sign in the line of this text, counted from its corner.

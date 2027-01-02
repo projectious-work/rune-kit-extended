@@ -475,6 +475,7 @@ fn ger012_words_of_rune() {
         Minimize,
         Maximize,
         Restore,
+        Zoom,
         Close,
         BringAllToFront,
         StartDictation,
@@ -540,6 +541,9 @@ fn ger012_words_of_rune() {
     }
     assert!(german_label(MatchCount(2, 7)).is_some_and(|t| t.contains('2') && t.contains('7')));
     assert_eq!(german_label(Cancel).as_deref(), Some("Abbrechen"));
+    // Rune asks the platform for the name of a language, so that none is needed here.
+    let language = german_label(Language("de-DE"));
+    assert!(language.is_none_or(|name| name.contains("Deutsch")));
     assert_eq!(german_label(Menu("Atlas")), None, "a menu of the host");
 }
 

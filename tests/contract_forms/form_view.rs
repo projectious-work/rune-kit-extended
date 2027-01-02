@@ -497,28 +497,40 @@ fn frm050_fj6_a_half_date_says_so_and_stays() {
     assert_eq!(rt.state.form.error("day"), None);
 }
 
-/// `FRM-051`: the calendar opens at the field, and a press on a day takes it.
+/// `FRM-051`: the calendar opens at the field, wherever that stands, and a day is chosen by pointer.
 #[test]
 fn frm051_a_day_is_chosen_in_the_calendar() {
-    let mut app = App::of(vec![FieldSpec::new("day", "Due", FieldKind::Date)]);
-    app.form.set("day", text("2026-12-15"));
-    app.edits.sync(&app.form);
-    let mut rt = show(app);
-    assert!(!drawn(&mut rt).iter().any(|t| t == "20"));
-    let all = crate::support::nodes(&mut rt);
-    let inside = rect(&rt, "f/field/day");
-    let opener = all.iter().find(|n| {
-        let at = crate::common::bounds(n);
-        n["role"] == "button" && at[1] >= inside[1] && at[1] <= inside[1] + inside[3]
-    });
-    let opener = opener.expect("a button that opens the calendar").clone();
-    click_node(&mut rt, &opener);
-    // December 2026 has one 20th, and no day of a month beside it can be a 20th in the same view.
-    let day = text_rect(&mut rt, "20");
-    let gap = day[1] - (inside[1] + inside[3]);
-    assert!(gap.abs() < 400.0, "the calendar stands at the field: {gap}");
-    crate::common::click_at(&mut rt, crate::common::middle(day));
-    assert_eq!(rt.state.value("day"), &text("2026-12-20"));
+    let mut gaps = Vec::new();
+    for above in [0, 3] {
+        let mut fields: Vec<_> = (0..above)
+            .map(|at| plain(&format!("x{at}"), "Other"))
+            .collect();
+        fields.push(FieldSpec::new("day", "Due", FieldKind::Date));
+        let mut app = App::of(fields);
+        app.form.set("day", text("2026-12-15"));
+        app.edits.sync(&app.form);
+        let mut rt = show(app);
+        assert!(!drawn(&mut rt).iter().any(|t| t == "20"));
+        let all = crate::support::nodes(&mut rt);
+        let inside = rect(&rt, "f/field/day");
+        let opener = all.iter().find(|n| {
+            let at = crate::common::bounds(n);
+            n["role"] == "button" && at[1] >= inside[1] && at[1] <= inside[1] + inside[3]
+        });
+        let opener = opener.expect("a button that opens the calendar").clone();
+        click_node(&mut rt, &opener);
+        // December 2026 has one 20th, and no day of a month beside it can be a 20th in the same
+        // view.
+        let day = text_rect(&mut rt, "20");
+        gaps.push([day[0] - inside[0], day[1] - inside[1]]);
+        crate::common::click_at(&mut rt, crate::common::middle(day));
+        assert_eq!(rt.state.value("day"), &text("2026-12-20"));
+    }
+    // The window is high enough for the calendar below both places.
+    let [first, lower] = [gaps[0], gaps[1]];
+    assert!((first[0] - lower[0]).abs() < 1.0, "{gaps:?}");
+    assert!((first[1] - lower[1]).abs() < 1.0, "{gaps:?}");
+    assert!(first[1].abs() < 400.0, "{gaps:?}");
 }
 
 /// `FRM-052`: the list opens with its options, and one is taken.
@@ -581,10 +593,11 @@ fn frm053_the_date_style_gives_order_and_separator() {
     };
     let ([year, month, day], signs) = show_date(light());
     assert!(year < month && month < day, "2026-12-29");
-    assert!(signs.iter().any(|t| t == "-"), "{signs:?}");
+    let has = |signs: &[String], sign: char| signs.iter().any(|t| t.contains(sign));
+    assert!(has(&signs, '-') && !has(&signs, '.'), "{signs:?}");
     let ([year, month, day], signs) = show_date(light().with_ext(DateStyle::german()));
     assert!(day < month && month < year, "29.12.2026");
-    assert!(signs.iter().any(|t| t == "."), "{signs:?}");
+    assert!(has(&signs, '.') && !has(&signs, '-'), "{signs:?}");
 }
 
 /// `FRM-054`: without a handler no field takes input, and nothing opens.

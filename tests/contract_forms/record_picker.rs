@@ -428,7 +428,13 @@ fn rpk025_only_rows_in_view_are_built() {
     type_text(&mut rt, "99999");
     let count = InputMessages::default().record_count;
     let shown = drawn(&mut rt);
-    let fits = |t: &String| like(&count, t) && t.contains('1');
+    // The old count has a "1" too.
+    let old = |t: &str| {
+        ["100000", "100,000", "100.000"]
+            .iter()
+            .any(|n| t.contains(n))
+    };
+    let fits = |t: &String| like(&count, t) && t.contains('1') && !old(t);
     assert!(shown.iter().any(fits), "{shown:?}");
     let told = told(&mut rt);
     assert!(told.iter().any(fits), "{told:?}");

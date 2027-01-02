@@ -322,7 +322,7 @@ pub fn told<A: 'static>(rt: &mut Runtime<A>) -> Vec<String> {
     fn walk(node: &Value, out: &mut Vec<String>) {
         let role = node["role"].as_str().unwrap_or("");
         let reports = ["status", "alert", "log"].contains(&role);
-        let live = node["live"].as_str().is_some_and(|live| live != "off");
+        let live = has_state(node, "live-polite") || has_state(node, "live-assertive");
         if reports || live {
             texts(node, out);
         }

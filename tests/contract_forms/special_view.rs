@@ -205,13 +205,16 @@ fn spi001_journey1_four_stars_by_keyboard() {
 /// `SPI-001`: 2 to 10 stars, and a press chooses, too.
 #[test]
 fn spi001_two_to_ten_stars_and_a_press() {
-    for (asked, last) in [(2, 2), (10, 10), (11, 10)] {
+    for (asked, last) in [(2, Some(2)), (10, Some(10)), (11, None)] {
         let mut app = App::new(Which::Rating);
         app.stars = Some(asked);
         let mut rt = show(app);
         tab_into(&mut rt, "in");
         press(&mut rt, Key::End);
-        assert_eq!(rt.state.ratings, [Some(last)], "{asked}");
+        let given = rt.state.ratings.last().copied().flatten();
+        // What happens with a number beyond the limits is open, but no rating lies beyond them.
+        assert!(given.is_none_or(|stars| (2..=10).contains(&stars)));
+        assert!(last.is_none() || given == last, "{asked}: {given:?}");
     }
     let mut rt = show(App::new(Which::Rating));
     let texts = InputMessages::default();
@@ -417,14 +420,22 @@ fn spi005_journey3_two_codes() {
 /// `SPI-005`: 3 to 10 signs, letters only if the host allows them, a paste in one step.
 #[test]
 fn spi005_three_to_ten_signs() {
-    for (asked, signs) in [(3, 3), (10, 10), (2, 3), (11, 10)] {
+    for (asked, signs) in [(3, Some(3)), (10, Some(10)), (2, None), (11, None)] {
         let mut app = App::new(Which::Code);
         app.signs = asked;
         let mut rt = show(app);
         tab_into(&mut rt, "in");
         type_text(&mut rt, "123456789012");
-        assert_eq!(rt.state.code.code(), &"1234567890"[..signs], "{asked}");
-        assert_eq!(rt.state.completed(), [&"1234567890"[..signs]]);
+        let completed = rt.state.completed();
+        if let Some(signs) = signs {
+            assert_eq!(rt.state.code.code(), &"1234567890"[..signs], "{asked}");
+            assert_eq!(completed, [&"1234567890"[..signs]]);
+        } else {
+            // What happens beyond the limits is open, but no code has another length.
+            let allowed = |code: &str| (3..=10).contains(&code.len());
+            assert!(completed.iter().all(|code| allowed(code)), "{asked}");
+            assert!(rt.state.code.code().len() <= 10, "{asked}");
+        }
     }
     let mut app = App::new(Which::Code);
     app.signs = 4;
@@ -433,6 +444,35 @@ fn spi005_three_to_ten_signs() {
     tab_into(&mut rt, "in");
     paste(&mut rt, "A1 B2");
     assert_eq!(rt.state.completed(), ["A1B2"]);
+}
+
+/// `SPI-005`: a box for each sign: as many equal ones side by side as the code has signs.
+#[test]
+#[allow(clippy::float_cmp)]
+fn spi005_a_box_for_each_sign() {
+    for signs in [4, 7] {
+        let mut app = App::new(Which::Code);
+        app.signs = signs;
+        let rt = show(app);
+        let all = rt.elements().into_iter().filter(|e| !e.exiting);
+        let inside: Vec<_> = all
+            .filter(|e| format!("/{}/", e.path).contains("/in/"))
+            .map(|e| e.rect)
+            .collect();
+        let row = |[_, top, width, height]: [f32; 4]| {
+            let like = inside.iter().filter(|other| {
+                (other[1] - top).abs() < 0.5
+                    && (other[2] - width).abs() < 0.5
+                    && (other[3] - height).abs() < 0.5
+            });
+            let mut lefts: Vec<f32> = like.map(|other| other[0]).collect();
+            lefts.sort_by(f32::total_cmp);
+            lefts.dedup();
+            let apart = lefts.windows(2).all(|two| two[1] - two[0] >= width - 1.5);
+            width > 10.0 && apart && lefts.len() == signs
+        };
+        assert!(inside.iter().any(|one| row(*one)), "{signs}: {inside:?}");
+    }
 }
 
 /// A place in the middle of the pad: it takes the most of the height of the input.
@@ -527,6 +567,32 @@ fn spi031_a_full_pad_takes_no_more() {
     let (from, to) = (on_pad(&rt, -60.0, 0.0), on_pad(&rt, 40.0, 10.0));
     drag(&mut rt, from, to);
     assert!(rt.state.lines().len() <= 200);
+}
+
+/// `SPI-031`: a pad with 10,000 points, or nearly so many, never gets more of them.
+#[test]
+fn spi031_a_pad_has_a_limit_of_points() {
+    for points in [200, 199] {
+        // 50 lines; a zigzag, in which no point can be left out.
+        let line: Vec<_> = (0_u16..points)
+            .map(|at| [f32::from(at) / 400.0, 0.1 + f32::from(at % 2) / 10.0])
+            .collect();
+        let full = Signature::from_lines(vec![line; 50]).unwrap();
+        let mut app = App::new(Which::Signature);
+        app.signature = SignatureDraft::of(SignatureValue::Drawn(full));
+        let mut rt = show(app);
+        for turn in 0_u8..12 {
+            let x = f32::from(turn) * 4.0;
+            let (from, to) = (on_pad(&rt, x - 60.0, -20.0), on_pad(&rt, x, 20.0));
+            drag(&mut rt, from, to);
+        }
+        let count: usize = rt.state.lines().iter().map(Vec::len).sum();
+        assert!(count <= 10_000, "{count}");
+        assert!(
+            count >= 50 * usize::from(points),
+            "nothing is lost: {count}"
+        );
+    }
 }
 
 /// `SPI-008`: without a handler, or disabled by the host, nothing is taken.

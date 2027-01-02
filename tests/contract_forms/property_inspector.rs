@@ -13,8 +13,8 @@ use rune_kit_extended::view::patterns::{
 };
 
 use crate::common::{
-    drawn, has_state, is_there, keyed, light, like, masked, only_replaced, page, replaced, says,
-    says_like, space, tab_into, text_rect, window, words,
+    bounds, drawn, has_state, is_there, keyed, light, like, masked, only_replaced, page, replaced,
+    says, says_like, space, tab_into, text_rect, window, words,
 };
 use crate::forms_and_validation::{choice, text};
 use crate::property_models::{flag, one, sheet, told, two};
@@ -243,10 +243,23 @@ fn prp022_mixed_flags_and_choices() {
         .unwrap();
     let mut rt = show(App::new(sheet));
     let locked = keyed(&mut rt, "p/input/locked");
+    // Each of the two says that its values are mixed; a flag may do so by its state.
+    let mixed = Messages::default().property_mixed;
+    let all = crate::support::nodes(&mut rt);
+    let says_so = |row: [f32; 4]| {
+        let here = all.iter().filter(|n| {
+            let middle = bounds(n)[1] + bounds(n)[3] / 2.0;
+            middle >= row[1] - 2.0 && middle <= row[1] + row[3] + 2.0
+        });
+        here.flat_map(|n| ["name", "description", "value"].map(|field| words(&n[field])))
+            .any(|text| like(&mixed, &text))
+    };
     assert!(
-        has_state(&locked, "mixed") || !has_state(&locked, "checked"),
+        has_state(&locked, "mixed") || says_so(bounds(&locked)),
         "{locked}"
     );
+    let size = bounds(&keyed(&mut rt, "p/input/size/s"));
+    assert!(says_so(size), "the choice says nothing of mixed values");
     for option in ["s", "l"] {
         let node = keyed(&mut rt, &format!("p/input/size/{option}"));
         assert!(

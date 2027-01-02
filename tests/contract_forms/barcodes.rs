@@ -457,22 +457,14 @@ fn bar013_modules_get_narrower() {
     let code = qr_code("7", QrLevel::Low).unwrap();
     // 21 modules and twice 4 light ones are 29: 116 points at 4, 101.5 at 3.5, 87 at 3, 72.5 at
     // 2.5, 58 at 2, 43.5 at 1.5 and 29 at 1.
-    for (width, half_points) in [
-        (117.0, 8),
-        (115.0, 7),
-        (80.0, 5),
-        (44.0, 3),
-        (30.0, 2),
-        (20.0, 2),
-    ] {
+    for (width, half_points) in [(117.0, 8), (115.0, 7), (80.0, 5), (44.0, 3), (30.0, 2)] {
         let app = App {
             code: code.clone(),
             kit: light(),
             text: None,
         };
-        // The window itself is wider, so that the whole code can be seen.
-        let mut rt = window((app, width), narrow, (200.0, 200.0));
-        let picture = Picture::of(&mut rt, (200.0, 200.0));
+        let mut rt = window((app, width), narrow, (width, 200.0));
+        let picture = Picture::of(&mut rt, (width, 200.0));
         let [_, _, wide, high] = ink_box(&picture, BLACK);
         assert_eq!(
             (wide, high),

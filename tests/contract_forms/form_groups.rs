@@ -543,6 +543,27 @@ fn fgr024_journey_3_the_fields_of_a_row_fit_the_width() {
     assert!(beyond.is_empty(), "{beyond:?}");
 }
 
+/// `FGR-025`: without a handler the fields of a row take no input either.
+#[test]
+fn fgr025_without_a_handler_the_fields_take_nothing() {
+    let mut app = invoice(1, 5);
+    app.handler = false;
+    let mut rt = show(app);
+    let row = order(&rt)[0];
+    for name in ["what", "price"] {
+        let before = rt.state.value(&format!("g/{row}/{name}")).clone();
+        let at = rect(&rt, &format!("f/field/g%2F{row}%2F{name}/input"));
+        crate::common::click_at(&mut rt, crate::common::middle(at));
+        type_text(&mut rt, "Screws");
+        crate::common::paste(&mut rt, "Nails");
+        assert_eq!(rt.state.value(&format!("g/{row}/{name}")), &before);
+        for word in ["Screws", "Nails"] {
+            assert!(!crate::common::says(&mut rt, word), "{name}: {word}");
+        }
+    }
+    assert!(rt.state.events.is_empty());
+}
+
 /// `FGR-025`: without a handler nothing is offered.
 #[test]
 fn fgr025_without_a_handler_the_group_takes_nothing() {
