@@ -489,15 +489,23 @@ impl<S: 'static> Painter<'_, S> {
         ]
     }
 
-    /// How many points of the view are free above a frame, up to the next one, at most `most`.
+    /// How many points of the view are free above a frame, up to the next edge of another one, at most
+    /// `most`.
     fn free_above(&self, element: &Element, most: f32) -> f32 {
         let scale = self.camera.scale;
         let [x, y, w, _] = element.area;
-        self.frames
-            .iter()
-            .filter(|[ox, oy, ow, oh]| *ox < x + w && ox + ow > x && oy + oh <= y)
-            .map(|[_, oy, _, oh]| (y - oy - oh) * scale)
-            .fold(most, f32::min)
+        let beside = self.frames.iter();
+        let beside = beside.filter(|[ox, _, ow, _]| *ox < x + w && ox + ow > x);
+        // The lower edge of a frame above, or the upper one of a frame around.
+        let edges = beside.filter_map(|[_, oy, _, oh]| {
+            let low = oy + oh;
+            if low <= y {
+                Some(low)
+            } else {
+                (*oy < y).then_some(*oy)
+            }
+        });
+        edges.map(|edge| (y - edge) * scale).fold(most, f32::min)
     }
 
     fn object(&self, element: &Element, object: &Object) -> El {
