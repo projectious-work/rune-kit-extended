@@ -1,6 +1,6 @@
 # Interface catalog of game-devices (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-devices"
 feature = "sound, gamepad"
 
@@ -31,3 +31,32 @@ MAX_SAMPLES = 28800000
 
 [errors]
 codes = ["unavailable", "invalid_sound", "limit_exceeded"]
+
+# What the names mean. Volumes go from 0 to 1, pan from -1 on the left to 1 on the right.
+[meaning]
+DeadZone = "default: inner 0.18, outer 0.96. apply() gives a push whose length is 0 up to inner, (length - inner) / (outer - inner) between both, and 1 from outer on, each part rounded to a step of 1/127. Numbers that are none give 0."
+Tilts = "Right and up are positive. A way is pressed from 0.55 on and released under 0.4. moved() gives what was released first, with false, then what was pressed, with true. A number that is none releases. release_all() gives all that were held."
+Ears = "new(at, forward, up): the right ear points along forward x up. If that is no direction, every sound comes from the middle. flat(at, distance): in a plane, at this distance before it, with the right ear along x. They rest until velocity is set."
+Source = "new(): at rest and with the volume 1. velocity is in units for each second."
+volume = "With the distance d: the volume of the source * near / max(d, near) * (1 - r^2)^2, where r = (d - near) / (far - near), at least 0. It is 0 from far on. A near under 0.001 counts as 0.001."
+pan = "The part of the direction to the source that points along the right ear, from -1 to 1. Closer than near it is multiplied by d / near."
+pitch = "1 + a / speed, brought into 0.5 to 2. a is the speed at which both come closer, and speed is that of sound. An infinite speed gives 1."
+hear_harmless = "Numbers that are none give the volume 0, pan 0 and pitch 1."
+Sound = "rate is in samples for each second. Samples go from -1 to 1; larger ones are brought into this range, and those that are none become 0. mono plays on both sides."
+Mix = "default: volume 1, pan 0, pitch 1, muffled None, repeated false. pitch goes from 0.1 to 10 and is how many times faster it plays. from(Heard) takes volume, pan and pitch. Numbers beyond a range are brought into it; a volume that is none is 0, pan 0 and pitch 1."
+output = "A sound arrives on the left as sample * volume * sqrt(1 - pan) and on the right as sample * volume * sqrt(1 + pan), each also times the volume of its group. A volume of 0.001 or less is silence."
+muffled = "0 lets everything up to 20,000 Hz pass and 1 only up to about 400 Hz. A sound that starts with None cannot be muffled later."
+repeated = "Starts again at its end. set() does not change it."
+changes = "set, stop, set_volume, pause and resume take the time that is given, but at least 15 ms, so that no click is heard. They begin with the next render."
+Playing = "It goes on when this is dropped. is_over() is true after its end or after the time of stop, once that was rendered. position() is counted from the start of the sound."
+play_cues = "Plays each cue of a step after since and gives the number of the last step that is done, or since if there is none. Cues whose name gives no sound, and those over MAX_PLAYING, are left out."
+groups = "Numbered from 0 to 7. Others are refused by play and fade_in, and do nothing in set_volume, pause and resume."
+render = "Gives the next samples, left and right, of a Speaker from to_memory; of one from open none."
+PadEvent = "Connected carries the name that the maker gave. Moved gives the push of a stick from -1 to 1, right and up positive, without a dead zone. Pulled goes from 0 to 1. After Gone everything that the gamepad held counts as released; the host does that."
+PadButton = "South is the lower one of the four on the right, East the right one, West the left one, North the upper one. Shoulders are the upper ones at the front, triggers the lower ones."
+
+# Codes of DeviceError.
+[refusals]
+unavailable = "no speakers or no access to them; no access to gamepads; to_memory with a rate outside of 8,000 to 192,000"
+invalid_sound = "a rate outside of 8,000 to 192,000; no samples; a file that is no WAV file, is cut off, has more than two channels or stores samples in another form than GDV-020 names"
+limit_exceeded = "more than MAX_SAMPLES on a side; a sound over MAX_PLAYING; a group that does not exist"

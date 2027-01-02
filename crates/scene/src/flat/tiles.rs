@@ -1,5 +1,6 @@
 //! A map of tiles as one figure.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::Picture;
@@ -24,6 +25,8 @@ pub struct Tiles {
     cell: [f32; 2],
     /// The sides of opaque cells at each line between two rows, and between two columns.
     sides: [Vec<Vec<Side>>; 2],
+    /// Which cells are opaque; empty if none was named.
+    opaque: Vec<bool>,
 }
 
 /// A straight part of the surface of opaque cells.
@@ -132,6 +135,7 @@ impl Tiles {
             cells,
             cell,
             sides: [Vec::new(), Vec::new()],
+            opaque: Vec::new(),
         })
     }
 
@@ -148,6 +152,7 @@ impl Tiles {
             sides(high, wide, |line, at| of(at, line)),
             sides(wide, high, of),
         ];
+        self.opaque = opaque;
         self
     }
 
@@ -199,45 +204,83 @@ impl Tiles {
         })
     }
 
+    fn is_opaque(&self, cell: [i64; 2]) -> bool {
+        let own = self.index(cell).and_then(|at| self.opaque.get(at));
+        own.copied().unwrap_or(false)
+    }
+
+    /// The opaque cells around a lamp that stands in one of them, as far as they hang together.
+    fn around(
+        &self,
+        lamp: [f32; 2],
+        [columns, rows]: &[std::ops::Range<i64>; 2],
+    ) -> HashSet<[i64; 2]> {
+        // On a line between cells it stands in all that touch there, or before those that are opaque.
+        let [x, y] = [0, 1].map(|i| {
+            let at = lamp[i] / self.cell[i];
+            [(at.ceil() - 1.0) as i64, at.floor() as i64]
+        });
+        let mut found = HashSet::new();
+        let mut open: Vec<_> = x.iter().flat_map(|x| y.map(|y| [*x, y])).collect();
+        if !open.iter().all(|cell| self.is_opaque(*cell)) {
+            return found;
+        }
+        while let Some([x, y]) = open.pop() {
+            let inside = columns.contains(&x) && rows.contains(&y) && self.is_opaque([x, y]);
+            if inside && found.insert([x, y]) {
+                open.extend([[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]);
+            }
+        }
+        found
+    }
+
     /// What stops the light of a lamp at a place that reaches this far. The first opaque cell on the
-    /// way is lit, so that a wall shows, and the light ends behind it.
-    pub(crate) fn blocks(&self, lamp: [f32; 2], far: f32) -> impl Iterator<Item = Edge> {
+    /// way is lit, so that a wall shows, and the light ends behind it. So it ends at the line one cell
+    /// behind each side that looks to the lamp, and at each side that looks away, where it would leave
+    /// the cells again. Those in which the lamp itself stands stop nothing.
+    pub(crate) fn blocks(&self, lamp: [f32; 2], far: f32) -> impl Iterator<Item = Edge> + use<> {
         let around = [lamp[0] - far, lamp[1] - far, lamp[0] + far, lamp[1] + far];
-        let [columns, rows] = self.range(around);
-        let [wide, high] = self.cell;
-        let of = move |axis: usize, range: std::ops::Range<i64>, along: std::ops::Range<i64>| {
-            let (own, size) = if axis == 0 {
-                (lamp[1], high)
-            } else {
-                (lamp[0], wide)
+        let range = self.range(around);
+        let own = self.around(lamp, &range);
+        let mut found = Vec::new();
+        for (axis, [lines, along]) in [[&range[1], &range[0]], [&range[0], &range[1]]]
+            .into_iter()
+            .enumerate()
+        {
+            let (wide, size) = (self.cell[axis], self.cell[1 - axis]);
+            let place = lamp[1 - axis];
+            let sides = self.sides.get(axis).map(Vec::as_slice).unwrap_or_default();
+            let edge = |at: f32, from: f32, to: f32| {
+                let ends = [[from * wide, at], [to * wide, at]];
+                ends.map(|[x, y]| if axis == 0 { [x, y] } else { [y, x] })
             };
-            let lines = self.sides.get(axis).map(Vec::as_slice).unwrap_or_default();
-            let first = range.start as usize;
-            let last = (range.end as usize + 1).min(lines.len());
-            let lines = lines.get(first..last).unwrap_or_default();
-            lines
-                .iter()
-                .zip(range.start..)
-                .flat_map(move |(sides, line)| {
-                    let along = along.clone();
-                    let from = sides.partition_point(|side| i64::from(side.to) <= along.start);
-                    let near = sides.get(from..).unwrap_or_default().iter();
-                    let near = near.take_while(move |side| i64::from(side.from) < along.end);
-                    near.filter_map(move |side| {
-                        // Seen from within the cells it stops nothing.
-                        let at = line as f32 * size;
-                        let seen = if side.after { own < at } else { own > at };
-                        let behind = at + if side.after { size } else { -size };
-                        let (from, to) = (side.from as f32, side.to as f32);
-                        seen.then_some(if axis == 0 {
-                            [[from * wide, behind], [to * wide, behind]]
-                        } else {
-                            [[behind, from * high], [behind, to * high]]
-                        })
-                    })
-                })
-        };
-        of(0, rows.clone(), columns.clone()).chain(of(1, columns, rows))
+            for line in lines.start..=lines.end {
+                let Some(sides) = sides.get(line as usize) else {
+                    continue;
+                };
+                let from = sides.partition_point(|side| i64::from(side.to) <= along.start);
+                let near = sides.get(from..).unwrap_or_default().iter();
+                for side in near.take_while(|side| i64::from(side.from) < along.end) {
+                    // The side before which the lamp stands looks to it too.
+                    let at = line as f32 * size;
+                    let at = match side.after == (place < at) || place == at {
+                        true if side.after => at + size,
+                        true => at - size,
+                        false => at,
+                    };
+                    if own.is_empty() {
+                        found.push(edge(at, side.from as f32, side.to as f32));
+                        continue;
+                    }
+                    let row = if side.after { line } else { line - 1 };
+                    let of = |at: i64| if axis == 0 { [at, row] } else { [row, at] };
+                    let cells = i64::from(side.from)..i64::from(side.to);
+                    let others = cells.filter(|cell| !own.contains(&of(*cell)));
+                    found.extend(others.map(|cell| edge(at, cell as f32, cell as f32 + 1.0)));
+                }
+            }
+        }
+        found.into_iter()
     }
 
     /// The cells that a box of left, top, right and bottom meets.

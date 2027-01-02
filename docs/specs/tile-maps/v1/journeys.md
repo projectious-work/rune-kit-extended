@@ -14,5 +14,5 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `TLM-001`, `TLM-002`, `TLM-003`, `TLM-004`, `TLM-010`, `TLM-020`, `TLM-021` | test | Unit tests of the module `tiles` |
+| `TLM-001`, `TLM-002`, `TLM-003`, `TLM-004`, `TLM-010`, `TLM-020`, `TLM-021`, `TLM-022` | test | Unit tests of the module `tiles` |
 | `TLM-003`, `TLM-004`, `TLM-010` | demonstration | The page Cave of `scene-gallery` |

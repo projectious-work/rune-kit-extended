@@ -1,6 +1,6 @@
 # Interface catalog of tile-maps (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-sim"
 feature = "tiles, tiled"
 
@@ -19,6 +19,34 @@ TiledMap = "read(&str) -> Result<_, SimError>"
 MAX_TILES = 4194304
 MAX_BYTES = 67108864
 MAX_PARTS = 10000
+# Kinds of tiles in a TileSet.
+kinds = 65536
+# Opening brackets, of objects and lists, in the text of a map.
+brackets = 300000
 
 [errors]
 codes = ["invalid_map", "limit_exceeded", "invalid_number"]
+
+# What the names mean. A cell is [column, row] from 0; layers go row by row.
+[meaning]
+Tile = "raw() is the number of the picture plus 1, with bit 31 for left and right changed, bit 30 for top and bottom changed, and bit 29 for x and y changed, which comes first. from_raw(0) is None, and so is every number without a picture; bit 28 is dropped. The largest picture is 268435454, and new() turns larger numbers into it."
+mirrored = "The tile as it lies, with left and right changed. Twice gives the same tile."
+turned = "The tile as it lies, a quarter turn clockwise."
+TileKind = "solid: bodies cannot enter; opaque: light cannot pass; cost: what a walker pays to enter, where 0 blocks. A picture without an entry is not solid, not opaque and costs 1."
+TileLayer = "get() outside gives None, and set() there changes nothing and gives false. set(cell, None) empties a cell. tiles() gives the cells with a tile, row by row. costs() gives one cost for each cell, row by row, with empty for a cell without a tile."
+boxes = "Each box is [column, row, width, height] in cells. An empty cell never fits."
+edges = "same is asked about the offset [x, y] of a neighbor, with y down: [0, -1] is above. The sum of the numbers of the sides where it is true."
+blob = "The eight neighbors count as bits: up 1, up right 2, right 4, down right 8, down 16, down left 32, left 64, up left 128. A corner counts only if both sides next to it do. The 47 numbers that this leaves are put in rising order, and the place of the own one from 0 is the picture: alone 0, all around 46."
+
+[tiled_meaning]
+TiledMap = "{ size: columns and rows, tile: width and height of a cell in pixels, layers, sets, kinds, objects }"
+layers = "The visible layers of tiles from the bottom to the top. Groups are opened in their place; hidden layers and hidden objects are left out and not checked."
+TiledSet = "{ first, name, image, columns, count }; first is the number of its first picture in the layers, which is firstgid less 1. The sets stand in the order of first."
+kinds = "From the properties of a tile: solid and opaque are of the type bool, cost is a whole number from 0 to 255. Other properties are passed over."
+TiledObject = "{ name, class, at: left and top in pixels, size: width and height, zeros for a point }; class is the field type, or class as version 1.9 writes it"
+
+# Codes of SimError.
+[refusals]
+invalid_map = "read: a text that is no map in JSON, and everything that TLM-021 names, with a reason in words: maps that are not orthogonal or are infinite; packed cells; a layer of another size than the map; layers with images; a tileset in a file of its own, with gaps between its pictures, with tiles of another size than the cells, or with an image for each tile; a list of cells over MAX_TILES; a property of ours with the wrong type"
+invalid_number = "a layer without cells, or with another number of cells than width times height; also within a map"
+limit_exceeded = "more cells than MAX_TILES in new and from_raw; more kinds than the limit; text over MAX_BYTES or with more brackets than the limit; more layers, tilesets or objects than MAX_PARTS, where hidden objects of a visible layer count too"

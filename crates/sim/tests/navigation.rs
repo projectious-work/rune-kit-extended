@@ -66,6 +66,52 @@ fn way020_a_way_bends_around_an_obstacle_at_the_distance_of_the_walker() {
 }
 
 #[test]
+fn way020_the_distance_is_kept_with_coarse_and_with_fine_cells() {
+    let radius = 10.0_f32;
+    for cells in [3.0, 30.0, 60.0] {
+        let cell = radius / cells;
+        for turn in [0.0, 0.26, 0.52, 0.79] {
+            let corner = |i: u8| {
+                let (sin, cos) = (turn + f32::from(i) * std::f32::consts::FRAC_PI_2).sin_cos();
+                [40.0 + 8.0 * cos, 40.0 + 8.0 * sin]
+            };
+            let wall = [0, 1, 2, 3].map(corner);
+            let all = [wall.to_vec()];
+            let mesh = PlaneMesh::with_cells([0.0; 2], [80.0; 2], &all, radius, cell).unwrap();
+            let mut least = f32::INFINITY;
+            for step in 0..24_u8 {
+                let (sin, cos) = (f32::from(step) * 0.262).sin_cos();
+                let (from, to) = ([40.0 + 28.0 * cos, 40.0 + 28.0 * sin], 28.0);
+                let to = [40.0 - to * cos, 40.0 - to * sin];
+                let way = mesh.find(from, to, &Query::new(5.0)).unwrap();
+                for pair in way.windows(2) {
+                    for part in 0..=40_u8 {
+                        let part = f32::from(part) / 40.0;
+                        let at = [0, 1].map(|i| pair[0][i] + (pair[1][i] - pair[0][i]) * part);
+                        least = least.min(from_outline(at, &wall));
+                    }
+                }
+            }
+            assert!(least > radius - cell * 1.5, "{cells} {turn}: {least}");
+            assert!(least < radius + cell * 2.0, "{cells} {turn}: {least}");
+        }
+    }
+}
+
+/// How far a place is from the outline of something.
+fn from_outline(at: [f32; 2], outline: &[[f32; 2]]) -> f32 {
+    let edges = outline.iter().zip(outline.iter().cycle().skip(1));
+    let far = edges.map(|(a, b)| {
+        let way = [b[0] - a[0], b[1] - a[1]];
+        let to = [at[0] - a[0], at[1] - a[1]];
+        let part = (way[0] * to[0] + way[1] * to[1]) / (way[0] * way[0] + way[1] * way[1]);
+        let part = part.clamp(0.0, 1.0);
+        (to[0] - way[0] * part).hypot(to[1] - way[1] * part)
+    });
+    far.fold(f32::INFINITY, f32::min)
+}
+
+#[test]
 fn way021_ways_among_many_obstacles_are_short_and_keep_away() {
     let mut random = Random::new(3);
     for round in 0..5 {
@@ -261,17 +307,24 @@ fn way025_what_cannot_be_used_is_refused() {
     let mut odd = ground;
     odd.kinds = vec![63, 63];
     assert_eq!(code(&odd, &walker), "invalid_number");
+    let wall = vec![[1.0, 1.0], [2.0, 1.0], [2.0, 2.0]];
+    for radius in [0.0, -1.0, f32::NAN] {
+        let plane = PlaneMesh::new([0.0; 2], [9.0; 2], std::slice::from_ref(&wall), radius);
+        assert_eq!(plane.unwrap_err().code(), "invalid_number");
+    }
 }
 
 #[test]
 fn way026_any_heap_of_triangles_gives_a_mesh_without_panic() {
     let mut random = Random::new(11);
-    for _ in 0..60 {
+    for _ in 0..100 {
         let count = 1 + random.below(40) as u32;
         let scale = [0.01, 1.0, 20.0][random.below(3) as usize];
-        let mut number = || (random.range(-1.0, 1.0) * scale) as f32;
+        // Half of the worlds lie far from zero.
+        let off = [0.0, random.range(-9.0e5, 9.0e5)][random.below(2) as usize];
+        let mut number = |part: f64| (off + random.range(-1.0, 1.0) * scale * part) as f32;
         let corners = (0..count * 3)
-            .map(|_| [number(), number() * 0.3, number()])
+            .map(|_| [number(1.0), number(0.3), number(1.0)])
             .collect();
         let triangles = (0..count).map(|i| [i * 3, i * 3 + 1, i * 3 + 2]).collect();
         let ground = Ground {
@@ -283,7 +336,7 @@ fn way026_any_heap_of_triangles_gives_a_mesh_without_panic() {
             continue;
         };
         for _ in 0..5 {
-            let mut place = || [0; 3].map(|_| (random.range(-1.0, 1.0) * scale) as f32);
+            let mut place = || [0; 3].map(|_| (off + random.range(-1.0, 1.0) * scale) as f32);
             let (from, to) = (place(), place());
             if let Ok(way) = mesh.find(from, to, &Query::new(50.0).partial()) {
                 assert!(way.points().iter().flat_map(|p| p.at).all(f32::is_finite));
@@ -300,11 +353,17 @@ fn way026_any_outline_is_a_possible_obstacle() {
         let outline = (0..count).map(|_| [0; 2].map(|_| random.range(-20.0, 30.0) as f32));
         let outline = vec![
             outline.collect::<Vec<_>>(),
-            vec![[1.0e30, 5.0], [5.0, -1.0e30], [5.0, 5.0]],
+            vec![[1.0e6, 5.0], [5.0, -1.0e6], [5.0, 5.0]],
         ];
         let mesh = PlaneMesh::new([0.0; 2], [10.0; 2], &outline, 0.4).unwrap();
         let _ = mesh.find([1.0; 2], [9.0; 2], &Query::new(20.0));
     }
+    // Beside the plane it takes nothing away.
+    let beside = vec![[-5.0, -1.0e6], [-5.0, 1.0e6], [-6.0, 0.0]];
+    let mesh = PlaneMesh::new([0.0; 2], [20.0; 2], &[beside], 0.5).unwrap();
+    assert!(mesh.parts().count() > 0);
+    let bad = PlaneMesh::new([0.0; 2], [20.0; 2], &[vec![[3.0e38, 0.0]; 3]], 0.5);
+    assert_eq!(bad.unwrap_err().code(), "invalid_number");
     let bad = PlaneMesh::new([0.0; 2], [0.0; 2], &[], 1.0);
     assert_eq!(bad.unwrap_err().code(), "invalid_number");
 }

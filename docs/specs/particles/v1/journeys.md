@@ -16,3 +16,4 @@
 |---|---|---|
 | `SPK-001`, `SPK-002`, `SPK-003`, `SPK-004`, `SPK-005`, `SPK-006`, `SPK-007` | test | Unit tests of the module `particles` |
 | `SPK-003`, `SPK-004` | demonstration | The page Cave of `scene-gallery` |
+| `SPK-001` | test | Times: `crates/sim/tests/times.rs`, results in `docs/performance.md` |

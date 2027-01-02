@@ -48,6 +48,16 @@ fn button(own: Button) -> Option<PadButton> {
     })
 }
 
+/// Whether these events say that the gamepad is there. It may have come, gone and come again.
+fn is_told(events: &[PadEvent], pad: PadId) -> bool {
+    let of_it = events.iter().rev().find_map(|event| match event {
+        PadEvent::Connected(own, _) if *own == pad => Some(true),
+        PadEvent::Gone(own) if *own == pad => Some(false),
+        _ => None,
+    });
+    of_it.unwrap_or(false)
+}
+
 impl Gamepads {
     /// Starts to look for gamepads. Without access to them it says so, as on iOS and Android. A
     /// browser names a gamepad only after one of its buttons was pressed.
@@ -70,12 +80,8 @@ impl Gamepads {
             let pad = id(event.id);
             let gamepad = self.source.gamepad(event.id);
             let own = match event.event {
-                EventType::Connected => {
-                    let known = events
-                        .iter()
-                        .any(|e| matches!(e, PadEvent::Connected(own, _) if *own == pad));
-                    (!known).then(|| PadEvent::Connected(pad, gamepad.name().to_owned()))
-                }
+                EventType::Connected => (!is_told(&events, pad))
+                    .then(|| PadEvent::Connected(pad, gamepad.name().to_owned())),
                 EventType::Disconnected => Some(PadEvent::Gone(pad)),
                 EventType::ButtonPressed(own, _) => {
                     button(own).map(|own| PadEvent::Pressed(pad, own))
@@ -124,6 +130,24 @@ mod tests {
             }
             Err(error) => assert_eq!(error.code(), "unavailable"),
         }
+    }
+
+    #[test]
+    fn gdv040_a_gamepad_that_comes_back_is_told_again() {
+        let pad = PadId(3);
+        let come = || PadEvent::Connected(pad, String::new());
+        assert!(!is_told(&[], pad));
+        assert!(is_told(&[come()], pad));
+        assert!(!is_told(&[come(), PadEvent::Gone(pad)], pad));
+        assert!(is_told(
+            &[
+                come(),
+                PadEvent::Gone(pad),
+                come(),
+                PadEvent::Gone(PadId(1))
+            ],
+            pad
+        ));
     }
 
     #[test]

@@ -20,3 +20,4 @@
 | `WAY-001`, `WAY-002`, `WAY-003`, `WAY-004`, `WAY-010`, `WAY-011`, `WAY-027` | test | Unit tests of the module `navigation`; `WAY-001` compares random worlds with a plain search |
 | `WAY-020`, `WAY-021`, `WAY-022`, `WAY-023`, `WAY-024`, `WAY-025`, `WAY-026` | test | `crates/sim/tests/navigation.rs` |
 | `WAY-020` | demonstration | The page Cave of `scene-gallery` |
+| `WAY-001`, `WAY-020` | test | Times: `crates/sim/tests/times.rs`, results in `docs/performance.md` |

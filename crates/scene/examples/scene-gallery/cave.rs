@@ -10,6 +10,7 @@ use rune_kit_extended::rune::{
 };
 use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::tokens::Design;
+#[cfg(not(target_os = "linux"))]
 use rune_kit_extended_devices::Gamepads;
 use rune_kit_extended_scene::flat::{
     Camera2, Figure, Object2, Picture, Scene2, Spark, Sparks, Tiles,
@@ -26,12 +27,25 @@ use super::App;
 mod look;
 #[path = "cave_rules.rs"]
 mod rules;
+#[cfg(target_os = "linux")]
+#[path = "cave_silent.rs"]
+mod sound;
+#[cfg(not(target_os = "linux"))]
 #[path = "cave_sound.rs"]
 mod sound;
 
 use look::{CRYSTAL, Fire, GHOST, PLAYER, SIDE, part, sheet};
 use rules::{Cave, Command, Rules, SIZE};
+#[cfg(target_os = "linux")]
+use sound::Gamepads;
 pub use sound::Sounds;
+
+/// Why nothing is heard, for people.
+const SILENT: &str = if cfg!(target_os = "linux") {
+    "This example has no sound on Linux."
+} else {
+    "No speaker was found."
+};
 
 const STEP: Duration = Duration::from_nanos(16_666_667);
 
@@ -174,7 +188,7 @@ impl Underground {
         if self.sounds.take().is_none() {
             match Sounds::open(self.run.latest().tick) {
                 Ok(sounds) => self.sounds = Some(sounds),
-                Err(_) => self.silent = Some("No speaker was found."),
+                Err(_) => self.silent = Some(SILENT),
             }
         }
     }
@@ -245,6 +259,7 @@ impl Underground {
     }
 
     /// What someone at the place of the player hears now, for the tests.
+    #[cfg(not(target_os = "linux"))]
     #[allow(dead_code)]
     pub fn listen(&self, sounds: &mut Sounds, samples: usize) -> Vec<[f32; 2]> {
         sounds.follow(&self.cave, &self.run.latest().state);

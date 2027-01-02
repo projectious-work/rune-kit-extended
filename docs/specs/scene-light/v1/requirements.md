@@ -1,7 +1,7 @@
 # scene-light: requirements (feature, v1)
 
-Normative, *EARS* style. IDs `SLT-NNN` are unique in this slug and never reused. Names are in
-`interfaces.toml`, which prevails for them.
+Normative, *EARS* style. IDs `SLT-NNN` are unique in this slug and never reused. Names, what they mean and
+the reasons for a refusal are in `interfaces.toml`, which prevails for them.
 
 ## Light and shadow
 
@@ -10,7 +10,8 @@ Normative, *EARS* style. IDs `SLT-NNN` are unique in this slug and never reused.
 - **SLT-002** A place SHALL be lit by a lamp exactly if no outline of a casting object lies between.
 - **SLT-003** A lamp with a cone SHALL light only what lies within its angle.
 - **SLT-010** An object that casts shadows SHALL be lit itself, and its shadow SHALL begin behind it. Of a map of tiles the
-  first opaque cell on the way SHALL be lit. A lamp within an object SHALL shine out of it.
+  first opaque cell on the way SHALL be lit. A lamp within an object SHALL shine out of it, and a lamp in an opaque cell out of
+  all opaque cells that hang together with it.
 - **SLT-011** An object that glows SHALL show its own color at any light. The line around a chosen object SHALL do so too.
 - **SLT-016** Lamps that add up to more than white SHALL keep the relation of their colors.
 - **SLT-017** A scene without `Lighting` SHALL look as if there were no lamps.
@@ -34,7 +35,7 @@ Normative, *EARS* style. IDs `SLT-NNN` are unique in this slug and never reused.
 ## Quality
 
 - **Performance efficiency (time behavior):** a scene with 2,000 visible tiles and 12 lamps is prepared in at most 4 ms in a
-  release build (`SLT-002`, `SLT-012`).
+  release build (`SLT-002`, `SLT-012`). Measured in `docs/performance.md`.
 - **Compatibility (co-existence):** with and without a graphics card the same checks pass (`SLT-010` to `SLT-013`).
 
 ## Security and data
