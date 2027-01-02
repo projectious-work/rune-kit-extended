@@ -7,7 +7,7 @@ Format: `upstream-inventory@v2`. `available`: a maintained example shows the req
 
 | Requirement | Area | Capability | Classification | Status | Source | Example | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `RKE-023` | `forms-patterns` | Form model with touched and changed state, conditional fields and validation | `new` | `available` | `src/model/form.rs`, `src/view/patterns/form.rs` | `examples/gallery/patterns.rs` | `tests/forms_and_validation.rs` | — |
+| `RKE-023` | `forms-patterns` | Form model with touched and changed state, conditional fields and validation; conditions on any values of the host, and rules with a trigger, conditions, actions and a trial run | `new` | `available` | `src/model/form.rs`, `src/view/patterns/form.rs`, `src/view/patterns/conditions.rs`, `src/model/rule.rs`, `src/view/rules.rs` | `examples/gallery/patterns.rs`, `examples/gallery/rules.rs` | `tests/forms_and_validation.rs`, `tests/condition_editor.rs`, `tests/rule_editor.rs` | — |
 | `RKE-024` | `forms-patterns` | Property inspector with nested groups, reset and invalid-value display | `new` | `available` | `src/model/form/properties.rs`, `src/view/patterns/inspector.rs` | `examples/gallery/inspector.rs` | `tests/property_inspector.rs` | — |
 | `RKE-025` | `forms-patterns` | Pagination, breadcrumbs, stepper, command palette and state presets | `extend` | `available` | `src/view/patterns.rs`, `src/view/patterns` | `examples/gallery/patterns.rs` | `tests/navigation_and_states.rs`, `tests/command_palette.rs` | — |
 | `RKE-058` | `forms-patterns` | Hierarchical selection, transfer lists, tag input, file drop zone and locale number input | `extend` | `available` | `src/view/patterns` | `examples/gallery/inputs.rs` | `tests/advanced_inputs.rs` | — |

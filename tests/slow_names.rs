@@ -18,6 +18,7 @@
     feature = "node-editor",
     feature = "notices",
     feature = "operations",
+    feature = "rule-editor",
     feature = "scheduling",
     feature = "viewers"
 ))]
@@ -43,8 +44,9 @@ use rune_kit_extended::model::drawing::{
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::form::{
-    ActionSpec, ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn,
-    RecordList,
+    ActionSpec, ChoiceOption, Conditions, FACT_LENGTH, Fact, FactField, FactKind, FieldKind,
+    FieldSpec, FieldTest, FormState, Record as FormRecord, RecordColumn, RecordList, TestGroup,
+    TestOp, TestPart,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -60,10 +62,16 @@ use rune_kit_extended::model::marks::{
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
 };
+use rune_kit_extended::model::rule::{
+    Rule, RuleAction, RuleBranch, RuleCall, RuleCatalog, RuleDeed, RuleField, RuleStep,
+    RuleTrigger, Setting, StepOutcome, TestOutcome, TextPiece, Trial, TrialExample,
+};
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, text as words};
+use rune_kit_extended::rune::{
+    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, col, text as words,
+};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::assistant::{
     AnswerEnd, Conversation, ConversationLimits, ConversationState, Source, Step,
@@ -93,14 +101,16 @@ use rune_kit_extended::view::operations::{
     Usage,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, Form as FormView, FormEdits,
-    KanbanBoard, RecordDraft, RecordPicker, SourceDraft, SourceEditor,
+    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, ConditionEditor, ConditionEditorState,
+    Crumb, Form as FormView, FormEdits, KanbanBoard, RecordDraft, RecordPicker, SourceDraft,
+    SourceEditor,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
     NetworkView, PortfolioMode, PortfolioState, PortfolioView, ResourceState, ResourceView,
     RoadmapState, RoadmapView,
 };
+use rune_kit_extended::view::rules::{RuleEditor, RuleEditorState, RuleLine};
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
 
 const SIZE: (f32, f32) = (1_100.0, 700.0);
@@ -560,6 +570,99 @@ fn schedule(text: &str) -> [Option<String>; 2] {
             .build(h, &h.kit)
         })
     })
+}
+
+/// Conditions and a rule with the text in every name and value, and the rule on one line.
+fn rules(text: &str) -> [Option<String>; 2] {
+    let id = |at: usize| Id::new(format!("v{at}"));
+    let values = (0..COUNT).map(|at| FactField::new(format!("v{at}"), text, FactKind::Text));
+    // A few bytes less than a value may have, for the value that stands behind the words.
+    let long = &text[..text.floor_char_boundary(FACT_LENGTH - 10)];
+    let test = |at: usize| {
+        TestPart::Test(FieldTest {
+            number: u32::try_from(at + 1).unwrap(),
+            field: id(at),
+            op: TestOp::Is,
+            value: Some(Fact::Text(long.into())),
+        })
+    };
+    let conditions = |count| {
+        let root = TestGroup {
+            parts: (0..count).map(test).collect(),
+            ..TestGroup::default()
+        };
+        Conditions::new(root).unwrap()
+    };
+    let (lines, line) = (FactKind::Lines, FactKind::Text);
+    let action = RuleAction::new("a", text)
+        .field(RuleField::new("f", text, line).help(text))
+        .field(RuleField::new("g", text, lines));
+    let trigger = RuleTrigger::new("t", text);
+    let catalog = RuleCatalog::new(vec![trigger], vec![action]).unwrap();
+    let catalog = catalog.with_values(values.clone().collect()).unwrap();
+    let pieces = vec![TextPiece::Words(long.into()), TextPiece::Value(id(0))];
+    let call = RuleCall::new("a")
+        .with("f", Setting::Mixed(pieces.clone()))
+        .with("g", Setting::Mixed(pieces));
+    let steps = (1..=5).map(|number| RuleStep {
+        number,
+        deed: RuleDeed::Act(call.clone()),
+    });
+    let body = RuleBranch {
+        conditions: conditions(5),
+        then: steps.collect(),
+        otherwise: Vec::new(),
+    };
+    let rule = Rule::new(Some(RuleCall::new("t")), body).unwrap();
+    let mut trial = Trial::new(rule.clone(), id(0));
+    for number in 1..=5 {
+        let was = Some(text.to_owned());
+        trial.test(0, number, TestOutcome { held: true, was });
+        trial.step(number, StepOutcome::Would(text.into()));
+    }
+    let mut editor = RuleEditorState::default();
+    editor.choose_example(Some(id(0)));
+    type Ruled = Host<(Rule, RuleCatalog, RuleEditorState, Trial)>;
+    let page = |h: &Ruled| {
+        let editor = RuleEditor::new(
+            "r",
+            |h: &Ruled| &h.state.0,
+            |h: &Ruled| &h.state.1,
+            |h: &Ruled| &h.state.2,
+            |h: &mut Ruled| &mut h.state.2,
+        );
+        let trial = h.state.3.clone();
+        let examples = [TrialExample::new("v0", trial.note().unwrap_or("v"))];
+        let editor = editor
+            .trial(examples, Some(Loadable::Ready(trial)))
+            .on_event(|_, _, _| {});
+        col()
+            .w_full()
+            .scroll(ScrollSpec::default())
+            .child(RuleLine::new(&h.state.0, &h.state.1).build(&h.kit))
+            .child(editor.build(h, &h.kit, &mut Vec::new()))
+    };
+    type Chosen = Host<(Conditions, ConditionEditorState, Vec<FactField>)>;
+    let alone = |h: &Chosen| {
+        let editor = ConditionEditor::new(
+            "c",
+            |h: &Chosen| h.state.0.clone(),
+            |h: &Chosen| &h.state.1,
+            |h: &mut Chosen| &mut h.state.1,
+        );
+        let editor = editor.fields(h.state.2.clone());
+        let editor = editor.build(h, &h.kit, &mut Vec::new());
+        col().w_full().scroll(ScrollSpec::default()).child(editor)
+    };
+    let host = (
+        conditions(COUNT),
+        ConditionEditorState::default(),
+        values.collect(),
+    );
+    [
+        draw("rule", (rule, catalog, editor, trial), page),
+        draw("conditions", host, alone),
+    ]
 }
 
 fn board(text: &str) -> Option<String> {
@@ -1412,6 +1515,7 @@ fn all(text: &str) {
     slow.extend(schedule(text));
     slow.extend(appointment(text));
     slow.push(board(text));
+    slow.extend(rules(text));
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));

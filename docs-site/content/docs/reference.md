@@ -44,6 +44,8 @@ No feature is on by default. Each one turns on the features it needs.
 | `editors` | the Markdown editor, the block editor and comments | `model::editor`, `view::editor`, `view::comments` |
 | `marks` | points, circles, lines, highlights and frames with comments on any view | `model::marks`, `view::marks` |
 | `canvas` | the free canvas | `model::canvas`, `view::canvas` |
+| `conditions` | conditions on any values that the host names, joined by and and or | `model::form`, `view::patterns` |
+| `rule-editor` | rules with a trigger, conditions, actions and otherwise, with a trial run | `model::rule`, `view::rules` |
 | `viewers` | file manager, paged documents, image editor, carousel, comparison and JSON tree | `model::viewers`, `view::viewers`, `view::files` |
 | `export` | tables and drawings as CSV, Excel, PNG, SVG or PDF | `model::export`, `view::export` |
 | `print` | pages of reports, tables and plans, with a preview and PDF | `view::print` |

@@ -1,0 +1,44 @@
+slug = "rule-editor"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-171"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "Two modules are new, one for the rule and one for its view; the architecture names both in its version 9."
+module = "The conditions stand in the modules for forms and patterns, the rules in modules of their own."
+network = "The library opens no connection."
+data = "The application stores the rules; the library gives them a format."
+process = "One step of the user is one proposal for the application."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "It adds something; applications have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A rule after a trial run"
+caption = "The rule reads from top to bottom; each condition and each step says what came of it."
+alt = "Parts named When, If, Then, Otherwise and Trial run. The condition Total is at least 100 holds with the value 250. An email would be sent, a credit could not be added, and the step under Otherwise would not be carried out."
+file = "design/trial.png"
+
+[[view]]
+kind = "screen"
+title = "A step on its way"
+caption = "A carried step floats at the pointer, and a line marks where it would go."
+alt = "The step Stop floats above the steps of a branch. A blue line marks the place before the step Add a credit, and the old place of Stop is pale."
+file = "design/carried.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone, in German"
+caption = "The parts stand below each other."
+alt = "The same rule at a width of 360 points with German words: Wenn, Falls, Dann, Sonst and Probelauf."
+file = "design/phone.png"

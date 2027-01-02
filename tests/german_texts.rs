@@ -27,6 +27,7 @@
     feature = "notices",
     feature = "operations",
     feature = "print",
+    feature = "rule-editor",
     feature = "scheduling",
     feature = "viewers"
 ))]
@@ -43,14 +44,14 @@ use rune_kit_extended::view::messages::{
     CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
-    CommandMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
-    FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
-    InputMessages, LatexMessages, Locale, MapMessages, MarkMessages, MathInputMessages,
-    MathMessages, Messages, MobileMessages, MoveMessages, NetworkEditMessages, NotationMessages,
-    NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages, PlanWorkMessages,
-    PortfolioEditMessages, PortfolioMessages, PrintMessages, ReferenceMessages, ScheduleMessages,
-    SourceMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    CommandMessages, CommentMessages, ConditionMessages, DateStyle, DrawingMessages,
+    EditorMessages, ExportMessages, FileManagerMessages, FunctionMessages, GanttDetailMessages,
+    GraphMessages, GridTexts, InputMessages, LatexMessages, Locale, MapMessages, MarkMessages,
+    MathInputMessages, MathMessages, Messages, MobileMessages, MoveMessages, NetworkEditMessages,
+    NotationMessages, NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages,
+    PlanWorkMessages, PortfolioEditMessages, PortfolioMessages, PrintMessages, ReferenceMessages,
+    RuleMessages, ScheduleMessages, SourceMessages, SpecialMessages, SwimlaneMessages,
+    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -123,6 +124,8 @@ fn tables() -> Vec<Table> {
         CanvasVoteMessages
         ChartMessages
         ChessMessages
+        ConditionMessages
+        RuleMessages
         ChordMessages
         EditorMessages
         CommentMessages
@@ -441,6 +444,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
+        ("diagram.view.flowchart", &["yes", "no"]),
         (
             "document.viewer.search",
             &["Nothing loads by itself.", "Changes"],

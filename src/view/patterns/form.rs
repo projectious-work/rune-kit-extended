@@ -7,7 +7,7 @@ use std::fmt;
 use std::rc::Rc;
 
 mod group;
-mod kinds;
+pub(super) mod kinds;
 
 use rune::{El, TextEdit, Tx, TxHandler, col, text};
 use rune_kit::{

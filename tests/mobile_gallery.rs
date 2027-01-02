@@ -295,7 +295,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Latex => Ok("latex/editor/source/lines"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start | Page::FormulaInput | Page::Report | Page::Forms | Page::Properties
-        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Versions
+        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Rules | Page::Versions
         | Page::Phones | Page::Sparklines | Page::Charts | Page::Live | Page::Price
         | Page::Statistical | Page::Delivery | Page::Shares | Page::Goals | Page::Distributions
         | Page::Scientific | Page::Ranges | Page::Functions | Page::Directions | Page::Maps

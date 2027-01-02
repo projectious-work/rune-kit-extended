@@ -35,6 +35,8 @@ mod operations;
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "rule-editor")]
+mod rules;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "patterns")]
@@ -71,6 +73,7 @@ mod views;
     feature = "document-view",
     feature = "math",
     feature = "planning",
+    feature = "rule-editor",
     feature = "viewers",
     feature = "workbench"
 ))]
@@ -147,6 +150,8 @@ const ORDER: &[&str] = &[
     "latex",
     "marks",
     "commands",
+    "conditions",
+    "rule-editor",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -198,6 +203,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(latex::stories());
         #[cfg(feature = "marks")]
         all.extend(marks::stories());
+        #[cfg(feature = "rule-editor")]
+        all.extend(rules::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

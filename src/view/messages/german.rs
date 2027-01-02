@@ -51,6 +51,8 @@ use super::ChordMessages;
 use super::CommandMessages;
 #[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 use super::CommentMessages;
+#[cfg(feature = "conditions")]
+use super::ConditionMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
 #[cfg(feature = "editors")]
@@ -80,6 +82,8 @@ use super::OperationsMessages;
 use super::PrintMessages;
 #[cfg(any(feature = "document-view", feature = "print"))]
 use super::ReferenceMessages;
+#[cfg(feature = "rule-editor")]
+use super::RuleMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
 #[cfg(feature = "workbench")]
@@ -164,6 +168,8 @@ mod chords;
 mod commands;
 #[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 mod comments;
+#[cfg(feature = "conditions")]
+mod conditions;
 #[cfg(feature = "editors")]
 mod editor;
 #[cfg(feature = "export")]
@@ -194,6 +200,8 @@ mod people;
 mod planning;
 #[cfg(any(feature = "document-view", feature = "print"))]
 mod references;
+#[cfg(feature = "rule-editor")]
+mod rules;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "patterns")]
@@ -322,6 +330,15 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    of_rules(kit)
+}
+
+/// The texts of conditions and rules.
+fn of_rules(kit: Kit) -> Kit {
+    #[cfg(feature = "conditions")]
+    let kit = kit.with_ext(ConditionMessages::german());
+    #[cfg(feature = "rule-editor")]
+    let kit = kit.with_ext(RuleMessages::german());
     kit
 }
 
