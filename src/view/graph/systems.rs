@@ -1,6 +1,7 @@
 //! The drawing of a topology: groups within groups, systems with their states and the lines between
 //! them.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, Icon, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -192,6 +193,7 @@ impl Systems<'_> {
 
     fn name(&self, at: usize, tokens: &GraphTokens) -> El {
         text(effort::name(self.topology.parts().items()[at].name()))
+            .readable(self.kit)
             .font(self.kit.ty.ui_medium)
             .color(tokens.node_text)
             .truncate()
@@ -210,6 +212,7 @@ impl Systems<'_> {
                 .child(sign(health, layout.icon.small, self.kit))
                 .child(
                     text(count.to_string())
+                        .readable(self.kit)
                         .font(caption(self.kit))
                         .color(self.kit.c.text_base),
                 )
@@ -260,7 +263,7 @@ impl Systems<'_> {
         let tree = self.topology.parts();
         let health = self.topology.health(at);
         let detail = |words: String| {
-            let words = text(words).font(caption(self.kit));
+            let words = text(words).readable(self.kit).font(caption(self.kit));
             words.color(self.kit.c.text_muted).truncate().min_w(0.0)
         };
         let card = self
@@ -447,7 +450,9 @@ impl Systems<'_> {
             .fill(self.kit.c.bg_base)
             .children(bad.then(|| sign(line.health, layout.icon.small, self.kit)))
             .children(name.map(|name| {
-                let name = text(effort::name(name)).font(caption(self.kit));
+                let name = text(effort::name(name))
+                    .readable(self.kit)
+                    .font(caption(self.kit));
                 name.color(self.kit.c.text_base).truncate().min_w(0.0)
             }));
         Some(

@@ -1,5 +1,6 @@
 //! The names on the map, where there is room for them.
 
+use crate::view::tokens::Readable;
 use std::collections::HashSet;
 
 use rune::{Color, El, text};
@@ -84,7 +85,9 @@ impl Placed<'_> {
         let inset = ground.map_or(measures(self.kit).space.hairline, |_| 0.0);
         let key = |kind: &str, at: usize| format!("{}/label/{kind}-{at}", self.state.key);
         let write = |ink| {
-            let said = text(name.to_owned()).font(overline(self.kit));
+            let said = text(name.to_owned())
+                .readable(self.kit)
+                .font(overline(self.kit));
             said.color(ink).single_line()
         };
         let said = match ground {

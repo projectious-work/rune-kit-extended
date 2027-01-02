@@ -24,8 +24,9 @@ use rune_kit_extended::view::patterns::{Board, BoardCard, BoardColumn};
 /// The most changes of a message, and how many messages of that size another one may not know.
 const MOST: usize = 200;
 const UNKNOWN: u64 = 1;
-/// Far more than it takes, because the tests of other programs run beside this one.
-const SECONDS: f32 = 1.5;
+/// Far more than it takes, because the tests of other programs run beside this one. Without
+/// optimization everything takes about ten times as long.
+const SECONDS: f32 = if cfg!(debug_assertions) { 15.0 } else { 1.5 };
 
 /// `UNKNOWN` full messages of one window, then one of another that knows none of them, for a window
 /// whose user has changed something too.

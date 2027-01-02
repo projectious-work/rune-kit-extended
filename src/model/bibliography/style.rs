@@ -2,6 +2,7 @@
 
 /// What stands in the text for a work.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CitationLabel {
     /// Its number in the list: `[1]`.
     #[default]
@@ -14,6 +15,7 @@ pub enum CitationLabel {
 
 /// The order of the list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ReferenceOrder {
     /// As the text cites the works.
     #[default]

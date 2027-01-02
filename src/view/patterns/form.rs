@@ -1,6 +1,7 @@
 //! `Form`: the fields of a [`FormState`] with their errors, and a button to submit
 //! (`forms-and-validation`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
@@ -10,8 +11,8 @@ mod kinds;
 
 use rune::{El, TextEdit, Tx, TxHandler, col, text};
 use rune_kit::{
-    Button, ButtonVariant, Checkbox, DateField, DateFieldState, Field, Kit, RadioGroup, RadioItem,
-    Select, SelectState, TextArea, TextInput,
+    Button, ButtonVariant, Checkbox, DateField, DateFieldState, Kit, RadioGroup, RadioItem, Select,
+    SelectState, TextArea, TextInput,
 };
 
 use group::Act;
@@ -25,7 +26,7 @@ use crate::model::form::{
 #[cfg(feature = "stories")]
 use crate::model::form::{FieldSpec, GroupSpec, Rule};
 use crate::view::messages::{InputMessages, Messages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{Labelled, caption, measures};
 
 /// What the user is typing into each field, and which list or calendar is open. The host owns it
 /// next to its [`FormState`]. Its debug output names the fields only.
@@ -377,14 +378,11 @@ impl<'a> Form<'a> {
             let field = self.form.field(id.as_str());
             field.map(|f| f.spec().label.clone())
         };
-        let mut wrapped =
-            Field::new().error_opt(error.map(|e| describe(kit, messages, &e, label_of)));
-        if let Some(help) = &spec.help {
-            wrapped = wrapped.prefix(help.clone());
-        }
-        if spec.kind != FieldKind::Flag {
-            wrapped = wrapped.label(label.clone());
-        }
+        let wrapped = Labelled {
+            label: (spec.kind != FieldKind::Flag).then(|| label.clone()),
+            help: spec.help.clone(),
+            error: error.map(|e| describe(kit, messages, &e, label_of)),
+        };
         let said = |label| Said {
             key: key.clone(),
             label,
@@ -398,15 +396,16 @@ impl<'a> Form<'a> {
             FieldKind::Lines => self.lines(kit, field, said(label), focus),
             FieldKind::Date => self.date(kit, field, said(label), layer),
         };
-        let wrapped = wrapped.control(control.key(format!("{key}/input")));
+        let wrapped = wrapped.around(kit, control.key(format!("{key}/input")));
         let mut out = col()
             .key(key)
             .gap(measures(kit).space.control)
             .w_full()
             .items_start()
-            .child(wrapped.build(kit));
+            .child(wrapped);
         if field.is_checking() {
             let note = text(messages.form_checking.clone())
+                .readable(kit)
                 .key("checking")
                 .role("status")
                 .font(caption(kit))

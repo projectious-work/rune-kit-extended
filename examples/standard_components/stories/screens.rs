@@ -466,7 +466,7 @@ pub(super) fn dashboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         |s: &mut G| &mut s.screens.projects,
         |_: &G| PROJECTS.len(),
         |_: &G, i| Cow::Borrowed(PROJECTS[i].0),
-    )
+    ).selectable_cells(true)
     .selectable_cells(true)
     .name("Projects")
     .column(TableColumn::new("project", "Project").flex(2.0).min(160.0))

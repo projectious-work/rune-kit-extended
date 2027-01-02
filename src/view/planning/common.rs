@@ -1,6 +1,7 @@
 //! What the resource, calendar and roadmap views share: how handlers reach the state, texts of
 //! amounts and dates, the toolbar and the list of tasks.
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -21,6 +22,7 @@ use crate::view::messages::{
     GanttDetailMessages, Locale, Messages, NetworkEditMessages, PlanEditMessages, PlanWorkMessages,
     PortfolioEditMessages, fill,
 };
+use crate::view::patterns::columns::{Edge, Resize};
 use crate::view::render::pending_outline;
 use crate::view::tokens::{Design, measures, scrolling, segments};
 
@@ -86,6 +88,24 @@ pub(super) fn with_pending_count(name: String, count: usize, messages: &Messages
 /// The element with what `add` puts on it, where the view has handlers: a story has none.
 pub(super) fn handled(live: bool, element: El, add: impl FnOnce(El) -> El) -> El {
     if live { add(element) } else { element }
+}
+
+/// The head of the column of names of the view `key`, with the edge that changes its width.
+pub(super) fn with_edge<S: 'static>(
+    kit: &Kit,
+    head: El,
+    (key, label): (&str, &str),
+    (width, range): (f32, [f32; 2]),
+    change: impl Fn(&mut S, Resize, &mut Tx) + Clone + 'static,
+) -> El {
+    let edge = Edge {
+        key: format!("{key}/edge"),
+        label,
+        width,
+        range,
+        ink: kit.c.border_muted,
+    };
+    head.child(edge.build(kit, change))
 }
 
 pub(super) type Emit<S, E> = Rc<dyn Fn(&mut S, E, &mut Tx)>;
@@ -584,6 +604,7 @@ pub(super) fn task_list<S: 'static>(
                 .gap(space.related)
                 .child(
                     text(title)
+                        .readable(kit)
                         .font(kit.ty.ui_medium)
                         .color(kit.c.text_base)
                         .a11y_hidden(),

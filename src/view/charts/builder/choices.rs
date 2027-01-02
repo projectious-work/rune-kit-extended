@@ -3,7 +3,7 @@
 use rune_kit::SelectOption;
 
 use super::state::BuilderState;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::chart::{
     BarsToward, BuilderValues, ChartChoice, CombinedMark, Family, LineLook, Recipe, RecipeGap,
     Role, Total,
@@ -277,7 +277,7 @@ impl Choice {
 
     pub(super) fn options(self, state: &BuilderState, t: &SpecialMessages) -> Vec<SelectOption> {
         let chart = state.recipe().chart;
-        let place = |(i, name): (usize, &str)| SelectOption::new(i.to_string(), name);
+        let place = |(i, name): (usize, &str)| SelectOption::new(i.to_string(), effort::name(name));
         let listed = |names: Vec<&str>| names.into_iter().enumerate().map(place).collect();
         match self {
             Choice::Kind => {
@@ -315,7 +315,10 @@ impl Choice {
                 let columns = state.table().fitting(chart, role);
                 let columns = columns.into_iter();
                 none.into_iter()
-                    .chain(columns.map(|c| SelectOption::new(column_key(&c.id), c.title.clone())))
+                    .chain(
+                        columns
+                            .map(|c| SelectOption::new(column_key(&c.id), effort::name(&c.title))),
+                    )
                     .collect()
             }
         }

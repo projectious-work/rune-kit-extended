@@ -1,5 +1,6 @@
 //! How input reaches the host: one event for each completed action (`FIN-021` to `FIN-024`).
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use rune::{Key, KeyEvent, LiveRegion, Tx};
@@ -8,6 +9,7 @@ use super::state::{FinancialEvent, FinancialState, Pane};
 use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::plot::{PlotInput, Window};
+use crate::view::charts::table::scroll_table;
 use crate::view::messages::{Messages, fill};
 
 /// The factor of one step of zooming.
@@ -163,7 +165,8 @@ impl<S: 'static> Link<S> {
     /// Says the readout of the current mark (`FIN-031`).
     fn announce(&self, s: &S, messages: &Messages, tx: &mut Tx) {
         let state = (self.get)(s);
-        let Some((mark, lines)) = super::parts::readout_lines(state, &self.formats, messages)
+        let Some((mark, lines)) =
+            super::parts::readout_lines(state, &self.formats, messages, |name| Cow::Borrowed(name))
         else {
             return;
         };
@@ -208,17 +211,7 @@ impl<S: 'static> Link<S> {
 
     /// The keys that scroll the table.
     fn table_key(&self, s: &mut S, key: &Key, tx: &mut Tx) -> bool {
-        let rows = format!("{}/table/rows", (self.get)(s).key);
-        match key {
-            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(self.row))),
-            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(self.row))),
-            Key::PageUp => tx.scroll_page(rows, -1),
-            Key::PageDown => tx.scroll_page(rows, 1),
-            Key::Home => tx.scroll_to(rows, 0.0, 0.0),
-            Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
-            _ => return false,
-        }
-        true
+        scroll_table(&(self.get)(s).key, self.row, key, tx)
     }
 
     /// The keys of the chart. `true` keeps the key from what is around the chart.

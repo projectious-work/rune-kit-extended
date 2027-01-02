@@ -68,6 +68,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
             a.log.push(match event {
                 BreadcrumbEvent::Selected(id) => format!("crumb {id}"),
                 BreadcrumbEvent::Expanded => "expanded".into(),
+                _ => "another event".into(),
             });
         });
         steps = steps.on_select(|a: &mut App, id, _| a.log.push(format!("step {id}")));

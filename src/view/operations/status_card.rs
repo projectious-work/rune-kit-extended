@@ -1,5 +1,6 @@
 //! `StatusCard`: one figure with its state.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Tx, TxHandler, col, row, text};
@@ -105,6 +106,7 @@ impl StatusCard {
             .child(status_sign(kit, self.status))
             .child(quiet(kit, label).wrap().min_w(0.0).shrink());
         let value = text(value)
+            .readable(kit)
             .font(if self.compact {
                 kit.ty.ui_medium
             } else {

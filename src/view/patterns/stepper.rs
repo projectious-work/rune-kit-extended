@@ -1,5 +1,6 @@
 //! `Stepper`: the steps of a longer task.
 
+use crate::view::tokens::Readable;
 use rune::{Current, El, Tx, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
@@ -11,6 +12,7 @@ use crate::view::tokens::{caption, measures};
 
 /// How far a step is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StepState {
     /// Finished.
     Done,
@@ -31,6 +33,17 @@ pub struct Step {
     pub label: String,
     /// How far it is.
     pub state: StepState,
+}
+
+impl Step {
+    /// A step in this state.
+    pub fn new(id: Id, label: impl Into<String>, state: StepState) -> Step {
+        Step {
+            id,
+            label: label.into(),
+            state,
+        }
+    }
 }
 
 /// The steps of a longer task in order. The host owns their states and decides whether the user may
@@ -133,7 +146,12 @@ fn sign(kit: &Kit, state: StepState, number: String) -> El {
             .border(width, color)
             .items_center()
             .justify_center()
-            .child(text(number).font(caption(kit)).color(kit.c.text_base))
+            .child(
+                text(number)
+                    .readable(kit)
+                    .font(caption(kit))
+                    .color(kit.c.text_base),
+            )
     };
     match state {
         StepState::Done => icon(&glyphs::CHECK, side).color(tokens.step_done),

@@ -25,7 +25,7 @@ use rune_kit_extended::view::theme_projectious::FONTS;
 use rune_kit_extended::view::themes::{ThemeAppearance, color_theme, color_themes, family_theme};
 use rune_kit_extended::view::tokens::{Density, Design};
 
-const CATALOG: &str = include_str!("../docs/specs/gallery-application/v6/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v7/interfaces.toml");
 const SIZE: (u32, u32) = (1200, 800);
 
 type Rt = Runtime<Gallery>;
@@ -175,6 +175,119 @@ fn gal070_every_example_is_drawn_inside_its_frame() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// In a browser Rune keeps 24 diagrams, so the page with more may not draw all of them at once.
+#[test]
+fn the_page_of_diagrams_draws_those_in_view_in_a_browser() {
+    let mut rt = window(false, Theme::Neutral, (1_400, 850));
+    rt.state.near_only = true;
+    open(&mut rt, "rune-diagrams");
+    let drawn = |rt: &Rt| -> Vec<bool> {
+        let all = rt.elements();
+        let ids = examples(Page::from_id("rune-diagrams").unwrap()).iter();
+        let there = |id: &str| {
+            let key = format!("example/{id}");
+            all.iter().any(|e| e.key.as_deref() == Some(&*key))
+        };
+        ids.map(|e| there(e.id)).collect()
+    };
+    let first = drawn(&rt);
+    assert!(first[0] && first[1] && !first[12], "{first:?}");
+    assert!(first.iter().filter(|d| **d).count() <= 7, "{first:?}");
+    rt.update(|_, tx| tx.scroll_into_view("example/rune-markdown--mermaid-large"));
+    settle(&mut rt);
+    settle(&mut rt);
+    let last = drawn(&rt);
+    assert!(last[12] && !last[0], "{last:?}");
+    assert!(last.iter().filter(|d| **d).count() <= 7, "{last:?}");
+}
+
+/// The examples of the open page that are drawn.
+fn shown(rt: &Rt) -> Vec<bool> {
+    let all = rt.elements();
+    let there = |id: &str| {
+        let key = format!("name/{id}");
+        all.iter().any(|e| e.key.as_deref() == Some(&*key))
+    };
+    examples(rt.state.page())
+        .iter()
+        .map(|e| there(e.id))
+        .collect()
+}
+
+#[test]
+fn a_browser_reaches_every_example_of_a_page_and_keeps_its_place() {
+    for id in ["forms", "functions", "rune-code"] {
+        let mut rt = window(false, Theme::Neutral, (1_400, 850));
+        rt.state.near_only = true;
+        open(&mut rt, id);
+        assert!(shown(&rt)[0] && shown(&rt).contains(&false), "{id}");
+        for (at, example) in examples(Page::from_id(id).unwrap()).iter().enumerate() {
+            let key = format!("example/{}", example.id);
+            rt.update({
+                let key = key.clone();
+                move |_, tx| tx.scroll_into_view(key)
+            });
+            settle(&mut rt);
+            settle(&mut rt);
+            assert!(shown(&rt)[at], "{key}");
+            let place = |rt: &Rt| {
+                let all = rt.elements();
+                let e = all.iter().find(|e| e.key.as_deref() == Some(&*key));
+                e.map(|e| (e.rect[1], e.visible[3]))
+            };
+            let first = place(&rt).unwrap();
+            assert!(first.1 > 1.0, "{key} is in view");
+            settle(&mut rt);
+            assert_eq!(place(&rt), Some(first), "{key} stands still");
+        }
+    }
+}
+
+#[test]
+fn a_browser_opens_and_closes_lists_at_once() {
+    /// The options and windows in view.
+    fn opened(rt: &Rt) -> Vec<(String, Option<String>)> {
+        let of = ["option", "listbox", "dialog", "menu", "menuitem"];
+        let all = rt.elements().into_iter();
+        all.filter(|e| of.contains(&e.role) && e.visible[3] > 1.0)
+            .map(|e| (e.role.to_string(), e.accessible_name.clone()))
+            .collect()
+    }
+    for id in ["rune-form", "rune-selects", "rune-dates", "rune-popovers"] {
+        let seen = [false, true].map(|only| {
+            let mut rt = window(false, Theme::Neutral, (1_400, 850));
+            rt.state.near_only = only;
+            open(&mut rt, id);
+            let all = rt.elements();
+            let here = |e: &&ElementInfo| {
+                e.key.as_deref().is_some_and(|k| k.ends_with("-trigger"))
+                    && e.visible[3] > 1.0
+                    // Below the title bar.
+                    && (60.0..600.0).contains(&e.rect[1])
+            };
+            let triggers: Vec<String> = all
+                .iter()
+                .filter(here)
+                .map(|e| e.path.clone())
+                .take(3)
+                .collect();
+            assert!(!triggers.is_empty(), "{id}");
+            let mut seen = Vec::new();
+            for trigger in &triggers {
+                click(&mut rt, trigger);
+                seen.push(opened(&rt));
+                press(&mut rt, Key::Escape);
+                seen.push(opened(&rt));
+            }
+            seen
+        });
+        assert_eq!(seen[0], seen[1], "{id}");
+        if id == "rune-form" {
+            assert!(seen[1][0].len() > seen[1][1].len(), "{:?}", seen[1]);
+        }
+    }
 }
 
 #[test]

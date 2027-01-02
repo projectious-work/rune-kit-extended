@@ -9,9 +9,9 @@ The [list of all pages](#all-pages) leads straight to each one.
 
 {{< gallery-build >}}
 
-{{< callout type="info" title="Ahead of v0.2.1" >}}
+{{< callout type="info" title="Ahead of v0.2.2" >}}
 This gallery shows the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
-under "Unreleased" what is not in v0.2.1.
+under "Unreleased" what is not in v0.2.2.
 {{< /callout >}}
 
 ## Where to start
@@ -174,6 +174,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "proofs" "Diagrams and proofs" >}} | Commutative diagrams with formulas on their arrows, and proofs as trees |
 | {{< gallery-link "feynman" "Feynman diagrams" >}} | Particles that meet, change and part, as lines and vertices |
 | {{< gallery-link "quantum-circuits" "Quantum circuits" >}} | Qubits, the gates that act on them, and what a measurement does |
+| {{< gallery-link "tikz" "TikZ" >}} | Pictures from the code of TikZ, as papers and lecture notes have it |
 | {{< gallery-link "formula-input" "Formula input" >}} | Write a formula in TeX and see it while typing |
 | {{< gallery-link "chords" "Chords" >}} | Words with chords over them, tablature, and how the fingers stand |
 

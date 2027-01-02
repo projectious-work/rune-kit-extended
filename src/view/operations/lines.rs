@@ -1,5 +1,6 @@
 //! The lines of a log, of which only those in view are built.
 
+use crate::view::tokens::Readable;
 use rune::{
     El, GrowthSpec, Key, KeyEvent, ScrollPos, ScrollSpec, TextHighlight, Tx, TxHandler, col, icon,
     row, text,
@@ -9,7 +10,7 @@ use rune_kit::Kit;
 use super::log_state::{LogEvent, line_key, scroll_key};
 use super::log_view::Link;
 use super::parts::{level_look, level_name, quiet};
-use crate::model::base::effort::brief;
+use crate::model::base::effort::{RowTexts, brief};
 use crate::model::log::{LogLine, matches};
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::tokens::{PatternTokens, caption, measures, text_roles};
@@ -107,19 +108,21 @@ impl Rows {
     }
 
     /// The message with its marks.
-    fn message(&self, line: &LogLine) -> El {
+    fn message(&self, line: &LogLine, texts: &mut RowTexts) -> El {
         let kit = &self.kit;
         let roles = text_roles(kit);
-        let shown = start(line.first());
+        let shown = texts.next_of(line.first(), LETTERS).into_owned();
         let marks = matches(&shown, &self.query, MARKS);
         let marks = marks
             .into_iter()
             .map(|range| TextHighlight::new(range, kit.c.warning.bg));
         let words = text(shown)
+            .readable(kit)
             .font(roles.style(roles.code))
             .color(kit.c.text_base)
             .text_highlights(marks)
             .single_line()
+            .truncate()
             .min_w(0.0)
             .shrink();
         let row = row()
@@ -146,11 +149,16 @@ impl Rows {
         let (glyph, sign, ink) = level_look(kit, line.level());
         let sign = icon(glyph, layout.icon.small).color(sign);
         let level = quiet(kit, level_name(&self.messages, line.level())).color(ink);
+        let level = level.single_line().truncate().min_w(0.0);
+        // The message comes first, so that the others take nothing from it.
+        let mut texts = RowTexts::new();
+        let message = self.message(line, &mut texts);
+        let source = quiet(kit, texts.next(line.source()));
+        let source = source.single_line().truncate();
         // Figures of one width keep the columns in line.
-        let time = quiet(kit, line.time())
+        let time = quiet(kit, texts.next(line.time()))
             .single_line()
             .font_features([(*b"tnum", 1)]);
-        let source = quiet(kit, brief(line.source().to_owned())).single_line();
         let content = if self.compact {
             let head = row()
                 .self_stretch()
@@ -163,7 +171,7 @@ impl Rows {
                 .min_w(0.0)
                 .gap(layout.space.hairline)
                 .child(head)
-                .child(self.message(line).self_stretch())
+                .child(message.self_stretch())
         } else {
             let width = kit.ext::<PatternTokens>().label_width;
             // The columns stay in line whatever the words are.
@@ -171,18 +179,13 @@ impl Rows {
                 .w(width * LEVEL)
                 .items_center()
                 .gap(layout.space.related)
-                .children([sign, level]);
+                .children([sign, level.shrink()]);
             row()
                 .grow(1.0)
                 .min_w(0.0)
                 .items_center()
                 .gap(layout.space.group)
-                .children([
-                    time,
-                    level,
-                    source.w(width * SOURCE),
-                    self.message(line).grow(1.0),
-                ])
+                .children([time, level, source.w(width * SOURCE), message.grow(1.0)])
         };
         let mut row = row()
             .w_full()
@@ -323,5 +326,30 @@ mod tests {
         let long = start(&"é".repeat(5_000));
         assert_eq!(long.chars().count(), LETTERS + 1);
         assert!(long.ends_with('…'));
+    }
+
+    #[test]
+    fn log020_a_row_shows_as_much_of_everyday_messages_as_the_reader_says() {
+        for part in [
+            "failed: GET https://example.com/v1/items?id=42 -> 503 ",
+            "{\"a\":[1,2],\"b\":{\"c\":\"x\"}},",
+            "Größe über Maß, ",
+            "Yêu cầu thất bại vì hết thời gian ",
+            "请求失败因为超时",
+            "Ошибка запроса ",
+        ] {
+            let message = part.repeat(200);
+            let shown = RowTexts::new().next_of(&message, LETTERS).into_owned();
+            assert_eq!(shown, start(&message), "{part}");
+            assert_eq!(shown.chars().count(), LETTERS + 1, "{part}");
+        }
+        // Where the marks that cost much come often, it ends early, but no earlier than before.
+        for part in ["السلام عليكم ", "अनुरोध विफल हुआ है ", "ప్రాజెక్ట్ ప్రణాళిక "]
+        {
+            let message = part.repeat(200);
+            let shown = RowTexts::new().next_of(&message, LETTERS).into_owned();
+            assert!(shown.chars().count() >= start(&message).chars().count());
+            assert!(shown.ends_with('…'), "{part}");
+        }
     }
 }

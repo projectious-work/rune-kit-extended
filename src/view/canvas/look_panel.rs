@@ -1,5 +1,6 @@
 //! `LookPanel`: the look of what is chosen on a canvas, and what can be done with it.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cx, El, ScrollSpec, TextEdit, Tx, col, row, text};
@@ -134,6 +135,7 @@ impl Draw<'_> {
 
     fn quiet(&self, words: impl Into<String>) -> El {
         text(words.into())
+            .readable(self.kit)
             .font(caption(self.kit))
             .color(self.kit.c.text_muted)
             .wrap()
@@ -143,6 +145,7 @@ impl Draw<'_> {
     /// is none of the choices.
     fn name(&self, name: &str, note: Option<String>) -> El {
         let name = text(name.to_owned())
+            .readable(self.kit)
             .font(caption(self.kit))
             .color(self.kit.c.text_base);
         col()

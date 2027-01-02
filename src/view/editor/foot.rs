@@ -1,5 +1,6 @@
 //! The line below an editor: the length of the text and how saving stands.
 
+use crate::view::tokens::Readable;
 use rune::{El, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -46,7 +47,12 @@ impl Foot<'_> {
         let messages = kit.ext::<EditorMessages>();
         let layout = measures(kit);
         let small = caption(kit);
-        let quiet = |words: String| text(words).font(small).color(kit.c.text_muted);
+        let quiet = |words: String| {
+            text(words)
+                .readable(kit)
+                .font(small)
+                .color(kit.c.text_muted)
+        };
         let counts = fill(
             &messages.counts,
             &[
@@ -71,7 +77,13 @@ impl Foot<'_> {
                 .items_center()
                 .gap(layout.space.related)
                 .child(icon(&glyphs::WARNING, layout.icon.small).color(kit.c.danger.icon))
-                .child(text(words).font(small).color(kit.c.text_base).wrap())
+                .child(
+                    text(words)
+                        .readable(kit)
+                        .font(small)
+                        .color(kit.c.text_base)
+                        .wrap(),
+                )
         };
         if let Some(reason) = self.refused {
             return line.child(warning("refused", reason.clone()));

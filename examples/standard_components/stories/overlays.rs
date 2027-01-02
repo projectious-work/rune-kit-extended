@@ -58,9 +58,9 @@ pub(super) fn popover_bounded(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w(180.0)
                 .padding(12.0)
                 .gap(4.0)
-                .child(text("Row details").font(k.ty.ui_medium).color(k.c.text_strong))
-                .child(text("Authored: Right / Start").font(k.ty.small).color(k.c.text_weak))
-                .child(text(placement_label.clone()).key("bounded-placement").font(k.ty.small_medium).color(k.c.text_base)),
+                .child(text("Row details").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
+                .child(text("Authored: Right / Start").selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_weak))
+                .child(text(placement_label.clone()).selectable(true).selection_color(k.selection()).key("bounded-placement").font(k.ty.small_medium).color(k.c.text_base)),
             k.radius.md,
         )
         .key("bounded-card")
@@ -94,7 +94,7 @@ pub(super) fn popover_bounded(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w_full()
                 .center_y()
                 .justify_between()
-                .child(text("List pane (boundary)").font(k.ty.ui_medium).color(k.c.text_strong))
+                .child(text("List pane (boundary)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
                 .child(
                     Button::new(if at_left { "Move trigger right" } else { "Move trigger left" })
                         .variant(ButtonVariant::Ghost)
@@ -105,7 +105,7 @@ pub(super) fn popover_bounded(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 ),
         )
         .child(trigger_row)
-        .child(text(placement_label).font(k.ty.small).color(k.c.text_weak));
+        .child(text(placement_label).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_weak));
     let drawer_pane = col()
         .key("bounded-drawer-pane")
         .w(240.0)
@@ -115,8 +115,8 @@ pub(super) fn popover_bounded(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         .radius(k.radius.md)
         .fill(k.c.surface_base)
         .border(1.0, k.c.border_weak)
-        .child(text("Inspector drawer").font(k.ty.ui_medium).color(k.c.text_strong))
-        .child(text("The anchored card stays inside the list pane and flips left instead of covering this drawer.").font(k.ty.small).color(k.c.text_weak).wrap());
+        .child(text("Inspector drawer").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
+        .child(text("The anchored card stays inside the list pane and flips left instead of covering this drawer.").selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_weak).wrap());
     row().gap(8.0).child(list_pane).child(drawer_pane)
 }
 
@@ -130,7 +130,7 @@ pub(super) fn popover_wheel_outside(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         let mut details = col().gap(4.0);
         for i in 1..=10 {
             details = details.child(
-                text(format!("Metadata field {i}: value-{i:02}"))
+                text(format!("Metadata field {i}: value-{i:02}")).selectable(true).selection_color(k.selection())
                     .font(k.ty.small)
                     .color(k.c.text_weak),
             );
@@ -139,13 +139,13 @@ pub(super) fn popover_wheel_outside(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
             .w(220.0)
             .padding(12.0)
             .gap(8.0)
-            .child(text("Item details").font(k.ty.ui_medium).color(k.c.text_strong))
+            .child(text("Item details").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
             .child(
                 text(if wheel_outside {
                     "Scroll the file list outside to close this popover and scroll it at once."
                 } else {
                     "modal_wheel_outside(false): outside wheels are blocked while open."
-                })
+                }).selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(k.c.text_muted)
                 .wrap(),
@@ -181,8 +181,8 @@ pub(super) fn popover_wheel_outside(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .justify_between()
                 .radius(4.0)
                 .fill(if i % 2 == 0 { k.c.layer_01 } else { k.c.surface_base })
-                .child(text(format!("document-{i:02}.rs")).font(k.ty.ui_compact).color(k.c.text_base))
-                .child(text(format!("{} KB", i * 4)).font(k.ty.small).color(k.c.text_faint)),
+                .child(text(format!("document-{i:02}.rs")).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base))
+                .child(text(format!("{} KB", i * 4)).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_faint)),
         );
     }
     let list = scroll_bar(
@@ -263,9 +263,9 @@ pub(super) fn tooltip_path(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
     let font = t.font(k);
     let parts = row()
         .gap(3.0)
-        .child(text("Components").font(font).color(k.c.text_base))
-        .child(text("/").font(font).color(k.c.text_faint))
-        .child(text("Tooltip").font(font).color(k.c.text_base));
+        .child(text("Components").selectable(true).selection_color(k.selection()).font(font).color(k.c.text_base))
+        .child(text("/").selectable(true).selection_color(k.selection()).font(font).color(k.c.text_faint))
+        .child(text("Tooltip").selectable(true).selection_color(k.selection()).font(font).color(k.c.text_base));
     tip_frame(t.child(parts).build(k, layer))
 }
 
@@ -273,9 +273,9 @@ pub(super) fn tooltip_title_description(s: &G, k: &Kit, layer: &mut Vec<El>) -> 
     let t = Tooltip::new("tip-title-description").trigger(tip_trigger(k, "tip-title-description")).on_escape(|s: &mut G, _| s.open = None).open(is_open(s, "tip-title-description"));
     let font = t.font(k);
     tip_frame(
-        t.child(text("Title").font(font).color(k.c.text_base))
-            .child(text("·").font(font).color(k.c.text_faint))
-            .child(text("Description").font(font).color(k.c.text_faint))
+        t.child(text("Title").selectable(true).selection_color(k.selection()).font(font).color(k.c.text_base))
+            .child(text("·").selectable(true).selection_color(k.selection()).font(font).color(k.c.text_faint))
+            .child(text("Description").selectable(true).selection_color(k.selection()).font(font).color(k.c.text_faint))
             .build(k, layer),
     )
 }
@@ -324,9 +324,9 @@ pub(super) fn hover_card_basic(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
             .child(
                 col()
                     .gap(6.0)
-                    .child(text("Preview").font(TextStyle::new(13.0, 600.0).lh(24.0)).color(k.c.std_text))
+                    .child(text("Preview").selectable(true).selection_color(k.selection()).font(TextStyle::new(13.0, 600.0).lh(24.0)).color(k.c.std_text))
                     .child(
-                        text("Short supporting text.").font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.text_weak),
+                        text("Short supporting text.").selectable(true).selection_color(k.selection()).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.text_weak),
                     ),
             )
             .on_hover(hovers("card"))
@@ -384,9 +384,9 @@ pub(super) fn hover_card_placements(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 col()
                     .gap(6.0)
                     .padding(4.0)
-                    .child(text(format!("{title} ({placement:?})")).font(k.ty.body_medium).color(k.c.text_strong))
+                    .child(text(format!("{title} ({placement:?})")).selectable(true).selection_color(k.selection()).font(k.ty.body_medium).color(k.c.text_strong))
                     .child(
-                        text("Move the pointer onto this surface: on_hover_tx keeps it open.")
+                        text("Move the pointer onto this surface: on_hover_tx keeps it open.").selectable(true).selection_color(k.selection())
                             .font(k.ty.text_small)
                             .color(k.c.text_weak)
                             .wrap(),
@@ -456,7 +456,7 @@ pub(super) fn focus_keyboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let buttons = col()
         .gap(8.0)
         .items_start()
-        .child(text("El::press_on_return()").font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text("El::press_on_return()").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_base))
         .child(
             row()
                 .gap(8.0)
@@ -484,7 +484,7 @@ pub(super) fn focus_keyboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                         .default_button(),
                 ),
         )
-        .child(text(format!("Last button: {last_btn}")).font(k.ty.small).color(k.c.text_muted));
+        .child(text(format!("Last button: {last_btn}")).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted));
 
     const ITEMS: [(&str, &str); 4] = [("alpha", "Alpha"), ("alpine", "Alpine"), ("bravo", "Bravo"), ("charlie", "Charlie")];
     let mut menu = col()
@@ -514,13 +514,13 @@ pub(super) fn focus_keyboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .center_y()
                 .radius(4.0)
                 .on_press(move |s: &mut G| { s.pick.insert("focus-item".into(), label.into()); })
-                .child(text(label).font(k.ty.ui_compact).color(k.c.text_base)),
+                .child(text(label).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base)),
         );
     }
     let group = col()
         .gap(8.0)
         .items_start()
-        .child(text("focus_group container entry").font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text("focus_group container entry").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_base))
         .child(
             Button::new("Focus menu container")
                 .variant(ButtonVariant::Outline)
@@ -530,7 +530,7 @@ pub(super) fn focus_keyboard(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         )
         .child(menu)
         .child(
-            text(format!("Chosen item: {last_item} — focus menu, then press Down, End, or type a/c."))
+            text(format!("Chosen item: {last_item} — focus menu, then press Down, End, or type a/c.")).selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(k.c.text_muted),
         );

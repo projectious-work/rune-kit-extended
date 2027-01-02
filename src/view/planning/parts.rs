@@ -1,12 +1,13 @@
 //! The parts of the view: toolbar, column and calendar headers, tree rows and the thumb.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextInput, glyphs};
 
 use super::arranging::{Aim, Carried, Naming};
-use super::common::{choice, head_line, is_narrow, wide_choice};
+use super::common::{choice, head_line, is_narrow, wide_choice, with_edge};
 use super::edit::{Action, Draft};
 use super::link::Link;
 use super::state::{GanttState, Zoom};
@@ -18,6 +19,7 @@ use crate::model::plan::{Frame, Kind, is_off};
 use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
+use crate::view::patterns::columns::COLUMN;
 use crate::view::patterns::{FoldedToolbar, ToolItem, people};
 use crate::view::render::{clip, plan_picture, pulled, scroll_beside};
 use crate::view::tokens::{ChartTokens, Design, PlanningTokens};
@@ -148,6 +150,7 @@ pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> O
     let failed = state.critical_shown() && matches!(state.critical_path(), Some(Err(_)));
     failed.then(|| {
         text(link.details.no_critical.clone())
+            .readable(kit)
             .key(format!("{}/critical", state.key))
             .role("status")
             .font(caption(kit))
@@ -159,42 +162,114 @@ pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> O
 /// A line of text in the small style.
 pub(super) fn words(kit: &Kit, value: impl Into<String>) -> El {
     text(effort::name(&value.into()))
+        .readable(kit)
         .font(caption(kit))
         .color(kit.ext::<PlanningTokens>().label)
         .single_line()
 }
 
-/// The widths of the title and of each date column within the width of the tree.
-fn widths(tree: f32) -> (f32, Option<f32>) {
-    if tree < DATED {
-        (tree, None)
-    } else {
-        (tree - 2.0 * DATE, Some(DATE))
+/// The columns of the tree: the titles of the tasks and, with enough room, two columns of dates.
+pub(super) struct Tree {
+    widths: Vec<f32>,
+    /// The widths until the user changes one.
+    given: Vec<f32>,
+    /// How wide the tree can get.
+    most: f32,
+}
+
+impl Tree {
+    /// The least width of the axis beside the tree.
+    const AXIS: f32 = 120.0;
+
+    /// The columns in a tree that the host and the window give the width `tree`. What the user chose
+    /// holds as long as the axis keeps some room.
+    pub(super) fn of(tree: f32, state: &GanttState, thumb: f32) -> Tree {
+        let given = if tree < DATED {
+            vec![tree]
+        } else {
+            vec![tree - 2.0 * DATE, DATE, DATE]
+        };
+        let most = if state.wide > 0.0 {
+            (state.wide - thumb - Tree::AXIS).max(tree)
+        } else {
+            f32::INFINITY
+        };
+        let kept = state.widths.kept(given.len());
+        let kept = kept.filter(|kept| kept.iter().sum::<f32>() <= most);
+        Tree {
+            widths: kept.unwrap_or(&given).to_vec(),
+            given,
+            most,
+        }
+    }
+
+    pub(super) fn wide(&self) -> f32 {
+        self.widths.iter().sum()
+    }
+
+    fn title(&self) -> f32 {
+        self.widths[0]
+    }
+
+    fn dates(&self) -> &[f32] {
+        &self.widths[1..]
+    }
+
+    /// How narrow and how wide a column can get beside the others.
+    fn range(&self, at: usize) -> [f32; 2] {
+        let others = self.wide() - self.widths[at];
+        let [least, most] = COLUMN;
+        // Below the title stand the sign that folds and the room of the levels.
+        let least = if at == 0 { 2.0 * least } else { least };
+        [least, (self.most - others).clamp(least, most)]
     }
 }
 
-/// The headers of the columns of the tree.
-pub(super) fn column_heads(kit: &Kit, tree: f32) -> El {
+/// The headers of the columns of the tree, with the edges that change their widths.
+pub(super) fn column_heads<S: 'static>(
+    link: &Link<S>,
+    state: &GanttState,
+    kit: &Kit,
+    tree: &Tree,
+) -> El {
     let messages = kit.ext::<Messages>();
-    let (title, date) = widths(tree);
     let space = measures(kit).space;
-    let head = |label: &str, width: f32| {
-        col()
+    let labels = [
+        &messages.gantt_task_column,
+        &messages.gantt_start_column,
+        &messages.gantt_end_column,
+    ];
+    let heads = tree.widths.iter().zip(labels).enumerate();
+    let heads = heads.map(|(at, (&width, label))| {
+        let said = words(kit, label.as_str()).color(kit.c.text_muted);
+        let head = col()
             .w(width)
             .h_full()
             .justify_end()
             .px(space.control)
             .pb(space.hairline)
             .role("columnheader")
-            .label(label.to_string())
-            .child(words(kit, label).color(kit.c.text_muted).a11y_hidden())
-    };
-    let mut heads = vec![head(&messages.gantt_task_column, title)];
-    if let Some(date) = date {
-        heads.push(head(&messages.gantt_start_column, date));
-        heads.push(head(&messages.gantt_end_column, date));
-    }
-    row().w(tree).h_full().children(heads)
+            .label(label.clone())
+            .child(said.truncate().min_w(0.0).a11y_hidden());
+        #[cfg(feature = "stories")]
+        if link.still {
+            return head;
+        }
+        let (link, given) = (link.clone(), tree.given.clone());
+        let place = (format!("{}/column/{at}", state.key), label.as_str());
+        let wide = (width, tree.range(at));
+        with_edge(
+            kit,
+            head,
+            (&place.0, place.1),
+            wide,
+            move |s: &mut S, what, _| {
+                link.state(s).widths.change(at, what, &given);
+            },
+        )
+    });
+    let heads: Vec<El> = heads.collect();
+    row().w(tree.wide()).h_full().children(heads)
 }
 
 pub(super) fn month_name(messages: &Messages, month: i8) -> String {
@@ -345,14 +420,20 @@ fn title_field<S: 'static>(link: &Link<S>, kit: &Kit, naming: &Naming, key: Stri
 
 /// Where a held row would be dropped: a line between two rows, or an edge around the task that it
 /// becomes a part of, and the title at the pointer.
-fn drop_marks(state: &GanttState, kit: &Kit, frame: &Frame, tree: f32, held: &Carried) -> Vec<El> {
+fn drop_marks(
+    state: &GanttState,
+    kit: &Kit,
+    frame: &Frame,
+    tree: &Tree,
+    held: &Carried,
+) -> Vec<El> {
+    let (tree, title) = (tree.wide(), tree.title());
     let layout = measures(kit);
     let ink = kit.ext::<PlanningTokens>().preview;
     let strong = layout.shape.line_strong;
     let mut out = Vec::new();
     match held.aim {
         Some(Aim::Above { row, depth }) => {
-            let (title, _) = widths(tree);
             let left = (depth as f32 * layout.space.group).min(title / 2.0) + layout.space.control;
             // The line begins at the level that the task would have.
             let y = (frame.y(row) - strong / 2.0).max(0.0);
@@ -391,14 +472,14 @@ fn tree_row<S: 'static>(
     link: &Link<S>,
     state: &GanttState,
     kit: &Kit,
-    (at, tree): (usize, f32),
+    (at, tree): (usize, &Tree),
     pending: bool,
 ) -> El {
     let messages = kit.ext::<Messages>();
     let plan = state.drawn();
     let task = &plan.tasks()[at];
     let scheduled = &state.schedule()[at];
-    let (title, date) = widths(tree);
+    let title = tree.title();
     let layout = measures(kit);
     let space = layout.space;
     let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
@@ -428,15 +509,19 @@ fn tree_row<S: 'static>(
     }));
     let (signs, edge) = people::inline(kit, state.presence().at(task.id())).unzip();
     let mut cells = vec![head.children(signs)];
-    if let Some(width) = date {
-        for value in columns(scheduled, &link.dates) {
+    if !tree.dates().is_empty() {
+        for (value, &width) in columns(scheduled, &link.dates)
+            .into_iter()
+            .zip(tree.dates())
+        {
             let cell = row()
                 .w(width)
                 .h_full()
                 .items_center()
                 .px(space.control)
                 .a11y_hidden();
-            cells.push(cell.child(words(kit, value).color(kit.c.text_muted)));
+            let value = words(kit, value).color(kit.c.text_muted);
+            cells.push(cell.child(value.truncate().min_w(0.0).shrink()));
         }
     }
     let others = people::said(kit, state.presence().at(task.id()));
@@ -448,7 +533,7 @@ fn tree_row<S: 'static>(
     }
     let mut line = row()
         .key(format!("{}/row/{id}", state.key))
-        .w(tree)
+        .w(tree.wide())
         .h(layout.size.row)
         .role("row")
         .label(people::described(spoken, others))
@@ -488,7 +573,7 @@ pub(super) fn tree<S: 'static>(
     link: &Link<S>,
     state: &GanttState,
     kit: &Kit,
-    (frame, tree): (&Frame, f32),
+    (frame, tree): (&Frame, &Tree),
     pending: impl Fn(&Id) -> bool,
 ) -> El {
     let current = state.current_row();
@@ -512,7 +597,7 @@ pub(super) fn tree<S: 'static>(
     let width = measures(kit).shape.line;
     let ink = kit.ext::<ChartTokens>().grid_line;
     let lines = frame.rows(state.rows().len()).map(|number| {
-        let line = el().w(tree).h(width).fill(ink).a11y_hidden();
+        let line = el().w(tree.wide()).h(width).fill(ink).a11y_hidden();
         line.absolute(0.0, frame.y(number + 1) - width)
     });
     let drop = state
@@ -522,7 +607,7 @@ pub(super) fn tree<S: 'static>(
         .chain(lines)
         .chain(drop.into_iter().flatten())
         .collect();
-    let body = clip(el().w(tree).h_full().children(shown));
+    let body = clip(el().w(tree.wide()).h_full().children(shown));
     let link = link.clone();
     let within = link.fit.map(|_| state.key.clone());
     scroll_beside(
@@ -598,6 +683,7 @@ pub(super) fn legend(state: &GanttState, kit: &Kit) -> Option<El> {
     let sign = format!("{}/legend/sign", state.key);
     let sign = el().w(wide).h(high).child(plan_picture(sign, kit, &[bar]));
     let name = text(effort::name(baseline.name()))
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .truncate();

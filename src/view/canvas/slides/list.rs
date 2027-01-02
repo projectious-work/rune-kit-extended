@@ -1,5 +1,6 @@
 //! `SlideList`: the frames of a canvas in their order, with what one does with each of them.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, Drag, El, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, col, el, row, text};
@@ -108,6 +109,7 @@ impl<'a, S: 'static> SlideList<'a, S> {
         );
         let roles = text_roles(kit);
         let title = text(messages.slides.clone())
+            .readable(kit)
             .role("heading")
             .font(roles.style(roles.h5))
             .color(kit.c.text_base);
@@ -306,6 +308,7 @@ impl<'a, S: 'static> SlideList<'a, S> {
             })
             .child(
                 text(messages.notes.clone())
+                    .readable(kit)
                     .font(overline(kit))
                     .color(kit.c.text_muted)
                     .a11y_hidden(),
@@ -366,13 +369,19 @@ impl<S: 'static> Row<S> {
         } else {
             kit.c.text_base
         };
-        let quiet = |words: String| text(words).font(caption(kit)).color(kit.c.text_muted);
+        let quiet = |words: String| {
+            text(words)
+                .readable(kit)
+                .font(caption(kit))
+                .color(kit.c.text_muted)
+        };
         let words = col()
             .grow(1.0)
             .min_w(0.0)
             .gap(layout.space.hairline)
             .child(
                 text(name.clone())
+                    .readable(kit)
                     .font(kit.ty.ui_medium)
                     .color(ink)
                     .truncate(),

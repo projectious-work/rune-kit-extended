@@ -211,6 +211,7 @@ impl Both {
                 }
                 self.windows[at].open = false;
             }
+            _ => {}
         }
         self.pass();
     }

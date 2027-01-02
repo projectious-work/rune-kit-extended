@@ -19,6 +19,8 @@ mod proofs;
 mod quantum;
 #[path = "drawings/syntax.rs"]
 mod syntax;
+#[path = "drawings/tikz.rs"]
+mod tikz;
 #[path = "drawings/timing.rs"]
 mod timing;
 #[path = "drawings/written.rs"]
@@ -34,7 +36,7 @@ use super::written::{COLUMN_ROWS, EDIT, Written, column};
 use super::{Gallery, Page, export, layout, phone, space};
 
 /// The pages, each with the identity that its keys begin with.
-const PAGES: [(Page, &str); 10] = [
+const PAGES: [(Page, &str); 11] = [
     (Page::Machines, "machines"),
     (Page::Syntax, "syntax"),
     (Page::MindMaps, "mind-maps"),
@@ -45,6 +47,7 @@ const PAGES: [(Page, &str); 10] = [
     (Page::Proofs, "proofs"),
     (Page::Feynman, "feynman"),
     (Page::Quantum, "quantum"),
+    (Page::Tikz, "tikz"),
 ];
 
 /// What the line beside the buttons says until something happened.
@@ -185,6 +188,7 @@ impl Drawings {
             Page::Proofs => proofs::shelf(),
             Page::Feynman => feynman::shelf(),
             Page::Quantum => quantum::shelf(),
+            Page::Tikz => tikz::shelf(),
             _ => geometry::shelf(),
         };
         self.pages[at] = shelf.map(|shelf| Open {
@@ -282,9 +286,8 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         let names: Vec<_> = samples.iter().map(|sample| sample.name).collect();
         let mut choice = SegmentedControl::new(&names, Some(shown.shown))
             .label("Drawing")
-            .key(format!("{key}/pick"))
-            .fit()
-            .scrolls(true);
+            .key(format!("{key}/pick"));
+        choice = layout::slides(k, choice);
         for one in 0..names.len() {
             choice = choice.segment_key(one, format!("{key}/pick/{one}"));
         }
@@ -329,7 +332,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let said = if phone::compact(k).on {
         said
     } else {
-        said.w(space::SAID).grow(1.0)
+        said.w(space::SAID).min_w(space::SAID).grow(1.0)
     };
     // On a phone the buttons stand below the drawing, so that it begins high enough.
     let below = if phone::compact(k).on && !buttons.is_empty() {

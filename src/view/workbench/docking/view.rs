@@ -1,5 +1,6 @@
 //! `Docking`: draws a [`DockingState`] and turns input into events.
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -13,7 +14,7 @@ use super::link::{DockingEvent, Link, TabDrag};
 use super::moves::PanelTarget;
 use super::place::SMALLEST;
 use super::state::DockingState;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::{WorkbenchMessages, fill};
 use crate::view::tokens::{Design, measures};
 use crate::view::workbench::layout::PanelSide;
@@ -97,7 +98,8 @@ impl<'a, S: 'static> Docking<'a, S> {
 
     /// The title of a panel. Without one the identity is shown.
     pub fn title(mut self, panel: Id, title: impl Into<String>) -> Docking<'a, S> {
-        self.titles.insert(panel, title.into());
+        self.titles
+            .insert(panel, effort::name(&title.into()).into_owned());
         self
     }
 
@@ -329,10 +331,11 @@ impl<'a, S: 'static> Docking<'a, S> {
 
     fn dock(&self, kit: &Kit, key: &str, layout: &DockingLayout, pane: &dyn Fn(&u32) -> El) -> El {
         let messages = kit.ext::<WorkbenchMessages>();
-        let empty = col()
-            .key(format!("{key}/empty"))
-            .center()
-            .child(text(messages.docking_empty.clone()).color(kit.c.text_muted));
+        let empty = col().key(format!("{key}/empty")).center().child(
+            text(messages.docking_empty.clone())
+                .readable(kit)
+                .color(kit.c.text_muted),
+        );
         let (resize, drop) = (self.link.clone(), self.link.clone());
         let between = measures(kit).space.related;
         let (own, accepted) = (key.to_owned(), key.to_owned());

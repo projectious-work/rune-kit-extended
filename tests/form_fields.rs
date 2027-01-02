@@ -332,3 +332,23 @@ fn frm040_the_debug_output_names_fields_only() {
     let shown = format!("{:?} {:?}", rt.state.edits, rt.state.form);
     assert!(shown.contains("note") && !shown.contains("private"));
 }
+
+/// Help that wraps keeps its lines apart.
+#[test]
+fn the_lines_of_a_long_help_stand_apart() {
+    let high = |times: usize| {
+        let help = "Words that help the user. ".repeat(times);
+        let spec = FieldSpec::new("name", "Name", FieldKind::Text).help(help);
+        let form = FormState::new(vec![spec]).unwrap();
+        let mut app = app(false);
+        app.edits = FormEdits::new(&form);
+        app.form = form;
+        let rt = run(app);
+        let all = rt.elements();
+        let help = all.iter().find(|e| e.key.as_deref() == Some("prefix"));
+        help.unwrap().rect[3]
+    };
+    let (one, more) = (high(1), high(8));
+    let lines = (more / one).round();
+    assert!(lines >= 2.0 && one >= 15.0, "{one} {more}");
+}

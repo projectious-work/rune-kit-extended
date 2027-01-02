@@ -1,5 +1,6 @@
 //! `TreePicker`: a search and a large hierarchy to choose from (`advanced-inputs`).
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -284,6 +285,7 @@ impl<S: 'static> TreePicker<S> {
             let said = fill(&messages.tree_selected, &[("count", &count)]);
             control = control.child(
                 text(said)
+                    .readable(kit)
                     .key(format!("{}/count", link.key))
                     .font(kit.ty.small)
                     .color(kit.c.text_muted),
@@ -367,7 +369,10 @@ fn tree<S: 'static>(
         } else {
             &messages.empty
         };
-        let none = text(none.clone()).font(kit.ty.body).color(kit.c.text_muted);
+        let none = text(none.clone())
+            .readable(kit)
+            .font(kit.ty.body)
+            .color(kit.c.text_muted);
         tree = tree.child(none.key(format!("{}/none", link.key)));
     } else {
         tree = tree.child(lines);
@@ -427,6 +432,7 @@ fn line<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, at: u
         }
         Some(TreeRow::Loading { depth, .. }) => {
             let said = text(messages.tree_loading.clone())
+                .readable(kit)
                 .font(kit.ty.small)
                 .color(kit.c.text_muted);
             frame_line(kit, &layout, depth, current)
@@ -446,9 +452,15 @@ fn line<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, at: u
                 .role("treeitem")
                 .label(format!("{said}. {}", messages.retry))
                 .children(lead(&layout, state.is_multiple()))
-                .child(text(said).font(kit.ty.small).color(kit.c.danger.fg))
+                .child(
+                    text(said)
+                        .readable(kit)
+                        .font(kit.ty.small)
+                        .color(kit.c.danger.fg),
+                )
                 .child(
                     text(messages.retry.clone())
+                        .readable(kit)
                         .font(kit.ty.small_medium)
                         .color(kit.c.text_base),
                 );
@@ -490,15 +502,17 @@ fn node_line<S: 'static>(
     } else {
         kit.c.text_base
     };
-    let mut name = col()
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .child(text(node.label.clone()).font(kit.ty.body).color(ink));
+    let mut name = col().grow(1.0).shrink().min_w(0.0).child(
+        text(node.label.clone())
+            .readable(kit)
+            .font(kit.ty.body)
+            .color(ink),
+    );
     let path = searching.then(|| state.path(&node.id).join(" / "));
     if let Some(path) = path.as_ref().filter(|p| !p.is_empty()) {
         name = name.child(
             text(path.clone())
+                .readable(kit)
                 .font(kit.ty.small)
                 .color(kit.c.text_muted),
         );

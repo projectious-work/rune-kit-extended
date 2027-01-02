@@ -16,6 +16,9 @@ use crate::view::tokens::text_roles;
 
 /// The lines that a logo is high.
 const LOGO: usize = 3;
+/// Between two letters above each other in a logo, and the least height of a letter that can be read.
+const APART: f32 = 1.5;
+const READABLE: f32 = 6.0;
 /// The columns between two numbers of the ruler, of which a line has a multiple; a narrow one has a
 /// multiple of the half.
 const TENS: usize = 10;
@@ -284,12 +287,12 @@ impl AlignmentState {
             for (residue, bits) in self.alignment.columns()[column].bits(molecule) {
                 let tall = bits / self.bits * high;
                 y -= tall;
-                // Letters lower than a point cannot be read.
-                if tall < 1.0 || y > up + cut.line || y + tall < up {
+                let Some(shown) = shown(tall) else { continue };
+                if y > up + cut.line || y + shown < up {
                     continue;
                 }
                 let left = cut.at(column - columns.start) + 0.5;
-                let shape = letter(residue, [left, y - up, cut.cell - 1.0, tall]);
+                let shape = letter(residue, [left, y - up, cut.cell - 1.0, shown]);
                 let color = look.class(ResidueClass::of(residue, molecule));
                 sheet
                     .figures
@@ -303,6 +306,12 @@ impl AlignmentState {
         }
         sheet
     }
+}
+
+/// How high a letter is drawn that has this height in a logo. A very low one would only be a mark
+/// that runs into the next letter: its place stays free.
+fn shown(tall: f32) -> Option<f32> {
+    Some(tall - APART).filter(|shown| *shown >= READABLE)
 }
 
 /// What of triangles lies between 0 and `high`.
@@ -548,13 +557,8 @@ impl Parts for AlignmentState {
         } else if line == cut.above + rows && self.consensus {
             let mut sheet = Sheet::default();
             let at = [0.0, 0.0, cut.names, cut.line];
-            sheet.text(
-                look,
-                look.words.consensus.clone(),
-                at,
-                Hold::Left,
-                look.quiet(),
-            );
+            let name = shortened(&look.kit, &look.words.consensus, cut.names);
+            sheet.text(look, name, at, Hold::Left, look.quiet());
             let letter = |c: usize| self.alignment.columns()[c].consensus(SHARE).unwrap_or(' ');
             let text = columns.clone().map(letter).collect();
             sheet.words.push(cut.letters(text, cut.at(0), look.quiet()));
@@ -684,7 +688,18 @@ fn shading_id(by: Shading) -> Id {
 
 #[cfg(test)]
 mod tests {
-    use super::band;
+    use super::{band, letter, shown};
+
+    #[test]
+    fn letters_above_each_other_do_not_touch() {
+        let (upper, lower) = (shown(20.0).unwrap(), shown(9.0).unwrap());
+        let foot = letter('L', [0.0, 0.0, 8.0, upper]).into_iter();
+        let head = letter('E', [0.0, 20.0, 8.0, lower]).into_iter();
+        let foot = foot.map(|p| p[1]).fold(f32::MIN, f32::max);
+        let head = head.map(|p| p[1]).fold(f32::MAX, f32::min);
+        assert!(foot + 1.0 <= head, "{foot} {head}");
+        assert_eq!(shown(4.0), None);
+    }
 
     #[test]
     fn bio004_a_letter_is_cut_at_the_edges_of_its_line() {

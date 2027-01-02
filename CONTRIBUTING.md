@@ -89,6 +89,25 @@ Run it before a release, and after a change of the pinned Rune revision or the
 toolchain. It is not part of `cargo xtask check`. The results go into the table
 in [`docs/dev-notes/F-43-platform-build-trial.md`](docs/dev-notes/F-43-platform-build-trial.md).
 
+## Change the public interface
+
+[Stability](docs-site/content/docs/stability.md) is the promise to users, and
+[ADR-0011](docs/adrs/0011-stability-from-1-0.md) has the reasons.
+
+- Mark a new public enum `#[non_exhaustive]`, unless it is complete by its nature, such as the days of the week.
+- Give a struct that hosts build and that may grow a `new` or a `Default`.
+- Do not remove or rename an item in a minor version. Mark it `#[deprecated]` and name what replaces it.
+
+Compare the interface with the last release before you open a pull request that changes it:
+
+```bash
+cargo install cargo-semver-checks --locked   # once
+cargo semver-checks -p rune-kit-extended --all-features --baseline-rev v0.2.2 --release-type minor
+```
+
+Only one report may stay: `constructible_struct_adds_field` for a struct with `new` or `Default`, the design
+layer or a token group.
+
 ## Upgrade Rune
 
 Rune has no releases, so the library follows one commit of its main branch.
@@ -187,8 +206,9 @@ accept a change, ask for changes, defer it or decline it with a reason.
 Maintainers release from `main`, as the
 [branching standard](.standards/git-branching-and-releases.md#releases-and-tags) says:
 
-1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
-   dependencies. For each known vulnerability, look up whether it is used in attacks;
+1. Run `cargo xtask check`, `cargo xtask platform`, `scripts/release-evidence.py trace` and
+   `scripts/check-licenses.sh`, which also audits the dependencies. On a system where only `platform`
+   runs, run `cargo test --workspace --exclude rune-kit-extended --all-features --locked` too. For each known vulnerability, look up whether it is used in attacks;
    those come first (`SSC-036`).
    A reviewer who did not write the change tests the surfaces that
    take outside data, such as documents, pasted text and stored files (`SCT-022`,
@@ -200,8 +220,8 @@ Maintainers release from `main`, as the
    `DOC-061`, so that the approval covers them (`GIT-036`).
 3. After the squash merge, set the tag with `python3 .standards/standards.py
    release-tag`, which checks the merged commit against the approved one (`GIT-077`).
-   Push it, and publish the GitHub release with the approved text, a software bill of
-   materials and its checksum.
+   Push it. On the tag, run `scripts/release-evidence.py bundle vX.Y.Z`, and publish the
+   GitHub release with the approved text and all files that it wrote.
 4. Publish the documentation site with `scripts/docs-deploy.sh`. Then set the
    statuses in `roadmap.yaml` in a pull request of their own.
 
