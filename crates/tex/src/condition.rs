@@ -101,7 +101,8 @@ impl Machine<'_> {
     }
 
     fn compare_numbers(&mut self, prim: Prim) -> Run<bool> {
-        let size = prim == Prim::IfDim;
+        let size = matches!(prim, Prim::IfDim | Prim::IfPdfAbsDim);
+        let absolute = matches!(prim, Prim::IfPdfAbsNum | Prim::IfPdfAbsDim);
         let left = if size {
             self.scan_dimen()?
         } else {
@@ -121,6 +122,11 @@ impl Machine<'_> {
             self.scan_dimen()?
         } else {
             self.scan_int()?
+        };
+        let (left, right) = if absolute {
+            (left.saturating_abs(), right.saturating_abs())
+        } else {
+            (left, right)
         };
         Ok(match relation {
             '<' => left < right,
@@ -157,7 +163,9 @@ impl Machine<'_> {
                     left.0 == right.0
                 }
             }
-            Prim::IfNum | Prim::IfDim => self.compare_numbers(prim)?,
+            Prim::IfNum | Prim::IfDim | Prim::IfPdfAbsNum | Prim::IfPdfAbsDim => {
+                self.compare_numbers(prim)?
+            }
             Prim::IfOdd => self.scan_int()? % 2 != 0,
             Prim::IfTrue => true,
             Prim::IfVMode => self.cur.mode == Mode::Vertical,
@@ -195,6 +203,14 @@ impl Machine<'_> {
                 self.now != Meaning::Undefined
             }
             Prim::IfCsName => self.named()?,
+            Prim::IfInCsName => self.names_open > 0,
+            Prim::IfPdfPrimitive => {
+                let status = std::mem::replace(&mut self.status, Status::Normal);
+                self.next()?;
+                self.status = status;
+                let own = self.named_prim();
+                own.is_some_and(|p| self.now.is(p))
+            }
             _ => false,
         })
     }

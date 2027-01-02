@@ -1,7 +1,7 @@
 //! A TeX engine without a window: it reads TeX and does what the original does.
 //!
-//! It knows the commands of TeX and e-TeX and works out whole pages, but does not draw them yet. The
-//! engine reads no file and no clock by itself: a [`Host`] gives it the files, and [`Limits`] end a
+//! It knows the commands of TeX, e-TeX and pdfTeX and gives finished pages as plain data, a
+//! [`Drawing`](drawing::Drawing). The engine reads no file and no clock by itself: a [`Host`] gives it the files, and [`Limits`] end a
 //! document that would run for ever.
 
 #![forbid(unsafe_code)]
@@ -9,8 +9,10 @@
 mod align;
 mod arith;
 mod build;
+mod canvas;
 mod condition;
 mod define;
+pub mod drawing;
 mod engine;
 mod execute;
 mod expand;
@@ -19,7 +21,10 @@ mod font;
 mod fonts;
 mod host;
 mod hyphen;
+mod image;
+mod inflate;
 mod input;
+mod letters;
 mod list;
 mod math;
 mod meaning;
@@ -30,37 +35,59 @@ mod pack;
 mod page;
 mod paragraph;
 mod param;
+mod pdf;
+mod pdf_file;
 mod prim;
 mod scan;
+mod script;
 mod ship;
 mod show;
 mod show_box;
 mod table;
 mod token;
+mod type1;
 mod word;
 mod write;
 
 pub use host::{Clock, Host, Limits, Stop};
 
+/// A document and how it is to be run.
+#[derive(Clone, Copy, Debug)]
+pub struct Job<'a> {
+    /// The text of the document.
+    pub source: &'a [u8],
+    /// Its name without an ending, which `\jobname` gives.
+    pub name: &'a str,
+    /// The day and the time that it sees.
+    pub clock: Clock,
+    /// How much it may use.
+    pub limits: Limits,
+    /// Whether each byte of a file is a sign of its own, as LaTeX expects it from pdfTeX. Otherwise
+    /// files are read as UTF-8.
+    pub bytes: bool,
+}
+
 /// What a run gave.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Outcome {
     /// What TeX writes to its log and the screen.
     pub log: String,
     /// The mistakes of the document, each with the line it was found in.
     pub errors: Vec<String>,
-    /// How many pages the document gave out.
-    pub pages: u32,
+    /// The finished pages.
+    pub drawing: drawing::Drawing,
+    /// The files that the host did not have: metrics and outlines of fonts, pictures and lists.
+    pub missing: Vec<String>,
     /// Why the run ended; [`Stop::End`] if the document came to its end.
     pub stop: Stop,
 }
 
-/// Runs a document with the commands of TeX and e-TeX alone, without any format.
-pub fn run(host: &mut dyn Host, source: &[u8], job: &str, clock: Clock, limits: Limits) -> Outcome {
-    let mut machine = engine::Machine::new(host, limits, clock, job);
+/// Runs a document with the commands of TeX, e-TeX and pdfTeX alone, without any format.
+pub fn run(host: &mut dyn Host, job: &Job) -> Outcome {
+    let mut machine = engine::Machine::new(host, job);
     let result = machine
-        .push_file(source.to_vec(), true, false)
+        .push_file(job.source.to_vec(), true, false)
         .and_then(|()| machine.run());
     let mut stop = result.err().unwrap_or(Stop::End);
     if stop == Stop::End
@@ -71,10 +98,27 @@ pub fn run(host: &mut dyn Host, source: &[u8], job: &str, clock: Clock, limits: 
     for n in 0..16 {
         machine.close_output(n);
     }
+    machine.finish_outline();
+    script::draw_all(
+        &machine.scripts,
+        &machine.pdf,
+        &machine.documents,
+        job.limits.list,
+        &mut machine.drawing,
+    );
+    let text = |t: String| {
+        if job.bytes {
+            String::from_utf8_lossy(&pdf::bytes_of(&t)).into_owned()
+        } else {
+            t
+        }
+    };
+    let errors = std::mem::take(&mut machine.streams.errors);
     Outcome {
-        log: std::mem::take(&mut machine.streams.log),
-        errors: std::mem::take(&mut machine.streams.errors),
-        pages: machine.page.shipped,
+        log: text(std::mem::take(&mut machine.streams.log)),
+        errors: errors.into_iter().map(text).collect(),
+        drawing: std::mem::take(&mut machine.drawing),
+        missing: std::mem::take(&mut machine.missing),
         stop,
     }
 }

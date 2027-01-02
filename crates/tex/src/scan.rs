@@ -194,6 +194,16 @@ impl Machine<'_> {
                     Limit::If => 0,
                 }
             })),
+            p if self.pdf.number(p).is_some() => {
+                let n = self.pdf.number(p).unwrap_or(0);
+                // These two are sizes, but count as numbers.
+                Value::Int(n)
+            }
+            p if p.font_code().is_some() => {
+                let id = self.scan_font()?;
+                let sign = self.scan_letter()?;
+                Value::Int(self.font(id).code(p.font_code().unwrap_or(0), sign))
+            }
             _ => return self.list_value(prim),
         };
         Ok(Some(value))

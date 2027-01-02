@@ -38,6 +38,8 @@ enum State {
 }
 
 pub(crate) struct File {
+    /// Whether each byte is a sign of its own.
+    pub bytes: bool,
     content: Rc<[u8]>,
     at: usize,
     pub line: Vec<char>,
@@ -113,7 +115,10 @@ impl Input {
 }
 
 /// The signs of a line, also of one that is not UTF-8.
-fn decode(bytes: &[u8]) -> Vec<char> {
+fn decode(bytes: &[u8], single: bool) -> Vec<char> {
+    if single {
+        return bytes.iter().map(|b| char::from(*b)).collect();
+    }
     std::str::from_utf8(bytes).map_or_else(
         |_| bytes.iter().map(|b| char::from(*b)).collect(),
         |s| s.chars().collect(),
@@ -121,14 +126,14 @@ fn decode(bytes: &[u8]) -> Vec<char> {
 }
 
 /// The line at `at` without the spaces at its end, and where the next one begins.
-pub(crate) fn split_line(content: &[u8], at: usize) -> Option<(Vec<char>, usize)> {
+pub(crate) fn split_line(content: &[u8], at: usize, single: bool) -> Option<(Vec<char>, usize)> {
     let rest = content.get(at..).filter(|r| !r.is_empty())?;
     let length = rest.iter().position(|b| *b == b'\n');
     let line = &rest[..length.unwrap_or(rest.len())];
     let line = line.strip_suffix(b"\r").unwrap_or(line);
     let end = line.iter().rposition(|b| *b != b' ').map_or(0, |p| p + 1);
     Some((
-        decode(&line[..end]),
+        decode(&line[..end], single),
         at + length.map_or(rest.len(), |l| l + 1),
     ))
 }
@@ -261,6 +266,7 @@ impl Machine<'_> {
             return Err(Stop::Limit("files in each other"));
         }
         let mut file = File {
+            bytes: real && self.bytes,
             content: Rc::from(content),
             at: 0,
             line: Vec::new(),
@@ -273,7 +279,7 @@ impl Machine<'_> {
             eof_seen: false,
         };
         if single {
-            file.line = decode(&file.content);
+            file.line = decode(&file.content, file.bytes);
             file.at = file.content.len();
             file.line.extend(self.end_of_line());
         }
@@ -453,7 +459,7 @@ impl Machine<'_> {
         let next = if file.ends {
             None
         } else {
-            split_line(&file.content, file.at)
+            split_line(&file.content, file.at, file.bytes)
         };
         if let Some((line, at)) = next {
             file.line = line;

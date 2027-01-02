@@ -2,6 +2,7 @@
 
 use crate::arith::{Glue, Scaled};
 use crate::noad::Noad;
+use crate::pdf::PdfNode;
 use crate::token::Tokens;
 use std::rc::Rc;
 
@@ -51,6 +52,8 @@ pub(crate) enum KernKind {
     /// From `\kern` or `\/`.
     Explicit,
     Accent,
+    /// What lets a letter go into the margin; true on the left.
+    Margin(bool),
     /// `\mkern`
     Mu,
 }
@@ -146,6 +149,8 @@ pub(crate) enum Node {
     Adjust(Vec<Node>),
     Discretionary(Box<Discretionary>),
     Whatsit(Box<Whatsit>),
+    /// A whatsit of pdfTeX.
+    Pdf(Box<PdfNode>),
     Glue(Glue, GlueKind),
     Kern(Scaled, KernKind),
     Penalty(i32),
@@ -181,7 +186,7 @@ impl Node {
             Node::Adjust(_) => 6,
             Node::Ligature(_) => 7,
             Node::Discretionary(_) => 8,
-            Node::Whatsit(_) => 9,
+            Node::Whatsit(_) | Node::Pdf(_) => 9,
             Node::Glue(..) => 11,
             Node::Kern(..) => 12,
             Node::Penalty(_) => 13,

@@ -86,6 +86,27 @@ pub(crate) const INT_NAMES: &[&str] = &[
     "pdfinclusioncopyfonts",
     "pdfpkresolution",
     "pdfsuppressptexinfo",
+    "pdfimageresolution",
+    "pdfforcepagebox",
+    "pdfpagebox",
+    "pdfoptionalwaysusepdfpagebox",
+    "pdfoptionpdfinclusionerrorlevel",
+    "pdfinclusionerrorlevel",
+    "pdfimagegamma",
+    "pdfimagehicolor",
+    "pdfimageapplygamma",
+    "pdfgamma",
+    "pdfadjustinterwordglue",
+    "pdfprependkern",
+    "pdfappendkern",
+    "pdfignoreunknownimages",
+    "pdfinfoomitdate",
+    "pdfsuppresswarningdupdest",
+    "pdfsuppresswarningdupmap",
+    "pdfsuppresswarningpagegroup",
+    "pdfuniqueresname",
+    "pdfmovechars",
+    "pdfnobuiltintounicodelevel",
     "pdfomitcharset",
 ];
 
@@ -121,6 +142,11 @@ pub(crate) const DIMEN_NAMES: &[&str] = &[
     "pdfdestmargin",
     "pdfthreadmargin",
     "pdfpxdimen",
+    "pdffirstlineheight",
+    "pdflastlinedepth",
+    "pdfeachlineheight",
+    "pdfeachlinedepth",
+    "pdfignoreddimen",
 ];
 
 /// Names of spaces.
@@ -157,6 +183,11 @@ pub(crate) const TOKS_NAMES: &[&str] = &[
     "everycr",
     "errhelp",
     "everyeof",
+    // Of pdfTeX
+    "pdfpagesattr",
+    "pdfpageattr",
+    "pdfpageresources",
+    "pdfpkmode",
 ];
 
 /// The places of the parameters that the engine reads itself.
@@ -268,5 +299,18 @@ pub(crate) mod at {
     pub const PDFHORIGIN: u32 = REGISTERS + 21;
     pub const PDFVORIGIN: u32 = REGISTERS + 22;
     pub const PDFPXDIMEN: u32 = REGISTERS + 28;
+    pub const PDFOUTPUT: u32 = REGISTERS + 64;
+    pub const PDFIMAGERESOLUTION: u32 = REGISTERS + 78;
+    pub const PDFADJUSTSPACING: u32 = REGISTERS + 71;
+    pub const PDFPROTRUDECHARS: u32 = REGISTERS + 70;
+    pub const PDFPAGEWIDTH: u32 = REGISTERS + 23;
+    pub const PDFPAGEHEIGHT: u32 = REGISTERS + 24;
+    pub const PDFFIRSTLINEHEIGHT: u32 = REGISTERS + 29;
+    pub const PDFLASTLINEDEPTH: u32 = REGISTERS + 30;
+    pub const PDFEACHLINEHEIGHT: u32 = REGISTERS + 31;
+    pub const PDFEACHLINEDEPTH: u32 = REGISTERS + 32;
+    pub const PDFIGNOREDDIMEN: u32 = REGISTERS + 33;
+    pub const PDFLINKMARGIN: u32 = REGISTERS + 25;
+    pub const PDFPAGERESOURCES: u32 = REGISTERS + 12;
     pub const FAMILIES: u32 = REGISTERS + 200;
 }

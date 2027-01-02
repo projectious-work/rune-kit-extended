@@ -2,7 +2,7 @@
 
 use crate::arith::{UNITY, scaled_text, xn_over_d};
 use crate::engine::Machine;
-use crate::font::Font;
+use crate::font::{Expansion, Font};
 use crate::host::{Run, Stop};
 use crate::meaning::Meaning;
 use crate::node::FontId;
@@ -123,14 +123,14 @@ impl Machine<'_> {
             } else {
                 xn_over_d(font.design, -size, 1000).map(|s| s.0)
             };
-            if font.name == name && wanted == Some(font.size) {
+            if !font.made && font.name == name && wanted == Some(font.size) {
                 return Ok(u16::try_from(id).unwrap_or(0));
             }
         }
         if self.fonts.len() >= MOST_FONTS {
             return Err(Stop::Limit("fonts"));
         }
-        let content = self.host.read(&format!("{name}.tfm"));
+        let content = self.read_file(&format!("{name}.tfm"));
         let found = content.is_some();
         let Some(mut font) = content.and_then(|c| Font::read(&c, cs, name, size)) else {
             let what = if found {
@@ -186,6 +186,71 @@ impl Machine<'_> {
                 Ok(())
             }
         }
+    }
+
+    /// The commands of pdfTeX that change a font or make one from another.
+    pub fn assign_pdf_font(&mut self, prim: Prim, global: bool) -> Run<()> {
+        if let Some(kind) = prim.font_code() {
+            let id = self.scan_font()?;
+            let sign = self.scan_letter()?;
+            self.optional_equals()?;
+            let value = self.scan_int()?;
+            self.fonts[usize::from(id)].set_code(kind, sign, value);
+            return Ok(());
+        }
+        match prim {
+            Prim::PdfNoLigatures => {
+                let id = self.scan_font()?;
+                self.fonts[usize::from(id)].drop_ligatures();
+                Ok(())
+            }
+            Prim::PdfFontExpand => {
+                let id = self.scan_font()?;
+                self.optional_equals()?;
+                let stretch = self.scan_int()?;
+                let shrink = self.scan_int()?;
+                let step = self.scan_int()?;
+                let auto = self.keyword("autoexpand")?;
+                self.fonts[usize::from(id)].expansion = Some(Expansion {
+                    stretch,
+                    shrink,
+                    step,
+                    auto,
+                });
+                self.optional_space()
+            }
+            _ => self.copy_font(prim, global),
+        }
+    }
+
+    /// `\pdfcopyfont` and `\letterspacefont`
+    fn copy_font(&mut self, prim: Prim, global: bool) -> Run<()> {
+        let cs = self.scan_definable()?;
+        let word = match self.names.get(cs) {
+            Some(Name::Word(w)) => w.to_string(),
+            _ => String::new(),
+        };
+        self.values.set_cs(cs, Meaning::Font(0), global);
+        self.optional_equals()?;
+        let from = self.scan_font()?;
+        let mut font = self.font(from).clone();
+        font.made = true;
+        if prim == Prim::LetterSpaceFont {
+            let amount = self.scan_int()?;
+            font.letter_space(amount);
+            if self.keyword("nolig")? {
+                font.drop_ligatures();
+            }
+        }
+        if self.fonts.len() >= MOST_FONTS {
+            return Err(Stop::Limit("fonts"));
+        }
+        let id = u16::try_from(self.fonts.len()).unwrap_or(0);
+        font.cs = self.names.frozen(&word);
+        self.values.set_cs(font.cs, Meaning::Font(id), true);
+        self.fonts.push(font);
+        self.values.set_cs(cs, Meaning::Font(id), global);
+        Ok(())
     }
 
     /// Whether a token can name a font, as after `\the`.

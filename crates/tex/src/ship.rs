@@ -1,14 +1,114 @@
-//! Gives out finished pages.
+//! Gives out finished pages: puts every letter, line and drawing at its place.
 
-use crate::arith::MAX_DIMEN;
+use crate::arith::{MAX_DIMEN, Scaled};
+use crate::canvas::Objects;
+use crate::drawing::{Entry, Picture, Target, Transform};
 use crate::engine::Machine;
 use crate::host::Run;
-use crate::node::{BoxNode, Node, Whatsit};
+use crate::node::{BoxNode, GlueKind, LeaderKind, Node, RUNNING, Rule, Sign, Whatsit};
 use crate::param::at;
+use crate::pdf::{Action, ColorStep, Literal, Object, Pdf, PdfNode, PlaceName};
+use crate::pdf_file::{Dict, Reader, Value, read_dict};
+use crate::script::{Script, Step, points, size};
 use std::rc::Rc;
 
+impl Objects for Pdf {
+    fn value(&self, n: i32) -> Option<Value> {
+        match self.object(n)? {
+            Object::Text {
+                attributes: Some(a),
+                ..
+            } => Some(Value::Dict(read_dict(a))),
+            Object::Text { content, .. } => Reader::new(content.as_bytes(), 0).next(),
+            _ => None,
+        }
+    }
+
+    fn data(&self, n: i32) -> Option<Vec<u8>> {
+        match self.object(n)? {
+            Object::Text { content, .. } => Some(crate::pdf::bytes_of(content)),
+            _ => None,
+        }
+    }
+}
+
+/// A link that was begun and not ended.
+struct OpenLink {
+    size: Rule,
+    target: Target,
+    /// How deep the box lies in which it was begun.
+    level: u32,
+    left: i64,
+}
+
+/// A page, or a box that is kept for later, while it is filled.
+struct Sheet {
+    steps: Vec<Step>,
+    /// The height from which places are counted upwards.
+    height: i64,
+    /// The place to which drawings refer, `y` upwards.
+    origin: (i64, i64),
+    /// Where the next thing goes, `y` downwards.
+    h: i64,
+    v: i64,
+    saved: Vec<(i64, i64)>,
+    link: Option<OpenLink>,
+    level: u32,
+}
+
+/// How deep boxes that are kept for later may use each other.
+const NESTED: u32 = 200;
+
+impl Sheet {
+    /// A place from the origin of the drawings, in points.
+    fn from_origin(&self, h: i64, v: i64) -> [f64; 2] {
+        [
+            points(h - self.origin.0),
+            points(self.height - v - self.origin.1),
+        ]
+    }
+
+    /// Moves the system of the drawings to where the next thing goes.
+    fn move_origin(&mut self) {
+        let [x, y] = self.from_origin(self.h, self.v);
+        self.steps.push(Step::Change(Transform::moved(x, y)));
+        self.origin = (self.h, self.height - self.v);
+    }
+}
+
+fn place_text(name: &PlaceName) -> String {
+    match name {
+        PlaceName::Number(n) => format!("#{n}"),
+        PlaceName::Name(n) => n.clone(),
+    }
+}
+
+/// Where an action leads.
+fn target(action: &Action) -> Target {
+    match action {
+        Action::Page(n, _) => Target::Page(*n),
+        Action::Goto(None, place) => Target::Place(place_text(place)),
+        Action::Goto(Some(file), _) => Target::Other(file.clone()),
+        Action::Thread(place) => Target::Other(place_text(place)),
+        Action::User(text) => {
+            let dict = read_dict(text);
+            let action = dict.get("A").and_then(Value::dict).unwrap_or(&dict);
+            let text_of = |name: &str| match action.get(name) {
+                Some(Value::Text(t)) => Some(String::from_utf8_lossy(t).into_owned()),
+                _ => None,
+            };
+            let kind = action.get("S").and_then(Value::name);
+            match (kind, text_of("URI"), text_of("D")) {
+                (Some("URI"), Some(address), _) => Target::Address(address),
+                (Some("GoTo"), _, Some(place)) => Target::Place(place),
+                _ => Target::Other(text.clone()),
+            }
+        }
+    }
+}
+
 impl Machine<'_> {
-    /// `\shipout`: carries out what waited for the page.
+    /// `\shipout`: carries out what waited for the page and draws it.
     pub fn ship_out(&mut self, page: &Rc<BoxNode>) -> Run<()> {
         let tracing = self.values.int(at::TRACINGOUTPUT) > 0;
         if tracing {
@@ -46,8 +146,7 @@ impl Machine<'_> {
                 self.log_line(&format!("The following box has been deleted:{text}\n\n"))?;
             }
         } else {
-            self.ship_list(&page.list)?;
-            self.page.shipped = self.page.shipped.saturating_add(1);
+            self.draw_page(page, h, v)?;
         }
         if !tracing {
             self.log("]")?;
@@ -56,20 +155,545 @@ impl Machine<'_> {
         Ok(())
     }
 
-    fn ship_list(&mut self, list: &[Node]) -> Run<()> {
+    fn draw_page(&mut self, page: &BoxNode, h: i64, v: i64) -> Run<()> {
+        let left = h + i64::from(self.values.dimen(at::PDFHORIGIN));
+        let top = v + i64::from(self.values.dimen(at::PDFVORIGIN));
+        let given = |given: Scaled, own: i64| if given == 0 { own } else { i64::from(given) };
+        let width = given(
+            self.values.dimen(at::PDFPAGEWIDTH),
+            i64::from(page.width) + 2 * left,
+        );
+        let height = given(
+            self.values.dimen(at::PDFPAGEHEIGHT),
+            i64::from(page.height) + i64::from(page.depth) + 2 * top,
+        );
+        let steps: usize = self.scripts.iter().map(|s| s.steps.len()).sum();
+        self.check_length(steps)?;
+        let mut sheet = Sheet {
+            steps: Vec::new(),
+            height,
+            origin: (0, 0),
+            h: left,
+            v: top + i64::from(page.height),
+            saved: Vec::new(),
+            link: None,
+            level: 0,
+        };
+        for stack in self.pdf.colors.iter().filter(|s| s.page) {
+            sheet.steps.push(Step::Run(stack.now.clone()));
+        }
+        self.draw_box(&mut sheet, page)?;
+        self.scripts.push(Script {
+            width: points(width),
+            height: points(height),
+            resources: Rc::new(self.resources()),
+            steps: sheet.steps,
+        });
+        Ok(())
+    }
+
+    /// Draws a box whose reference point is where the next thing goes.
+    fn draw_box(&mut self, s: &mut Sheet, b: &BoxNode) -> Run<()> {
+        s.level += 1;
+        self.check_length(s.steps.len())?;
+        let (h, v) = (s.h, s.v);
+        if b.vertical {
+            self.draw_column(s, b)?;
+        } else {
+            self.draw_row(s, b)?;
+        }
+        (s.h, s.v) = (h, v);
+        s.level -= 1;
+        Ok(())
+    }
+
+    fn draw_row(&mut self, s: &mut Sheet, b: &BoxNode) -> Run<()> {
+        let (left, line) = (s.h, s.v);
+        if let Some(link) = s.link.as_mut().filter(|l| l.level == s.level) {
+            link.left = left;
+        }
+        let mut glue = Setter::new(b, left);
+        self.draw_row_nodes(s, b, &b.list, &mut glue, line)?;
+        if s.link.as_ref().is_some_and(|l| l.level == s.level) {
+            self.add_link(s, b);
+        }
+        Ok(())
+    }
+
+    fn draw_row_nodes(
+        &mut self,
+        s: &mut Sheet,
+        b: &BoxNode,
+        list: &[Node],
+        glue: &mut Setter,
+        line: i64,
+    ) -> Run<()> {
         for node in list {
+            self.step()?;
             match node {
-                Node::Box(b) => self.ship_list(&b.list)?,
-                Node::Discretionary(d) => self.ship_list(&d.whole)?,
-                Node::Whatsit(what) => self.ship_whatsit(what)?,
+                Node::Char(font, sign) => self.draw_sign(s, *font, *sign),
+                Node::Ligature(l) => self.draw_sign(s, l.font, l.sign),
+                Node::Discretionary(d) => self.draw_row_nodes(s, b, &d.whole, glue, line)?,
+                Node::Box(inner) => {
+                    s.v = line + i64::from(inner.shift);
+                    self.draw_box(s, inner)?;
+                    s.v = line;
+                    s.h += i64::from(inner.width);
+                }
+                Node::Rule(r) => {
+                    let r = Rule {
+                        height: or(r.height, b.height),
+                        depth: or(r.depth, b.depth),
+                        ..*r
+                    };
+                    draw_rule(s, r);
+                    s.h += i64::from(r.width);
+                }
+                Node::Glue(g, kind) => {
+                    let width = glue.width(g);
+                    if let GlueKind::Leaders(kind, what) = kind {
+                        self.draw_leaders(s, b, (*kind, glue.start), what, width)?;
+                        s.v = line;
+                    }
+                    s.h += width;
+                }
+                Node::Kern(w, _) | Node::Math(w, _) => s.h += i64::from(*w),
+                Node::Whatsit(what) => self.draw_whatsit(what)?,
+                Node::Pdf(what) => {
+                    self.draw_pdf(s, b, what)?;
+                    s.h += what.size().map_or(0, |r| i64::from(r.width));
+                }
                 _ => {}
             }
         }
         Ok(())
     }
 
-    fn ship_whatsit(&mut self, what: &Whatsit) -> Run<()> {
-        self.step()?;
+    fn draw_column(&mut self, s: &mut Sheet, b: &BoxNode) -> Run<()> {
+        let left = s.h;
+        s.v -= i64::from(b.height);
+        let mut glue = Setter::new(b, s.v);
+        for node in &b.list {
+            self.step()?;
+            match node {
+                Node::Box(inner) => {
+                    s.v += i64::from(inner.height);
+                    s.h = left + i64::from(inner.shift);
+                    self.draw_box(s, inner)?;
+                    s.h = left;
+                    s.v += i64::from(inner.depth);
+                }
+                Node::Rule(r) => {
+                    let r = Rule {
+                        width: or(r.width, b.width),
+                        ..*r
+                    };
+                    s.v += i64::from(r.height) + i64::from(r.depth);
+                    let whole = Rule {
+                        height: r.height.saturating_add(r.depth),
+                        depth: 0,
+                        ..r
+                    };
+                    draw_rule(s, whole);
+                }
+                Node::Glue(g, kind) => {
+                    let height = glue.width(g);
+                    if let GlueKind::Leaders(kind, what) = kind {
+                        self.draw_leaders_down(s, b, (*kind, glue.start), what, height)?;
+                        s.h = left;
+                    }
+                    s.v += height;
+                }
+                Node::Kern(w, _) => s.v += i64::from(*w),
+                Node::Whatsit(what) => self.draw_whatsit(what)?,
+                Node::Pdf(what) => {
+                    let size = what.size();
+                    s.v += size.map_or(0, |r| i64::from(r.height));
+                    self.draw_pdf(s, b, what)?;
+                    s.v += size.map_or(0, |r| i64::from(r.depth));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn draw_sign(&mut self, s: &mut Sheet, font: u16, sign: char) {
+        let Some(extent) = self.font(font).extent(sign) else {
+            return;
+        };
+        if let Ok(code) = u8::try_from(u32::from(sign)) {
+            let at = s.from_origin(s.h, s.v);
+            self.draw_letter(&mut s.steps, font, code, at);
+        }
+        s.h += i64::from(extent.width);
+    }
+
+    /// Repeats a box or a rule in a row, in the given width.
+    fn draw_leaders(
+        &mut self,
+        s: &mut Sheet,
+        b: &BoxNode,
+        (kind, zero): (LeaderKind, i64),
+        what: &Node,
+        width: i64,
+    ) -> Run<()> {
+        let start = s.h;
+        match what {
+            Node::Rule(r) => draw_rule(
+                s,
+                Rule {
+                    width: i32::try_from(width).unwrap_or(0),
+                    height: or(r.height, b.height),
+                    depth: or(r.depth, b.depth),
+                },
+            ),
+            Node::Box(inner) if inner.width > 0 && width > 0 => {
+                let own = i64::from(inner.width);
+                // A small difference makes up for mistakes of rounding.
+                let width = width + 10;
+                let end = start + width;
+                let line = s.v;
+                let (first, step) = leader_places(kind, start, zero, width, own);
+                s.h = first;
+                while s.h + own <= end {
+                    self.step()?;
+                    s.v = line + i64::from(inner.shift);
+                    self.draw_box(s, inner)?;
+                    s.v = line;
+                    s.h += step;
+                }
+            }
+            _ => {}
+        }
+        s.h = start;
+        Ok(())
+    }
+
+    /// The same downwards.
+    fn draw_leaders_down(
+        &mut self,
+        s: &mut Sheet,
+        b: &BoxNode,
+        (kind, zero): (LeaderKind, i64),
+        what: &Node,
+        height: i64,
+    ) -> Run<()> {
+        let (left, start) = (s.h, s.v);
+        match what {
+            Node::Rule(r) => {
+                s.v += height;
+                let rule = Rule {
+                    width: or(r.width, b.width),
+                    height: i32::try_from(height).unwrap_or(0),
+                    depth: 0,
+                };
+                draw_rule(s, rule);
+            }
+            Node::Box(inner) => {
+                let own = i64::from(inner.height) + i64::from(inner.depth);
+                if own > 0 && height > 0 {
+                    let height = height + 10;
+                    let end = start + height;
+                    let (first, step) = leader_places(kind, start, zero, height, own);
+                    let mut top = first;
+                    while top + own <= end {
+                        self.step()?;
+                        s.v = top + i64::from(inner.height);
+                        s.h = left + i64::from(inner.shift);
+                        self.draw_box(s, inner)?;
+                        top += step;
+                    }
+                }
+            }
+            _ => {}
+        }
+        (s.h, s.v) = (left, start);
+        Ok(())
+    }
+
+    fn draw_whatsit(&mut self, what: &Whatsit) -> Run<()> {
         self.write_out(what)
+    }
+
+    fn resources(&self) -> Dict {
+        let text = self.values.toks(at::PDFPAGERESOURCES);
+        text.map_or(Dict::default(), |t| read_dict(&self.list_text(&t)))
+    }
+
+    /// Carries out a whatsit of pdfTeX; `b` is the box around it.
+    fn draw_pdf(&mut self, s: &mut Sheet, b: &BoxNode, what: &PdfNode) -> Run<()> {
+        match what {
+            PdfNode::Literal(mode, text) => {
+                if *mode == Literal::Here {
+                    s.move_origin();
+                }
+                s.steps.push(Step::Run(text.clone()));
+            }
+            PdfNode::Color(n, step, text) => self.draw_color(s, *n, *step, text),
+            PdfNode::Matrix(text) => {
+                s.move_origin();
+                s.steps.push(Step::Run(format!("{text} 0 0 cm")));
+            }
+            PdfNode::Save => {
+                s.move_origin();
+                s.saved.push(s.origin);
+                s.steps.push(Step::Save);
+            }
+            PdfNode::Restore => {
+                if let Some(origin) = s.saved.pop() {
+                    s.steps.push(Step::Restore);
+                    s.origin = origin;
+                }
+            }
+            PdfNode::SavePos => {
+                self.pdf.saved = (size(s.h), size(s.height - s.v));
+            }
+            PdfNode::Form(n, size) => self.draw_form(s, *n, *size)?,
+            PdfNode::Image(n, size) => self.draw_image(s, *n, *size),
+            PdfNode::StartLink(size, _, action) => {
+                s.link = Some(OpenLink {
+                    size: *size,
+                    target: target(action),
+                    level: s.level,
+                    left: s.h,
+                });
+            }
+            PdfNode::EndLink => {
+                self.add_link(s, b);
+                s.link = None;
+            }
+            PdfNode::Place(name, ..) => {
+                let at = s.from_origin(s.h, s.v);
+                s.steps.push(Step::Place(place_text(name), at));
+            }
+            PdfNode::RefObject(_) | PdfNode::Annotation(..) | PdfNode::Other(_) => {}
+        }
+        Ok(())
+    }
+
+    fn draw_color(&mut self, s: &mut Sheet, n: i32, step: ColorStep, text: &str) {
+        let stack = usize::try_from(n)
+            .ok()
+            .and_then(|n| self.pdf.colors.get_mut(n));
+        let Some(stack) = stack else {
+            return;
+        };
+        match step {
+            ColorStep::Set => stack.now = text.to_string(),
+            ColorStep::Push => {
+                let below = std::mem::replace(&mut stack.now, text.to_string());
+                stack.below.push(below);
+            }
+            ColorStep::Pop => {
+                if let Some(below) = stack.below.pop() {
+                    stack.now = below;
+                }
+            }
+            ColorStep::Current => {}
+        }
+        s.steps.push(Step::Run(stack.now.clone()));
+    }
+
+    /// Draws a box of `\pdfxform`.
+    fn draw_form(&mut self, s: &mut Sheet, n: i32, size: Rule) -> Run<()> {
+        let Some(Object::Form { content, resources }) = self.pdf.object(n) else {
+            return Ok(());
+        };
+        let (content, resources) = (content.clone(), resources.clone());
+        if s.level > NESTED {
+            return Ok(());
+        }
+        let [x, y] = s.from_origin(s.h, s.v + i64::from(size.depth));
+        let whole = i64::from(size.height) + i64::from(size.depth);
+        let old = (s.h, s.v, s.origin, s.height, std::mem::take(&mut s.saved));
+        let link = s.link.take();
+        // The move belongs to the part, so that its end takes it back.
+        s.steps.push(Step::Save);
+        s.steps.push(Step::Change(Transform::moved(x, y)));
+        let area = [0.0, 0.0, points(size.width), points(whole)];
+        s.steps.push(Step::Begin(resources, area));
+        s.origin = (0, 0);
+        s.height = whole;
+        s.h = 0;
+        s.v = i64::from(size.height);
+        s.level += NESTED / 20;
+        self.draw_box(s, &content)?;
+        s.level -= NESTED / 20;
+        s.steps.push(Step::End);
+        s.steps.push(Step::Restore);
+        (s.h, s.v, s.origin, s.height, s.saved) = old;
+        s.link = link;
+        Ok(())
+    }
+
+    fn draw_image(&mut self, s: &mut Sheet, n: i32, size: Rule) {
+        let Some(Object::Image(image)) = self.pdf.object(n) else {
+            return;
+        };
+        let (name, page) = (image.name.clone(), image.page);
+        let [x, y] = s.from_origin(s.h, s.v + i64::from(size.depth));
+        let width = points(size.width);
+        let height = points(i64::from(size.height) + i64::from(size.depth));
+        let at = Transform([width, 0.0, 0.0, height, x, y]);
+        let (is_document, place) = match self.pictures.get(&name) {
+            Some(found) => *found,
+            None => {
+                let Some(content) = self.host.read(&name) else {
+                    return;
+                };
+                let found = if content.starts_with(b"%PDF") {
+                    self.documents.push(content);
+                    (true, self.documents.len() - 1)
+                } else {
+                    self.drawing.pictures.push(Picture {
+                        name: name.clone(),
+                        content: Rc::from(content),
+                    });
+                    (false, self.drawing.pictures.len() - 1)
+                };
+                self.pictures.insert(name, found);
+                found
+            }
+        };
+        s.steps.push(if is_document {
+            Step::Document(place, page, at)
+        } else {
+            Step::Picture(place, at)
+        });
+    }
+
+    /// The area of the open link up to here.
+    fn add_link(&mut self, s: &mut Sheet, b: &BoxNode) {
+        let Some(link) = &s.link else {
+            return;
+        };
+        let more = i64::from(self.values.dimen(at::PDFLINKMARGIN));
+        let (height, depth) = (or(link.size.height, b.height), or(link.size.depth, b.depth));
+        let right = if link.size.width == RUNNING {
+            s.h
+        } else {
+            link.left + i64::from(link.size.width)
+        };
+        let corner = |h: i64, v: i64| s.from_origin(h, v);
+        let (left, top) = (link.left - more, s.v - i64::from(height) - more);
+        let (right, bottom) = (right + more, s.v + i64::from(depth) + more);
+        let corners = [
+            corner(left, top),
+            corner(right, top),
+            corner(left, bottom),
+            corner(right, bottom),
+        ];
+        let target = link.target.clone();
+        s.steps.push(Step::Link(corners, target));
+    }
+
+    /// Puts the entries of the table of contents into the drawing, with how deep they lie.
+    pub fn finish_outline(&mut self) {
+        let mut open: Vec<i64> = Vec::new();
+        for entry in &self.pdf.outline {
+            while open.last() == Some(&0) {
+                open.pop();
+            }
+            self.drawing.outline.push(Entry {
+                title: outline_text(&entry.title),
+                target: target(&entry.action),
+                level: open.len(),
+            });
+            if let Some(rest) = open.last_mut() {
+                *rest -= 1;
+            }
+            if entry.count != 0 {
+                open.push(i64::from(entry.count).abs());
+            }
+        }
+    }
+}
+
+/// The words of a title, which may stand in the signs of a string of a PDF file.
+fn outline_text(title: &str) -> String {
+    let text = format!("({title})");
+    let Some(Value::Text(bytes)) = Reader::new(&crate::pdf::bytes_of(&text), 0).next() else {
+        return title.to_string();
+    };
+    match bytes.strip_prefix(&[0xFE, 0xFF]) {
+        Some(rest) => {
+            let pairs: Vec<u16> = rest
+                .chunks_exact(2)
+                .map(|p| u16::from_be_bytes([p[0], p[1]]))
+                .collect();
+            String::from_utf16_lossy(&pairs)
+        }
+        None => String::from_utf8_lossy(&bytes).into_owned(),
+    }
+}
+
+/// A size, or that of the box if the rule reaches to its edge.
+fn or(size: Scaled, of_box: Scaled) -> Scaled {
+    if size == RUNNING { of_box } else { size }
+}
+
+fn draw_rule(s: &mut Sheet, r: Rule) {
+    let height = i64::from(r.height) + i64::from(r.depth);
+    if height > 0 && r.width > 0 {
+        let [x, y] = s.from_origin(s.h, s.v + i64::from(r.depth));
+        let size = [x, y, points(r.width), points(height)];
+        s.steps.push(Step::Rule(size));
+    }
+}
+
+/// Where the first of several boxes begins, and how far the next one is.
+fn leader_places(kind: LeaderKind, start: i64, zero: i64, room: i64, own: i64) -> (i64, i64) {
+    let (count, rest) = (room / own, room % own);
+    match kind {
+        LeaderKind::Aligned => {
+            let first = zero + own * ((start - zero) / own);
+            (if first < start { first + own } else { first }, own)
+        }
+        LeaderKind::Centered => (start + rest / 2, own),
+        LeaderKind::Expanded => {
+            let gap = (2 * rest + count + 1) / (2 * count + 2);
+            (start + (rest - (count - 1) * gap) / 2, own + gap)
+        }
+    }
+}
+
+/// Gives the spaces of a box the size that they were set to.
+struct Setter {
+    /// The edge of the box, from which aligned boxes are counted.
+    start: i64,
+    sign: Sign,
+    order: u8,
+    ratio: f64,
+    sum: f64,
+    given: i64,
+}
+
+impl Setter {
+    fn new(b: &BoxNode, start: i64) -> Setter {
+        Setter {
+            start,
+            sign: b.sign,
+            order: b.order,
+            ratio: b.ratio,
+            sum: 0.0,
+            given: 0,
+        }
+    }
+
+    fn width(&mut self, g: &crate::arith::Glue) -> i64 {
+        let before = self.given;
+        match self.sign {
+            Sign::Stretching if g.stretch_order == self.order => {
+                self.sum += f64::from(g.stretch);
+            }
+            Sign::Shrinking if g.shrink_order == self.order => self.sum -= f64::from(g.shrink),
+            _ => return i64::from(g.width),
+        }
+        let value = (self.ratio * self.sum).clamp(-1e9, 1e9).round();
+        #[expect(clippy::cast_possible_truncation, reason = "it is below 1e9")]
+        let value = value as i64;
+        self.given = value;
+        i64::from(g.width) + value - before
     }
 }

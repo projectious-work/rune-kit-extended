@@ -181,12 +181,21 @@ impl Machine<'_> {
                 self.show_list(&d.before, '.', view);
                 self.show_list(&d.after, '|', view);
             }
+            Node::Pdf(p) => {
+                let text = self.printed(&crate::pdf::node_text(p));
+                view.out.push_str(&text);
+            }
             Node::Whatsit(w) => view.out.push_str(&self.whatsit_text(w)),
             Node::Glue(glue, kind) => self.show_glue(glue, kind, view),
             Node::Kern(w, kind) => view.out.push_str(&match kind {
                 KernKind::Font => format!("\\kern{}", scaled_text(*w)),
                 KernKind::Explicit => format!("\\kern {}", scaled_text(*w)),
                 KernKind::Mu => format!("\\mkern{}mu", scaled_text(*w)),
+                KernKind::Margin(left) => format!(
+                    "\\kern{} ({} margin)",
+                    scaled_text(*w),
+                    if *left { "left" } else { "right" }
+                ),
                 KernKind::Accent => format!("\\kern {} (for accent)", scaled_text(*w)),
             }),
             Node::Insert(i) => {
@@ -401,7 +410,8 @@ impl Machine<'_> {
                 | Node::Insert(_)
                 | Node::Mark(..)
                 | Node::Adjust(_)
-                | Node::Whatsit(_) => {
+                | Node::Whatsit(_)
+                | Node::Pdf(_) => {
                     out.push_str("[]");
                 }
                 Node::Rule(_) => out.push('|'),

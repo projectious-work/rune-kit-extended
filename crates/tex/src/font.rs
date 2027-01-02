@@ -28,10 +28,19 @@ struct Sign {
     rest: u8,
 }
 
+/// The places of the numbers in `codes`.
+pub(crate) const LEFT: usize = 0;
+pub(crate) const RIGHT: usize = 1;
+pub(crate) const EXPANSION: usize = 2;
+const TAG: usize = 3;
+
+#[derive(Clone)]
 pub(crate) struct Font {
     /// The control sequence that was made for it.
     pub cs: Cs,
     pub name: String,
+    /// The name of its file.
+    pub file: String,
     pub size: Scaled,
     pub design: Scaled,
     first: u32,
@@ -46,6 +55,25 @@ pub(crate) struct Font {
     /// The sign that stands for the edge of a word, and where its program begins.
     pub edge: Option<u8>,
     edge_start: Option<usize>,
+    /// The numbers of pdfTeX for each sign; nothing as long as all are the usual ones.
+    codes: [Option<Box<[i32; 256]>>; 9],
+    /// Whether pdfTeX made it from another one, so that it is a font of its own.
+    pub made: bool,
+    /// How far it may be made wider and narrower.
+    pub expansion: Option<Expansion>,
+    /// How much space `\letterspacefont` put around each sign.
+    pub spaced: Scaled,
+    /// How much wider it is than the font it comes from, in thousandths.
+    pub wider: i32,
+}
+
+/// The bounds of `\pdffontexpand`, in thousandths.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Expansion {
+    pub stretch: i32,
+    pub shrink: i32,
+    pub step: i32,
+    pub auto: bool,
 }
 
 /// Reads numbers of two and four bytes, never beyond the end.
@@ -88,6 +116,7 @@ impl Font {
         Font {
             cs,
             name: "nullfont".to_string(),
+            file: String::new(),
             size: 0,
             design: 0,
             first: 1,
@@ -100,6 +129,11 @@ impl Font {
             edge: None,
             edge_start: None,
             recipes: Vec::new(),
+            codes: Default::default(),
+            made: false,
+            expansion: None,
+            wider: 0,
+            spaced: 0,
         }
     }
 
@@ -182,6 +216,7 @@ impl Font {
         let font = Font {
             cs,
             name: name.to_string(),
+            file: name.to_string(),
             size,
             design,
             first: u32::try_from(bc).ok()?,
@@ -194,6 +229,11 @@ impl Font {
             edge,
             edge_start,
             recipes,
+            codes: Default::default(),
+            made: false,
+            expansion: None,
+            wider: 0,
+            spaced: 0,
         };
         font.is_sound().then_some(font)
     }
@@ -259,6 +299,61 @@ impl Font {
             }
             false
         })
+    }
+
+    /// A number that pdfTeX keeps for a sign: how far it goes into the margin, and the like.
+    pub fn code(&self, kind: usize, c: char) -> i32 {
+        if kind == TAG {
+            return match self.tag(c).0 {
+                0 => 0,
+                n => 1 << (n - 1),
+            };
+        }
+        let usual = if kind == EXPANSION { 1000 } else { 0 };
+        let codes = self.codes.get(kind).and_then(Option::as_ref);
+        codes.map_or(usual, |l| {
+            l.get(u32::from(c) as usize).copied().unwrap_or(usual)
+        })
+    }
+
+    pub fn set_code(&mut self, kind: usize, c: char, value: i32) {
+        if kind == TAG {
+            // The bits that are not given are taken away.
+            let index = u32::from(c).checked_sub(self.first);
+            if let Some(s) = index.and_then(|i| self.signs.get_mut(i as usize))
+                && s.tag > 0
+                && value & (1 << (s.tag - 1)) != 0
+            {
+                s.tag = 0;
+            }
+            return;
+        }
+        let usual = if kind == EXPANSION { 1000 } else { 0 };
+        if let Some(codes) = self.codes.get_mut(kind) {
+            let codes = codes.get_or_insert_with(|| Box::new([usual; 256]));
+            if let Some(place) = codes.get_mut(u32::from(c) as usize) {
+                *place = value.clamp(-1000, 1000);
+            }
+        }
+    }
+
+    /// Takes away all ligatures and kerns.
+    pub fn drop_ligatures(&mut self) {
+        for s in self.signs.iter_mut().filter(|s| s.tag == 1) {
+            s.tag = 0;
+        }
+        self.edge_start = None;
+    }
+
+    /// Puts space around each sign, in thousandths of the size.
+    pub fn letter_space(&mut self, amount: i32) {
+        let quad = i64::from(self.param(6));
+        let more = i32::try_from(quad * i64::from(amount) / 1000).unwrap_or(0);
+        for s in &mut self.signs {
+            s.extent.width = s.extent.width.wrapping_add(more);
+        }
+        self.spaced = more;
+        self.name = format!("{}{amount:+}ls", self.name);
     }
 
     /// What happens between two signs. No left sign is the edge of the word.

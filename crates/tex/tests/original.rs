@@ -4,7 +4,7 @@
 //! `\show` and `\showbox` give. `ligtest.tfm` is a font of our own with every kind of ligature, made from
 //! `ligtest.pl`; the others are the original files of Computer Modern.
 
-use rune_kit_extended_tex::{Clock, Host, Limits, Outcome, Stop, run};
+use rune_kit_extended_tex::{Clock, Host, Job, Limits, Outcome, Stop, run};
 use std::collections::HashMap;
 
 struct Files(HashMap<String, Vec<u8>>);
@@ -48,7 +48,14 @@ fn start(source: &str, job: &str, limits: Limits) -> Outcome {
     ];
     let files = all.map(|(name, content)| (name.to_string(), content.to_vec()));
     let mut files = Files(HashMap::from(files));
-    run(&mut files, source.as_bytes(), job, CLOCK, limits)
+    let job = Job {
+        source: source.as_bytes(),
+        name: job,
+        clock: CLOCK,
+        limits,
+        bytes: false,
+    };
+    run(&mut files, &job)
 }
 
 /// How the lines begin that are compared.
@@ -200,9 +207,12 @@ fn broken_text_does_not_stop_the_program() {
     start("\\", "slash", small());
     run(
         &mut Files(HashMap::new()),
-        &[b'\\', 0xFF, 0xC3, b'\n', 0x80],
-        "bytes",
-        CLOCK,
-        small(),
+        &Job {
+            source: &[b'\\', 0xFF, 0xC3, b'\n', 0x80],
+            name: "bytes",
+            clock: CLOCK,
+            limits: small(),
+            bytes: false,
+        },
     );
 }

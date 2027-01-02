@@ -102,7 +102,11 @@ impl Machine<'_> {
         if let Target::File(n) = target {
             self.count_output(text.len() + 1)?;
             if let Some(Some((_, content))) = self.streams.output.get_mut(n) {
-                content.extend(text.as_bytes());
+                if self.bytes {
+                    content.extend(crate::pdf::bytes_of(&text));
+                } else {
+                    content.extend(text.as_bytes());
+                }
                 content.push(b'\n');
                 return Ok(());
             }

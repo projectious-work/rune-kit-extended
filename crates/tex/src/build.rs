@@ -320,7 +320,7 @@ impl Machine<'_> {
 
     /// `\hrule` or `\vrule` with its sizes.
     pub fn scan_rule(&mut self, prim: Prim) -> Run<Rule> {
-        let mut rule = if prim == Prim::VRule {
+        let rule = if prim == Prim::VRule {
             Rule {
                 width: DEFAULT_RULE,
                 height: RUNNING,
@@ -333,6 +333,11 @@ impl Machine<'_> {
                 depth: 0,
             }
         };
+        self.scan_sizes(rule)
+    }
+
+    /// The sizes after `width`, `height` and `depth`, in place of the given ones.
+    pub fn scan_sizes(&mut self, mut rule: Rule) -> Run<Rule> {
         loop {
             if self.keyword("width")? {
                 rule.width = self.scan_dimen()?;

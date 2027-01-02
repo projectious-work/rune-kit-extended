@@ -114,6 +114,7 @@ impl Machine<'_> {
             Node::Box(b) => b.width,
             Node::Unset(u) => u.b.width,
             Node::Rule(r) => r.width.max(0),
+            Node::Pdf(p) => p.size().map_or(0, |r| r.width),
             Node::Kern(w, _) | Node::Math(w, _) => *w,
             _ => 0,
         }
@@ -132,6 +133,7 @@ impl Machine<'_> {
             Node::Box(b) => (b.width, b.height - b.shift, b.depth + b.shift),
             Node::Unset(u) => (u.b.width, u.b.height, u.b.depth),
             Node::Rule(r) => (r.width, rule_or_zero(r.height), rule_or_zero(r.depth)),
+            Node::Pdf(p) => p.size().map_or((0, 0, 0), |r| (r.width, r.height, r.depth)),
             Node::Kern(w, _) | Node::Math(w, _) => (*w, 0, 0),
             _ => (0, 0, 0),
         }
@@ -207,6 +209,13 @@ impl Machine<'_> {
                     total = total.wrapping_add(d.wrapping_add(r.height));
                     d = r.depth;
                     inner_width = rule_or_zero(r.width);
+                }
+                Node::Pdf(p) => {
+                    if let Some(r) = p.size() {
+                        total = total.wrapping_add(d.wrapping_add(r.height));
+                        d = r.depth;
+                        inner_width = r.width;
+                    }
                 }
                 Node::Glue(glue, kind) => {
                     total = total.wrapping_add(d.wrapping_add(glue.width));

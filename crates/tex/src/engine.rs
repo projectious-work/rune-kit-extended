@@ -1,18 +1,23 @@
 //! The state of a run, in one place, and the changes that a group takes back at its end.
 
+use crate::Job;
 use crate::align::Align;
 use crate::arith::{Glue, Scaled};
 use crate::condition::Condition;
+use crate::drawing::Drawing;
 use crate::font::Font;
 use crate::host::{Clock, Host, Limits, Run, Stop};
 use crate::hyphen::Hyphens;
 use crate::input::{Input, LongState, Status};
+use crate::letters::Letters;
 use crate::list::{List, Pending};
 use crate::meaning::{Kind, Macro, Meaning};
 use crate::node::BoxNode;
 use crate::page::Page;
 use crate::param::{DIMEN_NAMES, GLUE_NAMES, INT_NAMES, MU_NAMES, REGISTERS, TOKS_NAMES, at};
+use crate::pdf::Pdf;
 use crate::prim::{PRIMS, Prim};
+use crate::script::Script;
 use crate::table::{Level, Table};
 use crate::token::{Cs, Names, Token, Tokens, cat, frozen};
 use crate::write::Streams;
@@ -492,11 +497,27 @@ pub(crate) struct Machine<'h> {
     pub magnified: Option<i32>,
     pub streams: Streams,
     pub clock: Clock,
+    pub pdf: Pdf,
+    pub letters: Letters,
+    /// The steps of the finished pages.
+    pub scripts: Vec<Script>,
+    /// The picture files that are PDF files, and the places of all.
+    pub documents: Vec<Vec<u8>>,
+    pub pictures: crate::script::Names,
+    /// What the program around the engine gets.
+    pub drawing: Drawing,
+    /// The files that were wanted and not there.
+    pub missing: Vec<String>,
+    /// Whether each byte of a file is a sign of its own.
+    pub bytes: bool,
+    /// How many names between `\csname` and `\endcsname` are being read.
+    pub names_open: usize,
     pub job: String,
 }
 
 impl<'h> Machine<'h> {
-    pub fn new(host: &'h mut dyn Host, limits: Limits, clock: Clock, job: &str) -> Machine<'h> {
+    pub fn new(host: &'h mut dyn Host, job: &Job) -> Machine<'h> {
+        let Job { limits, clock, .. } = *job;
         let mut m = Machine {
             host,
             limits,
@@ -530,8 +551,17 @@ impl<'h> Machine<'h> {
             may_set_box: true,
             magnified: None,
             streams: Streams::default(),
-            job: job.to_string(),
+            job: job.name.to_string(),
             clock,
+            pdf: Pdf::default(),
+            letters: Letters::default(),
+            scripts: Vec::new(),
+            documents: Vec::new(),
+            pictures: crate::script::Names::new(),
+            drawing: Drawing::default(),
+            missing: Vec::new(),
+            bytes: job.bytes,
+            names_open: 0,
         };
         m.name_primitives();
         for (index, value) in [
@@ -540,6 +570,7 @@ impl<'h> Machine<'h> {
             (at::PDFMAJORVERSION, 1),
             (at::PDFCOMPRESSLEVEL, 9),
             (at::PDFDECIMALDIGITS, 3),
+            (at::PDFIMAGERESOLUTION, 72),
             (at::TOLERANCE, 10_000),
             (at::HANGAFTER, 1),
             (at::MAXDEADCYCLES, 25),
@@ -555,11 +586,31 @@ impl<'h> Machine<'h> {
         for (index, value) in [
             (at::PDFHORIGIN, INCH),
             (at::PDFVORIGIN, INCH),
+            (at::PDFIGNOREDDIMEN, -1000 * crate::arith::UNITY),
+            (at::PDFEACHLINEHEIGHT, -1000 * crate::arith::UNITY),
+            (at::PDFEACHLINEDEPTH, -1000 * crate::arith::UNITY),
+            (at::PDFFIRSTLINEHEIGHT, -1000 * crate::arith::UNITY),
+            (at::PDFLASTLINEDEPTH, -1000 * crate::arith::UNITY),
             (at::PDFPXDIMEN, (INCH + 36) / 72),
         ] {
             m.values.set_dimen(index, value, true);
         }
         m
+    }
+
+    /// Reads a file, and remembers it if it is not there.
+    pub fn read_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        let content = self.host.read(name);
+        if content.is_none() {
+            self.missing(name);
+        }
+        content
+    }
+
+    pub fn missing(&mut self, name: &str) {
+        if self.missing.len() < 1000 && !self.missing.iter().any(|m| m == name) {
+            self.missing.push(name.to_string());
+        }
     }
 
     fn name_primitives(&mut self) {

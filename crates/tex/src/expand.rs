@@ -4,9 +4,10 @@ use crate::engine::Machine;
 use crate::host::{Run, Stop};
 use crate::input::{LongState, Status};
 use crate::meaning::{Macro, Meaning};
-use crate::prim::Prim;
+use crate::pdf;
+use crate::prim::{Prim, find_prim};
 use crate::show::text_tokens;
-use crate::token::{Cs, Token, Tokens, cat, frozen};
+use crate::token::{Cs, Name, Token, Tokens, cat, frozen};
 use std::rc::Rc;
 
 /// How deep commands may expand in each other, which uses the stack of the program.
@@ -96,6 +97,19 @@ impl Machine<'_> {
                 let tokens = self.scan_text(true)?;
                 self.push_list(tokens)
             }
+            Prim::PdfPrimitive => {
+                let status = std::mem::replace(&mut self.status, Status::Normal);
+                self.next()?;
+                self.status = status;
+                match self.named_prim() {
+                    Some(own) => {
+                        let cs = self.names.frozen(own.name());
+                        self.values.set_cs(cs, Meaning::Prim(own), true);
+                        self.back(Token::control(cs))
+                    }
+                    None => self.back_input(),
+                }
+            }
             Prim::Input => self.input_file(),
             Prim::EndInput => {
                 if let Some(file) = self.input.file_mut() {
@@ -180,6 +194,7 @@ impl Machine<'_> {
                 content.map_or_else(String::new, |c| c.len().to_string())
             }
             Prim::PdfRevision => "25".to_string(),
+            p if p.is_pdf_text() => self.pdf_text(p)?,
             Prim::CreationDate => {
                 let c = self.clock;
                 format!(
@@ -195,9 +210,93 @@ impl Machine<'_> {
         })
     }
 
+    /// The command that the name read last had at the beginning.
+    pub fn named_prim(&self) -> Option<Prim> {
+        match self.names.get(self.tok.as_control()?)? {
+            Name::Word(w) => find_prim(w),
+            _ => None,
+        }
+    }
+
+    /// The commands of pdfTeX that give a text.
+    fn pdf_text(&mut self, prim: Prim) -> Run<String> {
+        Ok(match prim {
+            Prim::PdfTexBanner => {
+                "This is pdfTeX, Version 3.141592653-2.6-1.40.25 (rune-kit-extended)".to_string()
+            }
+            Prim::PdfEscapeString => pdf::escape_string(&self.scan_string()?),
+            Prim::PdfEscapeName => pdf::escape_name(&self.scan_string()?),
+            Prim::PdfEscapeHex => pdf::hex(&pdf::bytes_of(&self.scan_string()?)),
+            Prim::PdfUnescapeHex => pdf::from_hex(&self.scan_string()?),
+            Prim::PdfMdFiveSum => {
+                let file = self.keyword("file")?;
+                let text = self.scan_string()?;
+                if !file {
+                    return Ok(pdf::hex(&pdf::md5(&pdf::bytes_of(&text))));
+                }
+                let content = self.host.read(&text);
+                content.map_or_else(String::new, |c| pdf::hex(&pdf::md5(&c)))
+            }
+            Prim::PdfFileDump => {
+                let mut part = [0, 0];
+                for (place, word) in [(0, "offset"), (1, "length")] {
+                    if self.keyword(word)? {
+                        part[place] = usize::try_from(self.scan_int()?).unwrap_or(0);
+                    }
+                }
+                let name = self.scan_string()?;
+                let content = self.host.read(&name).unwrap_or_default();
+                let end = part[0].saturating_add(part[1]).min(content.len());
+                content.get(part[0]..end).map_or_else(String::new, pdf::hex)
+            }
+            Prim::PdfFileModDate => {
+                let name = self.scan_string()?;
+                if self.host.read(&name).is_none() {
+                    return Ok(String::new());
+                }
+                // The program around the engine does not tell when a file was changed.
+                self.converted(Prim::CreationDate)?
+            }
+            Prim::PdfUniformDeviate => {
+                let n = self.scan_int()?;
+                self.uniform_deviate(n).to_string()
+            }
+            Prim::PdfNormalDeviate => self.normal_deviate().to_string(),
+            Prim::PdfFontName | Prim::PdfFontObjNum => self.scan_font()?.to_string(),
+            Prim::PdfFontSize => {
+                let font = self.scan_font()?;
+                format!("{}pt", crate::arith::scaled_text(self.font(font).size))
+            }
+            Prim::PdfInsertHt => {
+                let class = self.scan_register()?;
+                let height = self.values.get_box(class).map_or(0, |b| b.height);
+                format!("{}pt", crate::arith::scaled_text(height))
+            }
+            Prim::PdfPageRef | Prim::PdfXFormName => self.scan_int()?.to_string(),
+            Prim::PdfXImageBBox => {
+                self.scan_int()?;
+                self.scan_int()?;
+                "0.0pt".to_string()
+            }
+            Prim::PdfColorStackInit => self.new_color_stack()?.to_string(),
+            Prim::LeftMarginKern | Prim::RightMarginKern => {
+                let n = self.scan_register()?;
+                let b = self.values.get_box(n).filter(|b| !b.vertical);
+                let Some(b) = b else {
+                    self.error("pdfTeX error (marginkern): a non-empty hbox expected")?;
+                    return Ok("0pt".to_string());
+                };
+                let size = self.margin_kern(&b, prim == Prim::LeftMarginKern);
+                format!("{}pt", crate::arith::scaled_text(size))
+            }
+            _ => String::new(),
+        })
+    }
+
     /// The text up to `\endcsname`; nothing if a file ended before.
     pub fn scan_name(&mut self) -> Run<Option<String>> {
         let mut name = String::new();
+        self.names_open += 1;
         loop {
             self.next_expanded()?;
             match self.tok.as_sign() {
@@ -208,6 +307,7 @@ impl Machine<'_> {
                 return Err(Stop::Limit("the length of a name"));
             }
         }
+        self.names_open -= 1;
         if !self.now.is(Prim::EndCsName) {
             let escape = self.escape();
             self.error(&format!("Missing {escape}endcsname inserted"))?;

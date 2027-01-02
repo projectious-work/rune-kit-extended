@@ -55,6 +55,98 @@ pub(crate) enum Prim {
     FileSize,
     PdfRevision,
     CreationDate,
+    PdfTexBanner,
+    PdfEscapeString,
+    PdfEscapeName,
+    PdfEscapeHex,
+    PdfUnescapeHex,
+    PdfMdFiveSum,
+    PdfFileModDate,
+    PdfFileDump,
+    PdfUniformDeviate,
+    PdfNormalDeviate,
+    PdfFontName,
+    PdfFontObjNum,
+    PdfFontSize,
+    PdfInsertHt,
+    PdfPageRef,
+    PdfXFormName,
+    PdfXImageBBox,
+    PdfColorStackInit,
+    LeftMarginKern,
+    RightMarginKern,
+    PdfPrimitive,
+    PdfLastObj,
+    PdfLastXForm,
+    PdfLastXImage,
+    PdfLastXImagePages,
+    PdfLastXImageColorDepth,
+    PdfLastAnnot,
+    PdfLastLink,
+    PdfLastXPos,
+    PdfLastYPos,
+    PdfRetVal,
+    PdfElapsedTime,
+    PdfRandomSeed,
+    PdfLiteral,
+    PdfColorStack,
+    PdfSetMatrix,
+    PdfSave,
+    PdfRestore,
+    PdfSavePos,
+    PdfObj,
+    PdfXForm,
+    PdfXImage,
+    PdfRefObj,
+    PdfRefXForm,
+    PdfRefXImage,
+    PdfAnnot,
+    PdfStartLink,
+    PdfEndLink,
+    PdfDest,
+    PdfOutline,
+    PdfInfo,
+    PdfCatalog,
+    PdfNames,
+    PdfTrailer,
+    PdfTrailerId,
+    PdfFontAttr,
+    PdfIncludeChars,
+    PdfMapFile,
+    PdfMapLine,
+    PdfGlyphToUnicode,
+    PdfNoBuiltinToUnicode,
+    PdfResetTimer,
+    PdfSetRandomSeed,
+    PdfSnapRefPoint,
+    PdfSnapY,
+    PdfSnapYComp,
+    PdfInterwordSpaceOn,
+    PdfInterwordSpaceOff,
+    PdfFakeSpace,
+    PdfRunningLinkOn,
+    PdfRunningLinkOff,
+    PdfThread,
+    PdfStartThread,
+    PdfEndThread,
+    QuitVMode,
+    PdfNoLigatures,
+    PdfFontExpand,
+    PdfCopyFont,
+    LetterSpaceFont,
+    LpCode,
+    RpCode,
+    EfCode,
+    TagCode,
+    KnBsCode,
+    StBsCode,
+    ShBsCode,
+    KnBcCode,
+    KnAcCode,
+    IfInCsName,
+    IfPdfAbsNum,
+    IfPdfAbsDim,
+    IfPdfPrimitive,
     Def,
     GDef,
     EDef,
@@ -336,6 +428,98 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("pdffilesize", Prim::FileSize),
     ("pdftexrevision", Prim::PdfRevision),
     ("pdfcreationdate", Prim::CreationDate),
+    ("pdftexbanner", Prim::PdfTexBanner),
+    ("pdfescapestring", Prim::PdfEscapeString),
+    ("pdfescapename", Prim::PdfEscapeName),
+    ("pdfescapehex", Prim::PdfEscapeHex),
+    ("pdfunescapehex", Prim::PdfUnescapeHex),
+    ("pdfmdfivesum", Prim::PdfMdFiveSum),
+    ("pdffilemoddate", Prim::PdfFileModDate),
+    ("pdffiledump", Prim::PdfFileDump),
+    ("pdfuniformdeviate", Prim::PdfUniformDeviate),
+    ("pdfnormaldeviate", Prim::PdfNormalDeviate),
+    ("pdffontname", Prim::PdfFontName),
+    ("pdffontobjnum", Prim::PdfFontObjNum),
+    ("pdffontsize", Prim::PdfFontSize),
+    ("pdfinsertht", Prim::PdfInsertHt),
+    ("pdfpageref", Prim::PdfPageRef),
+    ("pdfxformname", Prim::PdfXFormName),
+    ("pdfximagebbox", Prim::PdfXImageBBox),
+    ("pdfcolorstackinit", Prim::PdfColorStackInit),
+    ("leftmarginkern", Prim::LeftMarginKern),
+    ("rightmarginkern", Prim::RightMarginKern),
+    ("pdfprimitive", Prim::PdfPrimitive),
+    ("pdflastobj", Prim::PdfLastObj),
+    ("pdflastxform", Prim::PdfLastXForm),
+    ("pdflastximage", Prim::PdfLastXImage),
+    ("pdflastximagepages", Prim::PdfLastXImagePages),
+    ("pdflastximagecolordepth", Prim::PdfLastXImageColorDepth),
+    ("pdflastannot", Prim::PdfLastAnnot),
+    ("pdflastlink", Prim::PdfLastLink),
+    ("pdflastxpos", Prim::PdfLastXPos),
+    ("pdflastypos", Prim::PdfLastYPos),
+    ("pdfretval", Prim::PdfRetVal),
+    ("pdfelapsedtime", Prim::PdfElapsedTime),
+    ("pdfrandomseed", Prim::PdfRandomSeed),
+    ("pdfliteral", Prim::PdfLiteral),
+    ("pdfcolorstack", Prim::PdfColorStack),
+    ("pdfsetmatrix", Prim::PdfSetMatrix),
+    ("pdfsave", Prim::PdfSave),
+    ("pdfrestore", Prim::PdfRestore),
+    ("pdfsavepos", Prim::PdfSavePos),
+    ("pdfobj", Prim::PdfObj),
+    ("pdfxform", Prim::PdfXForm),
+    ("pdfximage", Prim::PdfXImage),
+    ("pdfrefobj", Prim::PdfRefObj),
+    ("pdfrefxform", Prim::PdfRefXForm),
+    ("pdfrefximage", Prim::PdfRefXImage),
+    ("pdfannot", Prim::PdfAnnot),
+    ("pdfstartlink", Prim::PdfStartLink),
+    ("pdfendlink", Prim::PdfEndLink),
+    ("pdfdest", Prim::PdfDest),
+    ("pdfoutline", Prim::PdfOutline),
+    ("pdfinfo", Prim::PdfInfo),
+    ("pdfcatalog", Prim::PdfCatalog),
+    ("pdfnames", Prim::PdfNames),
+    ("pdftrailer", Prim::PdfTrailer),
+    ("pdftrailerid", Prim::PdfTrailerId),
+    ("pdffontattr", Prim::PdfFontAttr),
+    ("pdfincludechars", Prim::PdfIncludeChars),
+    ("pdfmapfile", Prim::PdfMapFile),
+    ("pdfmapline", Prim::PdfMapLine),
+    ("pdfglyphtounicode", Prim::PdfGlyphToUnicode),
+    ("pdfnobuiltintounicode", Prim::PdfNoBuiltinToUnicode),
+    ("pdfresettimer", Prim::PdfResetTimer),
+    ("pdfsetrandomseed", Prim::PdfSetRandomSeed),
+    ("pdfsnaprefpoint", Prim::PdfSnapRefPoint),
+    ("pdfsnapy", Prim::PdfSnapY),
+    ("pdfsnapycomp", Prim::PdfSnapYComp),
+    ("pdfinterwordspaceon", Prim::PdfInterwordSpaceOn),
+    ("pdfinterwordspaceoff", Prim::PdfInterwordSpaceOff),
+    ("pdffakespace", Prim::PdfFakeSpace),
+    ("pdfrunninglinkon", Prim::PdfRunningLinkOn),
+    ("pdfrunninglinkoff", Prim::PdfRunningLinkOff),
+    ("pdfthread", Prim::PdfThread),
+    ("pdfstartthread", Prim::PdfStartThread),
+    ("pdfendthread", Prim::PdfEndThread),
+    ("quitvmode", Prim::QuitVMode),
+    ("pdfnoligatures", Prim::PdfNoLigatures),
+    ("pdffontexpand", Prim::PdfFontExpand),
+    ("pdfcopyfont", Prim::PdfCopyFont),
+    ("letterspacefont", Prim::LetterSpaceFont),
+    ("lpcode", Prim::LpCode),
+    ("rpcode", Prim::RpCode),
+    ("efcode", Prim::EfCode),
+    ("tagcode", Prim::TagCode),
+    ("knbscode", Prim::KnBsCode),
+    ("stbscode", Prim::StBsCode),
+    ("shbscode", Prim::ShBsCode),
+    ("knbccode", Prim::KnBcCode),
+    ("knaccode", Prim::KnAcCode),
+    ("ifincsname", Prim::IfInCsName),
+    ("ifpdfabsnum", Prim::IfPdfAbsNum),
+    ("ifpdfabsdim", Prim::IfPdfAbsDim),
+    ("ifpdfprimitive", Prim::IfPdfPrimitive),
     ("def", Prim::Def),
     ("gdef", Prim::GDef),
     ("edef", Prim::EDef),
@@ -563,6 +747,11 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("leqno", Prim::LeqNo),
 ];
 
+/// The command that a name has before a document changes anything.
+pub(crate) fn find_prim(name: &str) -> Option<Prim> {
+    PRIMS.iter().find(|(n, _)| *n == name).map(|(_, p)| *p)
+}
+
 impl Prim {
     pub fn name(self) -> &'static str {
         PRIMS
@@ -571,10 +760,39 @@ impl Prim {
             .map_or("", |(n, _)| n)
     }
 
+    /// Whether it is a command of pdfTeX that gives a text.
+    pub fn is_pdf_text(self) -> bool {
+        use Prim as P;
+        matches!(
+            self,
+            P::PdfTexBanner
+                | P::PdfEscapeString
+                | P::PdfEscapeName
+                | P::PdfEscapeHex
+                | P::PdfUnescapeHex
+                | P::PdfMdFiveSum
+                | P::PdfFileModDate
+                | P::PdfFileDump
+                | P::PdfUniformDeviate
+                | P::PdfNormalDeviate
+                | P::PdfFontName
+                | P::PdfFontObjNum
+                | P::PdfFontSize
+                | P::PdfInsertHt
+                | P::PdfPageRef
+                | P::PdfXFormName
+                | P::PdfXImageBBox
+                | P::PdfColorStackInit
+                | P::LeftMarginKern
+                | P::RightMarginKern
+        )
+    }
+
     /// Whether TeX replaces it by other tokens while it reads, as it does with macros.
     pub fn is_expandable(self) -> bool {
         use Prim as P;
         self.is_condition()
+            || self.is_pdf_text()
             || matches!(
                 self,
                 P::CsName
@@ -612,7 +830,34 @@ impl Prim {
                     | P::FileSize
                     | P::PdfRevision
                     | P::CreationDate
+                    | P::PdfPrimitive
             )
+    }
+
+    /// The place of the numbers that pdfTeX keeps for each sign of a font.
+    pub fn font_code(self) -> Option<usize> {
+        use Prim as P;
+        const ORDER: [Prim; 9] = [
+            P::LpCode,
+            P::RpCode,
+            P::EfCode,
+            P::TagCode,
+            P::KnBsCode,
+            P::StBsCode,
+            P::ShBsCode,
+            P::KnBcCode,
+            P::KnAcCode,
+        ];
+        ORDER.iter().position(|p| *p == self)
+    }
+
+    /// Whether it changes or makes a font after the manner of pdfTeX.
+    pub fn sets_font(self) -> bool {
+        use Prim as P;
+        matches!(
+            self,
+            P::PdfNoLigatures | P::PdfFontExpand | P::PdfCopyFont | P::LetterSpaceFont
+        )
     }
 
     /// Whether it gives a box.
@@ -733,7 +978,7 @@ impl Prim {
     /// The number that `\currentiftype` gives for it.
     pub fn condition_number(self) -> Option<i32> {
         use Prim as P;
-        const ORDER: [Prim; 20] = [
+        const ORDER: [Prim; 24] = [
             P::If,
             P::IfCat,
             P::IfNum,
@@ -754,6 +999,10 @@ impl Prim {
             P::IfDefined,
             P::IfCsName,
             P::IfFontChar,
+            P::IfInCsName,
+            P::IfPdfPrimitive,
+            P::IfPdfAbsNum,
+            P::IfPdfAbsDim,
         ];
         let at = ORDER.iter().position(|p| *p == self)?;
         i32::try_from(at + 1).ok()

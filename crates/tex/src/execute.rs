@@ -121,6 +121,10 @@ impl Machine<'_> {
                     Meaning::Prim(p @ (Prim::Write | Prim::OpenOut | Prim::CloseOut)) => {
                         self.output(p, true)
                     }
+                    Meaning::Prim(p @ (Prim::PdfObj | Prim::PdfXForm | Prim::PdfXImage)) => {
+                        self.execute_pdf(p)?;
+                        Ok(())
+                    }
                     _ => self.back_input(),
                 }
             }
@@ -141,6 +145,7 @@ impl Machine<'_> {
                 self.error(&format!("Extra {escape}endcsname"))
             }
             Prim::Relax => Ok(()),
+            p if self.execute_pdf(p)? => Ok(()),
             _ => self.assign(Prefix::default()),
         }
     }
@@ -195,6 +200,8 @@ impl Machine<'_> {
             Meaning::Register(..) | Meaning::Font(_) => true,
             Meaning::Prim(p) => {
                 Self::code_table(p).is_some()
+                    || p.font_code().is_some()
+                    || p.sets_font()
                     || matches!(
                         p,
                         P::Def
@@ -321,6 +328,7 @@ impl Machine<'_> {
                 let escape = self.escape();
                 self.error(&format!("Improper {escape}setbox"))
             }
+            p if p.font_code().is_some() || p.sets_font() => self.assign_pdf_font(p, global),
             p if p.shape().is_some() => self.assign_shape(p, global),
             _ => self.illegal_case(),
         }
@@ -711,7 +719,7 @@ impl Machine<'_> {
             let Some(file) = file else {
                 return Err(Stop::Fatal("nobody is there to answer \\read".to_string()));
             };
-            let line = crate::input::split_line(&file.content, file.at);
+            let line = crate::input::split_line(&file.content, file.at, self.bytes);
             let text: String = match line {
                 Some((line, next)) => {
                     file.at = next;
