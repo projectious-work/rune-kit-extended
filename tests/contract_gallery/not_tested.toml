@@ -1,0 +1,40 @@
+# Requirements of the package `gallery` that no test through the public interface can show, and why.
+
+["gallery-application@v7"]
+GAL-013 = "says what the project's own headless tests write while they run; the gallery itself has no interface that writes these pictures"
+GAL-020 = "a build on macOS has to fail; on every other system the script ends before it builds (GAL-019)"
+GAL-021 = "needs a Mac with its default browser; on every other system the command ends at once (GAL-019)"
+GAL-022 = "needs a native build on a Mac; on every other system no build starts (GAL-019)"
+GAL-025 = "the server of the command web starts on a Mac only; elsewhere nothing listens (GAL-019)"
+GAL-027 = "needs the browser build with wasm-bindgen and the crates for wasm32, which a test may not load from the network"
+GAL-029 = "needs a browser without WebGPU"
+GAL-030 = "only a run on a Mac shows what it installs or changes; elsewhere the script ends before it does anything (GAL-019)"
+GAL-032 = "the controls exist in the browser build only and need a browser for the download"
+GAL-079 = "the script writes the notices at the end of the browser build, which needs tools and crates for wasm32"
+GAL-085 = "needs the browser build, a web server and a browser"
+
+["gallery-on-site@v1"]
+GOS-002 = "needs the site generator with a browser build below its folder and a browser"
+GOS-003 = "the files of notices come from the browser build, which needs tools and crates for wasm32"
+GOS-004 = "inspection: a person looks at the button, the texts and the links of the published site"
+GOS-005 = "inspection: a person compares the versions on the published site"
+GOS-007 = "inspection: a person reads the texts of the published site"
+GOS-008 = "needs the site generator, which is a program of its own and not part of the crate"
+GOS-009 = "the script has to make a browser build of a commit, which needs tools and crates for wasm32"
+GOS-011 = "inspection: only the published site shows how many builds it holds"
+GOS-012 = "needs a browser in which files are missing or JavaScript is off"
+GOS-013 = "needs a browser that logs the requests of the app"
+
+["mobile-gallery@v1"]
+MOG-021 = "needs the standard library of Rust for both mobile targets and the Android NDK, which a test may not install"
+MOG-030 = "demonstration: the share sheet is the system's and needs a device"
+MOG-031 = "demonstration: a person goes through the trial on a device"
+
+["rendering-trial@v2"]
+RTR-052 = "the program is a package of its own workspace that the root excludes (RTR-049); to start it, a test would have to build that workspace with dependencies of its own, which may be missing without a network"
+RTR-053 = "needs the program of the other workspace and a window"
+RTR-058 = "needs the program of the other workspace, which opens windows and measures for minutes"
+RTR-059 = "the figures are computed inside the program of the other workspace, which has no public interface for them"
+RTR-072 = "what the program of the other workspace writes and starts shows only while it runs; the tests check the part about Git as RTR-049"
+RTR-073 = "only a session of the program of the other workspace writes these files"
+RTR-074 = "needs the program of the other workspace on a Mac"
