@@ -50,7 +50,7 @@ use crate::view::tokens::{Density, measures};
 /// ```
 #[must_use = "build gives the element"]
 pub struct StatisticalChart<S> {
-    link: Link<S>,
+    pub(super) link: Link<S>,
     data: Loadable<()>,
     title: bool,
     legend: bool,

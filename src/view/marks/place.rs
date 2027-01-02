@@ -36,7 +36,7 @@ fn called(anchor: &MarkAnchor) -> String {
             )
         }
         MarkAnchor::Item { kind, id } => format!("i{}:{kind}{}", kind.len(), id.as_str()),
-        MarkAnchor::Value { series, at } => format!("v{at}:{}", series.as_str()),
+        MarkAnchor::Value { series, at, nth } => format!("v{at}:{nth}:{}", series.as_str()),
     }
 }
 

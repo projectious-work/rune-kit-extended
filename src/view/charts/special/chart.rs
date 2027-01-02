@@ -62,7 +62,7 @@ const MEASURED: usize = 40;
 /// ```
 #[must_use = "build gives the element"]
 pub struct SpecialChart<S> {
-    link: Link<S>,
+    pub(super) link: Link<S>,
     data: Loadable<()>,
     title: bool,
     legend: bool,

@@ -33,6 +33,7 @@ fn all() -> MarkBook {
         MarkSpot::new(MarkAnchor::Value {
             series: id("s"),
             at: -1.5e300,
+            nth: 2,
         }),
     ];
     let marks = MarkKind::ALL

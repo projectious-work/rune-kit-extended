@@ -53,7 +53,7 @@ const PRICE_SHARE: f32 = 3.0;
 /// ```
 #[must_use = "build gives the element"]
 pub struct FinancialChart<S> {
-    link: Link<S>,
+    pub(super) link: Link<S>,
     data: Loadable<()>,
     title: bool,
     toolbar: bool,

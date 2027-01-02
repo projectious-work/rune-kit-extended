@@ -381,7 +381,7 @@ fn marks_in_a_chart_stay_at_their_data() {
         [right - 60.0, y + h * 0.6],
     );
     save(&mut rt, "marks", "chart.png", SIZE);
-    let MarkAnchor::Value { series, at } = mark.spots[0].anchor.clone() else {
+    let MarkAnchor::Value { series, at, .. } = mark.spots[0].anchor.clone() else {
         panic!("{:?}", mark.spots[0]);
     };
     assert_eq!(series, Id::new("north"));

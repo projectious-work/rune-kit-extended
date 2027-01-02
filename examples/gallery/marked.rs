@@ -166,10 +166,7 @@ fn line(n: usize) -> MarkAnchor {
 }
 
 fn value(month: usize) -> MarkSpot {
-    MarkSpot::new(MarkAnchor::Value {
-        series: Id::new("visitors"),
-        at: month as f64 + 1.0,
-    })
+    MarkSpot::new(MarkAnchor::value(Id::new("visitors"), month as f64 + 1.0))
 }
 
 fn visitors() -> ChartSpec {

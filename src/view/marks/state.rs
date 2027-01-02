@@ -67,6 +67,8 @@ pub(super) struct Draft {
     pub(super) words: Option<[usize; 2]>,
     /// Whether it becomes a mark as soon as the places of its words are known.
     pub(super) ready: bool,
+    /// What is said once it is a mark.
+    pub(super) made: Option<Rc<str>>,
 }
 
 /// A change that the host has not answered yet, with the request of the list of comments.

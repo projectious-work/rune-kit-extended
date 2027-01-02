@@ -298,6 +298,7 @@ impl<S: 'static> ChartView<S> {
             right: self.right((link.get)(s), kit),
             link,
             kit: kit.clone(),
+            orders: std::cell::RefCell::default(),
         }
     }
 

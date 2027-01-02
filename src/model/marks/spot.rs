@@ -10,7 +10,7 @@ use crate::model::base::{Id, ModelError};
 const AROUND: usize = 32;
 /// How far an area may reach beyond its thing, in shares of it.
 const BEYOND: f32 = 1_000.0;
-/// The same for a place at a value, in units of the data.
+/// The same where the sides may be units of the data.
 const BEYOND_VALUE: f32 = 1e15;
 
 /// The thing in a view that a mark is on. The view finds it again by its identity, wherever it
@@ -44,6 +44,8 @@ pub enum MarkAnchor {
         series: Id,
         /// The place on the axis of the series.
         at: f64,
+        /// Which of the values of the series at this place, from 0 in the order of the data.
+        nth: usize,
     },
 }
 
@@ -54,6 +56,11 @@ impl MarkAnchor {
             kind: kind.into(),
             id,
         }
+    }
+
+    /// The first value of a series at a place on its axis.
+    pub fn value(series: Id, at: f64) -> MarkAnchor {
+        MarkAnchor::Value { series, at, nth: 0 }
     }
 
     fn check(&self) -> Result<(), ModelError> {
@@ -253,7 +260,7 @@ impl MarkSpot {
             return Err(ModelError::NonFinite { index });
         }
         let beyond = match self.anchor {
-            MarkAnchor::Value { .. } => BEYOND_VALUE,
+            MarkAnchor::Value { .. } | MarkAnchor::Item { .. } => BEYOND_VALUE,
             _ => BEYOND,
         };
         let out = |[x, y, w, h]: &[f32; 4]| {

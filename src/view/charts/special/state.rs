@@ -126,6 +126,9 @@ pub struct SpecialState {
     /// Whether the picture is to be drawn again.
     pub(super) stale: Cell<bool>,
     kept: RefCell<Option<(Ground, Rc<Picture>)>>,
+    /// The items by what they are, once a mark asks for one.
+    #[cfg(feature = "marks")]
+    pub(super) index: RefCell<Option<Rc<super::marked::Index>>>,
 }
 
 impl SpecialState {
@@ -155,6 +158,8 @@ impl SpecialState {
             area: [0.0; 2],
             stale: Cell::new(false),
             kept: RefCell::new(None),
+            #[cfg(feature = "marks")]
+            index: RefCell::new(None),
         };
         state.set_shape(state.spec.first_shape());
         state.ranges = vec![None; state.records().map_or(0, |r| r.variables().len())];
@@ -180,6 +185,8 @@ impl SpecialState {
         let ranges = self.titled_ranges();
         let home = self.kind().home();
         self.spec = spec;
+        #[cfg(feature = "marks")]
+        self.index.replace(None);
         self.hidden.clear();
         for (at, id, _) in self.series() {
             if hidden.contains(&id) {

@@ -30,6 +30,8 @@ struct Host {
     answers: bool,
     asked: Vec<MarkChange>,
     told: bool,
+    /// A row that the host has, but not in its list now.
+    further: Option<u32>,
     /// How often the heading was pressed.
     pressed: u32,
 }
@@ -37,6 +39,11 @@ struct Host {
 struct Rows;
 
 impl MarkMap<Host> for Rows {
+    fn has(&self, s: &Host, anchor: &MarkAnchor) -> Option<bool> {
+        let is = |id: &u32| *anchor == MarkAnchor::item("row", Id::new(id.to_string()));
+        s.further.map(|id| is(&id))
+    }
+
     fn parts(&self, s: &Host, _: &MarkShown<'_>) -> Vec<MarkPart> {
         let part = |(id, text): &(u32, String)| {
             let anchor = MarkAnchor::item("row", Id::new(id.to_string()));
@@ -124,6 +131,7 @@ fn start() -> Runtime<Host> {
         answers: true,
         asked: Vec::new(),
         told: false,
+        further: None,
         pressed: 0,
     };
     let mut rt = Runtime::new(host, view, SIZE, Env::new(false, 1.0));
@@ -237,7 +245,10 @@ fn the_keys_choose_words_and_mark_them() {
     assert_eq!(rt.state.marks.tool(), Some(MarkKind::Underline));
     rt.update(|_: &mut Host, tx: &mut Tx| tx.focus("marks/surface", true));
     settle(&mut rt);
+    let _ = rt.take_announcements();
     press(&mut rt, Key::Down);
+    let said = format!("{:?}", rt.take_announcements());
+    assert!(said.contains("A heading"), "{said}");
     press(&mut rt, Key::Down);
     press(&mut rt, Key::Right);
     press(&mut rt, Key::Right);
@@ -250,6 +261,8 @@ fn the_keys_choose_words_and_mark_them() {
     press(&mut rt, Key::Enter);
     let mark = rt.state.marks.marks().marks()[0].clone();
     assert_eq!(mark.spots[0].about(), "contract begins");
+    let said = format!("{:?}", rt.take_announcements());
+    assert!(said.contains("Mark 1 made"), "{said}");
     press(&mut rt, Key::Escape);
     assert_eq!(rt.state.marks.tool(), None);
 }
@@ -277,7 +290,14 @@ fn marks_follow_what_scrolls_and_what_the_view_says() {
     rt.update(|s: &mut Host, _: &mut Tx| s.rows.reverse());
     settle(&mut rt);
     assert_eq!(rt.state.marks.standing(&mark.id), Some(MarkStanding::Here));
-    rt.update(|s: &mut Host, _: &mut Tx| s.rows.retain(|(id, _)| *id != 3));
+    // `MRK-032`: a row that the host keeps for later is not lost.
+    rt.update(|s: &mut Host, _: &mut Tx| {
+        s.rows.retain(|(id, _)| *id != 3);
+        s.further = Some(3);
+    });
+    settle(&mut rt);
+    assert_eq!(rt.state.marks.standing(&mark.id), Some(MarkStanding::Away));
+    rt.update(|s: &mut Host, _: &mut Tx| s.further = None);
     settle(&mut rt);
     assert_eq!(rt.state.marks.standing(&mark.id), Some(MarkStanding::Lost));
 }

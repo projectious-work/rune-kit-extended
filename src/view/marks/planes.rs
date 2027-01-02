@@ -1,5 +1,7 @@
 //! What views that zoom and pan know about their things.
 
+use std::rc::Rc;
+
 use rune::Tx;
 
 use super::map::{MarkMap, MarkPart, MarkShown};
@@ -80,6 +82,21 @@ impl Glance {
 
 /// The state of a view that zooms and pans.
 pub(in crate::view) trait Plane {
+    /// What follows the key of each element with a part of it. Most have one element.
+    fn panes(&self) -> &'static [&'static str] {
+        &[""]
+    }
+
+    /// Which of them a kind of things is in.
+    fn pane_of(&self, _kind: &str) -> usize {
+        0
+    }
+
+    /// How one of them is looked at.
+    fn glance_at(&self, _pane: usize) -> Option<Glance> {
+        self.glance()
+    }
+
     /// How it is looked at. `None` where the plane does not show, such as where a table does.
     fn glance(&self) -> Option<Glance>;
 
@@ -140,48 +157,81 @@ impl<S, V: sealed::Zooms<S>> MarkPlane<S> for V {}
 #[must_use = "MarkLayer::map takes it"]
 pub struct PlaneMarks<S> {
     way: Way<S>,
+    words: Option<Words<S>>,
 }
+
+/// How a thing is called where its state alone does not say it.
+type Words<S> = Rc<dyn Fn(&S, &str, &Id) -> String>;
 
 impl<S: 'static> PlaneMarks<S> {
     /// For this view.
     pub fn new(view: &impl MarkPlane<S>, s: &S) -> PlaneMarks<S> {
-        PlaneMarks { way: view.plane(s) }
+        PlaneMarks {
+            way: view.plane(s),
+            words: None,
+        }
     }
 
-    fn told(&self, glance: &Glance, thing: Thing) -> Option<MarkPart> {
+    /// The same with other names for the things.
+    #[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+    pub(in crate::view) fn named(
+        way: Way<S>,
+        words: impl Fn(&S, &str, &Id) -> String + 'static,
+    ) -> PlaneMarks<S> {
+        PlaneMarks {
+            way,
+            words: Some(Rc::new(words)),
+        }
+    }
+
+    fn told(&self, s: &S, glance: &Glance, mut thing: Thing) -> Option<MarkPart> {
+        if let Some(words) = &self.words {
+            thing.title = words(s, thing.kind, &thing.id);
+        }
+        let plane = (self.way.get)(s);
+        let pane = plane.panes().get(plane.pane_of(thing.kind))?;
         let (area, unit) = (glance.share(thing.area)?, glance.share(thing.unit)?);
         let anchor = MarkAnchor::item(thing.kind, thing.id);
-        let part = MarkPart::new(anchor, self.way.key.clone()).area(area);
+        let part = MarkPart::new(anchor, format!("{}{pane}", self.way.key)).area(area);
         Some(part.unit(unit).text(thing.title))
     }
-}
 
-impl<S: 'static> MarkMap<S> for PlaneMarks<S> {
-    fn parts(&self, s: &S, _shown: &MarkShown<'_>) -> Vec<MarkPart> {
+    /// The things that one element shows.
+    fn shown(&self, s: &S, pane: usize, glance: &Glance) -> Vec<MarkPart> {
         let plane = (self.way.get)(s);
-        let Some(glance) = plane.glance() else {
-            return Vec::new();
-        };
         let [x0, y0, x1, y1] = glance.seen();
         let mut out = Vec::new();
         // What is next to an empty view, so that a place there has something to stand at.
         let mut next: Option<(f32, Thing)> = None;
         plane.each(&mut |thing| {
+            if plane.pane_of(thing.kind) != pane {
+                return;
+            }
             let [x, y, w, h] = thing.area;
             let out_by = |low: f32, high: f32, from: f32, to: f32| (from - high).max(low - to);
             let far = out_by(x, x + w, x0, x1).max(out_by(y, y + h, y0, y1));
             if far <= 0.0 {
                 if out.len() < MOST {
-                    out.extend(self.told(&glance, thing));
+                    out.extend(self.told(s, glance, thing));
                 }
             } else if out.is_empty() && next.as_ref().is_none_or(|(least, _)| far < *least) {
                 next = Some((far, thing));
             }
         });
         if out.is_empty() {
-            out.extend(next.and_then(|(_, thing)| self.told(&glance, thing)));
+            out.extend(next.and_then(|(_, thing)| self.told(s, glance, thing)));
         }
         out
+    }
+}
+
+impl<S: 'static> MarkMap<S> for PlaneMarks<S> {
+    fn parts(&self, s: &S, _shown: &MarkShown<'_>) -> Vec<MarkPart> {
+        let plane = (self.way.get)(s);
+        let count = plane.panes().len();
+        let all = (0..count).filter_map(|pane| Some((pane, plane.glance_at(pane)?)));
+        all.flat_map(|(pane, glance)| self.shown(s, pane, &glance))
+            .collect()
     }
 
     fn part(&self, s: &S, anchor: &MarkAnchor) -> Option<MarkPart> {
@@ -189,7 +239,8 @@ impl<S: 'static> MarkMap<S> for PlaneMarks<S> {
             return None;
         };
         let plane = (self.way.get)(s);
-        self.told(&plane.glance()?, plane.thing(kind, id)?)
+        let glance = plane.glance_at(plane.pane_of(kind))?;
+        self.told(s, &glance, plane.thing(kind, id)?)
     }
 
     fn has(&self, s: &S, anchor: &MarkAnchor) -> Option<bool> {
@@ -202,7 +253,7 @@ impl<S: 'static> MarkMap<S> for PlaneMarks<S> {
     fn owner(&self, s: &S, key: &str, at: [f32; 2]) -> Option<MarkPart> {
         let plane = (self.way.get)(s);
         let glance = plane.glance().filter(|_| key == self.way.key)?;
-        self.told(&glance, plane.owner(glance.point(at))?)
+        self.told(s, &glance, plane.owner(glance.point(at))?)
     }
 
     fn reveal(&self, s: &mut S, spot: &MarkSpot, tx: &mut Tx) -> bool {

@@ -1,5 +1,8 @@
 //! Where the cells of a grid are, for what other views lay over it.
 
+use std::cell::OnceCell;
+use std::collections::HashSet;
+
 use rune::Tx;
 
 use super::link::Link;
@@ -13,6 +16,9 @@ const ROWS: usize = 20_000;
 pub(in crate::view) struct GridCells<S, R> {
     pub(super) link: Link<S, R>,
     pub(super) cards: bool,
+    /// The rows of the source, once one is looked for that does not show. A view is made anew for other
+    /// rows.
+    pub(super) rows: OnceCell<HashSet<Id>>,
 }
 
 impl<S: 'static, R: RowSource + 'static> GridCells<S, R> {
@@ -55,7 +61,8 @@ impl<S: 'static, R: RowSource + 'static> GridCells<S, R> {
         if state.provided || source.len() > ROWS {
             return None;
         }
-        Some((0..source.len()).any(|at| source.id(at) == row))
+        let all = || (0..source.len()).map(|at| source.id(at).clone()).collect();
+        Some(self.rows.get_or_init(all).contains(row))
     }
 
     /// Moves the cursor to a cell and brings it into view. `false` if its row does not show.

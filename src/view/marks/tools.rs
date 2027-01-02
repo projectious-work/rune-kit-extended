@@ -16,7 +16,7 @@ use super::state::{Caret, Draft, MarksState, Pick};
 use crate::model::marks::{
     MARK_SPOTS, MARK_TEXT, Mark, MarkAnchor, MarkChange, MarkKind, MarkSpot, MarkWords,
 };
-use crate::view::messages::MarkMessages;
+use crate::view::messages::{MarkMessages, fill};
 use crate::view::tokens::measures;
 
 /// A pointer that moved less than this, in points, pressed.
@@ -83,12 +83,15 @@ pub(super) fn surface<S: 'static>(link: &Link<S>, tool: MarkKind, kit: &Kit) -> 
 #[derive(Clone)]
 pub(super) struct Said {
     pub(super) nothing: Rc<str>,
+    /// A mark was made, with a place for its number.
+    pub(super) made: Rc<str>,
 }
 
 impl Said {
     fn new(messages: &MarkMessages) -> Said {
         Said {
             nothing: messages.nothing.as_str().into(),
+            made: messages.made.as_str().into(),
         }
     }
 }
@@ -267,6 +270,7 @@ fn owned<S: 'static>(link: &Link<S>, s: &S, sight: &Sight, pick: Pick, drawn: Ar
         let own = sized.min_by(|a, b| a.0.total_cmp(&b.0)).map(|own| own.1);
         own.filter(|_| pick.part.is_none())
     });
+    let own = own.or_else(|| sight.parts.find(pick.part.as_ref()?));
     let Some(part) = own else {
         return pick;
     };
@@ -398,6 +402,7 @@ fn finish_choice(state: &mut MarksState, said: &Said, tx: &mut Tx) {
     } else {
         state.draft.drawn = None;
         state.draft.ready = true;
+        state.draft.made = Some(Rc::clone(&said.made));
     }
 }
 
@@ -823,7 +828,7 @@ pub(super) fn finish<S: 'static>(link: &Link<S>, s: &mut S, sight: &Sight, tx: &
         picks.filter_map(|pick| spot(pick, &look)).collect()
     };
     let state = link.get_mut(s);
-    state.draft = Draft::default();
+    let made = std::mem::take(&mut state.draft).made;
     let mut spots = spots.into_iter();
     let Some(first) = spots.next() else {
         return;
@@ -845,6 +850,10 @@ pub(super) fn finish<S: 'static>(link: &Link<S>, s: &mut S, sight: &Sight, tx: &
         // A point asks for its comment, so the tool has done its work.
         if kind == MarkKind::Pin {
             state.set_tool(None);
+        }
+        if let Some(made) = made {
+            let made = fill(&made, &[("number", &mark.number.to_string())]);
+            tx.announce(made, LiveRegion::Polite);
         }
         link.send(s, MarkChange::Add(mark), None, tx);
     }

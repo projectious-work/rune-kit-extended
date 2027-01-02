@@ -22,7 +22,13 @@ mod measure;
 #[cfg(feature = "viewers")]
 mod pages;
 mod place;
-#[cfg(any(feature = "canvas", feature = "diagrams", feature = "maps"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-financial",
+    feature = "charts-statistical",
+    feature = "diagrams",
+    feature = "maps"
+))]
 mod planes;
 mod scene;
 mod state;
@@ -32,7 +38,9 @@ mod tools;
 #[cfg(feature = "stories")]
 pub(in crate::view) use bar::story_bar;
 #[cfg(feature = "charts-core")]
-pub use charts::ChartMarks;
+pub(in crate::view) use charts::Charted;
+#[cfg(feature = "charts-core")]
+pub use charts::{ChartMarks, MarkChart};
 #[cfg(feature = "document-view")]
 pub use documents::DocumentMarks;
 #[cfg(feature = "data-grid")]
@@ -43,9 +51,21 @@ pub use layer::{MarkEvent, MarkLayer};
 pub use map::{MarkMap, MarkPart, MarkShown, MarkWordPlaces};
 #[cfg(feature = "viewers")]
 pub use pages::PageMarks;
-#[cfg(any(feature = "canvas", feature = "diagrams", feature = "maps"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-financial",
+    feature = "charts-statistical",
+    feature = "diagrams",
+    feature = "maps"
+))]
 pub(in crate::view) use planes::{Glance, Plane, Thing, Way, Zooms, box_at};
-#[cfg(any(feature = "canvas", feature = "diagrams", feature = "maps"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-financial",
+    feature = "charts-statistical",
+    feature = "diagrams",
+    feature = "maps"
+))]
 pub use planes::{MarkPlane, PlaneMarks};
 pub use state::{MarkStanding, MarksState};
 

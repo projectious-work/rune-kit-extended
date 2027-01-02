@@ -70,6 +70,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         super::places::GridCells {
             link: self.link.clone(),
             cards: self.cards,
+            rows: std::cell::OnceCell::new(),
         }
     }
 

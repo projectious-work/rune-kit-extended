@@ -135,7 +135,13 @@ fn spot_value(spot: &MarkSpot) -> Value {
             json!({ "row": row.as_str(), "column": column.as_str() })
         }
         MarkAnchor::Item { kind, id } => json!({ "item": kind, "id": id.as_str() }),
-        MarkAnchor::Value { series, at } => json!({ "series": series.as_str(), "at": at }),
+        MarkAnchor::Value { series, at, nth } => {
+            let mut on = json!({ "series": series.as_str(), "at": at });
+            if *nth > 0 {
+                on["nth"] = (*nth).into();
+            }
+            on
+        }
     };
     let mut out = json!({ "on": on });
     if !spot.areas.is_empty() {
@@ -221,7 +227,9 @@ fn anchor(on: &Value) -> Option<MarkAnchor> {
     } else {
         let series = id(on, "series")?;
         let at = on.get("at")?.as_f64()?;
-        Some(MarkAnchor::Value { series, at })
+        let nth = may(on, "nth", |nth| usize::try_from(nth.as_u64()?).ok())?;
+        let nth = nth.unwrap_or_default();
+        Some(MarkAnchor::Value { series, at, nth })
     }
 }
 

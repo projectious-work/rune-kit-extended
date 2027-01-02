@@ -138,6 +138,7 @@ fn mark(state: &mut MarksState, said: &Said, tx: &mut Tx) {
         tx.announce(said.nothing.to_string(), LiveRegion::Polite);
     } else {
         state.draft.ready = true;
+        state.draft.made = Some(Rc::clone(&said.made));
     }
 }
 
