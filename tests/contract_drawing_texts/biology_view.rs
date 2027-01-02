@@ -948,7 +948,7 @@ fn bio011_letters_are_readable_on_every_color() {
                 .map(|at| picture[at])
                 .collect();
             let light =
-                |p: &[u8; 4]| rune_kit_extended::rune::Color::srgb_u8(p[0], p[1], p[2]).luminance();
+                |p: &[u8; 4]| rune_kit_extended::rune::Color::srgb_u8(p[2], p[1], p[0]).luminance();
             let ground = inside[0];
             let best = inside
                 .iter()

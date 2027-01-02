@@ -986,7 +986,7 @@ fn chd061_moves_stand_beside_or_under_the_board() {
     }
 }
 
-fn color([r, g, b, _]: [u8; 4]) -> rune_kit_extended::rune::Color {
+fn color([b, g, r, _]: [u8; 4]) -> rune_kit_extended::rune::Color {
     rune_kit_extended::rune::Color::srgb_u8(r, g, b)
 }
 
