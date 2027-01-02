@@ -181,7 +181,7 @@ fn gal070_every_example_is_drawn_inside_its_frame() {
 #[test]
 fn the_page_of_diagrams_draws_those_in_view_in_a_browser() {
     let mut rt = window(false, Theme::Neutral, (1_400, 850));
-    rt.state.near.only = true;
+    rt.state.near_only = true;
     open(&mut rt, "rune-diagrams");
     let drawn = |rt: &Rt| -> Vec<bool> {
         let all = rt.elements();
@@ -195,12 +195,54 @@ fn the_page_of_diagrams_draws_those_in_view_in_a_browser() {
     let first = drawn(&rt);
     assert!(first[0] && first[1] && !first[12], "{first:?}");
     assert!(first.iter().filter(|d| **d).count() <= 7, "{first:?}");
-    rt.update(|_, tx| tx.scroll_into_view("far/12"));
+    rt.update(|_, tx| tx.scroll_into_view("example/rune-markdown--mermaid-large"));
     settle(&mut rt);
     settle(&mut rt);
     let last = drawn(&rt);
     assert!(last[12] && !last[0], "{last:?}");
     assert!(last.iter().filter(|d| **d).count() <= 7, "{last:?}");
+}
+
+/// The examples of the open page that are drawn.
+fn shown(rt: &Rt) -> Vec<bool> {
+    let all = rt.elements();
+    let there = |id: &str| {
+        let key = format!("name/{id}");
+        all.iter().any(|e| e.key.as_deref() == Some(&*key))
+    };
+    examples(rt.state.page())
+        .iter()
+        .map(|e| there(e.id))
+        .collect()
+}
+
+#[test]
+fn a_browser_reaches_every_example_of_a_page_and_keeps_its_place() {
+    for id in ["forms", "functions", "rune-code"] {
+        let mut rt = window(false, Theme::Neutral, (1_400, 850));
+        rt.state.near_only = true;
+        open(&mut rt, id);
+        assert!(shown(&rt)[0] && shown(&rt).contains(&false), "{id}");
+        for (at, example) in examples(Page::from_id(id).unwrap()).iter().enumerate() {
+            let key = format!("example/{}", example.id);
+            rt.update({
+                let key = key.clone();
+                move |_, tx| tx.scroll_into_view(key)
+            });
+            settle(&mut rt);
+            settle(&mut rt);
+            assert!(shown(&rt)[at], "{key}");
+            let place = |rt: &Rt| {
+                let all = rt.elements();
+                let e = all.iter().find(|e| e.key.as_deref() == Some(&*key));
+                e.map(|e| (e.rect[1], e.visible[3]))
+            };
+            let first = place(&rt).unwrap();
+            assert!(first.1 > 1.0, "{key} is in view");
+            settle(&mut rt);
+            assert_eq!(place(&rt), Some(first), "{key} stands still");
+        }
+    }
 }
 
 #[test]
