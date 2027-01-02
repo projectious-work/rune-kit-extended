@@ -6,4 +6,4 @@ weight: 10
 
 `rune-kit-extended` is a Rust library for developers who build
 data-intensive desktop applications with [Rune](https://github.com/anomalyco/rune).
-The current version is 0.2.2. Interfaces can still change.
+The current version is 1.0.0. Later 1.x versions keep its interface, see [Stability](stability.md).

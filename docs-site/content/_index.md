@@ -1,6 +1,6 @@
 ---
 title: rune-kit-extended
-eyebrow: "Rust library · v0.2.2"
+eyebrow: "Rust library · v1.0.0"
 tagline: "Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the Rune UI framework."
 cta:
   - label: Getting started
@@ -13,17 +13,14 @@ cta:
     variant: secondary
 ---
 
-{{< callout type="warning" title="Early release" >}}
-Version 0.2.2 is an early release, and interfaces can still change. The
+{{< callout type="info" title="Stable since version 1.0.0" >}}
+Your application keeps compiling with every later 1.x version. [Stability](docs/stability.md) says what
+that covers, and [Upgrade from v0.2](docs/upgrade-from-v0-2-1.md) what to change once. The
 [capability matrix](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/capability-matrix.md)
 says what is complete, partial or planned.
 {{< /callout >}}
 
 ## Capabilities
-
-The cards describe the development version, which is ahead of v0.2.2. The
-[changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists under
-"Unreleased" what is not released yet.
 
 {{< cards >}}
 {{< card title="Tables" subtitle="Filter, group, edit and pivot on top of Rune's virtualized table." link="/docs/scope/#capability-areas" icon="table" >}}

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes go into the latest release, at present v0.2.2. Reports against
+Security fixes go into the latest release, at present v1.0.0. Reports against
 `main` are welcome too.
 
 ## Report a vulnerability
