@@ -20,7 +20,7 @@ rune-kit-extended = { path = "../..", features = ["charts-core", "patterns"] }
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "wgsl-compiler"] }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false }
 bytemuck = { version = "1.25", features = ["derive"] }
-glam = { version = "0.33", default-features = false, features = ["std"] }
+glam = { version = "0.33", default-features = false, features = ["i32", "std"] }
 serde_json = "1"
 thiserror = "2"
 
@@ -30,7 +30,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24
 [dev-dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg", "uber-shaders"] }
 rune-kit-extended = { path = "../..", features = ["charts-core", "data-grid", "patterns", "planning", "theme-projectious"] }
-rune-kit-extended-sim = { path = "../sim", features = ["game", "navigation-mesh", "particles", "physics-2d", "physics-3d", "tiles", "tree"] }
+rune-kit-extended-sim = { path = "../sim", features = ["game", "navigation-mesh", "particles", "physics-2d", "physics-3d", "regions", "tiles", "together", "tree"] }
 
 # Speakers and gamepads for the example. On Linux they need system packages, so it goes without.
 [target.'cfg(not(target_os = "linux"))'.dev-dependencies]

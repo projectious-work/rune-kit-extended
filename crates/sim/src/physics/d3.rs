@@ -6,7 +6,7 @@ use rapier::parry::shape::{
     ConvexPolyhedron, HeightField, HeightFieldFlags, SharedShape, TriMesh, TriMeshFlags,
 };
 use rapier::parry::utils::Array2;
-use rapier::prelude::{JointAxesMask, Rotation, Vector};
+use rapier::prelude::{JointAxesMask, Rotation, SoftBodyBuilder, Vector};
 
 use super::{MAX_NUMBER, size_of};
 use crate::{Digest, SimError};
@@ -42,6 +42,33 @@ fn digest_turn(turn: Turn, digest: &mut Digest) {
 
 fn cuboid(half: Vector) -> SharedShape {
     SharedShape::cuboid(half.x, half.y, half.z)
+}
+
+/// How many points a part of the outside of a soft body has.
+const FACE: usize = 3;
+
+/// How many points stand along a side, so that they are at most `spacing` apart.
+fn along(half: f32, spacing: f32) -> usize {
+    (half * 2.0 / spacing).ceil() as usize + 1
+}
+
+fn soft_block(half: Vector, spacing: f32) -> SoftBodyBuilder {
+    let [x, y, z] = half.to_array().map(|side| along(side, spacing));
+    SoftBodyBuilder::cuboid(Vector::ZERO, half, x, y, z)
+}
+
+fn soft_ball(radius: f32, spacing: f32) -> SoftBodyBuilder {
+    // The edges of an icosahedron are 1.05 times its radius; each refinement halves them.
+    let refinements = (1.05 * radius / spacing).log2().ceil().clamp(1.0, 5.0);
+    SoftBodyBuilder::sphere(Vector::ZERO, radius, refinements as usize)
+}
+
+fn soft_cloth([x, z]: [f32; 2], spacing: f32) -> SoftBodyBuilder {
+    let (nx, nz) = (along(x, spacing), along(z, spacing));
+    let step = |half: f32, count: usize| 2.0 * half / (count - 1).max(1) as f32;
+    let corner = Vector::new(-x, 0.0, -z);
+    let (across, deep) = (Vector::X * step(x, nx), Vector::Z * step(z, nz));
+    SoftBodyBuilder::cloth(corner, across, deep, nx, nz)
 }
 
 fn from_spin(spin: Spin) -> Option<Vector> {
@@ -154,6 +181,8 @@ mod save;
 mod search;
 #[path = "shape.rs"]
 mod shape;
+#[path = "soft.rs"]
+mod soft;
 #[path = "vehicle.rs"]
 mod vehicle;
 #[path = "walk.rs"]
@@ -165,6 +194,7 @@ pub use body::Body;
 pub use joint::{Joint, JointId, Motor};
 pub use search::{RayHit, Search};
 pub use shape::{Form, Shape, ShapeId};
+pub use soft::{SoftBody, SoftShape};
 pub use vehicle::{Driving, Wheel, WheelPlace};
 pub use walk::{Walked, Walker};
 pub use world::{Contact, Placement, World};

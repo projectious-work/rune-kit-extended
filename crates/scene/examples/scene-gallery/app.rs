@@ -16,8 +16,14 @@ mod cave;
 mod charts;
 #[path = "game.rs"]
 mod game;
+#[path = "land.rs"]
+mod land;
+#[path = "pair.rs"]
+mod pair;
 #[path = "playground.rs"]
 mod playground;
+#[path = "soft.rs"]
+mod soft;
 #[path = "trial.rs"]
 mod trial;
 #[path = "twin.rs"]
@@ -41,10 +47,13 @@ pub enum Page {
     Game,
     Playground,
     Cave,
+    Soft,
+    Land,
+    Pair,
     Trial,
 }
 
-pub const PAGES: [(Page, &str); 9] = [
+pub const PAGES: [(Page, &str); 12] = [
     (Page::Twin, "Digital twin"),
     (Page::Solid, "3D scene"),
     (Page::Yard, "Courtyard"),
@@ -53,6 +62,9 @@ pub const PAGES: [(Page, &str); 9] = [
     (Page::Game, "Game"),
     (Page::Playground, "Playground"),
     (Page::Cave, "Cave"),
+    (Page::Soft, "Soft bodies"),
+    (Page::Land, "Large world"),
+    (Page::Pair, "Together"),
     (Page::Trial, "Trial"),
 ];
 
@@ -72,6 +84,9 @@ pub struct App {
     pub office: bodies::Office,
     pub charts: charts::Charts,
     pub game: game::Game,
+    pub soft: soft::Soft,
+    pub land: land::Land,
+    pub pair: pair::Pair,
     pub playground: playground::Playground,
     pub cave: cave::Underground,
     pub twin: twin::Twin,
@@ -89,6 +104,9 @@ impl App {
             office: bodies::Office::new()?,
             charts: charts::Charts::new()?,
             game: game::Game::new()?,
+            soft: soft::Soft::new()?,
+            land: land::Land::new()?,
+            pair: pair::Pair::new()?,
             playground: playground::Playground::new()?,
             cave: cave::Underground::new()?,
             twin: twin::Twin::new()?,
@@ -112,6 +130,15 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     if app.page != Page::Twin {
         app.twin.rest();
     }
+    if app.page != Page::Soft {
+        app.soft.rest();
+    }
+    if app.page != Page::Land {
+        app.land.rest();
+    }
+    if app.page != Page::Pair {
+        app.pair.rest();
+    }
     if app.page != Page::Trial {
         app.trial.rest();
     }
@@ -123,6 +150,9 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
         Page::Playground => app.playground.frame(clock),
         Page::Cave => app.cave.frame(clock),
         Page::Twin => app.twin.frame(clock),
+        Page::Soft => app.soft.frame(clock),
+        Page::Land => app.land.frame(clock),
+        Page::Pair => app.pair.frame(clock),
         Page::Trial => app.trial.frame(clock),
         Page::Yard => app.yard.frame(clock),
         _ => return false,
@@ -180,6 +210,9 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         Page::Flat => bodies::flat_view(app, cx, &kit, stage),
         Page::Charts => charts::view(app, cx, &kit, stage),
         Page::Game => game::view(app, cx, &kit, stage),
+        Page::Soft => soft::view(app, cx, &kit, stage),
+        Page::Land => land::view(app, cx, &kit, stage),
+        Page::Pair => pair::view(app, cx, &kit, stage),
         Page::Playground => playground::view(app, cx, &kit, stage),
         Page::Cave => cave::view(app, cx, &kit, stage),
         Page::Trial => trial::view(app, cx, &kit, stage),

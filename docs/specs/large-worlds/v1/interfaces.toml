@@ -1,0 +1,28 @@
+# Interface catalog of large-worlds (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "regions"
+
+[plan]
+Region = "{ x: i32, z: i32 }"
+Part = "{ region, detail: usize }"
+Plan = "new(size, reach: &[f64]) -> Result<Plan, SimError>, at_once(usize), region(at), corner(Region), size(), distance(Region, at)"
+Viewer = "at([f64; 2]), heading([f64; 2])"
+
+[regions]
+Regions = "new(Plan), plan(), look(&[Viewer]) -> Result<Vec<Order<T>>, SimError>, is_wanted(Part), ready(Part, T) -> Option<T>, failed(Part), iter(), get(Region), get_mut(Region), progress()"
+Order = "Load(Part), Drop(Part, T)"
+Progress = "{ ready, coarse, wanted }"
+
+[origin]
+Origin = "at(), local([f64; 3]) -> [f32; 3], world([f32; 3]) -> [f64; 3], follow(viewer, reach) -> Option<[f32; 3]>"
+
+[limits]
+MAX_REGIONS = 10000
+MAX_VIEWERS = 256
+MAX_DETAILS = 8
+FARTHEST = 1000000000.0
+
+[errors]
+codes = ["invalid_number", "limit_exceeded"]

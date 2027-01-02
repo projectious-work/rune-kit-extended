@@ -9,10 +9,11 @@ use super::joint::{Joined, JointId};
 use super::rapier::pipeline::EventHandler;
 use super::rapier::prelude::{
     CCDSolver, ColliderHandle, ColliderSet, CollisionEvent, CollisionPipeline, ContactPair,
-    PhysicsPipeline, PhysicsWorld, Real, RigidBody, RigidBodyHandle, RigidBodySet, SoftBodySet,
-    SoftBodyTearEvent,
+    PhysicsPipeline, PhysicsWorld, Real, RigidBody, RigidBodyHandle, RigidBodySet, SoftBodyHandle,
+    SoftBodySet, SoftBodyTearEvent,
 };
 use super::shape::{Form, Forms, Shape};
+use super::soft::Soft;
 use super::vehicle::Vehicles;
 use super::{
     Point, Spin, Turn, digest_spin, digest_turn, from_rotation, from_spin, to_rotation, to_spin,
@@ -57,6 +58,9 @@ pub struct World<K> {
     pub(super) vehicles: Vehicles<K>,
     /// Bodies removed since the last step, whose contacts still have to end.
     pub(super) gone: Vec<ColliderHandle>,
+    pub(super) soft: BTreeMap<K, Soft>,
+    /// The soft bodies that tore in the last step.
+    pub(super) torn: Vec<K>,
 }
 
 /// A copy goes on like the original, to the bit. Shapes are shared, so it costs about as much as a step.
@@ -92,6 +96,8 @@ impl<K: Clone> Clone for World<K> {
             broken: self.broken.clone(),
             vehicles: self.vehicles.clone(),
             gone: self.gone.clone(),
+            soft: self.soft.clone(),
+            torn: self.torn.clone(),
         }
     }
 }
@@ -125,6 +131,8 @@ impl<K: Clone + Ord> World<K> {
             broken: Vec::new(),
             vehicles: Vehicles::default(),
             gone: Vec::new(),
+            soft: BTreeMap::new(),
+            torn: Vec::new(),
         })
     }
 
@@ -159,7 +167,7 @@ impl<K: Clone + Ord> World<K> {
 
     /// Puts a body into the world.
     pub fn insert(&mut self, id: K, body: Body) -> Result<(), SimError> {
-        if self.bodies.contains_key(&id) {
+        if self.bodies.contains_key(&id) || self.soft.contains_key(&id) {
             return Err(SimError::DuplicateId);
         }
         if self.bodies.len() >= MAX_BODIES {
@@ -175,22 +183,24 @@ impl<K: Clone + Ord> World<K> {
         Ok(())
     }
 
-    /// Takes a body out with its joints. What touched it hears of that with the next step.
+    /// Takes a body out with its joints, rigid or soft. What touched it hears of that with the next step.
     pub fn remove(&mut self, id: &K) -> Result<(), SimError> {
         self.forget_joints(id);
         self.vehicles.forget(id);
-        let (body, collider) = self.bodies.remove(id).ok_or(SimError::UnknownId)?;
+        let Some((body, collider)) = self.bodies.remove(id) else {
+            return self.remove_soft(id);
+        };
         self.physics.remove_body(body);
         self.gone.push(collider);
         Ok(())
     }
 
-    /// How many bodies there are.
+    /// How many rigid bodies there are.
     pub fn len(&self) -> usize {
         self.bodies.len()
     }
 
-    /// Whether there is no body.
+    /// Whether there is no rigid body.
     pub fn is_empty(&self) -> bool {
         self.bodies.is_empty()
     }
@@ -297,12 +307,14 @@ impl<K: Clone + Ord> World<K> {
         let events = Events::default();
         self.physics.step_with_events(&(), &events);
         let mut contacts: Vec<Contact<K>> = events
-            .0
+            .contacts
             .into_inner()
             .unwrap_or_else(PoisonError::into_inner)
             .into_iter()
             .filter_map(|event| self.contact(event))
             .collect();
+        let torn = events.torn.into_inner();
+        self.sort_torn(torn.unwrap_or_else(PoisonError::into_inner));
         for collider in self.gone.drain(..) {
             self.names.remove(&collider);
         }
@@ -314,7 +326,8 @@ impl<K: Clone + Ord> World<K> {
     fn contact(&self, event: CollisionEvent) -> Option<Contact<K>> {
         let a = self.names.get(&event.collider1())?.clone();
         let b = self.names.get(&event.collider2())?.clone();
-        Some(Contact {
+        // Pieces of one soft body touch each other.
+        (a != b).then(|| Contact {
             bodies: if a <= b { (a, b) } else { (b, a) },
             touching: event.started(),
             zone: event.sensor(),
@@ -337,12 +350,16 @@ impl<K: Clone + Ord> World<K> {
         }
         digest.u64(self.joints.len() as u64);
         self.vehicles.digest(digest);
+        self.digest_soft(digest);
     }
 }
 
-/// Collects the contacts of a step.
+/// Collects the contacts and the tears of a step.
 #[derive(Default)]
-struct Events(Mutex<Vec<CollisionEvent>>);
+struct Events {
+    contacts: Mutex<Vec<CollisionEvent>>,
+    torn: Mutex<Vec<(SoftBodyHandle, Vec<SoftBodyHandle>)>>,
+}
 
 impl EventHandler for Events {
     fn handle_collision_event(
@@ -352,7 +369,7 @@ impl EventHandler for Events {
         event: CollisionEvent,
         _: Option<&ContactPair>,
     ) {
-        self.0
+        self.contacts
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(event);
@@ -368,5 +385,10 @@ impl EventHandler for Events {
     ) {
     }
 
-    fn handle_soft_body_tear_event(&self, _: &SoftBodySet, _: &SoftBodyTearEvent) {}
+    fn handle_soft_body_tear_event(&self, _: &SoftBodySet, event: &SoftBodyTearEvent) {
+        self.torn
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((event.soft_body, event.bodies().collect()));
+    }
 }

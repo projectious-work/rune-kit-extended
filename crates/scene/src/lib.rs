@@ -51,6 +51,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blocks;
 pub mod chart;
 mod draw;
 mod error;

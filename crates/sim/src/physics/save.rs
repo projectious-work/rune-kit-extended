@@ -9,10 +9,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use super::joint::{Joined, JointId};
 use super::rapier::prelude::{ColliderHandle, PhysicsWorld, RigidBodyHandle};
 use super::shape::Forms;
+use super::soft::Soft;
 use super::vehicle::Vehicles;
 use super::world::World;
 use crate::SimError;
-use crate::physics::{MAX_BODIES, MAX_FORMS, MAX_JOINTS, MAX_WHEELS};
+use crate::physics::{MAX_BODIES, MAX_FORMS, MAX_JOINTS, MAX_SOFT_POINTS, MAX_SPLIT, MAX_WHEELS};
 
 /// The version of the stored form. It changes with the version of Rapier, whose state is inside.
 const VERSION: u32 = 1;
@@ -31,6 +32,8 @@ struct Saved<P, F, K, V> {
     broken: Vec<JointId>,
     forms: F,
     vehicles: V,
+    soft: Vec<(K, Soft)>,
+    torn: Vec<K>,
     physics: P,
 }
 
@@ -48,6 +51,12 @@ impl<K: Clone + Ord + Serialize> Serialize for World<K> {
             broken: self.broken.clone(),
             forms: &self.forms,
             vehicles: &self.vehicles,
+            soft: self
+                .soft
+                .iter()
+                .map(|(k, s)| (k.clone(), s.clone()))
+                .collect(),
+            torn: self.torn.clone(),
             physics: &self.physics,
         }
         .serialize(serializer)
@@ -68,8 +77,12 @@ impl<'de, K: Clone + Ord + Hash + Deserialize<'de>> Deserialize<'de> for World<K
         check(&saved).map_err(D::Error::custom)?;
         let all = saved.bodies.iter().map(|(id, (_, at))| (*at, id.clone()));
         let gone = saved.gone.iter().map(|(id, at)| (*at, id.clone()));
+        let soft = saved.soft.iter().flat_map(|(id, soft)| {
+            let surfaces = soft.surfaces(&saved.physics).into_iter();
+            surfaces.map(|at| (at, id.clone()))
+        });
         Ok(World {
-            names: all.chain(gone).collect(),
+            names: all.chain(gone).chain(soft).collect(),
             bodies: saved.bodies.into_iter().collect(),
             gone: saved.gone.into_iter().map(|(_, at)| at).collect(),
             joints: saved.joints.into_iter().collect(),
@@ -77,6 +90,8 @@ impl<'de, K: Clone + Ord + Hash + Deserialize<'de>> Deserialize<'de> for World<K
             broken: saved.broken,
             forms: saved.forms,
             vehicles: saved.vehicles,
+            soft: saved.soft.into_iter().collect(),
+            torn: saved.torn,
             physics: saved.physics,
         })
     }
@@ -87,18 +102,30 @@ fn check<K: Ord>(saved: &Saved<PhysicsWorld, Forms, K, Vehicles<K>>) -> Result<(
     let physics = &saved.physics;
     let all = (physics.bodies.len(), physics.colliders.len());
     let bodies: BTreeMap<&K, &Handles> = saved.bodies.iter().map(|(k, h)| (k, h)).collect();
+    let points: usize = physics.soft_bodies().map(|(_, b)| b.num_particles()).sum();
     for (what, count, limit) in [
         ("bodies", saved.bodies.len(), MAX_BODIES),
         ("joints", saved.joints.len(), MAX_JOINTS),
         ("forms", saved.forms.len(), MAX_FORMS),
         ("wheels", saved.vehicles.most_wheels(), MAX_WHEELS),
+        ("points of soft bodies", points, MAX_SOFT_POINTS * MAX_SPLIT),
     ] {
         if count > limit {
             let limit = limit as u64;
             return Err(SimError::LimitExceeded { what, limit });
         }
     }
-    let fits = all == (bodies.len(), bodies.len())
+    let soft: BTreeMap<&K, &Soft> = saved.soft.iter().map(|(k, s)| (k, s)).collect();
+    let pieces: usize = soft.values().map(|s| s.count()).sum();
+    let surfaces: usize = soft.values().map(|s| s.surfaces(physics).len()).sum();
+    // The solver keeps a rigid body for the surface of each soft one.
+    let count = bodies.len() + surfaces;
+    let fits = all == (count, count)
+        && soft.len() == saved.soft.len()
+        && pieces == physics.soft_bodies.len()
+        && soft
+            .iter()
+            .all(|(id, s)| s.is_in(physics) && !bodies.contains_key(id))
         && saved.bodies.len() == bodies.len()
         && physics.impulse_joints.len() == saved.joints.len()
         && bodies.values().all(|(body, collider)| {

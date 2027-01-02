@@ -65,8 +65,12 @@ pub mod navigation;
 pub mod particles;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 pub mod physics;
+#[cfg(feature = "regions")]
+pub mod regions;
 #[cfg(feature = "tiles")]
 pub mod tiles;
+#[cfg(feature = "together")]
+pub mod together;
 #[cfg(feature = "tree")]
 pub mod tree;
 
