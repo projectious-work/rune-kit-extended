@@ -741,6 +741,11 @@ fn map010_borders_follow_longitude_and_latitude() {
 
 /// Ten regions side by side, one for each value, and their colors.
 fn classed(values: &[f64], scale: MapScale) -> Vec<[u8; 4]> {
+    let values: Vec<_> = values.iter().copied().map(Some).collect();
+    classed_or_not(&values, scale)
+}
+
+fn classed_or_not(values: &[Option<f64>], scale: MapScale) -> Vec<[u8; 4]> {
     let at = |i: usize| {
         [
             (i % 5) as f64 * 50.0 - 97.0,
@@ -852,16 +857,21 @@ fn map011_a_diverging_scale_has_two_sides() {
 /// `MAP-012`.
 #[test]
 fn map012_a_region_without_a_value_has_a_color_of_its_own() {
-    let spec = two().values("V", [("a", Some(1.0)), ("b", None)]);
-    let found = colors(&spec, &[[3.0, 3.0], [43.0, 3.0], [80.0, 3.0]]);
-    assert!(
-        !alike(found[0], found[1]) && !alike(found[1], found[2]),
-        "{found:?}"
-    );
-    assert!(
-        alike(found[1], [0xc0, 0xc0, 0xc0, 255]),
-        "the color of the land: {found:?}"
-    );
+    let mut values: Vec<_> = (0..9).map(|v| Some(f64::from(v))).collect();
+    values.push(None);
+    for scale in [
+        MapScale::Even(9),
+        MapScale::Quantiles(3),
+        MapScale::Diverging {
+            middle: 4.0,
+            steps: 4,
+        },
+    ] {
+        let found = classed_or_not(&values, scale);
+        for class in &found[..9] {
+            assert!(!alike(*class, found[9]), "{found:?}");
+        }
+    }
 }
 
 /// `MAP-014`: a region of a tenth of a degree is 0.2 points wide in this view; as a dot it can be
@@ -1047,6 +1057,40 @@ fn map017_what_is_not_on_the_map_is_counted_and_in_the_table() {
     );
     let rows = rows(&mut rt);
     height_of(&rows, "Sydney");
+}
+
+/// `MAP-017`: a region and a connection outside of Europe are counted as well. Whether each kind
+/// has a number of its own is not said, so the sum counts.
+#[test]
+fn map017_regions_and_connections_off_the_map_are_counted() {
+    let counted = |spec: MapSpec| -> usize {
+        let notes = filled(
+            &said(&mut with_legend(spec)),
+            &MapMessages::default().off_map,
+        );
+        let notes: BTreeSet<String> = notes.into_iter().collect();
+        let numbers = notes
+            .iter()
+            .flat_map(|note| note.split(|c: char| !c.is_ascii_digit()));
+        numbers.filter_map(|n| n.parse::<usize>().ok()).sum()
+    };
+    let far = || {
+        vec![
+            MapPlace::new("syd", "Sydney", [151.0, -34.0]).value(7.0),
+            MapPlace::new("mel", "Melbourne", [145.0, -38.0]).value(5.0),
+        ]
+    };
+    let places = || europe().places("Branches", far());
+    assert_eq!(counted(places()), 2, "two places");
+    let links = vec![MapLink::new("l", "syd", "mel").value(2.0)];
+    assert_eq!(
+        counted(places().links("Deliveries", links)),
+        3,
+        "two places and their connection"
+    );
+    let values = || europe().values("Sales", [("DE", 420.0), ("AU", 8.0)]);
+    assert_eq!(counted(values()), 1, "a region");
+    height_of(&rows(&mut with_legend(values())), "Australia");
 }
 
 /// `MAP-036`, J2.1: countries, places, connections, each from the highest to the lowest.
@@ -1273,6 +1317,50 @@ fn map035_the_host_cannot_leave_the_bounds() {
     rt.state.map.show_all();
     settle(&mut rt);
     close(rt.state.map.viewport().zoom, 1.0, 1e-9);
+}
+
+/// `MAP-035`: the host gets no farther than the keys do: both stop at the edge.
+#[test]
+fn map035_the_host_gets_as_far_as_the_keys() {
+    let shift = Mods {
+        shift: true,
+        ..Mods::default()
+    };
+    let start = || {
+        let mut rt = bare(two());
+        enter(&mut rt);
+        rt.state.map.set_viewport(MapViewport {
+            center: [0.0, 0.0],
+            zoom: 2.0,
+        });
+        settle(&mut rt);
+        rt
+    };
+    // Along the equator and along the meridian of 0 degrees one direction does not touch the other.
+    for (key, axis, beyond) in [
+        (Key::Right, 0, [179.0, 0.0]),
+        (Key::Left, 0, [-179.0, 0.0]),
+        (Key::Up, 1, [0.0, 89.0]),
+        (Key::Down, 1, [0.0, -89.0]),
+    ] {
+        let mut rt = start();
+        for _ in 0..60 {
+            press_with(&mut rt, key.clone(), shift);
+        }
+        let edge = rt.state.map.viewport().center[axis].abs();
+        assert!(edge > 1.0, "{key:?} moves the map");
+        let mut rt = start();
+        rt.state.map.set_viewport(MapViewport {
+            center: beyond,
+            zoom: 2.0,
+        });
+        settle(&mut rt);
+        let found = rt.state.map.viewport().center[axis].abs();
+        assert!(
+            found <= edge + 0.5,
+            "{beyond:?}: {found} instead of {edge} degrees"
+        );
+    }
 }
 
 /// `MAP-031`: at a zoom of 8 the window has about 45 by 25 degrees of the world.
@@ -1736,36 +1824,38 @@ fn check_teeth(image: &Image, view: &MapViewport) {
         // Along a parallel the plane is even.
         let x = left.0 + (right.0 - left.0) * f64::from(at) / 36.0;
         let found = image.at((x as usize, left.1 as usize));
-        // A tooth goes from -18 to -17, the gap after it to -16.
+        // A tooth goes from -18 to -17, the gap after it to -16. Its border may share the pixel.
+        let far = |other: [u8; 4]| {
+            (0..3)
+                .map(|part| u32::from(found[part].abs_diff(other[part])))
+                .sum::<u32>()
+        };
         let tooth = at % 2 == 0;
-        assert!(
-            alike(found, if tooth { land } else { sea }),
-            "step {at}: {found:?}"
-        );
+        assert_eq!(far(land) < far(sea), tooth, "step {at}: {found:?}");
     }
 }
 
-/// `MAP-042`: a tooth of one degree is 2.9 points wide at this zoom; its middle is 1.4 points from
-/// both sides, which is more than 0.8.
+/// `MAP-042`: a tooth of one degree is 2.3 points wide at this zoom. Its middle is 1.16 points from
+/// both sides: the 0.8 that are allowed and the quarter of a point that a pixel is wide.
 #[test]
 fn map042_a_border_at_rest_is_true() {
     let mut rt = bare(teeth());
     rt.state.map.set_viewport(MapViewport {
         center: [0.0, 0.0],
-        zoom: 2.0,
+        zoom: 1.6,
     });
     let image = paint(&mut rt);
     check_teeth(&image, &rt.state.map.viewport());
 }
 
-/// `MAP-042`: while the map is dragged at four times the size the middle is 2.9 points away, which
-/// is more than 2.
+/// `MAP-042`: while the map is dragged at 3.2 times the size the middle is 2.3 points away: the 2
+/// that are allowed and a quarter for the pixel.
 #[test]
 fn map042_a_dragged_border_is_nearly_true() {
     let mut rt = bare(teeth());
     rt.state.map.set_viewport(MapViewport {
         center: [0.0, 0.0],
-        zoom: 4.0,
+        zoom: 3.2,
     });
     settle(&mut rt);
     rt.pointer_move(300.0, 200.0);

@@ -9,9 +9,9 @@ use rune_kit_extended::view::charts::{SpecialEvent, SpecialItem};
 use rune_kit_extended::view::messages::SpecialMessages;
 
 use crate::harness::{
-    Rt, assert_counts, assert_says, bare, check_empty, check_keys, check_narrow, check_press,
-    check_summary, check_table, check_title_is_text, click_words, close, enter, id, paint, reached,
-    readout, said, says, shape_differs, show, table,
+    Image, Rt, assert_counts, assert_says, bare, beside_texts, check_empty, check_keys,
+    check_narrow, check_press, check_summary, check_table, check_title_is_text, click_words, close,
+    enclosed, enter, id, paint, reached, readout, said, says, shape_differs, show, table,
 };
 use crate::support::{press, settle};
 
@@ -142,6 +142,19 @@ fn gac002_a_bar_is_drawn_in_proportion() {
     close(second / first, 2.0, 0.4);
 }
 
+/// `GAC-002`: the arc from 25 to 50 grows by half as much as from 50 to 100.
+#[test]
+fn gac002_an_arc_is_drawn_in_proportion() {
+    let gauge = |value: f64| bare(Gauge::new(Goal::new("a", "A", value, [0.0, 100.0])).unwrap());
+    let image = |value: f64| paint(&mut gauge(value));
+    let [low, middle, high] = [25.0, 50.0, 100.0].map(image);
+    // The number in the gauge changes too and is left out.
+    let count = |a: &Image, b: &Image| beside_texts(&gauge(100.0), a.changed(b)).len() as f64;
+    let (first, second) = (count(&low, &middle), count(&middle, &high));
+    assert!(first > 100.0, "the arc grows with its value");
+    close(second / first, 2.0, 0.4);
+}
+
 /// `GAC-002`: a value beyond the scale is drawn at its end, and read as it is.
 #[test]
 fn gac002_a_value_beyond_the_scale_stands_at_its_end_and_is_read_in_full() {
@@ -180,10 +193,15 @@ fn gac003_missing_and_odd_values_are_named_and_counted_and_never_zero() {
     let all = said(&mut rt);
     assert_says(&all, &[&texts.missing]);
     assert_counts(&all, &texts.count_missing, 2);
+    // From the start of the scale at -50 to zero is a third of the bar.
+    let mut window = bare(with(Some(0.0), Some(0.0)));
+    let zero = paint(&mut window);
     let gone = paint(&mut bare(with(None, None)));
-    let zero = paint(&mut bare(with(Some(0.0), Some(0.0))));
+    let start = paint(&mut bare(with(Some(-50.0), Some(-50.0))));
+    let third = beside_texts(&window, start.changed(&zero)).len();
+    assert!(third > 100, "the bars begin at the start of the scale");
     assert!(
-        gone.changed(&zero).len() > 100,
+        beside_texts(&window, gone.changed(&zero)).len() > third / 2,
         "a missing value is not drawn as zero"
     );
 
@@ -430,6 +448,34 @@ fn gac022_a_missing_value_interrupts_the_outline() {
     assert!(
         count(&whole) > count(&broken) + 5_000,
         "only a whole outline is filled"
+    );
+}
+
+/// `GAC-022`: the outline is open at the gap: it does not go on from the neighbor before to the one
+/// after, so what it encloses is joined with the outside.
+#[test]
+fn gac022_the_neighbors_of_a_missing_value_are_not_joined() {
+    let image = |values: [Option<f64>; 5]| {
+        let axes = (0..5)
+            .map(|at| RadarAxis::new(format!("A{at}")).scale(0.0, 10.0))
+            .collect();
+        let series = vec![SpecialSeries::new("a", "A", values.to_vec())];
+        paint(&mut bare(Radar::new(axes, series).unwrap()))
+    };
+    let none = image([None; 5]);
+    let inside = |values: [Option<f64>; 5]| {
+        let image = image(values);
+        let drawn = image.changed(&none);
+        assert!(drawn.len() > 100, "the outline is drawn");
+        enclosed(&image, &drawn) + drawn.len()
+    };
+    let eight = Some(8.0);
+    // The joined outline would have about four fifths of the whole area.
+    let whole = inside([eight; 5]);
+    let broken = inside([eight, None, eight, eight, eight]);
+    assert!(
+        broken < whole / 2,
+        "{broken} of {whole} pixels are enclosed"
     );
 }
 

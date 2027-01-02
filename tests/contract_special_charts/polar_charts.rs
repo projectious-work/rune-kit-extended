@@ -11,7 +11,7 @@ use rune_kit_extended::view::messages::SpecialMessages;
 use crate::harness::{
     Image, Rt, assert_counts, assert_says, bare, check_empty, check_keys, check_narrow,
     check_press, check_summary, check_table, check_title_is_text, close, enter, id, moved_sign,
-    paint, reached, readout, said, says, shape_differs, show, table,
+    paint, plain, reached, readout, rect_of, said, says, shape_differs, show, table,
 };
 use crate::support::{press, settle};
 
@@ -418,6 +418,52 @@ fn plc011_a_mixture_without_shares_is_listed_and_counted() {
 #[test]
 fn plc012_each_part_is_named() {
     assert_says(&said(&mut bare(soils())), &["Sand", "Silt", "Clay"]);
+}
+
+/// `PLC-012`: each name stands at the corner of its part, and each side has numbers of its own.
+#[test]
+fn plc012_names_stand_at_their_corners_and_shares_along_the_sides() {
+    let mixtures = [[98.0, 1.0, 1.0], [1.0, 98.0, 1.0], [1.0, 1.0, 98.0]];
+    let corners = signs(&mixtures.map(|m| paint(&mut bare(ternary(m)))))
+        .into_iter()
+        .map(|(x, y)| (x / 2.0, y / 2.0))
+        .collect::<Vec<_>>();
+    let rt = bare(ternary([1.0, 1.0, 1.0]));
+    let middle =
+        |[x, y, width, height]: [f32; 4]| (f64::from(x + width / 2.0), f64::from(y + height / 2.0));
+    let far = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+    for (at, name) in parts().iter().enumerate() {
+        let here = middle(rect_of(&rt, name));
+        for (other, corner) in corners.iter().enumerate() {
+            assert!(
+                other == at || far(here, corners[at]) < far(here, *corner),
+                "{name} stands at corner {other}"
+            );
+        }
+    }
+    // The way over a place on a side is as long as the side.
+    let detour = |at: (f64, f64), side: usize| {
+        let (a, b) = (corners[side], corners[(side + 1) % 3]);
+        far(at, a) + far(at, b) - far(a, b)
+    };
+    let mut numbers = [0; 3];
+    for element in rt.elements() {
+        let is_number = |text: &String| {
+            plain(text)
+                .trim_end_matches('%')
+                .parse::<f64>()
+                .is_ok_and(|share| (0.0..=100.0).contains(&share))
+        };
+        if element.text.as_ref().is_some_and(is_number) {
+            let at = middle(element.rect);
+            let side = (0..3).min_by(|a, b| detour(at, *a).total_cmp(&detour(at, *b)));
+            numbers[side.unwrap()] += 1;
+        }
+    }
+    assert!(
+        numbers.iter().all(|count| *count > 0),
+        "numbers along the sides: {numbers:?}"
+    );
 }
 
 /// `PLC-020`: 150 ohms at 50 are z = 3, (3 - 1) / (3 + 1) = 0.5; j50 is z = j, (j - 1) / (j + 1) = j.

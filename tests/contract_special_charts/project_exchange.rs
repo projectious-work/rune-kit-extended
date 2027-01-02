@@ -351,6 +351,47 @@ fn mpx003_what_a_plan_cannot_hold_is_named() {
     assert_eq!(loss.items, first);
 }
 
+/// `MPX-003`: a task that ends before it starts, a delay in parts of the work before it, and a second
+/// baseline, of which a plan has one.
+#[test]
+fn mpx003_dates_delays_and_further_baselines_are_named() {
+    let back = read(&project(
+        &task(1, "2026-01-07T08:00:00", "2026-01-05T17:00:00", ""),
+        "",
+    ));
+    assert!(
+        has(&back.losses, LossKind::Dates).is_some(),
+        "{:?}",
+        back.losses
+    );
+
+    // `LagFormat` 19 is a percentage of the task before.
+    let link = "<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type>\
+        <LinkLag>50</LinkLag><LagFormat>19</LagFormat></PredecessorLink>";
+    let back = read(&project(&(simple(1, "") + &simple(2, link)), ""));
+    assert!(
+        has(&back.losses, LossKind::Lag).is_some(),
+        "{:?}",
+        back.losses
+    );
+
+    let baseline = |number: u8| {
+        format!(
+            "<Baseline><Number>{number}</Number><Start>{}</Start><Finish>{}</Finish></Baseline>",
+            MONDAY[0], MONDAY[1]
+        )
+    };
+    let back = read(&project(&simple(1, &baseline(0)), ""));
+    assert!(back.baseline.is_some());
+    assert!(has(&back.losses, LossKind::Baselines).is_none());
+    let back = read(&project(&simple(1, &(baseline(0) + &baseline(1))), ""));
+    assert!(
+        has(&back.losses, LossKind::Baselines).is_some(),
+        "{:?}",
+        back.losses
+    );
+}
+
 /// `MPX-003`: material and a share of nobody known.
 #[test]
 fn mpx003_material_and_lost_assignments_are_named() {
@@ -444,6 +485,22 @@ fn mpx005_assumed_hours_are_named() {
         )
     );
     assert!(has(&write(&plan, &office()).1, LossKind::AssumedHours).is_none());
+}
+
+/// `MPX-005`, `LossKind::WorkAmount`: an assignment of 90 minutes instead of a share.
+#[test]
+fn mpx005_an_amount_of_work_is_named() {
+    let plan = Plan::new(vec![Task::days(id("1"), "T", day(1, 5), day(1, 6))], vec![]).unwrap();
+    let plan = plan
+        .with_resources(
+            vec![Resource::new(id("1"), "Ada", 480)],
+            vec![Assignment::work(id("1"), id("1"), id("1"), 90)],
+        )
+        .unwrap();
+    let (text, losses) = write(&plan, &office());
+    let loss = has(&losses, LossKind::WorkAmount).unwrap_or_else(|| panic!("{losses:?}"));
+    assert_eq!(loss.count, 1);
+    assert_eq!(read(&text).plan.assignments().len(), 1);
 }
 
 /// `MPX-005`: parts of a second are named, and there is a file.
@@ -648,6 +705,68 @@ fn mpx010_a_weekend_is_no_pause() {
     });
     let back = read(&project(&task, &assigned(&parts.concat())));
     assert!(back.plan.tasks()[0].paused().is_empty());
+}
+
+/// `MPX-010`, `[details]`: type 2 is work that was done. It counts like the work that remains.
+#[test]
+fn mpx010_work_that_was_done_counts_too() {
+    let task = task(1, "2026-01-05T08:00:00", "2026-01-09T17:00:00", "");
+    let done = work("2026-01-05T08:00:00", "2026-01-05T17:00:00", 8)
+        .replace("<Type>1</Type>", "<Type>2</Type>");
+    let left = work("2026-01-09T08:00:00", "2026-01-09T17:00:00", 8);
+    let back = read(&project(&task, &assigned(&(done + &left))));
+    let found = back.plan.tasks()[0].paused();
+    assert!(
+        matches!(found, [Timing::Days { start, end }] if *start == day(1, 6) && *end == day(1, 9)),
+        "{found:?}"
+    );
+}
+
+/// `MPX-010`: Ada does not work on Fridays, so a Friday without work is no pause of her task.
+#[test]
+fn mpx010_free_time_of_a_person_is_no_pause() {
+    let task = task(1, "2026-01-08T08:00:00", "2026-01-12T17:00:00", "");
+    let parts = ["08", "12"].map(|d| {
+        work(
+            &format!("2026-01-{d}T08:00:00"),
+            &format!("2026-01-{d}T17:00:00"),
+            8,
+        )
+    });
+    let text = project(&task, &assigned(&parts.concat()));
+    let pauses = |text: &str| read(text).plan.tasks()[0].paused().len();
+    assert_eq!(pauses(&text), 1, "whoever works on Fridays rests");
+    let text = text
+        .replace("</Calendars>", &format!("{ADA}</Calendars>"))
+        .replace(
+            "<Type>1</Type></Resource>",
+            "<Type>1</Type><CalendarUID>2</CalendarUID></Resource>",
+        );
+    assert_eq!(pauses(&text), 0);
+}
+
+/// `MPX-011`: pauses of a summary task are left out: no assignment carries them.
+#[test]
+fn mpx011_pauses_of_a_summary_task_are_left_out() {
+    let pause = Timing::Days {
+        start: day(1, 6),
+        end: day(1, 9),
+    };
+    let tasks = vec![
+        Task::group(id("1"), "Group").pauses([pause]),
+        Task::days(id("2"), "Part", day(1, 5), day(1, 10)).parent(id("1")),
+    ];
+    let (text, _) = write(&Plan::new(tasks, vec![]).unwrap(), &office());
+    let document = Document::parse(&text).unwrap();
+    let of_group = |n: &Node<'_, '_>| child(*n, "TaskUID") == Some("1");
+    assert!(!nodes(&document, "Assignment").iter().any(of_group));
+    let back = read(&text);
+    assert!(
+        back.plan
+            .tasks()
+            .iter()
+            .all(|task| task.paused().is_empty())
+    );
 }
 
 /// `MPX-011`, MJ2.2: a task rests from Tuesday to Thursday: nobody does it, so an assignment without

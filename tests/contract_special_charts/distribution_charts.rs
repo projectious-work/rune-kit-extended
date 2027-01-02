@@ -250,6 +250,19 @@ fn dic004_violins_and_ridgelines_show_the_median() {
     }
 }
 
+/// `DIC-004`: with the median and the ends fixed, only the middle half goes from 2 to 8 or from 4 to
+/// 6.
+#[test]
+fn dic004_a_violin_shows_the_middle_half() {
+    let image = |quarter: f64| {
+        let data = vec![group("a", [0.0, quarter, 5.0, 10.0 - quarter, 10.0])];
+        let mut rt = bare(Distribution::with_bandwidth(data, 1000.0).unwrap());
+        rt.state.chart.set_shape(0);
+        paint(&mut rt)
+    };
+    assert!(image(2.0).changed(&image(4.0)).len() > 20);
+}
+
 /// `DIC-004`: the median of 0, 4, 6 and 10 is 5, where no point stands; with one more 10 it is 6.
 #[test]
 fn dic004_a_swarm_shows_the_median() {

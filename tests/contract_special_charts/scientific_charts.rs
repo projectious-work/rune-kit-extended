@@ -9,9 +9,9 @@ use rune_kit_extended::view::charts::{SpecialEvent, SpecialItem};
 use rune_kit_extended::view::messages::SpecialMessages;
 
 use crate::harness::{
-    Rt, assert_counts, assert_says, bare, check_empty, check_keys, check_narrow, check_press,
+    Rt, SIZE, assert_counts, assert_says, bare, check_empty, check_keys, check_narrow, check_press,
     check_summary, check_table, check_title_is_text, click_at, click_words, close, drag, enter, id,
-    paint, reached, readout, rect_of, said, says, shape_differs, show, table,
+    middle_of, paint, places, reached, readout, rect_of, said, says, shape_differs, show, table,
 };
 use crate::support::{press, settle};
 
@@ -195,6 +195,31 @@ fn scc003_a_hidden_group_takes_no_part() {
         rt.state.events
     );
     assert_says(&said(&mut rt), &["-0.8"]);
+}
+
+/// `SCC-002`, `SCC-003`: the histograms on the diagonal follow the values, and those of a hidden
+/// group do not count: whatever they are, the matrix is the same.
+#[test]
+fn scc003_a_hidden_group_is_not_in_the_histograms() {
+    let image = |hidden: bool, other: f64| {
+        let two = ["Heat", "Time"].map(|title| Variable::new(title).scale(0.0, 12.0));
+        let mut all: Vec<Record> = TRIALS
+            .iter()
+            .enumerate()
+            .map(|(at, v)| trial(at, &[v[0], v[2]]))
+            .collect();
+        all.extend((5..9).map(|at| trial(at, &[other, other]).group(1)));
+        let mut rt = show(Records::new(two.to_vec(), named(&["Dry", "Wet"]), all).unwrap());
+        if hidden {
+            click_words(&mut rt, "Wet");
+            rt.pointer_leave();
+        }
+        paint(&mut rt)
+    };
+    let changed = image(false, 6.5).changed(&image(false, 11.5)).len();
+    assert!(changed > 500, "the group is drawn");
+    let changed = image(true, 6.5).changed(&image(true, 11.5)).len();
+    assert!(changed < 10, "{changed} pixels of a hidden group");
 }
 
 /// `SCC-004`: two of four pieces are left beside a gap, and a lonely value is a sign.
@@ -497,6 +522,28 @@ fn scc011_levels_are_round() {
 fn scc011_a_line_carries_its_level() {
     let mut rt = bare(slope().levels(vec![3.75]).unwrap());
     assert_says(&said(&mut rt), &["3.75"]);
+}
+
+/// `SCC-011`: the number stands on its line. The value is x + y, so the middle of the number is where
+/// both places together make 3.75.
+#[test]
+fn scc011_the_level_stands_on_its_line() {
+    let mut rt = bare(slope().levels(vec![3.75]).unwrap());
+    let [left, top, width, height] = rect_of(&rt, "3.75");
+    let number = (left + width / 2.0, top + height / 2.0);
+    // Where the crossings (1, 1) and (3, 3) are: a press there reads them.
+    let all = places(&mut rt, [0.0, 0.0, SIZE.0, SIZE.1], 12.0);
+    let crossing = |at: usize| {
+        let item = SpecialItem::Place {
+            column: at,
+            row: at,
+        };
+        middle_of(&all, &item)
+    };
+    let (one, three) = (crossing(1), crossing(3));
+    let x = 1.0 + 2.0 * (number.0 - one.0) / (three.0 - one.0);
+    let y = 1.0 + 2.0 * (number.1 - one.1) / (three.1 - one.1);
+    close(f64::from(x + y), 3.75, 0.25);
 }
 
 /// `SCC-012`: V and the switch change lines and cells; the legend has both ends.

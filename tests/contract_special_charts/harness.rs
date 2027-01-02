@@ -348,6 +348,88 @@ pub fn middle_of(places: &[((f32, f32), SpecialItem)], item: &SpecialItem) -> (f
     )
 }
 
+/// These pixels without those in the box of a text.
+pub fn beside_texts<A: 'static>(
+    rt: &Runtime<A>,
+    pixels: Vec<(usize, usize)>,
+) -> Vec<(usize, usize)> {
+    let boxes: Vec<[f32; 4]> = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.text.is_some())
+        .map(|e| e.rect)
+        .collect();
+    let outside = |(x, y): &(usize, usize)| {
+        let (x, y) = (*x as f32 / 2.0, *y as f32 / 2.0);
+        !boxes.iter().any(|[left, top, width, height]| {
+            (*left..left + width).contains(&x) && (*top..top + height).contains(&y)
+        })
+    };
+    pixels.into_iter().filter(outside).collect()
+}
+
+/// How many pixels these ones enclose: what cannot be reached from the edge of the picture.
+pub fn enclosed(image: &Image, walls: &[(usize, usize)]) -> usize {
+    let mut seen = vec![false; image.width * image.height];
+    for (x, y) in walls {
+        seen[y * image.width + x] = true;
+    }
+    let all = seen.len();
+    let mut count = walls.len();
+    let mut next = Vec::new();
+    for x in 0..image.width {
+        next.extend([(x, 0), (x, image.height - 1)]);
+    }
+    for y in 0..image.height {
+        next.extend([(0, y), (image.width - 1, y)]);
+    }
+    while let Some((x, y)) = next.pop() {
+        let at = y * image.width + x;
+        if seen[at] {
+            continue;
+        }
+        seen[at] = true;
+        count += 1;
+        if x > 0 {
+            next.push((x - 1, y));
+        }
+        if y > 0 {
+            next.push((x, y - 1));
+        }
+        if x + 1 < image.width {
+            next.push((x + 1, y));
+        }
+        if y + 1 < image.height {
+            next.push((x, y + 1));
+        }
+    }
+    all - count
+}
+
+/// Different words are never drawn over each other. A box is higher than its letters, so a quarter
+/// of it at the top and at the bottom may be shared; the same words twice are a text with its edge.
+pub fn check_apart<A: 'static>(rt: &Runtime<A>) {
+    let drawn: Vec<(String, [f32; 4])> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|e| Some((e.text?, e.rect)))
+        .filter(|(text, [_, _, width, height])| {
+            !text.trim().is_empty() && *width > 2.0 && *height > 2.0
+        })
+        .collect();
+    for (at, (words, a)) in drawn.iter().enumerate() {
+        for (others, b) in &drawn[at + 1..] {
+            let across = (a[0] + a[2]).min(b[0] + b[2]) - a[0].max(b[0]);
+            let down = (a[1] + a[3] * 0.75).min(b[1] + b[3] * 0.75)
+                - (a[1] + a[3] * 0.25).max(b[1] + b[3] * 0.25);
+            assert!(
+                words == others || across <= 1.0 || down <= 0.0,
+                "{words:?} at {a:?} and {others:?} at {b:?}"
+            );
+        }
+    }
+}
+
 /// Presses the first element that shows exactly these words, such as a name in the legend.
 #[track_caller]
 pub fn click_words<A: 'static>(rt: &mut Runtime<A>, words: &str) {
@@ -604,8 +686,8 @@ pub fn check_press(mut rt: Rt) {
     assert!(!fresh.is_empty(), "the readout stays after the tap");
 }
 
-/// At a width of 360 points nothing stands outside the window, and the keys, the readout and the
-/// table still give everything.
+/// At a width of 360 points nothing stands outside the window and no words lie on others, and the
+/// keys, the readout and the table still give everything.
 pub fn check_narrow(data: impl Into<SpecialData>, all: &[&str]) {
     let spec = SpecialSpec::new("Chart title", data);
     let mut rt = open(spec, (360.0, 640.0), Kit::neutral(false), true);
@@ -618,6 +700,7 @@ pub fn check_narrow(data: impl Into<SpecialData>, all: &[&str]) {
             );
         }
     }
+    check_apart(&rt);
     enter(&mut rt);
     assert!(!readout(&mut rt, Key::Home).is_empty());
     press(&mut rt, Key::Text("t".into()));

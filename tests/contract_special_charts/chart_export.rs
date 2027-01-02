@@ -7,7 +7,7 @@ use rune_kit_extended::model::export::{
     Delimiter, Drawing, PdfWriter, Picture, Sheet, SheetCell, WriteOptions,
 };
 use rune_kit_extended::model::map::{MapExtent, MapShapes, MapSpec};
-use rune_kit_extended::model::plot::{Sample, Window};
+use rune_kit_extended::model::plot::{Sample, Step, Window};
 use rune_kit_extended::model::time::{Instant, Zone};
 use rune_kit_extended::rune::{Color, Cx, El, Env, Key, Runtime, col, el, text};
 use rune_kit_extended::rune_kit::Kit;
@@ -337,6 +337,18 @@ fn che030_the_picture_shows_the_chart_alone() {
     let mut rt = bench();
     hover_at(&mut rt, (250.0, 250.0));
     assert!(take(&mut rt) == plain, "the pointer");
+    let mut rt = bench();
+    for step in [Step::First, Step::Next] {
+        rt.state.chart.plot_mut().step(step);
+    }
+    assert!(rt.state.chart.plot().current().is_some());
+    settle(&mut rt);
+    assert!(take(&mut rt) == plain, "a point chosen by key");
+    let mut rt = bench();
+    let part = Window::new(1.5, 2.5).unwrap();
+    rt.state.chart.plot_mut().set_selection(Some(part));
+    settle(&mut rt);
+    assert!(take(&mut rt) == plain, "a chosen range");
 
     let mut rt = bench();
     assert!(rt.state.chart.set_shown(&id("a"), false));
@@ -610,6 +622,76 @@ fn che040_a_drawing_is_written_without_fonts_and_addresses() {
     }
 }
 
+fn pdf_text(drawing: &Drawing) -> String {
+    let mut writer = PdfWriter::new("Boxes");
+    writer.add_drawing(drawing).unwrap();
+    let whole = pdf(&writer.finish().unwrap()).whole();
+    whole.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `/Subtype /Image`, with or without a space between both names.
+fn has_pixels(pdf: &str) -> bool {
+    pdf.replace(' ', "").contains("/Subtype/Image")
+}
+
+/// `CHE-040`: a page of a PDF file has areas with their own coordinates and no picture of them.
+#[test]
+fn che040_a_pdf_page_is_made_of_areas() {
+    let words = pdf_text(&drawn(boxes, [200.0, 150.0]));
+    assert!(!has_pixels(&words), "boxes and letters are no pixels");
+    let all: Vec<&str> = words.split(' ').collect();
+    let areas = all.iter().filter(|w| ["f", "f*", "F", "B"].contains(w));
+    assert!(areas.count() >= 3, "two boxes and the letters are filled");
+}
+
+/// Grey from light to dark.
+fn fade([width, height]: [f32; 2]) -> El {
+    let stops = [
+        (0.0, Color::srgb(0xf0_f0_f0)),
+        (1.0, Color::srgb(0x20_20_20)),
+    ];
+    let area = el().absolute(20.0, 10.0).size(80.0, 60.0);
+    el().size(width, height)
+        .child(area.linear_gradient(1.0, stops))
+}
+
+/// `CHE-043`: a color gradient has no outlines and is there as pixels.
+#[test]
+fn che043_a_gradient_is_there_as_pixels() {
+    let drawing = drawn(fade, [200.0, 150.0]);
+    let svg = svg_of(&drawing, "Fade");
+    check_alone(&svg);
+    let document = Document::parse(&svg).unwrap();
+    assert!(
+        document
+            .descendants()
+            .any(|n| n.tag_name().name() == "image")
+    );
+    assert!(has_pixels(&pdf_text(&drawing)));
+}
+
+fn card([width, height]: [f32; 2]) -> El {
+    let area = el().absolute(40.0, 40.0).size(80.0, 50.0);
+    el().size(width, height)
+        .child(area.fill(Color::srgb(GREEN)))
+}
+
+fn card_with_shadow([width, height]: [f32; 2]) -> El {
+    let area = el().absolute(40.0, 40.0).size(80.0, 50.0);
+    let area = area.shadow(4.0, 16.0, Color::srgb(0x00_00_00));
+    el().size(width, height)
+        .child(area.fill(Color::srgb(GREEN)))
+}
+
+/// `CHE-043`: a soft shadow is left out: nothing reaches beyond the area.
+#[test]
+fn che043_a_soft_shadow_is_left_out() {
+    let size = [200.0, 150.0];
+    let (plain, soft) = (drawn(card, size), drawn(card_with_shadow, size));
+    assert_eq!(svg_of(&soft, "Card"), svg_of(&plain, "Card"));
+    assert!(!has_pixels(&pdf_text(&soft)));
+}
+
 /// Everything that an SVG file tells: texts of elements and attributes for assistive technology.
 fn told(svg: &str) -> Vec<String> {
     let document = Document::parse(svg).unwrap();
@@ -856,18 +938,46 @@ struct Desk {
     on: bool,
     gone: bool,
     attached: bool,
+    toolbar: bool,
+    small: Option<Small>,
     kit: Kit,
 }
 
+/// A view of a host: a red box in the middle of much room.
+struct Small;
+
+impl Exportable for Small {
+    fn export_name(&self, _: &Kit) -> String {
+        "Small".to_owned()
+    }
+
+    fn export_sheet(&self, _: &Zone, _: &Kit) -> Option<Sheet> {
+        None
+    }
+}
+
 fn desk_view(app: &Desk, _: &mut Cx<Desk>) -> El {
-    let map = MapView::new(|a: &Desk| &a.map, |a: &mut Desk| &mut a.map).build(app, &app.kit);
+    let map = MapView::new(|a: &Desk| &a.map, |a: &mut Desk| &mut a.map)
+        .toolbar(app.toolbar)
+        .build(app, &app.kit);
     let exporter = Exporter::new(|a: &Desk| &a.export, |a: &mut Desk| &mut a.export)
         .formats(&app.formats)
         .title("The title")
         .zone(Zone::utc())
         .enabled(app.on)
         .on_file(|a: &mut Desk, file, _| a.files.push(file));
-    let map = if app.attached {
+    let map = if app.small.is_some() {
+        let area = el().size(100.0, 60.0).fill(Color::srgb(RED));
+        let space = el().size(1.0, 150.0);
+        let room = col().w_full().h_full().child(space).child(area);
+        exporter.attach(
+            app,
+            &app.kit,
+            "view",
+            |a: &Desk| a.small.as_ref().unwrap(),
+            room,
+        )
+    } else if app.attached {
         exporter.attach(app, &app.kit, "view", |a: &Desk| &a.map, map)
     } else {
         map
@@ -899,6 +1009,8 @@ fn desk(change: impl FnOnce(&mut Desk)) -> Runtime<Desk> {
         on: true,
         gone: false,
         attached: true,
+        toolbar: true,
+        small: None,
         kit: Kit::neutral(false),
     };
     change(&mut app);
@@ -976,6 +1088,84 @@ fn che044_a_menu_offers_the_formats_and_gives_the_file() {
             }
         }
     }
+}
+
+fn buttons(rt: &mut Runtime<Desk>) -> Vec<String> {
+    let all = nodes(rt).into_iter().filter(|n| n["role"] == "button");
+    all.filter_map(|n| n["name"].as_str().map(str::to_owned))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// `CHE-045`: the buttons that the view has with its toolbar are not in the picture.
+#[test]
+fn che045_the_toolbar_is_not_in_the_picture() {
+    let mut rt = desk(|_| {});
+    let without = buttons(&mut desk(|app| app.toolbar = false));
+    let own: Vec<_> = buttons(&mut rt)
+        .into_iter()
+        .filter(|name| !without.contains(name))
+        .collect();
+    assert!(!own.is_empty(), "the map has buttons");
+    let svg = String::from_utf8(chosen(&mut rt, ExportFormat::Svg).bytes).unwrap();
+    let words = told(&svg);
+    for name in own {
+        assert!(!words.contains(&name), "{name:?} is in the picture");
+    }
+}
+
+/// `CHE-044`: the button stands with the others of the toolbar; without a toolbar it has a line
+/// above the view.
+#[test]
+fn che044_the_button_stands_in_the_toolbar_or_above_the_view() {
+    let rt = desk(|_| {});
+    let [x, y, width, height] = rect(&rt, "view/export-trigger");
+    let beside = rt.elements().into_iter().any(|e| {
+        let [left, top, wide, high] = e.rect;
+        let across = (left - x - width).max(x - left - wide);
+        let down = (top - y - height).max(y - top - high);
+        e.role == "button"
+            && e.key.as_deref() != Some("view/export-trigger")
+            && wide > 2.0
+            && across.max(down) <= 24.0
+    });
+    assert!(beside, "another button of the toolbar is next to it");
+
+    let rt = desk(|app| app.toolbar = false);
+    let [x, y, width, height] = rect(&rt, "view/export-trigger");
+    for element in rt.elements() {
+        let [left, top, wide, high] = element.rect;
+        let own = left >= x - 0.5
+            && left + wide <= x + width + 0.5
+            && top >= y - 0.5
+            && top + high <= y + height + 0.5;
+        if element.text.is_some() && wide > 2.0 && high > 2.0 && !own {
+            assert!(top >= y + height - 0.5, "{element:?} is not below the line");
+        }
+    }
+}
+
+/// `CHE-045`: of a window of 700 by 500 points only the box of 100 by 60 has content.
+#[test]
+fn che045_the_room_without_content_is_cut_off() {
+    let mut rt = desk(|app| app.small = Some(Small));
+    let (width, height, _) = png(&chosen(&mut rt, ExportFormat::Png).bytes);
+    let shape = width as f64 / height as f64;
+    assert!(
+        (1.0..2.5).contains(&shape),
+        "{width} by {height} is not the shape of the box"
+    );
+    let svg = String::from_utf8(chosen(&mut rt, ExportFormat::Svg).bytes).unwrap();
+    let [left, top, right, bottom] = bounds(&svg, RED);
+    let document = Document::parse(&svg).unwrap();
+    let root = document.root_element();
+    let view = numbers(root.attribute("viewBox").expect("the size of the drawing"));
+    close(right - left, 100.0, 1.0);
+    close(bottom - top, 60.0, 1.0);
+    assert!(
+        view[2] < 250.0 && view[3] < 200.0,
+        "{view:?} around a box of 100 by 60"
+    );
 }
 
 /// `CHE-044`: only the formats of the host, by keyboard and by touch.

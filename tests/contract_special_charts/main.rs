@@ -8,6 +8,8 @@
     feature = "print",
     feature = "exchange",
     feature = "planning",
+    feature = "scheduling",
+    feature = "diagrams",
     feature = "data-grid",
     feature = "math"
 ))]
@@ -27,6 +29,7 @@ mod archive;
 mod chart_export;
 mod distribution_charts;
 mod excel_export;
+mod export_sheets;
 mod function_text;
 mod gauge_charts;
 mod maps;

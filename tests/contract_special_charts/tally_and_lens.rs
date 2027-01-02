@@ -1,5 +1,6 @@
 //! `tally-and-lens@v1`
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -140,7 +141,23 @@ fn tal005_the_middle_says_how_many_of_what() {
     assert_says(&said(&mut bare(survey())), &["60", "guests"]);
 }
 
-/// `TAL-006`: each meaning has a look of its own.
+/// The color that most pixels around these places have, apart from the ground.
+fn main_color(image: &Image, places: &[(f32, f32)]) -> [u8; 4] {
+    let ground = image.pixels[0];
+    let mut counts: BTreeMap<[u8; 4], usize> = BTreeMap::new();
+    for (x, y) in places {
+        let (x, y) = ((x * 2.0) as usize, (y * 2.0) as usize);
+        for at in (0..144).map(|i| (x - 6 + i % 12, y - 6 + i / 12)) {
+            if image.at(at) != ground {
+                *counts.entry(image.at(at)).or_default() += 1;
+            }
+        }
+    }
+    let most = counts.into_iter().max_by_key(|(_, count)| *count);
+    most.expect("the group is drawn").0
+}
+
+/// `TAL-006`: the ring has another color for each meaning, and the words beside it differ too.
 #[test]
 fn tal006_the_color_follows_the_meaning() {
     let tones = [
@@ -151,19 +168,28 @@ fn tal006_the_color_follows_the_meaning() {
         TallyTone::Worst,
         TallyTone::Open,
     ];
-    let images = tones.map(|tone| {
+    let ring = |tone| {
         let groups = vec![
             TallyGroup::new("a", "A", 6).tone(tone),
             TallyGroup::new("b", "B", 6),
         ];
-        paint(&mut bare(Tally::new(groups).unwrap()))
+        let spec = SpecialSpec::new("Guests", Tally::new(groups).unwrap());
+        open(spec, (400.0, 400.0), Kit::neutral(false), false)
+    };
+    let looks = tones.map(|tone| {
+        let all = places(&mut ring(tone), [60.0, 60.0, 340.0, 340.0], 14.0);
+        let own: Vec<_> = all
+            .iter()
+            .filter(|(_, item)| *item == entry("a"))
+            .map(|(at, _)| *at)
+            .collect();
+        let mut rt = ring(tone);
+        (main_color(&paint(&mut rt), &own), said(&mut rt))
     });
-    for (at, a) in images.iter().enumerate() {
-        for (other, b) in images.iter().enumerate().skip(at + 1) {
-            assert!(
-                a.changed(b).len() > 50,
-                "meanings {at} and {other} look alike"
-            );
+    for (at, (color, words)) in looks.iter().enumerate() {
+        for (other, (its_color, its_words)) in looks.iter().enumerate().skip(at + 1) {
+            assert_ne!(color, its_color, "meanings {at} and {other}");
+            assert_ne!(words, its_words, "meanings {at} and {other}");
         }
     }
 }
@@ -301,6 +327,28 @@ fn tal011_a_frame_marks_the_part() {
         in_columns(&changed, 0, 800) > 50,
         "the frame is drawn in the chart"
     );
+}
+
+/// `TAL-011`: two lines go from the frame to the larger picture. They are what another part, higher
+/// or lower in the plane, moves in each column between both pictures.
+#[test]
+fn tal011_two_lines_join_the_part_with_the_larger_picture() {
+    let image = |y: [f64; 2]| paint(&mut with_part(scattered(), [20.0, 30.0], y, WIDE));
+    let here = image([40.0, 60.0]);
+    let (lower, higher) = (
+        here.changed(&image([10.0, 30.0])),
+        here.changed(&image([70.0, 90.0])),
+    );
+    let higher: BTreeSet<_> = higher.into_iter().collect();
+    let own: BTreeSet<_> = lower.into_iter().filter(|at| higher.contains(at)).collect();
+    // Right of the frame, which ends at 30 of 100, and left of the larger picture.
+    let runs = |x: usize| {
+        let column: Vec<usize> = own.iter().filter(|at| at.0 == x).map(|at| at.1).collect();
+        let gaps = column.windows(2).filter(|pair| pair[1] > pair[0] + 2);
+        usize::from(!column.is_empty()) + gaps.count()
+    };
+    let two = (500..780).filter(|x| runs(*x) >= 2).count();
+    assert!(two > 210, "two lines in {two} of 280 columns");
 }
 
 /// `TAL-012`, J2.1: a function is asked again within the part, a thousandth of the whole.
@@ -450,7 +498,8 @@ fn magnified(other: f64, at: Option<(f32, f32)>) -> Image {
     paint(&mut rt)
 }
 
-/// `TAL-020`: what moves by one point of the chart moves by four in the magnifier.
+/// `TAL-020`: what moves by one point of the chart moves by four in the magnifier. How large the
+/// magnifier is, is not said: the second point stays within 12 points of its middle.
 #[test]
 fn tal020_it_shows_four_times_as_large() {
     let (a, b) = (magnified(60.0, None), magnified(80.0, None));
@@ -458,25 +507,96 @@ fn tal020_it_shows_four_times_as_large() {
     let unit = (eighty.0 - sixty.0) / 20.0;
     let middle = ((sixty.0 - 10.0 * unit) / 2.0, sixty.1 / 2.0);
     let at = Some((middle.0 as f32, middle.1 as f32));
-    // 20 and 80 pixels from the middle in the magnifier, if it is four times as large.
-    let [near, far] = [20.0, 80.0].map(|pixels| 50.0 + pixels / 4.0 / unit);
-    let (a, b) = (magnified(near, at), magnified(far, at));
-    let moved = moved_sign(&b, &[&a]).0 - moved_sign(&a, &[&b]).0;
-    close(moved, 60.0, 8.0);
+    // So many pixels to the right of the middle in the magnifier, if it is four times as large.
+    let image = |pixels: f64| magnified(50.0 + pixels / 4.0 / unit, at);
+    let (left, near, far) = (image(-8.0), image(8.0), image(24.0));
+    // The right edge of the sign moves like its middle, whatever its size.
+    let edge = |a: &Image, b: &Image| a.changed(b).iter().map(|at| at.0).max();
+    let near = edge(&near, &left).expect("the point near the middle");
+    let far = edge(&far, &left).expect("the point farther away");
+    close(far as f64 - near as f64, 16.0, 2.5);
 }
 
-/// `TAL-020`: with the keyboard it stands at the current item.
+/// `TAL-020`: with the keyboard it shows what is at the current item: a neighbor of this item that
+/// moves a little moves more there.
 #[test]
 fn tal020_it_follows_the_current_item() {
-    let image = |on: bool| {
-        let mut rt = bare(scattered());
-        enter(&mut rt);
-        rt.state.chart.set_magnifier(on);
-        press(&mut rt, Key::Home);
-        press(&mut rt, Key::Right);
-        paint(&mut rt)
+    let moved = |on: bool, key: &Key, first: f64, last: f64| {
+        let image = |up: f64| {
+            let data = dots(&[
+                (20.0, 50.0),
+                (20.5, 50.0 + first * up),
+                (79.5, 50.0 + last * up),
+                (80.0, 50.0),
+            ]);
+            let mut rt = bare(data);
+            enter(&mut rt);
+            rt.state.chart.set_magnifier(on);
+            press(&mut rt, key.clone());
+            paint(&mut rt)
+        };
+        image(0.4).changed(&image(0.0)).len()
     };
-    assert!(image(true).changed(&image(false)).len() > 200);
+    for (key, first, last) in [(Key::Home, 1.0, 0.0), (Key::End, 0.0, 1.0)] {
+        let (with, without) = (
+            moved(true, &key, first, last),
+            moved(false, &key, first, last),
+        );
+        assert!(with > 2 * without, "{key:?}: {with} and {without} pixels");
+    }
+}
+
+/// `TAL-022`: in a large window the readout stands beside the magnifier.
+#[test]
+fn tal022_the_readout_stands_beside_the_magnifier() {
+    let data = || SpecialSpec::new("P", dots(&[(50.0, 50.0), (51.0, 52.0)]));
+    let window = || open(data(), (1000.0, 800.0), Kit::neutral(false), false);
+    let (at, _) = places(&mut window(), [300.0, 200.0, 800.0, 600.0], 8.0)[0].clone();
+    let mut plain = window();
+    let mut off = window();
+    let words = new_texts(&mut off, |rt| hover_at(rt, at));
+    let mut on = window();
+    on.state.chart.set_magnifier(true);
+    hover_at(&mut on, at);
+    let readout: Vec<[f32; 4]> = on
+        .elements()
+        .into_iter()
+        .filter(|e| e.text.as_ref().is_some_and(|text| words.contains(text)))
+        .map(|e| e.rect)
+        .filter(|[_, _, width, height]| *width > 2.0 && *height > 2.0)
+        .collect();
+    assert!(!readout.is_empty(), "the readout is there");
+
+    // What the magnifier alone brings: neither there without it nor part of the readout.
+    let image = paint(&mut on);
+    let without: BTreeSet<_> = image.changed(&paint(&mut plain)).into_iter().collect();
+    let in_readout = |(x, y): (usize, usize)| {
+        let (x, y) = (x as f32 / 2.0, y as f32 / 2.0);
+        readout.iter().any(|[left, top, width, height]| {
+            (left - 24.0..left + width + 24.0).contains(&x)
+                && (top - 24.0..top + height + 24.0).contains(&y)
+        })
+    };
+    let magnifier: Vec<_> = image
+        .changed(&paint(&mut off))
+        .into_iter()
+        .filter(|at| without.contains(at) && !in_readout(*at))
+        .collect();
+    assert!(!magnifier.is_empty(), "the readout covers the magnifier");
+    let side = |all: &mut dyn Iterator<Item = usize>| {
+        let all: Vec<_> = all.collect();
+        let ends = (all.iter().min().unwrap(), all.iter().max().unwrap());
+        (*ends.0 as f32 / 2.0, *ends.1 as f32 / 2.0)
+    };
+    let (left, right) = side(&mut magnifier.iter().map(|at| at.0));
+    let (top, bottom) = side(&mut magnifier.iter().map(|at| at.1));
+    for [x, y, width, height] in readout {
+        let beside = x + width <= left || x >= right || y + height <= top || y >= bottom;
+        assert!(
+            beside,
+            "the words at {x}, {y} lie on {left}..{right}, {top}..{bottom}"
+        );
+    }
 }
 
 /// `TAL-021`: a drag moves the plane, or the magnifier while it is on.
@@ -498,6 +618,33 @@ fn tal021_the_plane_stays_while_the_magnifier_is_on() {
             .any(|e| matches!(e, SpecialEvent::ViewChanged));
         assert_eq!(moved, !on, "magnifier {on}");
     }
+}
+
+/// `TAL-021`: it goes with the pointer that is held down.
+#[test]
+fn tal021_it_follows_a_drag() {
+    let data = || dots(&[(5.0, 5.0), (95.0, 95.0)]);
+    let plain = paint(&mut bare(data()));
+    let mut rt = bare(data());
+    rt.state.chart.set_magnifier(true);
+    settle(&mut rt);
+    let middle = |rt: &mut Rt| {
+        let changed = paint(rt).changed(&plain);
+        assert!(!changed.is_empty(), "the magnifier is there");
+        changed.iter().map(|at| at.0 as f64).sum::<f64>() / changed.len() as f64 / 2.0
+    };
+    rt.pointer_move(250.0, 300.0);
+    rt.pointer_down(250.0, 300.0);
+    rt.pointer_move(300.0, 300.0);
+    let first = middle(&mut rt);
+    for step in 1..=10_u8 {
+        rt.pointer_move(300.0 + f32::from(step) * 20.0, 300.0);
+        rt.frame(1.0 / 60.0);
+    }
+    let second = middle(&mut rt);
+    rt.pointer_up(500.0, 300.0);
+    settle(&mut rt);
+    close(second - first, 200.0, 60.0);
 }
 
 /// `TAL-021`, J3.2: with touch controls it stands above the finger.
@@ -599,8 +746,7 @@ fn line_colors(data: impl Fn() -> Xy, dark: bool) -> Vec<(usize, [u8; 4], f64)> 
     };
     let (with, without) = (image(true), image(false));
     let ground = with.pixels[0];
-    let mut all: std::collections::BTreeMap<usize, ([u8; 4], f64)> =
-        std::collections::BTreeMap::new();
+    let mut all: BTreeMap<usize, ([u8; 4], f64)> = BTreeMap::new();
     for at in with.changed(&without) {
         let color = with.at(at);
         let strength = contrast(color, ground);

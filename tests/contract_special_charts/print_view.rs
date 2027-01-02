@@ -122,6 +122,65 @@ fn day(month: i8, day: i8) -> Date {
     Date::new(2026, month, day).unwrap()
 }
 
+/// The pictures of all pages, as they are printed, with two dots for each point.
+fn printed(document: PrintDocument) -> Vec<Picture> {
+    let mut rt = open(document);
+    rt.state.state.set_dots_per_inch(144.0);
+    settle(&mut rt);
+    click(&mut rt, "view/print");
+    wait(&mut rt);
+    let pages = rt.state.events.into_iter().filter_map(|e| match e {
+        PrintEvent::Page { picture, .. } => Some(picture),
+        _ => None,
+    });
+    let pages: Vec<_> = pages.collect();
+    assert!(!pages.is_empty(), "nothing is printed");
+    pages
+}
+
+/// The places of a page that are not blank, in points, without the lines at its foot.
+fn ink(page: &Picture) -> Vec<(f64, f64)> {
+    let width = page.width() as usize;
+    let pixels = page.pixels().as_chunks::<4>().0;
+    let ground = pixels[0];
+    let body = pixels.len() / 10 * 8;
+    (0..body)
+        .filter(|at| (0..3).any(|part| pixels[*at][part].abs_diff(ground[part]) > 12))
+        .map(|at| ((at % width) as f64 / 2.0, (at / width) as f64 / 2.0))
+        .collect()
+}
+
+/// The ends of these values.
+fn ends(all: impl Iterator<Item = f64>) -> [f64; 2] {
+    let ends = all.fold([f64::MAX, f64::MIN], |[low, high], v| {
+        [low.min(v), high.max(v)]
+    });
+    assert!(ends[0] <= ends[1], "the page is blank");
+    ends
+}
+
+/// `PRT-030`: a formula of its own stands in the middle, and a wide one is made smaller: it is one
+/// line within the margins. As a text its 160 signs would need more than one line.
+#[test]
+fn prt030_a_formula_of_its_own_is_centered_and_fits() {
+    let margin = f64::from(PageSetup::default().margin) / 25.4 * 72.0;
+    let (left, right) = (margin, 595.3 - margin);
+    for (formula, wide) in [("a+b".to_owned(), false), (vec!["a"; 80].join("+"), true)] {
+        let pages = printed(PrintDocument::new("R").formula(formula));
+        assert_eq!(pages.len(), 1);
+        let ink = ink(&pages[0]);
+        let [from, to] = ends(ink.iter().map(|at| at.0));
+        let [top, bottom] = ends(ink.iter().map(|at| at.1));
+        close(f64::midpoint(from, to), f64::midpoint(left, right), 4.0);
+        assert!(from >= left - 1.0 && to <= right + 1.0, "{from} to {to}");
+        assert!(bottom - top < 20.0, "{} points high", bottom - top);
+        if wide {
+            assert!(to - from > (right - left) * 0.6, "no smaller than needed");
+            assert!(bottom - top < 9.0, "the letters became smaller");
+        }
+    }
+}
+
 /// `PRT-002`: another document ends the print: no page follows.
 #[test]
 fn prt002_another_document_ends_the_print() {
@@ -289,19 +348,56 @@ fn prt023_a_plan_takes_the_width_or_goes_on_beside_itself() {
     ] {
         assert!(says(&all[0], words), "{words} is missing in {:#?}", all[0]);
     }
-    let mut wide = print(plan().day_width(40.0));
-    let all = all_pages(&mut wide);
-    let times = all
-        .iter()
-        .flatten()
-        .filter(|text| text.contains("Design"))
-        .count();
-    let once = said(&mut print(plan()))
-        .iter()
-        .filter(|text| text.contains("Design"))
-        .count();
-    // 60 days of 40 points are 2,400 points, and a page is 595 points wide.
-    assert!(times >= 4 * once, "{times} parts");
+    // 60 days of 40 points are 2,400 points, and a page is 595 points wide: the bars are at least
+    // four times as long, on as many parts as they need.
+    let bars = |width: Option<f32>| {
+        let plan = PrintPlan::new(two_months(), Zone::utc());
+        let plan = match width {
+            Some(width) => plan.day_width(width),
+            None => plan,
+        };
+        let pages = printed(PrintDocument::new("R").part(PrintPart::Plan(Box::new(plan))));
+        pages.iter().map(|page| ink(page).len()).sum::<usize>()
+    };
+    let (narrow, wide) = (bars(None), bars(Some(40.0)));
+    assert!(2 * wide > 3 * narrow, "{wide} and {narrow} pixels");
+}
+
+/// `PRT-023`: the plan is as wide as the page, and progress, links, calendar and today are in it.
+#[test]
+fn prt023_progress_links_calendar_and_today_are_drawn() {
+    let tasks = |done: f32| {
+        vec![
+            Task::days(id("a"), "Design", day(3, 2), day(3, 21)).progress(done.into()),
+            Task::days(id("b"), "Build", day(3, 23), day(4, 25)),
+        ]
+    };
+    let link = || vec![Dependency::new(id("l"), id("a"), id("b"))];
+    let plain = || PrintPlan::new(Plan::new(tasks(0.0), vec![]).unwrap(), Zone::utc());
+    let page = |plan: PrintPlan| {
+        let mut pages = printed(PrintDocument::new("R").part(PrintPart::Plan(Box::new(plan))));
+        assert_eq!(pages.len(), 1);
+        pages.remove(0)
+    };
+    let without = page(plain());
+    let [_, right] = ends(ink(&without).iter().map(|at| at.0));
+    assert!(right > 595.3 * 0.75, "the plan ends at {right} points");
+    let half = Plan::new(tasks(0.5), vec![]).unwrap();
+    let linked = Plan::new(tasks(0.0), link()).unwrap();
+    for (what, plan) in [
+        ("progress", PrintPlan::new(half, Zone::utc())),
+        ("links", PrintPlan::new(linked, Zone::utc())),
+        ("calendar", plain().calendar(WorkCalendar::default())),
+        ("today", plain().today(day(3, 10))),
+    ] {
+        let with = page(plan);
+        let (a, b) = (with.pixels().as_chunks::<4>().0, without.pixels());
+        let changed = a
+            .iter()
+            .zip(b.as_chunks::<4>().0)
+            .filter(|(a, b)| (0..3).any(|part| a[part].abs_diff(b[part]) > 6));
+        assert!(changed.count() > 20, "{what} is not drawn");
+    }
 }
 
 /// `PRT-024`: the words of a picture stand below it, also of one that is larger than a page.
@@ -349,9 +445,6 @@ fn prt030_a_formula_that_cannot_be_set_is_printed_as_written() {
     );
     let words = all_pages(&mut rt).concat();
     assert!(words.iter().any(|text| text.contains('$')), "{words:?}");
-    // One of its own is made smaller instead.
-    let words = said(&mut open(PrintDocument::new("R").formula(wide.clone())));
-    assert!(!says(&words, &wide) || pages(&open(PrintDocument::new("R").formula(wide))) == 1);
 }
 
 /// `PRT-031`, `limits.formulas`, PJ4.2: 2,000 formulas are set, those after them stay.
@@ -370,7 +463,9 @@ fn prt031_formulas_after_the_limit_stay_as_written() {
             .sum::<usize>()
     };
     assert_eq!(many(2_000), 0);
-    assert!(many(2_010) >= 10);
+    // A text may be there for the eye and for assistive technology.
+    let left = many(2_010);
+    assert!((10..=60).contains(&left), "{left} stay as written");
 }
 
 /// `PRT-031`: a tall formula in a text does not reach over the edge of its page.
@@ -626,6 +721,7 @@ fn prt060_too_many_pages_are_not_printed() {
     let words = said(&mut rt);
     let sentence = PrintMessages::default().too_long;
     let sentence = sentence.split('{').next().unwrap();
+    assert!(!sentence.is_empty(), "the message begins with words");
     assert!(
         words.iter().any(|text| text.starts_with(sentence)),
         "{words:?}"

@@ -2,7 +2,6 @@
 
 ["tally-and-lens@v1"]
 TAL-002 = "proof by demonstration: from which width on segments count as told apart is not said, and the chart does not report how many it draws"
-TAL-022 = "the magnifier is drawn in the picture; neither its place and size nor what counts as room for the readout can be read through the interface"
 
 ["maps@v1"]
 MAP-015 = "proof by demonstration: where a name fits is not said as a measure, and the names on the map are drawn in the picture without a place in the interface"
