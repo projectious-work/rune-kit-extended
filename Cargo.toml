@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
+members = ["crates/scene", "crates/sim", "crates/tex", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
 # Workspaces of their own, each with its own lock file on the same Rune revision (WSC-001).
 exclude = ["upstream", "trial", "examples/mobile"]
 resolver = "3"

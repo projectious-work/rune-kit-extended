@@ -1,0 +1,26 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\def\a#1#2{[#2|#1]}\R{R: \a xy \a{xx}{yy}}
+\def\b#1.#2\end{(#1)(#2)}\R{R: \b one.two\end \b{one}.{two}\end \b {a}{b}.{x}y\end}
+\def\c#1#{<#1>}\R{R: \c abc{def}}
+\def\d#1#2#3#4#5#6#7#8#9{#9#8#7#6#5#4#3#2#1}\R{R: \d 123456789}
+\edef\e{\a xy\noexpand\a\a{\noexpand\b}{z}}\R{R: \meaning\e}
+\long\def\f#1{#1}\outer\def\g{x}\protected\def\h#1{h#1}
+\R{R: \meaning\f}\R{R: \meaning\a}\R{R: \meaning\c}
+\edef\i{\h1\f2}\R{R: \meaning\i}
+\def\j#1{\def\k##1{#1##1}}\j x\R{R: \meaning\k}\R{R: \k y}
+\toks0={#a##}\R{R: \the\toks0}\edef\l{\the\toks0}\R{R: \meaning\l}
+\def\m{\afterassignment\n\count1=}\def\n{\R{R: after \the\count1}}\m 27 x
+\def\o{\futurelet\next\p}\def\p{\R{R: next \meaning\next}}\o a\o{}\o\relax
+\let\q=\a \let\r= =\R{R: \meaning\q\ and \meaning\r}
+\uppercase{\def\s{abcXyz\s1}}\R{R: \meaning\s}\lowercase{\gdef\S{ABC}}\R{R: \meaning\S}
+\R{R: \expandafter\string\csname foo bar\endcsname| \string\q| \string a| \string~}
+\expandafter\def\csname x y\endcsname{z}\R{R: \csname x y\endcsname}
+\R{R: \meaning\undefined, \expandafter\meaning\csname undefinedb\endcsname}
+\R{R: \expandafter\a\csname relax\endcsname x}
+\escapechar=`| \R{R: \meaning\relax \string\foo}\escapechar=-1 \R{R: \string\foo \meaning\relax}\escapechar=`\\
+\begingroup\aftergroup\R\aftergroup{\aftergroup R\aftergroup :\aftergroup}\endgroup
+\show\a \show a\show\relax \showthe\count1 \showtokens{a\b #}
+\def\t{}\def\u#1{}\show\t \show\u \show~\show\undefined
+\let\bg={\R{R: \meaning\bg\meaning ##\meaning ^\meaning ~}
+\end

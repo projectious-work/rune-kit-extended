@@ -1,0 +1,22 @@
+R: a b c d
+R: AZzxa
+R: 0
+R: 121314
+R: ab
+R: astarbstar*macro:->star
+R: nospacehere
+R: bang
+R: \a@bat
+R: x^^My
+R: alignment tab character &math shift character $subscript character _superscript character ^macro parameter character #
+R: the letter x
+R: begin-group character {end-group character }
+R: a
+! Text line contains an invalid character.
+R: ^^A
+! Undefined control sequence.
+R: macro:->
+R: lexer
+R: {
+R: par
+R: after

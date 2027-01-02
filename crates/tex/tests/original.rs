@@ -1,0 +1,119 @@
+//! The engine against the original: `cases/*.expected` holds what pdfTeX 1.40.25 (TeX Live 2023)
+//! wrote to its log for `cases/*.tex`, run with `-ini -etex -interaction=nonstopmode` and
+//! `max_print_line=10000`. Kept are the lines that the cases write (`R:`), mistakes (`!`) and what
+//! `\show` gives (`>` and the line after it).
+
+use rune_kit_extended_tex::{Clock, Host, Limits, Outcome, Stop, run};
+use std::collections::HashMap;
+
+struct Files(HashMap<String, Vec<u8>>);
+
+impl Host for Files {
+    fn read(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.0.get(name).cloned()
+    }
+
+    fn write(&mut self, name: &str, content: &[u8]) {
+        self.0.insert(name.to_string(), content.to_vec());
+    }
+}
+
+const CLOCK: Clock = Clock {
+    year: 2027,
+    month: 1,
+    day: 2,
+    minutes: 720,
+};
+
+fn start(source: &str, job: &str, limits: Limits) -> Outcome {
+    let sub = include_bytes!("cases/cases-sub.tex").to_vec();
+    let mut files = Files(HashMap::from([("cases-sub.tex".to_string(), sub)]));
+    run(&mut files, source.as_bytes(), job, CLOCK, limits)
+}
+
+/// The lines of a log that are compared.
+fn chosen(log: &str) -> String {
+    let mut out = String::new();
+    let mut shown = false;
+    for line in log.lines() {
+        let show = line.starts_with('>');
+        if show || line.starts_with("R:") || line.starts_with('!') || (shown && line.contains("->"))
+        {
+            out.push_str(line);
+            out.push('\n');
+        }
+        shown = show;
+    }
+    out
+}
+
+macro_rules! cases {
+    ($($name:ident)*) => {$(
+        #[test]
+        fn $name() {
+            let source = include_str!(concat!("cases/", stringify!($name), ".tex"));
+            let expected = include_str!(concat!("cases/", stringify!($name), ".expected"));
+            let outcome = start(source, stringify!($name), Limits::default());
+            assert_eq!(chosen(&outcome.log), expected);
+        }
+    )*};
+}
+
+cases!(macros conditions numbers etex errors lexer files);
+
+const BRACES: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\#=6 ";
+
+fn small() -> Limits {
+    Limits {
+        steps: 200_000,
+        depth: 1_000,
+        list: 10_000,
+        output: 10_000,
+    }
+}
+
+#[test]
+fn endless_documents_stop() {
+    for text in [
+        "\\def\\a{\\a}\\a",
+        "\\def\\a{\\a b}\\a",
+        "\\def\\a{b\\a}\\edef\\b{\\a}",
+        "\\def\\a{\\a\\a}\\a",
+        "\\def\\a{\\iftrue\\a}\\a",
+        "\\def\\a{\\number\\a}\\a",
+        "\\def\\a{\\csname\\a}\\a",
+        "\\def\\a{\\expandafter\\a\\number1 }\\a",
+        "\\def\\a{\\the\\numexpr(\\a}\\a",
+        "\\def\\a{{\\a}}\\a",
+        "\\def\\a{\\message{xxxxxxxxxxxxxxxx}\\a}\\a",
+        "\\def\\a{\\scantokens{\\a}}\\a",
+        "\\def\\a#1{\\a{#1#1}}\\a x",
+        "\\def\\a{\\undefined\\a}\\a",
+        "\\def\\a{\\ifnum1<\\a}\\a",
+    ] {
+        let outcome = start(&format!("{BRACES}{text}"), "loop", small());
+        assert!(
+            matches!(outcome.stop, Stop::Limit(_) | Stop::Fatal(_)),
+            "{text}: {:?}",
+            outcome.stop
+        );
+    }
+}
+
+#[test]
+fn broken_text_does_not_stop_the_program() {
+    let source = include_str!("cases/numbers.tex");
+    // Every beginning of a document, also within a command.
+    for end in (0..source.len()).step_by(37) {
+        start(&source[..end], "cut", small());
+    }
+    start("^^", "hats", small());
+    start("\\", "slash", small());
+    run(
+        &mut Files(HashMap::new()),
+        &[b'\\', 0xFF, 0xC3, b'\n', 0x80],
+        "bytes",
+        CLOCK,
+        small(),
+    );
+}

@@ -1,0 +1,12 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\immediate\openout3=cases-out \immediate\write3{line one}\immediate\write3{{two}{ }\immediate\write3{three}}\immediate\write3{  end \number`a}\immediate\closeout3
+\openin5=cases-out \R{R: \ifeof5 eof\else open\fi}
+\read5 to\x \R{R: \meaning\x}
+\read5 to\x \R{R: \meaning\x}
+\read5 to\x \R{R: \meaning\x\ifeof5 eof\else open\fi}
+\closein5 \openin5=cases-out.tex \readline5 to\x \R{R: \meaning\x}
+\openin5=does-not-exist \R{R: \ifeof5 eof\else open\fi}
+\input cases-sub \R{R: \subdone \the\inputlineno}
+\input{cases-sub}\R{R: last}
+\end

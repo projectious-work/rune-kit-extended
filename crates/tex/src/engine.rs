@@ -1,0 +1,442 @@
+//! The state of a run, in one place, and the changes that a group takes back at its end.
+
+use crate::arith::{Glue, Scaled};
+use crate::condition::Condition;
+use crate::host::{Clock, Host, Limits, Run, Stop};
+use crate::input::{Input, LongState, Status};
+use crate::meaning::{Kind, Macro, Meaning};
+use crate::param::{DIMEN_NAMES, GLUE_NAMES, INT_NAMES, MU_NAMES, REGISTERS, TOKS_NAMES, at};
+use crate::prim::{PRIMS, Prim};
+use crate::table::{Level, Table};
+use crate::token::{Cs, Names, Token, Tokens, cat, frozen};
+use crate::write::Streams;
+use std::rc::Rc;
+
+/// What kind of list is being built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Vertical,
+    Horizontal,
+    /// While `\write` expands its text.
+    None,
+}
+
+/// What began a group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Group {
+    /// `{`
+    Simple,
+    /// `\begingroup`
+    SemiSimple,
+}
+
+impl Group {
+    /// The number that `\currentgrouptype` gives.
+    pub fn number(self) -> i32 {
+        match self {
+            Group::Simple => 1,
+            Group::SemiSimple => 14,
+        }
+    }
+}
+
+/// The six tables of numbers for signs, as `\catcode` and its relatives set them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Code {
+    Cat,
+    Lower,
+    Upper,
+    Space,
+    Math,
+    Delimiter,
+}
+
+/// What a group has to put back.
+enum Saved {
+    Cs(u32, Meaning, Level),
+    Int(u32, i32, Level),
+    Dimen(u32, Scaled, Level),
+    Glue(u32, Glue, Level),
+    Mu(u32, Glue, Level),
+    Toks(u32, Option<Tokens>, Level),
+    Code(Code, u32, i32, Level),
+    /// `\aftergroup`
+    After(Token),
+    Start(Group),
+}
+
+/// Everything that a document can change.
+pub(crate) struct Values {
+    cs: Table<Meaning>,
+    ints: Table<i32>,
+    dimens: Table<Scaled>,
+    glues: Table<Glue>,
+    mus: Table<Glue>,
+    toks: Table<Option<Tokens>>,
+    codes: [Table<i32>; 6],
+    saved: Vec<Saved>,
+    pub level: Level,
+}
+
+/// Sets a value, and keeps the one before if the group has to put it back.
+fn change<T: Clone>(
+    table: &mut Table<T>,
+    saved: &mut Vec<Saved>,
+    level: Level,
+    (index, value): (u32, T),
+    global: bool,
+    keep: fn(u32, T, Level) -> Saved,
+) {
+    if global {
+        table.replace(index, value, 1);
+        return;
+    }
+    let (old, old_level) = table.replace(index, value, level);
+    if old_level != level {
+        saved.push(keep(index, old, old_level));
+    }
+}
+
+/// Puts a value back, unless a global one was set since.
+fn restore<T: Clone>(table: &mut Table<T>, index: u32, value: T, level: Level) {
+    if table.level(index) != 1 {
+        table.replace(index, value, level);
+    }
+}
+
+impl Values {
+    fn new() -> Values {
+        Values {
+            cs: Table::new(|_| Meaning::Undefined),
+            ints: Table::new(|_| 0),
+            dimens: Table::new(|_| 0),
+            glues: Table::new(|_| Glue::default()),
+            mus: Table::new(|_| Glue::default()),
+            toks: Table::new(|_| None),
+            codes: [
+                Table::new(first_cat),
+                Table::new(first_lower),
+                Table::new(first_upper),
+                Table::new(|c| if (65..=90).contains(&c) { 999 } else { 1000 }),
+                Table::new(first_math),
+                Table::new(|c| if c == u32::from(b'.') { 0 } else { -1 }),
+            ],
+            saved: Vec::new(),
+            level: 1,
+        }
+    }
+
+    pub fn cs(&self, cs: Cs) -> Meaning {
+        self.cs.get(cs.0)
+    }
+
+    pub fn int(&self, index: u32) -> i32 {
+        self.ints.get(index)
+    }
+
+    pub fn dimen(&self, index: u32) -> Scaled {
+        self.dimens.get(index)
+    }
+
+    pub fn glue(&self, kind: Kind, index: u32) -> Glue {
+        if kind == Kind::Mu {
+            self.mus.get(index)
+        } else {
+            self.glues.get(index)
+        }
+    }
+
+    pub fn toks(&self, index: u32) -> Option<Tokens> {
+        self.toks.get(index)
+    }
+
+    pub fn code(&self, code: Code, sign: u32) -> i32 {
+        self.codes[code as usize].get(sign)
+    }
+
+    /// The kind of a sign.
+    pub fn cat(&self, sign: char) -> u8 {
+        u8::try_from(self.code(Code::Cat, u32::from(sign))).unwrap_or(cat::OTHER)
+    }
+
+    pub fn set_cs(&mut self, cs: Cs, meaning: Meaning, global: bool) {
+        let change_to = (cs.0, meaning);
+        change(
+            &mut self.cs,
+            &mut self.saved,
+            self.level,
+            change_to,
+            global,
+            Saved::Cs,
+        );
+    }
+
+    pub fn set_int(&mut self, index: u32, value: i32, global: bool) {
+        let to = (index, value);
+        change(
+            &mut self.ints,
+            &mut self.saved,
+            self.level,
+            to,
+            global,
+            Saved::Int,
+        );
+    }
+
+    pub fn set_dimen(&mut self, index: u32, value: Scaled, global: bool) {
+        let to = (index, value);
+        change(
+            &mut self.dimens,
+            &mut self.saved,
+            self.level,
+            to,
+            global,
+            Saved::Dimen,
+        );
+    }
+
+    pub fn set_glue(&mut self, kind: Kind, index: u32, value: Glue, global: bool) {
+        let to = (index, value);
+        if kind == Kind::Mu {
+            change(
+                &mut self.mus,
+                &mut self.saved,
+                self.level,
+                to,
+                global,
+                Saved::Mu,
+            );
+        } else {
+            change(
+                &mut self.glues,
+                &mut self.saved,
+                self.level,
+                to,
+                global,
+                Saved::Glue,
+            );
+        }
+    }
+
+    pub fn set_toks(&mut self, index: u32, value: Tokens, global: bool) {
+        let to = (index, (!value.is_empty()).then_some(value));
+        change(
+            &mut self.toks,
+            &mut self.saved,
+            self.level,
+            to,
+            global,
+            Saved::Toks,
+        );
+    }
+
+    pub fn set_code(&mut self, code: Code, sign: u32, value: i32, global: bool) {
+        let saved = &mut self.saved;
+        let table = &mut self.codes[code as usize];
+        if global {
+            table.replace(sign, value, 1);
+            return;
+        }
+        let (old, old_level) = table.replace(sign, value, self.level);
+        if old_level != self.level {
+            saved.push(Saved::Code(code, sign, old, old_level));
+        }
+    }
+
+    pub fn save_after(&mut self, token: Token) {
+        self.saved.push(Saved::After(token));
+    }
+
+    /// The group that is open.
+    pub fn group(&self) -> Option<Group> {
+        self.saved.iter().rev().find_map(|s| match s {
+            Saved::Start(g) => Some(*g),
+            _ => None,
+        })
+    }
+
+    pub fn open(&mut self, group: Group) -> Run<()> {
+        if self.level == Level::MAX {
+            return Err(Stop::Limit("groups in each other"));
+        }
+        self.saved.push(Saved::Start(group));
+        self.level += 1;
+        Ok(())
+    }
+
+    /// Ends the group; gives the tokens of `\aftergroup` in their order.
+    pub fn close(&mut self) -> Vec<Token> {
+        let mut after = Vec::new();
+        while let Some(saved) = self.saved.pop() {
+            match saved {
+                Saved::Cs(i, v, l) => restore(&mut self.cs, i, v, l),
+                Saved::Int(i, v, l) => restore(&mut self.ints, i, v, l),
+                Saved::Dimen(i, v, l) => restore(&mut self.dimens, i, v, l),
+                Saved::Glue(i, v, l) => restore(&mut self.glues, i, v, l),
+                Saved::Mu(i, v, l) => restore(&mut self.mus, i, v, l),
+                Saved::Toks(i, v, l) => restore(&mut self.toks, i, v, l),
+                Saved::Code(c, i, v, l) => restore(&mut self.codes[c as usize], i, v, l),
+                Saved::After(t) => after.push(t),
+                Saved::Start(_) => {
+                    self.level -= 1;
+                    break;
+                }
+            }
+        }
+        after.reverse();
+        after
+    }
+}
+
+fn first_cat(sign: u32) -> i32 {
+    i32::from(match char::from_u32(sign) {
+        Some('\\') => cat::ESCAPE,
+        Some('\r') => cat::LINE_END,
+        Some(' ') => cat::SPACE,
+        Some('%') => cat::COMMENT,
+        Some('\u{7F}') => cat::INVALID,
+        Some('\0') => cat::IGNORE,
+        Some(c) if c.is_ascii_alphabetic() => cat::LETTER,
+        _ => cat::OTHER,
+    })
+}
+
+fn sign_number(sign: u32, other: fn(&char) -> char) -> i32 {
+    char::from_u32(sign)
+        .filter(char::is_ascii_alphabetic)
+        .map_or(0, |c| number(u32::from(other(&c))))
+}
+
+fn first_lower(sign: u32) -> i32 {
+    sign_number(sign, char::to_ascii_lowercase)
+}
+
+fn first_upper(sign: u32) -> i32 {
+    sign_number(sign, char::to_ascii_uppercase)
+}
+
+fn first_math(sign: u32) -> i32 {
+    number(match char::from_u32(sign) {
+        Some(c) if c.is_ascii_alphabetic() => sign + 0x7100,
+        Some(c) if c.is_ascii_digit() => sign + 0x7000,
+        _ => sign,
+    })
+}
+
+/// A number of a sign or a place as TeX counts.
+pub(crate) fn number(n: u32) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+/// A run of TeX.
+pub(crate) struct Machine<'h> {
+    pub host: &'h mut dyn Host,
+    pub limits: Limits,
+    pub steps: u64,
+    pub values: Values,
+    pub names: Names,
+    pub input: Input,
+    /// The token that was read last, and what it stands for.
+    pub tok: Token,
+    pub now: Meaning,
+    /// Whether `\noexpand` stood before it.
+    pub blocked: bool,
+    pub status: Status,
+    pub long: LongState,
+    /// The control sequence that is being defined or called, for messages.
+    pub about: Cs,
+    pub conditions: Vec<Condition>,
+    /// How many macros and commands are being expanded in each other.
+    pub nested: usize,
+    pub after_assignment: Option<Token>,
+    pub mode: Mode,
+    /// `\mag` when it was used first.
+    pub magnified: Option<i32>,
+    pub streams: Streams,
+    pub job: String,
+}
+
+impl<'h> Machine<'h> {
+    pub fn new(host: &'h mut dyn Host, limits: Limits, clock: Clock, job: &str) -> Machine<'h> {
+        let mut m = Machine {
+            host,
+            limits,
+            steps: 0,
+            values: Values::new(),
+            names: Names::new(),
+            input: Input::default(),
+            tok: Token::SPACE,
+            now: Meaning::Undefined,
+            blocked: false,
+            status: Status::Normal,
+            long: LongState::Call,
+            about: frozen::NULL,
+            conditions: Vec::new(),
+            nested: 0,
+            after_assignment: None,
+            mode: Mode::Vertical,
+            magnified: None,
+            streams: Streams::default(),
+            job: job.to_string(),
+        };
+        m.name_primitives();
+        for (index, value) in [
+            (at::MAG, 1000),
+            (at::TOLERANCE, 10_000),
+            (at::HANGAFTER, 1),
+            (at::MAXDEADCYCLES, 25),
+            (at::ESCAPECHAR, 92),
+            (at::ENDLINECHAR, 13),
+            (at::TIME, clock.minutes),
+            (at::DAY, clock.day),
+            (at::MONTH, clock.month),
+            (at::YEAR, clock.year),
+        ] {
+            m.values.set_int(index, value, true);
+        }
+        m
+    }
+
+    fn name_primitives(&mut self) {
+        for (name, prim) in PRIMS {
+            let cs = self.names.word(name);
+            self.values.set_cs(cs, Meaning::Prim(*prim), true);
+        }
+        for (kind, names) in [
+            (Kind::Int, INT_NAMES),
+            (Kind::Dimen, DIMEN_NAMES),
+            (Kind::Glue, GLUE_NAMES),
+            (Kind::Mu, MU_NAMES),
+            (Kind::Toks, TOKS_NAMES),
+        ] {
+            for (index, name) in (REGISTERS..).zip(names) {
+                let cs = self.names.word(name);
+                self.values.set_cs(cs, Meaning::Register(kind, index), true);
+            }
+        }
+        let slash = self.names.word("/");
+        let space = self.names.word(" ");
+        for cs in [slash, space, frozen::RELAX] {
+            self.values.set_cs(cs, Meaning::Prim(Prim::Relax), true);
+        }
+        let end = Meaning::Macro(Rc::new(Macro {
+            pattern: Rc::from([]),
+            body: Rc::from([]),
+            long: false,
+            outer: true,
+            protected: false,
+        }));
+        self.values.set_cs(frozen::END_WRITE, end, true);
+        self.values
+            .set_cs(frozen::FI, Meaning::Prim(Prim::Fi), true);
+    }
+
+    /// Counts a step, so that no document runs for ever.
+    pub fn step(&mut self) -> Run<()> {
+        self.steps += 1;
+        if self.steps > self.limits.steps {
+            return Err(Stop::Limit("steps"));
+        }
+        Ok(())
+    }
+}
