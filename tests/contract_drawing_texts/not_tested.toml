@@ -1,0 +1,7 @@
+# Requirements of these contracts that no test here proves, each with its reason (`SDD-035`).
+
+["figure-texts@v1"]
+FTX-043 = "a demonstration: a person looks at the pages and their pictures"
+
+["chess-diagrams@v1"]
+CHD-043 = "where the running text of the moves breaks is only seen in a picture; the public interface gives no lines of a text"
