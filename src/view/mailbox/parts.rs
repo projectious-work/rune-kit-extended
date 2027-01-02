@@ -29,6 +29,13 @@ pub(super) static FLAGGED: Icon = Icon {
     body: r#"<path d="M4 14V2.8H12.5L10.6 5.9L12.5 9H4Z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 
+/// A bin: throw it away.
+pub(super) static TRASH: Icon = Icon {
+    name: "mail-trash",
+    view: 16.0,
+    body: r#"<path d="M2.8 4.3H13.2M6 4.3V2.6H10V4.3M4.2 4.3L4.8 13.4H11.2L11.8 4.3M6.8 6.8V11M9.2 6.8V11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};
+
 /// A pen: someone writes.
 pub(super) static PEN: Icon = Icon {
     name: "mail-pen",

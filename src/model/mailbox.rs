@@ -11,6 +11,7 @@ mod mail;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use address::same;
 pub use address::{MAX_ADDRESS, MailAddress, is_address, read_addresses};
 pub(crate) use letter::plain_as_markdown;
 pub use letter::{MailBody, MailLetter};

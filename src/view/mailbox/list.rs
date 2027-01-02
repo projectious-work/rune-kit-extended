@@ -13,6 +13,9 @@ use crate::model::base::Id;
 use crate::model::mailbox::{MailColleague, MailPlace, MailRow};
 use crate::view::tokens::{ink_on, measures};
 
+/// The width of the place that selects a row, in rows.
+const SELECT: f32 = 0.8;
+
 /// How many rows a page key moves.
 const PAGE: isize = 10;
 
@@ -192,9 +195,12 @@ impl<S: 'static> Builder<S> {
         let state = (self.link.get)(s);
         let (boxed, place) = (self.link.clone(), state.list().place(at));
         let select = move |kit: &Kit, chosen: usize, all: usize| {
-            let target = measures(kit).target;
+            let layout = measures(kit);
+            let wide = layout.target.max(layout.size.row * SELECT);
+            let key = place.as_ref().map(|place| place_key(&state.key, place));
             let mut around = row()
-                .size(target, target.min(select_height(kit)))
+                .key(format!("{}/select", key.unwrap_or_default()))
+                .size(wide, wide.min(select_height(kit)))
                 .center()
                 .a11y_hidden()
                 .preserve_focus_on_press(true)
@@ -520,7 +526,11 @@ impl MailboxState {
         let place = self.cursor_row().and_then(|row| self.list().place(row));
         if let Some(place) = place {
             let key = place_key(&self.key, &place);
-            tx.scroll_center_unless_visible_in(scroll_key(&self.key), key);
+            // A row that can be swiped is a row in a row; only one of the two exists.
+            let swiped = format!("{key}/swipe");
+            for key in [key, swiped] {
+                tx.scroll_center_unless_visible_in(scroll_key(&self.key), key);
+            }
         }
     }
 }

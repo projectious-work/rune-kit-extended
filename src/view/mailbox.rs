@@ -5,13 +5,18 @@
 //! wants.
 
 mod action;
+mod composer;
+mod draft;
 mod letter;
 mod list;
 mod parts;
+mod recipients;
 mod rows;
 mod state;
 mod view;
 
 pub use action::{MailAction, MailEvent, MailSwipe};
+pub use composer::{MailComposer, MailDraftEvent};
+pub use draft::{MailDraft, MailDraftState, MailDraftStatus, MailField};
 pub use state::MailboxState;
 pub use view::{MailLayout, MailboxView};

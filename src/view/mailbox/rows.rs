@@ -186,7 +186,7 @@ impl Rows {
             row()
                 .max_w(layout.size.row * WHO)
                 .items_center()
-                .gap(layout.space.hairline)
+                .gap(layout.space.control)
                 .child(icon(glyph, layout.icon.small).color(kit.c.icon_accent))
                 .child(
                     quiet(kit, name)
@@ -298,7 +298,7 @@ impl Rows {
             .child(side.child(select).child(dot))
             .child(content.grow(1.0).min_w(0.0));
         if at.open || at.selected {
-            row = row.fill(if at.open { kit.c.layer_02 } else { kit.c.hover });
+            row = row.fill(if at.open { kit.c.layer_01 } else { kit.c.hover });
         }
         if at.cursor {
             row = row.border(layout.shape.line, kit.c.icon_accent);
