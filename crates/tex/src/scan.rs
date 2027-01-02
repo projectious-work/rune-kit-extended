@@ -174,6 +174,9 @@ impl Machine<'_> {
             Prim::BadnessOf => Value::Int(self.badness),
             Prim::InteractionMode => Value::Int(0),
             Prim::ETexVersion => Value::Int(2),
+            Prim::PdfVersion => Value::Int(140),
+            // Programs of the system never run.
+            Prim::ShellEscape => Value::Int(0),
             Prim::CurrentGroupLevel => Value::Int(i32::from(self.values.level) - 1),
             Prim::CurrentGroupType => Value::Int(self.values.group().map_or(0, |g| g.number())),
             Prim::CurrentIfLevel => {

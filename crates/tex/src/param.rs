@@ -71,6 +71,22 @@ pub(crate) const INT_NAMES: &[&str] = &[
     "lastlinefit",
     "savingvdiscards",
     "savinghyphcodes",
+    // Of pdfTeX; most are only kept so far.
+    "pdfoutput",
+    "pdfminorversion",
+    "pdfmajorversion",
+    "pdfcompresslevel",
+    "pdfobjcompresslevel",
+    "pdfdecimaldigits",
+    "pdfprotrudechars",
+    "pdfadjustspacing",
+    "pdftracingfonts",
+    "pdfgentounicode",
+    "pdfdraftmode",
+    "pdfinclusioncopyfonts",
+    "pdfpkresolution",
+    "pdfsuppressptexinfo",
+    "pdfomitcharset",
 ];
 
 /// Names of sizes.
@@ -96,6 +112,15 @@ pub(crate) const DIMEN_NAMES: &[&str] = &[
     "hoffset",
     "voffset",
     "emergencystretch",
+    // Of pdfTeX; only kept so far.
+    "pdfhorigin",
+    "pdfvorigin",
+    "pdfpagewidth",
+    "pdfpageheight",
+    "pdflinkmargin",
+    "pdfdestmargin",
+    "pdfthreadmargin",
+    "pdfpxdimen",
 ];
 
 /// Names of spaces.
@@ -236,5 +261,12 @@ pub(crate) mod at {
     pub const EVERYDISPLAY: u32 = REGISTERS + 3;
     pub const FONT: u32 = REGISTERS + 100;
     /// The first of the 48 fonts of formulas: text, script and scriptscript.
-    pub const FAMILIES: u32 = REGISTERS + 101;
+    pub const PDFMINORVERSION: u32 = REGISTERS + 65;
+    pub const PDFMAJORVERSION: u32 = REGISTERS + 66;
+    pub const PDFCOMPRESSLEVEL: u32 = REGISTERS + 67;
+    pub const PDFDECIMALDIGITS: u32 = REGISTERS + 69;
+    pub const PDFHORIGIN: u32 = REGISTERS + 21;
+    pub const PDFVORIGIN: u32 = REGISTERS + 22;
+    pub const PDFPXDIMEN: u32 = REGISTERS + 28;
+    pub const FAMILIES: u32 = REGISTERS + 200;
 }

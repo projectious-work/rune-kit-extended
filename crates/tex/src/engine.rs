@@ -155,6 +155,9 @@ fn restore<T: Clone>(table: &mut Table<T>, index: u32, value: T, level: Level) {
     }
 }
 
+/// 72.27 points
+const INCH: i32 = 4_736_287;
+
 impl Values {
     fn new() -> Values {
         Values {
@@ -488,6 +491,7 @@ pub(crate) struct Machine<'h> {
     /// `\mag` when it was used first.
     pub magnified: Option<i32>,
     pub streams: Streams,
+    pub clock: Clock,
     pub job: String,
 }
 
@@ -527,10 +531,15 @@ impl<'h> Machine<'h> {
             magnified: None,
             streams: Streams::default(),
             job: job.to_string(),
+            clock,
         };
         m.name_primitives();
         for (index, value) in [
             (at::MAG, 1000),
+            (at::PDFMINORVERSION, 4),
+            (at::PDFMAJORVERSION, 1),
+            (at::PDFCOMPRESSLEVEL, 9),
+            (at::PDFDECIMALDIGITS, 3),
             (at::TOLERANCE, 10_000),
             (at::HANGAFTER, 1),
             (at::MAXDEADCYCLES, 25),
@@ -542,6 +551,13 @@ impl<'h> Machine<'h> {
             (at::YEAR, clock.year),
         ] {
             m.values.set_int(index, value, true);
+        }
+        for (index, value) in [
+            (at::PDFHORIGIN, INCH),
+            (at::PDFVORIGIN, INCH),
+            (at::PDFPXDIMEN, (INCH + 36) / 72),
+        ] {
+            m.values.set_dimen(index, value, true);
         }
         m
     }

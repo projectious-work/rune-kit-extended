@@ -4,8 +4,9 @@ A TeX engine in Rust without a window (F-166, stage 1). An application adds this
 wants LaTeX; nothing else depends on it.
 
 - **Works:** TeX and e-TeX: macros, fonts (TFM files), paragraphs, hyphenation, tables, formulas and
-  pages. Plain TeX runs unchanged. The pages are worked out, but not drawn yet.
-- **Missing:** `\dump` and loading of formats, the commands of pdfTeX, a meaning for `\special`,
+  pages. Plain TeX runs unchanged. The original files of LaTeX load too, if a host gives each byte
+  as a sign of its own (stage 2, in work). The pages are worked out, but not drawn yet.
+- **Missing:** `\dump` and loading of formats, most commands of pdfTeX, a meaning for `\special`,
   writing from right to left (`\TeXXeTstate`), `\lastlinefit`, `\savinghyphcodes`, `\showgroups`, `\showifs`, and
   the tracing of commands, macros and paragraphs.
 - **Differs by design:** the input is read as UTF-8, so the log shows signs beyond ASCII as they are.

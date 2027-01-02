@@ -173,6 +173,24 @@ impl Machine<'_> {
                 let right = self.list_text(&right);
                 (left.as_bytes().cmp(right.as_bytes()) as i8).to_string()
             }
+            Prim::FileSize => {
+                let name = self.scan_text(true)?;
+                let name = self.list_text(&name);
+                let content = self.host.read(&name);
+                content.map_or_else(String::new, |c| c.len().to_string())
+            }
+            Prim::PdfRevision => "25".to_string(),
+            Prim::CreationDate => {
+                let c = self.clock;
+                format!(
+                    "D:{:04}{:02}{:02}{:02}{:02}00Z",
+                    c.year,
+                    c.month,
+                    c.day,
+                    c.minutes / 60,
+                    c.minutes % 60
+                )
+            }
             _ => String::new(),
         })
     }

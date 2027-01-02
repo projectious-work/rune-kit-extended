@@ -52,6 +52,9 @@ pub(crate) enum Prim {
     ScanTokens,
     Expanded,
     StrCmp,
+    FileSize,
+    PdfRevision,
+    CreationDate,
     Def,
     GDef,
     EDef,
@@ -208,6 +211,8 @@ pub(crate) enum Prim {
     InputLineNo,
     BadnessOf,
     ETexVersion,
+    PdfVersion,
+    ShellEscape,
     CurrentGroupLevel,
     CurrentGroupType,
     CurrentIfLevel,
@@ -328,6 +333,9 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("scantokens", Prim::ScanTokens),
     ("expanded", Prim::Expanded),
     ("pdfstrcmp", Prim::StrCmp),
+    ("pdffilesize", Prim::FileSize),
+    ("pdftexrevision", Prim::PdfRevision),
+    ("pdfcreationdate", Prim::CreationDate),
     ("def", Prim::Def),
     ("gdef", Prim::GDef),
     ("edef", Prim::EDef),
@@ -484,6 +492,8 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("inputlineno", Prim::InputLineNo),
     ("badness", Prim::BadnessOf),
     ("eTeXversion", Prim::ETexVersion),
+    ("pdftexversion", Prim::PdfVersion),
+    ("pdfshellescape", Prim::ShellEscape),
     ("currentgrouplevel", Prim::CurrentGroupLevel),
     ("currentgrouptype", Prim::CurrentGroupType),
     ("currentiflevel", Prim::CurrentIfLevel),
@@ -599,6 +609,9 @@ impl Prim {
                     | P::ScanTokens
                     | P::Expanded
                     | P::StrCmp
+                    | P::FileSize
+                    | P::PdfRevision
+                    | P::CreationDate
             )
     }
 
