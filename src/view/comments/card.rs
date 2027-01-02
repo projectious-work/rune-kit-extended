@@ -153,7 +153,12 @@ impl<S: 'static> Cards<S> {
         let first = thread.comments.first();
         let author = first.map(|c| c.author.clone()).unwrap_or_default();
         let author = revealed_name(&author);
-        let name = fill(&messages.conversation, &[("name", &name(&author))]);
+        let name = if first.is_some() {
+            fill(&messages.conversation, &[("name", &name(&author))])
+        } else {
+            // Nobody has said anything about the place yet.
+            name(&thread.about).into_owned()
+        };
         let about = self.opener(thread, format!("{key}/open"));
         let lost = thread.lost.then(|| {
             text(messages.lost.clone())
@@ -168,12 +173,18 @@ impl<S: 'static> Cards<S> {
             .link
             .writes()
             .then(|| self.resolve(state, thread, &key));
+        // The first words about a place are no answer.
+        let says = if first.is_some() {
+            &messages.reply
+        } else {
+            &messages.add
+        };
         let reply = (active && !thread.resolved && self.link.writes()).then(|| {
             let form = Form {
                 work: Work::Reply(thread.id.clone()),
                 key: format!("{key}/reply"),
-                name: &messages.reply,
-                send: &messages.reply,
+                name: says,
+                send: says,
                 leaves: false,
                 lead: resolve.take(),
             };

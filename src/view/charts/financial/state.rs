@@ -376,7 +376,7 @@ impl FinancialState {
     }
 
     /// The x units between two periods that follow each other.
-    fn step(&self) -> i64 {
+    pub(super) fn step(&self) -> i64 {
         if self.spec.keeps_gaps() {
             least_step(&self.spec)
         } else {
@@ -755,7 +755,7 @@ impl FinancialState {
     }
 
     /// The numbers of the marks in view.
-    fn marks_in_view(&self) -> Option<(usize, usize)> {
+    pub(super) fn marks_in_view(&self) -> Option<(usize, usize)> {
         let level = self.marks()?;
         let x = self.x();
         let first = level.at.partition_point(|&t| (t as f64) < x.start());

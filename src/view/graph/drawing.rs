@@ -764,6 +764,32 @@ impl crate::view::export::Exportable for DrawingState {
     }
 }
 
+/// A drawing as a whole in a room that it may not leave, without handlers. Its element is no higher
+/// than it has to be.
+#[cfg(feature = "latex")]
+pub(in crate::view) fn whole_drawing(state: &DrawingState, room: [f32; 2], kit: &Kit) -> El {
+    let drawing = state.drawing_within(room[0], kit);
+    let edge = padding(room[0], kit).min(room[1] / 4.0);
+    let size = drawing.size();
+    let fits = [0, 1].map(|i| (room[i] - 2.0 * edge) / size[i].max(1.0));
+    let scale = fits[0].min(fits[1]).min(1.0);
+    let high = (size[1] * scale + 2.0 * edge).min(room[1]);
+    let start = Start {
+        least: 0.0,
+        toward: [0.0, 0.0],
+        grows: false,
+    };
+    let viewport = [room[0], high];
+    state.board.measure(size, viewport, edge, Some(start));
+    let inner = el()
+        .size(room[0], high)
+        .a11y_hidden()
+        .children(contents(state, &drawing, kit));
+    el().role("img")
+        .label(aloud(&drawing, &state.said(), kit))
+        .child(inner)
+}
+
 /// A drawing without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
 pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit) -> El {
@@ -775,5 +801,7 @@ pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit)
         .children(contents(state, &drawing, kit))
 }
 
+#[cfg(feature = "marks")]
+mod marked;
 #[cfg(test)]
 mod tests;

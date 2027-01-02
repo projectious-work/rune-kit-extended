@@ -18,6 +18,12 @@ macro_rules! signs {
 }
 
 signs! {
+    /// A word with a line around it.
+    CIRCLED "circled"
+        "M2 3.5H14M2 12.5H14M5.5 8H10.5M8 5.4C11.6 5.4 13.2 6.5 13.2 8C13.2 9.5 11.6 10.6 8 10.6C4.4 10.6 2.8 9.5 2.8 8C2.8 6.5 4.4 5.4 8 5.4Z"
+    /// A source text beside its page.
+    SOURCE "source"
+        "M5 4L1.8 8L5 12M8.5 2.5H14.2V13.5H8.5ZM10.5 5.5H12.2M10.5 8H12.2M10.5 10.5H12.2"
     /// A person.
     PERSON "person"
         "M8 8A2.7 2.7 0 1 0 8 2.6A2.7 2.7 0 1 0 8 8ZM3 13.5C3 11 5 9.8 8 9.8C11 9.8 13 11 13 13.5"

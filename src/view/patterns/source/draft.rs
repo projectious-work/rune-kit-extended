@@ -58,6 +58,9 @@ pub struct SourceDraft {
     pub(super) help: bool,
     /// Where the caret is, if a key asked for it. While a text changes, nobody knows its place.
     pub(super) spot: Option<[f32; 4]>,
+    /// Where the lines of a field with their numbers are, and the line that is to come into view.
+    #[cfg(feature = "latex")]
+    pub(super) lines: super::code::Lines,
 }
 
 impl fmt::Debug for SourceDraft {
@@ -81,6 +84,8 @@ impl SourceDraft {
             choice: None,
             help: false,
             spot: None,
+            #[cfg(feature = "latex")]
+            lines: super::code::Lines::default(),
         }
     }
 
@@ -124,6 +129,30 @@ impl SourceDraft {
             caret.min(range.start)
         };
         self.write(range, by, caret)
+    }
+
+    /// Puts the caret at the start of a line, counted from one, and brings it into view. A line that
+    /// the text does not have is its last one.
+    #[cfg(feature = "latex")]
+    pub(in crate::view) fn go_to_line(&mut self, line: usize) {
+        let text = &self.edit.text;
+        let mut starts = text.match_indices('\n').map(|(at, _)| at + 1);
+        let to = match line.checked_sub(2) {
+            Some(before) => starts.clone().nth(before).or_else(|| starts.next_back()),
+            None => Some(0),
+        };
+        let to = to.unwrap_or(0);
+        self.put_caret(to);
+        self.lines.show(to);
+    }
+
+    /// Puts the caret at a byte of the text.
+    #[cfg(feature = "latex")]
+    pub(in crate::view) fn put_caret(&mut self, to: usize) {
+        self.choice = None;
+        self.edit.clear_extra_carets();
+        self.edit.set_selection(to, to);
+        self.good.1 = to;
     }
 
     /// Whether the text is another one than at first.
@@ -335,9 +364,9 @@ impl SourceDraft {
     }
 
     /// The bytes that show as wrong. A place where something is missing shows at what stands before.
-    pub(super) fn marked(&self) -> Option<Range<usize>> {
+    pub(super) fn marked(&self, mistake: Option<&SourceMistake>) -> Option<Range<usize>> {
         let text = &self.edit.text;
-        let at = self.mistake.as_ref()?.at.clone()?;
+        let at = mistake?.at.clone()?;
         let end = text.floor_char_boundary(at.end);
         let start = text.floor_char_boundary(at.start.min(end));
         if start < end {
@@ -348,8 +377,8 @@ impl SourceDraft {
     }
 
     /// The line and column of the mistake, counted from one.
-    pub(super) fn place(&self) -> Option<[usize; 2]> {
-        let at = self.mistake.as_ref()?.at.as_ref()?.start;
+    pub(super) fn place(&self, mistake: Option<&SourceMistake>) -> Option<[usize; 2]> {
+        let at = mistake?.at.as_ref()?.start;
         let before = &self.edit.text[..self.edit.text.floor_char_boundary(at)];
         let line = before.rfind('\n').map_or(0, |at| at + 1);
         let lines = before.matches('\n').count();

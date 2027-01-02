@@ -46,12 +46,14 @@ mod inputs;
 mod inspector;
 mod kit;
 mod later;
+mod latex;
 mod layout;
 mod live_demo;
 pub mod loading;
 mod log;
 mod logs;
 mod maps;
+mod marked;
 mod motion;
 pub mod near;
 mod network;
@@ -255,6 +257,8 @@ pub struct Gallery {
     planning: Later<planning::Planning>,
     biology: Option<Box<biology::Biology>>,
     formula_input: Later<formula_input::FormulaInputs>,
+    latex: Later<latex::Latex>,
+    marked: Later<marked::Marked>,
     export: Option<Box<export::Exports>>,
     exports: ExportState,
     printing: Option<Box<printing::Printing>>,
@@ -354,6 +358,8 @@ impl Gallery {
             references: Later::default(),
             drawings: Later::default(),
             formula_input: Later::default(),
+            latex: Later::default(),
+            marked: Later::default(),
             chess: None,
             chemistry: None,
             chords: None,

@@ -68,6 +68,16 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         }
     }
 
+    /// Where its cells are.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn cells(&self) -> super::places::GridCells<S, R> {
+        super::places::GridCells {
+            link: self.link.clone(),
+            cards: self.cards,
+            rows: std::cell::OnceCell::new(),
+        }
+    }
+
     /// Reports each completed action.
     pub fn on_event(mut self, f: impl Fn(&mut S, DataGridEvent, &mut Tx) + 'static) -> Self {
         self.link.emit = Some(Rc::new(f));

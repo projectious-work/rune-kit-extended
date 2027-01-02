@@ -289,6 +289,19 @@ impl<S: 'static> ChartView<S> {
         }
     }
 
+    /// Where its values are.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn places(&self, s: &S, kit: &Kit) -> super::places::ChartPlaces<S> {
+        let mut link = self.link.clone();
+        link.formats.numbers = Numbers::of(kit);
+        super::places::ChartPlaces {
+            right: self.right((link.get)(s), kit),
+            link,
+            kit: kit.clone(),
+            orders: std::cell::RefCell::default(),
+        }
+    }
+
     /// The one tab stop of the chart: the plot with what lies on it, or the table.
     fn plot_box(&self, state: &ChartState, kit: &Kit, live: bool, right: f32) -> El {
         let messages = kit.ext::<Messages>();

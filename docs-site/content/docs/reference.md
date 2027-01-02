@@ -42,6 +42,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `document-view` | the Markdown document viewer, with numbered parts and references | `view::document`, `model::references` |
 | `embeds` | chart and plan blocks inside documents | `model::embed`, `view::embed` |
 | `editors` | the Markdown editor, the block editor and comments | `model::editor`, `view::editor`, `view::comments` |
+| `marks` | points, circles, lines, highlights and frames with comments on any view | `model::marks`, `view::marks` |
 | `canvas` | the free canvas | `model::canvas`, `view::canvas` |
 | `viewers` | file manager, paged documents, image editor, carousel, comparison and JSON tree | `model::viewers`, `view::viewers`, `view::files` |
 | `export` | tables and drawings as CSV, Excel, PNG, SVG or PDF | `model::export`, `view::export` |
@@ -51,6 +52,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `node-editor` | large networks, trees, systems and an editor for graphs | `model::graph`, `view::graph` |
 | `drawings` | automata, syntax diagrams, mind maps, entities, circuits, geometry, timing, proofs, Feynman diagrams and quantum circuits | `model::drawing`, `view::graph` |
 | `math` | formulas in the notation of TeX, and a field to write them | `model::math`, `view::math` |
+| `latex` | an editor for LaTeX with its problems at the line, and the way between source and page | `model::latex`, `view::latex` |
 | `algorithms` | algorithms in pseudocode | `model::algorithm`, `view::algorithm` |
 | `bibliography` | citations and a list of works from BibTeX | `model::bibliography`, `view::bibliography` |
 | `biology` | alignments, membrane proteins, trees of descent and pedigrees | `model::biology`, `view::biology` |

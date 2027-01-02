@@ -1,0 +1,55 @@
+# Interface catalog of latex-workbench (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+feature = "latex"
+
+[model_latex]
+log = "read_latex_log(&str) -> Vec<LatexNote>"
+note = "LatexNote { kind: LatexNoteKind, file: Option<String>, line: Option<usize>, words: String, near: Option<String> }, non_exhaustive: new(kind, line, words), in_file(name)"
+note_kind = "LatexNoteKind::{Error, Warning, Layout}, non_exhaustive"
+check = "check_latex(&str) -> Option<LatexFault>; LatexFault { kind: LatexFaultKind, at: Range<usize> }, non_exhaustive"
+fault_kind = "LatexFaultKind::{OpenBrace, LooseBrace, OpenEnvironment(String), LooseEnd(String), OtherEnd { open, end }, OpenFormula}, non_exhaustive"
+piece = "latex_piece(&str, caret: usize) -> Option<LatexPiece>; LatexPiece { kind: LatexPieceKind, at: Range<usize>, code: String, start: usize }, non_exhaustive; LatexPieceKind::{Formula, Display, Drawing}, non_exhaustive"
+sync = "PageSync: parse(&str) -> Result<PageSync, ModelError>, files() -> &[String], place(file, line, sizes: &[[f32; 2]]) -> Option<PagePlace>, source(page, at: [f32; 2], size: [f32; 2]) -> Option<SourceLine>"
+place = "PagePlace { page: usize, areas: Vec<[f32; 4]> }, SourceLine { file: String, line: usize }, both non_exhaustive"
+log_rules = "the notes stand in the order of the log, and what it says more than once is one note. Of more than LATEX_NOTES the errors come first, then the warnings, then the filled lines, each in the order of the log, and what is beyond is left out, errors too"
+check_rules = "the first problem from the start of the text that is sure there: a bracket or end that fits nothing, or a formula that its paragraph ends. An end within a bracket or formula that is still open names that bracket or formula. Without one, what was opened last and stays open. at is the bracket, the sign of the formula, or all of \\begin{..} or \\end{..}. A sign that ends a formula without one is OpenFormula too"
+piece_rules = "at has the signs or the environment around it. code is what is inside of a formula; of a Drawing, and of an environment with columns or several lines such as align, all of it with \\begin and \\end. start is the byte of the text at which code begins, and byte n of code is byte start + n of the text; labels and tags of a formula are as many spaces. What is defined before a drawing is not in code. Of pieces within each other it is the outer one; the caret counts at both edges too"
+drawing = "a picture is a tikzpicture, \\tikz{..} or \\tikz ..; within a paragraph. Before it count \\tikzset, \\tikzstyle, \\definecolor, \\colorlet, \\pgfmathsetmacro and commands without values, unless their group is closed or they hold a picture"
+aid = "suggest_latex(&str, caret: usize, say: &dyn Fn(&str) -> String) -> Vec<SourceOption>, latex_hints(say) -> Vec<SourceHint>; say puts an English text into the language of the user"
+place_rules = "the first page that has the line, with at most 100 areas. None for a file that is not in files(), where the file has no places, and where sizes has no size for that page. ./a.tex, a.tex and /work/a.tex are one file: the same path, or one that ends with the other at a folder. source gives the nearest line of text, also beside the page, and None for a page without text"
+odd_places = "a caret beyond the text or within a letter gives no suggestions; latex_piece gives None beyond the text. Line 0 is before the first one. go_to takes the last line for a later one"
+
+[errors]
+codes = ["limit_exceeded", "invalid_domain"]
+parse = "invalid_domain for a text that does not begin with SyncTeX Version:, whatever version follows; limit_exceeded with the limit latex_sync or latex_places. A file that ends in the middle gives what it has until there"
+
+[limits]
+model = "LATEX_LOG 8_000_000 bytes, of a longer log its end; LATEX_NOTES 1_000; LATEX_SOURCE 2_000_000 bytes; LATEX_SYNC 200_000_000 bytes; LATEX_PLACES 5_000_000"
+view = "500_000 bytes that can be typed, 200 problems in the list, 200 areas of a place on a page; suggestions in texts up to 100_000 bytes"
+beyond = "above LATEX_SOURCE check_latex and latex_piece give None, which says nothing about the text, and the editor says that it did not look for open brackets; above 100_000 bytes suggest_latex gives an empty list. A text that is opened with more than the 500_000 bytes shows all the same, and one that would take long to lay out shows in part, cannot be changed, and the line below says so instead of a result"
+
+[view_latex]
+editor = "LatexEditor::new(key, state: fn(&mut S) -> &mut LatexState): on_event(..), drawing(Fn(&str, &Kit) -> Option<El>), build_in(&LatexState, &Kit, &mut Vec<El>) -> El"
+state = "LatexState: new(file, text), open(file, text), file(), text(), draft() -> &SourceDraft, line(), go_to(line), set_notes(Vec<LatexNote>), stop(), notes(), fault(), is_building(), is_old()"
+state_rules = "file is the name that the log gives it. set_notes answers Build, and an empty list says that all is well; its lines are those of the text at the time of Build. stop ends a build that gave nothing and keeps the earlier notes. open keeps the notes"
+event = "LatexEvent::{Changed, Build, ShowOnPage { line: usize }, OpenFile { file: String, line: Option<usize> }}, non_exhaustive"
+
+[view_viewers]
+choose = "PageView::on_place(Fn(&mut S, page: usize, at: [f32; 2], &mut Tx))"
+show = "PageViewState: show_place(page, areas: Vec<[f32; 4]>), hide_place(); a page that is not there shows nothing"
+
+[units]
+lines = "counted from 1, pages from 0"
+places = "shares of the page from its left and top edge; sizes of pages in points of 1/72 inch"
+
+[keys]
+editor = "Cmd+Enter or Ctrl+Enter: build; with Shift: show the line on its page; Ctrl+Space, Alt+Down: suggestions; Tab: take the first one"
+pages = "Enter: the place in the upper third of the window"
+
+[messages]
+LatexMessages = "a type of its own, read with kit.ext; fault(&LatexFaultKind). The help has NotationMessages, the field SourceMessages, and formulas MathMessages"
+
+[element_keys]
+editor = "<key>/bar, /build, /show, /source (see edit-beside; the text is /source/text, its place that scrolls /source/lines), /preview, /look, /formula, /problems, /problems/list, /problem/<n> with n from 0 in the order of notes()"
+signs = "the signs at the lines are the gutter markers of the code editor of Rune Kit, with the words of their problems as label and help"

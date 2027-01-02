@@ -112,6 +112,8 @@ pub use people::{PeopleBar, PeopleEvent, attended};
 pub use permission::PermissionNotice;
 pub use save::{SaveState, SaveStatus};
 pub use session::SessionExpired;
+#[cfg(feature = "latex")]
+pub(super) use source::code as source_code;
 #[cfg(feature = "data-grid")]
 pub(super) use source::tools as source_tools;
 pub use source::{SourceDraft, SourceEditor};

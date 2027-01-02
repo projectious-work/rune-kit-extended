@@ -53,11 +53,15 @@ mod group;
 mod head;
 mod index;
 mod link;
+#[cfg(feature = "marks")]
+mod marked;
 #[cfg(feature = "charts-network")]
 mod network;
 mod notes;
 mod overview;
 mod parts;
+#[cfg(feature = "marks")]
+mod places;
 #[cfg(feature = "export")]
 mod sheets;
 mod slope;

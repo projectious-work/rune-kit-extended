@@ -111,9 +111,31 @@ pub struct DocumentState {
     /// The buttons beside the search.
     pub(super) tools: patterns::Fold,
     matches: Vec<Vec<Range<usize>>>,
+    /// In which block the words of marks were found, and in which text.
+    #[cfg(feature = "marks")]
+    sought: std::cell::RefCell<Sought>,
     /// The top-level block of each match; empty where that is not certain.
     places: Vec<usize>,
     current: usize,
+}
+
+#[cfg(feature = "marks")]
+type Sought = (Option<Arc<str>>, HashMap<String, Option<usize>>);
+
+/// Whether a text of a block passes a test.
+#[cfg(feature = "marks")]
+fn any_text(block: &Block, test: &dyn Fn(&str) -> bool) -> bool {
+    match block {
+        Block::Para(inline) | Block::Heading(_, inline) => test(&inline.text),
+        Block::Quote(inner) => inner.iter().any(|block| any_text(block, test)),
+        Block::List { items, .. } => {
+            let mut blocks = items.iter().flatten();
+            blocks.any(|block| any_text(block, test))
+        }
+        Block::Table(table) => cells(table).any(|cell| test(&cell.text)),
+        Block::Code(text) | Block::Diff(text) | Block::Mermaid(text) => test(text),
+        _ => false,
+    }
 }
 
 /// Whether lists and quotes are nested deeper than `limit`.
@@ -375,6 +397,8 @@ impl DocumentState {
             query: TextEdit::new(""),
             tools: patterns::Fold::default(),
             matches: Vec::new(),
+            #[cfg(feature = "marks")]
+            sought: Default::default(),
             places: Vec::new(),
             current: 0,
         }
@@ -645,6 +669,40 @@ impl DocumentState {
                 None => tx.scroll_into_view_in(self.key.clone(), mark),
             }
         }
+    }
+
+    /// The key of the element with the whole text.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn text_key(&self) -> String {
+        format!("{}/text", self.key)
+    }
+
+    /// The block whose text passes a test, best one in which all three texts stand one after the
+    /// other. The same question is answered once for each version of the document.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn block_with(
+        &self,
+        around: [&str; 3],
+        test: &dyn Fn(&str) -> bool,
+    ) -> Option<usize> {
+        let mut sought = self.sought.borrow_mut();
+        let same = |text: &Arc<str>| Arc::ptr_eq(text, &self.drawn);
+        if !sought.0.as_ref().is_some_and(same) {
+            *sought = (Some(Arc::clone(&self.drawn)), HashMap::new());
+        }
+        let find = || {
+            let blocks = parse_cached_with(&self.drawn, dialect());
+            let whole = around.concat();
+            let all = |test: &dyn Fn(&str) -> bool| blocks.iter().position(|b| any_text(b, test));
+            all(&|text| text.contains(&whole)).or_else(|| all(test))
+        };
+        *sought.1.entry(around.join("\0")).or_insert_with(find)
+    }
+
+    /// Brings a block into view.
+    #[cfg(feature = "marks")]
+    pub(in crate::view) fn show_block(&self, block: usize, tx: &mut Tx) {
+        tx.scroll_into_view_in(self.key.clone(), format!("b{block}"));
     }
 
     /// Goes to a heading of the outline.

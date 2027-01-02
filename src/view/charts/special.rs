@@ -15,6 +15,8 @@ mod kind;
 mod kinds;
 mod legend;
 mod lens;
+#[cfg(feature = "marks")]
+mod marked;
 mod rail;
 mod sheet;
 mod state;
