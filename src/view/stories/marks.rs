@@ -7,7 +7,7 @@ pub(super) fn stories() -> Vec<Story> {
     vec![Story {
         id: "marks.tools.circle",
         component: "MarkLayer",
-        variant: "tools",
+        variant: "circle",
         states: &["tool in use", "marks shown"],
         feature: "marks",
         fixture: "no marks",

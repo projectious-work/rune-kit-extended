@@ -132,6 +132,8 @@ impl<S: 'static> SourceEditor<'_, S> {
         if let Some(mistake) = self.mistake(texts) {
             field = field.description(mistake);
         }
+        // Without a host there is nobody who could take a press, as in a story.
+        let hosted = link.is_some();
         let link = link.filter(|_| !self.draft.is_slow());
         field = match link {
             Some(link) => wired(field, code, link),
@@ -139,8 +141,11 @@ impl<S: 'static> SourceEditor<'_, S> {
         };
         let focus = self.field_key();
         let below = el().grow(1.0).self_stretch().a11y_hidden();
-        let below =
-            below.on_press(move |_: &mut S, tx: &mut Tx| tx.focus_in(focus.clone(), INPUT, false));
+        let below = if hosted {
+            below.on_press(move |_: &mut S, tx: &mut Tx| tx.focus_in(focus.clone(), INPUT, false))
+        } else {
+            below
+        };
         col()
             .key(self.scroll_key())
             .grow(1.0)

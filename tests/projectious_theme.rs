@@ -19,6 +19,7 @@
     feature = "editors",
     feature = "chess",
     feature = "maps",
+    feature = "marks",
     feature = "viewers"
 ))]
 
@@ -39,7 +40,7 @@ use rune_kit_extended::view::theme_projectious::{
 use rune_kit_extended::view::tokens::{
     CanvasTokens, ChartTokens, ChemistryTokens, ChessTokens, CodeTokens, Density, Design,
     DocumentTokens, EditorTokens, FontPurpose, GraphTokens, GridFormatTokens, GridTokens,
-    MapTokens, PatternTokens, PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
+    MapTokens, MarkTokens, PatternTokens, PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
 };
 
 const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v3/interfaces.toml");
@@ -414,6 +415,7 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 "ChemistryTokens",
                 have.ext_override::<ChemistryTokens>().is_some(),
             ),
+            ("MarkTokens", have.ext_override::<MarkTokens>().is_some()),
             ("MapTokens", have.ext_override::<MapTokens>().is_some()),
             (
                 "PeopleTokens",
