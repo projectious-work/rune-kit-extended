@@ -1634,7 +1634,7 @@ groups:
         status: planned
         target: "v1.1.0"
         kind: phase
-        dependencies: [E13, F-159, F-160, F-162, F-166]
+        dependencies: [E13, F-159, F-160, F-162]
       - id: F-159
         title: Marks in every view
         summary: Users mark anything with numbered pins, circles, underlines, highlights and frames, and comment on the marks; all marks have one storage format.
@@ -1656,13 +1656,6 @@ groups:
         status: planned
         target: "v1.1.0"
         dependencies: [F-150]
-      - id: F-166
-        title: Own TeX engine, core
-        summary: Developers can set plain TeX into pages without an installed TeX, as the base of a LaTeX renderer that can be turned off.
-        topic: documents
-        status: planned
-        target: "v1.2.0"
-        dependencies: [F-160]
   - id: e16-outside-control
     title: E16 Control from outside
     items:
@@ -1713,7 +1706,7 @@ groups:
         status: planned
         target: "v1.1.0"
         kind: phase
-        dependencies: [E13, F-168, F-169, F-170, F-171]
+        dependencies: [E13, F-168, F-169, F-170, F-171, F-172]
       - id: F-168
         title: Mail view
         summary: Users read, sort and write messages in a list with the open one beside it.
@@ -1746,3 +1739,61 @@ groups:
         target: "v1.1.0"
         issues: [264]
         dependencies: [F-72]
+      - id: F-172
+        title: Structured data changed in its tree
+        summary: Users change values, names and kinds of structured data in its tree, and add, remove and move entries; the source text follows.
+        topic: documents
+        status: planned
+        target: "v1.1.0"
+        dependencies: [F-151]
+  - id: e19-latex-engine
+    title: E19 Own LaTeX engine
+    items:
+      - id: E19
+        title: Own LaTeX engine
+        summary: Applications turn LaTeX documents into pages and PDF files without an installed LaTeX.
+        status: planned
+        target: "v1.2.0"
+        kind: phase
+        dependencies: [E15, F-166, F-173, F-174, F-175, F-176]
+      - id: F-166
+        title: Own TeX engine, core
+        summary: Developers can set plain TeX into pages without an installed TeX, as the base of a LaTeX renderer that can be turned off.
+        topic: documents
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-160]
+      - id: F-173
+        title: PDF files from LaTeX documents
+        summary: Users save a LaTeX document as a PDF file whose text can be searched and copied.
+        topic: documents
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-166]
+      - id: F-174
+        title: LaTeX pages as pdfLaTeX sets them
+        summary: Lines and pages break at the same places as in pdfLaTeX, and shadows, masks and mixed colors look the same.
+        topic: documents
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-166]
+      - id: F-175
+        title: More PDF files and pictures in LaTeX documents
+        summary: LaTeX documents can include protected PDF files, rare kinds of pictures and PDF files with Chinese, Japanese and Korean texts.
+        topic: documents
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-166]
+      - id: F-176
+        title: Writing from right to left in LaTeX
+        summary: LaTeX documents can hold Arabic and Hebrew, and the commands that the engine still lacks.
+        topic: documents
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-166]
+      - id: F-177
+        title: LuaLaTeX
+        summary: LaTeX documents that run Lua programs can be set, for applications that turn this on.
+        topic: documents
+        status: planned
+        dependencies: [F-166]
