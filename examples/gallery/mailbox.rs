@@ -12,8 +12,8 @@ use rune_kit_extended::model::time::{Instant, Zone};
 use rune_kit_extended::rune_kit::{Kit, SegmentedControl, glyphs};
 use rune_kit_extended::view::document::LinkTarget;
 use rune_kit_extended::view::mailbox::{
-    MailAction, MailComposer, MailDraftEvent, MailDraftState, MailDraftStatus, MailEvent,
-    MailField, MailLayout, MailSwipe, MailboxState, MailboxView,
+    MailAction, MailComposer, MailDraftEvent, MailDraftState, MailEvent, MailField, MailLayout,
+    MailSwipe, MailboxState, MailboxView,
 };
 
 use super::editors::plan;
@@ -277,6 +277,7 @@ impl Post {
             LinkTarget::Relative(place) | LinkTarget::Anchor(place) => {
                 format!("The host would look for {place}")
             }
+            _ => "The host would ask before it opens this link".into(),
         };
     }
 
