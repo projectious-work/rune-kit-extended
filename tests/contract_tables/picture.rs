@@ -1,7 +1,7 @@
 //! What the window paints, one pixel for a point, for what no element says: where a text stands in
 //! its cell, and whether something is drawn there at all.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use rune_kit_extended::rune::Runtime;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
@@ -91,6 +91,18 @@ impl Picture {
             .places(rect)
             .map(|(x, y)| distance(self.at(x, y), ground));
         all.max().unwrap_or(0)
+    }
+
+    /// The color that differs most from `ground`.
+    pub fn strongest_color(&self, rect: [f32; 4], ground: [u8; 3]) -> [u8; 3] {
+        let all = self.places(rect).map(|(x, y)| self.at(x, y));
+        all.max_by_key(|color| (distance(*color, ground), *color))
+            .unwrap_or(ground)
+    }
+
+    /// All colors of this rectangle.
+    pub fn colors(&self, rect: [f32; 4]) -> BTreeSet<[u8; 3]> {
+        self.places(rect).map(|(x, y)| self.at(x, y)).collect()
     }
 
     /// The part of the pixels, from 0 to 1, that differ from `other` in this rectangle.

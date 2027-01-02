@@ -2,12 +2,12 @@
 //! what a user reads in it. It names no key that the contracts do not name.
 #![allow(dead_code)]
 
-use rune_kit_extended::model::base::{Id, Loadable, RequestId};
+use rune_kit_extended::model::base::{Id, Loadable, ModelError, RequestId};
 use rune_kit_extended::model::chart::ChartSpec;
 use rune_kit_extended::model::export::{Delimiter, WriteOptions};
 use rune_kit_extended::model::grid::{
     Aggregate, BlockRequest, BulkPlan, CellChange, CellValue, ColumnSpec, Decimal, Editor, Filter,
-    FilterSpec, LoadFailure, RowSource, SortSpec, ViewList,
+    FilterSpec, LoadFailure, RowSource, SortSpec, ViewConfig, ViewList,
 };
 use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune::clipboard::{self, MemoryClipboard};
@@ -373,7 +373,12 @@ pub const WINDOW: (f32, f32) = (1200.0, 1600.0);
 
 /// Opens a window with this application.
 pub fn open<R: RowSource + 'static>(app: App<R>) -> Window<R> {
-    let mut rt = Runtime::new(app, view::<R>, WINDOW, Env::new(false, 1.0));
+    open_in(app, WINDOW)
+}
+
+/// Opens a window of this size, such as one of a phone.
+pub fn open_in<R: RowSource + 'static>(app: App<R>, room: (f32, f32)) -> Window<R> {
+    let mut rt = Runtime::new(app, view::<R>, room, Env::new(false, 1.0));
     let clipboard = clipboard::memory();
     rt.use_clipboard(&clipboard);
     settle(&mut rt);
@@ -689,6 +694,44 @@ impl<R: RowSource + 'static> Window<R> {
         })
     }
 
+    /// The first text or name in the window that contains what this template says.
+    pub fn told(&mut self, template: &str) -> Option<String> {
+        let template = format!("{{before}}{template}{{after}}");
+        let names: Vec<_> = nodes(&mut self.rt)
+            .iter()
+            .filter_map(|one| one["name"].as_str().map(str::to_owned))
+            .collect();
+        let all = self.elements().into_iter();
+        let all = all.flat_map(|one| [one.text, one.label]).flatten();
+        all.chain(names).find(|said| says(&template, said))
+    }
+
+    /// The element with this key.
+    pub fn with_key(&self, key: &str) -> Option<ElementInfo> {
+        let all = self.elements();
+        all.into_iter().find(|one| one.key.as_deref() == Some(key))
+    }
+
+    /// Goes to the element with this key with Tab and presses Enter.
+    pub fn key_on(&mut self, key: &str) {
+        let found = self.with_key(key).unwrap_or_else(|| panic!("no {key}"));
+        self.reach(&found);
+        self.key(Key::Enter);
+    }
+
+    /// The path of the element that has the focus.
+    pub fn focus(&self) -> String {
+        self.focus_path().unwrap_or_default()
+    }
+
+    /// Arranges the grid as its host would.
+    pub fn arrange(&mut self, config: ViewConfig) {
+        self.host(|app| {
+            app.grid.set_config(config).unwrap();
+            app.refresh();
+        });
+    }
+
     /// Whether a text of the window contains these words.
     pub fn reads(&self, words: &str) -> bool {
         self.elements()
@@ -896,6 +939,19 @@ pub fn change(row: &str, column: &str, before: CellValue, after: CellValue) -> C
         column: id(column),
         before,
         after,
+    }
+}
+
+/// The stable code of an error.
+pub fn code<T: std::fmt::Debug>(result: Result<T, ModelError>) -> &'static str {
+    result.unwrap_err().code()
+}
+
+/// The name of the limit that was exceeded.
+pub fn limit<T: std::fmt::Debug>(result: Result<T, ModelError>) -> &'static str {
+    match result.unwrap_err() {
+        ModelError::LimitExceeded { limit } => limit,
+        other => panic!("{other:?}"),
     }
 }
 

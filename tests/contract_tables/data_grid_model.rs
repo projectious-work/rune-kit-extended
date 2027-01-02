@@ -14,7 +14,7 @@ use rune_kit_extended::view::grid::DataGridState;
 use serde_json::{Value, json};
 
 use crate::fixture::{
-    Rows, column, day, dec, filter, id, ids, int, order_columns, orders, sort, text,
+    Rows, code, column, day, dec, filter, id, ids, int, limit, order_columns, orders, sort, text,
 };
 
 fn data_rows(plan: &RowPlan, source: &Rows) -> Vec<String> {
@@ -28,17 +28,6 @@ fn data_rows(plan: &RowPlan, source: &Rows) -> Vec<String> {
 fn planned(config: &ViewConfig) -> Vec<String> {
     let source = orders();
     data_rows(&plan(&source, &order_columns(), config).unwrap(), &source)
-}
-
-fn code<T: std::fmt::Debug>(result: Result<T, ModelError>) -> &'static str {
-    result.unwrap_err().code()
-}
-
-fn limit<T: std::fmt::Debug>(result: Result<T, ModelError>) -> &'static str {
-    match result.unwrap_err() {
-        ModelError::LimitExceeded { limit } => limit,
-        other => panic!("{other:?}"),
-    }
 }
 
 /// A source with one column of these values; the rows are r0, r1 and so on.

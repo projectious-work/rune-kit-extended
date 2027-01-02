@@ -506,6 +506,38 @@ fn tcw010_a_cancelled_drag_changes_nothing() {
     assert!((40.0..=81.0).contains(&now), "a finger: {now}");
 }
 
+/// `TCW-011`: a double press gives back the width of the view, after a key and after a drag.
+#[test]
+fn tcw011_a_double_press_gives_back_the_width() {
+    let mut rt = open_shown(shown(Which::Chart));
+    let part = "v/table/edge/0";
+    let start = stand(&rt, part);
+    for drag in [false, true] {
+        let (x, y) = middle(edges(&rt, part)[0].rect);
+        if drag {
+            pull(&mut rt, (x, y), x + 50.0);
+            rt.pointer_up(x + 50.0, y);
+        } else {
+            reach(&mut rt, part);
+            press(&mut rt, Key::Right, Mods::SHIFT);
+        }
+        settle(&mut rt);
+        assert!(
+            (stand(&rt, part) - start).abs() > 20.0,
+            "it is another width"
+        );
+        let (x, y) = middle(edges(&rt, part)[0].rect);
+        rt.pointer_move(x, y);
+        for _ in 0..2 {
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+            rt.frame(1.0 / 60.0);
+        }
+        settle(&mut rt);
+        near(&rt, part, start);
+    }
+}
+
 /// `TCW-012`: from right to left the arrows are mirrored: Left makes the column wider.
 #[test]
 fn tcw012_arrows_are_mirrored_from_right_to_left() {
@@ -622,10 +654,10 @@ pub fn texts_stay_in_their_cells(all: &[ElementInfo]) {
 const LONG: &str =
     "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogoch by the sea and the hills";
 
-/// `TCW-001`, `TCW-002`, RJ1.1 and RJ1.2: a long name ends with an ellipsis inside its cell, shows
+/// `TCW-002`, `TCW-001`, RJ1.1 and RJ1.2: a long name ends with an ellipsis inside its cell, shows
 /// whole while the pointer rests on it, and is always whole for assistive technology.
 #[test]
-fn tcw001_a_long_name_stays_in_its_cell() {
+fn tcw002_a_long_name_shows_whole_under_the_pointer() {
     let mut shown = shown(Which::Chart);
     let long = format!("{LONG} {LONG}");
     shown.chart = chart(&[long.clone(), "Ulm".to_owned()], 2);

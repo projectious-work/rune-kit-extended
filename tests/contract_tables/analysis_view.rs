@@ -43,10 +43,10 @@ fn export(window: &mut Window<Rows>) -> String {
     app.grid.export(&app.rows, Delimiter::Csv, PLAIN)
 }
 
-/// `GRA-003`, `GRA-004`, J1.1: a press on the chevron of *Bonn* hides its rows and is told once;
+/// `GRA-004`, `GRA-003`, J1.1: a press on the chevron of *Bonn* hides its rows and is told once;
 /// its count, its sum, the total, the export and the selection stay.
 #[test]
-fn gra003_the_chevron_folds_a_group() {
+fn gra004_the_chevron_folds_a_group_and_changes_no_number() {
     let mut window = open_grouped();
     window.press_cell("a", "Note");
     let (line, file) = (window.group("Bonn").rect, export(&mut window));
