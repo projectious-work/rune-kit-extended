@@ -11,7 +11,7 @@ use rune_kit_extended_scene::solid::{Camera3, Lens, Scene3};
 use rune_kit_extended_scene::{SceneError, SceneState3, SceneView3, Stage, Tool};
 
 use super::App;
-use super::trial::{Frames, p95};
+use super::trial::{COVERED, Frames, Watch, all_drawn, p95};
 
 const TIMES: [&str; 4] = ["Morning", "Noon", "Afternoon", "Evening"];
 /// Around from the north and up, in degrees.
@@ -117,6 +117,8 @@ pub struct Forest {
     pub tour: f32,
     frames: Frames,
     run: Option<Run>,
+    watch: Watch,
+    covered: bool,
     results: Vec<Figures>,
     window: [f32; 2],
     failed: Option<SceneError>,
@@ -177,6 +179,8 @@ impl Forest {
             tour: 0.0,
             frames: Frames::default(),
             run: None,
+            watch: Watch::default(),
+            covered: false,
             results: Vec::new(),
             window: [0.0; 2],
             failed: None,
@@ -325,8 +329,17 @@ impl Forest {
     /// Goes on with a measurement, if one runs.
     fn measure(&mut self, clock: f64) {
         let Some(run) = &mut self.run else {
+            self.watch = Watch::default();
             return;
         };
+        self.covered = self.watch.covered(&self.frames, clock);
+        if self.covered {
+            // This place starts again once the window shows.
+            (run.since, run.last) = (None, 0.0);
+            run.gaps.clear();
+            self.frames.clear();
+            return;
+        }
         let time = clock - *run.since.get_or_insert(clock);
         if time > WARM {
             if run.last > 0.0 {
@@ -342,6 +355,10 @@ impl Forest {
             return;
         };
         let (drawn, mut gpu) = self.frames.take();
+        if !all_drawn(drawn.len(), run.gaps.len()) {
+            self.begin(run.at);
+            return;
+        }
         gpu.sort_by(f64::total_cmp);
         let total: f64 = run.gaps.iter().sum();
         let app = drawn.iter().map(|own| own.update_ms + own.encode_ms);
@@ -396,6 +413,9 @@ impl Forest {
             return "The landscape grows. This takes some seconds.".to_owned();
         };
         if let Some(run) = &self.run {
+            if self.covered {
+                return COVERED.to_owned();
+            }
             let (at, all) = (run.at + 1, SHOTS.len());
             return format!("Measuring {at} of {all}: {}", SHOTS[run.at]);
         }

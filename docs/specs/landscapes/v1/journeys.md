@@ -22,4 +22,4 @@
 | `LND-040` | inspection | `Plant` in `src/land/woods.rs` |
 | `LND-021` | test | Unit test of `draw/wgsl.rs` |
 | `LND-022` | inspection | `src/land/`: no file is read, and the package names no new dependency |
-| `LND-030`, `LND-031`, `LND-032` | test | `tests/gallery.rs`, J1, J2 |
+| `LND-030`, `LND-031`, `LND-032`, `LND-033` | test | `tests/gallery.rs`, J1, J2 |

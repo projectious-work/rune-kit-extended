@@ -1,6 +1,7 @@
 //! The scene drawing trial (F-58): plays scenes of growing size in this window and says how fast
 //! they are drawn. The user starts it and copies the result.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rune_kit_extended::model::base::Id;
@@ -36,9 +37,40 @@ struct Log {
     gpu_ms: Vec<f64>,
 }
 
-/// Where the window puts its figures.
+/// Where the window puts its figures: what counts, and how many frames it ever drew.
 #[derive(Clone, Debug, Default)]
-pub struct Frames(Arc<Mutex<Log>>);
+pub struct Frames(Arc<Mutex<Log>>, Arc<AtomicU64>);
+
+/// Seconds without a drawn frame after which a window counts as covered.
+const STILL: f64 = 1.0;
+
+/// Notices when a window is covered: the system then stops its drawing, but the clock goes on, and
+/// a measurement would count frames that nobody drew.
+#[derive(Debug, Default)]
+pub struct Watch {
+    drawn: u64,
+    since: Option<f64>,
+}
+
+impl Watch {
+    /// Whether nothing was drawn for a while.
+    pub fn covered(&mut self, frames: &Frames, clock: f64) -> bool {
+        let drawn = frames.1.load(Ordering::Relaxed);
+        if self.since.is_none() || self.drawn != drawn {
+            (self.drawn, self.since) = (drawn, Some(clock));
+        }
+        self.since.is_some_and(|since| clock - since > STILL)
+    }
+}
+
+/// What a page says while its window is covered.
+pub const COVERED: &str =
+    "The measurement waits: bring this window to the front, nothing of it is drawn.";
+
+/// Whether nearly every frame that counted was drawn.
+pub fn all_drawn(drawn: usize, gaps: usize) -> bool {
+    drawn * 10 >= gaps * 9
+}
 
 impl Frames {
     fn with<R>(&self, f: impl FnOnce(&mut Log) -> R) -> R {
@@ -62,6 +94,7 @@ impl Frames {
     }
 
     pub fn frame(&self, drawn: Drawn) {
+        self.1.fetch_add(1, Ordering::Relaxed);
         self.with(|log| {
             if log.counts {
                 log.drawn.push(drawn);
@@ -122,6 +155,8 @@ pub struct Trial {
     flat_state: SceneState2,
     is_flat: bool,
     run: Option<Run>,
+    watch: Watch,
+    covered: bool,
     results: Vec<Figures>,
     size: [f32; 2],
 }
@@ -232,6 +267,8 @@ impl Trial {
             flat_state: SceneState2::new("trial/flat"),
             is_flat: false,
             run: None,
+            watch: Watch::default(),
+            covered: false,
             results: Vec::new(),
             size: [0.0; 2],
         }
@@ -277,8 +314,17 @@ impl Trial {
     /// Moves the scene that plays, and goes on to the next one.
     pub fn frame(&mut self, clock: f64) -> bool {
         let Some(run) = &mut self.run else {
+            self.watch = Watch::default();
             return false;
         };
+        self.covered = self.watch.covered(&self.frames, clock);
+        if self.covered {
+            // This scene starts again once the window shows.
+            (run.since, run.last) = (None, 0.0);
+            run.gaps.clear();
+            self.frames.clear();
+            return true;
+        }
         let since = *run.since.get_or_insert(clock);
         let time = clock - since;
         if time > WARM {
@@ -327,6 +373,10 @@ impl Trial {
         };
         let log = self.frames.with(std::mem::take);
         let gaps = run.gaps;
+        if !all_drawn(log.drawn.len(), gaps.len()) {
+            self.begin(run.at);
+            return;
+        }
         let total: f64 = gaps.iter().sum();
         let refresh = log.drawn.iter().filter_map(|d| d.refresh_hz).next_back();
         let per_second = gaps.len() as f64 / (total / 1000.0).max(1e-3);
@@ -405,7 +455,11 @@ pub fn view(app: &App, cx: &mut Cx<App>, kit: &Kit, stage: &Stage) -> El {
     let page = col().grow(1.0).self_stretch().min_h(0.0).gap(space.group);
     let muted = |words: String| text(words).font(kit.ty.ui).color(kit.c.text_muted).wrap();
     if let Some(run) = &trial.run {
-        let words = format!("{} of {}: {}", run.at + 1, LOADS.len(), LOADS[run.at]);
+        let words = if trial.covered {
+            COVERED.to_owned()
+        } else {
+            format!("{} of {}: {}", run.at + 1, LOADS.len(), LOADS[run.at])
+        };
         let scene = if trial.is_flat {
             SceneView2::new(
                 "Trial",

@@ -140,10 +140,22 @@ fn lnd030_the_forest_grows_shows_its_places_and_is_measured() {
 
     // The measurement goes through all places, with 20 frames a second here.
     app.forest.start();
-    while app.forest.words().contains("Measuring") || clock == 0.0 {
+    // A covered window draws nothing, and nothing of that counts.
+    for _ in 0..200 {
         clock += 0.05;
         app.forest.frame(clock);
-        assert!(clock < 60.0, "{}", app.forest.words());
+    }
+    assert!(app.forest.words().contains("waits"));
+    assert_eq!(app.forest.report().lines().count(), 2);
+    let begun = clock;
+    let frames = app.forest.frames();
+    frames.frame(Drawn::default());
+    app.forest.frame(clock);
+    while app.forest.words().contains("Measuring") {
+        clock += 0.05;
+        frames.frame(Drawn::default());
+        app.forest.frame(clock);
+        assert!(clock < begun + 60.0, "{}", app.forest.words());
     }
     let report = app.forest.report();
     assert_eq!(report.lines().count(), 8, "{report}");

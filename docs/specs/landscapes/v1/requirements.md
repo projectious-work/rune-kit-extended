@@ -40,6 +40,8 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
 - **LND-031** WHEN a person starts the measurement, the page SHALL show each place for 1.5 seconds before it counts and
   then for 5 seconds, and SHALL then give for each: frames per second, the gap between frames and the time of the
   application that 95 of 100 frames keep, and the median time of the graphics card where the system tells it.
+- **LND-033** WHILE the system does not draw the window, because another covers it, the measurement SHALL wait and say
+  so. The place SHALL then start again, and frames that were not drawn SHALL NOT count.
 - **LND-032** The result SHALL be copied as text together with the system, the size of the window, the detail and the
   number of trees.
 

@@ -98,6 +98,28 @@ screen, so the figures do not show how much faster the scenes could be drawn. Th
 measured: 3D charts with their axes and list, more than 10,000 objects, 100,000 points or 1,000,000 triangles, a screen
 with 120 Hz, other computers and phones.
 
+## Landscapes
+
+The page Forest of the example `scene-gallery` (`landscapes@v1`; roadmap F-167) shows six places of a landscape, each for
+1.5 seconds before it counts and then for 5 seconds. **gap** and **app** are 95th percentiles, **gpu** is the median.
+
+| date | place | 10,309,875 trees, detail High | frames/s | gap | app | gpu |
+|---|---|---|---|---|---|---|
+| 2027-01-02 | macOS | On the path | 57.7 | 17.83 | 7.48 | 8.13 |
+| 2027-01-02 | macOS | Close to the ground | not valid | - | - | - |
+| 2027-01-02 | macOS | By the lake | 59.9 | 17.89 | 10.35 | 8.62 |
+| 2027-01-02 | macOS | Over the tree tops | 60.0 | 17.21 | 7.97 | 9.23 |
+| 2027-01-02 | macOS | A clearing from above | 60.0 | 17.20 | 8.43 | 9.20 |
+| 2027-01-02 | macOS | The whole valley | 60.0 | 17.21 | 8.17 | 9.47 |
+
+Session 2027-01-02: release build of the branch of PR 259 on the owner's Mac (M2), window 1200 x 800,
+[result as copied](performance/forest-2027-01-02-macos.txt). "Close to the ground" has no drawn frame: the system did not
+draw the window then, most likely because another covered it. Since then the page waits in that case (`LND-033`).
+
+Verdict 2027-01-02: five places keep the pace of a 60 Hz screen. The graphics card needs 8.1 to 9.5 ms of the 16.7 ms that
+it has for a frame. For 120 Hz, 8.3 ms each, both the card and the application are slightly too slow at detail High. Not
+measured: lower details, a larger window, the browser.
+
 ## Large scenes
 
 The example `scene-speed` (`scene-speed@v1`; roadmap F-161) plays scenes without a window and gives the median of each
