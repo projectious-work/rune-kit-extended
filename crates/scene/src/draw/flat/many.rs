@@ -1,6 +1,6 @@
 //! Tiles and sparks as triangles.
 
-use super::{Drawing2, Place};
+use super::{Place, Sheet};
 use crate::draw::bytes;
 use crate::flat::{Sparks, Tiles, corners};
 
@@ -10,10 +10,9 @@ const CELL_LEAST: f32 = 4.0;
 /// neighbour.
 const WITHIN: f32 = 0.01;
 
-impl Drawing2 {
+impl Sheet {
     pub(super) fn tiles(&mut self, tiles: &Tiles, place: Place) {
-        let [wide, high] = self.size;
-        let seen = corners([0.0, 0.0, wide, high]).map(|at| place.back(at));
+        let seen = corners(self.room).map(|at| place.back(at));
         let around = seen.iter().fold(
             [
                 f32::INFINITY,
@@ -24,6 +23,13 @@ impl Drawing2 {
             |b, [x, y]| [b[0].min(*x), b[1].min(*y), b[2].max(*x), b[3].max(*y)],
         );
         let [columns, rows] = tiles.range(around);
+        let all = tiles.range([
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+            f32::INFINITY,
+            f32::INFINITY,
+        ]);
+        self.whole &= [&columns, &rows] == [&all[0], &all[1]];
         let cell = tiles.cell();
         let least = cell[0].min(cell[1]) * place.zoom;
         let step = (CELL_LEAST / least).ceil().clamp(1.0, 65_536.0) as i64;
@@ -85,11 +91,7 @@ impl Drawing2 {
             let [x, y] = place.at(spark.at);
             let half = spark.size * place.zoom / 2.0;
             let far = half * 1.5;
-            let inside = x + far >= 0.0
-                && y + far >= 0.0
-                && x - far <= self.size[0]
-                && y - far <= self.size[1];
-            if half <= 0.0 || !inside {
+            if half <= 0.0 || !self.reaches([x, y], far) {
                 continue;
             }
             let (sin, cos) = if picture.is_some() {

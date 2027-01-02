@@ -1,6 +1,6 @@
 //! Triangles on the CPU, for a 2D scene without a GPU.
 
-use super::flat::{Drawing2, Lit, Look, Vertex2};
+use super::flat::{Drawing2, Lit, Look, Sheet, Shift, Vertex2};
 use crate::flat::Picture;
 
 /// Samples along each side of a pixel.
@@ -39,9 +39,16 @@ pub(super) fn paint(drawing: &Drawing2, width: usize, height: usize, scale: f32)
     let [r, g, b, a] = drawing.background;
     let mut fine = vec![[r * a, g * a, b * a, a]; wide * high];
     let grow = scale * FINE as f32;
-    for batch in &drawing.batches {
-        let picture = batch.picture.as_deref();
-        for (corners, color, look) in triangles(drawing, batch.corners.clone(), grow) {
+    for step in &drawing.steps {
+        let picture = step.picture.as_deref();
+        let sheet = match step.sheet {
+            Some(number) => drawing.sheets.get(number as usize),
+            None => drawing.fresh.as_ref(),
+        };
+        let Some(sheet) = sheet else {
+            continue;
+        };
+        for (corners, color, look) in triangles(sheet, step.corners.clone(), drawing.shift, grow) {
             fill([wide, high], corners, |[x, y], uv| {
                 let light = light.as_ref().filter(|_| look.own == 0);
                 let light = light.and_then(|l| l.get(y / FINE * width + x / FINE));
@@ -79,17 +86,18 @@ type Corner = ([f32; 2], [f32; 2]);
 
 /// The triangles of these corners, each with its color and look, which its corners share.
 fn triangles(
-    drawing: &Drawing2,
+    sheet: &Sheet,
     corners: std::ops::Range<u32>,
+    shift: Shift,
     grow: f32,
 ) -> impl Iterator<Item = ([Corner; 3], [f32; 4], Look)> {
-    let corners = drawing
+    let corners = sheet
         .corners
         .get(corners.start as usize..corners.end as usize);
     let (triangles, _) = corners.unwrap_or_default().as_chunks::<3>();
     triangles.iter().filter_map(move |[a, b, c]| {
-        let vertex = |i: &u32| drawing.vertices.get(*i as usize);
-        let corner = |v: &Vertex2| (v.at.map(|n| n * grow), v.uv);
+        let vertex = |i: &u32| sheet.vertices.get(*i as usize);
+        let corner = |v: &Vertex2| (shift.to_view(v.at).map(|n| n * grow), v.uv);
         let first = vertex(a)?;
         let corners = [corner(first), corner(vertex(b)?), corner(vertex(c)?)];
         let color = first.color.map(|part| f32::from(part) / 255.0);
@@ -97,10 +105,16 @@ fn triangles(
     })
 }
 
+fn all_of(sheet: &Sheet) -> u32 {
+    sheet.corners.len() as u32
+}
+
 /// The light at each pixel.
 fn light(drawing: &Drawing2, lit: &Lit, size: [usize; 2], scale: f32) -> Vec<[f32; 3]> {
     let mut all = vec![lit.everywhere; size[0] * size[1]];
-    for (corners, [r, g, b, _], _) in triangles(drawing, lit.corners.clone(), scale) {
+    for (corners, [r, g, b, _], _) in
+        triangles(&lit.lamps, 0..all_of(&lit.lamps), drawing.shift, scale)
+    {
         fill(size, corners, |[x, y], [u, v]| {
             let near = (1.0 - u * u - v * v).max(0.0);
             let strong = near * near;
@@ -137,6 +151,9 @@ fn shade(
         let soft = (f32::from(look.round - 1) / 254.0).max(1.0e-3);
         let near = ((1.0 - u.hypot(v)) / soft).clamp(0.0, 1.0);
         a *= near * near * (3.0 - 2.0 * near);
+    }
+    if look.disc > 0 && u.hypot(v) > 1.0 {
+        a = 0.0;
     }
     let [lr, lg, lb] = light.copied().unwrap_or([1.0; 3]);
     let covers = if look.adds > 0 { 0.0 } else { a };

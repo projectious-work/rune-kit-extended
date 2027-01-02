@@ -1,5 +1,7 @@
 //! The shaders.
 
+mod lit;
+
 /// Shared by everything within a scene. Colors are sRGB; what is written is multiplied by opacity.
 const VIEW: &str = r"
 struct View {
@@ -9,11 +11,15 @@ struct View {
     section: vec4<f32>,
     // Width and height of the view in points.
     size: vec4<f32>,
+    // Right and up, each with how much shows on its side for each unit of distance.
+    right: vec4<f32>,
+    up: vec4<f32>,
+    background: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> view: View;
 
 fn cut(place: vec3<f32>) -> bool {
-    return dot(view.section.xyz, place) + view.section.w > 0.0;
+    return CUTS && dot(view.section.xyz, place) + view.section.w > 0.0;
 }
 fn over(color: vec3<f32>, opacity: f32) -> vec4<f32> {
     return vec4<f32>(color * opacity, opacity);
@@ -30,7 +36,8 @@ struct Flat {
     // neighbour.
     @location(0) @interpolate(perspective, centroid) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
-    // Whether light does not matter, whether it adds to what is below, and how round and soft.
+    // Whether light does not matter, whether it adds to what is below, how round and soft it is,
+    // and whether it is a disc.
     @location(2) look: vec4<f32>,
 }
 
@@ -42,7 +49,8 @@ fn flat_corner(
     @location(3) look: vec4<f32>,
 ) -> Flat {
     var out: Flat;
-    let place = at / view.size.xy * 2.0 - 1.0;
+    // From the points for which the corners were made to those of the view.
+    let place = (at * view.eye.z + view.eye.xy) / view.size.xy * 2.0 - 1.0;
     out.position = vec4<f32>(place.x, -place.y, 0.0, 1.0);
     out.uv = uv;
     out.color = color;
@@ -63,6 +71,12 @@ fn flat_color(in: Flat) -> @location(0) vec4<f32> {
     if (round > 0.5) {
         opacity *= smoothstep(0.0, 1.0, (1.0 - far) / max((round - 1.0) / 254.0, pixel));
     }
+    // All the same across the square of a disc.
+    let sharp = fwidth(in.uv.x);
+    if (in.look.w > 0.5) {
+        let small = min(2.0 / sharp, 1.0);
+        opacity *= clamp((1.0 - far) / sharp + 0.5, 0.0, 1.0) * small * small;
+    }
     let edge = vec2<i32>(textureDimensions(light)) - 1;
     let sum = textureLoad(light, min(vec2<i32>(in.position.xy), edge), 0).rgb;
     // Lamps that add up to more than white keep their color.
@@ -80,6 +94,9 @@ fn lamp_color(in: Flat) -> @location(0) vec4<f32> {
 ";
 
 const SOLID: &str = r"
+// Three rows for each joint.
+@group(0) @binding(1) var joints: texture_2d<f32>;
+
 struct Use {
     @location(4) x: vec4<f32>,
     @location(5) y: vec4<f32>,
@@ -88,6 +105,16 @@ struct Use {
     @location(8) high: vec4<f32>,
     // Opacity, and points or units to grow.
     @location(9) extra: vec2<f32>,
+    @location(10) joint: u32,
+}
+
+struct Corner {
+    @location(0) at: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) outward: vec3<f32>,
+    @location(3) value: f32,
+    @location(11) uv: vec2<f32>,
+    @location(12) color: vec4<f32>,
 }
 
 struct Solid {
@@ -95,6 +122,7 @@ struct Solid {
     @location(0) place: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) color: vec4<f32>,
+    @location(3) uv: vec2<f32>,
 }
 
 fn placed(own: Use, at: vec3<f32>) -> vec3<f32> {
@@ -113,35 +141,28 @@ fn turned(own: Use, direction: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(dot(own.x.xyz, d), dot(own.y.xyz, d), dot(own.z.xyz, d));
 }
 
-@vertex
-fn solid_corner(
-    @location(0) at: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) outward: vec3<f32>,
-    @location(3) value: f32,
-    own: Use,
-) -> Solid {
+fn solid_at(own: Use, in: Corner) -> Solid {
     var out: Solid;
-    out.place = placed(own, at);
-    out.normal = turned(own, normal);
-    out.color = vec4<f32>(mix(own.low.rgb, own.high.rgb, value), own.extra.x);
+    out.place = placed(own, in.at);
+    out.normal = turned(own, in.normal);
+    out.color = vec4<f32>(mix(own.low.rgb, own.high.rgb, in.value) * in.color.rgb, own.extra.x);
+    out.uv = in.uv;
     out.position = view.matrix * vec4<f32>(out.place, 1.0);
     return out;
 }
 
-// The corner of a slightly larger body, whose back shows around the body itself.
 @vertex
-fn ring_corner(
-    @location(0) at: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) outward: vec3<f32>,
-    @location(3) value: f32,
-    own: Use,
-) -> Solid {
+fn solid_corner(in: Corner, own: Use) -> Solid {
+    return solid_at(own, in);
+}
+
+// The corner of a slightly larger body, whose back shows around the body itself.
+fn ring_at(own: Use, in: Corner) -> Solid {
     var out: Solid;
-    out.place = placed(own, at);
-    out.normal = turned(own, outward);
+    out.place = placed(own, in.at);
+    out.normal = turned(own, in.outward);
     out.color = own.low;
+    out.uv = in.uv;
     let position = view.matrix * vec4<f32>(out.place, 1.0);
     let ahead = (view.matrix * vec4<f32>(out.normal, 0.0)).xy * view.size.xy;
     let long = max(length(ahead), 1e-6);
@@ -150,7 +171,59 @@ fn ring_corner(
     return out;
 }
 
-fn lit(place: vec3<f32>, direction: vec3<f32>, front: bool, color: vec3<f32>) -> vec3<f32> {
+@vertex
+fn ring_corner(in: Corner, own: Use) -> Solid {
+    return ring_at(own, in);
+}
+
+fn joint_row(at: u32) -> vec4<f32> {
+    let wide = textureDimensions(joints).x;
+    return textureLoad(joints, vec2<u32>(at % wide, at / wide), 0);
+}
+
+// The corner where its joints bring it.
+fn posed(own: Use, in: Corner, which: vec4<u32>, weights: vec4<f32>) -> Corner {
+    var x = vec4<f32>(0.0);
+    var y = vec4<f32>(0.0);
+    var z = vec4<f32>(0.0);
+    for (var i = 0u; i < 4u; i++) {
+        let weight = weights[i];
+        if (weight > 0.0) {
+            let first = (own.joint + which[i]) * 3u;
+            x += joint_row(first) * weight;
+            y += joint_row(first + 1u) * weight;
+            z += joint_row(first + 2u) * weight;
+        }
+    }
+    let p = vec4<f32>(in.at, 1.0);
+    var out = in;
+    out.at = vec3<f32>(dot(x, p), dot(y, p), dot(z, p));
+    out.normal = vec3<f32>(dot(x.xyz, in.normal), dot(y.xyz, in.normal), dot(z.xyz, in.normal));
+    out.outward = vec3<f32>(dot(x.xyz, in.outward), dot(y.xyz, in.outward), dot(z.xyz, in.outward));
+    return out;
+}
+
+@vertex
+fn posed_corner(
+    in: Corner,
+    own: Use,
+    @location(13) which: vec4<u32>,
+    @location(14) weights: vec4<f32>,
+) -> Solid {
+    return solid_at(own, posed(own, in, which, weights));
+}
+
+@vertex
+fn posed_ring_corner(
+    in: Corner,
+    own: Use,
+    @location(13) which: vec4<u32>,
+    @location(14) weights: vec4<f32>,
+) -> Solid {
+    return ring_at(own, posed(own, in, which, weights));
+}
+
+fn even(place: vec3<f32>, direction: vec3<f32>, front: bool, color: vec3<f32>) -> vec3<f32> {
     if (!front && any(view.section.xyz != vec3<f32>(0.0))) {
         // The inside of a body that is cut open is even, as in a drawing.
         return color * 0.8;
@@ -162,12 +235,25 @@ fn lit(place: vec3<f32>, direction: vec3<f32>, front: bool, color: vec3<f32>) ->
     return color * mix(view.light.w, 1.0, light) + vec3<f32>(shine);
 }
 
+fn shown_part(light: f32) -> f32 {
+    let part = clamp(light, 0.0, 1.0);
+    if (part <= 0.0031308) {
+        return part * 12.92;
+    }
+    return 1.055 * pow(part, 1.0 / 2.4) - 0.055;
+}
+// Light as sRGB.
+fn shown(light: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(shown_part(light.r), shown_part(light.g), shown_part(light.b));
+}
+
+// A body without a material.
 @fragment
-fn solid_color(in: Solid, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn plain_color(in: Solid, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (cut(in.place)) {
         discard;
     }
-    return over(lit(in.place, in.normal, front, in.color.rgb), in.color.a);
+    return over(even(in.place, in.normal, front, in.color.rgb), in.color.a);
 }
 
 @fragment
@@ -177,7 +263,53 @@ fn ring_color(in: Solid) -> @location(0) vec4<f32> {
     }
     return over(in.color.rgb, in.color.a);
 }
+";
 
+const SURFACE: &str = r"
+struct Surface {
+    // In sRGB with its opacity.
+    color: vec4<f32>,
+    // As light, and the strength of the picture of directions.
+    glow: vec4<f32>,
+    // Rough, metal, the opacity below which it is cut out, and whether it has directions.
+    look: vec4<f32>,
+    tiles: vec4<f32>,
+}
+@group(1) @binding(0) var<uniform> surface: Surface;
+@group(1) @binding(1) var color_picture: texture_2d<f32>;
+@group(1) @binding(2) var direction_picture: texture_2d<f32>;
+@group(1) @binding(3) var surface_picture: texture_2d<f32>;
+@group(1) @binding(4) var glow_picture: texture_2d<f32>;
+@group(1) @binding(5) var repeating: sampler;
+
+// A solid body stays solid; one that is see-through also takes the opacity of its picture.
+fn see_through(in: Solid, opacity: f32) -> f32 {
+    return select(in.color.a * opacity, 1.0, in.color.a >= 1.0);
+}
+
+// A body with a material in the even light of a drawing.
+@fragment
+fn solid_color(in: Solid, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let own = textureSample(color_picture, repeating, in.uv * surface.tiles.xy);
+    let opacity = own.a * surface.color.a;
+    if (cut(in.place) || (CUTS && opacity < surface.look.z)) {
+        discard;
+    }
+    let color = in.color.rgb * surface.color.rgb * shown(own.rgb);
+    return over(even(in.place, in.normal, front, color), see_through(in, opacity));
+}
+
+// What casts a shadow only in parts: cut open or with a cut-out.
+@fragment
+fn shadow_part(in: Solid) {
+    let own = textureSample(color_picture, repeating, in.uv * surface.tiles.xy);
+    if (cut(in.place) || own.a * surface.color.a < surface.look.z) {
+        discard;
+    }
+}
+";
+
+const POINTS: &str = r"
 struct Cloud {
     x: vec4<f32>,
     y: vec4<f32>,
@@ -191,12 +323,65 @@ struct Cloud {
 @vertex
 fn point_corner(@location(0) corner: vec3<f32>, @location(1) point: vec4<f32>) -> Solid {
     var out: Solid;
-    let own = Use(cloud.x, cloud.y, cloud.z, cloud.low, cloud.high, cloud.extra.xy);
+    let own = Use(cloud.x, cloud.y, cloud.z, cloud.low, cloud.high, cloud.extra.xy, 0u);
     out.place = placed(own, point.xyz + corner * cloud.extra.y);
     out.normal = turned(own, corner);
     out.color = vec4<f32>(mix(cloud.low.rgb, cloud.high.rgb, point.w), cloud.extra.x);
+    out.uv = vec2<f32>(0.0);
     out.position = view.matrix * vec4<f32>(out.place, 1.0);
     return out;
+}
+";
+
+const SPRITES: &str = r"
+@group(1) @binding(0) var sprite_picture: texture_2d<f32>;
+@group(1) @binding(1) var sprite_edges: sampler;
+
+struct Sprite {
+    @builtin(position) position: vec4<f32>,
+    @location(0) place: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+}
+
+@vertex
+fn sprite_corner(
+    @builtin(vertex_index) corner: u32,
+    @location(0) at: vec3<f32>,
+    @location(1) size: f32,
+    @location(2) turn: f32,
+    @location(3) color: vec4<f32>,
+) -> Sprite {
+    var out: Sprite;
+    // Corners 0 to 5 are the two triangles of a square.
+    let right = corner == 1u || corner == 2u || corner == 4u;
+    let top = corner == 2u || corner == 4u || corner == 5u;
+    let part = vec2<f32>(select(-0.5, 0.5, right), select(-0.5, 0.5, top));
+    let way = vec2<f32>(cos(turn), sin(turn));
+    let own = vec2<f32>(part.x * way.x - part.y * way.y, part.x * way.y + part.y * way.x) * size;
+    out.place = at + view.right.xyz * own.x + view.up.xyz * own.y;
+    out.uv = vec2<f32>(part.x + 0.5, 0.5 - part.y);
+    out.color = color;
+    out.position = view.matrix * vec4<f32>(out.place, 1.0);
+    return out;
+}
+
+@fragment
+fn sprite_color(in: Sprite) -> @location(0) vec4<f32> {
+    let own = textureSample(sprite_picture, sprite_edges, in.uv) * in.color;
+    if (cut(in.place)) {
+        discard;
+    }
+    return over(own.rgb, own.a);
+}
+
+@fragment
+fn sprite_dot(in: Sprite) -> @location(0) vec4<f32> {
+    if (cut(in.place)) {
+        discard;
+    }
+    let beside = clamp(1.0 - length(in.uv - 0.5) * 2.0, 0.0, 1.0);
+    return over(in.color.rgb, in.color.a * beside * beside * (3.0 - 2.0 * beside));
 }
 ";
 
@@ -325,17 +510,67 @@ fn place_color(in: Placed) -> @location(0) vec4<f32> {
 }
 ";
 
-/// The shaders of 2D scenes.
-pub(super) fn flat() -> String {
-    [VIEW, FLAT].concat()
+/// Whether the shaders may leave pixels out. A GPU that sorts by depth first does less work where
+/// they say that they never do.
+fn start(cuts: bool) -> &'static str {
+    if cuts {
+        "const CUTS: bool = true;\n"
+    } else {
+        "const CUTS: bool = false;\n"
+    }
 }
 
-/// The shaders of bodies and points.
-pub(super) fn solid() -> String {
-    [VIEW, SOLID].concat()
+/// The shaders of 2D scenes.
+pub(super) fn flat() -> String {
+    [start(true), VIEW, FLAT].concat()
+}
+
+/// The shaders of bodies.
+pub(super) fn solid(cuts: bool) -> String {
+    [start(cuts), VIEW, SOLID, SURFACE].concat()
+}
+
+/// The shaders of bodies in a scene with light of its own, and of the sky.
+pub(super) fn lit(cuts: bool) -> String {
+    [start(cuts), VIEW, SOLID, SURFACE, lit::LIGHT, lit::BODIES].concat()
+}
+
+/// The shaders of clouds of points.
+pub(super) fn points(cuts: bool) -> String {
+    [start(cuts), VIEW, SOLID, POINTS].concat()
+}
+
+/// The shaders of clouds of points in a scene with light of its own.
+pub(super) fn lit_points(cuts: bool) -> String {
+    [start(cuts), VIEW, SOLID, POINTS, lit::LIGHT, lit::CLOUDS].concat()
+}
+
+/// The shaders of sprites.
+pub(super) fn sprites() -> String {
+    [start(true), VIEW, SPRITES].concat()
 }
 
 /// The shader of lines.
 pub(super) fn lines() -> String {
-    [VIEW, LINES].concat()
+    [start(true), VIEW, LINES].concat()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lsc052_no_shader_needs_compute_or_storage() {
+        let all = [
+            super::flat(),
+            super::solid(true),
+            super::lit(true),
+            super::points(true),
+            super::lit_points(true),
+            super::sprites(),
+            super::lines(),
+            super::PLACE.to_owned(),
+        ];
+        for source in all {
+            assert!(!source.contains("@compute") && !source.contains("var<storage"));
+        }
+    }
 }

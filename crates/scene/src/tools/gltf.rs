@@ -39,9 +39,9 @@ impl Default for FileLimits {
 /// Bytes of the text of a file at most, whatever the host allows: read, it needs many times its size.
 const MAX_TEXT: usize = 64 << 20;
 /// Characters of the name of a body at most, because many nodes can share one.
-const MAX_NAME: usize = 200;
+pub(super) const MAX_NAME: usize = 200;
 /// How deep nodes may lie within each other.
-const MAX_DEPTH: usize = 64;
+pub(super) const MAX_DEPTH: usize = 64;
 
 /// One mesh of a file with its place.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,11 +88,11 @@ impl Bodies {
     }
 }
 
-fn bad<T>(reason: &'static str) -> Result<T, SceneError> {
+pub(super) fn bad<T>(reason: &'static str) -> Result<T, SceneError> {
     Err(SceneError::BadFile { reason })
 }
 
-fn unsupported<T>(what: impl Into<String>) -> Result<T, SceneError> {
+pub(super) fn unsupported<T>(what: impl Into<String>) -> Result<T, SceneError> {
     Err(SceneError::Unsupported { what: what.into() })
 }
 
@@ -102,55 +102,71 @@ fn unsupported<T>(what: impl Into<String>) -> Result<T, SceneError> {
 pub fn load(
     bytes: &[u8],
     limits: FileLimits,
-    mut buffer: impl FnMut(&str) -> Option<Vec<u8>>,
+    buffer: impl FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Bodies, SceneError> {
-    let too_large = SceneError::TooMany {
-        what: "bytes",
-        limit: limits.bytes,
-    };
-    if bytes.len() > limits.bytes {
-        return Err(too_large);
-    }
-    let (text, own) = split(bytes)?;
-    if text.len() > MAX_TEXT {
-        let (what, limit) = ("bytes of text", MAX_TEXT);
-        return Err(SceneError::TooMany { what, limit });
-    }
-    let Ok(root) = serde_json::from_slice::<Value>(text) else {
-        return bad("it is not valid JSON");
-    };
-    if !str_at(&root, &["asset", "version"]).is_some_and(|v| v.starts_with("2.")) {
-        return bad("it is not glTF 2.0");
-    }
-    if let Some(name) = list(&root, "extensionsRequired").first() {
-        // The names of extensions hold no other characters; anything else stays out of the error.
-        let known = |name: &&str| {
-            name.len() <= 64 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    File::open(bytes, limits, buffer, &[])?.bodies(limits)
+}
+
+fn too_large(limits: FileLimits) -> SceneError {
+    let (what, limit) = ("bytes", limits.bytes);
+    SceneError::TooMany { what, limit }
+}
+
+impl File {
+    /// Reads the text and the bytes of a file. Of the extensions that it requires, only those in
+    /// `known` are accepted.
+    pub(super) fn open(
+        bytes: &[u8],
+        limits: FileLimits,
+        mut buffer: impl FnMut(&str) -> Option<Vec<u8>>,
+        known: &[&str],
+    ) -> Result<File, SceneError> {
+        if bytes.len() > limits.bytes {
+            return Err(too_large(limits));
+        }
+        let (text, own) = split(bytes)?;
+        if text.len() > MAX_TEXT {
+            let (what, limit) = ("bytes of text", MAX_TEXT);
+            return Err(SceneError::TooMany { what, limit });
+        }
+        let Ok(root) = serde_json::from_slice::<Value>(text) else {
+            return bad("it is not valid JSON");
         };
-        return unsupported(name.as_str().filter(known).unwrap_or("an extension"));
+        if !str_at(&root, &["asset", "version"]).is_some_and(|v| v.starts_with("2.")) {
+            return bad("it is not glTF 2.0");
+        }
+        let required = list(&root, "extensionsRequired").iter();
+        let is_known = |name: &&Value| name.as_str().is_some_and(|name| known.contains(&name));
+        if let Some(name) = required.clone().find(|name| !is_known(name)) {
+            // The names of extensions hold no other characters; anything else stays out of the
+            // error.
+            let plain = |name: &&str| {
+                name.len() <= 64 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            };
+            return unsupported(name.as_str().filter(plain).unwrap_or("an extension"));
+        }
+        let mut left = limits.bytes - bytes.len();
+        let mut buffers = Vec::new();
+        for (at, entry) in list(&root, "buffers").iter().enumerate() {
+            let data = match entry.get("uri").and_then(Value::as_str) {
+                None if at == 0 => own.map(<[u8]>::to_vec),
+                None => None,
+                Some(uri) if uri.starts_with("data:") => base64(uri),
+                Some(uri) => buffer(uri),
+            };
+            let Some(data) = data else {
+                return bad("the bytes of a buffer are missing");
+            };
+            let rest = left.checked_sub(data.len());
+            left = rest.ok_or_else(|| too_large(limits))?;
+            buffers.push(data);
+        }
+        Ok(File {
+            root,
+            buffers,
+            left,
+        })
     }
-    let mut left = limits.bytes - bytes.len();
-    let mut buffers = Vec::new();
-    for (at, entry) in list(&root, "buffers").iter().enumerate() {
-        let data = match entry.get("uri").and_then(Value::as_str) {
-            None if at == 0 => own.map(<[u8]>::to_vec),
-            None => None,
-            Some(uri) if uri.starts_with("data:") => base64(uri),
-            Some(uri) => buffer(uri),
-        };
-        let Some(data) = data else {
-            return bad("the bytes of a buffer are missing");
-        };
-        left = left
-            .checked_sub(data.len())
-            .ok_or_else(|| too_large.clone())?;
-        buffers.push(data);
-    }
-    let file = File {
-        root: &root,
-        buffers,
-    };
-    file.bodies(limits)
 }
 
 /// The text and the bytes of a file, which are together in a `.glb`.
@@ -179,7 +195,7 @@ fn split(bytes: &[u8]) -> Result<(&[u8], Option<&[u8]>), SceneError> {
 }
 
 /// The bytes of a `data:` address in base 64.
-fn base64(uri: &str) -> Option<Vec<u8>> {
+pub(super) fn base64(uri: &str) -> Option<Vec<u8>> {
     let (_, text) = uri.split_once(";base64,")?;
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut bits, mut count) = (0_u32, 0_u32);
@@ -203,23 +219,23 @@ fn base64(uri: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn list<'a>(value: &'a Value, name: &str) -> &'a [Value] {
+pub(super) fn list<'a>(value: &'a Value, name: &str) -> &'a [Value] {
     let entry = value.get(name).and_then(Value::as_array);
     entry.map_or(&[], Vec::as_slice)
 }
 
-fn number(value: &Value, name: &str) -> Option<usize> {
+pub(super) fn number(value: &Value, name: &str) -> Option<usize> {
     usize::try_from(value.get(name)?.as_u64()?).ok()
 }
 
-fn str_at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a str> {
+pub(super) fn str_at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a str> {
     path.iter()
         .try_fold(value, |value, name| value.get(name))?
         .as_str()
 }
 
 /// `N` numbers of a list; `None` when they are not there or not numbers.
-fn floats<const N: usize>(value: &Value, name: &str) -> Option<[f32; N]> {
+pub(super) fn floats<const N: usize>(value: &Value, name: &str) -> Option<[f32; N]> {
     // Whole lists are not read, because many nodes can name a node with a long one.
     let list = value.get(name)?.as_array().filter(|l| l.len() == N)?;
     let numbers: Option<Vec<f32>> = list.iter().map(|n| Some(n.as_f64()? as f32)).collect();
@@ -227,24 +243,26 @@ fn floats<const N: usize>(value: &Value, name: &str) -> Option<[f32; N]> {
 }
 
 /// A file whose text and bytes are read.
-struct File<'a> {
-    root: &'a Value,
+pub(super) struct File {
+    pub(super) root: Value,
     buffers: Vec<Vec<u8>>,
+    /// Bytes that may still be read.
+    pub(super) left: usize,
 }
 
 /// One part of a mesh with its color.
 type Part = (Arc<Mesh>, [f32; 4]);
 
-impl File<'_> {
-    fn entry(&self, name: &str, at: usize) -> Result<&Value, SceneError> {
+impl File {
+    pub(super) fn entry(&self, name: &str, at: usize) -> Result<&Value, SceneError> {
         let missing = SceneError::BadFile {
             reason: "it names a part that is not there",
         };
-        list(self.root, name).get(at).ok_or(missing)
+        list(&self.root, name).get(at).ok_or(missing)
     }
 
     /// The numbers of an accessor in groups of `width`.
-    fn numbers(&self, at: usize, width: usize) -> Result<Numbers<'_>, SceneError> {
+    pub(super) fn numbers(&self, at: usize, width: usize) -> Result<Numbers<'_>, SceneError> {
         let accessor = self.entry("accessors", at)?;
         if accessor.get("sparse").is_some() {
             return unsupported("sparse accessors");
@@ -255,12 +273,16 @@ impl File<'_> {
             Some("VEC2") => 2,
             Some("VEC3") => 3,
             Some("VEC4") => 4,
+            Some("MAT4") => 16,
             _ => 0,
         };
-        let size = match number(accessor, "componentType") {
-            Some(5121) => 1,
-            Some(5123) => 2,
-            Some(5125 | 5126) => 4,
+        let kind = number(accessor, "componentType").unwrap_or(0);
+        let size = match kind {
+            5120 if width > 1 => 1,
+            5122 if width > 1 => 2,
+            5121 => 1,
+            5123 => 2,
+            5125 | 5126 => 4,
             _ => return unsupported("the kind of a number"),
         };
         let count = number(accessor, "count").unwrap_or(0);
@@ -296,10 +318,67 @@ impl File<'_> {
             count,
             step,
             size,
+            width,
+            kind,
         })
     }
 
-    /// The parts of a mesh, or nothing for lines and points.
+    /// The bytes of a part of a buffer, such as a picture.
+    pub(super) fn view(&self, at: usize) -> Result<&[u8], SceneError> {
+        let view = self.entry("bufferViews", at)?;
+        let buffer = number(view, "buffer").and_then(|at| self.buffers.get(at));
+        let from = number(view, "byteOffset").unwrap_or(0);
+        let long = number(view, "byteLength").unwrap_or(0);
+        let bytes = buffer.and_then(|b| b.get(from..from.checked_add(long)?));
+        let missing = SceneError::BadFile {
+            reason: "it names bytes that are not there",
+        };
+        bytes.ok_or(missing)
+    }
+
+    /// The triangles of one part of a mesh, or nothing for lines and points. `read` counts what the
+    /// meshes of a file need together.
+    pub(super) fn triangles(
+        &self,
+        entry: &Value,
+        limit: usize,
+        read: &mut usize,
+        left_out: &mut Vec<&'static str>,
+    ) -> Result<Option<Mesh>, SceneError> {
+        if number(entry, "mode").unwrap_or(4) != 4 {
+            note(left_out, "lines, points and strips");
+            return Ok(None);
+        }
+        let place = |name: &str| number(entry.get("attributes")?, name);
+        let Some(positions) = place("POSITION") else {
+            return bad("a mesh has no places");
+        };
+        let positions = self.numbers(positions, 3)?;
+        let normals = place("NORMAL").map(|at| self.numbers(at, 3)).transpose()?;
+        if normals.as_ref().is_some_and(|n| n.count != positions.count) {
+            return bad("a mesh needs one normal for each corner");
+        }
+        let corners = number(entry, "indices").map(|at| self.numbers(at, 1));
+        let corners = corners.transpose()?;
+        // Many meshes may name the same bytes, so what they need together counts, before it
+        // is read.
+        let count = corners.as_ref().map_or(positions.count, |c| c.count);
+        *read += positions.count.div_ceil(3) + count.div_ceil(3);
+        if *read > limit {
+            let what = "triangles";
+            return Err(SceneError::TooMany { what, limit });
+        }
+        let normals = normals.map(|n| n.vectors()).transpose()?;
+        let corners: Vec<u32> = match corners {
+            Some(numbers) => (0..count).map(|i| numbers.word(i, 0)).collect(),
+            None => (0..count as u32).collect(),
+        };
+        let positions = positions.vectors()?;
+        let (triangles, _) = corners.as_chunks::<3>();
+        Mesh::new(positions, normals, None, triangles.to_vec()).map(Some)
+    }
+
+    /// The parts of a mesh.
     fn parts(
         &self,
         at: usize,
@@ -309,38 +388,9 @@ impl File<'_> {
     ) -> Result<Vec<Part>, SceneError> {
         let mut parts = Vec::new();
         for entry in list(self.entry("meshes", at)?, "primitives") {
-            if number(entry, "mode").unwrap_or(4) != 4 {
-                note(left_out, "lines, points and strips");
-                continue;
+            if let Some(mesh) = self.triangles(entry, limit, read, left_out)? {
+                parts.push((Arc::new(mesh), self.color(entry, left_out)?));
             }
-            let place = |name: &str| number(entry.get("attributes")?, name);
-            let Some(positions) = place("POSITION") else {
-                return bad("a mesh has no places");
-            };
-            let positions = self.numbers(positions, 3)?;
-            let normals = place("NORMAL").map(|at| self.numbers(at, 3)).transpose()?;
-            if normals.as_ref().is_some_and(|n| n.count != positions.count) {
-                return bad("a mesh needs one normal for each corner");
-            }
-            let corners = number(entry, "indices").map(|at| self.numbers(at, 1));
-            let corners = corners.transpose()?;
-            // Many meshes may name the same bytes, so what they need together counts, before it
-            // is read.
-            let count = corners.as_ref().map_or(positions.count, |c| c.count);
-            *read += positions.count.div_ceil(3) + count.div_ceil(3);
-            if *read > limit {
-                let what = "triangles";
-                return Err(SceneError::TooMany { what, limit });
-            }
-            let normals = normals.map(|n| n.vectors()).transpose()?;
-            let corners: Vec<u32> = match corners {
-                Some(numbers) => (0..count).map(|i| numbers.word(i, 0)).collect(),
-                None => (0..count as u32).collect(),
-            };
-            let positions = positions.vectors()?;
-            let (triangles, _) = corners.as_chunks::<3>();
-            let mesh = Mesh::new(positions, normals, None, triangles.to_vec())?;
-            parts.push((Arc::new(mesh), self.color(entry, left_out)?));
         }
         Ok(parts)
     }
@@ -362,15 +412,7 @@ impl File<'_> {
             note(left_out, "pictures");
         }
         let [r, g, b, a] = floats(surface, "baseColorFactor").unwrap_or(white);
-        // The file counts light, the scene counts sRGB.
-        let light = |part: f32| part.clamp(0.0, 1.0);
-        let color = rune::Color {
-            r: light(r),
-            g: light(g),
-            b: light(b),
-            a: 1.0,
-        };
-        let [r, g, b, _] = srgb(color);
+        let [r, g, b] = shown([r, g, b]);
         let blends = material.get("alphaMode").and_then(Value::as_str) == Some("BLEND");
         let opacity = if blends { a.clamp(0.0, 1.0) } else { 1.0 };
         Ok([r, g, b, opacity])
@@ -378,19 +420,19 @@ impl File<'_> {
 
     fn bodies(&self, limits: FileLimits) -> Result<Bodies, SceneError> {
         let mut out = Bodies::default();
-        if !list(self.root, "animations").is_empty() {
+        if !list(&self.root, "animations").is_empty() {
             note(&mut out.left_out, "animations");
         }
-        if !list(self.root, "skins").is_empty() {
+        if !list(&self.root, "skins").is_empty() {
             note(&mut out.left_out, "bones");
         }
         let mut meshes = Vec::new();
         let mut read = 0;
-        for at in 0..list(self.root, "meshes").len() {
+        for at in 0..list(&self.root, "meshes").len() {
             meshes.push(self.parts(at, limits.triangles, &mut read, &mut out.left_out)?);
         }
-        let scene = number(self.root, "scene").unwrap_or(0);
-        let roots = list(self.root, "scenes").get(scene);
+        let scene = number(&self.root, "scene").unwrap_or(0);
+        let roots = list(&self.root, "scenes").get(scene);
         let mut open = Vec::new();
         if let Some(scene) = roots {
             below(
@@ -457,8 +499,15 @@ impl File<'_> {
     }
 }
 
+/// A color of a file, which counts light, as sRGB.
+pub(super) fn shown(light: [f32; 3]) -> [f32; 3] {
+    let [r, g, b] = light.map(|part| part.clamp(0.0, 1.0));
+    let [r, g, b, _] = srgb(rune::Color { r, g, b, a: 1.0 });
+    [r, g, b]
+}
+
 /// Notes once that something is left out.
-fn note(left_out: &mut Vec<&'static str>, what: &'static str) {
+pub(super) fn note(left_out: &mut Vec<&'static str>, what: &'static str) {
     if !left_out.contains(&what) {
         left_out.push(what);
     }
@@ -466,10 +515,10 @@ fn note(left_out: &mut Vec<&'static str>, what: &'static str) {
 
 /// Puts nodes onto the pile of those to be read, the first one on top. The number is checked before
 /// the list is read.
-fn below(
-    open: &mut Vec<(usize, Affine3A, usize)>,
+pub(super) fn below<T: Copy>(
+    open: &mut Vec<(usize, T, usize)>,
     nodes: &[Value],
-    place: Affine3A,
+    above: T,
     depth: usize,
     limit: usize,
 ) -> Result<(), SceneError> {
@@ -481,13 +530,13 @@ fn below(
         let Some(at) = node.as_u64().and_then(|n| usize::try_from(n).ok()) else {
             return bad("a node is not named by its number");
         };
-        open.push((at, place, depth));
+        open.push((at, above, depth));
     }
     Ok(())
 }
 
 /// The place of a node within the one above it.
-fn placement(node: &Value) -> Affine3A {
+pub(super) fn placement(node: &Value) -> Affine3A {
     if let Some(columns) = floats::<16>(node, "matrix") {
         return Affine3A::from_mat4(Mat4::from_cols_array(&columns));
     }
@@ -504,11 +553,14 @@ fn placement(node: &Value) -> Affine3A {
 }
 
 /// Numbers within bytes, whose limits are checked.
-struct Numbers<'a> {
+pub(super) struct Numbers<'a> {
     bytes: &'a [u8],
-    count: usize,
+    pub(super) count: usize,
     step: usize,
     size: usize,
+    width: usize,
+    /// The number that glTF has for the kind of its numbers.
+    kind: usize,
 }
 
 impl Numbers<'_> {
@@ -522,8 +574,26 @@ impl Numbers<'_> {
             .collect())
     }
 
+    /// The numbers from 0 to 1 or from -1 to 1 that bytes and short words stand for, and those of
+    /// real numbers as they are. `N` is at least the width.
+    pub(super) fn parts<const N: usize>(&self) -> Result<Vec<[f32; N]>, SceneError> {
+        let read: fn(u32) -> f32 = match self.kind {
+            5120 => |word| (f32::from(word as u8 as i8) / 127.0).max(-1.0),
+            5121 => |word| f32::from(word as u8) / 255.0,
+            5122 => |word| (f32::from(word as u16 as i16) / 32767.0).max(-1.0),
+            5123 => |word| f32::from(word as u16) / 65535.0,
+            5126 => f32::from_bits,
+            _ => return unsupported("the kind of a number"),
+        };
+        let group = |at: usize| {
+            let part = |part: usize| (part < self.width).then(|| read(self.word(at, part)));
+            std::array::from_fn(|at| part(at).unwrap_or(0.0))
+        };
+        Ok((0..self.count).map(group).collect())
+    }
+
     /// The bits of one number, filled up with zeros.
-    fn word(&self, at: usize, part: usize) -> u32 {
+    pub(super) fn word(&self, at: usize, part: usize) -> u32 {
         let from = at * self.step + part * self.size;
         let bytes = self.bytes.get(from..from + self.size).unwrap_or_default();
         bytes

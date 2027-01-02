@@ -10,20 +10,27 @@ use crate::error::SceneError;
 struct Parts {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
+    /// Places in a picture.
+    uvs: Vec<[f32; 2]>,
     triangles: Vec<[u32; 3]>,
 }
 
 impl Parts {
     /// Adds a corner and gives its number.
-    fn corner(&mut self, position: [f32; 3], normal: [f32; 3]) -> u32 {
+    fn corner(&mut self, position: [f32; 3], normal: [f32; 3], uv: [f32; 2]) -> u32 {
         self.positions.push(position);
+        self.uvs.push(uv);
         self.normals.push(normal);
         self.positions.len() as u32 - 1
     }
 
-    /// Adds a face with four corners against the clock.
+    /// Adds a face with four corners against the clock, from the lower left on.
     fn quad(&mut self, corners: [[f32; 3]; 4], normal: [f32; 3]) {
-        let [a, b, c, d] = corners.map(|corner| self.corner(corner, normal));
+        let [first, second, third, fourth] = corners;
+        let a = self.corner(first, normal, [0.0, 1.0]);
+        let b = self.corner(second, normal, [1.0, 1.0]);
+        let c = self.corner(third, normal, [1.0, 0.0]);
+        let d = self.corner(fourth, normal, [0.0, 0.0]);
         self.triangles.extend([[a, b, c], [a, c, d]]);
     }
 
@@ -34,8 +41,13 @@ impl Parts {
         for side in 0..=sides {
             let (sin, cos) = (TAU * side as f32 / sides as f32).sin_cos();
             let normal = [sin * slope.cos(), slope.sin(), cos * slope.cos()];
-            self.corner([sin * low[0], low[1], cos * low[0]], normal);
-            self.corner([sin * high[0], high[1], cos * high[0]], normal);
+            let along = side as f32 / sides as f32;
+            self.corner([sin * low[0], low[1], cos * low[0]], normal, [along, 1.0]);
+            self.corner(
+                [sin * high[0], high[1], cos * high[0]],
+                normal,
+                [along, 0.0],
+            );
         }
         for side in 0..sides {
             let at = first + side * 2;
@@ -52,10 +64,12 @@ impl Parts {
     /// Adds a disc around y at a height that looks up or down.
     fn disc(&mut self, sides: u32, radius: f32, height: f32, up: bool) {
         let normal = [0.0, if up { 1.0 } else { -1.0 }, 0.0];
-        let middle = self.corner([0.0, height, 0.0], normal);
+        let middle = self.corner([0.0, height, 0.0], normal, [0.5; 2]);
         for side in 0..=sides {
             let (sin, cos) = (TAU * side as f32 / sides as f32).sin_cos();
-            self.corner([sin * radius, height, cos * radius], normal);
+            let down = if up { cos } else { -cos };
+            let uv = [0.5 + sin / 2.0, 0.5 + down / 2.0];
+            self.corner([sin * radius, height, cos * radius], normal, uv);
         }
         for side in 1..=sides {
             let (a, b) = (middle + side, middle + side + 1);
@@ -65,7 +79,7 @@ impl Parts {
     }
 
     fn build(self) -> Result<Mesh, SceneError> {
-        Mesh::new(self.positions, Some(self.normals), None, self.triangles)
+        Mesh::new(self.positions, Some(self.normals), None, self.triangles)?.with_uvs(self.uvs)
     }
 }
 
@@ -117,7 +131,8 @@ impl Mesh {
             for side in 0..=sides {
                 let (x, z) = (TAU * side as f32 / sides as f32).sin_cos();
                 let normal = [x * sin, cos, z * sin];
-                parts.corner(normal.map(|n| n * radius), normal);
+                let uv = [side as f32 / sides as f32, ring as f32 / rings as f32];
+                parts.corner(normal.map(|n| n * radius), normal, uv);
             }
         }
         let row = sides + 1;
@@ -207,7 +222,11 @@ impl Mesh {
                     1.0,
                     (near(before, column) - near(after, column)) / deep,
                 ];
-                parts.corner([*x, own, *z], normal);
+                let uv = [
+                    column as f32 / (columns - 1) as f32,
+                    row as f32 / (rows - 1) as f32,
+                ];
+                parts.corner([*x, own, *z], normal, uv);
             }
         }
         let at = |row: usize, column: usize| (row * columns + column) as u32;
@@ -242,7 +261,8 @@ impl Mesh {
             Some(normals),
             Some(values),
             parts.triangles,
-        )
+        )?
+        .with_uvs(parts.uvs)
     }
 }
 

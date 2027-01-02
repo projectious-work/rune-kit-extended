@@ -41,6 +41,8 @@ pub(crate) struct Shared {
     installed: bool,
     /// How many drawings the GPU painted so far, for tests and measurements.
     pub(crate) painted: u64,
+    /// The same for pictures of shadows.
+    pub(crate) shadows: u64,
 }
 
 /// The handle that the host keeps in its state: it gives it to every scene view and registers its
@@ -82,14 +84,25 @@ impl Stage {
         self.0.borrow().installed
     }
 
+    /// How many pictures of shadows were painted anew. One that shows the same as before is not.
+    pub fn shadows_painted(&self) -> u64 {
+        self.0.borrow().shadows
+    }
+
     /// How many times a scene was painted anew. A scene that did not change is not.
     pub fn painted(&self) -> u64 {
         self.0.borrow().painted
     }
 
     /// Shows a drawing in the slot of the view `key` and gives the data of the slot. `make` runs
-    /// only when `from`, the fingerprint of everything that the drawing needs, changed.
-    pub(crate) fn show(&self, key: &str, from: u64, make: impl FnOnce() -> Drawing) -> [f32; 4] {
+    /// only when `from`, the fingerprint of everything that the drawing needs, changed; it gets the
+    /// drawing before.
+    pub(crate) fn show(
+        &self,
+        key: &str,
+        from: u64,
+        make: impl FnOnce(Option<Drawing>) -> Drawing,
+    ) -> [f32; 4] {
         let shared = &mut *self.0.borrow_mut();
         shared.clock += 1;
         let number = if let Some(number) = shared.names.get(key) {
@@ -104,14 +117,16 @@ impl Stage {
             std::collections::btree_map::Entry::Occupied(slot) => {
                 let slot = slot.into_mut();
                 if slot.from != from {
-                    slot.drawing = make();
+                    let nothing = Drawing::Flat(Rc::default());
+                    let old = std::mem::replace(&mut slot.drawing, nothing);
+                    slot.drawing = make(Some(old));
                     slot.revision = slot.revision.wrapping_add(1);
                     slot.from = from;
                 }
                 slot
             }
             std::collections::btree_map::Entry::Vacant(place) => place.insert(Slot {
-                drawing: make(),
+                drawing: make(None),
                 revision: 0,
                 from,
                 shown: clock,
@@ -175,7 +190,7 @@ mod tests {
     use super::{Drawing, MAX_SLOTS, Print, Stage};
     use crate::draw::flat::Drawing2;
 
-    fn drawing() -> Drawing {
+    fn drawing(_: Option<Drawing>) -> Drawing {
         Drawing::Flat(Rc::new(Drawing2::default()))
     }
 
@@ -183,7 +198,7 @@ mod tests {
     fn scv003_a_drawing_is_made_only_when_something_changed() {
         let stage = Stage::new();
         let first = stage.show("a", 1, drawing);
-        let again = stage.show("a", 1, || unreachable!("nothing changed"));
+        let again = stage.show("a", 1, |_| unreachable!("nothing changed"));
         let bits = |data: [f32; 4]| data.map(f32::to_bits);
         assert_eq!(bits(first), bits(again));
         assert_ne!(bits(first), bits(stage.show("a", 2, drawing)));

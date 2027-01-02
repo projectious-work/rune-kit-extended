@@ -66,7 +66,7 @@ pub(super) fn hit(object: &Object3, ray: Ray, section: Option<Section>) -> Optio
     let (start, along) = (Vec3::from(ray.from), Vec3::from(ray.along));
     // Lengths along the ray stay the same in the coordinates of the object.
     let (from, own) = (back.transform_point3(start), back.transform_vector3(along));
-    if !from.is_finite() || !own.is_finite() || !crosses(from, own, object.shape.bounds()) {
+    if !from.is_finite() || !own.is_finite() || !crosses(from, own, object.own_bounds()) {
         return None;
     }
     let there = |t: f32| {
@@ -75,8 +75,10 @@ pub(super) fn hit(object: &Object3, ray: Ray, section: Option<Section>) -> Optio
     };
     let nearest = match &object.shape {
         Shape::Mesh(mesh) => {
+            let moved = object.posture.as_ref().and_then(|own| own.positions(mesh));
+            let positions = moved.as_ref().unwrap_or(&mesh.positions);
             let corner = |i: u32| {
-                let position = mesh.positions.get(i as usize).copied();
+                let position = positions.get(i as usize).copied();
                 Vec3::from(position.unwrap_or_default())
             };
             let hits = mesh.triangles.iter().enumerate();

@@ -42,6 +42,7 @@ fn play(app: &mut App, seconds: f64) {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
             Page::Playground => app.playground.frame(clock),
+            Page::Yard => app.yard.frame(clock),
             Page::Cave => app.cave.frame(clock),
             _ => return,
         };
@@ -153,6 +154,29 @@ fn stg041_a_walk_a_drive_and_back_in_time() {
     hold(&mut window, 6, false);
     go(&mut window, clock, 0.5, "8-again");
     assert!(words(&window).starts_with("On foot"), "{}", words(&window));
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard() {
+    pictures(Page::Yard);
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard_in_the_evening_and_at_night() {
+    for (time, name) in [(1, "evening"), (2, "night")] {
+        let mut app = on_page(Page::Yard, 1);
+        (app.yard.time, app.yard.follows) = (time, time == 2);
+        let stage = app.stage.clone();
+        let size = (1200, 800);
+        let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp())
+        else {
+            return;
+        };
+        window.settled();
+        play(&mut window.rt.state, 1.5);
+        let pixels = window.settled();
+        window.save(&pixels, &format!("page-courtyard-{name}"));
+    }
 }
 
 #[test]
@@ -269,4 +293,18 @@ fn dtw003_pause_speed_and_the_switch_of_a_machine() {
     play(&mut rt.state, 0.1);
     settle(&mut rt);
     assert!(says(&rt, "Switch off ") && !says(&rt, "Repair "));
+}
+
+#[test]
+fn fcm012_the_picture_of_the_tool_that_flies() {
+    let app = on_page(Page::Yard, 1);
+    let stage = app.stage.clone();
+    let size = (1200, 800);
+    let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp()) else {
+        return;
+    };
+    window.settled();
+    window.rt.click("yard/fly");
+    let pixels = window.settled();
+    window.save(&pixels, "page-courtyard-fly");
 }
