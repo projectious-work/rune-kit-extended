@@ -7,17 +7,19 @@ Normative, *EARS* style. IDs `SPD-NNN` are unique in this slug and never reused.
 
 - **SPD-001** WHEN objects of a 3D scene changed, the picture SHALL equal that of a new scene with the same objects: the
   differences of all color values, on the scale from 0 to 255, are below 0.01 on average. WHERE only place, turn, size,
-  color, opacity between 0 and 1 or the joints of a posture changed, a view SHALL make only these objects anew. It MAY
-  make all anew after a change of shape, material or mirroring, when an object becomes solid, see-through or hidden or
-  gets or loses a posture, after more than 4,096 changes since the last picture, after other colors of the theme, and when objects
-  have moved far apart.
+  color, opacity between 0 and 1 or the joints of a posture changed, a view SHALL make only these objects anew, and with an
+  object in a posture all others in a posture. It MAY make all anew after a change of shape, material or mirroring, when an
+  object becomes solid, see-through or hidden or gets or loses a posture, after more than 2,048 changes since the last
+  picture, after other colors of the theme, and when objects have moved far apart.
 - **SPD-002** WHEN a 2D scene or its camera changed, the picture SHALL equal one that is made anew, also after a way of
   300,000 units: at most 1 of 200 pixels differs by more than 5 of 255 steps. WHILE the camera moves without a zoom, a
-  view SHALL use its triangles again, and WHEN objects changed in their layer, it SHALL make only these and up to 255
-  neighbours each in the order anew. It MAY make all anew after a way of 50,000 points, after a change of a layer, and
-  after each zoom in scenes with fewer than 20,000 corners of triangles. In larger ones it SHALL use its triangles for
-  zooms by a factor of 0.8 to 1.25; lines and round edges MAY then be up to a quarter wider or narrower, and
-  the limit for pixels does not count until the next larger zoom.
+  view SHALL use its triangles again as far as they were made, which is the view and after a first move half a view around
+  it. WHEN objects changed in their layer, it SHALL make only these and up to 255 neighbours each in the order anew. It MAY
+  make all anew after a way of 50,000 points, after a change of a layer, after more than 2,048 changes since the last
+  picture, after other colors of the theme, when the selection changes while more than 256 objects are selected, and after
+  each zoom while the triangles in and near the view have fewer than 20,000 corners, each counted once. With more corners it
+  SHALL use its triangles for zooms by a factor of 0.8 to 1.25; lines and round edges MAY then be up to a quarter wider or
+  narrower, and the limit for pixels does not count until the next larger zoom.
 - **SPD-003** `set_poses` SHALL move and turn neighbouring objects in the order of `objects()` without touching the
   others. On an error, or with more poses than objects, the scene SHALL stay as it was.
 - **SPD-004** `set` with the same ids in the same order SHALL count as a change of these objects and not as a new scene,
