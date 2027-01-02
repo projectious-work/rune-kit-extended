@@ -118,10 +118,12 @@ violation line in the format of `output`.
 ## J10 Changes of version 6
 
 1. Name a feature in the architecture catalog with one new module and one that an existing feature lists, and a second one without modules
-   that the first enables. `cargo xtask fitness` passes, and nothing asks for the features, the module or a dependency that only they have.
-2. Add the file of the new module: `build-settings` names both missing features. Remove the file and declare the first feature:
+   and with `announced = true`. `cargo xtask fitness` passes, and nothing asks for the features, the module or a dependency that only they
+   have.
+2. Add the file of the new module: `build-settings` names the first feature as missing. Remove the file and declare the first feature:
    `module-layout` names the missing file (`WSC-028`).
-3. Name a feature without modules that no announced feature enables: `build-settings` names it as missing (`WSC-028`).
+3. Name a feature without modules and without `announced`: `build-settings` names it as missing. Declare one with `announced = true` and
+   without what its entry enables: `build-settings` names the difference (`WSC-028`).
 
 ## Verification
 
