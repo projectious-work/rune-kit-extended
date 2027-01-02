@@ -509,14 +509,12 @@ fn cnv188_only_what_the_elements_have_is_shown() {
 /// How many of the choices with these names are marked as the one that holds.
 fn marked(rt: &mut Runtime<App>, choices: &[&String]) -> usize {
     let on = |node: &serde_json::Value| {
-        ["selected", "checked", "toggled", "pressed"]
-            .into_iter()
-            .any(|key| {
-                node[key].as_bool() == Some(true)
-                    || node[key]
-                        .as_str()
-                        .is_some_and(|v| v.eq_ignore_ascii_case("true"))
-            })
+        let states = node["states"].as_array();
+        states.is_some_and(|all| {
+            all.iter()
+                .filter_map(|s| s.as_str())
+                .any(|s| ["selected", "checked", "pressed"].contains(&s))
+        })
     };
     nodes(rt)
         .iter()
@@ -640,7 +638,7 @@ fn cnv190_an_own_color_counts_on_enter_or_by_its_button() {
     assert_eq!(rt.state.changes, [LookChange::Ink(color)]);
 }
 
-/// `CNV-190`
+/// `CNV-190`: after Escape or another choice, Enter has nothing left to use either.
 #[test]
 fn cnv190_a_wrong_color_is_told_and_escape_or_another_choice_uses_nothing() {
     let m = messages();
@@ -652,13 +650,19 @@ fn cnv190_a_wrong_color_is_told_and_escape_or_another_choice_uses_nothing() {
     let mut rt = words_only();
     write_color(&mut rt, "12abf0");
     press(&mut rt, Key::Escape);
+    press(&mut rt, Key::Enter);
     assert!(rt.state.changes.is_empty());
     let mut rt = words_only();
     write_color(&mut rt, "12abf0");
     rt.state.elements = vec![text("other", [0.0, 0.0, 90.0, 30.0], "Other words")];
-    rt.state.look.fold();
     settle(&mut rt);
     assert!(rt.state.changes.is_empty());
+    press(&mut rt, Key::Enter);
+    assert!(
+        rt.state.changes.is_empty(),
+        "the color was for the others: {:?}",
+        rt.state.changes
+    );
 }
 
 /// `CNV-191`
@@ -741,7 +745,7 @@ fn cnv192_the_ends_of_lines_fold_out_one_group_at_a_time() {
     assert_eq!(rt.state.changes, [LookChange::End(Head::DiamondEdge)]);
 }
 
-/// `CNV-193`: every choice and act is reached by Tab or by the arrows of its group.
+/// `CNV-193`: Tab reaches a group and an act, the arrows move and choose within the group.
 #[test]
 fn cnv193_the_panel_works_by_keyboard_alone() {
     let m = messages();

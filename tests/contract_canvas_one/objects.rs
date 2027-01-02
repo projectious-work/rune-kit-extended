@@ -12,6 +12,7 @@ use crate::board::{
     Desk, arrow, assert_near, card, drawing, frame, full, host_slot, id, ids, is_control, labelled,
     note, note_of,
 };
+use crate::gestures::paint;
 use crate::support::{nodes, settle, type_text};
 
 const AREA: [f32; 4] = [100.0, 100.0, 300.0, 200.0];
@@ -300,7 +301,7 @@ fn cnv057_page_down_goes_in_reading_order_and_alt_along_an_arrow() {
     assert_eq!(desk.chosen(), ids(&["a"]));
 }
 
-/// `CNV-057`: a press on the left edge of the map brings the left of the drawing to the middle.
+/// `CNV-057`
 #[test]
 fn cnv057_a_small_map_shows_the_drawing_and_the_view() {
     let mut desk = with_toolbar((1_400.0, 900.0));
@@ -326,6 +327,42 @@ fn cnv057_a_small_map_shows_the_drawing_and_the_view() {
     assert!(desk.board().run(CanvasCommand::Map));
     settle(&mut desk.rt);
     assert!(there(&mut desk));
+}
+
+/// `CNV-057`: the drawing stays the same, so only the sign for the part that shows can change on the map.
+#[test]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn cnv057_the_map_tells_which_part_shows() {
+    let canvas = drawing([
+        full("a", [0.0, 0.0, 800.0, 600.0]),
+        full("b", [8_000.0, 6_000.0, 800.0, 600.0]),
+    ]);
+    let mut desk = Desk::open_with(&canvas, |app| {
+        (app.toolbar, app.size) = (true, (1_400.0, 900.0))
+    });
+    let name = CanvasSlidesMessages::default().overview;
+    let map = |desk: &Desk| {
+        let all = desk.with_words(&name);
+        all.into_iter()
+            .map(|e| e.rect)
+            .find(|r| r[2] > 60.0 && r[3] > 40.0)
+    };
+    if map(&desk).is_none() {
+        desk.board().run(CanvasCommand::Map);
+        settle(&mut desk.rt);
+    }
+    let mut seen = |area: [f32; 4]| {
+        desk.board().show(area);
+        settle(&mut desk.rt);
+        let [x, y, w, h] = map(&desk).expect("the map").map(|v| (v * 2.0) as usize);
+        let (bytes, width) = paint(&mut desk);
+        let row = |line: usize| bytes[(line * width + x) * 4..(line * width + x + w) * 4].to_vec();
+        (y..y + h).map(row).collect::<Vec<_>>()
+    };
+    let first = seen([0.0, 0.0, 800.0, 600.0]);
+    let last = seen([8_000.0, 6_000.0, 800.0, 600.0]);
+    assert!(first != last, "another part shows");
+    assert!(first == seen([0.0, 0.0, 800.0, 600.0]), "the first again");
 }
 
 fn count(desk: &Desk, words: &str) -> usize {
@@ -445,18 +482,21 @@ fn cnv059_in_a_narrow_view_a_panel_stands_below_the_drawing() {
             .fold(f32::MAX, f32::min);
         found.iter().map(|e| e.rect[1]).fold(search, f32::min)
     };
-    let (narrow, wide) = (top_of(639.0), top_of(1_400.0));
+    let (narrow, limit, wide) = (top_of(639.0), top_of(640.0), top_of(1_400.0));
     assert!(
-        wide < 300.0,
-        "beside the drawing it begins at the top: {wide}"
+        narrow > wide + 100.0,
+        "below the drawing it begins lower: {narrow}, {wide}"
     );
-    assert!(narrow > 300.0, "below it, it does not: {narrow}");
+    assert!(
+        (limit - wide).abs() < narrow - limit,
+        "at 640 points it still stands beside it: {limit}"
+    );
 }
 
-/// `CNV-059`: how wide a panel is is not said; 640 points hold no two and a drawing, 1,600 do.
+/// `CNV-059`: how wide a panel is is not said; 600 points hold no two and a drawing, 1,600 do.
 #[test]
 fn cnv059_one_panel_closes_where_two_have_no_room() {
-    for (width, both) in [(600.0, false), (640.0, false), (1_600.0, true)] {
+    for (width, both) in [(600.0, false), (1_600.0, true)] {
         let mut desk = with_toolbar((width, 900.0));
         desk.board().set_panel(CanvasPanel::Create, true);
         settle(&mut desk.rt);

@@ -3,7 +3,7 @@
 use std::f32::consts::FRAC_PI_6;
 
 use rune_kit_extended::model::canvas::{
-    Canvas, Course, Dashes, Element, Form, Hand, Outline, group, move_part, turned,
+    Canvas, Course, Dashes, Element, Form, Hand, Kind, Outline, group, move_part, turned,
 };
 use rune_kit_extended::rune::image::Pixels;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
@@ -11,11 +11,11 @@ use rune_kit_extended::rune::{
     Key, KeyEvent, MagnifyEvent, Mods, PhysicalInput, PhysicalKeyCode, PointerButton, TouchPhase,
     WheelEvent,
 };
-use rune_kit_extended::view::canvas::{CanvasEvent, CanvasStyle, CanvasTool};
+use rune_kit_extended::view::canvas::{CanvasCommand, CanvasEvent, CanvasStyle, CanvasTool};
 
 use crate::board::{
     Desk, arrow, assert_near, assert_points, connector, drawing, frame, full, id, ids, labelled,
-    line, line_of, near, plain_look, shape, way_of,
+    line, line_of, near, note, plain_look, shape, way_of,
 };
 use crate::drawing::picture;
 use crate::support::{settle, type_text};
@@ -198,9 +198,9 @@ fn cnv012_dashes_keep_their_length_around_corners() {
     }
 }
 
-/// Paints the window and tells where it is darker than half way from its ground to its darkest point.
+/// The window as a picture with two pixels for each point, and how many of them are in a line.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn pixels(desk: &mut Desk) -> impl Fn((f32, f32)) -> bool + use<> {
+pub fn paint(desk: &mut Desk) -> (Vec<u8>, usize) {
     let (w, h) = desk.rt.state.size;
     let (width, height) = ((w * 2.0) as u32, (h * 2.0) as u32);
     let mut painter = CpuPainter::new(2);
@@ -218,11 +218,18 @@ fn pixels(desk: &mut Desk) -> impl Fn((f32, f32)) -> bool + use<> {
     .spatial_nodes(desk.rt.spatial_nodes());
     let mut bytes = vec![0_u8; (width * height * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut bytes, width, height));
+    (bytes, width as usize)
+}
+
+/// Paints the window and tells where it is darker than half way from its ground to its darkest point.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn pixels(desk: &mut Desk) -> impl Fn((f32, f32)) -> bool + use<> {
+    let (bytes, width) = paint(desk);
     let light: Vec<u8> = bytes.as_chunks::<4>().0.iter().map(|p| p[1]).collect();
     // The ground is what most of the window shows, here the point beside the line.
-    let ground = light[(600 * width + 1200) as usize];
+    let ground = light[600 * width + 1200];
     move |(x, y)| {
-        let at = (y * 2.0) as usize * width as usize + (x * 2.0) as usize;
+        let at = (y * 2.0) as usize * width + (x * 2.0) as usize;
         light[at].abs_diff(ground) > ground / 2
     }
 }
@@ -690,6 +697,37 @@ fn cnv048_alt_moves_a_copy_and_a_band_chooses_what_it_holds() {
     assert_near(&desk.get("c").area, &[500.0, 100.0, 90.0, 90.0], 0.01);
     assert_eq!(desk.canvas().elements().len(), 4);
     assert_near(&desk.last().area, &[500.0, 300.0, 90.0, 90.0], 1.0);
+}
+
+/// `CNV-049`
+#[test]
+fn cnv049_nothing_is_written_into_a_canvas_to_read() {
+    let start = drawing([
+        labelled("a", [200.0, 150.0, 200.0, 100.0], "Start"),
+        note("n", [500.0, 150.0, 200.0, 200.0], "Milk"),
+    ]);
+    for (name, middle) in [("a", [300.0, 200.0]), ("n", [600.0, 250.0])] {
+        let mut desk = Desk::open(&start);
+        desk.board().set_read_only(true);
+        desk.focus();
+        desk.double(middle);
+        type_text(&mut desk.rt, "New");
+        desk.press_ground();
+        assert!(desk.canvas() == start, "a double click on {name}");
+        desk.take(CanvasTool::Select);
+        desk.choose(&[name]);
+        desk.key(Key::Enter);
+        type_text(&mut desk.rt, "New");
+        desk.press_ground();
+        assert!(desk.canvas() == start, "Enter on {name}");
+        desk.choose(&[name]);
+        desk.board().run(CanvasCommand::Turn(Kind::Card));
+        desk.board().run(CanvasCommand::Duplicate);
+        desk.board().put_lines("one\ntwo", false);
+        desk.rt.paste("three");
+        settle(&mut desk.rt);
+        assert!(desk.canvas() == start, "commands with {name}");
+    }
 }
 
 /// `CNV-049`

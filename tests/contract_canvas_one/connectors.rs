@@ -98,14 +98,14 @@ fn cnv120_an_end_is_remembered_as_shares_of_the_box_before_it_is_turned() {
 #[test]
 fn cnv120_near_the_middle_the_middle_is_remembered() {
     let canvas = drawing([full("a", [0.0, 0.0, 200.0, 100.0])]);
-    for at in [[100.0, 50.0], [115.0, 50.0], [100.0, 42.0]] {
+    for at in [[100.0, 50.0], [119.0, 50.0], [100.0, 41.0]] {
         assert_eq!(
             attach(&canvas, at, 10.0, &[]).unwrap().at,
             [0.5, 0.5],
             "{at:?}"
         );
     }
-    for at in [[125.0, 50.0], [100.0, 35.0]] {
+    for at in [[121.0, 50.0], [100.0, 39.0]] {
         assert_near(
             &attach(&canvas, at, 10.0, &[]).unwrap().at,
             &[at[0] / 200.0, at[1] / 100.0],
@@ -118,11 +118,11 @@ fn cnv120_near_the_middle_the_middle_is_remembered() {
 #[test]
 fn cnv120_an_end_within_reach_of_the_edge_is_held_and_one_beyond_is_not() {
     let canvas = drawing([shape("a", [0.0, 0.0, 200.0, 100.0])]);
-    let held = attach(&canvas, [208.0, 50.0], 10.0, &[]).expect("8 points are within 10");
+    let held = attach(&canvas, [209.0, 50.0], 10.0, &[]).expect("9 points are within 10");
     assert_eq!(held.to, id("a"));
     assert!(
-        attach(&canvas, [220.0, 50.0], 10.0, &[]).is_none(),
-        "20 points are not"
+        attach(&canvas, [212.0, 50.0], 10.0, &[]).is_none(),
+        "12 points are not"
     );
     assert!(
         attach(&canvas, [208.0, 50.0], 10.0, &ids(&["a"])).is_none(),
@@ -526,6 +526,23 @@ fn upright_at(canvas: &Canvas) -> f32 {
         .windows(2)
         .find(|p| near(p[0][0], p[1][0], 0.02) && (p[0][1] - p[1][1]).abs() > 50.0);
     part.expect("an upright part")[0][0]
+}
+
+/// `CNV-129`: when both stand side by side, a straight way is enough, and no part is left to be kept.
+#[test]
+fn cnv129_a_way_that_needs_no_part_gives_it_up() {
+    let mut canvas = stairs();
+    move_part(&mut canvas, &id("x"), 1, [150.0, 130.0]).expect("the upright part moves");
+    canvas.change(&ids(&["b"]), |e| e.area[1] = 0.0);
+    settle(&mut canvas, &ids(&["b"]));
+    let way = way_of(canvas.get(&id("x")).unwrap());
+    assert!(way.iter().all(|p| near(p[1], 30.0, 0.5)), "{way:?}");
+    canvas.change(&ids(&["b"]), |e| e.area[1] = 200.0);
+    settle(&mut canvas, &ids(&["b"]));
+    assert!(
+        !near(upright_at(&canvas), 150.0, 20.0),
+        "it was given up and is not remembered"
+    );
 }
 
 /// `CNV-129`

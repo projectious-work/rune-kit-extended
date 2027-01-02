@@ -624,6 +624,32 @@ fn cnv145_what_excalidraw_moved_turned_or_resized_is_still_the_same_object() {
     }
 }
 
+/// `CNV-146`: a focus beside 0 aims beside the middle, and the opposite one as far on the other side.
+#[test]
+fn cnv146_another_focus_aims_beside_the_middle() {
+    let aimed = |focus: f32| {
+        let file = file_of(&[
+            there("a", "rectangle", [0.0, 0.0, 100.0, 100.0], &json!({})),
+            there("b", "rectangle", [300.0, 0.0, 100.0, 100.0], &json!({})),
+            there(
+                "x",
+                "arrow",
+                [105.0, 50.0, 190.0, 0.0],
+                &json!({
+                    "points": [[0, 0], [190, 0]], "startArrowhead": null, "endArrowhead": "arrow",
+                    "startBinding": { "elementId": "a", "focus": 0, "gap": 5 },
+                    "endBinding": { "elementId": "b", "focus": focus, "gap": 5 }
+                }),
+            ),
+        ]);
+        let [_, end] = line_of(open(&file).canvas.get(&id("x")).unwrap()).ends;
+        end.unwrap().at
+    };
+    let (one, other) = (aimed(0.5), aimed(-0.5));
+    assert!((one[1] - 0.5).abs() > 0.05, "{one:?}");
+    assert!(near(one[1] + other[1], 1.0, 0.02), "{one:?} {other:?}");
+}
+
 /// `CNV-146`: a focus of 0 aimed at the middle of the element.
 #[test]
 fn cnv146_bindings_of_older_arrows_aim_at_the_same_point() {

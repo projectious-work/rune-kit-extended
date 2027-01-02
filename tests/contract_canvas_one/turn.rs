@@ -113,6 +113,22 @@ fn cnv065_what_is_chosen_is_laid_out_and_sorted() {
         );
         assert!(desk.board().undo() && desk.canvas() == start);
     }
+    // A grid of four has two rows and two columns.
+    let four = drawing(["a", "b", "c", "d"].map(|n| fill(n, 0.0, Hue::Red)));
+    let mut grid = Desk::open(&four);
+    grid.focus();
+    grid.choose(&["a", "b", "c", "d"]);
+    assert!(grid.board().run(CanvasCommand::Arrange(Arrangement::Grid)));
+    for axis in [0, 1] {
+        let mut places = ["a", "b", "c", "d"].map(|n| grid.get(n).area[axis]);
+        places.sort_by(f32::total_cmp);
+        assert!(
+            near(places[0], places[1], 0.1) && near(places[2], places[3], 0.1),
+            "{places:?}"
+        );
+        assert!(places[2] >= places[1] + 100.0, "{places:?}");
+    }
+    assert!(grid.board().undo() && grid.canvas() == four);
     for by in [ClusterBy::Color, ClusterBy::Tag, ClusterBy::Author] {
         desk.choose(&["a", "b", "c"]);
         assert!(desk.board().run(CanvasCommand::Sort(by)), "{by:?}");
@@ -152,6 +168,11 @@ fn cnv066_the_search_lists_what_it_finds_and_shows_what_is_picked() {
     assert!(desk.board().run(CanvasCommand::Find));
     settle(&mut desk.rt);
     let canvas = desk.canvas();
+    let found = |desk: &Desk, number: u8| {
+        let all = desk.with_words(&format!("needle {number}"));
+        all.iter().filter(|e| is_control(e)).count()
+    };
+    let before = [1, 2, 3, 4, 5].map(|number| found(&desk, number));
     type_text(&mut desk.rt, "NEEDLE");
     let m = CanvasMessages::default();
     let counted = desk.rt.elements().iter().any(|e| {
@@ -161,12 +182,12 @@ fn cnv066_the_search_lists_what_it_finds_and_shows_what_is_picked() {
             .any(|t| fits(&m.found, t) && t.contains('5'))
     });
     assert!(counted, "it says that there are five");
-    let listed = desk
-        .with_words("needle 5")
-        .into_iter()
-        .filter(is_control)
-        .collect::<Vec<_>>();
-    assert!(!listed.is_empty(), "the lines around the places are listed");
+    for (number, before) in (1..).zip(before) {
+        assert!(
+            found(&desk, number) > before,
+            "the element with needle {number} is listed"
+        );
+    }
     desk.press_control("needle 5");
     assert_eq!(desk.chosen(), ids(&["last"]));
     assert!(desk.canvas() == canvas, "searching changes nothing");

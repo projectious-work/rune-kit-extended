@@ -24,6 +24,8 @@ pub struct App {
     pub touch: bool,
     pub toolbar: bool,
     pub german: bool,
+    /// The order of a day, where it is not that of the language.
+    pub dates: Option<DateStyle>,
     /// What the host's own view in a slot has got.
     pub pressed: u32,
     pub dragged: u32,
@@ -31,7 +33,10 @@ pub struct App {
 
 impl App {
     pub fn kit(&self) -> Kit {
-        let kit = Kit::neutral(self.dark).with_touch_controls(self.touch);
+        let mut kit = Kit::neutral(self.dark).with_touch_controls(self.touch);
+        if let Some(dates) = self.dates {
+            kit = kit.with_ext(dates);
+        }
         if !self.german {
             return kit;
         }
@@ -96,6 +101,7 @@ impl Desk {
                 touch: false,
                 toolbar: false,
                 german: false,
+                dates: None,
                 pressed: 0,
                 dragged: 0,
             };

@@ -7,8 +7,8 @@ use rune_kit_extended::model::canvas::{
     cluster_out, convert, converted, lay_out, note_texts,
 };
 use rune_kit_extended::model::time::Date;
-use rune_kit_extended::rune::{ElementInfo, Key, Mods};
-use rune_kit_extended::view::messages::CanvasNoteMessages;
+use rune_kit_extended::rune::{DateOrder, ElementInfo, Key, Mods};
+use rune_kit_extended::view::messages::{CanvasNoteMessages, DateStyle};
 
 use crate::board::{
     Desk, arrow, assert_near, card, card_of, drawing, frame, full, id, ids, is_control, line, near,
@@ -492,7 +492,7 @@ fn cnv208_a_card_grows_until_all_of_it_shows() {
     );
 }
 
-fn date_of_card(german: bool, typed: &str) -> (Option<Date>, bool) {
+fn date_of_card(dates: Option<DateOrder>, typed: &str) -> (Option<Date>, bool) {
     let old = Card {
         title: "Title".to_owned(),
         due: Date::new(2026, 12, 24),
@@ -500,7 +500,10 @@ fn date_of_card(german: bool, typed: &str) -> (Option<Date>, bool) {
     };
     let mut desk = Desk::open_with(
         &drawing([object("c", [0.0, 0.0, 400.0, 500.0], Object::Card(old))]),
-        |app| app.german = german,
+        |app| match dates {
+            Some(order) => app.dates = Some(DateStyle::new(order, '/')),
+            None => app.german = true,
+        },
     );
     let m = desk.rt.state.kit().ext::<CanvasNoteMessages>().into_owned();
     desk.focus();
@@ -515,21 +518,23 @@ fn date_of_card(german: bool, typed: &str) -> (Option<Date>, bool) {
     (card_of(&desk.get("c")).due, wrong)
 }
 
-/// `CNV-209`: March 5th in the order of two locales, and as year-month-day in both.
+/// `CNV-209`: March 5th in the order of two locales, and as year-month-day in both. `None` is German.
 #[test]
 fn cnv209_a_day_is_read_in_the_order_of_the_locale() {
     let day = Date::new(2027, 3, 5);
-    for (german, typed) in [
-        (true, "05.03.2027"),
-        (true, "5.3.2027"),
-        (true, "2027-03-05"),
-        (false, "2027-03-05"),
+    for (dates, typed) in [
+        (None, "05.03.2027"),
+        (None, "5.3.2027"),
+        (None, "2027-03-05"),
+        (Some(DateOrder::Mdy), "03/05/2027"),
+        (Some(DateOrder::Mdy), "2027-03-05"),
+        (Some(DateOrder::Dmy), "05/03/2027"),
     ] {
-        assert_eq!(date_of_card(german, typed), (day, false), "{typed}");
+        assert_eq!(date_of_card(dates, typed), (day, false), "{typed}");
     }
     for typed in ["soon", "2027-02-30", "32.13.2027"] {
         assert_eq!(
-            date_of_card(true, typed),
+            date_of_card(None, typed),
             (Date::new(2026, 12, 24), true),
             "{typed}"
         );
