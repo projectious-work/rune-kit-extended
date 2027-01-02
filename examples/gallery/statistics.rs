@@ -28,11 +28,15 @@ pub struct Statistic {
     values: EntryState,
 }
 
-/// Histogram, box plot, heatmap, waterfall and Pareto chart.
-pub type Statistics = [Statistic; 5];
+/// Histogram, box plot, heatmap, waterfall and Pareto chart, on the heap: together they are large for the
+/// stack of a debug build.
+pub type Statistics = Vec<Statistic>;
 
 /// What makes a chart from its table, or says why it cannot.
 type Drawn = fn(&EntryTable) -> Result<StatSpec, String>;
+
+/// What makes the table of a chart.
+type Values = fn() -> Result<EntryState, ModelError>;
 
 const DRAWN: [Drawn; 5] = [histogram, boxes, heatmap, waterfall, pareto];
 
@@ -239,20 +243,20 @@ fn pareto(values: &EntryTable) -> Result<StatSpec, String> {
 
 /// The charts as the page first shows them; `None` only for an error in this file.
 pub fn statistics() -> Option<Statistics> {
-    let made = [
-        ("stat-histogram", answer_values()),
-        ("stat-boxes", box_values()),
-        ("stat-heatmap", heat_values()),
-        ("stat-waterfall", step_values()),
-        ("stat-pareto", cause_values()),
+    const TABLES: [(&str, Values); DRAWN.len()] = [
+        ("stat-histogram", answer_values),
+        ("stat-boxes", box_values),
+        ("stat-heatmap", heat_values),
+        ("stat-waterfall", step_values),
+        ("stat-pareto", cause_values),
     ];
-    let made = made.into_iter().zip(DRAWN);
-    let made = made.map(|((key, values), drawn)| {
-        let values = values.ok()?;
+    let mut all = Vec::with_capacity(TABLES.len());
+    for ((key, values), drawn) in TABLES.into_iter().zip(DRAWN) {
+        let values = values().ok()?;
         let chart = StatisticalState::new(key, drawn(values.table()).ok()?).ok()?;
-        Some(Statistic { chart, values })
-    });
-    made.collect::<Option<Vec<_>>>()?.try_into().ok()
+        all.push(Statistic { chart, values });
+    }
+    Some(all)
 }
 
 /// The chart at `N` with its table. The page asks only while the charts are there.
