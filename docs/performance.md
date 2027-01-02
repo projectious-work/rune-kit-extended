@@ -98,6 +98,54 @@ screen, so the figures do not show how much faster the scenes could be drawn. Th
 measured: 3D charts with their axes and list, more than 10,000 objects, 100,000 points or 1,000,000 triangles, a screen
 with 120 Hz, other computers and phones.
 
+## Landscapes
+
+The page Forest of the example `scene-gallery` (`landscapes@v1`; roadmap F-167) shows places of a landscape, each for
+1.5 seconds before it counts and then for 5 seconds. **gap** and **app** are 95th percentiles, **gpu** is the median.
+
+**Not valid for the forest:** both sessions below ran without trees, bushes, plants and stones. Metal refused their
+shaders, because a value had the name of the function that made it, and the frames showed only ground, grass, water and
+sky. Found on 2027-01-02 from a screenshot; the test `no_value_is_made_by_a_function_of_its_name` guards against it. The
+figures stay as a record of those parts alone. A valid session is still to be made.
+
+| date | place | 10,309,875 trees, detail High | frames/s | gap | app | gpu |
+|---|---|---|---|---|---|---|
+| 2027-01-02 | macOS | On the path | 57.7 | 17.83 | 7.48 | 8.13 |
+| 2027-01-02 | macOS | Close to the ground | not valid | - | - | - |
+| 2027-01-02 | macOS | By the lake | 59.9 | 17.89 | 10.35 | 8.62 |
+| 2027-01-02 | macOS | Over the tree tops | 60.0 | 17.21 | 7.97 | 9.23 |
+| 2027-01-02 | macOS | A clearing from above | 60.0 | 17.20 | 8.43 | 9.20 |
+| 2027-01-02 | macOS | The whole valley | 60.0 | 17.21 | 8.17 | 9.47 |
+
+Session 2027-01-02: release build of the branch of PR 259 on the owner's Mac (M2), window 1200 x 800,
+[result as copied](performance/forest-2027-01-02-macos.txt). "Close to the ground" has no drawn frame: the system did not
+draw the window then, most likely because another covered it. Since then the page waits in that case (`LND-033`).
+
+Verdict 2027-01-02: five places keep the pace of a 60 Hz screen. The graphics card needs 8.1 to 9.5 ms of the 16.7 ms that
+it has for a frame. For 120 Hz, 8.3 ms each, both the card and the application are slightly too slow at detail High. Not
+measured: lower details, a larger window, the browser.
+
+Since then the application decides faster what shows: near trees and smaller plants are sorted into small squares. In the
+cloud this part took 13 to 18 ms before and 0.9 to 1.3 ms after (median, 10 million trees, detail High, five places,
+`speed_of_a_look`, kept in commit `da7a2a3`), with the same plants in every list.
+
+Second session 2027-01-02, same Mac, window and trees, with that change, in the morning light of the page
+([results as copied](performance/forest-2027-01-02-macos-2.txt)):
+
+| place | Medium: frames/s | gap | app | gpu | High: frames/s | gap | app | gpu |
+|---|---|---|---|---|---|---|---|---|
+| On the path | 59.6 | 16.89 | 3.34 | 8.20 | 59.8 | 16.77 | 4.37 | 10.33 |
+| Close to the ground | 60.0 | 16.85 | 3.46 | 7.80 | 60.0 | 16.80 | 4.61 | 9.22 |
+| By the lake | 59.8 | 16.79 | 3.20 | 9.73 | 54.8 | 32.76 | 4.07 | 16.17 |
+| Over the tree tops | 60.0 | 16.78 | 3.43 | 10.47 | 58.0 | 17.43 | 4.34 | 15.83 |
+| A clearing from above | 59.6 | 16.81 | 3.32 | 9.61 | 58.2 | 17.19 | 4.57 | 16.08 |
+| The whole valley | 54.2 | 16.85 | 3.00 | 9.51 | 59.8 | 16.82 | 3.74 | 13.69 |
+
+Verdict of the second session: the application needs 3.0 to 4.6 ms, about half of before, and is ready for 120 Hz. The
+graphics card is the limit: at High it needs up to 16.2 ms of the 16.7 ms at 60 Hz, and frames are missed by the lake. It
+needed 8.1 to 9.5 ms in the first session at noon. Light and program both changed in between, so the cause is not known;
+a low sun is likely, because its shadows are longer. Neither detail reaches 120 Hz at all places.
+
 ## Large scenes
 
 The example `scene-speed` (`scene-speed@v1`; roadmap F-161) plays scenes without a window and gives the median of each

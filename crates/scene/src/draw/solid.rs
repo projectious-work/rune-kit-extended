@@ -9,6 +9,7 @@ use rune_kit_extended::model::base::Id;
 
 use super::bodies::{Bodies, Detail, Hull, Moved, Palette, Space, placed};
 use super::clouds::{self, Cloud3};
+use super::land::Land3;
 use super::light::{Light3, Sight};
 use super::{bytes, grid_step};
 use crate::flat::Picture;
@@ -120,6 +121,8 @@ pub(crate) struct Drawing3 {
     pub(crate) up: [f32; 4],
     /// How the scene is lit, or nothing for the even light of a drawing.
     pub(crate) lit: Option<Light3>,
+    /// The landscape around everything.
+    pub(crate) land: Option<Land3>,
     pub(crate) dots: Vec<Dot>,
     pub(crate) sprites: Vec<Dots>,
     /// The solid objects, which stay as they are while only the camera moves.
@@ -206,6 +209,14 @@ impl Drawing3 {
             right: right.extend(wide).to_array(),
             up: up.extend(high).to_array(),
             lit: None,
+            land: look
+                .scene
+                .landscape()
+                .filter(|_| near > 0.0)
+                .map(|(land, weather)| Land3 {
+                    land: Arc::clone(land),
+                    weather: *weather,
+                }),
             dots: Vec::new(),
             sprites: Vec::new(),
             bodies,

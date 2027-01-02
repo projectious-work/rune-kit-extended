@@ -14,8 +14,12 @@ mod bodies;
 mod cave;
 #[path = "charts.rs"]
 mod charts;
+#[path = "forest.rs"]
+mod forest;
 #[path = "game.rs"]
 mod game;
+#[path = "scans.rs"]
+mod scans;
 #[path = "trial.rs"]
 mod trial;
 #[path = "twin.rs"]
@@ -26,6 +30,8 @@ mod yard;
 // For the tests.
 #[allow(unused_imports)]
 pub use cave::Sounds;
+#[allow(unused_imports)]
+pub use forest::{Mode, STAY};
 pub use trial::Drawn;
 
 /// The pages in the order of their buttons.
@@ -34,6 +40,7 @@ pub enum Page {
     Twin,
     Solid,
     Yard,
+    Forest,
     Flat,
     Charts,
     Game,
@@ -41,10 +48,11 @@ pub enum Page {
     Trial,
 }
 
-pub const PAGES: [(Page, &str); 8] = [
+pub const PAGES: [(Page, &str); 9] = [
     (Page::Twin, "Digital twin"),
     (Page::Solid, "3D scene"),
     (Page::Yard, "Courtyard"),
+    (Page::Forest, "Forest"),
     (Page::Flat, "2D scene"),
     (Page::Charts, "3D charts"),
     (Page::Game, "Game"),
@@ -71,13 +79,16 @@ pub struct App {
     pub cave: cave::Underground,
     pub twin: twin::Twin,
     pub yard: yard::Yard,
+    pub forest: forest::Forest,
     pub trial: trial::Trial,
 }
 
 impl App {
     pub fn new() -> Result<App, Box<dyn std::error::Error>> {
+        let stage = Stage::new();
         Ok(App {
-            stage: Stage::new(),
+            forest: forest::Forest::new(&stage),
+            stage,
             page: Page::Twin,
             look: 0,
             narrow: false,
@@ -109,12 +120,16 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     if app.page != Page::Yard {
         app.yard.rest();
     }
+    if app.page != Page::Forest {
+        app.forest.rest();
+    }
     let moves = match app.page {
         Page::Game => app.game.frame(clock),
         Page::Cave => app.cave.frame(clock),
         Page::Twin => app.twin.frame(clock),
         Page::Trial => app.trial.frame(clock),
         Page::Yard => app.yard.frame(clock),
+        Page::Forest => app.forest.frame(clock),
         _ => return false,
     };
     if moves || !matches!(app.page, Page::Trial | Page::Yard) {
@@ -167,6 +182,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         Page::Twin => twin::view(app, cx, &kit, stage),
         Page::Solid => bodies::solid_view(app, cx, &kit, stage),
         Page::Yard => yard::view(app, cx, &kit, stage),
+        Page::Forest => forest::view(app, cx, &kit, stage),
         Page::Flat => bodies::flat_view(app, cx, &kit, stage),
         Page::Charts => charts::view(app, cx, &kit, stage),
         Page::Game => game::view(app, cx, &kit, stage),
@@ -182,6 +198,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         .on_layout_tx(move |a: &mut App, [_, _, width, height], _| {
             a.narrow = width < 760.0;
             a.trial.window([width, height]);
+            a.forest.window([width, height]);
         })
         .child(bar)
         .child(page)

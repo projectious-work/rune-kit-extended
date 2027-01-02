@@ -37,6 +37,7 @@ pub(crate) use tree::neighborhood;
 
 use crate::error::{SceneError, check};
 use crate::flat::MAX_OBJECTS;
+use crate::land::{Landscape, Weather};
 use crate::tone::Tone;
 
 static REVISION: AtomicU64 = AtomicU64::new(1);
@@ -376,6 +377,7 @@ pub struct Scene3 {
     notes: Vec<Note3>,
     grid: Option<f32>,
     lighting: Option<Arc<Lighting>>,
+    landscape: Option<(Arc<Landscape>, Weather)>,
     sprites: Vec<Sprites>,
     /// The joints of all postures together.
     posed: usize,
@@ -394,6 +396,7 @@ impl Default for Scene3 {
             notes: Vec::new(),
             grid: None,
             lighting: None,
+            landscape: None,
             sprites: Vec::new(),
             posed: 0,
             revision,
@@ -448,6 +451,28 @@ impl Scene3 {
     /// How the scene is lit, if it is.
     pub fn lighting(&self) -> Option<&Lighting> {
         self.lighting.as_deref()
+    }
+
+    /// Puts the scene into a landscape with this weather, or takes it out of it. Call it for every
+    /// frame in which wind, water or clouds move. It shows only through [`Lens::Perspective`]. On
+    /// an error the scene stays as it was.
+    pub fn set_landscape(
+        &mut self,
+        landscape: Option<(Arc<Landscape>, Weather)>,
+    ) -> Result<(), SceneError> {
+        if let Some((_, weather)) = &landscape {
+            weather.check()?;
+        }
+        self.landscape = landscape;
+        self.touch(0..0);
+        Ok(())
+    }
+
+    /// The landscape around the objects and its weather.
+    pub fn landscape(&self) -> Option<(&Arc<Landscape>, &Weather)> {
+        self.landscape
+            .as_ref()
+            .map(|(land, weather)| (land, weather))
     }
 
     /// Replaces all sprites. People cannot choose them. On an error the scene stays as it was.

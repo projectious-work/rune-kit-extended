@@ -8,7 +8,9 @@ use rune::compose::EffectRegistry;
 
 use crate::draw::ScenePainter;
 use crate::draw::flat::Drawing2;
+use crate::draw::land::Timing;
 use crate::draw::solid::Drawing3;
+use crate::land::LandTimes;
 
 /// The mark of the effect slots that show scenes. No other painter of the host may use it.
 pub const SCENE_MARK: u32 = 0x5343_4e45;
@@ -43,6 +45,8 @@ pub(crate) struct Shared {
     pub(crate) painted: u64,
     /// The same for pictures of shadows.
     pub(crate) shadows: u64,
+    /// How long the steps of landscapes take.
+    pub(crate) timing: Rc<RefCell<Timing>>,
 }
 
 /// The handle that the host keeps in its state: it gives it to every scene view and registers its
@@ -92,6 +96,18 @@ impl Stage {
     /// How many times a scene was painted anew. A scene that did not change is not.
     pub fn painted(&self) -> u64 {
         self.0.borrow().painted
+    }
+
+    /// Measures from now on how long the graphics card works on each step of landscapes, or stops
+    /// that. Every call begins anew.
+    pub fn time_landscapes(&self, on: bool) {
+        self.0.borrow().timing.borrow_mut().set(on);
+    }
+
+    /// What was measured since [`Stage::time_landscapes`]. Nothing where the graphics card has no
+    /// clock for it, as in some browsers, and in the first frames.
+    pub fn landscape_times(&self) -> Option<LandTimes> {
+        self.0.borrow().timing.borrow().times()
     }
 
     /// Shows a drawing in the slot of the view `key` and gives the data of the slot. `make` runs

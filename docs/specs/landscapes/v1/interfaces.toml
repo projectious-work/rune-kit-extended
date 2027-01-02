@@ -1,0 +1,29 @@
+# Interface catalog of landscapes (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[land]
+LandPlan = "{ seed, trees }; new(), seed(u32), trees(u32)"
+Landscape = "SIDE; grow(LandPlan) -> Result<Landscape, SceneError>, grow_with(LandPlan, LandScans) -> Result<Landscape, SceneError>, replant(trees) -> Result<Landscape, SceneError>, height(x, z) -> f32, path(x) -> [f32; 3], trees() -> usize"
+LandPart = "Needles, Leaves, Turf, Path, Rock, Shore, SpruceBark, PineBark, BirchBark, BeechBark, Stone"
+LandScan = "new(side, metres, depth, color, surface) -> Result<LandScan, SceneError>"
+LandScans = "new(), with(LandPart, LandScan), is_empty()"
+
+[weather]
+Weather = "{ sun, seconds, wind, haze, clouds, exposure, detail }; new()"
+LandDetail = "{ pixels, reach, grass, shadows, air }; HIGH, MEDIUM, LOW; with_pixels(f32)"
+
+[scene]
+Scene3 = "set_landscape(Option<(Arc<Landscape>, Weather)>) -> Result<(), SceneError>, landscape()"
+
+[stage]
+Stage = "time_landscapes(on), landscape_times() -> Option<LandTimes>"
+LandTimes = "{ frames, shadows, trees, plants, grass, ground, light, finish }"
+
+[limits]
+MAX_TREES = 12000000
+MAX_SCAN = 4096
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]

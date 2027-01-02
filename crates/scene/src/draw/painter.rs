@@ -1,6 +1,7 @@
 //! The painter for Rune's effect slots.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use rune::compose::{CpuPaintFrame, DeviceKey, EffectPainter, PaintFrame};
 use rune::render::EffectSite;
@@ -49,7 +50,8 @@ impl EffectPainter for ScenePainter {
         }
         let key = f.device_key();
         if self.gpu.as_ref().is_none_or(|(own, _)| *own != key) {
-            self.gpu = Some((key, Gpu::new(f.device, f.queue)));
+            let timing = Rc::clone(&self.stage.0.borrow().timing);
+            self.gpu = Some((key, Gpu::new(f.device, f.queue, timing)));
         }
         if let Some((_, gpu)) = &mut self.gpu {
             let [painted, shadows] = gpu.paint(f, &wanted);

@@ -12,7 +12,7 @@ use rune_kit_extended_scene::{SCENE_MARK, Stage};
 /// Draws an app on the GPU. Without a GPU there is none.
 pub struct Window<S: 'static> {
     pub rt: Runtime<S>,
-    gpu: Gpu,
+    pub gpu: Gpu,
     ui: Renderer,
     off: Offscreen,
     painters: StatelessCompositor<EffectRegistry>,

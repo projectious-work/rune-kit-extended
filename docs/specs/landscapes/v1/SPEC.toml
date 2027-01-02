@@ -1,0 +1,45 @@
+slug = "landscapes"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-167"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "On the path"
+caption = "The sun falls through the crowns."
+alt = "A path through a wood of birches, beeches and spruces. Light falls through gaps of the crowns in beams and as bright spots on ferns, leaves and the path."
+file = "design/path.png"
+
+[[view]]
+kind = "screen"
+title = "By the lake"
+caption = "The water mirrors wood and sky."
+alt = "Green water with small waves mirrors the wood behind it. Between both lies a narrow shore with grass and flowers under a blue sky with white clouds."
+file = "design/lake.png"
+
+[[view]]
+kind = "screen"
+title = "Ten million trees"
+caption = "The page Forest over the tree tops."
+alt = "The page Forest with its buttons. Below them a wide wood with clearings and a lake, and blue hills at the horizon under white clouds."
+file = "design/valley.png"

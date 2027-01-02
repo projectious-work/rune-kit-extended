@@ -20,7 +20,7 @@ use app::Drawn;
 
 #[cfg(not(target_os = "linux"))]
 use app::Sounds;
-use app::{App, PAGES, Page};
+use app::{App, Mode, PAGES, Page, STAY};
 use common::Window;
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune::compose::EffectRegistry;
@@ -120,6 +120,62 @@ fn lsc001_the_pictures_of_the_courtyard_in_the_evening_and_at_night() {
         let pixels = window.settled();
         window.save(&pixels, &format!("page-courtyard-{name}"));
     }
+}
+
+#[test]
+fn lnd030_the_forest_grows_shows_its_places_and_is_measured() {
+    let mut app = on_page(Page::Forest, 1);
+    assert!(app.forest.words().contains("grows"));
+    let mut clock = 0.0;
+    while app.forest.words().contains("grow") {
+        app.forest.frame(clock);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(app.forest.words().contains("1.0 million trees"));
+
+    // A walk stays at the height of the eyes.
+    app.forest.set_mode(Mode::Walk);
+    app.forest.frame(clock);
+    app.forest.set_mode(Mode::Tour);
+
+    // The measurement goes through all places, with 20 frames a second here.
+    app.forest.start();
+    // A covered window draws nothing, and nothing of that counts.
+    for _ in 0..200 {
+        clock += 0.05;
+        app.forest.frame(clock);
+    }
+    assert!(app.forest.words().contains("waits"));
+    assert_eq!(app.forest.report().lines().count(), 2);
+    let begun = clock;
+    let frames = app.forest.frames();
+    frames.frame(Drawn::default());
+    app.forest.frame(clock);
+    while app.forest.words().contains("Measuring") {
+        clock += 0.05;
+        frames.frame(Drawn::default());
+        app.forest.frame(clock);
+        assert!(clock < begun + 130.0, "{}", app.forest.words());
+    }
+    let report = app.forest.report();
+    assert_eq!(report.lines().count(), 16, "{report}");
+    for time in ["Noon", "Morning"] {
+        let line = format!("{time} | By the lake | 20.0 | 50.00");
+        assert!(report.contains(&line), "{report}");
+    }
+
+    app.forest.tour = 2.5 * STAY;
+    let stage = app.stage.clone();
+    let Some(mut window) = Window::new(app, app::view, &stage, (390, 600), false, 1.0) else {
+        return;
+    };
+    window.frame();
+    window.rt.state.forest.frame(clock + 0.1);
+    let pixels = window.frame();
+    window.save(&pixels, "page-forest-narrow");
+    let first = window.at(&pixels, 195.0, 590.0);
+    let differs = pixels.chunks(4).filter(|p| p[..3] != first).count();
+    assert!(differs > pixels.len() / 16, "nothing drawn");
 }
 
 #[test]

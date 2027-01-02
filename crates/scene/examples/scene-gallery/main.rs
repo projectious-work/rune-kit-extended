@@ -30,7 +30,9 @@ fn main() {
     };
     let mut painters = EffectRegistry::new();
     app.stage.install(&mut painters);
-    let (frames, times) = (app.trial.frames.clone(), app.trial.frames.clone());
+    // Only the page that measures counts them.
+    let logs = [app.trial.frames.clone(), app.forest.frames()];
+    let (frames, times) = (logs.clone(), logs);
     let mut spec = AppSpec::without_init("rune-kit-extended scenes", SIZE, app::view);
     spec.min_size = Some(MIN_SIZE);
     spec.fonts = theme_projectious::FONTS;
@@ -39,15 +41,20 @@ fn main() {
         .with_state(app)
         .effect_compositor(painters)
         .on_frame_encoded(move |frame| {
-            frames.frame(Drawn {
+            let drawn = Drawn {
                 update_ms: frame.update_ms().unwrap_or(0.0),
                 encode_ms: frame.encode_ms().unwrap_or(0.0),
                 refresh_hz: frame.refresh_hz(),
-            });
+            };
+            for log in &frames {
+                log.frame(drawn);
+            }
         })
         .on_frame_observation_when(FrameGate::new(true), move |observation| {
             if let FrameObservation::GpuTime(gpu) = observation {
-                times.gpu(f64::from(gpu.gpu_us) / 1000.0);
+                for log in &times {
+                    log.gpu(f64::from(gpu.gpu_us) / 1000.0);
+                }
             }
         });
     app.run();
