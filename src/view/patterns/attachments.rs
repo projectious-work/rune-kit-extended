@@ -204,6 +204,7 @@ impl<'a, S: 'static> AttachmentStrip<'a, S> {
             .role("listitem")
             .label(name.clone())
             .items_center()
+            .gap(layout.space.related)
             .shrink()
             .max_w(WIDEST)
             .radius(layout.shape.control)

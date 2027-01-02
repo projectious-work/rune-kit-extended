@@ -110,6 +110,8 @@ fn tlk_attachments_fit_a_phone() {
             assert!(file[0] + file[2] <= 344.5, "{id}: {file:?}");
             let end = rect(&rt, &format!("s/file/{id}/remove"));
             assert!(end[0] + end[2] <= file[0] + file[2] + 0.5, "{id}: {end:?}");
+            let name = rect(&rt, &format!("s/file/{id}/name"));
+            assert!(end[0] - name[0] - name[2] >= 7.9, "{id}: {name:?} {end:?}");
         }
         let name = if dark { "strip-dark" } else { "strip-light" };
         save(&mut rt, (360.0, 360.0), "talks", name);
