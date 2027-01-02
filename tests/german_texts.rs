@@ -402,6 +402,72 @@ fn ger010_the_kit_carries_the_german_texts_of_every_type() {
     }
 }
 
+/// Words of one story's own data that a text of the library has, too. They are still found in the
+/// other stories.
+const OWN_DATA: &[(&str, &[&str])] = &[
+    ("charts.sparkline.line", &["Line", "Area", "Bars"]),
+    ("charts.special.gauge", &["Low", "Use of the hall"]),
+    ("charts.special.lens", &["Height"]),
+    ("charts.special.tally", &["Vote of the board"]),
+    ("charts.special.violin", &["Cycle time"]),
+    ("editor.blocks.document", &["Part", "Number"]),
+    ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
+    ("graph.topology.states", &["Search"]),
+    ("graph.tree.down", &["Design", "Product"]),
+    ("patterns.command-palette.list", &["Save"]),
+    (
+        "patterns.property-inspector.mixed",
+        &["Name", "Size", "Width"],
+    ),
+    (
+        "workbench.docking.tabs",
+        &["Files", "Log", "Preview", "No errors"],
+    ),
+    (
+        "workbench.ribbon.groups",
+        &[
+            "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show", "Insert",
+        ],
+    ),
+    ("charts.calendar.days", &["Orders per day"]),
+    ("charts.financial.candles", &["Average of 3"]),
+    ("charts.special.polar", &["Hours of wind"]),
+    ("viewers.json-tree.open", &["Order"]),
+    ("diagram.view.flowchart", &["Order", "yes", "no"]),
+    (
+        "document.viewer.search",
+        &["Nothing loads by itself.", "Changes"],
+    ),
+    ("planning.roadmap.month", &["Build", "Design"]),
+    ("maps.map.europe", &["Sales by country"]),
+    ("notices.activity.days", &["From 3.90 to 4.20"]),
+    ("notices.center.days", &["Open the file"]),
+    (
+        "notices.quick-start.tasks",
+        &["Add a good", "Up to five people."],
+    ),
+    (
+        "patterns.form.groups",
+        &[
+            "Line 1",
+            "Line 1 entfernen",
+            "Line 2",
+            "Line 2 entfernen",
+            "Line hinzufügen",
+        ],
+    ),
+    ("operations.catalog.mixed", &["Database"]),
+    ("patterns.access.list", &["Read and change all files in it"]),
+    // The German word is the same.
+    ("patterns.designer.default", &["Name"]),
+    ("patterns.form.invalid", &["Private"]),
+    ("patterns.kanban.board", &["Export as CSV"]),
+    ("patterns.masked-input.default", &["Code from the message"]),
+    ("patterns.motion.unfold", &["Show the order"]),
+    ("patterns.state-panel.empty", &["Add a row"]),
+    ("patterns.version-history.record", &["Date", "Title"]),
+];
+
 /// `GER-010`: with the German kit no component shows an English text of the library. A text is
 /// recognised by its words between the places.
 #[test]
@@ -425,70 +491,6 @@ fn ger010_each_component_shows_the_german_texts() {
         // Rune Kit names its own grip, and that name cannot be translated.
         "Resize panes",
     ];
-    // The same for a word of one story, so that it is still found in the others.
-    let own_data: &[(&str, &[&str])] = &[
-        ("charts.sparkline.line", &["Line", "Area", "Bars"]),
-        ("charts.special.gauge", &["Low", "Use of the hall"]),
-        ("charts.special.lens", &["Height"]),
-        ("charts.special.tally", &["Vote of the board"]),
-        ("charts.special.violin", &["Cycle time"]),
-        ("editor.blocks.document", &["Part", "Number"]),
-        ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
-        ("graph.topology.states", &["Search"]),
-        ("graph.tree.down", &["Design", "Product"]),
-        ("patterns.command-palette.list", &["Save"]),
-        (
-            "patterns.property-inspector.mixed",
-            &["Name", "Size", "Width"],
-        ),
-        (
-            "workbench.docking.tabs",
-            &["Files", "Log", "Preview", "No errors"],
-        ),
-        (
-            "workbench.ribbon.groups",
-            &[
-                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show", "Insert",
-            ],
-        ),
-        ("charts.calendar.days", &["Orders per day"]),
-        ("charts.financial.candles", &["Average of 3"]),
-        ("charts.special.polar", &["Hours of wind"]),
-        ("viewers.json-tree.open", &["Order"]),
-        ("diagram.view.flowchart", &["Order", "yes", "no"]),
-        (
-            "document.viewer.search",
-            &["Nothing loads by itself.", "Changes"],
-        ),
-        ("planning.roadmap.month", &["Build", "Design"]),
-        ("maps.map.europe", &["Sales by country"]),
-        ("notices.activity.days", &["From 3.90 to 4.20"]),
-        ("notices.center.days", &["Open the file"]),
-        (
-            "notices.quick-start.tasks",
-            &["Add a good", "Up to five people."],
-        ),
-        (
-            "patterns.form.groups",
-            &[
-                "Line 1",
-                "Line 1 entfernen",
-                "Line 2",
-                "Line 2 entfernen",
-                "Line hinzufügen",
-            ],
-        ),
-        ("operations.catalog.mixed", &["Database"]),
-        ("patterns.access.list", &["Read and change all files in it"]),
-        // The German word is the same.
-        ("patterns.designer.default", &["Name"]),
-        ("patterns.form.invalid", &["Private"]),
-        ("patterns.kanban.board", &["Export as CSV"]),
-        ("patterns.masked-input.default", &["Code from the message"]),
-        ("patterns.motion.unfold", &["Show the order"]),
-        ("patterns.state-panel.empty", &["Add a row"]),
-        ("patterns.version-history.record", &["Date", "Title"]),
-    ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.
     let shown =
@@ -496,7 +498,7 @@ fn ger010_each_component_shows_the_german_texts() {
     for story in stories().into_iter().filter(shown) {
         let mut shown = BTreeSet::new();
         texts(&drawn(story, &kit), &mut shown);
-        let of_story = own_data.iter().find(|(id, _)| *id == story.id);
+        let of_story = OWN_DATA.iter().find(|(id, _)| *id == story.id);
         let of_story = of_story.map_or(&[][..], |(_, words)| words);
         shown.retain(|text| !data.contains(&&**text) && !of_story.contains(&&**text));
         for text in shown {
