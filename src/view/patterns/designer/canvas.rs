@@ -458,6 +458,7 @@ fn shown<S: 'static>(link: &Link<S>, draw: &Draw<'_>, line: Line<'_>) -> El {
     let card = row()
         .w_full()
         .items_center()
+        .gap(layout.space.related)
         .radius(layout.shape.control)
         .child(face)
         .child(more(link, draw, id, &name, line.part));

@@ -16,7 +16,7 @@ pub(super) fn view<S: 'static>(link: &Link<S>, draw: &Draw<'_>) -> El {
     } else {
         col()
     };
-    list = list.w_full().gap(space.control);
+    list = list.w_full().gap(space.related);
     let kinds = DesignKind::ALL.into_iter().map(Some);
     for kind in kinds.chain([None]) {
         list = list.child(entry(link, draw, kind));

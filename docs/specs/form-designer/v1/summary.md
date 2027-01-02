@@ -19,8 +19,6 @@ form at once.
 
 ![A question before answers are lost](design/question.png)
 
-![The preview](design/preview.png)
-
 ![The designer on a phone](design/phone.png)
 
 ## What you decide
@@ -40,13 +38,6 @@ form at once.
 | Page in the gallery | done | None |
 | Security test together with the other new parts | not started | None |
 | Trial on the Mac, on a phone and in a browser | not started | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want the designer | Turn on the feature `form-designer`, apply the changes and store the form. |
-| All others | Nothing |
 
 ## Promises
 
