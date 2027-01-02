@@ -1,15 +1,18 @@
-# A mailbox gets a place in the library
+# The new parts of version 1.1.0 get their place
 
 ## In short
 
-This is the building plan of the library. It gets a place for a mailbox: a list of messages, the open one, and one to write.
-Nothing changes for an application that does not turn this on.
+This is the building plan of the library. It gets a place for marks on every view, an editor for LaTeX, commands from other programs, a
+mailbox, conversations, and an editor for rules. Nothing changes for an application that turns none of them on.
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
-| Mailbox | No place in the plan | A part for the messages and one for what the user sees |
+| Marks, LaTeX, commands, mailbox, conversations, rules | No place in the plan | For each, a part that computes and one that draws |
+| Conditions in forms | Only together with tables | A part of their own |
+| Commands from scripts and agents | No way in | A separate package opens the door; the library opens no connection |
+| Sound and gamepads for games | None | A separate package |
 | All other parts | As planned in version 8 | The same |
 
 ## What it looks like
@@ -20,7 +23,7 @@ Nothing changes for an application that does not turn this on.
 
 | Point | What it means |
 |---|---|
-| A part of its own beside the text editors | It uses the editor for the text of a message. An application that only edits texts does not get the mailbox. |
+| Separate packages for commands and for sound | Inside the library, every application would get code that opens connections or runs a thread. |
 
 ## Promises
 
@@ -28,11 +31,12 @@ Nothing changes for an application that does not turn this on.
 |---|---|
 | Nobody gets a part that is not turned on. | `RKA-007`, `RKA-008` |
 | No area uses another one in a circle. | `RKA-005` |
+| Only one package reaches sound and gamepads. | `RKA-105` |
 
 ## The contract in prose
 
 The library has one place for each area. Whatever computes stands apart from whatever draws, so that it can be tested in seconds. Each
-area may use only what the plan names. The base holds small types that all areas share, and is always part of the library.
+area may use only what the plan names.
 
-With this version the order of messages, days and threads stands apart from the views, where it can be tested without a window. The network
-stays with the application.
+With this version the rules for messages, commands, marks and conditions stand in the library, where they can be tested without a window. The
+network, the files and the programs behind them stay with the application or with a package of their own.

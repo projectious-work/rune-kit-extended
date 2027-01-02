@@ -1,10 +1,10 @@
 slug = "rune-kit-extended-architecture"
 kind = "architecture"
 version = 9
-status = "draft"
+status = "frozen"
 supersedes = "rune-kit-extended-architecture@v8"
 basis = ["rune-kit-extended@v5"]
-roadmap = ["F-168", "E7", "E8", "E9", "E10", "E11", "E12", "E13"]
+roadmap = ["F-157", "F-159", "F-160", "F-164", "F-168", "F-169", "F-170", "F-171", "E7", "E8", "E9", "E10", "E11", "E12", "E13"]
 decisions = ["ADR-0001", "ADR-0002", "ADR-0003", "ADR-0004", "ADR-0005", "ADR-0006", "ADR-0007", "ADR-0008", "ADR-0009"]
 
 [answers]
@@ -21,7 +21,7 @@ data = "Nothing is stored."
 process = "Nothing runs in steps."
 messages = "No messages are exchanged."
 code = false
-breaking = "One feature with two modules is new; no part of the interface changes."
+breaking = "Seven features and two packages are new; no part of the interface changes."
 costs = false
 
 [[view]]
