@@ -440,6 +440,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
         ("document.viewer.search", &["Nothing loads by itself."]),
+        ("planning.roadmap.month", &["Build"]),
         ("maps.map.europe", &["Sales by country"]),
         ("notices.activity.days", &["From 3.90 to 4.20"]),
         ("notices.center.days", &["Open the file"]),

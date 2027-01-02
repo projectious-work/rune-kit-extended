@@ -101,6 +101,26 @@ pub(super) fn bar<S: 'static>(
     kit: &Kit,
     layer: &mut Vec<El>,
 ) -> El {
+    drawn(link, state, kit, layer, true)
+}
+
+/// The story: the tools with one of them in use.
+#[cfg(feature = "stories")]
+pub(in crate::view) fn story_bar(kit: &Kit) -> El {
+    let mut state = MarksState::new("story-marks");
+    state.set_user(Id::new("ada"), "Ada");
+    state.set_tool(Some(MarkKind::Circle));
+    drawn(&Link::of_state(), &state, kit, &mut Vec::new(), false)
+}
+
+/// A bar that is not `live` does not measure its room, as a story needs it.
+fn drawn<S: 'static>(
+    link: &Link<S>,
+    state: &MarksState,
+    kit: &Kit,
+    layer: &mut Vec<El>,
+    live: bool,
+) -> El {
     let messages = kit.ext::<MarkMessages>();
     let layout = measures(kit);
     let folds = link.clone();
@@ -108,6 +128,9 @@ pub(super) fn bar<S: 'static>(
     let mut line = FoldedLine::new(&key, messages.tools.clone(), move |s: &mut S| {
         &mut folds.get_mut(s).fold
     });
+    if !live {
+        line = line.still();
+    }
     let writes = link.writes(state);
     if writes {
         for (rank, kind) in MarkKind::ALL.into_iter().enumerate() {

@@ -60,6 +60,20 @@ impl<S> Clone for Link<S> {
     }
 }
 
+#[cfg(feature = "stories")]
+impl Link<MarksState> {
+    /// For a story, whose state are the marks alone.
+    pub(super) fn of_state() -> Link<MarksState> {
+        Link {
+            key: "story-marks".into(),
+            get: Rc::new(|state| state),
+            get_mut: Rc::new(|state| state),
+            emit: Some(Rc::new(|_, _, _| {})),
+            map: None,
+        }
+    }
+}
+
 /// The view and the state of the host, for questions about what does not show.
 struct Knows<'a, S> {
     link: &'a Link<S>,

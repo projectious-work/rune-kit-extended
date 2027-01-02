@@ -1,4 +1,4 @@
-//! The projectious.work theme with the values of this library (`projectious-theme@v2`). Expected values
+//! The projectious.work theme with the values of this library (`projectious-theme@v3`). Expected values
 //! come from the theme. One test writes a picture of every story in each appearance to
 //! `target/gallery/projectious/`.
 
@@ -42,8 +42,8 @@ use rune_kit_extended::view::tokens::{
     MapTokens, PatternTokens, PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
 };
 
-const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
-const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v2/fixtures/contrast.toml");
+const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v3/interfaces.toml");
+const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v3/fixtures/contrast.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 const LOOKS: [(&str, AppearanceChoice, Appearance); 3] = [

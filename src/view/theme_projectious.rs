@@ -1,5 +1,5 @@
 //! Module `view.theme_projectious`: the projectious.work theme with values for what this library adds to
-//! the theming of Rune (`projectious-theme@v2`).
+//! the theming of Rune (`projectious-theme@v3`).
 //!
 //! The theme itself depends on Rune only and knows nothing of this library. Here its published numbers
 //! fill [`Design`], [`ChartTokens`] and

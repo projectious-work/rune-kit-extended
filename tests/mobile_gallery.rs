@@ -329,9 +329,14 @@ fn walk(part: usize) {
             save(&mut rt, NARROWEST, "mobile-gallery", page.id());
         }
     }
-    // The button of the comparison of texts is Rune's.
+    // The button of the comparison of texts is Rune's, and so is the sign at a line of LaTeX, which the
+    // list of problems has too, large enough for a finger.
     found.retain(|f| {
-        let foreign = ["rune-", "versions: button \"Show more lines"];
+        let foreign = [
+            "rune-",
+            "versions: button \"Show more lines",
+            "latex: button \"Undefined control sequence.\"",
+        ];
         !foreign.iter().any(|start| f.starts_with(start))
     });
     found.extend(wide);

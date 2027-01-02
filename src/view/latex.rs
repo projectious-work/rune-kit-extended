@@ -48,6 +48,8 @@ type Draw = dyn Fn(&str, &Kit) -> Option<El>;
 type Draws = Rc<Draw>;
 
 struct Link<S> {
+    /// Takes no input, for a story.
+    still: bool,
     key: Rc<str>,
     get_mut: fn(&mut S) -> &mut LatexState,
     emit: Option<Emit<S>>,
@@ -57,6 +59,7 @@ impl<S> Clone for Link<S> {
     fn clone(&self) -> Link<S> {
         Link {
             key: Rc::clone(&self.key),
+            still: self.still,
             get_mut: self.get_mut,
             emit: self.emit.clone(),
         }
@@ -142,6 +145,7 @@ impl<S: 'static> LatexEditor<S> {
         LatexEditor {
             link: Link {
                 key: key.into().into(),
+                still: false,
                 get_mut: state,
                 emit: None,
             },
@@ -222,7 +226,7 @@ fn source<S: 'static>(
         }
     }
     notes.sort_by_key(|note| note.line);
-    SourceEditor::new(format!("{}/source", link.key), state.file(), state.draft())
+    let editor = SourceEditor::new(format!("{}/source", link.key), state.file(), state.draft())
         .suggest(move |text, caret| suggest_latex(text, caret, &|english| words.say(english)))
         .guide(guide)
         .code(Code {
@@ -232,7 +236,11 @@ fn source<S: 'static>(
             paint: paint::colors,
             keys: Rc::new(move |s: &mut S, event, tx| keys.key(s, event, tx)),
             moved: Rc::new(move |s: &mut S, _| (moves.get_mut)(s).look()),
-        })
+        });
+    if link.still {
+        return editor.build_in(kit, layer);
+    }
+    editor
         .on_change(
             move |s: &mut S| Some((get_mut)(s).draft_mut()),
             move |s: &mut S, tx| {
@@ -257,7 +265,8 @@ pub(in crate::view) fn story_editor(kit: &Kit) -> El {
     ]);
     state.show_story(SOURCE.find("frac").unwrap_or(0));
     let mut layer = Vec::new();
-    let editor = LatexEditor::new("story-latex", |state: &mut LatexState| state);
+    let mut editor = LatexEditor::new("story-latex", |state: &mut LatexState| state);
+    editor.link.still = true;
     let editor = editor.build_in(&state, kit, &mut layer);
     col().size(520.0, 620.0).child(editor).children(layer)
 }

@@ -24,22 +24,24 @@ pub(super) fn bar<S: 'static>(
     let layout = measures(kit);
     let (builds, shows) = (link.clone(), link.clone());
     let building = state.is_building();
-    let build = Button::new(if building {
-        texts.building.clone()
-    } else {
-        texts.build.clone()
-    })
-    .variant(ButtonVariant::Contrast)
-    .press_on_return(true)
-    .on_press(move |s: &mut S, tx: &mut Tx| builds.build(s, tx))
-    .build(kit)
-    .key(format!("{}/build", link.key));
-    let show = Button::new(texts.show.clone())
-        .variant(ButtonVariant::Outline)
-        .press_on_return(true)
-        .on_press(move |s: &mut S, tx: &mut Tx| shows.show(s, tx))
-        .build(kit)
-        .key(format!("{}/show", link.key));
+    let (mut build, mut show) = (
+        Button::new(if building {
+            texts.building.clone()
+        } else {
+            texts.build.clone()
+        })
+        .variant(ButtonVariant::Contrast)
+        .press_on_return(true),
+        Button::new(texts.show.clone())
+            .variant(ButtonVariant::Outline)
+            .press_on_return(true),
+    );
+    if !link.still {
+        build = build.on_press(move |s: &mut S, tx: &mut Tx| builds.build(s, tx));
+        show = show.on_press(move |s: &mut S, tx: &mut Tx| shows.show(s, tx));
+    }
+    let build = build.build(kit).key(format!("{}/build", link.key));
+    let show = show.build(kit).key(format!("{}/show", link.key));
     let old = state.is_old() && !building;
     let note = old.then(|| {
         words(texts.old.clone())
@@ -56,7 +58,7 @@ pub(super) fn bar<S: 'static>(
         .focus_group()
         .self_stretch()
         .items_center()
-        .gap(layout.space.control)
+        .gap(layout.space.related)
         .child(build)
         .children(state.is_built().then_some(show))
         .children(note)
@@ -176,6 +178,7 @@ pub(super) fn problems<S: 'static>(
             .key(format!("{key}/list"))
             .role("list")
             .self_stretch()
+            .gap(layout.space.related)
             .max_h(HIGH)
             .radius(layout.shape.control)
             .border(layout.shape.line, kit.c.border_base)
@@ -246,17 +249,21 @@ fn problem<S: 'static>(
     }
     let (link, line) = (link.clone(), note.line);
     let file = note.file.clone().filter(|_| !own);
-    part.role("button")
+    let part = part
+        .role("button")
         .label(label)
         .focusable(true)
         .press_on_return()
-        .hover_fill(kit.c.layer_02)
-        .on_press(move |s: &mut S, tx: &mut Tx| match (&file, line) {
-            (Some(file), line) => {
-                let file = file.clone();
-                link.emit(s, LatexEvent::OpenFile { file, line }, tx);
-            }
-            (None, Some(line)) => (link.get_mut)(s).go_to(line),
-            (None, None) => {}
-        })
+        .hover_fill(kit.c.layer_02);
+    if link.still {
+        return part;
+    }
+    part.on_press(move |s: &mut S, tx: &mut Tx| match (&file, line) {
+        (Some(file), line) => {
+            let file = file.clone();
+            link.emit(s, LatexEvent::OpenFile { file, line }, tx);
+        }
+        (None, Some(line)) => (link.get_mut)(s).go_to(line),
+        (None, None) => {}
+    })
 }

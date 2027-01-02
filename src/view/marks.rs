@@ -29,6 +29,8 @@ mod state;
 mod talk;
 mod tools;
 
+#[cfg(feature = "stories")]
+pub(in crate::view) use bar::story_bar;
 #[cfg(feature = "charts-core")]
 pub use charts::ChartMarks;
 #[cfg(feature = "document-view")]
