@@ -52,7 +52,7 @@ fn narrow(cx: &mut Cx<Gallery>) -> bool {
 pub static WORKBENCHES: Brought = Brought {
     prepare: |g| {
         g.benches.fill(Benches::new);
-        g.workbench = workbench::Workbench::new();
+        g.workbench = workbench::Workbench::new().map(Box::new);
     },
     page: |g, cx, k, _, _| Some(benches::page(g, k, cx.window_size().0)),
     head: |k| Some(benches::commands_button(k)),
@@ -68,7 +68,7 @@ pub static WORKBENCHES: Brought = Brought {
 
 pub static FRAME: Brought = Brought {
     prepare: |g| {
-        g.docking = docking::Desk::new();
+        g.docking = docking::Desk::new().map(Box::new);
         g.editor.fill(ribbon::Desk::new);
         g.news.fill(notices::News::new);
         g.counter.fill(tours::Counter::new);
@@ -133,7 +133,7 @@ pub static COMPONENTS: Brought = Brought {
 pub static DATA: Brought = Brought {
     prepare: |g| {
         g.parts.fill(parts::Parts::new);
-        g.totals = pivot::Totals::new();
+        g.totals = pivot::Totals::new().map(Box::new);
         g.tables = tables::Tables::new().map(Box::new);
     },
     page: |g, cx, k, page, _| {
@@ -166,8 +166,8 @@ pub static DOCUMENTS: Brought = Brought {
         g.whiteboard.fill(whiteboard::Whiteboard::new);
         g.file_manager.fill(file_manager::Files::new);
         g.marked.fill(marked::Marked::new);
-        g.export = export::Exports::new();
-        g.printing = printing::Printing::new();
+        g.export = export::Exports::new().map(Box::new);
+        g.printing = printing::Printing::new().map(Box::new);
     },
     page: |g, _, k, page, _| {
         Some(match page {
@@ -240,11 +240,11 @@ pub static CHARTS: Brought = Brought {
         fill_charts(g);
         g.tabled = tabled::Tabled::new();
         g.sparklines.fill(charts::sparkline_data);
-        g.live = live_demo::LiveDemo::new().ok();
+        g.live = live_demo::LiveDemo::new().ok().map(Box::new);
         g.delivery = delivery::DeliveryCharts::new().map(Box::new);
-        g.shares = shares::Shares::new(&g.tabled);
+        g.shares = shares::Shares::new(&g.tabled).map(Box::new);
         g.special = special::Special::new(&g.tabled).map(Box::new);
-        g.maps = maps::Maps::new(&g.tabled);
+        g.maps = maps::Maps::new(&g.tabled).map(Box::new);
         g.compare = compare::Compare::new(&g.tabled).map(Box::new);
         g.trends = trends::Trends::new(&g.tabled).map(Box::new);
         g.spreadsheet = spreadsheet::Spreadsheet::new(&g.tabled).map(Box::new);
@@ -293,13 +293,16 @@ pub static PLANNING: Brought = Brought {
         g.board.fill(board::Sprint::new);
         g.diary.fill(appointments::Diary::new);
         g.rooms.fill(bookings::Rooms::new);
-        g.exchange = exchange::Exchange::new();
-        g.folio = folio::Folio::new();
+        g.exchange = exchange::Exchange::new().map(Box::new);
+        g.folio = folio::Folio::new().map(Box::new);
         // Network and capacity show the project of the workbenches.
         g.benches.fill(Benches::new);
         let plan = g.benches.project().map(|p| p.plan().clone());
-        g.network = plan.clone().and_then(network::Dependencies::new);
-        g.workload = plan.and_then(workload::Workload::new);
+        g.network = plan
+            .clone()
+            .and_then(network::Dependencies::new)
+            .map(Box::new);
+        g.workload = plan.and_then(workload::Workload::new).map(Box::new);
     },
     page: |g, _, k, page, room| {
         Some(match page {
@@ -360,10 +363,10 @@ pub static NOTATION: Brought = Brought {
         g.formula_input.fill(formula_input::FormulaInputs::new);
         g.latex.fill(latex::Latex::new);
         g.drawings.fill(drawings::Drawings::default);
-        g.biology = biology::Biology::new();
-        g.chess = chess::Chess::new();
+        g.biology = biology::Biology::new().map(Box::new);
+        g.chess = chess::Chess::new().map(Box::new);
         g.chemistry = chemistry::Chemistry::new().map(Box::new);
-        g.chords = chords::Chords::new();
+        g.chords = chords::Chords::new().map(Box::new);
     },
     page: |g, _, k, page, _| {
         Some(match page {
