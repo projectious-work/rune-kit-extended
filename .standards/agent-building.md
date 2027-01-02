@@ -148,6 +148,7 @@ The codebase is also the main input of the agents that change it
 - **ABL-025** A correction that an agent needs more than once becomes a
   deterministic check (*Poka-Yoke*): a lint rule, a type, a test, or an API
   or architecture constraint. It does not become another line in agent instructions.
+  `VER-055` and the rules after it say how such a check is built.
 - **ABL-026** Enforcement effort follows a pyramid: most effort goes into
   code and static checks, then into verification, and only a thin layer of
   prose rules and skills covers what needs judgment.
@@ -286,6 +287,15 @@ example in a scheduled run or with automatic approval switched on.
 - **ABL-057** An instruction that shows no effect and costs time or tokens SHOULD be
   shortened, changed, or removed. This does not apply to a rule that protects against
   rare, serious damage; its record says so.
+- **ABL-058** A repository that tests agents with tasks SHOULD check each task before its
+  results count:
+  - The untouched start meets no criterion, and the reference solution meets every one.
+    This holds for each criterion, not only for the sum.
+  - The grader is finished before the reference solution is written, so that it is not
+    fitted to one answer. A later change of the grader has a recorded reason.
+  - Other right solutions pass too. At least one that differs in its approach is tried.
+  - Only what follows from the task or its files is graded. Rules that are installed in
+    the project belong to its files.
 - **ABL-038** Model and technique choices are compared with the current
   *SOTA (State-of-the-Art)* when the agent is designed and when it is
   reviewed; the dated comparison is recorded in the design or review notes.

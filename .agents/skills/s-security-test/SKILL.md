@@ -1,6 +1,6 @@
 ---
 name: s-security-test
-description: Security tests, penetration tests (pentest), and AI red-team runs on our own code and test instances, also before a release. Use for scope, fuzzing, authorization matrices, DAST, finding verification. Not for change reviews (s-security-review).
+description: Security tests, penetration tests (pentest), and AI red-team runs on our own code and test instances: scope, fuzzing, authorization matrices, DAST, finding verification. Not for change reviews (s-security-review).
 ---
 
 # s-security-test

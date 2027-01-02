@@ -41,6 +41,9 @@ The tables of `standards.toml` and the standards that own their meaning:
   (default), or `advanced`
   ([modularization levels](software-architecture-and-code-design.md#modularization-levels),
   `ARC-072`).
+- `[libraries.<language>]` (optional): the library of the project for a topic, in
+  place of the default of the guide ([language guides](language-guides.md#applying-a-guide),
+  `LNG-016`).
 - `[tickets]`: [ticket system](product-roadmap-and-development-evidence.md#tickets).
 - `[design]` (optional): `file`, the path of the product design file
   (default `DESIGN.md`), `brand`, the brand release it follows, and
@@ -57,6 +60,8 @@ The tables of `standards.toml` and the standards that own their meaning:
   vulnerabilities ([software supply chain](software-supply-chain.md)).
 - `[operations]` (optional): `restore_test_months`
   ([runbook](operations-and-deployment.md#runbook)).
+- `[adherence]` (optional): `record`, whether agents name used skills and broken rules in
+  the messages of merges ([records of use](agent-use.md#records-of-use), `AUS-043`).
 
 Example (informative):
 
