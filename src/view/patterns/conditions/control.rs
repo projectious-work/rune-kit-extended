@@ -31,7 +31,12 @@ pub(in crate::view) struct Wire<S> {
     pub(in crate::view) now: Rc<dyn Fn(&S) -> Option<Fact>>,
     pub(in crate::view) drafts: Find<S>,
     pub(in crate::view) take: Take<S>,
+    /// How the host writes a typed text, if not as it is.
+    pub(in crate::view) plain: Option<Plain>,
 }
+
+/// Turns a typed text into the way in which it comes back from the host.
+pub(in crate::view) type Plain = Rc<dyn Fn(&str) -> String>;
 
 /// What a control shows.
 pub(in crate::view) struct Shown<'a> {
@@ -186,7 +191,10 @@ impl<S> Field<S> {
             edit.replace_text(now);
             return;
         }
-        let value = read(&self.kit, &self.kind, &text);
+        let value = match &self.wire.plain {
+            Some(plain) => read(&self.kit, &self.kind, &plain(&text)),
+            None => read(&self.kit, &self.kind, &text),
+        };
         // `1.5` and `1.50` are the same number: the host then keeps what it has.
         let same = (self.wire.now)(s) == value;
         let told = if same {
@@ -215,6 +223,25 @@ impl<S> Field<S> {
         let told = entered(&self.kit, day.as_ref());
         (self.wire.drafts)(s).tell_day(&self.key, told);
         (self.wire.take)(s, day, Some(&self.key), tx);
+    }
+}
+
+/// Puts a text at the cursor of a field, as if it were typed. `{` before the cursor counts as the
+/// start of a value that is put there.
+#[cfg(feature = "rule-editor")]
+pub(in crate::view) fn insert<S: 'static>(
+    kit: &Kit,
+    shown: &Shown<'_>,
+    wire: Wire<S>,
+) -> impl Fn(&mut S, &str, &mut Tx) + 'static {
+    let field = Field::new(kit, shown, wire);
+    move |s, name, tx| {
+        let edit = field.edit(s);
+        let before = &edit.text[..edit.anchor.min(edit.focus).min(edit.text.len())];
+        let open = before.len() - before.trim_end_matches('{').len();
+        let start = if open % 2 == 1 { "" } else { "{" };
+        edit.insert(&format!("{start}{name}}}"));
+        field.typed(s, tx);
     }
 }
 

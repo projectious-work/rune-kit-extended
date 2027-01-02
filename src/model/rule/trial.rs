@@ -43,11 +43,12 @@ pub enum StepOutcome {
     Fails(String),
 }
 
-/// The result of a trial run. It knows the rule that it was computed for, so the editor never shows
-/// it beside another one.
+/// The result of a trial run. It knows the rule and the example that it was computed for, so the editor
+/// never shows it beside others.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trial {
     rule: Rule,
+    example: Id,
     note: Option<String>,
     branches: BTreeMap<u32, bool>,
     tests: BTreeMap<(u32, u32), TestOutcome>,
@@ -55,10 +56,11 @@ pub struct Trial {
 }
 
 impl Trial {
-    /// A trial of this rule in which nothing was reached yet.
-    pub fn new(rule: Rule) -> Trial {
+    /// A trial of this rule with one of the examples, in which nothing was reached yet.
+    pub fn new(rule: Rule, example: Id) -> Trial {
         Trial {
             rule,
+            example,
             note: None,
             branches: BTreeMap::new(),
             tests: BTreeMap::new(),
@@ -91,6 +93,11 @@ impl Trial {
     /// The rule that was tried.
     pub fn rule(&self) -> &Rule {
         &self.rule
+    }
+
+    /// The example that it was tried with.
+    pub fn example(&self) -> &Id {
+        &self.example
     }
 
     /// What was said about the whole run.

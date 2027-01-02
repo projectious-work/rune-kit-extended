@@ -67,6 +67,8 @@ pub mod print;
     feature = "viewers"
 ))]
 pub mod render;
+#[cfg(feature = "rule-editor")]
+pub mod rules;
 #[cfg(feature = "scheduling")]
 pub mod schedule;
 #[cfg(feature = "stories")]

@@ -114,7 +114,11 @@ impl Names {
         if !words.is_empty() {
             pieces.push(TextPiece::Words(words));
         }
-        Some(Setting::Mixed(pieces))
+        Some(match <[TextPiece; 1]>::try_from(pieces) {
+            Ok([TextPiece::Value(id)]) => Setting::From(id),
+            Ok(words) => Setting::Mixed(words.into()),
+            Err(pieces) => Setting::Mixed(pieces),
+        })
     }
 }
 

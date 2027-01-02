@@ -115,6 +115,10 @@ pub use canvas_records::CanvasRecordsMessages;
 mod conditions;
 #[cfg(feature = "conditions")]
 pub use conditions::ConditionMessages;
+#[cfg(feature = "rule-editor")]
+mod rules;
+#[cfg(feature = "rule-editor")]
+pub use rules::RuleMessages;
 #[cfg(feature = "patterns")]
 mod notation;
 #[cfg(feature = "patterns")]

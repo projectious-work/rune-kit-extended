@@ -206,6 +206,16 @@ fn rul020_typing_is_one_step_and_a_refused_change_goes_back() {
 }
 
 #[test]
+fn rul020_the_first_letter_in_an_empty_field_begins_the_step() {
+    let mut rt = run(Conditions::default());
+    click(&mut rt, "c/0/add");
+    click(&mut rt, "c/1/value");
+    enter(&mut rt, "Ada");
+    let joins: Vec<bool> = rt.state.told.iter().map(|(_, joins)| *joins).collect();
+    assert_eq!(joins, [false, false, true, true]);
+}
+
+#[test]
 fn rul021_what_is_no_value_stays_in_its_field() {
     let ten = Some(Fact::Number(Number::whole(10)));
     let mut rt = run(all(vec![

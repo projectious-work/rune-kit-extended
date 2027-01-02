@@ -14,6 +14,8 @@ mod control;
 mod drafts;
 mod words;
 
+#[cfg(feature = "rule-editor")]
+pub(in crate::view) use control::insert;
 pub(in crate::view) use control::{Shown, Wire, control, mistake, unread};
 pub(in crate::view) use drafts::Drafts;
 pub(in crate::view) use words::Speech;
@@ -154,6 +156,7 @@ pub struct ConditionEditor<S> {
     link: Link<S>,
     fields: Rc<[FactField]>,
     marks: Marks,
+    full: bool,
     label: Option<String>,
 }
 
@@ -191,6 +194,7 @@ impl<S: 'static> ConditionEditor<S> {
             link,
             fields: Rc::new([]),
             marks: Marks::new(),
+            full: false,
             label: None,
         }
     }
@@ -215,14 +219,23 @@ impl<S: 'static> ConditionEditor<S> {
         self
     }
 
+    #[cfg(feature = "rule-editor")]
     pub(in crate::view) fn proposing(mut self, propose: Option<Propose<S>>) -> Self {
         self.link.propose = propose;
         self
     }
 
     /// What stands below the tests, such as the result of a trial.
+    #[cfg(feature = "rule-editor")]
     pub(in crate::view) fn marks(mut self, marks: Marks) -> Self {
         self.marks = marks;
+        self
+    }
+
+    /// Whether no more tests fit, because of others outside of this editor.
+    #[cfg(feature = "rule-editor")]
+    pub(in crate::view) fn full(mut self, full: bool) -> Self {
+        self.full = full;
         self
     }
 
@@ -235,7 +248,7 @@ impl<S: 'static> ConditionEditor<S> {
             kit,
             speech: &speech,
             drafts: (self.link.drafts)(s),
-            full: count(conditions.root()) >= TEST_LIMIT,
+            full: self.full || count(conditions.root()) >= TEST_LIMIT,
             layer,
             marks,
         };
@@ -531,6 +544,7 @@ impl<S: 'static> ConditionEditor<S> {
             now: Rc::new(now),
             drafts: Rc::clone(&self.link.drafts_mut),
             take: Rc::new(take),
+            plain: None,
         });
         let value = control(draw.kit, draw.drafts, &shown, wire, draw.layer);
         (value, wrong)

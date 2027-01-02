@@ -209,6 +209,8 @@ fn rul034_a_text_with_values_reads_back_as_it_was() {
         assert_eq!(names.read(&text), Some(fixed), "{text}");
     }
     assert_eq!(names.read(""), None);
+    // A value alone is the same whether it was typed or chosen.
+    assert_eq!(names.read("{Name}"), Some(Setting::From(Id::new("name"))));
 }
 
 #[test]

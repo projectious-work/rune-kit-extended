@@ -66,6 +66,13 @@ pub struct RuleProblem {
     pub fault: RuleFault,
 }
 
+impl RuleFault {
+    /// Whether the host found it.
+    pub(crate) fn is_host(&self) -> bool {
+        matches!(self, RuleFault::Host(_))
+    }
+}
+
 impl RuleProblem {
     /// A problem that the host found, with words for the user.
     pub fn host(place: RulePlace, words: impl Into<String>) -> RuleProblem {
@@ -151,6 +158,11 @@ impl Search<'_> {
 }
 
 impl RuleField {
+    /// Whether a value that is always the same can stand in it.
+    pub(crate) fn fits(&self, value: &Setting) -> bool {
+        matches!(value, Setting::Fixed(fact) if self.kind.takes(fact))
+    }
+
     /// Whether words and values can stand beside each other in it.
     pub(crate) fn is_text(&self) -> bool {
         use crate::model::form::FactKind;

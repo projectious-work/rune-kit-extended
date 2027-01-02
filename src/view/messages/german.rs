@@ -76,6 +76,8 @@ use super::OperationsMessages;
 use super::PrintMessages;
 #[cfg(any(feature = "document-view", feature = "print"))]
 use super::ReferenceMessages;
+#[cfg(feature = "rule-editor")]
+use super::RuleMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
 #[cfg(feature = "workbench")]
@@ -186,6 +188,8 @@ mod people;
 mod planning;
 #[cfg(any(feature = "document-view", feature = "print"))]
 mod references;
+#[cfg(feature = "rule-editor")]
+mod rules;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "patterns")]
@@ -285,6 +289,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(EditorMessages::german());
     #[cfg(feature = "conditions")]
     let kit = kit.with_ext(ConditionMessages::german());
+    #[cfg(feature = "rule-editor")]
+    let kit = kit.with_ext(RuleMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]
