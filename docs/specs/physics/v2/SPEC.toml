@@ -1,0 +1,29 @@
+slug = "physics"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "physics@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-155"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-sim`."
+network = "The library opens no connection."
+data = "Nothing is stored by the package; the application can store a world with the option `serde`."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+none = "Physics draws nothing. The playground of the scene gallery shows it."

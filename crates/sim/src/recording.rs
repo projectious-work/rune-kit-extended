@@ -124,6 +124,15 @@ impl<C> Recording<C> {
         Ok(())
     }
 
+    /// Forgets everything after the step `tick`.
+    pub(crate) fn cut(&mut self, tick: u64) {
+        let steps = usize::try_from(tick).unwrap_or(usize::MAX);
+        self.complete = steps <= self.digests.len();
+        self.digests.truncate(steps);
+        let kept = self.commands.partition_point(|c| c.tick <= tick);
+        self.commands.truncate(kept);
+    }
+
     /// Adds a step. Beyond the limit nothing is kept, neither its commands nor its digest.
     pub(crate) fn push(&mut self, commands: Vec<Recorded<C>>, digest: u64, limits: &Limits) {
         if !self.complete || self.digests.len() >= limits.steps {

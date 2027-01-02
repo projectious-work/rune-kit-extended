@@ -14,6 +14,8 @@ mod bodies;
 mod charts;
 #[path = "game.rs"]
 mod game;
+#[path = "playground.rs"]
+mod playground;
 #[path = "trial.rs"]
 mod trial;
 #[path = "twin.rs"]
@@ -29,15 +31,17 @@ pub enum Page {
     Flat,
     Charts,
     Game,
+    Playground,
     Trial,
 }
 
-pub const PAGES: [(Page, &str); 6] = [
+pub const PAGES: [(Page, &str); 7] = [
     (Page::Twin, "Digital twin"),
     (Page::Solid, "3D scene"),
     (Page::Flat, "2D scene"),
     (Page::Charts, "3D charts"),
     (Page::Game, "Game"),
+    (Page::Playground, "Playground"),
     (Page::Trial, "Trial"),
 ];
 
@@ -57,6 +61,7 @@ pub struct App {
     pub office: bodies::Office,
     pub charts: charts::Charts,
     pub game: game::Game,
+    pub playground: playground::Playground,
     pub twin: twin::Twin,
     pub trial: trial::Trial,
 }
@@ -71,6 +76,7 @@ impl App {
             office: bodies::Office::new()?,
             charts: charts::Charts::new()?,
             game: game::Game::new()?,
+            playground: playground::Playground::new()?,
             twin: twin::Twin::new()?,
             trial: trial::Trial::new(),
         })
@@ -82,6 +88,9 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     if app.page != Page::Game {
         app.game.rest();
     }
+    if app.page != Page::Playground {
+        app.playground.rest();
+    }
     if app.page != Page::Twin {
         app.twin.rest();
     }
@@ -90,6 +99,7 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     }
     let moves = match app.page {
         Page::Game => app.game.frame(clock),
+        Page::Playground => app.playground.frame(clock),
         Page::Twin => app.twin.frame(clock),
         Page::Trial => app.trial.frame(clock),
         _ => return false,
@@ -146,6 +156,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         Page::Flat => bodies::flat_view(app, cx, &kit, stage),
         Page::Charts => charts::view(app, cx, &kit, stage),
         Page::Game => game::view(app, cx, &kit, stage),
+        Page::Playground => playground::view(app, cx, &kit, stage),
         Page::Trial => trial::view(app, cx, &kit, stage),
     };
     col()
