@@ -654,7 +654,7 @@ impl Machine<'_> {
         self.page.dead_cycles += 1;
         self.push_nest(Mode::Vertical, true)?;
         self.cur.line = -self.cur.line;
-        self.push_output(tokens)?;
+        self.push_use(tokens, crate::input::Use::Output)?;
         self.values.open(Group::Output)?;
         self.normal_paragraph();
         self.scan_left_brace()

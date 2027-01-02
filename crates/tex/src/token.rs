@@ -90,7 +90,10 @@ pub(crate) mod frozen {
     pub const FI: Cs = Cs(5);
     pub const END_WRITE: Cs = Cs(6);
     pub const END_GROUP: Cs = Cs(7);
-    pub const COUNT: u32 = 8;
+    pub const CR: Cs = Cs(8);
+    pub const END_TEMPLATE: Cs = Cs(9);
+    pub const END_CELL: Cs = Cs(10);
+    pub const COUNT: u32 = 11;
 }
 
 /// What a control sequence is called.

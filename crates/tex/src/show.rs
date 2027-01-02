@@ -126,6 +126,8 @@ impl Machine<'_> {
         let escape = self.escape();
         match meaning {
             Meaning::Undefined | Meaning::LineDone => "undefined".to_string(),
+            Meaning::EndTemplate => format!("{escape}outer endtemplate"),
+            Meaning::EndCell => "end of alignment template".to_string(),
             Meaning::Prim(p) => format!("{escape}{}", p.name()),
             Meaning::Char(c) => format!("{escape}char\"{c:X}"),
             Meaning::MathChar(c) => format!("{escape}mathchar\"{c:X}"),

@@ -231,6 +231,13 @@ pub(crate) enum Prim {
     BotMarks,
     SplitFirstMarks,
     SplitBotMarks,
+    HAlign,
+    VAlign,
+    Span,
+    Cr,
+    CrCr,
+    NoAlign,
+    Omit,
 }
 
 /// Every command with its name.
@@ -463,6 +470,13 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("botmarks", Prim::BotMarks),
     ("splitfirstmarks", Prim::SplitFirstMarks),
     ("splitbotmarks", Prim::SplitBotMarks),
+    ("halign", Prim::HAlign),
+    ("valign", Prim::VAlign),
+    ("span", Prim::Span),
+    ("cr", Prim::Cr),
+    ("crcr", Prim::CrCr),
+    ("noalign", Prim::NoAlign),
+    ("omit", Prim::Omit),
 ];
 
 impl Prim {
@@ -540,6 +554,7 @@ impl Prim {
             || matches!(
                 self,
                 P::Char
+                    | P::VAlign
                     | P::UnHBox
                     | P::UnHCopy
                     | P::VRule
@@ -560,6 +575,7 @@ impl Prim {
                 P::End
                     | P::Dump
                     | P::HRule
+                    | P::HAlign
                     | P::UnVBox
                     | P::UnVCopy
                     | P::PageDiscards

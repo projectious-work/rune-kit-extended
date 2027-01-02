@@ -13,6 +13,8 @@ use std::rc::Rc;
 pub(crate) enum Status {
     Normal,
     Skipping,
+    /// Reads the preamble of a table.
+    Aligning,
     Defining,
     Matching,
     Absorbing,
@@ -55,8 +57,18 @@ pub(crate) struct List {
     at: usize,
     /// The arguments, if it is the text of a macro.
     arguments: Rc<[Tokens]>,
+    role: Use,
+}
+
+/// What a list of tokens is for, as far as its end matters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Use {
+    Plain,
     /// The text of `\output`.
-    output: bool,
+    Output,
+    /// The text before and after a cell of a table.
+    Before,
+    After,
 }
 
 pub(crate) enum Source {
@@ -77,6 +89,19 @@ impl Input {
             Source::File(f) if f.real => Some(f),
             _ => None,
         })
+    }
+
+    /// Whether the text after a cell was read to its end, and nothing else is open.
+    pub fn is_after_done(&self) -> bool {
+        for source in self.sources.iter().rev() {
+            match source {
+                Source::List(l) if l.at < l.tokens.len() => return false,
+                Source::List(l) if l.role == Use::After => return true,
+                Source::List(_) => {}
+                Source::File(_) => return false,
+            }
+        }
+        false
     }
 
     pub fn file_mut(&mut self) -> Option<&mut File> {
@@ -144,16 +169,49 @@ fn shorten(line: &mut Vec<char>, at: usize) -> bool {
 
 impl Machine<'_> {
     pub fn push_list(&mut self, tokens: Tokens) -> Run<()> {
-        self.push_call(tokens, Rc::from([]))
+        self.push_list_as(tokens, Rc::from([]), Use::Plain, false)
+    }
+
+    /// A list whose end matters.
+    pub fn push_use(&mut self, tokens: Tokens, role: Use) -> Run<()> {
+        self.push_list_as(tokens, Rc::from([]), role, false)
     }
 
     pub fn push_call(&mut self, tokens: Tokens, arguments: Rc<[Tokens]>) -> Run<()> {
+        self.push_list_as(tokens, arguments, Use::Plain, true)
+    }
+
+    /// Takes away a list that was read to its end.
+    fn end_list(&mut self) -> Run<()> {
+        if let Some(Source::List(List {
+            role: Use::Before, ..
+        })) = self.input.sources.pop()
+        {
+            if self.braces <= crate::align::NO_CELL / 2 {
+                return Err(Stop::Fatal(
+                    "(interwoven alignment preambles are not allowed)".to_string(),
+                ));
+            }
+            self.braces = 0;
+        }
+        Ok(())
+    }
+
+    /// `drop` also ends the text before a cell, if it was read.
+    fn push_list_as(
+        &mut self,
+        tokens: Tokens,
+        arguments: Rc<[Tokens]>,
+        role: Use,
+        drop: bool,
+    ) -> Run<()> {
         // A list that is read to its end goes first, so that a macro may end with itself.
         while let Some(Source::List(l)) = self.input.sources.last() {
-            if l.at < l.tokens.len() {
+            let keep = l.role == Use::After || (l.role == Use::Before && !drop);
+            if l.at < l.tokens.len() || keep {
                 break;
             }
-            self.input.sources.pop();
+            self.end_list()?;
         }
         if self.input.sources.len() >= self.limits.depth {
             return Err(Stop::Limit("lists in each other"));
@@ -162,30 +220,32 @@ impl Machine<'_> {
             tokens,
             at: 0,
             arguments,
-            output: false,
+            role,
         };
         self.input.sources.push(Source::List(list));
         Ok(())
     }
 
-    pub fn push_output(&mut self, tokens: Tokens) -> Run<()> {
-        self.push_list(tokens)?;
-        if let Some(Source::List(list)) = self.input.sources.last_mut() {
-            list.output = true;
-        }
-        Ok(())
-    }
-
     /// Whether the text of `\output` is not read to its end.
     pub fn is_output_open(&self) -> bool {
-        let is_open =
-            |s: &Source| matches!(s, Source::List(l) if l.output && l.at < l.tokens.len());
+        let is_open = |s: &Source| matches!(s, Source::List(l) if l.role == Use::Output && l.at < l.tokens.len());
         self.input.sources.iter().rev().any(is_open)
     }
 
     /// Puts a token back, so that it is read next.
     pub fn back(&mut self, token: Token) -> Run<()> {
-        self.push_list(Rc::from([token]))
+        self.push_call(Rc::from([token]), Rc::from([]))
+    }
+
+    /// Puts a token that was read back, as if it had not been.
+    pub fn unread(&mut self, token: Token) -> Run<()> {
+        self.back(token)?;
+        if token.has_cat(cat::BEGIN) {
+            self.braces = self.braces.wrapping_sub(1);
+        } else if token.has_cat(cat::END) {
+            self.braces = self.braces.wrapping_add(1);
+        }
+        Ok(())
     }
 
     /// Puts the token that was read last back.
@@ -193,7 +253,7 @@ impl Machine<'_> {
         if self.blocked {
             return self.push_list(Rc::from([Token::control(frozen::DONT_EXPAND), self.tok]));
         }
-        self.back(self.tok)
+        self.unread(self.tok)
     }
 
     pub fn push_file(&mut self, content: Vec<u8>, real: bool, single: bool) -> Run<()> {
@@ -226,8 +286,8 @@ impl Machine<'_> {
         char::from_u32(end)
     }
 
-    /// Reads the next token into `tok` and what it stands for into `now`.
-    pub fn next(&mut self) -> Run<()> {
+    /// Reads the next token into `tok` and what it stands for into `now`, without regard to tables.
+    pub fn next_plain(&mut self) -> Run<()> {
         self.blocked = false;
         loop {
             self.step()?;
@@ -240,7 +300,7 @@ impl Machine<'_> {
                 }
                 Some(Source::List(list)) => {
                     let Some(token) = list.tokens.get(list.at).copied() else {
-                        self.input.sources.pop();
+                        self.end_list()?;
                         continue;
                     };
                     list.at += 1;
@@ -278,6 +338,11 @@ impl Machine<'_> {
             }
         } else if let Some((kind, sign)) = token.as_sign() {
             self.now = Meaning::Sign(kind, sign);
+            match kind {
+                cat::BEGIN => self.braces = self.braces.wrapping_add(1),
+                cat::END => self.braces = self.braces.wrapping_sub(1),
+                _ => {}
+            }
         }
         Ok(())
     }
@@ -425,7 +490,7 @@ impl Machine<'_> {
     fn forbidden(&mut self, outer: bool) -> Run<()> {
         let status = std::mem::replace(&mut self.status, Status::Normal);
         if outer {
-            self.back(self.tok)?;
+            self.unread(self.tok)?;
             self.tok = Token::SPACE;
             self.now = Meaning::Sign(cat::SPACE, ' ');
         }
@@ -446,6 +511,11 @@ impl Machine<'_> {
             Status::Matching => {
                 self.long = LongState::Outer;
                 ("use", Token::control(frozen::PAR))
+            }
+            Status::Aligning => {
+                self.back(Token::sign(cat::END, '}'))?;
+                self.braces = -1_000_000;
+                ("preamble", Token::control(frozen::CR))
             }
             Status::Absorbing | Status::Normal => ("text", Token::sign(cat::END, '}')),
         };

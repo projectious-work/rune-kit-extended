@@ -129,6 +129,28 @@ impl Machine<'_> {
                 view.out.push_str(&self.box_line(b));
                 self.show_list(&b.list, '.', view);
             }
+            Node::Unset(u) => {
+                let b = &u.b;
+                view.out.push_str(&format!(
+                    "\\unsetbox({}+{})x{}",
+                    scaled_text(b.height),
+                    scaled_text(b.depth),
+                    scaled_text(b.width)
+                ));
+                if u.more > 0 {
+                    view.out.push_str(&format!(" ({} columns)", u.more + 1));
+                }
+                for (word, size, order) in [
+                    ("stretch", u.stretch, u.stretch_order),
+                    ("shrink", u.shrink, u.shrink_order),
+                ] {
+                    if size != 0 {
+                        view.out
+                            .push_str(&format!(", {word} {}", size_text(size, order, "")));
+                    }
+                }
+                self.show_list(&b.list, '.', view);
+            }
             Node::Rule(r) => view.out.push_str(&format!(
                 "\\rule({}+{})x{}",
                 rule_size(r.height),
@@ -256,6 +278,7 @@ impl Machine<'_> {
                     out.extend(&l.from);
                 }
                 Node::Box(_)
+                | Node::Unset(_)
                 | Node::Insert(_)
                 | Node::Mark(..)
                 | Node::Adjust(_)

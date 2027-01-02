@@ -44,6 +44,9 @@ pub(crate) enum Meaning {
     Register(Kind, u32),
     /// A font by its number.
     Font(u16),
+    /// The end of the text after a cell, before and after it is expanded.
+    EndTemplate,
+    EndCell,
 }
 
 impl PartialEq for Meaning {
@@ -51,7 +54,9 @@ impl PartialEq for Meaning {
     fn eq(&self, other: &Meaning) -> bool {
         use Meaning as M;
         match (self, other) {
-            (M::Undefined, M::Undefined) => true,
+            (M::Undefined, M::Undefined)
+            | (M::EndTemplate, M::EndTemplate)
+            | (M::EndCell, M::EndCell) => true,
             (M::Prim(a), M::Prim(b)) => a == b,
             (M::Sign(a, x), M::Sign(b, y)) => a == b && x == y,
             (M::Char(a), M::Char(b)) | (M::MathChar(a), M::MathChar(b)) => a == b,
@@ -67,14 +72,14 @@ impl Meaning {
     /// Whether TeX replaces it by other tokens while it reads.
     pub fn is_expandable(&self) -> bool {
         match self {
-            Meaning::Undefined | Meaning::Macro(_) => true,
+            Meaning::Undefined | Meaning::Macro(_) | Meaning::EndTemplate => true,
             Meaning::Prim(p) => p.is_expandable(),
             _ => false,
         }
     }
 
     pub fn is_outer(&self) -> bool {
-        matches!(self, Meaning::Macro(m) if m.outer)
+        matches!(self, Meaning::EndTemplate) || matches!(self, Meaning::Macro(m) if m.outer)
     }
 
     pub fn is(&self, prim: Prim) -> bool {

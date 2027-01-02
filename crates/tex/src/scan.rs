@@ -377,6 +377,11 @@ impl Machine<'_> {
 
     fn scan_sign_constant(&mut self) -> Run<i32> {
         self.next()?;
+        match self.now {
+            Meaning::Sign(cat::BEGIN, _) if self.tok.as_control().is_none() => self.braces -= 1,
+            Meaning::Sign(cat::END, _) if self.tok.as_control().is_none() => self.braces += 1,
+            _ => {}
+        }
         let sign = match (self.tok.as_sign(), self.tok.as_control()) {
             (Some((_, c)), _) => Some(c),
             (_, Some(cs)) => self.names.get(cs).and_then(crate::token::Name::single),

@@ -199,6 +199,7 @@ pub(crate) mod at {
     pub const RIGHTSKIP: u32 = REGISTERS + 8;
     pub const TOPSKIP: u32 = REGISTERS + 9;
     pub const SPLITTOPSKIP: u32 = REGISTERS + 10;
+    pub const TABSKIP: u32 = REGISTERS + 11;
     pub const SPACESKIP: u32 = REGISTERS + 12;
     pub const XSPACESKIP: u32 = REGISTERS + 13;
     pub const PARFILLSKIP: u32 = REGISTERS + 14;
@@ -206,6 +207,7 @@ pub(crate) mod at {
     pub const EVERYPAR: u32 = REGISTERS + 1;
     pub const EVERYHBOX: u32 = REGISTERS + 4;
     pub const EVERYVBOX: u32 = REGISTERS + 5;
+    pub const EVERYCR: u32 = REGISTERS + 7;
     pub const EVERY_EOF: u32 = REGISTERS + 9;
     /// The font, which has no name as a parameter but belongs to a group like one.
     pub const FONT: u32 = REGISTERS + 100;

@@ -46,12 +46,33 @@ pub(crate) fn badness(t: Scaled, s: Scaled) -> i32 {
 
 /// How much the spaces of a list can change, for each order of infinity.
 #[derive(Clone, Copy, Debug, Default)]
-struct Totals {
+pub(crate) struct Totals {
     stretch: [i32; 4],
     shrink: [i32; 4],
 }
 
 impl Totals {
+    pub fn of(list: &[Node]) -> Totals {
+        let mut totals = Totals::default();
+        for node in list {
+            if let Node::Glue(glue, _) = node {
+                totals.add(glue);
+            }
+        }
+        totals
+    }
+
+    /// How far it stretches, with the highest order of infinity.
+    pub fn stretch(&self) -> (Scaled, u8) {
+        let order = highest(&self.stretch);
+        (self.stretch[usize::from(order)], order)
+    }
+
+    pub fn shrink(&self) -> (Scaled, u8) {
+        let order = highest(&self.shrink);
+        (self.shrink[usize::from(order)], order)
+    }
+
     fn add(&mut self, glue: &crate::arith::Glue) {
         let s = &mut self.stretch[usize::from(glue.stretch_order)];
         *s = s.wrapping_add(glue.stretch);
@@ -91,6 +112,7 @@ impl Machine<'_> {
             Node::Char(f, c) => self.extent(*f, *c).width,
             Node::Ligature(l) => self.extent(l.font, l.sign).width,
             Node::Box(b) => b.width,
+            Node::Unset(u) => u.b.width,
             Node::Rule(r) => r.width.max(0),
             Node::Kern(w, _) => *w,
             _ => 0,
@@ -108,6 +130,7 @@ impl Machine<'_> {
                 (e.width, e.height, e.depth)
             }
             Node::Box(b) => (b.width, b.height - b.shift, b.depth + b.shift),
+            Node::Unset(u) => (u.b.width, u.b.height, u.b.depth),
             Node::Rule(r) => (r.width, rule_or_zero(r.height), rule_or_zero(r.depth)),
             Node::Kern(w, _) => (*w, 0, 0),
             _ => (0, 0, 0),
@@ -174,6 +197,11 @@ impl Machine<'_> {
                     total = total.wrapping_add(d.wrapping_add(inner.height));
                     d = inner.depth;
                     inner_width = inner.width.wrapping_add(inner.shift);
+                }
+                Node::Unset(u) => {
+                    total = total.wrapping_add(d.wrapping_add(u.b.height));
+                    d = u.b.depth;
+                    inner_width = u.b.width;
                 }
                 Node::Rule(r) => {
                     total = total.wrapping_add(d.wrapping_add(r.height));
@@ -279,7 +307,11 @@ impl Machine<'_> {
             let fuzz = if b.vertical { at::VFUZZ } else { at::HFUZZ };
             if over - total > self.values.dimen(fuzz) || limit < 100 {
                 let rule = self.values.dimen(at::OVERFULLRULE);
-                if !b.vertical && rule > 0 && over - total > self.values.dimen(fuzz) {
+                if !b.vertical
+                    && self.packing.is_none_or(|l| l > 0)
+                    && rule > 0
+                    && over - total > self.values.dimen(fuzz)
+                {
                     b.list.push(Node::Rule(crate::node::Rule {
                         width: rule,
                         height: RUNNING,
@@ -329,6 +361,7 @@ impl Machine<'_> {
         let line = self.line_number();
         text.push_str(&match self.packing {
             _ if self.page.active => ") has occurred while \\output is active".to_string(),
+            Some(from) if from <= 0 => format!(") in alignment at lines {}--{line}", -from),
             Some(from) if !b.vertical => format!(") in paragraph at lines {from}--{line}"),
             _ => format!(") detected at line {line}"),
         });
@@ -349,6 +382,7 @@ fn nested(node: &Node) -> u32 {
     let most = |list: &[Node]| list.iter().map(nested).max().unwrap_or(0);
     match node {
         Node::Box(b) => b.nested,
+        Node::Unset(u) => u.b.nested,
         Node::Adjust(list) => 1 + most(list),
         Node::Insert(i) => 1 + most(&i.list),
         Node::Glue(_, GlueKind::Leaders(_, inner)) => 1 + nested(inner),

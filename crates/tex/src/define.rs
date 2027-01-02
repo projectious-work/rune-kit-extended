@@ -24,8 +24,9 @@ impl Machine<'_> {
         if self.now.is_sign(cat::BEGIN) {
             return Ok(());
         }
-        self.error("Missing { inserted")?;
-        self.back_input()
+        self.back_input()?;
+        self.braces = self.braces.wrapping_add(1);
+        self.error("Missing { inserted")
     }
 
     /// A text in braces, without them; expanded if asked for.
@@ -123,6 +124,7 @@ impl Machine<'_> {
             match kind {
                 cat::BEGIN => return Ok((out, count, None)),
                 cat::END => {
+                    self.braces = self.braces.wrapping_add(1);
                     self.error("Missing { inserted")?;
                     return Ok((out, count, None));
                 }

@@ -77,6 +77,19 @@ pub(crate) struct Ligature {
     pub right: bool,
 }
 
+/// A cell or a row of a table, as long as the widths of the columns are not known.
+#[derive(Clone, Debug)]
+pub(crate) struct Unset {
+    pub b: BoxNode,
+    /// How many more columns than one it spans.
+    pub more: usize,
+    /// How much its spaces can change, with the highest order of infinity.
+    pub stretch: Scaled,
+    pub shrink: Scaled,
+    pub stretch_order: u8,
+    pub shrink_order: u8,
+}
+
 /// A place where a word may be broken.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Discretionary {
@@ -116,6 +129,7 @@ pub(crate) enum Node {
     Char(FontId, char),
     Ligature(Box<Ligature>),
     Box(Rc<BoxNode>),
+    Unset(Box<Unset>),
     Rule(Rule),
     Insert(Box<Insertion>),
     Mark(u32, Tokens),
@@ -152,6 +166,7 @@ impl Node {
             Node::Glue(..) => 11,
             Node::Kern(..) => 12,
             Node::Penalty(_) => 13,
+            Node::Unset(_) => 14,
         }
     }
 }

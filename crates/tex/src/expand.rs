@@ -38,6 +38,7 @@ impl Machine<'_> {
             Meaning::Macro(m) => self.call(&m),
             Meaning::Prim(p) if p.is_condition() => self.condition(p, false),
             Meaning::Prim(p) => self.expand_prim(p),
+            Meaning::EndTemplate => self.back(Token::control(frozen::END_CELL)),
             _ => self.error("Undefined control sequence"),
         }
     }
@@ -306,6 +307,10 @@ impl Machine<'_> {
                 self.error(&format!("Use of {name} doesn't match its definition"))?;
                 return Ok(None);
             }
+            if want.has_cat(cat::BEGIN) {
+                // The macro gives the brace back.
+                self.braces = self.braces.wrapping_sub(1);
+            }
         }
         let mut arguments = Vec::new();
         for end in parts {
@@ -338,6 +343,7 @@ impl Machine<'_> {
     /// A `}` where an argument should be: the argument ends with the paragraph.
     fn extra_end(&mut self, name: Cs) -> Run<()> {
         self.back_input()?;
+        self.braces = self.braces.wrapping_add(1);
         self.back(Token::control(frozen::PAR))?;
         self.long = LongState::Call;
         let name = self.cs_text(name);
@@ -346,10 +352,11 @@ impl Machine<'_> {
 
     /// Reads the rest of a group into `out`, with its `}`. False if it broke off.
     fn rest_of_group(&mut self, name: Cs, out: &mut Vec<Token>) -> Run<bool> {
-        let mut depth = 1_u32;
+        let mut depth = 1;
         while depth > 0 {
             self.next()?;
             if self.ends_early(name)? {
+                self.braces = self.braces.wrapping_sub(depth);
                 return Ok(false);
             }
             if self.tok.has_cat(cat::BEGIN) {
@@ -403,6 +410,9 @@ impl Machine<'_> {
             if Some(&token) == end.last() {
                 let rest = &end[..end.len() - 1];
                 if out[since..].ends_with(rest) {
+                    if token.has_cat(cat::BEGIN) {
+                        self.braces = self.braces.wrapping_sub(1);
+                    }
                     out.truncate(out.len() - rest.len());
                     let whole = groups == 1 && since == out.len() && out[0].has_cat(cat::BEGIN);
                     if whole && self.is_one_group(&out) {

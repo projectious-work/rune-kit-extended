@@ -41,6 +41,8 @@ impl Machine<'_> {
                 return Ok(());
             }
             Meaning::Sign(cat::LETTER | cat::OTHER, c) => c,
+            Meaning::Sign(cat::TAB, _) => return self.misplaced_cell_end(),
+            Meaning::EndCell => return self.end_cell(),
             Meaning::Sign(cat::PARAM, _) => return self.illegal_case(),
             Meaning::Char(c) => char::from_u32(c).unwrap_or('\0'),
             Meaning::Prim(p) => {
@@ -159,7 +161,7 @@ impl Machine<'_> {
             _ => {}
         }
         if let Some(token) = self.after_assignment.take() {
-            self.back(token)?;
+            self.unread(token)?;
         }
         Ok(())
     }
@@ -316,7 +318,7 @@ impl Machine<'_> {
             let first = self.tok;
             self.next()?;
             self.back_input()?;
-            self.back(first)?;
+            self.unread(first)?;
         }
         let meaning = self.now.clone();
         self.values.set_cs(cs, meaning, global);
@@ -680,6 +682,7 @@ impl Machine<'_> {
         let slot = usize::try_from(n).ok().filter(|n| *n < 16);
         let mut out = Vec::new();
         let mut depth = 0_i32;
+        let braces = std::mem::replace(&mut self.braces, crate::align::NO_CELL);
         loop {
             let file = slot.and_then(|n| self.streams.input.get_mut(n)?.as_mut());
             let Some(file) = file else {
@@ -699,6 +702,7 @@ impl Machine<'_> {
                         self.about = about;
                         let name = self.escape();
                         self.error(&format!("File ended within {name}read"))?;
+                        self.braces = braces;
                         return Ok(Vec::new());
                     }
                     String::new()
@@ -707,6 +711,7 @@ impl Machine<'_> {
             self.push_file(text.into_bytes(), false, true)?;
             if raw {
                 out.extend(self.raw_line());
+                self.braces = braces;
                 return Ok(out);
             }
             loop {
@@ -729,6 +734,7 @@ impl Machine<'_> {
             }
             self.input.sources.pop();
             if depth == 0 {
+                self.braces = braces;
                 return Ok(out);
             }
         }

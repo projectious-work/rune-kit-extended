@@ -110,10 +110,11 @@ impl Machine<'_> {
 
     /// Adds a box to a vertical list, with the space between lines before it.
     pub fn append_to_vlist(&mut self, node: Node) -> Run<()> {
-        let Node::Box(b) = &node else {
-            return self.append(node);
+        let (height, depth) = match &node {
+            Node::Box(b) => (b.height, b.depth),
+            Node::Unset(u) => (u.b.height, u.b.depth),
+            _ => return self.append(node),
         };
-        let (height, depth) = (b.height, b.depth);
         if self.cur.depth > IGNORE_DEPTH {
             let base = self.values.glue(Kind::Glue, at::BASELINESKIP);
             let d = base.width.wrapping_sub(self.cur.depth).wrapping_sub(height);

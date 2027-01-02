@@ -1,5 +1,6 @@
 //! The state of a run, in one place, and the changes that a group takes back at its end.
 
+use crate::align::Align;
 use crate::arith::{Glue, Scaled};
 use crate::condition::Condition;
 use crate::font::Font;
@@ -37,6 +38,9 @@ pub(crate) enum Group {
     AdjustedHBox,
     VBox,
     VTop,
+    /// `\halign` and `\valign`, and each of their cells
+    Align,
+    NoAlign,
     /// `\output`
     Output,
     Discretionary,
@@ -55,6 +59,8 @@ impl Group {
             Group::AdjustedHBox => 3,
             Group::VBox => 4,
             Group::VTop => 5,
+            Group::Align => 6,
+            Group::NoAlign => 7,
             Group::Output => 8,
             Group::Discretionary => 10,
             Group::Insert => 11,
@@ -448,6 +454,10 @@ pub(crate) struct Machine<'h> {
     pub pending: Vec<Pending>,
     pub fonts: Vec<Font>,
     pub hyphens: Hyphens,
+    /// The tables that are open.
+    pub aligns: Vec<Align>,
+    /// How many more `{` than `}` were read in the cell: 0 where it can end.
+    pub braces: i32,
     pub page: Page,
     /// Whether boxes of the wrong size are not reported.
     pub quiet: bool,
@@ -491,6 +501,8 @@ impl<'h> Machine<'h> {
             pending: Vec::new(),
             fonts: Vec::new(),
             hyphens: Hyphens::default(),
+            aligns: Vec::new(),
+            braces: crate::align::NO_CELL,
             page: Page::default(),
             quiet: false,
             badness: 0,
@@ -541,8 +553,15 @@ impl<'h> Machine<'h> {
             (frozen::RELAX, Prim::Relax),
             (frozen::FI, Prim::Fi),
             (frozen::END_GROUP, Prim::EndGroup),
+            (frozen::CR, Prim::Cr),
         ] {
             self.values.set_cs(cs, Meaning::Prim(prim), true);
+        }
+        for (cs, meaning) in [
+            (frozen::END_TEMPLATE, Meaning::EndTemplate),
+            (frozen::END_CELL, Meaning::EndCell),
+        ] {
+            self.values.set_cs(cs, meaning, true);
         }
         let null = self.names.frozen("nullfont");
         self.fonts.push(Font::null(null));

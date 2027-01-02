@@ -1,0 +1,56 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\@=11
+\tracingonline=0 \showboxbreadth=10000 \showboxdepth=1000 \newlinechar=10
+\hsize=200pt \parindent=20pt \tolerance=200 \pretolerance=100 \hbadness=1000 \vbadness=1000 \hfuzz=.1pt
+\linepenalty=10 \hyphenpenalty=50 \exhyphenpenalty=50 \doublehyphendemerits=10000 \finalhyphendemerits=5000 \adjdemerits=10000
+\clubpenalty=150 \widowpenalty=150 \brokenpenalty=100 \uchyph=1 \lefthyphenmin=2 \righthyphenmin=3 \maxdepth=4pt
+\baselineskip=12pt \lineskip=1pt \parskip=0pt plus 1pt \parfillskip=0pt plus 1fil \tracinglostchars=1 \boxmaxdepth=16383.99999pt
+\def\W#1{\immediate\write16{R:#1}}
+\font\tenrm=cmr10 \font\tenit=cmti10 \tenrm
+\catcode`\&=4 \vsize=2000pt \def\amp{&}\def\two#1&#2;{[#2]&[#1]}\def\br{\iffalse{\fi}}\def\bl{{\ifnum0=`}\fi}
+\setbox1=\vbox{\halign{&\tenit #\cr \omit &\hbox{dogs}\hfil {\tenit people}&arunning fox over\cr\noalign{\hrule} \vrule \vrule &\vadjust{\hbox{v}}&&\vadjust{\hbox{v}}\vadjust{\hbox{v}}\span \omit \ifnum1=1 yes\else no & \fi \cr brown brown quickjumps from a&&a&\omit \halign{&\tenit #\cr \omit \hfil \vadjust{\hbox{v}}\cr
+\hbox{towns}&&\vadjust{\hbox{v}}&a overrunning\crcr }over running\amp \hbox{lazy}\cr }}\showbox1
+\setbox1=\vbox{\valign{\tabskip=0pt plus 3pt minus 1pt\vfil#&\hbox{u}#&#\hbox{v}\tabskip=4pt plus 2fil minus 1pt&\vfil#\tabskip=4pt plus 3pt minus 1pt\cr \omit \amp \hrule away fox quick\vskip 2pt plus 1pt minus 3pt \span \vfil \\cr\noalign{\vrule} \mark{x}\hbox{people}&\hrule \ifnum1=1 yes\else no & \fi \cr
+{\tenit lazy}&\span \vfil \cr\crcr }}\showbox1
+\setbox1=\hbox{\halign{\tenit #\cr {\tenit running}fox people\cr\noalign{\vskip3pt} \cr
+\cr }}\showbox1
+\setbox1=\vbox{\valign{\hsize=40pt #&#&\span\iftrue \hbox{u}#\fi\cr \hbox{jumps}\cr \ifnum1=1 yes\else no & \fi &\omit \vskip 6pt plus 0pt minus 1pt \hbox{from}&\vskip 1pt plus 4pt minus 3pt running jumps{\tenit over}\cr\noalign{\hskip3pt}
+}}\showbox1
+\setbox1=\vbox{\valign{\span\iftrue \hsize=40pt #\fi&\vfil#&\hsize=40pt #\cr \omit \hbox{quick}\vskip 1pt plus 2pt minus 0pt from running\cr
+}}\showbox1
+\setbox1=\vbox{\valign to 263pt{\tabskip=1pt plus 1pt minus 0pt\hbox{u}#&#\hbox{v}\tabskip=4pt plus 0fil minus 0pt\cr \cr\noalign{\vrule} }}\showbox1
+\setbox1=\vbox{\valign to 40pt{\tabskip=6pt plus 2pt minus 3pt\hbox{u}#&\hbox{u}#\tabskip=3pt plus 0fil minus 3pt\cr \halign spread 28pt{#\hfil&#\hfil\tabskip=9pt plus 5pt minus 1pt&{#}\cr &\omit \vrule running&\cr \span \\halign{&\span\iftrue #\fi&#&#&#\hfil\cr \hfil &\ifnum1=1 yes\else no & \fi lazy from jumps\amp away brown quick\span \vrule \ifnum1=1 yes\else no & \fi \span \hbox{lazy}\hfil \vadjust{\hbox{v}}\crcr runningpeople people running&\vrule &\omit \ifnum1=1 yes\else no & \fi lazy dogs\hfil &\omit towns from foxaway dogs from\crcr }over\cr
+}\ifnum1=1 yes\else no & \fi \cr\noalign{\hskip3pt} }}\showbox1
+\setbox1=\vbox{\valign{\tabskip=5pt plus 4fil minus 1pt\vfil#&#\tabskip=8pt plus 0pt minus 3pt\cr \amp \omit \valign spread 10pt{#&#\cr a townsbrown over\cr \hbox{away}&\vskip 7pt plus 2pt minus 2pt \mark{x}\cr\noalign{\hskip3pt}
+\omit dogs a&\omit \mark{x}\vskip 9pt plus 1pt minus 2pt \cr \crcr
+}running from dogs\cr\noalign{\vrule}
+\omit \ifnum1=1 yes\else no & \fi dogs lazy\cr
+}}\showbox1
+\begingroup text \halign{#&#\hfil\cr &\omit \hfil \cr
+\span {\tenit quick}\cr\crcr
+\vrule \vrule \cr\noalign{words in a paragraph here}
+\vrule \vrule \crcr
+}\par\\endgroup
+\everycr{\noalign{\relax}}
+\setbox1=\vbox{\valign{\tabskip=9pt plus 2pt minus 2pt&#\cr \vfil \mark{x}\amp running\amp \vfil \cr
+&\ifnum1=1 yes\else no & \fi dogs from\cr\noalign{\vrule}
+}}\showbox1
+\everycr{}
+\valign spread -6pt{\tabskip=4pt plus 3pt minus 2pt#&\vfil#\cr \hrule &\\cr
+\cr\crcr }\W{\the\prevdepth}
+\begingroup text \valign{\tabskip=8pt plus 4pt minus 0pt\hbox{u}#&\span\iftrue \vfil#\fi&#\vfil\cr \ifnum1=1 yes\else no & \fi &\cr\noalign{\hskip3pt}
+peopledogs fox&\cr\crcr
+\omit \running dogs&\cr\crcr \amp dogspeople running jumps\hbox{jumps}\cr people away towns&fox&people jumps\hbox{people}\ifnum1=1 yes\else no & \fi \cr
+}\par\\endgroup
+\overfullrule=5pt
+\setbox1=\vbox{\halign{#\tabskip=0pt plus 2pt minus 1pt&&#\hfil&{#}\tabskip=8pt plus 5pt minus 2pt&\tenit #\cr \amp a peoplejumps{\tenit away}&running towns away\span over from from\amp \vrule quick from over&\&brown over\cr \hskip 9pt plus 5pt minus 1pt \span \halign{\tabskip=2pt plus 0pt minus 2pt\hfil#\hfil&\vrule#\tabskip=6pt plus 4pt minus 0pt\cr fox\\cr &\\vadjust{\hbox{v}}\cr\noalign{\penalty7 } }from over\hskip 8pt plus 0pt minus 0pt &\omit away\hbox{away}&{\tenit away}&\ifnum1=1 yes\else no & \fi \hskip 3pt plus 2pt minus 0pt &\halign{\tabskip=6pt plus 1fil minus 1pt\hfil#\hfil&\hfil#\hfil\cr running quick\cr }{\tenit over}\hskip 2pt plus 5pt minus 1pt &\ifnum1=1 yes\else no & \fi \ifnum1=1 yes\else no & \fi \halign to 73pt{\vrule#&\tenit #\tabskip=6pt plus 1pt minus 2pt&#\tabskip=9pt plus 4pt minus 1pt\cr towns over over\hskip 5pt plus 3pt minus 3pt \cr\noalign{\hrule}
+from quick from\span \amp \crcr &away from townslazy from people\cr\crcr
+\omit \cr towns a\hbox{people}\cr
+}\span \ifnum1=1 yes\else no & \fi \cr\crcr
+&a jumps&\vrule &\span &people over\cr\noalign{\penalty7 }
+}}\showbox1
+\overfullrule=5pt
+\begingroup text \halign{\hfil#\tabskip=0pt plus 1pt minus 0pt\cr \hbox{fox}\cr\noalign{words in a paragraph here}
+\omit brown\crcr
+\cr\crcr
+\crcr }\par\\endgroup
+\\showlists\end

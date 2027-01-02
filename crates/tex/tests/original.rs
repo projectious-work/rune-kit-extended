@@ -90,7 +90,20 @@ macro_rules! cases {
     )*};
 }
 
-cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages);
+cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages tables);
+
+#[test]
+fn broken_tables() {
+    let outcome = start(
+        include_str!("cases/broken-tables.tex"),
+        "broken",
+        Limits::default(),
+    );
+    assert_eq!(
+        chosen(&outcome.log),
+        include_str!("cases/broken-tables.expected")
+    );
+}
 
 const BRACES: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\#=6 ";
 

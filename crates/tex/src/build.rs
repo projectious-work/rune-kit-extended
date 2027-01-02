@@ -78,6 +78,7 @@ impl Machine<'_> {
             None => self.error("Too many }'s"),
             Some(Group::Simple) => self.end_level(),
             Some(Group::SemiSimple) => {
+                self.braces = self.braces.wrapping_add(1);
                 let escape = self.escape();
                 self.error(&format!("Extra }}, or forgotten {escape}endgroup"))
             }
@@ -92,11 +93,13 @@ impl Machine<'_> {
             }
             Some(Group::Discretionary) => self.next_part(),
             Some(Group::Insert) => self.end_insert(),
+            Some(Group::Align) => self.missing_row_end(),
+            Some(Group::NoAlign) => self.end_no_align(),
             Some(Group::Output) => self.end_output(),
         }
     }
 
-    fn begin_everything(&mut self, index: u32) -> Run<()> {
+    pub fn begin_everything(&mut self, index: u32) -> Run<()> {
         match self.values.toks(index) {
             Some(tokens) => self.push_list(tokens),
             None => Ok(()),
@@ -122,15 +125,20 @@ impl Machine<'_> {
         }
     }
 
-    /// `to 3cm` or `spread 3cm` and the brace.
-    fn scan_spec(&mut self, group: Group, purpose: Purpose) -> Run<()> {
-        let spec = if self.keyword("to")? {
+    /// `to 3cm` or `spread 3cm`
+    pub fn scan_size_spec(&mut self) -> Run<Spec> {
+        Ok(if self.keyword("to")? {
             Spec::Exactly(self.scan_dimen()?)
         } else if self.keyword("spread")? {
             Spec::Spread(self.scan_dimen()?)
         } else {
             Spec::NATURAL
-        };
+        })
+    }
+
+    /// The size and the brace.
+    fn scan_spec(&mut self, group: Group, purpose: Purpose) -> Run<()> {
+        let spec = self.scan_size_spec()?;
         self.pending.push(Pending::Box(purpose, spec));
         self.values.open(group)?;
         self.scan_left_brace()
@@ -349,7 +357,7 @@ impl Machine<'_> {
         Ok(())
     }
 
-    fn build_if_on_page(&mut self) -> Run<()> {
+    pub fn build_if_on_page(&mut self) -> Run<()> {
         if self.is_on_page() {
             self.build_page()?;
         }
@@ -754,6 +762,9 @@ impl Machine<'_> {
                 let back = matches!(prim, Prim::MoveLeft | Prim::Raise);
                 self.scan_box(Purpose::Append(if back { -size } else { size }))?;
             }
+            Prim::HAlign | Prim::VAlign => self.begin_align(prim)?,
+            Prim::Span | Prim::Cr | Prim::CrCr => self.misplaced_cell_end()?,
+            Prim::NoAlign | Prim::Omit => self.misplaced()?,
             Prim::ShipOut => self.scan_box(Purpose::ShipOut)?,
             Prim::Leaders => self.scan_box(Purpose::Leaders(LeaderKind::Aligned))?,
             Prim::CLeaders => self.scan_box(Purpose::Leaders(LeaderKind::Centered))?,
@@ -798,6 +809,10 @@ impl Machine<'_> {
                 if vertical {
                     self.normal_paragraph();
                 } else {
+                    if self.braces < 0 {
+                        // Tries to end what an open cell forgot.
+                        self.off_save()?;
+                    }
                     self.end_paragraph()?;
                 }
                 self.build_if_on_page()?;
