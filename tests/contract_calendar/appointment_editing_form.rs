@@ -1,13 +1,15 @@
 //! `appointment-editing@v2`: the form (J3).
 
-use rune_kit_extended::model::schedule::{Answer, Appointment, Ends, Repeat, Schedule, When};
-use rune_kit_extended::model::time::Zone;
+use rune_kit_extended::model::schedule::{
+    Answer, Appointment, Busy, Ends, Repeat, Repeats, Rule, Schedule, When,
+};
+use rune_kit_extended::model::time::{Weekday, Zone};
 use rune_kit_extended::rune::{Key, Mods, Runtime};
 
-use crate::appointment_editing_menu::desk;
+use crate::appointment_editing_menu::{desk, menu_of};
 use crate::bench::{
-    can_use, control, instant, mark, name, press_at, press_on, shows, shows_mark, texts,
-    use_control,
+    can_use, control, instant, is_seen, mark, name, named, press_at, press_on, shows, shows_mark,
+    texts, use_control,
 };
 use crate::desk::{
     Desk, THURSDAY, TUESDAY, WEDNESDAY, card, cards, choose, daily, days, guest, open, repeating,
@@ -49,6 +51,32 @@ fn saved(rt: &mut Runtime<Desk>) -> Appointment {
     assert_eq!(rt.state.edits(), 1, "{:#?}", texts(rt));
     assert!(!rt.state.state.is_editing());
     rt.state.state.schedule().appointments()[0].clone()
+}
+
+/// Opens the form for all dates of an appointment that repeats, at its first date.
+fn form_of_all(appointment: Appointment) -> Runtime<Desk> {
+    let title = appointment.title().to_owned();
+    let mut rt = open(desk(vec![appointment]));
+    let first = cards(&rt, &title)[0].clone();
+    press_on(&mut rt, &first);
+    press(&mut rt, Key::Enter);
+    use_control(&mut rt, &["all_dates"]);
+    assert!(rt.state.state.is_editing(), "the form does not open");
+    rt.state.events.clear();
+    rt
+}
+
+/// Chooses a value of a field, whose values stand there or in its list: the first with these words.
+fn pick(rt: &mut Runtime<Desk>, field: &str, words: &[&str]) {
+    let there = |rt: &Runtime<Desk>| {
+        let all = named(rt, words).into_iter().filter(is_seen);
+        all.min_by(|a, b| a.rect[3].total_cmp(&b.rect[3]))
+    };
+    if there(rt).is_none() {
+        use_control(rt, &[field]);
+    }
+    let value = there(rt).unwrap_or_else(|| panic!("no {words:?} in {:#?}", texts(rt)));
+    press_on(rt, &value);
 }
 
 /// Changes a part of a date or time by the arrow keys: Up adds one to the part with the focus.
@@ -142,6 +170,30 @@ fn ape020_boxes_and_lists_of_the_form() {
     assert_eq!(saved(&mut rt).when(), days(TUESDAY, WEDNESDAY));
 }
 
+/// `APE-020`: how the time is shown, the reminder and the category are changed here, each alone.
+#[test]
+fn ape020_show_as_reminder_and_category_are_saved() {
+    let tentative = mark("tentative");
+    let before = mark("minutes_before");
+    for (field, words, expected) in [
+        (
+            "show_as",
+            vec![tentative.as_str()],
+            one().busy(Busy::Tentative),
+        ),
+        (
+            "reminder",
+            vec!["10", before.as_str()],
+            one().reminder(Some(10)),
+        ),
+        ("category", vec!["Family"], one().color(1)),
+    ] {
+        let mut rt = form_of(one());
+        pick(&mut rt, field, &words);
+        assert_eq!(saved(&mut rt), expected, "{field}");
+    }
+}
+
 /// `APE-021`: an hour later at the start, the end keeps its distance of two hours.
 #[test]
 fn ape021_the_end_keeps_its_distance() {
@@ -194,16 +246,7 @@ fn ape021_an_end_at_midnight_is_the_end_of_the_day_before() {
 fn ape022_the_form_names_the_zone_of_the_rule() {
     let zone = Zone::new("America/New_York").unwrap();
     let far = one().repeating(Repeat::new(daily().ends(Ends::After(3)), zone));
-    let begin = |appointment: Appointment| {
-        let mut rt = open(desk(vec![appointment]));
-        let first = cards(&rt, "#One")[0].clone();
-        press_on(&mut rt, &first);
-        press(&mut rt, Key::Enter);
-        use_control(&mut rt, &["all_dates"]);
-        rt.state.events.clear();
-        rt
-    };
-    let mut rt = begin(far.clone());
+    let mut rt = form_of_all(far.clone());
     assert!(
         shows(&rt, "New_York") || shows(&rt, "New York"),
         "{:#?}",
@@ -211,7 +254,7 @@ fn ape022_the_form_names_the_zone_of_the_rule() {
     );
     fill(&mut rt, "title", "#Far");
     assert_eq!(saved(&mut rt), far.titled("#Far"));
-    let near = begin(repeating(one(), daily().ends(Ends::After(3))));
+    let near = form_of_all(repeating(one(), daily().ends(Ends::After(3))));
     assert!(!shows(&near, "Berlin"));
     assert!(!shows_mark(&near, &["zone_of"]));
 }
@@ -241,8 +284,21 @@ fn ape023_a_missing_date_is_said() {
     assert!(shows_mark(&rt, &["no_date"]), "{:#?}", texts(&rt));
 }
 
-/// `APE-024`, J3.3: the form gives an appointment a rule; for a single date of one that repeats it
-/// has none to set.
+/// `APE-023`: a rule for Tuesdays does not fit another day, a month or a year later it is no Tuesday
+/// either: the form stays open and says so.
+#[test]
+fn ape023_a_rule_that_does_not_fit_the_date_is_said() {
+    let tuesdays = Rule::new(Repeats::Weekly(vec![Weekday::Tuesday]));
+    let mut rt = form_of_all(repeating(one(), tuesdays));
+    step(&mut rt, "start_date", &Key::Up);
+    use_control(&mut rt, &["save"]);
+    assert_eq!(rt.state.edits(), 0);
+    assert!(rt.state.state.is_editing());
+    assert!(shows_mark(&rt, &["bad_rule"]), "{:#?}", texts(&rt));
+}
+
+/// `APE-024`, J3.3: the form gives an appointment a rule and changes the one of all dates; for a
+/// single date of one that repeats it has none to set.
 #[test]
 fn ape024_the_form_sets_the_rule() {
     let mut rt = form_of(one());
@@ -252,10 +308,16 @@ fn ape024_the_form_sets_the_rule() {
     use_control(&mut rt, &["daily"]);
     let after = saved(&mut rt);
     let rule = after.repeat().expect("no rule").rule().clone();
-    assert_eq!(
-        *rule.repeats(),
-        rune_kit_extended::model::schedule::Repeats::Daily
-    );
+    assert_eq!(*rule.repeats(), Repeats::Daily);
+
+    let mut rt = form_of_all(repeating(one(), daily().ends(Ends::After(3))));
+    if control(&rt, "weekly").is_none() {
+        use_control(&mut rt, &["repeat", "daily"]);
+    }
+    use_control(&mut rt, &["weekly"]);
+    let after = saved(&mut rt);
+    let rule = after.repeat().expect("no rule").rule().clone();
+    assert_eq!(*rule.repeats(), Repeats::Weekly(vec![Weekday::Tuesday]));
 
     let mut rt = open(desk(vec![repeating(one(), daily().ends(Ends::After(3)))]));
     let first = cards(&rt, "#One")[0].clone();
@@ -263,6 +325,9 @@ fn ape024_the_form_sets_the_rule() {
     press(&mut rt, Key::Enter);
     use_control(&mut rt, &["this_date"]);
     assert!(rt.state.state.is_editing());
+    if can_use(&rt, "repeat") {
+        use_control(&mut rt, &["repeat"]);
+    }
     for field in ["daily", "weekly", "monthly", "yearly"] {
         assert!(!can_use(&rt, field), "{field}");
     }
@@ -371,6 +436,40 @@ fn ape029_a_very_long_text_stays_as_it_is() {
         type_text(&mut rt, "x");
     }
     assert_eq!(saved(&mut rt), before.place("Harbor"));
+}
+
+/// `APE-029`: a text that makes the form take too long is taken back: the note stays as it was before
+/// this change, and the form can still be saved.
+#[test]
+fn ape029_a_change_that_is_too_long_is_taken_back() {
+    let before = one().note("Bring cake");
+    let mut rt = form_of(before.clone());
+    let note = control(&rt, "note").unwrap();
+    press_on(&mut rt, &note);
+    // As long as the note that `ape029_a_very_long_text_stays_as_it_is` takes, in one piece as a
+    // paste gives it.
+    press(&mut rt, Key::Text("All about the trip. ".repeat(50_000)));
+    fill(&mut rt, "place", "Harbor");
+    assert_eq!(saved(&mut rt), before.place("Harbor"));
+}
+
+/// `APE-009`: a form that is refused after the user has made another change does not open again; the
+/// reason is shown.
+#[test]
+fn ape009_a_refused_form_stays_closed_after_a_later_change() {
+    let mut rt = form_of(one());
+    rt.state.obeys = false;
+    fill(&mut rt, "title", "#Typed");
+    use_control(&mut rt, &["save"]);
+    assert_eq!(rt.state.edits(), 1);
+    menu_of(&mut rt, "#One");
+    use_control(&mut rt, &["private"]);
+    assert_eq!(rt.state.edits(), 1, "the later change is reported");
+    rt.state.state.refuse("The hall is closed");
+    settle(&mut rt);
+    assert!(!rt.state.state.is_editing());
+    assert!(shows(&rt, "The hall is closed"), "{:#?}", texts(&rt));
+    assert_eq!(rt.state.state.schedule().appointments()[0], one());
 }
 
 /// `APE-009`, J1.4: a refused form opens again with the reason and what was typed, but not when its

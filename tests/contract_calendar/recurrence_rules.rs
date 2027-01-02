@@ -221,6 +221,15 @@ fn rec005_rules_are_read_and_written() {
         assert_eq!(parts(&rule.to_string()), parts(text));
         assert_eq!(read(&rule.to_string()), Ok(rule));
     }
+    // The last day of a rule: read for whole days, and read again as it was written.
+    let until = daily().ends(Ends::On(day(THURSDAY)));
+    let whole = days(TUESDAY, WEDNESDAY);
+    let text = "FREQ=DAILY;UNTIL=20260305";
+    assert_eq!(Rule::parse(text, &whole, &berlin()).as_ref(), Ok(&until));
+    let written = until.to_string();
+    assert!(written.contains("UNTIL=20260305"), "{written}");
+    assert_eq!(Rule::parse(&written, &whole, &berlin()), Ok(until));
+
     let last = Repeats::MonthlyOn {
         nth: -1,
         weekday: Weekday::Tuesday,

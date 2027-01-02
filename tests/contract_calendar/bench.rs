@@ -30,6 +30,19 @@ pub fn later(date: Date, by: i64) -> Date {
     Date::from_day_number(date.day_number() + by).unwrap()
 }
 
+/// The first or the last date that the calendar has.
+pub fn end_of_time(last: bool) -> Date {
+    let (mut inside, mut outside) = (0_i64, if last { 10_000_000_i64 } else { -10_000_000 });
+    while (inside - outside).abs() > 1 {
+        let between = i64::midpoint(inside, outside);
+        match Date::from_day_number(between) {
+            Some(_) => inside = between,
+            None => outside = between,
+        }
+    }
+    Date::from_day_number(inside).unwrap()
+}
+
 /// How the host of the tests writes a date and a time: unlike any other text.
 pub fn day_text(date: Date) -> String {
     format!("<{}-{:02}-{:02}>", date.year(), date.month(), date.day())

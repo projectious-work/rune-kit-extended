@@ -11,7 +11,7 @@ use rune_kit_extended::view::stories::{Story, stories};
 use rune_kit_extended::view::tokens::Density;
 
 use crate::bench::{
-    assert_fingers_fit, day, drag, letter, mark, middle, name, press_on, shows, texts,
+    assert_fingers_fit, day, drag, end_of_time, letter, mark, middle, name, press_on, shows, texts,
 };
 use crate::planning_calendar::month;
 use crate::planning_desk::{
@@ -132,11 +132,7 @@ fn plv050_views_stay_within_the_years() {
         }
         assert!(!texts(&rt).is_empty());
     }
-    // The bounds: 1 January of year 1 and 31 December 9999 (`PLV-050` names none; both are dates).
-    for to in [
-        Date::new(9_999, 12, 31).unwrap(),
-        Date::new(1, 1, 1).unwrap(),
-    ] {
+    for to in [end_of_time(true), end_of_time(false)] {
         check(resources(), |s, to| s.show(to), to);
         check(month(tasks()), |s, to| s.show(to), to);
         let far = vec![Task::milestone(id("far"), "#far", to)];

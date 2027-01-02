@@ -6,7 +6,7 @@ use rune_kit_extended::model::schedule::{
 };
 use rune_kit_extended::model::time::Zone;
 
-use crate::bench::{berlin, day, instant};
+use crate::bench::{berlin, day, end_of_time, instant, later};
 use crate::desk::{Desk, MONDAY, TUESDAY, WEDNESDAY, card, days, open, timed, times};
 
 fn on(schedule: &Schedule, date: &str, zone: &Zone) -> Vec<String> {
@@ -188,10 +188,8 @@ fn chr036_conflicts_are_those_of_the_same_resource_and_time() {
 fn chr_quality_titles_and_dates_at_the_ends_do_no_harm() {
     let long = "#".repeat(4000);
     let titles = ["", long.as_str(), "#שלום hello مرحبا"];
-    for date in ["-9999-01-02", "9999-12-30"] {
-        let Some(date) = rune_kit_extended::model::time::Date::parse(date) else {
-            continue;
-        };
+    // The day after an appointment of whole days is its end, so the last one lies a day earlier.
+    for date in [end_of_time(false), later(end_of_time(true), -1)] {
         let all = titles.iter().enumerate().map(|(n, title)| {
             let when = When::day(date).unwrap();
             Appointment::new(format!("a{n}"), *title, when)

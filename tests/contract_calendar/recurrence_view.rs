@@ -22,7 +22,8 @@ fn in_mode(
 }
 
 /// `REC-020`, J3.1: an agenda lists the appointments of 28 days by their start, with the day at the
-/// first of each day.
+/// first of each day. That the 28 days begin with the day that the host shows is how these tests
+/// read the contract, which names only their number.
 #[test]
 fn rec020_an_agenda_lists_four_weeks_by_start() {
     let end = later(day(TUESDAY), 27).to_string();
@@ -101,7 +102,8 @@ fn rec021_an_empty_agenda_says_so() {
     assert!(!shows_mark(&full, &["nothing"]));
 }
 
-/// `REC-022`: with an appointment on each of 84 days, the pages show each of them once.
+/// `REC-022`: with an appointment on each of 84 days, the pages show each of them once. The first
+/// page begins with the shown day, as in `rec020_an_agenda_lists_four_weeks_by_start`.
 #[test]
 fn rec022_pages_follow_each_other_without_a_gap() {
     let many = || {
@@ -183,8 +185,7 @@ fn rec023_a_year_counts_and_opens_its_days() {
     assert_eq!(rt.state.state.date(), Some(day(WEDNESDAY)));
 }
 
-/// `REC-020`, `[keys] year`, `agenda`: Enter opens the day of a year, and the chosen appointment of
-/// an agenda.
+/// `REC-020`, `[keys] agenda`: Enter opens the chosen appointment of an agenda.
 #[test]
 fn rec020_enter_opens() {
     let mut rt = open(in_mode(
@@ -197,6 +198,43 @@ fn rec020_enter_opens() {
     press(&mut rt, Key::Enter);
     let opened = ScheduleEvent::Activated(OccurrenceId::single("a"));
     assert!(rt.state.events.contains(&opened), "{:?}", rt.state.events);
+}
+
+/// `REC-023`, `[keys] year`: the arrows go by days and weeks, the Page keys by a year, and Enter opens
+/// the day.
+#[test]
+fn rec023_the_keys_go_through_the_year() {
+    let mut rt = open(in_mode(ScheduleMode::Year, vec![]));
+    // The stop of the year is its whole grid or one of its days.
+    let stands = |rt: &Runtime<Desk>| {
+        let here = rt.elements().into_iter().find(|e| e.focused);
+        here.is_some_and(|e| e.rect[3] > 300.0 || name(&e).contains("<2026-"))
+    };
+    for _ in 0..40 {
+        if stands(&rt) {
+            break;
+        }
+        press(&mut rt, Key::Tab);
+    }
+    assert!(stands(&rt), "the keys do not reach the year");
+    let steps = [
+        (Key::Right, "2026-03-04"),
+        (Key::Down, "2026-03-11"),
+        (Key::Left, "2026-03-10"),
+        (Key::Up, TUESDAY),
+        (Key::PageDown, "2027-03-03"),
+        (Key::PageUp, TUESDAY),
+        (Key::Right, WEDNESDAY),
+    ];
+    for (key, date) in steps {
+        let pressed = format!("{key:?}");
+        press(&mut rt, key);
+        assert_eq!(rt.state.state.date(), Some(day(date)), "{pressed}");
+        assert_eq!(rt.state.state.mode(), ScheduleMode::Year);
+    }
+    press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.state.mode(), ScheduleMode::Day);
+    assert_eq!(rt.state.state.date(), Some(day(WEDNESDAY)));
 }
 
 struct Field {
@@ -286,11 +324,88 @@ fn rec030_interval_and_end_are_set_by_buttons() {
     assert!(ends, "no button sets an end");
 }
 
-/// `REC-031`, J1.2: every rule that a press gives is valid for the first date: for the first 31 days
-/// of 2026, and from each frequency.
+/// How far a rule is from "every 2 weeks on Tue, Thu, 11 times".
+fn distance(rule: Option<&Rule>) -> u32 {
+    let Some(rule) = rule else { return 100_000 };
+    let Repeats::Weekly(days) = rule.repeats() else {
+        return 90_000;
+    };
+    let wanted = [Weekday::Tuesday, Weekday::Thursday];
+    let wrong = days.iter().filter(|d| !wanted.contains(d)).count()
+        + wanted.iter().filter(|d| !days.contains(d)).count();
+    let end = match rule.end() {
+        Ends::After(times) => u32::from(times.abs_diff(11)),
+        _ => 5_000,
+    };
+    u32::from(rule.interval().abs_diff(2)) * 10_000 + u32::try_from(wrong).unwrap() * 6_000 + end
+}
+
+/// The presses, by the paths of what is pressed, that bring a rule nearer to the one of J1.1: one
+/// press, or two where the first opens a list.
+fn nearer(rule: Option<&Rule>) -> Option<Vec<ElementInfo>> {
+    let now = distance(rule);
+    let mut best: Option<(u32, Vec<ElementInfo>)> = None;
+    let mut lists = Vec::new();
+    let mut take = |rt: &Runtime<Field>, presses: Vec<ElementInfo>| {
+        let after = distance(rt.state.rule.as_ref());
+        let so_far = best.as_ref().map_or(now, |(d, _)| *d);
+        if rt.state.reported.len() == 1 && after < so_far {
+            best = Some((after, presses));
+        }
+    };
+    for button in buttons(&open_field(rule.cloned(), TUESDAY)) {
+        let mut rt = open_field(rule.cloned(), TUESDAY);
+        press_on(&mut rt, &button);
+        if rt.state.reported.is_empty() {
+            lists.push((button, buttons(&rt)));
+        } else {
+            take(&rt, vec![button]);
+        }
+    }
+    for (list, entries) in lists {
+        for entry in entries {
+            let mut rt = open_field(rule.cloned(), TUESDAY);
+            press_on(&mut rt, &list);
+            press_on(&mut rt, &entry);
+            take(&rt, vec![list.clone(), entry]);
+        }
+    }
+    best.map(|(_, presses)| presses)
+}
+
+/// `REC-030`, `REC-033`, J1.1: presses alone turn "never" into "every 2 weeks on Tue, Thu, 11 times",
+/// each new rule is reported once, and the field says the sentence that the host gets.
+#[test]
+fn rec030_presses_turn_never_into_the_rule_of_the_journey() {
+    let mut rt = open_field(None, TUESDAY);
+    for _ in 0..40 {
+        let rule = rt.state.rule.clone();
+        if distance(rule.as_ref()) == 0 {
+            break;
+        }
+        let presses = nearer(rule.as_ref());
+        let presses = presses.unwrap_or_else(|| panic!("no press goes on from {rule:?}"));
+        rt.state.reported.clear();
+        for wanted in presses {
+            let all = buttons(&rt).into_iter();
+            let mut all = all.filter(|e| e.path == wanted.path && name(e) == name(&wanted));
+            let button = all.next();
+            let button = button.unwrap_or_else(|| panic!("no {} any more", name(&wanted)));
+            press_on(&mut rt, &button);
+        }
+        assert_eq!(rt.state.reported.len(), 1, "after {rule:?}");
+    }
+    let rule = rt.state.rule.clone().unwrap();
+    assert_eq!(distance(Some(&rule)), 0, "{rule}");
+    let sentence = rule_text(&rule, &kit(false), day_text);
+    assert!(shows(&rt, &sentence), "{sentence:?} in {:#?}", texts(&rt));
+}
+
+/// `REC-031`, J1.2: every rule that a press gives is valid for the first date: for each of 31 days
+/// each frequency and each choice within a month, for some days also from every other rule.
 #[test]
 fn rec031_every_rule_that_is_reported_is_valid() {
-    for number in [1, 5, 29, 30, 31] {
+    for number in 1..=31 {
         let date = Date::new(2026, 1, number).unwrap();
         let starts = [
             None,
@@ -301,7 +416,17 @@ fn rec031_every_rule_that_is_reported_is_valid() {
             ))),
             Some(Rule::new(Repeats::Yearly).ends(Ends::On(date))),
         ];
-        for start in starts {
+        for field in ["daily", "weekly", "monthly", "yearly"] {
+            let mut rt = open_field(None, &date.to_string());
+            frequency(&mut rt, field);
+            let rule = rt.state.reported.last().cloned().flatten();
+            let rule = rule.unwrap_or_else(|| panic!("no rule by {field}"));
+            assert_eq!(rule.check(date), Ok(()), "{rule} by {field} on {date}");
+        }
+        let every_rule = [1, 5, 29, 30, 31].contains(&number);
+        let by_month = |r: &Rule| matches!(r.repeats(), Repeats::MonthlyOnDay(_));
+        let starts = starts.into_iter();
+        for start in starts.filter(|s| every_rule || s.as_ref().is_some_and(by_month)) {
             let count = buttons(&open_field(start.clone(), &date.to_string())).len();
             for n in 0..count {
                 let mut rt = open_field(start.clone(), &date.to_string());
@@ -317,8 +442,9 @@ fn rec031_every_rule_that_is_reported_is_valid() {
     }
 }
 
-/// `REC-032`, J1.2: the last date of a rule for every second week goes to another date of the rule,
-/// two weeks away, and never before the first date.
+/// `REC-032`, J1.2: the last date of a rule for every second week goes to the next date of the rule,
+/// two weeks away, any other button for it gives a date of the rule too, and none lies before the
+/// first date.
 #[test]
 fn rec032_the_last_date_goes_by_steps_of_the_rule() {
     let first = day(TUESDAY);
@@ -334,17 +460,21 @@ fn rec032_the_last_date_goes_by_steps_of_the_rule() {
             };
             press_on(&mut rt, &button);
             let rule = rt.state.reported.first().cloned().flatten();
-            if let Some(Ends::On(date)) = rule.filter(|r| r.interval() == 2).map(|r| r.end()) {
+            let same = |r: &Rule| r.interval() == 2 && r.repeats() == weeks.repeats();
+            if let Some(Ends::On(date)) = rule.filter(same).map(|r| r.end()) {
                 all.push(date.day_number() - first.day_number());
             }
         }
         all.retain(|by| *by != from);
-        all.sort_unstable();
-        all.dedup();
+        assert!(all.iter().all(|by| *by >= 0 && by % 14 == 0), "{all:?}");
         all
     };
-    assert_eq!(ends(28), [14, 42]);
-    assert_eq!(ends(0), [14]);
+    let later_ones = ends(28);
+    assert!(
+        later_ones.contains(&14) && later_ones.contains(&42),
+        "{later_ones:?}"
+    );
+    assert!(ends(0).contains(&14));
 }
 
 /// `REC-033`, J1.1: the field says the rule in a sentence, the same that the host gets, with the

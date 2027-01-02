@@ -35,7 +35,7 @@ fn standup() -> Appointment {
     )
 }
 
-fn menu_of(rt: &mut Runtime<Desk>, title: &str) {
+pub fn menu_of(rt: &mut Runtime<Desk>, title: &str) {
     let place = middle(card(rt, title).visible);
     secondary(rt, place);
     rt.state.events.clear();

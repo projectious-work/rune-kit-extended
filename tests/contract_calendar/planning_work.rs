@@ -636,6 +636,16 @@ fn plv080_a_finger_moves_only_the_current_task() {
     let (from, to) = (place(&rt, "%ann", MONDAY), place(&rt, "%ann", TUESDAY));
     swipe(&mut rt, from, to, 1.0);
     assert!(rt.state.work.is_empty(), "no task is current");
+    let mut rt = open_phone(desk());
+    let (x, y) = place(&rt, "%ann", MONDAY);
+    swipe(&mut rt, (x, y), (x - 150.0, y), 1.0);
+    assert!(rt.state.work.is_empty());
+    let scrolled = |e: &ResourceEvent| matches!(e, ResourceEvent::Scrolled(_));
+    assert!(
+        rt.state.events.iter().any(scrolled),
+        "the days scroll: {:?}",
+        rt.state.events
+    );
 
     let mut rt = open_phone(desk());
     assert!(rt.state.state.go_to(&id("long")));

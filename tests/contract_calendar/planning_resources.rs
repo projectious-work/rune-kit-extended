@@ -316,6 +316,13 @@ fn plv024_the_column_of_today() {
     let old = before.elements().into_iter().find(same_place);
     let old = old.map(|e| within(&before, &e)).unwrap_or_default();
     assert_ne!(ink(&parts), ink(&old), "the date has another color");
+    let colors = rune_kit_extended::rune_kit::Kit::neutral(false).c;
+    let accents = [colors.text_accent, colors.icon_accent, colors.bg_accent];
+    let date = ink(&parts).unwrap();
+    assert!(
+        accents.contains(&date),
+        "{date:?} is no accent of {accents:?}"
+    );
     assert!(parts.len() > old.len(), "a dot");
     assert!(!shows(&before, &mark("gantt_today")) && !shows(&before, &mark("plan_today_on")));
 }

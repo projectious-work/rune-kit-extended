@@ -426,6 +426,16 @@ fn cpa057_on_a_phone() {
     go(&mut rt);
     assert!(rt.state.work.is_empty());
     let mut rt = open_phone(PlanDesk::editing(state()));
+    let (x, y) = middle(cell(&rt, "%ann", MONDAY).visible);
+    swipe(&mut rt, (x, y), (x - 200.0, y), 1.0);
+    assert!(rt.state.work.is_empty());
+    let scrolled = |e: &CapacityEvent| matches!(e, CapacityEvent::Scrolled(_));
+    assert!(
+        rt.state.events.iter().any(scrolled),
+        "the days scroll: {:?}",
+        rt.state.events
+    );
+    let mut rt = open_phone(PlanDesk::editing(state()));
     assert!(rt.state.state.go_to(&id("long")));
     settle(&mut rt);
     let lowest = cell(&rt, "%cy", MONDAY).rect;

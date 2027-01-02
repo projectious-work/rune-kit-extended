@@ -13,6 +13,7 @@ use crate::bench::{
     name, named, press_at, said, shows, shows_mark, texts, time_text, use_control, wall,
 };
 use crate::desk::{MONDAY, TUESDAY, WEDNESDAY, days, kit, office, timed, times};
+use crate::planning_desk::has_numbers;
 use crate::support::{press, settle, swipe, tap};
 
 struct House {
@@ -299,10 +300,12 @@ fn rsc013_overlaps_are_marked_and_counted() {
     let counts = ["conflicts", "overlaps", "times_over", "count"];
     let says = |rt: &Runtime<House>| {
         let all = texts(rt).into_iter().filter(|t| !t.contains('#'));
-        all.into_iter()
-            .any(|t| counts.iter().any(|c| t.contains(&format!("~{c}~"))) && t.contains(['1', '2']))
+        all.into_iter().any(|t| {
+            counts.iter().any(|c| t.contains(&format!("~{c}~"))) && has_numbers(&t, &["2"])
+        })
     };
     assert!(says(&rt), "{:#?}", texts(&rt));
+    assert!(!says(&free), "nothing overlaps: {:#?}", texts(&free));
 }
 
 /// `RSC-014`: outside its hours a resource has another ground, and its slot says so.
@@ -361,6 +364,40 @@ fn rsc015_the_keys_go_through_times_resources_and_bookings() {
     press(&mut rt, Key::Enter);
     let opened = |e: &BookingEvent| matches!(e, BookingEvent::Activated(_));
     assert_eq!(rt.state.events.iter().filter(|e| opened(e)).count(), 1);
+}
+
+/// `RSC-015`: Home goes to the start of work, End to the last slot of the day, and N and P to the next
+/// and the previous booking.
+#[test]
+fn rsc015_home_end_and_the_booking_before() {
+    let resources = rooms().into_iter().map(|r| r.hours(office(540, 1020)));
+    let mut rt = open(house(
+        vec![
+            timed("x", "#Talk", TUESDAY, 600, 720).resources(["a"]),
+            timed("y", "#Late", TUESDAY, 840, 900).resources(["a"]),
+        ],
+        resources.collect(),
+    ));
+    stand_at(&mut rt, "%Aula", 720);
+    press(&mut rt, Key::Right);
+    let step = slot_after(&rt) - 720;
+    press(&mut rt, Key::Home);
+    assert_eq!(slot_after(&rt), 540);
+    assert!(said(&mut rt).contains(&time_text(540)));
+    press(&mut rt, Key::End);
+    assert_eq!(slot_after(&rt), 24 * 60 - step);
+    let words = said(&mut rt);
+    assert!(
+        words.contains("%Aula") && words.contains(&time_text(24 * 60 - step)),
+        "{words:?}"
+    );
+    press(&mut rt, Key::Home);
+    for (sign, title) in [("n", "#Talk"), ("n", "#Late"), ("p", "#Talk")] {
+        rt.take_announcements();
+        letter(&mut rt, sign);
+        let words = said(&mut rt);
+        assert!(words.contains(title), "{sign}: {words:?}");
+    }
 }
 
 /// The minute of the last move of the cursor.

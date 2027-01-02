@@ -6,8 +6,8 @@ use rune_kit_extended::rune::{ElementInfo, Key, Runtime};
 use rune_kit_extended::view::schedule::ScheduleMode;
 
 use crate::bench::{
-    berlin, day, day_text, is_seen, later, look_without_color, middle, name, named, press_at,
-    press_on, shows, shows_mark, texts, use_control, wall,
+    berlin, day, day_text, end_of_time, is_seen, later, look_without_color, middle, name, named,
+    press_at, press_on, shows, shows_mark, texts, use_control, wall,
 };
 use crate::desk::{
     Desk, MONDAY, THURSDAY, TUESDAY, WEDNESDAY, card, cards, days, days_seen, first_time, office,
@@ -184,13 +184,13 @@ fn chr012_whole_days_stand_above_the_hours() {
     );
 }
 
-/// `CHR-013`, J4.1: a wide window shows seven days, a phone at most four, and a page is as long.
+/// `CHR-013`, J4.1: a wide window shows seven days, 390 points show three, and a page is as long.
 #[test]
 fn chr013_a_narrow_week_shows_a_part_and_goes_on_by_it() {
     assert_eq!(days_seen(&open(week(vec![]))), WEEK);
     let mut rt = open_phone(week(vec![]));
     let seen = days_seen(&rt);
-    assert!((1..=4).contains(&seen.len()), "{seen:?}");
+    assert_eq!(seen.len(), 3, "{seen:?}");
     assert!(
         seen.contains(&WEEK[1].to_owned()),
         "the day it was sent to: {seen:?}"
@@ -337,7 +337,8 @@ fn chr017_a_month_counts_what_has_no_room() {
     rest_of(&rt, "#Crowd", 20);
 }
 
-/// `CHR-017`, J4.3: on a phone the appointments of the chosen day stand in a list below the month.
+/// `CHR-017`, J4.3: on a phone a day with an appointment has a dot, one without has none, and the
+/// appointments of the chosen day stand in a list below the month.
 #[test]
 fn chr017_a_narrow_month_lists_the_chosen_day_below() {
     let mut desk = Desk::new(vec![
@@ -354,6 +355,25 @@ fn chr017_a_narrow_month_lists_the_chosen_day_below() {
         all.sort_by(|a, b| a.rect[3].total_cmp(&b.rect[3]));
         all.pop().unwrap()
     };
+    // Two Wednesdays that are not chosen; their numbers differ, so digits and widths of texts do not
+    // count.
+    let content = |date: &str| {
+        let [x, y, w, h] = cell(&rt, date).rect;
+        let inside = |e: &ElementInfo| {
+            let (left, top) = middle(e.rect);
+            left >= x && left <= x + w && top >= y && top <= y + h && e.rect[2] <= w + 2.0
+        };
+        let all = rt.elements().into_iter();
+        let all = all.filter(|e| is_seen(e) && inside(e));
+        all.map(|e| match e.text {
+            Some(text) => text.replace(|c: char| c.is_ascii_digit(), "0"),
+            None => format!("{} {:.0} {:.0}", e.role, e.rect[2], e.rect[3]),
+        })
+        .collect::<Vec<_>>()
+    };
+    let (with, without) = (content("2026-03-18"), content("2026-03-11"));
+    assert!(with.len() > without.len(), "a dot: {with:?} {without:?}");
+    assert!(with.iter().all(|t| !t.contains('#')), "no title: {with:?}");
     let bottom = cell(&rt, "2026-03-31").rect[1];
     assert!(
         middle(card(&rt, "#One").rect).1 > bottom,
@@ -385,19 +405,6 @@ fn chr018_the_view_says_that_some_are_missing() {
         shows_mark(&many(5001), &says),
         "nothing says that some are missing"
     );
-}
-
-/// The first or the last date that the calendar has.
-fn end_of_time(last: bool) -> Date {
-    let (mut inside, mut outside) = (0_i64, if last { 10_000_000_i64 } else { -10_000_000 });
-    while (inside - outside).abs() > 1 {
-        let between = i64::midpoint(inside, outside);
-        match Date::from_day_number(between) {
-            Some(_) => inside = between,
-            None => outside = between,
-        }
-    }
-    Date::from_day_number(inside).unwrap()
 }
 
 /// `CHR-019`: the cursor stops at the first and at the last date.

@@ -366,6 +366,11 @@ fn chr036_a_change_names_what_needs_the_same_resource() {
     };
     let beside = said_or_shown(&rt, "#Taken");
     assert!(named("#Taken") > 0 || beside, "{:#?}", texts(&rt));
+    assert!(
+        !said_or_shown(&rt, "#Elsewhere"),
+        "another room: {:#?}",
+        texts(&rt)
+    );
     press(&mut rt, Key::Enter);
     assert_eq!(only(&rt).conflicts, [OccurrenceId::single("b")]);
 }
@@ -380,6 +385,77 @@ fn said_or_shown(rt: &Runtime<Desk>, title: &str) -> bool {
 fn with(rt: &Runtime<Desk>, change: impl Fn(Appointment) -> Option<Appointment>) -> Schedule {
     let all = rt.state.state.schedule().appointments().iter().cloned();
     Schedule::new(all.filter_map(change).collect()).unwrap()
+}
+
+fn month() -> Desk {
+    let mut desk = one();
+    desk.state.set_mode(ScheduleMode::Month);
+    desk
+}
+
+/// The cell of a day in a month.
+fn month_cell(rt: &Runtime<Desk>, date: &str) -> [f32; 4] {
+    let all = crate::bench::named(rt, &[&day_text(crate::bench::day(date))]);
+    let all = all.into_iter().filter(|e| !name(e).contains('#'));
+    all.max_by(|a, b| a.rect[3].total_cmp(&b.rect[3]))
+        .unwrap()
+        .rect
+}
+
+/// `CHR-030`, `CHR-034`: in a month a drag goes by days: two to the right and a week down; the time of
+/// day stays, and so does the appointment until the host answers. Escape gives up.
+#[test]
+fn chr030_a_drag_in_a_month_goes_by_days() {
+    let mut rt = open(month());
+    let (from, to) = (month_cell(&rt, TUESDAY), month_cell(&rt, "2026-03-12"));
+    let (x, y) = middle(card(&rt, "#One").visible);
+    let there = (x + to[0] - from[0], y + to[1] - from[1]);
+    hold(&mut rt, (x, y), there);
+    assert!(rt.state.state.is_changing());
+    press(&mut rt, Key::Escape);
+    rt.pointer_up(there.0, there.1);
+    settle(&mut rt);
+    assert!(rt.state.proposals().is_empty());
+
+    let before = card(&rt, "#One").rect;
+    drag(&mut rt, (x, y), there);
+    assert_eq!(only(&rt).change.before, times(TUESDAY, 540, 660));
+    assert_eq!(only(&rt).change.after, times("2026-03-12", 540, 660));
+    let held = card(&rt, "#One");
+    assert_eq!(held.rect, before);
+    let waits = [mark("waiting"), mark("is_waiting")];
+    assert!(
+        waits.iter().any(|w| name(&held).contains(w)),
+        "{}",
+        name(&held)
+    );
+}
+
+/// `CHR-033`, `CHR-035`: the keys do the same in a month, each step is said, and a locked appointment
+/// stays and says why.
+#[test]
+fn chr033_the_keys_move_an_appointment_in_a_month() {
+    let mut rt = open(month());
+    choose(&mut rt, "#One");
+    letter(&mut rt, "m");
+    rt.take_announcements();
+    press(&mut rt, Key::Right);
+    let words = said(&mut rt);
+    let date = day_text(crate::bench::day(WEDNESDAY));
+    assert!(words.contains(&date), "{words:?}");
+    press(&mut rt, Key::Enter);
+    assert_eq!(only(&rt).change.after, times(WEDNESDAY, 540, 660));
+
+    let mut desk = month();
+    desk.locked = vec![Id::new("a")];
+    let mut rt = open(desk);
+    choose(&mut rt, "#One");
+    letter(&mut rt, "m");
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Enter);
+    let words = said(&mut rt);
+    assert!(words.contains("locked~"), "{words:?}");
+    assert!(rt.state.proposals().is_empty());
 }
 
 /// `CHR-037`, J3.3: a schedule in which the held appointment has changed or is gone ends the change

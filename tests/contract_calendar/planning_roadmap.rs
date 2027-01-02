@@ -108,29 +108,32 @@ fn plv041_marks_do_not_overlap() {
 /// `PLV-042`, `PLV-050`, J3.2: three levels; the middle of the time stays.
 #[test]
 fn plv042_the_middle_of_the_time_stays() {
-    let parts = (0..24).map(|n| {
-        let month = |n: i32| format!("{}-{:02}-01", 2026 + n / 12, n % 12 + 1);
-        days(&format!("m{n:02}"), &month(n), &month(n + 1))
+    // A month each for 20 years before and after the one in the middle: more than the window shows
+    // at any level.
+    let parts = (0..480).map(|n| {
+        let month = |n: i32| format!("{}-{:02}-01", 2006 + n / 12, n % 12 + 1);
+        days(&format!("m{n:03}"), &month(n), &month(n + 1))
     });
     let mut state = road(parts.collect());
-    assert!(state.go_to(&id("m12")));
+    assert!(state.go_to(&id("m240")));
     let mut rt = open(PlanDesk::new(state));
     enter(&mut rt);
     let first = RoadmapLevel::Month;
     rt.state.state.set_level(first);
     settle(&mut rt);
     let view = rt.elements().into_iter().find(|e| e.focused).unwrap().rect;
-    // The month whose mark lies over the middle of the shown time.
+    // The month in which the middle of the shown time lies: the last one that begins before it. A
+    // short mark may be drawn wider than its time, but it begins where its time does.
     let shown = |rt: &Road| {
         let all = seen_parts(rt, &["#m"]);
         let left = all.iter().map(|e| e.visible[0]).fold(f32::MAX, f32::min);
         let center = left.max(view[0]).midpoint(view[0] + view[2]);
-        let near = |e: &ElementInfo| (middle(e.rect).0 - center).abs();
         let found = all
             .iter()
-            .min_by(|a, b| near(a).total_cmp(&near(b)))
+            .filter(|e| e.rect[0] <= center + 0.5)
+            .max_by(|a, b| a.rect[0].total_cmp(&b.rect[0]))
             .unwrap();
-        name(found).split("#m").nth(1).unwrap()[..2]
+        name(found).split("#m").nth(1).unwrap()[..3]
             .parse::<i32>()
             .unwrap()
     };
@@ -617,8 +620,14 @@ fn plv065_phases_and_milestones() {
 fn plv070_a_finger_on_the_roadmap() {
     let mut rt = open_phone(PlanDesk::editing(road(three_lanes())));
     let (x, y) = middle(bar(&rt, "#walls").visible);
+    let before = bar(&rt, "#walls").rect[0];
     swipe(&mut rt, (x, y), (x - 60.0, y), 1.0);
     assert!(plan_proposals(&rt.state.events).is_empty());
+    let moved = seen_parts(&rt, &["#walls"]);
+    assert!(
+        moved.first().is_none_or(|b| b.rect[0] < before - 20.0),
+        "it scrolls"
+    );
 
     let mut rt = open_phone(PlanDesk::editing(road(three_lanes())));
     assert!(rt.state.state.go_to(&id("walls")));

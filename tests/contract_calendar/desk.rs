@@ -125,7 +125,8 @@ impl Desk {
 fn messages() -> ScheduleMessages {
     marked!(
         ScheduleMessages::default(),
-        accept conflicts count times_over row_before row_after agenda all_dates all_day apply ask_change ask_delete away bad_rule busy cancel
+        accept conflicts count times_over row_before row_after agenda all_dates all_day apply ask_change ask_delete away bad_rule busy cancel cut taken increase decrease
+        interval ends ends_after ends_never ends_on times_count
         category change_end change_start changed copy cut_out day day_after day_before decline
         delete dismiss duplicate earlier edit_title elsewhere end_date end_time ends_early
         following found_none free go_to guests is_locked is_waiting later locked longer menu
