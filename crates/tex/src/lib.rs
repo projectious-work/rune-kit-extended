@@ -40,6 +40,7 @@ mod param;
 mod pdf;
 mod pdf_file;
 mod prim;
+mod random;
 mod regex;
 mod scan;
 mod script;

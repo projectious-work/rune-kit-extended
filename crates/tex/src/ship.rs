@@ -463,6 +463,9 @@ impl Machine<'_> {
                 self.add_link(s, b);
                 s.link = None;
             }
+            PdfNode::Place(name, ..) if !self.pdf.places.insert(name.clone()) => {
+                self.place_again(name)?;
+            }
             PdfNode::Place(name, ..) => {
                 let at = s.from_origin(s.h, s.v);
                 s.steps.push(Step::Place(place_text(name), at));

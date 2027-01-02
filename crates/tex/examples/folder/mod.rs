@@ -64,7 +64,10 @@ pub fn run_file(file: &Path) -> std::io::Result<Outcome> {
     job.format = format.as_deref();
     let outcome = run(&mut host, &job);
     let found = host.found.iter().map(|(n, p)| format!("{n}\t{p}\n"));
-    std::fs::write(places, found.collect::<String>())?;
+    // Several runs at once must not read half a list.
+    let part = places.with_extension(std::process::id().to_string());
+    std::fs::write(&part, found.collect::<String>())?;
+    std::fs::rename(part, places)?;
     if let Some(format) = &outcome.format {
         std::fs::write(file.with_extension("fmt"), format)?;
     }

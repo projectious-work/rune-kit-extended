@@ -2,8 +2,18 @@
 
 use crate::arith::{Scaled, UNITY};
 
-/// Width, height and how many pages the file has.
-pub(crate) fn size(content: &[u8], page: i32, resolution: i32) -> Option<((Scaled, Scaled), i32)> {
+/// How large a picture is by itself.
+pub(crate) struct Size {
+    pub width: Scaled,
+    pub height: Scaled,
+    /// What its sides are to each other. For pictures of pixels these are the pixels, even where
+    /// those are not square.
+    pub shape: (i64, i64),
+    pub pages: i32,
+}
+
+/// Reads how large the picture of a file is.
+pub(crate) fn size(content: &[u8], page: i32, resolution: i32) -> Option<Size> {
     if content.starts_with(b"%PDF") {
         return crate::pdf_file::page_size(content, page);
     }
@@ -18,9 +28,14 @@ pub(crate) fn size(content: &[u8], page: i32, resolution: i32) -> Option<((Scale
     let points = |n: u32, per_inch: f64| {
         let size = f64::from(n) * 72.27 / per_inch * f64::from(UNITY);
         #[expect(clippy::cast_possible_truncation, reason = "it is compared first")]
-        (size < f64::from(crate::arith::MAX_DIMEN)).then_some(size as i32)
+        (size < f64::from(crate::arith::MAX_DIMEN)).then_some(size.round() as i32)
     };
-    Some(((points(width, density.0)?, points(height, density.1)?), 1))
+    Some(Size {
+        width: points(width, density.0)?,
+        height: points(height, density.1)?,
+        shape: (i64::from(width), i64::from(height)),
+        pages: 1,
+    })
 }
 
 type Pixels = (u32, u32, Option<(f64, f64)>);

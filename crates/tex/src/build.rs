@@ -511,6 +511,7 @@ impl Machine<'_> {
         if self.is_math() || b.vertical == self.is_horizontal() {
             return self.error("Incompatible list can't be unboxed");
         }
+        let from = self.cur.nodes.len();
         if matches!(prim, Prim::UnHCopy | Prim::UnVCopy) {
             // Copies cost as much as the work that made them.
             self.steps += b.list.len() as u64;
@@ -522,6 +523,13 @@ impl Machine<'_> {
                 Ok(mut b) => self.cur.nodes.append(&mut b.list),
                 Err(b) => self.cur.nodes.extend(b.list.iter().cloned()),
             }
+        }
+        // What went into the margins of a line belongs to the line alone.
+        let is_margin = |n: &Node| matches!(n, Node::Kern(_, KernKind::Margin(_)));
+        if self.cur.nodes[from..].iter().any(is_margin) {
+            let mut list = self.cur.nodes.split_off(from);
+            list.retain(|n| !is_margin(n));
+            self.cur.nodes.append(&mut list);
         }
         self.check_length(self.cur.nodes.len())
     }

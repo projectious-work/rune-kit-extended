@@ -4,9 +4,12 @@
 use crate::arith::Scaled;
 use crate::engine::{Machine, Mode};
 use crate::host::Run;
-use crate::node::{BoxNode, KernKind, Node, RUNNING, Rule};
+use crate::node::{BoxNode, GlueKind, KernKind, Node, RUNNING, Rule};
+use crate::param::at;
 use crate::pdf_file::{Dict, read_dict};
 use crate::prim::Prim;
+use crate::random::Random;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 /// How a drawing command is put between the letters.
@@ -127,9 +130,11 @@ pub(crate) struct Pdf {
     /// The place that `\pdfsavepos` kept.
     pub saved: (Scaled, Scaled),
     seed: i32,
-    random: u64,
+    random: Random,
     /// The lines of `\pdfmapline` and the files of `\pdfmapfile`.
     pub maps: Vec<String>,
+    /// The places of links that pages hold so far.
+    pub places: HashSet<PlaceName>,
     /// The place and the text of each group that `\pdfmatch` found last.
     pub matches: Vec<Option<(usize, String)>>,
 }
@@ -156,8 +161,9 @@ impl Default for Pdf {
             info: String::new(),
             saved: (0, 0),
             seed: 1,
-            random: 1,
+            random: Random::new(1),
             maps: Vec::new(),
+            places: HashSet::new(),
             matches: Vec::new(),
         }
     }
@@ -186,21 +192,9 @@ impl Pdf {
         })
     }
 
-    /// A number from 0 to 1, without the 1.
-    fn next_random(&mut self) -> f64 {
-        // SplitMix64
-        self.random = self.random.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.random;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^= z >> 31;
-        let high = u32::try_from(z >> 32).unwrap_or(0);
-        f64::from(high) / 4_294_967_296.0
-    }
-
     fn start_random(&mut self, seed: i32) {
         self.seed = seed.saturating_abs();
-        self.random = u64::from(self.seed.unsigned_abs());
+        self.random = Random::new(seed);
     }
 }
 
@@ -632,13 +626,13 @@ impl Machine<'_> {
             }
             None => None,
         };
-        let Some((natural, pages)) = natural else {
+        let Some(natural) = natural else {
             self.error(&format!("pdfTeX error: cannot find image file {name}"))?;
             return Ok(());
         };
-        let size = fitted(size, natural);
+        let size = fitted(size, &natural);
         self.pdf.last[IMAGE] = self.new_object(Object::Image(Image { name, size, page }))?;
-        self.pdf.last[PAGES] = pages;
+        self.pdf.last[PAGES] = natural.pages;
         Ok(())
     }
 
@@ -681,6 +675,18 @@ impl Machine<'_> {
         self.append_pdf(PdfNode::Annotation(size, text))
     }
 
+    /// Says that a place is there already; the new one counts for nothing.
+    pub fn place_again(&mut self, name: &PlaceName) -> Run<()> {
+        let name = match name {
+            PlaceName::Number(n) => format!("num{n}"),
+            PlaceName::Name(n) => format!("name{{{n}}}"),
+        };
+        self.log_line(&format!(
+            "pdfTeX warning (ext4): destination with the same identifier ({name}) has been already \
+             used, duplicate ignored\n"
+        ))
+    }
+
     fn make_place(&mut self) -> Run<()> {
         let name = self.scan_place_name()?;
         let mut size = NO_SIZE;
@@ -707,43 +713,51 @@ impl Machine<'_> {
             }
         }
         self.optional_space()?;
+        if self.pdf.places.contains(&name) {
+            return self.place_again(&name);
+        }
         self.append_pdf(PdfNode::Place(name, kind, size))
     }
 
     /// How far the first or the last letter of a line goes into the margin.
-    pub fn margin_kern(&self, b: &BoxNode, left: bool) -> Scaled {
-        let is_margin = |n: &&Node| matches!(n, Node::Kern(_, KernKind::Margin(l)) if *l == left);
-        match b.list.iter().find(is_margin) {
-            Some(Node::Kern(size, _)) => *size,
-            _ => 0,
+    pub fn margin_kern(&self, b: &BoxNode, left: bool) -> Option<Scaled> {
+        let skip = if left { at::LEFTSKIP } else { at::RIGHTSKIP };
+        let is_other = |n: &&Node| match n {
+            Node::Glue(_, GlueKind::Param(i)) => *i != skip,
+            Node::Penalty(_) => false,
+            _ => true,
+        };
+        let edge = if left {
+            b.list.iter().find(is_other)
+        } else {
+            b.list.iter().rfind(is_other)
+        };
+        match edge {
+            Some(Node::Kern(size, KernKind::Margin(l))) if *l == left => Some(*size),
+            _ => None,
         }
     }
 
     /// `\pdfuniformdeviate`, from 0 to `n` without `n`.
     pub fn uniform_deviate(&mut self, n: i32) -> i32 {
-        #[expect(clippy::cast_possible_truncation, reason = "it is smaller than n")]
-        let size = (self.pdf.next_random() * f64::from(n.unsigned_abs())) as i64;
-        i32::try_from(size * i64::from(n.signum())).unwrap_or(0)
+        self.pdf.random.uniform(n)
     }
 
     /// `\pdfnormaldeviate`: around 0, where 65536 is the usual distance.
     pub fn normal_deviate(&mut self) -> i32 {
-        let a = 1.0 - self.pdf.next_random();
-        let b = self.pdf.next_random();
-        let x = (-2.0 * a.ln()).sqrt() * (std::f64::consts::TAU * b).cos();
-        #[expect(clippy::cast_possible_truncation, reason = "x is below 7")]
-        let x = (x * 65_536.0).round() as i32;
-        x
+        self.pdf.random.normal()
     }
 }
 
 /// The size of a picture: what is not given follows from its own size.
-fn fitted(wanted: Rule, natural: (Scaled, Scaled)) -> Rule {
-    let (width, height) = natural;
-    let part = |x: Scaled, n: Scaled, d: Scaled| {
-        let value = i64::from(x) * i64::from(n) / i64::from(d.max(1));
+fn fitted(wanted: Rule, natural: &crate::image::Size) -> Rule {
+    let (width, height) = (natural.width, natural.height);
+    let part = |x: Scaled, (n, d): (i64, i64)| {
+        let (n, d) = (i128::from(x) * i128::from(n), i128::from(d.max(1)));
+        let value = (2 * n + d).div_euclid(2 * d);
         i32::try_from(value).unwrap_or(crate::arith::MAX_DIMEN)
     };
+    let (wide, high) = natural.shape;
     let is_open = |x: Scaled| x == RUNNING;
     let depth = if is_open(wanted.depth) {
         0
@@ -754,17 +768,24 @@ fn fitted(wanted: Rule, natural: (Scaled, Scaled)) -> Rule {
         (false, false) => Rule { depth, ..wanted },
         (false, true) => Rule {
             width: wanted.width,
-            height: part(wanted.width, height, width).saturating_sub(depth),
+            height: part(wanted.width, (high, wide))
+                .saturating_sub(depth)
+                .max(0),
             depth,
         },
         (true, false) => Rule {
-            width: part(wanted.height.saturating_add(depth), width, height),
+            width: part(wanted.height.saturating_add(depth), (wide, high)),
             height: wanted.height,
             depth,
         },
         (true, true) => Rule {
-            width,
-            height: height.saturating_sub(depth),
+            // With a depth, pdfTeX takes the width from the height.
+            width: if is_open(wanted.depth) {
+                width
+            } else {
+                part(height, (wide, high))
+            },
+            height: height.saturating_sub(depth).max(0),
             depth,
         },
     }

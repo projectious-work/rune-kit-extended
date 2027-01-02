@@ -45,7 +45,7 @@ fn edge(node: &Node, left: bool) -> Edge {
             Edge::Nothing if !d.before.is_empty() || !d.after.is_empty() => Edge::Other,
             edge => edge,
         },
-        Node::Kern(0, _) | Node::Math(0, _) => Edge::Nothing,
+        Node::Kern(_, KernKind::Font) | Node::Kern(0, _) | Node::Math(0, _) => Edge::Nothing,
         Node::Penalty(_) | Node::Mark(..) | Node::Insert(_) | Node::Adjust(_) => Edge::Nothing,
         Node::Whatsit(_) => Edge::Nothing,
         Node::Pdf(p) if p.size().is_none() => Edge::Nothing,

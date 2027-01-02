@@ -337,7 +337,9 @@ impl Machine<'_> {
                     return Ok("0pt".to_string());
                 };
                 let size = self.margin_kern(&b, prim == Prim::LeftMarginKern);
-                format!("{}pt", crate::arith::scaled_text(size))
+                size.map_or("0pt".to_string(), |s| {
+                    format!("{}pt", crate::arith::scaled_text(s))
+                })
             }
             _ => String::new(),
         })

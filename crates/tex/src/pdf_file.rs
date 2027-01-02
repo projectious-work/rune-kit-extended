@@ -1,6 +1,6 @@
 //! Reads the values that PDF files consist of, and as much of a file as its pages need.
 
-use crate::arith::{Scaled, UNITY};
+use crate::arith::UNITY;
 use std::collections::HashMap;
 
 /// How deep values may lie in each other.
@@ -544,21 +544,24 @@ pub(crate) fn page_box(file: &PdfFile, page: &Dict) -> Option<[f64; 4]> {
     Some([a.min(c), b.min(d), a.max(c), b.max(d)])
 }
 
-/// Width and height of a page, and how many pages there are.
-pub(crate) fn page_size(content: &[u8], page: i32) -> Option<((Scaled, Scaled), i32)> {
+/// How large a page is, and how many pages there are.
+pub(crate) fn page_size(content: &[u8], page: i32) -> Option<crate::image::Size> {
     let file = PdfFile::read(content);
     let (page, count) = file.page(page)?;
     let corners = page_box(&file, &page)?;
     let points = |size: f64| {
-        let size = size * 72.27 / 72.0 * f64::from(UNITY);
+        // pdfTeX keeps sizes as numbers of 32 bits at this place.
+        #[expect(clippy::cast_possible_truncation, reason = "this is how pdfTeX rounds")]
+        let size = f64::from(size as f32) * 72.27 / 72.0 * f64::from(UNITY);
         #[expect(clippy::cast_possible_truncation, reason = "it is compared first")]
         (size < f64::from(crate::arith::MAX_DIMEN)).then_some(size.round() as i32)
     };
-    Some((
-        (
-            points(corners[2] - corners[0])?,
-            points(corners[3] - corners[1])?,
-        ),
-        count,
-    ))
+    let width = points(corners[2] - corners[0])?;
+    let height = points(corners[3] - corners[1])?;
+    Some(crate::image::Size {
+        width,
+        height,
+        shape: (i64::from(width), i64::from(height)),
+        pages: count,
+    })
 }

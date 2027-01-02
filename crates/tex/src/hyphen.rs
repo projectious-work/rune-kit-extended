@@ -668,7 +668,7 @@ impl Machine<'_> {
                     Some(c) => (l.font, *c),
                     None => continue,
                 },
-                Node::Kern(_, KernKind::Font) => continue,
+                Node::Kern(_, KernKind::Font) | Node::Pdf(_) => continue,
                 Node::Whatsit(w) => {
                     if let Whatsit::Language(l) = **w {
                         *language = l;
