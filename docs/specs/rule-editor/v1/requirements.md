@@ -7,10 +7,11 @@ Normative, *EARS* style. IDs `RUL-NNN` are unique in this slug and never reused.
 
 - **RUL-001** The host SHALL name the fields that conditions can test, with their kinds and options. No table is needed.
 - **RUL-002** A group SHALL join its parts by and (`All`) or or (`Any`).
-- **RUL-003** A group without a test SHALL have no say, neither yes nor no.
-- **RUL-004** Where the host knows the field, `IsNot`, `ContainsNot` and `Present` SHALL be the exact opposites of `Is`, `Contains` and `Missing`.
+- **RUL-003** A group without a test SHALL have no say, neither yes nor no. Conditions without any test SHALL hold.
+- **RUL-004** Where a test is in order for its field, `IsNot`, `ContainsNot` and `Present` SHALL be the exact opposites of `Is`, `Contains` and `Missing`,
+  also for an empty field, which is `Missing` and passes `IsNot` and `ContainsNot`.
 - **RUL-005** If the host does not know the field of a test, then the test SHALL not hold, whatever its comparison is.
-- **RUL-006** If a test has no value, or one that its field does not take, then it SHALL not hold.
+- **RUL-006** If a test lacks a value that it needs, or has a comparison or a value that its field does not take, then it SHALL not hold.
 - **RUL-007** If conditions exceed `tests`, `test_depth` or `text`, or a number occurs twice, then they SHALL be refused.
 - **RUL-008** `problems` SHALL name each test that is not in order, with its number and the reason.
 - **RUL-009** Stored conditions SHALL come back the same. If a stored part is not known to this release, then reading SHALL fail.
@@ -20,7 +21,8 @@ Normative, *EARS* style. IDs `RUL-NNN` are unique in this slug and never reused.
 - **RUL-010** `ConditionEditor` SHALL add, change and remove tests and groups, and SHALL report each change as all of the new conditions. It
   SHALL show what the host has.
 - **RUL-011** Each step SHALL be possible by keyboard alone, and the focus SHALL stay in the editor.
-- **RUL-012** When the user chooses another field, the comparison and the value SHALL stay where the field takes them.
+- **RUL-012** When the user chooses another field, the comparison and the value SHALL stay where the field takes them. What was
+  typed and is no value SHALL go.
 - **RUL-013** `condition_words` SHALL give the conditions as a sentence, with brackets where and and or meet.
 - **RUL-020** When the user types on in one field, the event SHALL have `joins`. If the host keeps another value, then the field SHALL show
   that one.
@@ -42,9 +44,11 @@ Normative, *EARS* style. IDs `RUL-NNN` are unique in this slug and never reused.
 ## Editor for rules
 
 - **RUL-040** `RuleEditor` SHALL show when, if, then and otherwise below each other, and SHALL report each change as the whole new rule.
-- **RUL-041** The user SHALL be able to put values of the trigger into a text at the cursor, and to type them.
+- **RUL-041** The user SHALL be able to put values of the trigger into a text at the cursor, and to type them. In a field of the
+  trigger itself, braces SHALL be words.
 - **RUL-042** In a field that takes no text, the user SHALL be able to use a value of the trigger of a fitting kind, and only those.
-- **RUL-043** A menu SHALL move a step up and down through the whole rule, copy and remove it. The focus SHALL follow.
+- **RUL-043** A menu SHALL move a step up and down through the whole rule, copy and remove it. It SHALL go past a
+  branch in which the step would lie deeper than `branch_depth`. The focus SHALL follow.
 - **RUL-044** The pointer SHALL carry a step to another place. While it does, the step SHALL float and the place SHALL be marked.
 - **RUL-045** Each problem SHALL stand at its place, also those that the host adds. What is only not filled in yet SHALL not look like a mistake.
 - **RUL-046** The event of a change SHALL have `joins` while the user types on in one field.
@@ -54,7 +58,8 @@ Normative, *EARS* style. IDs `RUL-NNN` are unique in this slug and never reused.
 - **RUL-051** If the trial is one of another rule or example, then the editor SHALL show no result of it and SHALL say so.
 - **RUL-052** The editor SHALL say that a trial run carries nothing out.
 - **RUL-053** `RuleLine` SHALL show a rule on one line, only to read. The whole sentence SHALL be there for the pointer and for screen readers.
-- **RUL-054** At a width of 360 points no control SHALL be cut off, in English and in German, light and dark.
+- **RUL-054** At a width of 360 points no control SHALL be cut off, in English and in German, light and dark, and
+  each SHALL stay within its card, as deep as the limits allow.
 - **RUL-055** Where the catalog has no trigger, the rule SHALL start with its conditions.
 
 ## Quality

@@ -4,26 +4,42 @@ architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.
 features = ["conditions", "rule-editor"]
 
 [model_form]
-field = "FactField::new(id, label, kind: FactKind); FactKind::{Text, Lines, Number, Flag, Choice(Vec<ChoiceOption>), Day}"
-value = "Fact::{Text, Number, Flag, Choice(Id), Day(String)}; a day is YYYY-MM-DD"
-test = "FieldTest { number, field, op: TestOp, value: Option<Fact> }; TestOp::{Is, IsNot, Contains, ContainsNot, AtLeast, AtMost, Missing, Present}"
-conditions = "Conditions::new(TestGroup { number, join: Join, parts: Vec<TestPart> }); holds(fields, answer), outcomes(fields, answer) -> (bool, Vec<(u32, bool)>), problems(fields) -> Vec<TestProblem>; answer: Fn(&Id) -> FactAnswer::{Unknown, Empty, Value(Fact)}"
+path = "model::form; Id, Join::{All, Any} and ModelError in model::base"
+field = "FactField::new(id, label, kind: FactKind); FactKind::{Text, Lines, Number, Flag, Choice(Vec<ChoiceOption { id, label }>), Day}; kind.takes(&Fact) -> bool"
+value = "Fact::{Text(String), Number(Number), Flag(bool), Choice(Id), Day(String)}; a day is YYYY-MM-DD; Number::whole(i64), Number::parse(&str) -> Option<Number>"
+test = "FieldTest { number: u32, field: Id, op: TestOp, value: Option<Fact> }; TestOp::{Is, IsNot, Contains, ContainsNot, AtLeast, AtMost, Missing, Present}"
+operators = "TestOp::of(&FactKind) -> &[TestOp]. Text, Lines: Is, IsNot, Contains, ContainsNot, Missing, Present. Number, Day: AtLeast, AtMost, Is, IsNot, Missing, Present. Flag: Is, Missing, Present. Choice: Is, IsNot, Missing, Present. AtLeast and AtMost include the value; Contains is without regard to case, Is is not; Missing and Present take no value"
+conditions = "Conditions::new(TestGroup { number: u32, join: Join, parts: Vec<TestPart::{Test(FieldTest), Group(TestGroup)}> }) -> Result<Conditions, ModelError>, the outermost group has the number 0; default() has no test; is_empty(), root(), into_root()"
+evaluation = "holds(&[FactField], answer) -> bool; outcomes(&[FactField], answer) -> (bool, Vec<(u32, bool)>), by the number of each test and inner group; answer: Fn(&Id) -> FactAnswer::{Unknown, Empty, Value(Fact)}"
+problems = "problems(&[FactField]) -> Vec<TestProblem { number, fault }>; TestFault::{UnknownField, UnfitOp, NoValue, UnfitValue}"
 
 [model_rule]
-catalog = "RuleCatalog::new(triggers: Vec<RuleTrigger>, actions: Vec<RuleAction>), with_values(Vec<FactField>), values_for(&Rule)"
-field = "RuleField::new(id, label, kind): optional(), help(..)"
-rule = "Rule::new(trigger: Option<RuleCall>, body: RuleBranch); branch(n), step(n), place_of(n), with_moved(n, StepPlace), problems(&RuleCatalog) -> Vec<RuleProblem>"
-parts = "RuleBranch { conditions, then, otherwise }; RuleStep { number, deed: RuleDeed::{Act(RuleCall), Branch(RuleBranch)} }; RuleCall { kind, values: BTreeMap<Id, Setting> }"
-setting = "Setting::{Fixed(Fact), From(Id), Mixed(Vec<TextPiece::{Words, Value}>)}"
-trial = "Trial::new(Rule, example: Id): with_note(..), branch(n, held), test(branch, n, TestOutcome { held, was }), step(n, StepOutcome::{Would, Fails})"
+path = "model::rule"
+catalog = "RuleCatalog::new(triggers: Vec<RuleTrigger>, actions: Vec<RuleAction>) -> Result<RuleCatalog, ModelError>; with_values(Vec<FactField>) -> Result<RuleCatalog, ModelError>, what is there for every rule; values_for(&Rule) -> Vec<FactField>, those of its trigger and then these"
+trigger = "RuleTrigger::new(id, label).field(RuleField).value(FactField); RuleAction::new(id, label).field(RuleField)"
+field = "RuleField::new(id, label, kind), which is required; optional(), help(text)"
+takes_from = "a field for text takes values of the trigger of every kind; any other only those of its own kind, and a choice only one of which it has every option"
+rule = "Rule::new(trigger: Option<RuleCall>, body: RuleBranch) -> Result<Rule, ModelError>; default() is empty; trigger(), body(), branch(number), step(number), place_of(number) -> Option<StepPlace>; the whole rule is branch 0"
+move = "with_moved(number, StepPlace { branch: u32, arm: Arm::{Then, Otherwise}, at: usize }) -> Option<Rule>; at counts the steps before the place in the rule as it is; None into itself, where it stands already, or over a limit"
+parts = "RuleBranch { conditions: Conditions, then: Vec<RuleStep>, otherwise: Vec<RuleStep> }, with Default; RuleStep { number: u32, deed: RuleDeed::{Act(RuleCall), Branch(RuleBranch)} }; RuleCall { kind: Id, values: BTreeMap<Id, Setting> }, RuleCall::new(kind).with(field, Setting)"
+setting = "Setting::{Fixed(Fact), From(Id), Mixed(Vec<TextPiece::{Words(String), Value(Id)}>)}"
+problems = "problems(&RuleCatalog) -> Vec<RuleProblem { place, fault }>; RuleProblem::host(place, words)"
+places = "RulePlace::{Trigger, TriggerField(Id), Test { branch, test }, Branch(u32), Step(u32), StepField(u32, Id)}"
+faults = "RuleFault::{NoTrigger, UnknownTrigger, UnknownAction, NoSteps, NeverReached, Required, UnknownField, UnknownValue(Id), UnfitValue, Test(TestFault), Host(String)}; NoTrigger only where the catalog has triggers; NoSteps for a branch without any step; NeverReached for steps under otherwise without a condition"
+trial = "Trial::new(Rule, example: Id): with_note(text), branch(number, held), test(branch, number, TestOutcome { held, was: Option<String> }), step(number, StepOutcome::{Would(String), Fails(String)}); counts() -> (would, fails)"
 
 [storage]
-format = "JSON with schema_version 1 for Conditions and for Rule (feature serde); what this release does not know is an error"
+format = "JSON (feature serde) for Conditions and for Rule; an unknown key, comparison, kind or version is an error"
+conditions = '{"schema_version":1,"conditions":GROUP}; GROUP is {"all":{"number":0,"parts":[PART]}} or "any"; PART is a GROUP or {"test":{"number":1,"field":"total","op":"at_least","value":FACT}}'
+fact = '{"text":"a"}, {"number":"0.10"}, {"flag":true}, {"choice":"post"} or {"day":"2026-01-31"}'
+operators = "is, is_not, contains, contains_not, at_least, at_most, missing, present"
+rule = '{"schema_version":1,"trigger":CALL,"rule":BRANCH}; BRANCH is {"conditions":GROUP,"then":[STEP],"otherwise":[STEP]}; STEP is {"action":{"number":1,"action":CALL}} or {"branch":{"number":2,"branch":BRANCH}}; CALL is {"kind":"mail","values":{"to":SETTING}}; SETTING is {"fixed":FACT}, {"from":"name"} or {"mixed":[{"words":"Hi "},{"value":"name"}]}'
 
 [limits]
+error = "ModelError::LimitExceeded { limit } with condition_tests, condition_depth, condition_value, rule_steps, rule_depth, rule_settings, rule_value, rule_length, rule_tests or rule_catalog; ModelError::DuplicateId { id } for a number or identity that occurs twice"
 tests = "TEST_LIMIT: 100 parts of one Conditions; 200 tests in a rule"
 test_depth = "TEST_DEPTH: 5, the outermost group included"
-text = "FACT_LENGTH: 10,000 bytes for one value"
+text = "FACT_LENGTH: 10,000 bytes for one value or identity"
 steps = "STEP_LIMIT: 100 in a rule"
 branch_depth = "BRANCH_DEPTH: 5, the rule itself included"
 settings = "SETTING_LIMIT: 100 for one trigger or action"
@@ -31,16 +47,21 @@ rule = "RULE_LENGTH: 200,000 bytes of texts and identities"
 catalog = "1,000 entries in each list of a RuleCatalog"
 
 [view_patterns]
-editor = "ConditionEditor::new(key, get, state, state_mut): fields(..), label(..), on_event(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+path = "view::patterns"
+editor = "ConditionEditor::new(key, get: Fn(&S) -> Conditions, state: Fn(&S) -> &ConditionEditorState, state_mut): fields(Vec<FactField>), label(text), on_event(Fn(&mut S, ConditionEvent, &mut Tx)), build(&S, &Kit, layer: &mut Vec<El>) -> El"
 event = "ConditionEvent::Changed { conditions, joins }"
 words = "condition_words(&Conditions, &[FactField], &Kit) -> String"
-element_keys = "<key>/<n>/<field | operator | value | remove | join | add | add-group | says>"
+element_keys = "<key>/<n>/<field | operator | value | remove | join | add | add-group | says>; n is the number of the test or group, 0 for the outermost"
 
 [view_rules]
-editor = "RuleEditor::new(key, rule, catalog, state, state_mut): label(..), problems(..), trial(examples, Option<Loadable<Trial>>), on_event(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+path = "view::rules"
+editor = "RuleEditor::new(key, rule: Fn(&S) -> &Rule, catalog: Fn(&S) -> &RuleCatalog, state: Fn(&S) -> &RuleEditorState, state_mut): label(text), problems(Vec<RuleProblem>), trial(Vec<TrialExample>, Option<Loadable<Trial>>), on_event(Fn(&mut S, RuleEvent, &mut Tx)), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+state = "RuleEditorState::default(): example() -> Option<&Id>, choose_example(Option<Id>); TrialExample::new(id, label)"
 event = "RuleEvent::{Changed { rule, joins }, TrialRequested { example }}"
 line = "RuleLine::new(&Rule, &RuleCatalog).build(&Kit) -> El; rule_words(&Rule, &RuleCatalog, &Kit) -> String"
 element_keys = "<key>/trigger, <key>/trigger/field/<id>, <key>/<n>/if/<test>/.., <key>/<n>/<then | otherwise>/add, <key>/<n>/<handle | more>, <key>/<n>/field/<id>[/insert | /clear], <key>/trial/<example | run | result>; the whole rule is n = 0"
+choices = "a list opens with <list key>-trigger and has <list key>-option-<id>; the lists are trigger, example, join, field, operator (at_least and so on), and the value of a choice or flag"
+menus = "an entry of a menu is <menu key>/<entry>: the identity of the action or branch/ for add, up, down, copy or remove for more, the identity of the value for insert"
 
 [texts]
 fields = ["ConditionMessages", "RuleMessages"]
