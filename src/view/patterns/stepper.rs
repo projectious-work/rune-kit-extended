@@ -1,5 +1,6 @@
 //! `Stepper`: the steps of a longer task.
 
+use crate::view::tokens::Readable;
 use rune::{Current, El, Tx, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
@@ -133,7 +134,12 @@ fn sign(kit: &Kit, state: StepState, number: String) -> El {
             .border(width, color)
             .items_center()
             .justify_center()
-            .child(text(number).font(caption(kit)).color(kit.c.text_base))
+            .child(
+                text(number)
+                    .readable(kit)
+                    .font(caption(kit))
+                    .color(kit.c.text_base),
+            )
     };
     match state {
         StepState::Done => icon(&glyphs::CHECK, side).color(tokens.step_done),

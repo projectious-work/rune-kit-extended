@@ -146,7 +146,7 @@ pub(super) fn localized(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .h(420.0)
         .gap(10.0)
         .child(controls)
-        .child(text(note).font(k.ty.small).color(c.text_muted).key("diff-status"))
+        .child(text(note).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted).key("diff-status"))
         .child(
             col()
                 .w_full()
@@ -303,7 +303,7 @@ pub(super) fn custom(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .h(420.0)
         .gap(10.0)
         .child(controls)
-        .child(text(hint).font(k.ty.small).color(c.text_muted).key("diff-custom-status"))
+        .child(text(hint).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted).key("diff-custom-status"))
         .child(
             col()
                 .w_full()
@@ -416,7 +416,7 @@ pub(super) fn scroll_bars(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .h(420.0)
         .gap(10.0)
         .child(controls)
-        .child(text(hint).font(k.ty.small).color(c.text_muted).key("diff-sb-status"))
+        .child(text(hint).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted).key("diff-sb-status"))
         .child(
             col()
                 .w_full()

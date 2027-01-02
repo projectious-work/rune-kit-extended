@@ -19,6 +19,7 @@ The gallery shows these 214 examples on 38 pages below the heading "Rune" (`gall
 - No example takes the keyboard focus when it opens, so that the arrow keys go on through the navigation.
 - The knobs panel, the page about rune-kit-extended and the tests of the source are left out.
 - The row of SVG cards on the page "Images" wraps instead of leaving its frame.
+- Texts can be selected and copied (`text-copying@v3`).
 - Visible texts say "color", as the rest of the gallery does.
 
 ## Why the folder stands beside the gallery

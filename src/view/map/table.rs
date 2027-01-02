@@ -1,12 +1,14 @@
 //! The table in the place of the map: every region, place and connection with its value.
 
+use std::rc::Rc;
+
 use rune::El;
 use rune_kit::Kit;
 
 use super::link::Link;
 use super::state::{MapState, Target};
 use super::text::Words;
-use crate::view::charts::shared::{data_row, frame, header_row};
+use crate::view::charts::shared::Sheet;
 
 /// What a cell shows of a kind of value that the item does not have.
 const DASH: &str = "–";
@@ -48,24 +50,26 @@ pub(super) fn table<S: 'static>(link: &Link<S>, words: &Words<'_>, kit: &Kit) ->
         .filter(|(_, there)| *there)
         .map(|(title, _)| title.to_owned());
     let titles = std::iter::once(words.messages.item.clone()).chain(titles);
-    let header = header_row(kit, &state.key, titles.collect());
-    let (of, kit) = (link.clone(), kit.clone());
-    let name = state.spec().title().to_owned();
-    frame(
-        &state.key,
-        name,
-        header,
-        state.rows.len(),
-        link.row,
-        move |s: &S, at| {
-            let state = (of.get)(s);
+    let (messages, formats) = (link.messages.clone(), link.formats.clone());
+    Sheet {
+        key: &state.key,
+        label: state.spec().title().to_owned(),
+        titles: titles.collect(),
+        count: state.rows.len(),
+        row: link.row,
+        get: Rc::new(link.get),
+        get_mut: Rc::new(link.get_mut),
+        widths: |state| &state.widths,
+        widths_mut: |state| &mut state.widths,
+        cells: move |state: &MapState, at| {
             let words = Words {
                 state,
-                messages: &of.messages,
-                formats: &of.formats,
+                messages: &messages,
+                formats: &formats,
             };
             let cells = state.rows.get(at).map(|&target| cells(&words, target));
-            data_row(&kit, &state.key, at, of.row, cells.unwrap_or_default())
+            cells.unwrap_or_default()
         },
-    )
+    }
+    .build(state, kit)
 }

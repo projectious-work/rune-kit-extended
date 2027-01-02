@@ -11,7 +11,7 @@ fn option(k: &Kit, name: &str, control: El) -> El {
         .w_full()
         .gap(16.0)
         .center_y()
-        .child(text(name.to_owned()).w(80.0).font(k.ty.text_small).color(k.c.text_muted))
+        .child(text(name.to_owned()).selectable(true).selection_color(k.selection()).w(80.0).font(k.ty.text_small).color(k.c.text_muted))
         .child(control)
 }
 
@@ -48,7 +48,7 @@ fn playground(s: &G, k: &Kit, count: &'static str, example: El, options: El) -> 
                 .radius(k.radius.lg)
                 .fill(k.c.page)
                 .child(example)
-                .child(text(line).key(format!("{count}-text")).font(k.ty.text_small).color(k.c.text_muted)),
+                .child(text(line).selectable(true).selection_color(k.selection()).key(format!("{count}-text")).font(k.ty.text_small).color(k.c.text_muted)),
         )
         .child(options)
 }
@@ -154,7 +154,7 @@ pub(super) fn button_focus(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let kbd_only = col()
         .gap(8.0)
         .items_start()
-        .child(text("El::keyboard_focus_only()").font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text("El::keyboard_focus_only()").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_base))
         .child(
             row()
                 .gap(8.0)
@@ -175,14 +175,14 @@ pub(super) fn button_focus(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 ),
         )
         .child(
-            text(format!("Last pressed: {last} — click Toolbar action without taking focus; Tab visits both."))
+            text(format!("Last pressed: {last} — click Toolbar action without taking focus; Tab visits both.")).selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(k.c.text_muted),
         );
     let ring_radii = col()
         .gap(8.0)
         .items_start()
-        .child(text("El::focus_ring_radius(f32)").font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text("El::focus_ring_radius(f32)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_base))
         .child(
             row()
                 .gap(12.0)
@@ -216,7 +216,7 @@ pub(super) fn button_focus(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 ),
         )
         .child(
-            text("Tab through these buttons to compare pill, 8pt and square focus rings.")
+            text("Tab through these buttons to compare pill, 8pt and square focus rings.").selectable(true).selection_color(k.selection())
                 .font(k.ty.small)
                 .color(k.c.text_muted),
         );
@@ -445,7 +445,7 @@ pub(super) fn radio_controlled(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             )
             .build(k),
         )
-        .child(text(format!("Value: {v}")).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.text_faint))
+        .child(text(format!("Value: {v}")).selectable(true).selection_color(k.selection()).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.text_faint))
 }
 
 pub(super) fn radio_states(s: &G, k: &Kit, _: &mut Vec<El>) -> El {

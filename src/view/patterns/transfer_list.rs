@@ -1,5 +1,6 @@
 //! `TransferList`: two lists and the buttons that move items between them (`advanced-inputs`).
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -298,6 +299,7 @@ fn pane<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, side:
         .gap(space.control)
         .child(
             text(heading)
+                .readable(kit)
                 .key(format!("{key}/heading"))
                 .font(caption(kit))
                 .color(kit.c.text_muted),
@@ -400,7 +402,12 @@ fn line<S: 'static>(s: &S, kit: &Kit, link: &Link<S>, side: Side, at: usize) -> 
         .focusable(false)
         .preserve_focus_on_press(true)
         .child(sign)
-        .child(text(item.label.clone()).font(kit.ty.body).color(ink));
+        .child(
+            text(item.label.clone())
+                .readable(kit)
+                .font(kit.ty.body)
+                .color(ink),
+        );
     if marked {
         line = line.fill(kit.c.hover);
     }

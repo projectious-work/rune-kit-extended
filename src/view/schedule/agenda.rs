@@ -1,5 +1,6 @@
 //! What comes, as a list by days (`REC-020` to `REC-022`).
 
+use crate::view::tokens::Readable;
 use rune::{El, GrowthSpec, ScrollPos, ScrollSpec, col, el, row, text};
 use rune_kit::Kit;
 
@@ -103,6 +104,7 @@ pub(super) fn entry<S: 'static>(
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
     let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
     let title = text(effort::name(item.title()))
+        .readable(kit)
         .font(kit.ty.ui)
         .color(kit.c.text_base)
         .single_line()

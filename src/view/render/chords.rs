@@ -1,5 +1,6 @@
 //! What fingerings and tablature need of Rune's drawing interfaces (`chords`).
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, LineCap, Shape, TextStyle, canvas, col, text};
 
 use crate::model::chords::{Part, Role, Sheet};
@@ -36,6 +37,7 @@ pub(crate) fn sheet(sheet: Sheet, font: TextStyle, color: impl Fn(Role) -> Color
                 let wide = rune::text::measure(&said, &[], font, None).0.ceil() + 1.0;
                 words.push(
                     text(said)
+                        .readable_by(color(role))
                         .font(font)
                         .color(color(role))
                         .single_line()

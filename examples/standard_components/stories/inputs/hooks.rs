@@ -96,7 +96,7 @@ pub(in super::super) fn text_input_hooks(s: &G, k: &Kit, layer: &mut Vec<El>) ->
                 .build(k)
                 .key("hooks-field"),
         )
-        .child(text(status).key("hooks-status").font(k.ty.small).color(k.c.text_muted).wrap());
+        .child(text(status).selectable(true).selection_color(k.selection()).key("hooks-status").font(k.ty.small).color(k.c.text_muted).wrap());
 
     context_menu("text-hooks-menu", body, s.menu_at)
         .on_close(|s: &mut G| s.menu_at = None)

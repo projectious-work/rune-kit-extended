@@ -2,9 +2,10 @@
 //! a required field, hint, error and disabled.
 
 use rune::{El, col};
-use rune_kit::{Field, Kit};
+use rune_kit::Kit;
 
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::Labelled;
 
 /// What every advanced input says about itself.
 pub(super) struct Frame {
@@ -45,17 +46,16 @@ impl Frame {
         own: Option<String>,
         control: El,
     ) -> El {
-        let mut field = Field::new()
-            .label(self.shown_label(messages))
-            .error_opt(self.error.or(own));
-        if let Some(hint) = self.hint {
-            field = field.prefix(hint);
-        }
+        let field = Labelled {
+            label: Some(self.shown_label(messages)),
+            help: self.hint,
+            error: self.error.or(own),
+        };
         col()
             .key(self.key)
             .w_full()
             .items_start()
-            .child(field.control(control).build(kit))
+            .child(field.around(kit, control))
     }
 }
 

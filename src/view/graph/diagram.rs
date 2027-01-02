@@ -2,6 +2,7 @@
 
 mod aid;
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -91,6 +92,8 @@ pub struct DiagramState {
     description: Option<String>,
     // In a browser both are known only after the text was set.
     problem: Cell<Option<DiagramProblem>>,
+    /// Whether where the drawing begins is still asked for.
+    unsure: Cell<bool>,
     size: Cell<Option<[f32; 2]>>,
     /// The line of buttons above the pane.
     tools: Fold,
@@ -102,14 +105,22 @@ fn draw(source: &str, kit: &Kit) -> Result<Drawing, MermaidError> {
     try_drawing(source, &style, measures(kit).size.content)
 }
 
-/// Where the drawing of `source`, which has this size, begins. Rune draws what runs across from top to
-/// bottom where it is too wide; with all the room it does not.
-fn beginning(source: &str, size: [f32; 2]) -> [f32; 2] {
-    begins(source, || {
+/// Where the drawing of `source`, which has this size, begins, and whether that is sure. Rune draws what
+/// runs across from top to bottom where it is too wide; with all the room it does not. In a browser that
+/// second drawing comes later.
+fn beginning(source: &str, size: [f32; 2]) -> ([f32; 2], bool) {
+    let sure = Cell::new(true);
+    let begins = begins(source, || {
         let style = MarkdownStyle::from_kit(&Kit::neutral(false));
-        // In a browser the second drawing may not be there yet.
-        try_drawing(source, &style, f32::MAX).map_or(true, |across| across.size != size)
-    })
+        match try_drawing(source, &style, f32::MAX) {
+            Ok(across) => across.size != size,
+            Err(error) => {
+                sure.set(DiagramProblem::of(&error) != DiagramProblem::Unavailable);
+                true
+            }
+        }
+    });
+    (begins, sure.get())
 }
 
 /// The size of the drawing of `source`. Colors do not change it, so the neutral Kit tells it.
@@ -146,6 +157,7 @@ impl DiagramState {
             title: None,
             description: None,
             problem: Cell::new(None),
+            unsure: Cell::new(false),
             size: Cell::new(None),
             tools: Fold::default(),
         }
@@ -191,7 +203,7 @@ impl DiagramState {
             Some(Ok(size)) => {
                 self.size.set(Some(size));
                 self.problem.set(None);
-                self.look.begin(beginning(&source, size));
+                self.begin(&source, size);
                 self.before = before;
             }
             Some(Err(problem)) => {
@@ -211,11 +223,22 @@ impl DiagramState {
                 Ok(size) => {
                     self.size.set(Some(size));
                     self.problem.set(None);
-                    self.look.begin(beginning(&self.source, size));
+                    self.begin(&self.source, size);
                 }
                 Err(problem) => self.problem.set(Some(problem)),
             }
+        } else if self.unsure.get()
+            && let Some(size) = self.size.get()
+        {
+            self.begin(&self.source, size);
         }
+    }
+
+    /// Lets the first look begin where the drawing of this size does.
+    fn begin(&self, source: &str, size: [f32; 2]) {
+        let (begins, sure) = beginning(source, size);
+        self.look.begin(begins);
+        self.unsure.set(!sure);
     }
 
     /// How the drawing is looked at: as the one before if it has the same size.
@@ -417,6 +440,7 @@ fn unread(state: &DiagramState, problem: DiagramProblem, kit: &Kit) -> El {
         .child(icon(&glyphs::WARNING, layout.icon.regular).color(kit.c.warning.icon))
         .child(
             text(problem.message(&messages).to_owned())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base),
         );
@@ -446,7 +470,8 @@ fn source<S: 'static>(state: &DiagramState, kit: &Kit) -> El {
             move |_: &S, at| Cow::Owned(format!("{key}/line/{at}")),
             move |_: &S, at| {
                 let line = lines.get(at).cloned().unwrap_or_default();
-                el().h(height).child(text(line).font(font).color(color))
+                el().h(height)
+                    .child(text(line).readable_by(color).font(font).color(color))
             },
         );
     col()

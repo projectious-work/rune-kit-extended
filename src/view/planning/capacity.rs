@@ -10,7 +10,8 @@ use super::capacity_state::{CapacityEvent, CapacityMode, CapacityState};
 use super::capacity_table;
 use super::common::{
     Emit, Entry, Link, ListAction, PAGE, amount, choice, handled, head_line, is_narrow, month_of,
-    rule, say, shell, some_titles, task_list, waiting_outline, way, wide_choice, with_pending,
+    rule, say, shell, some_titles, task_list, waiting_outline, way, wide_choice, with_edge,
+    with_pending,
 };
 use super::desk::Shift;
 use super::desk_line::goes;
@@ -353,7 +354,7 @@ fn tools<S: 'static>(
 ) -> El {
     const PERIODS: [Period; 3] = [Period::Day, Period::Week, Period::Month];
     let messages = kit.ext::<Messages>();
-    let wide = NAMES + state.size[0];
+    let wide = state.beside() + state.size[0];
     let narrow = state.size[0] > 0.0 && is_narrow(wide, kit);
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
     let chosen = PERIODS.iter().position(|&p| p == state.period).unwrap_or(0);
@@ -450,7 +451,7 @@ fn tools<S: 'static>(
 }
 
 /// The dates above the columns.
-fn heads<S>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -> El {
+fn heads<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -> El {
     let messages = kit.ext::<Messages>();
     let space = measures(kit).space;
     let says = Says::of(link, state);
@@ -465,7 +466,22 @@ fn heads<S>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -
             .child(words(kit, seen).color(color).truncate().a11y_hidden())
     };
     let title = messages.plan_resource.clone();
-    let mut out = vec![head(title.clone(), title, NAMES, kit.c.text_muted)];
+    let wide = state.beside();
+    let mut names = head(title.clone(), title.clone(), wide, kit.c.text_muted);
+    if link.live {
+        let (get_mut, range) = (link.get_mut, state.names.range(NAMES, COLUMN));
+        let place = (state.key.as_str(), title.as_str());
+        names = with_edge(
+            kit,
+            names,
+            place,
+            (wide, range),
+            move |s: &mut S, what, _| {
+                get_mut(s).widen(what);
+            },
+        );
+    }
+    let mut out = vec![names];
     for &from in columns {
         let [from, to] = state.bounds(from, link.first);
         // A week is named by its first day; the words for it do not fit a column.
@@ -681,7 +697,7 @@ fn name_cell(state: &CapacityState, kit: &Kit, line: usize) -> El {
         LineKey::Resource(_) => name.font(kit.ty.ui),
     };
     col()
-        .w(NAMES - space.control)
+        .w(state.beside() - space.control)
         .self_stretch()
         .justify_center()
         .px(space.related)
@@ -957,7 +973,9 @@ impl<S: 'static> CapacityView<S> {
         }
         let count = state.over_count().to_string();
         let summary = fill(&self.link.messages.capacity_summary, &[("count", &count)]);
-        let (above, under) = self.link.around(state, kit, state.size[0] + NAMES, layer);
+        let (above, under) = self
+            .link
+            .around(state, kit, state.size[0] + state.beside(), layer);
         let escape = self.link.clone();
         let content = match state.mode {
             CapacityMode::Histogram => self.grid(state, kit, self.link.clone()),
@@ -1016,10 +1034,9 @@ impl<S: 'static> CapacityView<S> {
         room = handled(link.live, room, |room| {
             // The room of the cells is that of the body, without the names.
             room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
-                let size = [(width - NAMES).max(0.0), height];
                 let state = (measure.get_mut)(s);
                 state.first = measure.first;
-                state.resize(size, measure.high.resource);
+                state.lay([width, height], measure.high.resource);
             })
         });
         // No higher than its rows, so that the causes stand right below them.

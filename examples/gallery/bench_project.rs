@@ -601,7 +601,11 @@ fn giver<S: Host>(state: &S, k: &Kit) -> El {
     let give = give
         .on_pick(|s: &mut S, i, _| s.project_mut().give(i))
         .build(k);
-    let label = text("Give task to").font(k.ty.small).color(k.c.text_muted);
+    let label = text("Give task to")
+        .selectable(true)
+        .selection_color(k.selection())
+        .font(k.ty.small)
+        .color(k.c.text_muted);
     row()
         .gap(k.ext::<Design>().spacing().related)
         .items_center()

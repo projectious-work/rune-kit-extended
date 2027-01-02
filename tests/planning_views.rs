@@ -322,6 +322,40 @@ fn rka085_roadmap_marks_name_pending_tasks() {
     assert!(!named(&rt, "grid-cell", "Mockups").contains("pending"));
 }
 
+/// The colors along the line in which the outline of a waiting task runs, just inside the upper edge.
+fn upper_edge(rt: &mut Runtime<App>, key: &str) -> Vec<[u8; 4]> {
+    let [x, y, w, _] = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref().is_some_and(|k| k.starts_with(key)))
+        .unwrap()
+        .rect;
+    let line = 1.5 * Design::derive(&Kit::neutral(false)).shape.line_strong;
+    let pixels = picture(rt);
+    let at = (y + line).floor() as usize;
+    // Away from the corners, which are round.
+    (x as usize + 8..(x + w) as usize - 8)
+        .map(|x| {
+            let i = (at * SIZE.0 as usize + x) * 4;
+            pixels[i..i + 4].try_into().unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn plv059_a_waiting_task_has_a_dashed_outline() {
+    for (shown, key) in [
+        (Shown::Resources, "res/cell/ana/"),
+        (Shown::Calendar, "cal/bar/research/"),
+        (Shown::Roadmap, "road/mark/0/research"),
+    ] {
+        let with = upper_edge(&mut waiting(shown), key);
+        let without = upper_edge(&mut start(shown), key);
+        let changes = |line: &[[u8; 4]]| line.windows(2).filter(|p| p[0] != p[1]).count();
+        assert!(changes(&with) > changes(&without) + 4, "{key}: {with:?}");
+    }
+}
+
 /// The description of the first node of a role.
 fn description(node: &Value, role: &str) -> Option<String> {
     match node {
@@ -373,6 +407,38 @@ fn plv020_plv022_cells_say_load_capacity_and_conflicts() {
         named(&rt, "row-header", "Ana"),
         "Ana Ruiz, 8 h per day, without dates: 1"
     );
+}
+
+/// The bar of a cell: the width of its load and the place of the line at the capacity.
+fn bar(rt: &Runtime<App>, name: &str) -> (f32, f32) {
+    let all = rt.elements();
+    let cell = all
+        .iter()
+        .find(|e| e.label.as_deref().is_some_and(|l| l.starts_with(name)))
+        .unwrap();
+    let inside: Vec<_> = all
+        .iter()
+        .filter(|e| e.path.starts_with(&cell.path) && e.path != cell.path)
+        .collect();
+    let [load, line] = inside[inside.len() - 2..] else {
+        panic!("{name}")
+    };
+    (load.rect[2], line.rect[0] - load.rect[0])
+}
+
+#[test]
+fn plv021_a_cell_has_a_bar_against_a_line_at_the_capacity() {
+    let rt = start(Shown::Resources);
+    // 4 h of 8 h end at half of the way to the line, 10 h of 8 h behind it, 0 h of 24 h are no bar.
+    let (load, line) = bar(&rt, "Ana Ruiz, 2 Mar 2026");
+    assert!((load * 2.0 - line).abs() < 1.0, "{load} {line}");
+    let (load, same) = bar(&rt, "Ana Ruiz, 5 Mar 2026");
+    assert!(
+        load > line + 1.0 && (same - line).abs() < 0.5,
+        "{load} {line}"
+    );
+    let (load, same) = bar(&rt, "Test rig, 2 Mar 2026");
+    assert!(load < 0.5 && (same - line).abs() < 0.5, "{load} {line}");
 }
 
 #[test]
@@ -913,4 +979,28 @@ fn plv051_the_resource_view_stays_within_the_years_it_can_date() {
         settle(&mut rt);
         assert_eq!(kinds(&mut rt), ["Scrolled"], "{far}");
     }
+}
+
+#[test]
+fn plv057_a_bar_of_a_low_month_ends_within_its_week() {
+    let mut app = app_of(Shown::Calendar, &plan());
+    app.touch = true;
+    // A phone: a week of the month is lower than a day's number and a finger's target together.
+    let mut rt = Runtime::new(app, view, (360.0, 420.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    let mut seen = 0;
+    for week in (-1..5).map(|w| march(2).day_number() + 7 * w) {
+        let Some(([_, day, _, high], _)) = rt.presented(&format!("cal/day/{week}")) else {
+            continue;
+        };
+        assert!(high < 72.0, "the week is not low: {high}");
+        for task in rt.state.calendar.plan().tasks() {
+            let bar = format!("cal/bar/{}/{week}", task.id());
+            if let Some(([_, top, _, height], _)) = rt.presented(&bar) {
+                assert!(height > 0.0 && top + height <= day + high + 0.5, "{bar}");
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0, "no bar");
 }

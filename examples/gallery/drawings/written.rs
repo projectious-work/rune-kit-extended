@@ -1,11 +1,12 @@
-//! A drawing that is made from the text beside it (`diagram-texts@v1`, `figure-texts@v1`).
+//! A drawing that is made from the text beside it (`diagram-texts@v1`, `figure-texts@v1`,
+//! `tikz-reader@v1`).
 
 use std::ops::Range;
 
 use rune_kit_extended::model::base::{Id, SourceHint, SourceOption};
 use rune_kit_extended::model::drawing::{
     Chain, CommutativeDiagram, EntityDiagram, FeynmanDiagram, Figure, Mindmap, NotationError,
-    PetriNet, Picture, Proof, QuantumCircuit, Sets,
+    PetriNet, Picture, Proof, QuantumCircuit, Sets, Tikz,
 };
 use rune_kit_extended::view::graph::DrawingState;
 use rune_kit_extended::view::patterns::SourceDraft;
@@ -23,6 +24,10 @@ pub(super) trait Notation: Picture + Sized + 'static {
     const LABEL: &'static str;
 
     fn read(text: &str) -> Result<Self, NotationError>;
+    /// The first thing in the text that the drawing does not show.
+    fn left_out(&self) -> Option<NotationError> {
+        None
+    }
     fn options(text: &str, caret: usize) -> Vec<SourceOption>;
     fn help() -> Vec<SourceHint>;
     /// The change of the text that moves a part; none where nothing has a place of its own.
@@ -72,11 +77,35 @@ notations! {
     Sets "Sets and regions" Onto moved_onto,
 }
 
+impl Notation for Tikz {
+    const LABEL: &'static str = "Code of TikZ";
+
+    fn read(text: &str) -> Result<Tikz, NotationError> {
+        Tikz::parse(text)
+    }
+
+    fn left_out(&self) -> Option<NotationError> {
+        Tikz::left_out(self).first().cloned()
+    }
+
+    fn options(text: &str, caret: usize) -> Vec<SourceOption> {
+        Tikz::suggest(text, caret, &str::to_owned)
+    }
+
+    fn help() -> Vec<SourceHint> {
+        Tikz::hints(&str::to_owned)
+    }
+
+    fn moved(_: &str, _: &Id, _: Goal<'_>) -> Option<Change> {
+        None
+    }
+}
+
 /// The text of one drawing.
 pub(super) struct Written {
     label: &'static str,
     pub(super) draft: SourceDraft,
-    draw: fn(&str, &mut DrawingState) -> Result<(), NotationError>,
+    draw: fn(&str, &mut DrawingState) -> Result<Option<NotationError>, NotationError>,
     suggest: fn(&str, usize) -> Vec<SourceOption>,
     help: fn() -> Vec<SourceHint>,
     moved: fn(&str, &Id, Goal<'_>) -> Option<Change>,
@@ -90,8 +119,10 @@ impl Written {
             label: T::LABEL,
             draft: SourceDraft::new(text),
             draw: |text, state| {
-                state.set_picture(T::read(text)?);
-                Ok(())
+                let picture = T::read(text)?;
+                let left_out = picture.left_out();
+                state.set_picture(picture);
+                Ok(left_out)
             },
             suggest: T::options,
             help: T::help,
@@ -117,9 +148,12 @@ impl Written {
 
     /// Draws the text as it is now; `false` if it has a mistake, which the editor says then.
     pub(super) fn draw(&mut self, state: &mut DrawingState) -> bool {
-        let mistake = (self.draw)(self.draft.text(), state).err();
-        let mistake = mistake.map(|error| error.mistake(&str::to_owned));
-        let good = mistake.is_none();
+        let drawn = (self.draw)(self.draft.text(), state);
+        let good = drawn.is_ok();
+        let mistake = match drawn {
+            Ok(left_out) => left_out.map(|error| error.mistake(&str::to_owned).still_drawn()),
+            Err(error) => Some(error.mistake(&str::to_owned)),
+        };
         self.draft.set_mistake(mistake);
         good
     }

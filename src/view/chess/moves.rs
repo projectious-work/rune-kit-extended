@@ -1,5 +1,6 @@
 //! `ChessMoves`: the moves of a game with side lines and comments, as a book sets them.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -280,11 +281,46 @@ impl<'a> Writer<'a> {
         self.finish(line.depth, link)
     }
 
+    /// What a copy holds: the figures as their letters in PGN, and plain spaces and hyphens.
+    fn copied(&self) -> impl Fn(&rune::TextSelection) -> Option<String> + 'static {
+        let begins = |place: usize| self.moves.iter().any(|(range, _)| range.start == place);
+        let figures = self.figures.iter();
+        let figures: Vec<(usize, char, bool)> = figures
+            .map(|(place, kind, _)| (*place, kind.letter(), begins(*place)))
+            .collect();
+        move |chosen| {
+            let piece = chosen.texts().first()?;
+            let range = piece.range();
+            let mut out = String::new();
+            let figure = |out: &mut String, at: usize, before: bool| {
+                let here = figures.iter().filter(|f| f.0 == at && f.2 == before);
+                out.extend(here.map(|f| f.1));
+            };
+            for (at, sign) in piece.text().char_indices() {
+                let place = range.start + at;
+                if at > 0 {
+                    figure(&mut out, place, false);
+                }
+                figure(&mut out, place, true);
+                out.push(match sign {
+                    TIGHT => ' ',
+                    JOINED => '-',
+                    sign => sign,
+                });
+            }
+            figure(&mut out, range.end, false);
+            Some(out)
+        }
+    }
+
     fn finish<S: 'static>(self, depth: usize, link: Option<&Link<S>>) -> El {
         let layout = measures(self.kit);
         let tokens = self.kit.ext::<ChessTokens>();
         let size = (self.font.size * FIGURE).round();
+        let copied = self.copied();
         let mut text = rich(self.text, self.spans)
+            .readable(self.kit)
+            .selection_copy(copied)
             .font(self.font)
             .color(self.kit.c.text_base)
             .w_full();

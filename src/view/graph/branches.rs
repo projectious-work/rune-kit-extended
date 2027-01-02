@@ -1,5 +1,6 @@
 //! The drawing of a tree diagram: cards, the lines between them and the buttons that open and close.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -197,10 +198,14 @@ impl Branches<'_> {
         let inside = match self.content {
             Some(content) => vec![content(item.id())],
             None => {
-                let name = text(effort::name(item.name())).font(self.kit.ty.ui_medium);
+                let name = text(effort::name(item.name()))
+                    .readable(self.kit)
+                    .font(self.kit.ty.ui_medium);
                 let name = name.color(tokens.node_text).truncate().min_w(0.0);
                 let detail = item.second_line().map(|detail| {
-                    let detail = text(effort::name(detail)).font(caption(self.kit));
+                    let detail = text(effort::name(detail))
+                        .readable(self.kit)
+                        .font(caption(self.kit));
                     detail.color(self.kit.c.text_muted).truncate().min_w(0.0)
                 });
                 std::iter::once(name).chain(detail).collect()
@@ -274,13 +279,14 @@ impl Branches<'_> {
             .border(layout.shape.line, tokens.node_border)
             .child(icon(sign, layout.icon.small).color(self.kit.c.text_base));
         if folded {
-            let count = text(count).font(caption(self.kit));
+            let count = text(count).readable(self.kit).font(caption(self.kit));
             pill = pill.child(count.color(self.kit.c.text_base).single_line());
         }
         let id = self.tree.items()[at].id().key_part();
         let button = el()
             .key(format!("{}/fold/{id}", self.key))
             .role("button")
+            .selection_enabled(false)
             .label(said)
             .absolute(corner[0], corner[1])
             .size(size[0], size[1])

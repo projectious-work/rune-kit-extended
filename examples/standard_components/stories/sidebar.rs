@@ -129,5 +129,5 @@ pub(super) fn reorder(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .radius(k.radius.md)
                 .child(sb.build(k)),
         )
-        .child(text(status_text).key("reorder-status").font(k.ty.small).color(c.text_muted))
+        .child(text(status_text).selectable(true).selection_color(k.selection()).key("reorder-status").font(k.ty.small).color(c.text_muted))
 }

@@ -255,7 +255,8 @@ impl<S: 'static> GanttView<S> {
             self.link.dates = written(kit);
         }
         self.tree = narrow(self.tree, state.wide, kit);
-        self.link.beside = self.tree + parts::thumb_width(kit);
+        let thumb = parts::thumb_width(kit);
+        self.link.beside = parts::Tree::of(self.tree, state, thumb).wide() + thumb;
         self.link.bar_height = parts::bar_height(state, kit);
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.link.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
@@ -318,10 +319,11 @@ impl<S: 'static> GanttView<S> {
     fn plan(&self, state: &GanttState, kit: &Kit) -> Vec<El> {
         let messages = kit.ext::<Messages>();
         let frame = parts::frame(state, kit);
+        let tree = parts::Tree::of(self.tree, state, parts::thumb_width(kit));
         let heads = row()
             .h(HEAD)
             .self_stretch()
-            .child(parts::column_heads(kit, self.tree))
+            .child(parts::column_heads(&self.link, state, kit, &tree))
             .child(parts::calendar_heads(state, kit, &frame))
             .child(el().w(parts::thumb_width(kit)));
         let pending = |id: &Id| self.link.pending.contains(id);
@@ -341,7 +343,7 @@ impl<S: 'static> GanttView<S> {
                 &self.link,
                 state,
                 kit,
-                (&frame, self.tree),
+                (&frame, &tree),
                 pending,
             ))
             .child(self.axis(state, kit, &frame))
@@ -367,7 +369,9 @@ impl<S: 'static> GanttView<S> {
             .fill(kit.c.border_muted);
         let head = col().key(format!("{}/head", state.key)).self_stretch();
         // No room between them, so that the days begin at their names.
+        // The key keeps the focus in the rows when a notice above them comes or goes.
         let both = col()
+            .key(format!("{}/plan", state.key))
             .self_stretch()
             .min_w(0.0)
             .min_h(0.0)

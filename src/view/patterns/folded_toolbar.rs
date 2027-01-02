@@ -6,13 +6,14 @@
     allow(dead_code)
 )]
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use rune::{El, Icon, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem};
 
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::MobileMessages;
 use crate::view::tokens::{caption, measures};
 
@@ -542,6 +543,7 @@ impl<S: 'static> FoldedLine<S> {
         let key = format!("{}/{}", self.items, item.id.key_part());
         if item.kind == Kind::Note {
             return text(item.label.clone())
+                .readable(kit)
                 .key(key)
                 .role("status")
                 .font(caption(kit))
@@ -692,7 +694,7 @@ impl<S: 'static> FoldedLine<S> {
             choice.id.clone(),
         );
         let key = format!("{}/menu/{}", self.key, choice.id.key_part());
-        let item = MenuItem::new(choice.label.clone()).key(key);
+        let item = MenuItem::new(effort::name(&choice.label)).key(key);
         let item = match choice.checked {
             Some(on) => item.checked(on),
             None => item,

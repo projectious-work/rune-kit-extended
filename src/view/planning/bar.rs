@@ -1,6 +1,7 @@
 //! What editing adds to the view: its line of actions, its message and the shapes of grips and
 //! previews.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, col, row, text};
@@ -224,6 +225,7 @@ pub(super) fn edit_line<S: 'static>(
             return line().child(actions(link, state, kit, layer).grow(1.0));
         }
         let choose = text(messages.gantt_choose.clone())
+            .readable(kit)
             .key(format!("{}/edit/choose", state.key))
             .font(caption(kit))
             .color(kit.c.text_muted)
@@ -242,6 +244,7 @@ pub(super) fn edit_line<S: 'static>(
         return line().child(new).child(choose.grow(1.0).min_w(0.0));
     };
     let said = text(said)
+        .readable(kit)
         .key(format!("{}/preview", state.key))
         .font(caption(kit))
         .color(kit.c.text_base);
@@ -343,6 +346,7 @@ pub(super) fn notice<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) 
         },
     );
     let line = text(said.clone())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.danger.fg)
         .wrap()
