@@ -256,7 +256,8 @@ fn content<S: 'static>(
             let (of, of_mut) = (link.state, link.state_mut);
             let text = lines(key, messages, move |s| of(s), move |s| of_mut(s))
                 .focusable(true)
-                .build(s, kit);
+                .build(s, kit)
+                .label(messages.history_text.clone());
             col()
                 .grow(1.0)
                 .min_h(0.0)

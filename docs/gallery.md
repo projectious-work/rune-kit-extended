@@ -133,6 +133,12 @@ second can stand after events that happened later than its time. And the first f
 page or step counts for the one before, because its time is the time it started; so `idle` can
 look slow in the standard test.
 
+## Use it by command
+
+`cargo run --example gallery --all-features -- --control /tmp/gallery.sock` lets scripts and agents on your computer open pages, press
+buttons and fill fields (`outside-control@v1`). It works in a debug build only. The guide
+[Automation](../docs-site/content/docs/automation.md) has the commands, also for a browser.
+
 ## The gallery in another look
 
 Another repository, such as that of a theme, can show this gallery with its own Kit. It needs a checkout of this

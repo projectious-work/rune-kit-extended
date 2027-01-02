@@ -158,6 +158,7 @@ from [`docs-site/`](docs-site/). To preview it locally:
 | [Getting started](docs-site/content/docs/getting-started.md) | Draw a first chart |
 | [Reference](docs-site/content/docs/reference.md) | Cargo features, compatibility and the API documentation |
 | [Troubleshooting](docs-site/content/docs/troubleshooting.md) | Known errors and how to solve them |
+| [Automation](docs-site/content/docs/automation.md) | Use an application by command, for tests and agents |
 | [Themes](docs-site/content/docs/themes.md) | Turn on the projectious.work theme and let people choose |
 | [Scope](docs-site/content/docs/scope.md) | Capabilities, platforms and non-goals |
 | [Architecture](docs-site/content/docs/architecture.md) | Dependency direction, tokens and design principles |

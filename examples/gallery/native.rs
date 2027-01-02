@@ -1,5 +1,5 @@
 //! The command line, the file and the measurements of the native gallery (`GAL-031`, `GAL-036`,
-//! `GAL-039`, `GAL-041`).
+//! `GAL-039`, `GAL-041`), and the access for scripts (`OUC-010`).
 
 use crate::app::{self, Log};
 use std::fs::OpenOptions;
@@ -11,11 +11,14 @@ use std::time::Duration;
 const HOST_MOST: usize = 200;
 
 /// The usage text.
-pub const USAGE: &str = "usage: gallery [--record <file> [--standard-test] [--host <text>]]
+pub const USAGE: &str =
+    "usage: gallery [--record <file> [--standard-test] [--host <text>]] [--control <socket>]
   --record <file>   record to a new file until the gallery is closed; its folder must exist
   --standard-test   play the standard test, then quit; only with --record
   --host <text>     describe the computer in the recording; only with --record.
-                    At most 200 characters, written into the recording as given.";
+                    At most 200 characters, written into the recording as given.
+  --control <socket>  let programs of the same user read and use the gallery through this socket;
+                    only in a debug build";
 
 /// What the command line asks for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -26,6 +29,19 @@ pub struct Options {
     pub standard_test: bool,
     /// The description of the computer.
     pub host: Option<String>,
+    /// The socket for scripts and agents.
+    pub control: Option<String>,
+}
+
+impl Options {
+    /// What Rune has to know of it.
+    #[must_use]
+    pub fn for_rune(&self) -> Vec<String> {
+        let socket = self.control.iter();
+        socket
+            .flat_map(|s| ["--inspect-socket".to_owned(), s.clone()])
+            .collect()
+    }
 }
 
 /// Reads the arguments after the program's name; `Ok(None)` asks for the usage text.
@@ -53,6 +69,7 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Option<Options>,
                 }
                 options.host = Some(host);
             }
+            "--control" if options.control.is_none() => options.control = Some(value()?),
             "--standard-test" if !options.standard_test => options.standard_test = true,
             _ => return Err(format!("unknown or repeated option {argument}")),
         }

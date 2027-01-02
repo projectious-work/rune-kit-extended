@@ -1,0 +1,15 @@
+# Interface catalog of outside-control (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+
+[gallery]
+option = "--control <socket>: a path for a Unix socket, or on Windows a named pipe"
+hands_on = "--inspect-socket <socket> of Rune"
+
+[names]
+control = "the keys from the window down, joined by /; the shortest end of that path that names one element is enough"
+text_field = "<key of the field>/value/input"
+
+[element_keys]
+export = "<key>/export-button"
+inspector_checkbox = "<key>/input/<id>/check"

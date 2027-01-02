@@ -36,12 +36,13 @@ fn report(frame: &FrameEncoded) -> Report {
     }
 }
 
-/// Shows `gallery` until its window closes; on a phone it does not come back.
+/// Shows `gallery` until its window closes; on a phone it does not come back. `for_rune` are options
+/// of Rune itself.
 ///
 /// # Errors
 ///
 /// Why there is no window.
-pub fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
+pub fn run(gallery: Gallery, main_start: Instant, for_rune: Vec<String>) -> Result<(), String> {
     let log: Log = gallery.log().clone();
     let mut spec = AppSpec::without_init(TITLE, SIZE, app::view);
     spec.min_size = Some(MIN_SIZE);
@@ -60,8 +61,8 @@ pub fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     let times = log;
     let app = app::hooks(spec.with_state(gallery))
         .titlebar(rune::Titlebar::new(app::BAR))
-        // Rune reads options of its own from the arguments; the gallery's are read already.
-        .args([])
+        // Without this, Rune would look for options of its own in those of the gallery.
+        .args(for_rune)
         .on_frame_encoded(move |frame| frames.frame(report(frame), main_start))
         .on_frame_observation_when(gate, move |observation| {
             if let FrameObservation::GpuTime(gpu) = observation {

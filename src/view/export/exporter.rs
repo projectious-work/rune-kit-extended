@@ -333,6 +333,7 @@ impl<S: 'static> Exporter<S> {
                 state.open = (!open).then(|| name.clone());
             }))
             .build(kit)
+            .key(format!("{key}/export-button"))
             .label(messages.export.clone());
         let mut menu = Menu::new(format!("{key}/export"))
             .label(messages.export.clone())
