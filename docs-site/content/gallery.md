@@ -29,7 +29,7 @@ The address names the open page, so you can send someone a link to it.
 
 ## All pages
 
-These 97 pages show what the library adds to Rune Kit.
+These 99 pages show what the library adds to Rune Kit.
 
 ### Workbenches
 
@@ -62,6 +62,8 @@ These 97 pages show what the library adds to Rune Kit.
 | {{< gallery-link "approvals" "Agent actions" >}} | What an agent wants to do, to read and approve before it runs |
 | {{< gallery-link "rules" "Rules" >}} | When something happens, if conditions hold, then do this: rules as a sentence, with a trial run |
 | {{< gallery-link "conversation" "AI conversation" >}} | Questions and answers with sources, steps and actions to approve |
+| {{< gallery-link "talks" "Team messages" >}} | Channels, threads, reactions and files, with what is new |
+| {{< gallery-link "questions" "Questions and answers" >}} | A question, its answers by votes, and the best one |
 | {{< gallery-link "phone-layouts" "Phone layouts" >}} | An application, a table, a dashboard and a toolbar as wide as a phone |
 | {{< gallery-link "versions" "Version history" >}} | Earlier versions of a document or record, to compare and restore |
 

@@ -65,6 +65,7 @@ viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "ru
 form-designer = ["conditions", "serde", "dep:serde_json", "rune/app-drag"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
+talks = ["patterns", "dep:jiff"]
 operations = ["patterns"]
 canvas = ["patterns", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom-pan"]
 math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
@@ -151,6 +152,7 @@ required-features = [
     "viewers",
     "notices",
     "assistant",
+    "talks",
     "operations",
     "canvas",
     "math",

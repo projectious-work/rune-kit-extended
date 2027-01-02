@@ -40,20 +40,20 @@ use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::model::chart::Functions;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
-    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
-    CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
-    CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
-    CommandMessages, CommentMessages, ConditionMessages, DateStyle, DrawingMessages,
+    AlgorithmMessages, AssistantMessages, AttachmentMessages, BibliographyMessages,
+    BiologyMessages, CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages,
+    CanvasMessages, CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages,
+    CanvasPresenceMessages, CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages,
+    CanvasTableMessages, CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages,
+    ChordMessages, CommandMessages, CommentMessages, ConditionMessages, DateStyle, DrawingMessages,
     EditorMessages, ExportMessages, FileManagerMessages, FormDesignerMessages, FunctionMessages,
     GanttDetailMessages, GraphMessages, GridTexts, InputMessages, LatexMessages, Locale,
     MapMessages, MarkMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
     MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
     PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages,
     PrintMessages, ReferenceMessages, RuleMessages, ScheduleMessages, SourceMessages,
-    SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german,
-    german_label,
+    SpecialMessages, SwimlaneMessages, TalkMessages, TourMessages, ViewerMessages,
+    WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -104,6 +104,7 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        AttachmentMessages
         BiologyMessages
         CanvasMessages
         CanvasRecordsMessages
@@ -118,6 +119,7 @@ fn tables() -> Vec<Table> {
         CanvasRemarkMessages
         SwimlaneMessages
         CommandMessages
+        TalkMessages
         PeopleMessages
         MoveMessages
         SourceMessages
@@ -448,7 +450,8 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
-        ("diagram.view.flowchart", &["yes", "no"]),
+        ("viewers.json-tree.open", &["Order"]),
+        ("diagram.view.flowchart", &["Order", "yes", "no"]),
         (
             "document.viewer.search",
             &["Nothing loads by itself.", "Changes"],

@@ -64,6 +64,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `commands` | commands that scripts and agents on the same device may send, with a switch and a list for the user | `model::command`, `view::commands` |
 | **Assistant and operations** | | |
 | `assistant` | a conversation with an AI service | `view::assistant` |
+| `talks` | conversations between people: messages, threads, channels, and questions with answers | `model::talk`, `view::talk` |
 | `operations` | log, catalog of services and status cards | `model::log`, `view::operations` |
 | **Look and storage** | | |
 | `themes` | the [color themes](color-themes/index.md), such as Tokyo Night and Catppuccin | `view::themes` |

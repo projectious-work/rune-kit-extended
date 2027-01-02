@@ -20,6 +20,8 @@ mod assistant;
 mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "talks")]
+mod talks;
 #[cfg(feature = "bibliography")]
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "chords")]
@@ -39,7 +41,8 @@ mod references;
     feature = "document-view",
     feature = "form-designer",
     feature = "operations",
-    feature = "print"
+    feature = "print",
+    feature = "talks"
 ))]
 mod set;
 #[cfg(feature = "form-designer")]
@@ -56,6 +59,8 @@ pub use biology::BiologyMessages;
 pub use chords::ChordMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "talks")]
+pub use talks::TalkMessages;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "chess")]
@@ -217,6 +222,10 @@ pub use export::PrintMessages;
 mod schedule;
 #[cfg(feature = "scheduling")]
 pub use schedule::ScheduleMessages;
+#[cfg(feature = "patterns")]
+mod attachments;
+#[cfg(feature = "patterns")]
+pub use attachments::AttachmentMessages;
 #[cfg(feature = "patterns")]
 mod board;
 #[cfg(feature = "planning")]

@@ -24,6 +24,12 @@ signs! {
     /// A source text beside its page.
     SOURCE "source"
         "M5 4L1.8 8L5 12M8.5 2.5H14.2V13.5H8.5ZM10.5 5.5H12.2M10.5 8H12.2M10.5 10.5H12.2"
+    /// Two who talk.
+    TALK "talk"
+        "M1.8 2.5H10.5V8.5H6L3.8 10.6V8.5H1.8ZM12.5 5.5H14.2V11.5H12.2V13.6L10 11.5H7"
+    /// A question, spoken.
+    QUESTION "question"
+        "M2 2.2H14V11.4H7.5L4.5 14V11.4H2ZM6.3 5.4C6.3 4.5 7 4 8 4C9 4 9.7 4.6 9.7 5.4C9.7 6.6 8 6.6 8 7.7M8 9.4V9.5"
     /// A person.
     PERSON "person"
         "M8 8A2.7 2.7 0 1 0 8 2.6A2.7 2.7 0 1 0 8 8ZM3 13.5C3 11 5 9.8 8 9.8C11 9.8 13 11 13 13.5"

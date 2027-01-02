@@ -80,6 +80,8 @@ pub mod rules;
 pub mod schedule;
 #[cfg(feature = "stories")]
 pub mod stories;
+#[cfg(feature = "talks")]
+pub mod talk;
 #[cfg(feature = "theme-projectious")]
 pub mod theme_projectious;
 #[cfg(feature = "themes")]

@@ -9,6 +9,8 @@ use rune_kit::Kit;
 use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "patterns")]
+use super::AttachmentMessages;
 #[cfg(feature = "bibliography")]
 use super::BibliographyMessages;
 #[cfg(feature = "biology")]
@@ -88,6 +90,8 @@ use super::ReferenceMessages;
 use super::RuleMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
+#[cfg(feature = "talks")]
+use super::TalkMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
@@ -126,6 +130,8 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "patterns")]
+mod attachments;
 #[cfg(feature = "bibliography")]
 mod bibliography;
 #[cfg(feature = "biology")]
@@ -212,6 +218,8 @@ mod schedule;
 mod source;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "talks")]
+mod talks;
 #[cfg(feature = "notices")]
 mod tour;
 #[cfg(feature = "viewers")]
@@ -262,6 +270,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
+    #[cfg(feature = "talks")]
+    let kit = kit.with_ext(TalkMessages::german());
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
@@ -377,6 +387,7 @@ fn common(kit: Kit) -> Kit {
     #[cfg(feature = "form-designer")]
     let kit = kit.with_ext(FormDesignerMessages::german());
     kit.with_ext(InputMessages::german())
+        .with_ext(AttachmentMessages::german())
         .with_ext(DateStyle::german())
         .with_ext(PeopleMessages::german())
         .with_ext(SourceMessages::german())

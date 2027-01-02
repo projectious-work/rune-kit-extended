@@ -63,6 +63,8 @@ pub mod references;
 pub mod rule;
 #[cfg(feature = "scheduling")]
 pub mod schedule;
+#[cfg(feature = "talks")]
+pub mod talk;
 #[cfg(any(
     feature = "canvas",
     feature = "charts-core",
@@ -74,6 +76,7 @@ pub mod schedule;
     feature = "planning",
     feature = "print",
     feature = "special-inputs",
+    feature = "talks",
     feature = "viewers"
 ))]
 pub mod time;

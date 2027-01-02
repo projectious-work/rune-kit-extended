@@ -39,6 +39,7 @@ under "Unreleased" what is not in v0.2.2.
 | Maps | Countries or own regions with values, places and connections, without a network | {{< gallery-link "maps" "Maps" >}} |
 | Files and media | File manager, paged documents, image editor, carousel and comparison, JSON tree | {{< gallery-link "file-manager" "File manager" >}}, {{< gallery-link "page-view" "Paged documents" >}}, {{< gallery-link "image-editing" "Image editing" >}} |
 | Workspaces | Dashboards, docking, ribbon, notifications, guided tours, and a frame for phones | {{< gallery-link "docking" "Docking" >}}, {{< gallery-link "ribbon" "Ribbon" >}}, {{< gallery-link "phone-layouts" "Phone layouts" >}} |
+| Conversations | Messages between people in channels and threads, with reactions, mentions and files, and questions with answers and votes | {{< gallery-link "talks" "Team messages" >}}, {{< gallery-link "questions" "Questions and answers" >}} |
 | Assistant and operations | A conversation with an AI service, a log that follows its newest lines, and a catalog of services | {{< gallery-link "conversation" "AI conversation" >}}, {{< gallery-link "logs" "Log" >}}, {{< gallery-link "services" "Services" >}} |
 
 The [gallery](../gallery.md#all-pages) lists every page.

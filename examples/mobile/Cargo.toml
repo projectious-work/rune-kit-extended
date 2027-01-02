@@ -70,6 +70,7 @@ features = [
     "viewers",
     "notices",
     "assistant",
+    "talks",
     "operations",
     "biology",
     "canvas",

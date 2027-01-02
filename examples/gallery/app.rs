@@ -92,6 +92,7 @@ mod standard_components;
 mod statistics;
 mod tabled;
 mod tables;
+mod talks;
 mod task_list;
 mod themes;
 mod tours;
@@ -224,6 +225,7 @@ pub struct Gallery {
     board: Later<board::Sprint>,
     talk: Later<conversation::Talk>,
     rules: Later<rules::Rules>,
+    talks: Later<talks::Talks>,
     logs: Later<logs::Logs>,
     works: Later<works::Works>,
     services: Later<services::Services>,
@@ -342,6 +344,7 @@ impl Gallery {
             board: Later::default(),
             talk: Later::default(),
             rules: Later::default(),
+            talks: Later::default(),
             logs: Later::default(),
             services: Later::default(),
             diary: Later::default(),

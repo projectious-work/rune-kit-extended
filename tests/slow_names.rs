@@ -21,13 +21,14 @@
     feature = "operations",
     feature = "rule-editor",
     feature = "scheduling",
+    feature = "talks",
     feature = "viewers"
 ))]
 
 use std::rc::Rc;
 use std::time::Instant as Clock;
 
-use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
+use rune_kit_extended::model::base::{Id, Loadable, Person, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
 use rune_kit_extended::model::chart::{
@@ -45,9 +46,10 @@ use rune_kit_extended::model::drawing::{
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::form::{
-    ActionSpec, ChoiceOption, Conditions, DesignField, DesignKind, DesignPage, DesignSection,
-    FACT_LENGTH, Fact, FactField, FactKind, FieldKind, FieldSpec, FieldTest, FormDesign, FormState,
-    Record as FormRecord, RecordColumn, RecordList, TestGroup, TestOp, TestPart,
+    ActionSpec, Attachment, ChoiceOption, Conditions, DesignField, DesignKind, DesignPage,
+    DesignSection, FACT_LENGTH, Fact, FactField, FactKind, FieldKind, FieldSpec, FieldTest,
+    FormDesign, FormState, Record as FormRecord, RecordColumn, RecordList, TestGroup, TestOp,
+    TestPart,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -68,6 +70,10 @@ use rune_kit_extended::model::rule::{
     RuleTrigger, Setting, StepOutcome, TestOutcome, TextPiece, Trial, TrialExample,
 };
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
+use rune_kit_extended::model::talk::{
+    Answer, Question, Reaction, SendState, Talk, TalkKind, TalkMessage, TalkQuote, TalkReplies,
+    TalkSection, TalkText,
+};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
 use rune_kit_extended::rune::{
@@ -113,6 +119,10 @@ use rune_kit_extended::view::planning::{
 };
 use rune_kit_extended::view::rules::{RuleEditor, RuleEditorState, RuleLine};
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
+use rune_kit_extended::view::talk::{
+    ChannelList, ChannelsState, QuestionPage, QuestionState, TalkLimits, TalkRead, TalkState,
+    TalkView,
+};
 
 const SIZE: (f32, f32) = (1_100.0, 700.0);
 /// Far more than it takes, because the tests of other programs run beside this one. Without
@@ -1215,6 +1225,74 @@ fn conversation(text: &str) -> [Option<String>; 3] {
     ]
 }
 
+/// A message with everything that others can put into it, between two of whose words a mention stands.
+fn said(at: usize, any: &mut impl FnMut() -> String) -> TalkMessage {
+    let person = |id: usize, name: String| Person::new(Id::new(format!("p{id}")), name);
+    let words = format!("@a {}", any());
+    let files = (0..2).map(|n| Attachment::new(format!("f{n}"), any()).detail(any()));
+    let files: Vec<_> = files.collect();
+    let signs = (0..8).map(|n| Reaction::new(format!("{n}{}", any()), vec![person(n, any())]));
+    let signs: Vec<_> = signs.collect();
+    let text = TalkText::new(words).mention("@a", "p1");
+    TalkMessage::new(format!("m{at}"), person(at, any()), instant(at), text)
+        .files(files)
+        .reactions(signs)
+        .quote(TalkQuote::new(Id::new("m0"), any(), any()))
+        .replies(TalkReplies::new(3))
+        .state(SendState::Failed(any()))
+}
+
+/// Messages of strangers, the list of their talks, and a question with its answers.
+fn people(text: &str) -> [Option<String>; 3] {
+    let mut seed = 11;
+    let mut any = || another(text, &mut seed);
+    let me = || Id::new("me");
+    let limits = TalkLimits::default();
+    let mut talk = TalkState::new("t", me(), Zone::utc(), limits);
+    let messages = (0..COUNT).map(|at| said(at, &mut any)).collect();
+    talk.set_messages(messages, false).unwrap();
+    let readers = (0..COUNT).map(|at| Person::new(Id::new(format!("r{at}")), any()));
+    let reads = readers.map(|person| TalkRead::new(person, Id::new("m39")));
+    talk.set_reads(reads.collect());
+    talk.set_typing(
+        (0..3)
+            .map(|at| Person::new(Id::new(format!("w{at}")), any()))
+            .collect(),
+    );
+    let mut list = ChannelsState::new("l", Zone::utc());
+    let talks = (0..COUNT).map(|at| {
+        Talk::new(format!("t{at}"), any(), TalkKind::Channel)
+            .detail(any())
+            .last(instant(at))
+    });
+    let talks = talks.collect();
+    list.set_sections(vec![TalkSection::new("s", any(), talks)])
+        .unwrap();
+    let asked = Question::new(any(), said(COUNT, &mut any)).tags((0..20).map(|_| any()).collect());
+    let mut question = QuestionState::new("q", me(), Zone::utc(), asked, limits);
+    let answers = (0..COUNT).map(|at| Answer::new(said(at, &mut any)));
+    question.set_answers(answers.collect()).unwrap();
+    let talks: Page<TalkState> = |h| {
+        TalkView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+            .on_event(|_, _, _| {})
+            .threads(true)
+            .build(h, &h.kit, &mut Vec::new())
+    };
+    let lists: Page<ChannelsState> = |h| {
+        ChannelList::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    };
+    let questions: Page<QuestionState> = |h| {
+        QuestionPage::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+            .on_event(|_, _, _| {})
+            .build(h, &h.kit, &mut Vec::new())
+    };
+    [
+        draw_with("talk", talk, talks, None, &UP),
+        draw("talks", list, lists),
+        draw("question", question, questions),
+    ]
+}
+
 struct Written {
     draft: SourceDraft,
     drawing: DrawingState,
@@ -1561,6 +1639,7 @@ fn all(text: &str) {
     slow.push(catalog(text));
     slow.push(log(text));
     slow.extend(conversation(text));
+    slow.extend(people(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));

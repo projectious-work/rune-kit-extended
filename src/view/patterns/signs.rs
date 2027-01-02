@@ -34,7 +34,8 @@ pub(in crate::view) static HELP: Icon = Icon {
 #[cfg(any(
     feature = "data-grid",
     feature = "form-designer",
-    feature = "rule-editor"
+    feature = "rule-editor",
+    feature = "talks"
 ))]
 pub(in crate::view) static UP: Icon = Icon {
     name: "arrow-up",
@@ -46,7 +47,8 @@ pub(in crate::view) static UP: Icon = Icon {
 #[cfg(any(
     feature = "data-grid",
     feature = "form-designer",
-    feature = "rule-editor"
+    feature = "rule-editor",
+    feature = "talks"
 ))]
 pub(in crate::view) static DOWN: Icon = Icon {
     name: "arrow-down",
@@ -110,7 +112,8 @@ pub(in crate::view) static GRIP: Icon = Icon {
 #[cfg(any(
     feature = "data-grid",
     feature = "form-designer",
-    feature = "rule-editor"
+    feature = "rule-editor",
+    feature = "talks"
 ))]
 pub(in crate::view) static MORE: Icon = Icon {
     name: "more",

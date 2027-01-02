@@ -20,6 +20,7 @@
 //! tree and offered files.
 
 mod action;
+mod attachment;
 #[cfg(feature = "special-inputs")]
 mod code;
 #[cfg(feature = "conditions")]
@@ -48,6 +49,7 @@ pub use action::{
     ActionRefusal, ActionSpec, ActionValue, CheckedAction, CheckedField, ProposedAction,
     ProposedValue, revealed,
 };
+pub use attachment::{Attachment, AttachmentState};
 #[cfg(feature = "special-inputs")]
 pub use code::{BarcodeModules, CodeError, LinearKind, QrLevel, linear_code, qr_code};
 #[cfg(feature = "conditions")]
