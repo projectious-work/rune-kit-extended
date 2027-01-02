@@ -1,41 +1,42 @@
-# LaTeX gets a package of its own
+# The new parts of version 1.1.0 get their place
 
 ## In short
 
-This is the building plan of the library. The library can now set LaTeX documents itself. The engine that does this is large and needs
-nothing of the screen, so it gets a package of its own. An application loads it only if it wants it. Nothing else changes.
+This is the building plan of the library. It gets a place for marks on every view, an editor for LaTeX, commands from other programs, a
+mailbox, conversations, a designer for forms and an editor for rules. Nothing changes for an application that turns none of them on.
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
-| LaTeX documents | The application needed a LaTeX program beside it | The package `rune-kit-extended-tex` sets them, and the library shows the pages |
-| Applications that do not want it | Nothing to load | Nothing to load: the feature `latex-engine` is off |
+| Marks, LaTeX, commands, mailbox, conversations, rules | No place in the plan | For each, a part that computes and one that draws |
+| Conditions in forms, a designer for forms | Conditions only together with tables | A part for each |
+| Commands from scripts and agents | No way in | A separate package opens the door; the library opens no connection |
+| Sound and gamepads for games | None | A separate package |
 | All other parts | As planned in version 8 | The same |
 
 ## What it looks like
 
-![The theme and the TeX engine are packages of their own](diagrams/container.toml)
+![Existing and new areas share the design tokens and one drawing module](diagrams/component.toml)
 
 ## What you decide
 
 | Point | What it means |
 |---|---|
-| A package of its own | The alternative, one more module in the library, would make each test of the engine wait for the whole library. |
+| Separate packages for commands and for sound | Inside the library, every application would get code that opens connections or runs a thread. |
 
 ## Promises
 
 | Promise | Kept by |
 |---|---|
-| Nobody gets a part that is not turned on. | `RKA-007`, `RKA-008`, `RKA-105` |
+| Nobody gets a part that is not turned on. | `RKA-007`, `RKA-008` |
 | No area uses another one in a circle. | `RKA-005` |
+| Only one package reaches sound and gamepads. | `RKA-105` |
 
 ## The contract in prose
 
 The library has one place for each area. Whatever computes stands apart from whatever draws, so that it can be tested in seconds. Each
 area may use only what the plan names.
 
-With this version the TeX engine stands beside the library as a package. It knows neither the library nor Rune: it takes a text and gives
-pages as plain data. One module of the library gets these pages ready, and one more shows them. Both exist only if an application turns
-the feature on. The rules for safety that hold for the library hold for the engine too: it opens no connection, reads no file by itself
-and contains no unsafe code.
+With this version the rules for messages, commands, marks and conditions stand in the library, where they can be tested without a window. The
+network, the files and the programs behind them stay with the application or with a package of their own.

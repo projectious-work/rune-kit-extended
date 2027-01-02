@@ -5,7 +5,7 @@
 mod folder;
 
 use rune_kit_extended_tex::drawing::{
-    Drawing, Item, Mixing, Page, Paint, Segment, Shape, transformed,
+    Drawing, Figure, Item, Mixing, Page, Paint, Segment, transformed,
 };
 use std::fmt::Write;
 use std::path::PathBuf;
@@ -191,12 +191,12 @@ fn items_text(out: &mut String, page: &Page, items: &[Item], group: &str, drawin
             String::new()
         };
         let _ = match &item.shape {
-            Shape::Letter { font, code, at } => {
+            Figure::Letter { font, code, at } => {
                 let glyph = &drawing.fonts[*font].glyphs[code];
                 let path = path_text(&transformed(&glyph.outline, at));
                 writeln!(out, "<path fill=\"{paint}\"{clip}{alpha} d=\"{path}\"/>")
             }
-            Shape::Fill { path, even_odd } => {
+            Figure::Fill { path, even_odd } => {
                 let rule = if *even_odd { "evenodd" } else { "nonzero" };
                 let path = path_text(path);
                 writeln!(
@@ -204,7 +204,7 @@ fn items_text(out: &mut String, page: &Page, items: &[Item], group: &str, drawin
                     "<path fill=\"{paint}\" fill-rule=\"{rule}\"{clip}{alpha} d=\"{path}\"/>"
                 )
             }
-            Shape::Stroke { path, pen } => {
+            Figure::Stroke { path, pen } => {
                 let dashes: Vec<String> = pen.dashes.iter().map(f64::to_string).collect();
                 writeln!(
                     out,
@@ -220,7 +220,7 @@ fn items_text(out: &mut String, page: &Page, items: &[Item], group: &str, drawin
                     path_text(path)
                 )
             }
-            Shape::Picture { picture, at } => {
+            Figure::Picture { picture, at } => {
                 let m = at.0.map(|n| n.to_string()).join(",");
                 let name = data_text(&drawing.pictures[*picture].content);
                 writeln!(

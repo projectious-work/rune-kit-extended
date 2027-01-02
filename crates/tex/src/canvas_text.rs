@@ -1,7 +1,7 @@
 //! The commands of PDF for text, and for what has a picture of pixels.
 
 use crate::canvas::{Canvas, Objects};
-use crate::drawing::{Mask, Picture, Shape, Transform, transformed};
+use crate::drawing::{Figure, Mask, Picture, Transform, transformed};
 use crate::file_font::FileFont;
 use crate::filter::whole;
 use crate::pdf_file::{Dict, Reader, Value};
@@ -183,7 +183,7 @@ impl Canvas<'_, '_> {
     pub fn letter(&mut self, font: usize, code: u16, at: &Transform) {
         let at = at.then(&self.state.at);
         let mode = self.state.text.mode;
-        let shape = Shape::Letter { font, code, at };
+        let shape = Figure::Letter { font, code, at };
         let paint = self.state.fill.paint();
         if mode == 0 {
             self.push(shape, paint, self.state.fill_alpha);

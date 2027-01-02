@@ -42,13 +42,6 @@ its modules `view.*` (under `src/view/`).
   directly nor through another package, development dependencies included, on the crate, and SHALL pin the Rune revision of
   `RKA-009`. When the Rune revision changes, the theme SHALL change first.
 
-## The TeX engine
-
-- **RKA-105** The TeX engine SHALL live in the package `rune-kit-extended-tex`, which SHALL NOT depend on the crate or on a crate of the
-  Rune repository. The crate SHALL depend on it only with the feature `latex-engine`, and only `model.typeset` SHALL name it. It is no
-  companion package: `RKA-086` does not apply to it, but `RKA-019`, `RKA-026`, `RKA-027`, `RKA-055`, `RKA-056` and `RKA-060` do. It SHALL
-  forbid unsafe code.
-
 ## Scenes and simulation
 
 - **RKA-086** Scenes and simulation SHALL live in the packages of `companion`, not in the crate. The crate,
@@ -217,6 +210,8 @@ its modules `view.*` (under `src/view/`).
   to a message, log or file.
 - **RKA-102** An adapter for SQL SHALL pass every value as a bound parameter. Names of tables and columns, sort directions and operators
   SHALL come only from fixed lists or from the list that the host gives.
+- **RKA-105** `rune-kit-extended-devices` SHALL be the only companion package that reaches sound and gamepads of the computer. `RKA-019` SHALL
+  NOT apply to the thread of its sound library. No other package of this repository SHALL depend on it, except examples.
 - **RKA-195** Who works on something and where, and the merging of changes that were made at the same time, SHALL be parts of `model.base`.
   Every component where a user can change something SHALL use these parts and no own ones.
 - **RKA-196** The library SHALL give a host messages to pass on and take those of others. It SHALL NOT open a connection, read a clock or

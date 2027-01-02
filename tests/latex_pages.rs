@@ -4,7 +4,7 @@
 
 use rune_kit_extended::model::typeset::Sheet;
 use rune_kit_extended::model::typeset::engine::drawing::{
-    Drawing, Face, Glyph, Item, Link, Page, Paint, Segment, Shape, Target, Transform,
+    Drawing, Face, Figure, Glyph, Item, Link, Page, Paint, Segment, Target, Transform,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Runtime};
 use rune_kit_extended::rune_kit::Kit;
@@ -28,7 +28,7 @@ fn drawing() -> Drawing {
     };
     let letters = WORDS.chars().zip(0_u8..).filter(|(c, _)| *c != ' ');
     let item = |(_, at): (char, u8)| Item {
-        shape: Shape::Letter {
+        shape: Figure::Letter {
             font: 0,
             code: at,
             at: Transform([10.0, 0.0, 0.0, -10.0, 20.0 + 5.0 * f64::from(at), 40.0]),

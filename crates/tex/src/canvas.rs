@@ -2,7 +2,8 @@
 
 use crate::canvas_text::{TextPlace, TextState};
 use crate::drawing::{
-    Clip, Face, Group, Item, Mixing, Page, Paint, Path, Pen, Segment, Shape, Transform, transformed,
+    Clip, Face, Figure, Group, Item, Mixing, Page, Paint, Path, Pen, Segment, Transform,
+    transformed,
 };
 use crate::file_font::Store;
 use crate::pdf_file::{Dict, Reader, Value};
@@ -227,16 +228,16 @@ pub(crate) fn bounds(path: &[Segment]) -> Option<[f64; 4]> {
 /// The area that an item can touch at most.
 fn extent(item: &Item, fonts: &[Face]) -> Option<[f64; 4]> {
     match &item.shape {
-        Shape::Letter { font, code, at } => {
+        Figure::Letter { font, code, at } => {
             let glyph = fonts.get(*font)?.glyphs.get(code)?;
             bounds(&transformed(&glyph.outline, at))
         }
-        Shape::Fill { path, .. } => bounds(path),
-        Shape::Stroke { path, pen } => {
+        Figure::Fill { path, .. } => bounds(path),
+        Figure::Stroke { path, pen } => {
             let air = pen.width.max(0.5) * pen.miter.max(1.0) / 2.0;
             bounds(path).map(|[l, t, r, b]| [l - air, t - air, r + air, b + air])
         }
-        Shape::Picture { at, .. } => bounds(&rectangle(0.0, 0.0, 1.0, 1.0, at)),
+        Figure::Picture { at, .. } => bounds(&rectangle(0.0, 0.0, 1.0, 1.0, at)),
     }
 }
 
@@ -393,11 +394,11 @@ impl<'a, 'h> Canvas<'a, 'h> {
         self.state.at.apply([x, y])
     }
 
-    pub fn push(&mut self, shape: Shape, paint: Paint, alpha: f32) {
+    pub fn push(&mut self, shape: Figure, paint: Paint, alpha: f32) {
         if !self.is_full() {
             let parts = match &shape {
-                Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.len(),
-                Shape::Letter { .. } | Shape::Picture { .. } => 0,
+                Figure::Fill { path, .. } | Figure::Stroke { path, .. } => path.len(),
+                Figure::Letter { .. } | Figure::Picture { .. } => 0,
             };
             work::spend(ITEM_WORK + parts);
             let size = size_of::<Item>() + parts * size_of::<Segment>();
@@ -420,7 +421,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
         self.cut_with_text();
         let path = rectangle(x, y, w, h, &self.state.at);
         if let Ink::Color(c) = self.state.fill {
-            let shape = Shape::Fill {
+            let shape = Figure::Fill {
                 path,
                 even_odd: false,
             };
@@ -432,7 +433,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
         let at = at.then(&self.state.at);
         let alpha = self.state.fill_alpha;
         self.push(
-            Shape::Picture { picture, at },
+            Figure::Picture { picture, at },
             Paint::Color([0.0; 3]),
             alpha,
         );
@@ -575,7 +576,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
             *d *= grow;
         }
         let paint = self.state.stroke.paint();
-        self.push(Shape::Stroke { path, pen }, paint, self.state.stroke_alpha);
+        self.push(Figure::Stroke { path, pen }, paint, self.state.stroke_alpha);
     }
 
     fn fill(&mut self, path: Path, even_odd: bool, objects: &dyn Objects, deep: usize) {
@@ -602,12 +603,12 @@ impl<'a, 'h> Canvas<'a, 'h> {
                 }
             },
         };
-        self.push(Shape::Fill { path, even_odd }, paint, alpha);
+        self.push(Figure::Fill { path, even_odd }, paint, alpha);
     }
 
     fn cells(&mut self, cells: &[crate::shading::Cell]) {
         for (path, color) in cells {
-            let shape = Shape::Fill {
+            let shape = Figure::Fill {
                 path: path.clone(),
                 even_odd: false,
             };
@@ -770,7 +771,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
                 match shading {
                     Some(Blend::Smooth(s)) => {
                         let path = rectangle(0.0, 0.0, self.page.width, self.page.height, &page);
-                        let shape = Shape::Fill {
+                        let shape = Figure::Fill {
                             path,
                             even_odd: false,
                         };
@@ -971,7 +972,7 @@ mod tests {
             "",
         );
         assert_eq!(page.items.len(), 3);
-        let Shape::Fill { path, .. } = &page.items[0].shape else {
+        let Figure::Fill { path, .. } = &page.items[0].shape else {
             panic!("{page:?}");
         };
         assert_eq!(path[0], Segment::Move([10.0, 180.0]));

@@ -42,7 +42,7 @@ so that the checks read the lock file as committed. Update the lock file first, 
 `cargo check`.
 
 `rust-toolchain.toml` pins the toolchain. The rules are in
-[`workspace-and-checks@v5`](docs/specs/workspace-and-checks/v5/).
+[`workspace-and-checks@v6`](docs/specs/workspace-and-checks/v6/).
 
 - All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. See
   [Upgrade Rune](#upgrade-rune).
@@ -61,6 +61,28 @@ another page fails the build.
 
 You need Hugo, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
+
+## Contract tests
+
+What a user can see is tested twice. Whoever writes the code writes its unit and component tests.
+The contract tests are written by someone else, from the frozen contract and the public interface
+alone, without looking at the code or its tests (`SDD-034` to `SDD-039` in
+`.standards/spec-driven-development-cycle.md`):
+
+1. Freeze the contract. Then code and contract tests start at the same time, in two sessions.
+2. The contract tests stand in `tests/contract_<package>/`, or in the same folder below
+   `crates/<crate>/tests/` or `xtask/tests/`. The name of each test begins with its requirement, as
+   in `flg004_a_condition_with_101_tests_is_refused`. What no test can show stands with its reason in
+   `not_tested.toml` beside them.
+3. A second person compares the tests with the contract before they run against the code.
+4. If a test fails, the contract decides. Correct the code if it breaks the contract, and the test
+   only if it asks for something else than the contract. Never weaken, skip or ignore a test. If the
+   contract is wrong, it gets a new version.
+5. Code and contract tests are merged together.
+
+`cargo test -p xtask --test contract_tests` fails if a requirement of a valid contract has neither a
+test nor a reason. `tests/contracts_open.toml` lists the older contracts that still lack them; it only
+gets shorter.
 
 ## Platform builds
 

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use rune_kit_extended_tex::drawing::{
-    Drawing, Item, Link, Mixing, Page, Paint, Path, Pen, Segment, Shading, Shape, Transform,
+    Drawing, Figure, Item, Link, Mixing, Page, Paint, Path, Pen, Segment, Shading, Transform,
     transformed,
 };
 
@@ -238,17 +238,17 @@ impl Maker<'_> {
     /// The area of an item, cut by its clip. A picture has none.
     fn area(&self, item: &Item, cuts: &[Cut]) -> Option<Region> {
         let region = match &item.shape {
-            Shape::Letter { font, code, at } => {
+            Figure::Letter { font, code, at } => {
                 let glyph = self.drawing.fonts.get(*font)?.glyphs.get(code)?;
                 area(&glyph.outline, at, false)
             }
-            Shape::Fill { path, even_odd } => area(path, &Transform::SAME, *even_odd),
-            Shape::Stroke { path, pen } => {
+            Figure::Fill { path, even_odd } => area(path, &Transform::SAME, *even_odd),
+            Figure::Stroke { path, pen } => {
                 let mut pen = pen.clone();
                 pen.width = pen.width.max(0.2);
                 covered(path, &pen)
             }
-            Shape::Picture { .. } => return None,
+            Figure::Picture { .. } => return None,
         };
         let cut = item.clip.and_then(|i| cuts.get(i));
         Some(cut.map_or(region.clone(), |cut| region.within(&cut.region)))
@@ -265,7 +265,7 @@ impl Maker<'_> {
     ) {
         let item = &page.items[number];
         let cut = item.clip.and_then(|i| cuts.get(i));
-        if let Shape::Picture { at, .. } = &item.shape {
+        if let Figure::Picture { at, .. } = &item.shape {
             // A picture shows alike everywhere, as much as its middle.
             let share = masks.share_at(item, at.apply([0.5, 0.5]), &|i| self.area(i, cuts));
             let item = Item {
@@ -275,7 +275,7 @@ impl Maker<'_> {
             self.item(&item, cut, marks, text);
             return;
         }
-        if let Shape::Letter { font, code, at } = &item.shape
+        if let Figure::Letter { font, code, at } = &item.shape
             && let Some(glyph) = (self.drawing.fonts.get(*font)).and_then(|f| f.glyphs.get(code))
         {
             text.add(&glyph.text, glyph.width, at);
@@ -307,7 +307,7 @@ impl Maker<'_> {
             Paint::Shading(_) => None,
         };
         match &item.shape {
-            Shape::Letter { font, code, at } => {
+            Figure::Letter { font, code, at } => {
                 let Some(outline) = self.letter(*font, *code) else {
                     return;
                 };
@@ -336,8 +336,8 @@ impl Maker<'_> {
                     _ => self.fill(&transformed(&outline, &upright), false, item, cut, marks),
                 }
             }
-            Shape::Fill { path, even_odd } => self.fill(path, *even_odd, item, cut, marks),
-            Shape::Stroke { path, pen } => {
+            Figure::Fill { path, even_odd } => self.fill(path, *even_odd, item, cut, marks),
+            Figure::Stroke { path, pen } => {
                 let air = pen.width * pen.miter.max(1.0) / 2.0;
                 let own = reach(path).map(|[l, t, r, b]| [l - air, t - air, r + air, b + air]);
                 let Some(own) = own else { return };
@@ -358,7 +358,7 @@ impl Maker<'_> {
                 pen.width = pen.width.max(0.2);
                 self.paint(&covered(path, &pen), item, cut, marks);
             }
-            Shape::Picture { picture, at } => {
+            Figure::Picture { picture, at } => {
                 let Some(picture) = self.drawing.pictures.get(*picture) else {
                     return;
                 };

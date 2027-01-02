@@ -186,8 +186,6 @@ Each journey is observable; the cited requirements make it testable.
 6. Connect the SQLite adapter and filter for the text `'; DROP TABLE x`: the table still exists, and a column that the host did not
    name is refused (`RKA-102`).
 7. Let the server refuse the credentials: neither the error nor its debug text contains them (`RKA-101`).
-8. Build a host without `latex-engine`: `cargo tree` does not name `rune-kit-extended-tex`. Turn it on: the package is there, and below it
-   neither Rune nor this crate (`RKA-105`).
 
 ## Verification
 
@@ -212,5 +210,6 @@ A requirement stands at the first journey that shows it.
 | `RKA-086`, `RKA-087`, `RKA-088`, `RKA-089`, `RKA-090`, `RKA-091` | test | journey J15 |
 | `RKA-093` | test | journey J16 |
 | `RKA-094`, `RKA-095`, `RKA-096` | test | journey J17 |
-| `RKA-097`, `RKA-098`, `RKA-099`, `RKA-100`, `RKA-101`, `RKA-102`, `RKA-105` | test | journey J18 |
+| `RKA-097`, `RKA-098`, `RKA-099`, `RKA-100`, `RKA-101`, `RKA-102` | test | journey J18 |
+| `RKA-105` | inspection | the manifests of the packages name `rune-kit-extended-devices` in no dependency |
 | `RKA-195`, `RKA-196` | inspection | review of the components, and the fitness rules on network and time |

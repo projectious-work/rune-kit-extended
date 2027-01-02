@@ -139,7 +139,7 @@ pub enum Paint {
 
 /// What is drawn.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Shape {
+pub enum Figure {
     /// A letter: the place of its font in [`Drawing::fonts`] and its number there.
     Letter {
         /// The place of the font in [`Drawing::fonts`].
@@ -177,7 +177,7 @@ pub enum Shape {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     /// What is drawn.
-    pub shape: Shape,
+    pub shape: Figure,
     /// Its colour.
     pub paint: Paint,
     /// How dense it is, from 0 to 1.
