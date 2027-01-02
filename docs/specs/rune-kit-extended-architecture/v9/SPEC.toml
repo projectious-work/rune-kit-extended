@@ -1,0 +1,46 @@
+slug = "rune-kit-extended-architecture"
+kind = "architecture"
+version = 9
+status = "frozen"
+supersedes = "rune-kit-extended-architecture@v8"
+basis = ["rune-kit-extended@v5"]
+roadmap = ["F-157", "F-159", "F-160", "F-164", "F-168", "F-169", "F-170", "F-171", "E7", "E8", "E9", "E10", "E11", "E12", "E13"]
+decisions = ["ADR-0001", "ADR-0002", "ADR-0003", "ADR-0004", "ADR-0005", "ADR-0006", "ADR-0007", "ADR-0008", "ADR-0009"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = true
+module = true
+network = "The library opens no connection; only the adapter packages do."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Seven features and two packages are new; no part of the interface changes."
+costs = false
+
+[[view]]
+kind = "context"
+title = "Who uses whom"
+caption = "The library knows the theme, and the theme knows only Rune."
+file = "diagrams/context.toml"
+alt = "An application uses rune-kit-extended. The library is built on Rune and, if the application chooses it, offers the separate theme package. The theme needs only Rune."
+
+[[view]]
+kind = "container"
+title = "The packages"
+caption = "The theme stays a package of its own and is loaded only if it is chosen."
+file = "diagrams/container.toml"
+alt = "Four packages: application, rune-kit-extended, the theme and Rune. The arrow from rune-kit-extended to the theme is optional."
+
+[[view]]
+kind = "component"
+title = "Inside the library"
+caption = "New areas stand beside the old ones and share the same tokens and drawing."
+file = "diagrams/component.toml"
+alt = "Existing areas and new areas take their values from the design tokens and draw and read touch through the shared drawing module."
