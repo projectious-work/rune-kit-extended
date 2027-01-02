@@ -39,6 +39,7 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod form_design;
 mod formula_input;
 mod formulas;
 mod graphs;
@@ -214,6 +215,7 @@ pub struct Gallery {
     sketch: Later<canvas::Sketch>,
     whiteboard: Later<whiteboard::Whiteboard>,
     file_manager: Later<file_manager::Files>,
+    camp: Later<form_design::Camp>,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: Later<charts::Sparklines>,
@@ -326,6 +328,7 @@ impl Gallery {
             editors: Later::default(),
             viewers: Later::default(),
             file_manager: Later::default(),
+            camp: Later::default(),
             sparklines: Later::default(),
             live: None,
             planning: Later::default(),

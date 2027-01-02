@@ -62,6 +62,7 @@ print = ["export", "patterns", "dep:jiff"]
 bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
 viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+form-designer = ["conditions", "serde", "dep:serde_json", "rune/app-drag"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
 operations = ["patterns"]
@@ -161,6 +162,7 @@ required-features = [
     "latex",
     "commands",
     "rule-editor",
+    "form-designer",
     "stories",
     "theme-projectious",
     "themes",

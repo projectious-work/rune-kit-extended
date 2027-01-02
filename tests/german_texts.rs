@@ -13,6 +13,7 @@
     feature = "data-grid",
     feature = "biology",
     feature = "drawings",
+    feature = "form-designer",
     feature = "editors",
     feature = "exchange",
     feature = "chess",
@@ -45,13 +46,14 @@ use rune_kit_extended::view::messages::{
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
     CommandMessages, CommentMessages, ConditionMessages, DateStyle, DrawingMessages,
-    EditorMessages, ExportMessages, FileManagerMessages, FunctionMessages, GanttDetailMessages,
-    GraphMessages, GridTexts, InputMessages, LatexMessages, Locale, MapMessages, MarkMessages,
-    MathInputMessages, MathMessages, Messages, MobileMessages, MoveMessages, NetworkEditMessages,
-    NotationMessages, NoticeMessages, OperationsMessages, PeopleMessages, PlanEditMessages,
-    PlanWorkMessages, PortfolioEditMessages, PortfolioMessages, PrintMessages, ReferenceMessages,
-    RuleMessages, ScheduleMessages, SourceMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    EditorMessages, ExportMessages, FileManagerMessages, FormDesignerMessages, FunctionMessages,
+    GanttDetailMessages, GraphMessages, GridTexts, InputMessages, LatexMessages, Locale,
+    MapMessages, MarkMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
+    MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
+    PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages,
+    PrintMessages, ReferenceMessages, RuleMessages, ScheduleMessages, SourceMessages,
+    SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german,
+    german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -125,6 +127,7 @@ fn tables() -> Vec<Table> {
         ChartMessages
         ChessMessages
         ConditionMessages
+        FormDesignerMessages
         RuleMessages
         ChordMessages
         EditorMessages
@@ -290,6 +293,7 @@ fn ger003_no_text_was_left_in_english() {
         "Motor",
         "Generator",
         "Ring",
+        "Option",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -425,7 +429,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
         ("graph.topology.states", &["Search"]),
-        ("graph.tree.down", &["Product"]),
+        ("graph.tree.down", &["Design", "Product"]),
         ("patterns.command-palette.list", &["Save"]),
         (
             "patterns.property-inspector.mixed",
@@ -449,7 +453,7 @@ fn ger010_each_component_shows_the_german_texts() {
             "document.viewer.search",
             &["Nothing loads by itself.", "Changes"],
         ),
-        ("planning.roadmap.month", &["Build"]),
+        ("planning.roadmap.month", &["Build", "Design"]),
         ("maps.map.europe", &["Sales by country"]),
         ("notices.activity.days", &["From 3.90 to 4.20"]),
         ("notices.center.days", &["Open the file"]),
@@ -469,6 +473,8 @@ fn ger010_each_component_shows_the_german_texts() {
         ),
         ("operations.catalog.mixed", &["Database"]),
         ("patterns.access.list", &["Read and change all files in it"]),
+        // The German word is the same.
+        ("patterns.designer.default", &["Name"]),
         ("patterns.form.invalid", &["Private"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.masked-input.default", &["Code from the message"]),

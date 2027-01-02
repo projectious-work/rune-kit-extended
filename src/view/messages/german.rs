@@ -59,6 +59,8 @@ use super::DrawingMessages;
 use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
+#[cfg(feature = "form-designer")]
+use super::FormDesignerMessages;
 #[cfg(feature = "node-editor")]
 use super::GraphMessages;
 #[cfg(feature = "data-grid")]
@@ -174,6 +176,8 @@ mod conditions;
 mod editor;
 #[cfg(feature = "export")]
 mod export;
+#[cfg(feature = "form-designer")]
+mod form_designer;
 #[cfg(feature = "data-grid")]
 mod grid;
 mod labels;
@@ -251,22 +255,13 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(any(feature = "patterns", feature = "planning"))]
     let kit = kit.with_ext(Locale::german());
     #[cfg(feature = "patterns")]
-    let kit = kit
-        .with_ext(InputMessages::german())
-        .with_ext(DateStyle::german());
+    let kit = common(kit);
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
     #[cfg(feature = "canvas")]
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
-    #[cfg(feature = "patterns")]
-    let kit = kit
-        .with_ext(PeopleMessages::german())
-        .with_ext(SourceMessages::german())
-        .with_ext(NotationMessages::german())
-        .with_ext(SwimlaneMessages::german())
-        .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
@@ -374,4 +369,18 @@ fn german_canvas(kit: Kit) -> Kit {
         .with_ext(CanvasLibraryMessages::german())
         .with_ext(CanvasPresenceMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german())
+}
+
+/// The texts of forms and of the other parts that are always there.
+#[cfg(feature = "patterns")]
+fn common(kit: Kit) -> Kit {
+    #[cfg(feature = "form-designer")]
+    let kit = kit.with_ext(FormDesignerMessages::german());
+    kit.with_ext(InputMessages::german())
+        .with_ext(DateStyle::german())
+        .with_ext(PeopleMessages::german())
+        .with_ext(SourceMessages::german())
+        .with_ext(NotationMessages::german())
+        .with_ext(SwimlaneMessages::german())
+        .with_ext(MobileMessages::german())
 }

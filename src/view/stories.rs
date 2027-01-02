@@ -115,6 +115,7 @@ pub struct Story {
 const ORDER: &[&str] = &[
     "patterns",
     "special-inputs",
+    "form-designer",
     "workbench",
     "data-grid",
     "charts-core",

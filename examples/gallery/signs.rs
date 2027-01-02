@@ -54,6 +54,9 @@ signs! {
     /// A calculator.
     CALCULATOR "calculator"
         "M4 2H12V14H4ZM6 4.2H10V6.4H6ZM6.2 9H6.3M8 9H8.1M9.8 9H9.9M6.2 11.5H6.3M8 11.5H8.1M9.8 11.5H9.9"
+    /// A form with its fields.
+    FORM "form"
+        "M3 2H13V14H3ZM5.5 4.5H8M5.5 6.3H10.5V8.5H5.5ZM5.5 11.3H8"
     /// Three sliders.
     SLIDERS "sliders"
         "M2 4H6M9 4H14M2 8H10M13 8H14M2 12H4M7 12H14M9 4A1.5 1.5 0 1 1 6 4A1.5 1.5 0 1 1 9 4ZM13 8A1.5 1.5 0 1 1 10 8A1.5 1.5 0 1 1 13 8ZM7 12A1.5 1.5 0 1 1 4 12A1.5 1.5 0 1 1 7 12Z"

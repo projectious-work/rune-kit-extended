@@ -15,9 +15,9 @@ use super::{
     Benches, Gallery, Page, Plots, Video, algorithms, appointments, benches, biology, board,
     bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
-    formula_input, formulas, graphs, inputs, latex, live_demo, logs, maps, marked, network,
-    notices, parts, patterns, phones, pivot, planning, plot_view, printing, references, ribbon,
-    rules, services, shared_plan, shares, space, special, spreadsheet, standard_components,
+    form_design, formula_input, formulas, graphs, inputs, latex, live_demo, logs, maps, marked,
+    network, notices, parts, patterns, phones, pivot, planning, plot_view, printing, references,
+    ribbon, rules, services, shared_plan, shares, space, special, spreadsheet, standard_components,
     statistics, tabled, tables, task_list, tours, trends, versions, viewers, whiteboard, workbench,
     workload, works,
 };
@@ -94,6 +94,7 @@ pub static COMPONENTS: Brought = Brought {
         g.inputs.fill(inputs::Inputs::new);
         g.entries.fill(entries::Entries::new);
         g.talk.fill(conversation::Talk::new);
+        g.camp.fill(form_design::Camp::new);
         g.rules.fill(rules::Rules::new);
         // The page of the phones shows the orders as cards and a chart.
         g.phones.fill(phones::Phones::new);
@@ -104,6 +105,7 @@ pub static COMPONENTS: Brought = Brought {
         Some(match page {
             Page::Conversation => conversation::page(g, k),
             Page::Phones => phones::page(g, cx, k),
+            Page::FormDesigner => form_design::page(g, k),
             _ => return None,
         })
     },
@@ -124,6 +126,7 @@ pub static COMPONENTS: Brought = Brought {
     layers: |g, k| {
         let mut layers = patterns::palette(g, k);
         layers.extend(versions::question(g, k));
+        layers.extend(form_design::layer(g, k));
         layers.extend(export::menus(g));
         layers
     },

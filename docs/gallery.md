@@ -47,6 +47,9 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
 - **Forms** (group Components): below the order form, single inputs for a number with German or English separators
   (`#forms/number`), tags, two lists, a tree whose folders arrive when you press **Host: load folder**, and a place
   for files that only lists their names (`#forms/files`).
+- **Form designer** (same group): a registration to change without code. Drag a kind into the form or press it, choose
+  a field to see its settings, and turn on **Preview** to fill in the form itself. Fields with made-up answers ask
+  before these are lost.
 
 ## See it in the browser
 

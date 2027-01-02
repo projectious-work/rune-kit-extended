@@ -36,7 +36,7 @@ fn page(kit: &Kit, content: El) -> El {
 
 /// The stories in the order of the specifications.
 pub(super) fn stories() -> Vec<Story> {
-    #[allow(unused_mut, reason = "only the special inputs add to the list")]
+    #[allow(unused_mut, reason = "only features add to the list")]
     let mut list = vec![
         Story {
             states: &["filled", "required list missing after a submit"],
@@ -81,6 +81,23 @@ pub(super) fn stories() -> Vec<Story> {
             )
         },
     ];
+    #[cfg(feature = "form-designer")]
+    list.push(Story {
+        feature: "form-designer",
+        states: &["a field chosen"],
+        controls: &["Tab", "Enter", "Alt+Up", "Alt+Down", "Delete"],
+        expected: &[
+            ("group", "Form designer"),
+            ("button", "Short text"),
+            ("text-input", "Name"),
+        ],
+        ..story(
+            "patterns.designer.default",
+            "FormDesigner",
+            "default",
+            |kit| page(kit, crate::view::patterns::story_designer(kit)),
+        )
+    });
     #[cfg(feature = "special-inputs")]
     list.extend(special());
     list

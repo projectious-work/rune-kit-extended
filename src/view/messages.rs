@@ -24,6 +24,8 @@ mod biology;
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "chords")]
 mod chords;
+#[cfg(feature = "form-designer")]
+mod form_designer;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "document-view", feature = "print"))]
@@ -35,10 +37,13 @@ mod references;
     feature = "charts-core",
     feature = "chords",
     feature = "document-view",
+    feature = "form-designer",
     feature = "operations",
     feature = "print"
 ))]
 mod set;
+#[cfg(feature = "form-designer")]
+pub use form_designer::FormDesignerMessages;
 
 #[cfg(any(feature = "document-view", feature = "print"))]
 pub use references::ReferenceMessages;

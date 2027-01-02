@@ -30,6 +30,8 @@ mod command_palette;
 pub(in crate::view) mod conditions;
 mod conflict;
 mod connection;
+#[cfg(feature = "form-designer")]
+mod designer;
 mod field_frame;
 mod file_drop;
 mod folded_toolbar;
@@ -69,6 +71,10 @@ pub(in crate::view) use command_palette::{command_row, panel as command_panel};
 pub use conditions::{ConditionEditor, ConditionEditorState, ConditionEvent, condition_words};
 pub use conflict::{Conflict, ConflictChoice, ConflictEvent, ConflictList, ConflictVersion};
 pub use connection::{ConnectionState, ConnectionStatus};
+#[cfg(all(feature = "form-designer", feature = "stories"))]
+pub(super) use designer::story_designer;
+#[cfg(feature = "form-designer")]
+pub use designer::{FormDesigner, FormDesignerEvent, FormDesignerState};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
