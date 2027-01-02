@@ -10,6 +10,7 @@ use super::SpecialChart;
 use super::sheet::{Area, Axes, Spot};
 use super::state::{SpecialItem, SpecialState};
 use crate::model::base::Id;
+use crate::model::chart::SpecialData;
 use crate::model::plot::Axis;
 use crate::view::charts::texts::Texts;
 use crate::view::marks::{Charted, Glance, MarkMap, Plane, PlaneMarks, Thing, Way};
@@ -23,11 +24,67 @@ const CELL: &str = "cell";
 /// Half the side of the box around a place without a size of its own, in points.
 const HALF: f32 = 7.0;
 
-fn identity(item: SpecialItem) -> (&'static str, Id) {
-    match item {
+/// Where a value is within its series, by something that stays when others come or go: its place on
+/// the axis or the name that it belongs to.
+fn place_of(data: &SpecialData, series: &Id, at: usize) -> Option<String> {
+    let number = |v: f64| (v + 0.0).to_string();
+    Some(match data {
+        SpecialData::Radar(radar) => radar.axes().get(at)?.title.clone(),
+        SpecialData::Marimekko(parts) => parts.columns().get(at)?.clone(),
+        SpecialData::Pie(pie) => pie.slices().get(at)?.id.to_string(),
+        SpecialData::Horizon(rows) => number(*rows.x().get(at)?),
+        SpecialData::Polar(polar) => {
+            let series = polar.series().iter().find(|s| s.id == *series)?;
+            number(series.points.get(at)?.0)
+        }
+        SpecialData::Smith(smith) => {
+            let series = smith.series().iter().find(|s| s.id == *series)?;
+            let point = series.points.get(at)?;
+            match point.at {
+                Some(place) => number(place),
+                None => point.impedance.map(number).join("/"),
+            }
+        }
+        SpecialData::Events(events) => {
+            let row = events.rows().iter().find(|row| row.id == *series)?;
+            number(*row.at.get(at)?)
+        }
+        SpecialData::Xy(xy) => {
+            let series = xy.series().iter().position(|s| s.id == *series)?;
+            number(xy.listed(series).get(at)?.0)
+        }
+        _ => return None,
+    })
+}
+
+/// Where a cell is on both axes.
+fn middle_of(data: &SpecialData, item: usize, [column, row]: [usize; 2]) -> Option<[f64; 2]> {
+    Some(match data {
+        SpecialData::Field(field) => [*field.x().get(column)?, *field.y().get(row)?],
+        SpecialData::Flow(flow) => [*flow.x().get(column)?, *flow.y().get(row)?],
+        SpecialData::Hexbin(all) => all.cells().get(item)?.middle,
+        _ => return None,
+    })
+}
+
+/// What an item is. Values of a series at the same place are told apart by their number in `seen`.
+fn identity(data: &SpecialData, item: usize, of: SpecialItem, seen: &mut Seen) -> Identity {
+    match of {
         SpecialItem::Entry(id) => (ENTRY, id),
-        SpecialItem::Value { series, at } => (VALUE, Id::new(format!("{at}/{series}"))),
-        SpecialItem::Place { column, row } => (CELL, Id::new(format!("{column}/{row}"))),
+        SpecialItem::Value { series, at } => {
+            let place = place_of(data, &series, at).unwrap_or_else(|| at.to_string());
+            let name = format!("{}:{series}{place}", series.as_str().len());
+            let nth = seen.entry(name.clone()).or_default();
+            let id = Id::new(format!("{nth}:{name}"));
+            *nth += 1;
+            (VALUE, id)
+        }
+        SpecialItem::Place { column, row } => {
+            let middle = middle_of(data, item, [column, row]);
+            let middle = middle.unwrap_or([column as f64, row as f64]);
+            let [x, y] = middle.map(|v| v + 0.0);
+            (CELL, Id::new(format!("{x}/{y}")))
+        }
     }
 }
 
@@ -60,26 +117,39 @@ fn units(axes: &Axes, kinds: [Axis; 2]) -> [f32; 2] {
     [long(0), -long(1)]
 }
 
-/// The position of each item in the data.
-pub(super) type Index = HashMap<(&'static str, Id), usize>;
+/// What an item is, and its name among those of its kind.
+type Identity = (&'static str, Id);
+/// How many values there were at each place.
+type Seen = HashMap<String, usize>;
+
+/// What each item is, and where it is in the data.
+#[derive(Debug)]
+pub(super) struct Index {
+    own: Vec<Identity>,
+    at: HashMap<Identity, usize>,
+}
 
 impl SpecialState {
-    /// Where the items are in the data, by what they are.
     fn index(&self) -> Rc<Index> {
         let mut index = self.index.borrow_mut();
         let all = index.get_or_insert_with(|| {
-            let mut all = HashMap::new();
-            for at in 0..self.kind().count() {
-                all.entry(identity(self.kind().item(at))).or_insert(at);
+            let (kind, mut seen) = (self.kind(), Seen::new());
+            let items = 0..kind.count();
+            let own: Vec<_> = items
+                .map(|i| identity(self.spec().data(), i, kind.item(i), &mut seen))
+                .collect();
+            let mut at = HashMap::new();
+            for (item, own) in own.iter().enumerate() {
+                at.entry(own.clone()).or_insert(item);
             }
-            Rc::new(all)
+            Rc::new(Index { own, at })
         });
         Rc::clone(all)
     }
 
     fn named(&self, kind: &str, id: &Id) -> Option<usize> {
         let kind = [ENTRY, VALUE, CELL].into_iter().find(|own| *own == kind)?;
-        self.index().get(&(kind, id.clone())).copied()
+        self.index().at.get(&(kind, id.clone())).copied()
     }
 
     /// The box of an item. Places at it are measured in units of the axes where the chart zooms, and
@@ -88,7 +158,7 @@ impl SpecialState {
         if !self.is_seen(item) {
             return None;
         }
-        let (kind, id) = identity(self.kind().item(item));
+        let (kind, id) = self.index().own.get(item)?.clone();
         let (axes, drawn) = (self.axes(), spot.map(|spot| spot.anchor));
         let place = axes.zip(self.kind().place(item));
         let [x, y] = place.map(|(axes, place)| axes.at(place)).or(drawn)?;
@@ -167,7 +237,14 @@ impl<S: 'static> Charted<S> for SpecialChart<S> {
                 return String::new();
             };
             let cells = state.kind().cells(item, &state.look(&texts).words);
-            let names = cells.into_iter().take(state.kind().named());
+            // A value and a cell say what they hold too.
+            let named = state.kind().named();
+            let said = if kind == ENTRY {
+                named
+            } else {
+                named.max(2) + 1
+            };
+            let names = cells.into_iter().take(said);
             names.collect::<Vec<_>>().join(", ")
         }))
     }

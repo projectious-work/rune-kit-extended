@@ -20,6 +20,36 @@ pub(super) struct Frame {
     /// The names of the categories of each axis; empty for an axis of numbers.
     pub(super) x_names: Arc<[String]>,
     pub(super) y_names: Arc<[String]>,
+    /// Which of the steps or categories with its name each one is, in the order given.
+    #[cfg(feature = "marks")]
+    pub(super) nth: Arc<[usize]>,
+}
+
+/// How many before each name are the same.
+#[cfg(feature = "marks")]
+fn nth<'a>(names: impl Iterator<Item = &'a String>) -> Vec<usize> {
+    let mut seen = std::collections::HashMap::new();
+    let count = |name| {
+        let all: &mut usize = seen.entry(name).or_default();
+        *all += 1;
+        *all - 1
+    };
+    names.map(count).collect()
+}
+
+/// The same for the items of a chart in the order in which it shows them.
+#[cfg(feature = "marks")]
+fn nth_of(spec: &StatSpec, figures: &Figures) -> Arc<[usize]> {
+    match (spec.data(), figures) {
+        (StatData::Waterfall(steps), _) => nth(steps.iter().map(|s| &s.title)).into(),
+        (StatData::Pareto(items), Figures::Pareto(p)) => {
+            let given = nth(items.iter().map(|i| &i.title));
+            let sorted = p.bars.iter().map(|b| b.item);
+            let order = sorted.chain(p.left_out.iter().map(|l| l.0));
+            order.map(|i| given[i]).collect()
+        }
+        _ => Arc::from([]),
+    }
 }
 
 /// The number of items: bins, groups, cells, steps or categories.
@@ -119,6 +149,8 @@ pub(super) fn frame(spec: &StatSpec, figures: &Figures) -> Option<Frame> {
             home: Viewport { x: x?, y: y? },
             x_names: names(columns),
             y_names: names(rows),
+            #[cfg(feature = "marks")]
+            nth: nth_of(spec, figures),
         });
     }
     let x_names: Arc<[String]> = match (spec.data(), figures) {
@@ -152,6 +184,8 @@ pub(super) fn frame(spec: &StatSpec, figures: &Figures) -> Option<Frame> {
         },
         x_names,
         y_names: empty,
+        #[cfg(feature = "marks")]
+        nth: nth_of(spec, figures),
     })
 }
 

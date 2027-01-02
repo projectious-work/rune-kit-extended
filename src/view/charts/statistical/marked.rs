@@ -44,7 +44,11 @@ impl StatisticalState {
 
     /// What an item is, by something that stays when others are added.
     fn identity(&self, at: usize) -> Option<(&'static str, Id)> {
-        let name = || self.frame.x_names.get(at).map(|name| Id::new(name.clone()));
+        // Steps and categories may have the same name.
+        let name = || {
+            let (name, nth) = (self.frame.x_names.get(at)?, self.frame.nth.get(at)?);
+            Some(Id::new(format!("{nth}:{name}")))
+        };
         Some(match self.figures() {
             Figures::Histogram(h) => (BIN, Id::new(h.edges.get(at)?.to_string())),
             Figures::Boxes(groups) => (GROUP, groups.get(at)?.id.clone()),

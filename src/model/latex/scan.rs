@@ -161,13 +161,18 @@ fn command(text: &str) -> &str {
 /// in the order of the text.
 fn groups(text: &str) -> Vec<(usize, usize)> {
     let (mut open, mut all) = (Vec::new(), Vec::new());
-    let mut skips = false;
+    let (mut skips, mut remark) = (false, false);
     for (at, byte) in text.bytes().enumerate() {
         if std::mem::take(&mut skips) {
             continue;
         }
+        if remark {
+            remark = byte != b'\n';
+            continue;
+        }
         match byte {
             b'\\' => skips = true,
+            b'%' => remark = true,
             b'{' | b'[' => open.push(at),
             b'}' | b']' => all.extend(open.pop().map(|from| (from, at + 1))),
             _ => {}

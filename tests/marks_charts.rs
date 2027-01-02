@@ -10,7 +10,7 @@ mod window;
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{
     AxisKind, AxisSpec, Binning, ChartSpec, FinancialSpec, Mark as Line, Period, Series,
-    SpecialSpec, StatSpec, Xy, XySeries,
+    SpecialSpec, StatSpec, WaterfallKind, WaterfallStep, Xy, XySeries,
 };
 use rune_kit_extended::model::marks::{Mark, MarkAnchor, MarkBook, MarkKind};
 use rune_kit_extended::model::plot::{Candle, Sample, Viewport, Window};
@@ -374,4 +374,75 @@ fn marks_stay_on_their_plane() {
         );
     }
     assert!(closer[1] != now[1], "{now:?} {closer:?}");
+}
+
+fn plane(points: &[(f64, Option<f64>)]) -> SpecialSpec {
+    let xy = Xy::new(vec![XySeries::new("a", "A", points.to_vec())]).unwrap();
+    SpecialSpec::new("Plane", xy)
+}
+
+/// `MRK-035`: on a plane a mark stays at its value when others before it go or come, and is lost
+/// without it.
+#[test]
+fn marks_on_a_plane_stay_at_their_value() {
+    let mut rt = start(Shows::Plane);
+    let ends = [[0.0, 8.0], [0.0, 64.0]];
+    let set = |rt: &mut Runtime<Host>, points: &[(f64, Option<f64>)]| {
+        let spec = plane(points);
+        rt.update(move |s: &mut Host, _: &mut Tx| {
+            s.plane.set_spec(spec);
+            s.plane.set_view(Some(ends));
+        });
+        settle(rt);
+    };
+    let all: Vec<_> = (0..9)
+        .map(|n| (f64::from(n), Some(f64::from(n * n))))
+        .collect();
+    set(&mut rt, &all);
+    let key = "plane/surface";
+    let [x, y, w, h] = rect(&mut rt, key);
+    let mark = pin(&mut rt, [x + w * 0.64, y + h * 0.61]);
+    let about = mark.spots[0].about().to_owned();
+    assert!(about.contains("25"), "{about}");
+    let before = point(&mut rt, &mark);
+    set(&mut rt, &all[3..]);
+    assert_eq!(stands(&rt, &mark), Some(MarkStanding::Here));
+    let now = point(&mut rt, &mark);
+    assert!(near(before, now), "{before:?} {now:?}");
+    let without: Vec<_> = all.iter().filter(|p| p.0 != 5.0).copied().collect();
+    set(&mut rt, &without);
+    assert_eq!(stands(&rt, &mark), Some(MarkStanding::Lost));
+}
+
+/// `MRK-035`: of two steps with the same name each has its own marks.
+#[test]
+fn steps_with_the_same_name_are_told_apart() {
+    let mut rt = start(Shows::Bins);
+    let steps = [
+        WaterfallKind::Start(50.0),
+        WaterfallKind::Change(Some(20.0)),
+        WaterfallKind::Change(Some(20.0)),
+        WaterfallKind::Change(Some(20.0)),
+    ];
+    let steps = ["Start", "More", "Other", "More"]
+        .into_iter()
+        .zip(steps)
+        .map(|(title, kind)| WaterfallStep::new(title, kind))
+        .collect();
+    let spec = StatSpec::waterfall("Steps", steps);
+    rt.update(move |s: &mut Host, _: &mut Tx| {
+        s.bins = StatisticalState::new("bins", spec).unwrap();
+    });
+    settle(&mut rt);
+    let [x, y, w, h] = rect(&mut rt, "bins/surface/overlay");
+    let view = rt.state.bins.plot().viewport();
+    let mut ids = Vec::new();
+    for (column, up) in [(1.0, 60.0), (3.0, 100.0)] {
+        let at = place([x, y, w, h], view, [column, up]);
+        let mark = pin(&mut rt, at);
+        let now = point(&mut rt, &mark);
+        assert!(near(at, now), "{at:?} {now:?}");
+        ids.push(mark.spots[0].anchor.clone());
+    }
+    assert!(ids[0] != ids[1], "{ids:?}");
 }

@@ -282,7 +282,9 @@ fn ltx033_what_is_defined_before_a_drawing() {
 \tikzset{a/.style={red}} {\def\in{1} \gdef\out{2}}
 \begin{center}\def\r{3}\end{center}
 \begin{tikzpicture}\def\own{4}\end{tikzpicture}
-\newcommand\s[1]{5} HERE \def\late{6}";
+\newcommand\s[1]{5}
+\tikzset{b/.style={ % one }
+blue}} HERE \def\late{6}";
     let found = definitions(text, text.find("HERE").unwrap());
     let found: Vec<&str> = found.lines().collect();
     assert_eq!(
@@ -292,6 +294,8 @@ fn ltx033_what_is_defined_before_a_drawing() {
             r"\tikzset{a/.style={red}}",
             r"\gdef\out{2}",
             r"\newcommand\s[1]{5}",
+            r"\tikzset{b/.style={ % one }",
+            "blue}}",
         ]
     );
 }

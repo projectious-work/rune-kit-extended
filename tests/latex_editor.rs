@@ -312,6 +312,22 @@ fn ltx033_a_drawing_shows_at_the_caret() {
     );
 }
 
+/// `LTX-033`: two drawings with the same code have each the styles that count where it stands.
+#[cfg(feature = "drawings")]
+#[test]
+fn ltx033_the_same_drawing_twice_has_the_styles_of_its_place() {
+    let drawing = "\\tikz{\\node[box] {A};}";
+    // Before the first one the style is not known.
+    let text = ["One", drawing, "\\tikzset{box/.style={draw}}", drawing].join("\n");
+    let mut rt = host(false);
+    rt.state.letter = LatexState::new("offer.tex", text);
+    for (line, all) in [(2, false), (4, true), (2, false)] {
+        rt.state.letter.go_to(line);
+        settle(&mut rt);
+        assert_eq!(shows(&mut rt, "Not all of it shows here"), !all, "{line}");
+    }
+}
+
 /// Each sign of a book of five thousand lines shows at once.
 #[test]
 fn a_long_text_is_typed_quickly() {

@@ -83,6 +83,8 @@ impl LatexState {
         self.file = file.into();
         self.draft.open(text.clone());
         self.seen = text;
+        // What is defined before a drawing can be another thing, also where the drawing is the same.
+        self.piece = None;
         // The build that runs sets the file as it was before.
         self.sent = None;
         self.fault = check_latex(self.draft.text());
@@ -217,6 +219,7 @@ impl LatexState {
         let seen = std::mem::take(&mut self.seen);
         self.follow(&seen);
         self.seen = self.draft.text().to_owned();
+        self.piece = None;
         self.old = true;
         self.fault = check_latex(self.draft.text());
         self.look();
@@ -234,7 +237,9 @@ impl LatexState {
         let piece = latex_piece(self.draft.text(), self.draft.caret());
         let same = |piece: &LatexPiece| {
             let old = self.piece.as_ref();
-            old.is_some_and(|old| (old.kind, &old.code) == (piece.kind, &piece.code))
+            old.is_some_and(|old| {
+                (old.kind, old.start, &old.code) == (piece.kind, piece.start, &piece.code)
+            })
         };
         if !piece.as_ref().is_some_and(same) {
             self.formula = piece.as_ref().and_then(|piece| {
