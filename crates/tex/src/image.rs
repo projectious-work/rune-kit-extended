@@ -12,11 +12,21 @@ pub(crate) struct Size {
     pub pages: i32,
 }
 
-/// Reads how large the picture of a file is.
-pub(crate) fn size(content: &[u8], page: i32, resolution: i32) -> Option<Size> {
-    if content.starts_with(b"%PDF") {
-        return crate::pdf_file::page_size(content, page);
-    }
+/// Picks a page of a document with pages.
+pub(crate) fn page(sizes: &[Option<(i32, i32)>], number: i32) -> Option<Size> {
+    let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1));
+    let size = index.and_then(|i| sizes.get(i)).or(sizes.first());
+    let (width, height) = (*size?)?;
+    Some(Size {
+        width,
+        height,
+        shape: (i64::from(width), i64::from(height)),
+        pages: i32::try_from(sizes.len()).unwrap_or(i32::MAX),
+    })
+}
+
+/// Reads how large a picture of pixels is.
+pub(crate) fn size(content: &[u8], resolution: i32) -> Option<Size> {
     let (width, height, density) = pixels(content)?;
     let density = match density {
         Some(d) if d.0 > 0.0 && d.1 > 0.0 => d,
@@ -106,7 +116,8 @@ fn jpeg(content: &[u8]) -> Option<Pixels> {
             );
             density = match content.get(at + 11) {
                 Some(1) => Some(size),
-                Some(2) => Some((size.0 * 2.54, size.1 * 2.54)),
+                // pdfTeX takes whole pixels of an inch.
+                Some(2) => Some(((size.0 * 2.54).trunc(), (size.1 * 2.54).trunc())),
                 _ => None,
             };
         }

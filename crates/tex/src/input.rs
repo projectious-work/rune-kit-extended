@@ -132,13 +132,13 @@ fn decode(bytes: &[u8], single: bool) -> Vec<char> {
 /// The line at `at` without the spaces at its end, and where the next one begins.
 pub(crate) fn split_line(content: &[u8], at: usize, single: bool) -> Option<(Vec<char>, usize)> {
     let rest = content.get(at..).filter(|r| !r.is_empty())?;
-    let length = rest.iter().position(|b| *b == b'\n');
+    // Lines end with a line feed, with a carriage return, or with both.
+    let length = rest.iter().position(|b| matches!(b, b'\n' | b'\r'));
     let line = &rest[..length.unwrap_or(rest.len())];
-    let line = line.strip_suffix(b"\r").unwrap_or(line);
     let end = line.iter().rposition(|b| *b != b' ').map_or(0, |p| p + 1);
     Some((
         decode(&line[..end], single),
-        at + length.map_or(rest.len(), |l| l + 1),
+        at + length.map_or(rest.len(), |l| l + if rest[l..].starts_with(b"\r\n") { 2 } else { 1 }),
     ))
 }
 

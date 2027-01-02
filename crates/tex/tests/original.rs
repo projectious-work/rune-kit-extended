@@ -160,6 +160,7 @@ fn small() -> Limits {
     Limits {
         steps: 200_000,
         depth: 1_000,
+        nested: 400,
         list: 10_000,
         output: 10_000,
     }

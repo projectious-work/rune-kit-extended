@@ -4,7 +4,13 @@
 pub trait Host {
     /// The content of a file that the document reads, or nothing if there is none.
     fn read(&mut self, name: &str) -> Option<Vec<u8>>;
-    /// Keeps a file that the document wrote with `\openout`.
+    /// How many bytes a file has, or nothing if there is none. Packages ask this often, also for
+    /// large pictures, so a host that can tell without reading the file should do so.
+    fn size(&mut self, name: &str) -> Option<u64> {
+        self.read(name).map(|content| content.len() as u64)
+    }
+    /// Keeps a file that the document wrote with `\openout`: first without content when it is
+    /// opened, then with all of it.
     fn write(&mut self, name: &str, content: &[u8]);
 }
 
@@ -28,6 +34,9 @@ pub struct Limits {
     pub steps: u64,
     /// How deep files, macros and conditions may lie in each other.
     pub depth: usize,
+    /// How deep commands may be expanded in each other, which uses the stack of the program: one
+    /// to a few kilobytes each. pdfTeX allows 10,000, and a few packages need more than the default.
+    pub nested: usize,
     /// The most tokens in one list.
     pub list: usize,
     /// The most bytes of the log and of all written files together.
@@ -39,6 +48,7 @@ impl Default for Limits {
         Limits {
             steps: 500_000_000,
             depth: 10_000,
+            nested: 400,
             list: 5_000_000,
             output: 64 * 1024 * 1024,
         }

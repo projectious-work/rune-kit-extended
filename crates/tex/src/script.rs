@@ -103,7 +103,7 @@ impl Script {
 
 /// Draws a page of a PDF file into the square from 0 to 1 that `at` puts at its place.
 fn draw_document(canvas: &mut Canvas, file: &PdfFile, page: i32, at: &Transform) {
-    let Some((page, _)) = file.page(page) else {
+    let Some(page) = file.page(page) else {
         return;
     };
     let Some([a, b, c, d]) = page_box(file, &page).filter(|b| b[2] > b[0] && b[3] > b[1]) else {

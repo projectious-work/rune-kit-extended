@@ -1,10 +1,12 @@
 //! Reads the values that PDF files consist of, and as much of a file as its pages need.
 
 use crate::arith::UNITY;
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 /// How deep values may lie in each other.
 const NESTED: usize = 60;
+const MOST_PAGES: usize = 100_000;
 
 /// A value of a PDF file, or a command of a drawing.
 #[derive(Clone, Debug, PartialEq)]
@@ -313,6 +315,7 @@ pub(crate) fn read_dict(text: &str) -> Dict {
 pub(crate) struct PdfFile<'a> {
     content: &'a [u8],
     places: HashMap<i32, usize>,
+    pages: OnceCell<Vec<Dict>>,
     /// What stood in streams of objects.
     packed: HashMap<i32, Value>,
     root: Option<Value>,
@@ -334,6 +337,7 @@ impl<'a> PdfFile<'a> {
         let mut file = PdfFile {
             content,
             places: HashMap::new(),
+            pages: OnceCell::new(),
             packed: HashMap::new(),
             root: None,
         };
@@ -469,21 +473,28 @@ impl<'a> PdfFile<'a> {
         if has_lines { None } else { Some(data) }
     }
 
-    /// The page with its number from 1, and how many there are. What a page takes from the
-    /// pages above it is put into it.
-    pub fn page(&self, number: i32) -> Option<(Dict, i32)> {
-        let root = self.resolve(self.root.as_ref()?)?;
-        let pages = self.entry(root.dict()?, "Pages")?;
-        let mut found = None;
-        let mut count = 0;
-        self.search(pages.dict()?, &Dict::default(), 0, &mut |page| {
-            count += 1;
-            if count == number || found.is_none() {
-                found = Some(page);
+    /// The pages. What a page takes from the pages above it is put into it.
+    pub fn pages(&self) -> &[Dict] {
+        self.pages.get_or_init(|| {
+            let mut all = Vec::new();
+            let root = self.root.as_ref().and_then(|r| self.resolve(r));
+            let root = root.as_ref().and_then(Value::dict);
+            let pages = root.and_then(|r| self.entry(r, "Pages"));
+            if let Some(pages) = pages.as_ref().and_then(Value::dict) {
+                self.search(pages, &Dict::default(), 0, &mut |page| {
+                    all.push(page);
+                    all.len() < MOST_PAGES
+                });
             }
-            count < 100_000
-        });
-        Some((found?, count))
+            all
+        })
+    }
+
+    /// The page with its number from 1, or the first one.
+    pub fn page(&self, number: i32) -> Option<&Dict> {
+        let pages = self.pages();
+        let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1));
+        index.and_then(|i| pages.get(i)).or(pages.first())
     }
 
     fn search(
@@ -544,11 +555,15 @@ pub(crate) fn page_box(file: &PdfFile, page: &Dict) -> Option<[f64; 4]> {
     Some([a.min(c), b.min(d), a.max(c), b.max(d)])
 }
 
-/// How large a page is, and how many pages there are.
-pub(crate) fn page_size(content: &[u8], page: i32) -> Option<crate::image::Size> {
+/// How large each page is.
+pub(crate) fn page_sizes(content: &[u8]) -> Vec<Option<(i32, i32)>> {
     let file = PdfFile::read(content);
-    let (page, count) = file.page(page)?;
-    let corners = page_box(&file, &page)?;
+    let all = file.pages().iter();
+    all.map(|page| page_size(&file, page)).collect()
+}
+
+fn page_size(file: &PdfFile, page: &Dict) -> Option<(i32, i32)> {
+    let corners = page_box(file, page)?;
     let points = |size: f64| {
         // pdfTeX keeps sizes as numbers of 32 bits at this place.
         #[expect(clippy::cast_possible_truncation, reason = "this is how pdfTeX rounds")]
@@ -558,10 +573,5 @@ pub(crate) fn page_size(content: &[u8], page: i32) -> Option<crate::image::Size>
     };
     let width = points(corners[2] - corners[0])?;
     let height = points(corners[3] - corners[1])?;
-    Some(crate::image::Size {
-        width,
-        height,
-        shape: (i64::from(width), i64::from(height)),
-        pages: count,
-    })
+    Some((width, height))
 }

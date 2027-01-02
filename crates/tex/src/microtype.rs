@@ -179,7 +179,7 @@ impl Machine<'_> {
     /// How much a list can change. `last` is the letter before it.
     pub fn flex(&self, list: &[Node], last: &mut Option<(FontId, char)>) -> Flex {
         let mut sum = Flex::default();
-        for node in list {
+        for (i, node) in list.iter().enumerate() {
             let f = match node {
                 Node::Char(f, c) => {
                     *last = Some((*f, *c));
@@ -189,7 +189,12 @@ impl Machine<'_> {
                     *last = Some((l.font, l.sign));
                     self.flex_of_sign(l.font, l.sign)
                 }
-                Node::Kern(w, KernKind::Font) => self.flex_of_kern(*w, *last),
+                // In a formula, space can come between the kern and the letter it is for.
+                Node::Kern(w, KernKind::Font)
+                    if matches!(list.get(i + 1), Some(Node::Char(..) | Node::Ligature(_))) =>
+                {
+                    self.flex_of_kern(*w, *last)
+                }
                 Node::Discretionary(d) => self.flex(&d.whole, last),
                 _ => continue,
             };

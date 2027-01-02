@@ -9,7 +9,7 @@ use crate::param::at;
 use crate::pdf_file::{Dict, read_dict};
 use crate::prim::Prim;
 use crate::random::Random;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// How a drawing command is put between the letters.
@@ -148,6 +148,8 @@ pub(crate) struct Pdf {
     pub places: HashSet<PlaceName>,
     /// The place and the text of each group that `\pdfmatch` found last.
     pub matches: Vec<Option<(usize, String)>>,
+    /// How large the pages are of the documents that were read as pictures.
+    pages: HashMap<String, Vec<Option<(Scaled, Scaled)>>>,
 }
 
 const OBJECT: usize = 0;
@@ -162,6 +164,7 @@ impl Default for Pdf {
     fn default() -> Pdf {
         Pdf {
             objects: Vec::new(),
+            pages: HashMap::new(),
             last: [0; 7],
             colors: vec![ColorStack {
                 page: true,
@@ -632,13 +635,7 @@ impl Machine<'_> {
             }
         }
         let name = self.scan_string()?;
-        let natural = match self.read_file(&name) {
-            Some(content) => {
-                let resolution = self.values.int(crate::param::at::PDFIMAGERESOLUTION);
-                crate::image::size(&content, page, resolution)
-            }
-            None => None,
-        };
+        let natural = self.picture_size(&name, page);
         let Some(natural) = natural else {
             self.error(&format!("pdfTeX error: cannot find image file {name}"))?;
             return Ok(());
@@ -647,6 +644,23 @@ impl Machine<'_> {
         self.pdf.last[IMAGE] = self.new_object(Object::Image(Image { name, size, page }))?;
         self.pdf.last[PAGES] = natural.pages;
         Ok(())
+    }
+
+    /// How large a picture is by itself. A document is read once for all its pages, since some have
+    /// thousands of them.
+    fn picture_size(&mut self, name: &str, page: i32) -> Option<crate::image::Size> {
+        if let Some(sizes) = self.pdf.pages.get(name) {
+            return crate::image::page(sizes, page);
+        }
+        let content = self.read_file(name)?;
+        if content.starts_with(b"%PDF") {
+            let sizes = crate::pdf_file::page_sizes(&content);
+            let size = crate::image::page(&sizes, page);
+            self.pdf.pages.insert(name.to_string(), sizes);
+            return size;
+        }
+        let resolution = self.values.int(crate::param::at::PDFIMAGERESOLUTION);
+        crate::image::size(&content, resolution)
     }
 
     /// `\pdfrefxform` and `\pdfrefximage`

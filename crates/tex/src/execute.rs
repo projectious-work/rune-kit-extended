@@ -655,6 +655,8 @@ impl Machine<'_> {
                     self.close_output(n);
                     let escape = self.escape();
                     self.log_line(&format!("{escape}openout{n} = `{name}'.\n"))?;
+                    // From now on the old content is gone, also for who reads it meanwhile.
+                    self.host.write(&name, &[]);
                     self.streams.output[n] = Some((name, Vec::new()));
                 }
                 Ok(())
@@ -697,16 +699,22 @@ impl Machine<'_> {
 
     fn open_input(&mut self, open: bool) -> Run<()> {
         let n = self.scan_int()?;
-        let content = if open {
+        let name = if open {
             self.optional_equals()?;
             let name = self.scan_file_name()?;
-            self.find_file(&name).map(|(_, content)| content)
+            let long = format!("{name}.tex");
+            let found = [long, name].into_iter().find(|n| self.host.size(n).is_some());
+            found
         } else {
             None
         };
         let slot = usize::try_from(n).ok();
         if let Some(slot) = slot.and_then(|n| self.streams.input.get_mut(n)) {
-            *slot = content.map(|content| InFile { content, at: 0 });
+            *slot = name.map(|name| InFile {
+                name,
+                content: None,
+                at: 0,
+            });
         }
         Ok(())
     }
@@ -740,7 +748,10 @@ impl Machine<'_> {
             let Some(file) = file else {
                 return Err(Stop::Fatal("nobody is there to answer \\read".to_string()));
             };
-            let line = crate::input::split_line(&file.content, file.at, self.bytes);
+            let content = file
+                .content
+                .get_or_insert_with(|| self.host.read(&file.name).unwrap_or_default());
+            let line = crate::input::split_line(content, file.at, self.bytes);
             let text: String = match line {
                 Some((line, next)) => {
                     file.at = next;

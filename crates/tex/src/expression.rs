@@ -6,9 +6,6 @@ use crate::host::{Run, Stop};
 use crate::meaning::Kind;
 use crate::prim::Prim;
 
-/// How deep brackets may lie in each other, which uses the stack of the program.
-const NESTED: usize = 400;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Operator {
     None,
@@ -119,7 +116,7 @@ impl Machine<'_> {
     }
 
     fn sum(&mut self, kind: Kind, inner: bool, overflow: &mut bool) -> Run<Glue> {
-        if self.nested >= NESTED {
+        if self.nested >= self.limits.nested {
             return Err(Stop::Limit("brackets in each other"));
         }
         self.nested += 1;

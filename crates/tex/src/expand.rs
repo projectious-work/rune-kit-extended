@@ -12,9 +12,6 @@ use crate::show::text_tokens;
 use crate::token::{Cs, Name, Token, Tokens, cat, frozen};
 use std::rc::Rc;
 
-/// How deep commands may expand in each other, which uses the stack of the program.
-const NESTED: usize = 400;
-
 /// One argument of a macro that is being read.
 enum Argument {
     Done(Tokens),
@@ -25,7 +22,7 @@ enum Argument {
 impl Machine<'_> {
     /// Expands the token that was read last.
     pub fn expand(&mut self) -> Run<()> {
-        if self.nested >= NESTED {
+        if self.nested >= self.limits.nested {
             return Err(Stop::Limit("expansions in each other"));
         }
         self.nested += 1;
@@ -196,8 +193,8 @@ impl Machine<'_> {
             Prim::FileSize => {
                 let name = self.scan_text(true)?;
                 let name = self.list_text(&name);
-                let content = self.host.read(&name);
-                content.map_or_else(String::new, |c| c.len().to_string())
+                let size = self.host.size(&name);
+                size.map_or_else(String::new, |n| n.to_string())
             }
             Prim::PdfRevision => "25".to_string(),
             p if p.is_pdf_text() => self.pdf_text(p)?,
@@ -300,7 +297,7 @@ impl Machine<'_> {
             }
             Prim::PdfFileModDate => {
                 let name = self.scan_string()?;
-                if self.host.read(&name).is_none() {
+                if self.host.size(&name).is_none() {
                     return Ok(String::new());
                 }
                 // The program around the engine does not tell when a file was changed.

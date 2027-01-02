@@ -10,7 +10,9 @@ const MOST_ERRORS: u32 = 100;
 
 /// A file of `\openin`.
 pub(crate) struct InFile {
-    pub content: Vec<u8>,
+    pub name: String,
+    /// Read with the first `\read`, since most files are only opened to see whether they are there.
+    pub content: Option<Vec<u8>>,
     pub at: usize,
 }
 
