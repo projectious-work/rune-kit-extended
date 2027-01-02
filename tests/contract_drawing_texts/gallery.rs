@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::common::*;
 use crate::support;
-use crate::window::{Host, center, drag, open};
+use crate::window::{Host, bounds, center, drag, open};
 
 type Window = Runtime<app::Gallery>;
 
@@ -166,6 +166,25 @@ fn parts<A: 'static>(rt: &mut Runtime<A>) -> Vec<String> {
         .collect()
 }
 
+/// The parts of the drawing with their names and how they stand to the first one. What stands out is a state of the
+/// view and not part of this.
+fn arrangement(rt: &mut Window) -> Vec<(String, [i32; 4])> {
+    let all = support::nodes(rt);
+    let parts: Vec<&Value> = all
+        .iter()
+        .filter(|n| n["key"].as_str().is_some_and(|k| k.contains("/part/")))
+        .collect();
+    let first = parts.first().map_or([0.0; 4], |n| bounds(n));
+    parts
+        .iter()
+        .map(|n| {
+            let [x, y, w, h] = bounds(n);
+            let place = [x - first[0], y - first[1], w, h].map(|side| side.round() as i32);
+            (format!("{} {}", n["key"], n["name"]), place)
+        })
+        .collect()
+}
+
 fn shows(rt: &mut Window, name: &str) -> bool {
     parts(rt).iter().any(|part| part.contains(name))
 }
@@ -242,9 +261,16 @@ fn dgt081_buttons_change_the_text() {
                 if button.contains("/fire/") || rt.find(&button).is_none() {
                     continue;
                 }
+                let before = arrangement(rt);
                 support::click(rt, &button);
                 let after = text_of(rt);
-                if after != first {
+                if after == first {
+                    assert_eq!(
+                        arrangement(rt),
+                        before,
+                        "{button} of {address} {pick} changes the drawing and not its text"
+                    );
+                } else {
                     changes += 1;
                     click_editor(rt, "undo");
                     assert_eq!(
@@ -380,9 +406,15 @@ fn ftx041_buttons_change_the_text() {
     each_drawing("circuits", "circuits", |rt, pick| {
         let first = text_of(rt);
         for button in buttons(rt, "circuits") {
+            let before = parts(rt);
             support::click(rt, &button);
             let after = text_of(rt);
             if after == first {
+                assert_eq!(
+                    parts(rt),
+                    before,
+                    "{button} of {pick} changes the drawing and not its text"
+                );
                 continue;
             }
             let norms = [Logic::parse(&first), Logic::parse(&after)]

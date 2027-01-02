@@ -2,11 +2,14 @@
 
 use std::f32::consts::{E, FRAC_1_SQRT_2, PI, SQRT_2};
 
+use rune_kit::Kit;
 use rune_kit_extended::model::drawing::{
     Dash, Drawing, MOST_TIKZ_BYTES, MOST_TIKZ_ITEMS, Mark, Tikz,
 };
 
 use crate::common::*;
+use crate::support;
+use crate::window::{Host, contrast_in, open, pixels};
 
 /// Ten points of TeX are 14 points of the drawing, and a centimeter has 28.45274 points of TeX.
 const CM: f32 = 2.845_274 * 14.0;
@@ -718,8 +721,22 @@ fn tkz002_labels_states_and_texts_are_drawn() {
         assert!(words.contains(&"L"), "{words:?} in\n{text}");
         drawing
     };
-    label("\\node[draw, label=above:L] {A};");
-    label("\\node[draw, label={[red]right:L}] {A};");
+    let way = |drawing: &Drawing| {
+        let center = |words: &str| {
+            let found = drawing.marks().iter().find_map(|mark| match mark {
+                Mark::Text { words: w, rect, .. } if w == words => Some(*rect),
+                _ => None,
+            });
+            let [x, y, w, h] = found.unwrap();
+            [x + w / 2.0, y + h / 2.0]
+        };
+        let (label, node) = (center("L"), center("A"));
+        [label[0] - node[0], label[1] - node[1]]
+    };
+    let above = way(&label("\\node[draw, label=above:L] {A};"));
+    assert!(above[0].abs() < 1.0 && above[1] < -10.0, "{above:?}");
+    let right = way(&label("\\node[draw, label={[red]right:L}] {A};"));
+    assert!(right[0] > 10.0 && right[1].abs() < 1.0, "{right:?}");
     label("\\coordinate[label=below:L] (c) at (1,1); \\draw (0,0) -- (c);");
     let automaton = |options: &str| {
         format!(
@@ -826,7 +843,10 @@ fn tkz003_what_is_left_out_is_named() {
             "\\draw (0,0) \\foreach \\x in {1,2} { -- (\\x,0) };",
             "\\foreach",
         ),
-        ("\\draw (0,0) -- ({ifthenelse(1>0,1,2)},0);", "ifthenelse"),
+        (
+            "\\draw (0,0) -- ({ifthenelse(1>0,1,2)},0);",
+            "ifthenelse(1>0,1,2)",
+        ),
         ("\\draw (0,0,0) -- (1,1,1);", "0,0,0"),
         ("\\draw (0,0) -- (1,0) node[sloped] {A};", "sloped"),
         ("\\node[rotate=30] {A};", "rotate"),
@@ -840,11 +860,13 @@ fn tkz003_what_is_left_out_is_named() {
     ] {
         let text = format!("{rest}\n{text}");
         let picture = read::<Tikz>(&text);
-        let start = text.rfind(word).unwrap();
+        // An environment may be named where it begins or where it ends.
+        let start = rest.len() + text[rest.len()..].find(word).unwrap();
+        let end = text.rfind(word).unwrap() + word.len();
         let named = picture
             .left_out()
             .iter()
-            .find(|l| l.at.start <= start + word.len() && l.at.end >= start);
+            .find(|l| l.at.start <= end && l.at.end >= start);
         let named = named.unwrap_or_else(|| panic!("{word} in {:?}", picture.left_out()));
         assert!(!named.words.trim().is_empty());
         let way = lines(&draw(&picture)).into_iter().next().unwrap();
@@ -1274,4 +1296,77 @@ fn tkz022_every_word_is_there_in_german() {
             assert!(left_out.mistake(say).words.contains('<'));
         }
     });
+}
+
+/// `TKZ-011`: text on a filled node is readable in the light and in the dark.
+#[test]
+fn tkz011_text_on_a_ground_is_readable() {
+    for color in [
+        "red",
+        "green",
+        "blue",
+        "yellow",
+        "orange",
+        "cyan",
+        "black",
+        "gray",
+        "white",
+        "blue!20",
+        "red!50",
+        "yellow!80",
+    ] {
+        for dark in [false, true] {
+            let picture = Tikz::parse(&format!(
+                "\\node[fill={color}, font=\\Huge, inner sep=12pt] {{MHMHM}};"
+            ));
+            let host = Host::of(picture.unwrap()).kit(Kit::neutral(dark));
+            let mut rt = open(host, (600.0, 400.0));
+            let key = rt
+                .elements()
+                .iter()
+                .filter_map(|e| e.key.clone())
+                .find(|key| key.contains("/part/"))
+                .expect("the node is a part");
+            let area = support::rect(&rt, &key);
+            let (ground, best) = contrast_in(&pixels(&mut rt, (600, 400)), 600, area);
+            // The strokes of these letters are wide enough for their full color; soft edges cost a little.
+            assert!(best >= 4.0, "{color}, dark: {dark}, on {ground:?}: {best}");
+        }
+    }
+}
+
+/// `TKZ-011`, `[differs] widths`: a width becomes the nearest step of the library, and a wider line never looks thinner.
+#[test]
+fn tkz011_widths_become_steps() {
+    let names = [
+        ("ultra thin", "0.1pt"),
+        ("very thin", "0.2pt"),
+        ("thin", "0.4pt"),
+        ("semithick", "0.6pt"),
+        ("thick", "0.8pt"),
+        ("very thick", "1.2pt"),
+        ("ultra thick", "1.6pt"),
+    ];
+    let mut inks = Vec::new();
+    for (name, width) in names {
+        let line = |option: &str| format!("\\draw[{option}] (0,0) -- (4,0) -- (4,2);");
+        assert_means(&line(name), &line(&format!("line width={width}")));
+        let host = Host::of(Tikz::parse(&line(name)).unwrap());
+        let seen = pixels(&mut open(host, (600.0, 400.0)), (600, 400));
+        let ground = seen[0];
+        let ink: u64 = seen
+            .iter()
+            .map(|p| {
+                (0..3)
+                    .map(|n| u64::from(p[n].abs_diff(ground[n])))
+                    .sum::<u64>()
+            })
+            .sum();
+        inks.push(ink);
+    }
+    // What the view shows beside the drawing is the same in all pictures. A hundredth is for the edges.
+    assert!(
+        inks.windows(2).all(|two| two[1] * 100 >= two[0] * 99) && inks[6] * 10 > inks[0] * 11,
+        "{inks:?}"
+    );
 }

@@ -749,3 +749,97 @@ fn crd033_hostile_texts_are_laid_out() {
         assert!(!rt.elements().is_empty());
     }
 }
+
+/// The leftmost, upper, rightmost and lower point at which two pictures of the same window differ.
+fn extent(one: &[[u8; 4]], other: &[[u8; 4]], width: usize) -> [usize; 4] {
+    let places = (0..one.len()).filter(|at| one[*at] != other[*at]);
+    let area = places.fold([usize::MAX, usize::MAX, 0, 0], |[l, t, r, b], at| {
+        let (x, y) = (at % width, at / width);
+        [l.min(x), t.min(y), r.max(x), b.max(y)]
+    });
+    assert!(area[0] != usize::MAX, "both look the same");
+    area
+}
+
+/// `CRD-042`: a chord stands over the syllable where it begins, also where a line goes on below. Another chord and
+/// another letter below it show where both stand.
+#[test]
+fn crd042_a_chord_stands_over_its_syllable() {
+    let long = "over the hill and far away ".repeat(4);
+    for (before, width) in [("", 900_u32), ("over the ", 900), ("o", 900), (&*long, 360)] {
+        let look = |text: &str| {
+            let mut state = SongState::new("s", song(text));
+            state.show_fingerings(false);
+            let mut rt = open(Kit::neutral(false), state, None, (width as f32, 800.0));
+            pixels(&mut rt, (width, 800))
+        };
+        let plain = look(&format!("{before}[D]hill"));
+        let chord = extent(&plain, &look(&format!("{before}[E]hill")), width as usize);
+        let word = extent(&plain, &look(&format!("{before}[D]mill")), width as usize);
+        assert!(
+            chord[0].abs_diff(word[0]) <= 8,
+            "behind {before:?}: the chord at {chord:?}, its syllable at {word:?}"
+        );
+        assert!(
+            chord[3] <= word[1] + 2 && word[1] - chord[3].min(word[1]) < 30,
+            "behind {before:?}: the chord at {chord:?}, its syllable at {word:?}"
+        );
+    }
+}
+
+/// `CRD-040`: a barre goes over its strings. Without the first string it is much shorter, where a finger alone would
+/// change one dot.
+#[test]
+fn crd040_a_barre_goes_over_its_strings() {
+    let wide = |stops: &str, one: &str, other: &str| {
+        let look = |fingers: &str| picture(&fingering(stops).fingers(fingers), |d| d).1;
+        let [left, _, right, _] = extent(&look(one), &look(other), 200);
+        right - left
+    };
+    assert_eq!(fingering("133211").fingers("134211").barres().len(), 1);
+    let dot = wide("x32010", "-32-1-", "-42-1-");
+    let barre = wide("133211", "134211", "234211");
+    assert!(barre >= 2 * dot, "{barre} for a barre and {dot} for a dot");
+}
+
+/// `CRD-040`: for the left hand the numbers are not mirrored.
+#[test]
+fn crd040_numbers_are_not_mirrored() {
+    let unlike = |one: &[[u8; 4]], other: &[[u8; 4]]| {
+        one.iter()
+            .zip(other)
+            .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 48))
+            .count()
+    };
+    let flip = |picture: &[[u8; 4]]| -> Vec<[u8; 4]> {
+        picture
+            .chunks(200)
+            .flat_map(|row| row.iter().rev().copied())
+            .collect()
+    };
+    let right = picture(&fingering("x32010").fingers("-32-1-"), |d| d).1;
+    let left = picture(&fingering("x32010").fingers("-32-1-"), |d| {
+        d.left_handed(true)
+    })
+    .1;
+    let turned = picture(&fingering("01023x").fingers("-1-23-"), |d| d).1;
+    let (same, mirrored) = (unlike(&left, &turned), unlike(&left, &flip(&right)));
+    assert!(same < mirrored, "{same} and {mirrored} points differ");
+    // The number of the first fret adds to what differs from the mirrored picture.
+    let from_mirror = |stops: &str| {
+        let right = picture(&fingering(stops), |d| d).1;
+        let left = picture(&fingering(stops), |d| d.left_handed(true)).1;
+        unlike(&left, &flip(&right))
+    };
+    let (low, high) = (from_mirror("x13331"), from_mirror("x57775"));
+    assert!(high > low, "{high} with a number and {low} without");
+}
+
+/// `CRD-032`: words at a chord that is not understood, and in a section that is not closed, are shown.
+#[test]
+fn crd032_what_is_not_understood_is_shown() {
+    let mut rt = sing("one\n[Zorro]three\n{zorro: 7}\n{soc}\n[C]two");
+    for words in ["one", "three", "two"] {
+        assert!(says(&mut rt, words), "{words} is not shown");
+    }
+}

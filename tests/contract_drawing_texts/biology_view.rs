@@ -17,7 +17,9 @@ use rune_kit_extended::view::tokens::Design;
 
 use crate::biology::{TREE, alignment, comb, family, phylogeny, protein};
 use crate::support;
-use crate::window::{all_kits, assert_both_languages, differing, pixels, says, with_role};
+use crate::window::{
+    all_kits, assert_both_languages, contrast_in, differing, pixels, says, with_role,
+};
 
 const SIZE: (f32, f32) = (1_000.0, 700.0);
 
@@ -545,27 +547,23 @@ fn bio021_keys_walk_through_the_other_notations() {
 fn bio021_what_is_selected_comes_into_view() {
     let mut rt = persons::open(PedigreeState::new("b", family()));
     support::tab_to(&mut rt, "b/pane");
-    let mut seen = std::collections::BTreeSet::new();
     support::press(&mut rt, Key::Home);
-    for key in [
-        Key::Right,
-        Key::Down,
-        Key::Left,
-        Key::Left,
-        Key::Right,
-        Key::Right,
-        Key::Up,
-        Key::Right,
-        Key::Left,
-        Key::Left,
-        Key::Up,
-    ] {
-        seen.insert(rt.state.notation.selected());
-        support::press(&mut rt, key);
+    let first = rt.state.notation.selected().expect("Home selects a person");
+    // Every key from every person that was reached.
+    let mut seen = vec![first];
+    let mut next = 0;
+    while let Some(from) = seen.get(next).copied() {
+        for key in [Key::Left, Key::Right, Key::Up, Key::Down] {
+            rt.update(|page, _| page.notation.select(Some(from)));
+            support::settle(&mut rt);
+            support::press(&mut rt, key);
+            if let Some(to) = rt.state.notation.selected().filter(|to| !seen.contains(to)) {
+                seen.push(to);
+            }
+        }
+        next += 1;
     }
-    seen.insert(rt.state.notation.selected());
-    seen.remove(&None);
-    assert!(seen.len() >= 5, "{seen:?}");
+    assert_eq!(seen.len(), family().persons().len(), "{seen:?}");
 
     let mut rt = rows::open_with(
         Kit::neutral(false),
@@ -787,7 +785,7 @@ fn bio032_a_deep_tree_is_drawn_and_used() {
 /// `BIO-033`, J4.1: at 360 points nothing of the frame is cut off, and each control is high enough.
 #[test]
 fn bio033_nothing_is_cut_off_at_360_points() {
-    fn check<A: 'static>(mut rt: Runtime<A>, kit: &Kit) {
+    fn check<A: 'static>(mut rt: Runtime<A>, kit: &Kit, own: &[&str]) {
         let least = kit.ext::<Design>().size.touch;
         let controls = [
             "b/query",
@@ -816,6 +814,9 @@ fn bio033_nothing_is_cut_off_at_360_points() {
                 "{key} is {height} high, not {least}"
             );
         }
+        for key in own {
+            assert!(rt.find(key).is_some(), "{key} is not there");
+        }
         assert!(!support::nodes(&mut rt).is_empty());
     }
     let kit = Kit::neutral(false).with_touch_controls(true);
@@ -823,6 +824,7 @@ fn bio033_nothing_is_cut_off_at_360_points() {
     check(
         rows::open_with(kit.clone(), shown(), ready.clone(), size),
         &kit,
+        &["b/pane", "b/query", "b/shading", "b/logo", "b/consensus"],
     );
     check(
         chain::open_with(
@@ -832,6 +834,7 @@ fn bio033_nothing_is_cut_off_at_360_points() {
             size,
         ),
         &kit,
+        &["b/pane", "b/wheel"],
     );
     check(
         tree::open_with(
@@ -841,10 +844,12 @@ fn bio033_nothing_is_cut_off_at_360_points() {
             size,
         ),
         &kit,
+        &["b/pane", "b/query", "b/round", "b/lengths"],
     );
     check(
         persons::open_with(kit.clone(), PedigreeState::new("b", family()), ready, size),
         &kit,
+        &["b/pane", "b/legend"],
     );
 }
 
@@ -930,35 +935,43 @@ fn bio040_a_very_long_name_is_drawn() {
     assert!(options(&mut rt).iter().all(|o| o.len() < 10_000));
 }
 
-/// `BIO-011`: letters stay readable on every color, in every appearance.
+/// `BIO-011`: letters stay readable on every color, in every appearance: each of the twenty residues, and columns from
+/// all alike to all different.
 #[test]
 fn bio011_letters_are_readable_on_every_color() {
-    for (name, kit) in all_kits().into_iter().take(6) {
+    const LETTERS: &str = "ACDEFGHIKLMNPQRSTVWY";
+    let rows = (0..10_usize).map(|row| {
+        // The first column is alike in all rows; in each later one another row more differs.
+        let turned = LETTERS.chars().enumerate().map(|(column, letter)| {
+            if row > 0 && row <= column / 2 {
+                LETTERS.chars().nth((column + row) % 20).unwrap()
+            } else {
+                letter
+            }
+        });
+        Sequence::new(format!("row {row}"), turned.collect::<String>())
+    });
+    let data = Alignment::new(Molecule::Protein, rows.collect()).unwrap();
+    for (name, kit) in all_kits() {
         for shading in Shading::ALL {
-            let state = shown().with_shading(shading);
+            let state = AlignmentState::new("b", data.clone()).with_shading(shading);
             let mut rt = rows::open_with(kit.clone(), state, Loadable::Ready(()), SIZE);
             let picture = pixels(&mut rt, (1_000, 700));
-            let item = keys_with(&rt, "b/item/").into_iter().next().unwrap();
-            let [x, y, w, h] = support::rect(&rt, &item);
-            let inside: Vec<[u8; 4]> = (0..picture.len())
-                .filter(|at| {
-                    let (column, row) = ((at % 1_000) as f32, (at / 1_000) as f32);
-                    column >= x + 1.0 && column < x + w - 1.0 && row >= y + 1.0 && row < y + h - 1.0
-                })
-                .map(|at| picture[at])
-                .collect();
-            let light =
-                |p: &[u8; 4]| rune_kit_extended::rune::Color::srgb_u8(p[2], p[1], p[0]).luminance();
-            let ground = inside[0];
-            let best = inside
-                .iter()
-                .map(|p| {
-                    let (a, b) = (light(p), light(&ground));
-                    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-                })
-                .fold(1.0, f32::max);
+            let items = keys_with(&rt, "b/item/");
+            assert!(items.len() >= 100, "{} residues", items.len());
+            // For each ground the best contrast of all letters on it: a narrow letter alone has only soft edges.
+            let mut grounds: Vec<([u8; 4], f32)> = Vec::new();
+            for item in &items {
+                let (ground, best) = contrast_in(&picture, 1_000, support::rect(&rt, item));
+                match grounds.iter_mut().find(|(color, _)| *color == ground) {
+                    Some((_, most)) => *most = most.max(best),
+                    None => grounds.push((ground, best)),
+                }
+            }
             // The edges of small letters are soft, so a part of the 4.5 to 1 of full color is asked for here.
-            assert!(best >= 3.0, "{shading:?} in {name}: {best}");
+            for (ground, best) in grounds {
+                assert!(best >= 3.0, "{shading:?} in {name} on {ground:?}: {best}");
+            }
         }
     }
 }

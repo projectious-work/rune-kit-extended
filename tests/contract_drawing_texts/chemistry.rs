@@ -456,18 +456,25 @@ fn chn011_rings_and_chains_are_regular() {
         bond = side;
     }
     let sketch = drawn(&smiles("CCCCCC"), look());
-    let mut all = corners(&sketch);
+    let all = corners(&sketch);
     assert_eq!(all.len(), 6);
-    all.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    for three in all.windows(3) {
-        let (a, b) = (apart(three[0], three[1]), apart(three[1], three[2]));
-        assert!((a - bond).abs() < 0.02 * bond && (b - bond).abs() < 0.02 * bond);
-        // Two bonds at 120 degrees end √3 bonds apart.
-        assert!(
-            (apart(three[0], three[2]) - 3.0_f32.sqrt() * bond).abs() < 0.03 * bond,
-            "{all:?}"
-        );
+    // Along the bonds, wherever the chain goes: two bonds at 120 degrees end √3 bonds apart.
+    let mut ends = 0;
+    for corner in &all {
+        let beside: Vec<_> = all
+            .iter()
+            .filter(|other| (apart(*corner, **other) - bond).abs() < 0.02 * bond)
+            .collect();
+        match beside[..] {
+            [_] => ends += 1,
+            [a, b] => assert!(
+                (apart(*a, *b) - 3.0_f32.sqrt() * bond).abs() < 0.03 * bond,
+                "{all:?}"
+            ),
+            _ => panic!("{} bonds at {corner:?} in {all:?}", beside.len()),
+        }
     }
+    assert_eq!(ends, 2, "{all:?}");
 }
 
 /// `CHN-011`: no two atoms stand on the same place.
@@ -1285,5 +1292,39 @@ fn chn056_each_element_can_be_read() {
                 assert!(got >= 4.49, "{ink:?} in {name}: {got}");
             }
         }
+    }
+}
+
+/// `CHN-052`, `[limits] least_share`: a formula that cannot go on in the next line gets smaller down to three quarters,
+/// by itself and in a scheme, and then scrolls sideways.
+#[test]
+fn chn052_a_formula_gets_smaller_down_to_three_quarters() {
+    let long = || equation(&format!("CH3{}CH3", "CH2".repeat(40)));
+    let drawings: [fn(Equation) -> ChemicalDrawing; 2] =
+        [|e| e.into(), |e| Scheme::new().formula(e).into()];
+    for make in drawings {
+        let whole = picture(&mut show(make(long()), (4_000.0, 600.0)))[2];
+        assert!(whole > 1_000.0, "the formula is long enough: {whole}");
+        // At eight tenths of the width all of it fits.
+        let less = (whole * 0.8) as f32;
+        let small = picture(&mut show(make(long()), (less, 600.0)));
+        assert!(
+            small[2] < whole && small[0] + small[2] <= f64::from(less) + 1.0,
+            "{whole} {small:?}"
+        );
+        // At less than seven tenths it does not, and the keyboard scrolls.
+        let width = (whole * 0.65) as u32;
+        let mut rt = show(make(long()), (width as f32, 600.0));
+        let before = pixels(&mut rt, (width, 600));
+        support::tab_to(&mut rt, "c/stage");
+        for _ in 0..4 {
+            support::press(&mut rt, Key::Right);
+        }
+        let [x, y, w, h] = support::rect(&rt, "c/stage");
+        let inner = [x + 8.0, y + 8.0, w - 16.0, h - 16.0];
+        assert!(
+            differing(&before, &pixels(&mut rt, (width, 600)), width, inner) > 0,
+            "the keyboard does not scroll"
+        );
     }
 }

@@ -1159,3 +1159,46 @@ fn dgt070_a_diagram_has_objects_arrows_and_cells() {
     assert_eq!(unnamed.arrows().count(), 2);
     assert!(CommutativeDiagram::parse("A B").is_err());
 }
+
+/// `DGT-002`, `[refused]`: a bend beyond 1,000 degrees is refused.
+#[test]
+fn dgt002_a_bend_has_a_limit() {
+    let bent = |degrees: i32| format!("A\nB\nA -> B bend {degrees}");
+    for degrees in [1_000, -1_000] {
+        read::<CommutativeDiagram>(&bent(degrees));
+    }
+    for degrees in [1_001, -1_001] {
+        assert!(
+            CommutativeDiagram::parse(&bent(degrees)).is_err(),
+            "{degrees}"
+        );
+    }
+}
+
+/// `DGT-001`, `[notation]`: each word for an arrow means what its name says.
+#[test]
+fn dgt001_words_for_arrows_mean_what_they_say() {
+    type Make = fn(DiagramArrow) -> DiagramArrow;
+    let words: [(&str, Make); 8] = [
+        ("mono", DiagramArrow::mono),
+        ("inclusion", DiagramArrow::inclusion),
+        ("maps", DiagramArrow::maps_to),
+        ("equal", DiagramArrow::equal),
+        ("epi", DiagramArrow::epi),
+        ("iso", DiagramArrow::iso),
+        ("dashed", DiagramArrow::dashed),
+        ("over", DiagramArrow::over),
+    ];
+    for (word, make) in words {
+        let objects = vec![
+            DiagramObject::new("A", "A", 0.0, 0.0),
+            DiagramObject::new("B", "B", 1.0, 0.0),
+        ];
+        let arrow = make(DiagramArrow::new("f", "A", "B").label("f"));
+        let built = CommutativeDiagram::new(objects, vec![arrow])
+            .unwrap()
+            .formulas();
+        let text = format!("A \"A\" at 0, 0\nB \"B\" at 1, 0\nf: A -> B \"f\" {word}");
+        assert_same(&read::<CommutativeDiagram>(&text), &built, word);
+    }
+}

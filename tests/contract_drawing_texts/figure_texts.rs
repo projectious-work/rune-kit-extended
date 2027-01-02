@@ -1211,3 +1211,49 @@ fn ftx036_a_value_and_the_norm_change_only_their_place() {
     let back = changed(&us, &Circuit::with_symbols(&us, Norm::Iec).unwrap());
     assert_eq!(read::<Circuit>(&back).current_norm(), Norm::Iec);
 }
+
+/// `FTX-002`, `[notation]`: the words for vertices and steps mean what their names say.
+#[test]
+fn ftx002_words_for_vertices_and_steps_mean_what_they_say() {
+    for (word, look) in [
+        ("dot", VertexLook::Dot),
+        ("bare", VertexLook::Bare),
+        ("square", VertexLook::Square),
+        ("crossed", VertexLook::Crossed),
+        ("blob", VertexLook::Blob),
+    ] {
+        let points = vec![
+            FeynmanVertex::incoming("a", "a").at(0.0, 0.0),
+            FeynmanVertex::new("v").named("v").look(look).at(1.0, 0.0),
+        ];
+        let line = FeynmanLine::new("l", Particle::Fermion, "a", "v");
+        let built = FeynmanDiagram::new(points, vec![line])
+            .unwrap()
+            .formulas(true);
+        let text =
+            format!("a in \"a\" at 0, 0\nv vertex \"v\" {word} at 1, 0\na -> v fermion as l");
+        assert_same(&read::<FeynmanDiagram>(&text), &built, word);
+    }
+    for (word, step) in [
+        ("phase", QuantumStep::phase("s", "x", "q")),
+        ("prepare", QuantumStep::prepare("s", "x", "q")),
+        ("gate", QuantumStep::gate("s", "x", ["q"])),
+    ] {
+        let built = QuantumCircuit::new(vec![QuantumWire::qubit("q", "q")], vec![step])
+            .unwrap()
+            .formulas();
+        let text = format!("q qubit \"q\"\ns {word} \"x\" on q");
+        assert_same(&read::<QuantumCircuit>(&text), &built, word);
+    }
+    for (word, step) in [
+        ("not", QuantumStep::not("s", ["q"])),
+        ("measure", QuantumStep::measure("s", ["q"])),
+        ("discard", QuantumStep::discard("s", "q")),
+    ] {
+        let built = QuantumCircuit::new(vec![QuantumWire::qubit("q", "q")], vec![step])
+            .unwrap()
+            .formulas();
+        let text = format!("q qubit \"q\"\ns {word} on q");
+        assert_same(&read::<QuantumCircuit>(&text), &built, word);
+    }
+}

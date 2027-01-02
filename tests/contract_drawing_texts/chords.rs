@@ -685,7 +685,7 @@ fn crd031_a_song_is_moved() {
     };
     assert_eq!(tabs(&here), tabs(&moved));
     assert!(
-        chords_of(&moved).contains(&"C".to_owned()) && chords_of(&moved).contains(&"A7".to_owned())
+        chords_of(&moved).contains(&"C".to_owned()) && chords_of(&moved).contains(&"G7".to_owned())
     );
 }
 
@@ -712,7 +712,7 @@ fn crd032_what_is_not_understood_is_named() {
         (2..=3).contains(&line) && kind == HintKind::NotClosed,
         "{line} {kind:?}"
     );
-    let (line, kind) = hint("{define: Zorro never}\n[C]two");
+    let (line, kind) = hint("{define: C never}\n[C]two");
     assert!(
         line == 1 && matches!(kind, HintKind::Fingering(_)),
         "{kind:?}"
@@ -905,5 +905,74 @@ fn crd050_debug_output_holds_no_text() {
             .to_lowercase()
             .contains("zorro"),
         "{read:?}"
+    );
+}
+
+/// `CRD-021`: a sign belongs to the note beside it, not to another one of its line.
+#[test]
+fn crd021_a_sign_belongs_to_its_note() {
+    for (line, touch) in [
+        ("-5-7~--5-", Touch::Vibrato),
+        ("-5-7v--5-", Touch::Vibrato),
+        ("-5-(7)-5-", Touch::Ghost),
+        ("-5-<7>-5-", Touch::Harmonic),
+        ("-5-t7--5-", Touch::Tap),
+    ] {
+        let read = tab(&on_first(line));
+        let notes: Vec<_> = read
+            .beats()
+            .flat_map(|(_, beat)| beat.notes().to_vec())
+            .collect();
+        let all: Vec<_> = notes
+            .iter()
+            .map(|n| (n.fret(), n.touches().to_vec()))
+            .collect();
+        let want = [(Some(5), vec![]), (Some(7), vec![touch]), (Some(5), vec![])];
+        assert_eq!(all, want, "{line}");
+    }
+}
+
+/// `CRD-030`, `[song] directives`: the other details, and sections in their long and short form.
+#[test]
+fn crd030_all_details_are_read() {
+    let read = song(
+        "{lyricist: Ann}\n{arranger: Bob}\n{album: Hills}\n{year: 2026}\n{duration: 3:20}\n\
+         {start_of_chorus}\n[C]one\n{end_of_chorus}\n{start_of_odd}\n[F]two\n{end_of_odd}",
+    );
+    assert!(read.hints().is_empty(), "{:?}", read.hints());
+    for (detail, text) in [
+        (Detail::Lyricist, "Ann"),
+        (Detail::Arranger, "Bob"),
+        (Detail::Album, "Hills"),
+        (Detail::Year, "2026"),
+        (Detail::Duration, "3:20"),
+    ] {
+        assert_eq!(read.detail(detail), Some(text), "{detail:?}");
+    }
+    let kinds: Vec<_> = read.sections().iter().map(|s| s.kind.clone()).collect();
+    assert!(
+        kinds.contains(&SectionKind::Chorus) && kinds.contains(&SectionKind::Other("odd".into())),
+        "{kinds:?}"
+    );
+    assert!(song("{chord: Am}\n[C]a").hints().is_empty());
+}
+
+/// `CRD-033`, `[limits]`: a tablature has limits of its own text and strings.
+#[test]
+fn crd033_tablature_has_limits() {
+    let strings = |count: usize| vec!["|-1-|"; count].join("\n");
+    assert!(Tab::parse(&strings(12)).is_ok());
+    assert!(Tab::parse(&strings(13)).is_err());
+    let words = |bytes: usize| {
+        let lines = on_first("-1-");
+        format!("{}\n{lines}", "a".repeat(bytes - lines.len() - 1))
+    };
+    assert_ne!(
+        Tab::parse(&words(MOST_BYTES)).err(),
+        Some(ChordError::TooLong)
+    );
+    assert_eq!(
+        Tab::parse(&words(MOST_BYTES + 1)).err(),
+        Some(ChordError::TooLong)
     );
 }

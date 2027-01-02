@@ -380,3 +380,29 @@ pub fn look_at(kit: Kit, size: (f32, f32), draw: impl Fn(&Kit) -> El + 'static) 
     support::settle(&mut rt);
     rt
 }
+
+/// The most frequent color within a rectangle of a picture, and the best contrast of another one to it.
+pub fn contrast_in(picture: &[[u8; 4]], width: usize, [x, y, w, h]: [f32; 4]) -> ([u8; 4], f32) {
+    // One point away from the edges, and only what is in the picture.
+    let span = |from: f32, long: f32, most: usize| {
+        let from = (from + 1.0).ceil().max(0.0) as usize;
+        from..((from as f32 + long - 2.0).max(0.0) as usize).min(most)
+    };
+    let rows = span(y, h, picture.len() / width);
+    let inside: Vec<[u8; 4]> = rows
+        .flat_map(|row| span(x, w, width).map(move |column| picture[row * width + column]))
+        .collect();
+    let mut counts = std::collections::BTreeMap::new();
+    for color in &inside {
+        *counts.entry(*color).or_insert(0_usize) += 1;
+    }
+    let most = counts.iter().max_by_key(|(_, count)| **count);
+    let ground = *most.expect("the rectangle is in the picture").0;
+    // The painter writes blue first.
+    let color = |p: [u8; 4]| rune_kit_extended::rune::Color::srgb_u8(p[2], p[1], p[0]);
+    let best = counts
+        .keys()
+        .map(|other| contrast(color(*other), color(ground)))
+        .fold(1.0, f32::max);
+    (ground, best)
+}
