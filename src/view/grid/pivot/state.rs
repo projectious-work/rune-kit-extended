@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::widths::OwnWidths;
 use crate::model::base::{self, Id, ModelError, Person, Presence};
 use crate::model::grid::{
     CellValue, ColumnSpec, GroupPath, Measure, Pivot, PivotAxis, PivotLayout, PivotLimits,
@@ -162,6 +163,8 @@ pub struct PivotState {
     folded_columns: BTreeSet<GroupPath>,
     pub(super) rows: Lines,
     pub(super) across: Lines,
+    /// The widths that the user gave to columns.
+    pub(super) own: OwnWidths,
     pub(super) cursor: Spot,
     pub(super) offset: [f32; 2],
     pub(super) viewport: [f32; 2],
@@ -193,6 +196,7 @@ impl PivotState {
             folded_columns: BTreeSet::new(),
             rows: Lines::default(),
             across: Lines::default(),
+            own: OwnWidths::default(),
             cursor: Spot::Value { line: 0, column: 0 },
             offset: [0.0; 2],
             viewport: [0.0; 2],
@@ -265,6 +269,9 @@ impl PivotState {
     }
 
     pub(super) fn adopt(&mut self, layout: PivotLayout, pivot: Pivot) {
+        if self.layout.measures != layout.measures {
+            self.drop_value_widths();
+        }
         self.layout = layout;
         self.take(pivot);
     }
@@ -297,6 +304,7 @@ impl PivotState {
         self.rows = Lines::new(&self.pivot, PivotAxis::Rows, &self.folded_rows);
         self.across = Lines::new(&self.pivot, PivotAxis::Columns, &self.folded_columns);
         self.cursor = self.within(self.cursor);
+        self.place_widths();
     }
 
     /// The nearest place that there is to `spot`.

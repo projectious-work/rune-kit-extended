@@ -1,0 +1,21 @@
+# Interface catalog of table-columns (feature v1). There are no new names of Rust; these behave differently.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[widths]
+step = "16 points, with Shift 64"
+range = "40 to 2000 points; names beside an axis from 60; a column of the list of files from 56, its names from 120"
+state = "kept in the state of each view, not stored"
+
+[element_keys]
+chart_table = "<chart>/table/edge/<column>, <chart>/table/column/<column>, <chart>/table/across"
+names = "<view>/edge"
+gantt = "<view>/column/<column>/edge"
+capacity_table = "<view>/table/column/<column>/edge"
+portfolio = "<view>/column/<column>/edge"
+pivot = "<view>/edge/row/<field>, <view>/edge/value/<column>"
+files = "<view>/edge/name, <view>/edge/size"
+block_editor = "<view>/table/<block>/edge/<column>"
+
+[messages]
+plan_lane = "the title of the column of lanes in a roadmap, for the edge"
