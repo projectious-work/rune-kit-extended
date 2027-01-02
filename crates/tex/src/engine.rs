@@ -21,6 +21,7 @@ use crate::script::Script;
 use crate::table::{Level, Table};
 use crate::token::{Cs, Names, Token, Tokens, cat, frozen};
 use crate::write::Streams;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 /// What kind of list is being built.
@@ -475,6 +476,8 @@ pub(crate) struct Machine<'h> {
     /// What the boxes that are open are for.
     pub pending: Vec<Pending>,
     pub fonts: Vec<Font>,
+    /// The wider and narrower forms of fonts, by the font and the thousandths.
+    pub expanded: HashMap<(u16, i32), u16>,
     pub hyphens: Hyphens,
     /// The tables that are open.
     pub aligns: Vec<Align>,
@@ -541,6 +544,7 @@ impl<'h> Machine<'h> {
             pending_lists: Vec::new(),
             pending: Vec::new(),
             fonts: Vec::new(),
+            expanded: HashMap::new(),
             hyphens: Hyphens::default(),
             aligns: Vec::new(),
             braces: crate::align::NO_CELL,

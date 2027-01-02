@@ -29,6 +29,7 @@ mod letters;
 mod list;
 mod math;
 mod meaning;
+mod microtype;
 mod mlist;
 mod noad;
 mod node;

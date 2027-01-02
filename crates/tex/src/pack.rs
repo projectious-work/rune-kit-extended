@@ -157,10 +157,50 @@ impl Machine<'_> {
             }
             list = stay;
         }
+        let (mut b, totals) = self.measure(&list);
+        b.list = list;
+        self.set_glue(&mut b, spec, &totals)?;
+        Ok(b)
+    }
+
+    /// `\hbox` for a line of a paragraph, where the fonts may change as well.
+    pub fn hpack_line(
+        &mut self,
+        mut list: Vec<Node>,
+        width: Scaled,
+        moved: &mut Vec<Node>,
+    ) -> Run<BoxNode> {
+        if self.values.int(at::PDFADJUSTSPACING) > 0 {
+            let (b, totals) = self.measure(&list);
+            let excess = i64::from(width) - i64::from(b.width);
+            let flex = self.flex(&list, &mut None);
+            let (room, order) = if excess > 0 {
+                (flex.up, totals.stretch().1)
+            } else {
+                (flex.down, totals.shrink().1)
+            };
+            if excess != 0 && room > 0 && order == 0 {
+                #[expect(clippy::cast_precision_loss, reason = "sizes are small")]
+                let ratio = excess as f64 / room as f64;
+                if (ratio * 1000.0).round() == 0.0 {
+                    // So little that the original leaves the line as it is.
+                    let natural = Spec::Exactly(b.width);
+                    let mut b = self.hpack(list, natural, Some(moved))?;
+                    b.width = width;
+                    return Ok(b);
+                }
+                self.expand_fonts(&mut list, ratio);
+            }
+        }
+        self.hpack(list, Spec::Exactly(width), Some(moved))
+    }
+
+    /// The natural size of a horizontal list.
+    fn measure(&self, list: &[Node]) -> (BoxNode, Totals) {
         let mut b = BoxNode::default();
         let mut totals = Totals::default();
         let mut flat: Vec<&Node> = Vec::with_capacity(list.len());
-        for node in &list {
+        for node in list {
             flat.push(node);
             if let Node::Discretionary(d) = node {
                 flat.extend(&d.whole);
@@ -179,9 +219,7 @@ impl Machine<'_> {
             b.height = b.height.max(h);
             b.depth = b.depth.max(d);
         }
-        b.list = list;
-        self.set_glue(&mut b, spec, &totals)?;
-        Ok(b)
+        (b, totals)
     }
 
     /// `\vbox`, with a depth of at most `deepest`.

@@ -4,8 +4,10 @@ use crate::arith::{Glue, Scaled};
 use crate::engine::{Machine, Shape};
 use crate::host::Run;
 use crate::meaning::Kind;
+use crate::microtype::Flex;
+use crate::microtype::Margin;
 use crate::node::{BoxNode, Discretionary, KernKind, Node};
-use crate::pack::{Spec, badness};
+use crate::pack::badness;
 use crate::param::at;
 use std::rc::Rc;
 
@@ -14,8 +16,8 @@ const AWFUL: i32 = 0x3FFF_FFFF;
 /// A penalty that forbids a break; its negative forces one.
 const NEVER: i32 = 10_000;
 
-/// Width, stretch in four orders, and shrink.
-type Sums = [i64; 6];
+/// Width, stretch in four orders, shrink, and how much wider and narrower fonts can make it.
+type Sums = [i64; 8];
 
 fn add_glue(sums: &mut Sums, g: &Glue, sign: i64) {
     sums[0] += sign * i64::from(g.width);
@@ -40,6 +42,8 @@ struct Active {
     demerits: i32,
     /// The sums at the place where the line begins.
     from: Sums,
+    /// How far its first letter goes into the margin.
+    margin: Margin,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -101,6 +105,12 @@ struct Penalties {
 
 /// The search for the breaks of a paragraph.
 struct Search<'a> {
+    /// Gives the margins at a break, if letters may go into them.
+    margins: Option<&'a dyn Fn(Option<usize>) -> (Margin, Margin)>,
+    /// How much fonts can change each node and the parts of breaks, with the steps of the fonts;
+    /// empty if they cannot.
+    flex: &'a [Flex],
+    steps: (i64, i64),
     nodes: &'a [Node],
     widths: &'a [Scaled],
     lines: &'a Lines,
@@ -124,6 +134,8 @@ struct Try {
     hyphenated: bool,
     /// The sums at the beginning of a line after this break.
     from: Sums,
+    /// How far the letters before and after the break go into the margins.
+    margins: (Margin, Margin),
 }
 
 impl Search<'_> {
@@ -136,6 +148,9 @@ impl Search<'_> {
         if let Some(Node::Discretionary(d)) = self.nodes.get(i) {
             let (before, after, whole) = self.parts(i);
             out[0] += i64::from(whole) - i64::from(after) - i64::from(before);
+            for (part, sign) in [(0, -1), (1, -1), (2, 1)] {
+                self.add_flex(&mut out, self.part_index(i) + part, sign);
+            }
             if !d.after.is_empty() {
                 return out;
             }
@@ -152,9 +167,21 @@ impl Search<'_> {
         out
     }
 
+    fn add_flex(&self, sums: &mut Sums, i: usize, sign: i64) {
+        if let Some(f) = self.flex.get(i) {
+            sums[6] += sign * f.up;
+            sums[7] += sign * f.down;
+        }
+    }
+
+    /// Where the sizes of the parts of a discretionary break are.
+    fn part_index(&self, i: usize) -> usize {
+        self.nodes.len() + 3 * self.widths[i] as usize
+    }
+
     /// The widths of the three parts of a discretionary break.
     fn parts(&self, i: usize) -> (Scaled, Scaled, Scaled) {
-        let base = self.nodes.len() + 3 * self.widths[i] as usize;
+        let base = self.part_index(i);
         (
             self.widths[base],
             self.widths[base + 1],
@@ -171,6 +198,7 @@ impl Search<'_> {
             penalty: penalty.max(-NEVER),
             hyphenated,
             from: self.sums_after(at),
+            margins: self.margins.map_or_else(Default::default, |m| m(at)),
         };
         let old = std::mem::take(&mut self.active);
         let mut new = Vec::with_capacity(old.len() + 1);
@@ -216,7 +244,12 @@ impl Search<'_> {
         for (l, (now, from)) in line.iter_mut().zip(self.sums.iter().zip(&r.from)) {
             *l += now - from;
         }
-        let missing = clamp(i64::from(width) - line[0]);
+        let (left, right) = (r.margin, this.margins.0);
+        let margins = i64::from(left.size) + i64::from(right.size);
+        let lost = i64::from(left.lost) + i64::from(right.lost);
+        line[6] -= lost;
+        line[7] += lost;
+        let missing = clamp(self.without_fonts(i64::from(width) - line[0] + margins, &line));
         let (bad, fitness) = if missing > 0 {
             if line[2..5].iter().any(|s| *s != 0) {
                 (0, 2)
@@ -263,6 +296,25 @@ impl Search<'_> {
             *least = (*least).min(d);
         }
         stays
+    }
+
+    /// What is missing after the fonts have done their part. If they could do all, a part of one
+    /// step is left, because fonts change in steps.
+    fn without_fonts(&self, missing: i64, line: &Sums) -> i64 {
+        let left = |missing: i64, room: i64, steps: i64| {
+            if room <= 0 || steps <= 0 {
+                missing
+            } else if missing <= room {
+                room / steps / 2
+            } else {
+                missing - room
+            }
+        };
+        match missing {
+            1.. => left(missing, line[6], self.steps.0),
+            0 => 0,
+            _ => -left(-missing, line[7], self.steps.1),
+        }
     }
 
     fn demerits(&self, this: &Try, r: &Active, bad: i32, fitness: u8) -> i32 {
@@ -312,6 +364,7 @@ impl Search<'_> {
                     hyphenated: this.hyphenated,
                     demerits: b.demerits,
                     from: this.from,
+                    margin: this.margins.1,
                 });
             }
             *b = NONE;
@@ -321,7 +374,7 @@ impl Search<'_> {
 
     /// Goes through the paragraph once; whether ways to its end were found.
     fn pass(&mut self, first_line: i32) -> bool {
-        self.sums = [0; 6];
+        self.sums = [0; 8];
         self.breaks.clear();
         self.active = vec![Active {
             breaks: None,
@@ -329,7 +382,10 @@ impl Search<'_> {
             fitness: 2,
             hyphenated: false,
             demerits: 0,
-            from: [0; 6],
+            from: [0; 8],
+            margin: self
+                .margins
+                .map_or_else(Margin::default, |m| m(Some(usize::MAX)).1),
         }];
         let nodes = self.nodes;
         // Spaces within formulas are no place to break.
@@ -369,13 +425,25 @@ impl Search<'_> {
                     if d.before.is_empty() {
                         self.try_break(Some(i), self.penalties.explicit_hyphen, true);
                     } else {
+                        let old = self.sums;
                         self.sums[0] += i64::from(before);
+                        let mut sums = self.sums;
+                        self.add_flex(&mut sums, self.part_index(i), 1);
+                        self.sums = sums;
                         self.try_break(Some(i), self.penalties.hyphen, true);
-                        self.sums[0] -= i64::from(before);
+                        self.sums = old;
                     }
                     self.sums[0] += i64::from(whole);
+                    let mut sums = self.sums;
+                    self.add_flex(&mut sums, self.part_index(i) + 2, 1);
+                    self.sums = sums;
                 }
-                _ => self.sums[0] += i64::from(self.widths[i]),
+                _ => {
+                    self.sums[0] += i64::from(self.widths[i]);
+                    let mut sums = self.sums;
+                    self.add_flex(&mut sums, i, 1);
+                    self.sums = sums;
+                }
             }
         }
         if self.active.is_empty() {
@@ -469,6 +537,52 @@ impl Machine<'_> {
         out
     }
 
+    /// How much fonts can change each node, in the order of `widths`.
+    fn flexes(&self, nodes: &[Node]) -> Vec<Flex> {
+        let mut parts = Vec::new();
+        let mut last = None;
+        let mut out: Vec<Flex> = nodes
+            .iter()
+            .map(|n| match n {
+                Node::Discretionary(d) => {
+                    let before = self.flex(&d.before, &mut last.clone());
+                    let after = self.flex(&d.after, &mut None);
+                    parts.extend([before, after, self.flex(&d.whole, &mut last)]);
+                    Flex::default()
+                }
+                n => self.flex(std::slice::from_ref(n), &mut last),
+            })
+            .collect();
+        out.append(&mut parts);
+        out
+    }
+
+    /// How far the last letter before a break and the first one after it go into the margins. The
+    /// largest number stands for the beginning of the paragraph.
+    fn margins_at(&self, nodes: &[Node], at: Option<usize>) -> (Margin, Margin) {
+        let Some(i) = at else {
+            // The original does not count the margin at the end of the paragraph.
+            return Default::default();
+        };
+        let Some(node) = nodes.get(i) else {
+            return (Margin::default(), self.left_margin(&[], nodes, 0));
+        };
+        let none = Discretionary::default();
+        let (d, mut next) = match node {
+            Node::Discretionary(d) => (&**d, i + 1),
+            _ => (&none, i),
+        };
+        if d.after.is_empty() {
+            let drops =
+                |n: &Node| !n.stays() && !matches!(n, Node::Kern(_, k) if *k != KernKind::Explicit);
+            next += nodes[next..].iter().take_while(|n| drops(n)).count();
+        }
+        (
+            self.right_margin(nodes, i, &d.before),
+            self.left_margin(&d.after, nodes, next),
+        )
+    }
+
     /// No space of a paragraph may shrink without end.
     fn finite_shrink(&mut self, glue: &mut Glue, said: &mut bool) -> Run<()> {
         if glue.shrink_order == 0 || glue.shrink == 0 {
@@ -505,7 +619,7 @@ impl Machine<'_> {
         display: bool,
     ) -> Run<Option<Rc<BoxNode>>> {
         let mut said = false;
-        let mut background = [0; 6];
+        let mut background = [0; 8];
         for index in [at::LEFTSKIP, at::RIGHTSKIP] {
             let mut glue = self.values.glue(Kind::Glue, index);
             self.finite_shrink(&mut glue, &mut said)?;
@@ -532,6 +646,14 @@ impl Machine<'_> {
             self.steps += nodes.len() as u64;
             self.step()?;
             let widths = self.widths(&nodes);
+            let steps = if self.values.int(at::PDFADJUSTSPACING) > 1 {
+                self.flex_steps(&nodes)
+            } else {
+                None
+            };
+            let flex = steps.map_or_else(Vec::new, |_| self.flexes(&nodes));
+            let margins = |at| self.margins_at(&nodes, at);
+            let protrudes = self.values.int(at::PDFPROTRUDECHARS) > 1;
             let int = |index| self.values.int(index);
             let threshold = int(if second {
                 at::TOLERANCE
@@ -539,6 +661,9 @@ impl Machine<'_> {
                 at::PRETOLERANCE
             });
             let mut search = Search {
+                margins: protrudes.then_some(&margins as &dyn Fn(_) -> _),
+                flex: &flex,
+                steps: steps.unwrap_or_default(),
                 nodes: &nodes,
                 widths: &widths,
                 lines: &lines,
@@ -558,7 +683,7 @@ impl Machine<'_> {
                 background,
                 threshold: threshold.min(10_000),
                 last_pass: last,
-                sums: [0; 6],
+                sums: [0; 8],
                 active: Vec::new(),
                 breaks: Vec::new(),
             };
@@ -619,9 +744,12 @@ impl Machine<'_> {
                 }
             }
             let mut hyphenated = false;
+            // Where the line breaks, and whether the break added something before this place.
+            let mut place = None;
             for (at, mut node) in rest.by_ref() {
                 let last = Some(at) == *end;
                 if last {
+                    place = Some((list.len(), false));
                     match &mut node {
                         Node::Glue(..) => break,
                         Node::Kern(w, _) | Node::Math(w, _) => *w = 0,
@@ -631,6 +759,9 @@ impl Machine<'_> {
                             let before = std::mem::take(&mut d.before);
                             d.whole.clear();
                             list.push(node);
+                            if !before.is_empty() {
+                                place = Some((list.len() + before.len(), true));
+                            }
                             list.extend(before);
                             break;
                         }
@@ -642,10 +773,14 @@ impl Machine<'_> {
                     break;
                 }
             }
+            let (place, added) = place.unwrap_or((list.len(), false));
             list.push(self.param_glue(at::RIGHTSKIP));
+            if self.values.int(at::PDFPROTRUDECHARS) > 0 {
+                self.protrude(&mut list, place, added);
+            }
             let (indent, width) = lines.of(first_line.saturating_add(i));
             let mut moved = Vec::new();
-            let mut b = self.hpack(list, Spec::Exactly(width), Some(&mut moved))?;
+            let mut b = self.hpack_line(list, width, &mut moved)?;
             b.shift = indent;
             let b = Rc::new(b);
             last_line = Some(b.clone());

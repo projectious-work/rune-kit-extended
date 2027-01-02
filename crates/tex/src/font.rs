@@ -337,6 +337,19 @@ impl Font {
         }
     }
 
+    /// Makes the signs wider by some thousandths.
+    pub fn widen(&mut self, by: i32) {
+        for s in &mut self.signs {
+            let w = i64::from(s.extent.width) * i64::from(1000 + by);
+            let w = (w + 500 * w.signum()) / 1000;
+            s.extent.width = i32::try_from(w).unwrap_or(s.extent.width);
+        }
+        self.wider = by;
+        self.made = true;
+        self.expansion = None;
+        self.name = format!("{}{by:+}", self.name);
+    }
+
     /// Takes away all ligatures and kerns.
     pub fn drop_ligatures(&mut self) {
         for s in self.signs.iter_mut().filter(|s| s.tag == 1) {

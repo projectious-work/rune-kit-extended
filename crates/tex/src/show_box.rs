@@ -2,6 +2,7 @@
 
 use crate::arith::{Glue, Scaled, scaled_text};
 use crate::engine::Machine;
+use crate::font::Font;
 use crate::noad::{Atom, Field, Limits, Noad};
 use crate::node::{BoxNode, GlueKind, KernKind, LeaderKind, Node, RUNNING, Sign, Whatsit};
 use crate::param::{GLUE_NAMES, MU_NAMES, REGISTERS, at};
@@ -37,11 +38,20 @@ struct View {
 }
 
 impl Machine<'_> {
+    /// The name of a font, with how much wider it was made.
+    fn font_name(&self, font: &Font) -> String {
+        let name = self.cs_text(font.cs);
+        match font.wider {
+            0 => name,
+            n => format!("{name} ({n:+})"),
+        }
+    }
+
     fn font_sign(&self, font: u16, sign: char) -> String {
         let mut out = self
             .fonts
             .get(usize::from(font))
-            .map_or_else(String::new, |f| self.cs_text(f.cs));
+            .map_or_else(String::new, |f| self.font_name(f));
         out.push(' ');
         self.push_sign(sign, &mut out);
         out
@@ -430,7 +440,7 @@ impl Machine<'_> {
         if now != *font {
             *font = now;
             if let Some(f) = self.fonts.get(usize::from(now)) {
-                out.push_str(&self.cs_text(f.cs));
+                out.push_str(&self.font_name(f));
                 out.push(' ');
             }
         }

@@ -11,7 +11,7 @@ use crate::prim::Prim;
 use crate::token::Name;
 
 /// The most fonts of a document.
-const MOST_FONTS: usize = 9_000;
+pub(crate) const MOST_FONTS: usize = 9_000;
 /// The most parameters of a font.
 const MOST_PARAMS: usize = 1 << 20;
 
