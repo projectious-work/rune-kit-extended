@@ -515,24 +515,26 @@ impl<S: 'static> Link<S> {
     }
 }
 
+/// The settings to show: those of the state where they still fit, or new ones.
+fn shown<'a>(
+    state: &'a super::FormDesignerState,
+    of: Of,
+    columns: bool,
+    texts: &FormDesignerMessages,
+) -> Cow<'a, Settings> {
+    let before = state.settings.as_ref();
+    match before.filter(|now| now.fits(&of, columns, texts)) {
+        Some(now) => Cow::Borrowed(now),
+        None => Cow::Owned(Settings::following(before, of, columns, texts)),
+    }
+}
+
 pub(super) fn view<S: 'static>(link: &Link<S>, draw: &Draw<'_>, s: &S) -> El {
     let (kit, texts, state) = (&draw.kit, &draw.texts, draw.state);
     let layout = measures(kit);
     let of = Of::chosen(draw.design, draw.chosen.as_ref());
     let columns = columns_around(draw.design, &of);
-    let fits = state.settings.as_ref();
-    let fits = fits.filter(|now| now.fits(&of, columns, texts));
-    let settings = fits.map_or_else(
-        || {
-            Cow::Owned(Settings::following(
-                state.settings.as_ref(),
-                of,
-                columns,
-                texts,
-            ))
-        },
-        Cow::Borrowed,
-    );
+    let settings = shown(state, of, columns, texts);
     let title = match &draw.chosen {
         Some(id) => {
             let name = words::title(draw.design, id, texts);
