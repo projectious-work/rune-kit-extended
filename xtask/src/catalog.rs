@@ -70,6 +70,8 @@ pub struct Feature {
     pub rune_features: Vec<String>,
     /// Optional dependencies that only it enables.
     pub dependencies: Vec<String>,
+    /// Whether the catalog says that it may be missing, for one without a module of its own.
+    pub announced: bool,
 }
 
 /// What the checks need from both catalogs.
@@ -136,7 +138,7 @@ fn pinned_revision(manifest: &toml::Table, name: &str) -> String {
 
 /// The features of the catalog whose code does not exist yet (`WSC-028`): the manifest does not
 /// declare them, and no module that only they list has its file or folder. Whoever starts one of the two is
-/// held to both. A feature without a module of its own is announced as long as one that enables it is.
+/// held to both. A feature without a module of its own says in the catalog that it is announced.
 fn announced(
     root: &Path,
     crate_manifest: &toml::Table,
@@ -165,30 +167,16 @@ fn announced(
         let own = f.modules.iter().filter(|m| listed(m) == 1);
         own.cloned().collect()
     };
-    let missing: Vec<&Feature> = features
+    let absent = |f: &&Feature| match own(f) {
+        none if none.is_empty() => f.announced,
+        own => !own.iter().any(exists),
+    };
+    features
         .iter()
         .filter(|f| !declared.contains_key(&f.name))
-        .collect();
-    let mut found: BTreeSet<String> = missing
-        .iter()
-        .filter(|f| !own(f).is_empty() && !own(f).iter().any(exists))
+        .filter(absent)
         .map(|f| f.name.clone())
-        .collect();
-    loop {
-        let more: Vec<String> = missing
-            .iter()
-            .filter(|f| own(f).is_empty() && !found.contains(&f.name))
-            .filter(|f| {
-                let mut by = features.iter().filter(|o| found.contains(&o.name));
-                by.any(|o| o.enables.contains(&f.name))
-            })
-            .map(|f| f.name.clone())
-            .collect();
-        if more.is_empty() {
-            return found;
-        }
-        found.extend(more);
-    }
+        .collect()
 }
 
 /// A list of strings at `key`; an error names `what` when it is missing or holds a non-string.
@@ -309,6 +297,7 @@ fn features(a: &toml::Table) -> Result<Vec<Feature>, String> {
                 rune_kit_features: strings(t, "rune_kit_features", &what)?,
                 rune_features: optional_strings(t, "rune_features", &what)?,
                 dependencies: optional_strings(t, "dependencies", &what)?,
+                announced: t.get("announced").and_then(toml::Value::as_bool) == Some(true),
                 name,
             })
         })

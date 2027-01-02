@@ -69,7 +69,7 @@ requirements = ["WSC-002", "WSC-004"]
 
 # A feature of the catalog whose code does not exist yet (WSC-028).
 [announced]
-rule = "a catalog feature that Cargo.toml does not declare and that has modules of its own, which no other catalog feature lists, when none of these has its file or a folder of its name beside that file; also an undeclared feature without a module of its own, while an announced feature enables it"
+rule = "a catalog feature that Cargo.toml does not declare and that has modules of its own, which no other catalog feature lists, when none of these has its file or a folder of its name beside that file; also a feature without a module of its own that Cargo.toml does not declare and whose entry says announced = true"
 effect = "no function reports the feature, the modules that only announced features compile, or the dependencies that only announced features have; as soon as the feature is declared or one file or folder exists, every rule holds for all of them"
 requirements = ["WSC-028"]
 
