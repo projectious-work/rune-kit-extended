@@ -32,6 +32,8 @@ const INPUT: &str = "input";
 const INPUT_PATH: &str = "scroll-scroll-area/scroll/input";
 /// The width of a letter as a share of the size of a font for code.
 const LETTER: f32 = 0.6;
+/// How many letters a tab goes on at most.
+const TAB: usize = 4;
 /// The most buttons in the line of what can follow.
 const MOST_NEXT: usize = 12;
 /// The most bytes that can be typed unless the host says otherwise.
@@ -63,6 +65,26 @@ impl<S> Clone for Link<S> {
             letter: self.letter,
         }
     }
+}
+
+/// How many letters wide the text is in a font for code: a tab goes on to the next fourth letter,
+/// and a sign of Chinese, Japanese or Korean is as wide as two.
+fn columns(text: &str) -> usize {
+    text.chars().fold(0, |at, sign| match sign {
+        '\t' => at + TAB - at % TAB,
+        '\u{1100}'..='\u{115f}'
+        | '\u{2e80}'..='\u{a4cf}'
+        | '\u{ac00}'..='\u{d7a3}'
+        | '\u{f900}'..='\u{faff}'
+        | '\u{fe30}'..='\u{fe6f}'
+        | '\u{ff00}'..='\u{ff60}'
+        | '\u{ffe0}'..='\u{ffe6}'
+        | '\u{1f300}'..='\u{1f64f}'
+        | '\u{1f680}'..='\u{1f6ff}'
+        | '\u{1f900}'..='\u{1f9ff}'
+        | '\u{20000}'..='\u{3fffd}' => at + 2,
+        _ => at + 1,
+    })
 }
 
 impl<S: 'static> Link<S> {
@@ -97,8 +119,7 @@ impl<S: 'static> Link<S> {
                 // A line that is not drawn yet is not the one that was found.
                 let before = &before[before.rfind('\n').map_or(0, |at| at + 1)..];
                 let [x, y, width, height] = line.rect;
-                // Every letter of the text is equally wide; a wide sign moves the list only a little.
-                let wide = before.chars().count() as f32 * link.letter;
+                let wide = columns(before) as f32 * link.letter;
                 let spot = [x + wide.min(width), y, 1.0, height];
                 draft.put_list(word, spot);
             }

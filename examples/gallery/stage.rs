@@ -174,7 +174,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
         ))
         .child(open);
     col()
-        .key(format!("example/{}", example.id))
+        .key(near::key(example))
         .w_full()
         .gap(space::of(k).related)
         .child(head)
@@ -193,15 +193,18 @@ fn frame(k: &Kit, body: El) -> El {
 
 /// A component page: the examples and the pages around it, or one example alone.
 fn component(state: &Gallery, k: &Kit, page: Page) -> El {
-    let all = examples(page);
     let body = col().w_full().gap(space::of(k).s6);
     let body = match (alone(state, page), page) {
         (Some(example), _) => body.child(frame(k, drawn(state, k, page, example))),
         (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
-        (None, _) => body.children(all.iter().enumerate().map(|(at, e)| {
-            let whole = || framed(state, k, page, e);
-            near::example(state, page, at, whole)
-        })),
+        (None, _) => body.child(near::examples(
+            state,
+            k,
+            page,
+            state.near_only,
+            space::of(k).s6,
+            framed,
+        )),
     };
     body.child(neighbours(k, page))
 }
