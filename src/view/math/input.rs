@@ -8,14 +8,12 @@ mod text;
 use std::rc::Rc;
 
 use rune::{Align, El, Key, KeyEvent, Span, Tx, TxHandler, col, row, text as words};
-use rune_kit::{
-    Field, IconButton, IconButtonVariant, Kit, SegmentedControl, TextArea, TextAreaMetrics,
-};
+use rune_kit::{IconButton, IconButtonVariant, Kit, SegmentedControl, TextArea, TextAreaMetrics};
 
 use super::{MathView, math, math_inline, math_words};
 use crate::model::math::{MOST_BYTES, MathStyle};
 use crate::view::messages::{MathInputMessages, MathMessages, Messages, fill};
-use crate::view::tokens::{caption, measures, scrolling, segments, text_roles};
+use crate::view::tokens::{Labelled, caption, measures, scrolling, segments, text_roles};
 pub use draft::FormulaDraft;
 use palette::{Entry, Group};
 
@@ -210,19 +208,18 @@ impl<'a> FormulaInput<'a> {
             Some(wires) => (Some(wires.area), Some((wires.groups, wires.insert))),
             None => (None, None),
         };
-        let mut field = Field::new()
-            .label(label.clone())
-            .error_opt(self.error.clone());
-        if let Some(hint) = self.hint.take() {
-            field = field.prefix(hint);
-        }
-        let field = field.control(self.area(kit, label, area));
+        let field = Labelled {
+            label: Some(label.clone()),
+            help: self.hint.take(),
+            error: self.error.clone(),
+        };
+        let field = field.around(kit, self.area(kit, label, area));
         let tools = tools.map(|(groups, insert)| self.tools(kit, groups, &insert));
         col()
             .key(self.key.clone())
             .w_full()
             .gap(measures(kit).space.group)
-            .child(field.build(kit))
+            .child(field)
             .child(self.preview(kit))
             .children(tools)
     }

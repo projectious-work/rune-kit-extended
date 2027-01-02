@@ -3,7 +3,7 @@
 
 use std::f32::consts::PI;
 
-/// Half of the thickness of a stroke, in heights of a letter.
+/// Half of the thickness of a stroke, in parts of the shorter side of a letter.
 const PEN: f32 = 0.095;
 const LOW: f32 = PEN;
 const HIGH: f32 = 1.0 - PEN;
@@ -146,23 +146,26 @@ fn strokes(letter: char) -> Vec<Line> {
 /// The triangles of a letter that fills the box `[left, top, width, height]`.
 pub(super) fn letter(letter: char, [left, top, wide, high]: [f32; 4]) -> Vec<[f32; 2]> {
     let mut corners = Vec::new();
+    // The same thickness in all directions, so that a high letter has no heavy foot.
+    let pen = PEN * wide.min(high);
+    let place = |[x, y]: [f32; 2]| {
+        let [x, y] = [x, y].map(|v| (v - LOW) / (HIGH - LOW));
+        [pen + x * (wide - 2.0 * pen), pen + y * (high - 2.0 * pen)]
+    };
     for line in bowed(letter).unwrap_or_else(|| strokes(letter)) {
         for ends in line.windows(2) {
-            let (from, to) = (ends[0], ends[1]);
+            let (from, to) = (place(ends[0]), place(ends[1]));
             let long = (to[0] - from[0]).hypot(to[1] - from[1]).max(1e-6);
             let way = [
-                (to[0] - from[0]) / long * PEN,
-                (to[1] - from[1]) / long * PEN,
+                (to[0] - from[0]) / long * pen,
+                (to[1] - from[1]) / long * pen,
             ];
             // Each piece reaches half a stroke beyond its ends, so that corners are full; what would
             // stick out of the box is cut straight.
             let corner = |at: [f32; 2], along: f32, side: f32| {
                 let x = at[0] + way[0] * along - way[1] * side;
                 let y = at[1] + way[1] * along + way[0] * side;
-                [
-                    left + x.clamp(0.0, 1.0) * wide,
-                    top + y.clamp(0.0, 1.0) * high,
-                ]
+                [left + x.clamp(0.0, wide), top + y.clamp(0.0, high)]
             };
             let [a, b] = [corner(from, -1.0, -1.0), corner(from, -1.0, 1.0)];
             let [c, d] = [corner(to, 1.0, 1.0), corner(to, 1.0, -1.0)];

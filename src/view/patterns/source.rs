@@ -546,7 +546,10 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .label(texts.next.clone())
             .focus_group()
             .scroll_x()
+            .scroll_edge_fade(layout.space.group)
+            // The focus rings need the room that the line takes beyond its column.
             .padding(layout.ring())
+            .mx(-layout.ring())
             .child(row().child(buttons))
     }
 
@@ -597,6 +600,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .padding(layout.space.related)
             .radius(layout.shape.control)
             .fill(kit.c.layer_01)
+            .border(layout.shape.line, kit.c.border_muted)
             .children(lines)
             .child(
                 words(texts.keys.clone())

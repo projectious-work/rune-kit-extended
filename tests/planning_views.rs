@@ -980,3 +980,27 @@ fn plv051_the_resource_view_stays_within_the_years_it_can_date() {
         assert_eq!(kinds(&mut rt), ["Scrolled"], "{far}");
     }
 }
+
+#[test]
+fn plv057_a_bar_of_a_low_month_ends_within_its_week() {
+    let mut app = app_of(Shown::Calendar, &plan());
+    app.touch = true;
+    // A phone: a week of the month is lower than a day's number and a finger's target together.
+    let mut rt = Runtime::new(app, view, (360.0, 420.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    let mut seen = 0;
+    for week in (-1..5).map(|w| march(2).day_number() + 7 * w) {
+        let Some(([_, day, _, high], _)) = rt.presented(&format!("cal/day/{week}")) else {
+            continue;
+        };
+        assert!(high < 72.0, "the week is not low: {high}");
+        for task in rt.state.calendar.plan().tasks() {
+            let bar = format!("cal/bar/{}/{week}", task.id());
+            if let Some(([_, top, _, height], _)) = rt.presented(&bar) {
+                assert!(height > 0.0 && top + height <= day + high + 0.5, "{bar}");
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0, "no bar");
+}
