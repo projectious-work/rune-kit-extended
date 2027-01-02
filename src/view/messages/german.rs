@@ -78,6 +78,8 @@ use super::PrintMessages;
 use super::ReferenceMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
+#[cfg(feature = "talks")]
+use super::TalkMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
@@ -192,6 +194,8 @@ mod schedule;
 mod source;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "talks")]
+mod talks;
 #[cfg(feature = "notices")]
 mod tour;
 #[cfg(feature = "viewers")]
@@ -244,6 +248,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
+    #[cfg(feature = "talks")]
+    let kit = kit.with_ext(TalkMessages::german());
     #[cfg(feature = "patterns")]
     let kit = kit
         .with_ext(AttachmentMessages::german())

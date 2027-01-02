@@ -31,7 +31,7 @@ pub(in crate::view) static HELP: Icon = Icon {
 };
 
 /// An arrow upwards, to go one place up.
-#[cfg(feature = "data-grid")]
+#[cfg(any(feature = "data-grid", feature = "talks"))]
 pub(in crate::view) static UP: Icon = Icon {
     name: "arrow-up",
     view: 16.0,
@@ -39,7 +39,7 @@ pub(in crate::view) static UP: Icon = Icon {
 };
 
 /// An arrow downwards, to go one place down.
-#[cfg(feature = "data-grid")]
+#[cfg(any(feature = "data-grid", feature = "talks"))]
 pub(in crate::view) static DOWN: Icon = Icon {
     name: "arrow-down",
     view: 16.0,
@@ -95,7 +95,7 @@ pub(in crate::view) static GRIP: Icon = Icon {
 };
 
 /// Three dots: there is more to choose.
-#[cfg(feature = "data-grid")]
+#[cfg(any(feature = "data-grid", feature = "talks"))]
 pub(in crate::view) static MORE: Icon = Icon {
     name: "more",
     view: 16.0,

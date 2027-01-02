@@ -16,6 +16,8 @@ mod biology;
 mod canvas;
 #[cfg(feature = "chemistry")]
 mod chemistry;
+#[cfg(feature = "talks")]
+mod talks;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
@@ -127,6 +129,7 @@ const ORDER: &[&str] = &[
     "viewers",
     "notices",
     "assistant",
+    "talks",
     "operations",
     "math",
     "drawings",
@@ -158,6 +161,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(diagrams::stories());
         #[cfg(feature = "assistant")]
         all.extend(assistant::stories());
+        #[cfg(feature = "talks")]
+        all.extend(talks::stories());
         #[cfg(feature = "biology")]
         all.extend(biology::stories());
         #[cfg(feature = "operations")]
