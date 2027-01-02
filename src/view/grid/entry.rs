@@ -253,7 +253,7 @@ impl<S: 'static> EntryEditor<S> {
         let grid = col()
             .self_stretch()
             .h(height)
-            .child(self.grid().totals(false).build(s, kit));
+            .child(self.grid().totals(false).fading().build(s, kit));
         // It may name what someone else wrote, in any script.
         let mistake = state
             .mistake

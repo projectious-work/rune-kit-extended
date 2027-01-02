@@ -14,23 +14,18 @@ use super::rail::{Carried, SpecialMove};
 use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice, arc};
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
-use crate::model::base::{Loadable, effort};
+use crate::model::base::Loadable;
 use crate::model::plot::{MarkerShape, PlotInput, Primitive, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::grip::{RING, arrows, grip};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{button, button_width, card, titled};
-use crate::view::charts::table::{data_row, frame, header_row};
+use crate::view::charts::table::Sheet;
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{MoveMessages, SpecialMessages};
 use crate::view::patterns::loadable;
-use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed_by};
+use crate::view::render::{Figure, clipped, figures, kept_figures, plane, pointed_by};
 use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
-
-/// The most that one text widens the columns.
-const WIDEST: f32 = 220.0;
-/// The rows of the table from whose texts the width of its columns follows.
-const MEASURED: usize = 40;
 
 /// A gauge, bullet, funnel, radar, distribution, Marimekko, horizon, record, field, hexagon, polar,
 /// ternary, Smith, dumbbell, event, XY, flow or tally chart of the host's [`SpecialState`], with legend, readout, table and keyboard.
@@ -468,54 +463,31 @@ impl<S: 'static> SpecialChart<S> {
 
     fn table(&self, state: &SpecialState, kit: &Kit) -> El {
         let texts = Texts::<SpecialMessages>::of(kit);
-        let headers = state.kind().headers(&state.look(&texts).words);
-        let least = headers.len() as f32 * column(state, &headers, &texts, kit);
-        let (get, row, of) = (Rc::clone(&self.link.get), self.link.row, kit.clone());
-        let title = state.spec().title().to_owned();
-        let header = header_row(kit, &state.key, headers);
-        let count = state.kind().count();
-        let table = frame(&state.key, title, header, count, row, move |s: &S, at| {
-            let state = get(s);
-            let words = state.look(&texts).words;
-            let kind = state.kind();
-            let cells = if at < kind.count() {
-                kind.cells(at, &words)
-            } else {
-                Vec::new()
-            };
-            let cells = cells.into_iter().map(|c| (c.clone(), c)).collect();
-            data_row(&of, &state.key, at, row, cells)
-        });
-        // Where the columns would get too narrow to read, the table scrolls to the side.
-        row_across(&state.key).child(table.min_w(least))
+        Sheet {
+            key: &state.key,
+            label: state.spec().title().to_owned(),
+            titles: state.kind().headers(&state.look(&texts).words),
+            count: state.kind().count(),
+            row: self.link.row,
+            get: Rc::clone(&self.link.get),
+            get_mut: Rc::clone(&self.link.get_mut),
+            widths: |state| &state.widths,
+            widths_mut: |state| &mut state.widths,
+            cells: {
+                let texts = Texts::<SpecialMessages>::of(kit);
+                move |state: &SpecialState, at| {
+                    let kind = state.kind();
+                    let cells = if at < kind.count() {
+                        kind.cells(at, &state.look(&texts).words)
+                    } else {
+                        Vec::new()
+                    };
+                    cells.into_iter().map(|c| (c.clone(), c)).collect()
+                }
+            },
+        }
+        .build(state, kit)
     }
-}
-
-/// The width in which every column shows its header and its first values.
-fn column(
-    state: &SpecialState,
-    headers: &[String],
-    texts: &Texts<SpecialMessages>,
-    kit: &Kit,
-) -> f32 {
-    let (kind, words) = (state.kind(), state.look(texts).words);
-    let cells = (0..kind.count().min(MEASURED)).flat_map(|at| kind.cells(at, &words));
-    let widths = cells
-        .chain(headers.iter().cloned())
-        .map(|c| measure(kit, &effort::name(&c)).0);
-    let widest = widths.fold(0.0, f32::max).ceil();
-    // A long text must not push all others out of sight.
-    widest.min(WIDEST) + 2.0 * measures(kit).space.related
-}
-
-fn row_across(key: &str) -> El {
-    row()
-        .key(format!("{key}/table/across"))
-        .grow(1.0)
-        .self_stretch()
-        .min_w(0.0)
-        .min_h(0.0)
-        .scroll_x()
 }
 
 fn quiet(words: String, kit: &Kit) -> El {

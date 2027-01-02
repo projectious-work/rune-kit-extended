@@ -5,6 +5,7 @@ use crate::model::base::{Id, ModelError};
 use crate::model::plan::{CapacityRules, Overview, Portfolio, ProjectFigures, Scenario};
 use crate::model::time::Zone;
 use crate::view::patterns::FoldedToolbarState;
+use crate::view::patterns::columns::{Lead, Widths};
 use crate::view::tokens::Density;
 
 /// What the lines of a portfolio view are.
@@ -65,6 +66,10 @@ pub struct PortfolioState {
     pub(super) revision: u64,
     /// The width of the view, zero until it is laid out.
     pub(super) wide: f32,
+    /// The width of the names beside the axis.
+    pub(super) names: Lead,
+    /// The widths of the names and the scenarios, where these stand side by side.
+    pub(super) widths: Widths,
     /// The offset and the height of the list.
     pub(super) down: [f32; 2],
     /// The height of a line, of the `Kit` that the view was built with last.
@@ -120,6 +125,8 @@ impl PortfolioState {
             edit: PortfolioEdit::default(),
             revision: 0,
             wide: 0.0,
+            names: Lead::default(),
+            widths: Widths::default(),
             down: [0.0; 2],
             row: Density::default().row(),
         })

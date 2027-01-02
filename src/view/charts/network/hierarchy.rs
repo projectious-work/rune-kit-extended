@@ -15,7 +15,7 @@ use crate::model::chart::Part;
 use crate::model::plot::PlotInput;
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card};
-use crate::view::charts::table::{data_row, frame as table_frame, header_row};
+use crate::view::charts::table::{Sheet, scroll_table};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{BreadcrumbEvent, Breadcrumbs, Crumb, loadable};
@@ -173,7 +173,7 @@ impl<S: 'static> Link<S> {
         }
         let state = (self.get)(s);
         if state.shows_table() {
-            return frame::table_key(&state.key, self.row, &event.key, tx);
+            return scroll_table(&state.key, self.row, &event.key, tx);
         }
         match &event.key {
             Key::Left | Key::Up => self.step(s, -1, messages, tx),
@@ -439,7 +439,6 @@ impl<S: 'static> HierarchyChart<S> {
             &messages.net_share,
             &messages.net_note,
         ];
-        let header = header_row(kit, &state.key, columns.map(String::clone).to_vec());
         // The items that the picture merges into "Other" among the parts of the focus.
         let parts = &state.parts;
         let merged = state.pieces().iter().filter(|p| p.level == 0);
@@ -460,15 +459,24 @@ impl<S: 'static> HierarchyChart<S> {
                 })
                 .collect(),
         );
-        let (get, row, of) = (Rc::clone(&self.link.get), self.link.row, kit.clone());
-        let count = state.rows.len();
-        table_frame(&state.key, name, header, count, row, move |s: &S, at| {
-            let state = get(s);
-            let cells = state.rows.get(at).map_or_else(Vec::new, |&node| {
-                row_cells(state, node, merged.contains(&node), &of)
-            });
-            data_row(&of, &state.key, at, row, cells)
-        })
+        let of = kit.clone();
+        Sheet {
+            key: &state.key,
+            label: name,
+            titles: columns.map(String::clone).to_vec(),
+            count: state.rows.len(),
+            row: self.link.row,
+            get: Rc::clone(&self.link.get),
+            get_mut: Rc::clone(&self.link.get_mut),
+            widths: |state| &state.widths,
+            widths_mut: |state| &mut state.widths,
+            cells: move |state: &HierarchyState, at| {
+                state.rows.get(at).map_or_else(Vec::new, |&node| {
+                    row_cells(state, node, merged.contains(&node), &of)
+                })
+            },
+        }
+        .build(state, kit)
     }
 }
 

@@ -551,6 +551,7 @@ german! {
     plan_day_list: "Vorgänge am {date}",
     plan_other_lane: "Sonstige",
     plan_mark: "{title}, {kind}, {when}, Bahn {lane}",
+    plan_lane: "Bahn",
     plan_lanes: "Bahnen: {count}",
     plan_today_on: "Heute, {date}",
     history: "Versionsverlauf",

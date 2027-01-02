@@ -163,6 +163,7 @@ pub(super) fn boxed(
         .single_line()
         .truncate()
         .min_w(0.0)
+        .shrink()
         .a11y_hidden();
     let mut content = row()
         .items_center()
@@ -217,6 +218,7 @@ pub(super) fn measure_box(
             .color(tokens.header_text)
             .single_line()
             .truncate()
+            .max_w((at[2] - 2.0 * layout.space.control).max(0.0))
             .a11y_hidden()
     };
     let edge = layout.shape.line;
