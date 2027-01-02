@@ -187,6 +187,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Documents whose lines end with a carriage return alone, as in old files, are read like all others.
+- The search of a document marks what it finds in the description of an image that is not loaded.
 - Dragging work in the resource and capacity views stays fast in very large plans.
 - The editor of source texts, charts and their tooltips stay fast with very long or dense texts and names.
 - A conversation with an AI has one limit for dense texts over all its messages; what is above it is shown with codes, and

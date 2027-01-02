@@ -11,13 +11,14 @@ use std::rc::Rc;
 use rune_kit_extended::model::base::Loadable;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
-    Cx, El, Env, Image, ImageCache, Key, KeyEvent, Mods, Runtime, col, row, text,
+    Color, Cx, El, Env, Image, ImageCache, Key, KeyEvent, Mods, Runtime, col, row, text,
 };
 use rune_kit_extended::rune_kit::{Kit, MarkdownRenderers};
 use rune_kit_extended::view::document::{
     DocumentEvent, DocumentLimits, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
     LinkTarget,
 };
+use rune_kit_extended::view::tokens::DocumentTokens;
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (900, 500);
@@ -559,4 +560,77 @@ fn doc014_text_can_be_selected_and_copied() {
     settle(&mut rt);
     let copied = rt.take_copy_request().unwrap();
     assert_eq!(copied.content().text(), "Some words to select.");
+}
+
+/// How many pixels have the background of a match, and how many the frame of the current one.
+fn marked_pixels(rt: &mut Runtime<App>) -> (usize, usize) {
+    let kit = Kit::neutral(false);
+    let tokens = kit.ext::<DocumentTokens>();
+    let drawn = picture(rt);
+    let count = |color: Color| {
+        let color = color.premul_srgb(1.0).map(|c| (c * 255.0).round() as u8);
+        let near = |p: &&[u8; 4]| p.iter().zip(color).all(|(a, b)| a.abs_diff(b) <= 2);
+        drawn.as_chunks::<4>().0.iter().filter(near).count()
+    };
+    (count(tokens.search_match), count(tokens.search_current))
+}
+
+#[test]
+fn doc012_a_match_in_the_description_of_an_image_is_marked() {
+    for source in [
+        "![A picture that is missing](x.png)",
+        "- one\n- two\n\n  ![A picture that is missing](x.png)",
+        "> ![A picture that is missing](x.png)",
+    ] {
+        let mut rt = run(app(source));
+        assert_eq!(marked_pixels(&mut rt), (0, 0), "{source}");
+        rt.state.document.set_query("PICTURE");
+        settle(&mut rt);
+        assert_eq!(rt.state.document.matches(), 1);
+        let (match_, current) = marked_pixels(&mut rt);
+        assert!(match_ > 100 && current > 50, "{source}: {match_} {current}");
+        let names = names(&mut rt, "image");
+        assert_eq!(names, ["A picture that is missing"], "{source}");
+    }
+}
+
+#[test]
+fn doc012_only_one_of_two_equal_images_has_the_current_match() {
+    let image = "![A picture](x.png)";
+    let source = format!("picture\n\n{image}\n\n![Other](x.png)\n\n{image}");
+    let mut rt = run(app(&source));
+    rt.state.document.set_query("picture");
+    settle(&mut rt);
+    assert_eq!(rt.state.document.matches(), 3);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        let (_, current) = marked_pixels(&mut rt);
+        seen.push((current, picture(&mut rt)));
+        rt.update(|a: &mut App, tx| a.document.next(tx));
+        settle(&mut rt);
+    }
+    // The same word has the same frame, each time in another place.
+    assert!(seen[0].0 > 50);
+    assert!(
+        seen.iter()
+            .all(|(n, _)| n.abs_diff(seen[0].0) < seen[0].0 / 4)
+    );
+    assert!(seen[0].1 != seen[1].1 && seen[1].1 != seen[2].1);
+}
+
+#[test]
+fn doc023_a_picture_of_the_host_stays_while_the_search_finds_its_description() {
+    let cache = ImageCache::new(std::sync::Arc::new(|| {}));
+    let mut app = app("![A tree](tree.png)");
+    app.image = Some(cache.rgba(64, 64, [255, 0, 0, 255].repeat(64 * 64)));
+    let mut rt = run(app);
+    let before = picture(&mut rt);
+    let red = |drawn: &[u8]| {
+        let pixels = drawn.as_chunks::<4>().0.iter();
+        pixels.filter(|p| p[0] > 240 && p[1] < 15).count()
+    };
+    rt.state.document.set_query("tree");
+    settle(&mut rt);
+    assert!(red(&before) > 1_000);
+    assert_eq!(red(&picture(&mut rt)), red(&before));
 }

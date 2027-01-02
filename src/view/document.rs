@@ -12,6 +12,7 @@ mod formulas;
 mod parts;
 #[cfg(feature = "assistant")]
 mod passage;
+mod pictures;
 mod references;
 mod state;
 #[cfg(feature = "stories")]
