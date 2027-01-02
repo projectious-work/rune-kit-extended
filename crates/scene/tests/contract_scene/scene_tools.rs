@@ -311,9 +311,8 @@ fn scl020_two_presses_measure() {
     }
     let all = measured(&rt);
     assert_eq!(all.len(), 1);
-    for axis in 0..3 {
-        assert!((all[0].from[axis] - places[0][axis]).abs() < 0.05);
-        assert!((all[0].to[axis] - places[1][axis]).abs() < 0.05);
+    for (found, wanted) in [all[0].from, all[0].to].iter().zip(&places) {
+        assert!(found.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 0.05));
     }
     assert!(rt.state.solid_state.measurement().is_some());
     let length = format!("{:.2} ells", all[0].distance());

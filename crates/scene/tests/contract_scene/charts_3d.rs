@@ -135,7 +135,7 @@ fn shown(chart: &Chart3) -> usize {
 /// `CTD-002`: a surface leaves a hole where a height is missing: a look from above passes through.
 #[test]
 fn ctd002_a_missing_height_is_a_hole() {
-    let mut heights = vec![1.0, 2.0].repeat(13);
+    let mut heights = [1.0, 2.0].repeat(13);
     heights.truncate(25);
     heights[12] = f64::NAN;
     let chart = surface(&heights);

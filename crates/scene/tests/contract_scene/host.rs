@@ -23,6 +23,7 @@ pub const KEY: &str = "hall";
 pub struct Host {
     pub stage: Stage,
     /// Keeps what the stage was installed in.
+    #[allow(dead_code, reason = "it is kept, never read")]
     pub painters: EffectRegistry,
     pub flat: Scene2,
     pub flat_state: SceneState2,
