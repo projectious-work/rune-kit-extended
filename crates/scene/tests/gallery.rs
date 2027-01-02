@@ -18,11 +18,15 @@ mod app;
 #[allow(unused_imports)]
 use app::Drawn;
 
+#[cfg(not(target_os = "linux"))]
+use app::Sounds;
 use app::{App, PAGES, Page};
 use common::Window;
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune::compose::EffectRegistry;
 use rune_kit_extended::rune::{Env, Runtime};
+#[cfg(not(target_os = "linux"))]
+use rune_kit_extended_devices::Speaker;
 
 fn on_page(page: Page, look: usize) -> App {
     let mut app = App::new().unwrap();
@@ -37,6 +41,8 @@ fn play(app: &mut App, seconds: f64) {
         match app.page {
             Page::Twin => app.twin.frame(clock),
             Page::Game => app.game.frame(clock),
+            Page::Yard => app.yard.frame(clock),
+            Page::Cave => app.cave.frame(clock),
             _ => return,
         };
     }
@@ -91,6 +97,74 @@ fn ctd012_the_pictures_of_the_charts() {
 fn gbl040_the_pictures_of_the_game() {
     pictures(Page::Game);
     pictures(Page::Trial);
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard() {
+    pictures(Page::Yard);
+}
+
+#[test]
+fn lsc001_the_pictures_of_the_courtyard_in_the_evening_and_at_night() {
+    for (time, name) in [(1, "evening"), (2, "night")] {
+        let mut app = on_page(Page::Yard, 1);
+        (app.yard.time, app.yard.follows) = (time, time == 2);
+        let stage = app.stage.clone();
+        let size = (1200, 800);
+        let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp())
+        else {
+            return;
+        };
+        window.settled();
+        play(&mut window.rt.state, 1.5);
+        let pixels = window.settled();
+        window.save(&pixels, &format!("page-courtyard-{name}"));
+    }
+}
+
+#[test]
+fn slt030_the_pictures_of_the_cave() {
+    pictures(Page::Cave);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hears(app: &App) {
+    let speaker = Speaker::to_memory(24_000).unwrap();
+    let mut sounds = Sounds::with(speaker, 0).unwrap();
+    let heard = app.cave.listen(&mut sounds, 24_000);
+    let loud = |side: usize| heard.iter().map(|s| s[side].abs()).fold(0.0, f32::max);
+    assert!(loud(0) > 0.01 && loud(0) <= 1.0, "{}", loud(0));
+    // All others are to the right of it or as far to both sides.
+    assert!(loud(1) > loud(0) * 0.5);
+}
+
+#[test]
+fn slt031_someone_walks_to_the_crystals_and_hears_them() {
+    let mut app = on_page(Page::Cave, 1);
+    let crystals: Vec<[f32; 2]> = {
+        let all = app.cave.scene.objects().iter();
+        let all = all.filter(|o| o.id.as_str().starts_with("crystal"));
+        all.map(|o| o.at).collect()
+    };
+    assert_eq!(crystals.len(), 7);
+    let mut clock = 0.0;
+    let mut pass = |app: &mut App, seconds: f64| {
+        for _ in 0..(seconds * 60.0) as u32 {
+            clock += 1.0 / 60.0;
+            app.cave.frame(clock);
+        }
+    };
+    // The nearest crystal is in the same part of the cave, below the start.
+    let first = crystals.iter().find(|at| at[0] < 5.0 && at[1] < 10.0);
+    app.cave.go(*first.unwrap());
+    pass(&mut app, 4.0);
+    assert!(
+        app.cave.score().starts_with("1 of 7"),
+        "{}",
+        app.cave.score()
+    );
+    #[cfg(not(target_os = "linux"))]
+    hears(&app);
 }
 
 fn run(page: Page) -> Runtime<App> {
@@ -162,4 +236,18 @@ fn dtw003_pause_speed_and_the_switch_of_a_machine() {
     play(&mut rt.state, 0.1);
     settle(&mut rt);
     assert!(says(&rt, "Switch off ") && !says(&rt, "Repair "));
+}
+
+#[test]
+fn fcm012_the_picture_of_the_tool_that_flies() {
+    let app = on_page(Page::Yard, 1);
+    let stage = app.stage.clone();
+    let size = (1200, 800);
+    let Some(mut window) = Window::new(app, app::view, &stage, size, false, common::sharp()) else {
+        return;
+    };
+    window.settled();
+    window.rt.click("yard/fly");
+    let pixels = window.settled();
+    window.save(&pixels, "page-courtyard-fly");
 }

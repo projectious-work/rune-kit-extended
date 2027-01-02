@@ -4,6 +4,7 @@
 #   scripts/scene-gallery.sh run     build it for this computer and open its window
 #   scripts/scene-gallery.sh web     build the browser version into target/scene-gallery/web
 #   scripts/scene-gallery.sh serve   show the browser version at http://localhost:8001
+#   scripts/scene-gallery.sh speed   measure all scenes without a window, into target/scene-speed.txt
 #
 # It installs nothing and writes only under target/. It works with the bash 3.2 of macOS.
 set -euo pipefail
@@ -44,6 +45,10 @@ print(pathlib.Path(rune["manifest_path"]).parents[2] / "scripts" / "web-build.sh
 case "${1:-}" in
   run) cargo run --release --locked --package "$package" --example "$example" ;;
   web) web ;;
+  speed)
+    cargo run --release --locked --package "$package" --example scene-speed | tee target/scene-speed.txt
+    printf 'The result is also in %s/target/scene-speed.txt\n' "$root"
+    ;;
   serve)
     [[ -f "$out/index.html" ]] || web
     printf 'Open http://localhost:8001 (stop with Ctrl+C)\n'
@@ -51,7 +56,7 @@ case "${1:-}" in
     python3 -m http.server 8001 --bind 127.0.0.1 --directory "$out"
     ;;
   *)
-    sed -n '2,6p' "$0" >&2
+    sed -n '2,7p' "$0" >&2
     exit 2
     ;;
 esac

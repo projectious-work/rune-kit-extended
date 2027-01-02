@@ -15,3 +15,6 @@
 #
 #   FROM aibox
 #   COPY --from=builder /app/dist /workspace/dist
+
+# Speakers and gamepads of rune-kit-extended-devices (CONTRIBUTING.md, "Sound and gamepads on Linux").
+RUN apt-get update && apt-get install -y libasound2-dev libudev-dev && rm -rf /var/lib/apt/lists/*

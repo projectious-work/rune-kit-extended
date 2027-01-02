@@ -30,11 +30,18 @@ impl<S: 'static> Link<S> {
                 shared.list = !shared.list;
             },
         );
-        let groups = vec![
-            self.zooming(key, &texts, kit).child(list),
-            self.sides(key, &texts, kit),
-            self.choices(s, &texts, kit),
-        ];
+        let groups = if self.guided {
+            // The buttons that move the camera have nothing to do.
+            let tools = self.tools.then(|| self.choices(s, &texts, kit));
+            let list = parts::group(kit, vec![list]);
+            [Some(list), tools].into_iter().flatten().collect()
+        } else {
+            vec![
+                self.zooming(key, &texts, kit).child(list),
+                self.sides(key, &texts, kit),
+                self.choices(s, &texts, kit),
+            ]
+        };
         parts::toolbar(key, &texts.tools, kit, groups)
     }
 
@@ -95,10 +102,14 @@ impl<S: 'static> Link<S> {
     fn choices(&self, s: &S, texts: &SceneMessages, kit: &Kit) -> El {
         let state = (self.get)(s);
         let key = &state.shared.key;
-        let mut tools = vec![
-            (Tool::Turn, &texts.turn, "turn"),
-            (Tool::Pan, &texts.pan, "pan"),
-        ];
+        let mut tools = Vec::new();
+        if !self.guided {
+            tools.push((Tool::Turn, &texts.turn, "turn"));
+            tools.push((Tool::Pan, &texts.pan, "pan"));
+            if self.flies {
+                tools.push((Tool::Fly, &texts.fly, "fly"));
+            }
+        }
         if self.tools {
             tools.push((Tool::Move, &texts.move_tool, "move"));
             tools.push((Tool::Measure, &texts.measure, "measure"));
@@ -106,10 +117,12 @@ impl<S: 'static> Link<S> {
         let mut buttons: Vec<El> = tools
             .into_iter()
             .map(|(tool, name, part)| {
-                let get_mut = self.get_mut;
+                let (get_mut, guided) = (self.get_mut, self.guided);
                 let press = move |s: &mut S, _: &mut Tx| {
                     let state = get_mut(s);
-                    state.set_tool(tool);
+                    // Without the tools for the camera, a second press puts a tool away.
+                    let away = guided && state.tool == tool;
+                    state.set_tool(if away { Tool::Turn } else { tool });
                     state.measuring = Measuring::Empty;
                 };
                 let on = Some(state.tool == tool);
