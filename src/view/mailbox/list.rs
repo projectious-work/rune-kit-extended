@@ -129,27 +129,27 @@ struct Builder<S> {
 }
 
 impl<S: 'static> Builder<S> {
-    /// A row, and where it stands.
+    /// A row, and the message or thread in it.
     fn row(
         &self,
         state: &MailboxState,
         at: usize,
         select: impl FnOnce(&Kit, usize, usize) -> El,
-    ) -> Result<(El, MailPlace), El> {
+    ) -> (El, Option<MailPlace>) {
         let (list, kit) = (state.list(), &self.rows.kit);
         let Some(row) = list.rows().get(at).copied() else {
-            return Err(col());
+            return (col(), None);
         };
         let (number, inner) = match row {
             MailRow::Day(day) => {
                 let key = format!("{}/day/{day}", state.key);
-                return Err(self.rows.day(day).key(key));
+                return (self.rows.day(day).key(key), None);
             }
             MailRow::Thread(number) => (number, false),
             MailRow::Mail { number, inner } => (number, inner),
         };
         let (Some(place), Some(mail)) = (list.place(at), list.mails().get(number)) else {
-            return Err(col());
+            return (col(), None);
         };
         let thread = match &place {
             MailPlace::Thread(id) => list.thread(id),
@@ -183,12 +183,11 @@ impl<S: 'static> Builder<S> {
             .row(&line, standing, state, select)
             .key(place_key(&state.key, &place))
             .position_in_set(at + 1, count);
-        Ok((row, place))
+        (row, Some(place))
     }
 
     fn still(&self, state: &MailboxState, at: usize) -> El {
-        let row = self.row(state, at, select_box);
-        row.map_or_else(|day| day, |(row, _)| row)
+        self.row(state, at, select_box).0
     }
 
     fn live(&self, s: &S, at: usize) -> El {
@@ -212,9 +211,8 @@ impl<S: 'static> Builder<S> {
             }
             around
         };
-        let (row, place) = match self.row(state, at, select) {
-            Ok(row) => row,
-            Err(day) => return day,
+        let (row, Some(place)) = self.row(state, at, select) else {
+            return self.still(state, at);
         };
         let (pressed, toggled, reached) = (self.link.clone(), self.link.clone(), self.link.clone());
         let (press, toggle, reach) = (place.clone(), place.clone(), place.clone());

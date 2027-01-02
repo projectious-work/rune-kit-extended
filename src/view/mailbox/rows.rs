@@ -272,11 +272,12 @@ impl Rows {
         } else {
             tall(&layout, sender, about, start, tail, end)
         };
-        let dot = el_dot(if strong {
+        let ink = if strong {
             kit.c.icon_accent
         } else {
             kit.c.icon_accent.alpha(0.0)
-        });
+        };
+        let dot = el_dot(layout.shape.full, ink);
         let side = if self.slim {
             row().items_center().gap(layout.space.control)
         } else {
@@ -318,10 +319,10 @@ impl Rows {
 /// The labels and people that a reader says for one row.
 const LISTED: usize = 5;
 
-fn el_dot(color: rune::Color) -> El {
+fn el_dot(round: f32, color: rune::Color) -> El {
     rune::el()
         .size(DOT, DOT)
-        .radius(DOT / 2.0)
+        .radius(round)
         .fill(color)
         .a11y_hidden()
 }

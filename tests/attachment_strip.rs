@@ -1,5 +1,7 @@
 //! The files that go with a message (`talks@v1`), without a window.
 
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used)]
 #![cfg(feature = "patterns")]
 
 use rune_kit_extended::model::base::Id;

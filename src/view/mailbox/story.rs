@@ -20,8 +20,9 @@ const HEIGHT: f32 = 16.0;
 const NOW: i64 = 1_798_884_000_000;
 
 fn before(minutes: i64) -> Instant {
+    let moment = NOW - minutes * 60_000;
     // The moment stands well within the range of time.
-    Instant::from_millis(NOW - minutes * 60_000).unwrap_or_else(|| unreachable!())
+    Instant::from_millis(moment).unwrap_or_else(|| unreachable!())
 }
 
 fn mira() -> MailAddress {

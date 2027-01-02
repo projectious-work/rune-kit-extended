@@ -367,10 +367,12 @@ impl<S: 'static> MailComposer<S> {
         ];
         let all: Vec<El> = all.into_iter().flatten().collect();
         let layout = measures(kit);
+        // The buttons stand below the fields, behind the words before them.
+        let words = layout.size.row * WORD;
         (!all.is_empty()).then(|| {
             row()
                 .key(format!("{}/more", state.key))
-                .pl(layout.size.row * WORD)
+                .pl(words)
                 .gap(layout.space.related)
                 .children(all)
         })

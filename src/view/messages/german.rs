@@ -220,6 +220,25 @@ impl Locale {
     }
 }
 
+/// The texts of the free canvas.
+#[cfg(feature = "canvas")]
+fn with_canvas(kit: Kit) -> Kit {
+    kit.with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
+        .with_ext(CanvasVoteMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
+        .with_ext(CanvasNoteMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(CanvasLibraryMessages::german())
+        .with_ext(CanvasPresenceMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german())
+}
+
 /// The kit with German texts, numbers and dates in every component of the library. What the host
 /// set in the kit before for these types is replaced; what it sets afterwards counts.
 ///
@@ -261,21 +280,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = kit
-        .with_ext(CanvasMessages::german())
-        .with_ext(CanvasTableMessages::german())
-        .with_ext(CanvasPokerMessages::german())
-        .with_ext(CanvasVoteMessages::german())
-        .with_ext(CanvasRecordsMessages::german())
-        .with_ext(CanvasSlidesMessages::german())
-        .with_ext(CanvasMindMessages::german())
-        .with_ext(CanvasRemarkMessages::german())
-        .with_ext(CommentMessages::german())
-        .with_ext(CanvasNoteMessages::german())
-        .with_ext(CanvasCreateMessages::german())
-        .with_ext(CanvasLibraryMessages::german())
-        .with_ext(CanvasPresenceMessages::german())
-        .with_ext(crate::model::canvas::TemplateWords::german());
+    let kit = with_canvas(kit);
     #[cfg(feature = "charts-core")]
     let kit = kit
         .with_ext(ChartMessages::german())
