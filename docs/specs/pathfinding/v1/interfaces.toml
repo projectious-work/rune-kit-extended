@@ -1,6 +1,6 @@
 # Interface catalog of pathfinding (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-sim"
 feature = "navigation, navigation-mesh"
 
@@ -29,6 +29,35 @@ MAX_CORNERS = 100000
 rows = 20000000
 # Coordinates lie within this distance from zero.
 coordinates = 1000000
+# Ground in cells of the walker: the longer side, the height in half cells, and what all triangles cover together.
+side = 60000
+half_cells_high = 30000
+covered = 200000000
 
 [errors]
 codes = ["outside", "unreachable", "limit_exceeded", "invalid_number", "unknown_id"]
+
+# What the names mean. A cell is [column, row] from 0; grids and lists go row by row.
+[meaning]
+PathGrid = "new: every cell costs 1. Cost 0 blocks a cell; cost() of a cell outside is 0, and set() there changes nothing and gives false."
+cost_of_a_way = "GridPath.cost and DistanceField.cost: each step costs 10 straight or 14 across, times the cost of the cell that is entered. The first cell costs nothing."
+cells = "GridPath.cells holds both ends. From a cell to itself it is that one cell with cost 0."
+Steps = "Straight: to the four sides. Diagonal: also across, if both cells beside the step are free."
+sees = "True exactly if every cell that the line between the two middles touches costs the same as the first one, and that is not 0. A line through a corner touches both cells beside it."
+straighten = "Keeps the first and the last cell and leaves out only cells between two kept ones that see each other."
+DistanceField = "cost() and next() give None for a cell without a way, blocked or outside. At a target cost is 0 and next is the cell itself."
+Ground = "y grows upwards. The corners of a triangle run counter-clockwise when seen from the side to walk on. kinds holds one number for each triangle, or nothing if all are of kind 0. Where two kinds meet, the higher one wins."
+Walker = "radius is half the width; slope is in radians; new() sets step to a quarter of the height, slope to 45 degrees and cell to a third of the radius."
+NavMesh = "Ground without a triangle, or without a place for the walker, gives an empty mesh (is_empty) and no error. nearest() gives the closest place of the mesh within reach, on_ground() the same x and z at the height of the ground nearest to y, and both give None if there is none."
+Link = "cost counts like the length of a way over ground of kind 0. With both_ways it leads back too. link() gives the numbers 0, 1, 2 and so on, moves both ends to the nearest place of the mesh within reach, and links() gives them in this order."
+Query = "reach is how far start and target may lie from the mesh. cost() takes a kind from 0 to 62 and a cost for each unit of length from 0.01 to infinity. Each kind costs 1 if nothing else is said."
+PlaneMesh = "A rectangle from low to high without the outlines of the obstacles. new() takes a third of the radius as the side of a cell, with_cells() any other one. Outlines may cross themselves and reach over the edge. Every way keeps the radius from the edge of the rectangle too. find() gives the corners of the way with both ends. as_mesh() has the height 0 and the second number as z."
+Route = "points() has at least one point; its link is the number of the link that leads from there to the next point. along() gives the start before the start and the end behind the end; direction has the length 1, and is zero at the end."
+
+# Codes of NoPath (find) and of SimError (all others).
+[refusals]
+outside = "find: an end is blocked, outside of the grid, or further than reach from the mesh"
+unreachable = "find: both ends are free, but no way leads from one to the other. With partial() the way ends as close as possible instead, and is_complete() is false"
+limit_exceeded = "more cells of a grid than MAX_CELLS; more triangles, links, corners or rows than the limits; ground of more cells than MAX_CELLS or over the limits side, half_cells_high and covered"
+invalid_number = "a grid without cells or with another number of costs; a number that is not finite or beyond the coordinates; a triangle with an unknown corner; a kind over 62 or another number of kinds than triangles; a negative radius, step, slope or cost of a link; no height; a slope of 1.57 or more; a cell under 0.0001, under a 200th of the radius, under a 1,000th of height or step, or too fine so far from zero; a plane whose low is not below its high; a cost of a kind under 0.01"
+unknown_id = "link: no place of the mesh lies within reach of an end"

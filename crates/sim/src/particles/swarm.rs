@@ -177,7 +177,8 @@ impl<S: Space> Particles<S> {
         }
     }
 
-    /// The particles that live at `time`, the oldest first. A time before their start shows none.
+    /// The particles that live at `time`, in the order in which they were started. A time before their
+    /// start shows none.
     pub fn at(&self, time: Duration) -> impl Iterator<Item = Particle<S>> + '_ {
         self.alive.iter().filter_map(move |own| {
             let age = time.checked_sub(own.since).filter(|age| *age < own.life)?;

@@ -71,7 +71,8 @@ impl PlaneMesh {
         let edges = obstacles.iter().flat_map(|outline| edges(outline));
         let inside = |y: f32| y.clamp(low[1], high[1]);
         let rows = edges.map(|[a, b]| (inside(a[1]) - inside(b[1])).abs() / cell + 2.0);
-        if rows.sum::<f32>() > MAX_ROWS {
+        // A side that makes no sense is refused below, with the walker.
+        if cell > 0.0 && rows.sum::<f32>() > MAX_ROWS {
             let (what, limit) = ("rows of cells that obstacles pass", MAX_ROWS as u64);
             return Err(SimError::LimitExceeded { what, limit });
         }
