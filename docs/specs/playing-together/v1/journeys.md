@@ -20,5 +20,6 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `PLT-001` to `PLT-007`, `PLT-010` to `PLT-012`, `PLT-020`, `PLT-021` | test | `crates/sim/tests/together.rs` |
-| `PLT-030` | test | `crates/sim/tests/same_everywhere.rs`, run on each platform |
+| `PLT-030` | test | `crates/sim/tests/same_everywhere.rs`, run on Linux (x86-64) and in WebAssembly |
+| `PLT-030` on Apple Silicon | measurement | measurement on the Mac, outstanding |
 | `PLT-040` | test | `crates/scene/tests/gallery.rs` |

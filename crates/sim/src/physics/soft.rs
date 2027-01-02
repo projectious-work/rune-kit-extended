@@ -3,7 +3,7 @@
 
 #[cfg(feature = "serde")]
 use std::collections::BTreeSet;
-use std::ops::Range;
+use std::ops::RangeInclusive;
 
 use super::rapier::prelude::{
     ActiveCollisionTypes, ActiveEvents, ColliderBuilder, SoftBodyBuilder, SoftBodyCellModel,
@@ -17,7 +17,7 @@ use crate::physics::{MAX_SOFT_POINTS, size_of};
 use crate::{Digest, SimError};
 
 /// How many oscillations a second a soft body may spring back with.
-const STIFFNESS: Range<f32> = 0.1..1000.0;
+const STIFFNESS: RangeInclusive<f32> = 0.1..=1000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Form {

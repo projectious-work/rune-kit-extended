@@ -1,6 +1,6 @@
 # Interface catalog of soft-bodies (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-sim"
 feature = "physics-2d, physics-3d"
 
@@ -11,9 +11,65 @@ SoftShape = "{ points, faces, sections, parts, resting }"
 [world]
 World = "insert_soft(K, SoftBody), soft(&K) -> Option<SoftShape>, soft_ids(), soft_points(), push_soft(&K, impulse), tie(&K, at, radius, to: &K) -> Result<usize, SimError>, release(&K), torn() -> &[K]; remove(&K) takes soft bodies too"
 
+# Counts are rounded up: ceil(a) is the smallest whole number that is not below a.
+[points]
+rope = "ceil(length / spacing) + 1; none of its sections is longer than spacing"
+cloth = "d3: (ceil(2 x half[0] / spacing) + 1) x (ceil(2 x half[1] / spacing) + 1); it lies flat on X and Z. d2: the first factor; it lies along X"
+block = "the product of ceil(2 x half / spacing) + 1 over its two or three sides"
+ball = "d2: the larger of 8 and ceil(2 pi radius / spacing). d3: 42, 162, 642 or 2,562, the first of them whose neighbours are at most spacing apart, where they are 1.05 x radius / 2, / 4, / 8 or / 16 apart"
+order = "turned about the centre, then moved by at; held_near looks at the places after that, and holds those at most radius away"
+
+[defaults]
+at = "zero"
+turned = "no turn"
+mass = 1.0
+stiffness = 30.0
+friction = 0.5
+thickness = "half of spacing for a rope, a quarter for cloth, a twentieth for block and ball"
+tears_at = "never"
+
+[ranges]
+length = "spacing, half, radius of a ball, of held_near and of tie, thickness, mass: 0.0001 to 1,000,000; of a rope half of its length"
+place = "each coordinate of from, to, at, held_near, tie and of an impulse: -1,000,000 to 1,000,000"
+turned = "finite; in d3 with a length above 0.001, and made one long"
+stiffness = "0.1 to 1,000 oscillations a second, both included"
+friction = "0 to 100"
+tears_at = "0.01 to 100, as a part of the length: 0.5 is half as long again"
+
+# For bodies about a metre large with the defaults, steps of 1/60 s, gravity 9.81, a fall of at most 2 m onto a fixed floor.
+[rest]
+after = "400 steps"
+depth = "no point is more than 0.05 m below the top of the floor"
+height = "the highest point of a block or a ball is at most a tenth higher above the floor than its size, that of a rope or of cloth that fell flat at most 0.15 m"
+parts = 1
+
+[shape]
+points = "the places now, in an order that stays until it tears"
+faces = "d3: triangles; none for a rope. d2: sections of the outline"
+sections = "only for a rope: pairs of neighbours; else empty"
+parts = "1, and more once it tore apart; a tear alone leaves it at 1"
+unknown = "soft(&K) gives nothing for an identity that is no soft body"
+rigid = "len, placement and placements count and give rigid bodies only"
+
+# The world written with serde, for example as JSON. It has a field `soft`.
+[stored]
+soft = "a list of [identity, { pieces, rope }], sorted; pieces are handles into the rest of the world"
+refused = ["a soft body of the rest is missing in the list", "an identity is also that of a rigid body", "a piece is named twice", "a piece does not exist"]
+numbers = "the format has to keep each number to the bit: serde_json needs its feature float_roundtrip"
+
+[gallery]
+page = "Soft bodies"
+keys = { "soft/stone" = "Drop a stone", "soft/push" = "Push", "soft/release" = "Let go", "soft/new" = "Start again" }
+
 [limits]
 MAX_SOFT_POINTS = 10000
-stiffness = "0.1 to 1,000 oscillations a second"
+before_making = "the counts of [points]; for a ball in d3 (3.2 x (ceil(2 x radius / spacing) + 1)) squared, in d2 3.2 x (ceil(2 x radius / spacing) + 1)"
+torn = "at most 24 points from one"
 
+# If several apply, any of them may be given.
 [errors]
 codes = ["invalid_number", "limit_exceeded", "duplicate_id", "unknown_id"]
+invalid_number = "a number outside [ranges] or not finite, in insert_soft, push_soft and tie"
+limit_exceeded = "insert_soft: the points of this body by before_making, or those of all soft bodies together, pass MAX_SOFT_POINTS"
+duplicate_id = "insert_soft and insert: the identity is that of a rigid or soft body"
+unknown_id = "push_soft, release, tie, remove: no such soft body; tie: no such rigid body"

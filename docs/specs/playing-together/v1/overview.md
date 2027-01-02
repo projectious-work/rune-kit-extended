@@ -15,7 +15,7 @@ The module `together`: a server that decides, clients that compute ahead, and a 
 ## Success criteria
 
 - Two players play on the page Together over a line that loses a quarter of its messages.
-- The same busy world has the same digest on Linux (x86-64) and in WebAssembly. Measured: `df4317deebca08f2` on both. Not measured on Apple Silicon.
+- The same busy world has the same digest on Linux (x86-64) and in WebAssembly. Measured: `df4317deebca08f2` on both. On Apple Silicon: measurement on the Mac, outstanding.
 
 ## Assumptions and dependencies
 
@@ -40,9 +40,7 @@ The module `together`: a server that decides, clients that compute ahead, and a 
 
 ## Open points
 
-| Point | Who decides | By when |
-|---|---|---|
-| Digest on Apple Silicon | Bernhard runs the test `same_everywhere` on the Mac | Before the release v1.1.0 |
+None. The digest on Apple Silicon is a goal whose measurement is outstanding; if it differs, players on such computers cannot take part, and a new version says so.
 
 ## Release and rollback
 

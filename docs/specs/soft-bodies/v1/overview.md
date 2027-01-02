@@ -15,7 +15,8 @@ Soft bodies in the worlds of two and three dimensions of the package `rune-kit-e
 ## Success criteria
 
 - A flag, a rope with a load, a cushion, a balloon and a sheet that tears run together on the page Soft bodies.
-- 400 points take less than 5 ms a step on a processor of a server with four cores. Measured there: 121 points 0.7 ms, 441 points 2.2 ms, 1,681 points 11 ms, 5,041 points 30 ms. Not measured on the Mac and in a browser.
+- 400 points take less than 5 ms a step on a processor of a server with four cores. Measured there: 121 points 0.7 ms, 441 points 2.2 ms, 1,681 points 11 ms, 5,041 points 30 ms.
+- The page Soft bodies runs at 60 frames a second on the reference desktop and in a browser on it. Proof: measurement on the Mac, outstanding.
 
 ## Assumptions and dependencies
 

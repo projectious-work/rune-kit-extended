@@ -16,6 +16,7 @@ The module `blocks` of `rune-kit-extended-scene`: objects become a grid of cubes
 
 - From the distance at which a block is smaller than three points of the view, people on the page Large world do not notice the change.
 - A part of 150 m with a village or a wood becomes at most 6 meshes, in about 5 ms with blocks of 3 m and 16 ms with blocks of 1.5 m. Measured on one processor core of a server.
+- The page Large world runs at 60 frames a second on the reference desktop and in a browser on it. Proof: measurement on the Mac, outstanding.
 
 ## Assumptions and dependencies
 

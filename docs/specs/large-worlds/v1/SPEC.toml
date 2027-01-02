@@ -1,8 +1,8 @@
 slug = "large-worlds"
 kind = "feature"
 version = 1
-status = "draft"
-basis = ["rune-kit-extended-architecture@v7"]
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
 roadmap = ["F-158"]
 decisions = ["ADR-0008"]
 

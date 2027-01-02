@@ -15,7 +15,7 @@ The module `regions`: which parts of the ground to load, in which grade of detai
 ## Success criteria
 
 - On the page Large world a person flies without an end, 12,000 km from zero, and sees no gap in the ground near them.
-- No frame waits long. Measured without drawing on one processor core of a server at 45 metres a second: half of all frames below 0.1 ms, the longest 25 ms, which is the time to make one part. Not measured on the Mac and in a browser; a host that loads on another thread does not have this time.
+- No frame waits long. Measured without drawing on one processor core of a server at 45 metres a second: half of all frames below 0.1 ms, the longest 25 ms, which is the time to make one part. In a browser and on the reference desktop: measurement on the Mac, outstanding. A host that loads on another thread does not have this time.
 
 ## Assumptions and dependencies
 

@@ -174,6 +174,8 @@ fn sft005_two_dimensions_have_the_same_names() {
             "{id} {shape:?}"
         );
     }
+    let rope = world.soft(&3).unwrap();
+    assert!(rope.points.iter().all(|p| p[1] < 0.15), "{rope:?}");
 }
 
 #[test]
@@ -203,6 +205,10 @@ fn sft010_impossible_bodies_are_refused_and_change_nothing() {
         "invalid_number"
     );
     assert_eq!(
+        code(world.insert_soft("a", soft().stiffness(1000.1))),
+        "invalid_number"
+    );
+    assert_eq!(
         code(world.insert_soft("a", soft().mass(-1.0))),
         "invalid_number"
     );
@@ -212,7 +218,7 @@ fn sft010_impossible_bodies_are_refused_and_change_nothing() {
     );
     assert_eq!(code(world.insert_soft("floor", soft())), "duplicate_id");
     assert_eq!(world.soft_points(), 0);
-    world.insert_soft("a", soft()).unwrap();
+    world.insert_soft("a", soft().stiffness(1000.0)).unwrap();
     assert_eq!(code(world.insert_soft("a", soft())), "duplicate_id");
     let ball = d3::Body::dynamic(d3::Shape::Ball { radius: 0.5 });
     assert_eq!(code(world.insert("a", ball)), "duplicate_id");

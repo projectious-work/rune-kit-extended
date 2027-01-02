@@ -228,3 +228,20 @@ fn lwd020_zero_moves_along_and_nothing_jumps() {
     }
     assert_eq!(origin.follow([f64::NAN; 3], 1.0), None);
 }
+
+#[test]
+fn lwd005_the_wait_stops_growing() {
+    let mut world: Regions<()> = Regions::new(Plan::new(10.0, &[0.0]).unwrap().at_once(0));
+    let here = [Viewer::at([5.0, 5.0])];
+    let mut waits = Vec::new();
+    let mut calls = 0;
+    while waits.len() < 9 {
+        calls += 1;
+        if let Some(Order::Load(part)) = world.look(&here).unwrap().pop() {
+            waits.push(calls);
+            calls = 0;
+            world.failed(part);
+        }
+    }
+    assert_eq!(waits, [1, 30, 60, 120, 240, 480, 960, 1920, 1920]);
+}

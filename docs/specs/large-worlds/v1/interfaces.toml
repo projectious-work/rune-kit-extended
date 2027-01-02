@@ -1,6 +1,6 @@
 # Interface catalog of large-worlds (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-sim"
 feature = "regions"
 
@@ -18,6 +18,35 @@ Progress = "{ ready, coarse, wanted }"
 [origin]
 Origin = "at(), local([f64; 3]) -> [f32; 3], world([f32; 3]) -> [f64; 3], follow(viewer, reach) -> Option<[f32; 3]>"
 
+[detail]
+region = "floor(place / size) along x and z; a place beyond FARTHEST counts as the border"
+corner = "number x size"
+distance = "from the place to the nearest point of the square, 0 inside it"
+grade = "the first whose reach is not below the distance; the grade that is wanted now stays while the distance is at most 1.15 x its reach, unless a finer one fits"
+wanted = "every region with a grade, by the nearest viewer; heading never makes a region wanted"
+
+[order]
+by = "the distance to the nearest viewer or to where heading leads, whichever is less; plus 2 x size if another grade of the region is there; equal ones by region x, then z"
+load = "after all Drop orders; as many as at_once leaves free, counting parts on their way that nobody wants any more"
+at_once = "8 if not set; 0 counts as 1"
+
+[handing_in]
+Drop = "the region is no longer wanted, and its content was there; it is gone from Regions"
+ready_gives = "nothing if the region was empty; what was there before if it was replaced; the content itself if the part is not on its way, its region is no longer wanted, or another grade is wanted by now and some grade is there"
+is_wanted = "true while the part is on its way and its region is wanted"
+ready = "Progress: regions whose wanted grade is there"
+coarse = "regions where another grade is there"
+wanted = "all that are wanted"
+
+[far_from_zero]
+start = "an Origin is at zero by Default"
+local = "place minus origin in 64 bits, then rounded to 32 bits"
+follow = "if a coordinate of the viewer seen from the origin is above reach, the origin moves to the viewer, each coordinate rounded to whole metres, half away from zero; gives old minus new origin, which is added to every local place; else nothing. A viewer beyond FARTHEST or no number changes nothing"
+
+[gallery]
+page = "Large world"
+keys = { "land/fly" = "Fly, or Stop while it flies", "land/turn/1" = "Turn left", "land/turn/-1" = "Turn right", "land/graded" = "Color by detail" }
+
 [limits]
 MAX_REGIONS = 10000
 MAX_VIEWERS = 256
@@ -26,3 +55,5 @@ FARTHEST = 1000000000.0
 
 [errors]
 codes = ["invalid_number", "limit_exceeded"]
+invalid_number = "Plan::new: size outside 1 to 1,000,000; reach empty, not growing from each to the next, or outside 0 to FARTHEST. look: a coordinate of a place or heading beyond FARTHEST or no number"
+limit_exceeded = "Plan::new: more than MAX_DETAILS reaches, or (ceil(2 x 1.15 x last reach / size) + 1) squared above MAX_REGIONS. look: more than MAX_VIEWERS"
