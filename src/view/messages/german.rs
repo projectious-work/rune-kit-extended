@@ -49,6 +49,8 @@ use super::ChessMessages;
 use super::ChordMessages;
 #[cfg(any(feature = "canvas", feature = "editors"))]
 use super::CommentMessages;
+#[cfg(feature = "conditions")]
+use super::ConditionMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
 #[cfg(feature = "editors")]
@@ -156,6 +158,8 @@ mod chess;
 mod chords;
 #[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
+#[cfg(feature = "conditions")]
+mod conditions;
 #[cfg(feature = "editors")]
 mod editor;
 #[cfg(feature = "export")]
@@ -279,6 +283,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CommentMessages::german())
         .with_ext(EditorMessages::german());
+    #[cfg(feature = "conditions")]
+    let kit = kit.with_ext(ConditionMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]

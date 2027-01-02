@@ -352,6 +352,11 @@ impl TestGroup {
         })
     }
 
+    /// The test with this number.
+    pub fn test(&self, number: u32) -> Option<&FieldTest> {
+        self.tests().into_iter().find(|test| test.number == number)
+    }
+
     pub(crate) fn test_mut(&mut self, number: u32) -> Option<&mut FieldTest> {
         self.parts.iter_mut().find_map(|part| match part {
             TestPart::Group(group) => group.test_mut(number),

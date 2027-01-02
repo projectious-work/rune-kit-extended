@@ -46,6 +46,8 @@ pub use action::{
 #[cfg(feature = "special-inputs")]
 pub use code::{BarcodeModules, CodeError, LinearKind, QrLevel, linear_code, qr_code};
 #[cfg(feature = "conditions")]
+pub(crate) use conditions::first_value;
+#[cfg(feature = "conditions")]
 pub use conditions::{
     Conditions, FACT_LENGTH, Fact, FactAnswer, FactField, FactKind, FieldTest, TEST_DEPTH,
     TEST_LIMIT, TestFault, TestGroup, TestOp, TestPart, TestProblem,

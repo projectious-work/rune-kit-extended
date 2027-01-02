@@ -111,6 +111,10 @@ pub use canvas_presence::CanvasPresenceMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "conditions")]
+mod conditions;
+#[cfg(feature = "conditions")]
+pub use conditions::ConditionMessages;
 #[cfg(feature = "patterns")]
 mod notation;
 #[cfg(feature = "patterns")]
