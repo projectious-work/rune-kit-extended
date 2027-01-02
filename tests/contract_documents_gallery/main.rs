@@ -230,8 +230,8 @@ fn goes_on(rt: &mut Runtime<Gallery>, page: &str) -> bool {
     let Some(([left, top, width, height], key)) = scroller(rt) else {
         return false;
     };
-    let offset = |rt: &Runtime<Gallery>| rt.scroll_offset_f64(&key).map_or(0.0, |(_, y)| y);
-    let end = rt.scroll_max_f64(&key).map_or(0.0, |(_, y)| y);
+    let offset = |rt: &Runtime<Gallery>| rt.scroll_offset_f64(&key).expect("how far it is").1;
+    let end = rt.scroll_max_f64(&key).expect("how far it goes").1;
     let before = offset(rt);
     if before >= end - 1.0 {
         return false;
@@ -267,7 +267,16 @@ fn refused(rt: &mut Runtime<Gallery>, page: Page) -> Vec<String> {
                 continue;
             }
             if !can_be_selected(rt, &text, place) {
-                refused.push(format!("{id}: {text}"));
+                // Clicks on the texts before may have moved it, or opened the page anew at its top.
+                let now = texts(rt).into_iter().find(|(words, _)| *words == text);
+                match now {
+                    Some((_, now)) if now == place || !can_be_selected(rt, &text, now) => {
+                        refused.push(format!("{id}: {text}"));
+                    }
+                    Some(_) => (),
+                    // It is tried when the walk comes to it again.
+                    None => drop(known.remove(&text)),
+                }
             }
             if rt.state.page() != page {
                 open(rt, page);
