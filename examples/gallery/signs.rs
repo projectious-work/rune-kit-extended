@@ -21,6 +21,9 @@ signs! {
     /// A person.
     PERSON "person"
         "M8 8A2.7 2.7 0 1 0 8 2.6A2.7 2.7 0 1 0 8 8ZM3 13.5C3 11 5 9.8 8 9.8C11 9.8 13 11 13 13.5"
+    /// A way that parts in two.
+    BRANCHES "branches"
+        "M2 8H6L9.5 4H13.5M6 8L9.5 12H13.5M11.8 2.3L13.5 4L11.8 5.7M11.8 10.3L13.5 12L11.8 13.7"
     /// Bars on their axes.
     ANALYSIS "analysis"
         "M2 2V14H14M5 11.5V8M8 11.5V4.5M11 11.5V6.5"

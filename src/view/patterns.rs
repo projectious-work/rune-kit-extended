@@ -26,6 +26,8 @@ mod breadcrumbs;
 ))]
 pub(in crate::view) mod columns;
 mod command_palette;
+#[cfg(feature = "conditions")]
+pub(in crate::view) mod conditions;
 mod conflict;
 mod connection;
 mod field_frame;
@@ -35,6 +37,8 @@ mod form;
 mod history;
 mod inputs;
 mod inspector;
+#[cfg(any(feature = "conditions", feature = "data-grid"))]
+pub(in crate::view) mod joined;
 mod kanban;
 mod motion;
 mod number_input;
@@ -61,6 +65,8 @@ pub use command_palette::{
 };
 #[cfg(feature = "stories")]
 pub(in crate::view) use command_palette::{command_row, panel as command_panel};
+#[cfg(feature = "conditions")]
+pub use conditions::{ConditionEditor, ConditionEditorState, ConditionEvent, condition_words};
 pub use conflict::{Conflict, ConflictChoice, ConflictEvent, ConflictList, ConflictVersion};
 pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]

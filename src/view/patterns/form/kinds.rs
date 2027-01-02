@@ -15,7 +15,7 @@ use crate::model::form::{ChoiceOption, FieldState, FieldValue, FormEvent};
 use crate::view::messages::{DateStyle, InputMessages, Locale};
 
 /// The least and most lines of a field for several lines before it scrolls.
-const LINES: (usize, usize) = (3, 8);
+pub(in crate::view::patterns) const LINES: (usize, usize) = (3, 8);
 /// The identity of the entry without a choice in the list of Rune Kit. No option can have it: the
 /// identities of options are escaped.
 const NONE: &str = "none/";
@@ -30,7 +30,7 @@ pub(super) struct Said {
 }
 
 /// The text of a date field: the day, or what is there of it, or nothing.
-fn text_of(state: &DateFieldState) -> String {
+pub(in crate::view::patterns) fn text_of(state: &DateFieldState) -> String {
     if let Some(day) = state.value() {
         return format!("{:04}-{:02}-{:02}", day.year(), day.month(), day.day());
     }
@@ -47,7 +47,7 @@ fn text_of(state: &DateFieldState) -> String {
 
 /// Shows `value` in the date field. A text that the field gave itself keeps what the user is
 /// typing.
-pub(super) fn show_date(state: &mut DateFieldState, value: &str) {
+pub(in crate::view::patterns) fn show_date(state: &mut DateFieldState, value: &str) {
     if text_of(state) == value {
         return;
     }
@@ -62,7 +62,7 @@ pub(super) fn show_date(state: &mut DateFieldState, value: &str) {
 }
 
 /// The first day of the week in the calendar.
-fn first_day(locale: &Locale) -> Weekday {
+pub(in crate::view::patterns) fn first_day(locale: &Locale) -> Weekday {
     #[cfg(feature = "planning")]
     {
         use crate::model::time::Weekday as Day;

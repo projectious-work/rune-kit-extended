@@ -33,6 +33,9 @@ workspace = true
 [features]
 default = []
 patterns = ["rune-kit/menu"]
+# Conditions on values that the host names, and rules made of them (F-171).
+conditions = ["patterns"]
+rule-editor = ["conditions", "rune/app-drag"]
 workbench = ["patterns", "rune/app-drag", "rune-kit/shell-layout"]
 data-grid = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/table"]
 charts-core = ["patterns", "dep:jiff"]
@@ -151,6 +154,7 @@ required-features = [
     "biology",
     "bibliography",
     "chords",
+    "rule-editor",
     "stories",
     "theme-projectious",
     "themes",

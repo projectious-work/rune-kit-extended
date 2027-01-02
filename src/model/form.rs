@@ -12,12 +12,16 @@
 //! An [`ActionCatalog`] checks what an agent wants to do before a user approves it
 //! (`action-approval`).
 //!
+//! [`Conditions`] are tests of values that the host names, joined by and and or (`rule-editor`).
+//!
 //! The models of the advanced inputs (`advanced-inputs`): numbers of a locale, tags, two lists, a
 //! tree and offered files.
 
 mod action;
 #[cfg(feature = "special-inputs")]
 mod code;
+#[cfg(feature = "conditions")]
+mod conditions;
 mod files;
 mod group;
 #[cfg(feature = "special-inputs")]
@@ -41,6 +45,17 @@ pub use action::{
 };
 #[cfg(feature = "special-inputs")]
 pub use code::{BarcodeModules, CodeError, LinearKind, QrLevel, linear_code, qr_code};
+#[cfg(feature = "conditions")]
+pub(crate) use conditions::first_value;
+#[cfg(feature = "rule-editor")]
+pub(crate) use conditions::free;
+#[cfg(feature = "conditions")]
+pub use conditions::{
+    Conditions, FACT_LENGTH, Fact, FactAnswer, FactField, FactKind, FieldTest, TEST_DEPTH,
+    TEST_LIMIT, TestFault, TestGroup, TestOp, TestPart, TestProblem,
+};
+#[cfg(all(feature = "rule-editor", feature = "serde"))]
+pub(crate) use conditions::{StoredPart, StoredValue};
 pub use files::{FileCheck, FileInfo, FileRefusal, FileRules};
 pub use group::{FormPart, GroupSpec, GroupState, ROW_LIMIT};
 #[cfg(feature = "special-inputs")]

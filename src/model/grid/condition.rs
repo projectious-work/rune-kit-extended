@@ -2,22 +2,13 @@
 
 use super::config::Prepared;
 use super::{CellValue, FilterSpec};
+pub use crate::model::base::Join;
 use crate::model::base::{Id, ModelError};
 
 /// The most tests that a condition may hold, so that a stored one cannot stall the plan.
 pub const CONDITION_TESTS: usize = 100;
 /// The most groups inside each other, the outermost included.
 pub const CONDITION_DEPTH: usize = 5;
-
-/// How the parts of a group come together.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Join {
-    /// Every part has to hold.
-    #[default]
-    All,
-    /// One part is enough.
-    Any,
-}
 
 /// A test of one column, or a group of conditions.
 #[derive(Clone, Debug, PartialEq)]

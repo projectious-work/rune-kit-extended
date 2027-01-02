@@ -7,7 +7,7 @@ use super::pages::Page;
 use super::{
     Gallery, access, algorithms, approval, charts, chemistry, chess, chords, compare, delivery,
     diagrams, entries, export, formula_input, formulas, inputs, inspector, layout, live_demo, maps,
-    motion, overview, patterns, references, shares, space, special, spreadsheet, statistics,
+    motion, overview, patterns, references, rules, shares, space, special, spreadsheet, statistics,
     trends, versions, video_view, viewers,
 };
 
@@ -310,6 +310,12 @@ examples! {
     approvals, APPROVALS: [example("proposal", "A proposal", approval::view)]
 }
 examples! {
+    rules, RULES: [
+    example("rule", "A rule", rules::rule),
+    example("rule-customers", "Conditions alone", rules::customers),
+]
+}
+examples! {
     versions, VERSIONS: [
     example("document-versions", "A document", versions::document),
     example("record-versions", "A record", versions::record),
@@ -372,6 +378,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Commands => COMMANDS,
         Page::States => STATES,
         Page::Approvals => APPROVALS,
+        Page::Rules => RULES,
         Page::Versions => VERSIONS,
         Page::Sparklines => SPARKLINES,
         Page::Charts => CHARTS,
