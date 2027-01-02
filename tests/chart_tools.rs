@@ -576,3 +576,22 @@ fn a_title_without_room_stands_above_its_buttons() {
     let [_, bar, ..] = stage.rect("chart/toolbar");
     assert!(title + high <= bar + 0.5, "{title} {high} {bar}");
 }
+
+/// A note goes on in the next line before it reaches the button that deletes it.
+#[test]
+fn a_long_note_wraps_beside_its_button() {
+    let mut state = state();
+    let words = "The newsletter went to all customers of the shop. ".repeat(4);
+    state.set_notes(vec![note("a", 3.0, &words)]).unwrap();
+    let mut stage = page(state);
+    stage.resize((300, 420));
+    for _ in 0..8 {
+        stage.settle();
+    }
+    let [left, _, wide, high] = stage.rect("chart/notes/a/text");
+    let [button, ..] = stage.rect("chart/notes/a/delete");
+    assert!(
+        left + wide <= button + 0.5 && high > 30.0,
+        "{left} {wide} {button} {high}"
+    );
+}
