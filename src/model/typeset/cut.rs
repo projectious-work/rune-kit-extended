@@ -126,11 +126,20 @@ impl Region {
 
     /// What lies in both areas.
     pub fn within(&self, cut: &Region) -> Region {
+        self.combined(cut, false).unwrap_or_else(|| self.clone())
+    }
+
+    /// The part of this area that lies outside the other one; nothing if both have too many edges.
+    pub fn without(&self, cut: &Region) -> Option<Region> {
+        self.combined(cut, true)
+    }
+
+    fn combined(&self, cut: &Region, outside: bool) -> Option<Region> {
         let mut edges = Vec::new();
         self.edges(false, &mut edges);
         cut.edges(true, &mut edges);
         if edges.len() > MOST_EDGES {
-            return self.clone();
+            return None;
         }
         edges.sort_by(|a, b| a.top[1].total_cmp(&b.top[1]));
         let mut heights: Vec<f64> = edges.iter().flat_map(|e| [e.top[1], e.bottom[1]]).collect();
@@ -138,6 +147,7 @@ impl Region {
         heights.dedup();
         let mut run = Run {
             odd: [self.even_odd, cut.even_odd],
+            outside,
             open: Vec::new(),
             done: Vec::new(),
         };
@@ -156,10 +166,10 @@ impl Region {
         }
         run.done.extend(run.open.drain(..).map(Open::closed));
         run.done.retain(|part| part.len() > 2);
-        Region {
+        Some(Region {
             parts: run.done,
             even_odd: false,
-        }
+        })
     }
 }
 
@@ -198,6 +208,8 @@ fn strips(row: &mut [&Edge], from: f64, to: f64) -> Vec<[f64; 2]> {
 
 struct Run {
     odd: [bool; 2],
+    /// What lies outside the second area counts.
+    outside: bool,
     open: Vec<Open>,
     done: Vec<Vec<Point>>,
 }
@@ -211,13 +223,14 @@ impl Run {
         let mut open = Vec::new();
         for edge in row.iter() {
             turns[usize::from(edge.cuts)] += edge.turn;
-            let inside = (0..2).all(|i| {
+            let [inner, cut] = [0, 1].map(|i| {
                 if self.odd[i] {
                     turns[i] % 2 != 0
                 } else {
                     turns[i] != 0
                 }
             });
+            let inside = inner && cut != self.outside;
             match (left, inside) {
                 (None, true) => left = Some(edge),
                 (Some(start), false) => {

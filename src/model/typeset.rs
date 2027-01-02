@@ -7,6 +7,8 @@
 pub use rune_kit_extended_tex as engine;
 
 mod cut;
+mod mask;
+mod mixing;
 mod outline;
 mod sheet;
 #[cfg(test)]

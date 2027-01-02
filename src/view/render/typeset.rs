@@ -104,7 +104,7 @@ fn style(pen: &Pen, scale: f64) -> StrokeStyle {
 }
 
 fn layers(sheet: &Sheet, scale: f64) -> Rc<[Layer]> {
-    let mut letters: HashMap<((usize, u8), [u64; 4]), DiagramPathSpec> = HashMap::new();
+    let mut letters: HashMap<((usize, u16), [u64; 4]), DiagramPathSpec> = HashMap::new();
     let mut out = Vec::new();
     let mut shape = Shape::new();
     for (i, mark) in sheet.marks.iter().enumerate() {

@@ -149,6 +149,47 @@ pub(crate) fn own_text(name: &str) -> Option<String> {
     char::from_u32(code).map(|c| c.to_string())
 }
 
+/// The Latin Modern font that looks like one of the European Computer Modern fonts, such as
+/// `ecrm1000`. These have outlines only if cm-super is installed; the widths stay their own.
+fn stand_in(name: &str) -> Option<String> {
+    let (head, rest) = name.split_at_checked(2)?;
+    let head = match head {
+        "ec" => "ec",
+        "tc" => "ts1",
+        _ => return None,
+    };
+    let (kind, size) = rest.split_at_checked(2)?;
+    let size = f64::from(size.parse::<u16>().ok()?) / 100.0;
+    let (kind, sizes): (_, &[u8]) = match kind {
+        "rm" => ("r", &[5, 6, 7, 8, 9, 10, 12, 17]),
+        "bx" => ("bx", &[5, 6, 7, 8, 9, 10, 12]),
+        "ti" => ("ri", &[7, 8, 9, 10, 12]),
+        "sl" => ("ro", &[8, 9, 10, 12, 17]),
+        "ss" => ("ss", &[8, 9, 10, 12, 17]),
+        "si" => ("sso", &[8, 9, 10, 12, 17]),
+        "tt" => ("tt", &[8, 9, 10, 12]),
+        "rb" => ("b", &[10]),
+        "bi" => ("bxi", &[10]),
+        "bl" => ("bxo", &[10]),
+        "cc" => ("csc", &[10]),
+        "sc" => ("csco", &[10]),
+        "sx" => ("ssbx", &[10]),
+        "so" => ("ssbo", &[10]),
+        "it" => ("tti", &[10]),
+        "st" => ("tto", &[10]),
+        "tc" => ("tcsc", &[10]),
+        "vt" => ("vtt", &[10]),
+        "ui" => ("u", &[10]),
+        _ => return None,
+    };
+    let far = |n: u8| (f64::from(n) - size).abs();
+    let near = sizes
+        .iter()
+        .copied()
+        .min_by(|a, b| far(*a).total_cmp(&far(*b)))?;
+    Some(format!("{head}-lm{kind}{near}"))
+}
+
 impl Machine<'_> {
     /// Draws a letter with its origin at a place in points; `wide` stretches it.
     pub fn draw_letter(&mut self, steps: &mut Vec<Step>, id: FontId, code: u8, at: [f64; 2]) {
@@ -304,14 +345,18 @@ impl Machine<'_> {
         self.read_maps();
         let entry = self.letters.map.as_ref().and_then(|m| m.get(name)).cloned();
         let is_virtual = entry.is_none() && deep < NESTED;
-        let source = is_virtual
+        let parts = is_virtual
             .then(|| self.host.read(&format!("{name}.vf")))
             .flatten()
-            .and_then(|content| self.read_virtual(&content, deep))
-            .map_or_else(
-                || Source::Face(self.new_face(name, entry.as_ref())),
-                |v| Source::Virtual(Rc::new(v)),
-            );
+            .and_then(|content| self.read_virtual(&content, deep));
+        let source = match parts {
+            Some(v) => Source::Virtual(Rc::new(v)),
+            None => {
+                let map = self.letters.map.as_ref();
+                let entry = entry.or_else(|| map?.get(&stand_in(name)?).cloned());
+                Source::Face(self.new_face(name, entry.as_ref()))
+            }
+        };
         let kept = source.clone();
         self.letters.by_name.insert(name.to_string(), kept);
         source
@@ -533,6 +578,16 @@ mod tests {
         assert_eq!(entry.encoding.as_deref(), Some("8r.enc"));
         assert_eq!(entry.file.as_deref(), Some("utmr8a.pfb"));
         assert_eq!(read_line("% nothing"), None);
+    }
+
+    #[test]
+    fn fonts_without_outlines_get_their_relative() {
+        let name = |n| super::stand_in(n).unwrap_or_default();
+        assert_eq!(name("ecrm1095"), "ec-lmr10");
+        assert_eq!(name("ecbx2488"), "ec-lmbx12");
+        assert_eq!(name("tctt0900"), "ts1-lmtt9");
+        assert_eq!(name("ecrm"), "");
+        assert_eq!(name("cmr10"), "");
     }
 
     #[test]
