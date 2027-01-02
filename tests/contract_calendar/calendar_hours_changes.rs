@@ -8,8 +8,8 @@ use rune_kit_extended::rune::{Key, Runtime};
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleProposal};
 
 use crate::bench::{
-    day_text, drag, hold, letter, mark, middle, name, press_on, said, shows,
-    shows_mark, texts, use_control,
+    day_text, drag, hold, letter, mark, middle, name, press_on, said, shows, shows_mark, texts,
+    use_control,
 };
 use crate::desk::{
     Desk, MONDAY, THURSDAY, TUESDAY, WEDNESDAY, card, cards, choose, days, open, open_phone, slot,
@@ -66,7 +66,9 @@ fn chr003_the_time_of_day_stays_when_the_clocks_change() {
     press(&mut rt, Key::Enter);
     let after = only(&rt).change.after;
     assert_eq!(after, times("2026-03-29", 600, 660));
-    let When::Times { start, end } = after else { unreachable!() };
+    let When::Times { start, end } = after else {
+        unreachable!()
+    };
     assert_eq!(start, crate::bench::instant("2026-03-29T08:00:00Z"));
     assert_eq!(end.millis() - start.millis(), 3_600_000);
 }
@@ -99,7 +101,11 @@ fn chr030_a_drag_gives_one_proposal_and_changes_nothing() {
     let there = card(&rt, "#One");
     assert_eq!(there.rect, before.0);
     let waits = [mark("waiting"), mark("is_waiting")];
-    assert!(waits.iter().any(|w| name(&there).contains(w)), "{}", name(&there));
+    assert!(
+        waits.iter().any(|w| name(&there).contains(w)),
+        "{}",
+        name(&there)
+    );
     assert_eq!(rt.state.state.proposals().len(), 1);
 
     assert_eq!(rt.state.state.accept(proposal.number), Applied::Accepted);
@@ -116,7 +122,10 @@ fn chr030_a_refusal_shows_its_reason() {
     drag_by(&mut rt, "#One", 1.0, 0.0);
     let number = only(&rt).number;
     let other = number.wrapping_add(7);
-    assert_eq!(rt.state.state.reject(other, "no such thing"), Applied::Stale);
+    assert_eq!(
+        rt.state.state.reject(other, "no such thing"),
+        Applied::Stale
+    );
     assert_eq!(rt.state.state.proposals().len(), 1);
     let answer = rt.state.state.reject(number, "The room is closed");
     assert_eq!(answer, Applied::Accepted);
@@ -174,7 +183,11 @@ fn chr038_the_start_changes_and_the_end_stays() {
         let mut rt = open(one());
         choose(&mut rt, "#One");
         drag_end(&mut rt, "#One", true, by);
-        assert_eq!(only(&rt).change.after, times(TUESDAY, start, 660), "by {by}");
+        assert_eq!(
+            only(&rt).change.after,
+            times(TUESDAY, start, 660),
+            "by {by}"
+        );
     }
     let mut rt = open(one());
     choose(&mut rt, "#One");
@@ -238,7 +251,10 @@ fn chr033_keys_do_all_that_a_drag_does() {
             assert!(words.contains(part), "{words:?} lacks {part}");
         }
         let shown = texts(&rt);
-        assert!(shown.iter().any(|t| t.contains(start) && t.contains(end)), "{shown:#?}");
+        assert!(
+            shown.iter().any(|t| t.contains(start) && t.contains(end)),
+            "{shown:#?}"
+        );
         assert!(rt.state.proposals().is_empty());
     }
     press(&mut rt, Key::Enter);
@@ -345,7 +361,8 @@ fn chr036_a_change_names_what_needs_the_same_resource() {
     press(&mut rt, Key::Right);
     let named = |title: &str| {
         let all = texts(&rt).into_iter();
-        all.filter(|t| t.contains(title) && t.contains("[09:00]")).count()
+        all.filter(|t| t.contains(title) && t.contains("[09:00]"))
+            .count()
     };
     let beside = said_or_shown(&rt, "#Taken");
     assert!(named("#Taken") > 0 || beside, "{:#?}", texts(&rt));
@@ -356,7 +373,8 @@ fn chr036_a_change_names_what_needs_the_same_resource() {
 /// The view shows this title in a text that is not the appointment itself: without its own time.
 fn said_or_shown(rt: &Runtime<Desk>, title: &str) -> bool {
     let all = texts(rt).into_iter().filter(|t| t.contains(title));
-    all.into_iter().any(|t| t.trim() != title && !t.contains("[10:00]"))
+    all.into_iter()
+        .any(|t| t.trim() != title && !t.contains("[10:00]"))
 }
 
 fn with(rt: &Runtime<Desk>, change: impl Fn(Appointment) -> Option<Appointment>) -> Schedule {
@@ -368,10 +386,12 @@ fn with(rt: &Runtime<Desk>, change: impl Fn(Appointment) -> Option<Appointment>)
 /// with a message; any other leaves it.
 #[test]
 fn chr037_a_new_schedule_ends_the_change_only_where_it_concerns_it() {
-    let desk = || week(vec![
-        timed("a", "#One", TUESDAY, 540, 660),
-        timed("b", "#Two", THURSDAY, 540, 660),
-    ]);
+    let desk = || {
+        week(vec![
+            timed("a", "#One", TUESDAY, 540, 660),
+            timed("b", "#Two", THURSDAY, 540, 660),
+        ])
+    };
     let begin = || {
         let mut rt = open(desk());
         choose(&mut rt, "#One");
@@ -423,5 +443,11 @@ fn chr_j3_an_accepted_change_stands_at_its_new_time() {
     let x = middle(there.rect).0;
     assert!(x > column[0] && x < column[0] + column[2]);
     assert!(name(&there).contains("[10:00]") && name(&there).contains("[12:00]"));
-    assert_eq!(cards(&rt, "#One").len(), cards(&rt, "#One").iter().filter(|c| name(c).contains("[10:00]")).count());
+    assert_eq!(
+        cards(&rt, "#One").len(),
+        cards(&rt, "#One")
+            .iter()
+            .filter(|c| name(c).contains("[10:00]"))
+            .count()
+    );
 }

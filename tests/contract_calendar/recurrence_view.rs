@@ -6,13 +6,16 @@ use rune_kit_extended::rune::{Cx, El, ElementInfo, Env, Key, Runtime, col};
 use rune_kit_extended::view::schedule::{RepeatField, ScheduleEvent, ScheduleMode, rule_text};
 
 use crate::bench::{
-    control, day, day_text, is_seen, later, middle, name, named, press_at, press_on, said,
-    shows, shows_mark, texts, use_control,
+    control, day, day_text, is_seen, later, middle, name, named, press_at, press_on, said, shows,
+    shows_mark, texts, use_control,
 };
 use crate::desk::{Desk, MONDAY, TUESDAY, WEDNESDAY, card, cards, daily, kit, open, timed};
 use crate::support::{press, settle};
 
-fn in_mode(mode: ScheduleMode, appointments: Vec<rune_kit_extended::model::schedule::Appointment>) -> Desk {
+fn in_mode(
+    mode: ScheduleMode,
+    appointments: Vec<rune_kit_extended::model::schedule::Appointment>,
+) -> Desk {
     let mut desk = Desk::new(appointments);
     desk.state.set_mode(mode);
     desk
@@ -24,13 +27,16 @@ fn in_mode(mode: ScheduleMode, appointments: Vec<rune_kit_extended::model::sched
 fn rec020_an_agenda_lists_four_weeks_by_start() {
     let end = later(day(TUESDAY), 27).to_string();
     let after = later(day(TUESDAY), 28).to_string();
-    let rt = open(in_mode(ScheduleMode::Agenda, vec![
-        timed("c", "#Third", WEDNESDAY, 480, 540),
-        timed("b", "#Second", TUESDAY, 660, 720),
-        timed("a", "#First", TUESDAY, 540, 600),
-        timed("z", "#Last", &end, 540, 600),
-        timed("n", "#After", &after, 540, 600),
-    ]));
+    let rt = open(in_mode(
+        ScheduleMode::Agenda,
+        vec![
+            timed("c", "#Third", WEDNESDAY, 480, 540),
+            timed("b", "#Second", TUESDAY, 660, 720),
+            timed("a", "#First", TUESDAY, 540, 600),
+            timed("z", "#Last", &end, 540, 600),
+            timed("n", "#After", &after, 540, 600),
+        ],
+    ));
     let tops: Vec<_> = ["#First", "#Second", "#Third", "#Last"]
         .iter()
         .map(|title| card(&rt, title).rect[1])
@@ -40,7 +46,8 @@ fn rec020_an_agenda_lists_four_weeks_by_start() {
     let heads = |date: &str| {
         let words = day_text(day(date));
         let all = rt.elements().into_iter().filter(is_seen);
-        all.filter(|e| e.text.as_deref().is_some_and(|t| t.contains(&words))).count()
+        all.filter(|e| e.text.as_deref().is_some_and(|t| t.contains(&words)))
+            .count()
     };
     // The days shown may stand above the list too, with Tuesday as the first of them.
     assert!((1..=2).contains(&heads(TUESDAY)), "{:#?}", texts(&rt));
@@ -52,7 +59,13 @@ fn rec020_an_agenda_lists_four_weeks_by_start() {
 fn rec020_the_keys_go_through_the_agenda() {
     let many = (0..60).map(|n| {
         let date = later(day(TUESDAY), n / 3).to_string();
-        timed(&format!("a{n:02}"), &format!("#Nr{n:02}"), &date, 540 + 60 * (n % 3), 570 + 60 * (n % 3))
+        timed(
+            &format!("a{n:02}"),
+            &format!("#Nr{n:02}"),
+            &date,
+            540 + 60 * (n % 3),
+            570 + 60 * (n % 3),
+        )
     });
     let mut rt = open(in_mode(ScheduleMode::Agenda, many.collect()));
     let first = card(&rt, "#Nr00");
@@ -60,10 +73,18 @@ fn rec020_the_keys_go_through_the_agenda() {
     for n in 1..60 {
         rt.take_announcements();
         press(&mut rt, Key::Down);
-        assert!(said(&mut rt).contains(&format!("#Nr{n:02}")), "the step to {n}");
+        assert!(
+            said(&mut rt).contains(&format!("#Nr{n:02}")),
+            "the step to {n}"
+        );
     }
     let last = card(&rt, "#Nr59");
-    assert!(last.visible[3] > last.rect[3] * 0.9, "{:?} of {:?}", last.visible, last.rect);
+    assert!(
+        last.visible[3] > last.rect[3] * 0.9,
+        "{:?} of {:?}",
+        last.visible,
+        last.rect
+    );
     press(&mut rt, Key::Up);
     assert!(said(&mut rt).contains("#Nr58"));
 }
@@ -73,7 +94,10 @@ fn rec020_the_keys_go_through_the_agenda() {
 fn rec021_an_empty_agenda_says_so() {
     let empty = open(in_mode(ScheduleMode::Agenda, vec![]));
     assert!(shows_mark(&empty, &["nothing"]), "{:#?}", texts(&empty));
-    let full = open(in_mode(ScheduleMode::Agenda, vec![timed("a", "#A", TUESDAY, 540, 600)]));
+    let full = open(in_mode(
+        ScheduleMode::Agenda,
+        vec![timed("a", "#A", TUESDAY, 540, 600)],
+    ));
     assert!(!shows_mark(&full, &["nothing"]));
 }
 
@@ -88,7 +112,9 @@ fn rec022_pages_follow_each_other_without_a_gap() {
         in_mode(ScheduleMode::Agenda, all.collect())
     };
     let shown = |rt: &Runtime<Desk>| -> Vec<usize> {
-        (0..84).filter(|n| !cards(rt, &format!("#Nr{n:02}")).is_empty()).collect()
+        (0..84)
+            .filter(|n| !cards(rt, &format!("#Nr{n:02}")).is_empty())
+            .collect()
     };
     for by_key in [true, false] {
         let mut rt = open(many());
@@ -130,13 +156,21 @@ fn rec023_a_year_counts_and_opens_its_days() {
     for n in 0..365 {
         let date = later(first, n);
         let days = of_day(&rt, date);
-        assert_eq!(days.len(), 1, "{date}: {:?}", days.iter().map(name).collect::<Vec<_>>());
+        assert_eq!(
+            days.len(),
+            1,
+            "{date}: {:?}",
+            days.iter().map(name).collect::<Vec<_>>()
+        );
     }
     assert!(of_day(&rt, day("2025-12-31")).is_empty());
     let one = |rt: &Runtime<Desk>, date: &str| of_day(rt, day(date)).remove(0);
     let number = |words: &str| {
-        let rest = words.split('>').nth(1).unwrap_or("").to_owned() + words.split('<').next().unwrap();
-        rest.chars().filter(char::is_ascii_digit).collect::<String>()
+        let rest =
+            words.split('>').nth(1).unwrap_or("").to_owned() + words.split('<').next().unwrap();
+        rest.chars()
+            .filter(char::is_ascii_digit)
+            .collect::<String>()
     };
     assert_eq!(number(name(&one(&rt, WEDNESDAY))), "5");
     assert_eq!(number(name(&one(&rt, TUESDAY))), "1");
@@ -153,7 +187,10 @@ fn rec023_a_year_counts_and_opens_its_days() {
 /// an agenda.
 #[test]
 fn rec020_enter_opens() {
-    let mut rt = open(in_mode(ScheduleMode::Agenda, vec![timed("a", "#A", TUESDAY, 540, 600)]));
+    let mut rt = open(in_mode(
+        ScheduleMode::Agenda,
+        vec![timed("a", "#A", TUESDAY, 540, 600)],
+    ));
     let there = card(&rt, "#A");
     press_on(&mut rt, &there);
     rt.state.events.clear();
@@ -183,7 +220,12 @@ fn field_view(field: &Field, _: &mut Cx<Field>) -> El {
 }
 
 fn open_field(rule: Option<Rule>, date: &str) -> Runtime<Field> {
-    let state = Field { rule, date: day(date), disabled: false, reported: Vec::new() };
+    let state = Field {
+        rule,
+        date: day(date),
+        disabled: false,
+        reported: Vec::new(),
+    };
     let mut rt = Runtime::new(state, field_view, (900.0, 900.0), Env::new(false, 1.0));
     settle(&mut rt);
     rt
@@ -192,7 +234,8 @@ fn open_field(rule: Option<Rule>, date: &str) -> Runtime<Field> {
 /// The buttons of the field that can be pressed.
 fn buttons(rt: &Runtime<Field>) -> Vec<ElementInfo> {
     let all = rt.elements().into_iter();
-    all.filter(|e| is_seen(e) && !e.disabled && e.focusable).collect()
+    all.filter(|e| is_seen(e) && !e.disabled && e.focusable)
+        .collect()
 }
 
 fn frequency(rt: &mut Runtime<Field>, field: &str) {
@@ -253,7 +296,9 @@ fn rec031_every_rule_that_is_reported_is_valid() {
             None,
             Some(daily().ends(Ends::After(1))),
             Some(Rule::new(Repeats::Weekly(vec![date.weekday()]))),
-            Some(Rule::new(Repeats::MonthlyOnDay(u8::try_from(number).unwrap()))),
+            Some(Rule::new(Repeats::MonthlyOnDay(
+                u8::try_from(number).unwrap(),
+            ))),
             Some(Rule::new(Repeats::Yearly).ends(Ends::On(date))),
         ];
         for start in starts {
@@ -308,9 +353,14 @@ fn rec032_the_last_date_goes_by_steps_of_the_rule() {
 fn rec033_the_rule_is_said_as_a_sentence() {
     let both = vec![Weekday::Tuesday, Weekday::Thursday];
     let rules = [
-        Rule::new(Repeats::Weekly(both)).every(2).ends(Ends::After(11)),
+        Rule::new(Repeats::Weekly(both))
+            .every(2)
+            .ends(Ends::After(11)),
         daily().ends(Ends::On(day("2026-04-01"))),
-        Rule::new(Repeats::MonthlyOn { nth: 1, weekday: Weekday::Tuesday }),
+        Rule::new(Repeats::MonthlyOn {
+            nth: 1,
+            weekday: Weekday::Tuesday,
+        }),
     ];
     let mut sentences = Vec::new();
     for rule in rules {
@@ -320,7 +370,11 @@ fn rec033_the_rule_is_said_as_a_sentence() {
         assert!(shows(&rt, &sentence), "{sentence:?} in {:#?}", texts(&rt));
         sentences.push(sentence);
     }
-    assert!(sentences[0].contains('2') && sentences[0].contains("11"), "{}", sentences[0]);
+    assert!(
+        sentences[0].contains('2') && sentences[0].contains("11"),
+        "{}",
+        sentences[0]
+    );
     assert!(sentences[1].contains("<2026-04-01>"), "{}", sentences[1]);
     sentences.dedup();
     assert_eq!(sentences.len(), 3);
@@ -334,7 +388,12 @@ fn rec034_a_disabled_field_reports_nothing() {
     rt.state.disabled = true;
     settle(&mut rt);
     assert!(shows(&rt, &rule_text(&rule, &kit(false), day_text)));
-    let places: Vec<_> = rt.elements().iter().filter(|e| is_seen(e)).map(|e| middle(e.visible)).collect();
+    let places: Vec<_> = rt
+        .elements()
+        .iter()
+        .filter(|e| is_seen(e))
+        .map(|e| middle(e.visible))
+        .collect();
     for place in places {
         press_at(&mut rt, place);
         press(&mut rt, Key::Right);

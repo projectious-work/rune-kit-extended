@@ -2,7 +2,7 @@
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::schedule::{
-    Appointment, MOST_FOUND, Schedule, ScheduleChange, ScheduleError, OccurrenceId, When, pack,
+    Appointment, MOST_FOUND, OccurrenceId, Schedule, ScheduleChange, ScheduleError, When, pack,
 };
 use rune_kit_extended::model::time::Zone;
 
@@ -86,7 +86,12 @@ fn chr002_a_day_that_is_only_touched_does_not_count() {
     assert_eq!(on(&schedule, WEDNESDAY, &berlin()), ["fair"]);
     for zone in ["Pacific/Auckland", "America/Los_Angeles"] {
         let zone = Zone::new(zone).unwrap();
-        for (date, there) in [(MONDAY, false), (TUESDAY, true), (WEDNESDAY, true), ("2026-03-05", false)] {
+        for (date, there) in [
+            (MONDAY, false),
+            (TUESDAY, true),
+            (WEDNESDAY, true),
+            ("2026-03-05", false),
+        ] {
             let found = on(&schedule, date, &zone).contains(&"fair".to_owned());
             assert_eq!(found, there, "{date}");
         }
@@ -167,7 +172,12 @@ fn chr036_conflicts_are_those_of_the_same_resource_and_time() {
     ])
     .unwrap();
     let held = OccurrenceId::single("held");
-    let found = schedule.conflicts(&Id::new("room"), &times(TUESDAY, 540, 630), Some(&held), &berlin());
+    let found = schedule.conflicts(
+        &Id::new("room"),
+        &times(TUESDAY, 540, 630),
+        Some(&held),
+        &berlin(),
+    );
     let ids: Vec<_> = found.iter().map(|o| o.id.clone()).collect();
     assert_eq!(ids, [OccurrenceId::single("same")]);
 }
@@ -191,7 +201,11 @@ fn chr_quality_titles_and_dates_at_the_ends_do_no_harm() {
         let rt = open(desk);
         assert_eq!(rt.state.state.date(), Some(date));
         let first = date.day_number();
-        let found = rt.state.state.schedule().within([first, first + 1], &berlin());
+        let found = rt
+            .state
+            .state
+            .schedule()
+            .within([first, first + 1], &berlin());
         assert_eq!(found.occurrences.len(), 3);
     }
 }

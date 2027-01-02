@@ -68,7 +68,10 @@ fn view(house: &House, _: &mut Cx<House>) -> El {
     if let Some(now) = house.now {
         view = view.now(now);
     }
-    col().w_full().h_full().child(view.build(house, &kit(house.plain)))
+    col()
+        .w_full()
+        .h_full()
+        .child(view.build(house, &kit(house.plain)))
 }
 
 fn open(house: House) -> Runtime<House> {
@@ -89,12 +92,16 @@ fn open_phone(mut house: House) -> Runtime<House> {
 fn head(rt: &Runtime<House>, resource: &str) -> ElementInfo {
     let all = rt.elements().into_iter().filter(is_seen);
     let mut all = all.filter(|e| e.text.as_deref().is_some_and(|t| t.contains(resource)));
-    all.next().unwrap_or_else(|| panic!("no {resource} in {:#?}", texts(rt)))
+    all.next()
+        .unwrap_or_else(|| panic!("no {resource} in {:#?}", texts(rt)))
 }
 
 /// The bookings with this title, one part for each row in which it stands, from top to bottom.
 fn cards(rt: &Runtime<House>, title: &str) -> Vec<ElementInfo> {
-    let mut all: Vec<_> = named(rt, &[title, "["]).into_iter().filter(|e| e.rect[2] > 0.0).collect();
+    let mut all: Vec<_> = named(rt, &[title, "["])
+        .into_iter()
+        .filter(|e| e.rect[2] > 0.0)
+        .collect();
     all.sort_by(|a, b| (b.rect[2] * b.rect[3]).total_cmp(&(a.rect[2] * a.rect[3])));
     let mut kept: Vec<ElementInfo> = Vec::new();
     for one in all {
@@ -123,11 +130,18 @@ fn slot(rt: &Runtime<House>, resource: &str, minute: u16) -> ElementInfo {
     let time = time_text(minute);
     let begins = |e: &ElementInfo| {
         let words = name(e);
-        !words.contains('#') && words.find('[').is_some_and(|at| words[at..].starts_with(&time))
+        !words.contains('#')
+            && words
+                .find('[')
+                .is_some_and(|at| words[at..].starts_with(&time))
     };
-    let all = rt.elements().into_iter().filter(|e| e.role != "text" && begins(e));
+    let all = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.role != "text" && begins(e));
     let mut all = all.filter(|e| e.rect[1] <= y && y <= e.rect[1] + e.rect[3]);
-    all.next().unwrap_or_else(|| panic!("no slot {resource} {time} in {:#?}", texts(rt)))
+    all.next()
+        .unwrap_or_else(|| panic!("no slot {resource} {time} in {:#?}", texts(rt)))
 }
 
 fn proposals(rt: &Runtime<House>) -> Vec<ScheduleProposal> {
@@ -177,7 +191,9 @@ fn rsc001_bookings_conflict_if_they_share_time() {
     ])
     .unwrap();
     let count = |resource: &str, when, zone: &Zone| {
-        schedule.conflicts(&Id::new(resource), &when, None, zone).len()
+        schedule
+            .conflicts(&Id::new(resource), &when, None, zone)
+            .len()
     };
     let here = berlin();
     assert_eq!(count("a", times(TUESDAY, 659, 700), &here), 1);
@@ -200,13 +216,23 @@ fn rsc010_rows_and_bookings() {
     assert!(shows(&rt, "200 seats") && shows(&rt, "20 seats"));
     let parts = cards(&rt, "#Talk");
     assert_eq!(parts.len(), 2);
-    let (from, to) = (slot(&rt, "%Aula", 600).rect[0], slot(&rt, "%Aula", 720).rect[0]);
+    let (from, to) = (
+        slot(&rt, "%Aula", 600).rect[0],
+        slot(&rt, "%Aula", 720).rect[0],
+    );
     for (part, resource) in parts.iter().zip(["%Aula", "%Cellar"]) {
         let [x, y, w, h] = part.rect;
-        assert!((x - from).abs() < 4.0 && (x + w - to).abs() < 4.0, "{:?}", part.rect);
+        assert!(
+            (x - from).abs() < 4.0 && (x + w - to).abs() < 4.0,
+            "{:?}",
+            part.rect
+        );
         let row = middle(head(&rt, resource).rect).1;
         let row_part = slot(&rt, resource, 600).rect;
-        assert!(y >= row_part[1] - 1.0 && y + h <= row_part[1] + row_part[3] + 1.0, "{row}");
+        assert!(
+            y >= row_part[1] - 1.0 && y + h <= row_part[1] + row_part[3] + 1.0,
+            "{row}"
+        );
     }
 }
 
@@ -273,9 +299,8 @@ fn rsc013_overlaps_are_marked_and_counted() {
     let counts = ["conflicts", "overlaps", "times_over", "count"];
     let says = |rt: &Runtime<House>| {
         let all = texts(rt).into_iter().filter(|t| !t.contains('#'));
-        all.into_iter().any(|t| {
-            counts.iter().any(|c| t.contains(&format!("~{c}~"))) && t.contains(['1', '2'])
-        })
+        all.into_iter()
+            .any(|t| counts.iter().any(|c| t.contains(&format!("~{c}~"))) && t.contains(['1', '2']))
     };
     assert!(says(&rt), "{:#?}", texts(&rt));
 }
@@ -297,7 +322,7 @@ fn rsc014_closed_hours_are_another_ground_and_said() {
             let [left, top, w, h] = e.rect;
             x > left && x < left + w && y > top && y < top + h
         });
-        all.filter_map(|e| e.effective_fill).last()
+        all.filter_map(|e| e.effective_fill).next_back()
     };
     let (a, b) = (middle(closed.rect), middle(open_slot.rect));
     assert_ne!(ground(a.0, a.1), ground(b.0, b.1));
@@ -310,7 +335,11 @@ fn rsc015_the_keys_go_through_times_resources_and_bookings() {
     let mut rt = open(two());
     stand_at(&mut rt, "%Aula", 540);
     press(&mut rt, Key::Down);
-    let moved = BookingEvent::CursorMoved { resource: Id::new("b"), date: day(TUESDAY), minute: 540 };
+    let moved = BookingEvent::CursorMoved {
+        resource: Id::new("b"),
+        date: day(TUESDAY),
+        minute: 540,
+    };
     assert_eq!(rt.state.events.last(), Some(&moved));
     assert_eq!(rt.state.state.resource(), Some(&Id::new("b")));
     assert!(said(&mut rt).contains("%Bistro"));
@@ -318,7 +347,10 @@ fn rsc015_the_keys_go_through_times_resources_and_bookings() {
     let next = slot_after(&rt);
     assert!(next > 540);
     let words = said(&mut rt);
-    assert!(words.contains("%Bistro") && words.contains(&time_text(next)), "{words:?}");
+    assert!(
+        words.contains("%Bistro") && words.contains(&time_text(next)),
+        "{words:?}"
+    );
     press(&mut rt, Key::Left);
     assert_eq!(slot_after(&rt), 540);
     letter(&mut rt, "n");
@@ -378,7 +410,11 @@ fn rsc016_a_free_slot_asks_for_a_booking() {
 #[test]
 fn rsc017_without_resources_the_view_says_so() {
     let empty = open(house(vec![], vec![]));
-    assert!(shows_mark(&empty, &["no_resources"]), "{:#?}", texts(&empty));
+    assert!(
+        shows_mark(&empty, &["no_resources"]),
+        "{:#?}",
+        texts(&empty)
+    );
     assert!(!shows_mark(&open(two()), &["no_resources"]));
 }
 
@@ -400,7 +436,8 @@ fn rsc018_zoom_pages_and_today() {
     assert_eq!(rt.state.state.zoom(), BookingZoom::Week);
     let changes = |rt: &Runtime<House>| {
         let all = rt.state.events.iter();
-        all.filter(|e| **e == BookingEvent::ZoomChanged(BookingZoom::Week)).count()
+        all.filter(|e| **e == BookingEvent::ZoomChanged(BookingZoom::Week))
+            .count()
     };
     assert_eq!(changes(&rt), 1);
     use_control(&mut rt, &["next"]);
@@ -432,9 +469,18 @@ fn rsc020_a_drag_goes_to_another_time_and_resource() {
     let proposal = only(&rt);
     let change = &proposal.change;
     assert_eq!(change.occurrence, OccurrenceId::single("x"));
-    assert_eq!((change.before, change.after), (times(TUESDAY, 600, 720), times(TUESDAY, 660, 780)));
-    assert_eq!((&change.from, &change.to), (&Some(Id::new("a")), &Some(Id::new("c"))));
-    assert_eq!(rt.state.state.schedule().appointments()[0].resource_ids(), [Id::new("a")]);
+    assert_eq!(
+        (change.before, change.after),
+        (times(TUESDAY, 600, 720), times(TUESDAY, 660, 780))
+    );
+    assert_eq!(
+        (&change.from, &change.to),
+        (&Some(Id::new("a")), &Some(Id::new("c")))
+    );
+    assert_eq!(
+        rt.state.state.schedule().appointments()[0].resource_ids(),
+        [Id::new("a")]
+    );
 
     let next = rt.state.state.schedule().applied(change).unwrap();
     rt.state.state.set_schedule(next);
@@ -454,7 +500,12 @@ fn rsc020_the_other_resources_stay() {
     resources.push(Bookable::new("ann", "%Ann"));
     let mut rt = open(house(vec![both], resources));
     drag_to(&mut rt, "#Talk", 0.0, "%Cellar");
-    let next = rt.state.state.schedule().applied(&only(&rt).change).unwrap();
+    let next = rt
+        .state
+        .state
+        .schedule()
+        .applied(&only(&rt).change)
+        .unwrap();
     let mut ids: Vec<_> = next.appointments()[0].resource_ids().to_vec();
     ids.sort();
     assert_eq!(ids, [Id::new("ann"), Id::new("c")]);
@@ -470,7 +521,12 @@ fn rsc021_a_drag_onto_a_taken_time_is_refused() {
     drag_to(&mut rt, "#Talk", 210.0, "%Bistro");
     assert!(proposals(&rt).is_empty());
     let why = texts(&rt).into_iter().filter(|t| t.contains("~taken~"));
-    assert!(why.into_iter().any(|t| t.contains("%Bistro") && t.contains("#Lunch")), "{:#?}", texts(&rt));
+    assert!(
+        why.into_iter()
+            .any(|t| t.contains("%Bistro") && t.contains("#Lunch")),
+        "{:#?}",
+        texts(&rt)
+    );
     assert_eq!(card(&rt, "#Talk").rect, before);
     assert!(!rt.state.state.is_changing());
 }
@@ -516,7 +572,10 @@ fn rsc022_all_resources_of_a_booking_have_to_be_free() {
         press(&mut rt, Key::Right);
     }
     press(&mut rt, Key::Enter);
-    assert!(proposals(&rt).is_empty(), "the aula is free at 12:00, the bistro is not");
+    assert!(
+        proposals(&rt).is_empty(),
+        "the aula is free at 12:00, the bistro is not"
+    );
     for _ in 0..4 {
         press(&mut rt, Key::Right);
     }
@@ -551,7 +610,10 @@ fn rsc023_keys_and_buttons_do_all_that_a_drag_does() {
     use_control(&mut rt, &["row_after"]);
     use_control(&mut rt, &["apply"]);
     let change = only(&rt).change;
-    assert_eq!((change.after, change.to), (times(TUESDAY, 615, 735), Some(Id::new("b"))));
+    assert_eq!(
+        (change.after, change.to),
+        (times(TUESDAY, 615, 735), Some(Id::new("b")))
+    );
 
     let mut rt = begin();
     use_control(&mut rt, &["change_end"]);
@@ -627,7 +689,11 @@ fn rsc025_nothing_changes_without_editing_or_when_locked() {
             press(&mut rt, Key::Enter);
         }
         assert!(proposals(&rt).is_empty(), "locked: {locked}");
-        assert!(!locked || shows_mark(&rt, &["is_locked", "locked"]), "{:#?}", texts(&rt));
+        assert!(
+            !locked || shows_mark(&rt, &["is_locked", "locked"]),
+            "{:#?}",
+            texts(&rt)
+        );
     }
 }
 
@@ -638,7 +704,10 @@ fn rsc020_answers_and_new_schedules_as_in_the_calendar() {
     let mut rt = open(two());
     drag_to(&mut rt, "#Talk", 60.0, "%Cellar");
     let number = only(&rt).number;
-    assert_eq!(rt.state.state.reject(number, "The cellar is wet"), Applied::Accepted);
+    assert_eq!(
+        rt.state.state.reject(number, "The cellar is wet"),
+        Applied::Accepted
+    );
     settle(&mut rt);
     assert!(shows(&rt, "The cellar is wet"));
     assert!(rt.state.state.proposals().is_empty());
@@ -648,7 +717,9 @@ fn rsc020_answers_and_new_schedules_as_in_the_calendar() {
     letter(&mut rt, "m");
     press(&mut rt, Key::Right);
     let lunch = rt.state.state.schedule().appointments()[1].clone();
-    rt.state.state.set_schedule(Schedule::new(vec![lunch]).unwrap());
+    rt.state
+        .state
+        .set_schedule(Schedule::new(vec![lunch]).unwrap());
     settle(&mut rt);
     assert!(!rt.state.state.is_changing());
     assert!(shows_mark(&rt, &["changed"]), "{:#?}", texts(&rt));

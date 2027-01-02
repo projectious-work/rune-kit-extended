@@ -6,11 +6,12 @@ use rune_kit_extended::view::schedule::{ScheduleEvent, ScheduleMode};
 
 use crate::bench::{
     berlin, control, count, day, day_text, drag, hold, is_seen, later, letter, look_without_color,
-    mark, middle, name, named, part, press_at, press_on, said, shows_mark, texts, use_control, wall,
+    mark, middle, name, named, part, press_at, press_on, said, shows_mark, texts, use_control,
+    wall,
 };
 use crate::desk::{
-    Desk, MONDAY, THURSDAY, TUESDAY, WEDNESDAY, card, cards, choose, days_seen, guest, office, open,
-    open_at, slot, slots, stand_at, timed, times,
+    Desk, MONDAY, THURSDAY, TUESDAY, WEDNESDAY, card, cards, choose, days_seen, guest, office,
+    open, open_at, slot, slots, stand_at, timed, times,
 };
 use crate::support::{press, press_with, settle, swipe, type_text};
 
@@ -24,7 +25,11 @@ fn week(desk: Desk) -> Desk {
 }
 
 fn with_command(rt: &mut Runtime<Desk>, sign: char) {
-    let mods = Mods { cmd: true, ctrl: true, ..Mods::default() };
+    let mods = Mods {
+        cmd: true,
+        ctrl: true,
+        ..Mods::default()
+    };
     press_with(rt, Key::Command(sign), mods);
 }
 
@@ -48,10 +53,19 @@ fn chr020_the_arrows_go_by_day_and_slot_and_each_place_is_said() {
         let pressed = format!("{key:?}");
         press(&mut rt, key);
         assert_eq!(rt.state.cursor(), Some((day(date), minute)), "{pressed}");
-        assert_eq!((rt.state.state.date(), rt.state.state.minute()), (Some(day(date)), minute));
+        assert_eq!(
+            (rt.state.state.date(), rt.state.state.minute()),
+            (Some(day(date)), minute)
+        );
         let words = said(&mut rt);
-        assert!(words.contains(&day_text(day(date))), "{pressed} says {words:?}");
-        assert!(words.contains(&crate::bench::time_text(minute)), "{pressed} says {words:?}");
+        assert!(
+            words.contains(&day_text(day(date))),
+            "{pressed} says {words:?}"
+        );
+        assert!(
+            words.contains(&crate::bench::time_text(minute)),
+            "{pressed} says {words:?}"
+        );
     }
 }
 
@@ -69,7 +83,10 @@ fn chr020_pages_and_today() {
     letter(&mut rt, "t");
     let (date, minute) = rt.state.cursor().unwrap();
     assert_eq!(date, day(THURSDAY));
-    assert!((591..=620).contains(&minute), "10:20 lies in the slot of {minute}");
+    assert!(
+        (591..=620).contains(&minute),
+        "10:20 lies in the slot of {minute}"
+    );
 }
 
 /// `CHR-020`: in a month the arrows go by a day and a week, Home and End to the ends of the week.
@@ -80,7 +97,13 @@ fn chr020_the_keys_of_a_month() {
     let all = named(&rt, &[&words]).into_iter().filter(is_seen);
     let cell = all.max_by(|a, b| a.rect[3].total_cmp(&b.rect[3])).unwrap();
     // The lower part: the number of the day opens it (`CHR-023`).
-    press_at(&mut rt, (cell.rect[0] + cell.rect[2] * 0.5, cell.rect[1] + cell.rect[3] * 0.8));
+    press_at(
+        &mut rt,
+        (
+            cell.rect[0] + cell.rect[2] * 0.5,
+            cell.rect[1] + cell.rect[3] * 0.8,
+        ),
+    );
     let steps = [
         (Key::Right, "2026-03-18"),
         (Key::Down, "2026-03-25"),
@@ -115,7 +138,10 @@ fn chr020_n_and_p_go_from_appointment_to_appointment() {
     let opened = ScheduleEvent::Activated(OccurrenceId::single("b"));
     assert_eq!(rt.state.events, [opened]);
     letter(&mut rt, "n");
-    assert!(said(&mut rt).contains("#Three"), "also beyond the days shown");
+    assert!(
+        said(&mut rt).contains("#Three"),
+        "also beyond the days shown"
+    );
     letter(&mut rt, "p");
     letter(&mut rt, "p");
     assert!(said(&mut rt).contains("#One"));
@@ -152,7 +178,8 @@ fn chr022_a_press_chooses_and_the_next_one_opens() {
     let id = OccurrenceId::single("a");
     let of_choice = |rt: &Runtime<Desk>| -> Vec<ScheduleEvent> {
         let all = rt.state.events.iter().cloned();
-        all.filter(|e| !matches!(e, ScheduleEvent::CursorMoved { .. })).collect()
+        all.filter(|e| !matches!(e, ScheduleEvent::CursorMoved { .. }))
+            .collect()
     };
     let one = card(&rt, "#One");
     press_at(&mut rt, middle(one.visible));
@@ -174,11 +201,17 @@ fn chr023_the_name_of_a_day_opens_it() {
     let words = day_text(day(THURSDAY));
     let all = named(&rt, &[&words]).into_iter().filter(is_seen);
     let heads = all.filter(|e| !name(e).contains('['));
-    let head = heads.min_by(|a, b| a.rect[1].total_cmp(&b.rect[1])).unwrap();
+    let head = heads
+        .min_by(|a, b| a.rect[1].total_cmp(&b.rect[1]))
+        .unwrap();
     press_on(&mut rt, &head);
     assert_eq!(rt.state.state.mode(), ScheduleMode::Day);
     assert_eq!(rt.state.state.date(), Some(day(THURSDAY)));
-    assert!(rt.state.events.contains(&ScheduleEvent::ModeChanged(ScheduleMode::Day)));
+    assert!(
+        rt.state
+            .events
+            .contains(&ScheduleEvent::ModeChanged(ScheduleMode::Day))
+    );
 }
 
 /// `CHR-024`: 1 to 6 and the buttons choose the mode, each with one event.
@@ -197,8 +230,15 @@ fn chr024_keys_and_buttons_change_the_mode() {
         rt.state.events.clear();
         use_control(&mut rt, &[field]);
         assert_eq!(rt.state.state.mode(), mode);
-        let changes = rt.state.events.iter().filter(|e| matches!(e, ScheduleEvent::ModeChanged(_)));
-        assert_eq!(changes.collect::<Vec<_>>(), [&ScheduleEvent::ModeChanged(mode)]);
+        let changes = rt
+            .state
+            .events
+            .iter()
+            .filter(|e| matches!(e, ScheduleEvent::ModeChanged(_)));
+        assert_eq!(
+            changes.collect::<Vec<_>>(),
+            [&ScheduleEvent::ModeChanged(mode)]
+        );
     }
     let mut rt = open(week(Desk::new(vec![])));
     stand_at(&mut rt, TUESDAY, 600);
@@ -212,10 +252,14 @@ fn chr024_keys_and_buttons_change_the_mode() {
 #[test]
 fn chr053_a_drag_over_free_slots_asks_for_this_time() {
     let mut rt = open(week(Desk::new(vec![])));
-    let (from, to) = (slot(&rt, WEDNESDAY, 600).rect, slot(&rt, WEDNESDAY, 660).rect);
+    let (from, to) = (
+        slot(&rt, WEDNESDAY, 600).rect,
+        slot(&rt, WEDNESDAY, 660).rect,
+    );
     let both = |rt: &Runtime<Desk>| {
         let all = texts(rt).into_iter();
-        all.filter(|t| t.contains("[10:00]") && t.contains("[11:30]")).count()
+        all.filter(|t| t.contains("[10:00]") && t.contains("[11:30]"))
+            .count()
     };
     let before = both(&rt);
     hold(&mut rt, middle(from), middle(to));
@@ -233,7 +277,10 @@ fn chr053_without_editing_or_by_finger_nothing_is_asked() {
     let mut desk = week(Desk::new(vec![]));
     desk.editable = false;
     let mut rt = open(desk);
-    let (from, to) = (slot(&rt, WEDNESDAY, 600).rect, slot(&rt, WEDNESDAY, 660).rect);
+    let (from, to) = (
+        slot(&rt, WEDNESDAY, 600).rect,
+        slot(&rt, WEDNESDAY, 660).rect,
+    );
     drag(&mut rt, middle(from), middle(to));
     assert!(rt.state.requested().is_empty());
 
@@ -245,7 +292,10 @@ fn chr053_without_editing_or_by_finger_nothing_is_asked() {
     let (x, y) = middle(from);
     swipe(&mut rt, (x, y), (x, y - 120.0), 1.0);
     assert!(rt.state.requested().is_empty());
-    assert!(slot(&rt, WEDNESDAY, 600).rect[1] < before - 30.0, "it scrolls");
+    assert!(
+        slot(&rt, WEDNESDAY, 600).rect[1] < before - 30.0,
+        "it scrolls"
+    );
 }
 
 fn beside(mut desk: Desk) -> Runtime<Desk> {
@@ -256,9 +306,13 @@ fn beside(mut desk: Desk) -> Runtime<Desk> {
 /// The number of a day in the small month of the column, which is 240 points wide. The first of a
 /// number is in the month itself where it is above 7.
 fn small_day(rt: &Runtime<Desk>, number: &str) -> ElementInfo {
-    let all = rt.elements().into_iter().filter(|e| is_seen(e) && e.rect[0] < 240.0);
+    let all = rt
+        .elements()
+        .into_iter()
+        .filter(|e| is_seen(e) && e.rect[0] < 240.0);
     let mut all = all.filter(|e| e.text.as_deref() == Some(number));
-    all.next().unwrap_or_else(|| panic!("no {number} in {:#?}", texts(rt)))
+    all.next()
+        .unwrap_or_else(|| panic!("no {number} in {:#?}", texts(rt)))
 }
 
 /// `CHR-060`, J5.3: a press on a day of the small month goes there in the same mode.
@@ -299,7 +353,9 @@ fn chr060_the_days_shown_are_marked() {
         let text = small_day(&rt, number).rect;
         let (x, y) = middle(text);
         let all = look_without_color(&rt, [x - 15.0, y - 14.0, 30.0, 28.0]);
-        all.into_iter().map(|l| l.replace(number, "N")).collect::<Vec<_>>()
+        all.into_iter()
+            .map(|l| l.replace(number, "N"))
+            .collect::<Vec<_>>()
     };
     assert_ne!(look("2026-03-10", "11"), look("2026-03-17", "11"));
     assert_ne!(look("2026-03-10", "18"), look("2026-03-17", "18"));
@@ -322,8 +378,12 @@ fn chr061_a_category_is_hidden_in_every_mode() {
     let mut rt = beside(two_kinds());
     choose(&mut rt, "#Work");
     assert!(rt.state.is_selected(&OccurrenceId::single("a")));
-    let boxes = named(&rt, &["Office"]).into_iter().filter(|e| e.rect[0] < 240.0);
-    let office = boxes.min_by(|a, b| a.rect[1].total_cmp(&b.rect[1])).unwrap();
+    let boxes = named(&rt, &["Office"])
+        .into_iter()
+        .filter(|e| e.rect[0] < 240.0);
+    let office = boxes
+        .min_by(|a, b| a.rect[1].total_cmp(&b.rect[1]))
+        .unwrap();
     press_on(&mut rt, &office);
     assert!(!rt.state.state.is_shown(0) && rt.state.state.is_shown(1));
     assert!(rt.state.state.selected().is_none());
@@ -350,7 +410,8 @@ fn four_places() -> Desk {
         timed("title", "#Budget", MONDAY, 540, 600),
         timed("place", "#Talk", TUESDAY, 540, 600).place("Budget room"),
         timed("note", "#Call", WEDNESDAY, 540, 600).note("about the budget"),
-        timed("guest", "#Visit", THURSDAY, 540, 600).guests([guest("Ann BUDGET").answered(Answer::Open)]),
+        timed("guest", "#Visit", THURSDAY, 540, 600)
+            .guests([guest("Ann BUDGET").answered(Answer::Open)]),
         timed("other", "#Other", TUESDAY, 660, 720),
     ]))
 }
@@ -362,7 +423,12 @@ fn chr062_the_search_leaves_only_what_has_the_words() {
     let mut rt = open(four_places());
     choose(&mut rt, "#Other");
     rt.state.state.set_search("bUdGeT");
-    for mode in [ScheduleMode::Week, ScheduleMode::WorkWeek, ScheduleMode::Month, ScheduleMode::Agenda] {
+    for mode in [
+        ScheduleMode::Week,
+        ScheduleMode::WorkWeek,
+        ScheduleMode::Month,
+        ScheduleMode::Agenda,
+    ] {
         rt.state.state.set_mode(mode);
         settle(&mut rt);
         for title in ["#Budget", "#Talk", "#Call", "#Visit"] {
@@ -409,7 +475,9 @@ fn chr062_enter_goes_to_the_next_match() {
 fn chr062_a_search_without_a_match_says_so() {
     for (far, found) in [(390, true), (410, false)] {
         let date = later(day(TUESDAY), far).to_string();
-        let mut rt = beside(week(Desk::new(vec![timed("a", "#Budget", &date, 540, 600)])));
+        let mut rt = beside(week(Desk::new(vec![timed(
+            "a", "#Budget", &date, 540, 600,
+        )])));
         search_for(&mut rt, "budget");
         press(&mut rt, Key::Enter);
         assert_eq!(rt.state.state.selected().is_some(), found, "{far} days");
@@ -427,7 +495,11 @@ fn chr063_ctrl_g_asks_for_a_date() {
     stand_at(&mut rt, TUESDAY, 600);
     let before = count(&rt, &mark("go_to"));
     with_command(&mut rt, 'g');
-    assert!(count(&rt, &mark("go_to")) > before, "nothing asks: {:#?}", texts(&rt));
+    assert!(
+        count(&rt, &mark("go_to")) > before,
+        "nothing asks: {:#?}",
+        texts(&rt)
+    );
     press(&mut rt, Key::Up);
     press(&mut rt, Key::Enter);
     let moved = rt.state.state.date() != Some(day(TUESDAY));
@@ -438,7 +510,10 @@ fn chr063_ctrl_g_asks_for_a_date() {
 #[test]
 fn chr020_the_cursor_works_in_a_narrow_window() {
     let mut rt = open_at(week(Desk::new(vec![])), (600.0, 800.0));
-    let (_, _, first) = slots(&rt).into_iter().find(|(_, t, p)| t == "[10:00]" && is_seen(p)).unwrap();
+    let (_, _, first) = slots(&rt)
+        .into_iter()
+        .find(|(_, t, p)| t == "[10:00]" && is_seen(p))
+        .unwrap();
     press_at(&mut rt, middle(first.rect));
     press(&mut rt, Key::Down);
     assert_eq!(rt.state.state.minute(), 630);

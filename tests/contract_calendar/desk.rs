@@ -12,7 +12,9 @@ use rune_kit_extended::view::schedule::{
     ScheduleEvent, ScheduleProposal, ScheduleSide, ScheduleState, ScheduleView,
 };
 
-use crate::bench::{berlin, day, day_text, is_seen, marked, middle, name, named, press_at, time_text, wall};
+use crate::bench::{
+    berlin, day, day_text, is_seen, marked, middle, name, named, press_at, time_text, wall,
+};
 use crate::support::settle;
 
 pub const MONDAY: &str = "2026-03-02";
@@ -87,7 +89,8 @@ impl Desk {
 
     pub fn edits(&self) -> usize {
         let all = self.events.iter();
-        all.filter(|e| matches!(e, ScheduleEvent::Edited(_))).count()
+        all.filter(|e| matches!(e, ScheduleEvent::Edited(_)))
+            .count()
     }
 
     pub fn requested(&self) -> Vec<When> {
@@ -137,7 +140,11 @@ fn messages() -> ScheduleMessages {
 }
 
 pub fn kit(plain: bool) -> Kit {
-    let texts = if plain { ScheduleMessages::default() } else { messages() };
+    let texts = if plain {
+        ScheduleMessages::default()
+    } else {
+        messages()
+    };
     Kit::neutral(false).with_ext(texts)
 }
 

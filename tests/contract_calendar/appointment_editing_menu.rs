@@ -29,7 +29,10 @@ fn one() -> Appointment {
 }
 
 fn standup() -> Appointment {
-    repeating(timed("s", "#Standup", TUESDAY, 540, 600), daily().ends(Ends::After(4)))
+    repeating(
+        timed("s", "#Standup", TUESDAY, 540, 600),
+        daily().ends(Ends::After(4)),
+    )
 }
 
 fn menu_of(rt: &mut Runtime<Desk>, title: &str) {
@@ -47,7 +50,11 @@ fn entry(rt: &mut Runtime<Desk>, behind: &str, field: &str) {
 }
 
 fn command(rt: &mut Runtime<Desk>, sign: char) {
-    let mods = Mods { cmd: true, ctrl: true, ..Mods::default() };
+    let mods = Mods {
+        cmd: true,
+        ctrl: true,
+        ..Mods::default()
+    };
     press_with(rt, Key::Command(sign), mods);
 }
 
@@ -71,7 +78,8 @@ fn all_of(rt: &Runtime<Desk>, title: &str) -> Vec<When> {
 /// choose the appointment.
 #[test]
 fn ape001_four_ways_to_the_menu() {
-    let is_open = |rt: &Runtime<Desk>| control(rt, "delete").is_some() && control(rt, "duplicate").is_some();
+    let is_open =
+        |rt: &Runtime<Desk>| control(rt, "delete").is_some() && control(rt, "duplicate").is_some();
     let mut rt = open(desk(vec![one()]));
     assert!(!is_open(&rt));
     menu_of(&mut rt, "#One");
@@ -80,8 +88,14 @@ fn ape001_four_ways_to_the_menu() {
     press(&mut rt, Key::Escape);
     assert!(!is_open(&rt));
 
-    let shift = Mods { shift: true, ..Mods::default() };
-    for (key, mods) in [(Key::ContextMenu, Mods::default()), (Key::Function(10), shift)] {
+    let shift = Mods {
+        shift: true,
+        ..Mods::default()
+    };
+    for (key, mods) in [
+        (Key::ContextMenu, Mods::default()),
+        (Key::Function(10), shift),
+    ] {
         let mut rt = open(desk(vec![one()]));
         choose(&mut rt, "#One");
         press_with(&mut rt, key, mods);
@@ -117,7 +131,10 @@ fn ape002_the_menu_sets_four_contents() {
     let mut rt = open(desk(vec![one()]));
     menu_of(&mut rt, "#One");
     entry(&mut rt, "show_as", "tentative");
-    assert_eq!((held(&rt, "a").busy_kind(), rt.state.edits()), (Busy::Tentative, 1));
+    assert_eq!(
+        (held(&rt, "a").busy_kind(), rt.state.edits()),
+        (Busy::Tentative, 1)
+    );
 
     menu_of(&mut rt, "#One");
     entry(&mut rt, "show_as", "tentative");
@@ -136,9 +153,14 @@ fn ape002_the_menu_sets_four_contents() {
     menu_of(&mut rt, "#One");
     use_control(&mut rt, &["reminder"]);
     let all = crate::bench::named(&rt, &["~minutes_before~"]).into_iter();
-    let ten = all.filter(|e| name(e).contains("10")).min_by(|a, b| a.rect[3].total_cmp(&b.rect[3]));
+    let ten = all
+        .filter(|e| name(e).contains("10"))
+        .min_by(|a, b| a.rect[3].total_cmp(&b.rect[3]));
     press_on(&mut rt, &ten.unwrap());
-    assert_eq!((held(&rt, "a").reminder_minutes(), rt.state.edits()), (Some(10), 1));
+    assert_eq!(
+        (held(&rt, "a").reminder_minutes(), rt.state.edits()),
+        (Some(10), 1)
+    );
     menu_of(&mut rt, "#One");
     entry(&mut rt, "reminder", "no_reminder");
     assert_eq!(held(&rt, "a").reminder_minutes(), None);
@@ -168,7 +190,11 @@ const CHANGES: [&str; 5] = ["delete", "cut", "show_as", "private", "category"];
 fn ape003_the_menu_of_what_cannot_change() {
     let offers = |rt: &mut Runtime<Desk>, duplicate: bool, why: &str| {
         menu_of(rt, "#One");
-        assert!(can_use(rt, "open") && can_use(rt, "copy"), "{why}: {:#?}", texts(rt));
+        assert!(
+            can_use(rt, "open") && can_use(rt, "copy"),
+            "{why}: {:#?}",
+            texts(rt)
+        );
         for field in CHANGES {
             assert!(!can_use(rt, field), "{why}: {field}");
         }
@@ -210,7 +236,11 @@ fn ape003_a_form_of_a_locked_appointment_is_not_saved() {
         use_control(&mut rt, &["save"]);
     }
     assert_eq!(rt.state.edits(), 0);
-    assert!(shows_mark(&rt, &["is_locked", "locked"]), "{:#?}", texts(&rt));
+    assert!(
+        shows_mark(&rt, &["is_locked", "locked"]),
+        "{:#?}",
+        texts(&rt)
+    );
     assert_eq!(held(&rt, "a").title(), "#One");
 }
 
@@ -224,7 +254,11 @@ fn ape004_the_view_asks_which_dates_are_meant() {
         rt.state.events.clear();
         entry(&mut rt, "show_as", "tentative");
         for field in ["this_date", "following", "all_dates"] {
-            assert!(control(&rt, field).is_some(), "{field} in {:#?}", texts(&rt));
+            assert!(
+                control(&rt, field).is_some(),
+                "{field} in {:#?}",
+                texts(&rt)
+            );
         }
         assert_eq!(rt.state.edits(), 0);
         rt
@@ -242,14 +276,20 @@ fn ape004_the_view_asks_which_dates_are_meant() {
         assert_eq!(asked, OccurrenceId::repeated("s", day(WEDNESDAY)));
         use_control(&mut rt, &[field]);
         assert_eq!(rt.state.edits(), 1);
-        let edit = rt.state.events.iter().find(|e| matches!(e, ScheduleEvent::Edited(_)));
+        let edit = rt
+            .state
+            .events
+            .iter()
+            .find(|e| matches!(e, ScheduleEvent::Edited(_)));
         let Some(ScheduleEvent::Edited(ScheduleEdit::Replace { scope: given, .. })) = edit else {
             panic!("{edit:?}");
         };
         assert_eq!(*given, scope);
         let schedule = rt.state.state.schedule();
         let first = day("2026-03-02").day_number();
-        let found = schedule.within([first, first + 7], rt.state.state.zone()).occurrences;
+        let found = schedule
+            .within([first, first + 7], rt.state.state.zone())
+            .occurrences;
         let busy = found.iter().filter(|o| {
             schedule.appointment(&o.id.appointment).unwrap().busy_kind() == Busy::Tentative
         });
@@ -265,11 +305,21 @@ fn ape004_a_date_of_its_own_stays_chosen() {
     secondary(&mut rt, place);
     use_control(&mut rt, &["private"]);
     use_control(&mut rt, &["this_date"]);
-    let chosen = rt.state.state.selected().cloned().expect("nothing is chosen");
+    let chosen = rt
+        .state
+        .state
+        .selected()
+        .cloned()
+        .expect("nothing is chosen");
     let schedule = rt.state.state.schedule();
     let occurrence = schedule.occurrence(&chosen).unwrap();
     assert_eq!(occurrence.when, times(WEDNESDAY, 540, 600));
-    assert!(schedule.appointment(&chosen.appointment).unwrap().is_private());
+    assert!(
+        schedule
+            .appointment(&chosen.appointment)
+            .unwrap()
+            .is_private()
+    );
 }
 
 /// `APE-005`, J2.3: Delete, Backspace and the menu delete; of a stand-up the dates that are named.
@@ -332,7 +382,10 @@ fn ape006_the_menu_of_a_free_time() {
     crate::appointment_editing_form::fill(&mut rt, "title", "#Often");
     use_control(&mut rt, &["save"]);
     let all = rt.state.state.schedule().appointments();
-    assert!(all.iter().any(|a| a.title() == "#Often" && a.repeat().is_some()));
+    assert!(
+        all.iter()
+            .any(|a| a.title() == "#Often" && a.repeat().is_some())
+    );
 }
 
 fn free_at(rt: &Runtime<Desk>, date: &str) -> (f32, f32) {
@@ -351,21 +404,26 @@ fn ape006_today_modes_and_scales() {
         use_control(&mut rt, &["scale"]);
     }
     let all = crate::bench::named(&rt, &["~scale_minutes~"]).into_iter();
-    let quarter = all.filter(|e| name(e).contains("15")).min_by(|a, b| a.rect[3].total_cmp(&b.rect[3]));
+    let quarter = all
+        .filter(|e| name(e).contains("15"))
+        .min_by(|a, b| a.rect[3].total_cmp(&b.rect[3]));
     press_on(&mut rt, &quarter.expect("no scale of 15 minutes"));
     slot(&rt, THURSDAY, 735);
 
     let here = free_at(&rt, THURSDAY);
     secondary(&mut rt, here);
     let low = |rt: &Runtime<Desk>, field: &str| {
-        let all = crate::bench::named(rt, &[&mark(field)]).into_iter();
-        all.filter(|e| e.role.contains("menu") && e.role != "menu").last()
+        let mut all = crate::bench::named(rt, &[&mark(field)]).into_iter();
+        all.rfind(|e| e.role.contains("menu") && e.role != "menu")
     };
     let today = low(&rt, "now").expect("no entry for today");
     press_on(&mut rt, &today);
     assert_eq!(rt.state.state.date(), Some(day("2026-04-20")));
 
-    let (_, _, part) = crate::desk::slots(&rt).into_iter().find(|(_, t, _)| t == "[12:00]").unwrap();
+    let (_, _, part) = crate::desk::slots(&rt)
+        .into_iter()
+        .find(|(_, t, _)| t == "[12:00]")
+        .unwrap();
     secondary(&mut rt, middle(part.rect));
     let day_mode = low(&rt, "day").expect("no entry for the day");
     press_on(&mut rt, &day_mode);
@@ -395,7 +453,10 @@ fn ape007_copy_and_paste() {
     assert_eq!(all.len(), 3);
     assert_ne!(all[1].id(), all[2].id());
     for copy in all.iter().filter(|a| a.id().as_str() != "a") {
-        let expected = full.clone().named(copy.id().as_str()).at(times(THURSDAY, 720, 840));
+        let expected = full
+            .clone()
+            .named(copy.id().as_str())
+            .at(times(THURSDAY, 720, 840));
         assert_eq!(*copy, expected);
     }
 }
@@ -449,7 +510,10 @@ fn ape009_a_refused_edit_shows_its_reason_until_it_is_closed() {
     choose(&mut rt, "#One");
     press(&mut rt, Key::Delete);
     assert_eq!(rt.state.edits(), 1);
-    assert!(!cards(&rt, "#One").is_empty(), "the host has not deleted it");
+    assert!(
+        !cards(&rt, "#One").is_empty(),
+        "the host has not deleted it"
+    );
     rt.state.state.refuse("Only Ann may delete this");
     settle(&mut rt);
     assert!(shows(&rt, "Only Ann may delete this"));

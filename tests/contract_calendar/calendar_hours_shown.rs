@@ -1,7 +1,7 @@
 //! `calendar-hours@v2`: what a day, a week and a month show (J1, J4, J5).
 
 use rune_kit_extended::model::schedule::{Appointment, When};
-use rune_kit_extended::model::time::{Date, WorkCalendar, Weekday, Zone};
+use rune_kit_extended::model::time::{Date, Weekday, WorkCalendar, Zone};
 use rune_kit_extended::rune::{ElementInfo, Key, Runtime};
 use rune_kit_extended::view::schedule::ScheduleMode;
 
@@ -16,8 +16,13 @@ use crate::desk::{
 use crate::support::{press, settle};
 
 const WEEK: [&str; 7] = [
-    "<2026-03-02>", "<2026-03-03>", "<2026-03-04>", "<2026-03-05>", "<2026-03-06>",
-    "<2026-03-07>", "<2026-03-08>",
+    "<2026-03-02>",
+    "<2026-03-03>",
+    "<2026-03-04>",
+    "<2026-03-05>",
+    "<2026-03-06>",
+    "<2026-03-07>",
+    "<2026-03-08>",
 ];
 
 fn week(appointments: Vec<Appointment>) -> Desk {
@@ -53,7 +58,11 @@ fn chr010_an_appointment_stands_at_its_time_and_is_as_high_as_it_is_long() {
         assert!((one.rect[1] - slot(&rt, TUESDAY, 540).rect[1]).abs() < 4.0);
         assert!((two.rect[1] - slot(&rt, TUESDAY, 660).rect[1]).abs() < 4.0);
         assert!((one.rect[3] - hour).abs() < 5.0, "{:?} {hour}", one.rect);
-        assert!((two.rect[3] - 2.0 * hour).abs() < 5.0, "{:?} {hour}", two.rect);
+        assert!(
+            (two.rect[3] - 2.0 * hour).abs() < 5.0,
+            "{:?} {hour}",
+            two.rect
+        );
     }
 }
 
@@ -63,7 +72,9 @@ fn chr010_a_short_appointment_has_room_for_one_line() {
     let rt = open(week(vec![timed("a", "#Short", TUESDAY, 540, 545)]));
     let card = card(&rt, "#Short");
     let all = rt.elements();
-    let line = all.iter().filter(|e| e.text.as_deref().is_some_and(|t| t.contains("#Short")));
+    let line = all
+        .iter()
+        .filter(|e| e.text.as_deref().is_some_and(|t| t.contains("#Short")));
     let line = line.filter_map(|e| e.text_size).map(|[_, height]| height);
     let line = line.fold(0.0_f32, f32::max);
     assert!(line > 0.0, "the title is not shown");
@@ -83,7 +94,12 @@ fn chr010_appointments_at_one_time_stand_beside_each_other() {
     assert!(apart(&card(&rt, "#One"), &card(&rt, "#Two")));
     let (three, four) = (card(&rt, "#Three"), card(&rt, "#Four"));
     let below = three.rect[1] + three.rect[3] <= four.rect[1] + 0.5;
-    assert!(below || apart(&three, &four), "{:?} {:?}", three.rect, four.rect);
+    assert!(
+        below || apart(&three, &four),
+        "{:?} {:?}",
+        three.rect,
+        four.rect
+    );
 }
 
 /// `CHR-011`, J1.1: a day and a week begin with the hours of work, or at 08:00 without them.
@@ -154,10 +170,18 @@ fn chr012_whole_days_stand_above_the_hours() {
     let top = hours.map(|(_, _, p)| p.visible[1]).fold(f32::MAX, f32::min);
     for title in ["#Fair", "#Full"] {
         let card = card(&rt, title);
-        assert!(card.rect[1] + card.rect[3] <= top + 1.0, "{title} {:?} {top}", card.rect);
+        assert!(
+            card.rect[1] + card.rect[3] <= top + 1.0,
+            "{title} {:?} {top}",
+            card.rect
+        );
     }
     let almost = cards(&rt, "#Almost");
-    assert!(almost.iter().any(|p| (p.rect[1] - slot(&rt, TUESDAY, 600).rect[1]).abs() < 4.0));
+    assert!(
+        almost
+            .iter()
+            .any(|p| (p.rect[1] - slot(&rt, TUESDAY, 600).rect[1]).abs() < 4.0)
+    );
 }
 
 /// `CHR-013`, J4.1: a wide window shows seven days, a phone at most four, and a page is as long.
@@ -167,7 +191,10 @@ fn chr013_a_narrow_week_shows_a_part_and_goes_on_by_it() {
     let mut rt = open_phone(week(vec![]));
     let seen = days_seen(&rt);
     assert!((1..=4).contains(&seen.len()), "{seen:?}");
-    assert!(seen.contains(&WEEK[1].to_owned()), "the day it was sent to: {seen:?}");
+    assert!(
+        seen.contains(&WEEK[1].to_owned()),
+        "the day it was sent to: {seen:?}"
+    );
     let first = Date::parse(seen[0].trim_matches(['<', '>'])).unwrap();
     rt.state.plain = false;
     settle(&mut rt);
@@ -188,14 +215,21 @@ fn chr013_a_narrow_work_week_shows_at_most_four_days() {
 
 /// The button that tells how many appointments have no room: shown and the rest make up `all`.
 fn rest_of(rt: &Runtime<Desk>, title: &str, all: usize) -> ElementInfo {
-    let mut ids: Vec<_> = cards(rt, title).iter().map(|p| name(p).to_owned()).collect();
+    let mut ids: Vec<_> = cards(rt, title)
+        .iter()
+        .map(|p| name(p).to_owned())
+        .collect();
     ids.sort();
     ids.dedup();
     let hidden = all - ids.len();
     assert!(hidden > 0, "all have room");
-    let found = named(rt, &["~more~"]).into_iter().chain(named(rt, &["~more_named~"]));
+    let found = named(rt, &["~more~"])
+        .into_iter()
+        .chain(named(rt, &["~more_named~"]));
     let mut found = found.filter(|p| numbers(name(p)).contains(&hidden));
-    found.next().unwrap_or_else(|| panic!("nothing says {hidden} in {:#?}", texts(rt)))
+    found
+        .next()
+        .unwrap_or_else(|| panic!("nothing says {hidden} in {:#?}", texts(rt)))
 }
 
 /// `CHR-014`, J1.3: of 30 at one time some are shown, a button says how many more there are and
@@ -229,7 +263,9 @@ fn lines_at_ten(rt: &Runtime<Desk>) -> usize {
 
 /// The head of a day: its name has the date and no time.
 fn head(rt: &Runtime<Desk>, date: &str) -> ElementInfo {
-    let all = named(rt, &[&day_text(day(date))]).into_iter().filter(is_seen);
+    let all = named(rt, &[&day_text(day(date))])
+        .into_iter()
+        .filter(is_seen);
     let mut all: Vec<_> = all.filter(|e| !name(e).contains(['[', '#'])).collect();
     all.sort_by(|a, b| (a.rect[2] * a.rect[3]).total_cmp(&(b.rect[2] * b.rect[3])));
     let first = all.first().cloned();
@@ -241,7 +277,10 @@ fn head(rt: &Runtime<Desk>, date: &str) -> ElementInfo {
 #[test]
 fn chr015_the_present_is_a_line_and_today_is_marked() {
     let mut rt = open(week(vec![]));
-    let without = (lines_at_ten(&rt), look_without_color(&rt, head(&rt, TUESDAY).rect));
+    let without = (
+        lines_at_ten(&rt),
+        look_without_color(&rt, head(&rt, TUESDAY).rect),
+    );
     let other = look_without_color(&rt, head(&rt, WEDNESDAY).rect);
     rt.state.now = Some(wall(&berlin(), TUESDAY, 615));
     settle(&mut rt);
@@ -281,7 +320,9 @@ fn chr016_a_second_zone_stands_beside_the_first() {
         all.map(|e| middle(e.rect).1).collect()
     };
     let (here, there) = (row("[09:00]"), row("[17:00]"));
-    let beside = here.iter().any(|a| there.iter().any(|b| (a - b).abs() < 6.0));
+    let beside = here
+        .iter()
+        .any(|a| there.iter().any(|b| (a - b).abs() < 6.0));
     assert!(beside, "{here:?} {there:?}");
 }
 
@@ -306,13 +347,18 @@ fn chr017_a_narrow_month_lists_the_chosen_day_below() {
     desk.state.set_mode(ScheduleMode::Month);
     let mut rt = open_phone(desk);
     let cell = |rt: &Runtime<Desk>, date: &str| {
-        let all = named(rt, &[&day_text(day(date))]).into_iter().filter(is_seen);
+        let all = named(rt, &[&day_text(day(date))])
+            .into_iter()
+            .filter(is_seen);
         let mut all: Vec<_> = all.filter(|e| !name(e).contains('#')).collect();
         all.sort_by(|a, b| a.rect[3].total_cmp(&b.rect[3]));
         all.pop().unwrap()
     };
     let bottom = cell(&rt, "2026-03-31").rect[1];
-    assert!(middle(card(&rt, "#One").rect).1 > bottom, "the list stands below");
+    assert!(
+        middle(card(&rt, "#One").rect).1 > bottom,
+        "the list stands below"
+    );
     assert!(cards(&rt, "#Two").is_empty());
     let other = cell(&rt, "2026-03-18");
     press_at(&mut rt, middle(other.visible));
@@ -335,7 +381,10 @@ fn chr018_the_view_says_that_some_are_missing() {
     };
     let says = ["cut_out", "too_much"];
     assert!(!shows_mark(&many(10), &says));
-    assert!(shows_mark(&many(5001), &says), "nothing says that some are missing");
+    assert!(
+        shows_mark(&many(5001), &says),
+        "nothing says that some are missing"
+    );
 }
 
 /// The first or the last date that the calendar has.
@@ -391,7 +440,9 @@ fn chr050_the_work_week_shows_the_working_days() {
 }
 
 fn says_week(rt: &Runtime<Desk>, number: usize) -> bool {
-    let all = texts(rt).into_iter().filter(|t| t.contains("~week_number~"));
+    let all = texts(rt)
+        .into_iter()
+        .filter(|t| t.contains("~week_number~"));
     all.into_iter().any(|t| numbers(&t).contains(&number))
 }
 
@@ -406,7 +457,10 @@ fn chr051_a_wide_week_says_its_number() {
     desk.state.show(day("2027-01-01"));
     assert!(says_week(&open(desk), 53));
     assert!(says_week(&open_at(week(vec![]), (480.0, 800.0)), 10));
-    assert!(!shows_mark(&open_at(week(vec![]), (479.0, 800.0)), &["week_number"]));
+    assert!(!shows_mark(
+        &open_at(week(vec![]), (479.0, 800.0)),
+        &["week_number"]
+    ));
     let mut desk = Desk::new(vec![]);
     desk.state.set_mode(ScheduleMode::Day);
     assert!(!shows_mark(&open(desk), &["week_number"]));
@@ -427,11 +481,13 @@ fn chr052_each_scale_keeps_room_and_the_time_of_day() {
         assert_eq!(first_time(&rt), "[08:00]", "at {minutes} minutes");
         let (first, next) = (slot(&rt, TUESDAY, 480), slot(&rt, TUESDAY, 480 + minutes));
         let height = next.rect[1] - first.rect[1];
-        assert!(height + 0.5 >= line, "{height} points for {minutes} minutes");
+        assert!(
+            height + 0.5 >= line,
+            "{height} points for {minutes} minutes"
+        );
         let between = slots(&rt).into_iter().filter(|(d, _, _)| *d == WEEK[1]);
-        let mut between = between.filter(|(_, _, p)| {
-            p.rect[1] > first.rect[1] + 1.0 && p.rect[1] < next.rect[1] - 1.0
-        });
+        let mut between = between
+            .filter(|(_, _, p)| p.rect[1] > first.rect[1] + 1.0 && p.rect[1] < next.rect[1] - 1.0);
         assert!(between.next().is_none());
     }
 }
@@ -454,7 +510,10 @@ fn chr040_appointments_and_slots_have_names() {
     for words in [WEDNESDAY, THURSDAY] {
         assert!(name(&fair).contains(words), "{} lacks {words}", name(&fair));
     }
-    assert!(!name(&fair).contains("2026-03-06"), "the last day is excluded");
+    assert!(
+        !name(&fair).contains("2026-03-06"),
+        "the last day is excluded"
+    );
     let outside = |date, minute| name(&slot(&rt, date, minute)).contains("~outside~");
     assert!(outside(MONDAY, 510) && !outside(MONDAY, 540));
     assert!(!outside(MONDAY, 990) && outside(MONDAY, 1020));
@@ -469,7 +528,11 @@ fn chr040_the_grid_is_one_stop() {
         let mut seen = Vec::new();
         for _ in 0..80 {
             press(&mut rt, Key::Tab);
-            let now = rt.elements().into_iter().find(|e| e.focused).map(|e| e.path);
+            let now = rt
+                .elements()
+                .into_iter()
+                .find(|e| e.focused)
+                .map(|e| e.path);
             if seen.contains(&now) {
                 break;
             }
@@ -477,7 +540,15 @@ fn chr040_the_grid_is_one_stop() {
         }
         seen.len()
     };
-    let many = (0..9).map(|n| timed(&format!("a{n}"), "#Many", WEDNESDAY, 480 + 30 * n, 500 + 30 * n));
+    let many = (0..9).map(|n| {
+        timed(
+            &format!("a{n}"),
+            "#Many",
+            WEDNESDAY,
+            480 + 30 * n,
+            500 + 30 * n,
+        )
+    });
     let without = stops(vec![]);
     assert_eq!(stops(many.collect()), without);
     assert!(without < 40, "{without} stops");

@@ -1,15 +1,13 @@
 //! `appointment-editing@v2`: the form (J3).
 
-use rune_kit_extended::model::schedule::{
-    Answer, Appointment, Ends, Repeat, Schedule, When,
-};
+use rune_kit_extended::model::schedule::{Answer, Appointment, Ends, Repeat, Schedule, When};
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune::{Key, Mods, Runtime};
 
 use crate::appointment_editing_menu::desk;
 use crate::bench::{
-    can_use, control, instant, mark, name, press_at, press_on, shows, shows_mark,
-    texts, use_control,
+    can_use, control, instant, mark, name, press_at, press_on, shows, shows_mark, texts,
+    use_control,
 };
 use crate::desk::{
     Desk, THURSDAY, TUESDAY, WEDNESDAY, card, cards, choose, daily, days, guest, open, repeating,
@@ -36,7 +34,11 @@ fn one() -> Appointment {
 pub fn fill(rt: &mut Runtime<Desk>, field: &str, words: &str) {
     let found = control(rt, field).unwrap_or_else(|| panic!("no {field} in {:#?}", texts(rt)));
     press_on(rt, &found);
-    let all = Mods { cmd: true, ctrl: true, ..Mods::default() };
+    let all = Mods {
+        cmd: true,
+        ctrl: true,
+        ..Mods::default()
+    };
     press_with(rt, Key::Command('a'), all);
     press(rt, Key::Backspace);
     type_text(rt, words);
@@ -109,9 +111,30 @@ fn ape020_what_was_not_changed_keeps_every_detail() {
 #[test]
 fn ape020_boxes_and_lists_of_the_form() {
     let mut rt = form_of(one());
-    for field in ["title", "place", "start_date", "start_time", "end_date", "end_time", "whole_day",
-        "repeat", "show_as", "reminder", "category", "private", "guests", "note"] {
-        let field_or_all_day = [field, if field == "whole_day" { "all_day" } else { field }];
+    for field in [
+        "title",
+        "place",
+        "start_date",
+        "start_time",
+        "end_date",
+        "end_time",
+        "whole_day",
+        "repeat",
+        "show_as",
+        "reminder",
+        "category",
+        "private",
+        "guests",
+        "note",
+    ] {
+        let field_or_all_day = [
+            field,
+            if field == "whole_day" {
+                "all_day"
+            } else {
+                field
+            },
+        ];
         let there = field_or_all_day.iter().any(|f| shows(&rt, &mark(f)));
         assert!(there, "{field} in {:#?}", texts(&rt));
     }
@@ -155,7 +178,8 @@ fn ape021_without_whole_days_the_form_begins_at_nine() {
 fn ape021_an_end_at_midnight_is_the_end_of_the_day_before() {
     let mut desk = desk(vec![timed("a", "#One", TUESDAY, 1320, 1440)]);
     // The week opens at 20:00, so that the appointment is in view.
-    desk.state.set_calendar(Some(crate::desk::office(20 * 60, 23 * 60)));
+    desk.state
+        .set_calendar(Some(crate::desk::office(20 * 60, 23 * 60)));
     let mut rt = open(desk);
     choose(&mut rt, "#One");
     press(&mut rt, Key::Enter);
@@ -180,7 +204,11 @@ fn ape022_the_form_names_the_zone_of_the_rule() {
         rt
     };
     let mut rt = begin(far.clone());
-    assert!(shows(&rt, "New_York") || shows(&rt, "New York"), "{:#?}", texts(&rt));
+    assert!(
+        shows(&rt, "New_York") || shows(&rt, "New York"),
+        "{:#?}",
+        texts(&rt)
+    );
     fill(&mut rt, "title", "#Far");
     assert_eq!(saved(&mut rt), far.titled("#Far"));
     let near = begin(repeating(one(), daily().ends(Ends::After(3))));
@@ -224,7 +252,10 @@ fn ape024_the_form_sets_the_rule() {
     use_control(&mut rt, &["daily"]);
     let after = saved(&mut rt);
     let rule = after.repeat().expect("no rule").rule().clone();
-    assert_eq!(*rule.repeats(), rune_kit_extended::model::schedule::Repeats::Daily);
+    assert_eq!(
+        *rule.repeats(),
+        rune_kit_extended::model::schedule::Repeats::Daily
+    );
 
     let mut rt = open(desk(vec![repeating(one(), daily().ends(Ends::After(3)))]));
     let first = cards(&rt, "#One")[0].clone();
@@ -241,13 +272,19 @@ fn ape024_the_form_sets_the_rule() {
 #[test]
 fn ape024_a_change_from_a_date_on_leaves_the_dates_before() {
     let mut rt = open(desk(vec![repeating(one(), daily().ends(Ends::After(4)))]));
-    let third = cards(&rt, "#One").into_iter().find(|c| name(c).contains(THURSDAY)).unwrap();
+    let third = cards(&rt, "#One")
+        .into_iter()
+        .find(|c| name(c).contains(THURSDAY))
+        .unwrap();
     press_on(&mut rt, &third);
     press(&mut rt, Key::Enter);
     use_control(&mut rt, &["following"]);
     fill(&mut rt, "title", "#Late");
     use_control(&mut rt, &["save"]);
-    assert_eq!((cards(&rt, "#One").len(), cards(&rt, "#Late").len()), (2, 2));
+    assert_eq!(
+        (cards(&rt, "#One").len(), cards(&rt, "#Late").len()),
+        (2, 2)
+    );
 }
 
 /// `APE-025`: names between commas, each once; who was there keeps the answer, who is new has none.
@@ -307,7 +344,9 @@ fn ape028_what_others_changed_meanwhile_stays() {
     let mut rt = form_of(one());
     fill(&mut rt, "title", "#Mine");
     let theirs = one().place("Hall").at(times(WEDNESDAY, 600, 660));
-    rt.state.state.set_schedule(Schedule::new(vec![theirs.clone()]).unwrap());
+    rt.state
+        .state
+        .set_schedule(Schedule::new(vec![theirs.clone()]).unwrap());
     settle(&mut rt);
     assert!(rt.state.state.is_editing());
     assert_eq!(saved(&mut rt), theirs.titled("#Mine"));
@@ -321,7 +360,11 @@ fn ape029_a_very_long_text_stays_as_it_is() {
     let before = one().note(note);
     let mut rt = form_of(before.clone());
     assert!(!shows(&rt, "THE END"));
-    assert!(shows_mark(&rt, &["too_much", "short", "cut_out"]), "{:?}", texts(&rt).len());
+    assert!(
+        shows_mark(&rt, &["too_much", "short", "cut_out"]),
+        "{:?}",
+        texts(&rt).len()
+    );
     fill(&mut rt, "place", "Harbor");
     if let Some(field) = control(&rt, "note") {
         press_on(&mut rt, &field);
@@ -365,7 +408,9 @@ fn ape015_a_new_appointment_of_the_form_gets_an_identity_of_its_own() {
     let mut rt = open(desk(vec![one()]));
     rt.state.state.set_new_ids("a");
     for title in ["#Two", "#Three"] {
-        rt.state.state.begin_new(&timed("a", title, WEDNESDAY, 600, 660));
+        rt.state
+            .state
+            .begin_new(&timed("a", title, WEDNESDAY, 600, 660));
         settle(&mut rt);
         assert!(rt.state.state.is_editing());
         use_control(&mut rt, &["save"]);

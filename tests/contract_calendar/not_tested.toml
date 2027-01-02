@@ -1,0 +1,10 @@
+# Requirements without a contract test, and why no test through the public interface can show them.
+
+["calendar-hours@v2"]
+CHR-042 = "Proved by inspection: that each color and distance comes from a token, and each text from a message type, is a property of the source; a window shows values, not where they come from."
+
+["appointment-editing@v2"]
+APE-041 = "Proved by inspection: that each color and distance comes from a token, and each text from a message type, is a property of the source; a window shows values, not where they come from."
+
+["resource-scheduler@v1"]
+RSC-030 = "Proved by inspection: that each color and distance comes from a token, and each text from a message type, is a property of the source; a window shows values, not where they come from."

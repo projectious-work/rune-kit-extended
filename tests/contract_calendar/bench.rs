@@ -129,7 +129,7 @@ pub fn press_on<A: 'static>(rt: &mut Runtime<A>, part: &ElementInfo) {
 /// The button, box or entry whose text is this field, if it is there.
 pub fn control<A: 'static>(rt: &Runtime<A>, field: &str) -> Option<ElementInfo> {
     let all = named(rt, &[&mark(field)]).into_iter();
-    smallest(all.filter(|e| is_seen(e)).collect())
+    smallest(all.filter(is_seen).collect())
 }
 
 /// Presses the button, box or entry whose text is one of these fields.
@@ -148,6 +148,11 @@ pub fn hold<A: 'static>(rt: &mut Runtime<A>, from: (f32, f32), to: (f32, f32)) {
     rt.pointer_move(from.0, from.1);
     rt.pointer_down(from.0, from.1);
     rt.frame(1.0 / 60.0);
+    carry(rt, from, to);
+}
+
+/// Goes on from one place to another with what is held.
+pub fn carry<A: 'static>(rt: &mut Runtime<A>, from: (f32, f32), to: (f32, f32)) {
     for step in 1..=12_u8 {
         let part = f32::from(step) / 12.0;
         let x = from.0 + (to.0 - from.0) * part;
@@ -187,7 +192,10 @@ pub fn look_without_color<A: 'static>(rt: &Runtime<A>, [x, y, w, h]: [f32; 4]) -
         let (left, top) = middle(e.rect);
         left >= x && left <= x + w && top >= y && top <= y + h && e.rect[2] <= w + 2.0
     };
-    let all = rt.elements().into_iter().filter(|e| is_seen(e) && inside(e));
+    let all = rt
+        .elements()
+        .into_iter()
+        .filter(|e| is_seen(e) && inside(e));
     all.map(|e| {
         let weight = e.text_style.as_ref().map(|s| format!("{s:?}"));
         let border = e.border_color.is_some();
@@ -203,11 +211,18 @@ pub fn look_without_color<A: 'static>(rt: &Runtime<A>, [x, y, w, h]: [f32; 4]) -
 
 /// Every button that is seen is large enough for a finger.
 pub fn assert_fingers_fit<A: 'static>(rt: &Runtime<A>) {
-    let all = rt.elements().into_iter().filter(|e| e.role == "button" && is_seen(e));
+    let all = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.role == "button" && is_seen(e));
     let mut count = 0;
     for button in all {
         let [_, _, width, height] = button.rect;
-        assert!(width >= 43.9 && height >= 43.9, "{} is {width} by {height}", name(&button));
+        assert!(
+            width >= 43.9 && height >= 43.9,
+            "{} is {width} by {height}",
+            name(&button)
+        );
         count += 1;
     }
     assert!(count > 0, "no button is there");
