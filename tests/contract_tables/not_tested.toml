@@ -1,0 +1,8 @@
+# Requirements of these contracts that no test here covers, each with the reason (`SDD-035`).
+
+["pivot-tables@v3"]
+PVT-027 = "texts, colors and distances from tokens are shown by inspection; that a value is taken from a token and not written down cannot be read from the window"
+
+["table-columns@v1"]
+TCW-016 = "the proof is an inspection (journeys, Verification): pictures, stories and exports hold no state, so there is no handler that a test could send an event to"
+TCW-022 = "the pages of the gallery are another package, which these tests do not build with"
