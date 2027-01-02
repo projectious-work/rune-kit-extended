@@ -455,11 +455,11 @@ impl Machine<'_> {
         self.next_not_space_or_relax()?;
         match self.now.clone() {
             Meaning::Register(Kind::Toks, index) => {
-                return Ok(self.values.toks(index).unwrap_or_else(|| Rc::from([])));
+                return Ok(self.values.toks(index).unwrap_or_else(|| Tokens::from([])));
             }
             Meaning::Prim(Prim::Toks) => {
                 let index = self.scan_register()?;
-                return Ok(self.values.toks(index).unwrap_or_else(|| Rc::from([])));
+                return Ok(self.values.toks(index).unwrap_or_else(|| Tokens::from([])));
             }
             _ => self.back_input()?,
         }
@@ -471,7 +471,7 @@ impl Machine<'_> {
         let begin = [Token::sign(cat::BEGIN, '{')];
         let end = [Token::sign(cat::END, '}')];
         let all = begin.iter().chain(tokens.iter()).chain(&end);
-        Ok(all.copied().collect())
+        Ok(all.copied().collect::<Vec<_>>().into())
     }
 
     fn set_code(&mut self, code: Code, global: bool) -> Run<()> {
@@ -729,7 +729,7 @@ impl Machine<'_> {
         let cs = self.scan_definable()?;
         let tokens = self.read_line(n, prim == Prim::ReadLine, cs)?;
         let meaning = Meaning::Macro(Rc::new(crate::meaning::Macro {
-            pattern: Rc::from([]),
+            pattern: Tokens::from([]),
             body: tokens.into(),
             long: false,
             outer: false,

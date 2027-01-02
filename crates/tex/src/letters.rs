@@ -172,7 +172,10 @@ fn stand_in(name: &str) -> Option<String> {
         "bi" => ("bxi", &[10]),
         "bl" => ("bxo", &[10]),
         "cc" => ("csc", &[10]),
-        "sc" => ("csco", &[10]),
+        // There are no bold small capitals.
+        "xc" => ("csc", &[10]),
+        "sc" | "oc" => ("csco", &[10]),
+        "dh" => ("dunh", &[10]),
         "sx" => ("ssbx", &[10]),
         "so" => ("ssbo", &[10]),
         "it" => ("tti", &[10]),

@@ -843,7 +843,7 @@ impl Machine<'_> {
     pub fn missing_right(&mut self) -> Run<()> {
         self.back_input()?;
         let right = [Token::control(frozen::RIGHT), Token::sign(cat::OTHER, '.')];
-        self.push_list(Rc::from(right))?;
+        self.push_list(right.into())?;
         let escape = self.escape();
         self.error(&format!("Missing {escape}right. inserted"))
     }

@@ -149,6 +149,7 @@ impl Machine<'_> {
             }
             _ => {
                 let text = self.converted(prim)?;
+                self.check_length(text.len())?;
                 self.push_list(text_tokens(&text))
             }
         }
@@ -492,7 +493,7 @@ impl Machine<'_> {
                 None => return Ok(()),
             }
         };
-        self.push_call(Rc::clone(&m.body), arguments)
+        self.push_call(m.body.clone(), arguments)
     }
 
     fn arguments(&mut self, m: &Macro, name: Cs) -> Run<Option<Rc<[Tokens]>>> {
@@ -603,14 +604,14 @@ impl Machine<'_> {
                     return Ok(Argument::Broken);
                 }
                 out.pop();
-                let tokens = Rc::from(&out[..]);
+                let tokens = Tokens::from(&out[..]);
                 self.argument = out;
                 return Ok(Argument::Done(tokens));
             }
             if self.tok.has_cat(cat::END) {
                 self.extra_end(name)?;
             } else if !self.tok.has_cat(cat::SPACE) {
-                return Ok(Argument::Done(Rc::from([self.tok])));
+                return Ok(Argument::Done(Tokens::from([self.tok])));
             }
         }
     }
@@ -645,7 +646,7 @@ impl Machine<'_> {
                         out.pop();
                         out.remove(0);
                     }
-                    let tokens = Rc::from(&out[..]);
+                    let tokens = Tokens::from(&out[..]);
                     self.argument = out;
                     return Ok(Argument::Done(tokens));
                 }

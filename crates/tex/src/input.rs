@@ -352,7 +352,7 @@ impl Machine<'_> {
                     if let Some((cat::OUT_PARAM, n)) = token.as_sign() {
                         let index = (n as usize).wrapping_sub(1);
                         if let Some(argument) = list.arguments.as_ref().and_then(|a| a.get(index)) {
-                            let argument = Rc::clone(argument);
+                            let argument = argument.clone();
                             self.push_list(argument)?;
                         }
                         continue;
@@ -375,7 +375,8 @@ impl Machine<'_> {
             return;
         }
         let start = list.at;
-        let room = usize::try_from(self.limits.steps - self.steps).unwrap_or(usize::MAX);
+        let room =
+            usize::try_from(self.limits.steps.saturating_sub(self.steps)).unwrap_or(usize::MAX);
         let rest = list.tokens.get(start..).unwrap_or_default();
         for token in rest.iter().take(room) {
             if self.braces == 0 || token.is_special() || !each(*token, &self.values) {

@@ -4,14 +4,13 @@ use crate::arith::{
     Glue, INFINITY, MAX_DIMEN, Scaled, UNITY, mult_and_add, round_decimals, scaled_text, xn_over_d,
 };
 use crate::engine::{Machine, Mode, number};
-use crate::host::Run;
+use crate::host::{Run, Stop};
 use crate::meaning::{Kind, Meaning};
 use crate::node::Node;
 use crate::param::at;
 use crate::prim::Prim;
 use crate::show::text_tokens;
 use crate::token::{Token, Tokens, cat};
-use std::rc::Rc;
 
 /// A value inside the engine.
 #[derive(Clone, Debug)]
@@ -76,7 +75,7 @@ impl Machine<'_> {
         if self.is_font() {
             self.back_input()?;
             let id = self.scan_font()?;
-            return Ok(Rc::from([Token::control(self.font(id).cs)]));
+            return Ok(Tokens::from([Token::control(self.font(id).cs)]));
         }
         let now = self.now.clone();
         let text = match self.inner_value(&now)? {
@@ -108,6 +107,17 @@ impl Machine<'_> {
 
     /// The value of a command that has one; nothing for the others.
     pub fn inner_value(&mut self, meaning: &Meaning) -> Run<Option<Value>> {
+        // `\count\count\count` asks for a value within a value.
+        if self.nested >= self.limits.nested {
+            return Err(Stop::Limit("values in each other"));
+        }
+        self.nested += 1;
+        let value = self.inner_value_now(meaning);
+        self.nested -= 1;
+        value
+    }
+
+    fn inner_value_now(&mut self, meaning: &Meaning) -> Run<Option<Value>> {
         Ok(Some(match meaning {
             Meaning::Char(c) | Meaning::MathChar(c) => Value::Int(number(*c)),
             Meaning::Register(kind, index) => self.register_value(*kind, *index),
@@ -136,7 +146,7 @@ impl Machine<'_> {
             Kind::Dimen => Value::Dimen(self.values.dimen(index)),
             Kind::Glue => Value::Glue(self.values.glue(kind, index)),
             Kind::Mu => Value::Mu(self.values.glue(kind, index)),
-            Kind::Toks => Value::Toks(self.values.toks(index).unwrap_or_else(|| Rc::from([]))),
+            Kind::Toks => Value::Toks(self.values.toks(index).unwrap_or_else(|| Tokens::from([]))),
         }
     }
 

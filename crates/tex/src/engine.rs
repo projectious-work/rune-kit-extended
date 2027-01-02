@@ -6,6 +6,7 @@ use crate::arith::{Glue, Scaled};
 use crate::condition::Condition;
 use crate::drawing::Drawing;
 use crate::font::Font;
+use crate::held;
 use crate::host::{Clock, Host, Limits, Run, Stop};
 use crate::hyphen::Hyphens;
 use crate::input::{Input, LongState, Status};
@@ -168,6 +169,8 @@ fn restore<T: Clone>(table: &mut Table<T>, index: u32, value: T, level: Level) {
 
 /// 72.27 points
 const INCH: i32 = 4_736_287;
+/// After how many steps the host is asked whether the run may go on.
+const ASK_EVERY: u64 = 1 << 16;
 
 impl Values {
     pub fn new() -> Values {
@@ -538,6 +541,10 @@ pub(crate) struct Machine<'h> {
     pub bytes: bool,
     /// The state that `\dump` stored.
     pub format: Option<Vec<u8>>,
+    /// At how many steps the host is asked next whether the run may go on.
+    next_ask: u64,
+    /// How much the lists of the thread may take, with those of other runs.
+    pub most_held: usize,
     /// How many names between `\csname` and `\endcsname` are being read.
     pub names_open: usize,
     pub job: String,
@@ -594,6 +601,8 @@ impl<'h> Machine<'h> {
             missing: Vec::new(),
             bytes: job.bytes,
             format: None,
+            next_ask: 0,
+            most_held: held::bytes().saturating_add(job.limits.memory),
             names_open: 0,
         };
         m.name_primitives();
@@ -706,8 +715,8 @@ impl<'h> Machine<'h> {
             self.values.set_cs(cs, Meaning::Font(0), true);
         }
         let end = Meaning::Macro(Rc::new(Macro {
-            pattern: Rc::from([]),
-            body: Rc::from([]),
+            pattern: Tokens::from([]),
+            body: Tokens::from([]),
             long: false,
             outer: true,
             protected: false,
@@ -722,6 +731,15 @@ impl<'h> Machine<'h> {
         self.steps += 1;
         if self.steps > self.limits.steps {
             return Err(Stop::Limit("steps"));
+        }
+        if held::bytes() > self.most_held {
+            return Err(Stop::Limit("memory"));
+        }
+        if self.steps >= self.next_ask {
+            self.next_ask = self.steps + ASK_EVERY;
+            if !self.host.goes_on() {
+                return Err(Stop::Host);
+            }
         }
         Ok(())
     }

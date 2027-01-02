@@ -5,8 +5,11 @@ use crate::arith::Scaled;
 use crate::canvas::{Canvas, Objects};
 use crate::drawing::{Border, Drawing, Link, Page, Place, Point, Segment, Target, Transform};
 use crate::file_font::Store;
+use crate::held::{self, Held};
+use crate::host::Limits;
 use crate::pdf::{Object, Pdf};
 use crate::pdf_file::{Dict, PdfFile, Reader, Value, page_box, read_dict};
+use crate::work::Allowed;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -36,6 +39,9 @@ pub(crate) struct Script {
     pub height: f64,
     pub resources: Rc<Dict>,
     pub steps: Vec<Step>,
+    /// The memory of the steps.
+    #[expect(dead_code, reason = "it counts for as long as it exists")]
+    pub held: Held,
 }
 
 impl Script {
@@ -140,6 +146,8 @@ struct Own<'a> {
 
 /// How deep boxes may lie in each other that are drawn by their numbers.
 const NESTED: usize = 8;
+/// How many steps of the document allow one piece of work for its drawings.
+const WORK_PER_STEP: u64 = 10;
 
 impl Objects for Own<'_> {
     fn value(&self, n: i32) -> Option<Value> {
@@ -229,16 +237,20 @@ fn draw_document(canvas: &mut Canvas, id: usize, file: &PdfFile, page: i32, at: 
     canvas.restore();
 }
 
-/// Draws all pages, with at most `most` things on them together.
+/// Draws all pages; whether nothing was left out because it would be too much.
 pub(crate) fn draw_all(
     scripts: &[Script],
     (pdf, boxes): (&Pdf, &HashMap<i32, Vec<Step>>),
     documents: &[Vec<u8>],
-    mut most: usize,
+    limits: &Limits,
     read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + '_>,
     drawing: &mut Drawing,
-) {
-    let mut store = Store::new(read);
+) -> bool {
+    let most_held = held::bytes().saturating_add(limits.memory);
+    let _allowed = Allowed::new(limits.steps / WORK_PER_STEP);
+    let mut most = limits.list;
+    let mut is_whole = true;
+    let mut store = Store::new(read, most_held);
     store.fonts = std::mem::take(&mut drawing.fonts);
     store.pictures = std::mem::take(&mut drawing.pictures);
     let own = Own {
@@ -249,9 +261,11 @@ pub(crate) fn draw_all(
     for (number, script) in scripts.iter().enumerate() {
         let (page, used) = script.draw(number, &own, most, &mut store, drawing);
         most = most.saturating_sub(used);
+        is_whole &= most > 0 && !store.is_full();
         drawing.pages.push(page);
     }
     (drawing.fonts, drawing.pictures) = (store.fonts, store.pictures);
+    is_whole
 }
 
 /// The names of picture files that were read.

@@ -4,6 +4,8 @@
 //! something changes, each common part is bounded by two straight edges. Such parts are joined
 //! downwards, so that a plain area stays one area.
 
+use std::cell::Cell;
+
 /// A point of a page.
 pub(super) type Point = [f64; 2];
 
@@ -21,6 +23,26 @@ const MOST_EDGES: usize = 20_000;
 const MOST_CROSSINGS: usize = 4_000;
 /// Two places nearer than this are the same, in points.
 const SAME: f64 = 1e-6;
+
+/// How much work all cuts of a document may take together; after that, areas stay whole. A page can
+/// ask for thousands of masks with thousands of parts each.
+const MOST_WORK: u64 = 1_500_000_000;
+
+thread_local! {
+    static WORK: Cell<u64> = const { Cell::new(0) };
+}
+
+/// A new document has all of the work before it.
+pub(super) fn begin() {
+    WORK.set(0);
+}
+
+/// Counts work, and says whether more is allowed.
+fn works(amount: usize) -> bool {
+    let all = WORK.get().saturating_add(amount as u64);
+    WORK.set(all);
+    all < MOST_WORK
+}
 
 struct Edge {
     top: Point,
@@ -138,7 +160,7 @@ impl Region {
         let mut edges = Vec::new();
         self.edges(false, &mut edges);
         cut.edges(true, &mut edges);
-        if edges.len() > MOST_EDGES {
+        if edges.len() > MOST_EDGES || !works(edges.len() * 20 + 200) {
             return None;
         }
         edges.sort_by(|a, b| a.top[1].total_cmp(&b.top[1]));
@@ -159,8 +181,12 @@ impl Region {
                 next += 1;
             }
             live.retain(|i| edges[*i].bottom[1] > from);
+            if !works(live.len() * (live.len() + 20)) {
+                return None;
+            }
             let mut row: Vec<&Edge> = live.iter().map(|i| &edges[*i]).collect();
             for [from, to] in strips(&mut row, from, to) {
+                works(row.len() * 20);
                 run.strip(&mut row, from, to);
             }
         }

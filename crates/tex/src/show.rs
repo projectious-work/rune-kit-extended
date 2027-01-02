@@ -80,6 +80,10 @@ impl Machine<'_> {
     fn push_tokens(&self, tokens: &[Token], mark: &mut char, out: &mut String) {
         let mut arguments = 0_u32;
         for token in tokens {
+            // Names can be long: what is longer than any list is refused where it is used.
+            if out.len() > self.limits.list.saturating_mul(4) {
+                return;
+            }
             if let Some(cs) = token.as_control() {
                 self.push_cs(cs, out);
                 continue;

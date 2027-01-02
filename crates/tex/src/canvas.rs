@@ -8,11 +8,14 @@ use crate::file_font::Store;
 use crate::pdf_file::{Dict, Reader, Value};
 use crate::shading::{Blend, shading};
 use crate::space::{Color, Space};
+use crate::work;
 use std::rc::Rc;
 
 /// How deep drawings may lie in each other, and how often a state may be saved.
 const NESTED: usize = 30;
 const MOST_SAVED: usize = 10_000;
+/// The work that an item makes, compared with one command.
+const ITEM_WORK: usize = 20;
 /// The most items of a group that are compared with each other.
 const MOST_COMPARED: usize = 200;
 /// The most pieces of a pattern in one area.
@@ -325,7 +328,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
     }
 
     pub fn is_full(&self) -> bool {
-        self.page.items.len() + self.hidden >= self.most
+        self.page.items.len() + self.hidden >= self.most || self.store.is_full()
     }
 
     /// Changes the system of places for what follows.
@@ -334,6 +337,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
     }
 
     pub fn save(&mut self) {
+        work::spend(5);
         if self.saved.len() < MOST_SAVED {
             self.saved.push(self.state.clone());
         }
@@ -391,6 +395,13 @@ impl<'a, 'h> Canvas<'a, 'h> {
 
     pub fn push(&mut self, shape: Shape, paint: Paint, alpha: f32) {
         if !self.is_full() {
+            let parts = match &shape {
+                Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.len(),
+                Shape::Letter { .. } | Shape::Picture { .. } => 0,
+            };
+            work::spend(ITEM_WORK + parts);
+            let size = size_of::<Item>() + parts * size_of::<Segment>();
+            self.store.held.add(size);
             let clip = self.state.clip;
             self.page.items.push(Item {
                 shape,
@@ -437,6 +448,9 @@ impl<'a, 'h> Canvas<'a, 'h> {
         if self.page.clips.len() >= self.most {
             return;
         }
+        work::spend(ITEM_WORK + path.len());
+        let size = size_of::<Clip>() + path.len() * size_of::<Segment>();
+        self.store.held.add(size);
         self.page.clips.push(Clip {
             path,
             even_odd,
@@ -456,12 +470,14 @@ impl<'a, 'h> Canvas<'a, 'h> {
         if deep > NESTED {
             return;
         }
+        work::spend(ITEM_WORK);
         let mut reader = Reader::new(content, 0);
         let mut args: Vec<Value> = Vec::new();
         while let Some(value) = reader.next() {
             if self.is_full() {
                 return;
             }
+            work::spend(1);
             let Value::Word(word) = value else {
                 args.push(value);
                 continue;
@@ -644,6 +660,7 @@ impl<'a, 'h> Canvas<'a, 'h> {
         if !((right - left + 1.0) * (high - low + 1.0) <= MOST_TILES) {
             return;
         }
+        work::spend(10 * ITEM_WORK);
         let resources = objects.entry(dict, "Resources");
         let resources = resources.as_ref().and_then(Value::dict).cloned();
         let resources = resources.unwrap_or_default();
@@ -655,7 +672,8 @@ impl<'a, 'h> Canvas<'a, 'h> {
         let mut y = low;
         while y <= high && !self.is_full() {
             let mut x = left;
-            while x <= right {
+            while x <= right && !self.is_full() {
+                work::spend(ITEM_WORK);
                 self.save();
                 self.state.at = Transform::moved(x * dx, y * dy).then(at);
                 self.run_deep(&data, &resources, objects, deep + 1);
@@ -939,7 +957,7 @@ mod tests {
     }
 
     fn drawn(text: &str, resources: &str) -> Page {
-        let mut store = Store::new(Box::new(|_| None));
+        let mut store = Store::new(Box::new(|_| None), usize::MAX);
         let mut canvas = Canvas::new(100.0, 200.0, 1000, &mut store);
         canvas.run(text.as_bytes(), &read_dict(resources), &Few);
         canvas.page

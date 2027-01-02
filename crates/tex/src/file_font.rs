@@ -3,10 +3,12 @@
 use crate::canvas::{Objects, matrix};
 use crate::cff::Cff;
 use crate::drawing::{Face, Glyph, Path, Picture, Transform};
+use crate::held::{self, Held};
 use crate::letters::{own_text, read_texts};
 use crate::pdf_file::{Dict, Reader, Value};
 use crate::truetype::TrueType;
 use crate::type1::{Type1, standard_encoding};
+use crate::work;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -65,10 +67,13 @@ pub(crate) struct Store<'h> {
     files: HashMap<String, Option<Rc<FileFont>>>,
     texts: Option<HashMap<String, String>>,
     read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + 'h>,
+    /// The memory of all items so far, and the most.
+    pub held: Held,
+    most_held: usize,
 }
 
 impl<'h> Store<'h> {
-    pub fn new(read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + 'h>) -> Store<'h> {
+    pub fn new(read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + 'h>, most_held: usize) -> Store<'h> {
         Store {
             fonts: Vec::new(),
             pictures: Vec::new(),
@@ -76,7 +81,14 @@ impl<'h> Store<'h> {
             files: HashMap::new(),
             texts: None,
             read,
+            held: Held::default(),
+            most_held,
         }
+    }
+
+    /// Whether the drawings may take nothing more.
+    pub fn is_full(&self) -> bool {
+        work::is_spent() || held::bytes() > self.most_held
     }
 
     /// The text that a name of a letter stands for.

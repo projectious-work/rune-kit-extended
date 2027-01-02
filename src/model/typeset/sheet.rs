@@ -87,6 +87,7 @@ impl Sheet {
     /// The pages of a document.
     #[must_use]
     pub fn all(drawing: &Drawing) -> Vec<Sheet> {
+        super::cut::begin();
         let mut maker = Maker {
             drawing,
             letters: std::collections::HashMap::new(),

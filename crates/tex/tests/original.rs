@@ -157,13 +157,12 @@ fn deep_formulas_stop_or_fit() {
 const BRACES: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\#=6 ";
 
 fn small() -> Limits {
-    Limits {
-        steps: 200_000,
-        depth: 1_000,
-        nested: 400,
-        list: 10_000,
-        output: 10_000,
-    }
+    let mut limits = Limits::default();
+    limits.steps = 200_000;
+    limits.depth = 1_000;
+    limits.list = 10_000;
+    limits.output = 10_000;
+    limits
 }
 
 #[test]

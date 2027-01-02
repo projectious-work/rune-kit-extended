@@ -4,6 +4,7 @@
 use crate::arith::Glue;
 use crate::engine::{Machine, Values};
 use crate::font::{Expansion, Extent, Font, Sign as FontSign};
+use crate::held::Held;
 use crate::host::{Run, Stop};
 use crate::hyphen::Hyphens;
 use crate::list::Language;
@@ -379,7 +380,7 @@ impl Store for Tokens {
             return r.lists.get(usize::try_from(n).ok()?).cloned();
         }
         let list: Option<Vec<Token>> = (0..r.length()?).map(|_| Token::take(r)).collect();
-        let list: Tokens = Rc::from(list?);
+        let list: Tokens = Tokens::from(list?);
         if !list.is_empty() {
             r.lists.push(list.clone());
         }
@@ -428,7 +429,7 @@ impl Store for Rc<BoxNode> {
         }
         let vertical = bool::take(r)?;
         let [width, height, depth, shift] = Store::take(r)?;
-        let b = BoxNode {
+        let mut b = BoxNode {
             vertical,
             width,
             height,
@@ -440,7 +441,9 @@ impl Store for Rc<BoxNode> {
             nested: Store::take(r)?,
             display: Store::take(r)?,
             list: Store::take(r)?,
+            held: Held::default(),
         };
+        b.hold();
         r.deep -= 1;
         Some(Rc::new(b))
     }

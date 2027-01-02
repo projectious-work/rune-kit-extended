@@ -3,6 +3,7 @@
 use crate::canvas::Objects;
 use crate::filter::whole;
 use crate::pdf_file::{Dict, Reader, Value};
+use crate::work;
 
 /// How deep functions may lie in each other.
 const NESTED: usize = 6;
@@ -350,7 +351,10 @@ fn program(reader: &mut Reader, deep: usize) -> Option<Vec<Op>> {
 fn run(ops: &[Op], stack: &mut Vec<f64>, steps: &mut usize) -> Option<()> {
     for op in ops {
         *steps += 1;
-        if *steps > MOST_STEPS || stack.len() > MOST_NUMBERS {
+        if steps.is_multiple_of(10) {
+            work::spend(1);
+        }
+        if *steps > MOST_STEPS || work::is_spent() || stack.len() > MOST_NUMBERS {
             return None;
         }
         match op {

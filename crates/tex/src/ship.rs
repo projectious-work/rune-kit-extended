@@ -3,6 +3,7 @@
 use crate::arith::{MAX_DIMEN, Scaled};
 use crate::drawing::{Border, Entry, Picture, Target, Transform};
 use crate::engine::Machine;
+use crate::held::Held;
 use crate::host::Run;
 use crate::node::{BoxNode, GlueKind, LeaderKind, Node, RUNNING, Rule, Sign, Whatsit};
 use crate::param::at;
@@ -219,6 +220,7 @@ impl Machine<'_> {
             width: points(width),
             height: points(height),
             resources: Rc::new(self.resources()),
+            held: Held::new(sheet.steps.len() * (size_of::<Step>() + 50)),
             steps: sheet.steps,
         });
         Ok(())

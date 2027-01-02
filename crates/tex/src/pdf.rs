@@ -3,6 +3,7 @@
 
 use crate::arith::Scaled;
 use crate::engine::{Machine, Mode};
+use crate::held::Held;
 use crate::host::Run;
 use crate::node::{BoxNode, GlueKind, KernKind, Node, RUNNING, Rule, Whatsit};
 use crate::param::at;
@@ -107,6 +108,19 @@ pub(crate) enum Object {
     Image(Image),
 }
 
+impl Object {
+    /// How many bytes it takes without a box, roughly.
+    fn weight(&self) -> usize {
+        100 + match self {
+            Object::Text {
+                attributes,
+                content,
+            } => content.len() + attributes.as_ref().map_or(0, String::len),
+            Object::Reserved | Object::Form { .. } | Object::Image(_) => 0,
+        }
+    }
+}
+
 /// A picture file with the size it was asked for.
 #[derive(Clone, Debug)]
 pub(crate) struct Image {
@@ -136,6 +150,7 @@ pub(crate) struct OutlineEntry {
 pub(crate) struct Pdf {
     /// The object with the number 1 is the first.
     pub objects: Vec<Object>,
+    held: Held,
     last: [i32; 7],
     pub colors: Vec<ColorStack>,
     pub outline: Vec<OutlineEntry>,
@@ -168,6 +183,7 @@ impl Default for Pdf {
     fn default() -> Pdf {
         Pdf {
             objects: Vec::new(),
+            held: Held::default(),
             pages: HashMap::new(),
             last: [0; 7],
             colors: vec![ColorStack {
@@ -359,6 +375,7 @@ impl Machine<'_> {
     }
 
     fn new_object(&mut self, object: Object) -> Run<i32> {
+        self.pdf.held.add(object.weight());
         self.pdf.objects.push(object);
         self.check_length(self.pdf.objects.len())?;
         Ok(i32::try_from(self.pdf.objects.len()).unwrap_or(i32::MAX))

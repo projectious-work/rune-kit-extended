@@ -329,3 +329,34 @@ fn colors_go_over_into_each_other() {
     let round = sheet(vec![shading(Some([0.0, 20.0]))], Vec::new());
     assert!(round.marks.len() > 60);
 }
+
+#[test]
+fn greedy_masks_come_to_an_end() {
+    let shape = |i: u32| {
+        let corner = |n: u32| {
+            let turn = f64::from(n * 37 + i) * 0.7;
+            [50.0 + 50.0 * turn.sin(), 50.0 + 50.0 * (turn * 1.3).cos()]
+        };
+        let mut path = vec![Segment::Move(corner(0))];
+        path.extend((1..300).map(|n| Segment::Line(corner(n))));
+        path
+    };
+    let masks = vec![Mask {
+        items: (0..400).map(|i| filled(shape(i), [0.5; 3])).collect(),
+        by_light: true,
+    }];
+    let items = (0..2_000).map(|i| {
+        let mut item = filled(shape(i + 1), RED);
+        item.mask = Some(0);
+        item.mixing = Mixing::Multiply;
+        item
+    });
+    let start = std::time::Instant::now();
+    let sheet = page(Page {
+        items: items.collect(),
+        masks,
+        ..Page::default()
+    });
+    assert!(start.elapsed().as_secs() < 60);
+    assert!(!sheet.marks.is_empty());
+}

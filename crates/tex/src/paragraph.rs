@@ -2,7 +2,7 @@
 
 use crate::arith::{Glue, Scaled};
 use crate::engine::{Machine, Shape};
-use crate::host::Run;
+use crate::host::{Run, Stop};
 use crate::meaning::Kind;
 use crate::microtype::Flex;
 use crate::microtype::Margin;
@@ -15,6 +15,8 @@ use std::rc::Rc;
 const AWFUL: i32 = 0x3FFF_FFFF;
 /// A penalty that forbids a break; its negative forces one.
 const NEVER: i32 = 10_000;
+/// How many pairs of breaks that are tried count as one step.
+const PER_STEP: u64 = 2;
 
 /// Width, stretch in four orders, shrink, and how much wider and narrower fonts can make it.
 type Sums = [i64; 8];
@@ -124,6 +126,8 @@ struct Search<'a> {
     sums: Sums,
     active: Vec<Active>,
     breaks: Vec<Break>,
+    /// How many pairs of breaks may still be tried.
+    tries: u64,
 }
 
 /// A break that is tried.
@@ -191,6 +195,11 @@ impl Search<'_> {
 
     fn try_break(&mut self, at: Option<usize>, penalty: i32, hyphenated: bool) {
         if penalty >= NEVER {
+            return;
+        }
+        self.tries = self.tries.saturating_sub(self.active.len() as u64);
+        if self.tries == 0 {
+            self.active.clear();
             return;
         }
         let this = Try {
@@ -642,6 +651,7 @@ impl Machine<'_> {
         if second {
             nodes = self.hyphenate(nodes, language)?;
         }
+        let mut spent = 0;
         let (best, breaks) = loop {
             self.steps += nodes.len() as u64;
             self.step()?;
@@ -660,6 +670,12 @@ impl Machine<'_> {
             } else {
                 at::PRETOLERANCE
             });
+            let tries = self
+                .limits
+                .steps
+                .saturating_sub(self.steps + spent)
+                .saturating_mul(PER_STEP)
+                .saturating_add(1);
             let mut search = Search {
                 margins: protrudes.then_some(&margins as &dyn Fn(_) -> _),
                 flex: &flex,
@@ -686,8 +702,15 @@ impl Machine<'_> {
                 sums: [0; 8],
                 active: Vec::new(),
                 breaks: Vec::new(),
+                tries,
             };
-            if search.pass(first_line)
+            let found = search.pass(first_line);
+            let tried = tries - search.tries;
+            spent += tried / PER_STEP;
+            if search.tries == 0 {
+                return Err(Stop::Limit("steps"));
+            }
+            if found
                 && let Some((best, fits)) = search.best(looseness)
                 && (fits || last)
             {
@@ -702,6 +725,7 @@ impl Machine<'_> {
                 nodes = self.hyphenate(nodes, language)?;
             }
         };
+        self.steps += spent;
         let mut ends = Vec::new();
         let mut next = best.breaks;
         while let Some(b) = next {

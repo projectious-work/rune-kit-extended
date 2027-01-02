@@ -1,5 +1,6 @@
 //! Tokens, the names of control sequences, and lists of tokens.
 
+use crate::held::{self, Held};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -82,7 +83,53 @@ impl Token {
 }
 
 /// A list of tokens that several places may share.
-pub(crate) type Tokens = Rc<[Token]>;
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Tokens(Rc<[Token]>);
+
+impl Tokens {
+    fn size(&self) -> usize {
+        size_of_val(&*self.0) + 32
+    }
+}
+
+impl<T> From<T> for Tokens
+where
+    Rc<[Token]>: From<T>,
+{
+    fn from(list: T) -> Tokens {
+        let tokens = Tokens(Rc::from(list));
+        held::take(tokens.size());
+        tokens
+    }
+}
+
+impl Default for Tokens {
+    fn default() -> Tokens {
+        Tokens::from([])
+    }
+}
+
+impl Clone for Tokens {
+    fn clone(&self) -> Tokens {
+        Tokens(Rc::clone(&self.0))
+    }
+}
+
+impl Drop for Tokens {
+    fn drop(&mut self) {
+        if Rc::strong_count(&self.0) == 1 {
+            held::give(self.size());
+        }
+    }
+}
+
+impl std::ops::Deref for Tokens {
+    type Target = [Token];
+
+    fn deref(&self) -> &[Token] {
+        &self.0
+    }
+}
 
 /// The number of a control sequence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -120,6 +167,7 @@ pub(crate) struct Names {
     pub list: Vec<Name>,
     words: HashMap<Rc<str>, Cs>,
     active: HashMap<char, Cs>,
+    held: Held,
 }
 
 impl Names {
@@ -128,6 +176,7 @@ impl Names {
             list: Vec::new(),
             words: HashMap::new(),
             active: HashMap::new(),
+            held: Held::default(),
         };
         for n in 0..frozen::COUNT {
             names.list.push(Name::Frozen(n));
@@ -160,11 +209,18 @@ impl Names {
             list,
             words,
             active,
+            held: Held::default(),
         })
     }
 
     fn add(&mut self, name: Name) -> Cs {
         let cs = Cs(u32::try_from(self.list.len()).unwrap_or(u32::MAX >> 1));
+        let letters = match &name {
+            Name::Word(w) | Name::Font(w) => w.len(),
+            Name::Frozen(_) | Name::Active(_) => 0,
+        };
+        // With its place in the table of meanings.
+        self.held.add(letters + 150);
         self.list.push(name);
         cs
     }

@@ -1,6 +1,7 @@
 //! What lists and boxes are made of.
 
 use crate::arith::{Glue, Scaled};
+use crate::held::Held;
 use crate::noad::Noad;
 use crate::pdf::PdfNode;
 use crate::token::Tokens;
@@ -36,6 +37,40 @@ pub(crate) struct BoxNode {
     pub nested: u32,
     /// Whether it is a formula on a line of its own, or its number.
     pub display: bool,
+    /// The memory of its list.
+    pub held: Held,
+}
+
+impl BoxNode {
+    /// Counts the memory of its list.
+    pub fn hold(&mut self) {
+        self.held = Held::new(100 + weight(&self.list));
+    }
+}
+
+/// How many bytes a list takes without the boxes in it, roughly.
+pub(crate) fn weight(list: &[Node]) -> usize {
+    let own = |n: &Node| match n {
+        Node::Char(..)
+        | Node::Box(_)
+        | Node::Rule(_)
+        | Node::Glue(..)
+        | Node::Kern(..)
+        | Node::Penalty(_)
+        | Node::Math(..)
+        | Node::Mark(..)
+        | Node::Style(_) => 0,
+        Node::Adjust(list) => weight(list),
+        Node::Insert(i) => 100 + weight(&i.list),
+        Node::Discretionary(d) => 100 + weight(&d.before) + weight(&d.after) + weight(&d.whole),
+        Node::Ligature(_)
+        | Node::Unset(_)
+        | Node::Whatsit(_)
+        | Node::Pdf(_)
+        | Node::Noad(_)
+        | Node::Choice(_) => 150,
+    };
+    list.len() * size_of::<Node>() + list.iter().map(own).sum::<usize>()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

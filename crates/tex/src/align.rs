@@ -155,7 +155,7 @@ impl Machine<'_> {
             align.end = end;
             let after = match align.columns.get(align.cur) {
                 Some(column) if !align.omitted => column.after.clone(),
-                _ => Rc::from([Token::control(frozen::END_TEMPLATE)]),
+                _ => Tokens::from([Token::control(frozen::END_TEMPLATE)]),
             };
             self.push_use(after, Use::After)?;
             self.braces = NO_CELL;
@@ -352,7 +352,7 @@ impl Machine<'_> {
             return Ok(());
         }
         let column = align.columns.get(align.cur);
-        let before = column.map_or_else(|| Rc::from([]), |c| c.before.clone());
+        let before = column.map_or_else(|| Tokens::from([]), |c| c.before.clone());
         self.back_input()?;
         self.push_use(before, Use::Before)
     }
@@ -686,5 +686,6 @@ fn set_row(row: Unset, model: &BoxNode, rows: bool) -> BoxNode {
         out.append(&mut blank);
     }
     b.list = out;
+    b.hold();
     b
 }

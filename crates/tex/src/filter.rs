@@ -2,6 +2,7 @@
 
 use crate::inflate::inflate;
 use crate::pdf_file::{Dict, Value};
+use crate::work;
 
 /// The most bytes that a stream may have when it is unpacked.
 pub(crate) const MOST_UNPACKED: usize = 64 * 1024 * 1024;
@@ -27,6 +28,11 @@ pub(crate) fn unpack(
     }
     let mut data = data.to_vec();
     for (i, filter) in filters.iter().enumerate() {
+        // Small data can become very large.
+        work::spend(data.len() / 50);
+        if work::is_spent() {
+            return None;
+        }
         let Some(name) = filter.as_ref().and_then(Value::name) else {
             continue;
         };
@@ -43,6 +49,7 @@ pub(crate) fn unpack(
             "RunLengthDecode" | "RL" => runs(&data),
             _ => return Some((data, Some(name.to_string()))),
         };
+        work::spend(data.len() / 50);
     }
     Some((data, None))
 }

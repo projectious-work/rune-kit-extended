@@ -30,8 +30,9 @@ pub(crate) fn badness(t: Scaled, s: Scaled) -> i32 {
     if s <= 0 {
         return 10_000;
     }
+    // Sizes that went over the largest one can be far below 0.
     let r = if t <= 7_230_584 {
-        t * 297 / s
+        t.wrapping_mul(297) / s
     } else if s >= 1_663_497 {
         t / (s / 297)
     } else {
@@ -40,7 +41,7 @@ pub(crate) fn badness(t: Scaled, s: Scaled) -> i32 {
     if r > 1290 {
         10_000
     } else {
-        (r * r * r + 0o400_000) / 0o1_000_000
+        r.wrapping_mul(r).wrapping_mul(r).wrapping_add(0o400_000) / 0o1_000_000
     }
 }
 
@@ -159,6 +160,7 @@ impl Machine<'_> {
         }
         let (mut b, totals) = self.measure(&list);
         b.list = list;
+        b.hold();
         self.set_glue(&mut b, spec, &totals)?;
         Ok(b)
     }
@@ -282,6 +284,7 @@ impl Machine<'_> {
         b.depth = d;
         b.height = total;
         b.list = list;
+        b.hold();
         self.set_glue(&mut b, spec, &totals)?;
         Ok(b)
     }

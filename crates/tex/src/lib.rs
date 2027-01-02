@@ -25,6 +25,7 @@ mod font;
 mod fonts;
 mod format;
 mod function;
+mod held;
 mod host;
 mod hyphen;
 mod image;
@@ -60,6 +61,7 @@ mod token;
 mod truetype;
 mod type1;
 mod word;
+mod work;
 mod write;
 
 pub use host::{Clock, Host, Limits, Stop};
@@ -136,14 +138,17 @@ pub fn run(host: &mut dyn Host, job: &Job) -> Outcome {
     }
     machine.finish_outline();
     let boxes = machine.kept_boxes();
-    script::draw_all(
+    let whole = script::draw_all(
         &machine.scripts,
         (&machine.pdf, &boxes),
         &machine.documents,
-        job.limits.list,
+        &job.limits,
         Box::new(|name| machine.host.read(name)),
         &mut machine.drawing,
     );
+    if !whole && stop == Stop::End {
+        stop = Stop::Limit("drawings");
+    }
     let text = |t: String| {
         if job.bytes {
             read_bytes(&pdf::bytes_of(&t))
