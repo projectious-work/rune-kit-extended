@@ -7,6 +7,7 @@ modules = ["model.mailbox", "view.mailbox"]
 feature = "mailbox"
 mailbox = "MailboxView::new(fn(&S) -> &MailboxState, fn(&mut S) -> &mut MailboxState).on_event(Fn(&mut S, MailEvent, &mut Tx)).actions(Vec<MailAction>).layout(MailLayout).images(Fn(&str) -> Option<Image>).pane(Option<El>).build(&S, &Kit, &mut Vec<El>)"
 composer = "MailComposer::new(fn(&S) -> &MailDraftState, fn(&mut S) -> &mut MailDraftState, fn(&S) -> &BlockEditorState, fn(&mut S) -> &mut BlockEditorState).attaches(bool).on_event(Fn(&mut S, MailDraftEvent, &mut Tx)).build(&S, &Kit, &mut Vec<El>)"
+images = "gives the picture for a source that the user allowed; without it the view says how many are blocked and offers no buttons to load them"
 layout = ["Beside", "Below, one line for each message", "Single, the open message takes the place of the list"]
 files = "AttachmentStrip of view.patterns (talks@v1)"
 
@@ -89,7 +90,7 @@ type = "MailMessages in view.messages, read from the kit, in English and German"
 # What a screen reader finds.
 [roles]
 mailbox = "list-box with one list-box-option for each row but the days; the row with the keys is the active descendant"
-letter = "region; its subject is a heading, links are links"
+letter = "region; its subject is a heading, links are links; what blocks pictures is a group, the warning for a name a note, who else is there a status"
 draft = "form; the state of the draft is a status, what is missing is an alert"
 
 # The English texts. A name in braces stands for a value.
