@@ -40,7 +40,7 @@ trees, an editor.
 |---|---|---|
 | It is too slow on small graphics cards | medium | three grades of detail; fewer pixels than show |
 | Much memory for the most trees | low | 8 bytes for each tree |
-| Objects and the landscape cast no shadows on each other | known | named in the summary; a later version |
+| Objects and the landscape cast no shadows on each other | low | named in the summary; a later version |
 
 ## Open points
 

@@ -30,7 +30,7 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
 
 - **LND-020** Weather and detail with numbers that are not finite or out of range, and plans with more than `MAX_TREES`
   trees SHALL be refused with a typed error, and the scene SHALL stay as it was.
-- **LND-021** A landscape SHALL draw on a GPU without compute shaders and without storage buffers.
+- **LND-021** A landscape SHALL keep to `LSC-052` of `lit-scenes@v1`.
 - **LND-022** All forms and pictures SHALL be made by the package. It SHALL load no file and open no connection for them.
 
 ## The page Forest
@@ -42,3 +42,15 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
   application that 95 of 100 frames keep, and the median time of the graphics card where the system tells it.
 - **LND-032** The result SHALL be copied as text together with the system, the size of the window, the detail and the
   number of trees.
+
+## Security and data
+
+Nothing is read from outside, stored or sent. What an application gives are numbers; `LND-020` refuses those that do not
+fit, and `MAX_TREES` bounds the memory for trees to 96 MB.
+
+## Quality
+
+- **LND-040** A landscape SHALL hold no more than 8 bytes for each tree.
+
+How many frames per second a landscape has to reach is not part of this version: it is measured with `LND-031` on the
+reference desktop first.
