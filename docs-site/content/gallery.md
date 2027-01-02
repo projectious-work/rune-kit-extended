@@ -9,11 +9,6 @@ The [list of all pages](#all-pages) leads straight to each one.
 
 {{< gallery-build >}}
 
-{{< callout type="info" title="Ahead of v0.2.2" >}}
-This gallery shows the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
-under "Unreleased" what is not in v0.2.2.
-{{< /callout >}}
-
 ## Where to start
 
 | Page | What you can try |
@@ -29,7 +24,7 @@ The address names the open page, so you can send someone a link to it.
 
 ## All pages
 
-These 96 pages show what the library adds to Rune Kit.
+These 97 pages show what the library adds to Rune Kit.
 
 ### Workbenches
 
@@ -98,7 +93,7 @@ These 96 pages show what the library adds to Rune Kit.
 
 | Page | What it shows |
 |---|---|
-| {{< gallery-link "networks" "Large networks" >}} | Up to 2,500 packages that arrange themselves, to search and to follow |
+| {{< gallery-link "networks" "Large networks" >}} | Up to 2,500 packages to search, follow and change |
 | {{< gallery-link "tree-diagram" "Tree diagram" >}} | Who works with whom in a company, to open and close level by level |
 | {{< gallery-link "topology" "Systems" >}} | The systems of a shop, their groups and connections, and what does not work |
 | {{< gallery-link "node-editor" "Node editor" >}} | A report that is built from steps, by dragging or with buttons |

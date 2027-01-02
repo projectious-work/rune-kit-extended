@@ -94,7 +94,7 @@ cascade:
     images: [logo/rune-kit-extended-social-preview.png]
 
 params:
-  version: v0.2.2
+  version: v1.0.0
   description: "Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the Rune UI framework."
   github: "https://github.com/projectious-work/rune-kit-extended"
   brand:

@@ -7,14 +7,15 @@
 
 **Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the [Rune](https://github.com/anomalyco/rune) UI framework.**
 
-[![Release: v0.2.2](https://img.shields.io/badge/release-v0.2.2-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.2)
+[![Release: v1.0.0](https://img.shields.io/badge/release-v1.0.0-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v1.0.0)
 [![Documentation](https://img.shields.io/badge/docs-website-1d3352)](https://projectious-work.github.io/rune-kit-extended/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: early, v0.2.2.** The components of the table below are built
-> and tested headless on Linux, those of v0.2.2 on macOS too, and the [gallery](docs/gallery.md)
-> shows them. Their interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
+> **Project status: stable, v1.0.0.** Your application keeps compiling with every later 1.x version;
+> [Stability](docs-site/content/docs/stability.md) says what that covers. To move from v0.2, follow the
+> [upgrade guide](docs-site/content/docs/upgrade-from-v0-2-1.md). Before each release, all tests run without a
+> window on Linux and on a Mac with Apple silicon. Charts and Gantt bars draw at 60 frames per second on
 > the [reference desktop](docs/performance.md). Nothing is published on crates.io. The
 > [capability matrix](docs/capability-matrix.md) says what is complete and what is partial.
 
@@ -44,12 +45,9 @@ It draws natively with Rune, in your application's look:
 *Plan: tasks, milestones and dependencies, changed by pointer or keyboard.*
 
 **[Open the gallery](https://projectious-work.github.io/rune-kit-extended/gallery/)** to try every component in your browser,
-without installing anything. It shows the `main` branch too.
+without installing anything.
 
 ## Scope
-
-This table describes the `main` branch, which is ahead of v0.2.2. The
-[changelog](CHANGELOG.md) lists under "Unreleased" what the next version adds.
 
 | Area | What it adds |
 | --- | --- |
@@ -65,7 +63,7 @@ This table describes the `main` branch, which is ahead of v0.2.2. The
 | Workbench | Dashboards, docking, ribbon, a frame for phones |
 | Assistant and operations | A conversation with an AI service, approval of its actions, log view, catalog of services |
 | Themes | 75 color themes and the look of projectious.work, each behind a feature |
-| Packages of their own | Adapters for SQLite and HTTP, simulation, and 2D and 3D scenes, in [`crates/`](crates/) |
+| Packages of their own | Adapters for SQLite and HTTP, simulation, and 2D and 3D scenes, in [`crates/`](crates/); they are not stable yet |
 
 The [scope page](docs-site/content/docs/scope.md) has the details and the
 non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of work.
@@ -79,7 +77,7 @@ Releases are Git tags, because Rune itself is not on crates.io. Every capability
 
 ```toml
 [dependencies]
-rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.2.2", features = ["data-grid"] }
+rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v1.0.0", features = ["data-grid"] }
 ```
 
 The crate re-exports the Rune revision it is built for, as `rune_kit_extended::rune`
@@ -157,6 +155,8 @@ from [`docs-site/`](docs-site/). To preview it locally:
 | --- | --- |
 | [Getting started](docs-site/content/docs/getting-started.md) | Draw a first chart |
 | [Reference](docs-site/content/docs/reference.md) | Cargo features, compatibility and the API documentation |
+| [Stability](docs-site/content/docs/stability.md) | What later versions keep, and the supported platforms |
+| [Upgrade from v0.2](docs-site/content/docs/upgrade-from-v0-2-1.md) | What to change in an application that uses v0.2.1 or v0.2.2 |
 | [Troubleshooting](docs-site/content/docs/troubleshooting.md) | Known errors and how to solve them |
 | [Themes](docs-site/content/docs/themes.md) | Turn on the projectious.work theme and let people choose |
 | [Scope](docs-site/content/docs/scope.md) | Capabilities, platforms and non-goals |
