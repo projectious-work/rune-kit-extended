@@ -1,0 +1,4 @@
+# Requirements of these contracts that no test through the public interface can show, with the reason.
+
+["topology-view@v2"]
+TPV-030 = "The contract names an inspection: `set_topology` takes only a `Topology`, and a refused one is never made, so there is no call that could hand it to the view. `TPV-013` tests the refusal itself."
