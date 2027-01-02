@@ -1,0 +1,17 @@
+# Requirements of the contracts of this folder that have no test here, with the reason.
+
+["compatibility-record@v3"]
+CRC-009 = "Inspection, as the contract says: whether a person looked at the result is not in the record."
+CRC-016 = "Inspection of each change, as the contract says: a record cannot show that its results were observed."
+CRC-017 = "Inspection, as the contract says: it is about how the record changes over time."
+CRC-027 = "Inspection, as the contract says."
+CRC-029 = "Inspection at each release, as the contract says: the tag of the theme is in another repository."
+
+["upstream-inventory@v2"]
+UPI-041 = "The command builds Rune a second time in its own workspace and is run at the start of a phase; the requirement says that cargo xtask check, which runs these tests, shall not run it."
+UPI-042 = "Inspection, as the contract says: a person reads whether the note answers the questions."
+
+["release-evidence@v1"]
+RLE-020 = "Inspection of the page, as the contract says."
+RLE-021 = "Inspection of each GitHub release, as the contract says: the files are not in the repository."
+RLE-022 = "Inspection of the development note of the release, as the contract says."
