@@ -89,6 +89,16 @@ fn kind(cover: &Cover, high: f32, bits: u32) -> u8 {
     }
 }
 
+/// How old a tree is, from 0 to 1.
+fn age_of(bits: u32) -> f32 {
+    unit(bits.rotate_left(17))
+}
+
+/// Whether the ground is high enough above the water for a tree.
+fn ground_is_dry(map: &Map, x: f32, z: f32) -> bool {
+    map.height(x, z) > 2.5
+}
+
 impl Woods {
     /// Plants about as many trees as wanted.
     pub(crate) fn new(map: &Map, wanted: u32, tops: [f32; TREES], seed: u32) -> Woods {
@@ -122,15 +132,40 @@ impl Woods {
                     let z = (cz as f32 + 0.5 + shift(more)) * apart - LAND / 2.0;
                     let cover = map.cover(x, z);
                     let pick = unit(bits.wrapping_mul(0x9e37_79b1) ^ more);
-                    if pick >= cover.wood || (z - path(x)).abs() < 1.9 {
+                    // Single trees and small groups stand in the meadows.
+                    let group = super::noise::rough(x / 48.0, z / 48.0, seed + 940, 2, None);
+                    let few = smooth(0.12, 0.42, group) * 0.02 + 0.0007;
+                    let free =
+                        (1.0 - cover.wet.max(cover.path).max(cover.rock)) * few * apart * apart;
+                    let alone = cover.wood < 0.1;
+                    let grows = if alone && ground_is_dry(map, x, z) {
+                        free
+                    } else {
+                        cover.wood
+                    };
+                    if pick >= grows || (z - path(x)).abs() < 1.9 {
                         continue;
                     }
                     let ground = map.height(x, z);
                     let model = kind(&cover, ground, more.rotate_left(9));
+                    // Low trees with leaves down to the ground close the edge of a wood.
+                    let border = 1.0 - smooth(0.25, 0.85, cover.wood);
+                    let low_one = unit(more.rotate_left(23)) < border * 0.75;
+                    let low_one = low_one && !(alone && age_of(more) > 0.45);
+                    let model = if low_one || (alone && model < 6) {
+                        7
+                    } else {
+                        model
+                    };
                     // Trees at the edge of a wood are smaller, and some are young.
-                    let age = unit(more.rotate_left(17));
+                    let age = age_of(more);
                     let young = 1.0 - 0.5 * (1.0 - smooth(0.0, 0.16, age));
                     let edge = mix(0.62, 1.0, smooth(0.1, 0.8, cover.wood));
+                    let edge = match (low_one, alone) {
+                        (true, _) => mix(0.28, 0.6, 1.0 - border),
+                        (false, true) => 0.85,
+                        _ => edge,
+                    };
                     let size = crowd * edge * young * mix(0.78, 1.2, age);
                     let top = tops.get(usize::from(model)).copied().unwrap_or(0.0);
                     low = low.min(ground);
@@ -156,7 +191,7 @@ impl Woods {
 }
 
 /// How many smaller plants one bed can hold.
-const IN_BED: i32 = 9;
+const IN_BED: i32 = 14;
 
 /// The smaller plants of a bed, which are made when somebody comes near. `model` counts from the
 /// first smaller plant.
@@ -182,6 +217,10 @@ pub(crate) fn bed(map: &Map, bx: i32, bz: i32, seed: u32) -> Vec<Plant> {
         let group = super::noise::rough(x / 11.0, z / 11.0, seed + 960, 3, None);
         let (wood, rock) = (cover.wood, cover.rock);
         let edge = smooth(0.05, 0.4, wood) * (1.0 - smooth(0.6, 0.95, wood));
+        // The chances of the wood are for fewer places than there are.
+        let wood = wood * 0.45;
+        let edge = edge * 0.6;
+        let field = (1.0 - wood * 2.0).max(0.0) * (1.0 - rock);
         let chances = [
             (small::FERN, 0.3 * wood * smooth(-0.05, 0.3, group)),
             (small::FERN_WIDE, 0.16 * wood * smooth(0.05, 0.4, group)),
@@ -189,18 +228,18 @@ pub(crate) fn bed(map: &Map, bx: i32, bz: i32, seed: u32) -> Vec<Plant> {
                 small::BUSH,
                 0.3 * wood * smooth(-0.02, -0.35, group) + 0.16 * edge,
             ),
-            (small::HERB, 0.22 * wood + 0.03),
+            (small::HERB, 0.22 * wood + 0.3 * field),
             (
                 small::FLOWER,
-                0.2 * (1.0 - wood) * smooth(0.05, 0.45, group) * (1.0 - rock),
+                field * (0.08 + 0.3 * smooth(-0.15, 0.3, group)),
             ),
             (small::SPRUCE, 0.014 * wood * cover.needles + 0.02 * edge),
             (
                 small::BEECH,
                 0.02 * wood * (1.1 - cover.needles) + 0.025 * edge,
             ),
-            (small::STONE, 0.008 * wood + 0.06 * rock + 0.0015),
-            (small::STONE_FLAT, 0.008 * wood + 0.07 * rock),
+            (small::STONE, 0.008 * wood + 0.05 * rock + 0.0006),
+            (small::STONE_FLAT, 0.008 * wood + 0.08 * rock),
             (small::LOG, 0.0017 * wood),
             (small::BRANCH, 0.022 * wood),
         ];

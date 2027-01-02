@@ -35,6 +35,15 @@ fn blade(index: u32, tile: vec4<f32>, pieces: u32) -> Blade {
     let stays = all(cell % vec2<u32>(twice) == vec2<u32>(0u));
     var wide = 0.0042 * (1.0 + 0.35 * step * 16.0) * mix(0.7, 1.3, part_of(more * 77u));
     wide *= select(1.0 - coarse, 1.0 + coarse * 0.8, stays);
+    // Blades of one tuft start close together and bend away from its middle.
+    let tuft = vec2<i32>(floor(at * 2.3)) + 4096;
+    let tuft_bits = chance(vec2<u32>(tuft), 21u);
+    let middle = (vec2<f32>(tuft - 4096) + 0.2 + 0.6 * vec2<f32>(part_of(tuft_bits), part_of(tuft_bits * 77u))) / 2.3;
+    let apart = at - middle;
+    let strong = mix(0.7, 1.35, part_of(tuft_bits * 131u));
+    let stalk = part_of(bits * 211u) > 0.99 && own.wood < 0.3;
+    high *= strong * select(1.0, 1.55, stalk);
+    wide *= select(1.45, 0.6, stalk);
     high *= mix(0.45, 1.15, part_of(bits * 131u)) * select(1.0 - coarse * 0.6, 1.0, stays);
     // The last grade sinks into the ground.
     let end = frame.shades.w;
@@ -44,14 +53,16 @@ fn blade(index: u32, tile: vec4<f32>, pieces: u32) -> Blade {
     }
     // At least most of a pixel wide, so that far blades do not flicker.
     wide = max(wide, far * frame.up.w / frame.size.y * 0.75);
-    let angle = part_of(more * 31u) * 2.0 * PI;
+    let free = part_of(more * 31u) * 2.0 * PI;
+    let away = vec2<f32>(cos(free), sin(free)) * 0.16 + apart + 0.07 * vec2<f32>(cos(f32(tuft_bits % 64u)), sin(f32(tuft_bits % 64u)));
+    let angle = atan2(away.y, away.x) - PI * 0.5;
     let side = vec3<f32>(cos(angle), 0.0, sin(angle));
     let front = vec3<f32>(-side.z, 0.0, side.x);
     let t = f32(corner / 2u) / f32(pieces);
     let tip = corner == corners - 1u;
     let turn = select(f32(corner & 1u) * 2.0 - 1.0, 0.0, tip);
     let wind = gust(at);
-    let lean = mix(0.15, 0.75, part_of(bits * 61u));
+    let lean = mix(0.2, 0.95, part_of(bits * 61u)) * select(1.0, 0.25, stalk);
     let push = front.xz * lean * high + wind * high * 0.9;
     // It bends and keeps its length.
     let over = t * t;
@@ -67,10 +78,13 @@ fn blade(index: u32, tile: vec4<f32>, pieces: u32) -> Blade {
     let meadow = upright(own.slope);
     let soft = smoothstep(6.0, 45.0, far);
     out.way = normalize(mix(flat + side * turn * 0.7, bow * 0.3 + meadow, 0.45 + 0.5 * soft));
-    out.look = vec3<f32>(t, turn, mix(mix(0.22, 1.0, smoothstep(0.0, 0.85, t)), 0.9, soft * 0.5));
-    let tint = mix(vec3<f32>(0.75, 0.8, 0.8), vec3<f32>(1.25, 1.18, 1.0), part_of(more * 7u));
+    out.look = vec3<f32>(t, turn, mix(mix(0.07, 1.0, smoothstep(0.0, 0.9, t)), 0.8, soft * 0.5));
+    let tint = mix(vec3<f32>(0.68, 0.8, 0.8), vec3<f32>(1.1, 1.18, 1.0), part_of(more * 7u));
     out.color = grass_color(at, own.lush, own.wood) * tint;
-    if (pick < 0.05 * density) {
+    out.color *= mix(vec3<f32>(0.8, 0.9, 0.9), vec3<f32>(1.2, 1.12, 1.0), part_of(tuft_bits * 7u));
+    if (stalk) {
+        out.color = mix(out.color, vec3<f32>(0.26, 0.2, 0.09), t * 0.9);
+    } else if (pick < 0.02 * density) {
         out.color = mix(out.color, vec3<f32>(0.3, 0.25, 0.12), 0.75);
     }
     return out;

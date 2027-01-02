@@ -39,7 +39,7 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
 
 ## The page Forest
 
-- **LND-030** The page `Forest` of `scene-gallery` SHALL offer a tour of six places, a walk and a free flight, four times
+- **LND-030** The page `Forest` of `scene-gallery` SHALL offer a tour of seven places, a walk and a free flight, four times
   of the day, three grades of detail and 1, 4 or 10 million trees. WHILE a landscape grows, the page SHALL say so.
 - **LND-035** The page SHALL use free scans of ground, stone and bark where `scene-gallery.sh` loaded them, and SHALL work
   without them. The script SHALL keep only files with the expected SHA-256 digest.

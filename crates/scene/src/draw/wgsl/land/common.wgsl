@@ -114,13 +114,13 @@ fn grass_color(at: vec2<f32>, lush: f32, wood: f32) -> vec3<f32> {
     let large = textureSampleLevel(grain, again, at / 310.0, 0.0).r;
     let small = textureSampleLevel(grain, again, at / 47.0, 1.0).b;
     let dry = smoothstep(0.35, 0.9, large * 0.7 + small * 0.5 - lush * 0.25);
-    let green = mix(vec3<f32>(0.07, 0.1, 0.027), vec3<f32>(0.112, 0.134, 0.043), small);
-    return mix(green, vec3<f32>(0.2, 0.175, 0.07), dry * 0.75) * mix(1.0, 0.75, wood);
+    let green = mix(vec3<f32>(0.036, 0.08, 0.011), vec3<f32>(0.066, 0.122, 0.019), small);
+    return mix(green, vec3<f32>(0.17, 0.165, 0.055), dry * 0.22) * mix(1.0, 0.75, wood);
 }
 // How high grass stands, in metres.
 fn grass_height(own: Cover, at: vec2<f32>) -> f32 {
     let patchy = textureSampleLevel(grain, again, at / 29.0, 1.0).b;
-    let open = (1.0 - smoothstep(0.1, 0.55, own.wood)) * mix(0.3, 0.85, own.lush);
+    let open = (1.0 - smoothstep(0.1, 0.55, own.wood)) * mix(0.45, 0.8, own.lush);
     let under = own.wood * smoothstep(0.52, 0.72, patchy) * 0.34;
     // Grass stands in tufts.
     let tuft = mix(0.55, 1.3, smoothstep(0.3, 0.75, textureSampleLevel(grain, again, at / 13.0, 0.0).b));

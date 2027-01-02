@@ -128,7 +128,7 @@ fn lnd010_a_landscape_shows_in_every_detail_and_things_stand_in_it() {
         let pixels = shots.shot(from, to, weather);
         let own = middle(&shots, &pixels);
         let other: f32 = own.iter().zip(empty).map(|(a, b)| (a - b).abs()).sum();
-        assert_eq!(other > 60.0, shows, "{far}: {own:?}, {empty:?}");
+        assert_eq!(other > 16.0, shows, "{far}: {own:?}, {empty:?}");
     }
 
     // Without the landscape nothing of it stays.

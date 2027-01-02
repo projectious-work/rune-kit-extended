@@ -134,7 +134,33 @@ fn graded(light: vec3<f32>) -> vec3<f32> {
     let color = mix(light, vec3<f32>(peak), clamp(peak * 0.05, 0.0, 0.35));
     let x = max(color, vec3<f32>(0.0));
     let pressed = x * (2.43 * x + 0.11) / (x * (2.35 * x + 0.7) + 0.17);
-    return pow(clamp(pressed, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+    let shown = pow(clamp(pressed, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+    // Deep shade and clear light, as a camera makes them.
+    return mix(shown, shown * shown * (3.0 - 2.0 * shown), 0.4);
+}
+// The rays that a lens draws around the sun, as far as it shows.
+fn star(uv: vec2<f32>) -> vec3<f32> {
+    let clip = frame.still * vec4<f32>(frame.sun.xyz, 0.0);
+    if (clip.w <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let sun = vec2<f32>(clip.x, -clip.y) / clip.w * 0.5 + 0.5;
+    if (any(abs(sun - 0.5) > vec2<f32>(0.55))) {
+        return vec3<f32>(0.0);
+    }
+    var open = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let angle = f32(i) * 2.4;
+        let at = sun + vec2<f32>(cos(angle) * frame.up.w / frame.right.w, sin(angle)) * 0.006 * sqrt(f32(i) + 0.5) ;
+        if (all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0))) {
+            open += select(0.0, 0.125, textureLoad(deep, vec2<i32>(at * frame.size.xy), 0) <= 0.0);
+        }
+    }
+    let off = (uv - sun) * vec2<f32>(frame.right.w / frame.up.w, 1.0);
+    let far = length(off);
+    let angle = atan2(off.y, off.x);
+    let rays = pow(abs(cos(angle * 4.0 + 0.5)), 60.0) + 0.5 * pow(abs(cos(angle * 7.0 + 1.1)), 90.0);
+    return frame.sunlight.rgb * open * (rays * 0.35 * exp(-far * 26.0) + 0.16 * exp(-far * 15.0));
 }
 @fragment
 fn shown(in: Corner) -> Shown {
@@ -150,8 +176,9 @@ fn shown(in: Corner) -> Shown {
     let glow = textureSampleLevel(past, edges, in.uv, 0.0).rgb * 0.45
         + textureSampleLevel(large_glow, edges, in.uv, 0.0).rgb * 0.55;
     color = mix(color, glow, 0.055);
+    color += star(in.uv);
     let usual = textureLoad(level, vec2<i32>(0), 0).r;
-    let exposure = frame.sunlight.w * clamp(0.2 / max(usual, 1e-3), 0.12, 5.0);
+    let exposure = frame.sunlight.w * clamp(0.165 / max(usual, 1e-3), 0.12, 5.0);
     let edge = in.uv - 0.5;
     color *= exposure * (1.0 - 0.38 * dot(edge, edge));
     var out: Shown;

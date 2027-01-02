@@ -3,12 +3,12 @@
 ## J1 Look at the landscape
 
 1. Open the page Forest of `scene-gallery`: it says that the landscape grows, then the tour starts (`LND-030`).
-2. Watch the tour through its six places at all four times of the day (`LND-010`, `LND-012`, `LND-013`, `LND-015`).
+2. Watch the tour through its seven places at all four times of the day (`LND-010`, `LND-012`, `LND-013`, `LND-015`).
 3. Choose Walk and go along the path with W, A, S and D; then choose Fly (`LND-030`).
 
 ## J2 Measure
 
-1. Choose a detail and a number of trees, then Measure; wait two minutes (`LND-031`, `LND-034`).
+1. Choose a detail and a number of trees, then Measure; wait a little more than two minutes (`LND-031`, `LND-034`).
 2. Choose "Copy the result" and paste it somewhere (`LND-032`).
 
 ## Verification

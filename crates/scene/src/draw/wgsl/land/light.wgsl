@@ -40,19 +40,26 @@ fn cloud_in(at: vec3<f32>) -> f32 {
     }
     let move_by = vec2<f32>(0.0042, 0.0019) * frame.air.x;
     let origin = mix(0.86, 0.3, frame.air.z);
-    let whole = (cloud_noise(at.xz) - origin) / 0.3;
+    // Without the finest parts of the noise, so that the edges are smooth and clear.
+    let wide = textureSampleLevel(grain, again, at.xz / 9000.0 + move_by * 0.35, 1.5).r * 0.62
+        + textureSampleLevel(grain, again, at.xz / 3100.0 + move_by * 0.8, 2.5).r * 0.4;
+    let whole = (wide - origin) / 0.26;
     // Only thick clouds are high, and every one is round at its top.
     let heap = whole - up * up * 1.15 - up * 0.12;
     if (heap < -0.25) {
         return 0.0;
     }
-    let puff = textureSampleLevel(grain, again, at.xz / 1900.0 + at.y * vec2<f32>(0.00041, 0.00023) + move_by, 0.0).g;
-    // Two that lean to opposite sides, so that the whole stands upright.
-    let lean = at.y * vec2<f32>(0.0013, 0.0009);
-    let wisp = (textureSampleLevel(grain, again, at.xz / 560.0 - lean + move_by * 2.0, 0.0).b
-        + textureSampleLevel(grain, again, at.zx / 430.0 + lean.yx + move_by * 2.0, 0.0).b) * 0.5;
-    let own = heap + (puff - 0.62) * 0.55 + (wisp - 0.5) * 0.55;
-    return smoothstep(0.0, 0.5, own) * smoothstep(0.0, 0.1, up);
+    // Pictures that stand upright in two directions and one that lies make lumps on all sides.
+    let flat = at.xz + move_by * 1500.0;
+    let side = vec2<f32>(flat.x * 0.8 + flat.y * 0.6, flat.y * 0.8 - flat.x * 0.6);
+    let rise = at.y * 1.4;
+    let puff = (textureSampleLevel(grain, again, flat / 1900.0, 1.5).g
+        + textureSampleLevel(grain, again, vec2<f32>(side.x, rise) / 2300.0, 1.5).g
+        + textureSampleLevel(grain, again, vec2<f32>(side.y, rise + 700.0) / 2100.0, 1.5).g) / 3.0;
+    let wisp = (textureSampleLevel(grain, again, vec2<f32>(side.x, rise) / 830.0, 1.0).b
+        + textureSampleLevel(grain, again, vec2<f32>(rise, side.y) / 710.0, 1.0).b) * 0.5;
+    let own = heap + (puff - 0.62) * 1.25 + (wisp - 0.5) * 0.28 - 0.1;
+    return smoothstep(0.0, 0.16, own) * smoothstep(0.0, 0.035, up);
 }
 // The light of clouds on the way of the view, and how much of the sky behind them is left.
 fn clouds(way: vec3<f32>, dot: f32) -> vec4<f32> {
@@ -62,26 +69,46 @@ fn clouds(way: vec3<f32>, dot: f32) -> vec4<f32> {
     // Much of the light goes on almost straight, and some comes back.
     let gleam = phase(toward, 0.75) * 1.6 + phase(toward, -0.2) * 2.6;
     let sun = normalize(vec3<f32>(frame.sun.x, max(frame.sun.y, 0.12), frame.sun.z));
-    let steps = 28.0;
-    let pace = long / steps;
+    let wide = long / 22.0;
+    let fine = wide / 5.0;
     var left = 1.0;
     var light = vec3<f32>(0.0);
     var depth = 0.0;
-    for (var i = 0.0; i < steps; i += 1.0) {
-        let at = frame.eye.xyz + way * (low + (i + dot) * pace);
+    // Long steps through clear air and short ones from the edge of a cloud on.
+    var along = dot * wide;
+    var pace = wide;
+    var clear = 0;
+    for (var i = 0; i < 52; i++) {
+        if (along > long) {
+            break;
+        }
+        let here = along;
+        let at = frame.eye.xyz + way * (low + here);
         let thick = cloud_in(at);
         if (thick <= 0.001) {
+            clear += 1;
+            if (clear > 5) {
+                pace = wide;
+            }
+            along += pace;
             continue;
         }
+        clear = 0;
+        if (pace > fine) {
+            pace = fine;
+            along = max(along - wide + fine * (0.5 + dot), 0.0);
+            continue;
+        }
+        along += pace;
         let before = cloud_in(at + sun * 110.0) * 150.0 + cloud_in(at + sun * 330.0) * 330.0;
         let up = clamp((at.y - CLOUDS) / CLOUD_TOP, 0.0, 1.0);
         // Light that was thrown about many times gets deeper than the first.
-        let reached = exp(-before * 0.011) + 0.32 * exp(-before * 0.0024);
+        let reached = exp(-before * 0.011) + 0.42 * exp(-before * 0.0018);
         let own = frame.sunlight.rgb * reached * gleam * 0.3
-            + (frame.above.rgb * mix(0.16, 0.34, up) + frame.beside.rgb * 0.05);
-        let stop = 1.0 - exp(-thick * pace * 0.008);
+            + (frame.above.rgb * mix(0.24, 0.46, up) + frame.beside.rgb * 0.05);
+        let stop = 1.0 - exp(-thick * pace * 0.016);
         light += own * stop * left;
-        depth += stop * left * (low + i * pace);
+        depth += stop * left * (low + here);
         left *= 1.0 - stop;
         if (left < 0.02) {
             break;
@@ -94,7 +121,18 @@ fn clouds(way: vec3<f32>, dot: f32) -> vec4<f32> {
 // The sky with clouds in space.
 fn deep_sky(way: vec3<f32>, dot: f32) -> vec3<f32> {
     let disc = smoothstep(0.99994, 0.99998, dot_of(way, frame.sun.xyz));
-    let light = clear_sky(way) + frame.sunlight.rgb * disc * 90.0;
+    var light = clear_sky(way) + frame.sunlight.rgb * disc * 90.0;
+    if (way.y > 0.02 && frame.air.z > 0.0) {
+        // Thin veils of ice high above the clouds.
+        let at = way.xz / (way.y + 0.06) * 7000.0 + vec2<f32>(14.0, 6.0) * frame.air.x;
+        let turned = vec2<f32>(at.x * 0.8 + at.y * 0.6, at.y * 0.8 - at.x * 0.6);
+        let bow = textureSampleLevel(grain, again, turned / 31000.0, 0.0).r;
+        let wide = textureSampleLevel(grain, again, turned / vec2<f32>(52000.0, 15000.0) + bow * 0.25, 0.0).r;
+        let fine = textureSampleLevel(grain, again, turned / vec2<f32>(21000.0, 2600.0) + bow * 0.6, 0.0).r;
+        let veil = smoothstep(0.42, 0.95, wide * 0.65 + fine * 0.45) * smoothstep(0.02, 0.2, way.y) * 0.4;
+        let white = frame.above.rgb * 0.3 + frame.sunlight.rgb * (0.03 + 0.08 * phase(dot_of(way, frame.sun.xyz), 0.6));
+        light = mix(light, white, veil);
+    }
     if (way.y <= 0.03 || frame.air.z <= 0.0 || frame.eye.y > CLOUDS - 50.0) {
         return light;
     }
@@ -339,6 +377,7 @@ fn lit(in: Corner) -> @location(0) vec4<f32> {
     light = through_air(light, way_out, far, air.r);
     // Beams between the trees.
     let dust = 0.0016 * frame.air.w * (1.0 - exp(-min(far, 90.0) / 60.0)) * 60.0 * frame.shift.w;
-    light += frame.sunlight.rgb * air.r * phase(dot_of(way_out, frame.sun.xyz), 0.6) * dust * cloud;
+    let wooded = mix(0.3, 1.0, smoothstep(0.1, 0.6, cover_at(frame.eye.xz, 3.0).wood));
+    light += frame.sunlight.rgb * air.r * phase(dot_of(way_out, frame.sun.xyz), 0.6) * dust * wooded * cloud;
     return vec4<f32>(light, 1.0);
 }

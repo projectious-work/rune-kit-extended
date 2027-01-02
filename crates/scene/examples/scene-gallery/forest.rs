@@ -28,13 +28,14 @@ const TREES: [(&str, u32); 3] = [
 ];
 
 /// The places of the tour.
-const SHOTS: [&str; 6] = [
+const SHOTS: [&str; 7] = [
     "On the path",
     "Close to the ground",
     "By the lake",
     "Over the tree tops",
     "A clearing from above",
     "The whole valley",
+    "In the meadow",
 ];
 /// Seconds at each place.
 pub const STAY: f32 = 11.0;
@@ -177,11 +178,12 @@ fn shot(land: &Landscape, at: usize, t: f32) -> Option<Camera3> {
         2 => look(over(455.0 + t * 1.1, 150.0, 2.2), -22.0 + t * 2.0, 3.0),
         3 => look(over(-420.0 + t * 11.0, 300.0, 44.0), 62.0 + t, -12.0),
         4 => look(over(-880.0 + t * 7.0, 800.0, 90.0), 24.0, -17.0),
-        _ => look(
+        5 => look(
             [-900.0 + t * 14.0, 330.0, 1050.0 - t * 6.0],
             28.0 + t * 0.8,
             -15.0,
         ),
+        _ => look(over(240.0 + t * 0.5, -360.0, 1.5), 165.0 - t * 2.0, -1.0),
     }?;
     Some(Camera3 {
         lens: Lens::Perspective(0.92),

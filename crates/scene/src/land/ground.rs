@@ -87,7 +87,7 @@ fn height(x: f32, z: f32, seed: u32) -> f32 {
     let low = 2.6 + 5.0 * smooth(0.0, 260.0, far - wide) + small * 0.8;
     let high = 24.0 + 190.0 * hill * hill + 40.0 * ridge.max(0.0) * hill + small * 1.5;
     let away = x.hypot(z);
-    let peaks = smooth(2300.0, 7500.0, away) * (ridge.max(0.0).powf(1.4) * 820.0 + 90.0);
+    let peaks = smooth(2300.0, 7500.0, away) * (ridge.max(0.0).powf(1.3) * 340.0 + 40.0);
     let dry = mix(low, high, open) + peaks;
     let bed = -2.8 - 2.5 * smooth(20.0, 80.0, wide);
     mix(bed, dry, smooth(wide * 0.55, wide + 16.0, banks.min(far)))
@@ -110,7 +110,12 @@ fn cover(x: f32, z: f32, high: f32, slope: f32, seed: u32) -> Cover {
         * (1.0 - smooth(430.0, 640.0, high + clearing * 90.0));
     // Old trees fell here and there, and the sun reaches the ground.
     let gap = smooth(0.12, 0.34, rough(x / 27.0, z / 27.0, seed + 191, 2, None)) * 0.8;
-    let rock = smooth(0.62, 1.0, slope + edge * 0.12).max(smooth(520.0, 760.0, high + edge * 60.0));
+    // Ledges of stone run through steep slopes, along lines of about the same height.
+    let ledge = rough(x / 34.0, high / 7.0 + z / 160.0, seed + 211, 3, None).abs();
+    let ledge = (1.0 - smooth(0.02, 0.09, ledge)) * smooth(0.3, 0.5, slope) * 0.9;
+    let rock = smooth(0.62, 1.0, slope + edge * 0.12)
+        .max(ledge)
+        .max(smooth(520.0, 760.0, high + edge * 60.0));
     let kind = rough(x / 420.0, z / 420.0, seed + 151, 2, None);
     Cover {
         wood: dense * grows * (1.0 - gap) * smooth(1.6, 3.6, track),

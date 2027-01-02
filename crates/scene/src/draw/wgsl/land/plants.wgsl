@@ -47,7 +47,7 @@ fn tint(at: vec2<u32>) -> vec3<f32> {
     let bits = chance(at, 9u);
     let warm = part_of(bits) - 0.5;
     let light = part_of(bits * 77u);
-    return vec3<f32>(1.0 + warm * 0.38, 1.0 + warm * 0.08, 1.0 - warm * 0.2) * mix(0.78, 1.18, light);
+    return vec3<f32>(0.7 + warm * 0.2, 0.74 + warm * 0.06, 0.58 - warm * 0.12) * mix(0.78, 1.18, light);
 }
 
 struct Leaf {
@@ -312,7 +312,9 @@ fn picture_color(in: Picture) -> Surface {
     let turn = vec2<f32>(sin(in.origin.z), cos(in.origin.z));
     let round = vec3<f32>(way.x * turn.y + way.z * turn.x, way.y, way.z * turn.y - way.x * turn.x);
     // Colors count as roots here, and what is clear holds the average color.
-    return surface(color.rgb * color.rgb * in.color, own.w, normalize(round + vec3<f32>(0.0, 0.01, 0.0)), 0.9, 0.42);
+    // The lower side of a crown lies in the shade of the upper one, so that each stands by itself.
+    let lower = mix(1.0, 0.3, smoothstep(0.35, 0.9, in.uv.y));
+    return surface(color.rgb * color.rgb * in.color, own.w * lower, normalize(round + vec3<f32>(0.0, 0.01, 0.0)), 0.9, 0.42);
 }
 @fragment
 fn picture_shade(in: Picture) {

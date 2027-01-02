@@ -100,7 +100,7 @@ with 120 Hz, other computers and phones.
 
 ## Landscapes
 
-The page Forest of the example `scene-gallery` (`landscapes@v1`; roadmap F-167) shows six places of a landscape, each for
+The page Forest of the example `scene-gallery` (`landscapes@v1`; roadmap F-167) shows places of a landscape, each for
 1.5 seconds before it counts and then for 5 seconds. **gap** and **app** are 95th percentiles, **gpu** is the median.
 
 | date | place | 10,309,875 trees, detail High | frames/s | gap | app | gpu |

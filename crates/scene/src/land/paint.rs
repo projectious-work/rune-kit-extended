@@ -469,8 +469,8 @@ fn flowers(chance: &mut Chance) -> Canvas {
                 veins: 0.0,
             });
         }
-        let (petal, heart) = if stem % 3 == 0 {
-            (Vec3::new(0.93, 0.79, 0.12), Vec3::new(0.8, 0.55, 0.05))
+        let (petal, heart) = if stem % 5 != 0 {
+            (Vec3::new(0.95, 0.72, 0.1), Vec3::new(0.8, 0.55, 0.05))
         } else {
             (Vec3::new(0.93, 0.93, 0.9), Vec3::new(0.92, 0.72, 0.1))
         };

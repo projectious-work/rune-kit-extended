@@ -124,7 +124,15 @@ fn soil_look(in: Soil, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, parts: Parts
     let blades = grass_height(own, at) * 1.3;
     let field = grass_color(at, own.lush, own.wood) * mix(0.72, 1.15, small.b);
     let turf = parts.share[2] * clamp(blades * 1.6, 0.0, 1.0);
-    color = mix(color, field, turf * mix(0.5, 1.0, smoothstep(8.0, 70.0, far)));
+    // Tufts and flowers still show as dots where no blades are drawn.
+    let tufts = textureSampleGrad(grain, again, at / 19.0, dx / 19.0, dy / 19.0).b;
+    let dotted = textureSampleGrad(grain, again, at / 31.0, dx / 31.0, dy / 31.0).a;
+    let group = smoothstep(0.45, 0.7, large.b) * (1.0 - own.wood);
+    var meadow = field * mix(0.45, 1.35, smoothstep(0.3, 0.7, tufts));
+    meadow = mix(meadow, vec3<f32>(0.5, 0.34, 0.03), smoothstep(0.8, 1.0, dotted) * group * 0.4);
+    color = mix(color, meadow, turf * mix(0.5, 1.0, smoothstep(8.0, 70.0, far)));
+    // Little light gets between the blades.
+    open *= 1.0 - 0.75 * turf * (1.0 - smoothstep(20.0, 80.0, far));
     // Wet earth is darker and smoother.
     let wet = smoothstep(0.45, 1.0, own.wet);
     color *= mix(1.0, 0.45, wet);

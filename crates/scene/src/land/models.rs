@@ -79,6 +79,8 @@ struct Card {
     sway: f32,
     through: f32,
     open: f32,
+    /// The middle of the bunch of leaves that it belongs to.
+    bunch: Option<Vec3>,
 }
 
 /// A part of a trunk or a branch: a place and how thick it is there.
@@ -190,7 +192,10 @@ impl Shape {
             let middle = card.at + along * t - Vec3::Y * (card.droop * grow * t * t);
             for way in [-1.0_f32, 1.0] {
                 let at = middle + side * way;
-                let out = (at - heart).normalize_or(Vec3::Y);
+                let whole = (at - heart).normalize_or(Vec3::Y);
+                // Each bunch is round by itself, so that it has a light and a dark side.
+                let own = card.bunch.map(|middle| (at - middle).normalize_or(Vec3::Y));
+                let out = own.map_or(whole, |own| (whole * 0.45 + own).normalize_or(Vec3::Y));
                 let own = if flat.dot(out) < 0.0 { -flat } else { flat };
                 let up = own.lerp(out, round);
                 let sway = byte(card.sway * (0.55 + 0.45 * t));
@@ -396,6 +401,7 @@ fn conifer(seed: u32, own: &Conifer) -> Growth {
                         sway: mix(0.25, 1.0, u * (1.0 - 0.3 * t)),
                         through: 0.35,
                         open,
+                        bunch: None,
                     });
                 }
             }
@@ -465,6 +471,7 @@ fn bough(growth: &mut Growth, chance: &mut Chance, own: &Broad, from: Knot, way:
         }
         return;
     }
+    let bunch = (from.0 + at) / 2.0 - Vec3::Y * own.card * 0.35;
     for leaf in 0..own.each {
         let t = mix(0.15, 1.0, (leaf as f32 + chance.next()) / own.each as f32);
         let index = ((t * 4.0) as usize).min(3);
@@ -479,6 +486,12 @@ fn bough(growth: &mut Growth, chance: &mut Chance, own: &Broad, from: Knot, way:
         let side = along.cross(up).normalize_or(Vec3::X);
         let length = own.card * chance.within(0.75, 1.2);
         let deep = ((place - crown) / size).length().clamp(0.0, 1.0);
+        // The lower side of a bunch gets little light.
+        let over = smooth(
+            -0.6,
+            0.7,
+            (place + along * length * 0.5 - bunch).y / own.card,
+        );
         growth.cards.push(Card {
             at: place,
             along: along * length,
@@ -486,8 +499,10 @@ fn bough(growth: &mut Growth, chance: &mut Chance, own: &Broad, from: Knot, way:
             droop: length * (0.12 + own.hang * 0.4),
             layer: own.leaf,
             sway: 0.95,
-            through: 0.8,
-            open: mix(0.3, 1.0, deep.powf(1.6) * mix(0.72, 1.0, out.y * 0.5 + 0.5)),
+            through: 0.55,
+            open: mix(0.2, 1.0, deep.powf(1.6) * mix(0.72, 1.0, out.y * 0.5 + 0.5))
+                * mix(0.35, 1.0, over),
+            bunch: Some(bunch),
         });
     }
 }
@@ -583,7 +598,7 @@ pub(crate) fn trees(seed: u32) -> Vec<Model> {
         broad(seed + 5, &birch(19.0, 3.0)).model(&TREE_GRADES),
         broad(seed + 6, &birch(16.5, 2.8)).model(&TREE_GRADES),
         broad(seed + 7, &beech(23.0, 5.4, 0.3)).model(&TREE_GRADES),
-        broad(seed + 8, &beech(19.0, 5.8, 0.2)).model(&TREE_GRADES),
+        broad(seed + 8, &beech(17.0, 5.6, 0.06)).model(&TREE_GRADES),
     ]
 }
 
@@ -616,6 +631,7 @@ fn ring(growth: &mut Growth, chance: &mut Chance, own: &Ring) {
             sway: 0.7,
             through: own.through,
             open: 0.85,
+            bunch: None,
         });
     }
 }
