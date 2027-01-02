@@ -1,4 +1,4 @@
-//! The editor of a source text and the table of values beside a drawing (`edit-beside@v1`), without a
+//! The editor of a source text and the table of values beside a drawing (`edit-beside@v2`), without a
 //! window: what the keys and the buttons do.
 
 // Helpers of a test are test code too.
@@ -16,7 +16,7 @@ use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 #[path = "support/window.rs"]
 mod window;
 
-use window::{click, focused, has, node, press, press_with, rect, settle, tab_to, type_text};
+use window::{click, focused, has, node, press, press_with, rect, save, settle, tab_to, type_text};
 
 const SIZE: (f32, f32) = (700.0, 700.0);
 const NAMES: [&str; 3] = ["red", "green", "greenish blue"];
@@ -377,4 +377,89 @@ fn a_value_is_typed_and_taken_back() {
     assert_eq!(rt.state.sums.last(), Some(&1.0));
     click(&mut rt, "t/reset");
     assert_eq!(rt.state.sums.last(), Some(&3.0));
+}
+
+/// The top of the line in which the byte `at` of this text is drawn.
+fn top(rt: &Runtime<App>, key: &str, at: usize) -> f32 {
+    rt.text_line(key, at).unwrap().rect[1]
+}
+
+const FIELD: &str = "s/text/scroll-scroll-area/scroll/input";
+const NUMBERS: &str = "s/text/scroll-scroll-area/scroll/gutter/gutter-numbers";
+
+/// The numbers as they stand in the field, and what is drawn in the line at this height.
+fn number_at(rt: &Runtime<App>, y: f32) -> String {
+    let numbers = rt.element_details(NUMBERS).unwrap();
+    let numbers = numbers.displayed_text().unwrap_or_default().to_owned();
+    let [x, _, width, _] = rect(rt, "gutter-numbers");
+    let at = rt.text_offset_at(NUMBERS, x + width - 1.0, y).unwrap();
+    let line = numbers[..at].matches('\n').count();
+    numbers.split('\n').nth(line).unwrap().trim().to_owned()
+}
+
+/// Each line has its number at its start, and no other where it goes on below.
+fn numbered(rt: &Runtime<App>) {
+    let mut at = 0;
+    for (n, line) in rt.state.draft.text().split('\n').enumerate() {
+        let first = top(rt, FIELD, at);
+        assert_eq!(number_at(rt, first + 8.0), (n + 1).to_string());
+        let last = top(rt, FIELD, at + line.len());
+        if last > first {
+            assert_eq!(number_at(rt, first + 28.0), "", "below line {}", n + 1);
+            assert_eq!(number_at(rt, last + 8.0), "", "end of line {}", n + 1);
+        }
+        at += line.len() + 1;
+    }
+}
+
+#[test]
+fn each_line_has_its_number() {
+    let long = "red ".repeat(80);
+    let solid = "r".repeat(300);
+    let text = format!("red\n{long}\n\n{solid}\ngreen\n");
+    let mut rt = run(&text, true);
+    save(&mut rt, SIZE, "editing", "numbers");
+    numbered(&rt);
+    let wrapped = top(&rt, FIELD, 4 + long.len()) - top(&rt, FIELD, 0);
+    assert!(wrapped > 40.0, "{wrapped}");
+    save(&mut rt, SIZE, "editing", "numbers");
+    click(&mut rt, "s/text");
+    press_with(&mut rt, Key::End, CTRL);
+    save(&mut rt, SIZE, "editing", "numbers-focus");
+    type_text(&mut rt, "blue");
+    settle(&mut rt);
+    assert_eq!(rt.state.changes, 4);
+    numbered(&rt);
+    save(&mut rt, SIZE, "editing", "numbers-wrong");
+}
+
+#[test]
+fn the_numbers_are_no_part_of_the_text() {
+    let mut rt = run("red\ngreen", true);
+    click(&mut rt, "s/text");
+    let cmd = Mods {
+        cmd: true,
+        ..Mods::default()
+    };
+    press_with(&mut rt, Key::Command('a'), cmd);
+    press_with(&mut rt, Key::Command('c'), cmd);
+    let copied = rt.take_copy_request().unwrap();
+    assert_eq!(copied.content().text(), "red\ngreen");
+    let all = window::nodes(&mut rt);
+    assert!(!all.iter().any(|node| node["value"] == "1\n2"));
+}
+
+#[test]
+fn a_long_text_scrolls_with_its_numbers_to_the_caret() {
+    let text = vec!["red"; 300].join("\n");
+    let mut rt = run(&text, true);
+    click(&mut rt, "s/text");
+    press_with(&mut rt, Key::End, CTRL);
+    press(&mut rt, Key::Enter);
+    type_text(&mut rt, "green");
+    settle(&mut rt);
+    numbered(&rt);
+    let [_, y, _, height] = rect(&rt, "s/text");
+    let last = top(&rt, FIELD, rt.state.draft.text().len());
+    assert!(last > y && last < y + height, "{last} {y} {height}");
 }
