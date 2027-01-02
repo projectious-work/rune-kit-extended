@@ -1,0 +1,156 @@
+# Interface catalog of json-tree (feature v2). Everything that v1 does not have is additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+feature = "viewers"
+
+[model_viewers]
+document = "JsonDocument: parse(text, &JsonLimits) -> Result<JsonDocument, JsonError>, source(), len(), kind(value) -> Option<JsonKind>, count(value), raw(value), name(value), shown(value), path(value)"
+tree = "JsonTree::new(document): document(), len(), version(), row(at) -> Option<JsonRow>, cursor(), move_to(at), open_levels(n), set_open(at, bool), holder(at), search(text), query(), found(), at_match(), is_match(value), step_match(back)"
+row = "JsonRow { value: usize, depth: usize, place: Option<usize>, open: Option<bool> }; place is None in an object and for the whole document, open is None for what holds nothing"
+kinds = ["Object", "List", "Text", "Number", "Bool", "Null"]
+# A value is its index in the document: 0 is the whole, then each value in the order of the text.
+changes = [
+  "JsonDocument::change(&self, change: &JsonChange, limits: &JsonLimits) -> Result<JsonEdit, JsonRefusal>",
+  "JsonDocument::free_name(&self, holder: usize, wanted: &str) -> String",
+  "JsonDocument::holder(&self, value: usize) -> Option<usize>",
+  "JsonDocument::place(&self, value: usize) -> Option<usize>",
+  "JsonDocument::entry(&self, holder: usize, place: usize) -> Option<usize>",
+]
+places = "holder is None for the whole document; place counts from 0 among the entries of the holder, in lists and objects; entry gives the value at a place"
+
+[[enum]]
+name = "JsonChange"
+derives = ["Clone", "Debug", "PartialEq", "Eq"]
+open = true
+variants = [
+  "Value { value: usize, text: String }",
+  "Name { value: usize, name: String }",
+  "Kind { value: usize, kind: JsonKind }",
+  "Add { holder: usize, place: usize, name: String, text: String }",
+  "Remove { value: usize }",
+  "Move { value: usize, holder: usize, place: usize, name: String }",
+]
+debug = "the variant and its numbers; nothing of name and text"
+
+[[struct]]
+name = "JsonEdit"
+derives = ["Clone", "Debug"]
+open = true
+functions = [
+  "range(&self) -> Range<usize>",
+  "by(&self) -> &str",
+  "value(&self) -> usize",
+  "document(&self) -> &JsonDocument",
+]
+debug = "the range and the value; nothing of the text"
+
+[errors]
+json_error = "JsonError { fault: JsonFault, line, column }"
+faults = ["Syntax", "End", "Limit(name)"]
+refusal = "enum JsonRefusal: Clone, Copy, Debug, PartialEq, Eq, Display, Error; open"
+refusals = ["Unknown", "Fixed", "Syntax", "Taken", "Holds", "Inside", "Same", "Limit(&'static str)"]
+order = "JsonRefusal is the first that holds in this order: Unknown, Fixed, Holds, Inside, Syntax, Taken, Same, Limit"
+
+[limits]
+json = "JsonLimits { bytes: 16_777_216, values: 500_000, depth: 256 }, set by the host; names of the limits: bytes, values, depth"
+undo = "the last 100 edits"
+row_text = "400 characters; longer texts open in the dialog"
+edited_text = "100_000 bytes"
+
+[view_viewers]
+state = [
+  "JsonTreeState::new(document: JsonDocument) -> JsonTreeState",
+  "JsonTreeState::with_limits(self, limits: JsonLimits) -> JsonTreeState",
+  "JsonTreeState::tree(&self) -> &JsonTree",
+  "JsonTreeState::tree_mut(&mut self) -> &mut JsonTree",
+  "JsonTreeState::take(&mut self, event: &JsonTreeEvent) -> bool",
+  "JsonTreeState::show(&mut self, document: JsonDocument)",
+  "JsonTreeState::steps(&self) -> [usize; 2]",
+]
+take = "does what the event says; false if nothing changed"
+steps = "how many edits can be undone and redone"
+limits = "with_limits sets what edits in the tree may lead to; JsonLimits::default() without it"
+view = [
+  "JsonTreeView::new(key, label, state: fn(&S) -> &JsonTreeState, state_mut: fn(&mut S) -> &mut JsonTreeState) -> JsonTreeView<S>",
+  "JsonTreeView::on_edit(self, f: impl Fn(&mut S, JsonTreeEvent, &mut Tx) + 'static) -> Self",
+  "JsonTreeView::locked(self, locked: bool) -> Self",
+  "JsonTreeView::steps(self, steps: [usize; 2]) -> Self",
+  "JsonTreeView::build(self, s: &S, kit: &Kit) -> El",
+  "JsonTreeView::build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El",
+]
+defaults = "locked false; steps those of the state"
+host_steps = "steps says how many steps the own history of the host can undo and redo"
+event = "enum JsonTreeEvent: Clone, Debug; open; variants Edit(JsonEdit), Undo, Redo"
+tokens = "ViewerTokens: data_name, data_text, data_number, data_word, search_match, search_current"
+
+[view_patterns]
+feature = "patterns"
+draft = "SourceDraft::steps(&self) -> [usize; 2], how many steps can be undone and redone; additive to edit-beside"
+
+[view_messages]
+fields = "every field of JsonEditMessages is a pub String; it implements Clone, Debug, PartialEq, Default and KitExt; JsonEditMessages::german() -> JsonEditMessages"
+messages = "ViewerMessages, an extension of the Kit; its fields that start with data_"
+edit_messages = "JsonEditMessages, an extension of the Kit of its own, English by default"
+
+[view_messages.JsonEditMessages]
+new_name = "name"
+edit_value = "Edit value"
+edit_name = "Rename"
+add = "Add entry"
+add_inside = "Add inside"
+add_below = "Add below"
+duplicate = "Duplicate"
+kind = "Type"
+kind_text = "Text"
+kind_number = "Number"
+kind_bool = "True or false"
+kind_null = "Null"
+kind_object = "Object"
+kind_list = "List"
+move_up = "Move up"
+move_down = "Move down"
+move_out = "Move out"
+move_in = "Move into the entry above"
+remove = "Remove"
+undo = "Undo"
+redo = "Redo"
+menu = "Actions for {name}"
+name_field = "Name"
+value_field = "Value of {name}"
+save = "Save"
+cancel = "Cancel"
+locked = "The text has a mistake. Correct it, then the tree can be changed again."
+bad_number = "This is no number. Write it like 12, -0.5 or 1e6."
+name_taken = "Another entry has this name."
+too_large = "The data would become too large."
+only_source = "This text is too long to change here. Change it in the source text."
+changed = "Changed"
+added = "Added"
+removed = "Removed"
+moved = "Moved"
+
+[element_keys]
+tree = "<key>/tree"
+row = "<key>/value/<value>, a tree item"
+name = "<key>/name/<value>, the name in a row"
+value = "<key>/text/<value>, the value in a row"
+field = "<key>/field, the field in a row, for a name or a value"
+dialog = "<key>/long, the field of the dialog; <key>/long/save, <key>/long/cancel"
+row_menu = "<key>/more, the button of the current row"
+menu = "<key>/menu/<part>; parts: edit-value, edit-name, add-inside, add-below, duplicate, kind, move-up, move-down, move-out, move-in, copy, copy-path, remove"
+kinds = "<key>/menu/kind/<part>; parts: text, number, bool, null, object, list"
+tools = "<key>/<part>; parts: previous, next, open, close, copy, copy-path, add, remove, undo, redo. Without room they stand in the menu of <key>/tools/more as <key>/tools/menu/<part>"
+search = "<key>/search"
+drag = "<key>/drag, the card at the pointer"
+drop = "<key>/drop/<part>/<value>, the line or the frame at the row <value> under the pointer; parts: before, after, inside"
+status = "<key>/status, the line below the tree, a status; it is there only while it says something"
+
+[view_stories]
+ids = ["viewers.json-tree.open", "viewers.json-tree.edit"]
+
+[gallery]
+page = "json-tree"
+group = "documents"
+choice = "json-data/<example>; examples: order, log, broken; order and broken have a text beside the tree, log is the long list without one"
+tree = "the key of every tree of this page is json"
+text = "the key of the text is json-<example>, its field json-<example>/text, its buttons as in edit-beside"
