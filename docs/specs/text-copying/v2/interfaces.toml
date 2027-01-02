@@ -1,0 +1,27 @@
+# Interface catalog of text-copying (feature v2). There are no new names; these behave differently.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[view_math]
+feature = "math"
+view = "MathView: selectable, copied as the source of the formula"
+line = "math_line(text, style, color, kit): its text is the source; selectable with El::selectable(true), in Kit::selection()"
+
+[view_algorithm]
+feature = "algorithms"
+view = "AlgorithmView: one selection over all lines"
+depth = "four spaces for each step"
+
+[view_comments]
+feature = "editors or canvas"
+words = "selectable, each comment of its own"
+
+[view_others]
+patterns = "ActionApproval, AccessList, ConflictList, StatePanel, ConnectionStatus, SaveStatus, PermissionNotice, SessionExpired; PropertyInspector: notes and errors; VersionHistory: versions compared and values of fields"
+document_view = "blocks of documents: caption, summary, reason and source"
+data_grid = "failures of blocks of rows"
+charts_core = "delivery_notes"
+notices = "NoticeCenter, ActivityHistory; QuickStart: titles and details of tasks; Tour: words of a step"
+
+[element_keys]
+all = "no new ones"

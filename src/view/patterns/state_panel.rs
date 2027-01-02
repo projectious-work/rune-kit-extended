@@ -123,13 +123,23 @@ impl StatePanel {
         };
         let title = self.title.unwrap_or_else(|| title.clone());
         let words = col()
+            .selection_group(true)
             .items_center()
             .gap(layout.space.hairline)
-            .child(text(title.clone()).font(kit.ty.body).color(kit.c.text_base))
-            .children(
-                self.detail
-                    .map(|detail| text(detail).font(caption(kit)).color(kit.c.text_muted)),
-            );
+            .child(
+                text(title.clone())
+                    .font(kit.ty.body)
+                    .color(kit.c.text_base)
+                    .selectable(true)
+                    .selection_color(kit.selection()),
+            )
+            .children(self.detail.map(|detail| {
+                text(detail)
+                    .font(caption(kit))
+                    .color(kit.c.text_muted)
+                    .selectable(true)
+                    .selection_color(kit.selection())
+            }));
         let mut children = vec![sign, words];
         children.extend(self.action.map(|(label, handler)| {
             Button::new(label)

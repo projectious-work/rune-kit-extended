@@ -74,6 +74,9 @@ If you add a page:
 4. Do not read the state of a page from another group, or fill it in both parts. `tests/gallery_loading.rs` opens each
    page with its own part only.
 
+In a browser a page lays out and draws only the examples near the visible part (`examples/gallery/near.rs`, with
+Rune's `El::virtualize`). A new page with a list of examples needs nothing for it.
+
 ### In your own application
 
 Rune does the splitting, and nothing of it is particular to the gallery:

@@ -89,6 +89,8 @@ impl LoadFailures {
             let sentence = text(words)
                 .font(caption(kit))
                 .color(kit.c.danger.fg)
+                .selectable(true)
+                .selection_color(kit.selection())
                 .wrap()
                 .flex_basis(0.0)
                 .grow(1.0)

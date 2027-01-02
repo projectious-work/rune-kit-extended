@@ -9,7 +9,7 @@ use rune_kit::{
 };
 
 use super::Report;
-use super::center::{Days, edge, pressed, quiet};
+use super::center::{Days, edge, pressed, quiet, small};
 use super::clock::NoticeClock;
 use crate::model::base::Id;
 use crate::model::base::effort::{Room, name};
@@ -17,7 +17,7 @@ use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{Measures, measures, text_roles};
+use crate::view::tokens::{Measures, measures, text_roles, whole_copy};
 
 /// The width of the choice of a person, in points.
 const CHOICE: f32 = 220.0;
@@ -255,12 +255,15 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         let key = format!("{}/activity/{}", self.key, activity.id.key_part());
         let time = self.clock.time(activity.at, kit);
         let roles = text_roles(kit);
-        let what = text(room.text(activity.what.clone()))
+        let what = whole_copy(activity.what.clone(), |words| room.text(words))
             .font(roles.style(roles.body))
             .color(kit.c.text_base)
+            .selectable(true)
+            .selection_color(kit.selection())
             .wrap()
             .self_stretch();
         let lines = col()
+            .selection_group(true)
             .w(0.0)
             .grow(1.0)
             .min_w(0.0)
@@ -270,7 +273,7 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
                 activity
                     .detail
                     .clone()
-                    .map(|words| quiet(kit, room.text(words))),
+                    .map(|words| small(kit, whole_copy(words, |words| room.text(words)))),
             )
             .child(quiet(kit, time.clone()));
         let open = activity.target.as_ref().map(|target| {
