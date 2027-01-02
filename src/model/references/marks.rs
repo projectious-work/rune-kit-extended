@@ -12,6 +12,7 @@ const TOGETHER: usize = 50;
 
 /// How a reference reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MentionForm {
     /// The word and the number, such as "Theorem 2" for `@thm:a` and `\cref{thm:a}`.
     Named,

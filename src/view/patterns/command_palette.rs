@@ -218,6 +218,7 @@ impl CommandPaletteState {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CommandPaletteEvent {
     /// Run this command. The palette has closed.
     Run(Id),

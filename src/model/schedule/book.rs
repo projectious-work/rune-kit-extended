@@ -16,6 +16,7 @@ const LONGEST_REPEATED_MS: i64 = 31 * DAY_MS;
 
 /// Why a schedule or a change was refused.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ScheduleError {
     /// A fault that other models know too: a repeated or unknown identity, or a time that ends
     /// before it starts, with the position of the appointment.

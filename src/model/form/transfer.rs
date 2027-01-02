@@ -54,6 +54,7 @@ pub enum Cursor {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TransferEvent {
     /// Searched a list for this text.
     Searched(Side, String),

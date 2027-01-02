@@ -12,5 +12,7 @@ accepted record is not rewritten; a later record supersedes it and says so.
 | [0005](0005-host-owned-state.md) | The host owns state; views emit proposals | Accepted |
 | [0006](0006-time-library.md) | `jiff` with a built-in time zone database | Accepted |
 | [0007](0007-build-settings.md) | Lean build settings | Accepted |
-| [0008](0008-scenes-and-simulation-packages.md) | Scenes and simulation in packages of their own | Accepted |
+| [0008](0008-scenes-and-simulation-packages.md) | Scenes and simulation in packages of their own | Accepted; "no engine" superseded by 0010 |
 | [0009](0009-projectious-theme-dependency.md) | This crate knows the projectious.work theme, not the reverse | Proposed |
+| [0010](0010-engine-core-without-editor.md) | An engine core without an editor, drawn by a renderer of our own | Accepted |
+| [0011](0011-stability-from-1-0.md) | What stays stable from version 1.0 | Accepted |

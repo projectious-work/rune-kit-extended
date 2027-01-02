@@ -22,6 +22,7 @@ use crate::view::tokens::{Measures, caption, measures, segments, text_roles, who
 
 /// Which messages show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NoticeFilter {
     /// All of them.
     #[default]

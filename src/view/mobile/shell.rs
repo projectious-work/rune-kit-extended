@@ -38,6 +38,7 @@ impl Destination {
 
 /// What the user asks of the application.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MobileEvent {
     /// Go to this destination. The current one is reported too: many applications then scroll to
     /// the top.

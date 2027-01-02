@@ -7,6 +7,7 @@ use crate::view::document::{DocumentLimits, DocumentState};
 
 /// Who wrote a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Author {
     /// The person in front of the window.
     User,
@@ -16,6 +17,7 @@ pub enum Author {
 
 /// How an answer ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AnswerEnd {
     /// It is whole.
     Done,
@@ -56,6 +58,7 @@ impl AttachedFile {
 
 /// How a step of an agent stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum StepState {
     /// It runs.
     Running,

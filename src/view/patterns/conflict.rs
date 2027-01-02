@@ -17,6 +17,16 @@ pub struct ConflictVersion {
     pub detail: Option<String>,
 }
 
+impl ConflictVersion {
+    /// A version without a detail.
+    pub fn new(value: impl Into<String>) -> ConflictVersion {
+        ConflictVersion {
+            value: value.into(),
+            detail: None,
+        }
+    }
+}
+
 /// A change that cannot be applied without a decision of the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Conflict {
@@ -28,6 +38,23 @@ pub struct Conflict {
     pub mine: ConflictVersion,
     /// The other value.
     pub theirs: ConflictVersion,
+}
+
+impl Conflict {
+    /// A conflict between two versions.
+    pub fn new(
+        id: Id,
+        title: impl Into<String>,
+        mine: ConflictVersion,
+        theirs: ConflictVersion,
+    ) -> Conflict {
+        Conflict {
+            id,
+            title: title.into(),
+            mine,
+            theirs,
+        }
+    }
 }
 
 /// Which value the user wants.

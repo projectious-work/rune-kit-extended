@@ -77,6 +77,7 @@ impl FileEntry {
 
 /// What the entries are ordered by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FileOrder {
     /// The name; numbers in it count as numbers.
     #[default]
@@ -89,6 +90,7 @@ pub enum FileOrder {
 
 /// Why a name cannot be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum FileNameFault {
     /// Nothing but blanks.
     #[error("the name is empty")]

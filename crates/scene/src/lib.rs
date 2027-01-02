@@ -1,5 +1,7 @@
 //! 2D and 3D scene views for Rune, drawn inside Rune's own frame (ADR-0008).
 //!
+//! This package is not stable yet: until its version 1.0, any new version can change the interface.
+//!
 //! A host describes its objects as a [`flat::Scene2`] or a [`solid::Scene3`] and shows them with
 //! [`SceneView2`] or [`SceneView3`]. People look around, choose objects, and find all of them in a
 //! list, by pointer, touch and keyboard. [`chart::Chart3`] makes surfaces and clouds of points with

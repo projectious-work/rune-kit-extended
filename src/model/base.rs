@@ -133,6 +133,7 @@ pub enum Loadable<T> {
 /// Why a model refused data. `index` is the position in the slice, or 0 and 1 for the two
 /// arguments of a window.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ModelError {
     /// A number is not finite.
     #[error("the value at index {index} is not finite")]

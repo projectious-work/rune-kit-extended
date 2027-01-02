@@ -6,6 +6,7 @@ pub(super) const DAY_MS: i64 = 86_400_000;
 
 /// What a cell of a sheet holds.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum SheetCell {
     /// Nothing.
     Empty,

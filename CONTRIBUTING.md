@@ -73,6 +73,28 @@ need none, and the scene gallery leaves both out on Linux:
 sudo apt-get install libasound2-dev libudev-dev
 ```
 
+## Contract tests
+
+What a user can see is tested twice. Whoever writes the code writes its unit and component tests.
+The contract tests are written by someone else, from the frozen contract and the public interface
+alone, without looking at the code or its tests (`SDD-034` to `SDD-039` in
+`.standards/spec-driven-development-cycle.md`):
+
+1. Freeze the contract. Then code and contract tests start at the same time, in two sessions.
+2. The contract tests stand in `tests/contract_<package>/`, or in the same folder below
+   `crates/<crate>/tests/` or `xtask/tests/`. The name of each test begins with its requirement, as
+   in `flg004_a_condition_with_101_tests_is_refused`. What no test can show stands with its reason in
+   `not_tested.toml` beside them.
+3. A second person compares the tests with the contract before they run against the code.
+4. If a test fails, the contract decides. Correct the code if it breaks the contract, and the test
+   only if it asks for something else than the contract. Never weaken, skip or ignore a test. If the
+   contract is wrong, it gets a new version.
+5. Code and contract tests are merged together.
+
+`cargo test -p xtask --test contract_tests` fails if a requirement of a valid contract has neither a
+test nor a reason. `tests/contracts_open.toml` lists the older contracts that still lack them; it only
+gets shorter.
+
 ## Platform builds
 
 `cargo xtask platform` checks, builds and tests the crate with all its features
@@ -99,6 +121,25 @@ CARGO_TARGET_DIR=target/mac cargo xtask platform
 Run it before a release, and after a change of the pinned Rune revision or the
 toolchain. It is not part of `cargo xtask check`. The results go into the table
 in [`docs/dev-notes/F-43-platform-build-trial.md`](docs/dev-notes/F-43-platform-build-trial.md).
+
+## Change the public interface
+
+[Stability](docs-site/content/docs/stability.md) is the promise to users, and
+[ADR-0011](docs/adrs/0011-stability-from-1-0.md) has the reasons.
+
+- Mark a new public enum `#[non_exhaustive]`, unless it is complete by its nature, such as the days of the week.
+- Give a struct that hosts build and that may grow a `new` or a `Default`.
+- Do not remove or rename an item in a minor version. Mark it `#[deprecated]` and name what replaces it.
+
+Compare the interface with the last release before you open a pull request that changes it:
+
+```bash
+cargo install cargo-semver-checks --locked   # once
+cargo semver-checks -p rune-kit-extended --all-features --baseline-rev v0.2.2 --release-type minor
+```
+
+Only one report may stay: `constructible_struct_adds_field` for a struct with `new` or `Default`, the design
+layer or a token group.
 
 ## Upgrade Rune
 

@@ -7,6 +7,7 @@ use crate::model::base::{Id, ModelError};
 /// One step of a user in a [`Topology`]. States are no step: they come from
 /// [`Topology::take_report`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TopologyChange {
     /// New parts and connections, each with its position among those of its kind.
     Add {

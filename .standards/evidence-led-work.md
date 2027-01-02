@@ -14,7 +14,9 @@ do not.
   designs, or to a quick answer in a conversation, where `COM-009` applies.
 
 It does not cover structure changes in code that keep its behavior
-([refactoring](refactoring.md)), the proof of a code change
+([refactoring](refactoring.md)), the search for a bottleneck
+([architecture](software-architecture-and-code-design.md#finding-bottlenecks)),
+the proof of a code change
 ([verification](software-verification-and-release-engineering.md)), or fixtures
 with personal data (`SDC-007`).
 
