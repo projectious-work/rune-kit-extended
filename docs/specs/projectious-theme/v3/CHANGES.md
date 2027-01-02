@@ -7,5 +7,5 @@ are the status colors of the brand).
 
 **Added requirements:** none. **Retired requirements:** none.
 
-**Files that differ from v2:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, and the titles of the other texts. `FREEZE.sha256` of v2 is
-not copied.
+**Files that differ from v2:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`; in `journeys.md`, `overview.md` and `requirements.md` only the
+title. `FREEZE.sha256` of v2 is not copied.

@@ -10,11 +10,11 @@ them.
 - **MRK-002** The user SHALL be able to mark words in every text that the content shows, also in a text with several styles and over
   several texts.
 - **MRK-003** WHERE the view tells its parts, a mark SHALL remember the part, with its words or an area of it where they are meant.
+- **MRK-004** IF there is nothing to mark at a place, THEN the layer SHALL say so and make no mark.
 - **MRK-005** WHERE a page of a document has words with places, the user SHALL choose its words. WHERE it has none, such as a scan,
   all tools SHALL mark the place that the user draws.
 - **MRK-006** WHERE a text is laid out anew at each width, such as a document, a mark SHALL be on its words and not on a place. IF
   there are none, THEN the layer SHALL make no mark.
-- **MRK-004** IF there is nothing to mark at a place, THEN the layer SHALL say so and make no mark.
 
 ## Tools
 
@@ -43,13 +43,13 @@ them.
   Words SHALL be found again in a changed text by themselves and by what stands around them.
 - **MRK-031** IF the thing or its words are gone, THEN the mark SHALL NOT show on the view, and its conversation SHALL say so.
 - **MRK-032** IF the thing does not show now, such as a row further down, THEN the mark SHALL count as away and not as lost.
+- **MRK-033** WHEN the user opens a mark in the list, the thing SHALL come into view where the view can do that.
 - **MRK-034** A mark in a table SHALL stay at its row and column, in a pivot at its members and its measure, in a document at its
   words, and on an image or a page at its share of it, after sorting, filtering, folding, editing and zooming. IF the marked words
   of a cell change, THEN `MRK-031` counts.
 - **MRK-035** A mark at a value of a chart SHALL stay at its value on the axes, also beside others at the same x, and one on a node,
   a shape or a place of a map at that thing, after zooming, panning, laying out again and moving the thing.
 - **MRK-036** WHERE names stand beside their thing, such as on a map, a mark on the name SHALL be on the thing.
-- **MRK-033** WHEN the user opens a mark in the list, the thing SHALL come into view where the view can do that.
 
 ## Application
 
@@ -71,5 +71,6 @@ them.
 ## Security and data
 
 Marks may come from others. The reader takes no file beyond its limits and runs nothing from it. Texts of marks are shown as plain text,
-shortened where laying them out would take long. Debug output of marks holds no words, names, keys and identities. The application checks
+shortened where laying them out would take long. Debug output of marks holds no words and names, and no
+keys and identities of what is marked. The application checks
 who may change what. No secrets, authentication or cryptography.

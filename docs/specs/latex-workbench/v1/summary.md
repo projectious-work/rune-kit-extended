@@ -53,7 +53,7 @@ wrong; two presses on it lead to its line.
 | A problem leads to its line. | `LTX-030` |
 | Signs stay right while writing. | `LTX-031` |
 | Page and source lead to each other. | `LTX-032` |
-| The library runs nothing. | Section "Security and data" |
+| The application runs LaTeX, and only one build at a time. | `LTX-034` |
 
 ## The contract in prose
 

@@ -11,8 +11,8 @@ check = "check_latex(&str) -> Option<LatexFault>; LatexFault { kind: LatexFaultK
 fault_kind = "LatexFaultKind::{OpenBrace, LooseBrace, OpenEnvironment(String), LooseEnd(String), OtherEnd { open, end }, OpenFormula}, non_exhaustive"
 piece = "latex_piece(&str, caret: usize) -> Option<LatexPiece>; LatexPiece { kind: LatexPieceKind, at: Range<usize>, code: String, start: usize }, non_exhaustive; LatexPieceKind::{Formula, Display, Drawing}, non_exhaustive"
 sync = "PageSync: parse(&str) -> Result<PageSync, ModelError>, files() -> &[String], place(file, line, sizes: &[[f32; 2]]) -> Option<PagePlace>, source(page, at: [f32; 2], size: [f32; 2]) -> Option<SourceLine>"
-place = "PagePlace { page: usize, areas: Vec<[f32; 4]> }, SourceLine { file: String, line: usize }"
-aid = "suggest_latex(&str, caret: usize, say) -> Vec<SourceOption>, latex_hints(say) -> Vec<SourceHint>"
+place = "PagePlace { page: usize, areas: Vec<[f32; 4]> }, SourceLine { file: String, line: usize }, both non_exhaustive"
+aid = "suggest_latex(&str, caret: usize, say: &dyn Fn(&str) -> String) -> Vec<SourceOption>, latex_hints(say) -> Vec<SourceHint>; say puts an English text into the language of the user"
 
 [errors]
 codes = ["limit_exceeded", "invalid_domain"]
@@ -26,11 +26,12 @@ drawing = "a picture is a tikzpicture, \\tikz{..} or \\tikz ..; within a paragra
 [view_latex]
 editor = "LatexEditor::new(key, state: fn(&mut S) -> &mut LatexState): on_event(..), drawing(Fn(&str, &Kit) -> Option<El>), build_in(&LatexState, &Kit, &mut Vec<El>) -> El"
 state = "LatexState: new(file, text), open(file, text), file(), text(), draft() -> &SourceDraft, line(), go_to(line), set_notes(Vec<LatexNote>), stop(), notes(), fault(), is_building(), is_old()"
+state_rules = "file is the name that the log gives it. set_notes answers Build, and an empty list says that all is well; its lines are those of the text at the time of Build. stop ends a build that gave nothing and keeps the earlier notes. open keeps the notes"
 event = "LatexEvent::{Changed, Build, ShowOnPage { line: usize }, OpenFile { file: String, line: Option<usize> }}, non_exhaustive"
 
 [view_viewers]
 choose = "PageView::on_place(Fn(&mut S, page: usize, at: [f32; 2], &mut Tx))"
-show = "PageViewState: show_place(page, areas: Vec<[f32; 4]>), hide_place()"
+show = "PageViewState: show_place(page, areas: Vec<[f32; 4]>), hide_place(); a page that is not there shows nothing"
 
 [units]
 lines = "counted from 1, pages from 0"
@@ -44,4 +45,5 @@ pages = "Enter: the place in the upper third of the window"
 LatexMessages = "a type of its own, read with kit.ext; fault(&LatexFaultKind). The help has NotationMessages, the field SourceMessages, and formulas MathMessages"
 
 [element_keys]
-editor = "<key>/bar, /build, /show, /source (see edit-beside; the text is /source/text, its place that scrolls /source/lines), /preview, /look, /formula, /problems, /problems/list, /problem/<n>"
+editor = "<key>/bar, /build, /show, /source (see edit-beside; the text is /source/text, its place that scrolls /source/lines), /preview, /look, /formula, /problems, /problems/list, /problem/<n> with n from 0 in the order of notes()"
+signs = "the signs at the lines are the gutter markers of the code editor of Rune Kit, with the words of their problems as label and help"

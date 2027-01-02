@@ -43,7 +43,7 @@ The day after, the supplier has added a position above. The line is still around
 | Model, format and layer with their tests | done | None |
 | Pages of documents, pictures, texts, tables, charts | done | None |
 | Graphs, drawings, maps, free canvas | done | None |
-| The other views | done by their elements and texts | None |
+| The other views, by their elements and texts | done | None |
 | Security test of the layer | not started | None |
 | Trial on real phones | not started | None |
 

@@ -34,9 +34,12 @@
 | `MRK-003`, `MRK-030`, `MRK-031`, `MRK-033` | test | `tests/marks.rs` |
 | `MRK-005`, `MRK-006`, `MRK-034` | test | `tests/marks_pages.rs`, `tests/marks_views.rs`, `tests/marks_pivot.rs` |
 | `MRK-035`, `MRK-036` | test | `tests/marks_views.rs`, `tests/marks_planes.rs`, `tests/marks_charts.rs` |
-| `MRK-001`, every view of the library | test | `tests/marks_everywhere.rs` |
+| `MRK-001` | test | `tests/marks_everywhere.rs`, every view of the library |
 | `MRK-004`, `MRK-014`, `MRK-032` | test | `tests/marks.rs` |
 | `MRK-020` to `MRK-023` | test | `tests/marks.rs` |
 | `MRK-040`, `MRK-041`, `MRK-044` | test | `tests/marks.rs` |
 | `MRK-042`, `MRK-043` | test | `src/model/marks/tests.rs` |
 | `MRK-010` to `MRK-013` | demonstration | The page Marks of the gallery in Chromium, with the mouse and with a finger |
+
+The tests named here come from the session that wrote the code. Beside them, every requirement has contract tests in `tests/contract_*/`,
+written from this specification alone.

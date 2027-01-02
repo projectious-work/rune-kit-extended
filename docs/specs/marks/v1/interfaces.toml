@@ -5,28 +5,46 @@ feature = "marks"
 
 [model_marks]
 mark = "Mark { id: Id, number: u32, kind: MarkKind, spots: Vec<MarkSpot>, label: String, tint: u8, by: Id, when: Option<Instant>, resolved: bool, notes: Vec<MarkNote> }, non_exhaustive: new(id, kind, spot), also(spot), labelled(label), tinted(u8), made(by, when), noted(note), about()"
-kind = "MarkKind::{Pin, Circle, Underline, Highlight, Frame}"
+mark_defaults = "a new mark has number 0, no label, tint 0, an empty by, no time, is not resolved and has no notes; about() is the label, or else the words of its places with a space between them"
+kind = "MarkKind::{Pin, Circle, Underline, Highlight, Frame}, non_exhaustive: ALL in the order of the tools, name() -> &str, named(&str) -> Option<MarkKind>; the names are pin, circle, underline, highlight and frame"
 note = "MarkNote { id: Id, by: Id, name: String, when: Option<Instant>, text: String, edited: bool }, non_exhaustive: new(id, by, name, text), at(when)"
 spot = "MarkSpot { anchor: MarkAnchor, areas: Vec<[f32; 4]>, words: Option<MarkWords>, text: String }, non_exhaustive: new(anchor), area([left, top, width, height]), words(words), reading(text), about(), bounds()"
-anchor = "MarkAnchor::{Whole, Element(String), Page(usize), Cell { row: Id, column: Id }, Item { kind: String, id: Id }, Value { series: Id, at: f64, nth: usize }}, non_exhaustive: item(kind, id), value(series, at)"
+spot_rules = "reading cuts a text beyond MARK_TEXT; about() is the quote, or else the text; bounds() is the box around the areas, [0, 0, 1, 1] without any"
+anchor = "MarkAnchor::{Whole, Element(String), Page(usize), Cell { row: Id, column: Id }, Item { kind: String, id: Id }, Value { series: Id, at: f64, nth: usize }}, non_exhaustive: item(kind, id), value(series, at) with nth 0"
 words = "MarkWords { range: Range<usize>, quote: String, before: String, after: String }, non_exhaustive: new(text, range) -> Option<MarkWords>, find(text) -> Option<Range<usize>>"
+words_rules = "range counts bytes in UTF-8. new leaves out spaces at both ends, cuts beyond MARK_TEXT and keeps at most 32 characters before and after; None without words. find takes the old place where all around it is the same, or else the place whose surroundings are most alike, or else the nearest of these"
 book = "MarkBook: new(), of(Vec<Mark>) -> Result<MarkBook, ModelError>, marks(), get(&Id), next_number(), apply(&MarkChange) -> Result<(), ModelError>"
-change = "MarkChange::{Add(Mark), Place { mark, spots }, Style { mark, label, tint }, Note { mark, note }, Rewrite { mark, note, text }, Erase { mark, note }, Resolve { mark, resolved }, Remove(Id)}, non_exhaustive: mark()"
+change = "MarkChange::{Add(Mark), Place { mark, spots }, Style { mark, label, tint }, Note { mark, note }, Rewrite { mark, note, text }, Erase { mark, note }, Resolve { mark, resolved }, Remove(Id)}, non_exhaustive: mark() -> &Id"
+change_rules = "a change that gives an error changes nothing. Rewrite sets edited. Erase keeps the mark. A number that another mark has counts as none (MRK-043)"
 format = "write_marks(&MarkBook) -> String, read_marks(&str) -> Result<MarkBook, ModelError>, write_mark(&Mark) -> String, read_mark(&str) -> Result<Mark, ModelError>, MARK_FORMAT: 1"
+
+# The stored form, version 1, JSON. Fields with ? are left out where they are empty, false or none. Other fields are ignored.
+[model_marks.file]
+all = '{"marks": 1, "items": [mark, ..]}'
+one = 'a mark with the field "mark": 1 beside its own'
+mark = '{"id", "number", "kind", "tint", "by", "spots": [spot, ..], "label"?, "when"?, "resolved"?, "notes"?: [note, ..]}; kind by its name, when as in "2027-01-01T20:00:00Z"'
+spot = '{"on": anchor, "areas"?: [[left, top, width, height], ..], "words"?: {"start", "quote", "before", "after"}, "text"?}'
+anchor = '"whole", {"element": key}, {"page": n}, {"row": id, "column": id}, {"item": kind, "id": id} or {"series": id, "at": number, "nth"?: n}'
+note = '{"id", "by", "name", "text", "when"?, "edited"?}'
 
 [errors]
 codes = ["limit_exceeded", "duplicate_id", "unknown_id", "non_finite", "invalid_domain", "unsupported_version"]
+limit_exceeded = "limit is marks, mark_spots, mark_notes, mark_text, mark_name or mark_file"
+invalid_domain = "a mark without a spot, a tint of MARK_TINTS or more, words whose range does not fit their quote, an area beyond its limit, a text that is no mark"
 
 [limits]
 model = "MARKS 5_000, MARK_SPOTS 200, MARK_NOTES 200, MARK_TEXT 10_000 bytes, MARK_NAME 1_000 bytes, MARK_TINTS 6"
+names = "MARK_NAME counts for identities, names, labels, kinds and keys; MARK_TEXT for comments, quotes and texts of a spot"
+file = "64 MiB and 2_000_000 values"
 view = "20_000 elements and 4_000_000 bytes of text of the content; what is beyond cannot be marked"
 
 [view_marks]
-layer = "MarkLayer::new(state: fn(&S) -> &MarksState, state_mut: fn(&mut S) -> &mut MarksState): on_event(..), map(impl MarkMap<S>), over(El), build(&S, &Kit, &mut Vec<El>) -> El"
-state = "MarksState::new(key): marks(), set_marks(MarkBook), apply(&MarkChange), set_user(Id, name), clear_user(), set_now(Option<Instant>), set_zone(Zone), tool(), set_tool(Option<MarkKind>), tint(), set_tint(u8), active(), show(&Id) -> bool, is_shown(), set_shown(bool), is_listed(), set_listed(bool), standing(&Id) -> Option<MarkStanding>, comments() -> &CommentsState, done(RequestId) -> Applied, failed(RequestId, reason) -> Applied"
+layer = "MarkLayer::new(state: Fn(&S) -> &MarksState, state_mut: Fn(&mut S) -> &mut MarksState): on_event(..), map(impl MarkMap<S>), over(El), build(&S, &Kit, &mut Vec<El>) -> El"
+state = "MarksState::new(key): marks() -> &MarkBook, set_marks(MarkBook), apply(&MarkChange) -> Result<(), ModelError>, set_user(Id, name), clear_user(), set_now(Option<Instant>), set_zone(Zone), tool(), set_tool(Option<MarkKind>), tint(), set_tint(u8), active(), show(&Id) -> bool, is_shown(), set_shown(bool), is_listed(), set_listed(bool), standing(&Id) -> Option<MarkStanding>, comments() -> &CommentsState, done(RequestId) -> Applied, failed(RequestId, reason) -> Applied"
+state_rules = "set_tool takes none while no user is named. set_tint keeps to 0 to 5; until then the tint is 1 with the tool to highlight and 0 with the others. set_shown(false) puts the tool away, and taking a tool shows the marks. A mark that was added is active, and the list shows. standing is None without such a mark. done and failed give Applied::Stale for a request that does not wait"
 standing = "MarkStanding::{Here, Away, Lost}, non_exhaustive"
 event = "MarkEvent::{Change { request: RequestId, change: MarkChange }, Opened(Id)}, non_exhaustive"
-map = "trait MarkMap<S>: parts(&S, &MarkShown) -> Vec<MarkPart>, part(&S, &MarkAnchor) -> Option<MarkPart>, has(&S, &MarkAnchor) -> Option<bool>, has_words(&S, &MarkAnchor, &MarkWords) -> Option<bool>, reveal(&mut S, &MarkSpot, &mut Tx) -> bool, owner(&S, key, [f32; 2]) -> Option<MarkPart>; all but parts have a default"
+map = "trait MarkMap<S>: parts(&S, &MarkShown) -> Vec<MarkPart>, part(&S, &MarkAnchor) -> Option<MarkPart>, has(&S, &MarkAnchor) -> Option<bool>, has_words(&S, &MarkAnchor, &MarkWords) -> Option<bool>, reveal(&self, &mut S, &MarkSpot, &mut Tx) -> bool, owner(&S, key, [f32; 2]) -> Option<MarkPart>; all but parts have a default"
 shown = "MarkShown: keys_in(key) -> the keys of the elements in the one with this key, as they stand now"
 part = "MarkPart { anchor: MarkAnchor, keys: Vec<String>, area: Option<[f32; 4]>, text: Rc<str>, words: MarkWordPlaces, flowing: bool, unit: Option<[f32; 4]> }, non_exhaustive: new(anchor, key), inside(key), area(..), text(..), words(text, words), flowing(), unit([left, top, width, height])"
 word_places = "MarkWordPlaces = Rc<[(Range<usize>, [f32; 4])]>"
@@ -46,7 +64,7 @@ things = "PlaneMarks::new(&view, &S) for a view that is MarkPlane<S>: GraphView,
 share = "areas and points are shares of the thing, from 0 to 1 at its edges; what is beside it lies outside of that"
 value = "at a Value: units of the axes, beyond the value"
 map = "on a map: degrees, from the middle of the thing"
-limit = "up to 1e15 at a Value, 1_000 elsewhere"
+limit = "up to 1e15 at a Value and an Item, 1_000 elsewhere; width and height are not below 0"
 
 [keys]
 surface = "Up, Down, Home, End: another part; Left, Right: another word; with Shift: more words; Enter, Space: mark; Escape: forget the choice, then put the tool away"

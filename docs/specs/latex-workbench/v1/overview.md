@@ -46,7 +46,9 @@ commands of all packages.
 
 ## Open points
 
-- Trial on real phones.
+| Point | Who decides | By when |
+|---|---|---|
+| Trial on real phones | the owner | before the release of v1.1.0 |
 
 ## Release and rollback
 

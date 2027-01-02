@@ -51,7 +51,9 @@ the same way, and the comments stay where they belong (F-159).
 
 ## Open points
 
-- Trial on real phones.
+| Point | Who decides | By when |
+|---|---|---|
+| Trial on real phones | the owner | before the release of v1.1.0 |
 
 ## Release and rollback
 

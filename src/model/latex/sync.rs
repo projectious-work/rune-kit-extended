@@ -7,6 +7,7 @@ use crate::model::base::ModelError;
 
 /// Places on a page.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PagePlace {
     /// The page, from 0.
     pub page: usize,
@@ -16,6 +17,7 @@ pub struct PagePlace {
 
 /// A line of a source file.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SourceLine {
     /// The file, as the SyncTeX file names it.
     pub file: String,
