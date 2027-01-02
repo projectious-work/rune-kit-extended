@@ -425,8 +425,11 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             })
             .build(kit)
             .key(format!("{}/search", state.key))
+            // On a narrow phone it has a line of its own, no wider than that.
+            .flex_basis(row_height * SEARCH[0])
             .grow(1.0)
-            .min_w(row_height * SEARCH[0])
+            .shrink()
+            .min_w(0.0)
             .max_w(row_height * SEARCH[1]);
         let config = state.config();
         let more = self.cleared.is_some_and(|(any, _)| any(s));

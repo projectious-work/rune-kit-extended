@@ -35,6 +35,7 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 mod texts;
+mod tikz;
 mod timing;
 mod wave_aid;
 
@@ -88,6 +89,7 @@ pub use syntax::{
     MOST_SYNTAX_PARTS, MOST_SYNTAX_RULES, Syntax, SyntaxBox, SyntaxBoxKind, SyntaxDiagram,
     SyntaxNote, SyntaxPlaces, SyntaxRule, SyntaxTrack,
 };
+pub use tikz::{MOST_TIKZ_BYTES, MOST_TIKZ_ITEMS, Tikz};
 pub use timing::{
     Clock, MOST_PIECES, MOST_ROWS, MOST_TIME, MOST_TIMING_LINKS, TimingDiagram, TimingLink,
     TimingRow, TimingSignal,

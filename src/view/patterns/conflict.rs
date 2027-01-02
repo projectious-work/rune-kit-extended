@@ -130,7 +130,13 @@ impl<'a> ConflictList<'a> {
             .gap(layout.space.related)
             .items_center()
             .child(icon(&glyphs::WARNING, layout.icon.regular).color(kit.c.warning.icon))
-            .child(text(title).font(kit.ty.body).color(kit.c.text_base));
+            .child(
+                text(title)
+                    .font(kit.ty.body)
+                    .color(kit.c.text_base)
+                    .selectable(true)
+                    .selection_color(kit.selection()),
+            );
         let cards = self.conflicts.iter().map(|c| self.card(kit, c));
         list.child(heading).children(cards)
     }
@@ -154,7 +160,9 @@ impl<'a> ConflictList<'a> {
             .child(
                 text(conflict.title.clone())
                     .font(roles.style(roles.h5))
-                    .color(kit.c.text_base),
+                    .color(kit.c.text_base)
+                    .selectable(true)
+                    .selection_color(kit.selection()),
             )
             .child(
                 row()
@@ -183,13 +191,20 @@ impl<'a> ConflictList<'a> {
             ),
         };
         // Stretched, so that a long value wraps inside its column.
-        let line = |s: String| text(s).wrap().self_stretch();
+        let line = |s: String| {
+            text(s)
+                .wrap()
+                .self_stretch()
+                .selectable(true)
+                .selection_color(kit.selection())
+        };
         let small = |s: String| line(s).font(caption(kit)).color(kit.c.text_muted);
         let space = measures(kit).space;
         let value = line(version.value.clone())
             .font(kit.ty.body)
             .color(kit.c.text_base);
         let lines = col()
+            .selection_group(true)
             .self_stretch()
             .gap(space.hairline)
             .child(small(heading.clone()))

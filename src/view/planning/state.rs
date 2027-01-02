@@ -11,6 +11,7 @@ use crate::model::plan::{Baseline, Plan, PlanChange, Scheduled, TaskGroup};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Span, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
 use crate::view::patterns::FoldedToolbarState;
+use crate::view::patterns::columns::Widths;
 use crate::view::patterns::people::with_presence;
 use crate::view::render::PinchSteps;
 use crate::view::tokens::Density;
@@ -122,6 +123,8 @@ pub struct GanttState {
     size: [f32; 2],
     /// The width of the whole view, zero until it is laid out.
     pub(super) wide: f32,
+    /// The widths of the columns of the tree.
+    pub(super) widths: Widths,
     /// The height of a row, of the `Kit` that the view was built with last.
     pub(super) row: f32,
     /// Whether the shown time was chosen, so that the first layout leaves it.
@@ -194,6 +197,7 @@ impl GanttState {
             plot,
             size: [0.0, 0.0],
             wide: 0.0,
+            widths: Widths::default(),
             row: Density::default().row(),
             placed: false,
             calendar: None,

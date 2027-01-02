@@ -28,6 +28,12 @@ const WIDTH: f32 = 260.0;
 const HEIGHT: f32 = 280.0;
 /// The key that Rune gives to the text within a field.
 const INPUT: &str = "input";
+/// Where that text is within a field that grows and has a scroll bar.
+const INPUT_PATH: &str = "scroll-scroll-area/scroll/input";
+/// The width of a letter as a share of the size of a font for code.
+const LETTER: f32 = 0.6;
+/// How many letters a tab goes on at most.
+const TAB: usize = 4;
 /// The most buttons in the line of what can follow.
 const MOST_NEXT: usize = 12;
 /// The most bytes that can be typed unless the host says otherwise.
@@ -45,6 +51,8 @@ struct Link<S> {
     suggest: Rc<Suggest>,
     /// The key of the field.
     field: String,
+    /// The width of a letter, to find a place within a line.
+    letter: f32,
 }
 
 impl<S> Clone for Link<S> {
@@ -54,8 +62,29 @@ impl<S> Clone for Link<S> {
             changed: Rc::clone(&self.changed),
             suggest: Rc::clone(&self.suggest),
             field: self.field.clone(),
+            letter: self.letter,
         }
     }
+}
+
+/// How many letters wide the text is in a font for code: a tab goes on to the next fourth letter,
+/// and a sign of Chinese, Japanese or Korean is as wide as two.
+fn columns(text: &str) -> usize {
+    text.chars().fold(0, |at, sign| match sign {
+        '\t' => at + TAB - at % TAB,
+        '\u{1100}'..='\u{115f}'
+        | '\u{2e80}'..='\u{a4cf}'
+        | '\u{ac00}'..='\u{d7a3}'
+        | '\u{f900}'..='\u{faff}'
+        | '\u{fe30}'..='\u{fe6f}'
+        | '\u{ff00}'..='\u{ff60}'
+        | '\u{ffe0}'..='\u{ffe6}'
+        | '\u{1f300}'..='\u{1f64f}'
+        | '\u{1f680}'..='\u{1f6ff}'
+        | '\u{1f900}'..='\u{1f9ff}'
+        | '\u{20000}'..='\u{3fffd}' => at + 2,
+        _ => at + 1,
+    })
 }
 
 impl<S: 'static> Link<S> {
@@ -64,9 +93,40 @@ impl<S: 'static> Link<S> {
         if let Some(draft) = (self.draft)(s)
             && draft.typed()
         {
+            // The caret of the last key can be far away: a browser, a phone and an input method give
+            // letters without one.
+            draft.spot = None;
             draft.look(&*self.suggest, false);
+            let word = draft.unplaced();
             (self.changed)(s, tx);
+            if let Some(word) = word {
+                self.place(word, true, tx);
+            }
         }
+    }
+
+    /// Puts the open list at its word, which begins at the byte `word`. The line of a text that was
+    /// not drawn since is only known with the next frame, so it is asked `again`.
+    fn place(&self, word: usize, again: bool, tx: &mut Tx) {
+        let link = self.clone();
+        let text = format!("{}/{INPUT_PATH}", self.field);
+        tx.text_line(text, word, move |s: &mut S, line, tx: &mut Tx| {
+            let Some(draft) = (link.draft)(s) else {
+                return;
+            };
+            if let Some(line) = line {
+                let before = draft.text().get(line.start..word).unwrap_or("");
+                // A line that is not drawn yet is not the one that was found.
+                let before = &before[before.rfind('\n').map_or(0, |at| at + 1)..];
+                let [x, y, width, height] = line.rect;
+                let wide = columns(before) as f32 * link.letter;
+                let spot = [x + wide.min(width), y, 1.0, height];
+                draft.put_list(word, spot);
+            }
+            if again {
+                link.place(word, false, tx);
+            }
+        });
     }
 
     /// Does something with the draft that changes the text, and goes back to the field for someone
@@ -101,11 +161,11 @@ impl<S: 'static> Link<S> {
         if draft.edit.is_composing() {
             return false;
         }
-        // The focus is in the field, whose text is an element of its own within it.
-        draft.spot = tx.input_caret(INPUT);
         let mods = event.mods;
         let space = matches!(&event.key, Key::Text(t) if t == " ");
         if (mods.ctrl && space) || (mods.alt && event.key == Key::Down) {
+            // The focus is in the field, whose text is an element of its own within it.
+            draft.spot = tx.input_caret(INPUT);
             draft.look(&*self.suggest, true);
             self.announce(s, tx);
             return true;
@@ -285,6 +345,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             changed,
             suggest: Rc::clone(&self.suggest),
             field,
+            letter: text_roles(kit).style(text_roles(kit).code).size * LETTER,
         });
         let texts = kit.ext::<SourceMessages>();
         if let (Some(link), Some(choice)) = (&link, self.draft.open_choice())
@@ -485,7 +546,10 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .label(texts.next.clone())
             .focus_group()
             .scroll_x()
+            .scroll_edge_fade(layout.space.group)
+            // The focus rings need the room that the line takes beyond its column.
             .padding(layout.ring())
+            .mx(-layout.ring())
             .child(row().child(buttons))
     }
 
@@ -536,6 +600,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .padding(layout.space.related)
             .radius(layout.shape.control)
             .fill(kit.c.layer_01)
+            .border(layout.shape.line, kit.c.border_muted)
             .children(lines)
             .child(
                 words(texts.keys.clone())

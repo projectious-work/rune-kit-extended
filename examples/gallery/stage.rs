@@ -5,7 +5,7 @@ use super::catalog::{Example, examples, planned};
 use super::loading::{self, Ready};
 use super::pages::{Group, PAGES, PARTS, Page};
 use super::shell::go;
-use super::{Gallery, phone, space};
+use super::{Gallery, near, phone, space};
 use rune::{Color, Cx, El, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
     Badge, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs,
@@ -174,7 +174,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
         ))
         .child(open);
     col()
-        .key(format!("example/{}", example.id))
+        .key(near::key(example))
         .w_full()
         .gap(space::of(k).related)
         .child(head)
@@ -193,12 +193,18 @@ fn frame(k: &Kit, body: El) -> El {
 
 /// A component page: the examples and the pages around it, or one example alone.
 fn component(state: &Gallery, k: &Kit, page: Page) -> El {
-    let all = examples(page);
     let body = col().w_full().gap(space::of(k).s6);
     let body = match (alone(state, page), page) {
         (Some(example), _) => body.child(frame(k, drawn(state, k, page, example))),
         (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
-        (None, _) => body.children(all.iter().map(|e| framed(state, k, page, e))),
+        (None, _) => body.child(near::examples(
+            state,
+            k,
+            page,
+            state.near_only,
+            space::of(k).s6,
+            framed,
+        )),
     };
     body.child(neighbours(k, page))
 }

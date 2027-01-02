@@ -285,6 +285,7 @@ fn read(rt: &Runtime<App>, setting: &str) -> Reading {
     rt.state.sheet.value(setting).unwrap().clone()
 }
 
+/// `PRP-024`.
 #[test]
 fn pj1_an_edit_is_one_change_that_the_host_can_undo() {
     let mut rt = run(app());
@@ -330,6 +331,7 @@ fn prp025_the_view_draws_the_value_of_a_host_that_refuses() {
     assert_eq!(read(&rt, "visible"), Reading::Same(FieldValue::Flag(false)));
 }
 
+/// `PRP-003`.
 #[test]
 fn pj2_reset_of_a_setting_and_of_a_group() {
     let changed = object("a", "Header")
@@ -359,6 +361,7 @@ fn pj2_reset_of_a_setting_and_of_a_group() {
     assert_eq!(focused(&mut rt), "Visible");
 }
 
+/// `PRP-003`, `PRP-022`.
 #[test]
 fn pj3_several_objects_with_mixed_values() {
     let second = object("b", "Footer").value("visible", FieldValue::Flag(true));
@@ -387,6 +390,7 @@ fn pj3_several_objects_with_mixed_values() {
     assert!(!description(&mut rt, "Visible").contains("Mixed values"));
 }
 
+/// `PRP-024`.
 #[test]
 fn pj4_invalid_values_are_shown_and_never_proposed() {
     let mut rt = run(app());
@@ -444,6 +448,7 @@ fn prp023_read_only_settings_and_an_inspector_without_a_handler() {
     assert_eq!(read(&rt, "visible"), Reading::Same(FieldValue::Flag(false)));
 }
 
+/// `PRP-029`.
 #[test]
 fn pj5_keyboard_folding_and_search() {
     let mut rt = run(app());
@@ -487,20 +492,29 @@ fn pj5_keyboard_folding_and_search() {
     assert_eq!(told(&changes(&mut rt)[0]), ["a.align left>right"]);
 }
 
+/// `PRP-028`.
 #[test]
 fn pj6_only_the_rows_in_view_are_built() {
-    let groups = (0..50).map(|g| {
-        let settings = (0..100).map(|s| {
-            let id = format!("s{g}-{s}");
-            Setting::new(id.clone(), format!("Setting {g}.{s}"), FieldKind::Text).into()
+    let sheet_of = |groups: usize| {
+        let groups = (0..groups).map(|g| {
+            let settings = (0..100).map(|s| {
+                let id = format!("s{g}-{s}");
+                Setting::new(id.clone(), format!("Setting {g}.{s}"), FieldKind::Text).into()
+            });
+            PropertyGroup::new(format!("g{g}"), format!("Group {g}"), settings.collect()).into()
         });
-        PropertyGroup::new(format!("g{g}"), format!("Group {g}"), settings.collect()).into()
-    });
-    let mut long = PropertySheet::new(groups.collect()).unwrap();
-    long.set_objects(vec![PropertyObject::new("a")]).unwrap();
-    let mut app = app();
-    app.sheet = long;
-    let mut rt = run(app);
+        let mut long = PropertySheet::new(groups.collect()).unwrap();
+        long.set_objects(vec![PropertyObject::new("a")]).unwrap();
+        App {
+            sheet: long,
+            ..app()
+        }
+    };
+    // What a frame lays out and draws is the same for ten times as many settings.
+    let short = run(sheet_of(5));
+    let mut rt = run(sheet_of(50));
+    assert_eq!(rt.elements().len(), short.elements().len());
+    assert_eq!(rt.instances.len(), short.instances.len());
     let fields = |rt: &mut Runtime<App>| {
         nodes(rt)
             .iter()
@@ -665,6 +679,7 @@ fn picky(objects: Vec<PropertyObject>) -> App {
     app
 }
 
+/// `PRP-022`.
 #[test]
 fn prp020_an_error_of_a_choice_ends_with_the_value_it_was_about() {
     let holding = |side: &str| vec![PropertyObject::new("a").value("side", chosen(side))];
@@ -683,6 +698,7 @@ fn prp020_an_error_of_a_choice_ends_with_the_value_it_was_about() {
     }
 }
 
+/// `PRP-022`.
 #[test]
 fn prp021_a_mixed_text_can_be_set_to_nothing() {
     let notes = Setting::new("notes", "Notes", FieldKind::Text);

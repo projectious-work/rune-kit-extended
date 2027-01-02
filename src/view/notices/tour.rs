@@ -324,6 +324,8 @@ fn card<S: 'static>(
     let words = text(step.words.clone())
         .font(roles.style(roles.body))
         .color(kit.c.text_base)
+        .selectable(true)
+        .selection_color(kit.selection())
         .wrap()
         .self_stretch();
     // Long words scroll; where the user is and the buttons stay in sight.

@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Align, Color, El, PointerButton, PointerEvent, Tx, col, el, text};
+use rune::{Align, Color, El, PointerButton, PointerEvent, ScrollFade, Tx, col, el, text};
 use rune_kit::{ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TableStyle};
 
 use super::link::{CellEdit, Link};
@@ -14,7 +14,7 @@ use super::state::{DataGridEvent, DataGridState, Notice};
 use super::ticks::{self, BOXES};
 use super::totals;
 use super::words::{Format, Words};
-use crate::model::base::effort::Room;
+use crate::model::base::effort::{Room, name};
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{GridTexts, Messages};
@@ -38,6 +38,8 @@ pub struct DataGrid<S, R> {
     pub(super) format: Option<Format>,
     data: Loadable<()>,
     totals: bool,
+    /// Whether the edges fade where more rows or columns are hidden.
+    fades: bool,
     pub(super) details: Option<Details<S>>,
     pub(super) cards: bool,
 }
@@ -59,6 +61,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             format: None,
             data: Loadable::Ready(()),
             totals: true,
+            fades: false,
             details: None,
             cards: false,
         }
@@ -73,6 +76,12 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     /// Rows whose change the host has not decided yet.
     pub fn pending(mut self, rows: impl IntoIterator<Item = Id>) -> Self {
         self.pending = rows.into_iter().collect();
+        self
+    }
+
+    /// Fades the edges where more rows or columns are hidden, for a small table.
+    pub(super) fn fading(mut self) -> Self {
+        self.fades = true;
         self
     }
 
@@ -281,6 +290,10 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         .frozen_columns(frozen + usize::from(boxes))
         .resize_mode(ColumnResizeMode::Single)
         .keyboard_resize(true);
+        if self.fades {
+            let wide = measures(kit).space.section;
+            table = table.scroll_fade(ScrollFade::strength(wide));
+        }
         if boxes {
             table = table.column(ticks::column(kit));
         }
@@ -561,7 +574,7 @@ fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table
         let Some(spec) = state.column_spec(&view.id) else {
             continue;
         };
-        let mut column = TableColumn::new(spec.id.as_str(), &spec.title)
+        let mut column = TableColumn::new(spec.id.as_str(), name(&spec.title))
             .width(spec.width)
             .align(align_of(state, &spec.id))
             .label(state.column_name(&spec.id, &spec.title))

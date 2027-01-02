@@ -53,6 +53,7 @@ mod log;
 mod logs;
 mod maps;
 mod motion;
+pub mod near;
 mod network;
 mod notices;
 mod overview;
@@ -178,6 +179,8 @@ pub struct Gallery {
     system_dark: Cell<bool>,
     /// What Rune had drawn of the diagrams at the last frame.
     diagrams_ready: u64,
+    /// Whether only the examples near the visible part are drawn, as in a browser.
+    pub near_only: bool,
     /// The Kit of the theme `neutral`.
     kit_of: fn(bool) -> Kit,
     themes: themes::Themes,
@@ -210,7 +213,7 @@ pub struct Gallery {
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: Later<charts::Sparklines>,
-    live: Option<live_demo::LiveDemo>,
+    live: Option<Box<live_demo::LiveDemo>>,
     delivery: Option<Box<delivery::DeliveryCharts>>,
     board: Later<board::Sprint>,
     talk: Later<conversation::Talk>,
@@ -219,24 +222,24 @@ pub struct Gallery {
     services: Later<services::Services>,
     diary: Later<appointments::Diary>,
     rooms: Later<bookings::Rooms>,
-    network: Option<network::Dependencies>,
-    workload: Option<workload::Workload>,
-    folio: Option<folio::Folio>,
-    totals: Option<pivot::Totals>,
+    network: Option<Box<network::Dependencies>>,
+    workload: Option<Box<workload::Workload>>,
+    folio: Option<Box<folio::Folio>>,
+    totals: Option<Box<pivot::Totals>>,
     /// On the heap: a debug build moves the gallery over its stack several times.
     tables: Option<Box<tables::Tables>>,
     /// The values beside the charts of several pages.
     tabled: tabled::Tabled,
-    shares: Option<shares::Shares>,
+    shares: Option<Box<shares::Shares>>,
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
-    maps: Option<maps::Maps>,
+    maps: Option<Box<maps::Maps>>,
     formulas: Later<formulas::Formulas>,
     algorithms: Later<algorithms::Algorithms>,
     references: Later<references::Cited>,
-    chess: Option<chess::Chess>,
+    chess: Option<Box<chess::Chess>>,
     chemistry: Option<Box<chemistry::Chemistry>>,
-    chords: Option<chords::Chords>,
+    chords: Option<Box<chords::Chords>>,
     compare: Option<Box<compare::Compare>>,
     spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
     trends: Option<Box<trends::Trends>>,
@@ -245,19 +248,19 @@ pub struct Gallery {
     diagrams: Later<diagrams::Diagrams>,
     graphs: Later<graphs::Graphs>,
     drawings: Later<drawings::Drawings>,
-    docking: Option<docking::Desk>,
+    docking: Option<Box<docking::Desk>>,
     news: Later<notices::News>,
     counter: Later<tours::Counter>,
     editor: Later<ribbon::Desk>,
     planning: Later<planning::Planning>,
-    biology: Option<biology::Biology>,
+    biology: Option<Box<biology::Biology>>,
     formula_input: Later<formula_input::FormulaInputs>,
-    export: Option<export::Exports>,
+    export: Option<Box<export::Exports>>,
     exports: ExportState,
-    printing: Option<printing::Printing>,
-    exchange: Option<exchange::Exchange>,
+    printing: Option<Box<printing::Printing>>,
+    exchange: Option<Box<exchange::Exchange>>,
     chosen_files: files::Files,
-    workbench: Option<Workbench>,
+    workbench: Option<Box<Workbench>>,
     benches: Later<Benches>,
     /// The state of the standard components.
     standard: Later<standard_components::State>,
@@ -296,6 +299,7 @@ impl Gallery {
             choice: Choice::System,
             system_dark: Cell::new(false),
             diagrams_ready: 0,
+            near_only: cfg!(target_arch = "wasm32"),
             kit_of: kit::neutral,
             themes: themes::Themes::default(),
             navigation: None,
@@ -646,7 +650,7 @@ impl Gallery {
     /// The state of the page `workbench`, the customers.
     #[allow(dead_code)] // Used by the tests.
     pub fn workbench(&self) -> Option<&Workbench> {
-        self.workbench.as_ref()
+        self.workbench.as_deref()
     }
 
     /// The state of the other workbenches.
@@ -1039,6 +1043,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         let k = k.with_ext(phone::Compact {
             on: true,
             aside: state.phone.aside,
+            narrow: true,
         });
         let frame = phone::frame(state, cx, &k, &mut layer);
         let window = window(&k).child(frame);
@@ -1051,6 +1056,10 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         (true, false) => space::NAV_NARROW,
     };
     state.room.set(size.0 - nav);
+    let k = k.with_ext(phone::Compact {
+        narrow: size.0 - nav < space::NARROW,
+        ..phone::Compact::default()
+    });
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));

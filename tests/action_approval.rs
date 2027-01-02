@@ -587,3 +587,29 @@ fn the_list_is_drawn_light_and_dark() {
         }
     }
 }
+
+/// What the user reads is what they copy, a label together with its value.
+#[test]
+fn txc011_a_value_is_copied_as_it_is_read() {
+    let list = list(&[delete("old", "invoice\u{202e}fdp.exe")]);
+    let mut rt = Runtime::new(app(list), view, (800.0, 400.0), Env::new(false, 1.0));
+    for _ in 0..3 {
+        rt.frame(0.1);
+    }
+    let all = rt.elements();
+    let value = all.iter().rfind(|e| {
+        let words = e.text.as_deref().unwrap_or_default();
+        words.starts_with("invoice")
+    });
+    let [x, y, _, h] = value.unwrap().rect;
+    rt.pointer_down(x + 5.0, y + h / 2.0);
+    rt.pointer_up(x + 5.0, y + h / 2.0);
+    for letter in ['a', 'c'] {
+        let mut keys = KeyEvent::from(Key::Command(letter));
+        keys.mods.cmd = true;
+        rt.key(keys);
+        rt.frame(0.1);
+    }
+    let copy = rt.take_copy_request().unwrap();
+    assert_eq!(copy.content().text(), "File\tinvoice‹U+202E›fdp.exe");
+}

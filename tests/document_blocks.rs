@@ -165,6 +165,7 @@ fn j2_a_broken_block_shows_why_and_its_source() {
     }
 }
 
+/// `DBL-014`.
 #[test]
 fn j1_a_chart_takes_the_keyboard_and_keeps_its_viewport_while_scrolled_away() {
     let filler = "A line of text.\n\n".repeat(80);
@@ -178,14 +179,12 @@ fn j1_a_chart_takes_the_keyboard_and_keeps_its_viewport_while_scrolled_away() {
         .unwrap()
         .plot()
         .viewport();
-    assert!(
-        runtime
-            .state
-            .events
-            .contains(&DocumentEvent::Block { number: 0 }),
-        "{:?}",
-        runtime.state.events
-    );
+    let changes = |runtime: &Runtime<App>| {
+        let all = runtime.state.events.iter();
+        all.filter(|e| matches!(e, DocumentEvent::Block { number: 0 }))
+            .count()
+    };
+    assert_eq!(changes(&runtime), 1, "{:?}", runtime.state.events);
     for _ in 0..30 {
         runtime.wheel(450.0, 400.0, -600.0);
         settle(&mut runtime);
@@ -202,6 +201,7 @@ fn j1_a_chart_takes_the_keyboard_and_keeps_its_viewport_while_scrolled_away() {
         .plot()
         .viewport();
     assert_eq!(after, zoomed);
+    assert_eq!(changes(&runtime), 1, "scrolling changes no block");
     // The table gives the values.
     focus(&mut runtime, "doc/block/1/plot");
     press(&mut runtime, Key::Text("t".into()));

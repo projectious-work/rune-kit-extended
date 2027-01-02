@@ -1343,6 +1343,8 @@ messages! {
     plan_other_lane: "Other",
     /// The name of a task or milestone of a roadmap.
     plan_mark: "{title}, {kind}, {when}, lane {lane}",
+    /// The head of the column of lanes of a roadmap, where its width changes.
+    plan_lane: "Lane",
     /// The summary of a roadmap.
     plan_lanes: "Lanes: {count}",
     /// Today, by its date, on a roadmap.
