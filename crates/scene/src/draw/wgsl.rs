@@ -595,9 +595,8 @@ pub(super) fn lines() -> String {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn lsc052_no_shader_needs_compute_or_storage() {
-        let all = [
+    fn all() -> [String; 16] {
+        [
             super::flat(),
             super::solid(true),
             super::lit(true),
@@ -614,9 +613,37 @@ mod tests {
             super::land::air(),
             super::land::far(),
             super::land::finish(),
-        ];
-        for source in all {
+        ]
+    }
+
+    #[test]
+    fn lsc052_no_shader_needs_compute_or_storage() {
+        for source in all() {
             assert!(!source.contains("@compute") && !source.contains("var<storage"));
+        }
+    }
+
+    /// Metal knows a name from its declaration on, WGSL only after it. `let plant = plant(..)` is
+    /// fine in WGSL and a failure on a Mac, where nothing of that pipeline shows then.
+    #[test]
+    fn no_value_is_made_by_a_function_of_its_name() {
+        let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        for source in all() {
+            let code: String = source
+                .lines()
+                .flat_map(|line| [line.split("//").next().unwrap_or_default(), " "])
+                .collect();
+            for statement in code.split([';', '{', '}']) {
+                let own = statement.trim_start();
+                let Some(rest) = own.strip_prefix("let ").or(own.strip_prefix("var ")) else {
+                    continue;
+                };
+                let name = rest.split(|c| !is_name(c)).next().unwrap_or_default();
+                let calls = rest
+                    .match_indices(&format!("{name}("))
+                    .any(|(at, _)| !rest[..at].ends_with(is_name));
+                assert!(!calls, "{statement}");
+            }
         }
     }
 }

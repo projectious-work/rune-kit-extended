@@ -70,33 +70,33 @@ fn plant_corner(
     @location(4) place: vec2<u32>,
     @location(5) own: vec4<u32>,
 ) -> Leaf {
-    let plant = plant(place, own);
+    let it = plant(place, own);
     var out: Leaf;
-    let turn = vec2<f32>(sin(plant.turn), cos(plant.turn));
+    let turn = vec2<f32>(sin(it.turn), cos(it.turn));
     let around = mat2x2<f32>(turn.y, -turn.x, turn.x, turn.y);
-    var local = at * plant.size;
+    var local = at * it.size;
     let flat = around * local.xz;
     local = vec3<f32>(flat.x, local.y, flat.y);
     // The whole plant leans with a gust, branches sway and leaves shake.
-    let high = kind.own.x * plant.size;
-    let gusts = gust(plant.foot.xz + local.xz * 0.5);
+    let high = kind.own.x * it.size;
+    let gusts = gust(it.foot.xz + local.xz * 0.5);
     let bend = pow(clamp(local.y / max(high, 0.5), 0.0, 1.0), 1.7) * min(high, 24.0) * 0.022;
     let time = frame.air.x;
-    let phase = look.z * 6.283 + plant.turn;
+    let phase = look.z * 6.283 + it.turn;
     let shake = vec3<f32>(sin(time * 2.1 + phase), sin(time * 3.3 + phase * 1.7), cos(time * 2.6 + phase * 1.3));
     let loose = look.y * frame.air.y * min(high * 0.05 + 0.02, 0.085);
     local += vec3<f32>(gusts.x, 0.0, gusts.y) * (bend + loose * 1.6) + shake * loose * 0.45;
-    out.at = plant.foot + local;
+    out.at = it.foot + local;
     out.position = clip_of(out.at);
     let round = around * way.xz;
     out.way = vec4<f32>(round.x, way.y, round.y, way.w);
     out.uv = uv * 8.0;
     out.layer = i32(round_up(look.x));
     // Bark and stones need to know how far up they are.
-    out.color = select(tint(place), vec3<f32>(local.y, plant.turn, part_of(chance(place, 5u))), out.layer >= 8);
+    out.color = select(tint(place), vec3<f32>(local.y, it.turn, part_of(chance(place, 5u))), out.layer >= 8);
     // Fine grades fade where coarser ones start.
-    let starts = smoothstep(kind.fade.x, kind.fade.y, plant.far);
-    let ends = smoothstep(kind.fade.z, kind.fade.w, plant.far);
+    let starts = smoothstep(kind.fade.x, kind.fade.y, it.far);
+    let ends = smoothstep(kind.fade.z, kind.fade.w, it.far);
     out.look = vec2<f32>(look.w, select(1.0 - ends, -starts, starts < 1.0));
     return out;
 }
@@ -253,26 +253,26 @@ fn picture_corner(
     @location(4) place: vec2<u32>,
     @location(5) own: vec4<u32>,
 ) -> Picture {
-    let plant = plant(place, own);
+    let it = plant(place, own);
     var out: Picture;
     out.position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     let shade = kind.own.y >= 0.0;
-    var size = plant.size;
+    var size = it.size;
     out.shows = 1.0;
     if (!shade) {
-        let all = stay(plant.far);
-        out.shows = clamp((all - plant.rank) * 12.0 * (1.0 + 4.0 * all) + 0.02, 0.0, 1.0);
-        out.starts = smoothstep(kind.fade.x, kind.fade.y, plant.far);
+        let all = stay(it.far);
+        out.shows = clamp((all - it.rank) * 12.0 * (1.0 + 4.0 * all) + 0.02, 0.0, 1.0);
+        out.starts = smoothstep(kind.fade.x, kind.fade.y, it.far);
         size *= pow(1.0 / all, 0.22);
         if (out.shows <= 0.0 || out.starts <= 0.0) {
             return out;
         }
-    } else if (plant.rank > kind.own.z) {
+    } else if (it.rank > kind.own.z) {
         return out;
     }
-    let pair = kind.trees[plant.model / 2u];
-    let model = select(pair.xy, pair.zw, (plant.model & 1u) == 1u);
-    let middle = plant.foot + vec3<f32>(0.0, model.x * 0.5 * size, 0.0);
+    let pair = kind.trees[it.model / 2u];
+    let model = select(pair.xy, pair.zw, (it.model & 1u) == 1u);
+    let middle = it.foot + vec3<f32>(0.0, model.x * 0.5 * size, 0.0);
     var back = normalize(frame.eye.xyz - middle);
     if (shade) {
         back = frame.sun.xyz;
@@ -283,12 +283,12 @@ fn picture_corner(
     let corner = vec2<f32>(f32(index == 1u || index == 2u || index == 4u), f32(index > 1u && index != 3u));
     let flat = corner * 2.0 - 1.0;
     let at = middle + (side * flat.x * model.y + up * flat.y * half_high(model, rise)) * size;
-    let lean = gust(plant.foot.xz) * corner.y * model.x * size * 0.02;
+    let lean = gust(it.foot.xz) * corner.y * model.x * size * 0.02;
     out.position = clip_of(at + vec3<f32>(lean.x, 0.0, lean.y));
     out.uv = vec2<f32>(corner.x, 1.0 - corner.y);
     out.color = tint(place);
-    let around = (atan2(back.x, back.z) - plant.turn) / (2.0 * PI) * SIDES;
-    out.origin = vec4<f32>(around + SIDES * 2.0, rise / 0.465, plant.turn, f32(plant.model));
+    let around = (atan2(back.x, back.z) - it.turn) / (2.0 * PI) * SIDES;
+    out.origin = vec4<f32>(around + SIDES * 2.0, rise / 0.465, it.turn, f32(it.model));
     return out;
 }
 // Where in the sheet a pixel is. Between two pictures chance decides, which looks like both.

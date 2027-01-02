@@ -103,6 +103,11 @@ with 120 Hz, other computers and phones.
 The page Forest of the example `scene-gallery` (`landscapes@v1`; roadmap F-167) shows places of a landscape, each for
 1.5 seconds before it counts and then for 5 seconds. **gap** and **app** are 95th percentiles, **gpu** is the median.
 
+**Not valid for the forest:** both sessions below ran without trees, bushes, plants and stones. Metal refused their
+shaders, because a value had the name of the function that made it, and the frames showed only ground, grass, water and
+sky. Found on 2027-01-02 from a screenshot; the test `no_value_is_made_by_a_function_of_its_name` guards against it. The
+figures stay as a record of those parts alone. A valid session is still to be made.
+
 | date | place | 10,309,875 trees, detail High | frames/s | gap | app | gpu |
 |---|---|---|---|---|---|---|
 | 2027-01-02 | macOS | On the path | 57.7 | 17.83 | 7.48 | 8.13 |
