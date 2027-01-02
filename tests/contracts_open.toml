@@ -1,20 +1,6 @@
 # Contracts whose requirements have no contract tests yet (`xtask/tests/contract_tests.rs`).
 # Nothing is ever added: a new contract comes with its tests. A package takes its lines out.
 open = [
-    "data-grid@v5", # tables
-    "grid-analysis@v1", # tables
-    "grid-data-providers@v1", # tables
-    "pivot-tables@v3", # tables
-    "table-columns@v1", # tables
-    "tree-table@v1", # tables
-    "detail-rows@v1", # tables
-    "filter-groups@v1", # tables
-    "saved-views@v1", # tables
-    "bulk-actions@v1", # tables
-    "range-entry@v1", # tables
-    "grid-formats@v1", # tables
-    "narrow-layouts@v1", # tables
-    "chart-from-cells@v1", # tables
     "forms-and-validation@v2", # forms
     "form-groups@v1", # forms
     "advanced-inputs@v1", # forms
