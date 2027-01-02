@@ -1,6 +1,6 @@
 use super::{
-    MARK_NOTES, MARK_TINTS, MARKS, Mark, MarkAnchor, MarkBook, MarkChange, MarkKind, MarkNote,
-    MarkSpot, MarkWords, read_mark, read_marks, write_mark, write_marks,
+    MARK_NOTES, MARK_TEXT, MARK_TINTS, MARKS, Mark, MarkAnchor, MarkBook, MarkChange, MarkKind,
+    MarkNote, MarkSpot, MarkWords, read_mark, read_marks, write_mark, write_marks,
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::time::Instant;
@@ -291,4 +291,33 @@ fn debug_output_holds_no_words() {
     ] {
         assert!(!said.contains(secret), "{secret}");
     }
+}
+
+#[test]
+fn what_a_book_takes_can_be_read_again() {
+    // Each of these signs takes six bytes in a file.
+    let long = "\u{1}".repeat(MARK_TEXT);
+    let full = |name: &str| {
+        let note = |n: usize| MarkNote::new(id(&n.to_string()), id("ada"), "Ada", long.clone());
+        (0..MARK_NOTES).fold(pin(name), |mark, n| mark.noted(note(n)))
+    };
+    let too_large = Err(ModelError::LimitExceeded { limit: "mark_file" });
+    let mut book = MarkBook::new();
+    let mut count = 0;
+    let refused = loop {
+        let before = book.clone();
+        let done = book.apply(&MarkChange::Add(full(&count.to_string())));
+        if done.is_err() {
+            assert_eq!(book, before);
+            break done;
+        }
+        count += 1;
+    };
+    assert_eq!(refused, too_large);
+    assert_eq!(read_marks(&write_marks(&book)), Ok(book.clone()));
+    let all: Vec<Mark> = (0..=count).map(|n| full(&n.to_string())).collect();
+    assert_eq!(MarkBook::of(all), too_large.map(|()| MarkBook::new()));
+    // Room comes back with a mark that goes.
+    book.apply(&MarkChange::Remove(id("0"))).unwrap();
+    book.apply(&MarkChange::Add(full("x"))).unwrap();
 }

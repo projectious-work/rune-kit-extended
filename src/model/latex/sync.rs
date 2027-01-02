@@ -284,16 +284,17 @@ impl PageSync {
 
     /// Where a line of the source is on the pages, whose sizes are in points of 1/72 inch: the first page
     /// with it, and the lines of text there. A line that made nothing, such as a comment, gives the place
-    /// of the next one that did.
+    /// of the next one that did, and after all of those that of the last one. `None` for another file, or
+    /// where `sizes` has no size for that page.
     pub fn place(&self, file: &str, line: usize, sizes: &[[f32; 2]]) -> Option<PagePlace> {
         let (files, line) = (self.named(file), u32::try_from(line).ok()?);
         let own = |of: Origin| files.contains(&of.file).then_some(of.line);
         let points = self.points.iter().map(|point| (point.of, point.row));
         let rows = self.rows.iter().zip(0..).map(|(row, at)| (row.of, at));
-        // How far a line is away; a later one is better than an earlier one.
+        // How far a line is away; any later one is better than an earlier one.
         let far = |own: u32| match own.checked_sub(line) {
-            Some(after) => (after > 0, after),
-            None => (true, (line - own).saturating_mul(4)),
+            Some(after) => (false, after),
+            None => (true, line - own),
         };
         // All that is as near as the nearest one.
         fn nearest(all: impl Iterator<Item = ((bool, u32), u32)> + Clone) -> Option<Vec<u32>> {

@@ -23,7 +23,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `LTX-001`, `LTX-002`, `LTX-010`, `LTX-011`, `LTX-020` to `LTX-022` | test | `src/model/latex/tests.rs` |
-| `LTX-030`, `LTX-031`, `LTX-034`, `LTX-035` | test | `tests/latex_editor.rs`, `src/view/latex/state.rs` |
+| `LTX-030`, `LTX-031`, `LTX-034` to `LTX-036` | test | `tests/latex_editor.rs`, `src/view/latex/state.rs` |
 | `LTX-032`, `LTX-033` | test | `tests/latex_editor.rs`, `src/model/latex/tests.rs` |
 | `LTX-020` to `LTX-022` | test | `tests/latex_editor.rs`, with dense texts |
 | `LTX-022` | test | `tests/notation_source.rs`, in German and at every place |

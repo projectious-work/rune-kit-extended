@@ -12,6 +12,8 @@ pub const MARK_FORMAT: u32 = 1;
 const BYTES: usize = 64 * 1024 * 1024;
 /// The most values in it, so that a small text cannot become very large in memory.
 const VALUES: usize = 2_000_000;
+/// Room for what stands around the marks in a file.
+const AROUND: usize = 64;
 
 /// Writes all marks: `{"marks": 1, "items": [..]}`. [`read_marks`] gives them again.
 pub fn write_marks(book: &MarkBook) -> String {
@@ -53,8 +55,8 @@ pub fn read_mark(text: &str) -> Result<Mark, ModelError> {
     Ok(mark)
 }
 
-/// The value of a text whose field `name` holds the version.
-fn parsed(text: &str, name: &str) -> Result<Value, ModelError> {
+/// The signs that begin or part values, outside of texts.
+fn values(text: &str) -> usize {
     let (mut quoted, mut escaped, mut values) = (false, false, 0_usize);
     for byte in text.bytes() {
         match byte {
@@ -65,7 +67,23 @@ fn parsed(text: &str, name: &str) -> Result<Value, ModelError> {
             _ => {}
         }
     }
-    if text.len() > BYTES || values > VALUES {
+    values
+}
+
+/// How much of a file a mark takes: its bytes and its values, each with what parts it from the next.
+pub(super) fn size(mark: &Mark) -> [usize; 2] {
+    let text = mark_value(mark).to_string();
+    [text.len() + 1, values(&text) + 1]
+}
+
+/// Whether marks of this size together are more than [`read_marks`] takes.
+pub(super) fn is_too_large([bytes, values]: [usize; 2]) -> bool {
+    bytes > BYTES - AROUND || values > VALUES - AROUND
+}
+
+/// The value of a text whose field `name` holds the version.
+fn parsed(text: &str, name: &str) -> Result<Value, ModelError> {
+    if text.len() > BYTES || values(text) > VALUES {
         return Err(ModelError::LimitExceeded { limit: "mark_file" });
     }
     let root: Value = serde_json::from_str(text).map_err(|_| ModelError::InvalidDomain)?;

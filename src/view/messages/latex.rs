@@ -23,6 +23,8 @@ texts! {
         old: "The pages show an earlier text.",
         /// Below a source in which nothing stays open.
         whole: "No open brackets or environments",
+        /// Below a source that is too long to be looked at.
+        unchecked: "This text is too long to look for open brackets",
         /// Nothing closes a bracket.
         open_brace: "Nothing closes this bracket",
         /// Nothing opens a bracket.

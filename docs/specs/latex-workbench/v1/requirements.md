@@ -12,7 +12,7 @@ them.
 ## Pages and lines
 
 - **LTX-010** `PageSync` SHALL give for a line its place on a page, and for a place the line that made it. IF a line made nothing,
-  THEN the place SHALL be that of the next line that did.
+  THEN the place SHALL be that of the next line that did, and after all of those that of the last one.
 - **LTX-011** IF a text is no SyncTeX file or is beyond the limits, THEN `parse` SHALL give an error. Single odd lines SHALL be left
   out.
 
@@ -37,6 +37,7 @@ them.
   colors and commands that count where it begins. The editor SHALL say what of a drawing it leaves out, and how much.
 - **LTX-034** WHILE a build runs, the editor SHALL NOT ask for another one.
 - **LTX-035** WHEN the user chooses a problem of another file, the editor SHALL ask the application to open it.
+- **LTX-036** Debug output of the state SHALL hold no text.
 
 ## Quality
 
@@ -48,5 +49,5 @@ them.
 
 A log, a SyncTeX file and a source may come from others. The readers take nothing beyond their limits and run nothing. Paths in them are
 names only: the library opens no file, and the application checks what it opens for `OpenFile`. Their texts show as plain text, shortened
-where laying them out would take long. Debug output of the state holds no text. Running LaTeX is the work of the application, which has to
+where laying them out would take long. Debug output follows `LTX-036`. Running LaTeX is the work of the application, which has to
 shut it in. No secrets, authentication or cryptography.

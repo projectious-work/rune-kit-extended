@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::fmt;
 
+use super::file::{is_too_large, size};
 use super::{MARKS, Mark, MarkNote, MarkSpot, check_spots};
 use crate::model::base::{Id, ModelError};
 
@@ -95,10 +96,26 @@ impl fmt::Debug for MarkChange {
     }
 }
 
+/// The size of a book after one of its marks gave way to another one.
+fn resized(
+    all: [usize; 2],
+    old: Option<&Mark>,
+    new: Option<&Mark>,
+) -> Result<[usize; 2], ModelError> {
+    let (old, new) = (old.map_or([0; 2], size), new.map_or([0; 2], size));
+    let all = [0, 1].map(|at| (all[at] + new[at]).saturating_sub(old[at]));
+    if new != [0; 2] && is_too_large(all) {
+        return Err(ModelError::LimitExceeded { limit: "mark_file" });
+    }
+    Ok(all)
+}
+
 /// The marks of one view, such as of one file, in the order in which they were made.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MarkBook {
     marks: Vec<Mark>,
+    /// How much of a file they take, so that a file of them can always be read again.
+    size: [usize; 2],
 }
 
 impl MarkBook {
@@ -126,7 +143,10 @@ impl MarkBook {
                 });
             }
         }
-        let mut book = MarkBook { marks };
+        let mut book = MarkBook {
+            marks,
+            size: [0; 2],
+        };
         let mut next = book.next_number();
         let mut used = HashSet::new();
         for mark in &mut book.marks {
@@ -135,6 +155,9 @@ impl MarkBook {
                 used.insert(next);
                 next = next.saturating_add(1);
             }
+        }
+        for mark in &book.marks {
+            book.size = resized(book.size, None, Some(mark))?;
         }
         Ok(book)
     }
@@ -174,6 +197,7 @@ impl MarkBook {
                 if mark.number == 0 || taken {
                     mark.number = self.next_number();
                 }
+                self.size = resized(self.size, None, Some(&mark))?;
                 self.marks.push(mark);
                 return Ok(());
             }
@@ -183,6 +207,7 @@ impl MarkBook {
                 });
             }
             (MarkChange::Remove(_), Some(at)) => {
+                self.size = resized(self.size, Some(&self.marks[at]), None)?;
                 self.marks.remove(at);
                 return Ok(());
             }
@@ -221,6 +246,7 @@ impl MarkBook {
         }
         mark.check()?;
         if let Some(at) = at {
+            self.size = resized(self.size, Some(&self.marks[at]), Some(&mark))?;
             self.marks[at] = mark;
         }
         Ok(())

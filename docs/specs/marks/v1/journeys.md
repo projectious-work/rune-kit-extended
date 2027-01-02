@@ -38,7 +38,7 @@
 | `MRK-004`, `MRK-014`, `MRK-032` | test | `tests/marks.rs` |
 | `MRK-020` to `MRK-023` | test | `tests/marks.rs` |
 | `MRK-040`, `MRK-041`, `MRK-044` | test | `tests/marks.rs` |
-| `MRK-042`, `MRK-043` | test | `src/model/marks/tests.rs` |
+| `MRK-042`, `MRK-043`, `MRK-045`, `MRK-046` | test | `src/model/marks/tests.rs` |
 | `MRK-010` to `MRK-013` | demonstration | The page Marks of the gallery in Chromium, with the mouse and with a finger |
 
 The tests named here come from the session that wrote the code. Beside them, every requirement has contract tests in `tests/contract_*/`,

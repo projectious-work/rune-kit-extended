@@ -60,6 +60,9 @@ them.
   `unsupported_version`, and what is no mark SHALL give `invalid_domain`.
 - **MRK-043** A mark without a number SHALL get the next free one, and a number SHALL NOT change later.
 - **MRK-044** The application SHALL be able to take in changes that somebody else made.
+- **MRK-045** IF the marks of a book together would take more than a file may have, THEN the change SHALL be refused, so that whatever
+  a book holds can be read again after it was written.
+- **MRK-046** Debug output of marks SHALL hold no words and names, and no keys and identities of what is marked.
 
 ## Quality
 
@@ -71,6 +74,5 @@ them.
 ## Security and data
 
 Marks may come from others. The reader takes no file beyond its limits and runs nothing from it. Texts of marks are shown as plain text,
-shortened where laying them out would take long. Debug output of marks holds no words and names, and no
-keys and identities of what is marked. The application checks
+shortened where laying them out would take long. Debug output follows `MRK-046`. The application checks
 who may change what. No secrets, authentication or cryptography.

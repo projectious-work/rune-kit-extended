@@ -12,7 +12,7 @@ use rune::{El, Key, KeyEvent, Tx, col};
 use rune_kit::Kit;
 
 use crate::model::base::SourceMistake;
-use crate::model::latex::{LatexFault, LatexNoteKind, latex_hints, suggest_latex};
+use crate::model::latex::{LATEX_SOURCE, LatexFault, LatexNoteKind, latex_hints, suggest_latex};
 use crate::view::messages::{LatexMessages, NotationMessages};
 use crate::view::patterns::SourceEditor;
 use crate::view::patterns::source_code::{Code, LineNote};
@@ -232,7 +232,11 @@ fn source<S: 'static>(
         .code(Code {
             notes,
             wrong: state.fault().map(wrong),
-            fine: texts.whole.clone(),
+            fine: if state.text().len() > LATEX_SOURCE {
+                texts.unchecked.clone()
+            } else {
+                texts.whole.clone()
+            },
             paint: paint::colors,
             keys: Rc::new(move |s: &mut S, event, tx| keys.key(s, event, tx)),
             moved: Rc::new(move |s: &mut S, _| (moves.get_mut)(s).look()),

@@ -10,6 +10,7 @@ german_texts! {
         show: "Auf der Seite zeigen",
         old: "Die Seiten zeigen einen älteren Text.",
         whole: "Keine offenen Klammern oder Umgebungen",
+        unchecked: "Dieser Text ist zu lang, um nach offenen Klammern zu suchen",
         open_brace: "Diese Klammer wird nicht geschlossen",
         loose_brace: "Diese Klammer wurde nicht geöffnet",
         open_environment: "„{name}“ wird nicht beendet",

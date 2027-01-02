@@ -137,6 +137,10 @@ fn ltx010_a_line_leads_to_its_place_and_back() {
     // A comment before line 4 leads to what comes next.
     assert_eq!(sync.place("main.tex", 2, &sizes), Some(place));
     assert_eq!(sync.place("parts/one.tex", 8, &sizes).unwrap().page, 1);
+    // Line 3 is nearer, but line 8 is the next one; after the last line only that one is left.
+    let eight = sync.place("parts/one.tex", 8, &sizes);
+    assert_eq!(sync.place("parts/one.tex", 4, &sizes), eight);
+    assert_eq!(sync.place("parts/one.tex", 90, &sizes), eight);
     assert_eq!(sync.place("ain.tex", 4, &sizes), None);
     let at = |page: usize, x: f32, y: f32| {
         let found = sync

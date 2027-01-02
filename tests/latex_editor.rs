@@ -432,3 +432,20 @@ fn the_list_stands_at_a_word_typed_without_keys() {
     let near = (0..2).all(|i| (places[0][i] - places[1][i]).abs() < 2.0);
     assert!(near, "{places:?}");
 }
+
+#[test]
+fn ltx020_a_source_that_is_too_long_is_not_called_whole() {
+    let mut rt = host(false);
+    let said = |rt: &mut Runtime<Host>, words: &str| {
+        rt.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some(words))
+    };
+    rt.state.letter = LatexState::new("a.tex", "x\n");
+    settle(&mut rt);
+    assert!(said(&mut rt, "No open brackets or environments"));
+    rt.state.letter = LatexState::new("a.tex", "x\n".repeat(1_000_001));
+    settle(&mut rt);
+    assert!(rt.state.letter.fault().is_none());
+    assert!(!said(&mut rt, "No open brackets or environments"));
+}
