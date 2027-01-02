@@ -376,9 +376,16 @@ impl JsonDocument {
         });
         let bytes = self.source().len() - gone + new;
         let (from, to) = (self.nodes[value].depth, self.nodes[holder].depth + 1);
-        let moved = self.nodes[value..self.nodes[value].end].iter();
-        let mut branches = moved.filter(|node| node.kind.is_branch());
-        bytes <= limits.bytes && branches.all(|node| node.depth - from + to < limits.depth)
+        let end = self.nodes[value].end;
+        let fits =
+            |at: usize, depth: usize| !self.nodes[at].kind.is_branch() || depth < limits.depth;
+        let moved = (value..end).all(|at| fits(at, self.nodes[at].depth - from + to));
+        // The rest can be beyond the limits for changes already.
+        let mut rest = (0..value).chain(end..self.nodes.len());
+        bytes <= limits.bytes
+            && self.nodes.len() <= limits.values
+            && moved
+            && rest.all(|at| fits(at, self.nodes[at].depth))
     }
 
     fn edit(&self, plan: Plan<'_>, limits: &JsonLimits) -> Result<JsonEdit, JsonRefusal> {

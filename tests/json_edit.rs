@@ -514,3 +514,85 @@ fn je16_a_field_out_of_view_keeps_its_text() {
         &source(&rt)[..40]
     );
 }
+
+const FEW: &str = r#"{"a": 1, "b": 2, "c": null, "d": {"x": 5}, "e": 6}"#;
+
+/// A field with a change in it, at the first entry.
+fn typed() -> Runtime<App> {
+    let mut rt = run(app(FEW), view);
+    go(&mut rt, "$.a");
+    press(&mut rt, Key::Enter);
+    letters(&mut rt, "77");
+    rt
+}
+
+/// `JST-064`: what the field holds is taken first, and then the press does what it does.
+#[test]
+fn je17_a_press_elsewhere_comes_after_the_edit() {
+    let mut rt = typed();
+    click(&mut rt, "j/name/2");
+    assert_eq!((path(&rt).as_str(), rt.state.events), ("$.b", 1));
+    press(&mut rt, Key::Delete);
+    assert!(
+        source(&rt).starts_with("{\"a\": 77, \"c\""),
+        "{}",
+        source(&rt)
+    );
+
+    let mut rt = typed();
+    let [x, y, _, high] = rect(&rt, "j/value/2");
+    rt.secondary_down(x + 90.0, y + high / 2.0);
+    rt.secondary_up(x + 90.0, y + high / 2.0);
+    settle(&mut rt);
+    assert_eq!((path(&rt).as_str(), rt.state.events), ("$.b", 1));
+    assert!(rt.find("j/menu/remove").is_some());
+
+    let mut rt = typed();
+    drag(&mut rt, 2, 6, 0.9);
+    let [x, y, _, high] = rect(&rt, "j/value/6");
+    rt.pointer_up(x + 90.0, y + high * 0.9);
+    settle(&mut rt);
+    assert_eq!(rt.state.events, 2);
+    assert!(
+        source(&rt).starts_with("{\"a\": 77, \"c\""),
+        "{}",
+        source(&rt)
+    );
+    assert!(source(&rt).contains("\"b\": 2"));
+
+    let mut rt = typed();
+    click(&mut rt, "j/value/4");
+    assert_eq!((path(&rt).as_str(), rt.state.events), ("$.d", 1));
+}
+
+/// A press elsewhere takes the field also while its row is out of view, and keys go to the tree then.
+#[test]
+fn je18_a_field_out_of_view_ends_with_a_press_elsewhere() {
+    for search in [false, true] {
+        let mut rt = run(many(), view);
+        go(&mut rt, "$.n1");
+        press(&mut rt, Key::Enter);
+        letters(&mut rt, "77");
+        let [x, y, _, _] = rect(&rt, "j/tree");
+        rt.wheel(x + 200.0, y + 200.0, -4_000.0);
+        settle(&mut rt);
+        settle(&mut rt);
+        assert_eq!(rt.find("j/field"), None);
+        if search {
+            click(&mut rt, "j/search");
+            assert_eq!(rt.state.events, 1);
+            continue;
+        }
+        rt.pointer_down(x + 200.0, y + 200.0);
+        rt.pointer_up(x + 200.0, y + 200.0);
+        settle(&mut rt);
+        assert_eq!(rt.state.events, 1);
+        assert!(source(&rt).contains("\"n1\": 77,"));
+        let here = path(&rt);
+        assert_ne!(here, "$.n1");
+        press(&mut rt, Key::Down);
+        assert_ne!(path(&rt), here);
+        press(&mut rt, Key::Delete);
+        assert_eq!(rt.state.events, 2);
+    }
+}

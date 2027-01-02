@@ -148,8 +148,8 @@ pub(super) fn drags<S: 'static>(
     }
     // A finger that holds opens the menu, and never lifts the row.
     let menu = link.clone();
-    line.on_long_press(move |s: &mut S, point: PointerEvent, _: &mut Tx| {
-        menu.open_menu(s, value, point.window());
+    line.on_long_press(move |s: &mut S, point: PointerEvent, tx: &mut Tx| {
+        menu.open_menu(s, value, point.window(), tx);
     })
     .long_press_pointer_kinds([PointerKind::Touch])
 }

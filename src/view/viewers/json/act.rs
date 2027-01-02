@@ -141,7 +141,6 @@ impl<S: 'static> Link<S> {
         }
         (self.get_mut)(s).tree.reveal(edit.value());
         tx.announce(said.to_owned(), LiveRegion::Polite);
-        self.show(s, tx);
         true
     }
 
@@ -149,7 +148,13 @@ impl<S: 'static> Link<S> {
     fn change(&self, s: &mut S, change: &JsonChange, said: &str, tx: &mut Tx) -> Option<usize> {
         let state = (self.get)(s);
         match state.tree.document().change(change, &state.limits) {
-            Ok(edit) => self.report(s, &edit, said, tx).then(|| edit.value()),
+            Ok(edit) => {
+                let held = self.report(s, &edit, said, tx);
+                if held {
+                    self.show(s, tx);
+                }
+                held.then(|| edit.value())
+            }
             Err(JsonRefusal::Limit(_)) => {
                 (self.get_mut)(s).note = Some(Note::TooLarge);
                 None
@@ -172,6 +177,9 @@ impl<S: 'static> Link<S> {
 
     /// Does something to a value. `part` is the button that was pressed for it.
     pub(super) fn act(&self, s: &mut S, value: usize, deed: Deed, part: Option<&str>, tx: &mut Tx) {
+        if !self.settle(s, tx) {
+            return self.keep_focus(tx);
+        }
         let Some(hands) = self.open_hands() else {
             return;
         };
@@ -240,6 +248,10 @@ impl<S: 'static> Link<S> {
             return;
         };
         let said = hands.words.moved.clone();
+        // The value has its number still, because a field changes no order.
+        if !self.settle(s, tx) {
+            return self.keep_focus(tx);
+        }
         let name = self.name_in(self.document(s), value, holder);
         let change = JsonChange::Move {
             value,
@@ -389,6 +401,9 @@ impl<S: 'static> Link<S> {
             Ok(edit) => self.changed(s, edit, tx),
             Err(_) => true,
         };
+        if held {
+            self.show(s, tx);
+        }
         if held && field.fresh {
             self.open(s, field.value, Part::Value, false, tx);
         } else {
@@ -404,21 +419,33 @@ impl<S: 'static> Link<S> {
         self.report(s, edit, &said, tx)
     }
 
-    /// The focus went elsewhere: takes what the field in a row holds, if that is allowed.
+    /// The focus went elsewhere: takes what this field in a row holds, if that is allowed.
     pub(super) fn leave(&self, s: &mut S, id: u64, tx: &mut Tx) {
+        if (self.get)(s).field.as_ref().is_some_and(|f| f.id == id) {
+            self.settle(s, tx);
+        }
+    }
+
+    /// Takes what the open field in a row holds, if that is allowed, before something else is done. The
+    /// focus can go later than that, or not at all while the field is out of view. Whether the values are
+    /// still where they were; the current row can be another one.
+    pub(super) fn settle(&self, s: &mut S, tx: &mut Tx) -> bool {
         let state = (self.get_mut)(s);
-        if state.open_field().is_none_or(|field| field.id != id) {
-            return;
+        if state.open_field().is_none_or(|field| field.long) {
+            return true;
         }
         let Some(field) = state.take_field() else {
-            return;
+            return true;
         };
         state.note = None;
+        let before = state.tree.shared();
         if field.edit.text != field.first
             && let Ok(edit) = self.wish(s, &field)
+            && !self.changed(s, &edit, tx)
         {
-            self.changed(s, &edit, tx);
+            return before.source() == self.document(s).source();
         }
+        true
     }
 
     /// Closes the field without a change.
@@ -436,6 +463,7 @@ impl<S: 'static> Link<S> {
 
     /// Lets the host go one step through the history.
     pub(super) fn go_back(&self, s: &mut S, back: Back, part: Option<&str>, tx: &mut Tx) {
+        self.settle(s, tx);
         let Some(hands) = self.open_hands() else {
             return;
         };
@@ -458,7 +486,10 @@ impl<S: 'static> Link<S> {
     }
 
     /// Opens the menu of a row, which becomes the current one.
-    pub(super) fn open_menu(&self, s: &mut S, value: usize, at: PointerPress) {
+    pub(super) fn open_menu(&self, s: &mut S, value: usize, at: PointerPress, tx: &mut Tx) {
+        if !self.settle(s, tx) {
+            return;
+        }
         let state = (self.get_mut)(s);
         state.note = None;
         state.tree.reveal(value);
@@ -474,11 +505,11 @@ impl<S: 'static> Link<S> {
         (self.get_mut)(s).tree.reveal(value);
         self.show(s, tx);
         let (link, name) = (self.clone(), format!("{}/name/{value}", self.key));
-        tx.read_elements(move |s: &mut S, all, _: &mut Tx| {
+        tx.read_elements(move |s: &mut S, all, tx: &mut Tx| {
             let named = all.iter().find(|e| e.key.as_deref() == Some(&*name));
             if let Some(found) = named {
                 let [x, y, _, high] = found.rect;
-                link.open_menu(s, value, PointerPress { x, y: y + high });
+                link.open_menu(s, value, PointerPress { x, y: y + high }, tx);
             }
         });
     }

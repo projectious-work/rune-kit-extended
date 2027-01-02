@@ -78,6 +78,7 @@ impl<S: 'static> Link<S> {
     }
 
     fn step(&self, s: &mut S, step: Step, copied: &str, tx: &mut Tx) {
+        self.settle(s, tx);
         let tree = &mut (self.get_mut)(s).tree;
         let copy = |tree: &JsonTree, path: bool| {
             let row = tree.row(tree.cursor())?;
@@ -113,8 +114,12 @@ impl<S: 'static> Link<S> {
     }
 
     fn key(&self, s: &mut S, event: &KeyEvent, copied: &str, tx: &mut Tx) -> bool {
+        // A field has its keys for itself. The tree has the focus beside one that is out of view.
         if (self.get)(s).open_field().is_some() {
-            return false;
+            if tx.focused() != Some(&*self.tree_key()) {
+                return false;
+            }
+            self.settle(s, tx);
         }
         let note = (self.get_mut)(s).note.take();
         let taken = self.edit_key(s, event, tx) || self.walk(s, event, copied, tx);
@@ -367,11 +372,14 @@ fn rows<S: 'static>(link: &Link<S>, tree: &JsonTree, kit: &Kit, messages: &Viewe
                 .h(height)
                 .key(of_rows.row_key(row.value))
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                    let same = link.settle(s, tx);
                     let state = (link.get_mut)(s);
                     state.note = None;
-                    state.tree.move_to(at);
-                    if let Some(open) = row.open {
-                        state.tree.set_open(at, !open);
+                    if same {
+                        state.tree.reveal(row.value);
+                        if let Some(open) = row.open {
+                            state.tree.set_open(state.tree.cursor(), !open);
+                        }
                     }
                     tx.focus(format!("{}/tree", link.key), false);
                 }));
@@ -424,7 +432,7 @@ impl<S: 'static> Link<S> {
                             y: at.y + half,
                             ..at
                         };
-                        link.open_menu(s, row.value, at);
+                        link.open_menu(s, row.value, at, tx);
                     }
                 })
                 .build(kit)
@@ -453,8 +461,8 @@ impl<S: 'static> Link<S> {
         };
         let (menu, twice, value) = (self.clone(), self.clone(), row.value);
         let mut line = line
-            .on_secondary_press(move |s: &mut S, at: PointerPress, _: &mut Tx| {
-                menu.open_menu(s, value, at);
+            .on_secondary_press(move |s: &mut S, at: PointerPress, tx: &mut Tx| {
+                menu.open_menu(s, value, at, tx);
             })
             .on_double_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
                 twice.press_twice(s, value, tx);
@@ -614,13 +622,19 @@ fn tools<S: 'static>(
         let (link, copied) = (link.clone(), messages.data_copied.clone());
         move |s: &mut S, tx: &mut Tx| link.step(s, step, &copied, tx)
     };
-    let (edits, changes, enter) = (link.get_mut, link.clone(), pressed(Step::Next));
+    let (edits, changes, before) = (link.get_mut, link.clone(), link.clone());
+    let enter = pressed(Step::Next);
     let search = TextInput::new(&state.search)
         .width(None)
         .leading_icon(kit.glyph.search)
         .label(messages.data_search.clone())
         .placeholder(messages.data_search.clone())
         .on_edit(move |s: &mut S| &mut edits(s).search)
+        .on_focus_change(move |s: &mut S, focused, tx: &mut Tx| {
+            if focused {
+                before.settle(s, tx);
+            }
+        })
         .on_change(move |s: &mut S, tx: &mut Tx| {
             let state = edits(s);
             let query = state.search.text.clone();
