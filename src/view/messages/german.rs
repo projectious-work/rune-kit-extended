@@ -57,6 +57,8 @@ use super::DrawingMessages;
 use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
+#[cfg(feature = "form-designer")]
+use super::FormDesignerMessages;
 #[cfg(feature = "node-editor")]
 use super::GraphMessages;
 #[cfg(feature = "data-grid")]
@@ -166,6 +168,8 @@ mod conditions;
 mod editor;
 #[cfg(feature = "export")]
 mod export;
+#[cfg(feature = "form-designer")]
+mod form_designer;
 #[cfg(feature = "data-grid")]
 mod grid;
 mod labels;
@@ -337,5 +341,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    #[cfg(feature = "form-designer")]
+    let kit = kit.with_ext(FormDesignerMessages::german());
     kit
 }

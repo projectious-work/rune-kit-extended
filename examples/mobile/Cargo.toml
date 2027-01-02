@@ -49,6 +49,7 @@ features = [
     "export",
     "charts-special",
     "special-inputs",
+    "form-designer",
     "mobile",
     "node-editor",
     "drawings",

@@ -11,6 +11,7 @@
     feature = "data-grid",
     feature = "document-view",
     feature = "drawings",
+    feature = "form-designer",
     feature = "maps",
     feature = "node-editor",
     feature = "notices",
@@ -37,7 +38,8 @@ use rune_kit_extended::model::drawing::{
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::form::{
-    ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn, RecordList,
+    ChoiceOption, DesignField, DesignKind, DesignPage, DesignSection, FieldKind, FieldSpec,
+    FormDesign, FormState, Record as FormRecord, RecordColumn, RecordList,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -79,8 +81,9 @@ use rune_kit_extended::view::operations::{
     Usage,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, Form as FormView, FormEdits,
-    KanbanBoard, RecordDraft, RecordPicker, SourceDraft, SourceEditor,
+    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, Form as FormView, FormDesigner,
+    FormDesignerState, FormEdits, KanbanBoard, RecordDraft, RecordPicker, SourceDraft,
+    SourceEditor,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
@@ -750,6 +753,36 @@ fn others(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+/// A form that others designed: each of its texts is as long as a design takes.
+fn designs(text: &str) -> [Option<String>; 2] {
+    let text = text.chars().take(2_000).collect::<String>();
+    let options: Vec<_> = (0..COUNT).map(|at| (format!("o{at}"), &text)).collect();
+    let options: Vec<_> = options.iter().map(|(id, t)| (&**id, &***t)).collect();
+    let fields = (0..COUNT).map(|at| {
+        let field = DesignField::new(format!("f{at}"), &text, DesignKind::Choice);
+        field.help(&text).options(&options).into()
+    });
+    let section = DesignSection::new("s", &text, fields.collect());
+    let design = FormDesign::new(&text, vec![DesignPage::new("p", &text, vec![section])]);
+    let design = design.unwrap();
+    let mut chosen = FormDesignerState::new("d");
+    chosen.choose(Some(Id::new("f0")));
+    let page: Page<(FormDesign, FormDesignerState)> = |h| {
+        FormDesigner::new(
+            |h: &Host<(FormDesign, FormDesignerState)>| &h.state.1,
+            |h: &mut Host<(FormDesign, FormDesignerState)>| &mut h.state.1,
+            |h: &Host<(FormDesign, FormDesignerState)>| &h.state.0,
+        )
+        .build_in(h, &h.kit, &mut Vec::new())
+    };
+    let mut preview = FormDesignerState::new("d");
+    preview.show_preview(true);
+    [
+        draw("form designer", (design.clone(), chosen), page),
+        draw("preview of a form", (design, preview), page),
+    ]
+}
+
 type Deeds = (NoticeClock, Vec<Activity>, ActivityState);
 
 /// So many steps of `instant` are more than a day.
@@ -1325,6 +1358,7 @@ fn all(text: &str) {
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.extend(designs(text));
     slow.extend(long_lists(text));
     slow.extend(choices(text));
     slow.push(catalog(text));

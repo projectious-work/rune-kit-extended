@@ -131,9 +131,9 @@ pub struct GroupState {
 
 impl GroupState {
     pub(super) fn new(spec: GroupSpec) -> GroupState {
-        let empty: Vec<_> = spec.fields.iter().map(|f| f.kind.empty()).collect();
+        let first: Vec<_> = spec.fields.iter().map(FieldSpec::first_value).collect();
         GroupState {
-            start: vec![empty; spec.min],
+            start: vec![first; spec.min],
             rows: Vec::new(),
             next: 1,
             visible: true,

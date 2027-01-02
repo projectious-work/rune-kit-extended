@@ -21,6 +21,8 @@ pub enum Page {
     Report,
     /// A form.
     Forms,
+    /// A form that a user puts together.
+    FormDesigner,
     /// The property inspector.
     Properties,
     /// Breadcrumbs, a stepper and pagination.
@@ -339,6 +341,7 @@ const GROUPS: [Group; 10] = [
         title: "Forms and patterns",
         pages: &[
             Page::Forms,
+            Page::FormDesigner,
             Page::Properties,
             Page::Navigation,
             Page::Commands,
@@ -518,6 +521,7 @@ impl Page {
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
             Page::Approvals => about("approvals", "Agent actions", &signs::SHIELD, "What an agent wants to do, to read and approve before it runs."),
             Page::Conversation => about("conversation", "AI conversation", &glyphs::SPARKLE, "Questions and answers with sources, steps and actions to approve."),
+            Page::FormDesigner => about("form-designer", "Form designer", &signs::FORM, "A registration to change without code: fields by drag or keys, settings, conditions and a preview."),
             Page::Versions => about("versions", "Version history", &signs::HISTORY, "Earlier versions of a document or record, to compare and restore."),
             Page::DataGrid => about("data-grid", "Local data grid", &signs::TABLE, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &signs::TABLE_FAR, "100,000 orders that arrive in blocks when the server answers."),
@@ -653,6 +657,7 @@ impl Page {
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
             Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
             Page::Conversation => "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve.",
+            Page::FormDesigner => "Fields that a person drags into pages and sections, with their settings and conditions, and the real form as a preview.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
@@ -803,6 +808,7 @@ impl Page {
                 | Page::Canvas
                 | Page::Whiteboard
                 | Page::FileManager
+                | Page::FormDesigner
                 | Page::Paged
                 | Page::Networks
                 | Page::Hierarchy

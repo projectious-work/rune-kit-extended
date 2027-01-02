@@ -215,6 +215,7 @@ enum Part {
 }
 
 /// What a view draws at a place of the form.
+#[derive(Clone)]
 pub(crate) enum Shown<'a> {
     Field(&'a FieldState),
     Group(&'a GroupState),
@@ -259,8 +260,8 @@ impl FormState {
             match part {
                 FormPart::Field(spec) => {
                     form.parts.push(Part::Field(spec.id.clone()));
-                    let empty = spec.kind.empty();
-                    form.fields.push(FieldState::holding(spec, empty));
+                    let first = spec.first_value();
+                    form.fields.push(FieldState::holding(spec, first));
                 }
                 FormPart::Group(spec) => {
                     form.parts.push(Part::Group(form.groups.len()));
@@ -419,9 +420,13 @@ impl FormState {
             return;
         };
         if self.groups[at].can_add() {
-            let empty = self.groups[at].spec.fields.iter().map(|f| f.kind.empty());
-            let empty: Vec<FieldValue> = empty.collect();
-            self.append(at, &empty);
+            let first = self.groups[at]
+                .spec
+                .fields
+                .iter()
+                .map(FieldSpec::first_value);
+            let first: Vec<FieldValue> = first.collect();
+            self.append(at, &first);
             self.settle(out);
         }
     }
@@ -654,6 +659,20 @@ impl FormState {
                     ))
         };
         self.fields.iter().find(refused).map(|f| &f.spec.id)
+    }
+
+    /// The first of these visible fields whose value is refused.
+    pub(crate) fn first_invalid_of(&self, among: &[Id]) -> Option<&Id> {
+        let fields = self.fields.iter().filter(|f| f.visible);
+        let mut fields = fields.filter(|f| among.contains(&f.spec.id));
+        let refused = |field: &&FieldState| {
+            self.rule_error(field).is_some()
+                || matches!(
+                    FormState::remote_error(field),
+                    Some(FieldError::Rejected(_))
+                )
+        };
+        fields.find(refused).map(|f| &f.spec.id)
     }
 
     /// Asks for a check if the field needs one and its rules pass.

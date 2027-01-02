@@ -9,6 +9,8 @@
 //! (`property-inspector`). [`compare_records`] says what differs between two versions of a record
 //! (`version-history`).
 //!
+//! A `FormDesign` is a form as data, which a user puts together without code (`form-designer`).
+//!
 //! An [`ActionCatalog`] checks what an agent wants to do before a user approves it
 //! (`action-approval`).
 //!
@@ -22,8 +24,11 @@ mod action;
 mod code;
 #[cfg(feature = "conditions")]
 mod conditions;
+#[cfg(feature = "form-designer")]
+mod design;
 mod files;
 mod group;
+mod layout;
 #[cfg(feature = "special-inputs")]
 mod mask;
 mod number;
@@ -56,8 +61,16 @@ pub use conditions::{
 };
 #[cfg(all(feature = "rule-editor", feature = "serde"))]
 pub(crate) use conditions::{StoredPart, StoredValue};
+#[cfg(feature = "form-designer")]
+pub use design::{
+    AnswerHarm, AnsweredField, DESIGN_BYTES, DESIGN_OPTIONS, DESIGN_PAGES, DESIGN_PARTS,
+    DESIGN_SECTIONS, DESIGN_TEXT, DesignChange, DesignFault, DesignField, DesignGroup, DesignKind,
+    DesignNode, DesignOption, DesignPage, DesignPart, DesignPlace, DesignProblem, DesignSection,
+    FormDesign,
+};
 pub use files::{FileCheck, FileInfo, FileRefusal, FileRules};
 pub use group::{FormPart, GroupSpec, GroupState, ROW_LIMIT};
+pub use layout::{FormLayout, FormPage, FormSection};
 #[cfg(feature = "special-inputs")]
 pub use mask::{MASK_LIMIT, Mask, MaskError};
 pub use number::{

@@ -5,14 +5,19 @@ use std::rc::Rc;
 
 use rune::{El, TextEdit, Tx, col};
 use rune_kit::{
-    DateField, DateFieldState, DateSegment, DateValue, Kit, Select, SelectAppearance, SelectOption,
-    SelectState, TextArea, Weekday,
+    DateField, DateFieldState, DateOrder, DateSegment, DateValue, Kit, Select, SelectAppearance,
+    SelectOption, SelectState, TextArea, TextInput, Weekday,
 };
 
-use super::{Form, FormEdits, Handler, Host, report_submit};
+use super::pages::Done;
+use super::{Edits, Form, Handler, Host};
 use crate::model::base::{Id, effort};
-use crate::model::form::{ChoiceOption, FieldState, FieldValue, FormEvent};
+use crate::model::form::{
+    ChoiceOption, FieldState, FieldValue, FormEvent, Number, NumberFormat, NumberRules,
+    format_number, read_number,
+};
 use crate::view::messages::{DateStyle, InputMessages, Locale};
+use crate::view::patterns::number_format;
 
 /// The least and most lines of a field for several lines before it scrolls.
 pub(in crate::view::patterns) const LINES: (usize, usize) = (3, 8);
@@ -61,6 +66,36 @@ pub(in crate::view::patterns) fn show_date(state: &mut DateFieldState, value: &s
     *state = DateFieldState::new(day);
 }
 
+/// A day as the user's calendar writes it; any other text stays as it is.
+pub(super) fn written_day(kit: &Kit, day: &str) -> String {
+    let mut parts = day.splitn(3, '-');
+    let (Some(year), Some(month), Some(of_month)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return day.to_owned();
+    };
+    let style = kit.ext::<DateStyle>();
+    let parts = match style.order {
+        DateOrder::Dmy => [of_month, month, year],
+        DateOrder::Mdy => [month, of_month, year],
+        _ => [year, month, of_month],
+    };
+    parts.join(&style.separator.to_string())
+}
+
+/// A number with the separators of the user; a text that is none stays as it is.
+pub(super) fn written_number(value: &str, format: &NumberFormat) -> String {
+    Number::parse(value).map_or_else(|| value.to_owned(), |n| format_number(n, format))
+}
+
+/// The value of what was typed for a number. A text that is none gets a sign before it, so that it
+/// never reads as another number: `1.5` is none where the comma separates.
+pub(super) fn number_value(typed: &str, format: &NumberFormat) -> String {
+    match read_number(typed, format, &NumberRules::default()) {
+        Ok(number) => number.map_or_else(String::new, |n| n.to_string()),
+        Err(_) => format!("?{typed}"),
+    }
+}
+
 /// The first day of the week in the calendar.
 pub(in crate::view::patterns) fn first_day(locale: &Locale) -> Weekday {
     #[cfg(feature = "planning")]
@@ -85,13 +120,7 @@ pub(in crate::view::patterns) fn first_day(locale: &Locale) -> Weekday {
 }
 
 /// Reports the text of the date field if it differs from the one that was reported last.
-fn date_changed<S>(
-    s: &mut S,
-    edits: fn(&mut S) -> &mut FormEdits,
-    id: &Id,
-    handler: &Handler<S>,
-    tx: &mut Tx,
-) {
+fn date_changed<S>(s: &mut S, edits: &Edits<S>, id: &Id, handler: &Handler<S>, tx: &mut Tx) {
     let edits = edits(s);
     let text = text_of(edits.dates.entry(id.clone()).or_default());
     if edits.told.get(id).is_some_and(|told| *told == text) {
@@ -103,19 +132,23 @@ fn date_changed<S>(
 }
 
 impl<S: 'static> Host<S> {
-    pub(super) fn wire_lines(&self, area: TextArea, id: &Id, focus: Option<String>) -> TextArea {
-        let edits = self.edits;
+    pub(super) fn wire_lines(&self, area: TextArea, id: &Id, done: Done) -> TextArea {
+        let (edits, values, ends) = (
+            Rc::clone(&self.edits),
+            Rc::clone(&self.edits),
+            Rc::clone(&self.edits),
+        );
         let (edit_id, change_id, left_id) = (id.clone(), id.clone(), id.clone());
         let (change, left) = (Rc::clone(&self.handler), Rc::clone(&self.handler));
         let submit = Rc::clone(&self.handler);
         area.on_edit(move |s: &mut S| edits(s).edit_mut(&edit_id))
             .on_change(move |s: &mut S, tx: &mut Tx| {
-                let value = FieldValue::Text(edits(s).edit_mut(&change_id).text.clone());
+                let value = FieldValue::Text(values(s).edit_mut(&change_id).text.clone());
                 change(s, FormEvent::Changed(change_id.clone(), value), tx);
             })
             // Enter breaks the line; with Ctrl or Cmd it submits.
             .on_submit(move |s: &mut S, tx: &mut Tx| {
-                report_submit(s, &submit, focus.as_ref(), tx);
+                done.carry_out(s, &submit, &ends, tx);
             })
             .on_focus_change(move |s: &mut S, focused, tx| {
                 if !focused {
@@ -132,7 +165,7 @@ impl<S: 'static> Host<S> {
         state: &SelectState,
     ) -> Select {
         let handler = Rc::clone(&self.handler);
-        let (edits, open_id, id) = (self.edits, id.clone(), id.clone());
+        let (edits, open_id, id) = (Rc::clone(&self.edits), id.clone(), id.clone());
         let options: Rc<[Id]> = options.iter().map(|o| o.id.clone()).collect();
         list.on_choose(move |s: &mut S, chosen: &str, tx: &mut Tx| {
             let option = options.iter().find(|o| o.key_part() == chosen);
@@ -145,28 +178,68 @@ impl<S: 'static> Host<S> {
     }
 
     pub(super) fn wire_date(&self, field: DateField, id: &Id) -> DateField {
-        let edits = self.edits;
+        let edits = || Rc::clone(&self.edits);
+        let (shows, changes, commits, leaves) = (edits(), edits(), edits(), edits());
         let (edit_id, change_id, commit_id, left_id) =
             (id.clone(), id.clone(), id.clone(), id.clone());
         let change = Rc::clone(&self.handler);
         let commit = Rc::clone(&self.handler);
         let left = Rc::clone(&self.handler);
         field
-            .on_edit(move |s: &mut S| edits(s).dates.entry(edit_id.clone()).or_default())
+            .on_edit(move |s: &mut S| shows(s).dates.entry(edit_id.clone()).or_default())
             .on_change_tx(move |s: &mut S, _, tx| {
-                date_changed(s, edits, &change_id, &change, tx);
+                date_changed(s, &changes, &change_id, &change, tx);
             })
             .on_commit_tx(move |s: &mut S, _, tx| {
-                date_changed(s, edits, &commit_id, &commit, tx);
+                date_changed(s, &commits, &commit_id, &commit, tx);
             })
             .on_focus_change(move |s: &mut S, focused, tx| {
                 let open = |s: &mut S| {
-                    let field = edits(s).dates.get(&left_id);
+                    let field = leaves(s).dates.get(&left_id);
                     field.is_some_and(DateFieldState::is_picker_open)
                 };
                 // The calendar belongs to the field: who opens it has not left the field.
                 if !focused && !open(s) {
-                    date_changed(s, edits, &left_id, &left, tx);
+                    date_changed(s, &leaves, &left_id, &left, tx);
+                    left(s, FormEvent::Left(left_id.clone()), tx);
+                }
+            })
+    }
+}
+
+impl<S: 'static> Host<S> {
+    pub(super) fn wire_number(
+        &self,
+        input: TextInput,
+        id: &Id,
+        format: NumberFormat,
+        done: Done,
+    ) -> TextInput {
+        let edits = || Rc::clone(&self.edits);
+        let (shows, values, ends) = (edits(), edits(), edits());
+        let (edit_id, change_id, left_id) = (id.clone(), id.clone(), id.clone());
+        let handler = || Rc::clone(&self.handler);
+        let (change, submit, left) = (handler(), handler(), handler());
+        input
+            .on_edit(move |s: &mut S| {
+                let edits = shows(s);
+                let unwritten = edits.unwritten.remove(&edit_id);
+                let edit = edits.edit_mut(&edit_id);
+                if unwritten {
+                    edit.replace_text(written_number(&edit.text, &format));
+                }
+                edit
+            })
+            .on_change(move |s: &mut S, tx: &mut Tx| {
+                let edits = values(s);
+                let value = number_value(&edits.edit_mut(&change_id).text, &format);
+                edits.told.insert(change_id.clone(), value.clone());
+                let value = FieldValue::Text(value);
+                change(s, FormEvent::Changed(change_id.clone(), value), tx);
+            })
+            .on_submit(move |s: &mut S, tx: &mut Tx| done.carry_out(s, &submit, &ends, tx))
+            .on_focus_change(move |s: &mut S, focused, tx| {
+                if !focused {
                     left(s, FormEvent::Left(left_id.clone()), tx);
                 }
             })
@@ -174,14 +247,30 @@ impl<S: 'static> Host<S> {
 }
 
 impl Form<'_> {
+    /// The control of a number, in the separators of the user.
+    pub(super) fn number(&self, kit: &Kit, field: &FieldState, said: Said, done: Done) -> El {
+        let id = &field.spec().id;
+        let format = number_format(kit);
+        let empty = TextEdit::default();
+        let mut edit = self.edits.texts.get(id).unwrap_or(&empty);
+        let written;
+        if self.edits.unwritten.contains(id) {
+            written = TextEdit::new(written_number(&edit.text, &format));
+            edit = &written;
+        }
+        let input = TextInput::new(edit)
+            .label(said.label)
+            .width(None)
+            .invalid(said.invalid)
+            .required(field.spec().is_required());
+        match &self.wire {
+            Some(wire) => wire.number(input, id, format, done).build(kit),
+            None => input.disabled(true).build(kit),
+        }
+    }
+
     /// The control of a field for several lines.
-    pub(super) fn lines(
-        &self,
-        kit: &Kit,
-        field: &FieldState,
-        said: Said,
-        focus: Option<String>,
-    ) -> El {
+    pub(super) fn lines(&self, kit: &Kit, field: &FieldState, said: Said, done: Done) -> El {
         let id = &field.spec().id;
         let empty = TextEdit::default();
         let area = TextArea::new(self.edits.texts.get(id).unwrap_or(&empty))
@@ -192,7 +281,7 @@ impl Form<'_> {
             .invalid(said.invalid)
             .required(field.spec().is_required());
         match &self.wire {
-            Some(wire) => wire.lines(area, id, focus).build(kit),
+            Some(wire) => wire.lines(area, id, done).build(kit),
             None => area.disabled(true).build(kit),
         }
     }

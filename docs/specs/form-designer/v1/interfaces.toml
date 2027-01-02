@@ -1,0 +1,50 @@
+# Interface catalog of form-designer (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "form-designer"
+FormDesign = ["new(title, pages) -> Result", "empty(title)", "title()", "pages()", "sections()", "parts()", "fields()", "field(id)", "node(id)", "new_id(stem)", "apply(DesignChange) -> Result<DesignChange, ModelError>", "answered(&change, &answers) -> Vec<AnsweredField>", "place_of(id)", "next_place(id, forward)", "problems() -> Vec<DesignProblem>", "facts_for(id) -> Vec<FactField>", "form_parts()", "form_state() -> Result<FormState, ModelError>", "layout() -> FormLayout", "to_json()", "from_json(text) -> Result<FormDesign, ModelError>"]
+parts = ["DesignPage", "DesignSection", "DesignPart::{Field, Group}", "DesignField", "DesignGroup", "DesignOption", "DesignNode", "DesignPlace"]
+DesignKind = ["Text", "Lines", "Email", "Number", "Date", "Flag", "Choice", "List", "Other(String)"]
+DesignChange = ["Titled(String)", "Inserted { node, to }", "Removed(Id)", "Moved { id, to }", "Edited(DesignNode)"]
+AnsweredField = "AnsweredField { field, label, answers, harm }"
+AnswerHarm = ["Removed", "OtherKind", "OptionsGone(Vec<String>)", "Regrouped", "Stricter"]
+DesignFault = ["NoLabel", "NoOptions", "EmptyOption", "SameOption", "LimitUnread", "LimitsCrossed", "StartRefused", "Condition", "OtherKind", "EmptyGroup"]
+limits = { DESIGN_PARTS = 500, DESIGN_SECTIONS = 200, DESIGN_PAGES = 50, DESIGN_OPTIONS = 200, DESIGN_TEXT = 2000, DESIGN_BYTES = 2000000 }
+
+[form]
+module = "model.form"
+feature = "patterns"
+FormLayout = "FormLayout { pages }, FormPage { title, sections }, FormSection { title, parts, two_columns, wide }"
+FieldKind = ["Number"]
+Rule = ["Range(Option<Number>, Option<Number>)", "Days(Option<String>, Option<String>)"]
+FieldError = ["NotNumber", "TooSmall { min }", "TooLarge { max }", "TooEarly { first }", "TooLate { last }"]
+FieldSpec = ["start: Option<FieldValue>", "starts_with(FieldValue)"]
+
+[form_view]
+module = "view.patterns"
+feature = "patterns"
+Form = ["layout(&FormLayout)"]
+FormEdits = ["page()", "set_page(usize)"]
+keys = "<key>/next, <key>/back, <key>/page/<number>/section/<number>"
+
+[view]
+module = "view.patterns"
+feature = "form-designer"
+FormDesigner = "new(get, get_mut, design), answers(get), on_event(handler), build(state, kit), build_in(state, kit, layer)"
+FormDesignerState = ["new(key)", "chosen()", "choose(Option<Id>)", "shows_preview()", "show_preview(bool)"]
+FormDesignerEvent = ["Changed { change, joins, affected }", "Chosen(Option<Id>)", "ShowsPreview(bool)"]
+keys = "palette: <key>/add/<kind> and <key>/add/group; a part: <key>/part/<id>, its menu .../more; settings: <key>/settings/field/<setting>; condition: <key>/condition; preview: <key>/mode, <key>/preview"
+
+[input_messages]
+type = "FormDesignerMessages"
+languages = ["English", "German"]
+
+[stories]
+ids = ["patterns.designer.default"]
+
+[gallery]
+page = "form-designer"
+group = "components"

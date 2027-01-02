@@ -1,0 +1,51 @@
+slug = "form-designer"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-170"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The component is part of the library, behind a feature of its own."
+module = "It stands in the existing modules for forms, patterns and texts."
+network = "The library opens no connection."
+data = "Nothing is stored; the application stores the design as text if it wants to."
+process = "Each step is one proposal to the application, which applies it or not."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The designer"
+caption = "Kinds of fields at the left, the form in the middle, the settings of the chosen field at the right."
+alt = "A form designer with a list of field kinds, a form with two sections of fields and the settings of one field."
+file = "design/designer.png"
+
+[[view]]
+kind = "screen"
+title = "A question before answers are lost"
+caption = "The field has answers already, and another kind could not read them."
+alt = "A question over the designer that names the field and how many answers it has, with a button to keep the field and one to go on."
+file = "design/question.png"
+
+[[view]]
+kind = "screen"
+title = "The preview"
+caption = "It is the form itself, with its pages; it can also be as narrow as on a phone."
+alt = "The designed form with its first page, its fields and a button to the next page."
+file = "design/preview.png"
+
+[[view]]
+kind = "screen"
+title = "The designer on a phone"
+caption = "The settings stand below what is chosen."
+alt = "The designer at 360 points: the kinds as a row of buttons, the fields below each other and the settings below the chosen one."
+file = "design/phone.png"
