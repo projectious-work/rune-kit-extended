@@ -129,17 +129,26 @@ fn decode(bytes: &[u8], single: bool) -> Vec<char> {
     )
 }
 
+/// Ends a line in the text of `\scantokens`, where signs of any kind may stand.
+pub(crate) const LINE_END: u8 = 0xFF;
+
 /// The line at `at` without the spaces at its end, and where the next one begins.
 pub(crate) fn split_line(content: &[u8], at: usize, single: bool) -> Option<(Vec<char>, usize)> {
     let rest = content.get(at..).filter(|r| !r.is_empty())?;
     // Lines end with a line feed, with a carriage return, or with both.
     let length = rest.iter().position(|b| matches!(b, b'\n' | b'\r'));
+    Some(cut_line(rest, at, length, single))
+}
+
+fn cut_line(rest: &[u8], at: usize, length: Option<usize>, single: bool) -> (Vec<char>, usize) {
     let line = &rest[..length.unwrap_or(rest.len())];
     let end = line.iter().rposition(|b| *b != b' ').map_or(0, |p| p + 1);
-    Some((
+    (
         decode(&line[..end], single),
-        at + length.map_or(rest.len(), |l| l + if rest[l..].starts_with(b"\r\n") { 2 } else { 1 }),
-    ))
+        at + length.map_or(rest.len(), |l| {
+            l + if rest[l..].starts_with(b"\r\n") { 2 } else { 1 }
+        }),
+    )
 }
 
 fn hex(c: Option<&char>) -> Option<u32> {
@@ -505,8 +514,14 @@ impl Machine<'_> {
         file.state = State::New;
         let next = if file.ends {
             None
-        } else {
+        } else if file.real {
             split_line(&file.content, file.at, file.bytes)
+        } else {
+            let rest = file.content.get(file.at..).filter(|r| !r.is_empty());
+            rest.map(|rest| {
+                let length = rest.iter().position(|b| *b == LINE_END);
+                cut_line(rest, file.at, length, file.bytes)
+            })
         };
         if let Some((line, at)) = next {
             file.line = line;

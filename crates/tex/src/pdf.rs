@@ -101,6 +101,8 @@ pub(crate) enum Object {
     Form {
         content: Rc<BoxNode>,
         resources: Rc<Dict>,
+        /// What the document adds to its head.
+        attributes: Rc<Dict>,
     },
     Image(Image),
 }
@@ -146,6 +148,8 @@ pub(crate) struct Pdf {
     pub maps: Vec<String>,
     /// The places of links that pages hold so far.
     pub places: HashSet<PlaceName>,
+    /// The boxes that were drawn so far, by their numbers.
+    pub drawn: HashSet<i32>,
     /// The place and the text of each group that `\pdfmatch` found last.
     pub matches: Vec<Option<(usize, String)>>,
     /// How large the pages are of the documents that were read as pictures.
@@ -178,6 +182,7 @@ impl Default for Pdf {
             random: Random::new(1),
             maps: Vec::new(),
             places: HashSet::new(),
+            drawn: HashSet::new(),
             matches: Vec::new(),
         }
     }
@@ -604,7 +609,7 @@ impl Machine<'_> {
     }
 
     fn make_form(&mut self) -> Run<()> {
-        self.string_after("attr")?;
+        let attributes = self.string_after("attr")?.unwrap_or_default();
         let resources = self.string_after("resources")?.unwrap_or_default();
         let n = self.scan_register()?;
         let Some(content) = self.values.take_box(n) else {
@@ -613,6 +618,7 @@ impl Machine<'_> {
         self.pdf.last[FORM] = self.new_object(Object::Form {
             content,
             resources: Rc::new(read_dict(&resources)),
+            attributes: Rc::new(read_dict(&attributes)),
         })?;
         Ok(())
     }

@@ -10,6 +10,8 @@ mod align;
 mod arith;
 mod build;
 mod canvas;
+mod canvas_text;
+mod cff;
 mod condition;
 mod define;
 pub mod drawing;
@@ -17,9 +19,12 @@ mod engine;
 mod execute;
 mod expand;
 mod expression;
+mod file_font;
+mod filter;
 mod font;
 mod fonts;
 mod format;
+mod function;
 mod host;
 mod hyphen;
 mod image;
@@ -41,14 +46,18 @@ mod pdf;
 mod pdf_file;
 mod prim;
 mod random;
+mod raster;
 mod regex;
 mod scan;
 mod script;
+mod shading;
 mod ship;
 mod show;
 mod show_box;
+mod space;
 mod table;
 mod token;
+mod truetype;
 mod type1;
 mod word;
 mod write;
@@ -126,11 +135,13 @@ pub fn run(host: &mut dyn Host, job: &Job) -> Outcome {
         machine.close_output(n);
     }
     machine.finish_outline();
+    let boxes = machine.kept_boxes();
     script::draw_all(
         &machine.scripts,
-        &machine.pdf,
+        (&machine.pdf, &boxes),
         &machine.documents,
         job.limits.list,
+        Box::new(|name| machine.host.read(name)),
         &mut machine.drawing,
     );
     let text = |t: String| {

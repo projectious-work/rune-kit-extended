@@ -703,7 +703,9 @@ impl Machine<'_> {
             self.optional_equals()?;
             let name = self.scan_file_name()?;
             let long = format!("{name}.tex");
-            let found = [long, name].into_iter().find(|n| self.host.size(n).is_some());
+            let found = [long, name]
+                .into_iter()
+                .find(|n| self.host.size(n).is_some());
             found
         } else {
             None

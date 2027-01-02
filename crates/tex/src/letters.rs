@@ -117,7 +117,7 @@ fn read_map(content: &[u8], map: &mut HashMap<String, Entry>) {
 }
 
 /// The meaning of the names of letters, from the lines `\pdfglyphtounicode{A}{0041}`.
-fn read_texts(content: &[u8]) -> HashMap<String, String> {
+pub(crate) fn read_texts(content: &[u8]) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for line in String::from_utf8_lossy(content).lines() {
         let Some(rest) = line.strip_prefix("\\pdfglyphtounicode{") else {
@@ -136,7 +136,7 @@ fn read_texts(content: &[u8]) -> HashMap<String, String> {
 }
 
 /// The meaning of a name that says it itself: `A`, `uni0041`, `u1D400`.
-fn own_text(name: &str) -> Option<String> {
+pub(crate) fn own_text(name: &str) -> Option<String> {
     let mut chars = name.chars();
     if let (Some(c), None) = (chars.next(), chars.next()) {
         return Some(c.to_string());
@@ -395,7 +395,7 @@ impl Machine<'_> {
         let known = |d: &Drawing| {
             d.fonts
                 .get(face)
-                .is_some_and(|f| f.glyphs.contains_key(&code))
+                .is_some_and(|f| f.glyphs.contains_key(&u16::from(code)))
         };
         if known(&self.drawing) {
             return;
@@ -430,7 +430,7 @@ impl Machine<'_> {
             None => {}
         }
         if let Some(face) = self.drawing.fonts.get_mut(face) {
-            face.glyphs.insert(code, glyph);
+            face.glyphs.insert(u16::from(code), glyph);
         }
     }
 

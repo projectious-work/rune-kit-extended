@@ -85,8 +85,6 @@ pub(crate) struct Page {
     split_discards: Vec<Node>,
     /// The marks of each class: top, first, bottom, and the first and the last of `\vsplit`.
     marks: BTreeMap<u32, [Option<Tokens>; 5]>,
-    /// How many pages were given out.
-    pub shipped: u32,
 }
 
 const GOAL: usize = 0;

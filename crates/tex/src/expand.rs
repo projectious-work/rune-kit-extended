@@ -125,11 +125,14 @@ impl Machine<'_> {
                 let tokens = self.scan_text(false)?;
                 let text = self.list_text(&tokens);
                 let newline = self.sign_at(crate::param::at::NEWLINECHAR);
-                let text = match newline {
-                    Some(c) => text.replace(c, "\n"),
-                    None => text,
-                };
-                self.push_file(text.into_bytes(), false, false)
+                let mut content = Vec::with_capacity(text.len());
+                for (i, line) in text.split(|c| Some(c) == newline).enumerate() {
+                    if i > 0 {
+                        content.push(crate::input::LINE_END);
+                    }
+                    content.extend_from_slice(line.as_bytes());
+                }
+                self.push_file(content, false, false)
             }
             Prim::TopMark
             | Prim::FirstMark

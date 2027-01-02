@@ -4,7 +4,9 @@
 
 mod folder;
 
-use rune_kit_extended_tex::drawing::{Drawing, Page, Paint, Segment, Shape, transformed};
+use rune_kit_extended_tex::drawing::{
+    Drawing, Item, Mixing, Page, Paint, Segment, Shape, transformed,
+};
 use std::fmt::Write;
 use std::path::PathBuf;
 
@@ -47,7 +49,99 @@ fn page_text(page: &Page, drawing: &Drawing) -> String {
             path_text(&clip.path)
         );
     }
-    for (i, item) in page.items.iter().enumerate() {
+    for (i, mask) in page.masks.iter().enumerate() {
+        let kind = if mask.by_light { "luminance" } else { "alpha" };
+        let _ = writeln!(
+            out,
+            "<mask id=\"m{i}\" style=\"mask-type:{kind}\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" \
+             width=\"{w}\" height=\"{h}\">"
+        );
+        items_text(&mut out, page, &mask.items, &format!("m{i}-"), drawing);
+        out.push_str("</mask>\n");
+    }
+    items_text(&mut out, page, &page.items, "", drawing);
+    for link in &page.links {
+        if let Some(border) = &link.border {
+            let [l, t, r, b] = link.area;
+            let _ = writeln!(
+                out,
+                "<rect x=\"{l}\" y=\"{t}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"{}\" \
+                 stroke-width=\"{}\"/>",
+                r - l,
+                b - t,
+                color(&border.color),
+                border.width
+            );
+        }
+    }
+    out.push_str("</svg>\n");
+    out
+}
+
+/// How colours mix, as CSS names it.
+fn mixing_text(mixing: Mixing) -> String {
+    if mixing == Mixing::Normal {
+        return String::new();
+    }
+    let name = format!("{mixing:?}");
+    let word = |c: char| match c {
+        'A'..='Z' => format!("-{}", c.to_ascii_lowercase()),
+        _ => c.to_string(),
+    };
+    let name: String = name.chars().map(word).collect();
+    format!(" style=\"mix-blend-mode:{}\"", &name[1..])
+}
+
+/// A file as the address of a picture.
+fn data_text(content: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let kind = if content.starts_with(&[0xFF, 0xD8]) {
+        "jpeg"
+    } else {
+        "png"
+    };
+    let mut out = format!("data:image/{kind};base64,");
+    for part in content.chunks(3) {
+        let at = |i: usize| u32::from(part.get(i).copied().unwrap_or(0));
+        let n = at(0) << 16 | at(1) << 8 | at(2);
+        for i in 0..4 {
+            let sign = SIGNS[(n >> (18 - 6 * i) & 63) as usize];
+            out.push(if i <= part.len() {
+                char::from(sign)
+            } else {
+                '='
+            });
+        }
+    }
+    out
+}
+
+/// The groups to which an item belongs, the outermost first.
+fn groups_of(page: &Page, item: &Item) -> Vec<usize> {
+    let mut out: Vec<usize> =
+        std::iter::successors(item.group, |g| page.groups[*g].within).collect();
+    out.reverse();
+    out
+}
+
+/// Writes items; `group` tells the names of their shadings from those of others.
+fn items_text(out: &mut String, page: &Page, items: &[Item], group: &str, drawing: &Drawing) {
+    let mut open: Vec<usize> = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        let groups = groups_of(page, item);
+        let same = open.iter().zip(&groups).take_while(|(a, b)| a == b).count();
+        for _ in open.drain(same..) {
+            out.push_str("</g>\n");
+        }
+        for g in &groups[same..] {
+            let group = &page.groups[*g];
+            let mask = group.mask;
+            let mask = mask.map_or(String::new(), |m| format!(" mask=\"url(#m{m})\""));
+            let mixing = mixing_text(group.mixing);
+            let _ = writeln!(out, "<g opacity=\"{}\"{mask}{mixing}>", group.alpha);
+            open.push(*g);
+        }
+        let i = format!("{group}{i}");
         let paint = match &item.paint {
             Paint::Color(c) => color(c),
             Paint::Shading(s) => {
@@ -81,6 +175,11 @@ fn page_text(page: &Page, drawing: &Drawing) -> String {
         let clip = item
             .clip
             .map_or(String::new(), |c| format!(" clip-path=\"url(#c{c})\""));
+        let mask = item
+            .mask
+            .map_or(String::new(), |m| format!(" mask=\"url(#m{m})\""));
+        let mixing = mixing_text(item.mixing);
+        let clip = clip + &mask + &mixing;
         let alpha = if item.alpha < 1.0 {
             format!(" opacity=\"{}\"", item.alpha)
         } else {
@@ -118,7 +217,7 @@ fn page_text(page: &Page, drawing: &Drawing) -> String {
             }
             Shape::Picture { picture, at } => {
                 let m = at.0.map(|n| n.to_string()).join(",");
-                let name = &drawing.pictures[*picture].name;
+                let name = data_text(&drawing.pictures[*picture].content);
                 writeln!(
                     out,
                     "<image href=\"{name}\" width=\"1\" height=\"1\" preserveAspectRatio=\"none\" \
@@ -127,8 +226,9 @@ fn page_text(page: &Page, drawing: &Drawing) -> String {
             }
         };
     }
-    out.push_str("</svg>\n");
-    out
+    for _ in open {
+        out.push_str("</g>\n");
+    }
 }
 
 fn main() -> std::io::Result<()> {

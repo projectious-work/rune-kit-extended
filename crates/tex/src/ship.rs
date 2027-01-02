@@ -1,41 +1,22 @@
 //! Gives out finished pages: puts every letter, line and drawing at its place.
 
 use crate::arith::{MAX_DIMEN, Scaled};
-use crate::canvas::Objects;
-use crate::drawing::{Entry, Picture, Target, Transform};
+use crate::drawing::{Border, Entry, Picture, Target, Transform};
 use crate::engine::Machine;
 use crate::host::Run;
 use crate::node::{BoxNode, GlueKind, LeaderKind, Node, RUNNING, Rule, Sign, Whatsit};
 use crate::param::at;
-use crate::pdf::{Action, ColorStep, Literal, Object, Pdf, PdfNode, PlaceName};
+use crate::pdf::{Action, ColorStep, Literal, Object, PdfNode, PlaceName};
 use crate::pdf_file::{Dict, Reader, Value, read_dict};
 use crate::script::{Script, Step, points, size};
+use std::collections::HashMap;
 use std::rc::Rc;
-
-impl Objects for Pdf {
-    fn value(&self, n: i32) -> Option<Value> {
-        match self.object(n)? {
-            Object::Text {
-                attributes: Some(a),
-                ..
-            } => Some(Value::Dict(read_dict(a))),
-            Object::Text { content, .. } => Reader::new(content.as_bytes(), 0).next(),
-            _ => None,
-        }
-    }
-
-    fn data(&self, n: i32) -> Option<Vec<u8>> {
-        match self.object(n)? {
-            Object::Text { content, .. } => Some(crate::pdf::bytes_of(content)),
-            _ => None,
-        }
-    }
-}
 
 /// A link that was begun and not ended.
 struct OpenLink {
     size: Rule,
     target: Target,
+    border: Option<Border>,
     /// How deep the box lies in which it was begun.
     level: u32,
     left: i64,
@@ -53,6 +34,8 @@ struct Sheet {
     v: i64,
     saved: Vec<(i64, i64)>,
     link: Option<OpenLink>,
+    /// Nothing is written while it is filled.
+    quiet: bool,
     level: u32,
 }
 
@@ -105,6 +88,32 @@ fn target(action: &Action) -> Target {
             }
         }
     }
+}
+
+/// The frame of a link by its settings; without any, PDF gives it a thin black one.
+fn border(about: &str) -> Option<Border> {
+    let dict = read_dict(about);
+    let (mut width, mut dashes) = (1.0, Vec::new());
+    if let Some(Value::Array(list)) = dict.get("Border") {
+        width = list.get(2).and_then(Value::number).unwrap_or(0.0);
+        dashes = list.get(3).and_then(Value::numbers).unwrap_or_default();
+    }
+    if let Some(style) = dict.get("BS").and_then(Value::dict) {
+        width = style.get("W").and_then(Value::number).unwrap_or(1.0);
+        if style.get("S").and_then(Value::name) == Some("D") {
+            dashes = style.get("D").and_then(Value::numbers).unwrap_or(vec![3.0]);
+        }
+    }
+    let color = match dict.get("C").and_then(Value::numbers) {
+        Some(parts) => crate::space::rgb(&parts)?,
+        None => [0.0; 3],
+    };
+    dashes.retain(|d| *d > 0.0);
+    (width > 0.0).then_some(Border {
+        width,
+        color,
+        dashes,
+    })
 }
 
 fn draw_literal(s: &mut Sheet, mode: Literal, text: String) {
@@ -200,6 +209,7 @@ impl Machine<'_> {
             saved: Vec::new(),
             link: None,
             level: 0,
+            quiet: false,
         };
         for stack in self.pdf.colors.iter().filter(|s| s.page) {
             sheet.steps.push(Step::Run(stack.now.clone()));
@@ -212,6 +222,46 @@ impl Machine<'_> {
             steps: sheet.steps,
         });
         Ok(())
+    }
+
+    /// The boxes that a drawing may use by their numbers: as masks, or those that were not drawn
+    /// in another way.
+    pub fn kept_boxes(&mut self) -> HashMap<i32, Vec<Step>> {
+        let mut boxes = HashMap::new();
+        for n in (1..).take(self.pdf.objects.len()) {
+            let Some(Object::Form {
+                content,
+                attributes,
+                ..
+            }) = self.pdf.object(n)
+            else {
+                continue;
+            };
+            let size = Rule {
+                width: content.width,
+                height: content.height,
+                depth: content.depth,
+            };
+            if attributes.get("Group").is_none() && self.pdf.drawn.contains(&n) {
+                continue;
+            }
+            let mut sheet = Sheet {
+                steps: Vec::new(),
+                height: i64::from(size.height) + i64::from(size.depth),
+                origin: (0, 0),
+                h: 0,
+                v: i64::from(size.height),
+                saved: Vec::new(),
+                link: None,
+                level: 0,
+                quiet: true,
+            };
+            if self.draw_form(&mut sheet, n, size).is_err() {
+                break;
+            }
+            boxes.insert(n, sheet.steps);
+        }
+        boxes
     }
 
     /// Draws a box whose reference point is where the next thing goes.
@@ -445,6 +495,7 @@ impl Machine<'_> {
                     None => draw_special(s, &text),
                 }
             }
+            _ if s.quiet => {}
             _ => self.write_out(what)?,
         }
         Ok(())
@@ -480,10 +531,11 @@ impl Machine<'_> {
             }
             PdfNode::Form(n, size) => self.draw_form(s, *n, *size)?,
             PdfNode::Image(n, size) => self.draw_image(s, *n, *size),
-            PdfNode::StartLink(size, _, action) => {
+            PdfNode::StartLink(size, about, action) => {
                 s.link = Some(OpenLink {
                     size: *size,
                     target: target(action),
+                    border: border(about.as_deref().unwrap_or_default()),
                     level: s.level,
                     left: s.h,
                 });
@@ -529,13 +581,20 @@ impl Machine<'_> {
 
     /// Draws a box of `\pdfxform`.
     fn draw_form(&mut self, s: &mut Sheet, n: i32, size: Rule) -> Run<()> {
-        let Some(Object::Form { content, resources }) = self.pdf.object(n) else {
+        let Some(Object::Form {
+            content,
+            resources,
+            attributes,
+        }) = self.pdf.object(n)
+        else {
             return Ok(());
         };
         let (content, resources) = (content.clone(), resources.clone());
+        let attributes = attributes.clone();
         if s.level > NESTED {
             return Ok(());
         }
+        self.pdf.drawn.insert(n);
         let [x, y] = s.from_origin(s.h, s.v + i64::from(size.depth));
         let whole = i64::from(size.height) + i64::from(size.depth);
         let old = (s.h, s.v, s.origin, s.height, std::mem::take(&mut s.saved));
@@ -544,7 +603,12 @@ impl Machine<'_> {
         s.steps.push(Step::Save);
         s.steps.push(Step::Change(Transform::moved(x, y)));
         let area = [0.0, 0.0, points(size.width), points(whole)];
-        s.steps.push(Step::Begin(resources, area));
+        if let Some(matrix) = attributes.get("Matrix") {
+            let matrix = crate::canvas::matrix(Some(matrix.clone()));
+            s.steps.push(Step::Change(matrix));
+        }
+        let is_group = attributes.get("Group").is_some();
+        s.steps.push(Step::Begin(resources, area, is_group));
         s.origin = (0, 0);
         s.height = whole;
         s.h = 0;
@@ -616,8 +680,8 @@ impl Machine<'_> {
             corner(left, bottom),
             corner(right, bottom),
         ];
-        let target = link.target.clone();
-        s.steps.push(Step::Link(corners, target));
+        let (target, border) = (link.target.clone(), link.border.clone());
+        s.steps.push(Step::Link(corners, target, border));
     }
 
     /// Puts the entries of the table of contents into the drawing, with how deep they lie.

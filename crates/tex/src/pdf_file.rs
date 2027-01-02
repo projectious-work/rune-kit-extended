@@ -184,10 +184,22 @@ impl<'a> Reader<'a> {
         Value::Number(number)
     }
 
-    /// Goes on after the next `what`, or to the end.
-    pub fn skip_past(&mut self, what: &[u8]) {
-        let found = find(self.content, what, self.at);
-        self.at = found.map_or(self.content.len(), |at| at + what.len());
+    /// The data of a picture within the commands, at least `least` bytes, up to `EI`.
+    pub fn picture_data(&mut self, least: usize) -> &'a [u8] {
+        let from = (self.at + 1).min(self.content.len());
+        let mut end = from.saturating_add(least);
+        loop {
+            let Some(at) = find(self.content, b"EI", end) else {
+                self.at = self.content.len();
+                return &self.content[from..];
+            };
+            let before = at == from || is_space(self.content[at - 1]);
+            if before && self.content.get(at + 2).is_none_or(|b| is_space(*b)) {
+                self.at = at + 2;
+                return &self.content[from..at];
+            }
+            end = at + 1;
+        }
     }
 
     /// The names and values up to the end of the text or to `>>`.
@@ -321,9 +333,6 @@ pub(crate) struct PdfFile<'a> {
     root: Option<Value>,
 }
 
-/// The most bytes that a stream may have when it is unpacked.
-const MOST_UNPACKED: usize = 64 * 1024 * 1024;
-
 fn find(content: &[u8], what: &[u8], from: usize) -> Option<usize> {
     let rest = content.get(from..)?;
     rest.windows(what.len())
@@ -427,6 +436,12 @@ impl<'a> PdfFile<'a> {
 
     /// The unpacked data of a stream.
     pub fn stream(&self, n: i32) -> Option<Vec<u8>> {
+        let (data, packed) = self.packed_stream(n)?;
+        packed.is_none().then_some(data)
+    }
+
+    /// The data of a stream as far as it can be unpacked, and how it is packed still.
+    pub fn packed_stream(&self, n: i32) -> Option<(Vec<u8>, Option<String>)> {
         let place = *self.places.get(&n)?;
         let mut reader = Reader::new(self.content, place);
         let Some(Value::Dict(dict)) = reader.next() else {
@@ -450,27 +465,7 @@ impl<'a> PdfFile<'a> {
             .filter(|e| *e <= self.content.len())
             .or_else(|| find(self.content, b"endstream", from))?;
         let data = self.content.get(from..end)?;
-        let filter = match self.entry(&dict, "Filter") {
-            None => return Some(data.to_vec()),
-            Some(Value::Array(list)) => match list.len() {
-                0 => return Some(data.to_vec()),
-                1 => list.into_iter().next()?,
-                _ => return None,
-            },
-            Some(f) => f,
-        };
-        if filter.name() != Some("FlateDecode") {
-            return None;
-        }
-        let data = crate::inflate::inflate(data, MOST_UNPACKED);
-        let parms = self.entry(&dict, "DecodeParms");
-        let parms = parms.as_ref().and_then(Value::dict);
-        let has_lines = parms
-            .and_then(|p| p.get("Predictor"))
-            .and_then(Value::number)
-            .is_some_and(|p| p > 1.0);
-        // Only tables of places use this, and they are not needed.
-        if has_lines { None } else { Some(data) }
+        crate::filter::unpack(data, &dict, &|v| self.resolve(v))
     }
 
     /// The pages. What a page takes from the pages above it is put into it.

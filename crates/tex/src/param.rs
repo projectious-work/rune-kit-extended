@@ -302,7 +302,6 @@ pub(crate) mod at {
     pub const PDFHORIGIN: u32 = REGISTERS + 21;
     pub const PDFVORIGIN: u32 = REGISTERS + 22;
     pub const PDFPXDIMEN: u32 = REGISTERS + 28;
-    pub const PDFOUTPUT: u32 = REGISTERS + 64;
     pub const PDFIMAGERESOLUTION: u32 = REGISTERS + 78;
     pub const PDFADJUSTSPACING: u32 = REGISTERS + 71;
     pub const PDFPROTRUDECHARS: u32 = REGISTERS + 70;

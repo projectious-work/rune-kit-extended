@@ -257,6 +257,16 @@ impl Type1 {
 
     /// The outline of a letter with the size 1.
     pub fn outline(&self, name: &str) -> Option<Path> {
+        let run = self.drawn(name)?;
+        Some(transformed(&run.path, &self.matrix))
+    }
+
+    /// The width of a letter with the size 1.
+    pub fn width(&self, name: &str) -> Option<f64> {
+        Some(self.drawn(name)?.width * self.matrix.0[0])
+    }
+
+    fn drawn(&self, name: &str) -> Option<Drawer<'_>> {
         let mut run = Drawer {
             font: self,
             path: Vec::new(),
@@ -267,10 +277,11 @@ impl Type1 {
             flex: None,
             open: false,
             steps: 0,
+            width: 0.0,
         };
         run.glyph(name)?;
         run.close();
-        Some(transformed(&run.path, &self.matrix))
+        Some(run)
     }
 }
 
@@ -288,6 +299,7 @@ struct Drawer<'a> {
     flex: Option<Vec<Point>>,
     open: bool,
     steps: u32,
+    width: f64,
 }
 
 impl Drawer<'_> {
@@ -399,7 +411,7 @@ impl Drawer<'_> {
                 return Some(true);
             }
             (false, 11) => return Some(false),
-            (false, 13) => self.begin([a(0), 0.0]),
+            (false, 13) => self.begin([a(0), 0.0], a(1)),
             (false, 14) => return None,
             (false, 21) => self.go(a(0), a(1)),
             (false, 22) => self.go(a(0), 0.0),
@@ -409,7 +421,7 @@ impl Drawer<'_> {
                 self.accented([a(0), a(1), a(2), a(3), a(4)]);
                 return None;
             }
-            (true, 7) => self.begin([a(0), a(1)]),
+            (true, 7) => self.begin([a(0), a(1)], a(2)),
             (true, 12) => {
                 let (d, n) = (self.stack.pop()?, self.stack.pop()?);
                 self.stack.push(if d == 0.0 { 0.0 } else { n / d });
@@ -432,7 +444,11 @@ impl Drawer<'_> {
         Some(true)
     }
 
-    fn begin(&mut self, at: Point) {
+    fn begin(&mut self, at: Point, width: f64) {
+        // The parts of a letter with an accent have widths of their own.
+        if self.width == 0.0 {
+            self.width = width;
+        }
         self.at = [at[0] + self.bearing[0], at[1] + self.bearing[1]];
     }
 

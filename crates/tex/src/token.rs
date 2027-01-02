@@ -93,7 +93,6 @@ pub(crate) mod frozen {
     use super::Cs;
     pub const NULL: Cs = Cs(0);
     pub const RELAX: Cs = Cs(1);
-    pub const DONT_EXPAND: Cs = Cs(2);
     pub const PAR: Cs = Cs(3);
     pub const INACCESSIBLE: Cs = Cs(4);
     pub const FI: Cs = Cs(5);

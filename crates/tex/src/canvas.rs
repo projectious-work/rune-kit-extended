@@ -1,13 +1,20 @@
 //! Carries out the drawing commands of PDF and keeps what they leave on a page.
 
-use crate::drawing::{Clip, Item, Page, Paint, Path, Pen, Segment, Shading, Shape, Transform};
+use crate::canvas_text::{TextPlace, TextState};
+use crate::drawing::{
+    Clip, Face, Group, Item, Mixing, Page, Paint, Path, Pen, Segment, Shape, Transform, transformed,
+};
+use crate::file_font::Store;
 use crate::pdf_file::{Dict, Reader, Value};
+use crate::shading::{Blend, shading};
+use crate::space::{Color, Space};
 use std::rc::Rc;
-use std::sync::Arc;
 
 /// How deep drawings may lie in each other, and how often a state may be saved.
 const NESTED: usize = 30;
 const MOST_SAVED: usize = 10_000;
+/// The most items of a group that are compared with each other.
+const MOST_COMPARED: usize = 200;
 /// The most pieces of a pattern in one area.
 const MOST_TILES: f64 = 20_000.0;
 
@@ -16,6 +23,21 @@ pub(crate) trait Objects {
     fn value(&self, n: i32) -> Option<Value>;
     /// The unpacked data of a stream.
     fn data(&self, n: i32) -> Option<Vec<u8>>;
+
+    /// Tells the objects of one file from those of another.
+    fn id(&self) -> usize {
+        usize::MAX
+    }
+
+    /// The data of a stream as far as it can be unpacked, and how it is packed still.
+    fn stream(&self, n: i32) -> Option<(Vec<u8>, Option<String>)> {
+        Some((self.data(n)?, None))
+    }
+
+    /// Draws a box that the document keeps, if that is what this number stands for.
+    fn draw_box(&self, _n: i32, _canvas: &mut Canvas) -> bool {
+        false
+    }
 
     fn followed(&self, value: &Value) -> Option<Value> {
         let mut value = value.clone();
@@ -34,63 +56,126 @@ pub(crate) trait Objects {
 }
 
 /// A colour, or a pattern with the name it has in the resources.
-#[derive(Clone, Debug)]
-enum Ink {
-    Color([f32; 3]),
+#[derive(Clone)]
+pub(crate) enum Ink {
+    Color(Color),
     Pattern(Rc<Pattern>),
 }
 
-#[derive(Clone, Debug)]
-enum Pattern {
-    Shading(Arc<Shading>),
+pub(crate) enum Pattern {
+    Blend(Blend),
     Tiles {
         number: i32,
         dict: Dict,
-        color: [f32; 3],
+        color: Color,
         /// The state that the page began with, moved as the pattern asks.
         at: Transform,
     },
 }
 
+impl Ink {
+    /// What an outline or a letter gets, for which a pattern of pieces is too much.
+    pub fn paint(&self) -> Paint {
+        if let Ink::Pattern(p) = self
+            && let Pattern::Blend(Blend::Smooth(s)) = &**p
+        {
+            return Paint::Shading(s.clone());
+        }
+        Paint::Color(self.color())
+    }
+
+    /// One colour that stands for all.
+    pub fn color(&self) -> Color {
+        match self {
+            Ink::Color(c) => *c,
+            Ink::Pattern(p) => match &**p {
+                Pattern::Blend(Blend::Smooth(s)) => {
+                    s.stops.get(s.stops.len() / 2).map_or([0.0; 3], |s| s.1)
+                }
+                Pattern::Blend(Blend::Cells(c)) => c.get(c.len() / 2).map_or([0.0; 3], |c| c.1),
+                Pattern::Tiles { color, .. } => *color,
+            },
+        }
+    }
+}
+
 /// What `q` saves.
-#[derive(Clone, Debug)]
-struct State {
-    at: Transform,
-    fill: Ink,
+#[derive(Clone)]
+pub(crate) struct State {
+    /// How the page or the drawing lay at its beginning, to which patterns refer.
+    pub base: Transform,
+    pub at: Transform,
+    pub fill: Ink,
     stroke: Ink,
-    fill_alpha: f32,
+    fill_space: Space,
+    stroke_space: Space,
+    pub fill_alpha: f32,
     stroke_alpha: f32,
     pen: Pen,
     clip: Option<usize>,
+    pub mask: Option<usize>,
+    mixing: Mixing,
+    group: Option<usize>,
+    pub text: TextState,
+}
+
+impl State {
+    fn new(at: Transform) -> State {
+        State {
+            base: at,
+            at,
+            fill: Ink::Color([0.0; 3]),
+            stroke: Ink::Color([0.0; 3]),
+            fill_space: Space::Plain(1),
+            stroke_space: Space::Plain(1),
+            fill_alpha: 1.0,
+            stroke_alpha: 1.0,
+            mask: None,
+            group: None,
+            mixing: Mixing::Normal,
+            text: TextState::new(),
+            pen: Pen {
+                width: 1.0,
+                cap: 0,
+                join: 0,
+                miter: 10.0,
+                dashes: Vec::new(),
+                offset: 0.0,
+            },
+            clip: None,
+        }
+    }
+
+    /// What a drawing that becomes a mask begins with.
+    pub fn begin_group(&mut self) {
+        (self.fill, self.stroke) = (Ink::Color([0.0; 3]), Ink::Color([0.0; 3]));
+        (self.fill_space, self.stroke_space) = (Space::Plain(1), Space::Plain(1));
+        (self.fill_alpha, self.stroke_alpha) = (1.0, 1.0);
+        (self.clip, self.mask) = (None, None);
+        self.group = None;
+        self.mixing = Mixing::Normal;
+    }
 }
 
 /// A page that is being drawn.
-#[derive(Debug)]
-pub(crate) struct Canvas {
+pub(crate) struct Canvas<'a, 'h> {
     pub page: Page,
-    state: State,
+    /// The fonts and pictures of all pages.
+    pub store: &'a mut Store<'h>,
+    pub state: State,
     saved: Vec<State>,
-    path: Path,
+    pub path: Path,
+    /// How deep boxes lie in each other that are drawn by their numbers.
+    pub boxes: usize,
+    /// The items that are in masks.
+    pub hidden: usize,
+    pub text_place: TextPlace,
+    /// The letters that are to cut what follows.
+    pub text_cut: Option<Path>,
     /// What `W` announced: the current path cuts what follows.
     cut: Option<bool>,
-    /// The state of the page at its beginning, to which patterns refer.
-    base: Transform,
     /// The most items of a page.
     most: usize,
-}
-
-fn rgb(parts: &[f64]) -> Option<[f32; 3]> {
-    #[expect(clippy::cast_possible_truncation, reason = "colours are from 0 to 1")]
-    let part = |n: f64| n.clamp(0.0, 1.0) as f32;
-    Some(match parts {
-        [g] => [part(*g); 3],
-        [r, g, b] => [part(*r), part(*g), part(*b)],
-        [c, m, y, k] => {
-            let one = |n: f64| part((1.0 - n) * (1.0 - k));
-            [one(*c), one(*m), one(*y)]
-        }
-        _ => return None,
-    })
 }
 
 fn rectangle(x: f64, y: f64, w: f64, h: f64, at: &Transform) -> Path {
@@ -103,7 +188,7 @@ fn rectangle(x: f64, y: f64, w: f64, h: f64, at: &Transform) -> Path {
     ]
 }
 
-fn matrix(value: Option<Value>) -> Transform {
+pub(crate) fn matrix(value: Option<Value>) -> Transform {
     let numbers = value.and_then(|v| v.numbers());
     numbers
         .and_then(|n| <[f64; 6]>::try_from(n).ok())
@@ -136,9 +221,71 @@ pub(crate) fn bounds(path: &[Segment]) -> Option<[f64; 4]> {
     out
 }
 
-impl Canvas {
+/// The area that an item can touch at most.
+fn extent(item: &Item, fonts: &[Face]) -> Option<[f64; 4]> {
+    match &item.shape {
+        Shape::Letter { font, code, at } => {
+            let glyph = fonts.get(*font)?.glyphs.get(code)?;
+            bounds(&transformed(&glyph.outline, at))
+        }
+        Shape::Fill { path, .. } => bounds(path),
+        Shape::Stroke { path, pen } => {
+            let air = pen.width.max(0.5) * pen.miter.max(1.0) / 2.0;
+            bounds(path).map(|[l, t, r, b]| [l - air, t - air, r + air, b + air])
+        }
+        Shape::Picture { at, .. } => bounds(&rectangle(0.0, 0.0, 1.0, 1.0, at)),
+    }
+}
+
+/// Resolves groups of which no two items touch each other.
+fn settle(items: &mut [Item], groups: &[Group], fonts: &[Face]) {
+    for (n, group) in groups.iter().enumerate().rev() {
+        let is_own = |i: &Item| i.group == Some(n);
+        let Some(from) = items.iter().position(is_own) else {
+            continue;
+        };
+        let count = items[from..].iter().take_while(|i| is_own(i)).count();
+        let (before, rest) = items.split_at_mut(from);
+        let (own, rest) = rest.split_at_mut(count);
+        // A group within this one that stays keeps this one too.
+        let is_open = |i: &Item| {
+            let mut now = i.group;
+            while let Some(g) = now {
+                if g == n {
+                    return true;
+                }
+                now = groups.get(g).and_then(|g| g.within);
+            }
+            false
+        };
+        if count > MOST_COMPARED || before.iter().chain(&*rest).any(is_open) {
+            continue;
+        }
+        let areas: Vec<_> = own.iter().filter_map(|i| extent(i, fonts)).collect();
+        let touch =
+            |a: &[f64; 4], b: &[f64; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+        let apart = (0..areas.len()).all(|i| areas[..i].iter().all(|a| !touch(a, &areas[i])));
+        let free = own.iter().all(|i| {
+            (group.mask.is_none() || i.mask.is_none())
+                && (group.mixing == Mixing::Normal || i.mixing == Mixing::Normal)
+        });
+        if !(apart && free) {
+            continue;
+        }
+        for i in own {
+            i.alpha *= group.alpha;
+            i.mask = i.mask.or(group.mask);
+            if group.mixing != Mixing::Normal {
+                i.mixing = group.mixing;
+            }
+            i.group = group.within;
+        }
+    }
+}
+
+impl<'a, 'h> Canvas<'a, 'h> {
     /// A page of this size in points; drawings have their origin at its lower left corner.
-    pub fn new(width: f64, height: f64, most: usize) -> Canvas {
+    pub fn new(width: f64, height: f64, most: usize, store: &'a mut Store<'h>) -> Canvas<'a, 'h> {
         let base = Transform([1.0, 0.0, 0.0, -1.0, 0.0, height]);
         Canvas {
             page: Page {
@@ -146,32 +293,39 @@ impl Canvas {
                 height,
                 ..Page::default()
             },
-            state: State {
-                at: base,
-                fill: Ink::Color([0.0; 3]),
-                stroke: Ink::Color([0.0; 3]),
-                fill_alpha: 1.0,
-                stroke_alpha: 1.0,
-                pen: Pen {
-                    width: 1.0,
-                    cap: 0,
-                    join: 0,
-                    miter: 10.0,
-                    dashes: Vec::new(),
-                    offset: 0.0,
-                },
-                clip: None,
-            },
+            store,
+            boxes: 0,
+            hidden: 0,
+            text_place: TextPlace::START,
+            text_cut: None,
+            state: State::new(base),
             saved: Vec::new(),
             path: Vec::new(),
             cut: None,
-            base,
             most,
         }
     }
 
+    /// The page, and how many items it took. What shows in part as a whole is written at the items
+    /// where that is the same.
+    pub fn finish(mut self) -> (Page, usize) {
+        let used = self.page.items.len() + self.hidden;
+        let fonts = &self.store.fonts;
+        let Page {
+            items,
+            masks,
+            groups,
+            ..
+        } = &mut self.page;
+        settle(items, groups, fonts);
+        for mask in masks {
+            settle(&mut mask.items, groups, fonts);
+        }
+        (self.page, used)
+    }
+
     pub fn is_full(&self) -> bool {
-        self.page.items.len() >= self.most
+        self.page.items.len() + self.hidden >= self.most
     }
 
     /// Changes the system of places for what follows.
@@ -195,6 +349,34 @@ impl Canvas {
         self.saved.len()
     }
 
+    /// A page of another file begins with colours and lines of its own.
+    pub fn begin_document(&mut self) {
+        self.enter_group();
+        let State { clip, group, .. } = self.state;
+        self.state = State {
+            clip,
+            group,
+            ..State::new(self.state.at)
+        };
+    }
+
+    /// What is drawn from now on belongs together and shows as the state lets a whole drawing show.
+    pub fn enter_group(&mut self) {
+        let state = &mut self.state;
+        let group = Group {
+            alpha: state.fill_alpha,
+            mask: state.mask.take(),
+            mixing: std::mem::take(&mut state.mixing),
+            within: state.group,
+        };
+        (state.fill_alpha, state.stroke_alpha) = (1.0, 1.0);
+        let is_plain = group.alpha >= 1.0 && group.mask.is_none() && group.mixing == Mixing::Normal;
+        if !is_plain && self.page.groups.len() < self.most {
+            self.page.groups.push(group);
+            state.group = Some(self.page.groups.len() - 1);
+        }
+    }
+
     /// Takes back what a drawing left open.
     pub fn restore_to(&mut self, depth: usize) {
         while self.saved.len() > depth {
@@ -207,7 +389,7 @@ impl Canvas {
         self.state.at.apply([x, y])
     }
 
-    fn push(&mut self, shape: Shape, paint: Paint, alpha: f32) {
+    pub fn push(&mut self, shape: Shape, paint: Paint, alpha: f32) {
         if !self.is_full() {
             let clip = self.state.clip;
             self.page.items.push(Item {
@@ -215,26 +397,16 @@ impl Canvas {
                 paint,
                 alpha,
                 clip,
+                mask: self.state.mask,
+                mixing: self.state.mixing,
+                group: self.state.group,
             });
         }
     }
 
-    /// A letter whose outline has the size 1; `at` puts it into the current system.
-    pub fn letter(&mut self, font: usize, code: u8, at: &Transform) {
-        let at = at.then(&self.state.at);
-        let paint = match &self.state.fill {
-            Ink::Color(c) => Paint::Color(*c),
-            Ink::Pattern(p) => match &**p {
-                Pattern::Shading(s) => Paint::Shading(s.clone()),
-                Pattern::Tiles { color, .. } => Paint::Color(*color),
-            },
-        };
-        let alpha = self.state.fill_alpha;
-        self.push(Shape::Letter { font, code, at }, paint, alpha);
-    }
-
     /// A filled rectangle with its lower left corner.
     pub fn rule(&mut self, x: f64, y: f64, w: f64, h: f64) {
+        self.cut_with_text();
         let path = rectangle(x, y, w, h, &self.state.at);
         if let Ink::Color(c) = self.state.fill {
             let shape = Shape::Fill {
@@ -261,7 +433,7 @@ impl Canvas {
         self.add_clip(path, false);
     }
 
-    fn add_clip(&mut self, path: Path, even_odd: bool) {
+    pub fn add_clip(&mut self, path: Path, even_odd: bool) {
         if self.page.clips.len() >= self.most {
             return;
         }
@@ -275,6 +447,8 @@ impl Canvas {
 
     /// Carries out the commands of a drawing.
     pub fn run(&mut self, content: &[u8], resources: &Dict, objects: &dyn Objects) {
+        // Letters of TeX stand between such commands.
+        self.cut_with_text();
         self.run_deep(content, resources, objects, 0);
     }
 
@@ -293,11 +467,13 @@ impl Canvas {
                 continue;
             };
             if word == "BI" {
-                // A picture within the commands: its data ends before `EI`.
-                reader.skip_past(b"EI");
+                self.inline_picture(&mut reader, resources, objects);
             } else {
                 let numbers: Vec<f64> = args.iter().filter_map(Value::number).collect();
-                if !self.construct(&word, &numbers) && !self.paint(&word, objects, deep) {
+                if !self.construct(&word, &numbers)
+                    && !self.paint(&word, objects, deep)
+                    && !self.text(&word, &args, &numbers, resources, objects, deep)
+                {
                     self.set(&word, &args, &numbers, resources, objects, deep);
                 }
             }
@@ -365,25 +541,7 @@ impl Canvas {
             self.fill(path.clone(), even_odd, objects, deep);
         }
         if stroke && !path.is_empty() {
-            let grow = self.state.at.scale();
-            let mut pen = self.state.pen.clone();
-            pen.width *= grow;
-            pen.offset *= grow;
-            for d in &mut pen.dashes {
-                *d *= grow;
-            }
-            let paint = match &self.state.stroke {
-                Ink::Color(c) => Paint::Color(*c),
-                Ink::Pattern(p) => match &**p {
-                    Pattern::Shading(s) => Paint::Shading(s.clone()),
-                    Pattern::Tiles { color, .. } => Paint::Color(*color),
-                },
-            };
-            let shape = Shape::Stroke {
-                path: path.clone(),
-                pen,
-            };
-            self.push(shape, paint, self.state.stroke_alpha);
+            self.stroke(path.clone());
         }
         if let Some(even_odd) = self.cut.take() {
             self.add_clip(path, even_odd);
@@ -391,12 +549,32 @@ impl Canvas {
         true
     }
 
+    /// Draws along a path that lies on the page.
+    pub fn stroke(&mut self, path: Path) {
+        let grow = self.state.at.scale();
+        let mut pen = self.state.pen.clone();
+        pen.width *= grow;
+        pen.offset *= grow;
+        for d in &mut pen.dashes {
+            *d *= grow;
+        }
+        let paint = self.state.stroke.paint();
+        self.push(Shape::Stroke { path, pen }, paint, self.state.stroke_alpha);
+    }
+
     fn fill(&mut self, path: Path, even_odd: bool, objects: &dyn Objects, deep: usize) {
         let alpha = self.state.fill_alpha;
         let paint = match self.state.fill.clone() {
             Ink::Color(c) => Paint::Color(c),
             Ink::Pattern(p) => match &*p {
-                Pattern::Shading(s) => Paint::Shading(s.clone()),
+                Pattern::Blend(Blend::Smooth(s)) => Paint::Shading(s.clone()),
+                Pattern::Blend(Blend::Cells(cells)) => {
+                    let before = self.state.clip;
+                    self.add_clip(path, even_odd);
+                    self.cells(cells);
+                    self.state.clip = before;
+                    return;
+                }
                 Pattern::Tiles {
                     number,
                     dict,
@@ -411,12 +589,22 @@ impl Canvas {
         self.push(Shape::Fill { path, even_odd }, paint, alpha);
     }
 
+    fn cells(&mut self, cells: &[crate::shading::Cell]) {
+        for (path, color) in cells {
+            let shape = Shape::Fill {
+                path: path.clone(),
+                even_odd: false,
+            };
+            self.push(shape, Paint::Color(*color), self.state.fill_alpha);
+        }
+    }
+
     /// Fills an area with a small drawing again and again.
     fn tiles(
         &mut self,
         path: Path,
         even_odd: bool,
-        (number, dict, color, at): (i32, &Dict, [f32; 3], &Transform),
+        (number, dict, color, at): (i32, &Dict, Color, &Transform),
         objects: &dyn Objects,
         deep: usize,
     ) {
@@ -502,37 +690,40 @@ impl Canvas {
         };
         let name = args.iter().rev().find_map(Value::name);
         match word {
-            "g" | "rg" | "k" => {
-                if let Some(c) = rgb(n) {
-                    self.state.fill = Ink::Color(c);
-                }
-            }
-            "G" | "RG" | "K" => {
-                if let Some(c) = rgb(n) {
-                    self.state.stroke = Ink::Color(c);
+            "g" | "rg" | "k" | "G" | "RG" | "K" => {
+                let space = Space::Plain(n.len());
+                if let Some(c) = space.color(n) {
+                    self.set_ink(
+                        word.starts_with(['g', 'r', 'k']),
+                        Ink::Color(c),
+                        Some(space),
+                    );
                 }
             }
             "cs" | "CS" => {
-                let ink = Ink::Color([0.0; 3]);
-                if word == "cs" {
-                    self.state.fill = ink;
-                } else {
-                    self.state.stroke = ink;
-                }
+                let space = args.last();
+                let space = space.and_then(|s| Space::read(s, resources, objects));
+                // A pattern without a colour of its own gets one by how many numbers there are.
+                let space = space.unwrap_or(Space::Plain(0));
+                let ink = Ink::Color(space.first());
+                self.set_ink(word == "cs", ink, Some(space));
             }
             "sc" | "scn" | "SC" | "SCN" => {
+                let is_fill = word.starts_with('s');
+                let space = if is_fill {
+                    &self.state.fill_space
+                } else {
+                    &self.state.stroke_space
+                };
+                let color = space.color(n).or_else(|| crate::space::rgb(n));
                 let ink = match name {
                     Some(name) => found("Pattern", name)
-                        .and_then(|v| self.pattern(&v, rgb(n), objects))
+                        .and_then(|v| self.pattern(&v, color, resources, objects))
                         .map(|p| Ink::Pattern(Rc::new(p))),
-                    None => rgb(n).map(Ink::Color),
+                    None => color.map(Ink::Color),
                 };
                 if let Some(ink) = ink {
-                    if word.starts_with('s') {
-                        self.state.fill = ink;
-                    } else {
-                        self.state.stroke = ink;
-                    }
+                    self.set_ink(is_fill, ink, None);
                 }
             }
             "w" => self.state.pen.width = n.first().copied().unwrap_or(1.0).abs(),
@@ -549,31 +740,47 @@ impl Canvas {
                     .and_then(|name| found("ExtGState", name))
                     .and_then(|v| objects.followed(&v));
                 if let Some(Value::Dict(dict)) = dict {
-                    self.set_state(&dict, objects);
+                    self.set_state(&dict, objects, deep);
                 }
             }
             "sh" => {
                 let shading = name
                     .and_then(|name| found("Shading", name))
-                    .and_then(|v| objects.followed(&v))
-                    .and_then(|v| shading(v.dict()?, self.state.at, objects));
-                if let Some(s) = shading {
-                    let page = Transform::SAME;
-                    let path = rectangle(0.0, 0.0, self.page.width, self.page.height, &page);
-                    let shape = Shape::Fill {
-                        path,
-                        even_odd: false,
-                    };
-                    self.push(shape, Paint::Shading(Arc::new(s)), self.state.fill_alpha);
+                    .and_then(|v| shading(&v, self.state.at, resources, objects));
+                let page = Transform::SAME;
+                match shading {
+                    Some(Blend::Smooth(s)) => {
+                        let path = rectangle(0.0, 0.0, self.page.width, self.page.height, &page);
+                        let shape = Shape::Fill {
+                            path,
+                            even_odd: false,
+                        };
+                        self.push(shape, Paint::Shading(s), self.state.fill_alpha);
+                    }
+                    Some(Blend::Cells(cells)) => self.cells(&cells),
+                    None => {}
                 }
             }
             "Do" => {
                 let object = name.and_then(|name| found("XObject", name));
                 if let Some(Value::Ref(number)) = object {
-                    self.draw(number, objects, deep);
+                    self.draw(number, resources, objects, deep);
                 }
             }
             _ => {}
+        }
+    }
+
+    fn set_ink(&mut self, is_fill: bool, ink: Ink, space: Option<Space>) {
+        let state = &mut self.state;
+        let (own, own_space) = if is_fill {
+            (&mut state.fill, &mut state.fill_space)
+        } else {
+            (&mut state.stroke, &mut state.stroke_space)
+        };
+        *own = ink;
+        if let Some(space) = space {
+            *own_space = space;
         }
     }
 
@@ -588,7 +795,7 @@ impl Canvas {
         pen.offset = offset;
     }
 
-    fn set_state(&mut self, dict: &Dict, objects: &dyn Objects) {
+    fn set_state(&mut self, dict: &Dict, objects: &dyn Objects, deep: usize) {
         for (name, value) in &dict.0 {
             let value = objects.followed(value);
             let number = value.as_ref().and_then(Value::number);
@@ -597,6 +804,20 @@ impl Canvas {
             match (name.as_str(), number, part) {
                 ("ca", _, Some(a)) => self.state.fill_alpha = a,
                 ("CA", _, Some(a)) => self.state.stroke_alpha = a,
+                ("BM", ..) => {
+                    // A list names what one knows first and what does instead.
+                    let name = match &value {
+                        Some(Value::Array(list)) => list.first().and_then(Value::name),
+                        Some(value) => value.name(),
+                        None => None,
+                    };
+                    let found = Mixing::NAMES.iter().find(|(n, _)| Some(*n) == name);
+                    self.state.mixing = found.map_or(Mixing::Normal, |f| f.1);
+                }
+                ("SMask", ..) => match &value {
+                    Some(Value::Dict(mask)) => self.soft_mask(mask, objects, deep),
+                    _ => self.state.mask = None,
+                },
                 ("LW", Some(w), _) => self.state.pen.width = w.abs(),
                 ("D", ..) => {
                     if let Some(Value::Array(list)) = &value
@@ -611,17 +832,30 @@ impl Canvas {
         }
     }
 
+    fn soft_mask(&mut self, dict: &Dict, objects: &dyn Objects, deep: usize) {
+        let kind = objects.entry(dict, "S");
+        let by_light = kind.as_ref().and_then(Value::name) != Some("Alpha");
+        if let Some(Value::Ref(number)) = dict.get("G")
+            && deep < NESTED
+        {
+            self.mask_with(by_light, |canvas| {
+                canvas.draw(*number, &Dict::default(), objects, deep);
+            });
+        }
+    }
+
     fn pattern(
         &self,
         value: &Value,
-        color: Option<[f32; 3]>,
+        color: Option<Color>,
+        resources: &Dict,
         objects: &dyn Objects,
     ) -> Option<Pattern> {
         let dict = objects.followed(value)?;
         let dict = dict.dict()?;
-        let at = matrix(objects.entry(dict, "Matrix")).then(&self.base);
-        if let Some(s) = objects.entry(dict, "Shading") {
-            return Some(Pattern::Shading(Arc::new(shading(s.dict()?, at, objects)?)));
+        let at = matrix(objects.entry(dict, "Matrix")).then(&self.state.base);
+        if let Some(s) = dict.get("Shading") {
+            return Some(Pattern::Blend(shading(s, at, resources, objects)?));
         }
         let Value::Ref(number) = value else {
             return None;
@@ -634,234 +868,55 @@ impl Canvas {
         })
     }
 
-    /// A drawing with a number of its own.
-    fn draw(&mut self, number: i32, objects: &dyn Objects, deep: usize) {
+    /// A drawing or a picture with a number of its own.
+    fn draw(&mut self, number: i32, resources: &Dict, objects: &dyn Objects, deep: usize) {
+        if deep > NESTED || objects.draw_box(number, self) {
+            return;
+        }
         let Some(Value::Dict(dict)) = objects.value(number) else {
             return;
         };
-        if dict.get("Subtype").and_then(Value::name) != Some("Form") {
-            return;
+        let kind = objects.entry(&dict, "Subtype");
+        match kind.as_ref().and_then(Value::name) {
+            Some("Form") => {}
+            Some("Image") => {
+                self.file_picture(number, &dict, resources, objects);
+                return;
+            }
+            _ => return,
         }
-        let Some(data) = objects.data(number) else {
-            return;
-        };
-        let resources = objects.entry(&dict, "Resources");
-        let resources = resources.as_ref().and_then(Value::dict).cloned();
+        // Old files leave the names to the page.
+        let own = objects.entry(&dict, "Resources");
+        let resources = own.as_ref().and_then(Value::dict).unwrap_or(resources);
         self.save();
         let depth = self.depth();
         self.change(&matrix(objects.entry(&dict, "Matrix")));
+        self.state.base = self.state.at;
         let area = objects.entry(&dict, "BBox").and_then(|v| v.numbers());
         if let Some([a, b, c, d]) = area.as_deref() {
             self.cut_rectangle([*a, *b, c - a, d - b]);
         }
-        self.run_deep(&data, &resources.unwrap_or_default(), objects, deep + 1);
+        if dict.get("Group").is_some() {
+            self.enter_group();
+        }
+        self.run_drawing(number, Some(resources), objects, deep + 1);
         self.restore_to(depth);
         self.restore();
     }
-}
 
-/// A function of one number that gives the parts of a colour.
-enum Function {
-    Power {
-        from: Vec<f64>,
-        to: Vec<f64>,
-        power: f64,
-    },
-    Parts {
-        list: Vec<Function>,
-        bounds: Vec<f64>,
-        encode: Vec<f64>,
-        domain: [f64; 2],
-    },
-    /// Values at equal distances.
-    Samples(Vec<Vec<f64>>, [f64; 2]),
-}
-
-impl Function {
-    fn read(value: &Value, objects: &dyn Objects, deep: usize) -> Option<Function> {
-        if deep > 4 {
-            return None;
-        }
-        let number = if let Value::Ref(n) = value { *n } else { 0 };
-        let value = objects.followed(value)?;
-        let dict = value.dict()?;
-        let numbers = |name: &str| objects.entry(dict, name).and_then(|v| v.numbers());
-        let domain = match numbers("Domain").as_deref() {
-            Some([a, b]) => [*a, *b],
-            _ => [0.0, 1.0],
-        };
-        let kind = objects.entry(dict, "FunctionType")?.number()?;
-        if kind == 2.0 {
-            return Some(Function::Power {
-                from: numbers("C0").unwrap_or(vec![0.0]),
-                to: numbers("C1").unwrap_or(vec![1.0]),
-                power: objects.entry(dict, "N")?.number()?,
-            });
-        }
-        if kind == 3.0 {
-            let Value::Array(list) = objects.entry(dict, "Functions")? else {
-                return None;
-            };
-            let list: Option<Vec<Function>> = list
-                .iter()
-                .take(256)
-                .map(|f| Function::read(f, objects, deep + 1))
-                .collect();
-            return Some(Function::Parts {
-                list: list?,
-                bounds: numbers("Bounds")?,
-                encode: numbers("Encode")?,
-                domain,
-            });
-        }
-        if kind == 0.0 {
-            let range = numbers("Range")?;
-            let size = *numbers("Size")?.first()?;
-            let bits = objects.entry(dict, "BitsPerSample")?.number()?;
-            let parts = range.len() / 2;
-            if bits != 8.0 || !(1.0..=65_536.0).contains(&size) || parts == 0 {
-                return None;
-            }
-            let data = objects.data(number)?;
-            let list = data.chunks_exact(parts).map(|c| {
-                let scaled = |(i, b): (usize, &u8)| {
-                    range[2 * i] + f64::from(*b) / 255.0 * (range[2 * i + 1] - range[2 * i])
-                };
-                c.iter().enumerate().map(scaled).collect()
-            });
-            return Some(Function::Samples(list.collect(), domain));
-        }
-        None
-    }
-
-    fn at(&self, x: f64) -> Vec<f64> {
-        let between = |a: &[f64], b: &[f64], t: f64| -> Vec<f64> {
-            a.iter().zip(b).map(|(a, b)| a + t * (b - a)).collect()
-        };
-        match self {
-            Function::Power { from, to, power } => between(from, to, x.max(0.0).powf(*power)),
-            Function::Parts {
-                list,
-                bounds,
-                encode,
-                domain,
-            } => {
-                let i = bounds.iter().take_while(|b| x >= **b).count();
-                let i = i.min(list.len().saturating_sub(1));
-                let low = if i == 0 { domain[0] } else { bounds[i - 1] };
-                let high = bounds.get(i).copied().unwrap_or(domain[1]);
-                let (a, b) = (
-                    encode.get(2 * i).copied().unwrap_or(0.0),
-                    encode.get(2 * i + 1).copied().unwrap_or(1.0),
-                );
-                let t = if high > low {
-                    (x - low) / (high - low)
-                } else {
-                    0.0
-                };
-                list.get(i).map_or(Vec::new(), |f| f.at(a + t * (b - a)))
-            }
-            Function::Samples(list, domain) => {
-                let span = (domain[1] - domain[0]).max(1e-9);
-                let last = list.len().saturating_sub(1);
-                let place = ((x - domain[0]) / span).clamp(0.0, 1.0) * last as f64;
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "it is between 0 and the length"
-                )]
-                let i = (place.floor() as usize).min(last);
-                match (list.get(i), list.get(i + 1)) {
-                    (Some(a), Some(b)) => between(a, b, place.fract()),
-                    (Some(a), None) => a.clone(),
-                    _ => Vec::new(),
-                }
-            }
+    /// Carries out the commands in a stream.
+    pub fn run_drawing(
+        &mut self,
+        number: i32,
+        resources: Option<&Dict>,
+        objects: &dyn Objects,
+        deep: usize,
+    ) {
+        if let Some(data) = objects.data(number) {
+            let none = Dict::default();
+            self.run_deep(&data, resources.unwrap_or(&none), objects, deep);
         }
     }
-
-    /// The places where the colours have to be known so that straight steps between them do.
-    fn stops(&self, domain: [f64; 2], out: &mut Vec<f64>) {
-        match self {
-            Function::Power { power, .. } if *power == 1.0 => {}
-            Function::Parts { bounds, list, .. } => {
-                out.extend(bounds);
-                let straight =
-                    |f: &Function| matches!(f, Function::Power { power, .. } if *power == 1.0);
-                if !list.iter().all(straight) {
-                    even(domain, out);
-                }
-            }
-            _ => even(domain, out),
-        }
-    }
-}
-
-fn even(domain: [f64; 2], out: &mut Vec<f64>) {
-    for i in 1..32 {
-        out.push(domain[0] + f64::from(i) / 32.0 * (domain[1] - domain[0]));
-    }
-}
-
-fn shading(dict: &Dict, at: Transform, objects: &dyn Objects) -> Option<Shading> {
-    let kind = objects.entry(dict, "ShadingType")?.number()?;
-    let coords = objects.entry(dict, "Coords")?.numbers()?;
-    let (from, to, circles) = match (&coords[..], kind) {
-        ([a, b, c, d], 2.0) => ([*a, *b], [*c, *d], None),
-        ([a, b, r, c, d, s], 3.0) => ([*a, *b], [*c, *d], Some([*r, *s])),
-        _ => return None,
-    };
-    let domain = objects.entry(dict, "Domain").and_then(|v| v.numbers());
-    let domain = match domain.as_deref() {
-        Some([a, b]) if b > a => [*a, *b],
-        _ => [0.0, 1.0],
-    };
-    let extend = match objects.entry(dict, "Extend") {
-        Some(Value::Array(list)) => {
-            let is_true = |i: usize| list.get(i) == Some(&Value::Word("true".to_string()));
-            [is_true(0), is_true(1)]
-        }
-        _ => [false; 2],
-    };
-    let functions = match dict.get("Function")? {
-        Value::Array(list) => list
-            .iter()
-            .take(4)
-            .map(|f| Function::read(f, objects, 0))
-            .collect::<Option<Vec<_>>>()?,
-        f => vec![Function::read(f, objects, 0)?],
-    };
-    let mut places = vec![domain[0], domain[1]];
-    for f in &functions {
-        f.stops(domain, &mut places);
-    }
-    places.retain(|p| (domain[0]..=domain[1]).contains(p));
-    places.sort_by(f64::total_cmp);
-    places.dedup();
-    let mut stops = Vec::new();
-    for x in places {
-        // Just before and at the place, for colours that change at once.
-        let t = (x - domain[0]) / (domain[1] - domain[0]);
-        for x in [x - 1e-7, x] {
-            let parts: Vec<f64> = functions
-                .iter()
-                .flat_map(|f| f.at(x.max(domain[0])))
-                .collect();
-            if let Some(color) = rgb(&parts)
-                && stops.last() != Some(&(t, color))
-            {
-                stops.push((t, color));
-            }
-        }
-    }
-    (!stops.is_empty()).then_some(Shading {
-        from,
-        to,
-        circles,
-        stops,
-        extend,
-        at,
-    })
 }
 
 #[cfg(test)]
@@ -884,7 +939,8 @@ mod tests {
     }
 
     fn drawn(text: &str, resources: &str) -> Page {
-        let mut canvas = Canvas::new(100.0, 200.0, 1000);
+        let mut store = Store::new(Box::new(|_| None));
+        let mut canvas = Canvas::new(100.0, 200.0, 1000, &mut store);
         canvas.run(text.as_bytes(), &read_dict(resources), &Few);
         canvas.page
     }

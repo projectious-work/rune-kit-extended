@@ -3,8 +3,10 @@
 
 use crate::arith::Scaled;
 use crate::canvas::{Canvas, Objects};
-use crate::drawing::{Drawing, Link, Page, Place, Point, Segment, Target, Transform};
-use crate::pdf_file::{Dict, PdfFile, Value, page_box};
+use crate::drawing::{Border, Drawing, Link, Page, Place, Point, Segment, Target, Transform};
+use crate::file_font::Store;
+use crate::pdf::{Object, Pdf};
+use crate::pdf_file::{Dict, PdfFile, Reader, Value, page_box, read_dict};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -13,8 +15,9 @@ pub(crate) enum Step {
     Change(Transform),
     Save,
     Restore,
-    /// A part whose changes end with it, with the names that it may use and its area.
-    Begin(Rc<Dict>, [f64; 4]),
+    /// A part whose changes end with it, with the names that it may use, its area, and whether it
+    /// shows as one picture.
+    Begin(Rc<Dict>, [f64; 4], bool),
     End,
     Run(String),
     /// The font, the sign, the size in points, and how it is turned and moved.
@@ -24,7 +27,7 @@ pub(crate) enum Step {
     /// A page of a PDF file.
     Document(usize, i32, Transform),
     Place(String, Point),
-    Link([Point; 4], Target),
+    Link([Point; 4], Target, Option<Border>),
 }
 
 /// The steps of a page.
@@ -40,46 +43,19 @@ impl Script {
     fn draw(
         &self,
         number: usize,
-        objects: &dyn Objects,
-        files: &[PdfFile],
+        own: &Own,
         most: usize,
+        store: &mut Store,
         drawing: &mut Drawing,
-    ) -> Page {
-        let mut canvas = Canvas::new(self.width, self.height, most);
-        let mut open = vec![(self.resources.clone(), 0)];
+    ) -> (Page, usize) {
+        let mut canvas = Canvas::new(self.width, self.height, most, store);
         let mut links = Vec::new();
-        for step in &self.steps {
-            if canvas.is_full() {
-                break;
-            }
-            match step {
-                Step::Change(t) => canvas.change(t),
-                Step::Save => canvas.save(),
-                Step::Restore => canvas.restore(),
-                Step::Begin(resources, area) => {
-                    canvas.save();
-                    open.push((resources.clone(), canvas.depth()));
-                    canvas.cut_rectangle(*area);
-                }
-                Step::End => {
-                    if let Some((_, depth)) = open.pop() {
-                        canvas.restore_to(depth);
-                        canvas.restore();
-                    }
-                }
-                Step::Run(text) => {
-                    if let Some((resources, _)) = open.last() {
-                        canvas.run(&crate::pdf::bytes_of(text), resources, objects);
-                    }
-                }
-                Step::Letter(font, code, at) => canvas.letter(*font, *code, at),
-                Step::Rule([x, y, w, h]) => canvas.rule(*x, *y, *w, *h),
-                Step::Picture(n, at) => canvas.picture(*n, at),
-                Step::Document(n, page, at) => {
-                    if let Some(file) = files.get(*n) {
-                        draw_document(&mut canvas, file, *page, at);
-                    }
-                }
+        play(
+            &self.steps,
+            &self.resources,
+            own,
+            &mut canvas,
+            &mut |canvas, step| match step {
                 Step::Place(name, [x, y]) => {
                     let place = Place {
                         page: number,
@@ -87,22 +63,131 @@ impl Script {
                     };
                     drawing.places.entry(name.clone()).or_insert(place);
                 }
-                Step::Link(corners, target) => {
+                Step::Link(corners, target, border) => {
                     let corners = corners.map(|[x, y]| Segment::Line(canvas.place(x, y)));
                     links.extend(crate::canvas::bounds(&corners).map(|area| Link {
                         area,
                         target: target.clone(),
+                        border: border.clone(),
                     }));
                 }
-            }
-        }
+                _ => {}
+            },
+        );
         canvas.page.links = links;
-        canvas.page
+        canvas.finish()
+    }
+}
+
+/// Carries out steps; `other` gets those that leave nothing to see.
+fn play(
+    steps: &[Step],
+    resources: &Rc<Dict>,
+    own: &Own,
+    canvas: &mut Canvas,
+    other: &mut dyn FnMut(&mut Canvas, &Step),
+) {
+    let mut open = vec![(resources.clone(), canvas.depth())];
+    for step in steps {
+        if canvas.is_full() {
+            break;
+        }
+        match step {
+            Step::Change(t) => canvas.change(t),
+            Step::Save => canvas.save(),
+            Step::Restore => canvas.restore(),
+            Step::Begin(resources, area, is_group) => {
+                canvas.save();
+                open.push((resources.clone(), canvas.depth()));
+                canvas.state.base = canvas.state.at;
+                canvas.cut_rectangle(*area);
+                if *is_group {
+                    canvas.enter_group();
+                }
+            }
+            Step::End => {
+                if open.len() > 1
+                    && let Some((_, depth)) = open.pop()
+                {
+                    canvas.restore_to(depth);
+                    canvas.restore();
+                }
+            }
+            Step::Run(text) => {
+                if let Some((resources, _)) = open.last() {
+                    canvas.run(&crate::pdf::bytes_of(text), resources, own);
+                }
+            }
+            Step::Letter(font, code, at) => canvas.letter(*font, u16::from(*code), at),
+            Step::Rule([x, y, w, h]) => canvas.rule(*x, *y, *w, *h),
+            Step::Picture(n, at) => canvas.picture(*n, at),
+            Step::Document(n, page, at) => {
+                if let Some(file) = own.files.get(*n) {
+                    draw_document(canvas, *n, file, *page, at);
+                }
+            }
+            Step::Place(..) | Step::Link(..) => other(canvas, step),
+        }
+    }
+}
+
+/// The objects that the document itself made.
+struct Own<'a> {
+    pdf: &'a Pdf,
+    boxes: &'a HashMap<i32, Vec<Step>>,
+    files: Vec<PdfFile<'a>>,
+}
+
+/// How deep boxes may lie in each other that are drawn by their numbers.
+const NESTED: usize = 8;
+
+impl Objects for Own<'_> {
+    fn value(&self, n: i32) -> Option<Value> {
+        match self.pdf.object(n)? {
+            Object::Text {
+                attributes: Some(a),
+                ..
+            } => Some(Value::Dict(read_dict(a))),
+            Object::Text { content, .. } => Reader::new(content.as_bytes(), 0).next(),
+            _ => None,
+        }
+    }
+
+    fn data(&self, n: i32) -> Option<Vec<u8>> {
+        let (data, packed) = self.stream(n)?;
+        packed.is_none().then_some(data)
+    }
+
+    fn stream(&self, n: i32) -> Option<(Vec<u8>, Option<String>)> {
+        let Object::Text {
+            content,
+            attributes,
+        } = self.pdf.object(n)?
+        else {
+            return None;
+        };
+        let dict = attributes.as_deref().map(read_dict).unwrap_or_default();
+        let data = crate::pdf::bytes_of(content);
+        crate::filter::unpack(&data, &dict, &|v| self.followed(v))
+    }
+
+    fn draw_box(&self, n: i32, canvas: &mut Canvas) -> bool {
+        let Some(steps) = self.boxes.get(&n) else {
+            return false;
+        };
+        if canvas.boxes < NESTED {
+            canvas.boxes += 1;
+            let depth = canvas.depth();
+            play(steps, &Rc::default(), self, canvas, &mut |_, _| {});
+            canvas.restore_to(depth);
+            canvas.boxes -= 1;
+        }
+        true
     }
 }
 
 /// Draws a page of a PDF file into the square from 0 to 1 that `at` puts at its place.
-fn draw_document(canvas: &mut Canvas, file: &PdfFile, page: i32, at: &Transform) {
+fn draw_document(canvas: &mut Canvas, id: usize, file: &PdfFile, page: i32, at: &Transform) {
     let Some(page) = file.page(page) else {
         return;
     };
@@ -138,7 +223,8 @@ fn draw_document(canvas: &mut Canvas, file: &PdfFile, page: i32, at: &Transform)
             data.push(b'\n');
         }
     }
-    canvas.run(&data, &resources.unwrap_or_default(), file);
+    canvas.begin_document();
+    canvas.run(&data, &resources.unwrap_or_default(), &Document(id, file));
     canvas.restore_to(depth);
     canvas.restore();
 }
@@ -146,17 +232,26 @@ fn draw_document(canvas: &mut Canvas, file: &PdfFile, page: i32, at: &Transform)
 /// Draws all pages, with at most `most` things on them together.
 pub(crate) fn draw_all(
     scripts: &[Script],
-    objects: &dyn Objects,
+    (pdf, boxes): (&Pdf, &HashMap<i32, Vec<Step>>),
     documents: &[Vec<u8>],
     mut most: usize,
+    read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + '_>,
     drawing: &mut Drawing,
 ) {
-    let files: Vec<PdfFile> = documents.iter().map(|d| PdfFile::read(d)).collect();
+    let mut store = Store::new(read);
+    store.fonts = std::mem::take(&mut drawing.fonts);
+    store.pictures = std::mem::take(&mut drawing.pictures);
+    let own = Own {
+        pdf,
+        boxes,
+        files: documents.iter().map(|d| PdfFile::read(d)).collect(),
+    };
     for (number, script) in scripts.iter().enumerate() {
-        let page = script.draw(number, objects, &files, most, drawing);
-        most = most.saturating_sub(page.items.len());
+        let (page, used) = script.draw(number, &own, most, &mut store, drawing);
+        most = most.saturating_sub(used);
         drawing.pages.push(page);
     }
+    (drawing.fonts, drawing.pictures) = (store.fonts, store.pictures);
 }
 
 /// The names of picture files that were read.
@@ -180,12 +275,23 @@ pub(crate) fn size(n: i64) -> Scaled {
     i32::try_from(n).unwrap_or(crate::arith::MAX_DIMEN)
 }
 
-impl Objects for PdfFile<'_> {
+/// A file that was read as a picture, with its number.
+struct Document<'a>(usize, &'a PdfFile<'a>);
+
+impl Objects for Document<'_> {
     fn value(&self, n: i32) -> Option<Value> {
-        self.object(n)
+        self.1.object(n)
     }
 
     fn data(&self, n: i32) -> Option<Vec<u8>> {
-        self.stream(n)
+        self.1.stream(n)
+    }
+
+    fn id(&self) -> usize {
+        self.0
+    }
+
+    fn stream(&self, n: i32) -> Option<(Vec<u8>, Option<String>)> {
+        self.1.packed_stream(n)
     }
 }
