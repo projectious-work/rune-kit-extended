@@ -1,0 +1,18 @@
+# Requirements of this package without a test, and why.
+
+["tally-and-lens@v1"]
+TAL-002 = "proof by demonstration: from which width on segments count as told apart is not said, and the chart does not report how many it draws"
+TAL-022 = "the magnifier is drawn in the picture; neither its place and size nor what counts as room for the readout can be read through the interface"
+
+["maps@v1"]
+MAP-015 = "proof by demonstration: where a name fits is not said as a measure, and the names on the map are drawn in the picture without a place in the interface"
+
+["excel-export@v1"]
+XLS-001 = "proof by inspection: that the library asks for no place and writes no file is a property of its source; the bytes themselves are tested with XLS-010 to XLS-020"
+
+["print-view@v1"]
+PRT-001 = "proof by inspection: that no printer, dialog or file is opened is a property of the source"
+PRT-042 = "proof by inspection: no document that the state accepts makes the drawing of a page fail, and a host cannot bring it about"
+
+["project-exchange@v1"]
+MPX-006 = "proof by inspection: that the library touches no file is a property of its source; text in and text out is tested with MPX-001"
