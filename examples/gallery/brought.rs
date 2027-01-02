@@ -18,7 +18,8 @@ use super::{
     formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
     patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
     shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tabled,
-    tables, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
+    tables, talks, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload,
+    works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -93,6 +94,7 @@ pub static COMPONENTS: Brought = Brought {
         g.inputs.fill(inputs::Inputs::new);
         g.entries.fill(entries::Entries::new);
         g.talk.fill(conversation::Talk::new);
+        g.talks.fill(talks::Talks::new);
         // The page of the phones shows the orders as cards and a chart.
         g.phones.fill(phones::Phones::new);
         g.parts.fill(parts::Parts::new);
@@ -101,6 +103,8 @@ pub static COMPONENTS: Brought = Brought {
     page: |g, cx, k, page, _| {
         Some(match page {
             Page::Conversation => conversation::page(g, k),
+            Page::Talks => talks::page(g, k, &mut Vec::new()),
+            Page::Questions => talks::questions(g, k, &mut Vec::new()),
             Page::Phones => phones::page(g, cx, k),
             _ => return None,
         })
@@ -121,6 +125,7 @@ pub static COMPONENTS: Brought = Brought {
     layers: |g, k| {
         let mut layers = patterns::palette(g, k);
         layers.extend(versions::question(g, k));
+        layers.extend(talks::layers(g, k));
         layers.extend(export::menus(g));
         layers
     },

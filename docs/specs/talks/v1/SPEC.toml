@@ -1,0 +1,58 @@
+slug = "talks"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-169"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The architecture names the two modules; this fills them."
+module = "Version 9 of the architecture adds the modules."
+network = "No network: the host sends and receives."
+data = "Messages stay in memory as long as the host keeps the state. Nothing is stored."
+process = true
+messages = "The library reports what the user wants; the host talks to its service."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A talk with its thread"
+caption = "The list, the open channel and a thread beside it. The data are invented."
+alt = "Three columns. On the left a list of channels and people with the numbers of unread messages. In the middle the channel Kassel with messages, files, a quote and a deleted message. On the right the thread of one message with a field to answer."
+file = "design/talk-light.png"
+
+[[view]]
+kind = "screen"
+title = "A name is suggested"
+caption = "Behind the sign @ the host suggests people."
+alt = "The field holds the letters Hi @a. Above it a list offers Ann Lee and all, with the first one chosen."
+file = "design/mention-light.png"
+
+[[view]]
+kind = "screen"
+title = "A talk on a phone"
+caption = "A phone shows the list or the talk, here in dark colors."
+alt = "The channel Kassel over the whole width of a phone. The last message was not sent; beside it stand the buttons Try again and Discard."
+file = "design/talk-phone-dark.png"
+
+[[view]]
+kind = "screen"
+title = "A question with its answers"
+caption = "The plain form for forums."
+alt = "A question with its votes, below it three answers. The first one has a green edge and the words Best answer. Each has arrows to vote and its number of votes."
+file = "design/question-light.png"
+
+[[view]]
+kind = "flow"
+title = "The way of a message"
+caption = "The host decides what a message is; the view shows it at once."
+alt = "The user sends. The view reports the message, and the host adds it as being sent. The service takes it, and the host replaces it with the sent one. If that fails, the message says so and the user can try again."
+file = "diagrams/message.toml"
