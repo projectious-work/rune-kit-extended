@@ -9,6 +9,8 @@ configuration.
 - Keep changes scoped to the requested task.
 - Preserve user changes unless explicitly asked to replace them.
 - Run the relevant project checks before committing when the task changes code.
+- Code for a frozen contract and its contract tests come from two separate sessions. If you write the
+  code, never read or change `contract_*` tests; see "Contract tests" in `CONTRIBUTING.md`.
 
 ## Runtime
 
