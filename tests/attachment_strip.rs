@@ -30,7 +30,7 @@ fn files() -> Vec<Attachment> {
         Attachment::new("c", "photo.jpg").state(failed),
         Attachment::new(
             "d",
-            "a-very-long-name-of-a-file-that-never-ends-in-one-line.docx",
+            "a-very-long-name-of-a-file-that-never-ends-in-one-line.pdf.exe",
         ),
     ]
 }
