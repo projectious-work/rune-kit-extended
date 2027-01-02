@@ -3,14 +3,14 @@
 ## In short
 
 This is the building plan of the library. It gets a place for marks on every view, an editor for LaTeX, commands from other programs, a
-mailbox, conversations, and an editor for rules. Nothing changes for an application that turns none of them on.
+mailbox, conversations, a designer for forms and an editor for rules. Nothing changes for an application that turns none of them on.
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
 | Marks, LaTeX, commands, mailbox, conversations, rules | No place in the plan | For each, a part that computes and one that draws |
-| Conditions in forms | Only together with tables | A part of their own |
+| Conditions in forms, a designer for forms | Conditions only together with tables | A part for each |
 | Commands from scripts and agents | No way in | A separate package opens the door; the library opens no connection |
 | Sound and gamepads for games | None | A separate package |
 | All other parts | As planned in version 8 | The same |
