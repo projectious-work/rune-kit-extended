@@ -27,9 +27,27 @@ impl Machine<'_> {
         }
     }
 
+    /// Notes a command in the log, as `\tracingcommands` asks for it.
+    pub fn trace_command(&mut self) -> Run<()> {
+        let mode = self.mode_text();
+        let what = self.meaning_text(&self.now, false);
+        let text = if self.traced == mode {
+            format!("{{{what}}}")
+        } else {
+            self.traced = mode;
+            format!("{{{mode}: {what}}}")
+        };
+        let text = self.printed(&text);
+        self.log_line(&text)?;
+        self.log("\n")
+    }
+
     fn execute(&mut self) -> Run<()> {
         if let Some(cs) = self.tok.as_control() {
             self.about = cs;
+        }
+        if self.values.int(at::TRACINGCOMMANDS) > 0 {
+            self.trace_command()?;
         }
         if self.is_math() {
             match self.now {

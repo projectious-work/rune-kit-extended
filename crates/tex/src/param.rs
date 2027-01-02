@@ -215,9 +215,11 @@ pub(crate) mod at {
     pub const SHOWBOXDEPTH: u32 = REGISTERS + 25;
     pub const HBADNESS: u32 = REGISTERS + 26;
     pub const VBADNESS: u32 = REGISTERS + 27;
+    pub const TRACINGMACROS: u32 = REGISTERS + 30;
     pub const TRACINGPAGES: u32 = REGISTERS + 33;
     pub const TRACINGOUTPUT: u32 = REGISTERS + 34;
     pub const TRACINGLOSTCHARS: u32 = REGISTERS + 35;
+    pub const TRACINGCOMMANDS: u32 = REGISTERS + 36;
     pub const UCHYPH: u32 = REGISTERS + 38;
     pub const OUTPUTPENALTY: u32 = REGISTERS + 39;
     pub const FLOATINGPENALTY: u32 = REGISTERS + 42;

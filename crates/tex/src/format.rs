@@ -490,6 +490,8 @@ impl Values {
         // The table holds its values in groups of 256.
         let names = r.names.next_multiple_of(256);
         take_table(&mut self.cs, names, r)?;
+        let first = crate::token::frozen::COUNT;
+        self.outer_known = (self.cs.cells()).any(|(cs, m)| cs >= first && m.is_outer());
         take_table(&mut self.ints, MOST_PLACES, r)?;
         take_table(&mut self.dimens, MOST_PLACES, r)?;
         take_table(&mut self.glues, MOST_PLACES, r)?;

@@ -4,6 +4,7 @@ use crate::engine::Machine;
 use crate::host::{Run, Stop};
 use crate::input::{LongState, Status};
 use crate::meaning::{Macro, Meaning};
+use crate::param::at;
 use crate::pdf;
 use crate::prim::{Prim, find_prim};
 use crate::regex::Regex;
@@ -36,6 +37,9 @@ impl Machine<'_> {
     }
 
     fn expand_now(&mut self) -> Run<()> {
+        if self.values.int(at::TRACINGCOMMANDS) > 1 && !matches!(self.now, Meaning::Macro(_)) {
+            self.trace_command()?;
+        }
         match self.now.clone() {
             Meaning::Macro(m) => self.call(&m),
             Meaning::Prim(p) if p.is_condition() => self.condition(p, false),
@@ -49,21 +53,23 @@ impl Machine<'_> {
         match prim {
             Prim::ExpandAfter => {
                 self.next()?;
-                let first = (self.tok, self.blocked);
+                let first = self.tok;
                 self.next()?;
                 if self.now.is_expandable() {
                     self.expand()?;
                 } else {
                     self.back_input()?;
                 }
-                (self.tok, self.blocked) = first;
+                self.tok = first;
                 self.back_input()
             }
             Prim::NoExpand => {
                 let status = std::mem::replace(&mut self.status, Status::Normal);
                 self.next()?;
                 self.status = status;
-                self.blocked = self.tok.as_control().is_some();
+                if self.tok.as_control().is_some() {
+                    return self.back_blocked(self.tok);
+                }
                 self.back_input()
             }
             Prim::CsName => {
@@ -439,8 +445,14 @@ impl Machine<'_> {
 
     /// Replaces a macro by its text.
     fn call(&mut self, m: &Rc<Macro>) -> Run<()> {
-        let arguments: Rc<[Tokens]> = if m.pattern.is_empty() {
-            Rc::from([])
+        let tracing = self.values.int(at::TRACINGMACROS) > 0;
+        if tracing {
+            let text = self.list_text(&[self.tok]) + &self.macro_text(m);
+            let text = self.printed(&text);
+            self.log_line(&format!("\n{text}\n"))?;
+        }
+        let arguments = if m.pattern.is_empty() {
+            None
         } else {
             let status = std::mem::replace(&mut self.status, Status::Matching);
             self.long = if m.long {
@@ -453,14 +465,22 @@ impl Machine<'_> {
             let found = self.arguments(m, name)?;
             self.status = status;
             match found {
-                Some(arguments) => Rc::from(arguments),
+                Some(arguments) => {
+                    if tracing {
+                        for (n, argument) in arguments.iter().enumerate() {
+                            let text = self.printed(&self.list_text(argument));
+                            self.log_line(&format!("#{}<-{text}\n", n + 1))?;
+                        }
+                    }
+                    Some(arguments)
+                }
                 None => return Ok(()),
             }
         };
         self.push_call(Rc::clone(&m.body), arguments)
     }
 
-    fn arguments(&mut self, m: &Macro, name: Cs) -> Run<Option<Vec<Tokens>>> {
+    fn arguments(&mut self, m: &Macro, name: Cs) -> Run<Option<Rc<[Tokens]>>> {
         let mut parts = m.pattern.split(|t| t.has_cat(cat::MATCH));
         for want in parts.next().unwrap_or(&[]) {
             self.next()?;
@@ -474,19 +494,22 @@ impl Machine<'_> {
                 self.braces = self.braces.wrapping_sub(1);
             }
         }
-        let mut arguments = Vec::new();
-        for end in parts {
+        let mut arguments: [Option<Tokens>; 9] = Default::default();
+        let mut count = 0;
+        for (end, place) in parts.zip(&mut arguments) {
             let argument = if end.is_empty() {
                 self.plain_argument(name)?
             } else {
                 self.argument_before(end, name)?
             };
             match argument {
-                Argument::Done(tokens) => arguments.push(tokens),
+                Argument::Done(tokens) => *place = Some(tokens),
                 Argument::Broken => return Ok(None),
             }
+            count += 1;
         }
-        Ok(Some(arguments))
+        let take = |i: usize| arguments[i].take().unwrap_or_default();
+        Ok(Some((0..count).map(take).collect()))
     }
 
     /// Whether the token is `\par` in an argument that must not hold it; reports it.
@@ -516,6 +539,19 @@ impl Machine<'_> {
     fn rest_of_group(&mut self, name: Cs, out: &mut Vec<Token>) -> Run<bool> {
         let mut depth = 1;
         while depth > 0 {
+            self.run_through(|token, _| {
+                if token.has_cat(cat::BEGIN) {
+                    depth += 1;
+                } else if token.has_cat(cat::END) {
+                    if depth == 1 {
+                        return false;
+                    }
+                    depth -= 1;
+                }
+                out.push(token);
+                true
+            });
+            self.check_length(out.len())?;
             self.next()?;
             if self.ends_early(name)? {
                 self.braces = self.braces.wrapping_sub(depth);
@@ -546,12 +582,15 @@ impl Machine<'_> {
                 return Ok(Argument::Broken);
             }
             if self.tok.has_cat(cat::BEGIN) {
-                let mut out = Vec::new();
+                let mut out = std::mem::take(&mut self.argument);
+                out.clear();
                 if !self.rest_of_group(name, &mut out)? {
                     return Ok(Argument::Broken);
                 }
                 out.pop();
-                return Ok(Argument::Done(out.into()));
+                let tokens = Rc::from(&out[..]);
+                self.argument = out;
+                return Ok(Argument::Done(tokens));
             }
             if self.tok.has_cat(cat::END) {
                 self.extra_end(name)?;
@@ -562,11 +601,21 @@ impl Machine<'_> {
     }
 
     fn argument_before(&mut self, end: &[Token], name: Cs) -> Run<Argument> {
-        let mut out: Vec<Token> = Vec::new();
+        let mut out = std::mem::take(&mut self.argument);
+        out.clear();
         // The end cannot begin within a group.
         let mut since = 0;
         let mut groups = 0_u32;
         loop {
+            self.run_through(|token, _| {
+                let plain = Some(&token) != end.last()
+                    && !token.has_cat(cat::BEGIN)
+                    && !token.has_cat(cat::END);
+                if plain {
+                    out.push(token);
+                }
+                plain
+            });
             self.next()?;
             let token = self.tok;
             if Some(&token) == end.last() {
@@ -581,7 +630,9 @@ impl Machine<'_> {
                         out.pop();
                         out.remove(0);
                     }
-                    return Ok(Argument::Done(out.into()));
+                    let tokens = Rc::from(&out[..]);
+                    self.argument = out;
+                    return Ok(Argument::Done(tokens));
                 }
             }
             if self.ends_early(name)? {

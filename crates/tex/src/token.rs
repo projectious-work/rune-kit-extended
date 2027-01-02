@@ -63,12 +63,21 @@ impl Token {
         Some((kind, char::from_u32(self.0 & 0x00FF_FFFF)?))
     }
 
+    /// Whether it is a name of the engine itself or the place of an argument.
+    pub fn is_special(self) -> bool {
+        if self.0 & CONTROL != 0 {
+            self.0 & !CONTROL < frozen::COUNT
+        } else {
+            self.0 >> 24 == cat::OUT_PARAM as u32
+        }
+    }
+
     pub fn is_other(self, sign: char) -> bool {
         self == Token::sign(cat::OTHER, sign)
     }
 
     pub fn has_cat(self, kind: u8) -> bool {
-        self.as_sign().is_some_and(|(k, _)| k == kind)
+        self.0 >> 24 == u32::from(kind)
     }
 }
 
@@ -110,23 +119,25 @@ pub(crate) enum Name {
 /// All names that were ever used.
 pub(crate) struct Names {
     pub list: Vec<Name>,
-    pub numbers: HashMap<Name, Cs>,
+    words: HashMap<Rc<str>, Cs>,
+    active: HashMap<char, Cs>,
 }
 
 impl Names {
     pub fn new() -> Names {
         let mut names = Names {
             list: Vec::new(),
-            numbers: HashMap::new(),
+            words: HashMap::new(),
+            active: HashMap::new(),
         };
         for n in 0..frozen::COUNT {
             names.list.push(Name::Frozen(n));
         }
         // The name without letters and `\par` are names that a document can write.
         for (cs, word) in [(frozen::NULL, ""), (frozen::PAR, "par")] {
-            let name = Name::Word(Rc::from(word));
-            names.list[cs.0 as usize] = name.clone();
-            names.numbers.insert(name, cs);
+            let word = Rc::<str>::from(word);
+            names.list[cs.0 as usize] = Name::Word(Rc::clone(&word));
+            names.words.insert(word, cs);
         }
         names
     }
@@ -137,43 +148,55 @@ impl Names {
         if list.len() >= CONTROL as usize || !list.starts_with(&fixed) {
             return None;
         }
-        let mut numbers = HashMap::with_capacity(list.len());
+        let mut words = HashMap::with_capacity(list.len());
+        let mut active = HashMap::new();
         for (n, name) in (0..).zip(&list) {
-            if matches!(name, Name::Word(_) | Name::Active(_)) {
-                numbers.insert(name.clone(), Cs(n));
+            match name {
+                Name::Word(word) => drop(words.insert(Rc::clone(word), Cs(n))),
+                Name::Active(sign) => drop(active.insert(*sign, Cs(n))),
+                Name::Frozen(_) | Name::Font(_) => {}
             }
         }
-        Some(Names { list, numbers })
+        Some(Names {
+            list,
+            words,
+            active,
+        })
     }
 
-    fn number(&mut self, name: Name) -> Cs {
-        if let Some(cs) = self.numbers.get(&name) {
-            return *cs;
-        }
+    fn add(&mut self, name: Name) -> Cs {
         let cs = Cs(u32::try_from(self.list.len()).unwrap_or(u32::MAX >> 1));
-        self.list.push(name.clone());
-        self.numbers.insert(name, cs);
+        self.list.push(name);
         cs
     }
 
     pub fn active(&mut self, sign: char) -> Cs {
-        self.number(Name::Active(sign))
+        if let Some(cs) = self.active.get(&sign) {
+            return *cs;
+        }
+        let cs = self.add(Name::Active(sign));
+        self.active.insert(sign, cs);
+        cs
     }
 
     pub fn word(&mut self, word: &str) -> Cs {
-        self.number(Name::Word(Rc::from(word)))
+        if let Some(cs) = self.words.get(word) {
+            return *cs;
+        }
+        let word = Rc::<str>::from(word);
+        let cs = self.add(Name::Word(Rc::clone(&word)));
+        self.words.insert(word, cs);
+        cs
     }
 
     /// A new name for a font.
     pub fn frozen(&mut self, word: &str) -> Cs {
-        let cs = Cs(u32::try_from(self.list.len()).unwrap_or(u32::MAX >> 1));
-        self.list.push(Name::Font(Rc::from(word)));
-        cs
+        self.add(Name::Font(Rc::from(word)))
     }
 
     /// The number of a word that was used before.
     pub fn find(&self, word: &str) -> Option<Cs> {
-        self.numbers.get(&Name::Word(Rc::from(word))).copied()
+        self.words.get(word).copied()
     }
 
     pub fn get(&self, cs: Cs) -> Option<&Name> {

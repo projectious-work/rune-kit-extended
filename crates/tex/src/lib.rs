@@ -134,7 +134,7 @@ pub fn run(host: &mut dyn Host, job: &Job) -> Outcome {
     );
     let text = |t: String| {
         if job.bytes {
-            String::from_utf8_lossy(&pdf::bytes_of(&t)).into_owned()
+            read_bytes(&pdf::bytes_of(&t))
         } else {
             t
         }
@@ -163,4 +163,14 @@ fn start(machine: &mut engine::Machine, job: &Job) -> Result<(), Stop> {
         Some(tokens) => machine.push_list(tokens),
         None => Ok(()),
     }
+}
+
+/// Bytes as text; those that are no UTF-8, such as the codes of letters in old fonts, one by one.
+fn read_bytes(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len());
+    for part in bytes.utf8_chunks() {
+        out.push_str(part.valid());
+        out.extend(part.invalid().iter().map(|b| char::from(*b)));
+    }
+    out
 }

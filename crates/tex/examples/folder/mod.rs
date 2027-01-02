@@ -50,6 +50,9 @@ pub fn run_file(file: &Path) -> std::io::Result<Outcome> {
         written: HashMap::new(),
     };
     let mut job = Job::new(&source);
+    // Large manuals need more than a host should allow without asking.
+    job.limits.steps = 20_000_000_000;
+    job.limits.output = 1 << 30;
     job.name = &name;
     job.clock = Clock {
         year: 2027,

@@ -27,6 +27,11 @@ impl<T: Clone> Table<T> {
             .map_or_else(|| (self.default)(index), |c| c.0.clone())
     }
 
+    /// The value, if its page was used.
+    pub fn value(&self, index: u32) -> Option<&T> {
+        self.cell(index).map(|c| &c.0)
+    }
+
     pub fn level(&self, index: u32) -> Level {
         self.cell(index).map_or(1, |c| c.1)
     }

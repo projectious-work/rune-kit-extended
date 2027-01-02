@@ -47,6 +47,11 @@ impl Machine<'_> {
         let status = std::mem::replace(&mut self.status, Status::Skipping);
         let mut depth = 0_u32;
         let found = loop {
+            self.run_through(|token, values| {
+                token
+                    .as_control()
+                    .is_none_or(|cs| !values.is_of_condition(cs))
+            });
             self.next()?;
             let Meaning::Prim(p) = self.now else {
                 continue;

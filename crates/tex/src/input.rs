@@ -1,6 +1,6 @@
 //! Reads the next token, from a file or from a list of tokens.
 
-use crate::engine::Machine;
+use crate::engine::{Machine, Values};
 use crate::host::{Run, Stop};
 use crate::meaning::Meaning;
 use crate::param::at;
@@ -57,8 +57,8 @@ pub(crate) struct File {
 pub(crate) struct List {
     tokens: Tokens,
     at: usize,
-    /// The arguments, if it is the text of a macro.
-    arguments: Rc<[Tokens]>,
+    /// The arguments, if it is the text of a macro that has some.
+    arguments: Option<Rc<[Tokens]>>,
     role: Use,
 }
 
@@ -74,8 +74,12 @@ pub(crate) enum Use {
 }
 
 pub(crate) enum Source {
-    File(File),
+    File(Box<File>),
     List(List),
+    /// One token that was put back.
+    One(Token),
+    /// One token after `\noexpand`.
+    Blocked(Token),
 }
 
 /// The files and lists that are being read, each from within the one before.
@@ -88,7 +92,7 @@ impl Input {
     /// The file that is being read.
     pub fn file(&self) -> Option<&File> {
         self.sources.iter().rev().find_map(|s| match s {
-            Source::File(f) if f.real => Some(f),
+            Source::File(f) if f.real => Some(&**f),
             _ => None,
         })
     }
@@ -100,7 +104,7 @@ impl Input {
                 Source::List(l) if l.at < l.tokens.len() => return false,
                 Source::List(l) if l.role == Use::After => return true,
                 Source::List(_) => {}
-                Source::File(_) => return false,
+                Source::File(_) | Source::One(_) | Source::Blocked(_) => return false,
             }
         }
         false
@@ -108,8 +112,8 @@ impl Input {
 
     pub fn file_mut(&mut self) -> Option<&mut File> {
         self.sources.iter_mut().rev().find_map(|s| match s {
-            Source::File(f) => Some(f),
-            Source::List(_) => None,
+            Source::File(f) => Some(&mut **f),
+            _ => None,
         })
     }
 }
@@ -174,15 +178,15 @@ fn shorten(line: &mut Vec<char>, at: usize) -> bool {
 
 impl Machine<'_> {
     pub fn push_list(&mut self, tokens: Tokens) -> Run<()> {
-        self.push_list_as(tokens, Rc::from([]), Use::Plain, false)
+        self.push_list_as(tokens, None, Use::Plain, false)
     }
 
     /// A list whose end matters.
     pub fn push_use(&mut self, tokens: Tokens, role: Use) -> Run<()> {
-        self.push_list_as(tokens, Rc::from([]), role, false)
+        self.push_list_as(tokens, None, role, false)
     }
 
-    pub fn push_call(&mut self, tokens: Tokens, arguments: Rc<[Tokens]>) -> Run<()> {
+    pub fn push_call(&mut self, tokens: Tokens, arguments: Option<Rc<[Tokens]>>) -> Run<()> {
         self.push_list_as(tokens, arguments, Use::Plain, true)
     }
 
@@ -206,10 +210,20 @@ impl Machine<'_> {
     fn push_list_as(
         &mut self,
         tokens: Tokens,
-        arguments: Rc<[Tokens]>,
+        arguments: Option<Rc<[Tokens]>>,
         role: Use,
         drop: bool,
     ) -> Run<()> {
+        let list = List {
+            tokens,
+            at: 0,
+            arguments,
+            role,
+        };
+        self.push_source(Source::List(list), drop)
+    }
+
+    fn push_source(&mut self, source: Source, drop: bool) -> Run<()> {
         // A list that is read to its end goes first, so that a macro may end with itself.
         while let Some(Source::List(l)) = self.input.sources.last() {
             let keep = l.role == Use::After || (l.role == Use::Before && !drop);
@@ -221,13 +235,7 @@ impl Machine<'_> {
         if self.input.sources.len() >= self.limits.depth {
             return Err(Stop::Limit("lists in each other"));
         }
-        let list = List {
-            tokens,
-            at: 0,
-            arguments,
-            role,
-        };
-        self.input.sources.push(Source::List(list));
+        self.input.sources.push(source);
         Ok(())
     }
 
@@ -239,7 +247,12 @@ impl Machine<'_> {
 
     /// Puts a token back, so that it is read next.
     pub fn back(&mut self, token: Token) -> Run<()> {
-        self.push_call(Rc::from([token]), Rc::from([]))
+        self.push_source(Source::One(token), true)
+    }
+
+    /// Puts a token back that is not to be expanded when it is read next.
+    pub fn back_blocked(&mut self, token: Token) -> Run<()> {
+        self.push_source(Source::Blocked(token), false)
     }
 
     /// Puts a token that was read back, as if it had not been.
@@ -255,9 +268,7 @@ impl Machine<'_> {
 
     /// Puts the token that was read last back.
     pub fn back_input(&mut self) -> Run<()> {
-        if self.blocked {
-            return self.push_list(Rc::from([Token::control(frozen::DONT_EXPAND), self.tok]));
-        }
+        // As in TeX, `\noexpand` holds for one look at the token only.
         self.unread(self.tok)
     }
 
@@ -265,7 +276,7 @@ impl Machine<'_> {
         if self.input.sources.len() >= self.limits.depth {
             return Err(Stop::Limit("files in each other"));
         }
-        let mut file = File {
+        let mut file = Box::new(File {
             bytes: real && self.bytes,
             content: Rc::from(content),
             at: 0,
@@ -277,7 +288,7 @@ impl Machine<'_> {
             single,
             ends: false,
             eof_seen: false,
-        };
+        });
         if single {
             file.line = decode(&file.content, file.bytes);
             file.at = file.content.len();
@@ -304,27 +315,31 @@ impl Machine<'_> {
                         return Ok(());
                     }
                 }
+                Some(Source::One(token)) => {
+                    let token = *token;
+                    self.input.sources.pop();
+                    return self.take(token);
+                }
+                Some(Source::Blocked(token)) => {
+                    let token = *token;
+                    self.input.sources.pop();
+                    self.take(token)?;
+                    if self.now.is_expandable() {
+                        self.now = Meaning::Prim(Prim::Relax);
+                        self.blocked = true;
+                    }
+                    return Ok(());
+                }
                 Some(Source::List(list)) => {
                     let Some(token) = list.tokens.get(list.at).copied() else {
                         self.end_list()?;
                         continue;
                     };
                     list.at += 1;
-                    if token == Token::control(frozen::DONT_EXPAND) {
-                        let Some(next) = list.tokens.get(list.at).copied() else {
-                            continue;
-                        };
-                        list.at += 1;
-                        self.take(next)?;
-                        if self.now.is_expandable() {
-                            self.now = Meaning::Prim(Prim::Relax);
-                            self.blocked = true;
-                        }
-                        return Ok(());
-                    }
                     if let Some((cat::OUT_PARAM, n)) = token.as_sign() {
                         let index = (n as usize).wrapping_sub(1);
-                        if let Some(argument) = list.arguments.get(index).cloned() {
+                        if let Some(argument) = list.arguments.as_ref().and_then(|a| a.get(index)) {
+                            let argument = Rc::clone(argument);
                             self.push_list(argument)?;
                         }
                         continue;
@@ -333,6 +348,34 @@ impl Machine<'_> {
                 }
             }
         }
+    }
+
+    /// Skips what the list that is being read says plainly, without looking at each token's
+    /// meaning twice, and hands each token to `each`, which ends it with false. Everything that
+    /// needs more care is left for [`Machine::next`]: names of the engine itself, places of
+    /// arguments, outer macros and the cells of tables.
+    pub fn run_through(&mut self, mut each: impl FnMut(Token, &Values) -> bool) {
+        let Some(Source::List(list)) = self.input.sources.last_mut() else {
+            return;
+        };
+        if self.values.outer_known {
+            return;
+        }
+        let start = list.at;
+        let room = usize::try_from(self.limits.steps - self.steps).unwrap_or(usize::MAX);
+        let rest = list.tokens.get(start..).unwrap_or_default();
+        for token in rest.iter().take(room) {
+            if self.braces == 0 || token.is_special() || !each(*token, &self.values) {
+                break;
+            }
+            list.at += 1;
+            if token.has_cat(cat::BEGIN) {
+                self.braces = self.braces.wrapping_add(1);
+            } else if token.has_cat(cat::END) {
+                self.braces = self.braces.wrapping_sub(1);
+            }
+        }
+        self.steps += (list.at - start) as u64;
     }
 
     fn take(&mut self, token: Token) -> Run<()> {

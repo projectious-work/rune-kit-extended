@@ -131,8 +131,11 @@ pub(crate) struct Values {
     pub boxes: Table<Option<Rc<BoxNode>>>,
     /// `\parshape`, then the four lists of penalties.
     pub shapes: Table<Option<Shape>>,
-    pub saved: Vec<Saved>,
+    saved: Vec<Saved>,
     pub level: Level,
+    /// Whether an outer macro was ever defined. Without one, tokens need no look at what they
+    /// stand for while they are only collected.
+    pub outer_known: bool,
 }
 
 /// Sets a value, and keeps the one before if the group has to put it back.
@@ -185,11 +188,20 @@ impl Values {
             shapes: Table::new(|_| None),
             saved: Vec::new(),
             level: 1,
+            outer_known: false,
         }
     }
 
     pub fn cs(&self, cs: Cs) -> Meaning {
         self.cs.get(cs.0)
+    }
+
+    /// Whether the name begins a condition or ends a part of one.
+    pub fn is_of_condition(&self, cs: Cs) -> bool {
+        let Some(Meaning::Prim(p)) = self.cs.value(cs.0) else {
+            return false;
+        };
+        p.is_condition() || matches!(p, Prim::Fi | Prim::Else | Prim::Or)
     }
 
     pub fn int(&self, index: u32) -> i32 {
@@ -227,6 +239,7 @@ impl Values {
     }
 
     pub fn set_cs(&mut self, cs: Cs, meaning: Meaning, global: bool) {
+        self.outer_known |= meaning.is_outer();
         let change_to = (cs.0, meaning);
         change(
             &mut self.cs,
@@ -465,6 +478,10 @@ pub(crate) struct Machine<'h> {
     /// The control sequence that is being defined or called, for messages.
     pub about: Cs,
     pub conditions: Vec<Condition>,
+    /// Room for the argument that is being read.
+    pub argument: Vec<Token>,
+    /// The mode that `\tracingcommands` named last.
+    pub traced: &'static str,
     /// How many macros and commands are being expanded in each other.
     pub nested: usize,
     pub after_assignment: Option<Token>,
@@ -538,6 +555,8 @@ impl<'h> Machine<'h> {
             about: frozen::NULL,
             conditions: Vec::new(),
             nested: 0,
+            argument: Vec::new(),
+            traced: "",
             after_assignment: None,
             cur: List::new(Mode::Vertical, false, 0),
             outer: Vec::new(),
@@ -676,6 +695,8 @@ impl<'h> Machine<'h> {
             protected: false,
         }));
         self.values.set_cs(frozen::END_WRITE, end, true);
+        // The names of the engine itself are looked at in any case.
+        self.values.outer_known = false;
     }
 
     /// Counts a step, so that no document runs for ever.

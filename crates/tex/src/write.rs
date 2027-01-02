@@ -50,6 +50,9 @@ impl Machine<'_> {
         let newline = self.values.int(at::NEWLINECHAR);
         if i64::from(u32::from(sign)) == i64::from(newline) {
             out.push('\n');
+        } else if self.bytes && matches!(sign, '\t' | '\n' | '\u{B}') {
+            // pdfTeX takes these three as they are when it runs LaTeX.
+            out.push(sign);
         } else {
             push_visible(sign, out);
         }

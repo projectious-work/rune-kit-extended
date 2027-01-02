@@ -26,7 +26,7 @@ const CLOCK: Clock = Clock {
     minutes: 720,
 };
 
-fn start(source: &str, job: &str, limits: Limits) -> Outcome {
+fn start(source: &str, name: &str, limits: Limits) -> Outcome {
     let all: [(&str, &[u8]); 14] = [
         ("cases-sub.tex", include_bytes!("cases/cases-sub.tex")),
         ("cmr10.tfm", include_bytes!("cases/cmr10.tfm")),
@@ -48,14 +48,10 @@ fn start(source: &str, job: &str, limits: Limits) -> Outcome {
     ];
     let files = all.map(|(name, content)| (name.to_string(), content.to_vec()));
     let mut files = Files(HashMap::from(files));
-    let job = Job {
-        source: source.as_bytes(),
-        name: job,
-        clock: CLOCK,
-        limits,
-        bytes: false,
-        format: None,
-    };
+    let mut job = Job::new(source.as_bytes());
+    job.name = name;
+    job.clock = CLOCK;
+    job.limits = limits;
     run(&mut files, &job)
 }
 
@@ -206,17 +202,11 @@ fn broken_text_does_not_stop_the_program() {
     }
     start("^^", "hats", small());
     start("\\", "slash", small());
-    run(
-        &mut Files(HashMap::new()),
-        &Job {
-            source: &[b'\\', 0xFF, 0xC3, b'\n', 0x80],
-            name: "bytes",
-            clock: CLOCK,
-            limits: small(),
-            bytes: false,
-            format: None,
-        },
-    );
+    let mut job = Job::new(&[b'\\', 0xFF, 0xC3, b'\n', 0x80]);
+    job.name = "bytes";
+    job.clock = CLOCK;
+    job.limits = small();
+    run(&mut Files(HashMap::new()), &job);
 }
 
 fn start_with(source: &str, format: Option<&[u8]>) -> Outcome {
@@ -224,14 +214,11 @@ fn start_with(source: &str, format: Option<&[u8]>) -> Outcome {
         "cmr10.tfm".to_string(),
         include_bytes!("cases/cmr10.tfm").to_vec(),
     )]));
-    let job = Job {
-        source: source.as_bytes(),
-        name: "stored",
-        clock: CLOCK,
-        limits: small(),
-        bytes: false,
-        format,
-    };
+    let mut job = Job::new(source.as_bytes());
+    job.name = "stored";
+    job.clock = CLOCK;
+    job.limits = small();
+    job.format = format;
     run(&mut files, &job)
 }
 

@@ -44,6 +44,21 @@ impl Machine<'_> {
         let mut out = Vec::new();
         let mut depth = 1_u32;
         loop {
+            self.run_through(|token, _| {
+                if token.has_cat(cat::PARAM) || (expanded && token.as_control().is_some()) {
+                    return false;
+                }
+                if token.has_cat(cat::BEGIN) {
+                    depth += 1;
+                } else if token.has_cat(cat::END) {
+                    if depth == 1 {
+                        return false;
+                    }
+                    depth -= 1;
+                }
+                out.push(token);
+                true
+            });
             if expanded {
                 self.next_for_body(&mut out)?;
             } else {
