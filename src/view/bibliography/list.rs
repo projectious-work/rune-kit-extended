@@ -1,5 +1,6 @@
 //! The list of the works, with the ways back to the text.
 
+use crate::view::tokens::Readable;
 use rune::{El, LiveRegion, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Markdown, MissingImage};
 
@@ -18,6 +19,7 @@ const MISSING: usize = 20;
 
 pub(super) fn quiet(kit: &Kit, words: impl Into<String>) -> El {
     text(words.into())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
 }
@@ -50,6 +52,7 @@ pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, kit: &Kit) -> Option<El> {
     let layout = measures(kit);
     let roles = text_roles(kit);
     let title = text(messages.title.clone())
+        .readable(kit)
         .role("heading")
         .level(2)
         .font(roles.style(roles.h3))
@@ -92,6 +95,7 @@ pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, kit: &Kit) -> Option<El> {
         }
         let names = brief(names.join(", "));
         text(fill(&messages.missing, &[("names", &names)]))
+            .readable(kit)
             .key(format!("{}/missing", state.key()))
             .role("status")
             .font(caption(kit))
@@ -183,6 +187,7 @@ fn work<S: 'static>(
         let width = longest as f32 * document_style(kit).body_text_style().size * MARK;
         row().w(width).justify_end().child(
             text(sign)
+                .readable(kit)
                 .font(document_style(kit).body_text_style())
                 .color(kit.c.text_muted)
                 .single_line(),

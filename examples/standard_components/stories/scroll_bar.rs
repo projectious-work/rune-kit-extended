@@ -46,7 +46,7 @@ pub(crate) fn scroll_bar_xy(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .radius(k.radius.sm)
             .fill(if r % 2 == 0 { k.c.layer_02 } else { k.c.layer_01 })
             .children((0..6).map(|c| {
-                text(format!("r{:02} · col {} · payload_{}_{}", r + 1, c + 1, r, c))
+                text(format!("r{:02} · col {} · payload_{}_{}", r + 1, c + 1, r, c)).selectable(true).selection_color(k.selection())
                     .key(format!("cell-{r}-{c}"))
                     .font(k.ty.mono)
                     .color(if c == 0 { k.c.text_base } else { k.c.text_muted })
@@ -120,8 +120,8 @@ pub(crate) fn scroll_feed_with(k: &Kit, rows: usize, tail: Option<f32>, style: S
                         .center_y()
                         .justify_between()
                         .radius(k.radius.sm)
-                        .child(text(format!("Build step {:02}", i + 1)).font(k.ty.ui_compact).color(k.c.text_base))
-                        .child(text(format!("{} ms", 12 + i * 7)).font(k.ty.small).color(k.c.text_muted))
+                        .child(text(format!("Build step {:02}", i + 1)).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base))
+                        .child(text(format!("{} ms", 12 + i * 7)).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted))
                 }))
                 .children(tail.map(|h| el().key("tail").w_full().h(h)))
                 .scroll_bar_styled(style),

@@ -4,6 +4,7 @@ use crate::model::base::Id;
 
 /// How a resource does. The order is the one in which an operator wants to see them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ResourceStatus {
     /// It does not work.
     Failed,

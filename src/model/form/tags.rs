@@ -16,6 +16,7 @@ pub struct TagRules {
 
 /// Why a part was not added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagRefusal {
     /// It is a tag already; case is ignored.
     Duplicate,

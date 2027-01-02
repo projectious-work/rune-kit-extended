@@ -5,7 +5,7 @@ use rune_kit_extended::rune_kit::*;
 
 /// The stories' `font-size: 12px; color: var(--text-weak)` labels (line height inherited).
 pub(super) fn caption(k: &Kit, label: &str) -> El {
-    text(label).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.text_weak)
+    text(label).selectable(true).selection_color(k.selection()).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.text_weak)
 }
 
 /// `display: flex; gap; align-items: center; flex-wrap: wrap`.

@@ -1,5 +1,6 @@
 //! Loading again by pulling the content down.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, ScrollPos, ScrollSource, Tx, col, icon, row, text};
@@ -116,6 +117,7 @@ fn hint(kit: &Kit, sign: El, words: &str) -> El {
         .child(sign)
         .child(
             text(words.to_owned())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted),
         )

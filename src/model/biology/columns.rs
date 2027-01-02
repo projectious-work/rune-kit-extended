@@ -5,6 +5,7 @@ use super::{Molecule, ResidueClass};
 
 /// By what an alignment is colored.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Shading {
     /// Residues that are as in most of the sequences.
     #[default]
@@ -29,6 +30,7 @@ impl Shading {
 
 /// How one residue is colored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Shade {
     /// Not at all.
     Plain,

@@ -22,6 +22,7 @@ pub enum Part {
 
 /// One change of a plan, with the old value and the new one (`GED-001`).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PlanChange {
     /// A task is moved or resized.
     Time {

@@ -29,7 +29,7 @@ pub(super) fn popup_list_composer(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
             .leading(rune::icon(glyph, 14.0).color(k.c.icon_muted))
             .disabled(disabled);
         if !hint.is_empty() {
-            item = item.trailing(text(hint).font(k.ty.small_medium).color(k.c.text_faint));
+            item = item.trailing(text(hint).selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_faint));
         }
         item
     });
@@ -94,8 +94,8 @@ pub(super) fn motion_focus_modal(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         row().w_full().gap(16.0).center_y()
             .child(row().size(40.0, 40.0).center().radius(k.radius.md).fill(k.c.layer_02).child(mark))
             .child(col().w(0.0).grow(1.0).gap(2.0)
-                .child(text(name.to_owned()).font(k.ty.body_medium).color(k.c.text_strong))
-                .child(text(about.to_owned()).font(k.ty.text_small).color(k.c.text_muted).wrap()))
+                .child(text(name.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.body_medium).color(k.c.text_strong))
+                .child(text(about.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.text_small).color(k.c.text_muted).wrap()))
     };
     let body = col().w_full().gap(16.0)
         .child(line(Spinner::new().build(k).key("spinner"), "Loading projects", "The spinner turns while the time is unknown."))
@@ -122,7 +122,7 @@ pub(super) fn motion_stagger_list(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let stagger = Stagger::new(0.05);
     let rows = ROWS.iter().enumerate().filter(|_| s.is("rows")).map(|(i, label)| {
         row().key(*label).w(240.0).h(36.0).px(12.0).center_y().fill(k.c.surface_base).radius(k.radius.md)
-            .child(text(*label).font(k.ty.ui).color(k.c.text_base))
+            .child(text(*label).selectable(true).selection_color(k.selection()).font(k.ty.ui).color(k.c.text_base))
             .transition(Transition::offset(0.0, 12.0).combined(Transition::opacity()))
             .enter_delay(stagger.delay(i, ROWS.len()))
     });

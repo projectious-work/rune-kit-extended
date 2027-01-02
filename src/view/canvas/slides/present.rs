@@ -1,5 +1,6 @@
 //! `Presentation`: one frame after the other over the whole window.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -326,12 +327,14 @@ impl<'a, S: 'static> Presentation<'a, S> {
         let roles = text_roles(kit);
         let heading = |words: &String| {
             text(words.clone())
+                .readable(kit)
                 .role("heading")
                 .font(overline(kit))
                 .color(kit.c.text_muted)
         };
         let quiet = |words: &String| {
             text(words.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap()
@@ -342,6 +345,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
             quiet(&messages.no_notes)
         } else {
             text(texts.text(notes.to_owned()))
+                .readable(kit)
                 .font(roles.style(roles.body_large))
                 .color(kit.c.text_base)
                 .wrap()
@@ -407,6 +411,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
         let number = messages.at(&messages.place, place.at.min(count), count, "");
         let name = place.here().filter(|_| named).map(|slide| {
             text(brief(messages.slide(&slide.name, place.at)))
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .truncate()
@@ -429,6 +434,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
             .gap(layout.space.related)
             .child(
                 text(number)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line(),

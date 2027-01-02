@@ -1,5 +1,6 @@
 //! The fields of two compared records.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -9,7 +10,7 @@ use rune_kit::Kit;
 use crate::model::base::effort::Room;
 use crate::model::form::{ComparedField, FieldDifference};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{PatternTokens, caption, measures};
+use crate::view::tokens::{PatternTokens, caption, measures, whole_copy};
 
 /// The three columns of one line: the name of the field and the two values. In a narrow width
 /// (`stacked`) the values stand below the name.
@@ -24,6 +25,7 @@ fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
             .gap(layout.space.related)
             .children(values);
         return col()
+            .selection_group(true)
             .w_full()
             .gap(layout.space.hairline)
             .px(layout.space.related)
@@ -36,6 +38,7 @@ fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
         .min_w(0.0)
         .children(name);
     row()
+        .selection_group(true)
         .w_full()
         .items_start()
         .gap(layout.space.group)
@@ -48,6 +51,7 @@ fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
 pub(super) fn head(kit: &Kit, messages: &Messages, stacked: bool) -> El {
     let word = |word: &str| {
         text(word.to_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap()
@@ -119,9 +123,11 @@ pub(super) fn field_row(
         } else {
             kit.c.text_base
         };
-        let words = text(room.text(or_none(value)))
+        let words = whole_copy(or_none(value), |words| room.text(words))
             .font(kit.ty.body)
             .color(ink)
+            .selectable(true)
+            .selection_color(kit.selection())
             .wrap()
             .self_stretch();
         let boxed = col()
@@ -134,14 +140,17 @@ pub(super) fn field_row(
     let label = col()
         .gap(layout.space.hairline)
         .child(
-            text(room.text(field.label.clone()))
+            whole_copy(field.label.clone(), |words| room.text(words))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
+                .selectable(true)
+                .selection_color(kit.selection())
                 .wrap()
                 .self_stretch(),
         )
         .child(
             text(state.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap()

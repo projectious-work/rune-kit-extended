@@ -1,6 +1,7 @@
 //! `PropertyInspector`: the settings of a [`PropertySheet`] in groups that fold
 //! (`property-inspector`).
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -27,6 +28,7 @@ use crate::view::tokens::{Measures, PatternTokens, caption, measures};
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PropertyInspectorEvent {
     /// Edited or reset settings. The host applies it with [`PropertySheet::apply`] or not at all,
     /// and keeps it to undo it with [`PropertyChange::inverse`].
@@ -456,6 +458,7 @@ impl<S: 'static> Draw<'_, S> {
         let heading = if searching {
             // A search shows its matches, so the group cannot fold.
             text(label.to_string())
+                .readable(self.kit)
                 .key(key.clone())
                 .role("heading")
                 .font(self.kit.ty.ui_medium)
@@ -517,6 +520,8 @@ impl<S: 'static> Draw<'_, S> {
             .key(key)
             .font(caption(self.kit))
             .color(self.kit.c.text_muted)
+            .selectable(true)
+            .selection_color(self.kit.selection())
     }
 
     fn shown<'b>(&'b self, setting: &'b Setting) -> Shown<'b> {
@@ -598,6 +603,8 @@ impl<S: 'static> Draw<'_, S> {
                 .role("status")
                 .font(caption(self.kit))
                 .color(self.kit.c.danger.fg)
+                .selectable(true)
+                .selection_color(self.kit.selection())
                 .wrap()
                 .w_full();
             body = body.child(line);
@@ -633,6 +640,7 @@ impl<S: 'static> Draw<'_, S> {
             self.kit.ty.ui
         };
         let name = text(label.clone())
+            .readable(self.kit)
             .font(font)
             .color(self.kit.c.text_base)
             .wrap()

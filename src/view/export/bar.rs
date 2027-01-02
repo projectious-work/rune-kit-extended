@@ -1,5 +1,6 @@
 //! The buttons that ask for a file.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, row, text};
 use rune_kit::{Button, ControlSize, Kit};
 
@@ -105,6 +106,7 @@ impl<'a> ExportBar<'a> {
         let messages = kit.ext::<ExportMessages>();
         let quiet = |words: &str| {
             text(words.to_owned())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line()

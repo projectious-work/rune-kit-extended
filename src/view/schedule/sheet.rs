@@ -1,6 +1,7 @@
 //! The form of an appointment: what it is, when, how it repeats and who comes (`APE-020` to
 //! `APE-028`).
 
+use crate::view::tokens::Readable;
 use std::collections::{HashMap, HashSet};
 
 use rune::{El, TextEdit, Tx, TxHandler, col, el, row, text};
@@ -16,7 +17,7 @@ use super::menu::{REMINDERS, busy_text, covering, date_field};
 use super::over::{Then, from_field, to_field};
 use super::state::ScheduleState;
 use super::words::MINUTE_MS;
-use crate::model::base::effort::{Room, brief};
+use crate::model::base::effort::{self, Room, brief};
 use crate::model::schedule::{
     Answer, Appointment, Busy, Guest, OccurrenceId, Repeat, Rule, Scope, When,
 };
@@ -409,6 +410,7 @@ impl<S: 'static> Form<'_, S> {
 
     fn quiet(&self, value: String) -> El {
         text(value)
+            .readable(self.kit)
             .font(caption(self.kit))
             .color(self.kit.c.text_muted)
             .wrap()
@@ -509,7 +511,7 @@ impl<S: 'static> Form<'_, S> {
         };
         let shown: Vec<_> = options
             .iter()
-            .map(|(id, name)| SelectOption::new(id.clone(), name.clone()))
+            .map(|(id, name)| SelectOption::new(id.clone(), effort::name(name)))
             .collect();
         let get_mut = self.link.get_mut;
         let at = list as usize;
@@ -644,6 +646,7 @@ impl<S: 'static> Form<'_, S> {
             let zone = sheet.zone.name().unwrap_or("UTC");
             out = out.child(
                 text(fill(&own.zone_of, &[("zone", zone)]))
+                    .readable(self.kit)
                     .font(caption(self.kit))
                     .color(self.kit.c.text_muted)
                     .wrap(),
@@ -690,6 +693,7 @@ impl<S: 'static> Form<'_, S> {
             refused.map(|reason| fill(&own.refused, &[("reason", &brief(reason.clone()))]));
         let said = said.cloned().or(refused).map(|said| {
             text(said)
+                .readable(self.kit)
                 .key(self.key("fault"))
                 .role("alert")
                 .font(caption(self.kit))

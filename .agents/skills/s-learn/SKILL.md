@@ -1,6 +1,6 @@
 ---
 name: s-learn
-description: Learning run over finished sessions and pull requests: proposes checks, skill pitfalls, or notes against recurring mistakes. Not for one failing check, one retrospective, or evaluating an agent (s-agent-building).
+description: Learning run over finished sessions and pull requests: proposes checks, skill pitfalls, or notes against recurring mistakes. Not for one failing check or evaluating an agent (s-agent-building).
 ---
 
 # s-learn
@@ -40,6 +40,12 @@ carries these rules.
   - failed checks and repeated repair attempts (`BUD-021`);
   - reverted changes and repeated review findings; and
   - limits that were reached (`BUD-024`, `BUD-025`).
+- **AUS-046** Read also the report of `standards.py adherence`, if there are records. In the
+  sessions, count loaded skills, opened skill files, and standards that were opened
+  directly, because the last often leave no line (`AUS-043`). Say how many sessions were
+  read. A cause that comes back leads to a proposal only if the gap did harm,
+  for example a broken rule. For a description that did not fit, the proposal is a better
+  description.
 - **AUS-036** Group the finds by cause, not by symptom. Count for each cause the
   sessions and the separate events. A session and its pull requests count once. One
   event that stops several sessions, such as a broken target branch, is one event. A

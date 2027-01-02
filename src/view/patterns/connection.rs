@@ -8,6 +8,7 @@ use crate::view::messages::Messages;
 
 /// The connection as the host knows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConnectionState {
     /// The host reaches its server.
     Online,

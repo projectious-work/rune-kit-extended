@@ -374,6 +374,7 @@ impl<S: 'static> Docking<'_, S> {
             .justify_end()
             .radius(m.shape.small)
             .role("button")
+            .selection_enabled(false)
             .focusable(true)
             .label(fill(&messages.docking_resize, &[("title", title)]))
             .help(messages.docking_resize_hint.clone())

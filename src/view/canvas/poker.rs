@@ -4,6 +4,7 @@
 mod draw;
 mod result;
 
+use crate::view::tokens::Readable;
 use rune::{El, LiveRegion, ScrollSpec, TextEdit, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, glyphs};
 
@@ -336,6 +337,7 @@ pub(super) fn invitation<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &
         .label(words.decline.clone());
     let roles = text_roles(kit);
     let line = text(ask)
+        .readable(kit)
         .role("status")
         .font(roles.style(roles.body))
         .color(kit.c.text_base)

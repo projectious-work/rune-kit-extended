@@ -1,6 +1,7 @@
 //! What a board looks like: a column, its header and a card. Built from a `Kit` and plain values,
 //! so that the stories draw the same parts.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -161,6 +162,7 @@ pub(super) fn header(
         .a11y_hidden()
         .child(
             text(effort::name(&column.title))
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .single_line()
@@ -174,7 +176,13 @@ pub(super) fn header(
                 .gap(layout.space.control)
                 .children(lock)
                 .children(sign)
-                .child(text(said).font(caption(kit)).color(ink).single_line()),
+                .child(
+                    text(said)
+                        .readable(kit)
+                        .font(caption(kit))
+                        .color(ink)
+                        .single_line(),
+                ),
         )
 }
 
@@ -217,6 +225,7 @@ pub(super) fn slot(kit: &Kit, marked: bool) -> El {
 /// What a column says when it has no card.
 pub(super) fn no_cards(kit: &Kit, messages: &Messages) -> El {
     text(messages.kanban_no_cards.clone())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .px(measures(kit).space.control)
@@ -258,6 +267,7 @@ fn tags(kit: &Kit, labels: &[String]) -> El {
             .min_w(0.0)
             .child(
                 text(effort::name(label))
+                    .readable(kit)
                     .font(style)
                     .color(kit.c.text_muted)
                     .single_line()
@@ -300,6 +310,7 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         .collect();
     let line = |value: String, color| {
         let line = text(effort::name(&value))
+            .readable(kit)
             .font(caption(kit))
             .color(color)
             .single_line();
@@ -330,6 +341,7 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         .focus_selected(marks.selected)
         .child(
             text(effort::name(&card.title))
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap()

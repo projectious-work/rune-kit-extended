@@ -7,7 +7,7 @@
 use std::time::{Duration, Instant};
 
 use rune_kit_extended::model::chords::{Chord, Fingering, MOST_BYTES, Naming, Song, Tab, Tuning};
-use rune_kit_extended::rune::{Cx, El, Env, Runtime, Tx, col, row};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Runtime, Tx, col, row};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::chords::{
     ChordDiagram, SongEvent, SongState, SongView, TabState, TabView,
@@ -292,6 +292,49 @@ fn crd033_hostile_texts_do_not_hold_the_window() {
 }
 
 #[cfg(feature = "export")]
+/// The application under its key with all texts of its song copied.
+fn copied(key: &str, text: &str) -> String {
+    let mut app = empty();
+    let song = Song::parse(text, Naming::English).unwrap();
+    app.song = Some(SongState::new(key, song));
+    let mut rt = open(app, (900.0, 1400.0));
+    let all = rt.elements();
+    let first = all.iter().find(|e| e.text.as_deref() == Some("Start"));
+    let [x, y, w, h] = first.unwrap().rect;
+    rt.pointer_down(x + w / 2.0, y + h / 2.0);
+    rt.pointer_up(x + w / 2.0, y + h / 2.0);
+    settle(&mut rt);
+    for letter in ['a', 'c'] {
+        let mut keys = KeyEvent::from(Key::Command(letter));
+        keys.mods.cmd = true;
+        rt.key(keys);
+        rt.frame(1.0 / 60.0);
+    }
+    rt.take_copy_request().unwrap().content().text().to_owned()
+}
+
+#[test]
+fn txc018_a_song_is_copied_whole_whatever_its_key_is() {
+    let text = "{title: Start}\n[C]My [G]river\nplain words";
+    for key in ["song", "fingering-song", "a/b", "x/fingerings"] {
+        assert_eq!(
+            copied(key, text),
+            "Start\n[C]My [G]river\nplain words",
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn txc018_a_chord_over_a_space_keeps_it() {
+    let text = "{title: Start}\nI [C] long to\nriver [C] [G]\n[Am7]    [G]\n\
+        {start_of_grid}\n| F . | C . |\n{end_of_grid}";
+    let got = copied("song", text);
+    let lines: Vec<&str> = got.lines().collect();
+    assert_eq!(lines[1..4], ["I [C] long to", "river [C] [G]", "[Am7] [G]"]);
+    assert_eq!(lines.last(), Some(&"| F . | C . |"), "{got}");
+}
+
 #[test]
 fn crd044_tablature_and_song_go_into_a_table() {
     use rune_kit_extended::model::export::SheetCell;

@@ -4,6 +4,7 @@
 use rune::{El, ScrollPos, Tx, TxHandler, col, el, icon, row};
 use rune_kit::{Kit, glyphs};
 
+use super::booking::{HOURS, names_of};
 use super::booking_input::{Ties, is_open};
 use super::booking_state::{BookingState, BookingZoom, Look, Rows};
 use super::parts::{face, ghost, handle_depth, line, quiet, signs, strong};
@@ -12,6 +13,7 @@ use super::words::MINUTE_MS;
 use crate::model::schedule::{Bookable, Placed, pack};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
+use crate::view::patterns::columns::Edge;
 use crate::view::patterns::people;
 use crate::view::render::{clip, scroll_at_edges};
 use crate::view::tokens::{PlanningTokens, caption, measures};
@@ -181,7 +183,7 @@ fn heads<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
             hours = hours.child(label.absolute(left, top));
         }
     }
-    let corner = col()
+    let mut corner = col()
         .w(look.names)
         .h(look.head)
         .justify_end()
@@ -192,6 +194,19 @@ fn heads<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
         .fill(kit.c.bg_base)
         .border_sides([0.0, 0.0, layout.shape.line, 0.0], kit.c.border_base)
         .child(quiet(kit, link.words.own.resource.clone()));
+    if link.live {
+        let edge = Edge {
+            key: format!("{}/edge", state.key),
+            label: &link.words.own.resource,
+            width: look.names,
+            range: state.names.range(names_of(state), HOURS),
+            ink: kit.c.border_muted,
+        };
+        let get_mut = link.get_mut;
+        corner = corner.child(edge.build(kit, move |s: &mut S, what, _| {
+            get_mut(s).names.change(what);
+        }));
+    }
     row()
         .role("row")
         .row_index(1)
@@ -288,7 +303,7 @@ fn name<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, at: usize, shared: usize) -
                         .color(kit.c.danger.icon)
                         .a11y_hidden(),
                 )
-                .child(line(kit, conflict).color(kit.c.danger.fg)),
+                .child(line(kit, conflict).color(kit.c.danger.fg).shrink()),
         ),
         None => resource.detail_text().map(|detail| quiet(kit, detail)),
     };

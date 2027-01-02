@@ -1,5 +1,6 @@
 //! `ContentsList`: all that stands on a canvas as a list, in the order in which one reads it.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, Tx, col, el, row, text};
@@ -138,6 +139,7 @@ impl<S: 'static> Rows<S> {
             .child(el().w(inset))
             .child(
                 text(words)
+                    .readable(kit)
                     .font(font)
                     .color(kit.c.text_base)
                     .truncate()

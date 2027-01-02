@@ -4,14 +4,17 @@ use rune::Tx;
 
 use super::common::Link;
 use super::desk::{self, Act, Desk, Grab, Moves};
+use super::resource::{COLUMN, NAMES};
 use super::staff::{self, WorkProposal};
 use super::words;
 use crate::model::base::{Applied, Id};
 use crate::model::plan::{Loads, Part, Plan, Scheduled, days_of, week_start};
 use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
+use crate::view::patterns::columns::{Lead, Resize};
 
 /// What one column of a resource view holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BucketSize {
     /// One day.
     #[default]
@@ -67,6 +70,8 @@ pub struct ResourceState {
     pub(super) top: f64,
     /// The room of the cells, zero until it is laid out.
     pub(super) size: [f32; 2],
+    /// The width of the names.
+    pub(super) names: Lead,
     /// The height of a resource, of the `Kit` of the last build.
     pub(super) row_height: f32,
     pub(super) current: Option<Id>,
@@ -109,6 +114,7 @@ impl ResourceState {
             left: day as f64,
             top: 0.0,
             size: [0.0, 0.0],
+            names: Lead::default(),
             row_height: 0.0,
             current: None,
             open: false,
@@ -287,6 +293,24 @@ impl ResourceState {
             self.left = (cursor - (columns - 1) * step) as f64;
         }
         self.reveal_row();
+    }
+
+    /// The width of the names beside the cells.
+    pub(super) fn beside(&self) -> f32 {
+        self.names.width(NAMES, COLUMN)
+    }
+
+    /// Takes the width of the whole view and the height of the cells.
+    pub(super) fn lay(&mut self, [full, height]: [f32; 2], row_height: f32) {
+        self.names.lay(full);
+        self.resize([(full - self.beside()).max(0.0), height], row_height);
+    }
+
+    /// Takes a new width of the names; the cells get the rest.
+    pub(super) fn widen(&mut self, what: Resize) {
+        let before = self.beside();
+        self.names.change(what);
+        self.size[0] = (self.size[0] + before - self.beside()).max(0.0);
     }
 
     /// Takes the room of the cells; a resource gone to before the first layout is shown now.

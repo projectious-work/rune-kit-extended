@@ -1,5 +1,6 @@
 //! Formulas on the baseline of a text.
 
+use crate::view::tokens::Readable;
 use std::ops::Range;
 
 use rune::{Color, El, InlineBox, TextStyle, text};
@@ -129,6 +130,7 @@ pub fn math_line(text_: &str, style: TextStyle, color: Color, kit: &Kit) -> El {
     let said = line.said(kit);
     let drawn = !line.parts.is_empty();
     let words = text(line.text)
+        .readable(kit)
         .font(style)
         .color(color)
         .selection_color(kit.selection());

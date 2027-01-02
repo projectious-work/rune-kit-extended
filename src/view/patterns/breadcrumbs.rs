@@ -1,10 +1,11 @@
 //! `Breadcrumbs`: the path to the current place.
 
+use crate::view::tokens::Readable;
 use rune::{Current, El, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Link, LinkVariant, glyphs};
 
 use super::Emit;
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::view::messages::Messages;
 use crate::view::tokens::measures;
 
@@ -20,8 +21,19 @@ pub struct Crumb {
     pub label: String,
 }
 
+impl Crumb {
+    /// A part of the path.
+    pub fn new(id: Id, label: impl Into<String>) -> Crumb {
+        Crumb {
+            id,
+            label: label.into(),
+        }
+    }
+}
+
 /// What the user did on the path.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum BreadcrumbEvent {
     /// The user chose a place.
     Selected(Id),
@@ -122,7 +134,8 @@ impl<'a> Breadcrumbs<'a> {
     }
 
     fn link(&self, kit: &Kit, crumb: &Crumb) -> El {
-        let link = Link::new(&crumb.label).variant(LinkVariant::Muted);
+        // Assistive technology still gets the whole name.
+        let link = Link::new(&*effort::name(&crumb.label)).variant(LinkVariant::Muted);
         let link = match &self.emit {
             Some(emit) => {
                 link.on_press(emit.handler(Some(BreadcrumbEvent::Selected(crumb.id.clone()))))
@@ -135,6 +148,7 @@ impl<'a> Breadcrumbs<'a> {
             self.key,
             crumb.id.key_part()
         ));
+        let link = link.label(crumb.label.clone());
         #[cfg(feature = "viewers")]
         if let Some(each) = &self.each {
             return each(link, &crumb.id);
@@ -143,10 +157,12 @@ impl<'a> Breadcrumbs<'a> {
     }
 
     fn here(&self, kit: &Kit, crumb: &Crumb) -> El {
-        text(crumb.label.clone())
+        text(effort::name(&crumb.label).into_owned())
+            .readable(kit)
             .font(kit.ty.ui)
             .color(kit.c.text_base)
             .key(format!("{}/crumb/{}", self.key, crumb.id.key_part()))
+            .label(crumb.label.clone())
             .current(Current::Page)
     }
 

@@ -1,5 +1,6 @@
 //! The parts of the panel.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Align, Color, El, Icon, KeyEvent, ScrollSpec, Tx, TxHandler, col, row, text};
@@ -185,6 +186,7 @@ impl<S: 'static> Draw<'_, S> {
             })
         });
         let line = text(words)
+            .readable(kit)
             .font(caption(kit))
             .color(if wrong {
                 kit.c.danger.fg
@@ -305,6 +307,7 @@ impl<S: 'static> Draw<'_, S> {
             ))
             .child(
                 text(name.clone())
+                    .readable(kit)
                     .font(style)
                     .color(kit.c.text_base)
                     .align(Align::Center)
@@ -335,11 +338,14 @@ impl<S: 'static> Draw<'_, S> {
         let (kit, messages) = (self.kit, &self.link.messages);
         let space = measures(kit).space;
         let Some(at) = self.state.current else {
-            let words = text(messages.choose.clone()).font(caption(kit));
+            let words = text(messages.choose.clone())
+                .readable(kit)
+                .font(caption(kit));
             return Some(words.color(kit.c.text_muted).wrap().w_full());
         };
         let [edits, own] = std::array::from_fn(|_| self.link.clone());
         let label = text(messages.name.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted);
         let input = TextInput::new(&self.state.name)

@@ -125,6 +125,8 @@ pub struct FileManagerState {
     pub(super) over: Option<Id>,
     /// The line of buttons.
     pub(super) tools: Fold,
+    /// The widths of the columns of the sizes and the times, once the user changed one.
+    pub(super) widths: Option<[f32; 2]>,
     presence: Presence,
 }
 
@@ -185,6 +187,7 @@ impl FileManagerState {
             whole_path: false,
             over: None,
             tools: Fold::default(),
+            widths: None,
             presence: Presence::default(),
         })
     }

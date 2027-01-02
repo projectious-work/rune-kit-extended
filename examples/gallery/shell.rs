@@ -110,6 +110,8 @@ pub fn indicator(state: &Gallery, k: &Kit) -> Vec<El> {
     if let Some(message) = state.log().message() {
         out.push(
             text(message)
+                .selectable(true)
+                .selection_color(k.selection())
                 .font(k.ty.small)
                 .color(k.c.text_base)
                 .truncate()
@@ -124,6 +126,8 @@ pub fn indicator(state: &Gallery, k: &Kit) -> Vec<El> {
         out.push(dot.fill(k.c.danger.icon).a11y_hidden());
         out.push(
             text(indicator_text(seconds))
+                .selectable(true)
+                .selection_color(k.selection())
                 .key("recording/indicator")
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base)
@@ -152,6 +156,8 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .press_on_return()
         .key("navigation-toggle");
     let name = text("rune-kit-extended")
+        .selectable(true)
+        .selection_color(k.selection())
         .font(space::heading(k, |t| t.h5))
         .color(k.c.text_base)
         .single_line();
@@ -168,6 +174,8 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .on_press(|s: &mut Gallery, tx: &mut Tx| go(s, tx, Page::Start, None))
         .child(
             text("Gallery")
+                .selectable(true)
+                .selection_color(k.selection())
                 .font(k.ty.body)
                 .color(k.c.text_muted)
                 .single_line(),
@@ -372,6 +380,8 @@ pub fn list(state: &Gallery, k: &Kit) -> El {
         found = true;
         list = list.children(part.title.map(|title| {
             text(title)
+                .selectable(true)
+                .selection_color(k.selection())
                 .key(format!("nav-part/{title}"))
                 .role("heading")
                 .font(k.ty.small_medium)
@@ -395,6 +405,8 @@ pub fn list(state: &Gallery, k: &Kit) -> El {
     if !found {
         list = list.child(
             text("Nothing found. Try form, chart or grid.")
+                .selectable(true)
+                .selection_color(k.selection())
                 .key("nav-empty")
                 .role("status")
                 .font(k.ty.small)

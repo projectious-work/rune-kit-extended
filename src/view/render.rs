@@ -123,11 +123,7 @@ pub(crate) use input::PinchSteps;
 pub(crate) use input::Pull;
 #[cfg(feature = "charts-core")]
 pub(crate) use input::gripped;
-#[cfg(any(
-    feature = "biology",
-    feature = "charts-network",
-    feature = "charts-special"
-))]
+#[cfg(any(feature = "charts-network", feature = "charts-special"))]
 pub(crate) use input::pointed;
 #[cfg(feature = "planning")]
 pub(crate) use input::pulled;

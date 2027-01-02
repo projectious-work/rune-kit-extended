@@ -915,3 +915,136 @@ fn pvt023_the_cell_with_the_cursor_is_whole() {
     let foot = SIZE.1 as f32;
     assert!(cell[1] + cell[3] <= foot + 0.5, "cut off: {cell:?}");
 }
+
+#[test]
+fn tcw021_a_column_of_values_keeps_its_width_while_others_come() {
+    let mut rt = run(app());
+    let place = |rt: &Runtime<App>, key: &str| {
+        let all = rt.elements();
+        let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("{key} is not there")).rect
+    };
+    let before = [0, 1, 2].map(|at| place(&rt, &format!("sales/measure/{at}")));
+    let [x, y, w, h] = place(&rt, "sales/edge/value/1");
+    let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 40.0, y);
+    rt.pointer_up(x + 40.0, y);
+    settle(&mut rt);
+    // 2026 is wider, 2025 as before, and the totals give way.
+    let after = [0, 1, 2].map(|at| place(&rt, &format!("sales/measure/{at}")));
+    assert_eq!(after[0], before[0]);
+    assert!((after[1][2] - before[1][2] - 40.0).abs() < 1.5);
+    assert!((after[2][0] - before[2][0] - 40.0).abs() < 1.5);
+    // The values stand below their titles.
+    assert!((place(&rt, "sales/cell/0/2")[0] - after[2][0]).abs() < 1.5);
+
+    // An earlier year comes before it.
+    let mut more = sales();
+    let new = record("North", "Kiel", 2024, 5);
+    more.0.push((Id::new("new"), new));
+    rt.state.pivot.refresh(&more).unwrap();
+    rt.state.rows = more;
+    settle(&mut rt);
+    glide(&mut rt);
+    assert_eq!(place(&rt, "sales/measure/1")[2], before[1][2]);
+    assert_eq!(place(&rt, "sales/measure/2")[2], after[1][2]);
+
+    // Another measure has nothing to do with that width.
+    let other = PivotLayout {
+        measures: vec![measure("amount", PivotAggregate::Count)],
+        ..layout()
+    };
+    let App { pivot, rows, .. } = &mut rt.state;
+    pivot.set_layout(other, rows).unwrap();
+    settle(&mut rt);
+    glide(&mut rt);
+    assert_eq!(place(&rt, "sales/measure/2")[2], before[2][2]);
+}
+
+/// The cursor names a header by the number of its column, so the header is called the same, also
+/// beside a column with another width.
+#[test]
+fn tcw021_the_headers_of_columns_keep_their_names() {
+    let mut rt = run(app());
+    let named = |rt: &Runtime<App>| {
+        let all = rt.elements();
+        let keys = all.iter().filter_map(|e| e.key.as_deref());
+        let keys = keys.filter(|k| k.starts_with("sales/column/0/"));
+        keys.map(str::to_owned).collect::<Vec<_>>()
+    };
+    let before = named(&rt);
+    assert!(before.iter().any(|k| k == "sales/column/0/1"), "{before:?}");
+    let all = rt.elements();
+    let edge = all
+        .iter()
+        .find(|e| e.key.as_deref() == Some("sales/edge/value/0"));
+    let [x, y, w, h] = edge.unwrap().rect;
+    let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 40.0, y);
+    rt.pointer_up(x + 40.0, y);
+    settle(&mut rt);
+    glide(&mut rt);
+    assert_eq!(named(&rt), before);
+}
+
+#[test]
+fn tcw015_wide_row_headers_leave_room_for_the_values() {
+    let mut rt = run(app());
+    let edges = |rt: &Runtime<App>| {
+        let all = rt.elements();
+        let sides = all.iter().filter(|e| {
+            let key = e.key.as_deref().unwrap_or_default();
+            key.starts_with("sales/edge/row/")
+        });
+        sides.map(|e| e.rect).collect::<Vec<_>>()
+    };
+    let [x, y, w, h] = *edges(&rt).last().expect("an edge");
+    let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 1_900.0, y);
+    rt.pointer_up(x + 1_900.0, y);
+    settle(&mut rt);
+    glide(&mut rt);
+    let all = rt.elements();
+    let grid = all.iter().find(|e| e.key.as_deref() == Some("sales/grid"));
+    let [left, _, wide, _] = grid.unwrap().rect;
+    let now = edges(&rt).last().unwrap()[0];
+    assert!(now > x + 100.0, "it got wider: {now}");
+    assert!(now < left + wide - 60.0, "{now} of {wide}");
+}
+
+#[test]
+fn tcw001_long_members_and_titles_stay_in_their_boxes() {
+    let long = "The very long name of a region that nobody can read in one short column";
+    let mut columns = columns();
+    columns[3].title = long.into();
+    let rows = rows(vec![record(long, "Bonn", 2025, 10)]);
+    let mut pivot = PivotState::new("sales", columns);
+    pivot.set_layout(layout(), &rows).unwrap();
+    let mut rt = run(App {
+        rows,
+        pivot,
+        events: Vec::new(),
+        dark: false,
+    });
+    settle(&mut rt);
+    let all = rt.elements();
+    let mut found = 0;
+    for e in all.iter().filter(|e| e.path.contains("sales%2Fgrid")) {
+        let (true, Some(up)) = (e.text.is_some(), e.parent) else {
+            continue;
+        };
+        let (own, place) = (e.rect, all[up].rect);
+        assert!(
+            own[0] >= place[0] && own[0] + own[2] <= place[0] + place[2] + 0.5,
+            "{e:?}"
+        );
+        found += usize::from(e.text_cut);
+    }
+    assert!(found >= 2, "both names are shortened");
+}

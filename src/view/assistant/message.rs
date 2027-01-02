@@ -1,10 +1,13 @@
 //! What a conversation consists of.
 
+use super::parts::shown;
 use crate::model::base::Id;
-use crate::view::document::DocumentState;
+use crate::model::base::effort::{density, thinned};
+use crate::view::document::{DocumentLimits, DocumentState};
 
 /// Who wrote a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Author {
     /// The person in front of the window.
     User,
@@ -14,6 +17,7 @@ pub enum Author {
 
 /// How an answer ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AnswerEnd {
     /// It is whole.
     Done,
@@ -54,6 +58,7 @@ impl AttachedFile {
 
 /// How a step of an agent stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum StepState {
     /// It runs.
     Running,
@@ -146,6 +151,14 @@ impl Source {
     }
 }
 
+/// A text with a code in place of each mark that is too much with the other messages.
+pub(super) enum Thin {
+    /// An answer as it is read.
+    Document(Box<DocumentState>),
+    /// A question, or an answer that no document holds with its codes.
+    Plain(String),
+}
+
 /// One question or answer of a conversation.
 pub struct Message {
     key: String,
@@ -164,6 +177,13 @@ pub struct Message {
     pub(super) cut: bool,
     pub(super) steps_open: bool,
     pub(super) source_open: Option<Id>,
+    /// What its text takes of the marks that a conversation holds, and what its steps and sources take.
+    text_density: usize,
+    parts_density: usize,
+    /// What the names of its files, steps and sources take together.
+    names_density: usize,
+    /// The text to draw where the message is too much with those before it.
+    pub(super) thin: Option<Thin>,
 }
 
 impl Message {
@@ -181,7 +201,57 @@ impl Message {
             cut: false,
             steps_open: false,
             source_open: None,
+            text_density: 0,
+            parts_density: 0,
+            names_density: 0,
+            thin: None,
         }
+    }
+
+    /// What it takes of the marks that a conversation holds.
+    pub(super) fn density(&self) -> usize {
+        let parts = self.parts_density.saturating_add(self.names_density);
+        self.text_density.saturating_add(parts)
+    }
+
+    /// Measures the text after it changed.
+    pub(super) fn measure(&mut self) {
+        self.text_density = density(self.text());
+        self.thin = None;
+    }
+
+    /// Measures the names after one of them changed.
+    pub(super) fn measure_names(&mut self) {
+        let files = self.files.iter().flat_map(|f| [&f.name, &f.detail]);
+        let steps = self.steps.iter().map(|step| &step.title);
+        let sources = self.sources.iter().flat_map(|s| [&s.title, &s.place]);
+        let names = files.chain(steps).chain(sources);
+        let all: Vec<_> = names
+            .filter(|name| !name.is_ascii())
+            .map(|name| shown(name))
+            .collect();
+        self.names_density = density(&all.join("\n"));
+    }
+
+    /// Notes that a detail of a step or the passage of a source took the place of another one.
+    pub(super) fn exchange(&mut self, before: usize, after: &str) {
+        let others = self.parts_density.saturating_sub(before);
+        self.parts_density = others.saturating_add(density(after));
+    }
+
+    /// Draws the marks of the text that are too much as their codes. The text itself stays.
+    pub(super) fn make_thin(&mut self) {
+        let text = thinned(self.text());
+        let mut document = DocumentState::new(self.text_key());
+        let read = self.author == Author::Assistant
+            && document
+                .set_source(text.clone(), &DocumentLimits::default())
+                .is_ok();
+        self.thin = Some(if read {
+            Thin::Document(Box::new(document))
+        } else {
+            Thin::Plain(text)
+        });
     }
 
     /// The key of its element; the keys of its parts begin with it.
