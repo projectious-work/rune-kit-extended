@@ -562,7 +562,8 @@ fn schedule(text: &str) -> [Option<String>; 2] {
 fn rules(text: &str) -> [Option<String>; 2] {
     let id = |at: usize| Id::new(format!("v{at}"));
     let values = (0..COUNT).map(|at| FactField::new(format!("v{at}"), text, FactKind::Text));
-    let long = &text[..text.floor_char_boundary(FACT_LENGTH)];
+    // A few bytes less than a value may have, for the value that stands behind the words.
+    let long = &text[..text.floor_char_boundary(FACT_LENGTH - 10)];
     let test = |at: usize| {
         TestPart::Test(FieldTest {
             number: u32::try_from(at + 1).unwrap(),

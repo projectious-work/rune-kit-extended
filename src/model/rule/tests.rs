@@ -140,6 +140,30 @@ fn rul032_steps_move_through_the_whole_rule() {
 }
 
 #[test]
+fn rul043_a_branch_passes_one_in_which_it_would_lie_too_deep() {
+    let most = 29 + u32::try_from(BRANCH_DEPTH).unwrap() - 1;
+    let tall = (30..most).fold(branch(29, vec![], vec![]), |below, n| {
+        branch(n, vec![below], vec![])
+    });
+    let now = rule(vec![branch(1, vec![], vec![]), tall, act(2, "a")], vec![]);
+    let number = most - 1;
+    let up = now.beside(number, true).unwrap();
+    let now = now.with_moved(number, up).unwrap();
+    assert!(
+        order(&now).starts_with(&format!("{number}[")),
+        "{}",
+        order(&now)
+    );
+    let down = now.beside(number, false).unwrap();
+    let now = now.with_moved(number, down).unwrap();
+    assert!(
+        order(&now).starts_with(&format!("1[|] {number}[")),
+        "{}",
+        order(&now)
+    );
+}
+
+#[test]
 fn rul032_a_step_goes_to_a_place_but_not_into_itself() {
     let now = rule(
         vec![

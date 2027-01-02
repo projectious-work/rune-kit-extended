@@ -14,9 +14,9 @@ use rune_kit_extended::model::form::{
     TestOp, TestPart,
 };
 use rune_kit_extended::model::rule::{
-    Rule, RuleAction, RuleBranch, RuleCall, RuleCatalog, RuleDeed, RuleField, RulePlace,
-    RuleProblem, RuleStep, RuleTrigger, Setting, StepOutcome, TestOutcome, TextPiece, Trial,
-    TrialExample,
+    BRANCH_DEPTH, Rule, RuleAction, RuleBranch, RuleCall, RuleCatalog, RuleDeed, RuleField,
+    RulePlace, RuleProblem, RuleStep, RuleTrigger, Setting, StepOutcome, TestOutcome, TextPiece,
+    Trial, TrialExample,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
@@ -231,6 +231,7 @@ fn steps(rt: &Runtime<App>) -> String {
             RuleDeed::Branch(b) => {
                 format!("{}[{}|{}]", step.number, list(&b.then), list(&b.otherwise))
             }
+            _ => unreachable!(),
         });
         steps.collect::<Vec<_>>().join(" ")
     }
@@ -241,12 +242,13 @@ fn steps(rt: &Runtime<App>) -> String {
 /// What a host does for a trial run.
 fn try_rule(rule: &Rule, example: &str, paid: bool, total: i64) -> Trial {
     fn walk(number: u32, branch: &RuleBranch, paid: bool, total: i64, trial: &mut Trial) {
+        let fields = catalog().values_for(trial.rule());
         let fact = |id: &Id| match id.as_str() {
             "paid" => FactAnswer::Value(Fact::Flag(paid)),
             "total" => FactAnswer::Value(Fact::Number(Number::whole(total))),
             _ => FactAnswer::Unknown,
         };
-        let (held, tests) = branch.conditions.outcomes(fact);
+        let (held, tests) = branch.conditions.outcomes(&fields, fact);
         for test in branch.conditions.root().tests() {
             let was = match test.field.as_str() {
                 "total" => Some(total.to_string()),
@@ -271,6 +273,7 @@ fn try_rule(rule: &Rule, example: &str, paid: bool, total: i64) -> Trial {
                     let does = StepOutcome::Would(format!("{} for Ada", call.kind));
                     trial.step(step.number, does);
                 }
+                _ => unreachable!(),
             }
         }
     }
@@ -567,4 +570,94 @@ fn rul055_a_catalog_without_triggers_starts_with_the_conditions() {
     click(&mut rt, "r/0/if/1/value");
     enter(&mut rt, "Bonn");
     assert_eq!(words(&rt), "If City is Bonn, then stop");
+}
+
+/// `RUL-054`: a rule with groups in branches in branches, as deep as the limits allow together.
+#[test]
+fn rul054_what_lies_deep_stays_within_its_card_on_a_phone() {
+    let test = |number| {
+        TestPart::Test(FieldTest {
+            number,
+            field: Id::new("total"),
+            op: TestOp::AtLeast,
+            value: Some(Fact::Number(Number::whole(100))),
+        })
+    };
+    let group = |number, inner: Option<TestPart>| TestGroup {
+        number,
+        join: Join::Any,
+        parts: [test(number + 1), test(number + 2)]
+            .into_iter()
+            .chain(inner)
+            .collect(),
+    };
+    let inner = TestPart::Group(group(4, Some(TestPart::Group(group(7, None)))));
+    let conditions = Conditions::new(group(0, Some(inner))).unwrap();
+    let mut body = RuleBranch {
+        then: vec![act(1, RuleCall::new("mail"))],
+        ..RuleBranch::default()
+    };
+    for number in 2..=u32::try_from(BRANCH_DEPTH).unwrap() {
+        body.conditions = conditions.clone();
+        let deed = RuleDeed::Branch(body);
+        body = RuleBranch {
+            then: vec![RuleStep { number, deed }],
+            ..RuleBranch::default()
+        };
+    }
+    let mut rt = start(order(body), |app| {
+        app.kit = german(Kit::neutral(false)).with_touch_controls(true);
+        app.size = (360.0, 6000.0);
+    });
+    picture(&mut rt, (360, 6000), "rules-deep.png");
+    let all = rt.elements();
+    let is_frame = |key: &str| key.ends_with("/step") || key.ends_with("/group");
+    let frames = all
+        .iter()
+        .filter(|e| e.key.as_deref().is_some_and(is_frame));
+    let mut checked = 0;
+    for frame in frames {
+        let [x, _, w, _] = frame.rect;
+        let within = format!("{}/", frame.path);
+        for part in all.iter().filter(|e| e.path.starts_with(&within)) {
+            let [at, _, wide, _] = part.rect;
+            let name = part.key.as_ref().unwrap_or(&part.path);
+            assert!(
+                at >= x && at + wide <= x + w + 0.1,
+                "{name} leaves {:?}",
+                frame.key
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 100, "{checked}");
+    for number in 1..=u32::try_from(BRANCH_DEPTH).unwrap() {
+        let rect = |part: &str| {
+            let key = format!("r/{number}/{part}");
+            all.iter()
+                .find(|e| e.key.as_ref() == Some(&key))
+                .unwrap()
+                .rect
+        };
+        let (name, more) = (rect("handle"), rect("more"));
+        assert!(name[0] + name[2] <= more[0], "step {number}");
+    }
+}
+
+/// Braces in a field of the trigger are words, because nothing comes before it.
+#[test]
+fn rul034_a_field_of_the_trigger_names_no_value() {
+    let mut rt = start(Rule::default(), |app| {
+        let order = RuleTrigger::new("order", "an order arrives")
+            .field(RuleField::new("shop", "Shop", FactKind::Text))
+            .value(FactField::new("name", "Customer", FactKind::Text));
+        app.catalog = RuleCatalog::new(vec![order], vec![RuleAction::new("stop", "stop")]).unwrap();
+    });
+    choose(&mut rt, "r/trigger", "order");
+    click(&mut rt, "r/trigger/field/shop");
+    enter(&mut rt, "{Customer}");
+    pick(&mut rt, "r/0/then/add", "stop");
+    let shop = rt.state.rule.trigger().unwrap().values[&Id::new("shop")].clone();
+    assert_eq!(shop, Setting::Fixed(Fact::Text("{Customer}".into())));
+    assert_eq!(rt.state.rule.problems(&rt.state.catalog), []);
 }

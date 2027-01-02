@@ -9,6 +9,7 @@ use crate::model::base::Id;
 
 /// The value of a field. Its debug output leaves typed text out, which may be a secret.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FieldValue {
     /// Typed text, also of a secret field.
     Text(String),
@@ -53,6 +54,7 @@ pub struct ChoiceOption {
 
 /// What a field takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FieldKind {
     /// One line of text.
     Text,
@@ -222,6 +224,7 @@ impl<'a> Values<'a> {
 
 /// Why a field is not accepted. The view turns it into a text of its `Messages`.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FieldError {
     /// Nothing is entered.
     Required,
@@ -289,6 +292,7 @@ type Holds = Arc<dyn Fn(&Values<'_>) -> bool + Send + Sync>;
 
 /// What a value has to fulfil. An empty value fails only `Required`.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Rule {
     /// Something is entered, chosen or checked.
     Required,
@@ -439,6 +443,7 @@ impl fmt::Debug for Rule {
 
 /// When a field is shown. It refers to earlier fields only, so that conditions form no cycle.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Condition {
     /// The field is visible and has this value.
     Is(Id, FieldValue),

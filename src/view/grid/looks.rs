@@ -32,6 +32,16 @@ pub struct ColumnGroup {
     pub columns: Vec<Id>,
 }
 
+impl ColumnGroup {
+    /// A group of these columns.
+    pub fn new(title: impl Into<String>, columns: impl IntoIterator<Item = Id>) -> ColumnGroup {
+        ColumnGroup {
+            title: title.into(),
+            columns: columns.into_iter().collect(),
+        }
+    }
+}
+
 /// What a grid shows besides the values.
 #[derive(Default)]
 pub(super) struct Looks {

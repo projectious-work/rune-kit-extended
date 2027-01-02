@@ -101,6 +101,7 @@ impl Organization {
             TreeChange::Remove(_) => format!("Deleted {}", gone.as_deref().unwrap_or("")),
             TreeChange::Place { .. } => "Moved".into(),
             TreeChange::Rename { name, .. } => format!("Renamed to {name}"),
+            _ => "Changed".into(),
         });
         if let Some(said) = said {
             self.said = match change {

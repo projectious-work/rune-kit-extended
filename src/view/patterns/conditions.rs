@@ -157,6 +157,8 @@ pub struct ConditionEditor<S> {
     fields: Rc<[FactField]>,
     marks: Marks,
     full: bool,
+    /// In how many frames the editor stands.
+    around: usize,
     label: Option<String>,
 }
 
@@ -195,6 +197,7 @@ impl<S: 'static> ConditionEditor<S> {
             fields: Rc::new([]),
             marks: Marks::new(),
             full: false,
+            around: 0,
             label: None,
         }
     }
@@ -236,6 +239,13 @@ impl<S: 'static> ConditionEditor<S> {
     #[cfg(feature = "rule-editor")]
     pub(in crate::view) fn full(mut self, full: bool) -> Self {
         self.full = full;
+        self
+    }
+
+    /// In how many frames the editor stands.
+    #[cfg(feature = "rule-editor")]
+    pub(in crate::view) fn around(mut self, frames: usize) -> Self {
+        self.around = frames;
         self
     }
 
@@ -296,7 +306,9 @@ impl<S: 'static> ConditionEditor<S> {
             return all;
         }
         let key = self.link.part(number, "group");
-        group_frame(kit, key, join_words(words).of(group.join), all)
+        let name = join_words(words).of(group.join);
+        // The outermost group has no frame.
+        group_frame(kit, (key, name), self.around + depth - 1, all)
     }
 
     fn join(&self, draw: &mut Draw<'_>, group: &TestGroup) -> El {
@@ -458,11 +470,15 @@ impl<S: 'static> ConditionEditor<S> {
                 let Some(field) = fields.iter().find(|f| f.id.key_part() == chosen) else {
                     return;
                 };
-                link.change(s, None, tx, |root| {
+                let changed = link.change(s, None, tx, |root| {
                     if let Some(test) = root.test_mut(number).filter(|t| t.field != field.id) {
                         test.choose(field);
                     }
                 });
+                if changed {
+                    // What was typed for the field before says nothing about this one.
+                    (link.drafts_mut)(s).drop_entry(&link.part(number, "value"));
+                }
             })
             .build(draw.kit, draw.layer)
             .min_h(measures(draw.kit).target)
@@ -499,6 +515,9 @@ impl<S: 'static> ConditionEditor<S> {
                         }
                     }
                 });
+                if !op.takes_value() {
+                    (link.drafts_mut)(s).drop_entry(&link.part(number, "value"));
+                }
             })
             .build(draw.kit, draw.layer)
             .min_h(measures(draw.kit).target)

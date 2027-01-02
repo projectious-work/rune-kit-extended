@@ -327,15 +327,20 @@ impl TestGroup {
     }
 
     /// Whether the group holds. An empty inner group has no say, and an empty outermost one holds.
-    fn holds(&self, answer: &impl Fn(&Id) -> FactAnswer, told: &mut Vec<(u32, bool)>) -> bool {
+    fn holds(
+        &self,
+        fields: &[FactField],
+        answer: &impl Fn(&Id) -> FactAnswer,
+        told: &mut Vec<(u32, bool)>,
+    ) -> bool {
         let mut any = false;
         let mut all = true;
         let mut asked = false;
         for part in &self.parts {
             let holds = match part {
                 TestPart::Group(group) if group.is_empty() => continue,
-                TestPart::Group(group) => group.holds(answer, told),
-                TestPart::Test(test) => test.holds(answer),
+                TestPart::Group(group) => group.holds(fields, answer, told),
+                TestPart::Test(test) => test.holds(fields, answer),
             };
             told.push((part.number(), holds));
             (any, all, asked) = (any || holds, all && holds, true);
@@ -415,7 +420,14 @@ pub enum FactAnswer {
 }
 
 impl FieldTest {
-    fn holds(&self, answer: &impl Fn(&Id) -> FactAnswer) -> bool {
+    fn holds(&self, fields: &[FactField], answer: &impl Fn(&Id) -> FactAnswer) -> bool {
+        // Not even the opposite holds for what the field does not take, such as an option that is gone.
+        if self
+            .fault(fields.iter().find(|f| f.id == self.field))
+            .is_some()
+        {
+            return false;
+        }
         let want = self.value.as_ref().filter(|want| !want.is_empty());
         match answer(&self.field) {
             FactAnswer::Unknown => false,
@@ -454,7 +466,8 @@ pub struct TestProblem {
 /// ```
 /// # use rune_kit_extended::model::base::Id;
 /// # use rune_kit_extended::model::form::{
-/// #     Conditions, Fact, FactAnswer, FieldTest, Number, TestGroup, TestOp, TestPart,
+/// #     Conditions, Fact, FactAnswer, FactField, FactKind, FieldTest, Number, TestGroup, TestOp,
+/// #     TestPart,
 /// # };
 /// let large = FieldTest {
 ///     number: 1,
@@ -464,8 +477,9 @@ pub struct TestProblem {
 /// };
 /// let group = TestGroup { parts: vec![TestPart::Test(large)], ..TestGroup::default() };
 /// let conditions = Conditions::new(group)?;
-/// assert!(conditions.holds(|_| FactAnswer::Value(Fact::Number(Number::whole(120)))));
-/// assert!(!conditions.holds(|_| FactAnswer::Empty));
+/// let fields = [FactField::new("total", "Total", FactKind::Number)];
+/// assert!(conditions.holds(&fields, |_| FactAnswer::Value(Fact::Number(Number::whole(120)))));
+/// assert!(!conditions.holds(&fields, |_| FactAnswer::Empty));
 /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
 /// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -498,17 +512,22 @@ impl Conditions {
         self.0.is_empty()
     }
 
-    /// Whether the conditions hold for the values that `answer` gives. A test that is not complete
-    /// holds for nothing, so a rule that is not finished never does too much.
-    pub fn holds(&self, answer: impl Fn(&Id) -> FactAnswer) -> bool {
-        self.0.holds(&answer, &mut Vec::new())
+    /// Whether the conditions hold for the values that `answer` gives. `fields` are those that the
+    /// editor offers. A test that is not in order for them holds for nothing, so a rule that is not
+    /// finished, or that names what is gone, never does too much.
+    pub fn holds(&self, fields: &[FactField], answer: impl Fn(&Id) -> FactAnswer) -> bool {
+        self.0.holds(fields, &answer, &mut Vec::new())
     }
 
     /// Like [`Conditions::holds`], with the result of every test and inner group by its number, for
     /// a trial run.
-    pub fn outcomes(&self, answer: impl Fn(&Id) -> FactAnswer) -> (bool, Vec<(u32, bool)>) {
+    pub fn outcomes(
+        &self,
+        fields: &[FactField],
+        answer: impl Fn(&Id) -> FactAnswer,
+    ) -> (bool, Vec<(u32, bool)>) {
         let mut told = Vec::new();
-        let holds = self.0.holds(&answer, &mut told);
+        let holds = self.0.holds(fields, &answer, &mut told);
         (holds, told)
     }
 

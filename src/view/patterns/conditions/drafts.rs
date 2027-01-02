@@ -119,6 +119,12 @@ impl Drafts {
         }
     }
 
+    /// Forgets what is typed in one field, whose value now comes from elsewhere.
+    pub(in crate::view) fn drop_entry(&mut self, key: &str) {
+        self.texts.remove(key);
+        self.days.remove(key);
+    }
+
     /// Forgets what belongs to parts that are gone: every key that starts with `prefix`.
     pub(in crate::view) fn forget(&mut self, prefix: &str) {
         let stays = |key: &String| !key.starts_with(prefix);

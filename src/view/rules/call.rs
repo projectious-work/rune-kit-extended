@@ -215,9 +215,14 @@ impl<S: 'static> Link<S> {
         invalid: bool,
     ) -> (El, Option<String>) {
         let kit = draw.kit;
+        // Nothing comes before the trigger, so braces are words there.
+        let names = match owner {
+            Some(_) => Rc::clone(&draw.names),
+            None => Rc::new(Names::new(&[], setting.iter().flat_map(|s| s.values()))),
+        };
         let fact = if field.is_text() {
             let pieces = pieces_of(setting);
-            (!pieces.is_empty()).then(|| Fact::Text(draw.names.write(&pieces)))
+            (!pieces.is_empty()).then(|| Fact::Text(names.write(&pieces)))
         } else {
             match setting {
                 Some(Setting::Fixed(fact)) => Some(fact.clone()),
@@ -234,10 +239,7 @@ impl<S: 'static> Link<S> {
         };
         let wrong = unread(kit, &draw.state.drafts, &shown);
         shown.invalid |= wrong.is_some();
-        let wire = self
-            .emit
-            .is_some()
-            .then(|| self.wire(&draw.names, owner, field));
+        let wire = self.emit.is_some().then(|| self.wire(&names, owner, field));
         let entry = control(kit, &draw.state.drafts, &shown, wire, draw.layer);
         // Values of the trigger have no place in the fields of the trigger itself.
         let fits: Vec<(Id, FactKind)> = draw
@@ -339,6 +341,7 @@ impl<S: 'static> Link<S> {
                     } else {
                         let value = Some(Setting::From(id.clone()));
                         link.set(s, (owner, &own), value, None, tx);
+                        (link.state_mut)(s).drafts.drop_entry(&field);
                         tx.focus_when_shown(format!("{field}/clear"), true);
                     }
                 };

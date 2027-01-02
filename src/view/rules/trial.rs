@@ -179,7 +179,7 @@ impl<S: 'static> Link<S> {
             .w_full()
             .gap(layout.space.related)
             .child(heading)
-            .child(card(kit, inner))
+            .child(card(kit, 1, inner))
     }
 
     fn try_it(&self, s: &mut S, tx: &mut Tx) {

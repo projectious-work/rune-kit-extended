@@ -171,6 +171,7 @@ impl Sprint {
                 let what = if *folded { "Folded" } else { "Unfolded" };
                 self.said = format!("{what}: {title}");
             }
+            _ => {}
         }
     }
 }

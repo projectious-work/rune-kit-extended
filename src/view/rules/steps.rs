@@ -47,6 +47,7 @@ fn grip(kit: &Kit, name: String, carries: bool) -> El {
         .font(strong(kit))
         .color(kit.c.text_base)
         .wrap()
+        .shrink()
         .min_w(0.0);
     row()
         .items_center()
@@ -200,7 +201,7 @@ impl<S: 'static> Link<S> {
         if draw.state.held == Some(number) {
             card = card.opacity(kit.ext::<Design>().state.disabled_opacity);
         }
-        super::card(kit, card)
+        super::card(kit, depth, card)
     }
 
     /// The name of a step, which the pointer can carry.
@@ -208,6 +209,7 @@ impl<S: 'static> Link<S> {
         let handle = grip(kit, name.clone(), self.emit.is_some())
             .key(self.of(number, "handle"))
             .grow(1.0)
+            .shrink()
             .min_w(0.0);
         if self.emit.is_none() {
             return handle;

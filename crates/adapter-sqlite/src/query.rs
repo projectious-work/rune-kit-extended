@@ -176,7 +176,8 @@ fn condition(
         Filter::IsNot(all) => opposite(one_of(column, all, values)),
         Filter::AtLeast(limit) => bounded(column, ">=", limit, values),
         Filter::AtMost(limit) => bounded(column, "<=", limit, values),
-        Filter::Custom(..) => {
+        // A filter that is not known here must not count as one that lets everything pass.
+        _ => {
             return Err(SqliteError::Filter {
                 column: spec.column.clone(),
             });

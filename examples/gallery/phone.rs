@@ -133,7 +133,7 @@ pub fn frame(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, layer: &mut Vec<El>
             "pages" => s.phone.tab = Tab::Pages,
             _ => s.phone.tab = Tab::Settings,
         },
-        MobileEvent::Refresh => {}
+        _ => {}
     });
     for sign in shell::indicator(state, k) {
         frame = frame.action(sign);

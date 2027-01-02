@@ -247,15 +247,22 @@ impl Rule {
             list.get(from.at + 1)
         };
         if let Some(next) = next {
+            let past = end(
+                from.branch,
+                from.arm,
+                if up { from.at - 1 } else { from.at + 2 },
+            );
             if let RuleDeed::Branch(inner) = &next.deed {
-                return Some(match (up, inner.has_otherwise()) {
+                let into = match (up, inner.has_otherwise()) {
                     (false, _) => end(next.number, Arm::Then, 0),
                     (true, true) => end(next.number, Arm::Otherwise, inner.otherwise.len()),
                     (true, false) => end(next.number, Arm::Then, inner.then.len()),
-                });
+                };
+                // A branch that would lie too deep in there goes past it.
+                let fits = self.with_moved(number, into).is_some();
+                return Some(if fits { into } else { past });
             }
-            let at = if up { from.at - 1 } else { from.at + 2 };
-            return Some(end(from.branch, from.arm, at));
+            return Some(past);
         }
         match (up, from.arm) {
             (true, Arm::Otherwise) => {

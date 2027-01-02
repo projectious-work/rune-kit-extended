@@ -10,6 +10,7 @@ pub const MOST_COUNT: u16 = 1_000;
 
 /// On which days of its periods a rule falls.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Repeats {
     /// Every day.
     Daily,
@@ -51,6 +52,7 @@ pub struct Rule {
 
 /// Why a rule was refused.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum RuleError {
     /// The interval is 0 or above [`MOST_INTERVAL`].
     #[error("the interval is not between 1 and {MOST_INTERVAL}")]

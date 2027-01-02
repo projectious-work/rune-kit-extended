@@ -20,6 +20,7 @@ pub struct Hit {
 
 /// The data of a hit item.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum HitValue {
     /// Of a line, bar or scatter layer.
     Sample(Sample),

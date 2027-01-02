@@ -46,6 +46,7 @@ pub enum Tone {
 
 /// How strong a line is, in steps that the eye tells apart. The widths come from the tokens.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Weight {
     /// Help lines and grids.
     Help,
@@ -62,6 +63,7 @@ pub enum Weight {
 
 /// The pattern of a line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Dash {
     /// Without gaps.
     #[default]
@@ -220,6 +222,7 @@ impl Paint {
 
 /// The style of a text. Two sizes are enough for a drawing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Type {
     /// Names beside lines, numbers at axes and notes.
     #[default]
@@ -384,6 +387,7 @@ pub enum Mark {
 
 /// Where a part can be hit.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Area {
     /// Left, top, width and height.
     Rect([f32; 4]),

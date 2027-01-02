@@ -6,6 +6,7 @@ use crate::model::base::{Id, ModelError};
 
 /// How much time the time line shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TimeScale {
     /// Each day has its number.
     Days,

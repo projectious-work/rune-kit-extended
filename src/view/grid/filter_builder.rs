@@ -108,7 +108,8 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
             return all;
         }
         let key = Self::key(state, group.id, "group");
-        group_frame(kit, key, join_words(texts).of(group.join), all)
+        let name = join_words(texts).of(group.join);
+        group_frame(kit, (key, name), 1, all)
     }
 
     fn join(&self, state: &DataGridState, kit: &Kit, layer: &mut Vec<El>, group: &Group) -> El {
