@@ -1,0 +1,5 @@
+# Requirements of this package that no test here can prove, each with the reason.
+
+["canvas@v2"]
+CNV-070 = "Its proof is inspection (journeys, verification): that the library follows no address cannot be seen from outside, and the contract names no control by which an address is opened."
+CNV-117 = "It is a duration in a release build, and contract tests measure no time; the measured run for 1,000 mixed elements is its proof."
