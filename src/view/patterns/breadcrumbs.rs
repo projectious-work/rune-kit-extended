@@ -21,8 +21,19 @@ pub struct Crumb {
     pub label: String,
 }
 
+impl Crumb {
+    /// A part of the path.
+    pub fn new(id: Id, label: impl Into<String>) -> Crumb {
+        Crumb {
+            id,
+            label: label.into(),
+        }
+    }
+}
+
 /// What the user did on the path.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum BreadcrumbEvent {
     /// The user chose a place.
     Selected(Id),

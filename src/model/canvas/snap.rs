@@ -2,6 +2,7 @@
 
 /// A line that shows why something snapped.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Guide {
     /// Edges or middles that lie on one line, from its start to its end.
     Line([f32; 2], [f32; 2]),

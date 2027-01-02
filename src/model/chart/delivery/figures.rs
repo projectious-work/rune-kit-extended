@@ -77,6 +77,7 @@ pub struct CycleTimes {
 
 /// The period of a throughput value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Grain {
     /// Each calendar day.
     Day,

@@ -45,6 +45,17 @@ pub struct Group {
     pub resources: Vec<Id>,
 }
 
+impl Group {
+    /// A group of these resources.
+    pub fn new(id: Id, name: impl Into<String>, resources: impl IntoIterator<Item = Id>) -> Group {
+        Group {
+            id,
+            name: name.into(),
+            resources: resources.into_iter().collect(),
+        }
+    }
+}
+
 /// What the host says about capacity.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CapacityRules {
@@ -59,6 +70,7 @@ pub struct CapacityRules {
 
 /// Which row of an analysis.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LineKey {
     /// A group of the rules.
     Group(Id),

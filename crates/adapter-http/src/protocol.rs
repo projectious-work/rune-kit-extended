@@ -131,7 +131,8 @@ fn rule<'a>(kind: Kind, spec: &'a FilterSpec) -> Result<Rule<'a>, HttpError> {
         Filter::AtMost(value) => limit(value, Rule::AtMost),
         Filter::Missing => Rule::Missing(true),
         Filter::Present => Rule::Present(true),
-        Filter::Custom(..) => {
+        // A filter that is not known here must not count as one that lets everything pass.
+        _ => {
             return Err(HttpError::Filter {
                 column: spec.column.clone(),
             });

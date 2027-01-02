@@ -114,6 +114,7 @@ pub struct Sent<C> {
 
 /// What became of a message.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Received<C> {
     /// Others changed this. The changes fit what the user sees, with their own newer changes in it.
     Others(Vec<C>),

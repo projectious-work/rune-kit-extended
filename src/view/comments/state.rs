@@ -26,6 +26,25 @@ pub struct Comment {
     pub own: bool,
 }
 
+impl Comment {
+    /// A comment of somebody else that was not edited.
+    pub fn new(
+        id: Id,
+        author: impl Into<String>,
+        when: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Comment {
+        Comment {
+            id,
+            author: author.into(),
+            when: when.into(),
+            text: text.into(),
+            edited: false,
+            own: false,
+        }
+    }
+}
+
 /// A conversation about one place. Its debug output contains no words.
 #[derive(Clone, PartialEq, Eq)]
 pub struct CommentThread {
@@ -39,6 +58,19 @@ pub struct CommentThread {
     pub resolved: bool,
     /// The comments from the first to the last.
     pub comments: Vec<Comment>,
+}
+
+impl CommentThread {
+    /// An open conversation about a place that is still there.
+    pub fn new(id: Id, about: impl Into<String>, comments: Vec<Comment>) -> CommentThread {
+        CommentThread {
+            id,
+            about: about.into(),
+            lost: false,
+            resolved: false,
+            comments,
+        }
+    }
 }
 
 impl fmt::Debug for Comment {
@@ -60,6 +92,7 @@ impl fmt::Debug for CommentThread {
 
 /// Which conversations show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CommentFilter {
     /// Those that go on.
     #[default]

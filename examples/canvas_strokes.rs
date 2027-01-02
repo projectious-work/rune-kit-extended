@@ -236,9 +236,9 @@ fn draw(out: &mut String, element: &Element, [_, ink, area, hatch]: [&str; 4]) {
             } => {
                 let color = if paint == Paint::Ink { ink } else { hatch };
                 let gaps = match dashes {
-                    Dashes::Solid => "0".into(),
                     Dashes::Dashed => format!("{} {}", 3.0 * width + 2.0, 3.0 * width),
                     Dashes::Dotted => format!("0.1 {}", 2.5 * width),
+                    _ => "0".into(),
                 };
                 writeln!(
                     out,

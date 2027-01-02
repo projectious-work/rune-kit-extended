@@ -7,6 +7,7 @@ use std::fmt;
 /// Where German is spoken, `H` is the note below C, and `B` the one that others call B flat. The two
 /// cannot be told apart by looking at a text, so the host says which it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Naming {
     /// `B` below C, and `B♭` below that.
     #[default]

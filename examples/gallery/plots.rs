@@ -348,7 +348,7 @@ impl Plots {
                 return (event, decided);
             }
             // No scene of the gallery selects ranges.
-            Some(PlotEvent::Range(_)) | None => {}
+            _ => {}
         }
         (event, None)
     }
@@ -456,6 +456,7 @@ impl Plots {
                 date(item.span.start_ms),
                 date(item.span.end_ms)
             ),
+            _ => String::new(),
         }
     }
 

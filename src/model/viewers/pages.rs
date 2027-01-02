@@ -54,6 +54,7 @@ pub struct PagePart {
 
 /// How large the pages show.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub enum PageZoom {
     /// The widest page fills the width.
     #[default]
