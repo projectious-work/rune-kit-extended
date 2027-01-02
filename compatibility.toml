@@ -20,6 +20,8 @@ tag = "v1.0.0"
 
 [features]
 patterns = { rune_kit = ["menu"] }
+conditions = { rune_kit = ["menu"] }
+rule-editor = { rune_kit = ["menu"] }
 workbench = { rune_kit = ["menu", "shell-layout"] }
 data-grid = { rune_kit = ["menu", "table"] }
 charts-core = { rune_kit = ["menu"] }

@@ -454,10 +454,16 @@ impl<S: 'static> Link<S> {
         }
         ifs = ifs.children(draw.branch_mark(self.of(number, "held"), number));
         let section = |name: &str, heading: El, part: El| {
+            // A list of steps has room for a dropped one above its first step.
+            let gap = if name == "if-part" {
+                layout.space.related
+            } else {
+                layout.space.hairline
+            };
             col()
                 .key(self.of(number, name))
                 .w_full()
-                .gap(layout.space.related)
+                .gap(gap)
                 .child(heading)
                 .child(part)
         };
