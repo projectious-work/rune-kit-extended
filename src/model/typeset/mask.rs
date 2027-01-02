@@ -32,11 +32,14 @@ struct Layer {
     shade: Option<Arc<Shading>>,
 }
 
+/// An area with the rectangle around it.
+type Bounded = (Region, [f64; 4]);
+
 /// The masks of a page, each prepared when an item needs it, and the areas of its items.
 pub(super) struct Masks<'a> {
     page: &'a Page,
     layers: Vec<OnceCell<Vec<Layer>>>,
-    areas: Vec<OnceCell<Option<(Region, [f64; 4])>>>,
+    areas: Vec<OnceCell<Option<Bounded>>>,
 }
 
 /// How light a colour looks, from 0 to 1.

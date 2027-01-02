@@ -783,10 +783,10 @@ struct Now {
 
 impl Text {
     fn end(&mut self) {
-        if let Some(now) = self.now.take() {
-            if !now.line.text.trim().is_empty() {
-                self.lines.push(now.line);
-            }
+        if let Some(now) = self.now.take()
+            && !now.line.text.trim().is_empty()
+        {
+            self.lines.push(now.line);
         }
     }
 

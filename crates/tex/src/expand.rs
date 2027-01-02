@@ -121,19 +121,7 @@ impl Machine<'_> {
                 }
                 Ok(())
             }
-            Prim::ScanTokens => {
-                let tokens = self.scan_text(false)?;
-                let text = self.list_text(&tokens);
-                let newline = self.sign_at(crate::param::at::NEWLINECHAR);
-                let mut content = Vec::with_capacity(text.len());
-                for (i, line) in text.split(|c| Some(c) == newline).enumerate() {
-                    if i > 0 {
-                        content.push(crate::input::LINE_END);
-                    }
-                    content.extend_from_slice(line.as_bytes());
-                }
-                self.push_file(content, false, false)
-            }
+            Prim::ScanTokens => self.read_again(),
             Prim::TopMark
             | Prim::FirstMark
             | Prim::BotMark
@@ -153,6 +141,21 @@ impl Machine<'_> {
                 self.push_list(text_tokens(&text))
             }
         }
+    }
+
+    /// `\scantokens`: reads a text as if it stood in a file.
+    fn read_again(&mut self) -> Run<()> {
+        let tokens = self.scan_text(false)?;
+        let text = self.list_text(&tokens);
+        let newline = self.sign_at(crate::param::at::NEWLINECHAR);
+        let mut content = Vec::with_capacity(text.len());
+        for (i, line) in text.split(|c| Some(c) == newline).enumerate() {
+            if i > 0 {
+                content.push(crate::input::LINE_END);
+            }
+            content.extend_from_slice(line.as_bytes());
+        }
+        self.push_file(content, false, false)
     }
 
     fn push_mark(&mut self, prim: Prim, class: u32) -> Run<()> {

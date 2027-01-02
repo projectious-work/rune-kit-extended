@@ -17,6 +17,8 @@ const AWFUL: i32 = 0x3FFF_FFFF;
 const NEVER: i32 = 10_000;
 /// How many pairs of breaks that are tried count as one step.
 const PER_STEP: u64 = 2;
+/// The most pairs of breaks for one paragraph, so that the host is asked again after about a second.
+const MOST_TRIES: u64 = 200_000_000;
 
 /// Width, stretch in four orders, shrink, and how much wider and narrower fonts can make it.
 type Sums = [i64; 8];
@@ -552,14 +554,15 @@ impl Machine<'_> {
         let mut last = None;
         let mut out: Vec<Flex> = nodes
             .iter()
-            .map(|n| match n {
+            .enumerate()
+            .map(|(i, n)| match n {
                 Node::Discretionary(d) => {
                     let before = self.flex(&d.before, &mut last.clone());
                     let after = self.flex(&d.after, &mut None);
                     parts.extend([before, after, self.flex(&d.whole, &mut last)]);
                     Flex::default()
                 }
-                n => self.flex(std::slice::from_ref(n), &mut last),
+                n => self.flex_of(n, nodes.get(i + 1), &mut last),
             })
             .collect();
         out.append(&mut parts);
@@ -621,6 +624,28 @@ impl Machine<'_> {
         result
     }
 
+    /// How many pairs of breaks may still be tried, after `spent` steps of this paragraph.
+    fn tries_left(&self, spent: u64) -> u64 {
+        self.limits
+            .steps
+            .saturating_sub(self.steps + spent)
+            .saturating_mul(PER_STEP)
+            .min(MOST_TRIES)
+            .saturating_add(1)
+    }
+
+    fn penalties(&self) -> Penalties {
+        let int = |index| self.values.int(index);
+        Penalties {
+            line: int(at::LINEPENALTY),
+            hyphen: int(at::HYPHENPENALTY),
+            explicit_hyphen: int(at::EXHYPHENPENALTY),
+            double_hyphen: int(at::DOUBLEHYPHENDEMERITS),
+            final_hyphen: int(at::FINALHYPHENDEMERITS),
+            adjacent: int(at::ADJDEMERITS),
+        }
+    }
+
     fn break_nodes(
         &mut self,
         mut nodes: Vec<Node>,
@@ -670,12 +695,7 @@ impl Machine<'_> {
             } else {
                 at::PRETOLERANCE
             });
-            let tries = self
-                .limits
-                .steps
-                .saturating_sub(self.steps + spent)
-                .saturating_mul(PER_STEP)
-                .saturating_add(1);
+            let tries = self.tries_left(spent);
             let mut search = Search {
                 margins: protrudes.then_some(&margins as &dyn Fn(_) -> _),
                 flex: &flex,
@@ -683,14 +703,7 @@ impl Machine<'_> {
                 nodes: &nodes,
                 widths: &widths,
                 lines: &lines,
-                penalties: Penalties {
-                    line: int(at::LINEPENALTY),
-                    hyphen: int(at::HYPHENPENALTY),
-                    explicit_hyphen: int(at::EXHYPHENPENALTY),
-                    double_hyphen: int(at::DOUBLEHYPHENDEMERITS),
-                    final_hyphen: int(at::FINALHYPHENDEMERITS),
-                    adjacent: int(at::ADJDEMERITS),
-                },
+                penalties: self.penalties(),
                 easy_line: if looseness == 0 {
                     lines.last_special
                 } else {

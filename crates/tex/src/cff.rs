@@ -503,13 +503,13 @@ impl Drawer<'_> {
     }
 
     fn curves(&mut self, list: &[f64]) {
-        for c in list.chunks_exact(6) {
+        for c in list.as_chunks::<6>().0 {
             self.curve([c[0], c[1], c[2], c[3], c[4], c[5]]);
         }
     }
 
     fn lines(&mut self, list: &[f64]) {
-        for l in list.chunks_exact(2) {
+        for l in list.as_chunks::<2>().0 {
             self.line(l[0], l[1]);
         }
     }
@@ -539,7 +539,7 @@ impl Drawer<'_> {
             }
             26 | 27 => {
                 let (mut side, rest) = s.split_at(s.len() % 4);
-                for c in rest.chunks_exact(4) {
+                for c in rest.as_chunks::<4>().0 {
                     let more = side.first().copied().unwrap_or(0.0);
                     side = &[];
                     self.curve(if code == 26 {
@@ -552,7 +552,7 @@ impl Drawer<'_> {
             30 | 31 => {
                 let mut flat = code == 31;
                 let count = s.len() / 4;
-                for (i, c) in s.chunks_exact(4).take(count).enumerate() {
+                for (i, c) in s.as_chunks::<4>().0.iter().take(count).enumerate() {
                     let last = if i + 1 == count && s.len() % 4 == 1 {
                         s[s.len() - 1]
                     } else {

@@ -51,7 +51,7 @@ impl Pixels {
             .and_then(|v| v.numbers())
             .filter(|d| d.len() == 2 * parts);
         let limits = decode.map_or(limits, |d| {
-            d.chunks_exact(2).map(|d| [d[0], d[1]]).collect()
+            d.as_chunks::<2>().0.iter().map(|d| [d[0], d[1]]).collect()
         });
         Some(Pixels {
             width,
@@ -150,7 +150,7 @@ pub(crate) fn raster(
             pixels.scaled(raw, &mut parts);
             let [r, g, b] = space.color(&parts).unwrap_or_default().map(byte);
             let is_hidden = hidden.as_ref().is_some_and(|h| {
-                let mut pairs = raw.iter().zip(h.chunks_exact(2));
+                let mut pairs = raw.iter().zip(h.as_chunks::<2>().0);
                 pairs.all(|(n, h)| (h[0]..=h[1]).contains(&f64::from(*n)))
             });
             let color = [r, g, b, if is_hidden { 0 } else { 255 }];
@@ -213,7 +213,7 @@ type Colored = (usize, usize, Vec<u8>);
 fn with_alpha((w, h, colors): Colored, (mw, mh, alpha): (usize, usize, &[u8])) -> Option<Vec<u8>> {
     if (w, h) == (mw, mh) {
         let mut colors = colors;
-        for (color, a) in colors.chunks_exact_mut(4).zip(alpha) {
+        for (color, a) in colors.as_chunks_mut::<4>().0.iter_mut().zip(alpha) {
             color[3] = *a;
         }
         return Some(colors);

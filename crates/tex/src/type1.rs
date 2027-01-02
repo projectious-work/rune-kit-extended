@@ -153,7 +153,9 @@ impl Type1 {
                 .filter_map(|d| u8::try_from(d).ok())
                 .collect();
             digits
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|d| d[0] * 16 + d[1])
                 .collect::<Vec<u8>>()
         } else {

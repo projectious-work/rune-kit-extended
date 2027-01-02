@@ -930,9 +930,11 @@ pub(crate) fn md5(content: &[u8]) -> [u8; 16] {
     }
     data.extend((content.len() as u64).wrapping_mul(8).to_le_bytes());
     let mut state = [0x6745_2301_u32, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476];
-    for block in data.chunks_exact(64) {
+    for block in data.as_chunks::<64>().0 {
         let words: Vec<u32> = block
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
             .collect();
         let [mut a, mut b, mut c, mut d] = state;

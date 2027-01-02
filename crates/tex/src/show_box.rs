@@ -197,23 +197,7 @@ impl Machine<'_> {
             }
             Node::Whatsit(w) => view.out.push_str(&self.whatsit_text(w)),
             Node::Glue(glue, kind) => self.show_glue(glue, kind, view),
-            Node::Kern(w, kind) => view.out.push_str(&match kind {
-                KernKind::Font => format!("\\kern{}", scaled_text(*w)),
-                KernKind::Explicit => format!("\\kern {}", scaled_text(*w)),
-                KernKind::Mu => format!("\\mkern{}mu", scaled_text(*w)),
-                KernKind::Margin(left) => format!(
-                    "\\kern{} ({} margin)",
-                    scaled_text(*w),
-                    if *left { "left" } else { "right" }
-                ),
-                KernKind::Letter => {
-                    format!(
-                        "\\kern {} (for \\pdfprependkern/\\pdfappendkern)",
-                        scaled_text(*w)
-                    )
-                }
-                KernKind::Accent => format!("\\kern {} (for accent)", scaled_text(*w)),
-            }),
+            Node::Kern(w, kind) => view.out.push_str(&kern_text(*w, *kind)),
             Node::Insert(i) => {
                 view.out.push_str(&format!(
                     "\\insert{}, natural size {}; split({},{}); float cost {}",
@@ -462,5 +446,25 @@ impl Machine<'_> {
                 out.push(' ');
             }
         }
+    }
+}
+
+fn kern_text(width: Scaled, kind: KernKind) -> String {
+    match kind {
+        KernKind::Font => format!("\\kern{}", scaled_text(width)),
+        KernKind::Explicit => format!("\\kern {}", scaled_text(width)),
+        KernKind::Mu => format!("\\mkern{}mu", scaled_text(width)),
+        KernKind::Margin(left) => format!(
+            "\\kern{} ({} margin)",
+            scaled_text(width),
+            if left { "left" } else { "right" }
+        ),
+        KernKind::Letter => {
+            format!(
+                "\\kern {} (for \\pdfprependkern/\\pdfappendkern)",
+                scaled_text(width)
+            )
+        }
+        KernKind::Accent => format!("\\kern {} (for accent)", scaled_text(width)),
     }
 }

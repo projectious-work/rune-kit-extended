@@ -199,7 +199,7 @@ fn draw_document(canvas: &mut Canvas, id: usize, file: &PdfFile, page: i32, at: 
     let Some(page) = file.page(page) else {
         return;
     };
-    let Some([a, b, c, d]) = page_box(file, &page).filter(|b| b[2] > b[0] && b[3] > b[1]) else {
+    let Some([a, b, c, d]) = page_box(file, page).filter(|b| b[2] > b[0] && b[3] > b[1]) else {
         return;
     };
     canvas.save();
@@ -214,7 +214,7 @@ fn draw_document(canvas: &mut Canvas, id: usize, file: &PdfFile, page: i32, at: 
     ]);
     canvas.change(&fit.then(at));
     canvas.cut_rectangle([a, b, c - a, d - b]);
-    let resources = file.entry(&page, "Resources");
+    let resources = file.entry(page, "Resources");
     let resources = resources.as_ref().and_then(Value::dict).cloned();
     let parts = match page.get("Contents") {
         Some(Value::Array(parts)) => parts.clone(),
@@ -243,7 +243,7 @@ pub(crate) fn draw_all(
     (pdf, boxes): (&Pdf, &HashMap<i32, Vec<Step>>),
     documents: &[Vec<u8>],
     limits: &Limits,
-    read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + '_>,
+    read: crate::file_font::Reading<'_>,
     drawing: &mut Drawing,
 ) -> bool {
     let most_held = held::bytes().saturating_add(limits.memory);

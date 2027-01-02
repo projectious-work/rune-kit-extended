@@ -124,6 +124,40 @@ fn groups_of(page: &Page, item: &Item) -> Vec<usize> {
     out
 }
 
+/// Writes what a paint needs, and gives the word for it.
+fn paint_text(out: &mut String, paint: &Paint, i: &str) -> String {
+    match paint {
+        Paint::Color(c) => color(c),
+        Paint::Shading(s) => {
+            let m = s.at.0.map(|n| n.to_string()).join(",");
+            let place = match s.circles {
+                None => format!(
+                    "linearGradient id=\"s{i}\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\"",
+                    s.from[0], s.from[1], s.to[0], s.to[1]
+                ),
+                Some([a, b]) => format!(
+                    "radialGradient id=\"s{i}\" fx=\"{}\" fy=\"{}\" fr=\"{a}\" cx=\"{}\" cy=\"{}\" r=\"{b}\"",
+                    s.from[0], s.from[1], s.to[0], s.to[1]
+                ),
+            };
+            let _ = write!(
+                out,
+                "<{place} gradientUnits=\"userSpaceOnUse\" gradientTransform=\"matrix({m})\">"
+            );
+            for (t, c) in &s.stops {
+                let _ = write!(out, "<stop offset=\"{t}\" stop-color=\"{}\"/>", color(c));
+            }
+            let kind = if s.circles.is_some() {
+                "radial"
+            } else {
+                "linear"
+            };
+            let _ = writeln!(out, "</{kind}Gradient>");
+            format!("url(#s{i})")
+        }
+    }
+}
+
 /// Writes items; `group` tells the names of their shadings from those of others.
 fn items_text(out: &mut String, page: &Page, items: &[Item], group: &str, drawing: &Drawing) {
     let mut open: Vec<usize> = Vec::new();
@@ -142,36 +176,7 @@ fn items_text(out: &mut String, page: &Page, items: &[Item], group: &str, drawin
             open.push(*g);
         }
         let i = format!("{group}{i}");
-        let paint = match &item.paint {
-            Paint::Color(c) => color(c),
-            Paint::Shading(s) => {
-                let m = s.at.0.map(|n| n.to_string()).join(",");
-                let place = match s.circles {
-                    None => format!(
-                        "linearGradient id=\"s{i}\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\"",
-                        s.from[0], s.from[1], s.to[0], s.to[1]
-                    ),
-                    Some([a, b]) => format!(
-                        "radialGradient id=\"s{i}\" fx=\"{}\" fy=\"{}\" fr=\"{a}\" cx=\"{}\" cy=\"{}\" r=\"{b}\"",
-                        s.from[0], s.from[1], s.to[0], s.to[1]
-                    ),
-                };
-                let _ = write!(
-                    out,
-                    "<{place} gradientUnits=\"userSpaceOnUse\" gradientTransform=\"matrix({m})\">"
-                );
-                for (t, c) in &s.stops {
-                    let _ = write!(out, "<stop offset=\"{t}\" stop-color=\"{}\"/>", color(c));
-                }
-                let kind = if s.circles.is_some() {
-                    "radial"
-                } else {
-                    "linear"
-                };
-                let _ = writeln!(out, "</{kind}Gradient>");
-                format!("url(#s{i})")
-            }
-        };
+        let paint = paint_text(out, &item.paint, &i);
         let clip = item
             .clip
             .map_or(String::new(), |c| format!(" clip-path=\"url(#c{c})\""));

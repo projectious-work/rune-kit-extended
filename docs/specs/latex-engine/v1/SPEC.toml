@@ -1,0 +1,38 @@
+slug = "latex-engine"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-166"]
+
+[answers]
+figures = true
+options = true
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The architecture already names the package; nothing else of the system changes."
+module = "The architecture already names the two modules."
+network = "The engine opens no connection and reads no file by itself."
+data = "Nothing is stored; the application may keep the state that makes later starts fast."
+process = "A document goes in and pages come out."
+messages = "Only the application and the engine talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+flags = false
+
+[[view]]
+kind = "screen"
+title = "A page of a LaTeX document"
+caption = "The library draws the page itself; its text can be selected."
+alt = "A white page with a heading, text with formulas, a table and a drawing with colors, as LaTeX sets them."
+file = "design/page.png"
+
+[[view]]
+kind = "screen"
+title = "Compared with pdfLaTeX"
+caption = "At the left what pdfLaTeX makes, at the right what the library draws."
+alt = "Two pictures side by side with the same checkered areas, fading circles, colored circles that mix, and a shadow."
+file = "design/compared.png"

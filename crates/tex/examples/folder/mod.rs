@@ -67,7 +67,7 @@ impl Host for Folder {
             return Some(content.len() as u64);
         }
         let about = std::fs::metadata(self.place(name)?).ok()?;
-        about.is_file().then_some(about.len())
+        (!about.is_dir()).then_some(about.len())
     }
 
     fn write(&mut self, name: &str, content: &[u8]) {

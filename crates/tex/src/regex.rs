@@ -230,13 +230,13 @@ impl Reader<'_> {
             }
             let mut last = b;
             let rest = self.text.get(self.at..)?;
-            if let [b'-', to, ..] = rest {
-                if *to != b']' {
-                    last = *to;
-                    self.at += 2;
-                    if last < b {
-                        return None;
-                    }
+            if let [b'-', to, ..] = rest
+                && *to != b']'
+            {
+                last = *to;
+                self.at += 2;
+                if last < b {
+                    return None;
                 }
             }
             set[usize::from(b)..=usize::from(last)].fill(true);
@@ -354,10 +354,10 @@ impl Regex {
                 if first.is_some_and(|f| kept[0].is_some_and(|k| k > f)) {
                     continue;
                 }
-                if let (Some(Step::Set(set)), Some(sign)) = (self.steps.get(step), sign) {
-                    if set[usize::from(sign)] {
-                        now.push((step + 1, kept));
-                    }
+                if let (Some(Step::Set(set)), Some(sign)) = (self.steps.get(step), sign)
+                    && set[usize::from(sign)]
+                {
+                    now.push((step + 1, kept));
                 }
             }
             if now.is_empty() && found.is_some() {

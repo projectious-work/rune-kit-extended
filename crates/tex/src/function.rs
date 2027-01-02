@@ -162,7 +162,7 @@ impl Function {
                 stack.split_off(stack.len().saturating_sub(keep))
             }
         };
-        for (v, r) in out.iter_mut().zip(self.range.chunks_exact(2)) {
+        for (v, r) in out.iter_mut().zip(self.range.as_chunks::<2>().0) {
             *v = v.min(r[1]).max(r[0]);
         }
         out

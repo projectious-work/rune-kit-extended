@@ -70,7 +70,7 @@ pub(crate) fn weight(list: &[Node]) -> usize {
         | Node::Noad(_)
         | Node::Choice(_) => 150,
     };
-    list.len() * size_of::<Node>() + list.iter().map(own).sum::<usize>()
+    std::mem::size_of_val(list) + list.iter().map(own).sum::<usize>()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

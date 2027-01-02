@@ -58,6 +58,9 @@ pub(crate) struct FileFont {
     texts: HashMap<u16, String>,
 }
 
+/// Gives the content of a file by its name.
+pub(crate) type Reading<'h> = Box<dyn FnMut(&str) -> Option<Vec<u8>> + 'h>;
+
 /// What the pages have in common: fonts, pictures, and where more of them comes from.
 pub(crate) struct Store<'h> {
     pub fonts: Vec<Face>,
@@ -66,14 +69,14 @@ pub(crate) struct Store<'h> {
     pub known: HashMap<String, Option<(usize, Option<Value>)>>,
     files: HashMap<String, Option<Rc<FileFont>>>,
     texts: Option<HashMap<String, String>>,
-    read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + 'h>,
+    read: Reading<'h>,
     /// The memory of all items so far, and the most.
     pub held: Held,
     most_held: usize,
 }
 
 impl<'h> Store<'h> {
-    pub fn new(read: Box<dyn FnMut(&str) -> Option<Vec<u8>> + 'h>, most_held: usize) -> Store<'h> {
+    pub fn new(read: Reading<'h>, most_held: usize) -> Store<'h> {
         Store {
             fonts: Vec::new(),
             pictures: Vec::new(),
@@ -500,8 +503,8 @@ fn pairs(bytes: &[u8]) -> Vec<u16> {
     if let [b] = bytes {
         return vec![u16::from(*b)];
     }
-    let pairs = bytes.chunks_exact(2);
-    pairs.map(|b| u16::from_be_bytes([b[0], b[1]])).collect()
+    let pairs = bytes.as_chunks::<2>().0.iter();
+    pairs.map(|b| u16::from_be_bytes(*b)).collect()
 }
 
 fn text_of(codes: &[u16]) -> String {
@@ -541,13 +544,13 @@ fn read_list(data: &[u8], to_text: bool) -> HashMap<u16, Vec<u16>> {
             continue;
         };
         if word == one {
-            for pair in args.chunks_exact(2) {
+            for pair in args.as_chunks::<2>().0 {
                 if let Some(code) = code(&pair[0]) {
                     out.insert(code, target(&pair[1]));
                 }
             }
         } else if word == many {
-            for range in args.chunks_exact(3) {
+            for range in args.as_chunks::<3>().0 {
                 let (Some(first), Some(last)) = (code(&range[0]), code(&range[1])) else {
                     continue;
                 };

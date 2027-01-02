@@ -45,7 +45,7 @@ const NESTED: u32 = 200;
 
 impl Sheet {
     /// A place from the origin of the drawings, in points.
-    fn from_origin(&self, h: i64, v: i64) -> [f64; 2] {
+    fn place_from_origin(&self, h: i64, v: i64) -> [f64; 2] {
         [
             points(h - self.origin.0),
             points(self.height - v - self.origin.1),
@@ -54,7 +54,7 @@ impl Sheet {
 
     /// Moves the system of the drawings to where the next thing goes.
     fn move_origin(&mut self) {
-        let [x, y] = self.from_origin(self.h, self.v);
+        let [x, y] = self.place_from_origin(self.h, self.v);
         self.steps.push(Step::Change(Transform::moved(x, y)));
         self.origin = (self.h, self.height - self.v);
     }
@@ -397,7 +397,7 @@ impl Machine<'_> {
             return;
         };
         if let Ok(code) = u8::try_from(u32::from(sign)) {
-            let at = s.from_origin(s.h, s.v);
+            let at = s.place_from_origin(s.h, s.v);
             self.draw_letter(&mut s.steps, font, code, at);
         }
         s.h += i64::from(extent.width);
@@ -550,7 +550,7 @@ impl Machine<'_> {
                 self.place_again(name)?;
             }
             PdfNode::Place(name, ..) => {
-                let at = s.from_origin(s.h, s.v);
+                let at = s.place_from_origin(s.h, s.v);
                 s.steps.push(Step::Place(place_text(name), at));
             }
             PdfNode::RefObject(_) | PdfNode::Annotation(..) | PdfNode::Other(_) => {}
@@ -597,7 +597,7 @@ impl Machine<'_> {
             return Ok(());
         }
         self.pdf.drawn.insert(n);
-        let [x, y] = s.from_origin(s.h, s.v + i64::from(size.depth));
+        let [x, y] = s.place_from_origin(s.h, s.v + i64::from(size.depth));
         let whole = i64::from(size.height) + i64::from(size.depth);
         let old = (s.h, s.v, s.origin, s.height, std::mem::take(&mut s.saved));
         let link = s.link.take();
@@ -630,7 +630,7 @@ impl Machine<'_> {
             return;
         };
         let (name, page) = (image.name.clone(), image.page);
-        let [x, y] = s.from_origin(s.h, s.v + i64::from(size.depth));
+        let [x, y] = s.place_from_origin(s.h, s.v + i64::from(size.depth));
         let width = points(size.width);
         let height = points(i64::from(size.height) + i64::from(size.depth));
         let at = Transform([width, 0.0, 0.0, height, x, y]);
@@ -673,7 +673,7 @@ impl Machine<'_> {
         } else {
             link.left + i64::from(link.size.width)
         };
-        let corner = |h: i64, v: i64| s.from_origin(h, v);
+        let corner = |h: i64, v: i64| s.place_from_origin(h, v);
         let (left, top) = (link.left - more, s.v - i64::from(height) - more);
         let (right, bottom) = (right + more, s.v + i64::from(depth) + more);
         let corners = [
@@ -717,7 +717,9 @@ fn outline_text(title: &str) -> String {
     match bytes.strip_prefix(&[0xFE, 0xFF]) {
         Some(rest) => {
             let pairs: Vec<u16> = rest
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|p| u16::from_be_bytes([p[0], p[1]]))
                 .collect();
             String::from_utf16_lossy(&pairs)
@@ -734,7 +736,7 @@ fn or(size: Scaled, of_box: Scaled) -> Scaled {
 fn draw_rule(s: &mut Sheet, r: Rule) {
     let height = i64::from(r.height) + i64::from(r.depth);
     if height > 0 && r.width > 0 {
-        let [x, y] = s.from_origin(s.h, s.v + i64::from(r.depth));
+        let [x, y] = s.place_from_origin(s.h, s.v + i64::from(r.depth));
         let size = [x, y, points(r.width), points(height)];
         s.steps.push(Step::Rule(size));
     }

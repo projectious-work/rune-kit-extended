@@ -180,28 +180,38 @@ impl Machine<'_> {
     pub fn flex(&self, list: &[Node], last: &mut Option<(FontId, char)>) -> Flex {
         let mut sum = Flex::default();
         for (i, node) in list.iter().enumerate() {
-            let f = match node {
-                Node::Char(f, c) => {
-                    *last = Some((*f, *c));
-                    self.flex_of_sign(*f, *c)
-                }
-                Node::Ligature(l) => {
-                    *last = Some((l.font, l.sign));
-                    self.flex_of_sign(l.font, l.sign)
-                }
-                // In a formula, space can come between the kern and the letter it is for.
-                Node::Kern(w, KernKind::Font)
-                    if matches!(list.get(i + 1), Some(Node::Char(..) | Node::Ligature(_))) =>
-                {
-                    self.flex_of_kern(*w, *last)
-                }
-                Node::Discretionary(d) => self.flex(&d.whole, last),
-                _ => continue,
-            };
+            let f = self.flex_of(node, list.get(i + 1), last);
             sum.up += f.up;
             sum.down += f.down;
         }
         sum
+    }
+
+    /// How much one node can change, before the node `next`.
+    pub fn flex_of(
+        &self,
+        node: &Node,
+        next: Option<&Node>,
+        last: &mut Option<(FontId, char)>,
+    ) -> Flex {
+        match node {
+            Node::Char(f, c) => {
+                *last = Some((*f, *c));
+                self.flex_of_sign(*f, *c)
+            }
+            Node::Ligature(l) => {
+                *last = Some((l.font, l.sign));
+                self.flex_of_sign(l.font, l.sign)
+            }
+            // In a formula, space can come between the kern and the letter it is for.
+            Node::Kern(w, KernKind::Font)
+                if matches!(next, Some(Node::Char(..) | Node::Ligature(_))) =>
+            {
+                self.flex_of_kern(*w, *last)
+            }
+            Node::Discretionary(d) => self.flex(&d.whole, last),
+            _ => Flex::default(),
+        }
     }
 
     /// Kerns keep their size in the end, but count here as in pdfTeX, with the factor of the letter

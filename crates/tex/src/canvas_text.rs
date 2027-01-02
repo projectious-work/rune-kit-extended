@@ -148,8 +148,8 @@ impl Canvas<'_, '_> {
             return;
         };
         let codes: Vec<u16> = if font.is_wide() {
-            let pairs = bytes.chunks_exact(2);
-            pairs.map(|b| u16::from_be_bytes([b[0], b[1]])).collect()
+            let pairs = bytes.as_chunks::<2>().0.iter();
+            pairs.map(|b| u16::from_be_bytes(*b)).collect()
         } else {
             bytes.iter().map(|b| u16::from(*b)).collect()
         };

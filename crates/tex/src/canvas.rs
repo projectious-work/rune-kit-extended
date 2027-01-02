@@ -657,7 +657,8 @@ impl<'a, 'h> Canvas<'a, 'h> {
             ((inner[1] - area[3]) / dy).floor(),
             ((inner[3] - area[1]) / dy).ceil(),
         );
-        if !((right - left + 1.0) * (high - low + 1.0) <= MOST_TILES) {
+        let count = (right - left + 1.0) * (high - low + 1.0);
+        if count.is_nan() || count > MOST_TILES {
             return;
         }
         work::spend(10 * ITEM_WORK);

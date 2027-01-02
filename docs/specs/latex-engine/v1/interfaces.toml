@@ -1,0 +1,136 @@
+# Interface catalog of latex-engine (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+
+# The package rune-kit-extended-tex. The crate hands it on as `model::typeset::engine`.
+[engine]
+package = "rune-kit-extended-tex"
+run = "run(host: &mut dyn Host, job: &Job) -> Outcome"
+
+[engine.job]
+type = "Job<'a>: Clone, Copy, Debug, non-exhaustive"
+new = "Job::new(source: &[u8]) -> Job"
+source = "&[u8]: the text of the document"
+name = "&str, default `texput`: what \\jobname gives"
+clock = "Clock { year, month, day, minutes }, all i32, default 1970, 1, 1, 0"
+limits = "Limits, default see limits"
+bytes = "bool, default false"
+format = "Option<&[u8]>, default None"
+
+[engine.host]
+trait = "Host"
+read = "fn read(&mut self, name: &str) -> Option<Vec<u8>>"
+size = "fn size(&mut self, name: &str) -> Option<u64>, with a default that reads the file"
+write = "fn write(&mut self, name: &str, content: &[u8]): empty when the file is opened, then with all of it when it is closed"
+goes_on = "fn goes_on(&mut self) -> bool, default true"
+
+[engine.outcome]
+type = "Outcome: Clone, Debug, PartialEq, non-exhaustive"
+fields = ["log: String", "errors: Vec<String>", "drawing: Drawing", "missing: Vec<String>", "format: Option<Vec<u8>>", "stop: Stop"]
+
+[engine.stop]
+type = "Stop: Clone, Debug, PartialEq, Eq, Error, non-exhaustive"
+End = "the document came to \\end or \\dump"
+NoEnd = "the text ended without \\end"
+Limit = "(&'static str): one of limit_names"
+Host = "Host::goes_on answered false"
+Format = "the stored state cannot be used"
+Fatal = "(String): a mistake that cannot be repaired, or more than errors_most"
+errors_most = 100
+
+[limits]
+type = "Limits: Clone, Copy, Debug, PartialEq, Eq, Default, non-exhaustive"
+steps = "u64, default 500_000_000: tokens read; the work for paragraphs and drawings counts too"
+depth = "usize, default 10_000: files, groups and conditions in each other"
+nested = "usize, default 400: expansions, values and brackets in each other; 2 KB of stack each in an optimized program, 20 KB otherwise"
+list = "usize, default 5_000_000: entries of one list, and steps of all pages together"
+memory = "usize, default 1 GiB: bytes of all lists at a time, roughly; the program can need up to three times as much"
+output = "usize, default 64 MiB: bytes of the log and of all written files"
+limit_names = ["steps", "memory", "output", "drawings", "the length of a list", "the length of a name", "expansions in each other", "values in each other", "brackets in each other", "files in each other", "lists in each other", "groups in each other", "conditions in each other", "boxes in each other", "formulas in each other", "fonts"]
+formulas = "60 in each other"
+boxes = "200 in each other"
+fonts = "the number of fonts of one document"
+drawings = "one piece of work for each 10 of steps; an item takes 20 pieces"
+cut_most = "about 2 seconds on the reference desktop"
+
+[engine.drawing]
+module = "drawing"
+Drawing = "pages: Vec<Page>, fonts: Vec<Face>, pictures: Vec<Picture>, places: BTreeMap<String, Place>, outline: Vec<Entry>"
+Page = "width, height: f64, items: Vec<Item>, clips: Vec<Clip>, masks: Vec<Mask>, groups: Vec<Group>, links: Vec<Link>"
+Item = "shape: Shape, paint: Paint, alpha: f32, clip, mask, group: Option<usize> into the lists of the page, mixing: Mixing"
+Shape = "Letter { font: usize, code: u16, at: Transform }, Fill { path: Path, even_odd: bool }, Stroke { path: Path, pen: Pen }, Picture { picture: usize, at: Transform }"
+Paint = "Color([f32; 3]), Shading(Arc<Shading>)"
+Shading = "from, to: Point, circles: Option<[f64; 2]>, stops: Vec<(f64, [f32; 3])>, extend: [bool; 2], at: Transform"
+Pen = "width: f64, cap: u8, join: u8, miter: f64, dashes: Vec<f64>, offset: f64"
+Clip = "path: Path, even_odd: bool, within: Option<usize>"
+Mask = "items: Vec<Item>, by_light: bool"
+Group = "alpha: f32, mask: Option<usize>, mixing: Mixing, within: Option<usize>"
+Mixing = ["Normal", "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight", "SoftLight", "Difference", "Exclusion", "Hue", "Saturation", "Color", "Luminosity"]
+Link = "area: [f64; 4] as left, top, right, bottom, target: Target, border: Option<Border>"
+Border = "width: f64, color: [f32; 3], dashes: Vec<f64>"
+Target = "Page(i32) from 1, Place(String), Address(String), Other(String)"
+Place = "page: usize from 0, at: Point"
+Entry = "title: String, target: Target, level: usize from 0"
+Face = "name: String, glyphs: BTreeMap<u16, Glyph>"
+Glyph = "outline: Path with the size 1 and y upwards, text: String, width: f64"
+Picture = "name: String, content: Arc<[u8]>"
+Path = "Vec<Segment>; Segment = Move(Point), Line(Point), Curve(Point, Point, Point), Close; Point = [f64; 2]"
+Transform = "Transform([a, b, c, d, e, f]): x' = a x + c y + e, y' = b x + d y + f; SAME, moved, then, apply, inverse, scale"
+
+# In the crate, with the feature `latex-engine`.
+[model_typeset]
+feature = "latex-engine"
+engine = "the package, handed on"
+Sheet = "Sheet::all(&Drawing) -> Vec<Sheet>; width(), height() -> f64; lines() -> &[SheetLine]; links() -> &[Link]; text() -> String"
+SheetLine = "text: String, area: [f64; 4]"
+
+[view_typeset]
+feature = "latex-engine"
+new = "SheetView::new(&Sheet)"
+scale = "scale(f32), default 1.0, from 0.01 to 100"
+label = "label(impl Into<String>): the name for assistive technology"
+pictures = "pictures(impl Fn(&Arc<[u8]>) -> Option<Pixels> + 'static)"
+on_link = "on_link(impl Fn(&mut S, &Target, &mut Tx) + 'static)"
+build = "build(key: impl Into<String>, kit: &Kit) -> El"
+elements = ["key: role document, as large as the page at its scale", "key/link/<n>: role link, from 0, only with on_link; its name is the target"]
+
+[view_viewers]
+feature = "viewers"
+drawn = "PageContent::drawn(text: impl Into<String>, draw: impl Fn(String, f32, &Kit) -> El + 'static) -> PageContent"
+
+[files]
+metrics = "<font>.tfm"
+list_of_fonts = "pdftex.map"
+outlines = "the .pfb file that the list names"
+encodings = "the .enc file that the list names"
+virtual = "<font>.vf"
+meanings = "glyphtounicode.tex"
+latex = "the files of a LaTeX distribution; the engine contains none of them"
+
+[stand_in]
+fonts = "ec<kind><size> and tc<kind><size>, with a size of four digits, such as ecrm1000 and tcrm1000"
+kinds = ["rm", "bx", "ti", "sl", "ss", "si", "tt", "rb", "bi", "bl", "cc", "xc", "sc", "oc", "dh", "sx", "so", "it", "st", "tc", "vt", "ui"]
+by = "the font of Latin Modern with the same shape and the nearest size, such as ec-lmr10 for ecrm1095"
+
+[differs]
+signs = "without Job::bytes the input is UTF-8, and the log shows signs beyond ASCII as they are"
+formulas = "may lie at most 60 deep in each other"
+banner = "\\pdftexbanner names this engine"
+random = "\\pdfuniformdeviate gives numbers of the same kind, but other ones than the original for the same seed"
+reading = "nobody can answer: \\read from the keyboard ends the run"
+spot_colors = "become red, green and blue with the function that the document gives for them"
+cmyk = "becomes red, green and blue by mixing printed colours; black stays black"
+mixing = "in Rune: calculated for areas of one colour on areas below; a shading, a picture, and what lies on a picture show their own colour with a part of what lies below"
+masks_on_pictures = "in Rune: a picture under a mask shows alike everywhere, as much as its middle"
+pictures_cut = "in Rune: a picture is cut by the rectangle around what cuts it"
+
+[left_out]
+commands = ["the commands of LuaTeX and XeTeX", "\\TeXXeTstate and writing from right to left", "\\lastlinefit", "\\savinghyphcodes", "\\showgroups", "\\showifs", "\\tracingparagraphs and the other traces apart from \\tracingcommands, \\tracingonline and \\tracingoutput", "\\vadjust pre", "\\write18"]
+fonts = ["fonts that exist only as programs of METAFONT; they are named in Outcome::missing"]
+pdf_files = ["encrypted files", "pictures packed with JPEG 2000, CCITT or JBIG2", "the ready character maps for Chinese, Japanese and Korean", "/TR and /BC of masks", "annotations apart from links"]
+result = ["writing a PDF file"]
+
+[compared]
+documents = "1,468 documents from the documentation of TeX Live 2023"
+pictures = "821 PDF files, compared as images with pdftoppm"
+packages = ["amsmath", "graphicx", "xcolor", "hyperref", "TikZ", "pgfplots", "beamer", "microtype", "fontenc", "babel", "biblatex", "listings", "siunitx", "tcolorbox", "booktabs", "acmart", "KOMA-Script", "memoir"]
