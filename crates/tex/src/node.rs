@@ -69,6 +69,9 @@ pub(crate) enum LeaderKind {
 #[derive(Clone, Debug)]
 pub(crate) enum GlueKind {
     Plain,
+    /// No space, taken from a register such as `\z@skip`: pdfTeX looks through it for the letter at
+    /// the edge of a line, but not through `\hskip0pt`.
+    Nothing,
     /// A parameter such as `\parskip`: its place in the table.
     Param(u32),
     /// `\mskip`, and a parameter such as `\thinmuskip` in a formula that was set.

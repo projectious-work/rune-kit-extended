@@ -379,6 +379,20 @@ impl Machine<'_> {
         }
     }
 
+    /// What a cell begins with: the first token that is no space. Protected macros stay as they
+    /// are, because the formula of the cell has not begun yet.
+    pub fn next_of_cell(&mut self) -> Run<()> {
+        loop {
+            self.next()?;
+            let is_protected = matches!(&self.now, Meaning::Macro(m) if m.protected);
+            if self.now.is_expandable() && !is_protected {
+                self.expand()?;
+            } else if !self.now.is_sign(cat::SPACE) {
+                return Ok(());
+            }
+        }
+    }
+
     pub fn next_not_space(&mut self) -> Run<()> {
         loop {
             self.next_expanded()?;

@@ -687,12 +687,12 @@ impl Machine<'_> {
     }
 }
 
-/// Whether what follows a word lets it be broken: a space and the like before any box.
+/// Whether what follows a word lets it be broken: a space and the like before any box or formula.
 fn may_end(rest: &[Node]) -> bool {
     for node in rest {
         match node {
             Node::Char(..) | Node::Ligature(_) | Node::Kern(_, KernKind::Font) => {}
-            Node::Box(_) | Node::Rule(_) | Node::Discretionary(_) => return false,
+            Node::Box(_) | Node::Rule(_) | Node::Discretionary(_) | Node::Math(..) => return false,
             _ => return true,
         }
     }

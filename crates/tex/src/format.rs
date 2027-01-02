@@ -300,7 +300,7 @@ kinds! {
     }
     Sign { 0 = Normal, 1 = Stretching, 2 = Shrinking }
     KernKind { 0 = Font, 1 = Explicit, 2 = Accent, 3 = Margin(l), 4 = Mu }
-    GlueKind { 0 = Plain, 1 = Param(n), 2 = Mu, 3 = MuParam(n), 4 = NonScript }
+    GlueKind { 0 = Plain, 1 = Param(n), 2 = Mu, 3 = MuParam(n), 4 = NonScript, 5 = Nothing }
     Whatsit { 0 = Special(t), 1 = Language(l) }
     Literal { 0 = Here, 1 = Page, 2 = Direct }
     ColorStep { 0 = Set, 1 = Push, 2 = Pop, 3 = Current }

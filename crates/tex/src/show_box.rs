@@ -329,7 +329,7 @@ impl Machine<'_> {
 
     fn show_glue(&self, glue: &Glue, kind: &GlueKind, view: &mut View) {
         match kind {
-            GlueKind::Plain => view.out.push_str(&format!("\\glue {}", glue_text(glue))),
+            GlueKind::Plain | GlueKind::Nothing => view.out.push_str(&format!("\\glue {}", glue_text(glue))),
             GlueKind::Param(index) => {
                 let index = index.saturating_sub(REGISTERS) as usize;
                 let name = GLUE_NAMES.get(index).copied().unwrap_or("");

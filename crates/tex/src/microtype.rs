@@ -1,7 +1,7 @@
 //! Letters that reach into the margin, and fonts that are made a little wider or narrower so that the
 //! spaces of a line stay even. Written after the manual of pdfTeX and by trying the program out.
 
-use crate::arith::Scaled;
+use crate::arith::{Glue, Scaled};
 use crate::engine::Machine;
 use crate::font::{EXPANSION, LEFT, RIGHT};
 use crate::node::{Discretionary, FontId, GlueKind, KernKind, Node};
@@ -38,7 +38,9 @@ fn edge(node: &Node, left: bool) -> Edge {
         Node::Char(f, c) => Edge::Sign(*f, *c),
         Node::Ligature(l) => Edge::Ligature(l.font, l.sign),
         Node::Box(b) if !b.vertical => match edge_of(&b.list, left) {
-            Edge::Nothing if b.width != 0 || b.height != 0 || b.depth != 0 => Edge::Other,
+            Edge::Nothing if b.list.is_empty() && (b.width, b.height, b.depth) != (0, 0, 0) => {
+                Edge::Other
+            }
             edge => edge,
         },
         Node::Discretionary(d) => match edge_of(&d.whole, left) {
@@ -46,11 +48,18 @@ fn edge(node: &Node, left: bool) -> Edge {
             edge => edge,
         },
         Node::Kern(_, KernKind::Font) | Node::Kern(0, _) | Node::Math(0, _) => Edge::Nothing,
+        Node::Glue(_, GlueKind::Nothing) => Edge::Nothing,
+        Node::Glue(g, GlueKind::Param(_)) if *g == Glue::default() => Edge::Nothing,
         Node::Penalty(_) | Node::Mark(..) | Node::Insert(_) | Node::Adjust(_) => Edge::Nothing,
         Node::Whatsit(_) => Edge::Nothing,
         Node::Pdf(p) if p.size().is_none() => Edge::Nothing,
         _ => Edge::Other,
     }
+}
+
+/// Whether the letter at the edge of a line is looked for behind this node.
+pub(crate) fn is_nothing(node: &Node) -> bool {
+    matches!(edge(node, true), Edge::Nothing)
 }
 
 fn edge_of(list: &[Node], left: bool) -> Edge {
@@ -76,6 +85,12 @@ fn part(size: Scaled, code: i64) -> i64 {
     (n + 500 * n.signum()) / 1000
 }
 
+/// `n / 1000` as pdfTeX takes it for letters: it rounds sizes above zero and cuts off the others.
+pub(crate) fn thousandths(n: i64) -> Scaled {
+    let n = if n < 0 { n / 1000 } else { (n + 500) / 1000 };
+    i32::try_from(n).unwrap_or(0)
+}
+
 impl Machine<'_> {
     fn margin_of(&self, edge: &Edge, left: bool) -> Margin {
         let (font, sign, joined) = match edge {
@@ -85,10 +100,7 @@ impl Machine<'_> {
         };
         let font = self.font(font);
         let part_of_quad = |code: i32| {
-            let n = i64::from(font.param(6)) * i64::from(code);
-            // The original cuts off a margin that goes inwards and rounds the other ones.
-            let share = if n < 0 { n / 1000 } else { (n + 500) / 1000 };
-            i32::try_from(share).unwrap_or(0)
+            thousandths(i64::from(font.param(6)) * i64::from(code))
         };
         let code = |side| font.code(side, sign);
         Margin {

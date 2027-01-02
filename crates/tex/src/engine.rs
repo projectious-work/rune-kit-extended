@@ -478,6 +478,8 @@ pub(crate) struct Machine<'h> {
     /// The control sequence that is being defined or called, for messages.
     pub about: Cs,
     pub conditions: Vec<Condition>,
+    /// Whether the space that was read last came from a register that holds none.
+    pub nothing: bool,
     /// Room for the argument that is being read.
     pub argument: Vec<Token>,
     /// The mode that `\tracingcommands` named last.
@@ -556,6 +558,7 @@ impl<'h> Machine<'h> {
             conditions: Vec::new(),
             nested: 0,
             argument: Vec::new(),
+            nothing: false,
             traced: "",
             after_assignment: None,
             cur: List::new(Mode::Vertical, false, 0),

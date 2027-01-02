@@ -676,7 +676,10 @@ impl Machine<'_> {
     pub fn scan_glue(&mut self, mu: bool) -> Run<Glue> {
         let negative = self.scan_signs()?;
         let mut width = match self.number_value()? {
-            Some(Value::Glue(g)) if !mu => return Ok(if negative { negated(g) } else { g }),
+            Some(Value::Glue(g)) if !mu => {
+                self.nothing = !negative && g == Glue::default();
+                return Ok(if negative { negated(g) } else { g });
+            }
             Some(Value::Mu(g)) if mu => return Ok(if negative { negated(g) } else { g }),
             Some(Value::Int(n)) => self.scan_size(mu, false, Some(n))?.0,
             Some(value) => self.as_size(value, mu)?.unwrap_or_else(|n| n),
@@ -685,6 +688,7 @@ impl Machine<'_> {
                 self.scan_size(mu, false, None)?.0
             }
         };
+        self.nothing = false;
         if negative {
             width = -width;
         }

@@ -353,6 +353,7 @@ impl Machine<'_> {
 
     /// `\hskip`, `\vfil` and their relatives.
     pub fn scan_skip(&mut self, prim: Prim) -> Run<Glue> {
+        self.nothing = false;
         Ok(match prim {
             Prim::HFil | Prim::VFil => infinite(UNITY, 1, 0),
             Prim::HFill | Prim::VFill => infinite(UNITY, 2, 0),
@@ -799,7 +800,12 @@ impl Machine<'_> {
             p if p.is_box() => self.begin_box(p, Purpose::Append(0))?,
             p if p.is_skip(vertical) => {
                 let glue = self.scan_skip(p)?;
-                self.append(Node::plain_glue(glue))?;
+                let kind = if self.nothing {
+                    GlueKind::Nothing
+                } else {
+                    GlueKind::Plain
+                };
+                self.append(Node::Glue(glue, kind))?;
             }
             Prim::MoveLeft | Prim::MoveRight | Prim::Raise | Prim::Lower => {
                 if vertical != matches!(prim, Prim::MoveLeft | Prim::MoveRight) {

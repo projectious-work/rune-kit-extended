@@ -723,9 +723,9 @@ impl Machine<'_> {
     pub fn margin_kern(&self, b: &BoxNode, left: bool) -> Option<Scaled> {
         let skip = if left { at::LEFTSKIP } else { at::RIGHTSKIP };
         let is_other = |n: &&Node| match n {
-            Node::Glue(_, GlueKind::Param(i)) => *i != skip,
-            Node::Penalty(_) => false,
-            _ => true,
+            Node::Glue(_, GlueKind::Param(i)) if *i == skip => false,
+            Node::Kern(_, KernKind::Margin(_)) => true,
+            _ => !crate::microtype::is_nothing(n),
         };
         let edge = if left {
             b.list.iter().find(is_other)

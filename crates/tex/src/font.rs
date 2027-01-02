@@ -361,7 +361,7 @@ impl Font {
     /// Puts space around each sign, in thousandths of the size.
     pub fn letter_space(&mut self, amount: i32) {
         let quad = i64::from(self.param(6));
-        let more = i32::try_from(quad * i64::from(amount) / 1000).unwrap_or(0);
+        let more = crate::microtype::thousandths(quad * i64::from(amount));
         for s in &mut self.signs {
             s.extent.width = s.extent.width.wrapping_add(more);
         }

@@ -108,6 +108,8 @@ pub(crate) const INT_NAMES: &[&str] = &[
     "pdfmovechars",
     "pdfnobuiltintounicodelevel",
     "pdfomitcharset",
+    // Asks an editor's helper for a file; kept so that documents may set it.
+    "synctex",
 ];
 
 /// Names of sizes.
@@ -268,7 +270,6 @@ pub(crate) mod at {
     pub const EVERYJOB: u32 = REGISTERS + 6;
     pub const EVERYCR: u32 = REGISTERS + 7;
     pub const EVERY_EOF: u32 = REGISTERS + 9;
-    /// The font, which has no name as a parameter but belongs to a group like one.
     pub const FAM: u32 = REGISTERS + 44;
     pub const BINOPPENALTY: u32 = REGISTERS + 9;
     pub const RELPENALTY: u32 = REGISTERS + 10;
@@ -293,8 +294,6 @@ pub(crate) mod at {
     pub const THICKMUSKIP: u32 = REGISTERS + 2;
     pub const EVERYMATH: u32 = REGISTERS + 2;
     pub const EVERYDISPLAY: u32 = REGISTERS + 3;
-    pub const FONT: u32 = REGISTERS + 100;
-    /// The first of the 48 fonts of formulas: text, script and scriptscript.
     pub const PDFMINORVERSION: u32 = REGISTERS + 65;
     pub const PDFMAJORVERSION: u32 = REGISTERS + 66;
     pub const PDFCOMPRESSLEVEL: u32 = REGISTERS + 67;
@@ -315,5 +314,10 @@ pub(crate) mod at {
     pub const PDFIGNOREDDIMEN: u32 = REGISTERS + 33;
     pub const PDFLINKMARGIN: u32 = REGISTERS + 25;
     pub const PDFPAGERESOURCES: u32 = REGISTERS + 12;
+    /// The font, which has no name as a parameter but belongs to a group like one.
+    pub const FONT: u32 = REGISTERS + 190;
+    /// The first of the 48 fonts of formulas: text, script and scriptscript.
     pub const FAMILIES: u32 = REGISTERS + 200;
+    // Both must lie behind the parameters that have a name.
+    const _: () = assert!(super::INT_NAMES.len() <= 190);
 }

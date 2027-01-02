@@ -288,7 +288,7 @@ impl Machine<'_> {
     fn next_row(&mut self) -> Run<()> {
         loop {
             self.braces = NO_CELL;
-            self.next_not_space()?;
+            self.next_of_cell()?;
             match self.now {
                 Meaning::Prim(Prim::NoAlign) => {
                     self.scan_left_brace()?;
@@ -409,7 +409,7 @@ impl Machine<'_> {
             self.begin_cell(next)?;
         }
         self.braces = NO_CELL;
-        self.next_not_space()?;
+        self.next_of_cell()?;
         if let Some(align) = self.aligns.last_mut() {
             align.cur = next;
         }
