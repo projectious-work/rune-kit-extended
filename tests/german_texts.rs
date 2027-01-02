@@ -17,6 +17,7 @@
     feature = "exchange",
     feature = "chess",
     feature = "chords",
+    feature = "commands",
     feature = "maps",
     feature = "math",
     feature = "mobile",
@@ -40,7 +41,7 @@ use rune_kit_extended::view::messages::{
     CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
-    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    CommandMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
     MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
@@ -110,6 +111,7 @@ fn tables() -> Vec<Table> {
         CanvasPresenceMessages
         CanvasRemarkMessages
         SwimlaneMessages
+        CommandMessages
         PeopleMessages
         MoveMessages
         SourceMessages
@@ -434,7 +436,10 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
-        ("document.viewer.search", &["Nothing loads by itself."]),
+        (
+            "document.viewer.search",
+            &["Nothing loads by itself.", "Changes"],
+        ),
         ("maps.map.europe", &["Sales by country"]),
         ("notices.activity.days", &["From 3.90 to 4.20"]),
         ("notices.center.days", &["Open the file"]),
@@ -453,6 +458,7 @@ fn ger010_each_component_shows_the_german_texts() {
             ],
         ),
         ("operations.catalog.mixed", &["Database"]),
+        ("patterns.access.list", &["Read and change all files in it"]),
         ("patterns.form.invalid", &["Private"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.masked-input.default", &["Code from the message"]),

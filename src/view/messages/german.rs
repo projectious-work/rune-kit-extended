@@ -47,6 +47,8 @@ use super::ChemistryMessages;
 use super::ChessMessages;
 #[cfg(feature = "chords")]
 use super::ChordMessages;
+#[cfg(feature = "commands")]
+use super::CommandMessages;
 #[cfg(any(feature = "canvas", feature = "editors"))]
 use super::CommentMessages;
 #[cfg(feature = "drawings")]
@@ -154,6 +156,8 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
+#[cfg(feature = "commands")]
+mod commands;
 #[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
@@ -250,21 +254,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = kit
-        .with_ext(CanvasMessages::german())
-        .with_ext(CanvasTableMessages::german())
-        .with_ext(CanvasPokerMessages::german())
-        .with_ext(CanvasVoteMessages::german())
-        .with_ext(CanvasRecordsMessages::german())
-        .with_ext(CanvasSlidesMessages::german())
-        .with_ext(CanvasMindMessages::german())
-        .with_ext(CanvasRemarkMessages::german())
-        .with_ext(CommentMessages::german())
-        .with_ext(CanvasNoteMessages::german())
-        .with_ext(CanvasCreateMessages::german())
-        .with_ext(CanvasLibraryMessages::german())
-        .with_ext(CanvasPresenceMessages::german())
-        .with_ext(crate::model::canvas::TemplateWords::german());
+    let kit = german_canvas(kit);
     #[cfg(feature = "charts-core")]
     let kit = kit
         .with_ext(ChartMessages::german())
@@ -279,6 +269,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CommentMessages::german())
         .with_ext(EditorMessages::german());
+    #[cfg(feature = "commands")]
+    let kit = kit.with_ext(CommandMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]
@@ -326,4 +318,23 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
     kit
+}
+
+/// The texts of the free canvas.
+#[cfg(feature = "canvas")]
+fn german_canvas(kit: Kit) -> Kit {
+    kit.with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
+        .with_ext(CanvasVoteMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
+        .with_ext(CanvasNoteMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(CanvasLibraryMessages::german())
+        .with_ext(CanvasPresenceMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german())
 }

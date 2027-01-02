@@ -46,6 +46,8 @@ mod charts;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
+#[cfg(feature = "commands")]
+mod commands;
 #[cfg(feature = "data-grid")]
 mod grid;
 #[cfg(feature = "math")]
@@ -61,6 +63,7 @@ mod views;
     feature = "charts-core",
     feature = "chess",
     feature = "chords",
+    feature = "commands",
     feature = "document-view",
     feature = "math",
     feature = "planning",
@@ -137,6 +140,7 @@ const ORDER: &[&str] = &[
     "bibliography",
     "chords",
     "canvas",
+    "commands",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -176,6 +180,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(chess::stories());
         #[cfg(feature = "chords")]
         all.extend(chords::stories());
+        #[cfg(feature = "commands")]
+        all.extend(commands::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
         #[cfg(feature = "chemistry")]

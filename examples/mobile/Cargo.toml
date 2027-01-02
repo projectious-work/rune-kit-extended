@@ -59,6 +59,7 @@ features = [
     "chess",
     "chemistry",
     "chords",
+    "commands",
     "scheduling",
     "exchange",
     "print",

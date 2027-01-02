@@ -68,6 +68,7 @@ mod platform;
 mod plot_view;
 mod plots;
 mod printing;
+mod programs;
 mod recording;
 mod references;
 mod remote;

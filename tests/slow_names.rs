@@ -8,6 +8,7 @@
     feature = "biology",
     feature = "canvas",
     feature = "charts-special",
+    feature = "commands",
     feature = "data-grid",
     feature = "document-view",
     feature = "drawings",
@@ -32,12 +33,16 @@ use rune_kit_extended::model::chart::{
     Records, Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup,
     Ternary, TernaryPoint, Variable, Xy, XySeries,
 };
+use rune_kit_extended::model::command::{
+    CommandDesk, CommandEffect, CommandReach, ProgramId, RemoteCommand,
+};
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::form::{
-    ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn, RecordList,
+    ActionSpec, ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn,
+    RecordList,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -63,6 +68,7 @@ use rune_kit_extended::view::charts::{
     HierarchyChart, HierarchyKind, HierarchyState, SankeyChart, SankeyState, SpecialChart,
     SpecialState, delivery_notes,
 };
+use rune_kit_extended::view::commands::{CommandPanel, CommandSign};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
@@ -852,6 +858,34 @@ fn long_lists(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+/// Programs give themselves names, and the titles and descriptions may come from a file.
+fn commands(text: &str) -> Option<String> {
+    let command = |at: usize| {
+        let spec = ActionSpec::new(format!("c{at}"), format!("{at}{text}"));
+        RemoteCommand::new(spec, CommandEffect::Reads, format!("a{at}{text}"))
+    };
+    let mut desk = CommandDesk::new("App", "1", (0..COUNT).map(command).collect()).unwrap();
+    let _ = desk.set_reach(CommandReach::Read);
+    for at in 0..8 {
+        let program = ProgramId(at);
+        let _ = desk.join(program);
+        let hello = serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": { "clientInfo": { "name": format!("{at}{text}") } } });
+        let _ = desk.receive(program, &hello.to_string());
+        for id in 2..8 {
+            let call = serde_json::json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call",
+                "params": { "name": format!("c{id}") } });
+            let _ = desk.receive(program, &call.to_string());
+        }
+    }
+    draw("commands", desk, |h| {
+        col().children([
+            CommandSign::new("s", &h.state).build(&h.kit),
+            CommandPanel::<Host<CommandDesk>>::new("p", &h.state).build(&h.kit),
+        ])
+    })
+}
+
 /// Cards with all the texts that they can have, which come into view one after the other.
 fn catalog(text: &str) -> Option<String> {
     let resource = |at: usize| {
@@ -1327,6 +1361,7 @@ fn all(text: &str) {
     slow.extend(others(text));
     slow.extend(long_lists(text));
     slow.extend(choices(text));
+    slow.push(commands(text));
     slow.push(catalog(text));
     slow.push(log(text));
     slow.extend(conversation(text));

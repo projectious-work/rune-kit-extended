@@ -16,7 +16,7 @@ fn main() {
     let main_start = Instant::now();
     let mut gallery = Gallery::new();
     gallery.open_browser_address();
-    if let Err(error) = run(gallery, main_start) {
+    if let Err(error) = run(gallery, main_start, Vec::new()) {
         web_sys::console::error_1(&error.into());
     }
 }
@@ -41,6 +41,7 @@ fn main() -> std::process::ExitCode {
             return ExitCode::from(2);
         }
     };
+    let for_rune = options.for_rune();
     let mut gallery = Gallery::new();
     if let Some(path) = &options.record {
         let log = gallery.log().clone();
@@ -53,7 +54,7 @@ fn main() -> std::process::ExitCode {
         native::write_in_background(log);
     }
     let log = gallery.log().clone();
-    let result = run(gallery, main_start);
+    let result = run(gallery, main_start, for_rune);
     // The window was closed; after a standard test the recording has ended already.
     log.stop(app::Reason::Closed);
     match result {

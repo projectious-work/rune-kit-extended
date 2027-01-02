@@ -754,7 +754,7 @@ impl<S: 'static> Draw<'_, S> {
         row()
             .min_h(field_height(self.kit))
             .items_center()
-            .child(boxed.build(self.kit))
+            .child(boxed.build(self.kit).key("check"))
     }
 
     fn radios(&self, shown: &Shown<'_>) -> El {

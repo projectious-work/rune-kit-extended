@@ -7,8 +7,8 @@ use super::pages::Page;
 use super::{
     Gallery, access, algorithms, approval, charts, chemistry, chess, chords, compare, delivery,
     diagrams, entries, export, formula_input, formulas, inputs, inspector, layout, live_demo, maps,
-    motion, overview, patterns, references, shares, space, special, spreadsheet, statistics,
-    trends, versions, video_view, viewers,
+    motion, overview, patterns, programs, references, shares, space, special, spreadsheet,
+    statistics, trends, versions, video_view, viewers,
 };
 
 /// What draws an example.
@@ -307,7 +307,10 @@ examples! {
 ]
 }
 examples! {
-    approvals, APPROVALS: [example("proposal", "A proposal", approval::view)]
+    approvals, APPROVALS: [
+        example("proposal", "A proposal", approval::view),
+        example("programs", "Commands from other programs", programs::view),
+    ]
 }
 examples! {
     versions, VERSIONS: [
