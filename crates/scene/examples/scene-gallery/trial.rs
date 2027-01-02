@@ -45,6 +45,22 @@ impl Frames {
         f(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// Forgets everything and stops counting.
+    pub fn clear(&self) {
+        self.with(|log| *log = Log::default());
+    }
+
+    /// Counts from now on.
+    pub fn count(&self) {
+        self.with(|log| log.counts = true);
+    }
+
+    /// What was counted, and stops counting: the frames and the times of the graphics card.
+    pub fn take(&self) -> (Vec<Drawn>, Vec<f64>) {
+        let log = self.with(std::mem::take);
+        (log.drawn, log.gpu_ms)
+    }
+
     pub fn frame(&self, drawn: Drawn) {
         self.with(|log| {
             if log.counts {
@@ -200,7 +216,7 @@ fn load(at: usize, time: f32) -> Result<Content, SceneError> {
 }
 
 /// The value that 95 of 100 stay below.
-fn p95(mut all: Vec<f64>) -> Option<f64> {
+pub fn p95(mut all: Vec<f64>) -> Option<f64> {
     all.sort_by(f64::total_cmp);
     let at = (all.len() * 95).div_ceil(100).checked_sub(1)?;
     all.get(at).copied()

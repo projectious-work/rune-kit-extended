@@ -1,0 +1,44 @@
+# landscapes: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused. Names are in
+`interfaces.toml`, which prevails for them.
+
+## The land
+
+- **LND-001** A landscape SHALL have about as many trees as its plan names, up to `MAX_TREES`. Trees SHALL stand neither
+  in the water nor on the path.
+- **LND-002** The trees of each square of 128 metres SHALL follow each other in one list, so that a square is drawn at once.
+- **LND-003** WHEN only the number of trees changes, the ground SHALL stay the same and SHALL NOT be computed anew. The
+  same plan SHALL always grow the same landscape on the same kind of computer.
+- **LND-004** The landscape SHALL tell the height of its ground at every place. Beyond its edge and for numbers that are
+  not finite it SHALL give a finite number.
+
+## The view
+
+- **LND-010** WHEN a scene has a landscape and a camera with perspective, the view SHALL show ground, water, trees,
+  smaller plants, grass, sky and clouds. Objects of the scene SHALL stand in it: they hide it and are hidden by it.
+- **LND-011** WHEN the landscape is taken away, nothing of it SHALL stay. A scene without a landscape SHALL look as
+  `scene-views@v1` and `lit-scenes@v1` say.
+- **LND-012** Trees SHALL get simpler with their distance: three grades of their form, then pictures, then a closed cover
+  of the wood. The change SHALL happen pixel by pixel and not at once.
+- **LND-013** The sun SHALL cast shadows of trees, plants and hills. It SHALL light leaves from behind, and its light SHALL
+  fall through gaps of the crowns as spots and beams.
+- **LND-014** WHERE the detail draws fewer pixels than show, the others SHALL come from the pictures before.
+- **LND-015** WHEN the camera gets from a bright into a dark place, the brightness SHALL follow within some seconds.
+
+## Limits
+
+- **LND-020** Weather and detail with numbers that are not finite or out of range, and plans with more than `MAX_TREES`
+  trees SHALL be refused with a typed error, and the scene SHALL stay as it was.
+- **LND-021** A landscape SHALL draw on a GPU without compute shaders and without storage buffers.
+- **LND-022** All forms and pictures SHALL be made by the package. It SHALL load no file and open no connection for them.
+
+## The page Forest
+
+- **LND-030** The page `Forest` of `scene-gallery` SHALL offer a tour of six places, a walk and a free flight, four times
+  of the day, three grades of detail and 1, 4 or 10 million trees. WHILE a landscape grows, the page SHALL say so.
+- **LND-031** WHEN a person starts the measurement, the page SHALL show each place for 1.5 seconds before it counts and
+  then for 5 seconds, and SHALL then give for each: frames per second, the gap between frames and the time of the
+  application that 95 of 100 frames keep, and the median time of the graphics card where the system tells it.
+- **LND-032** The result SHALL be copied as text together with the system, the size of the window, the detail and the
+  number of trees.

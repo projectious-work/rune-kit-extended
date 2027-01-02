@@ -2,6 +2,37 @@
 
 mod lit;
 
+/// The shaders of landscapes.
+pub(super) mod land {
+    const COMMON: &str = include_str!("wgsl/land/common.wgsl");
+    const LIGHT: &str = include_str!("wgsl/land/light.wgsl");
+
+    pub(in crate::draw) fn ground() -> String {
+        [COMMON, include_str!("wgsl/land/ground.wgsl")].concat()
+    }
+    pub(in crate::draw) fn grass() -> String {
+        [COMMON, include_str!("wgsl/land/grass.wgsl")].concat()
+    }
+    pub(in crate::draw) fn plants() -> String {
+        [COMMON, include_str!("wgsl/land/plants.wgsl")].concat()
+    }
+    pub(in crate::draw) fn halve() -> String {
+        [COMMON, include_str!("wgsl/land/halve.wgsl")].concat()
+    }
+    pub(in crate::draw) fn light() -> String {
+        [COMMON, LIGHT].concat()
+    }
+    pub(in crate::draw) fn air() -> String {
+        [COMMON, LIGHT, include_str!("wgsl/land/air.wgsl")].concat()
+    }
+    pub(in crate::draw) fn far() -> String {
+        [COMMON, include_str!("wgsl/land/far.wgsl")].concat()
+    }
+    pub(in crate::draw) fn finish() -> String {
+        [COMMON, include_str!("wgsl/land/finish.wgsl")].concat()
+    }
+}
+
 /// Shared by everything within a scene. Colors are sRGB; what is written is multiplied by opacity.
 const VIEW: &str = r"
 struct View {
@@ -575,6 +606,14 @@ mod tests {
             super::sprites(),
             super::lines(),
             super::PLACE.to_owned(),
+            super::land::ground(),
+            super::land::grass(),
+            super::land::plants(),
+            super::land::halve(),
+            super::land::light(),
+            super::land::air(),
+            super::land::far(),
+            super::land::finish(),
         ];
         for source in all {
             assert!(!source.contains("@compute") && !source.contains("var<storage"));

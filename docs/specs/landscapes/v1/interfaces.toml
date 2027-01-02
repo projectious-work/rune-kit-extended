@@ -1,0 +1,21 @@
+# Interface catalog of landscapes (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[land]
+LandPlan = "{ seed, trees }; new(), seed(u32), trees(u32)"
+Landscape = "SIDE; grow(LandPlan) -> Result<Landscape, SceneError>, replant(trees) -> Result<Landscape, SceneError>, height(x, z) -> f32, path(x) -> [f32; 3], trees() -> usize"
+
+[weather]
+Weather = "{ sun, seconds, wind, haze, clouds, exposure, detail }; new()"
+LandDetail = "{ pixels, reach, grass, shadows, air }; HIGH, MEDIUM, LOW; with_pixels(f32)"
+
+[scene]
+Scene3 = "set_landscape(Option<(Arc<Landscape>, Weather)>) -> Result<(), SceneError>, landscape()"
+
+[limits]
+MAX_TREES = 12000000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]

@@ -5,6 +5,7 @@
 
 mod bodies;
 mod buffers;
+mod land;
 mod lights;
 mod pipelines;
 mod surfaces;
@@ -17,6 +18,7 @@ use rune::wgpu;
 
 use self::bodies::{Part, Want};
 use self::buffers::{Buffers, Uploads, group};
+use self::land::{Lands, Outdoors};
 use self::lights::Lights;
 use self::pipelines::Pipelines;
 use super::flat::{Drawing2, Lit};
@@ -48,6 +50,8 @@ struct Slot {
     buffers: Buffers,
     /// The light of a scene that has some of its own.
     lights: Option<Lights>,
+    /// The landscape around a scene that has one.
+    outdoors: Option<Outdoors>,
     /// The light of a flat scene, once it had some.
     light: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     /// Where it is placed, once for each time it shows in a frame.
@@ -68,6 +72,8 @@ pub(super) struct Gpu {
     queue: wgpu::Queue,
     pipelines: Pipelines,
     uploads: Uploads,
+    /// What landscapes need, once one of the scenes has one.
+    lands: Option<Lands>,
     slots: HashMap<u32, Slot>,
     targets: HashMap<[u32; 2], Targets>,
     placing: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
@@ -81,6 +87,7 @@ impl Gpu {
         Gpu {
             uploads: Uploads::new(device, queue, &pipelines),
             pipelines,
+            lands: None,
             slots: HashMap::new(),
             targets: HashMap::new(),
             placing: HashMap::new(),
@@ -134,6 +141,7 @@ impl Gpu {
             view: view(FORMAT, 1),
             buffers: Buffers::new(&self.device, &self.pipelines),
             lights: None,
+            outdoors: None,
             light: None,
             places: Vec::new(),
             placed: 0,
@@ -203,6 +211,13 @@ impl Gpu {
                     }
                     _ => slot.lights = None,
                 }
+                if let Some(land) = &drawing.land {
+                    let device = &self.device;
+                    let lands = self.lands.get_or_insert_with(|| Lands::new(device));
+                    lands.paint(f, &mut slot.outdoors, drawing, land, pixels);
+                } else {
+                    slot.outdoors = None;
+                }
             }
             let Some(targets) = self.targets.get(&pixels) else {
                 continue;
@@ -236,6 +251,10 @@ impl Gpu {
                     );
                 }
                 Drawing::Solid(drawing) => {
+                    if let (Some(lands), Some(own)) = (&self.lands, &slot.outdoors) {
+                        lands.place(&self.device, &mut pass, own);
+                        pass.set_bind_group(0, &view, &[]);
+                    }
                     let light = slot.lights.as_ref().and_then(Lights::group);
                     solid(
                         &mut pass,
@@ -532,7 +551,9 @@ fn solid(
     runs(pass, Part::Solid, &drawing.solid);
     clouds(pass, pipelines, uploads, buffers, drawing);
     runs(pass, Part::Ring, &drawing.rings);
-    let sky = drawing.lit.as_ref().filter(|light| light.shows_sky);
+    // A landscape has a sky of its own.
+    let sky = drawing.lit.as_ref();
+    let sky = sky.filter(|light| light.shows_sky && drawing.land.is_none());
     if let (Some(_), Some(pipeline)) = (sky, pipelines.of(Want::Sky)) {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(1, uploads.surfaces.surface(None), &[]);

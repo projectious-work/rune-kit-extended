@@ -4,6 +4,7 @@ pub(crate) mod bodies;
 pub(crate) mod clouds;
 pub(crate) mod flat;
 mod gpu;
+pub(crate) mod land;
 mod light;
 mod painter;
 mod raster;
