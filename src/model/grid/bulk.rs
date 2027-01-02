@@ -17,6 +17,7 @@ pub struct LeftOut {
 /// What an action will do to the rows that the user selected. The host makes it, the user reads it and
 /// decides, and only then the host carries it out.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct BulkPlan {
     /// The action.
     pub action: Id,

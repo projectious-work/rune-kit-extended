@@ -1,6 +1,6 @@
 ---
 name: s-evidence
-description: Results that must match or describe something existing: migration, UI from screenshots, reverse engineering, performance analysis, research, converted documents. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering).
+description: Results that must match or describe something existing: migration, UI from screenshots, reverse engineering, research, converted documents. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering).
 ---
 
 # s-evidence

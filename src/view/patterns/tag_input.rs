@@ -58,6 +58,7 @@ impl TagDraft {
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagEvent {
     /// The text that is not a tag yet changed; the host may give suggestions for it.
     Typed(String),
@@ -292,6 +293,7 @@ impl<S: 'static> Wire for Host<S> {
 ///             TagEvent::Added { tags, .. } => app.tags.extend(tags),
 ///             TagEvent::Removed { index, .. } => drop(app.tags.remove(index)),
 ///             TagEvent::Typed(_) => {}
+///             _ => {}
 ///         },
 ///     )
 ///     .build(&Kit::neutral(false));

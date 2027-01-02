@@ -28,6 +28,7 @@ impl Finite {
 
 /// What a cell holds.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum CellValue {
     /// Nothing is known.
     Missing,

@@ -28,6 +28,7 @@ impl std::fmt::Display for GrammarSpot {
 
 /// Why a text is no grammar. The text itself is not part of the error (`RKA-060`).
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum GrammarError {
     /// There is no rule.
     #[error("the text has no rule")]

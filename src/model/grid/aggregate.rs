@@ -7,6 +7,7 @@ use crate::model::base::ModelError;
 
 /// What a group or a whole column shows for its values. Missing values are left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Aggregate {
     /// How many values there are.
     Count,

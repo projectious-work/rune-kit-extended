@@ -13,6 +13,7 @@ use crate::view::workbench::layout::{PanelAxis, PanelSide};
 
 /// Where a panel goes.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PanelTarget {
     /// Into the tabs of a group, before the tab at this index; at the end if there is none.
     Tab(GroupId, usize),

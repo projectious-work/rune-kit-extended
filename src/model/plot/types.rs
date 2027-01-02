@@ -5,6 +5,7 @@ use crate::model::base::{Id, ModelError};
 /// What an axis measures. Time values are milliseconds since the Unix epoch, UTC; band `i`
 /// covers the values `i` to `i + 1`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Axis {
     /// Plain numbers.
     Linear,

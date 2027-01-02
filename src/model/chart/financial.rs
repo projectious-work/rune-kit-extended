@@ -34,6 +34,7 @@ impl Period {
 
 /// How a moving average of the closes is computed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Average {
     /// The mean of the last so many closes.
     Simple(usize),

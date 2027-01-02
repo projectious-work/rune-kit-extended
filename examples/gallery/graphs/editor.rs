@@ -134,6 +134,7 @@ fn said(change: &FlowChange) -> String {
         FlowChange::Remove { nodes, .. } => format!("Deleted {}", some(nodes.len(), "node")),
         FlowChange::Move(places) => format!("Moved {}", some(places.len(), "node")),
         FlowChange::Rename { name, .. } => format!("Renamed to {name}"),
+        _ => "Changed".into(),
     }
 }
 

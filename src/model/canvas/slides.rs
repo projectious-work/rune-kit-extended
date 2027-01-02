@@ -23,6 +23,7 @@ pub struct Deck {
 
 /// One change of a deck, so that it can be reported and made later, as one step to undo.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DeckChange {
     /// A slide goes to a place, counted from 0.
     Moved(Id, usize),

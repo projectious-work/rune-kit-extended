@@ -81,6 +81,8 @@ cargo doc -p rune-kit-extended --no-deps --open
 
 ## Compatibility
 
+[Stability](stability.md) says what later versions keep and which platforms are supported.
+
 [`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.2/compatibility.toml)
 names the Rune revision, the Rust version and how far each platform was tested. v0.2.2
 needs Rune `6e57ad774e94b3409cd24ba138678b43e7e9ff5a` and Rust 1.99.1.

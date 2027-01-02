@@ -6,6 +6,7 @@ use super::lines::{Fenced, Fences, line};
 
 /// What a part of the source is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SourceSign {
     /// The words of a heading with their sign.
     Heading,

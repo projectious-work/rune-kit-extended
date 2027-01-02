@@ -7,6 +7,7 @@ use crate::model::grid::FilterSpec;
 /// One change of a layout. It names what it changes and what that stands behind, so that it still
 /// fits after others have moved something else.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PivotChange {
     /// A field comes to a place on an axis, gets another order, or goes.
     Field {

@@ -297,7 +297,7 @@ impl Analytics {
         let rows = planned.unwrap_or_default().into_iter();
         rows.filter_map(|row| match row {
             PlanRow::Data { row } => Some(row),
-            PlanRow::Group { .. } => None,
+            _ => None,
         })
         .collect()
     }

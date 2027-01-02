@@ -565,11 +565,11 @@ impl<S: 'static, R: RowSource + 'static> PivotView<S, R> {
                 current: here,
                 end: false,
             };
-            let start = state.value_start(from, draw.sizes);
+            let left = state.value_start(from, draw.sizes);
             let at = [
-                draw.head[0] + start,
+                draw.head[0] + left,
                 draw.sizes.line * level as f32,
-                state.value_start(to, draw.sizes) - start,
+                state.value_start(to, draw.sizes) - left,
                 draw.sizes.line,
             ];
             let header = boxed(draw.kit, &draw.room, words, look, at, folded)

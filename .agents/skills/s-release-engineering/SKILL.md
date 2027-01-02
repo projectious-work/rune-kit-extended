@@ -11,18 +11,20 @@ Binding company standard. The rules below are the summary; the linked file is au
 
 ## Software verification and release-engineering standard
 
-Review the proof, not the diff: every change carries its evidence (commands and results,
-screenshots for UI); for UI, drive the running app. Code review: each changed file from git
-reviewed or skipped with a reason; findings name a concrete case (`VER-048`). All gates run locally
-(no CI); a gate that checked nothing fails. Property-based tests for large input spaces; feature
-flags tested in both states. Select checks by profile and risk, verify exact candidate artifacts,
-then what was published.
+Every change carries its proof (commands and results, screenshots for UI; drive the running app).
+Code review: each changed file from git reviewed or skipped with a reason; findings name a
+concrete case (`VER-048`). Gates run locally (no CI); an empty one fails. The test of a fix fails
+without the fix (`VER-072`). With `[checks]` in `standards.toml`, `check-plan` names the checks
+due; their proof goes into the squash message (`VER-068`). Verify candidate artifacts, then what
+was published.
 
 Full standard: `.standards/software-verification-and-release-engineering.md`. Sections:
 
 - Release identity and chain of custody
 - Test layers
 - Review the proof, not the diff
+- Checks built from the standards
+- Checks for each step
 - Verification gates
 - Implementation integrity
 - Regression, isolation, and reliability

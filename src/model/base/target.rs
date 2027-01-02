@@ -7,6 +7,7 @@ pub const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
 
 /// Where a link points to. The view only reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LinkTarget {
     /// An address whose scheme is allowed.
     Address(String),
