@@ -15,11 +15,11 @@ use super::{
     Benches, Gallery, Page, Plots, Video, algorithms, appointments, benches, biology, board,
     bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
-    form_design, formula_input, formulas, graphs, inputs, latex, live_demo, logs, maps, marked,
-    network, notices, parts, patterns, phones, pivot, planning, plot_view, printing, references,
-    ribbon, rules, services, shared_plan, shares, space, special, spreadsheet, standard_components,
-    statistics, tabled, tables, talks, task_list, tours, trends, versions, viewers, whiteboard,
-    workbench, workload, works,
+    form_design, formula_input, formulas, graphs, inputs, latex, live_demo, logs, mailbox, maps,
+    marked, network, notices, parts, patterns, phones, pivot, planning, plot_view, printing,
+    references, ribbon, rules, services, shared_plan, shares, space, special, spreadsheet,
+    standard_components, statistics, tabled, tables, talks, task_list, tours, trends, versions,
+    viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -97,6 +97,7 @@ pub static COMPONENTS: Brought = Brought {
         g.camp.fill(form_design::Camp::new);
         g.rules.fill(rules::Rules::new);
         g.talks.fill(talks::Talks::new);
+        g.post.fill(mailbox::Post::new);
         // The page of the phones shows the orders as cards and a chart.
         g.phones.fill(phones::Phones::new);
         g.parts.fill(parts::Parts::new);
@@ -107,6 +108,7 @@ pub static COMPONENTS: Brought = Brought {
             Page::Conversation => conversation::page(g, k),
             Page::Talks => talks::page(g, k, &mut Vec::new()),
             Page::Questions => talks::questions(g, k, &mut Vec::new()),
+            Page::Mailbox => mailbox::page(g, k, &mut Vec::new()),
             Page::Phones => phones::page(g, cx, k),
             Page::FormDesigner => form_design::page(g, k),
             _ => return None,
@@ -131,6 +133,9 @@ pub static COMPONENTS: Brought = Brought {
         layers.extend(versions::question(g, k));
         layers.extend(form_design::layer(g, k));
         layers.extend(talks::layers(g, k));
+        if g.page() == Page::Mailbox {
+            drop(mailbox::page(g, k, &mut layers));
+        }
         layers.extend(export::menus(g));
         layers
     },

@@ -20,6 +20,7 @@
     feature = "chords",
     feature = "latex",
     feature = "commands",
+    feature = "mailbox",
     feature = "maps",
     feature = "marks",
     feature = "math",
@@ -48,11 +49,11 @@ use rune_kit_extended::view::messages::{
     ChordMessages, CommandMessages, CommentMessages, ConditionMessages, DateStyle, DrawingMessages,
     EditorMessages, ExportMessages, FileManagerMessages, FormDesignerMessages, FunctionMessages,
     GanttDetailMessages, GraphMessages, GridTexts, InputMessages, LatexMessages, Locale,
-    MapMessages, MarkMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
-    MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
-    PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages,
-    PrintMessages, ReferenceMessages, RuleMessages, ScheduleMessages, SourceMessages,
-    SpecialMessages, SwimlaneMessages, TalkMessages, TourMessages, ViewerMessages,
+    MailMessages, MapMessages, MarkMessages, MathInputMessages, MathMessages, Messages,
+    MobileMessages, MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages,
+    OperationsMessages, PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages,
+    PortfolioMessages, PrintMessages, ReferenceMessages, RuleMessages, ScheduleMessages,
+    SourceMessages, SpecialMessages, SwimlaneMessages, TalkMessages, TourMessages, ViewerMessages,
     WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
@@ -105,6 +106,7 @@ fn tables() -> Vec<Table> {
         WorkbenchMessages
         AssistantMessages
         AttachmentMessages
+        MailMessages
         BiologyMessages
         CanvasMessages
         CanvasRecordsMessages
@@ -225,6 +227,8 @@ fn ger001_and_ger002_each_text_has_a_german_one_with_the_same_places() {
 fn ger003_no_text_was_left_in_english() {
     let shared = [
         "Online",
+        "Bcc",
+        "Cc",
         "Navigation",
         "in",
         "Ideal",

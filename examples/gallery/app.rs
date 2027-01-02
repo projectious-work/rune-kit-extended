@@ -53,6 +53,7 @@ mod live_demo;
 pub mod loading;
 mod log;
 mod logs;
+mod mailbox;
 mod maps;
 mod marked;
 mod motion;
@@ -226,6 +227,7 @@ pub struct Gallery {
     talk: Later<conversation::Talk>,
     rules: Later<rules::Rules>,
     talks: Later<talks::Talks>,
+    post: Later<mailbox::Post>,
     logs: Later<logs::Logs>,
     works: Later<works::Works>,
     services: Later<services::Services>,
@@ -345,6 +347,7 @@ impl Gallery {
             talk: Later::default(),
             rules: Later::default(),
             talks: Later::default(),
+            post: Later::default(),
             logs: Later::default(),
             services: Later::default(),
             diary: Later::default(),

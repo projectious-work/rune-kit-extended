@@ -71,6 +71,8 @@ use super::GridTexts;
 use super::LatexMessages;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
+#[cfg(feature = "mailbox")]
+use super::MailMessages;
 #[cfg(feature = "maps")]
 use super::MapMessages;
 #[cfg(feature = "marks")]
@@ -190,6 +192,8 @@ mod labels;
 #[cfg(feature = "latex")]
 mod latex;
 mod library;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "marks")]
@@ -272,6 +276,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "talks")]
     let kit = kit.with_ext(TalkMessages::german());
+    #[cfg(feature = "mailbox")]
+    let kit = kit.with_ext(MailMessages::german());
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]

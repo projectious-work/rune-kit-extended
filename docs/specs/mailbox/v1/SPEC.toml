@@ -1,0 +1,65 @@
+slug = "mailbox"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-168"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The architecture names the two modules; this fills them."
+module = "Version 9 of the architecture adds the modules."
+network = "No network: the host fetches, sends and stores."
+data = "Messages stay in memory as long as the host keeps the state. Nothing is stored."
+process = true
+messages = "The library reports what the user wants; the host talks to its mail server."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A list with an open message"
+caption = "The list stands beside the message. The data are invented."
+alt = "On the left messages by day, each with its sender, subject, beginning, time and labels. On the right the open message with its sender, its recipients, a notice about a blocked picture, two files and its text."
+file = "design/letter-light.png"
+
+[[view]]
+kind = "screen"
+title = "Several messages are selected"
+caption = "The actions of the application stand above the list."
+alt = "Three messages are ticked. Above the list stand the actions Snooze, Archive and Delete, a flag, an envelope and a menu with the rest."
+file = "design/selected-light.png"
+
+[[view]]
+kind = "screen"
+title = "The message opens below the list"
+caption = "Each message takes one line, here in dark colors."
+alt = "Above a list with one line for each message. Below it the open message."
+file = "design/below-dark.png"
+
+[[view]]
+kind = "screen"
+title = "The list on a phone"
+caption = "360 points wide. An open message takes the place of the list."
+alt = "The same list as wide as a phone."
+file = "design/phone-light.png"
+
+[[view]]
+kind = "screen"
+title = "A message that cannot go yet"
+caption = "The view says what is missing."
+alt = "The form with the recipient tom@mill.example. A line says to wait until every file is ready. Below the field for the text stands the file order.pdf, which is loading."
+file = "design/draft-light.png"
+
+[[view]]
+kind = "flow"
+title = "The way of an opened message"
+caption = "The application alone talks to the mail server."
+alt = "The user opens a message. The view reports it, the application fetches it and hands it over. Pictures from outside wait until the user allows them; then the view asks the application for them."
+file = "diagrams/message.toml"

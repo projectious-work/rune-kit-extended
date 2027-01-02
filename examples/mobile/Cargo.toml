@@ -71,6 +71,7 @@ features = [
     "notices",
     "assistant",
     "talks",
+    "mailbox",
     "operations",
     "biology",
     "canvas",

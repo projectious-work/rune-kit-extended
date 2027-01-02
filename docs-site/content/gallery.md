@@ -29,7 +29,7 @@ The address names the open page, so you can send someone a link to it.
 
 ## All pages
 
-These 99 pages show what the library adds to Rune Kit.
+These 103 pages show what the library adds to Rune Kit.
 
 ### Workbenches
 
@@ -55,6 +55,7 @@ These 99 pages show what the library adds to Rune Kit.
 | Page | What it shows |
 |---|---|
 | {{< gallery-link "forms" "Forms" >}} | Forms with rules and repeated lines, in English and German, and inputs for numbers, lists, files, codes and signatures |
+| {{< gallery-link "form-designer" "Form designer" >}} | A registration to change without code: fields by drag or keys, settings, conditions and a preview |
 | {{< gallery-link "properties" "Properties" >}} | The settings of one part or of several at once |
 | {{< gallery-link "navigation" "Navigation" >}} | Ways through a path, through steps and through long lists |
 | {{< gallery-link "commands" "Command palette" >}} | Every command in one searchable list |
@@ -64,6 +65,7 @@ These 99 pages show what the library adds to Rune Kit.
 | {{< gallery-link "conversation" "AI conversation" >}} | Questions and answers with sources, steps and actions to approve |
 | {{< gallery-link "talks" "Team messages" >}} | Channels, threads, reactions and files, with what is new |
 | {{< gallery-link "questions" "Questions and answers" >}} | A question, its answers by votes, and the best one |
+| {{< gallery-link "mailbox" "Mailbox" >}} | Messages by day and thread, a reading pane, and a message to write |
 | {{< gallery-link "phone-layouts" "Phone layouts" >}} | An application, a table, a dashboard and a toolbar as wide as a phone |
 | {{< gallery-link "versions" "Version history" >}} | Earlier versions of a document or record, to compare and restore |
 

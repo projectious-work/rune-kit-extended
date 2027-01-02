@@ -883,10 +883,10 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
 /// The texts in one row of a table or on one card, of which a view shows many at the same time.
 /// Together they have about as many marks that cost much as one name, and each of them may have
 /// [`RowTexts::LEAST`]. So a row looks the same wherever it stands in the view.
-#[cfg(any(feature = "charts-core", feature = "operations"))]
+#[cfg(any(feature = "charts-core", feature = "mailbox", feature = "operations"))]
 pub(crate) struct RowTexts(usize);
 
-#[cfg(any(feature = "charts-core", feature = "operations"))]
+#[cfg(any(feature = "charts-core", feature = "mailbox", feature = "operations"))]
 impl RowTexts {
     const LEAST: usize = 3;
 
@@ -1402,7 +1402,7 @@ mod tests {
         layout_work(text) > MOST
     }
 
-    #[cfg(any(feature = "charts-core", feature = "operations"))]
+    #[cfg(any(feature = "charts-core", feature = "mailbox", feature = "operations"))]
     #[test]
     fn sec006_the_texts_of_a_row_share_the_marks_that_cost_much() {
         let dense = "క్ష్మ్యై".repeat(50);

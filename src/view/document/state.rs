@@ -147,6 +147,18 @@ fn deeper(blocks: &[Block], limit: usize) -> bool {
     })
 }
 
+#[cfg(feature = "mailbox")]
+fn pictures(blocks: &[Block], places: &mut Vec<String>) {
+    for block in blocks {
+        match block {
+            Block::Image { src, .. } => places.push(src.clone()),
+            Block::Quote(inner) => pictures(inner, places),
+            Block::List { items, .. } => items.iter().for_each(|item| pictures(item, places)),
+            _ => {}
+        }
+    }
+}
+
 /// Whether a diagram is longer than `limit`, also one in a list or quote.
 fn diagram_above(blocks: &[Block], limit: usize) -> bool {
     blocks.iter().any(|block| match block {
@@ -518,6 +530,16 @@ impl DocumentState {
     /// The Markdown text as it was set.
     pub fn source(&self) -> &str {
         &self.source
+    }
+
+    /// The places of its pictures, in order, each once.
+    #[cfg(feature = "mailbox")]
+    pub(in crate::view) fn pictures(&self) -> Vec<String> {
+        let mut places = Vec::new();
+        pictures(&parse_cached_with(&self.drawn, dialect()), &mut places);
+        let mut seen = std::collections::HashSet::new();
+        places.retain(|place| seen.insert(place.clone()));
+        places
     }
 
     pub(in crate::view) fn shared_source(&self) -> Arc<str> {

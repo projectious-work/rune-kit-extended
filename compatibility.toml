@@ -52,6 +52,7 @@ viewers = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
 notices = { rune_kit = ["menu"] }
 assistant = { rune_kit = ["markdown", "menu"] }
 talks = { rune_kit = ["menu"] }
+mailbox = { rune_kit = ["code-editor", "markdown", "menu", "swipe-row"] }
 operations = { rune_kit = ["menu"] }
 canvas = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
 math = { rune_kit = ["menu"] }

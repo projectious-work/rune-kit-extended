@@ -20,6 +20,8 @@ mod assistant;
 mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "talks")]
 mod talks;
 #[cfg(feature = "bibliography")]
@@ -40,6 +42,7 @@ mod references;
     feature = "chords",
     feature = "document-view",
     feature = "form-designer",
+    feature = "mailbox",
     feature = "operations",
     feature = "print",
     feature = "talks"
@@ -57,6 +60,8 @@ pub use assistant::AssistantMessages;
 pub use biology::BiologyMessages;
 #[cfg(feature = "chords")]
 pub use chords::ChordMessages;
+#[cfg(feature = "mailbox")]
+pub use mailbox::MailMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
 #[cfg(feature = "talks")]

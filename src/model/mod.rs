@@ -40,6 +40,8 @@ pub mod grid;
 pub mod latex;
 #[cfg(feature = "operations")]
 pub mod log;
+#[cfg(feature = "mailbox")]
+pub mod mailbox;
 #[cfg(feature = "maps")]
 pub mod map;
 #[cfg(feature = "marks")]
@@ -71,6 +73,7 @@ pub mod talk;
     feature = "data-grid",
     feature = "export",
     feature = "marks",
+    feature = "mailbox",
     feature = "node-editor",
     feature = "notices",
     feature = "planning",

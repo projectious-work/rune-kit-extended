@@ -64,6 +64,7 @@ This table describes the `main` branch, which is ahead of v0.2.2. The
 | Files and media | File manager, page view, image editor, carousel and comparison, JSON tree |
 | Workbench | Dashboards, docking, ribbon, a frame for phones |
 | Conversations | Messages between people in channels and threads, and questions with answers and votes |
+| Mailbox | Messages by day and thread, a reading pane that blocks pictures from outside, and a form to write |
 | Assistant and operations | A conversation with an AI service, approval of its actions, log view, catalog of services |
 | Themes | 75 color themes and the look of projectious.work, each behind a feature |
 | Packages of their own | Adapters for SQLite and HTTP, simulation, and 2D and 3D scenes, in [`crates/`](crates/) |

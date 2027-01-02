@@ -240,6 +240,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Conversation => Ok("chat/messages"),
         Page::Talks => Ok("talk-kassel/messages"),
         Page::Questions => Ok("question/page"),
+        Page::Mailbox => Ok("mailbox/list"),
         Page::Docking => Ok("docking/area"),
         Page::Ribbon => Ok("ribbon/panel"),
         Page::DataGrid => Ok("orders/root"),

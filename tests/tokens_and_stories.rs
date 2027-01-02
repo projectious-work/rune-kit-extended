@@ -526,6 +526,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "viewers",
         "notices",
         "assistant",
+        "mailbox",
         "operations",
         "math",
         "drawings",

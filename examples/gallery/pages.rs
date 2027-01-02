@@ -41,6 +41,8 @@ pub enum Page {
     Talks,
     /// A question with answers and votes.
     Questions,
+    /// The messages of a made-up mailbox.
+    Mailbox,
     /// The versions of a document and of a record.
     Versions,
     /// The data grid with 10,000 orders.
@@ -359,6 +361,7 @@ const GROUPS: [Group; 10] = [
             Page::Conversation,
             Page::Talks,
             Page::Questions,
+            Page::Mailbox,
             Page::Phones,
             Page::Versions,
         ],
@@ -538,6 +541,7 @@ impl Page {
             Page::FormDesigner => about("form-designer", "Form designer", &signs::FORM, "A registration to change without code: fields by drag or keys, settings, conditions and a preview."),
             Page::Talks => about("talks", "Team messages", &signs::TALK, "Channels, threads, reactions and files, with what is new."),
             Page::Questions => about("questions", "Questions and answers", &signs::QUESTION, "A question, its answers by votes, and the best one."),
+            Page::Mailbox => about("mailbox", "Mailbox", &signs::LETTER, "Messages by day and thread, a reading pane, and a message to write."),
             Page::Versions => about("versions", "Version history", &signs::HISTORY, "Earlier versions of a document or record, to compare and restore."),
             Page::DataGrid => about("data-grid", "Local data grid", &signs::TABLE, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &signs::TABLE_FAR, "100,000 orders that arrive in blocks when the server answers."),
@@ -679,6 +683,7 @@ impl Page {
             Page::FormDesigner => "Fields that a person drags into pages and sections, with their settings and conditions, and the real form as a preview.",
             Page::Talks => "Messages between people that load as you scroll and never pull the view away from what you read.",
             Page::Questions => "The plain form of a conversation for forums: votes, an order to choose and a best answer.",
+            Page::Mailbox => "Messages by day and thread with actions of the host, the open one beside or below, pictures from outside that wait for a yes, and a message to write with recipients as chips.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
@@ -821,6 +826,7 @@ impl Page {
                 | Page::Conversation
                 | Page::Talks
                 | Page::Questions
+                | Page::Mailbox
                 | Page::Logs
                 | Page::Services
                 | Page::MarkdownEditor

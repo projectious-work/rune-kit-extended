@@ -39,6 +39,8 @@ pub mod graph;
 pub mod grid;
 #[cfg(feature = "latex")]
 pub mod latex;
+#[cfg(feature = "mailbox")]
+pub mod mailbox;
 #[cfg(feature = "maps")]
 pub mod map;
 #[cfg(feature = "marks")]
